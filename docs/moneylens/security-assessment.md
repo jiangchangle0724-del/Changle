@@ -1782,6 +1782,13 @@ findings that blocked the merge and no others. Both are fixed:
    is written then if the copy takes writes again by the time the screen goes, and sent at the
    next opening.
 
+The second look (`reviews/ledger-codex.md`, at `a2cdf973`) approved: both fixes hold, with Codex's
+own tests of each (the second runs the real `openRoom`, `holdCache` and store with stand-ins for
+the browser's locks and storage). It found one thing, not blocking: a rule from the vault whose
+time is the latest a Date can hold leaves a new rule tied with it, and the older one may win (3;
+its test is `todo`). For the next slice: order rules by something that has no ceiling, or refuse
+the rule with a word to the person.
+
 **Limits.** No line is split, entered by hand or removed yet, and two devices that import the same
 file before either sends keep its lines twice (the import review's obligation for this screen: to
 see and remove exact duplicates). Merchant names and the operator's dictionary are not offered here
