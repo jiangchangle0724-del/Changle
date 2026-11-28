@@ -60,7 +60,8 @@ export const CATEGORIES: readonly Category[] = [
  * transaction's wording, whole words only ("TIM" doesn't match "TIMS"). `min` and `max` bound the
  * amount's size, in smallest units, whichever way the money went.
  */
-export type Rule = { id: string; category: string; text?: string; account?: string; direction?: "in" | "out"; min?: number; max?: number; off?: boolean };
+/** `made`: when the person made it (ISO 8601); the newest comes first (src/app/ledger.ts, `bookOf`). */
+export type Rule = { id: string; category: string; text?: string; account?: string; direction?: "in" | "out"; min?: number; max?: number; off?: boolean; made?: string };
 
 /** A merchant the user named: a phrase in the wording, the name to show for it, and the category it usually is. */
 export type Alias = { id: string; phrase: string; name: string; category?: string };

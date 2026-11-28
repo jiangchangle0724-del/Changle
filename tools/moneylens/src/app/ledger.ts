@@ -52,7 +52,8 @@ export const txns = (store: Store, account?: string): Txn[] => read<Txn>(store, 
 export function bookOf(store: Store): Book {
   return {
     categories: [...CATEGORIES, ...read<Category>(store, "category", isCategory)],
-    rules: read<Rule>(store, "rule", isRule),
+    // the person's rules, the newest first: a rule made from a correction comes before the ones it corrects
+    rules: read<Rule>(store, "rule", isRule).sort((a, b) => (b.made ?? "").localeCompare(a.made ?? "") || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     aliases: read<Alias>(store, "alias", isAlias),
   };
 }

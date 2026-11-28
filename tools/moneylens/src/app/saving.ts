@@ -11,10 +11,12 @@ export type Sent = "savedSent" | "savedGone" | "savedLocked" | "savedQuota" | "s
 
 export function afterSaving(o: { kept: boolean; synced: Synced | null; pending: number; locked: boolean; keeps: boolean }): { sent: Sent; why?: string } {
   const { kept, synced, pending, locked, keeps } = o;
-  // Everything is on the server: the sync said so, or it threw only after the server had taken it all (a copy that
-  // wrote before the push and refused after it: the review of the fixes, finding 3). Nothing is left to send.
-  if (pending === 0 && (synced === null || synced.ok)) return { sent: "savedSent" };
   if (synced !== null && !synced.ok && synced.why === "wrong-vault") return { sent: "savedGone" };
+  // Everything is on the server: nothing is left to send, whatever the sync answered. It said so; or it threw only
+  // after the server had taken it all (a copy that wrote before the push and refused after it: the review of the
+  // fixes, finding 3); or the server was out of reach for a statement whose lines the vault held already, so that
+  // nothing new was written (the review of the readers' worker, finding 2).
+  if (pending === 0) return { sent: "savedSent" };
   // Not all of it on the server, and this device keeps nothing: it goes with the screen (finding 4).
   if (!keeps) return { sent: "savedNowhere" };
   // This device's copy refused it, or the sync threw before the server took it all: it may not be saved anywhere.

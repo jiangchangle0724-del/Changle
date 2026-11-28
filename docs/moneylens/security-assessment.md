@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.25, 28 November 2026. It records the choices the requirements leave to this document
+Version 0.26, 28 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -73,7 +73,8 @@ calls it off (1.11); a vault that is gone is said to be, before "locked"; and ea
 tidies only its own kind (1.8). Version 0.23 adds the import page (1.12), and confirms the
 recovery window (BAK-3, 1.12). Version 0.24 fixes what the review of the import page and the
 third look at erasing found (1.11, 1.12). Version 0.25 fixes what the review of those fixes found,
-and moves the readers into a worker of the page's own (1.11, 1.12).
+and moves the readers into a worker of the page's own (1.11, 1.12). Version 0.26 adds the
+transactions screen (1.13), and fixes the two things the review of 0.25 found (1.12).
 
 ## 1. The vault
 
@@ -1712,7 +1713,9 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
   taken out in turn: on Node, 17 of 17 fail a test (two after tests were added: an alarm set for
   later, and a start after an end); in the browser, 2 of 2.
 - The review of 0.25 (`reviews/reader-worker.md`, Claude Sonnet 5.5) approved it, and found two
-  things for the next slice, neither blocking: a second reading started while one is under way
+  things, neither blocking, both fixed in 0.26 (readings take turns, each with its own clock and
+  fate, and "another account" is not offered while a file is read; and with nothing left to send,
+  the statement is said as sent): a second reading started while one is under way
   (by "another account" during a read) shares the worker, so the first one's clock ends the
   second too, and refuses it as if the browser could not read files (1); and a statement whose
   lines the account already all held is said as waiting, or not saved, when the server is out of
@@ -1723,6 +1726,49 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
   loader gained tests of two starts at once and of an end before its script is up); in the
   browser, 5 of 6. The sixth, the size looked at before the file is read, changes nothing a
   browser check can show (the readers refuse the same file a moment later); a test reads it.
+
+### 1.13 The transactions screen (CLS-1, CLS-2, UX-6)
+
+The transactions screen is laid over the open vault, like the import screen (`web/app/ui/Ledger.tsx`;
+what it does to the vault is `src/app/transactions.ts`, tested on Node). An account in the open
+vault's list opens its lines; "Transactions" opens every account's.
+
+**What it shows.** The lines, newest first, by month: the amount, the words the bank wrote, the
+day, the category and where it came from (CLS-2: the person's own choice, a pair of their
+accounts, their rule, a merchant, a suggestion; nothing said when nothing filed it). Opened, a
+line says why in a sentence. A search finds the lines whose words, or note, hold every word
+searched, case and accents aside, in this browser's memory: nothing of a search goes anywhere.
+At most a hundred lines are drawn at a time. Every word a file brought is written as text only,
+as on the import screen: no link, style or class is made from it.
+
+**What it changes.** A category chosen for one line wins over everything (CLS-1), and can be given
+back to the rules. A rule made from a line is offered with the merchant's words (the person can
+change them), and shown first for which earlier lines it would change, from what to what; made
+with one press, and taken back with one (UX-6). A rule's words are a plain phrase matched as whole
+words (classify.ts), never a pattern, so a rule run over every line cannot hang the page. A rule is
+never written into the lines it files: taking it back leaves them as they were, and the newest rule
+comes first. Only a rule can be taken back this way: an id that is not a rule's takes nothing away
+(tested). A note is tidied and held to 200 characters. Nothing is removed from the vault here, so
+the import records' counts stay as they were.
+
+**Where it goes.** Every change is made in this device's copy, sealed, and sent, as an import's
+lines are; the screen says when the server has it, and what stands in the way when not. The
+browser's plain storage holds no word of a line or a note (tested in the browser, after a rule and
+a note). The idle lock, a lock on the server, a vault gone and a copy that cannot be opened are
+handled as on the import screen.
+
+**Tested.** On Node: listing, ordering and the search; a category chosen, and given back; notes;
+a rule offered, made, the newest first, and taken back, with every line as it was. In the browser:
+an account's lines, the search, a category chosen with the rule offered for the line like it and
+what it would change, the rule made and sent and taken back, a note found by the search and kept
+only sealed, and "back" leaving no step of the history. Each check was taken out in turn: on Node,
+14 of 14 fail a test (one after a test was added: only a rule is taken back); in the browser,
+5 of 5.
+
+**Limits.** No line is split, entered by hand or removed yet, and two devices that import the same
+file before either sends keep its lines twice (the import review's obligation for this screen: to
+see and remove exact duplicates). Merchant names and the operator's dictionary are not offered here
+yet. These are the next slices'.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 
