@@ -15,6 +15,9 @@ test("what is said after saving, in every case: sent, gone, kept nowhere, may no
   assert.deepEqual(say({ kept: false }), { sent: "savedSent" });
   assert.deepEqual(say({ synced: null }), { sent: "savedSent" });
   assert.deepEqual(say({ keeps: false }), { sent: "savedSent" });
+  // nothing left to send while the server is out of reach (every line was held already): sent, not waiting
+  assert.deepEqual(say({ synced: no("offline") }), { sent: "savedSent" });
+  assert.deepEqual(say({ synced: no("offline"), keeps: false }), { sent: "savedSent" });
   // the vault is no longer on the server: not saved, wherever it was kept
   assert.deepEqual(say({ synced: no("wrong-vault"), pending: 3 }), { sent: "savedGone" });
   assert.deepEqual(say({ synced: no("wrong-vault"), pending: 3, keeps: false }), { sent: "savedGone" });

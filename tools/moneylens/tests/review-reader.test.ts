@@ -363,23 +363,30 @@ const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve)
 test("a worker that answers with a number nobody waits for, or answers twice, or answers after it was ended, changes nothing: each reading gets its own answer, once", async () => {
   Stand.mode = "hold";
   try {
+    // (since the fix of finding 1 the readings take turns: the second is sent when the first is answered)
     const first = readIn(job(FILE_A));
     const second = readIn(job(new TextEncoder().encode("garbage")));
+    await tick();
     const worker = Stand.made.at(-1)!;
-    const [one, two] = worker.got;
-    // another reading's number, and a number never given out
+    assert.equal(worker.got.length, 1);
+    const [one] = worker.got;
+    // a number never given out, and the second's number before it is sent
     worker.fire("message", { data: { id: 987654, reading: { is: "pdf" } } });
-    // the answer to the second, then a second answer to the same number that says something else
-    worker.fire("message", { data: { id: two!.id, reading: answer(two!.job) } });
-    worker.fire("message", { data: { id: two!.id, reading: { is: "pdf" } } });
-    assert.deepEqual(await second, answer(two!.job));
-    // the first is still waiting, and gets its own
+    worker.fire("message", { data: { id: one!.id + 1, reading: { is: "pdf" } } });
     let settled = false;
-    void first.then(() => (settled = true));
+    void second.then(() => (settled = true));
     await tick();
     assert.equal(settled, false);
+    // the answer to the first, then a second answer to the same number that says something else
     worker.fire("message", { data: { id: one!.id, reading: answer(one!.job) } });
+    worker.fire("message", { data: { id: one!.id, reading: { is: "pdf" } } });
     assert.deepEqual(await first, answer(one!.job));
+    // the second's turn: sent to the same worker, and it gets its own
+    await tick();
+    assert.equal(worker.got.length, 2);
+    const two = worker.got[1]!;
+    worker.fire("message", { data: { id: two.id, reading: answer(two.job) } });
+    assert.deepEqual(await second, answer(two.job));
     endReader();
     // a late answer from the ended worker (a worker that is ended fires nothing; a stray one is ignored all the same)
     worker.terminated = false;
@@ -396,6 +403,7 @@ test("a worker that never answers, with the clock: the page's own timer gives it
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     const slow = readIn(job(FILE_A));
+    await tick();
     const worker = Stand.made.at(-1)!;
     mock.timers.tick(READ_MS - 1);
     assert.equal(worker.terminated, false);
@@ -413,7 +421,7 @@ test("a worker that never answers, with the clock: the page's own timer gives it
   }
 });
 
-test("finding 1 (todo: two readings at once share one worker and one fate): the second is refused 'no-reader' ('this browser can't read in the background') when the first runs past its clock, ten seconds into its own", { todo: "finding 1" }, async () => {
+test("finding 1 (fixed: readings take turns, each with its own clock and fate): the second is not refused 'no-reader' ('this browser can't read in the background') when the first runs past its clock; it gets its own thirty seconds", async () => {
   // How two readings can be at once: the import screen shows 'reading' with its link to another account still on it
   // (Import.tsx, the `reading` step); a person who goes there and chooses a second file starts a second reading while
   // the first is still in the worker.
@@ -421,10 +429,15 @@ test("finding 1 (todo: two readings at once share one worker and one fate): the 
   mock.timers.enable({ apis: ["setTimeout"] });
   try {
     const first = readIn(job(FILE_A));
+    await new Promise((resolve) => setImmediate(resolve));
     mock.timers.tick(20_000);
     const second = readIn(job(FILE_A));
-    mock.timers.tick(10_000); // the first's clock: 30 s from its call; the second has had ten
+    await new Promise((resolve) => setImmediate(resolve));
+    mock.timers.tick(10_000); // the first's clock: 30 s from its call
     assert.deepEqual(await first, { is: "refused", why: "too-slow" });
+    // (since the fix: the second is sent on its turn, after the first, with thirty seconds of its own)
+    await new Promise((resolve) => setImmediate(resolve));
+    mock.timers.tick(30_000);
     const said = await second;
     assert.notDeepEqual(said, { is: "refused", why: "no-reader" }, "the second was told this browser cannot read files, ten seconds into its own thirty");
   } finally {
@@ -463,9 +476,10 @@ test("afterSaving against what is true: a table of every input, checked against 
             const label = JSON.stringify({ synced: synced && (synced.ok ? "ok" : (synced as { why: string }).why), kept, pending, locked, keeps });
             const { sent } = afterSaving({ kept, synced, pending, locked, keeps });
             said.add(sent);
-            // on the server: nothing is left to send, and the sync did not say otherwise
-            const onServer = pending === 0 && (synced === null || synced.ok);
+            // on the server: nothing is left to send, and the vault is still there (since the fix of finding 2, whatever
+            // else the sync answered: with nothing pending, the server holds all this device holds)
             const gone = synced !== null && !synced.ok && synced.why === "wrong-vault";
+            const onServer = pending === 0 && !gone;
             if (sent === "savedSent") assert.ok(onServer, `says sent of lines that are not on the server: ${label}`);
             if (onServer) assert.equal(sent, "savedSent", `does not say sent of lines that are: ${label}`);
             if (sent === "savedGone") assert.ok(gone && !onServer, label);
@@ -481,7 +495,7 @@ test("afterSaving against what is true: a table of every input, checked against 
   assert.deepEqual([...said].sort(), ["savedFull", "savedGone", "savedLocked", "savedNowhere", "savedPending", "savedQuota", "savedSent", "savedUnsure"]);
 });
 
-test("a file whose lines are all in the vault already, with the server out of reach: nothing is left to send, and the screen says so and does not say the statement is waiting to be sent (todo: finding 2)", { todo: "finding 2" }, async () => {
+test("a file whose lines are all in the vault already, with the server out of reach: nothing is left to send, and the screen says so and does not say the statement is waiting to be sent (finding 2, fixed)", async () => {
   const vault = await testVault();
   const remote = new MemoryRemote(vault.id);
   const store = await Store.open(vault, new MemoryCache());

@@ -249,9 +249,12 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
               }}
             />
           )}
-          <button type="button" class="link-btn" onClick={() => setStep({ at: "account" })}>
-            {t("importOtherAccount")}
-          </button>
+          {/* (not while a file is being read: a second reading would share its worker, and its clock; the review of the readers' worker, finding 1) */}
+          {step.at === "file" && (
+            <button type="button" class="link-btn" onClick={() => setStep({ at: "account" })}>
+              {t("importOtherAccount")}
+            </button>
+          )}
         </Shell>
       );
     case "unclear":

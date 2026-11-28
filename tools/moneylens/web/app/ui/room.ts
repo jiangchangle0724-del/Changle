@@ -5,7 +5,11 @@ import { MemoryCache } from "../../../src/vault/memory";
 import { Store } from "../../../src/vault/sync";
 import { holdCache } from "../../../src/web/idbcache";
 
-/** The store, how this device keeps it ("none": in memory only, where the browser keeps nothing), and how to let go of it. */
+/**
+ * The store, how this device keeps it ("none": in memory only, where the browser keeps nothing), and how to let go of
+ * it: what the store still has to write into the copy is written first (its last flush, after whatever it is doing),
+ * so that a change made just before the screen went is not lost (the review of the transactions screen, finding 2).
+ */
 export type Room = { store: Store; cache: "ok" | "none"; release: () => void };
 
 /** Opens this device's copy of the vault. "taken": another tab of this browser has it open. Nothing is asked of the server. */
@@ -14,7 +18,7 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
   if (held === "taken") return "taken";
   try {
     const store = await Store.open(vault, held === "unavailable" ? new MemoryCache() : held.cache);
-    return { store, cache: held === "unavailable" ? "none" : "ok", release: held === "unavailable" ? () => undefined : held.release };
+    return { store, cache: held === "unavailable" ? "none" : "ok", release: held === "unavailable" ? () => undefined : () => held.release(store.flush()) };
   } catch (e) {
     if (held !== "unavailable") held.release();
     throw e;

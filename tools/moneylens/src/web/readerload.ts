@@ -17,7 +17,11 @@ export const READ_MS = 30_000;
 
 let worker: Worker | null = null;
 let next = 0;
-/** The readings sent and not yet answered, by number. */
+/** How many times the screen ended the readings: a reading asked for before the latest end is not done. */
+let ends = 0;
+/** One reading at a time, each with its own clock: a reading asked for while another is under way waits its turn. */
+let line: Promise<unknown> = Promise.resolve();
+/** The reading sent and not yet answered, by number. */
 const waiting = new Map<number, (reading: Reading) => void>();
 
 function start(): Worker {
@@ -28,15 +32,35 @@ function start(): Worker {
     waiting.delete(id);
     done?.(reading);
   });
-  // a worker that cannot run (its script refused, or not found) answers nothing: what waits is refused
+  // a worker that cannot run (its script refused, or not found) answers nothing: the reading it has is refused
   made.addEventListener("error", () => {
-    if (worker === made) endReader();
+    if (worker === made) stop("no-reader");
   });
   return made;
 }
 
-/** Reads in the worker. "too-slow" past `ms`, the worker ended; "no-reader" where no worker can start or it was ended meanwhile. */
+/** Ends the worker, and what it was reading, which is answered `why`. The next reading starts a new one. */
+function stop(why: "no-reader" | "too-slow"): void {
+  worker?.terminate();
+  worker = null;
+  const left = [...waiting.values()];
+  waiting.clear();
+  for (const done of left) done({ is: "refused", why });
+}
+
+/**
+ * Reads in the worker, after any reading asked for before it (the review of the readers' worker, finding 1: each has
+ * its own clock and its own fate). "too-slow" past `ms` from when it is sent, the worker ended; "no-reader" where no
+ * worker can start, or the screen ended the readings meanwhile.
+ */
 export function readIn(job: Job, ms = READ_MS): Promise<Reading> {
+  const era = ends;
+  const turn = line.then((): Promise<Reading> | Reading => (era === ends ? send(job, ms) : { is: "refused", why: "no-reader" }));
+  line = turn.catch(() => undefined);
+  return turn;
+}
+
+function send(job: Job, ms: number): Promise<Reading> {
   return new Promise((resolve) => {
     let reader: Worker;
     try {
@@ -45,11 +69,7 @@ export function readIn(job: Job, ms = READ_MS): Promise<Reading> {
       return resolve({ is: "refused", why: "no-reader" });
     }
     const id = ++next;
-    const timer = setTimeout(() => {
-      waiting.delete(id);
-      endReader();
-      resolve({ is: "refused", why: "too-slow" });
-    }, ms);
+    const timer = setTimeout(() => stop("too-slow"), ms);
     waiting.set(id, (reading) => {
       clearTimeout(timer);
       resolve(reading);
@@ -58,11 +78,8 @@ export function readIn(job: Job, ms = READ_MS): Promise<Reading> {
   });
 }
 
-/** Ends the worker, and whatever it was reading: the screen went, or a reading ran past its time. The next file starts a new one. */
+/** Ends the worker, and whatever it was reading or was to read: the screen went. The next file starts a new one. */
 export function endReader(): void {
-  worker?.terminate();
-  worker = null;
-  const left = [...waiting.values()];
-  waiting.clear();
-  for (const done of left) done({ is: "refused", why: "no-reader" });
+  ends += 1;
+  stop("no-reader");
 }

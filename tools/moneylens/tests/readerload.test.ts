@@ -88,6 +88,8 @@ test("a reading past its time is given up: refused too-slow, its worker ended, a
   try {
     const before = FakeWorker.made.length;
     const slow = readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK });
+    // (a reading is sent on its turn: the next turn of the page's loop)
+    await settle();
     const worker = FakeWorker.made.at(-1)!;
     assert.equal(FakeWorker.made.length, before + 1);
     mock.timers.tick(READ_MS - 1);
@@ -125,6 +127,7 @@ test("a worker that cannot run, or cannot be made: what waits is refused no-read
   FakeWorker.mode = "hold";
   try {
     const waiting = readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK });
+    await settle();
     const worker = FakeWorker.made.at(-1)!;
     worker.fire("error");
     assert.deepEqual(await waiting, { is: "refused", why: "no-reader" });
@@ -138,3 +141,40 @@ test("a worker that cannot run, or cannot be made: what waits is refused no-read
   assert.deepEqual(await readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK }), readFile(bytesOf(OPEN), BANK));
   endReader();
 });
+
+test("readings asked for at once take turns, each with its own clock: the first past its time does not take the second with it, and the screen's end refuses both", async () => {
+  FakeWorker.mode = "hold";
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const first = readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK });
+    await settle();
+    mock.timers.tick(20_000);
+    const second = readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK });
+    await settle();
+    // the second waits its turn: nothing more is sent while the first is in the worker
+    assert.equal(FakeWorker.made.at(-1)!.sent.length, 1);
+    mock.timers.tick(10_000);
+    assert.deepEqual(await first, { is: "refused", why: "too-slow" });
+    await settle();
+    // its turn: a new worker, and thirty seconds of its own
+    const its = FakeWorker.made.at(-1)!;
+    assert.deepEqual([its.terminated, its.sent.length], [false, 1]);
+    mock.timers.tick(READ_MS - 1);
+    assert.equal(its.terminated, false);
+    mock.timers.tick(1);
+    assert.deepEqual(await second, { is: "refused", why: "too-slow" });
+    // the screen's end refuses what is under way and what waits its turn, and the next screen's readings are done
+    const under = readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK });
+    const queued = readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK });
+    await settle();
+    endReader();
+    assert.deepEqual(await Promise.all([under, queued]), [{ is: "refused", why: "no-reader" }, { is: "refused", why: "no-reader" }]);
+    FakeWorker.mode = "answer";
+    assert.deepEqual(await readIn({ op: "file", bytes: bytesOf(OPEN), hints: BANK }), readFile(bytesOf(OPEN), BANK));
+    endReader();
+  } finally {
+    mock.timers.reset();
+    FakeWorker.mode = "answer";
+  }
+});
+

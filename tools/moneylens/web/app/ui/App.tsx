@@ -20,6 +20,7 @@ import { CopyButton, dateText, IconLock, Note, SecretField, Title, TopBar, useLa
 import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
 import { Import, kindText } from "./Import";
+import { Ledger } from "./Ledger";
 import { openRoom } from "./room";
 
 /** The vault locks itself after this long with nothing pressed (VAULT-3). */
@@ -53,7 +54,7 @@ async function arrive(ask: Ask): Promise<View> {
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -142,6 +143,9 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // the browser stands on is that step: so a page that is loaded again on it shows it again, and "back" never needs
   // pressing twice.
   const [laid, setLaid] = useState<Laid | null>(() => laidOf(history.state));
+  // which account the transactions screen shows first (none: all of them); not a step of its own, so a page loaded
+  // again on that screen shows all of them
+  const [ledgerAccount, setLedgerAccount] = useState<string | null>(null);
   const lay = useCallback((what: Laid) => {
     history.pushState({ moneylens: what }, "");
     setLaid(what);
@@ -189,6 +193,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={askSettled} back={unlay} signedOut={() => signedOut()} />}
         {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
         {!over && view.at === "starting" && <Starting />}
@@ -198,7 +203,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} importing={() => lay("import")} erase={() => lay("erase")} />}
+        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} importing={() => lay("import")} ledger={(account) => (setLedgerAccount(account), lay("ledger"))} erase={() => lay("erase")} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
@@ -484,7 +489,7 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, importing, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; signOut: () => Promise<boolean>; devices: () => void; importing: () => void; erase: () => void }) {
+function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, importing, ledger, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null) => void; signOut: () => Promise<boolean>; devices: () => void; importing: () => void; erase: () => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const ends = useRef({ locked, signedOut });
   ends.current = { locked, signedOut };
@@ -558,15 +563,18 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
           </h2>
           <ul class="list">
             {room.accounts.map((a) => (
-              <li class="list-item" key={a.id}>
-                <span class="list-main">{a.name}</span>
-                <span class="list-sub facts">
-                  <span>
-                    {kindText(a.kind)} · {a.currency}
+              <li key={a.id}>
+                {/* (an account opens its transactions) */}
+                <button type="button" class="list-item pick" onClick={() => ledger(a.id)}>
+                  <span class="list-main">{a.name}</span>
+                  <span class="list-sub facts">
+                    <span>
+                      {kindText(a.kind)} · {a.currency}
+                    </span>
+                    <span>{t("homeAccountLines", { n: a.lines })}</span>
+                    {a.last && <span>{t("homeAccountLast", { at: dateText(Date.parse(a.last)) })}</span>}
                   </span>
-                  <span>{t("homeAccountLines", { n: a.lines })}</span>
-                  {a.last && <span>{t("homeAccountLast", { at: dateText(Date.parse(a.last)) })}</span>}
-                </span>
+                </button>
               </li>
             ))}
           </ul>
@@ -575,6 +583,11 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
       <button type="button" class="btn btn-primary btn-block" onClick={importing} disabled={room === null}>
         {t("importLink")}
       </button>
+      {room && room.accounts.length > 0 && (
+        <button type="button" class="btn btn-quiet btn-block" onClick={() => ledger(null)}>
+          {t("ledgerLink")}
+        </button>
+      )}
       <div class="row">
         <button type="button" class="btn btn-quiet" onClick={lockNow}>
           <IconLock />

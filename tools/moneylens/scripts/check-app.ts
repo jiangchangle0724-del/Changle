@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Page, type Route } from "playwright-core";
 import { partsOf } from "../src/app/devices";
 import { labelOf } from "../src/server/request";
 import { makePdf } from "../tests/pdfmake";
@@ -897,7 +897,7 @@ try {
   await screen(page, "import-saved");
   await page.getByRole("button", { name: "好了" }).click();
   await title(page, "保险库打开了").waitFor();
-  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor();
+  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor();
   // the import screen gone, so is the readers' worker
   assert.equal(await Promise.race([readerEnds, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   // what the browser keeps of it: the vault's sealed lines, and none of the statement's words
@@ -925,7 +925,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（2 笔）" }).click();
   await page.getByText("新加了 2 笔，跳过了 0 笔已经有的。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "5 笔交易" }).waitFor();
+  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "5 笔交易" }).waitFor();
   // a table two readings fit: shown as the file has it, and read as the person says which column is which
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.getByRole("button", { name: "下一步：选文件" }).click();
@@ -947,7 +947,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "8 笔交易" }).waitFor();
+  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "8 笔交易" }).waitFor();
   // a card's PDF: its text taken out by PDF.js, in a worker of the page's own (the policy lets nothing else start one)
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.getByRole("radio", { name: "一个新账户" }).check();
@@ -969,7 +969,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（5 笔）" }).click();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator("li.list-item").filter({ hasText: "Maple 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
+  await page.locator(".list-item").filter({ hasText: "Maple 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
   // the import screen gone, so is PDF.js's worker
   assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   await screen(page, "open-accounts");
@@ -995,7 +995,7 @@ try {
   await page.getByRole("button", { name: "打开", exact: true }).click();
   await title(page, "保险库打开了").waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
-  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor();
+  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor();
   // a file with two accounts in it: which of them goes into the account chosen is asked, and only that one is saved
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.getByRole("radio", { name: "一个新账户" }).check();
@@ -1012,7 +1012,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（11 笔）" }).click();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator("li.list-item").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor();
+  await page.locator(".list-item").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor();
   // a file whose account number is not the account's: the preview says so, and the person decides (here, not to)
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.getByRole("radio", { name: /^Cedar 支票/ }).check();
@@ -1050,8 +1050,88 @@ try {
   await page.evaluate("IDBDatabase.prototype.transaction = globalThis.realTransaction");
   await page.getByRole("button", { name: "好了" }).click();
   await title(page, "保险库打开了").waitFor();
+  // (the copy takes writes again by the time the screen goes, and a screen lets go of it only once what it holds is
+  // written: so the statement is kept after all, and sent. Imported again, nothing of it would be saved twice.)
   await page.getByText("已经和服务器对过。").waitFor();
-  assert.equal(await page.locator("li.list-item").filter({ hasText: "Cedar 信用卡" }).count(), 0);
+  await page.locator(".list-item").filter({ hasText: "Cedar 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
+
+  // ---- the transactions: an account's lines, newest first, searched; a category chosen for one, a rule made from it,
+  // shown first for what it would change, and taken back; a note. All of it sealed in the vault, and sent.
+  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await title(page, "流水").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "ledger");
+  await page.getByText("11 笔", { exact: true }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await screen(page, "ledger");
+  const lines = page.locator("button.line-head");
+  assert.match(await lines.first().innerText(), /MONTHLY FEE/);
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("tim hortons");
+  await page.getByText("2 笔", { exact: true }).waitFor();
+  await lines.first().click();
+  await page.getByText("还没有分类。在下面选一类。").waitFor();
+  await page.getByRole("button", { name: "外食", exact: true }).click();
+  await page.getByText("分到了「外食」。").waitFor();
+  assert.equal(await page.getByRole("button", { name: "外食", exact: true }).getAttribute("aria-pressed"), "true");
+  await page.getByText("这一笔是你自己分的，规则不会改它。").waitFor();
+  // offered as a rule: what it would change shown first
+  assert.equal(await page.getByLabel("以后描述里有这些字的，都分到这一类").inputValue(), "TIM HORTONS");
+  await page.getByRole("button", { name: "看看会改哪些：「TIM HORTONS」分到「外食」" }).click();
+  await page.getByText("会改 1 笔以前的交易：").waitFor();
+  await screen(page, "ledger-rule");
+  const pushedBeforeRule = times("sync/push");
+  await page.getByRole("button", { name: "建这条规则" }).click();
+  await page.getByText("规则建好了，改了 1 笔以前的交易。").waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  assert.ok(times("sync/push") > pushedBeforeRule, "the rule was not sent");
+  assert.match(await lines.nth(1).innerText(), /外食\n?.*按你的规则/s);
+  // taken back: the other line is as it was
+  await page.getByRole("button", { name: "撤销" }).click();
+  await page.locator("button.line-head").nth(1).filter({ hasText: "未分类" }).waitFor();
+  assert.doesNotMatch(await lines.nth(1).innerText(), /按你的规则/);
+  // a note, found by the search, and kept only sealed
+  await page.getByRole("textbox", { name: "备注", exact: true }).fill("coffee with Sam");
+  await page.getByRole("button", { name: "存备注" }).click();
+  await lines.first().filter({ hasText: "coffee with Sam" }).waitFor();
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("sam");
+  await page.getByText("1 笔", { exact: true }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  const keptNotes = (await page.evaluate(STORED)) as Stored;
+  assert.ok(!keptNotes.text.includes("coffee with Sam") && !keptNotes.text.includes("TIM HORTONS"), "a note or a line's words are kept in the clear");
+  // back: no step of the history left; every account's lines from the open vault
+  await page.getByRole("button", { name: "返回" }).click();
+  await title(page, "保险库打开了").waitFor();
+  assert.equal(await page.evaluate("history.state"), null);
+  await page.getByRole("button", { name: "流水", exact: true }).click();
+  await title(page, "流水").waitFor();
+  await page.getByText("31 笔", { exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  // A change made while the screen is still getting in step with the server, and the screen left at once: kept (the
+  // screen lets go of this device's copy only once what it changed is written; the review's finding 2), and sent.
+  const slowPull = async (route: Route): Promise<void> => {
+    await new Promise((done) => setTimeout(done, 1500));
+    // (a pull still waiting here when the route is taken away is let through by the browser itself)
+    await route.continue().catch(() => undefined);
+  };
+  await page.route("**/api/sync/pull", slowPull);
+  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await title(page, "流水").waitFor();
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await lines.first().click();
+  await page.getByRole("button", { name: "手续费和利息", exact: true }).click();
+  await page.getByText("分到了「手续费和利息」。").waitFor();
+  assert.equal(await page.getByText("已经和服务器对过。").count(), 0, "(the change was to be made while the screen was still getting in step)");
+  await page.getByRole("button", { name: "返回" }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.unroute("**/api/sync/pull", slowPull);
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await title(page, "流水").waitFor();
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await lines.first().filter({ hasText: "手续费和利息" }).filter({ hasText: "你分的" }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
 
