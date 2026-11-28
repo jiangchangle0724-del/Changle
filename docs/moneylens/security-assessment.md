@@ -1711,6 +1711,14 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
   tests that pinned the alarm at the due time now pin the hourly wake. The checks of 0.25 were
   taken out in turn: on Node, 17 of 17 fail a test (two after tests were added: an alarm set for
   later, and a start after an end); in the browser, 2 of 2.
+- The review of 0.25 (`reviews/reader-worker.md`, Claude Sonnet 5.5) approved it, and found two
+  things for the next slice, neither blocking: a second reading started while one is under way
+  (by "another account" during a read) shares the worker, so the first one's clock ends the
+  second too, and refuses it as if the browser could not read files (1); and a statement whose
+  lines the account already all held is said as waiting, or not saved, when the server is out of
+  reach, though nothing is left to send (2). Its note on alarms: one set by 0.24 for the due time
+  is brought to within the hour by the next read of the vault; an erasing pending when 0.25 is
+  deployed wants the app opened once.
   The fixes' checks were taken out in turn: on Node, 21 of 21 fail a test (two of them after the
   loader gained tests of two starts at once and of an end before its script is up); in the
   browser, 5 of 6. The sixth, the size looked at before the file is read, changes nothing a
