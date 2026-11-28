@@ -1522,14 +1522,26 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   mailbox. Someone who holds the mailbox can therefore have the vault of an owner who does not
   open MoneyLens for seven days erased. They cannot read it. The operator may be able to
   restore a database from the platform's recovery history for up to 30 days (BAK-3, 1.12),
-  which would be the way back then (section 3).
+  which would be the way back then (section 3). Since the import page, this is the loss of
+  statements that can be imported again from the bank, not of the only copy. That history also
+  holds an erased vault's wrappers and verifiers for those 30 days: whoever can read it could
+  guess at the passphrase offline, as they could while the vault was alive (third look).
+- The operator's gate is not one of the ways of keeping someone out that put an erasing off
+  (the third look, finding 1). While it is shut (on purpose, or failing shut), no request
+  reaches the vault and nobody can call an erasing off, but the object's alarm erases at the
+  due time, and the first request after the gate opens erases a due vault before it looks at
+  the proof. It needs the gate shut over most of the seven days, or over the due time, while an
+  erasing is pending: the case where the owner has learned of a stranger and shut the door. To
+  fix in the next slice: the alarm holds an erasing while the gate does not admit the account.
 - MoneyLens sees only what is done inside it. Whatever keeps the owner from reaching it at all,
   such as the main site's own limits (six sign-in codes an hour, a hundred handoff codes a day),
   the phones signed out at changle.ca, or the object kept too busy to answer from many addresses
   at once, is not seen here, and the seven days run. An address change, once the accounts
   service's notices reach MoneyLens (`MONEY`), ends every session and puts an erasing off by
-  nothing. The mail planned for when an erasing is asked for would tell the owner; it would not
-  stop the clock. To settle before anyone but the owner is let in (section 3).
+  nothing (the third look, finding 2: it is seen here, and is to hold an erasing as a sign-out
+  does; fixed before the binding is added). The mail planned for when an erasing is asked for
+  would tell the owner; it would not stop the clock. To settle before anyone but the owner is
+  let in (section 3).
 - Deleting the changle.ca account needs only a main-site session, and once its notice reaches
   MoneyLens (`MONEY`, `accountGone`) the vault goes at once: no seven days, no notice, no
   calling it off (the second look at 1.11, finding 7). Not live: the binding is not added. To
@@ -1569,7 +1581,8 @@ kept in the browser's storage but the vault's sealed lines: tested, after a stat
 and after one is half read when the vault locks (the plain storage holds the page's language
 and nothing else). What is kept in the vault is what ledger.ts keeps: no account or card
 number past its last four digits, no name, no address (IMP-6), and the layout's column names,
-as the file had them. Statement text is written into the page as text only (Preact writes
+as the file had them (so a name written into a header would be kept, sealed: the review's
+finding 7). Statement text is written into the page as text only (Preact writes
 text; nothing is set as markup).
 
 **PDF.js and the page's policy.** A PDF's text is taken out by PDF.js in a Web Worker (IMP-4),
@@ -1586,9 +1599,15 @@ worker that runs past its time is ended (IMP-4), and so is one still reading whe
 goes.
 
 **The idle lock** covers the import screens: they lie over the open vault, whose fifteen
-minutes run on beneath them (VAULT-3). When it locks, or another tab locks it, the screen goes,
-and with it whatever was read; a PDF still being read goes with its worker. A long parse is not
-a press, and does not keep the vault open. Tested with a statement half read.
+minutes run on beneath them (VAULT-3). When it locks, the screen goes, and with it whatever was
+read; a PDF being read goes with its worker, except a worker still coming up when the screen
+goes, which is left running (the review's finding 4). A long parse is not a press, and does
+not keep the vault open; but a CSV or OFX file is read on the page's own thread, so the clock
+is looked at only when the reading is done (finding 3). Tested with a statement half read.
+Another tab that locks the vault on the server is not seen by this screen until it saves, or
+until this tab's own fifteen minutes run out: the statement is then sealed into this device's
+copy and waits for the next opening (finding 2). While a second tab cannot hold the copy
+(`cacheTaken`), that tab cannot have the import screen open.
 
 **What could not be sent.** Saved, the lines are sealed into this device's copy at once and
 then sent. When the answer is that the session no longer has the vault open (423), the page
@@ -1639,6 +1658,14 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
   of money, and a balance. A file whose money is marked by a word the reader does not know is
   refused, as before.
 - Categories are shown, not yet changed: that is the next screen's.
+- The review (`reviews/import.md`, Claude Sonnet 5.5) approved the page and found eight things,
+  none blocking: the screen's own "back" leaves a step in the browser's history (1); another
+  tab's lock is not seen (2); CSV and OFX files are read on the page's thread, with no clock
+  (3); a PDF.js worker that comes up after its screen has gone is left running (4); a file is
+  read whole before its size is looked at (5); in 17 currencies the preview shows amounts 100
+  times off what is saved (6); a header's words are kept in the layout (7); a copy that cannot
+  be written leaves "saving" on the screen (8). For the next slice; all of them before anyone
+  but the owner is let in.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

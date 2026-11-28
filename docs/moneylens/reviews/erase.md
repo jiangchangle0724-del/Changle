@@ -521,3 +521,87 @@ These come first, since from then on erasing destroys something.
 **Changing the passphrase:** fix (b) of the first look, the count kept apart for known devices, as agreed.
 
 No real account, statement, key or token is in this review or its tests. Every value is invented.
+
+## Third look: f63ce4b4
+
+**Independence, first.** This look is by Claude Sonnet 5.5 (`claude-sonnet-5-5`), a model other than the author's (Claude Opus 5.5) and other than the two earlier reviewers' (a separate agent of the author's own model), on Steve's word of 28 November 2026. The card names Claude Fable 5.2, whose usage limit was reached before it could start. I had not seen the code reviewed before reading the code: I took the question as "can a vault be erased that its holder could have saved, by any route", listed the routes myself, and only then read the two earlier looks. This is "a second model" for SEC-9; it is not a person, and a person's review is still owed before anyone but the owner is let in.
+
+**Reviewed:** `f63ce4b4`, in a clean copy; the erasing as merged in #899 (`git diff be4b03f8 7c95bc18 -- tools/moneylens`) and what the import slice changed in it (a comment in `erase.ts`). The owner's choice of 28 November 2026 on deleting the account (`accounts-requests.md`, item 4) I read as a plan for the accounts chat, not as code.
+
+### Verdict
+
+**APPROVE** for the code at f63ce4b4. Nothing I found lets a stranger with only the mailbox, or anything else a person can do inside MoneyLens, bring about an erasing that the holder of a way in could not have stopped; the earlier looks' claim holds under my own arithmetic. One route is left that MoneyLens itself closes (finding 1); it needs the operator to shut the gate for most of seven days, and must be settled before the accounts service's `MONEY` binding, real statements from anyone but the owner, and anyone else being let in. The address change (finding 2) is the earlier look's open obligation, now shown by a test.
+
+### The routes
+
+Listed first, then checked. A test of mine is named where there is one.
+
+| Route | Result |
+|---|---|
+| A session without the vault open erases at once | No: `vault/erase` and `vault/erase-cancel` go by `isUnlocked`, set only by a right proof or the maker's start (`ways.ts`). Read, and the earlier looks' tests. |
+| The seven days come early | No: due is set once and only `holdErase` moves it, and only later. A right proof at the due time minus one millisecond calls it off; at the due time the vault is gone and the proof finds no way in (test 5). |
+| A hold shorter than the keeping out | No. Worked out apart from the server: ten wrong proofs in an hour, the first at T+1 minute, due exactly T+61 minutes+7 days; thirty in a day, three an hour, due exactly the first try+24 hours+7 days. After the hour the right proof calls it off (test 4). |
+| Keeping the holder out by wrong proofs, signing in, crowding, signing out | Each puts the due time off (earlier looks, and test 4 for the first). |
+| Calling off: a right proof, the press | A right proof of either way calls off in the transaction that unlocks, with its own line; the press needs an unlocked session and the vault named. A wrong proof, a turned-away one, a proof for no way, a locked session's press and another vault's do not. |
+| The alarm | Set only when not set for that time; woken early it sets itself; an alarm that cannot be set fails nothing. But see finding 1. |
+| The order of the answers | `act` erases a due vault before it answers, so a request at or after the due time finds no vault. That is the rule; the limit it makes is finding 1. |
+| A vault started again, and another | The erasing goes with the vault; `vault/start` for another id is 409; sessions' `unlocked` and `opened` go with the vault; a new vault carries only the day's write count. After an erasing at once, the database holds no id, way id, wrapper, proof hash or byte of the vault's chunks (test 6, which finds each marker present before). |
+| Clocks | The object's clock is the platform's; `today` never goes back. A client has no say in `now`. |
+| A vault erased that the holder could have saved by waiting out something | The gate (finding 1); the address change (finding 2); the main site and the owner's own absence (the limits, below). |
+
+### Findings
+
+#### 1. While the operator's gate is shut, the seven days run on, and the alarm erases (does not block; settle before `MONEY`, before real statements from anyone but the owner, and before anyone else is let in)
+
+**Where:** `worker.ts`, `alarm()` (calls `dueErase` and nothing about the gate); `account.ts`, `act` (a request is turned away for a shut gate before `dueErase`).
+
+**What goes wrong:**
+- The gate "fails shut": `GATE` closed, missing or misspelt, or an account no longer on the list (`gate.ts`). The operator can also shut it on purpose, for example after learning that the mailbox was taken. While shut, every request is turned away with 403 before it reaches the vault: nobody can show a proof or call anything off. Nothing records that the gate was shut, and nothing is put off.
+- The object's alarm does not look at the gate. A due erasing is erased at the due time, with the owner locked out by the operator's own setting.
+- If the alarm is lost, or the gate opens again after the due time, the first request is `act`, which erases the vault before it looks at what was asked. The owner's very first request after the gate opens, a right proof, finds no vault.
+- The route needs the gate to be shut over most of the seven days or over the due time, and a pending erasing. Whoever asked for it cannot make that happen. But it is exactly the case where the owner has learned of a stranger and shut the door: his own caution then does the stranger's work.
+
+**Test:** `finding 1 (erasing)` (todo). It does both: the alarm with the gate shut over the due time (vault erased), and the first request after it opens (erased before the right proof). Test 2 pins that no request erases while the gate is shut; the alarm is the way.
+
+**Fix:** treat the gate like the other ways of keeping someone out. In `alarm()` (and in `dueErase` called by it), when the gate does not admit the account, do not erase: `holdErase(db, now)` and set the alarm for a day on, so that the due time is always at least six days away while the gate is shut and a full seven when it opens. A shut gate then costs one small write a day.
+
+#### 2. The account's address changing ends every session and puts the erasing off by nothing (does not block; settle before `MONEY`, as the earlier look said)
+
+**Where:** `account.ts`, `signEveryoneOut`: `endAllSessions`, a line, `tidyUnlocked`; no `holdErase`.
+
+**Test:** `finding 2 (erasing)` (todo): an erasing asked for, every session signed out two days on, and the due time has not moved. The earlier second look listed this as an obligation ("`accountChanged` holding an erasing as a sign-out does") and 1.11's limits still say it "is not seen here". It is: once `MONEY` is bound, `Internal.accountChanged` calls it.
+
+**Fix:** `holdErase(db, now)` inside the same transaction when sessions were ended. And 1.11's limit sentence should say "is seen, and holds".
+
+### What outlives a vault
+
+- **On the server, in the database:** the account, its sessions, its events (kinds, times, session ids, no contents), and one `spent` row (a day and a count). Nothing else: test 6 looks for the vault's id, both ways' ids, a wrapper's text, a way's parameters, both proofs' hashes and a marker byte pattern of the chunks, in every table, before and after.
+- **On the platform:** deleted rows can sit in SQLite's free pages and in the recovery history for 30 days (1.12, BAK-3). The wrappers and verifiers there allow an offline guess at the passphrase by whoever can read the recovery history, as they do while the vault is alive. 1.11 says the operator can restore; it should also say the history holds the wrappers. Only a deployment shows how long free pages last.
+- **On the devices:** the copy is emptied when a device is told there is no vault, except where another tab of the browser holds it (1.11, already so). The import screen holds the copy while it is shown and lets it go (`release`) before the "new vault" screen empties it; a statement being read when the vault is erased elsewhere is dropped with the screen.
+
+### What 1.11's limits leave out
+
+1.11 should add, beside the first limit:
+- **The gate** (finding 1) until it is fixed.
+- **The owner away.** An owner who does not open MoneyLens for the seven days after a stranger asked for the erasing loses the vault. The first limit says so; it now matters more, since real statements go in with the import page (they can be imported again from the bank, so this is a loss of work, not of the only copy).
+- **That the erasing is asked for by any signed-in session, and nothing is sent to the mailbox**, so the owner learns only by opening MoneyLens. The mail planned for it is still a precondition for anyone else.
+
+The others (the main site's own limits, deleting the account at once through `accountGone`) are as the earlier look left them: not live, to settle before `MONEY`. The owner's choice of 28 November 2026 (a deleted account waits seven days and can be called off) answers the second, and is for the accounts chat to make.
+
+### Tests
+
+**New file, `tests/third-erase.test.ts`:** 6 tests: 4 pass, 2 todo (findings 1 and 2). The passing ones pin: the gate shut means no request erases; the length of each hold, worked out from the rules; the due time to the millisecond; nothing of the vault left in the database. With the line that holds an erasing for a wrong proof taken out of a copy under `/tmp`, the hold test fails; the earlier looks' own tests I did not change.
+
+### What was run
+
+In `tools/moneylens` of the clean copy at `f63ce4b4`: `npx tsc --noEmit` clean; `npx tsc --noEmit -p src/server/tsconfig.json` clean; `npx tsx --test tests/third-erase.test.ts`: 6 tests, 4 pass, 0 fail, 2 todo; `npm test`: 598 tests, 588 pass, 0 fail, 0 skipped, 10 todo (nine of mine across the two files, one of the second look).
+
+**Not run:** `npm run test:server`, `npm run test:app`, `npm run test:page`, the local runtime and any browser. The author reports they pass at this head (19 platform tests, the browser check with 42 screens, the page checks); I did not see those runs. Nothing was committed, no network was used, and only my four files were written.
+
+**Only a deployment can show:** that the platform's alarm runs while the gate is shut (the fix for finding 1 relies on it running at all); the free-page and recovery-history behaviour above.
+
+### Obligations on the next slices
+
+- Before the `MONEY` binding: findings 1 and 2; the accounts chat's seven-day wait for a deleted account; the main site telling MoneyLens when it keeps an account out (accounts-requests item 5).
+- Before anyone but the owner is let in: the mail sent when an erasing is asked for; the earlier looks' finding 4 (openings shown apart); a person's review of the erasing and import paths.
+- Anything that adds a way to keep the owner out of MoneyLens (a maintenance mode, a kill switch, a per-account block) must hold an erasing the way a sign-out does, or say in 1.11 that it does not.

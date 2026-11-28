@@ -2,8 +2,10 @@
 
 **When:** now. The pull request from `claude/moneylens-import` is merged only when this is in
 (SEC-9: the import page writes into the vault and sends it; it changes the page's policy).
-**Who:** Claude Fable 5.2. The author of both is Claude Opus 5.5, another model, so this review
-is the "second model" SEC-9 asks for (Steve's word of 28 November 2026). The erasing path was
+**Who:** Claude Sonnet 5.5. The author of both is Claude Opus 5.5, another model, so this review
+is the "second model" SEC-9 asks for (Steve's word of 28 November 2026: another model may
+review). Claude Fable 5.2 was asked first; its usage limit was reached before it began (until
+2 December). The erasing path was
 reviewed twice before, by a separate agent of the author's own model; that is why it is in this
 card too.
 **Files:** a new review, `docs/moneylens/reviews/import.md`; a third-look section at the end of
