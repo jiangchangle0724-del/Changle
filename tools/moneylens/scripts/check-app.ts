@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type Page } from "playwright-core";
+import { chromium, type Page, type Route } from "playwright-core";
 import { partsOf } from "../src/app/devices";
 import { labelOf } from "../src/server/request";
 import { makePdf } from "../tests/pdfmake";
@@ -1050,8 +1050,10 @@ try {
   await page.evaluate("IDBDatabase.prototype.transaction = globalThis.realTransaction");
   await page.getByRole("button", { name: "好了" }).click();
   await title(page, "保险库打开了").waitFor();
+  // (the copy takes writes again by the time the screen goes, and a screen lets go of it only once what it holds is
+  // written: so the statement is kept after all, and sent. Imported again, nothing of it would be saved twice.)
   await page.getByText("已经和服务器对过。").waitFor();
-  assert.equal(await page.locator(".list-item").filter({ hasText: "Cedar 信用卡" }).count(), 0);
+  await page.locator(".list-item").filter({ hasText: "Cedar 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
 
   // ---- the transactions: an account's lines, newest first, searched; a category chosen for one, a rule made from it,
   // shown first for what it would change, and taken back; a note. All of it sealed in the vault, and sent.
@@ -1101,7 +1103,33 @@ try {
   assert.equal(await page.evaluate("history.state"), null);
   await page.getByRole("button", { name: "流水", exact: true }).click();
   await title(page, "流水").waitFor();
-  await page.getByText("26 笔", { exact: true }).waitFor();
+  await page.getByText("31 笔", { exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  // A change made while the screen is still getting in step with the server, and the screen left at once: kept (the
+  // screen lets go of this device's copy only once what it changed is written; the review's finding 2), and sent.
+  const slowPull = async (route: Route): Promise<void> => {
+    await new Promise((done) => setTimeout(done, 1500));
+    // (a pull still waiting here when the route is taken away is let through by the browser itself)
+    await route.continue().catch(() => undefined);
+  };
+  await page.route("**/api/sync/pull", slowPull);
+  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await title(page, "流水").waitFor();
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await lines.first().click();
+  await page.getByRole("button", { name: "手续费和利息", exact: true }).click();
+  await page.getByText("分到了「手续费和利息」。").waitFor();
+  assert.equal(await page.getByText("已经和服务器对过。").count(), 0, "(the change was to be made while the screen was still getting in step)");
+  await page.getByRole("button", { name: "返回" }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.unroute("**/api/sync/pull", slowPull);
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await title(page, "流水").waitFor();
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
+  await lines.first().filter({ hasText: "手续费和利息" }).filter({ hasText: "你分的" }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   await page.getByRole("button", { name: "锁上" }).click();

@@ -1765,6 +1765,23 @@ only sealed, and "back" leaving no step of the history. Each check was taken out
 14 of 14 fail a test (one after a test was added: only a rule is taken back); in the browser,
 5 of 5.
 
+**The review (Codex, GPT; card C16).** The first look, at `bf519bf1`, asked for changes, with two
+findings that blocked the merge and no others. Both are fixed:
+
+1. A rule was ordered by the time it carried, so a rule from a device whose clock is ahead could
+   stay above a new one, and the new rule would not change what it was shown to change. A new
+   rule is now given a time just after the newest rule's, or now if later, both when it is
+   offered and when it is made; a rule whose time is no time comes last (tested with a rule a day
+   ahead, one two days ahead that came in between, and one with no time).
+2. A change made while the screen was still getting in step with the server, with the screen
+   left at once, was lost: the screen let go of this device's copy (closing it) before the change
+   was written. Now a screen lets go of the copy only once the store has written what it holds
+   (`room.ts`, `idbcache.ts`), and this page takes the copy again only after that, so the next
+   screen opens what the last one wrote (tested in the browser, with the server's answers slowed).
+   This holds for the import screen too: a statement the copy refused, said "may not be saved",
+   is written then if the copy takes writes again by the time the screen goes, and sent at the
+   next opening.
+
 **Limits.** No line is split, entered by hand or removed yet, and two devices that import the same
 file before either sends keep its lines twice (the import review's obligation for this screen: to
 see and remove exact duplicates). Merchant names and the operator's dictionary are not offered here

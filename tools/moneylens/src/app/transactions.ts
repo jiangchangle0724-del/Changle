@@ -15,7 +15,7 @@ import { newId } from "../core/ids";
 import type { Account, Txn } from "../core/model";
 import { tidy } from "../core/text";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, txns } from "./ledger";
+import { accounts, BOOK, bookOf, madeAt, txns } from "./ledger";
 
 /** A transaction as the screen shows it: with its account, and its category and where that came from. */
 export type Shown = { txn: Txn; account: Account; classified: Classified };
@@ -85,7 +85,7 @@ export function offerRule(store: Store, words: string, category: string): Offer 
   const text = tidy(words, PHRASE_MAX);
   const book = bookOf(store);
   if (!phraseOf(text) || !book.categories.some((c) => c.id === category)) return null;
-  const rule: Rule = { id: newId(), category, text, made: new Date().toISOString() };
+  const rule: Rule = { id: newId(), category, text, made: firstTime(store) };
   const all = new Map(txns(store).map((t) => [t.id, t] as const));
   const kept = new Map(accounts(store).map((a) => [a.id, a] as const));
   const changes = previewRule(rule, [...all.values()], book)
@@ -99,7 +99,22 @@ export function offerRule(store: Store, words: string, category: string): Offer 
 /** Makes the rule offered, first among the person's rules (bookOf reads the newest first). */
 export function makeRule(store: Store, rule: Rule): Changed {
   if (!phraseOf(rule.text ?? "") || !bookOf(store).categories.some((c) => c.id === rule.category)) return { ok: false, why: "invalid" };
-  return outcome(store.add("rule", BOOK, { ...rule }));
+  // (first still, if a rule came from another device since it was offered: what was shown is what it changes)
+  return outcome(store.add("rule", BOOK, { ...rule, made: firstTime(store, rule.made) }));
+}
+
+/** The latest time a Date can hold: a rule from another device cannot push a new one past it. */
+const LATEST = 8.64e15;
+
+/**
+ * The time a new rule is given so that it comes first among the person's rules (bookOf orders them newest first): now,
+ * or just after the newest rule there is, whichever is later; another device's clock may be ahead of this one's (the
+ * review of the transactions screen, finding 1). `was`: the time it was offered with, kept when it is first still.
+ */
+function firstTime(store: Store, was?: string): string {
+  const newest = Math.max(-Infinity, ...bookOf(store).rules.map(madeAt));
+  const offered = was === undefined ? -Infinity : Date.parse(was);
+  return new Date(Math.min(LATEST, Math.max(Date.now(), newest + 1, Number.isFinite(offered) ? offered : -Infinity))).toISOString();
 }
 
 /** Takes a rule back: the transactions it changed are as they were before it, since it was never written into them. */

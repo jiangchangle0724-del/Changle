@@ -104,7 +104,15 @@ export async function openCache(name: string): Promise<Cache & { close(): void }
   };
 }
 
-export type Held = { cache: Cache; release(): void };
+/**
+ * `release(after)`: lets go of the copy once `after` has settled (what the screen was still writing into it: its last
+ * flush), and at once without it. Until then this page does not take the copy again (`holdCache` waits), so the next
+ * screen opens what the last one wrote (the review of the transactions screen, finding 2).
+ */
+export type Held = { cache: Cache; release(after?: Promise<unknown>): void };
+
+/** This page's copy being let go of by a screen that went: taken again here only once that is done. */
+let letting: Promise<void> = Promise.resolve();
 
 /**
  * Empties this device's copy when the account holds no vault (it was erased, here or elsewhere): what a vault left
@@ -133,6 +141,8 @@ export async function forgetCache(name = "moneylens"): Promise<boolean> {
  */
 export async function holdCache(name = "moneylens"): Promise<Held | "taken" | "unavailable"> {
   if (typeof navigator === "undefined" || !navigator.locks || typeof indexedDB === "undefined") return "unavailable";
+  // (a screen of this page that went is done with the copy first: what it was writing is written, then let go of)
+  await letting;
   let release!: () => void;
   const until = new Promise<void>((resolve) => (release = resolve));
   // Three answers, kept apart: the lock was given; another page has it; or the browser would not say (a policy that
@@ -155,9 +165,14 @@ export async function holdCache(name = "moneylens"): Promise<Held | "taken" | "u
     const cache = await openCache(name);
     return {
       cache,
-      release() {
-        cache.close();
-        release();
+      release(after) {
+        const done = Promise.resolve(after)
+          .catch(() => undefined)
+          .then(() => {
+            cache.close();
+            release();
+          });
+        letting = letting.then(() => done);
       },
     };
   } catch {

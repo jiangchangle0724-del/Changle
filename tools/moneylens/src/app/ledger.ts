@@ -48,12 +48,18 @@ export const imports = (store: Store): ImportRecord[] => read<ImportRecord>(stor
 /** Transactions, of one account or of all. In no particular order. */
 export const txns = (store: Store, account?: string): Txn[] => read<Txn>(store, "txn", isTxn).filter((t) => account === undefined || t.account === account);
 
+/** When a rule was made, as a number to order by; one with no time, or one that is not a time, comes last. */
+export function madeAt(rule: Rule): number {
+  const at = Date.parse(rule.made ?? "");
+  return Number.isFinite(at) ? at : -Infinity;
+}
+
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
   return {
     categories: [...CATEGORIES, ...read<Category>(store, "category", isCategory)],
     // the person's rules, the newest first: a rule made from a correction comes before the ones it corrects
-    rules: read<Rule>(store, "rule", isRule).sort((a, b) => (b.made ?? "").localeCompare(a.made ?? "") || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+    rules: read<Rule>(store, "rule", isRule).sort((a, b) => madeAt(b) - madeAt(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     aliases: read<Alias>(store, "alias", isAlias),
   };
 }

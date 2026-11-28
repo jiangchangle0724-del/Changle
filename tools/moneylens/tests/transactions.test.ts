@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "../src/app/importing";
-import { accounts, bookOf, preview, save, txns } from "../src/app/ledger";
+import { accounts, BOOK, bookOf, preview, save, txns } from "../src/app/ledger";
+import { newId } from "../src/core/ids";
 import { choose, listed, makeRule, noteOn, NOTE_MAX, offerRule, ruleWords, shownOf, takeBack } from "../src/app/transactions";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
@@ -136,3 +137,23 @@ test("a rule from a transaction: its merchant's words offered; what it would cha
   // a rule made with no words is refused
   assert.deepEqual(makeRule(store, { ...offer.rule, text: "" }), { ok: false, why: "invalid" });
 });
+
+test("a new rule comes first, when it is offered and when it is made, whatever time another rule carries: what was shown is what changes (the review's finding 1)", async () => {
+  const { store } = await filled();
+  const [a, b, c] = bookOf(store).categories.filter((x) => x.kind === "expense").map((x) => x.id);
+  // a rule made on a device whose clock is a day ahead, and one whose time is no time
+  const day = 86_400_000;
+  assert.ok(store.add("rule", BOOK, { id: newId(), category: a!, text: "SAVE ON FOODS", made: new Date(Date.now() + day).toISOString() }).ok);
+  assert.ok(store.add("rule", BOOK, { id: newId(), category: c!, text: "CAFE LUNA", made: "not a time" }).ok);
+  const offer = offerRule(store, "SAVE ON FOODS", b!)!;
+  assert.deepEqual(offer.changes.map((x) => [x.from.category, x.to.category]), [[a, b], [a, b]]);
+  // meanwhile another rule comes from that device, newer still and saying otherwise
+  assert.ok(store.add("rule", BOOK, { id: newId(), category: c!, text: "SAVE ON FOODS", made: new Date(Date.now() + 2 * day).toISOString() }).ok);
+  assert.ok(makeRule(store, offer.rule).ok);
+  assert.equal(bookOf(store).rules[0]!.id, offer.rule.id);
+  for (const x of offer.changes) assert.equal(shownOf(store, x.txn.id)!.classified.category, x.to.category);
+  // the rule with no time comes last, and still files what nothing above it does
+  assert.equal(bookOf(store).rules.at(-1)!.text, "CAFE LUNA");
+  assert.deepEqual([listed(store, { search: "luna" }).rows[0]!.classified.category, listed(store, { search: "luna" }).rows[0]!.classified.source], [c, "rule"]);
+});
+
