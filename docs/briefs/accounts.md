@@ -221,3 +221,4 @@
   - 加了 `site/worker/wrangler.jsonc` 的 `MONEY` 绑定。
   - 本地用 `wrangler dev` 同时跑 rooms、替身 probe 和真的 MoneyLens Worker（要在 tools/moneylens 里启动，它的打包脚本按那个文件夹找）。一个账号兑换交接码、换邮箱、删号，MoneyLens 两次都收到，`gone_notices` 里 MoneyLens 那几行都清空了，只剩本地没跑的两清在重试。
   - 绑之前排队的 MoneyLens 通知（缺绑定每天试一次），一天之内送到。
+- 2026-11-28 Steve 有了 Google Antigravity 年费会员，说可以随意调用 Codex、Antigravity、WorkBuddy、DeepSeek、豆包、Kimi，按各自强项分活、省 token，要写进总的说明文件。写进了 `AGENTS.md` 的「Other AIs」一节（Claude 通过 CLAUDE.md 读到，Codex 和 Antigravity 自己会读 `AGENTS.md`），每个对话以后都按这个来。
