@@ -174,21 +174,31 @@ Cloudflare's types by `src/server/tsconfig.json` (`npm run typecheck` runs both)
 
 `web/app/` is the app a person sees at money.changle.ca, as far as it goes yet: the door
 (signing in, making a vault, opening it, locking, signing out), the devices that are signed
-in with what has happened on the account, and erasing the vault (at once with it open, in seven
-days without it: `Erase.tsx`). Preact, built by `scripts/build-app.mjs` into
+in with what has happened on the account, importing a statement (`Import.tsx`), and erasing the
+vault (at once with it open, in seven days without it: `Erase.tsx`). Preact, built by
+`scripts/build-app.mjs` into
 `dist/app`, which the Worker hands out (`src/server/worker.ts`, `page`; `assets` in
 `wrangler.jsonc`). What each step does is `src/app/door.ts`, plain functions over one way of
 asking the server, tested without a page; `src/app/idle.ts` is the fifteen minutes;
 `src/app/devices.ts` reads the list of devices and the events, and says what came of signing a
-device out; `src/app/erase.ts` asks for an erasing, and reads it. Assessments 1.10 and 1.11 have
-the reasons.
+device out; `src/app/erase.ts` asks for an erasing, and reads it; `src/app/importing.ts` is what
+the import screen asks of the readers and of the person (the questions a file leaves open, the
+columns the person names), over `src/app/ledger.ts`. Assessments 1.10 to 1.12 have the reasons.
+
+PDF.js is not in the app's script: it is two scripts of its own, `assets/pdf-<hash>.js` and its
+worker `assets/pdf-worker-<hash>.js`, built beside the app's and loaded only when a PDF is chosen
+(`src/web/pdfload.ts`; `web/app/pdfjs.ts` puts it on `globalThis.MoneyLensPdf`). The page's policy
+allows a worker from the page's own origin for it (`worker-src 'self'`) and nothing more: never
+start a worker from a blob or a data URL here.
 
 | File | What it does |
 | --- | --- |
 | `web/app/index.html`, `main.tsx` | The one page, and its start |
-| `web/app/ui/App.tsx` | The screens: signed out, a new vault, the recovery code, opening, the first room |
+| `web/app/ui/App.tsx` | The screens: signed out, a new vault, the recovery code, opening, the open vault and its accounts |
 | `web/app/ui/Devices.tsx` | The devices that are signed in, wrong tries at the passphrase apart from everything else, and what has happened; signing another device out |
 | `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), starting over (without it: erased in seven days), and the notice every signed-in screen shows meanwhile |
+| `web/app/ui/Import.tsx` | Importing a statement: the account, the file, what it leaves open, the columns of a table two readings fit, the preview, saving and sending |
+| `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
 | `web/app/i18n.ts` | Every word a person reads, in Chinese and English |
 | `web/app/styles.css`, `tokens.css`, `fonts/` | Its styles; changle.ca's tokens and fonts, copied (a test keeps `tokens.css` the same as the site's) |

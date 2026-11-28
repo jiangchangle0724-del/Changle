@@ -129,9 +129,11 @@ const HEADERS: Readonly<Record<string, string>> = {
 
 /**
  * What the app's page may load and talk to (SEC-2): its own script, styles, fonts and pictures, from this origin, and
- * this origin's /api. No script or style written into the page, nothing from anywhere else, no frames, no forms.
+ * this origin's /api; and a worker of its own, PDF.js's, which takes a PDF's text out (IMP-4, src/web/pdfload.ts). No
+ * script or style written into the page, no worker from a blob or a data URL, nothing from anywhere else, no frames,
+ * no forms.
  */
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 /** A file under /assets never changes under one name (scripts/build-app.mjs), so it may be kept for a year. It holds nobody's data. */
 const KEPT = "public, max-age=31536000, immutable";
 /** What the page loads: a file under /assets, in one folder at most, with a plain name and one ending. No other path is ever asked of where the files are kept. */

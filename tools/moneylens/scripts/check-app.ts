@@ -19,11 +19,34 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page } from "playwright-core";
 import { partsOf } from "../src/app/devices";
 import { labelOf } from "../src/server/request";
+import { makePdf } from "../tests/pdfmake";
+import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
+import { bankV1, cardV2 } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 
 const PORT = 8802;
 const ACCOUNT = "utestaaaa1";
 const PASSPHRASE = "seven tidal marmots in a canoe";
+// Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
+// went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
+// file of everything, a chequing account and a card in one.
+const OPEN_CSV = "Date,Description,Amount\n10/01/2026,CAFE MAPLE,4.50\n10/02/2026,NORTH SHORE GROCER,82.17\n10/05/2026,PAYROLL MAPLE CO,2500.00\n";
+const UNCLEAR_CSV = "2026-10-11,BOOKSHOP,-21.00,3400.00,3500.00\n2026-10-12,BAKERY,-6.25,3393.75,3493.75\n2026-10-13,REFUND,15.00,3408.75,3508.75\n";
+const LATER_CSV = "Date,Description,Amount\n11/02/2026,CAFE MAPLE,4.50\n11/03/2026,TRANSIT PASS,98.00\n";
+const CARD_OFX = cardV2();
+const TWO_ACCOUNTS = bankV1().replace("</OFX>", `${CARD_OFX.slice(CARD_OFX.indexOf("<CREDITCARDMSGSRSV1>"), CARD_OFX.indexOf("</OFX>"))}</OFX>`);
+const file = (name: string, text: string) => ({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "text/csv", buffer: Buffer.from(text, "latin1") });
+/** A worker started from a blob, as a page's own script could: started, or refused (by the page's policy). */
+const BLOB_WORKER = `new Promise((resolve) => {
+  try {
+    const worker = new Worker(URL.createObjectURL(new Blob(["postMessage('up')"], { type: "text/javascript" })));
+    worker.onmessage = () => { worker.terminate(); resolve("started"); };
+    worker.onerror = () => { worker.terminate(); resolve("refused"); };
+    setTimeout(() => { worker.terminate(); resolve("silent"); }, 3000);
+  } catch {
+    resolve("refused");
+  }
+})`;
 const WRONG = "eight tidal marmots in a canoe";
 /** Where pictures of each screen go, for whoever wants to look (never into the repository): `SHOTS=/tmp/shots npm run test:app`. */
 const SHOTS = process.env.SHOTS;
@@ -598,8 +621,23 @@ try {
   });
   await timed.clock.fastForward("15:01");
   await timedHere.filter({ hasText: "打开过保险库，后来说是锁上了" }).waitFor();
+  // (and with a statement half read on the import screen: the fifteen minutes run on, and when the vault locks the
+  // screen goes, and what it read with it; nothing of the file was kept)
   await timed.getByRole("button", { name: "返回" }).click();
   await title(timed, "打开你的账").waitFor();
+  await timed.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
+  await timed.getByRole("button", { name: "打开", exact: true }).click();
+  await title(timed, "保险库打开了").waitFor();
+  await timed.getByRole("button", { name: "导入账单" }).click();
+  await timed.getByRole("button", { name: "下一步：选文件" }).click();
+  await timed.setInputFiles("#statement-file", file("statement.csv", OPEN_CSV));
+  await timed.getByRole("heading", { name: "日期对吗？" }).waitFor();
+  await timed.clock.fastForward("15:01");
+  await title(timed, "打开你的账").waitFor();
+  assert.equal(await timed.getByRole("heading", { name: "日期对吗？" }).count(), 0);
+  const halfRead = (await timed.evaluate(STORED)) as Stored;
+  assert.ok(!halfRead.text.includes("NORTH SHORE"), "something of the file was kept");
+  assert.deepEqual([Object.keys(halfRead.local), Object.keys(halfRead.session)], [["moneylens.lang"], []]);
   await timed.getByText("15 分钟没有动静，已经锁上了。").waitFor();
   await timed.close();
 
@@ -787,6 +825,164 @@ try {
   await page.getByRole("button", { name: "建好保险库" }).click();
   await title(page, "保险库打开了").waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
+
+  // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
+  // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await title(page, "导入账单").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "import");
+  await page.getByText("这份账单是哪个账户的？").waitFor();
+  // there is none yet: a new one, a chequing account in Canadian dollars
+  assert.ok(await page.getByRole("radio", { name: "一个新账户" }).isChecked());
+  await page.getByLabel("叫它什么").fill("Maple 支票");
+  await screen(page, "import-account");
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.getByText("放进：Maple 支票").waitFor();
+  await screen(page, "import-file");
+  // what is no statement is refused, and another file can be chosen
+  await page.setInputFiles("#statement-file", { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("\x89PNG\r\n\x1a\nxxxxxxxx", "latin1") });
+  await page.getByText("这不像银行导出的账单。照片、表格文件和网页都读不了。").waitFor();
+  await page.getByRole("button", { name: "换一个文件" }).waitFor();
+  // the two things the file leaves open are asked, one at a time, with its lines as they were read
+  const pushedBefore = times("sync/push");
+  await page.setInputFiles("#statement-file", file("statement.csv", OPEN_CSV));
+  await page.getByRole("heading", { name: "日期对吗？" }).waitFor();
+  await page.getByText("NORTH SHORE GROCER").waitFor();
+  await screen(page, "import-ask-date");
+  await page.getByRole("button", { name: "对", exact: true }).click();
+  await page.getByRole("heading", { name: "钱的方向对吗？" }).waitFor();
+  await page.getByRole("button", { name: "反了" }).click();
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 3 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
+  await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
+  // (money out, as the person said, and the date as it was read)
+  const shownLines = await page.locator("ul.lines").innerText();
+  assert.match(shownLines, /-\$4\.50\nCAFE MAPLE/);
+  assert.match(shownLines, /2026-10-01/);
+  await screen(page, "import-preview");
+  // nothing was saved by the preview
+  assert.equal(times("sync/push"), pushedBefore);
+  await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
+  await title(page, "存好了").waitFor();
+  await page.getByText("新加了 3 笔，跳过了 0 笔已经有的。").waitFor();
+  await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+  await screen(page, "import-saved");
+  await page.getByRole("button", { name: "好了" }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor();
+  // what the browser keeps of it: the vault's sealed lines, and none of the statement's words
+  const sealed = (await page.evaluate(STORED)) as Stored;
+  assert.ok(sealed.entries > 0 && !sealed.text.includes("NORTH SHORE") && !sealed.text.includes("PAYROLL MAPLE"), "the statement's words are kept in the clear");
+  assert.deepEqual([Object.keys(sealed.local), Object.keys(sealed.session)], [["moneylens.lang"], []]);
+  // the same file again, into the same account: read with the layout kept with it (nothing to ask), and nothing new
+  await page.getByRole("button", { name: "导入账单" }).click();
+  assert.ok(await page.getByRole("radio", { name: /^Maple 支票/ }).isChecked());
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("statement.csv", OPEN_CSV));
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 0 笔，账户里已经有的 3 笔，可能重复的 0 笔。").waitFor();
+  await page.getByText("没有新的交易要存。").waitFor();
+  await page.getByRole("button", { name: "不存了" }).click();
+  await title(page, "保险库打开了").waitFor();
+  // a line the account may hold already (the same day and amount, in other words): the person says whether it is new
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("again.csv", "Date,Description,Amount\n10/02/2026,N SHORE GROCERY,82.17\n10/06/2026,CAFE MAPLE,4.50\n"));
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 1 笔，账户里已经有的 0 笔，可能重复的 1 笔。").waitFor();
+  await page.getByRole("button", { name: "存进保险库（1 笔）" }).waitFor();
+  await page.getByRole("checkbox", { name: "这笔是新的，也存" }).check();
+  await page.getByRole("button", { name: "存进保险库（2 笔）" }).click();
+  await page.getByText("新加了 2 笔，跳过了 0 笔已经有的。").waitFor();
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "5 笔交易" }).waitFor();
+  // a table two readings fit: shown as the file has it, and read as the person says which column is which
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("other.csv", UNCLEAR_CSV));
+  await page.getByRole("heading", { name: "哪一列是什么？" }).waitFor();
+  await page.locator("table.sample").getByText("BAKERY").waitFor();
+  await screen(page, "import-columns");
+  await page.getByLabel("日期", { exact: true }).selectOption("0");
+  await page.getByLabel("说明", { exact: true }).selectOption("1");
+  await page.getByLabel("金额", { exact: true }).selectOption("2");
+  // (a column picked twice is not a layout)
+  await page.getByLabel("余额（没有就选「没有」）").selectOption("2");
+  await page.getByRole("button", { name: "照这样读" }).click();
+  await page.getByText("每个都要选，而且每一列只能用一次。").waitFor();
+  await page.getByLabel("余额（没有就选「没有」）").selectOption("4");
+  await page.getByRole("button", { name: "照这样读" }).click();
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("余额对上了：期初加上这些交易，正好是期末。").waitFor();
+  await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
+  await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "8 笔交易" }).waitFor();
+  // a card's PDF: its text taken out by PDF.js, in a worker of the page's own (the policy lets nothing else start one)
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("radio", { name: "一个新账户" }).check();
+  await page.getByRole("radio", { name: "信用卡" }).check();
+  await page.getByLabel("叫它什么").fill("Maple 信用卡");
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  const started = page.waitForEvent("worker");
+  await page.setInputFiles("#statement-file", { name: "card.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])) });
+  const reader = await started;
+  assert.match(new URL(reader.url()).pathname, /^\/assets\/pdf-worker-[A-Za-z0-9]+\.js$/);
+  const ended = new Promise<"ended">((resolve) => reader.once("close", () => resolve("ended")));
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("余额对上了：期初加上这些交易，正好是期末。").waitFor();
+  await page.getByText("新的 5 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
+  await page.getByText("PAYMENT RECEIVED - THANK YOU").waitFor();
+  await screen(page, "import-pdf-preview");
+  // and a worker from a blob, which nothing here starts, the page's policy refuses
+  assert.equal(await page.evaluate(BLOB_WORKER), "refused");
+  await page.getByRole("button", { name: "存进保险库（5 笔）" }).click();
+  await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.locator("li.list-item").filter({ hasText: "Maple 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
+  // the import screen gone, so is PDF.js's worker
+  assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
+  await screen(page, "open-accounts");
+  // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
+  // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("radio", { name: /^Maple 支票/ }).check();
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("later.csv", LATER_CSV));
+  // (the layout kept with the account is now the one said for the table before, which this file does not fit: so it
+  // is worked out afresh, and what it leaves open is asked again)
+  await page.getByRole("heading", { name: "日期对吗？" }).waitFor();
+  await page.getByRole("button", { name: "对", exact: true }).click();
+  await page.getByRole("button", { name: "反了" }).click();
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 2 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
+  assert.equal(await page.evaluate(`fetch("/api/vault/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.status)`), 200);
+  await page.getByRole("button", { name: "存进保险库（2 笔）" }).click();
+  await page.getByText("保险库锁上了。这份账单存在这台设备上，再打开保险库时会送到服务器。").waitFor();
+  await page.getByRole("button", { name: "好了" }).click();
+  await title(page, "打开你的账").waitFor();
+  await page.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
+  await page.getByRole("button", { name: "打开", exact: true }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor();
+  // a file with two accounts in it: which of them goes into the account chosen is asked, and only that one is saved
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("radio", { name: "一个新账户" }).check();
+  await page.getByLabel("叫它什么").fill("Cedar 支票");
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+  await page.getByRole("heading", { name: "文件里有几个账户" }).waitFor();
+  await page.getByText("选要放进「Cedar 支票」的那一个。").waitFor();
+  await page.getByRole("button", { name: /····9012/ }).filter({ hasText: "5 笔" }).waitFor();
+  await screen(page, "import-which");
+  await page.getByRole("button", { name: /····4567/ }).filter({ hasText: "11 笔" }).click();
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 11 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
+  await page.getByRole("button", { name: "存进保险库（11 笔）" }).click();
+  await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.locator("li.list-item").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor();
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
 
@@ -829,8 +1025,8 @@ try {
   // ---- nothing was asked of anyone but this origin, and of the main site for the one hop of each sign-in (T-8)
   const elsewhere = asked.filter((line) => !line.includes(` ${ORIGIN}/`) && !/^GET https:\/\/main\.changle\.test\/tools\/finance\?handoff=[A-Za-z0-9_-]{43}$/.test(line));
   assert.deepEqual(elsewhere, [], "the page asked somewhere else");
-  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), a wrong passphrase (422), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), and the requests cut off on purpose
-  const expected = [/status of 401 \(/, /status of 422 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/];
+  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), a wrong passphrase (422), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), the requests cut off on purpose, and the worker from a blob refused by the policy's own line for workers (without it, a worker falls back to script-src, which would refuse it too)
+  const expected = [/status of 401 \(/, /status of 422 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/, /Creating a worker from 'blob:[^']*' violates the following Content Security Policy directive: "worker-src 'self'"/];
   assert.deepEqual(errors.filter((line) => !expected.some((known) => known.test(line))), []);
   for (const known of expected) assert.ok(errors.some((line) => known.test(line)), `nothing matched ${known}`);
   console.log(`the app in the browser: ok (${shots || "no"} pictures)`);

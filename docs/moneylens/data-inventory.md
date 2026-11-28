@@ -78,6 +78,7 @@ Privacy Policy (PRIV-5).
 ## To confirm before the documents state a number
 
 - Cloudflare's log retention on the Free plan.
-- Whether data deleted from a Durable Object can still be restored inside the 30-day recovery
-  window (BAK-3).
+- Whether an object emptied with `deleteAll()` can still be restored inside the 30-day recovery
+  window (BAK-3). Rows deleted otherwise can be: Cloudflare's documents say a SQLite-backed
+  object's database can be restored to any point in the past 30 days (security assessment 1.12).
 - The retention period for consent records and the inactivity period (counsel).

@@ -2,22 +2,25 @@
 // recovery code to keep), opening one, and a first room behind it that says the vault is open.
 // What each step does is src/app/door.ts; this file is what a person sees of it. Over the screen
 // a signed-in person is on, one more can be laid: the devices and what has happened (Devices.tsx),
-// from every such screen; erasing the vault at once, from the open vault; and starting over, from
-// the screen that asks for the passphrase (Erase.tsx).
+// from every such screen; importing a statement and erasing the vault at once, from the open vault
+// (Import.tsx, Erase.tsx); and starting over, from the screen that asks for the passphrase.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered, type Opened } from "../../../src/app/door";
 import { browserClock, watchIdle } from "../../../src/app/idle";
 import type { OpenVault } from "../../../src/vault/crypto";
-import { MemoryCache } from "../../../src/vault/memory";
 import { weakness, type Weak } from "../../../src/vault/passphrase";
+import { accounts, imports, txns } from "../../../src/app/ledger";
+import type { AccountKind } from "../../../src/core/model";
 import { readRecovery } from "../../../src/vault/recovery";
-import { Store } from "../../../src/vault/sync";
-import { forgetCache, holdCache } from "../../../src/web/idbcache";
+import type { Store } from "../../../src/vault/sync";
+import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { CopyButton, IconLock, Note, SecretField, Title, TopBar, useLang } from "./common";
+import { CopyButton, dateText, IconLock, Note, SecretField, Title, TopBar, useLang } from "./common";
 import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
+import { Import, kindText } from "./Import";
+import { openRoom } from "./room";
 
 /** The vault locks itself after this long with nothing pressed (VAULT-3). */
 export const IDLE_MS = 15 * 60_000;
@@ -51,7 +54,7 @@ async function arrive(ask: Ask): Promise<View> {
 
 /** The step of the browser's history that is the list of devices, and whether a step is that one. */
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one. */
 const laidOf = (state: unknown): Laid | null => {
@@ -186,6 +189,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
       <main class="main" key={over ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={askSettled} back={unlay} signedOut={() => signedOut()} />}
+        {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
         {!over && view.at === "starting" && <Starting />}
@@ -195,7 +199,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} erase={() => lay("erase")} />}
+        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} importing={() => lay("import")} erase={() => lay("erase")} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
@@ -466,10 +470,22 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
   );
 }
 
-type Room = { cache: "ok" | "taken" | "none"; records: number; sync: "syncing" | "done" | "offline" | { pending: number } | { why: string } };
+type Room = { cache: "ok" | "taken" | "none"; sync: "syncing" | "done" | "offline" | { pending: number } | { why: string }; accounts: Held[] };
+/** An account the vault holds, as the open vault lists it. */
+type Held = { id: string; name: string; kind: AccountKind; currency: string; lines: number; last?: string };
+
+function heldOf(store: Store): Held[] {
+  const done = imports(store);
+  return accounts(store)
+    .filter((a) => !a.closed)
+    .map((a) => {
+      const last = done.filter((i) => i.account === a.id).map((i) => i.at).sort().at(-1);
+      return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: txns(store, a.id).length, ...(last ? { last } : {}) };
+    });
+}
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; signOut: () => Promise<boolean>; devices: () => void; erase: () => void }) {
+function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, importing, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; signOut: () => Promise<boolean>; devices: () => void; importing: () => void; erase: () => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const ends = useRef({ locked, signedOut });
   ends.current = { locked, signedOut };
@@ -477,21 +493,19 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
     let over = false;
     let release: (() => void) | null = null;
     void (async () => {
-      const held = await holdCache();
-      if (over) return void (typeof held === "object" && held.release());
-      if (held === "taken") return setRoom({ cache: "taken", records: 0, sync: "done" });
-      if (held !== "unavailable") release = held.release;
-      const store = await Store.open(vault, held === "unavailable" ? new MemoryCache() : held.cache);
-      if (over) return;
-      const cache = held === "unavailable" ? "none" : "ok";
-      setRoom({ cache, records: store.status().records, sync: "syncing" });
+      const opened = await openRoom(vault);
+      if (over) return void (opened !== "taken" && opened.release());
+      if (opened === "taken") return setRoom({ cache: "taken", sync: "done", accounts: [] });
+      release = opened.release;
+      const { store, cache } = opened;
+      setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
       const remote = new HttpRemote();
       const result = await store.sync(remote);
       if (over) return;
       if (remote.signedOut !== null) return ends.current.signedOut();
       if (remote.locked) return ends.current.locked();
-      const { records, pending } = store.status();
-      setRoom({ cache, records, sync: result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why } });
+      const { pending } = store.status();
+      setRoom({ cache, sync: result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why }, accounts: heldOf(store) });
     })();
     return () => {
       over = true;
@@ -514,7 +528,7 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
       <Title>{t("homeTitle")}</Title>
-      <p class="lead">{room && room.records > 0 ? t("homeRecords", { n: room.records }) : t("homeEmpty")}</p>
+      {room && room.accounts.length === 0 && <p class="lead">{t("homeEmpty")}</p>}
       {note && <Note tone="done">{t(note)}</Note>}
       <ErasingNotice ask={ask} vault={vault.id} open signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (
@@ -533,6 +547,30 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
         <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
+      {room && room.accounts.length > 0 && (
+        <section class="panel" aria-labelledby="accounts-title">
+          <h2 class="sub" id="accounts-title">
+            {t("homeAccounts")}
+          </h2>
+          <ul class="list">
+            {room.accounts.map((a) => (
+              <li class="list-item" key={a.id}>
+                <span class="list-main">{a.name}</span>
+                <span class="list-sub facts">
+                  <span>
+                    {kindText(a.kind)} · {a.currency}
+                  </span>
+                  <span>{t("homeAccountLines", { n: a.lines })}</span>
+                  {a.last && <span>{t("homeAccountLast", { at: dateText(Date.parse(a.last)) })}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <button type="button" class="btn btn-primary btn-block" onClick={importing} disabled={room === null}>
+        {t("importLink")}
+      </button>
       <div class="row">
         <button type="button" class="btn btn-quiet" onClick={lockNow}>
           <IconLock />
