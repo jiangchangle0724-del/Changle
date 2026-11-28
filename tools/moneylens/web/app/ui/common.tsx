@@ -2,6 +2,7 @@
 // copies, a line that says what went wrong.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../i18n";
 
 /** Re-render when the language changes. */
@@ -91,8 +92,11 @@ export const sentences = (...said: string[]): string => said.join(getLang() === 
  * page is in: "-$4.50" for Canadian dollars, "-US$4.50" for American ones.
  */
 export function moneyText(minor: number, currency: string): string {
-  const shown = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay: "exceptZero" });
-  return shown.format(minor / 10 ** (shown.resolvedOptions().maximumFractionDigits ?? 2));
+  // as many decimals as the readers count in this currency (core/money.ts), whatever the browser's own table says:
+  // the amount shown before saving is the amount saved
+  const digits = exponentOf(currency);
+  const shown = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay: "exceptZero", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return shown.format(minor / 10 ** digits);
 }
 
 /** What went wrong, what was done, or what to know, in a line with a sign. Read out when it appears. */

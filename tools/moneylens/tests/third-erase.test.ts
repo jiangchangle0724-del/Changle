@@ -104,7 +104,7 @@ async function asked(clock: { at: number }) {
   return { o, vault, ways, due: pendingErase(o.db)!.due };
 }
 
-test("finding 1: while the operator's gate is shut, or does not let the account in, the seven days do not run: the alarm does not erase, and the first request after it opens does not erase before the holder's proof is looked at", { todo: "finding 1 (erasing)" }, async () => {
+test("finding 1: while the operator's gate is shut, or does not let the account in, the seven days do not run: the alarm does not erase, and the first request after it opens does not erase before the holder's proof is looked at", async () => {
   const realNow = Date.now;
   const clock = { at: T0 };
   Date.now = () => clock.at;
@@ -149,7 +149,7 @@ test("what the gate does with requests is as the earlier looks found: shut, no r
 // What else keeps the holder out, and what it puts off
 // ---------------------------------------------------------------------------------------------
 
-test("finding 2 (the earlier look's open obligation, tested): the account's address changing signs every session out and puts the erasing off by nothing", { todo: "finding 2 (erasing)" }, async () => {
+test("finding 2 (the earlier look's open obligation, tested): the account's address changing signs every session out and puts the erasing off by nothing", async () => {
   const db = sqlite();
   const { vault } = await lockedVault(db);
   const stranger = await device(db, T0 + 10);
@@ -191,8 +191,10 @@ test("how long each hold lasts, worked out from the rules and not from the serve
   assert.equal(pendingErase(daily)!.due, first + DAY + ERASE_DELAY);
 });
 
-test("at the due time, to the millisecond: a right proof one millisecond before calls it off; at the due time the vault is gone and the proof finds no way in", async () => {
-  for (const [offset, ends] of [[-1, "called-off"], [0, "gone"]] as const) {
+test("at the due time, to the millisecond: a right proof one millisecond before calls it off; at the due time any other request finds the vault gone, a wrong proof too", async () => {
+  // (since the fix of finding 1, a right proof is looked at before a due erasing is done, and calls it off while it is
+  // not yet done; the alarm does it at the due time, and so does any other request: 1.11)
+  for (const [offset, how, ends] of [[-1, "right", "called-off"], [0, "wrong", "gone"], [0, "other", "gone"], [0, "right", "called-off"]] as const) {
     const db = sqlite();
     const { vault, ways } = await lockedVault(db);
     const stranger = await device(db, T0 + 10);
@@ -200,9 +202,12 @@ test("at the due time, to the millisecond: a right proof one millisecond before 
     const due = T0 + 11 + ERASE_DELAY;
     // (a session cannot be made older than the clock: the holder signs in just before)
     const holder = await device(db, due - 5000, "Safari on iPhone");
-    const answer = await holder.ask("vault/unlock", due + offset, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof });
-    if (ends === "called-off") assert.deepEqual([answer.status, answer.json!.erasing, count(db, "vault")], [200, "called-off", 1]);
-    else assert.deepEqual([answer.status, count(db, "vault"), count(db, "chunks")], [404, 0, 0]);
+    const answer =
+      how === "other"
+        ? await holder.ask("vault", due + offset)
+        : await holder.ask("vault/unlock", due + offset, { id: ways[0]!.wrapper.id, proof: how === "right" ? ways[0]!.proof : newToken() });
+    if (ends === "called-off") assert.deepEqual([answer.status, answer.json!.erasing, count(db, "vault")], [200, "called-off", 1], `${how} at ${offset}`);
+    else assert.deepEqual([answer.status === 200 ? answer.json!.vault ?? null : answer.status, count(db, "vault"), count(db, "chunks")], [how === "other" ? null : 404, 0, 0], `${how} at ${offset}`);
   }
 });
 

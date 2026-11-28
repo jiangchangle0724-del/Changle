@@ -10,8 +10,9 @@ import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, readFile, readPages, reread, withDateOrder, type Hints, type Picks, type Question, type Reading, type Refusal, type Table } from "../../../src/app/importing";
 import { accounts, bookOf, preview, save, type Preview } from "../../../src/app/ledger";
 import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../../../src/core/model";
+import { MAX_FILE_BYTES } from "../../../src/core/sniff";
 import type { OpenVault } from "../../../src/vault/crypto";
-import type { Store } from "../../../src/vault/sync";
+import type { Store, Synced } from "../../../src/vault/sync";
 import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { HttpRemote } from "../../../src/web/remote";
@@ -67,7 +68,7 @@ function today(): string {
 
 export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
-  const [room, setRoom] = useState<Room | "taken" | null>(null);
+  const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [step, setStep] = useState<Step>({ at: "account" });
   const alive = useRef(true);
   const ends = useRef({ locked, gone, signedOut });
@@ -78,16 +79,21 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     alive.current = true;
     let held: Room | null = null;
     void (async () => {
-      const opened = await openRoom(vault);
-      if (!alive.current) return void (opened !== "taken" && opened.release());
-      if (opened === "taken") return setRoom("taken");
-      held = opened;
-      const remote = new HttpRemote();
-      await opened.store.sync(remote);
-      if (!alive.current) return;
-      if (remote.signedOut !== null) return ends.current.signedOut();
-      if (remote.locked) return ends.current.locked();
-      setRoom(opened);
+      try {
+        const opened = await openRoom(vault);
+        if (!alive.current) return void (opened !== "taken" && opened.release());
+        if (opened === "taken") return setRoom("taken");
+        held = opened;
+        const remote = new HttpRemote();
+        await opened.store.sync(remote);
+        if (!alive.current) return;
+        if (remote.signedOut !== null) return ends.current.signedOut();
+        if (remote.locked) return ends.current.locked();
+        setRoom(opened);
+      } catch {
+        // this device's copy cannot be opened or written (a full disk, a browser that refuses): said, not left "working"
+        if (alive.current) setRoom("broken");
+      }
     })();
     return () => {
       alive.current = false;
@@ -97,10 +103,10 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     };
   }, [vault]);
 
-  if (room === "taken")
+  if (room === "taken" || room === "broken")
     return (
       <Shell back={back}>
-        <Note tone="warn">{t("cacheTaken")}</Note>
+        <Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note>
       </Shell>
     );
   if (room === null)
@@ -144,7 +150,15 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
   };
 
   const choose = async (target: Target, file: File): Promise<void> => {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    // (a file past the readers' limit is refused before a byte of it is read: a video of a few gigabytes would end the page)
+    if (file.size > MAX_FILE_BYTES) return went(target, { is: "refused", why: "too-big" });
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch {
+      return went(target, { is: "refused", why: "malformed" });
+    }
+    if (!alive.current) return;
     const hints = hintsFor(target);
     const first = readFile(bytes, hints);
     if (first.is !== "pdf") return went(target, first);
@@ -155,6 +169,8 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     } catch {
       return went(target, { is: "refused", why: "no-pdf-reader" });
     }
+    // (the screen went while PDF.js was coming up: the file is not handed to a worker nobody waits for)
+    if (!alive.current) return;
     const pages = await pdfPages(lib, bytes);
     if (!pages.ok) {
       // (one that ran past its time may still be busy with the file, and would keep the next one waiting: IMP-4)
@@ -167,17 +183,32 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
   const keep = async (now: Step & { at: "preview" }): Promise<void> => {
     setStep({ at: "saving", target: now.target });
     await mayImport();
+    // (the vault locked, or the person left, while it was asked: the copy is let go of, and nothing is written into it)
+    if (!alive.current) return;
     const target = now.target;
     const saved = save(store, now.shown, { account: "held" in target ? target.held.id : { name: target.fresh.name, kind: target.fresh.kind }, alsoNew: now.alsoNew, ...(now.layout ? { layout: now.layout } : {}) });
-    if (!alive.current) return;
     if (!saved.ok) return setStep({ ...now, why: saved.why });
-    await store.flush();
-    const remote = new HttpRemote();
-    const synced = await store.sync(remote);
-    if (!alive.current) return;
-    const { pending } = store.status();
     const counted = { added: saved.added, skipped: saved.skipped };
+    // This device's copy may refuse to be written (a full disk, a browser that refuses). Since a copy is on record before
+    // it leaves (sync.ts), nothing is sent then either, and the lines are only in this page's memory: the screen says
+    // they may not be saved, and how to tell. Only a sync that sent everything says otherwise.
+    const remote = new HttpRemote();
+    let kept = true;
+    try {
+      await store.flush();
+    } catch {
+      kept = false;
+    }
+    let synced: Synced | null;
+    try {
+      synced = await store.sync(remote);
+    } catch {
+      synced = null;
+    }
+    if (!alive.current) return;
     if (remote.signedOut !== null) return ends.current.signedOut();
+    const { pending } = store.status();
+    if (synced === null || (!kept && !(synced.ok && pending === 0))) return setStep({ at: "saved", ...counted, sent: "savedUnsure" });
     if (synced.ok && pending === 0) return setStep({ at: "saved", ...counted, sent: "savedSent" });
     if (!synced.ok && synced.why === "wrong-vault") return setStep({ at: "saved", ...counted, sent: "savedGone" });
     if (remote.locked) return setStep({ at: "saved", ...counted, sent: "savedLocked" });
@@ -294,8 +325,8 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     case "saved":
       return (
         <section class="hero">
-          <Title>{t(step.sent === "savedGone" ? "notSavedTitle" : "savedTitle")}</Title>
-          {step.sent !== "savedGone" && <p class="lead">{t("saved", { added: step.added, skipped: step.skipped })}</p>}
+          <Title>{t(step.sent === "savedGone" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
+          {step.sent !== "savedGone" && step.sent !== "savedUnsure" && <p class="lead">{t("saved", { added: step.added, skipped: step.skipped })}</p>}
           <Note tone={step.sent === "savedSent" ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
           <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}
@@ -586,6 +617,9 @@ function PreviewView({ step, book, toggle, keep, cancel }: { step: Step & { at: 
         <span>{t("importInto", { name: nameOf(step.target) })}</span>
         {statement.from && statement.to && <span>{t("previewPeriod", { from: statement.from, to: statement.to })}</span>}
       </p>
+      {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
+        <Note tone="warn">{t("previewOtherNumber", { file: statement.account.last4, name: step.target.held.name, held: step.target.held.last4 })}</Note>
+      )}
       {r.status === "reconciled" ? (
         <Note tone="done">{t("previewReconciled")}</Note>
       ) : r.status === "mismatch" ? (

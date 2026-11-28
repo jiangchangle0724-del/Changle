@@ -354,7 +354,9 @@ What a screen that imports a file has to do:
 - On `layout-unclear`, show the table (`csvPreview`) and let the person say which column is which.
   The reader refuses rather than pick between two readings.
 - Keep the confirmed layout with the account and pass it with that account's next file. A layout
-  that no longer fits (other column names, another width) is not forced on the file.
+  that no longer fits (other column names, another width) is not forced on the file. It keeps a
+  mark of each column name (`headerMark`), not the words: a header may name its holder (IMP-6);
+  a layout kept before marks still matches by its words.
 
 Limits, known and left for now:
 

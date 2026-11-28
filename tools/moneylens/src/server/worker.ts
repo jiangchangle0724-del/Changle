@@ -46,7 +46,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { newId } from "../core/ids";
 import { LIMITS } from "../vault/protocol";
-import { ACTIONS, act, dueErase, proofsIn, sessionFor, signEveryoneOut, signIn, type Answer, type SignIn } from "./account";
+import { ACTIONS, act, proofsIn, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
 import { configOf, listed, type Config, type Settings } from "./gate";
@@ -308,8 +308,9 @@ export class VaultDO extends DurableObject<Env> {
 
   /** The alarm an erasing set (erase.ts): the vault is erased when it is due, and the alarm is set again when it is not yet. */
   async alarm(): Promise<void> {
-    const due = dueErase(dbOf(this.ctx.storage), Date.now());
-    if (due !== null) await this.ctx.storage.setAlarm(due);
+    // (while the gate keeps the account out, an erasing is put off rather than done: account.ts, `wakeErase`)
+    const next = wakeErase(dbOf(this.ctx.storage), Date.now(), configOf(this.env)?.gate ?? null);
+    if (next !== null) await this.ctx.storage.setAlarm(next);
   }
 
   /** Every request that comes with a session. */

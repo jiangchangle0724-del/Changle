@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readAnyCsv } from "../src/core/anycsv";
+import { headerMark, readAnyCsv } from "../src/core/anycsv";
 import { lineText, linesOf, type PdfPage } from "../src/core/pdftext";
 import { readStatementFile } from "../src/core/read";
 import { inventCsv } from "../src/fixture/csv";
@@ -214,7 +214,9 @@ test("the summary to pass on holds the layout and nothing that was in the file",
   const summary = summaryOf({ kind: "text", bytes: STATEMENT.length }, read, STATEMENT);
   assert.equal(summary.read, "ok");
   assert.deepEqual(summary.statements, [{ parser: "csv", currency: "CAD", lines: 4, balance: false, sums: "unchecked", unread: 0, warnings: ["no-closing-balance"] }]);
-  assert.deepEqual(summary.layout?.names, ["Date", "Description", "Withdrawals", "Deposits"]);
+  // the layout keeps marks of the column names (IMP-6); the bank's own words are in the table's names
+  assert.deepEqual(summary.layout?.names, ["Date", "Description", "Withdrawals", "Deposits"].map(headerMark));
+  assert.deepEqual(summary.table?.names, ["Date", "Description", "Withdrawals", "Deposits"]);
   assert.deepEqual(summary.table?.shapes[1], ["99/99/9999", "AAAA AAAAA #99, AAAAAAAAA", "9.99", ""]);
   const text = JSON.stringify(summary);
   for (const secret of SECRETS) assert.ok(!text.includes(secret), secret);

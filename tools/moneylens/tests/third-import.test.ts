@@ -308,7 +308,7 @@ test("PDF.js's loader: a script that does not load can be tried again; one scrip
   }
 });
 
-test("finding 4 (reads the loader, runs it): a screen that goes while PDF.js's worker is still coming up leaves the worker running", { todo: "finding 4" }, async () => {
+test("finding 4 (reads the loader, runs it): a screen that goes while PDF.js's worker is still coming up leaves the worker running", async () => {
   const restore = browser();
   try {
     const { pdfReader, endPdfReader, PDF_UP } = await import("../src/web/pdfload");
@@ -378,14 +378,14 @@ test("finding 3: a file inside the size limit does not keep the page from answer
   assert.ok(took < 2000, `${Math.round(took)} ms on this machine, in a loop nothing can break into`);
 });
 
-test("finding 5 (reads the source): a file is not read into memory before its size is looked at", { todo: "finding 5" }, () => {
+test("finding 5 (reads the source): a file is not read into memory before its size is looked at", () => {
   const screen = code("web/app/ui/Import.tsx");
   const choose = screen.slice(screen.indexOf("const choose"), screen.indexOf("const keep"));
   assert.ok(choose.includes("arrayBuffer()"));
   assert.ok(/file\.size/.test(choose) && choose.indexOf("file.size") < choose.indexOf("arrayBuffer()"), "`choose` reads every byte of a chosen file before the reader's limit is asked");
 });
 
-test("finding 6: the preview writes an amount as the reader counted it, in every currency a file may name", { todo: "finding 6" }, async () => {
+test("finding 6: the preview writes an amount as the reader counted it, in every currency a file may name", async () => {
   const had = (globalThis as { document?: unknown }).document;
   (globalThis as { document?: unknown }).document = { documentElement: {} };
   try {
@@ -404,7 +404,7 @@ test("finding 6: the preview writes an amount as the reader counted it, in every
   }
 });
 
-test("finding 7: a header cell that holds a person's name is not kept in the layout the vault keeps with the account", { todo: "finding 7" }, async () => {
+test("finding 7: a header cell that holds a person's name is not kept in the layout the vault keeps with the account", async () => {
   const store = await Store.open(await testVault(), new MemoryCache());
   const read = readFile(bytesOf("Date,Description for Jordan Q Example,Amount,Balance\n2026-01-02,Coffee shop,-4.50,95.50\n2026-01-03,Grocery store,-20.00,75.50\n2026-01-04,Pay,100.00,175.50\n"), BANK);
   assert.equal(read.is, "read");
@@ -500,7 +500,7 @@ test("the layout kept is the one the person confirmed: a held account's layout i
   assert.equal(kept(), "DMY");
 });
 
-test("finding 8: when the device's copy cannot be written, saving ends in an answer, not a rejection nothing catches (the screen shows 'saving' for good)", { todo: "finding 8" }, async () => {
+test("finding 8: when the device's copy cannot be written, saving ends in an answer, not a rejection nothing catches (the screen shows 'saving' for good)", async () => {
   // the store: its flush rejects when the cache cannot be written (a full disk, a browser that refuses)
   const cache: Cache = { load: async () => null, save: async () => Promise.reject(new Error("the browser refused")), clear: async () => undefined };
   const store = await Store.open(await testVault(), cache);
@@ -512,13 +512,15 @@ test("finding 8: when the device's copy cannot be written, saving ends in an ans
   assert.match(keep, /try\s*\{[\s\S]*store\.flush\(\)[\s\S]*\}\s*catch/, "`keep` does not catch a flush that fails");
 });
 
-test("finding 1 (reads the source): every screen laid over another is one the page's own history recognises, so that the screen's own 'back' leaves no step behind", { todo: "finding 1" }, () => {
+test("finding 1 (reads the source): every screen laid over another is one the page's own history recognises, so that the screen's own 'back' leaves no step behind", () => {
   const app = code("web/app/ui/App.tsx");
   const laid = /const LAID = \{([^}]*)\}/.exec(app)![1]!;
   const names = [...laid.matchAll(/(\w+):/g)].map((m) => m[1]!);
   assert.deepEqual(names.sort(), ["devices", "erase", "import", "reset"]);
   const known = /const laidOf = [\s\S]*?\n\};/.exec(app)![0];
-  for (const name of names) assert.ok(known.includes(`said === "${name}"`), `laidOf does not know "${name}": unlay() then sets the screen off without going back a step of the history`);
+  // (since the fix: laidOf knows whatever LAID lists, so a screen added there is known here too)
+  const byTable = /Object\.hasOwn\(LAID, said\)/.test(known);
+  for (const name of names) assert.ok(byTable || known.includes(`said === "${name}"`), `laidOf does not know "${name}": unlay() then sets the screen off without going back a step of the history`);
 });
 
 test("the screens that read the vault look at the server twice and never in between: once as they come up, once when saving (so another tab's lock is not seen in between)", () => {

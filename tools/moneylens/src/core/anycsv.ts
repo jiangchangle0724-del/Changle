@@ -216,6 +216,27 @@ function tablesOf(text: string, delimiter?: Delimiter, width?: number): Table[] 
 /** A cell as it may be shown or kept: numbers cut to four digits, tidied, short. */
 const shown = (cell: string, most: number): string => tidy(maskNumbers(cell), most);
 
+/** FNV-1a over a text's UTF-16 units, from a given start: a number the same text always gives. */
+const fnv = (text: string, start: number): number => {
+  let h = start >>> 0;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h;
+};
+
+/**
+ * What a layout keeps of a column's name: a mark the same name gives again, and not the name.
+ * A header is meant to say "Date" or "Amount", but one may name the holder ("Description for
+ * …"), and IMP-6 keeps no name. Two 32-bit FNV-1a hashes of the name's plain words: enough to
+ * tell one bank's header from another's, and nothing to read the words back from. A layout kept
+ * before marks were (its names as words) is still matched by the words.
+ */
+export const headerMark = (name: string): string => {
+  const words = plain(shown(name, 40));
+  return `~${fnv(words, 0x811c9dc5).toString(16).padStart(8, "0")}${fnv(words, 0x9e3779b9).toString(16).padStart(8, "0")}`;
+};
+/** Is a name kept in a layout (a mark, or words from before marks) this cell's? */
+const sameName = (kept: string, cell: string): boolean => (kept.startsWith("~") ? kept === headerMark(cell) : plain(kept) === plain(shown(cell, 40)));
+
 /**
  * The first rows of the table as the reader splits them, for the screen where a person says which
  * column is which. Null when the text holds no table.
@@ -621,7 +642,7 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
     delimiter: table.delimiter,
     width: table.width,
     header: table.names !== null,
-    ...(table.names ? { names: table.names.map((name) => shown(name, 40)) } : {}),
+    ...(table.names ? { names: table.names.map(headerMark) } : {}),
     date,
     dateStyle: style,
     ...(bought === undefined ? {} : { bought }),
@@ -894,7 +915,7 @@ export function readCsvAs(text: string, layout: CsvLayout, hints: CsvHints = {})
   try {
     const table = tablesOf(text, layout.delimiter, layout.width)[0];
     if (!table || (table.names !== null) !== layout.header) return { ok: false, error: "layout-unclear" };
-    if (layout.names && table.names && layout.names.some((name, c) => plain(name) !== plain(shown(table.names![c]!, 40)))) return { ok: false, error: "layout-unclear" };
+    if (layout.names && table.names && layout.names.some((name, c) => !sameName(name, table.names![c]!))) return { ok: false, error: "layout-unclear" };
     if (table.rows.length === 0) return { ok: false, error: "no-lines" };
     return finish(readRows(table, layout, hints, []));
   } catch (e) {

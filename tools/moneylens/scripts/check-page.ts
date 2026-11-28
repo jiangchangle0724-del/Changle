@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
+import { headerMark } from "../src/core/anycsv";
 import { isPdfFixture } from "../src/fixture/pdf";
 import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
@@ -53,7 +54,9 @@ try {
   const told = JSON.parse(summary);
   assert.equal(told.read, "ok");
   assert.deepEqual(told.statements, [{ parser: "csv", currency: "CAD", lines: 3, balance: true, sums: "reconciled", unread: 0, warnings: [] }]);
-  assert.deepEqual(told.layout.names, ["Date", "Description", "Amount", "Balance"]);
+  // (the layout keeps marks of the column names, IMP-6; the bank's own words are the table's names)
+  assert.deepEqual(told.layout.names, ["Date", "Description", "Amount", "Balance"].map(headerMark));
+  assert.deepEqual(told.table.names, ["Date", "Description", "Amount", "Balance"]);
   for (const secret of ["PAYROLL", "ACME", "MAPLE", "GROCER", "2500", "3495", "82.17", "2026-10"]) assert.ok(!summary.includes(secret), `summary holds ${secret}`);
   // the invented copy, as it is downloaded: the same shape, other contents
   const csvDownload = page.waitForEvent("download");

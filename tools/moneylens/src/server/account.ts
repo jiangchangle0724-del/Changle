@@ -126,12 +126,37 @@ const shownErase = (erasing: Erasing, session: string) => ({ asked: erasing.aske
 export function dueErase(db: Db, now: number): number | null {
   if (!isSetUp(db) || !isTime(now)) return null;
   return db.atomically(() => {
-    const settled = settleErase(db, now, () => vaultHeld(db));
-    if ("due" in settled) return settled.due;
-    if (settled.did === "erased") {
-      note(db, "vault-erased", null, now);
-    }
-    return null;
+    const settled = settleDue(db, now);
+    return settled === "erased" ? null : settled;
+  });
+}
+
+/** `dueErase`'s work, inside a transaction already begun: "erased" when the vault went now. */
+function settleDue(db: Db, now: number): number | null | "erased" {
+  const settled = settleErase(db, now, () => vaultHeld(db));
+  if ("due" in settled) return settled.due;
+  if (settled.did === "erased") {
+    note(db, "vault-erased", null, now);
+    return "erased";
+  }
+  return null;
+}
+
+/**
+ * The object's alarm (worker.ts): `dueErase`, unless the operator's gate keeps the account out. While it does, no
+ * request reaches the vault and nobody can call an erasing off, so the gate is one more way of keeping the holder out
+ * (the third look at erasing, finding 1): the erasing is put off as for the others, and looked at again within the
+ * hour, so that it falls due seven days, less an hour at most, after the gate last kept the account out. A gate that
+ * cannot be read (`null`: the Worker is not set up) keeps everyone out. Returns when to wake next, or null.
+ */
+export function wakeErase(db: Db, now: number, gate: Gate | null): number | null {
+  if (!isSetUp(db) || !isTime(now)) return null;
+  const held = whose(db);
+  if (gate !== null && held !== null && admits(gate, held.id, held.owner)) return dueErase(db, now);
+  return db.atomically(() => {
+    if (pendingErase(db) === null) return null;
+    holdErase(db, now);
+    return now + HOUR;
   });
 }
 
@@ -215,7 +240,12 @@ export function signIn(db: Db, made: SignIn, now: number, gate: Gate): "ok" | "n
 export function signEveryoneOut(db: Db, now: number): void {
   if (!isSetUp(db)) return;
   db.atomically(() => {
-    if (endAllSessions(db) > 0 && isTime(now)) note(db, "email-changed", null, now);
+    if (endAllSessions(db) > 0 && isTime(now)) {
+      note(db, "email-changed", null, now);
+      // every device signed out is a way of keeping the holder out, as one session signing out another is (1.11; the
+      // third look at erasing, finding 2): an erasing asked for falls due no sooner than seven days from now
+      holdErase(db, now);
+    }
     tidyUnlocked(db);
   });
 }
@@ -288,8 +318,10 @@ export function sessionFor(db: Db, asked: Pick<Asked, "account" | "hash">, now: 
 export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   const session = sessionFor(db, asked, now, config.gate);
   if ("status" in session) return session;
-  // (an erasing that is due is done before anything is answered: after its seven days, nobody is shown that vault again)
-  dueErase(db, now);
+  // (an erasing that is due is done before anything is answered: after its seven days, nobody but a holder of a way in
+  // is shown that vault again. A proof is the one thing looked at first, below: a right one calls the erasing off, even
+  // one whose seven days ran out while nobody could reach the vault to do so, an alarm lost or the gate shut; 1.11.)
+  if (asked.action !== "vault/unlock") dueErase(db, now);
   switch (asked.action) {
     case "session/end":
       endSession(db, session.id);
@@ -381,6 +413,8 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
           if (kept) note(db, "erase-cancelled", session.id, now);
           return { status: 200, json: { ok: true, wrapper: tried.wrapper, ...(kept ? { erasing: "called-off" } : {}) } };
         }
+        // (not a right proof: an erasing that is due is done now, as before any other request, and the vault is gone)
+        if (isTime(now) && settleDue(db, now) === "erased") return no(404, "no-way");
         if (tried.why === "too-many") return { status: 429, json: { ok: false, why: "too-many", again: tried.again } };
         if (tried.why === "no-way") return no(404, "no-way");
         note(db, "unlock-failed", session.id, now);

@@ -14,7 +14,7 @@
  *
  * Nothing here touches the page or the network, so all of it is tested on Node (tests/importing.test.ts).
  */
-import { csvPreview, readCsvAs } from "../core/anycsv";
+import { csvPreview, headerMark, readCsvAs } from "../core/anycsv";
 import type { DateStyle, Day } from "../core/dates";
 import type { AccountKind, CsvLayout, ImportError, ParsedStatement, ReadResult } from "../core/model";
 import { readPdfStatement } from "../core/pdfstatement";
@@ -131,7 +131,7 @@ export function layoutOf(table: Table, picks: Picks): CsvLayout | null {
     delimiter: table.delimiter,
     width: table.width,
     header: table.names !== null,
-    ...(table.names ? { names: table.names } : {}),
+    ...(table.names ? { names: table.names.map(headerMark) } : {}),
     date: picks.date,
     dateStyle: picks.dateStyle,
     description: [picks.description],

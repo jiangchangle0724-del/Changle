@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newId } from "../src/core/ids";
-import { act, dueErase, proofsIn, signIn, type Answer } from "../src/server/account";
+import { act, dueErase, proofsIn, signIn, wakeErase, type Answer } from "../src/server/account";
 import { listing } from "../src/app/devices";
 import { eraseLater, eraseNow, erasing, keepVault, pendingOf } from "../src/app/erase";
 import type { Ask } from "../src/app/door";
@@ -654,3 +654,32 @@ test("the object's alarm is set once for an erasing, not at every read of the va
   const read = await send(other, "vault");
   assert.deepEqual([read.status, read.json.vault], [200, vault]);
 });
+
+test("the alarm while the gate keeps the account out (shut, or the account not on the list, or no setting to read): nothing is erased, the erasing is put off and looked at within the hour; let in again, it falls due seven days after it was last kept out, less an hour at most", async () => {
+  const { db, other, vault } = await withVault();
+  const shut = configOf({ ORIGIN: "https://money.changle.test", GATE: "closed" })!.gate;
+  const without = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: "ubbbbbb2" })!.gate;
+  // nothing asked for: nothing to wake for, whatever the gate
+  assert.deepEqual([wakeErase(db, T0 + 3, shut), wakeErase(db, T0 + 3, cfg.gate)], [null, null]);
+  assert.equal((await other.ask("vault/erase-later", T0 + 4, { vault })).status, 200);
+  const due = T0 + 4 + ERASE_DELAY;
+  // let in, before the time: the alarm is set for the due time, as dueErase says
+  assert.equal(wakeErase(db, T0 + 5, cfg.gate), due);
+  // kept out over the due time, each way: each wake puts the erasing off to seven days on, and wakes within the hour
+  let at = due - HOUR;
+  for (const gate of [shut, without, null]) {
+    assert.equal(wakeErase(db, at, gate), at + HOUR);
+    assert.deepEqual([pendingErase(db)!.due, left(db).vault], [at + ERASE_DELAY, 1]);
+    at += HOUR;
+  }
+  // let in again: due seven days after the last wake that found it kept out, and erased then
+  const last = at - HOUR;
+  assert.equal(wakeErase(db, at, cfg.gate), last + ERASE_DELAY);
+  assert.equal(left(db).vault, 1);
+  assert.equal(wakeErase(db, last + ERASE_DELAY, cfg.gate), null);
+  assert.equal(left(db).vault, 0);
+  // and with nothing asked for, nothing to wake for, shut or not
+  assert.equal(wakeErase(db, last + ERASE_DELAY + 1, shut), null);
+  assert.equal(wakeErase(db, Number.NaN, shut), null);
+});
+

@@ -43,10 +43,24 @@ function pdfjs(): Promise<Pdfjs> {
   return script;
 }
 
+/** A worker still coming up gives up with this: the screen that wanted it may go first. */
+let giveUp: (() => void) | null = null;
+/** The one start under way, which every caller meanwhile waits for (two would make two workers). */
+let coming: Promise<PdfLib> | null = null;
+/** How many times the reader was ended: a start begun before the latest end does not finish. */
+let ends = 0;
+
 /** PDF.js with its worker up. Rejected when either cannot start here: the page then says it cannot read PDFs in this browser. */
-export async function pdfReader(): Promise<PdfLib> {
-  if (loaded) return loaded.lib;
+export function pdfReader(): Promise<PdfLib> {
+  if (loaded) return Promise.resolve(loaded.lib);
+  coming ??= start(ends).finally(() => (coming = null));
+  return coming;
+}
+
+async function start(era: number): Promise<PdfLib> {
   const lib = await pdfjs();
+  // (the screen went while the script was loading: no worker is started for nobody)
+  if (era !== ends) throw new Error("no-pdf-reader");
   const worker = await new Promise<Worker>((resolve, reject) => {
     let made: Worker;
     try {
@@ -54,23 +68,34 @@ export async function pdfReader(): Promise<PdfLib> {
     } catch {
       return reject(new Error("no-pdf-reader"));
     }
-    const timer = setTimeout(() => (made.terminate(), reject(new Error("no-pdf-reader"))), UP_MS);
-    made.addEventListener("error", () => (clearTimeout(timer), made.terminate(), reject(new Error("no-pdf-reader"))));
+    const fail = (): void => {
+      clearTimeout(timer);
+      made.removeEventListener("message", up);
+      made.terminate();
+      giveUp = null;
+      reject(new Error("no-pdf-reader"));
+    };
+    const timer = setTimeout(fail, UP_MS);
+    made.addEventListener("error", fail);
     const up = (event: MessageEvent): void => {
       if (event.data !== PDF_UP) return;
       clearTimeout(timer);
       made.removeEventListener("message", up);
+      giveUp = null;
       resolve(made);
     };
     made.addEventListener("message", up);
+    giveUp = fail;
   });
   lib.GlobalWorkerOptions.workerPort = worker;
   loaded = { lib, worker };
   return lib;
 }
 
-/** Ends the worker, and with it whatever it was reading. The next PDF starts a new one. */
+/** Ends the worker, and with it whatever it was reading; a worker still coming up is ended too. The next PDF starts a new one. */
 export function endPdfReader(): void {
+  ends += 1;
+  giveUp?.();
   if (!loaded) return;
   loaded.worker.terminate();
   (loaded.lib as Pdfjs).GlobalWorkerOptions.workerPort = null;
