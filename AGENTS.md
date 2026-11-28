@@ -18,6 +18,40 @@ the commands and the settings.
 * Each app installs and tests in its own folder (Node 22); read that folder's README first.
 * Stuck? Stop and say what you need instead of working around it.
 
+## Other AIs
+
+Steve pays for several other AIs so each chat can hand work off and spend fewer Claude tokens
+(2026-11-28). Use them freely, without asking. They read this file too: Codex and Antigravity load
+`AGENTS.md` by themselves. Hand off big, well-bounded chunks; a small edit is cheaper done directly,
+since writing the task and checking the answer cost tokens too.
+
+* **Codex** (ChatGPT): code work with clear edges: a bug, tests, a small feature, a refactor. Write a
+  card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,
+  when it's done; one card, one branch, one PR), then run it with `codex exec` or in ChatGPT's Codex,
+  which opens the PR itself.
+* **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): reading the
+  whole repository or a long log at once, research with Google Search, pictures and music.
+  `agy -p "<prompt>"` runs one task and exits (`--output-format json` for a program); the desktop
+  app for longer work.
+* **DeepSeek**: cheap, and strong at reasoning and code: game rules, scoring and matching, a second
+  opinion on a change, cheap bulk Chinese text. chat.deepseek.com or its API.
+* **Kimi** and **豆包 (Doubao)**: long Chinese writing, Chinese web research, batches of Chinese
+  material (question cards, song lists); 豆包 also draws. kimi.com, doubao.com.
+* **WorkBuddy** (runs the same Opus model as Claude): when Claude's quota runs out, hand it the
+  chat's brief and status file to carry on.
+
+They run on Steve's Windows computer, which Claude reaches through the desktop app: their terminals
+(`codex`, `agy`) and their sites in Steve's Chrome. Prefer text in and out (an answer written to a
+file in a connected folder, a web answer read as text): screenshots cost more tokens than they save.
+
+* Anything another AI makes is checked before it's merged, like any change: CI green, the brief
+  updated.
+* The non-author review MoneyLens asks for (sign-in, sessions, encryption, sync, permissions) can
+  come from Codex or Antigravity: give them the diff and what to look for, and post their answer on
+  the PR.
+* No keys, secrets or tokens go to any AI, and no real people's data (emails, phone numbers,
+  messages, MoneyLens's financial data): use made-up examples.
+
 ## Design
 
 * Follow [docs/DESIGN.md](docs/DESIGN.md) for the full rules.
