@@ -2,9 +2,11 @@
 // and `assets` in wrangler.jsonc):
 //   index.html                  the one page
 //   assets/app-<hash>.js|css    the script and the styles (the fonts, changle.ca's tokens, the app's own)
+//   assets/pdf-<hash>.js        PDF.js, loaded only when a PDF is chosen (src/web/pdfload.ts)
+//   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
 //   assets/fonts/               the site's two fonts
 //   assets/icon.svg             the tab's icon
-//   licences.txt                the licences of the fonts and of Preact
+//   licences.txt                the licences of the fonts, of Preact and of PDF.js
 // A file under assets/ never changes under one name (its name carries a hash of what is in it, and
 // the fonts and the icon do not change), so browsers keep them for a year; the page itself is
 // never kept. Nothing is loaded from anywhere else, and no script is written into the page: the
@@ -25,6 +27,7 @@ await copyFile("web/app/icon.svg", `${out}/assets/icon.svg`);
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
+licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts and code, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 const css = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
@@ -34,8 +37,21 @@ async function page(js, cssName) {
   await writeFile(`${out}/index.html`, html.replace("__JS__", js).replace("__CSS__", cssName));
 }
 
+// PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
+// The worker says that it is up once it has started (src/web/pdfload.ts). They are the build for browsers that are not
+// the newest, as on the statement check (scripts/build-check.mjs).
+const hashed = (name, code) => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.js`;
+const plain = (entry) => esbuild.build({ entryPoints: [entry], bundle: true, format: "iife", target: "es2022", minify: true, write: false, legalComments: "none", logLevel: "warning" });
+const pdfCode = (await plain("web/app/pdfjs.ts")).outputFiles[0].text;
+const workerCode = `${(await plain("node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
+const pdfName = watch ? "pdf.js" : hashed("pdf", pdfCode);
+const workerName = watch ? "pdf-worker.js" : hashed("pdf-worker", workerCode);
+await writeFile(`${out}/assets/${pdfName}`, pdfCode);
+await writeFile(`${out}/assets/${workerName}`, workerCode);
+
 const options = {
   entryPoints: { app: "web/app/main.tsx" },
+  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`) },
   outdir: `${out}/assets`,
   format: "iife",
   bundle: true,
@@ -64,5 +80,5 @@ if (watch) {
   await writeFile(`${out}/assets/${cssName}`, code);
   await page(js, cssName);
   const size = Object.values(built.metafile.outputs).reduce((sum, file) => sum + file.bytes, 0);
-  console.log(`dist/app: script ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB`);
+  console.log(`dist/app: script ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
 }

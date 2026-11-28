@@ -16,7 +16,8 @@
  * sign them out (account.ts, sessions.ts). Each of those, while an erasing is asked for, puts it
  * off until seven days after the last of it (`holdErase`; the review of this slice, finding 1).
  * So someone who keeps the holder of a way in out can put an erasing off for as long as they
- * keep at it, and can never bring one about that the holder could not have stopped.
+ * keep at it, and cannot, by anything done here, bring one about that the holder could have
+ * stopped. What the main site does to keep someone out is not seen here (assessment 1.11, limits).
  *
  * What erasing lets go of is the vault and everything that goes with it: its chunks and its row
  * (chunks.ts), its ways in, the wrong tries counted against them, and which sessions hold it open

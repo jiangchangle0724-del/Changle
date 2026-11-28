@@ -651,7 +651,7 @@ test("what is kept is still there after the server stops and starts", async () =
 // The app's pages
 // ---------------------------------------------------------------------------------------------
 
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const NOTHING_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 /** A page or a file of the app, asked for as a browser asks. What every answer carries (SEC-1) is checked; what differs between them is given back. */

@@ -86,6 +86,15 @@ export function dateText(at: number): string {
 /** Sentences one after another, as the page's language writes them: in Chinese with nothing between, in English with a space. */
 export const sentences = (...said: string[]): string => said.join(getLang() === "zh" ? "" : " ");
 
+/**
+ * An amount of money in the smallest unit of its currency (cents), as it is written in Canada whichever language the
+ * page is in: "-$4.50" for Canadian dollars, "-US$4.50" for American ones.
+ */
+export function moneyText(minor: number, currency: string): string {
+  const shown = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay: "exceptZero" });
+  return shown.format(minor / 10 ** (shown.resolvedOptions().maximumFractionDigits ?? 2));
+}
+
 /** What went wrong, what was done, or what to know, in a line with a sign. Read out when it appears. */
 export function Note({ tone = "plain", children }: { tone?: "plain" | "done" | "warn" | "error"; children: ComponentChildren }) {
   return (

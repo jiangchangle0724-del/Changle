@@ -1,0 +1,78 @@
+/**
+ * PDF.js for the app's page, loaded only when a PDF is chosen (it is larger than the rest of the app together).
+ *
+ * The page's policy lets scripts and workers come only from the page's own origin (`script-src 'self'`,
+ * `worker-src 'self'`, src/server/worker.ts): PDF.js is a script of the app's own (`assets/pdf-<hash>.js`, which puts
+ * itself on `globalThis.MoneyLensPdf`), and its worker another (`assets/pdf-worker-<hash>.js`), both built by
+ * scripts/build-app.mjs, which also writes their names into the app's script. No blob, no data URL, nothing from
+ * elsewhere. The parsing runs in the worker (IMP-4); a worker that ran past its time is ended (`end`), so that it does
+ * not keep the next file waiting, and whatever it was still reading goes with it.
+ */
+import type { PdfLib } from "./pdf";
+
+/** Put here by the build: the paths of PDF.js and of its worker, under /assets/. */
+declare const PDF_SCRIPT: string;
+declare const PDF_WORKER: string;
+
+/** What the worker says first, once it is up (the build adds it at the end of the worker's script). */
+export const PDF_UP = "moneylens-reader-up";
+/** How long a worker may take to come up before the page says it cannot read PDFs here. */
+const UP_MS = 15_000;
+
+type Pdfjs = PdfLib & { GlobalWorkerOptions: { workerPort: Worker | null } };
+type Loaded = { lib: PdfLib; worker: Worker };
+
+let script: Promise<Pdfjs> | null = null;
+let loaded: Loaded | null = null;
+
+function pdfjs(): Promise<Pdfjs> {
+  if (script) return script;
+  script = new Promise<Pdfjs>((resolve, reject) => {
+    const tag = document.createElement("script");
+    tag.src = PDF_SCRIPT;
+    tag.addEventListener("load", () => {
+      const lib = (globalThis as { MoneyLensPdf?: Pdfjs }).MoneyLensPdf;
+      if (lib) resolve(lib);
+      else reject(new Error("no-pdf-reader"));
+    });
+    tag.addEventListener("error", () => reject(new Error("no-pdf-reader")));
+    document.head.append(tag);
+  });
+  // (a script that failed to load may load next time: the network came back)
+  script.catch(() => (script = null));
+  return script;
+}
+
+/** PDF.js with its worker up. Rejected when either cannot start here: the page then says it cannot read PDFs in this browser. */
+export async function pdfReader(): Promise<PdfLib> {
+  if (loaded) return loaded.lib;
+  const lib = await pdfjs();
+  const worker = await new Promise<Worker>((resolve, reject) => {
+    let made: Worker;
+    try {
+      made = new Worker(PDF_WORKER);
+    } catch {
+      return reject(new Error("no-pdf-reader"));
+    }
+    const timer = setTimeout(() => (made.terminate(), reject(new Error("no-pdf-reader"))), UP_MS);
+    made.addEventListener("error", () => (clearTimeout(timer), made.terminate(), reject(new Error("no-pdf-reader"))));
+    const up = (event: MessageEvent): void => {
+      if (event.data !== PDF_UP) return;
+      clearTimeout(timer);
+      made.removeEventListener("message", up);
+      resolve(made);
+    };
+    made.addEventListener("message", up);
+  });
+  lib.GlobalWorkerOptions.workerPort = worker;
+  loaded = { lib, worker };
+  return lib;
+}
+
+/** Ends the worker, and with it whatever it was reading. The next PDF starts a new one. */
+export function endPdfReader(): void {
+  if (!loaded) return;
+  loaded.worker.terminate();
+  (loaded.lib as Pdfjs).GlobalWorkerOptions.workerPort = null;
+  loaded = null;
+}

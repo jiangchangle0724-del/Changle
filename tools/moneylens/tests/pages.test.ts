@@ -13,7 +13,7 @@ type Worker = { default: { fetch(request: Request, env: object): Promise<Respons
 const worker = workerModule() as Promise<Worker>;
 
 const ORIGIN = "https://money.changle.test";
-const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const PAGE_POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const NOTHING_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 /** The Worker, with a file store that notes what it is asked and answers as the test says. */
