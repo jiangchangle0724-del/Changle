@@ -32,6 +32,7 @@ import type { AccountKind, CsvAmount, CsvLayout, ImportError, ParsedLine, Parsed
 import { add, isCurrency, isMinor, parseAmount } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
+import { headerMark, plain, shown } from "./marks";
 import { lastFour, maskNumbers, tidy } from "./text";
 
 /**
@@ -91,7 +92,6 @@ const signed = (read: { value: number; way?: "in" | "out" }): number => (read.wa
 const moneyish = (cell: string): boolean => /[.,]\d{2}(?!\d)/.test(cell) || /[$€£¥]/.test(cell);
 
 /** A column's name, or a word in a cell, as it is compared: no accents, no capitals, no punctuation. */
-const plain = (text: string): string => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}$#]+/gu, " ").trim();
 
 /** A word that says which way a line went. */
 function wayOf(cell: string): "in" | "out" | null {
@@ -214,7 +214,9 @@ function tablesOf(text: string, delimiter?: Delimiter, width?: number): Table[] 
 }
 
 /** A cell as it may be shown or kept: numbers cut to four digits, tidied, short. */
-const shown = (cell: string, most: number): string => tidy(maskNumbers(cell), most);
+
+/** Is a name kept in a layout (a mark, or words from before marks) this cell's? */
+const sameName = (kept: string, cell: string): boolean => (kept.startsWith("~") ? kept === headerMark(cell) : plain(kept) === plain(shown(cell, 40)));
 
 /**
  * The first rows of the table as the reader splits them, for the screen where a person says which
@@ -621,7 +623,7 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
     delimiter: table.delimiter,
     width: table.width,
     header: table.names !== null,
-    ...(table.names ? { names: table.names.map((name) => shown(name, 40)) } : {}),
+    ...(table.names ? { names: table.names.map(headerMark) } : {}),
     date,
     dateStyle: style,
     ...(bought === undefined ? {} : { bought }),
@@ -894,9 +896,11 @@ export function readCsvAs(text: string, layout: CsvLayout, hints: CsvHints = {})
   try {
     const table = tablesOf(text, layout.delimiter, layout.width)[0];
     if (!table || (table.names !== null) !== layout.header) return { ok: false, error: "layout-unclear" };
-    if (layout.names && table.names && layout.names.some((name, c) => plain(name) !== plain(shown(table.names![c]!, 40)))) return { ok: false, error: "layout-unclear" };
+    if (layout.names && table.names && layout.names.some((name, c) => !sameName(name, table.names![c]!))) return { ok: false, error: "layout-unclear" };
     if (table.rows.length === 0) return { ok: false, error: "no-lines" };
-    return finish(readRows(table, layout, hints, []));
+    // (a layout kept before marks, matched by its words, goes on with marks: what is saved again keeps no header's words)
+    const marked = layout.names ? { ...layout, names: layout.names.map((name) => (name.startsWith("~") ? name : headerMark(name))) } : layout;
+    return finish(readRows(table, marked, hints, []));
   } catch (e) {
     return refused(e);
   }

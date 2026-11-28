@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newId } from "../src/core/ids";
-import { act, dueErase, proofsIn, signIn, type Answer } from "../src/server/account";
+import { act, dueErase, proofsIn, signIn, wakeErase, type Answer } from "../src/server/account";
 import { listing } from "../src/app/devices";
 import { eraseLater, eraseNow, erasing, keepVault, pendingOf } from "../src/app/erase";
 import type { Ask } from "../src/app/door";
@@ -129,21 +129,22 @@ test("asked for by any session, erased seven days later: shown to every session 
   const { db, maker, other, vault, ways } = await withVault();
   for (const body of [{}, { vault: "no" }]) assert.deepEqual(said(await other.ask("vault/erase-later", T0 + 3, body)), [400, "bad-request"]);
   assert.deepEqual(said(await other.ask("vault/erase-later", T0 + 3, { vault: newId() })), [409, "another-vault"]);
-  // the session that has not opened the vault asks; the answer says when, and the object's alarm is to wake then
+  // the session that has not opened the vault asks; the answer says when, and the object's alarm is to wake within the
+  // hour (it looks at the gate every hour while an erasing is pending: account.ts, `nextWake`)
   const asked = await other.ask("vault/erase-later", T0 + 4, { vault });
   assert.deepEqual(asked.json, { ok: true, erasing: { asked: T0 + 4, due: T0 + 4 + ERASE_DELAY, session: other.session, here: true } });
-  assert.equal(asked.wake, T0 + 4 + ERASE_DELAY);
+  assert.equal(asked.wake, T0 + 4 + HOUR);
   assert.equal(ERASE_DELAY, 7 * DAY);
   assert.deepEqual(lines(db).at(-1), ["erase-asked", other.session]);
   // every session is shown it when it asks after the vault, with the alarm set again each time
   const seen = await maker.ask("vault", T0 + 5);
   assert.deepEqual(seen.json!.erasing, { asked: T0 + 4, due: T0 + 4 + ERASE_DELAY, session: other.session, here: false });
-  assert.equal(seen.wake, T0 + 4 + ERASE_DELAY);
+  assert.equal(seen.wake, T0 + 5 + HOUR);
   // asked again, by either, and a day later by a device that signed in since: the same erasing, the same day, and nothing written
   const events = count(db, "events");
   for (const d of [other, maker]) {
     const again = await d.ask("vault/erase-later", T0 + 10 * MINUTE, { vault });
-    assert.deepEqual([again.json!.erasing, again.wake], [{ asked: T0 + 4, due: T0 + 4 + ERASE_DELAY, session: other.session, here: d === other }, T0 + 4 + ERASE_DELAY]);
+    assert.deepEqual([again.json!.erasing, again.wake], [{ asked: T0 + 4, due: T0 + 4 + ERASE_DELAY, session: other.session, here: d === other }, T0 + 10 * MINUTE + HOUR]);
   }
   const tomorrow = await later(db, T0 + DAY);
   const asked2 = await tomorrow.ask("vault/erase-later", T0 + DAY + 1, { vault });
@@ -286,7 +287,7 @@ test("asked for while proofs or sign-ins are being turned away, an erasing waits
   // the first of the ten was at T0 + 3: proofs are turned away until it is an hour old
   const asked = await other.ask("vault/erase-later", T0 + 20, { vault });
   assert.equal((asked.json!.erasing as { due: number }).due, T0 + 3 + HOUR + ERASE_DELAY);
-  assert.equal(asked.wake, T0 + 3 + HOUR + ERASE_DELAY);
+  assert.equal(asked.wake, T0 + 20 + HOUR);
   // a hold that would bring it on does nothing
   assert.equal(pendingErase(db)!.due, T0 + 3 + HOUR + ERASE_DELAY);
   assert.equal((await other.ask("vault/erase-cancel", T0 + 21, { vault })).status, 423);
@@ -631,26 +632,69 @@ test("the object's alarm is set once for an erasing, not at every read of the va
   const ways = [way(vault, "passphrase"), way(vault, "recovery")] as const;
   assert.equal((await send(maker, "vault/start", { vault, ways })).status, 200);
   assert.deepEqual(set, []);
-  // asked for: set once, for when it is due; read again and again, not set again
+  // asked for: set once, within the hour (the object looks at the gate every hour while an erasing is pending); read
+  // again and again, not set again
   assert.equal((await send(other, "vault/erase-later", { vault })).status, 200);
-  assert.deepEqual(set, [pendingErase(db)!.due]);
+  assert.equal(set.length, 1);
+  assert.ok(set[0]! > Date.now() && set[0]! <= Date.now() + HOUR);
   for (let i = 0; i < 5; i++) assert.equal((await send(other, "vault")).status, 200);
   assert.equal(set.length, 1);
-  // put off by wrong proofs that fill the count: the next read of the vault sets it for the new time, once
+  // put off by wrong proofs that fill the count: the alarm already set comes sooner, and is not set again
   const first = pendingErase(db)!.due;
   for (let i = 0; i < 10; i++) assert.equal((await send(other, "vault/unlock", { id: ways[0].wrapper.id, proof: newToken() })).status, 422);
   assert.ok(pendingErase(db)!.due > first);
-  assert.equal(set.length, 1);
   for (let i = 0; i < 3; i++) await send(other, "vault");
-  assert.deepEqual(set, [first, pendingErase(db)!.due]);
-  // woken early (as at the old time: the platform clears an alarm that fires), it sets itself again for when it is due
+  assert.equal(set.length, 1);
+  // woken (the platform clears an alarm that fires), it sets itself again for the hour after; nothing is erased
   alarm = null;
   await object.alarm();
-  assert.deepEqual(set.at(-1), pendingErase(db)!.due);
+  assert.equal(set.length, 2);
+  assert.ok(set[1]! > Date.now() && set[1]! <= Date.now() + HOUR);
   assert.equal(count(db, "vault"), 1);
+  // lost (none set): the next read sets one again
+  alarm = null;
+  await send(other, "vault");
+  assert.equal(set.length, 3);
+  // set for later than the hour (as an object set it, for the due time, before it woke every hour): the next read
+  // brings it to within the hour
+  alarm = Date.now() + 3 * DAY;
+  await send(other, "vault");
+  assert.equal(set.length, 4);
+  assert.ok(set[3]! > Date.now() && set[3]! <= Date.now() + HOUR);
   // an alarm that cannot be set is no failure of the request
   alarm = null;
   refuse = true;
   const read = await send(other, "vault");
   assert.deepEqual([read.status, read.json.vault], [200, vault]);
 });
+
+test("the alarm while the gate keeps the account out (shut, or the account not on the list, or no setting to read): nothing is erased, the erasing is put off and looked at within the hour; let in again, it falls due seven days after it was last kept out, less an hour at most", async () => {
+  const { db, other, vault } = await withVault();
+  const shut = configOf({ ORIGIN: "https://money.changle.test", GATE: "closed" })!.gate;
+  const without = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: "ubbbbbb2" })!.gate;
+  // nothing asked for: nothing to wake for, whatever the gate
+  assert.deepEqual([wakeErase(db, T0 + 3, shut), wakeErase(db, T0 + 3, cfg.gate)], [null, null]);
+  assert.equal((await other.ask("vault/erase-later", T0 + 4, { vault })).status, 200);
+  const due = T0 + 4 + ERASE_DELAY;
+  // let in, before the time: the object wakes within the hour to look at the gate again, and at the due time if sooner
+  assert.equal(wakeErase(db, T0 + 5, cfg.gate), T0 + 5 + HOUR);
+  assert.equal(wakeErase(db, due - 10, cfg.gate), due);
+  // kept out over the due time, each way: each wake puts the erasing off to seven days on, and wakes within the hour
+  let at = due - HOUR;
+  for (const gate of [shut, without, null]) {
+    assert.equal(wakeErase(db, at, gate), at + HOUR);
+    assert.deepEqual([pendingErase(db)!.due, left(db).vault], [at + ERASE_DELAY, 1]);
+    at += HOUR;
+  }
+  // let in again: due seven days after the last wake that found it kept out, and erased then (the hourly wakes between)
+  const last = at - HOUR;
+  assert.equal(wakeErase(db, at, cfg.gate), at + HOUR);
+  assert.equal(wakeErase(db, last + ERASE_DELAY - 1, cfg.gate), last + ERASE_DELAY);
+  assert.equal(left(db).vault, 1);
+  assert.equal(wakeErase(db, last + ERASE_DELAY, cfg.gate), null);
+  assert.equal(left(db).vault, 0);
+  // and with nothing asked for, nothing to wake for, shut or not
+  assert.equal(wakeErase(db, last + ERASE_DELAY + 1, shut), null);
+  assert.equal(wakeErase(db, Number.NaN, shut), null);
+});
+

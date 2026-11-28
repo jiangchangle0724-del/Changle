@@ -156,6 +156,8 @@ try {
   let shots = 0;
   /** A screen as it stands: the checks the main site runs on its own screens (WCAG 2.1 A and AA), and a picture if pictures were asked for. */
   const screen = async (page: Page, name: string): Promise<void> => {
+    // (once what was moving has come to rest: a colour read halfway through a fade is no colour the screen shows)
+    await page.evaluate("Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)))");
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     assert.deepEqual(
       violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
@@ -828,9 +830,28 @@ try {
 
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
+  // The readers are not in the app's script: they come with their worker when a file is first read (UX-7).
+  const scripts = (await page.evaluate(`(async () => {
+    const app = document.querySelector("script[src]").src;
+    const text = await (await fetch(app)).text();
+    const reader = "/assets/" + text.match(/reader-[A-Z0-9]+\\.js/)[0];
+    return [text, await (await fetch(reader)).text()];
+  })()`)) as [string, string];
+  for (const word of ["BANKTRANLIST", "titulaire", "CCSTMTRS"]) assert.deepEqual([scripts[0].includes(word), scripts[1].includes(word)], [false, true], word);
   await page.getByRole("button", { name: "导入账单" }).click();
   await title(page, "导入账单").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "import");
+  // its own "back", and the phone's, each close it and leave no step of the browser's history behind
+  await page.getByRole("button", { name: "返回" }).click();
+  await title(page, "保险库打开了").waitFor();
+  assert.equal(await page.evaluate("history.state"), null);
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await title(page, "导入账单").waitFor();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  assert.equal(await page.evaluate("history.state"), null);
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await title(page, "导入账单").waitFor();
   await page.getByText("这份账单是哪个账户的？").waitFor();
   // there is none yet: a new one, a chequing account in Canadian dollars
   assert.ok(await page.getByRole("radio", { name: "一个新账户" }).isChecked());
@@ -839,10 +860,17 @@ try {
   await page.getByRole("button", { name: "下一步：选文件" }).click();
   await page.getByText("放进：Maple 支票").waitFor();
   await screen(page, "import-file");
-  // what is no statement is refused, and another file can be chosen
+  // what is no statement is refused, and another file can be chosen; it was read in the readers' worker, of the page's own
+  const readerStarts = page.waitForEvent("worker");
   await page.setInputFiles("#statement-file", { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("\x89PNG\r\n\x1a\nxxxxxxxx", "latin1") });
+  const readers = await readerStarts;
+  assert.match(new URL(readers.url()).pathname, /^\/assets\/reader-[A-Za-z0-9]+\.js$/);
+  const readerEnds = new Promise<"ended">((resolve) => readers.once("close", () => resolve("ended")));
   await page.getByText("这不像银行导出的账单。照片、表格文件和网页都读不了。").waitFor();
   await page.getByRole("button", { name: "换一个文件" }).waitFor();
+  // and a file past the readers' limit, before a byte of it is read
+  await page.setInputFiles("#statement-file", { name: "video.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
+  await page.getByText("文件太大了，最多 10 MB。").waitFor();
   // the two things the file leaves open are asked, one at a time, with its lines as they were read
   const pushedBefore = times("sync/push");
   await page.setInputFiles("#statement-file", file("statement.csv", OPEN_CSV));
@@ -870,6 +898,8 @@ try {
   await page.getByRole("button", { name: "好了" }).click();
   await title(page, "保险库打开了").waitFor();
   await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor();
+  // the import screen gone, so is the readers' worker
+  assert.equal(await Promise.race([readerEnds, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   // what the browser keeps of it: the vault's sealed lines, and none of the statement's words
   const sealed = (await page.evaluate(STORED)) as Stored;
   assert.ok(sealed.entries > 0 && !sealed.text.includes("NORTH SHORE") && !sealed.text.includes("PAYROLL MAPLE"), "the statement's words are kept in the clear");
@@ -924,7 +954,7 @@ try {
   await page.getByRole("radio", { name: "信用卡" }).check();
   await page.getByLabel("叫它什么").fill("Maple 信用卡");
   await page.getByRole("button", { name: "下一步：选文件" }).click();
-  const started = page.waitForEvent("worker");
+  const started = page.waitForEvent("worker", { predicate: (worker) => /\/pdf-worker-/.test(worker.url()) });
   await page.setInputFiles("#statement-file", { name: "card.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])) });
   const reader = await started;
   assert.match(new URL(reader.url()).pathname, /^\/assets\/pdf-worker-[A-Za-z0-9]+\.js$/);
@@ -983,6 +1013,45 @@ try {
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
   await page.locator("li.list-item").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor();
+  // a file whose account number is not the account's: the preview says so, and the person decides (here, not to)
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("radio", { name: /^Cedar 支票/ }).check();
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+  await page.getByRole("button", { name: /····9012/ }).click();
+  await page.getByText("文件里账号的末四位是 9012，「Cedar 支票」记的是 4567。是同一个账户再存。").waitFor();
+  await page.getByRole("button", { name: "不存了" }).click();
+  await title(page, "保险库打开了").waitFor();
+  assert.equal(await page.evaluate("history.state"), null);
+  // This device's copy refusing to be written (a full disk, a browser that refuses): the screen says it may not be
+  // saved, instead of "saving" for good; and since nothing leaves before the copy has it, nothing was sent either.
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("radio", { name: "一个新账户" }).check();
+  await page.getByRole("radio", { name: "信用卡", exact: true }).check();
+  await page.getByLabel("叫它什么").fill("Cedar 信用卡");
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+  await page.getByRole("button", { name: /····9012/ }).click();
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  const pushedThen = times("sync/push");
+  await page.evaluate(`(() => {
+    const real = IDBDatabase.prototype.transaction;
+    globalThis.realTransaction = real;
+    IDBDatabase.prototype.transaction = function (stores, mode, ...rest) {
+      if (mode === "readwrite") throw new DOMException("refused", "QuotaExceededError");
+      return real.call(this, stores, mode, ...rest);
+    };
+  })()`);
+  await page.getByRole("button", { name: "存进保险库（5 笔）" }).click();
+  await title(page, "可能没存上").waitFor();
+  await page.getByText("这台设备的存储写不进去（可能空间满了，或者浏览器不让存），这份账单可能没存上。", { exact: false }).waitFor();
+  await screen(page, "import-unsure");
+  assert.equal(times("sync/push"), pushedThen);
+  await page.evaluate("IDBDatabase.prototype.transaction = globalThis.realTransaction");
+  await page.getByRole("button", { name: "好了" }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  assert.equal(await page.locator("li.list-item").filter({ hasText: "Cedar 信用卡" }).count(), 0);
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
 

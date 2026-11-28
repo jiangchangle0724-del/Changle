@@ -102,7 +102,7 @@ export type CsvLayout = {
   width: number;
   /** Does the table start with a row of column names? */
   header: boolean;
-  /** Those names, as the file gave them. A later file whose names differ is not in this layout, and is worked out afresh. */
+  /** A mark of each of those names (`headerMark`; before marks, the names as the file gave them). A later file whose names differ is not in this layout, and is worked out afresh. */
   names?: string[];
   /** The column of the day a line was posted, and the order its numbers are written in. */
   date: number;

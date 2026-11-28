@@ -182,14 +182,21 @@ vault (at once with it open, in seven days without it: `Erase.tsx`). Preact, bui
 asking the server, tested without a page; `src/app/idle.ts` is the fifteen minutes;
 `src/app/devices.ts` reads the list of devices and the events, and says what came of signing a
 device out; `src/app/erase.ts` asks for an erasing, and reads it; `src/app/importing.ts` is what
-the import screen asks of the readers and of the person (the questions a file leaves open, the
-columns the person names), over `src/app/ledger.ts`. Assessments 1.10 to 1.12 have the reasons.
+the import screen asks of the readers, `src/app/answers.ts` what it asks of the person (the
+questions a file leaves open, the columns the person names), `src/app/saving.ts` what it says
+once a statement is saved and sent, over `src/app/ledger.ts`. Assessments 1.10 to 1.12 have the
+reasons.
 
-PDF.js is not in the app's script: it is two scripts of its own, `assets/pdf-<hash>.js` and its
-worker `assets/pdf-worker-<hash>.js`, built beside the app's and loaded only when a PDF is chosen
-(`src/web/pdfload.ts`; `web/app/pdfjs.ts` puts it on `globalThis.MoneyLensPdf`). The page's policy
-allows a worker from the page's own origin for it (`worker-src 'self'`) and nothing more: never
-start a worker from a blob or a data URL here.
+The readers are not in the app's script, and neither is PDF.js (UX-7). The readers run in a
+worker of their own, `assets/reader-<hash>.js` (`web/app/reader.ts`, doing
+`src/app/readerjob.ts`), started when a file is first read and given 30 seconds a reading
+(`src/web/readerload.ts`). PDF.js is two scripts of its own, `assets/pdf-<hash>.js` and its
+worker `assets/pdf-worker-<hash>.js`, loaded only when a PDF is chosen (`src/web/pdfload.ts`;
+`web/app/pdfjs.ts` puts it on `globalThis.MoneyLensPdf`). All three are built beside the app's
+script, which carries their names. The page's policy allows a worker from the page's own origin
+(`worker-src 'self'`) and nothing more: never start a worker from a blob or a data URL here. The
+import screen imports nothing from the readers but types: import a reader into the app and it
+is back in the app's script (the browser check looks).
 
 | File | What it does |
 | --- | --- |
@@ -354,7 +361,9 @@ What a screen that imports a file has to do:
 - On `layout-unclear`, show the table (`csvPreview`) and let the person say which column is which.
   The reader refuses rather than pick between two readings.
 - Keep the confirmed layout with the account and pass it with that account's next file. A layout
-  that no longer fits (other column names, another width) is not forced on the file.
+  that no longer fits (other column names, another width) is not forced on the file. It keeps a
+  mark of each column name (`headerMark`), not the words: a header may name its holder (IMP-6);
+  a layout kept before marks still matches by its words.
 
 Limits, known and left for now:
 

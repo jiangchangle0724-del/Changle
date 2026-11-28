@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { csvPreview, isCsvLayout, readAnyCsv, readCsvAs, type CsvHints, type CsvRead } from "../src/core/anycsv";
+import { headerMark } from "../src/core/marks";
 import { addDays, type Day } from "../src/core/dates";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { MAX_LINES } from "../src/core/ofx";
@@ -177,7 +178,8 @@ test("column names and one amount with a sign, with the balance after each line"
     delimiter: ",",
     width: 4,
     header: true,
-    names: ["Date", "Description", "Amount", "Balance"],
+    // (marks of the names, not the words: IMP-6; importing.test.ts)
+    names: ["Date", "Description", "Amount", "Balance"].map(headerMark),
     date: 0,
     dateStyle: "YMD",
     description: [1],
@@ -213,7 +215,7 @@ test("lines above and below the table, days written 20261001, a delimiter at the
   assert.deepEqual(s.warnings, []);
   assert.ok(read.ok);
   // the lines are one cell wider than the names: the names are lined up with them
-  assert.deepEqual(read.layout.names, ["Date", "Transaction", "Debit", "Credit", "Running Balance", ""]);
+  assert.deepEqual(read.layout.names, ["Date", "Transaction", "Debit", "Credit", "Running Balance", ""].map(headerMark));
   assert.equal(read.layout.dateStyle, "YMD");
   assert.deepEqual(read.layout.amount, { kind: "split", out: 2, in: 3 });
 });

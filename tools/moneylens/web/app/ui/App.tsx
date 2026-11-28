@@ -52,14 +52,13 @@ async function arrive(ask: Ask): Promise<View> {
   return stands.at === "no-vault" ? { at: "new" } : { at: "locked", vault: stands.vault };
 }
 
-/** The step of the browser's history that is the list of devices, and whether a step is that one. */
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
 const LAID = { devices: ["new", "locked", "open"], import: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
-/** Which laid screen a step of the browser's history is, if it is one. */
+/** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
   const said = typeof state === "object" && state !== null ? (state as { moneylens?: unknown }).moneylens : undefined;
-  return said === "devices" || said === "erase" || said === "reset" ? said : null;
+  return typeof said === "string" && Object.hasOwn(LAID, said) ? (said as Laid) : null;
 };
 const laysOver = (laid: Laid, at: string): boolean => (LAID[laid] as readonly string[]).includes(at);
 
@@ -470,7 +469,7 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
   );
 }
 
-type Room = { cache: "ok" | "taken" | "none"; sync: "syncing" | "done" | "offline" | { pending: number } | { why: string }; accounts: Held[] };
+type Room = { cache: "ok" | "taken" | "none" | "broken"; sync: "syncing" | "done" | "offline" | { pending: number } | { why: string }; accounts: Held[] };
 /** An account the vault holds, as the open vault lists it. */
 type Held = { id: string; name: string; kind: AccountKind; currency: string; lines: number; last?: string };
 
@@ -493,19 +492,24 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
     let over = false;
     let release: (() => void) | null = null;
     void (async () => {
-      const opened = await openRoom(vault);
-      if (over) return void (opened !== "taken" && opened.release());
-      if (opened === "taken") return setRoom({ cache: "taken", sync: "done", accounts: [] });
-      release = opened.release;
-      const { store, cache } = opened;
-      setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
-      const remote = new HttpRemote();
-      const result = await store.sync(remote);
-      if (over) return;
-      if (remote.signedOut !== null) return ends.current.signedOut();
-      if (remote.locked) return ends.current.locked();
-      const { pending } = store.status();
-      setRoom({ cache, sync: result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why }, accounts: heldOf(store) });
+      try {
+        const opened = await openRoom(vault);
+        if (over) return void (opened !== "taken" && opened.release());
+        if (opened === "taken") return setRoom({ cache: "taken", sync: "done", accounts: [] });
+        release = opened.release;
+        const { store, cache } = opened;
+        setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
+        const remote = new HttpRemote();
+        const result = await store.sync(remote);
+        if (over) return;
+        if (remote.signedOut !== null) return ends.current.signedOut();
+        if (remote.locked) return ends.current.locked();
+        const { pending } = store.status();
+        setRoom({ cache, sync: result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why }, accounts: heldOf(store) });
+      } catch {
+        // this device's copy cannot be opened or written (a full disk, a browser that refuses): said, not left "working"
+        if (!over) setRoom({ cache: "broken", sync: "done", accounts: [] });
+      }
     })();
     return () => {
       over = true;
@@ -513,11 +517,11 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
     };
   }, [vault, ask]);
 
-  if (room?.cache === "taken")
+  if (room?.cache === "taken" || room?.cache === "broken")
     return (
       <section class="hero">
         <Title>{t("homeTitle")}</Title>
-        <Note tone="warn">{t("cacheTaken")}</Note>
+        <Note tone={room.cache === "taken" ? "warn" : "error"}>{t(room.cache === "taken" ? "cacheTaken" : "roomBroken")}</Note>
         <button type="button" class="btn btn-quiet" onClick={lockNow}>
           <IconLock />
           {t("lockNow")}

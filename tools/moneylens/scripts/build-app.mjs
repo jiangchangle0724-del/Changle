@@ -4,6 +4,8 @@
 //   assets/app-<hash>.js|css    the script and the styles (the fonts, changle.ca's tokens, the app's own)
 //   assets/pdf-<hash>.js        PDF.js, loaded only when a PDF is chosen (src/web/pdfload.ts)
 //   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
+//   assets/reader-<hash>.js     the readers' worker, where a file is read, with a clock (IMP-4, UX-7: the readers'
+//                               code is in it alone, loaded when a file is first read; src/web/readerload.ts)
 //   assets/fonts/               the site's two fonts
 //   assets/icon.svg             the tab's icon
 //   licences.txt                the licences of the fonts, of Preact and of PDF.js
@@ -48,10 +50,14 @@ const pdfName = watch ? "pdf.js" : hashed("pdf", pdfCode);
 const workerName = watch ? "pdf-worker.js" : hashed("pdf-worker", workerCode);
 await writeFile(`${out}/assets/${pdfName}`, pdfCode);
 await writeFile(`${out}/assets/${workerName}`, workerCode);
+// the readers, in a worker of their own (src/web/readerload.ts): not in the app's script
+const readerCode = (await plain("web/app/reader.ts")).outputFiles[0].text;
+const readerName = watch ? "reader.js" : hashed("reader", readerCode);
+await writeFile(`${out}/assets/${readerName}`, readerCode);
 
 const options = {
   entryPoints: { app: "web/app/main.tsx" },
-  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`) },
+  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`) },
   outdir: `${out}/assets`,
   format: "iife",
   bundle: true,
@@ -80,5 +86,5 @@ if (watch) {
   await writeFile(`${out}/assets/${cssName}`, code);
   await page(js, cssName);
   const size = Object.values(built.metafile.outputs).reduce((sum, file) => sum + file.bytes, 0);
-  console.log(`dist/app: script ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
+  console.log(`dist/app: script ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
 }

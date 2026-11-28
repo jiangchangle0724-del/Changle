@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { flipped, layoutOf, mayImport, questionsOf, readFile, readPages, reread, withDateOrder, type Hints, type Reading } from "../src/app/importing";
+import { flipped, layoutOf, mayImport, questionsOf, withDateOrder } from "../src/app/answers";
+import { readFile, readPages, reread, type Hints, type Reading } from "../src/app/importing";
 import { accounts, preview, save, txns } from "../src/app/ledger";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { MemoryCache } from "../src/vault/memory";
@@ -126,4 +127,34 @@ test("a file's whole way in: a new account, the layout kept with it, the same fi
   assert.deepEqual(next.counts, { fresh: 2, exact: 0, likely: 0 });
   assert.ok(save(store, next, { account: account!.id }).ok);
   assert.equal(txns(store, account!.id).length, 5);
+});
+
+test("a layout keeps a mark of each column's name, not its words (IMP-6): the same names are read by it, others are worked out afresh, and a layout kept before marks is still matched by its words", () => {
+  // invented: a header that names its holder, as an export now and then does
+  const text = "Date,Description for Jordan Q Example,Amount,Balance\n2026-01-02,Coffee shop,-4.50,95.50\n2026-01-03,Grocery store,-20.00,75.50\n2026-01-04,Pay,100.00,175.50\n";
+  const first = readFile(bytesOf(text), BANK);
+  if (first.is !== "read" || !first.layout?.names) return assert.fail("no layout with names");
+  const layout = first.layout;
+  assert.ok(layout.names!.every((name) => /^~[0-9a-f]{16}$/.test(name)), JSON.stringify(layout.names));
+  assert.doesNotMatch(JSON.stringify(layout.names), /Jordan|Example|Description|Date|Amount|Balance/i);
+  // A kept layout the file is read by is told by what it does: here, the money the other way round from the file's
+  // own balances (as a person might have said of a file that had none).
+  const turned = flipped(layout)!;
+  const amounts = (r: Reading): number[] | string => (r.is === "read" ? r.statements[0]!.lines.map((line) => line.amount) : r.is);
+  const as = (file: string, kept: CsvLayout) => amounts(readFile(bytesOf(file), { ...BANK, layout: kept }));
+  const fresh = [-450, -2000, 10000];
+  const byKept = [450, 2000, -10000];
+  assert.deepEqual(amounts(first), fresh);
+  // the same header, in other letters and spaces, is the same names: read by the kept layout
+  assert.deepEqual(as(text.replace("Description for Jordan Q Example", "description  FOR jordan q example"), turned), byKept);
+  // another header is not: worked out afresh
+  assert.deepEqual(as(text.replace("Date,", "Posted,"), turned), fresh);
+  // a layout kept before marks: its names are the words, matched as words
+  const words = { ...turned, names: ["Date", "Description for Jordan Q Example", "Amount", "Balance"] };
+  assert.deepEqual(as(text, words), byKept);
+  assert.deepEqual(as(text.replace("Date,", "Posted,"), words), fresh);
+  // the columns a person names make the same marks
+  const table = { delimiter: "," as const, width: 4, names: ["Date", "Description for Jordan Q Example", "Amount", "Balance"], rows: [["2026-01-02", "Coffee shop", "-4.50", "95.50"]] };
+  const picked = layoutOf(table, { date: 0, dateStyle: "YMD", description: 1, money: { kind: "signed", column: 2, out: "minus" }, balance: 3 });
+  assert.deepEqual(picked?.names, layout.names);
 });
