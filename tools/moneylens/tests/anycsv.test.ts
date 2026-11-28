@@ -5,7 +5,8 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { csvPreview, headerMark, isCsvLayout, readAnyCsv, readCsvAs, type CsvHints, type CsvRead } from "../src/core/anycsv";
+import { csvPreview, isCsvLayout, readAnyCsv, readCsvAs, type CsvHints, type CsvRead } from "../src/core/anycsv";
+import { headerMark } from "../src/core/marks";
 import { addDays, type Day } from "../src/core/dates";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { MAX_LINES } from "../src/core/ofx";

@@ -145,20 +145,28 @@ function settleDue(db: Db, now: number): number | null | "erased" {
 /**
  * The object's alarm (worker.ts): `dueErase`, unless the operator's gate keeps the account out. While it does, no
  * request reaches the vault and nobody can call an erasing off, so the gate is one more way of keeping the holder out
- * (the third look at erasing, finding 1): the erasing is put off as for the others, and looked at again within the
- * hour, so that it falls due seven days, less an hour at most, after the gate last kept the account out. A gate that
- * cannot be read (`null`: the Worker is not set up) keeps everyone out. Returns when to wake next, or null.
+ * (the third look at erasing, finding 1): the erasing is put off as for the others. The gate is looked at every hour
+ * while an erasing is pending, whether or not it is due (`nextWake`; the review of the fixes, finding 1: a gate shut
+ * for most of the seven days and open again before the due time is seen too), so that an erasing falls due seven
+ * days, less an hour at most, after the gate last kept the account out. A gate that cannot be read (`null`: the Worker
+ * is not set up) keeps everyone out. Returns when to wake next, or null.
  */
 export function wakeErase(db: Db, now: number, gate: Gate | null): number | null {
   if (!isSetUp(db) || !isTime(now)) return null;
   const held = whose(db);
-  if (gate !== null && held !== null && admits(gate, held.id, held.owner)) return dueErase(db, now);
+  if (gate !== null && held !== null && admits(gate, held.id, held.owner)) {
+    const due = dueErase(db, now);
+    return due === null ? null : nextWake(due, now);
+  }
   return db.atomically(() => {
     if (pendingErase(db) === null) return null;
     holdErase(db, now);
     return now + HOUR;
   });
 }
+
+/** When an object with an erasing due at `due` is to wake next: at the due time, or within the hour to look at the gate. */
+export const nextWake = (due: number, now: number): number => Math.min(due, now + HOUR);
 
 // ---------------------------------------------------------------------------------------------
 // Signing in
@@ -261,7 +269,8 @@ export function signEveryoneOut(db: Db, now: number): void {
 export type Asked = { account: string; hash: string; action: string; body: Uint8Array; proofs?: readonly string[] };
 /**
  * What is answered: a status with JSON, or with a frame (wire.ts). `signedOut`: the cookie is to be cleared. `wake`:
- * an erasing is asked for, and the object's alarm is to be set for when it is due (worker.ts).
+ * an erasing is asked for, and the object's alarm is to be set no later than this: the due time, or within the hour
+ * (`nextWake`, worker.ts).
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
 
@@ -367,7 +376,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       return {
         status: 200,
         json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id) },
-        ...(erasing ? { wake: erasing.due } : {}),
+        ...(erasing ? { wake: nextWake(erasing.due, now) } : {}),
       };
     }
     case "vault/start": {
@@ -459,7 +468,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
         if (out > now) holdErase(db, out);
         return pendingErase(db) ?? made.erasing;
       });
-      return { status: 200, json: { ok: true, erasing: shownErase(erasing, session.id) }, wake: erasing.due };
+      return { status: 200, json: { ok: true, erasing: shownErase(erasing, session.id) }, wake: nextWake(erasing.due, now) };
     }
     case "vault/erase-cancel": {
       // (of the vault named, like the other two: a device calls off the erasing of the vault it has open)

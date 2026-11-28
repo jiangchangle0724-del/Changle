@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
-import { headerMark } from "../src/core/anycsv";
+import { headerMark } from "../src/core/marks";
 import { isPdfFixture } from "../src/fixture/pdf";
 import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";

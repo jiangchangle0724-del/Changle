@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.24, 28 November 2026. It records the choices the requirements leave to this document
+Version 0.25, 28 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -72,7 +72,8 @@ erased, so an erasing now waits for seven days in which nobody was kept out, and
 calls it off (1.11); a vault that is gone is said to be, before "locked"; and each line written
 tidies only its own kind (1.8). Version 0.23 adds the import page (1.12), and confirms the
 recovery window (BAK-3, 1.12). Version 0.24 fixes what the review of the import page and the
-third look at erasing found (1.11, 1.12).
+third look at erasing found (1.11, 1.12). Version 0.25 fixes what the review of those fixes found,
+and moves the readers into a worker of the page's own (1.11, 1.12).
 
 ## 1. The vault
 
@@ -1527,17 +1528,22 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   statements that can be imported again from the bank, not of the only copy. That history also
   holds an erased vault's wrappers and verifiers for those 30 days: whoever can read it could
   guess at the passphrase offline, as they could while the vault was alive (third look).
-- The operator's gate keeps the account out too (the third look, finding 1, fixed in 0.24).
-  While it does (shut on purpose, failing shut, the account taken off the list), no request
-  reaches the vault and nobody can call an erasing off. So the object's alarm does not erase
-  then: it puts the erasing off as any keeping out does, and wakes again within the hour, so
+- The operator's gate keeps the account out too (the third look, finding 1, fixed in 0.24 and
+  0.25). While it does (shut on purpose, failing shut, the account taken off the list), no
+  request reaches the vault and nobody can call an erasing off. So the object wakes every hour
+  while an erasing is pending, whether the gate is shut or not (`nextWake`: 0.24 looked at the
+  gate only when the alarm came at the due time, and a gate shut for most of the seven days and
+  open again before it went unseen, the review of the fixes, finding 1). Woken while the gate
+  keeps the account out, it does not erase: it puts the erasing off as any keeping out does, so
   that the erasing falls due seven days, less an hour at most, after the gate last kept the
-  account out (`account.ts`, `wakeErase`; tested, with the gate shut, with the account not on
-  the list, and with no setting to read). And a right proof is looked at before an erasing that
-  is due is done: whoever holds a way in calls it off even when its seven days ran out while
-  nobody could reach the vault (an alarm lost, or the gate shut). Any other request, a wrong
-  proof included, finds a due vault erased, as before. Each hour of a shut gate with an erasing
-  pending costs one small write.
+  account out (`account.ts`, `wakeErase`; tested with the platform's alarms run hour by hour,
+  with the gate shut, the account not on the list, and no setting to read). A request sets the
+  alarm only when none is set, or one is set for later (as an object set it, for the due time,
+  before 0.25). And a right proof is looked at before an erasing that is due is done: whoever
+  holds a way in calls it off even when its seven days ran out while nobody could reach the
+  vault (an alarm lost, or the gate shut). Any other request, a wrong proof included, finds a
+  due vault erased, as before. An erasing pending costs an alarm an hour (168 for its seven
+  days), and a small write each of those hours the gate keeps the account out.
 - MoneyLens sees only what is done inside it. Whatever keeps the owner from reaching it at all,
   such as the main site's own limits (six sign-in codes an hour, a hundred handoff codes a day),
   the phones signed out at changle.ca, or the object kept too busy to answer from many addresses
@@ -1603,13 +1609,26 @@ answer with nothing to load (`default-src 'none'`), so the worker can load nothi
 worker that runs past its time is ended (IMP-4), and so is one still reading when the screen
 goes.
 
+**The readers' worker (0.25).** CSV and OFX files, and a PDF's pages once PDF.js has taken them
+out, are read in a worker of the page's own too (`assets/reader-<hash>.js`, the readers alone;
+`src/web/readerload.ts`, `web/app/reader.ts`): a file made to be slow keeps that worker busy,
+not the page, and a reading past IMP-4's 30 seconds is given up and the worker ended (the
+review's finding 3, fixed in 0.25). It is sent the file and what the readers are told, and
+answers with what it read; it loads nothing (its answer's policy is `default-src 'none'`). It
+is started when a file is first read and ended with the screen. The readers' code is in that
+script alone (UX-7: the app's own script is 162 KB, the readers' 41 KB come when a file is
+read; tested in the browser, by what each script holds). What the screen asks of the person
+(the questions, the columns) is in the app's script (`src/app/answers.ts`), and the marks of
+column names are apart from the readers (`src/core/marks.ts`).
+
 **The idle lock** covers the import screens: they lie over the open vault, whose fifteen
 minutes run on beneath them (VAULT-3). When it locks, the screen goes, and with it whatever was
-read; a PDF being read goes with its worker, and so does a worker still coming up (the
-review's finding 4, fixed in 0.24: the loader gives up a start that an end overtook). A long
-parse is not a press, and does not keep the vault open; but a CSV or OFX file is read on the
-page's own thread, so the clock is looked at only when the reading is done (finding 3, for the
-next slice). Tested with a statement half read.
+read; a file being read goes with the readers' worker, a PDF with PDF.js's, and so does a
+PDF.js worker still coming up (the review's finding 4, fixed in 0.24: the loader gives up a
+start that an end overtook; in 0.25 a start after that end is a new one, not that one, the
+review of the fixes, finding 5). A long parse is not a press, and does not keep the vault open;
+since 0.25 it is the worker's, and the page's own clock runs on through it. Tested with a
+statement half read.
 Another tab that locks the vault on the server is not seen by this screen until it saves, or
 until this tab's own fifteen minutes run out: the statement is then sealed into this device's
 copy and waits for the next opening (finding 2). While a second tab cannot hold the copy
@@ -1620,7 +1639,12 @@ then sent. A file past the readers' 10 MB is refused before a byte of it is read
 When this device's copy cannot be written (a full disk, a browser that refuses), nothing is
 sent either, since a copy is on record before it leaves: the screen says the statement may not
 be saved and how to tell (finding 8; tested in the browser by refusing every write), and the
-open vault and the import screen say so when the copy cannot be opened. When the answer is that the session no longer has the vault open (423), the page
+open vault and the import screen say so when the copy cannot be opened. A sync that throws only
+after the server took everything (the copy refused its last write) is said as sent: nothing is
+left to send (the review of the fixes, finding 3). In a window that keeps nothing (a private
+one: the copy is in the page's memory), what did not reach the server is said not to be saved,
+not to be on this device (finding 4). What is said is one function, tested case by case
+(`src/app/saving.ts`). When the answer is that the session no longer has the vault open (423), the page
 says the statement is on this device and goes to the server when the vault is opened again,
 then asks where things stand; the copy sends it at the next opening (tested). When the vault is
 gone from the server, it says the statement was not saved. When today's writes are used up, it
@@ -1674,9 +1698,19 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
   read whole before its size was looked at (5); in 17 currencies the preview showed amounts 100
   times off what is saved (6, now written with the readers' own decimals); a header's words
   were kept in the layout (7); a copy that could not be written left "saving" on the screen
-  (8). Said, not changed: another tab's lock is not seen until saving (2, above). Left for the
-  next slice: CSV and OFX files read on the page's thread, with no clock (3). Also new in 0.24:
-  the preview says when the file's account number is not the account's (the person decides).
+  (8). Said, not changed: another tab's lock is not seen until saving (2, above). Fixed in 0.25:
+  CSV and OFX files were read on the page's thread, with no clock (3; above, the readers'
+  worker). Also new in 0.24: the preview says when the file's account number is not the
+  account's (the person decides).
+- The review of those fixes (`reviews/import-fixes.md`, Claude Sonnet 5.5) asked for changes: the
+  gate was looked at only at the due time (1, blocking). And: a layout kept before marks was
+  given back with its words and saved again with them (2); a sync that threw after the server
+  took everything was said as "may not be saved" (3); in a window that keeps nothing, lines that
+  went with the screen were said to be on this device (4); a start right after an end joined the
+  start that was given up (5). All five are fixed in 0.25, with its tests no longer `todo`; its
+  tests that pinned the alarm at the due time now pin the hourly wake. The checks of 0.25 were
+  taken out in turn: on Node, 17 of 17 fail a test (two after tests were added: an alarm set for
+  later, and a start after an end); in the browser, 2 of 2.
   The fixes' checks were taken out in turn: on Node, 21 of 21 fail a test (two of them after the
   loader gained tests of two starts at once and of an end before its script is up); in the
   browser, 5 of 6. The sixth, the size looked at before the file is read, changes nothing a

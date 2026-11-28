@@ -53,7 +53,12 @@ let ends = 0;
 /** PDF.js with its worker up. Rejected when either cannot start here: the page then says it cannot read PDFs in this browser. */
 export function pdfReader(): Promise<PdfLib> {
   if (loaded) return Promise.resolve(loaded.lib);
-  coming ??= start(ends).finally(() => (coming = null));
+  if (!coming) {
+    const mine: Promise<PdfLib> = start(ends).finally(() => {
+      if (coming === mine) coming = null;
+    });
+    coming = mine;
+  }
   return coming;
 }
 
@@ -95,6 +100,8 @@ async function start(era: number): Promise<PdfLib> {
 /** Ends the worker, and with it whatever it was reading; a worker still coming up is ended too. The next PDF starts a new one. */
 export function endPdfReader(): void {
   ends += 1;
+  // (a start under way gives up; the next screen's is a new one, not that one: the review of the fixes, finding 5)
+  coming = null;
   giveUp?.();
   if (!loaded) return;
   loaded.worker.terminate();

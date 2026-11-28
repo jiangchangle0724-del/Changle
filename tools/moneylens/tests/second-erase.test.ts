@@ -284,7 +284,7 @@ async function object() {
   return { db, alarms, now: () => current, vaultObject, send, fire, failAlarms: (yes: boolean) => (failAlarm = yes), loseAlarm: () => (current = null) };
 }
 
-test("the object's alarm: set once when an erasing is asked for, again when lost or put off, early is set again, due erases, and a refused one is no failure", async () => {
+test("the object's alarm: set once when an erasing is asked for, within the hour; again when lost; woken, set for the hour after, or the due time if sooner; due erases; and a refused one is no failure (since the review of the fixes, finding 1, the object wakes every hour while an erasing is pending, to look at the gate)", async () => {
   const realNow = Date.now;
   let clock = T0;
   Date.now = () => clock;
@@ -298,10 +298,11 @@ test("the object's alarm: set once when an erasing is asked for, again when lost
     const asker = await device(o.db, ++clock);
     assert.equal((await o.send(asker.hash, "vault/erase-later", { vault })).status, 200);
     const due = clock + ERASE_DELAY;
-    assert.deepEqual(o.alarms, [due]);
+    const hour = clock + HOUR;
+    assert.deepEqual(o.alarms, [hour]);
     // twenty reads of the vault: nothing more is set
     for (let i = 0; i < 20; i++) assert.equal((await o.send(asker.hash, "vault")).status, 200);
-    assert.deepEqual(o.alarms, [due]);
+    assert.deepEqual(o.alarms, [hour]);
     // lost, and refused when set again: the answer is still the vault's, and the erasing is kept
     o.loseAlarm();
     o.failAlarms(true);
@@ -310,17 +311,18 @@ test("the object's alarm: set once when an erasing is asked for, again when lost
     assert.equal(((await read.json()) as { erasing: { due: number } }).erasing.due, due);
     o.failAlarms(false);
     await o.send(maker.hash, "vault");
-    assert.deepEqual(o.alarms, [due, due]);
-    // put off by ten wrong proofs in the hour: the next read sets it for the new time
+    assert.deepEqual(o.alarms, [hour, hour]);
+    // put off by ten wrong proofs in the hour: the alarm already set comes sooner than the new time, and is not set again
     for (let i = 0; i < 10; i++) assert.equal((await o.send(asker.hash, "vault/unlock", { id: ways[0]!.wrapper.id, proof: newToken() })).status, 422);
     const later = pendingErase(o.db)!.due;
     assert.ok(later > due);
-    assert.equal(o.now(), due, "(the alarm is still set for the old time)");
     await o.send(asker.hash, "vault");
-    assert.deepEqual(o.alarms, [due, due, later]);
-    // woken early (at the old time): set again for the time, nothing erased
-    clock = due;
-    await o.fire();
+    assert.deepEqual(o.alarms, [hour, hour]);
+    // woken every hour, the old due time among them: nothing erased; within the hour of the new time, set for it
+    for (let n = 0; o.now() !== null && o.now()! < later && n < 24 * 10; n++) {
+      clock = o.now()!;
+      await o.fire();
+    }
     assert.deepEqual([o.now(), count(o.db, "vault")], [later, 1]);
     // at the time: erased, and not set again
     clock = later;

@@ -5,7 +5,8 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { headerMark, readAnyCsv } from "../src/core/anycsv";
+import { readAnyCsv } from "../src/core/anycsv";
+import { headerMark } from "../src/core/marks";
 import { lineText, linesOf, type PdfPage } from "../src/core/pdftext";
 import { readStatementFile } from "../src/core/read";
 import { inventCsv } from "../src/fixture/csv";

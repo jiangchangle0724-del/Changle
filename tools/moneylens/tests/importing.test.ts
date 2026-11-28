@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import { flipped, layoutOf, mayImport, questionsOf, readFile, readPages, reread, withDateOrder, type Hints, type Reading } from "../src/app/importing";
+import { flipped, layoutOf, mayImport, questionsOf, withDateOrder } from "../src/app/answers";
+import { readFile, readPages, reread, type Hints, type Reading } from "../src/app/importing";
 import { accounts, preview, save, txns } from "../src/app/ledger";
 import type { CsvLayout, ParsedStatement } from "../src/core/model";
 import { MemoryCache } from "../src/vault/memory";

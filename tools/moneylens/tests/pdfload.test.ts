@@ -98,3 +98,24 @@ test("a screen's end while PDF.js's script is still loading: no worker is starte
   await settle();
   assert.equal(FakeWorker.made.length, before, "a worker was started after the screen had gone");
 });
+
+test("a start given up by an end does not undo the start after it: a screen asking meanwhile joins that one, and one worker is made", async () => {
+  const fresh = (await import(`../src/web/pdfload.ts?joined=${Date.now()}`)) as typeof import("../src/web/pdfload");
+  const before = FakeWorker.made.length;
+  delete g.MoneyLensPdf;
+  const first = fresh.pdfReader();
+  const refused = assert.rejects(first, /no-pdf-reader/);
+  fresh.endPdfReader();
+  const second = fresh.pdfReader();
+  // the script comes: the first start gives up, the second goes on and starts its worker
+  loaded(tags.at(-1)!);
+  await refused;
+  await settle();
+  // a third screen asks while the second's worker is coming up: it waits for that one
+  const third = fresh.pdfReader();
+  await settle();
+  assert.equal(FakeWorker.made.length, before + 1, "two workers for one start");
+  FakeWorker.made.at(-1)!.fire("message", { data: PDF_UP });
+  assert.deepEqual(await Promise.all([second, third]), [lib, lib]);
+  fresh.endPdfReader();
+});

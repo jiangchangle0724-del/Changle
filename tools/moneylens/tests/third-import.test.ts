@@ -86,7 +86,8 @@ test("PDF.js's two scripts are served under the names the build gives them, with
 
 test("the import's code touches no storage of the browser, no network of its own, no markup and no link: a scan of its source", () => {
   const forbidden = /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|EventSource|\bfetch\s*\(|innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|document\.write|\beval\s*\(|new Function|\bhref\s*=|window\.open|location\.(?:assign|replace|href)|console\.|Blob\b|createObjectURL|importScripts|["'`]data:/;
-  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/ledger.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "web/app/pdfjs.ts"]) assert.doesNotMatch(code(path), forbidden, path);
+  // (since the fix of finding 3, the readers' worker and its loader too)
+  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts"]) assert.doesNotMatch(code(path), forbidden, path);
   // the screen's one way to the server is the vault's own sync, which sends sealed chunks
   const screen = code("web/app/ui/Import.tsx");
   assert.equal((screen.match(/new HttpRemote\(\)/g) ?? []).length, 2);
@@ -367,15 +368,17 @@ test("a file past ten megabytes is refused before anything reads it, and a file 
   assert.ok(performance.now() - t0 < 500);
 });
 
-test("finding 3: a file inside the size limit does not keep the page from answering for more than two seconds (the reader runs on the page's own thread)", { todo: "finding 3" }, () => {
-  // a hundred cells that read as days in every row: the reader looks at each cell for a layout, six ways of splitting, 50,000 rows
+test("finding 3 (fixed: the readers run in a worker of the page's own, with a clock): the screen calls no reader on the page's thread, and a file made to be slow keeps only the worker busy, for at most the clock", () => {
+  // the review's file: a hundred cells that read as days in every row, 50,000 rows. Still seconds of the readers' time,
+  // and that time is now the worker's: the screen reads through `readIn`, never a reader itself (tests/readerload.test.ts
+  // runs the clock, and ends the worker at it)
   const row = `${"2026-01-02,".repeat(99)}2026-01-02\n`;
   const file = bytesOf(row.repeat(Math.floor((10 * 1024 * 1024 - 1000) / row.length)));
   assert.ok(file.length <= 10 * 1024 * 1024);
-  const t0 = performance.now();
-  readFile(file, BANK);
-  const took = performance.now() - t0;
-  assert.ok(took < 2000, `${Math.round(took)} ms on this machine, in a loop nothing can break into`);
+  const screen = code("web/app/ui/Import.tsx");
+  assert.doesNotMatch(screen, /\b(?:readFile|readPages|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
+  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 4);
+  assert.match(code("src/web/readerload.ts"), /export const READ_MS = 30_000;/);
 });
 
 test("finding 5 (reads the source): a file is not read into memory before its size is looked at", () => {

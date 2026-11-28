@@ -7,14 +7,17 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
-import { flipped, layoutOf, mayImport, questionsOf, readFile, readPages, reread, withDateOrder, type Hints, type Picks, type Question, type Reading, type Refusal, type Table } from "../../../src/app/importing";
+import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
+import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
 import { accounts, bookOf, preview, save, type Preview } from "../../../src/app/ledger";
+import { afterSaving } from "../../../src/app/saving";
 import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../../../src/core/model";
 import { MAX_FILE_BYTES } from "../../../src/core/sniff";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
+import { endReader, readIn } from "../../../src/web/readerload";
 import { HttpRemote } from "../../../src/web/remote";
 import { getLang, t, type Key } from "../i18n";
 import { IconBack, moneyText, Note, Title, useLang } from "./common";
@@ -59,6 +62,7 @@ const REFUSED: Record<Refusal, Key> = {
   locked: "refusedLocked",
   "no-text": "refusedNoText",
   "no-pdf-reader": "refusedNoPdfReader",
+  "no-reader": "refusedNoReader",
 };
 
 function today(): string {
@@ -97,7 +101,8 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     })();
     return () => {
       alive.current = false;
-      // (a PDF still being read goes with the screen: the vault locked, or the person left)
+      // (a file still being read goes with the screen, and its worker: the vault locked, or the person left)
+      endReader();
       endPdfReader();
       held?.release();
     };
@@ -160,8 +165,10 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     }
     if (!alive.current) return;
     const hints = hintsFor(target);
-    const first = readFile(bytes, hints);
+    // (read in the readers' worker, with a clock: a file made to be slow keeps no page from answering; readerload.ts)
+    const first = await readIn({ op: "file", bytes, hints });
     if (first.is !== "pdf") return went(target, first);
+    if (!alive.current) return;
     setStep({ at: "reading", target, pdf: true });
     let lib;
     try {
@@ -177,7 +184,7 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
       if (pages.error === "too-slow") endPdfReader();
       return went(target, { is: "refused", why: pages.error });
     }
-    went(target, readPages(pages.pages, hints));
+    went(target, await readIn({ op: "pages", pages: pages.pages, hints }));
   };
 
   const keep = async (now: Step & { at: "preview" }): Promise<void> => {
@@ -207,14 +214,9 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     }
     if (!alive.current) return;
     if (remote.signedOut !== null) return ends.current.signedOut();
-    const { pending } = store.status();
-    if (synced === null || (!kept && !(synced.ok && pending === 0))) return setStep({ at: "saved", ...counted, sent: "savedUnsure" });
-    if (synced.ok && pending === 0) return setStep({ at: "saved", ...counted, sent: "savedSent" });
-    if (!synced.ok && synced.why === "wrong-vault") return setStep({ at: "saved", ...counted, sent: "savedGone" });
-    if (remote.locked) return setStep({ at: "saved", ...counted, sent: "savedLocked" });
-    if (!synced.ok && synced.why === "quota-writes") return setStep({ at: "saved", ...counted, sent: "savedQuota" });
-    if (!synced.ok && synced.why === "quota-bytes") return setStep({ at: "saved", ...counted, sent: "savedFull" });
-    setStep({ at: "saved", ...counted, sent: "savedPending", why: synced.ok ? "pending" : synced.why });
+    // (what is said is saving.ts's: tested there, every case)
+    const said = afterSaving({ kept, synced, pending: store.status().pending, locked: remote.locked, keeps: room.cache === "ok" });
+    setStep({ at: "saved", ...counted, ...said });
   };
 
   /** Done, and back where the person came from; a vault that locked or went meanwhile is asked about again. */
@@ -258,10 +260,14 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
           <Columns
             table={step.table}
             read={(layout) => {
-              const again = reread(step.text, layout, hintsFor(step.target));
-              // (read as the person said: nothing is left to ask, and the layout they gave is the one kept)
-              if (again.is === "read" && again.statements.length === 1) return show(step.target, again.statements[0]!, layout);
-              went(step.target, again);
+              const { target, text } = step;
+              setStep({ at: "reading", target, pdf: false });
+              void readIn({ op: "again", text, layout, hints: hintsFor(target) }).then((again) => {
+                if (!alive.current) return;
+                // (read as the person said: nothing is left to ask, and the layout they gave is the one kept)
+                if (again.is === "read" && again.statements.length === 1) return show(target, again.statements[0]!, layout);
+                went(target, again);
+              });
             }}
           />
         </Shell>
@@ -293,10 +299,14 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
               // (one question at a time: "as read" keeps the layout, an answer changes it and the file is read again with it)
               const rest = step.questions.slice(1);
               if (!layout) return rest.length ? setStep({ ...step, questions: rest }) : show(step.target, step.statement, step.layout);
-              const again = reread(step.text, layout, hintsFor(step.target));
-              if (again.is !== "read" || again.statements.length !== 1) return went(step.target, again);
-              if (rest.length) return setStep({ ...step, layout, statement: again.statements[0]!, questions: rest });
-              show(step.target, again.statements[0]!, layout);
+              const now = step;
+              setStep({ at: "reading", target: now.target, pdf: false });
+              void readIn({ op: "again", text: now.text, layout, hints: hintsFor(now.target) }).then((again) => {
+                if (!alive.current) return;
+                if (again.is !== "read" || again.statements.length !== 1) return went(now.target, again);
+                if (rest.length) return setStep({ ...now, layout, statement: again.statements[0]!, questions: rest });
+                show(now.target, again.statements[0]!, layout);
+              });
             }}
             layout={step.layout}
           />
@@ -325,8 +335,8 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     case "saved":
       return (
         <section class="hero">
-          <Title>{t(step.sent === "savedGone" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
-          {step.sent !== "savedGone" && step.sent !== "savedUnsure" && <p class="lead">{t("saved", { added: step.added, skipped: step.skipped })}</p>}
+          <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
+          {step.sent !== "savedGone" && step.sent !== "savedNowhere" && step.sent !== "savedUnsure" && <p class="lead">{t("saved", { added: step.added, skipped: step.skipped })}</p>}
           <Note tone={step.sent === "savedSent" ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
           <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}

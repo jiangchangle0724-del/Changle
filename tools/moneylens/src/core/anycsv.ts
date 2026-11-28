@@ -32,6 +32,7 @@ import type { AccountKind, CsvAmount, CsvLayout, ImportError, ParsedLine, Parsed
 import { add, isCurrency, isMinor, parseAmount } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
+import { headerMark, plain, shown } from "./marks";
 import { lastFour, maskNumbers, tidy } from "./text";
 
 /**
@@ -91,7 +92,6 @@ const signed = (read: { value: number; way?: "in" | "out" }): number => (read.wa
 const moneyish = (cell: string): boolean => /[.,]\d{2}(?!\d)/.test(cell) || /[$€£¥]/.test(cell);
 
 /** A column's name, or a word in a cell, as it is compared: no accents, no capitals, no punctuation. */
-const plain = (text: string): string => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}$#]+/gu, " ").trim();
 
 /** A word that says which way a line went. */
 function wayOf(cell: string): "in" | "out" | null {
@@ -214,26 +214,7 @@ function tablesOf(text: string, delimiter?: Delimiter, width?: number): Table[] 
 }
 
 /** A cell as it may be shown or kept: numbers cut to four digits, tidied, short. */
-const shown = (cell: string, most: number): string => tidy(maskNumbers(cell), most);
 
-/** FNV-1a over a text's UTF-16 units, from a given start: a number the same text always gives. */
-const fnv = (text: string, start: number): number => {
-  let h = start >>> 0;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
-  return h;
-};
-
-/**
- * What a layout keeps of a column's name: a mark the same name gives again, and not the name.
- * A header is meant to say "Date" or "Amount", but one may name the holder ("Description for
- * …"), and IMP-6 keeps no name. Two 32-bit FNV-1a hashes of the name's plain words: enough to
- * tell one bank's header from another's, and nothing to read the words back from. A layout kept
- * before marks were (its names as words) is still matched by the words.
- */
-export const headerMark = (name: string): string => {
-  const words = plain(shown(name, 40));
-  return `~${fnv(words, 0x811c9dc5).toString(16).padStart(8, "0")}${fnv(words, 0x9e3779b9).toString(16).padStart(8, "0")}`;
-};
 /** Is a name kept in a layout (a mark, or words from before marks) this cell's? */
 const sameName = (kept: string, cell: string): boolean => (kept.startsWith("~") ? kept === headerMark(cell) : plain(kept) === plain(shown(cell, 40)));
 
@@ -917,7 +898,9 @@ export function readCsvAs(text: string, layout: CsvLayout, hints: CsvHints = {})
     if (!table || (table.names !== null) !== layout.header) return { ok: false, error: "layout-unclear" };
     if (layout.names && table.names && layout.names.some((name, c) => !sameName(name, table.names![c]!))) return { ok: false, error: "layout-unclear" };
     if (table.rows.length === 0) return { ok: false, error: "no-lines" };
-    return finish(readRows(table, layout, hints, []));
+    // (a layout kept before marks, matched by its words, goes on with marks: what is saved again keeps no header's words)
+    const marked = layout.names ? { ...layout, names: layout.names.map((name) => (name.startsWith("~") ? name : headerMark(name))) } : layout;
+    return finish(readRows(table, marked, hints, []));
   } catch (e) {
     return refused(e);
   }
