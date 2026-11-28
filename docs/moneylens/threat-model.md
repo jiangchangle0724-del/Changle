@@ -85,6 +85,9 @@ The allowed wording is in VAULT-6. These limits are the reason for it.
 - How unlock attempts are limited when the check happens in the browser: the server hands out the
   wrapped key, so the limit has to be on fetching it.
 - Whether an account that fails eligibility keeps any record at all (Appendix C, question 5).
-- Cloudflare's behaviour for deleted Durable Object data inside the recovery window (BAK-3).
-- Who the second reviewer is for security-sensitive changes, and where the review is recorded
-  (SEC-9).
+- Whether an object emptied with `deleteAll()` can be restored inside the 30-day recovery window (BAK-3); rows deleted otherwise can be (security assessment 1.12).
+- ~~Who the second reviewer is for security-sensitive changes, and where the review is recorded
+  (SEC-9).~~ Settled: another model reviews each such change before it is merged (Claude Fable
+  5.2 from the import page on, the owner's word of 28 November 2026; a separate agent of the
+  author's model before), recorded in `docs/moneylens/reviews/`. A person's independent review
+  comes before anyone but the owner is let in (SEC-15).

@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.22, 27 November 2026. It records the choices the requirements leave to this document
+Version 0.23, 28 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -70,7 +70,8 @@ them, which settles the second look's finding 3 (1.8). Version 0.22 follows that
 mailbox could keep the owner out by filling the count of wrong proofs until the vault was
 erased, so an erasing now waits for seven days in which nobody was kept out, and a right proof
 calls it off (1.11); a vault that is gone is said to be, before "locked"; and each line written
-tidies only its own kind (1.8).
+tidies only its own kind (1.8). Version 0.23 adds the import page (1.12), and confirms the
+recovery window (BAK-3, 1.12).
 
 ## 1. The vault
 
@@ -1520,8 +1521,8 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   is sent to the mailbox: MoneyLens sends no mail, and whoever asked for it may hold the
   mailbox. Someone who holds the mailbox can therefore have the vault of an owner who does not
   open MoneyLens for seven days erased. They cannot read it. The operator may be able to
-  restore a database from the platform's recovery history for up to 30 days (BAK-3, to
-  confirm), which would be the way back then (section 3).
+  restore a database from the platform's recovery history for up to 30 days (BAK-3, 1.12),
+  which would be the way back then (section 3).
 - MoneyLens sees only what is done inside it. Whatever keeps the owner from reaching it at all,
   such as the main site's own limits (six sign-in codes an hour, a hundred handoff codes a day),
   the phones signed out at changle.ca, or the object kept too busy to answer from many addresses
@@ -1541,6 +1542,103 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   object's alarm, and the setting of it at each answer, are run with a stand-in for the
   platform's storage; that the platform fires it, retries it and keeps it through a deploy, and
   what setting it costs, only a deployment shows.
+
+### 1.12 Importing a statement (IMP-1 to IMP-6, ACC-2, ACC-3, VAULT-3)
+
+The import page is laid over the open vault (`web/app/ui/Import.tsx`; what it asks of the
+readers is `src/app/importing.ts`, of the vault `src/app/ledger.ts`). From here on real
+statements go in, so the reviews' obligations for it are each answered below.
+
+**The order.** The account first: one the vault holds, or a new one with its kind and currency.
+They are what the readers need (a card's file reads the other way round from a bank account's),
+and a layout kept with that account is given to the reader with its next file. Then the file:
+a CSV, OFX, QFX or PDF, read in this browser. A CSV file can leave two things open, the order of
+the day and the month, and which way the money went; each is asked, with the file's own lines
+as they were read, and an answer changes one field of the layout, with which the file is read
+again. A table that two readings fit is shown (its first rows, numbers masked as `csvPreview`
+masks them) and the person says which column is which; the reader refuses rather than choose.
+A file with several accounts gives one at a time. Then the preview, which saves nothing:
+whether the balances add up (ACC-2), which lines the account holds already and which it may
+(ACC-3; the person says whether those are new), and what each new line would be filed under.
+Then saving: the lines are sealed into the vault, with a record of the import and the layout
+the person confirmed, and sent.
+
+**Where the file goes.** Nowhere. Its bytes and its text are held in the page's memory while
+the screen is shown, to be read again with an answer, and go with the screen. Nothing of it is
+kept in the browser's storage but the vault's sealed lines: tested, after a statement is saved
+and after one is half read when the vault locks (the plain storage holds the page's language
+and nothing else). What is kept in the vault is what ledger.ts keeps: no account or card
+number past its last four digits, no name, no address (IMP-6), and the layout's column names,
+as the file had them. Statement text is written into the page as text only (Preact writes
+text; nothing is set as markup).
+
+**PDF.js and the page's policy.** A PDF's text is taken out by PDF.js in a Web Worker (IMP-4),
+with what the file could run turned off (`isEvalSupported: false`, no fonts loaded, no system
+fonts: `src/web/pdf.ts`). PDF.js and its worker are two scripts of the app's own
+(`assets/pdf-<hash>.js`, `assets/pdf-worker-<hash>.js`, built by `scripts/build-app.mjs` from
+the same build of PDF.js as the statement check), loaded only when a PDF is chosen: the rest of
+the app does not grow by 1.7 MB. The page's policy gains `worker-src 'self'` and nothing else:
+no blob or data URL, nothing from elsewhere. (Without the line, a worker falls back to
+`script-src 'self'`, which allows the same; written out, what may start a worker does not hang
+on what scripts may load.) The worker's own answer carries the policy of an
+answer with nothing to load (`default-src 'none'`), so the worker can load nothing either. A
+worker that runs past its time is ended (IMP-4), and so is one still reading when the screen
+goes.
+
+**The idle lock** covers the import screens: they lie over the open vault, whose fifteen
+minutes run on beneath them (VAULT-3). When it locks, or another tab locks it, the screen goes,
+and with it whatever was read; a PDF still being read goes with its worker. A long parse is not
+a press, and does not keep the vault open. Tested with a statement half read.
+
+**What could not be sent.** Saved, the lines are sealed into this device's copy at once and
+then sent. When the answer is that the session no longer has the vault open (423), the page
+says the statement is on this device and goes to the server when the vault is opened again,
+then asks where things stand; the copy sends it at the next opening (tested). When the vault is
+gone from the server, it says the statement was not saved. When today's writes are used up, it
+says so, and that a vault erased today counts toward them (the day's count is carried, 1.11);
+when the vault is full, that the statement could not go to the server.
+
+**Membership.** An imported statement is one use under Steve's rule of 26 November 2026
+(`docs/membership.md`), not counted while MoneyLens is by invitation. The page asks
+`mayImport` before it saves, which says yes for now; when MoneyLens opens to everyone it asks
+the accounts service through the server, and tells it nothing but that a statement was
+imported.
+
+**The recovery window (BAK-3).** Cloudflare's documents for SQLite-backed Durable Objects say an
+object's database can be restored to any point in the past 30 days (`getBookmarkForTime`,
+`onNextSessionRestoreBookmark`). So rows deleted from a vault's database, by erasing it or by
+anything else, can be brought back within 30 days, by code in the object (there is no button for
+it) that restores the whole database, the account's sessions and events with it. Whether an
+object emptied with `deleteAll()` (an account deleted, `Internal.accountGone`) can be restored
+the same way is not said there; it is to be tried before the retention policy states it.
+
+**Tested.** On Node: what each kind of file reads as, and what is refused; each question, its
+answers and the file read again with them; a table two readings fit, the person's columns, and
+what makes no layout; a PDF's pages through PDF.js; and a file's whole way in, the layout kept
+and used for the next file. In the browser: a new account, a refused file, both questions, the
+preview, saving and sending, what is kept in the browser, the same file again (nothing new), a
+line that may repeat said to be new, a table read by the person's columns, a card's PDF read by
+PDF.js in a worker of the page's own (ended when the screen goes; a worker from a blob is
+refused by the policy's line for workers), a statement saved while the vault was locked on the
+server and sent at the next opening, a file with two accounts (which one is asked, and only it
+is saved), and a statement half read when the fifteen minutes ran out. Each check was taken out
+in turn, to see that a test fails without it: on Node, 17 of 17; in the browser, 16 of 16. Three
+of those the browser check missed at first (a file's several accounts not asked about, the
+worker outliving the screen, the policy without `worker-src`), and it gained the checks above
+for them; the last it sees by the line Chrome names when it refuses the blob.
+
+**Limits.**
+
+- Real statements may go in now only as the owner's own. Before the accounts service's notices
+  reach MoneyLens (`MONEY`), deleting the account must wait seven days as erasing does (the
+  owner's choice, 28 November 2026: section 3); until then the binding is not added, and a
+  deletion's notice waits in the accounts service's queue.
+- What the main site does to keep an account out is not seen here (1.11): to settle before
+  anyone but the owner is let in.
+- The columns a person can name are a date, a description, one signed amount or two columns
+  of money, and a balance. A file whose money is marked by a word the reader does not know is
+  refused, as before.
+- Categories are shown, not yet changed: that is the next screen's.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 
@@ -1628,11 +1726,10 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   review of 1.11 was by the author's own model.
 - Deleting the changle.ca account would erase the vault at once once `MONEY` is bound (1.11,
   limits; the second look's finding 7), against VAULT-7's seven days, while ARCH-10 asks that
-  deleting the account delete everything. To settle, before the binding is added, by the owner:
-  the accounts service makes deleting an account that has used MoneyLens wait seven days,
-  cancellable from any signed-in device; or MoneyLens keeps a deleted account's vault seven
-  days before erasing it (BAK-3's 24 hours counting from then); or the risk is accepted in
-  writing. And what the main site does to keep an account out (codes refused, phones signed
+  deleting the account delete everything. Settled by the owner on 28 November 2026: the
+  accounts service makes deleting an account that has used MoneyLens wait seven days,
+  cancellable from any signed-in device, and the binding is added only once it does (asked of
+  the accounts chat). And what the main site does to keep an account out (codes refused, phones signed
   out) is not seen by MoneyLens: the reviewer suggests that the accounts service tell
   MoneyLens, through `MONEY`, whenever it refuses or signs out an account, so that an erasing
   waits for that too.

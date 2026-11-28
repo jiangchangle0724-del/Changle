@@ -21,17 +21,32 @@ import { partsOf } from "../src/app/devices";
 import { labelOf } from "../src/server/request";
 import { makePdf } from "../tests/pdfmake";
 import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
+import { bankV1, cardV2 } from "../tests/samples";
 import { MAIN, ORIGIN, peek, start } from "../tests/platform/run";
 
 const PORT = 8802;
 const ACCOUNT = "utestaaaa1";
 const PASSPHRASE = "seven tidal marmots in a canoe";
 // Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
-// went, to the person; one whose table two readings fit; a later one from the same bank; and a card's PDF.
+// went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
+// file of everything, a chequing account and a card in one.
 const OPEN_CSV = "Date,Description,Amount\n10/01/2026,CAFE MAPLE,4.50\n10/02/2026,NORTH SHORE GROCER,82.17\n10/05/2026,PAYROLL MAPLE CO,2500.00\n";
 const UNCLEAR_CSV = "2026-10-11,BOOKSHOP,-21.00,3400.00,3500.00\n2026-10-12,BAKERY,-6.25,3393.75,3493.75\n2026-10-13,REFUND,15.00,3408.75,3508.75\n";
 const LATER_CSV = "Date,Description,Amount\n11/02/2026,CAFE MAPLE,4.50\n11/03/2026,TRANSIT PASS,98.00\n";
+const CARD_OFX = cardV2();
+const TWO_ACCOUNTS = bankV1().replace("</OFX>", `${CARD_OFX.slice(CARD_OFX.indexOf("<CREDITCARDMSGSRSV1>"), CARD_OFX.indexOf("</OFX>"))}</OFX>`);
 const file = (name: string, text: string) => ({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "text/csv", buffer: Buffer.from(text, "latin1") });
+/** A worker started from a blob, as a page's own script could: started, or refused (by the page's policy). */
+const BLOB_WORKER = `new Promise((resolve) => {
+  try {
+    const worker = new Worker(URL.createObjectURL(new Blob(["postMessage('up')"], { type: "text/javascript" })));
+    worker.onmessage = () => { worker.terminate(); resolve("started"); };
+    worker.onerror = () => { worker.terminate(); resolve("refused"); };
+    setTimeout(() => { worker.terminate(); resolve("silent"); }, 3000);
+  } catch {
+    resolve("refused");
+  }
+})`;
 const WRONG = "eight tidal marmots in a canoe";
 /** Where pictures of each screen go, for whoever wants to look (never into the repository): `SHOTS=/tmp/shots npm run test:app`. */
 const SHOTS = process.env.SHOTS;
@@ -909,16 +924,24 @@ try {
   await page.getByRole("radio", { name: "信用卡" }).check();
   await page.getByLabel("叫它什么").fill("Maple 信用卡");
   await page.getByRole("button", { name: "下一步：选文件" }).click();
+  const started = page.waitForEvent("worker");
   await page.setInputFiles("#statement-file", { name: "card.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])) });
+  const reader = await started;
+  assert.match(new URL(reader.url()).pathname, /^\/assets\/pdf-worker-[A-Za-z0-9]+\.js$/);
+  const ended = new Promise<"ended">((resolve) => reader.once("close", () => resolve("ended")));
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
   await page.getByText("余额对上了：期初加上这些交易，正好是期末。").waitFor();
   await page.getByText("新的 5 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
   await page.getByText("PAYMENT RECEIVED - THANK YOU").waitFor();
   await screen(page, "import-pdf-preview");
+  // and a worker from a blob, which nothing here starts, the page's policy refuses
+  assert.equal(await page.evaluate(BLOB_WORKER), "refused");
   await page.getByRole("button", { name: "存进保险库（5 笔）" }).click();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
   await page.locator("li.list-item").filter({ hasText: "Maple 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
+  // the import screen gone, so is PDF.js's worker
+  assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   await screen(page, "open-accounts");
   // A write that comes back 423: the vault was locked on the server meanwhile (here, told so from the page). What was
   // saved stays on this device and is said not to be on the server yet; opened again, the vault sends it.
@@ -943,6 +966,23 @@ try {
   await title(page, "保险库打开了").waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
   await page.locator("li.list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor();
+  // a file with two accounts in it: which of them goes into the account chosen is asked, and only that one is saved
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.getByRole("radio", { name: "一个新账户" }).check();
+  await page.getByLabel("叫它什么").fill("Cedar 支票");
+  await page.getByRole("button", { name: "下一步：选文件" }).click();
+  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+  await page.getByRole("heading", { name: "文件里有几个账户" }).waitFor();
+  await page.getByText("选要放进「Cedar 支票」的那一个。").waitFor();
+  await page.getByRole("button", { name: /····9012/ }).filter({ hasText: "5 笔" }).waitFor();
+  await screen(page, "import-which");
+  await page.getByRole("button", { name: /····4567/ }).filter({ hasText: "11 笔" }).click();
+  await page.getByRole("heading", { name: "看一下再存" }).waitFor();
+  await page.getByText("新的 11 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
+  await page.getByRole("button", { name: "存进保险库（11 笔）" }).click();
+  await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.locator("li.list-item").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor();
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
 
@@ -985,8 +1025,8 @@ try {
   // ---- nothing was asked of anyone but this origin, and of the main site for the one hop of each sign-in (T-8)
   const elsewhere = asked.filter((line) => !line.includes(` ${ORIGIN}/`) && !/^GET https:\/\/main\.changle\.test\/tools\/finance\?handoff=[A-Za-z0-9_-]{43}$/.test(line));
   assert.deepEqual(elsewhere, [], "the page asked somewhere else");
-  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), a wrong passphrase (422), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), and the requests cut off on purpose
-  const expected = [/status of 401 \(/, /status of 422 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/];
+  // and nothing went wrong on the page but the answers it was meant to get: signed out (401), a wrong passphrase (422), not invited (403), told to slow down (429), a vault no longer open (423), a vault gone (404, the answers made here), the requests cut off on purpose, and the worker from a blob refused by the policy's own line for workers (without it, a worker falls back to script-src, which would refuse it too)
+  const expected = [/status of 401 \(/, /status of 422 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/, /Creating a worker from 'blob:[^']*' violates the following Content Security Policy directive: "worker-src 'self'"/];
   assert.deepEqual(errors.filter((line) => !expected.some((known) => known.test(line))), []);
   for (const known of expected) assert.ok(errors.some((line) => known.test(line)), `nothing matched ${known}`);
   console.log(`the app in the browser: ok (${shots || "no"} pictures)`);

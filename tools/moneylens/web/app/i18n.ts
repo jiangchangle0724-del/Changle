@@ -241,7 +241,7 @@ const STRINGS = {
   columnsRead: { zh: "照这样读", en: "Read it this way" },
   columnsBad: { zh: "每个都要选，而且每一列只能用一次。", en: "Pick each, and use each column only once." },
   whichTitle: { zh: "文件里有几个账户", en: "The file holds several accounts" },
-  whichLead: { zh: "选要放进 {name} 的那一个。", en: "Pick the one that goes into {name}." },
+  whichLead: { zh: "选要放进「{name}」的那一个。", en: "Pick the one that goes into {name}." },
   whichLines: { zh: "{n} 笔，{from} 到 {to}", en: "{n} lines, {from} to {to}" },
   askDateTitle: { zh: "日期对吗？", en: "Are the dates right?" },
   askDateMonth: { zh: "文件里看不出月和日谁在前，先按月在前读了（03/04 是 3 月 4 日）。下面这几笔的日期对吗？", en: "The file doesn't say whether the month or the day comes first. It was read month first (03/04 is March 4). Are these dates right?" },
