@@ -1,6 +1,7 @@
 // What the fake sources answer in the tests that run a whole morning (tests/run.test.ts,
-// tests/ics.test.ts): the colleges' pages, their teams' calendars and the Meetup groups' calendars,
-// with nothing on. Their own tests read real ones (tests/schools.test.ts, tests/meetup.test.ts).
+// tests/ics.test.ts): the colleges' pages, their teams' calendars, the Meetup groups' calendars and
+// the venues' and Coquitlam's, with nothing on. Their own tests read real ones (tests/schools.test.ts,
+// tests/meetup.test.ts, tests/venues.test.ts).
 export const NOTHING_ON: [RegExp, string][] = [
   [/gothunderbirds\.ca|athletics\.sfu\.ca/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"],
   [/capilanou\.ca/, '<div id="calendar_events"><ul></ul></div>'],
@@ -8,4 +9,6 @@ export const NOTHING_ON: [RegExp, string][] = [
   [/douglascollege\.ca/, '<form id="views-exposed-form-events-page-1"></form>'],
   [/vcc\.ca/, '<body class="archive tax-events-category term-community-event"></body>'],
   [/meetup\.com/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meetup//Meetup Calendar 1.0//EN\r\nEND:VCALENDAR\r\n"],
+  [/roundhouse\.ca|thedancecentre\.ca|evergreenarts\.ca/, '{"events":[],"total":0,"total_pages":0}'],
+  [/coquitlam\.ca/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"],
 ];
