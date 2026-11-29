@@ -207,6 +207,7 @@ is back in the app's script (the browser check looks).
 | `web/app/ui/App.tsx` | The screens: signed out, a new vault, the recovery code, opening, the open vault and its accounts |
 | `web/app/ui/Devices.tsx` | The devices that are signed in, wrong tries at the passphrase apart from everything else, and what has happened; signing another device out |
 | `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), starting over (without it: erased in seven days), and the notice every signed-in screen shows meanwhile |
+| `web/app/ui/Secrets.tsx` | A new passphrase or a new recovery code, from Privacy and data with the vault open: either secret typed again stands for the other; a new code is shown before it is sent (`prepareReplace` and `replace` in `src/app/door.ts`, `replaceWay` in `src/server/ways.ts`; assessment 1.20) |
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`) |
 | `web/app/ui/Import.tsx` | Importing a statement: the account, the file, what it leaves open, the columns of a table two readings fit, the preview, saving and sending |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |

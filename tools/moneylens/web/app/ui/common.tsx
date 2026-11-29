@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Opened } from "../../../src/app/door";
+import type { Weak } from "../../../src/vault/passphrase";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../i18n";
 
@@ -301,6 +302,9 @@ export function Shell({ back, children, heading = "ledgerTitle" }: { back: () =>
 }
 
 /** What to say when a vault did not open. Never that the vault is lost, and a wrapper that does not fit is never a wrong passphrase. */
+/** What to say of a passphrase too weak to keep (VAULT-7), by why. */
+export const WEAK: Record<Weak, Key> = { "too-short": "weakTooShort", "too-long": "weakTooLong", pattern: "weakPattern", common: "weakCommon", "few-words": "weakFewWords" };
+
 export function sayOf(result: Exclude<Opened, { ok: true }>, byCode: boolean): { key: Key; values?: Record<string, number>; more?: { key: Key; values?: Record<string, number> } } {
   switch (result.why) {
     case "wrong-secret": {

@@ -50,6 +50,8 @@ const BLOB_WORKER = `new Promise((resolve) => {
   }
 })`;
 const WRONG = "eight tidal marmots in a canoe";
+/** The passphrase after it is changed (VAULT-7), invented as the first. */
+const NEXT_PASSPHRASE = "copper kettles hum beneath winter bridges";
 /** Where pictures of each screen go, for whoever wants to look (never into the repository): `SHOTS=/tmp/shots npm run test:app`. */
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -1823,6 +1825,59 @@ try {
   assert.equal(await page.locator(".export-reminder").count(), 0, "after an export the reminder is gone");
   assert.equal(await page.getByText("还没导出过。", { exact: false }).count(), 0);
   assert.equal(await page.evaluate("history.state"), null);
+
+  // ---- VAULT-7: a new passphrase, then a new recovery code. Each asks for a secret again, even with the vault open;
+  // a wrong one is a wrong try; after the change, the old passphrase opens nothing and the new one opens the vault.
+  await place(page, "隐私和数据");
+  await title(page, "隐私和数据").waitFor();
+  await page.getByRole("button", { name: "换口令", exact: true }).click();
+  await title(page, "换口令").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "passphrase");
+  await page.getByLabel("现在的口令", { exact: true }).fill(WRONG);
+  await page.getByLabel("新口令", { exact: true }).fill(NEXT_PASSPHRASE);
+  await page.getByLabel("再输一遍", { exact: true }).fill(NEXT_PASSPHRASE);
+  await page.getByRole("button", { name: "换口令", exact: true }).click();
+  await page.getByRole("alert").filter({ hasText: "口令不对。" }).waitFor();
+  await screen(page, "secrets-wrong");
+  await page.getByLabel("现在的口令", { exact: true }).fill(PASSPHRASE);
+  await page.getByRole("button", { name: "换口令", exact: true }).click();
+  await page.getByText("口令换好了。下次用新口令打开；别的设备也要用新口令重新打开。", { exact: true }).waitFor();
+  await screen(page, "secrets-passphrase-done");
+  await page.getByRole("button", { name: "好了", exact: true }).click();
+  await title(page, "隐私和数据").waitFor();
+  await page.getByRole("button", { name: "换一个恢复码", exact: true }).click();
+  await title(page, "换一个恢复码").waitFor();
+  await page.getByLabel("现在的口令", { exact: true }).fill(NEXT_PASSPHRASE);
+  await page.getByRole("button", { name: "做一个新恢复码", exact: true }).click();
+  await title(page, "把恢复码抄下来").waitFor();
+  const freshCode = (await page.locator(".code span").allInnerTexts()).join("-");
+  assert.match(freshCode, /^[0-9A-Z]{4}(-[0-9A-Z]{2,4})+$/);
+  assert.notEqual(freshCode, code);
+  assert.ok(await page.getByRole("button", { name: "换成这个恢复码", exact: true }).isDisabled(), "not before it is written down");
+  await screen(page, "secrets-code-shown");
+  await page.getByLabel("我已经把恢复码抄下来，放在安全的地方了", { exact: true }).check();
+  await page.getByRole("button", { name: "换成这个恢复码", exact: true }).click();
+  await page.getByText("新恢复码换好了，旧的再也打不开保险库。别的设备要重新打开保险库。", { exact: true }).waitFor();
+  await back(page);
+  await title(page, "隐私和数据").waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
+  // both changes are lines of the record, shown apart
+  await place(page, "设备和记录");
+  await page.getByText("换了口令", { exact: true }).first().waitFor();
+  await page.getByText("换了恢复码", { exact: true }).first().waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
+  await place(page, "锁上");
+  await title(page, "打开你的账").waitFor();
+  await page.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
+  await page.getByRole("button", { name: "打开", exact: true }).click();
+  await page.getByRole("alert").filter({ hasText: "口令不对。" }).waitFor();
+  await page.getByRole("button", { name: "忘了口令？用恢复码" }).click();
+  // (the old code's turn is in door-replace.test.ts: a wrong try more here would crowd the hour's count)
+  await page.getByLabel("恢复码", { exact: true }).fill(freshCode);
+  await page.getByRole("button", { name: "打开", exact: true }).click();
+  await title(page, "保险库打开了").waitFor();
   await place(page, "锁上");
   await title(page, "打开你的账").waitFor();
 
@@ -1832,7 +1887,7 @@ try {
   await page.getByLabel("Passphrase", { exact: true }).fill(WRONG);
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "That's not the passphrase." }).waitFor();
-  await page.getByLabel("Passphrase", { exact: true }).fill(PASSPHRASE);
+  await page.getByLabel("Passphrase", { exact: true }).fill(NEXT_PASSPHRASE);
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await title(page, "Your vault is open").waitFor();
   await page.getByText("In step with the server.").waitFor();

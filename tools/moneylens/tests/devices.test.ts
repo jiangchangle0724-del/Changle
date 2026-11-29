@@ -190,6 +190,12 @@ test("a list this code only half understands is trouble, never a shorter list", 
     [device({ opened: "yes" })],
     // a device that holds the vault open has opened it
     [device({ unlocked: true, opened: false, before: false })],
+    // VAULT-7: opened only before the passphrase or the code was changed, or since: not both
+    [device({ before: "yes" })],
+    [device({ before: 1 })],
+    [device({ before: null })],
+    [device({ opened: true, before: true })],
+    [device({ unlocked: true, opened: true, before: true })],
     // one good device and one that is not: not "one device"
     [device(), null],
     [device(), device({ id: ID[1], here: false, unlocked: "no" })],
@@ -216,6 +222,14 @@ test("a list this code only half understands is trouble, never a shorter list", 
     vault: true,
     pending: null,
   });
+  // VAULT-7: a device that opened the vault before a way in was changed, and has not since; a server from before ways
+  // could be changed says nothing of it, and nothing was changed
+  {
+    const { before: _, ...older } = device({ id: ID[1], here: false });
+    const said = await listing(good({ sessions: [device(), device({ id: ID[1], here: false, before: true }), { ...older, id: ID[2] }] }));
+    assert.ok(said.ok);
+    assert.deepEqual(said.devices.map((one) => one.before), [false, true, false]);
+  }
   // the lines
   for (const events of [
     undefined,
