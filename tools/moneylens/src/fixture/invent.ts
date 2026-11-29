@@ -12,6 +12,9 @@
  *
  * It works in two passes over the same texts: `learn` each one (to see which days there are), then
  * `text` each one. The operator still looks the result over before sharing it (IMP-9).
+ *
+ * `numberLike` writes a number that was worked out, not invented (a balance that follows from
+ * invented amounts, csv.ts), the way a real cell wrote its own.
  */
 
 /** A source of numbers from 0 up to, not including, 1. The page uses the browser's own random bytes; a test, a seed. */
@@ -345,6 +348,101 @@ export class Inventor {
       .map((piece) => piece.out)
       .join("");
   }
+}
+
+/**
+ * How a column writes its numbers, beyond what each cell shows by itself: the mark between groups of thousands (a cell
+ * under a thousand doesn't show it) and how a number below zero is written (a cell above zero doesn't show that).
+ */
+export type NumberStyle = {
+  grouping?: string;
+  /** Where a number below zero has its sign: a minus in front of everything, a minus between a currency and the digits ("$-4.50"), a minus after the digits, or parentheses round it. */
+  negative?: "lead" | "inner" | "trail" | "parens";
+  /** Does the column write a plus before a number above zero? */
+  plus?: boolean;
+};
+
+/** A cell cut round its number: what comes before the first digit (a sign, a currency, "CR"), the digits with their marks, and what comes after the last. */
+function numberParts(text: string): { before: string; core: string; after: string } | null {
+  const m = /^(\D*)(\d[\s\S]*\d|\d)(\D*)$/.exec(text);
+  return m ? { before: m[1]!, core: m[2]!, after: m[3]! } : null;
+}
+
+/** The whole part of a number as written, and how many digits follow the mark before the cents. */
+function wholeOf(core: string, decimal: "." | ","): { whole: string; shown: number } {
+  const m = (decimal === "." ? /\.(\d+)$/ : /,(\d+)$/).exec(core);
+  return m ? { whole: core.slice(0, m.index), shown: m[1]!.length } : { whole: core, shown: 0 };
+}
+
+const MINUS = /[-\u2212\u2012\u2013]/;
+
+/** How a number's own marks say it is below zero, if they do. */
+function negativeOf(before: string, after: string): NumberStyle["negative"] | null {
+  if (before.includes("(") && after.includes(")")) return "parens";
+  if (MINUS.test(after)) return "trail";
+  if (MINUS.test(before)) return MINUS.test(before.trimStart()[0] ?? "") ? "lead" : "inner";
+  return null;
+}
+
+/** A column's style, from its cells as written; what they don't show is taken from `others` (the columns of amounts beside it). */
+export function numberStyle(cells: readonly string[], decimal: "." | ",", others: readonly string[] = []): NumberStyle {
+  const seen = (from: readonly string[]): NumberStyle => {
+    const style: NumberStyle = {};
+    for (const cell of from) {
+      const parts = numberParts(cell.trim());
+      if (!parts) continue;
+      const mark = /\D/.exec(wholeOf(parts.core, decimal).whole)?.[0];
+      if (mark !== undefined) style.grouping ??= mark;
+      const negative = negativeOf(parts.before, parts.after);
+      if (negative) style.negative ??= negative;
+      if (parts.before.includes("+")) style.plus = true;
+    }
+    return style;
+  };
+  const [own, near] = [seen(cells), seen(others)];
+  const grouping = own.grouping ?? near.grouping;
+  const negative = own.negative ?? near.negative;
+  return { ...(grouping === undefined ? {} : { grouping }), ...(negative === undefined ? {} : { negative }), ...(own.plus ? { plus: true } : {}) };
+}
+
+/**
+ * A number (in the currency's smallest unit, `places` digits of cents) written as `like` writes its own: the same mark
+ * before the cents and as many digits after it, the same grouping, the same sign, minus or parentheses, and the same
+ * currency sign or code in the same place. A number of another sign than `like`'s has its sign where the column puts it
+ * (`style`), or a minus in front. Null when `like` shows fewer cents than the number has, or holds no number.
+ */
+export function numberLike(like: string, value: number, places: number, decimal: "." | ",", style: NumberStyle = {}): string | null {
+  const parts = numberParts(like);
+  if (!parts) return null;
+  const { whole, shown } = wholeOf(parts.core, decimal);
+  const grouping = /\D/.exec(whole)?.[0] ?? style.grouping;
+  const unit = 10 ** places;
+  const size = Math.abs(value);
+  let cents = places > 0 ? String(size % unit).padStart(places, "0") : "";
+  if (shown < places) {
+    if (/[^0]/.test(cents.slice(shown))) return null;
+    cents = cents.slice(0, shown);
+  } else cents = cents.padEnd(shown, "0");
+  let digits = String(Math.floor(size / unit));
+  if (grouping !== undefined) digits = digits.replace(/\B(?=(\d{3})+(?!\d))/g, grouping);
+  let { before, after } = parts;
+  const was = negativeOf(before, after);
+  const wanted = value < 0;
+  if (wanted && !was) {
+    if (before.includes("+")) before = before.replace("+", "-");
+    else {
+      const where = style.negative ?? "lead";
+      if (where === "parens") [before, after] = [`(${before}`, `${after})`];
+      else if (where === "trail") after = `-${after}`;
+      else if (where === "inner") before = `${before}-`;
+      else before = `-${before}`;
+    }
+  } else if (!wanted && was) {
+    before = before.replace(/[-\u2212\u2012\u2013(]/g, "");
+    after = after.replace(/[-\u2212\u2012\u2013)]/g, "");
+    if (style.plus) before = was === "inner" ? `${before}+` : `+${before}`;
+  }
+  return `${before}${digits}${shown > 0 ? decimal + cents : ""}${after}`;
 }
 
 /** Invented texts for a list of texts, in the same order. */
