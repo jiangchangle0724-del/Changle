@@ -97,6 +97,7 @@ export interface Grip {
 }
 
 interface GripInternal extends Grip {
+  collider: number;
   joint: Joint;
   tether: Joint;
   target: RB;
@@ -541,6 +542,7 @@ export class Sim {
   private readonly offSolid: number[] = [];
   private readonly airCut: boolean[] = [];
   private acc = 0;
+  private readonly emptyPullT = new Map<number, number>();
 
   constructor(level: Level, nPlayers: number, rules: Rules = CLIMB) {
     this.level = forPlayers(level, nPlayers);
@@ -1760,6 +1762,12 @@ export class Sim {
       steadyT: 0,
     };
     this.players.push(p);
+    this.world.propagateModifiedBodyPositionsToColliders();
+    for (let k = 0; k < 2; k++) {
+      const arm = p.arms[k]!;
+      const shoulder = { x: spawn.x + arm.side * CFG.shoulderDX, y: spawn.y + CFG.shoulderDY };
+      if (!this.poseClear(chainPose(shoulder, arm.hand))) this.freeArm(p, k);
+    }
     this.refreshPlayer(p);
   }
 
@@ -1890,9 +1898,13 @@ export class Sim {
   /** 开局放人的位置：前 4 个人照关卡摆的（回放靠它）；第 5、6 个人那里站不住就往旁边找。 */
   private startPoint(i: number): Pt {
     const s = this.spawnPoint(i);
-    if (i < 4 || this.standable(s.x, s.y, false)) return s;
+    const clear = (x: number): boolean => [-48, 0, 48].every((dx) => this.standable(x + dx, s.y, false)) && [-1, 1].every((side) => {
+      const shoulder = { x: x + side * CFG.shoulderDX, y: s.y + CFG.shoulderDY };
+      return this.poseClear(chainPose(shoulder, { x: shoulder.x + side * 55, y: shoulder.y - 20 }));
+    });
+    if (i < 4 || clear(s.x)) return s;
     for (let k = 1; k <= 40; k++) {
-      for (const x of [s.x - k * 8, s.x + k * 8]) if (this.standable(x, s.y, false)) return { x, y: s.y };
+      for (const x of [s.x - k * 8, s.x + k * 8]) if (clear(x)) return { x, y: s.y };
     }
     return this.spawnPoint(0);
   }
@@ -2004,6 +2016,12 @@ export class Sim {
     // 回到检查点（或被摆到哪儿）力气是满的
     p.stamina = 1;
     this.refreshPlayer(p);
+    if (!opts.hands) for (let k = 0; k < 2; k++) {
+      const arm = p.arms[k]!;
+      const shoulder = { x: x + arm.side * CFG.shoulderDX, y: y + CFG.shoulderDY };
+      if (!this.poseClear(chainPose(shoulder, arm.hand))) this.freeArm(p, k);
+    }
+    this.emptyPullT.delete(i);
   }
 
   // ---------------------------------------------------------------- 推进
@@ -2076,6 +2094,7 @@ export class Sim {
     }
     if (this.rules.stamina) this.tickStamina(dt);
     this.moveKinematics();
+    const handsBefore = this.players.map((p) => p.arms.map((a) => ({ ...a.hand })));
     this.world.step();
     for (const p of this.players) {
       const wasGround = p.ground;
@@ -2085,7 +2104,6 @@ export class Sim {
       if (p.ground) p.heldBy = null;
       p.springCd = Math.max(0, p.springCd - dt);
     }
-    this.unstickHands(dt);
     for (const rope of this.ropes) this.refreshRope(rope);
     for (const n of this.noodles) this.refreshRope(n);
     for (const prop of this.props) {
@@ -2107,6 +2125,7 @@ export class Sim {
     this.tickKeys(dt);
     this.tickEscort(dt);
     this.tickLamps();
+    this.unstickHands(dt, handsBefore);
     this.checkEnd();
     for (const p of this.players) this.updateFace(p);
   }
@@ -2114,14 +2133,75 @@ export class Sim {
   /**
    * 手卡住（11-23，Steve 在大屏上看到手嵌在台子里出不来）：动台、转杆、门、摆锤这些会动的硬东西能把手压进去，
    * 抓着会动的东西的手也会被拖着穿过墙；手心进到硬东西里头，胳膊被里外的碰撞夹着，可能出不来。
-   * 没抓东西的手，手心嵌进硬东西 handStuckDepth px 以上、连着 handStuckT 秒：这条胳膊直接摆回肩膀旁边一个空地方
-   * （和瞬移时摆胳膊一样）。手贴着表面时手心在外面，被动台挤一下手心进去几 px 也常有、一会儿就出来，这些都不算
-   * （录好的回放里嵌进 5 px 以上最长 0.73 秒，所以门槛是 1 秒，回放不受影响）。几个方向都摆不下（身子挤在墙角）就过一会儿再试。
+   * C24：每个子步退出手心穿透（0.5 px 数值容差），包括抓握中的手。优先退回进入的一侧；实体重叠时找并集外部，
+   * 不能满足的受压握点先松开。极端封闭处找不到出口，仍保留旧的延迟整臂复位作为兜底。
    */
-  private unstickHands(dt: number): void {
+  private unstickHands(dt: number, before: Pt[][]): void {
     for (const p of this.players) {
       if (p.dead) continue;
       p.arms.forEach((arm, k) => {
+        // A joint can pull a palm through a thin collider even with CCD. Correct
+        // the position after solving, including hands attached to moving objects.
+        for (let pass = 0; pass < 8; pass++) {
+          let correction: Pt | null = null;
+          this.world.intersectionsWithPoint(arm.hand, (col) => {
+            if (!this.solid(col)) return true;
+            const projected = col.projectPoint(arm.hand, false);
+            if (!projected?.isInside) return true;
+            const d = dist(projected.point, arm.hand);
+            if (d <= 0.5) return true;
+            correction = { x: (projected.point.x - arm.hand.x) * (1 + 0.1 / d), y: (projected.point.y - arm.hand.y) * (1 + 0.1 / d) };
+            const previous = before[p.id]?.[k];
+            // Recover on the entry side, not the far side of a thin platform.
+            // Nearest-surface projection alone can pull an arm through a wall.
+            if (previous && !col.projectPoint(previous, true)?.isInside) {
+              const delta = { x: arm.hand.x - previous.x, y: arm.hand.y - previous.y };
+              const len = Math.hypot(delta.x, delta.y);
+              const toi = len > 0 ? col.castRay(new RAPIER.Ray(previous, delta), 1, true) : null;
+              if (toi !== null) {
+                const t = Math.max(0, toi - 0.1 / len);
+                correction = { x: previous.x + delta.x * t - arm.hand.x, y: previous.y + delta.y * t - arm.hand.y };
+              }
+            }
+            return false;
+          }, undefined, ARM_GROUPS);
+          if (!correction) break;
+          const delta = correction as Pt;
+          const grip = arm.grip as GripInternal | null;
+          // A moving anchor inside another solid cannot be satisfied safely.
+          if (grip && this.embedDepth({ x: grip.x, y: grip.y }, grip.collider) > 0.5) {
+            this.release(p, k);
+            arm.slipCd = Math.max(arm.slipCd, 0.1);
+          }
+          const last = arm.segs[CFG.armSegs - 1]!;
+          const pos = last.translation();
+          last.setTranslation({ x: pos.x + delta.x, y: pos.y + delta.y }, true);
+          this.world.propagateModifiedBodyPositionsToColliders();
+          this.refreshPlayer(p);
+        }
+        // Overlapping solids can make their nearest faces point into each
+        // other. Find an exterior of their union instead of ping-ponging.
+        if (this.embedDepth(arm.hand) > 0.5) {
+          let outside: Pt | null = null;
+          for (let radius = 1; radius <= 256 && !outside; radius *= 2) {
+            for (let a = 0; a < 16; a++) {
+              const angle = a * Math.PI / 8;
+              const candidate = { x: arm.hand.x + radius * Math.cos(angle), y: arm.hand.y + radius * Math.sin(angle) };
+              if (this.embedDepth(candidate) <= 0.5) { outside = candidate; break; }
+            }
+          }
+          if (outside) {
+            if (arm.grip) {
+              this.release(p, k);
+              arm.slipCd = Math.max(arm.slipCd, 0.1);
+            }
+            const last = arm.segs[CFG.armSegs - 1]!;
+            const pos = last.translation();
+            last.setTranslation({ x: pos.x + outside.x - arm.hand.x, y: pos.y + outside.y - arm.hand.y }, true);
+            this.world.propagateModifiedBodyPositionsToColliders();
+            this.refreshPlayer(p);
+          }
+        }
         if (!arm.grip && this.embedDepth(arm.hand) >= CFG.handStuckDepth) arm.stuckT += dt;
         else arm.stuckT = 0;
         if (arm.stuckT < CFG.handStuckT) return;
@@ -2132,7 +2212,7 @@ export class Sim {
   }
 
   /** 卡住的胳膊摆回肩膀旁边：平时的样子、朝上、朝外、朝里、朝下，挑第一个整条胳膊碰不着硬东西的。 */
-  private freeArm(p: Player, k: number): void {
+  private freeArm(p: Player, k: number): boolean {
     const arm = p.arms[k] as Arm;
     const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
     const tries: Pt[] = [
@@ -2154,8 +2234,10 @@ export class Sim {
       });
       this.world.propagateModifiedBodyPositionsToColliders();
       arm.hand = { ...pose.end };
-      return;
+      this.refreshPlayer(p);
+      return true;
     }
+    return false;
   }
 
   /** 胳膊碰的那些硬东西（地形、会动的东西、物件；关掉的、别人的身体胳膊、绳子不算）。 */
@@ -2166,12 +2248,12 @@ export class Sim {
   }
 
   /** 这一点在硬东西里头多深（离最近的表面几 px）；不在里头是 0。 */
-  private embedDepth(pt: Pt): number {
+  private embedDepth(pt: Pt, except?: number): number {
     let depth = 0;
     this.world.intersectionsWithPoint(
       pt,
       (col) => {
-        if (!this.solid(col)) return true;
+        if (col.handle === except || !this.solid(col)) return true;
         const proj = col.projectPoint(pt, false);
         if (proj) depth = Math.max(depth, dist(proj.point, pt));
         return true;
@@ -2186,18 +2268,11 @@ export class Sim {
   private poseClear(pose: { centers: Pt[]; angles: number[]; end: Pt }): boolean {
     const hits = (at: Pt, rot: number, shape: RAPIER.Shape): boolean => {
       let hit = false;
-      this.world.intersectionsWithShape(
-        at,
-        rot,
-        shape,
-        (o) => {
-          if (!this.solid(o)) return true;
-          hit = true;
-          return false;
-        },
-        undefined,
-        ARM_GROUPS,
-      );
+      // The broad phase is not populated until the first world.step(). Spawn
+      // poses must be checked against the actual colliders before that step.
+      this.world.forEachCollider((o) => {
+        if (!hit && this.solid(o) && o.intersectsShape(shape, at, rot)) hit = true;
+      });
       return hit;
     };
     // 每节的胶囊在节的刚体上转了 90°（沿着节的方向）
@@ -2356,6 +2431,12 @@ export class Sim {
     body.resetForces(false);
     const aimed = p.aim.x !== 0 || p.aim.y !== 0;
     const gripping = p.arms.filter((a) => a.grip);
+    // A grab:false floor must not strand a player who is trying to pull along
+    // it. Keep this grounded, delayed and speed-limited; it cannot lift anyone.
+    const emptyPull = p.ground && !gripping.length && (p.grab[0] || p.grab[1]) && Math.abs(p.aim.x) > 0.12;
+    const emptyT = emptyPull ? (this.emptyPullT.get(p.id) ?? 0) + CFG.step : 0;
+    this.emptyPullT.set(p.id, emptyT);
+    if (emptyT >= 0.3 && body.linvel().x * Math.sign(p.aim.x) < 120) body.addForce({ x: CFG.bodyMass * 1700 * p.aim.x, y: 0 }, true);
     // 失重区里没抓东西：阻尼大一点（慢慢停下来），摇杆往那边轻轻喷气，喷到 floatMax 就不再加
     const hangingDamp = this.level.v2 && gripping.some((a) => a.grip?.kind === 'player') && this.chainSupported(this.chainMembers(p.id)) ? CFG.chainHangDamp : CFG.hangDamp;
     body.setLinearDamping(p.floating && !gripping.length ? CFG.floatDamp : gripping.length && !p.ground ? hangingDamp : CFG.bodyDamp);
@@ -2468,6 +2549,7 @@ export class Sim {
     const tether = this.world.createImpulseJoint(RAPIER.JointData.rope(TETHER_LEN, { x: 0, y: 0 }, local), p.rb, target, true);
     const kind: GripKind = info.kind === 'spring' || info.kind === 'moving' ? 'terrain' : info.kind === 'noodle' ? 'rope' : info.kind;
     const grip: GripInternal = {
+      collider: col.handle,
       kind,
       x: point.x,
       y: point.y,

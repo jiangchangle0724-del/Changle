@@ -58,9 +58,10 @@ async function bankTrial(n: number, frame: number, gap: number): Promise<boolean
 
 // 调参时扫描：2P 580..800/20、3P 850..1090/20、4P 1100..1460/40；
 // 松手帧 60..210/3，最高成功格为 700/970/1260。保留可重复的实际抓岸输入。
-// 1P 300..440/20 的最高成功格为 320；另有下方 28 种平地蓄力输入的 400 上限检查。
+// 1P 300..440/20 的最高成功格为 320；掌心防穿透后重扫松手帧，132/133 帧都能真抓住 320 px 对岸。
+// 另有下方 28 种平地蓄力输入的 400 上限检查。
 test.each([
-  [1, 141, 320], [2, 159, 700], [3, 174, 970], [4, 180, 1260],
+  [1, 132, 320], [2, 159, 700], [3, 174, 970], [4, 180, 1260],
 ])('%i 人真实抓到同高度 %i 帧松手后的 %i px 对岸', async (n, frame, gap) => {
   expect(await bankTrial(n, frame, gap)).toBe(true);
   console.log(`v2 ${n}P: caught opposite bank across ${gap} px (release frame ${frame})`);

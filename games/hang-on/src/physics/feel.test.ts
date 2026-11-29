@@ -78,7 +78,9 @@ describe('手感检查（Rapier 版）', () => {
   test("4. grabs the step's face from the ledge; aiming up mantles over it", async () => {
     const sim = await createSim(sampleLevel(), 1);
     const p = sim.players[0]!;
-    sim.teleport(0, 556, 576); // 第二块台上，台阶（x 600..650，顶 500）左边
+    // 第二块台上，台阶（x 600..650，顶 500）左边。手也从台阶外面开始，
+    // 默认身侧姿势的右手会落在台阶里面，不能靠穿过台阶抓住另一面来测翻越。
+    sim.teleport(0, 556, 576, { hands: [null, { x: 580, y: 545 }] });
     run(sim, 0.5, () => sim.setInput(0, input(1, -0.15, false, false))); // 伸向台阶侧面，还不抓
     run(sim, 0.5, () => sim.setInput(0, input(1, -0.15, false, true))); // 抓
     const grip = p.arms[1].grip;
