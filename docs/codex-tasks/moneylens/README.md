@@ -54,6 +54,8 @@ Always:
 | [C29](C29-zh-names.md) | Chinese names for well-known merchants: 198 names gathered by Kimi and checked by Claude, shown on Chinese pages (the person's own names as written), found by the search | new `src/app/dictionary-zh.ts`, `src/app/names.ts`, `tests/names.test.ts`; `transactions.ts` (search), `Ledger.tsx`, `Overview.tsx`, `scripts/check-app.ts` | done 29 November 2026: Kimi gathered, Claude checked and wrote |
 | [C30](C30-export-events.md) | Exports in the security record (SEC-17): a `vault/exported` action from a session with the vault open, shown apart on 设备和记录 | `src/server/account.ts`, `src/app/devices.ts`, `Privacy.tsx`, `Erase.tsx`, `i18n.ts`, tests, `scripts/check-app.ts` | 2026-11-29, with Antigravity |
 | [C31](C31-year-report.md) | A year's report: categories by month for a year, per currency, printable, exported as CSV | new `src/app/report.ts`, `web/app/ui/Report.tsx`, `tests/report.test.ts`; `App.tsx`, `Demo.tsx`, `Overview.tsx`, `i18n.ts`, `styles.css`, `scripts/check-app.ts` | 2026-11-29, with WorkBuddy |
+| [C32](C32-site-privacy-drafts.md) | The site's data inventory, vendor list, Privacy Policy and Terms as drafts for counsel (PRIV-4, PRIV-5); docs only | new `docs/legal/` | 2026-11-29, with Antigravity |
+| [C33](C33-fixture-balances.md) | Invented CSV copies whose balances follow from their amounts (IMP-9) | `src/fixture/`, its tests, `web/check/main.ts` words, README | 2026-11-29, with WorkBuddy |
 
 **Since 2026-11-25 the app is different.** After its update, a task in the app's Work tab cannot
 write to the old checkout of the repository, and its shell cannot reach the network (no
