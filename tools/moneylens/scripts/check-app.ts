@@ -1088,6 +1088,10 @@ try {
   await screen(page, "ledger");
   const lines = page.locator("button.line-head");
   assert.match(await lines.first().innerText(), /MONTHLY FEE/);
+  // C29: on a Chinese page a dictionary line goes by its Chinese name, its words under it; the search finds that name
+  assert.match(await lines.first().innerText(), /月费\nMONTHLY FEE/);
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("月费");
+  await lines.first().filter({ hasText: "MONTHLY FEE" }).waitFor();
   await page.getByLabel("找一笔（描述或备注里的字）").fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   await lines.first().click();

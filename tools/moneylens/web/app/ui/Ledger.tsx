@@ -9,6 +9,7 @@ import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
+import { ownNames, shownName } from "../../../src/app/names";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -110,6 +111,8 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
     );
   const store = room.store;
   const book = bookOf(store);
+  // (the names the person gave are shown as written; the dictionary's in the page's language)
+  const own = new Set(book.aliases.map((a) => a.name));
   const held = accounts(store);
   const shown = listed(store, { ...(filter ? { account: filter } : {}), search, most });
   const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search)) : duplicates;
@@ -192,7 +195,7 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
           if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
         }}>{t("ledgerRemoveTwice")}</button>
       </div>}
-      {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} did={did} made={setUndo} /></ul>}
+      {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={setUndo} /></ul>}
       {months.map(({ month, rows }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub" id={`month-${month}`}>
@@ -209,6 +212,7 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
                 categoryText={categoryText}
                 categories={book.categories.filter((c) => !c.hidden)}
                 store={store}
+                own={own}
                 did={did}
                 made={setUndo}
               />
@@ -226,7 +230,7 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
 }
 
 /** One transaction: a line that opens to what can be done with it. */
-function Line({ row, all, open, toggle, categoryText, categories, store, did, made }: {
+function Line({ row, all, open, toggle, categoryText, categories, store, own, did, made }: {
   row: Shown;
   all: boolean;
   open: boolean;
@@ -234,6 +238,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
   categoryText: (id: string | null) => string;
   categories: ReturnType<typeof bookOf>["categories"];
   store: Store;
+  own: ReadonlySet<string>;
   did: (outcome: { ok: true } | { ok: false; why: string }) => boolean;
   made: (undo: Undo) => void;
 }) {
@@ -257,7 +262,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
       <button type="button" class="pick line-head" aria-expanded={open} aria-controls={panel} onClick={toggle}>
         <span class="list-main">
           <span class="amount">{moneyText(txn.amount, account.currency)}</span>
-          <span>{classified.merchant ?? txn.description}</span>
+          <span>{classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : txn.description}</span>
         </span>
         {classified.merchant !== undefined && <span class="list-sub line-words">{txn.description}</span>}
         <span class="list-sub facts">
@@ -366,7 +371,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
  */
 function NameLine({ txn, store, did, made }: { txn: Txn; store: Store; did: (outcome: { ok: true } | { ok: false; why: string }) => boolean; made: (undo: Undo) => void }) {
   const current = nameOf(store, txn);
-  const [name, setName] = useState(current.alias?.name ?? current.name ?? "");
+  const [name, setName] = useState(current.alias?.name ?? (current.name !== undefined ? shownName(current.name, getLang()) : ""));
   const [phrase, setPhrase] = useState(current.alias?.phrase ?? ruleWords(txn));
   const [offer, setOffer] = useState<NameOffer | null>(null);
   const [wrong, setWrong] = useState(false);
@@ -517,7 +522,7 @@ function why(classified: Classified, store: Store): string {
     }
     case "alias":
     case "dictionary":
-      return t("whyMerchant", { name: classified.merchant ?? "" });
+      return t("whyMerchant", { name: shownName(classified.merchant ?? "", getLang(), ownNames(store)) });
     case "ai":
       return t("whyAi", { pct: Math.round((classified.confidence ?? 0) * 100) });
     default:

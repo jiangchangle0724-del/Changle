@@ -1,0 +1,67 @@
+// Chinese names for the dictionary's merchants (C29). Invented records only (SEC-12).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DICTIONARY } from "../src/app/dictionary";
+import { ZH_NAMES } from "../src/app/dictionary-zh";
+import { BOOK, groupOf } from "../src/app/ledger";
+import { offerName, saveName } from "../src/app/merchants";
+import { ownNames, shownName } from "../src/app/names";
+import { listed } from "../src/app/transactions";
+import type { Txn } from "../src/core/model";
+import { MemoryCache } from "../src/vault/memory";
+import type { Value } from "../src/vault/records";
+import { Store } from "../src/vault/sync";
+import { idOf, testVault } from "./vaulthelp";
+
+test("every Chinese name is for a merchant the dictionary has, short, and in Chinese", () => {
+  const names = new Set(DICTIONARY.map((e) => e.name));
+  for (const [en, zh] of Object.entries(ZH_NAMES)) {
+    assert.ok(names.has(en), en);
+    assert.ok(zh.length > 0 && [...zh].length <= 12, `${en}: ${zh}`);
+    assert.match(zh, /\p{Script=Han}/u, `${en}: ${zh}`);
+    assert.equal(zh, zh.trim());
+  }
+  assert.equal(ZH_NAMES["T&T Supermarket"], "大统华");
+  // names people here say in English stay in English
+  for (const en of ["Tim Hortons", "Save-On-Foods", "Adobe", "eBay"]) assert.equal(ZH_NAMES[en], undefined, en);
+});
+
+test("a dictionary name in the page's language; the person's own names as written", () => {
+  assert.equal(shownName("T&T Supermarket", "zh"), "大统华");
+  assert.equal(shownName("T&T Supermarket", "en"), "T&T Supermarket");
+  assert.equal(shownName("Tim Hortons", "zh"), "Tim Hortons");
+  assert.equal(shownName("CAFE MAPLE", "zh"), "CAFE MAPLE");
+  assert.equal(shownName("Costco", "zh", new Set(["Costco"])), "Costco", "a name the person gave stays as they wrote it");
+});
+
+async function fixture() {
+  const store = await Store.open(await testVault(), new MemoryCache());
+  assert.ok(store.add("account", BOOK, { id: idOf(1), currency: "CAD", closed: false, kind: "chequing", name: "Invented account" }).ok);
+  let serial = 100;
+  const line = (description: string): Txn => {
+    const txn: Txn = { id: idOf(++serial), account: idOf(1), posted: "2026-11-02", amount: -450, description };
+    assert.ok(store.add("txn", groupOf(txn.account), txn as unknown as Value).ok);
+    return txn;
+  };
+  return { store, line };
+}
+
+test("a search finds a dictionary merchant's lines by its Chinese or English name, not others", async () => {
+  const { store, line } = await fixture();
+  const tt = line("T&T SUPERMARKETS #12 VANCOUVER"), costco = line("COSTCO WHOLESALE #55"); line("CAFE MAPLE");
+  assert.deepEqual(listed(store, { search: "大统华" }).rows.map((r) => r.txn.id), [tt.id]);
+  assert.deepEqual(listed(store, { search: "大统" }).rows.map((r) => r.txn.id), [tt.id]);
+  assert.deepEqual(listed(store, { search: "好市多" }).rows.map((r) => r.txn.id), [costco.id]);
+  assert.equal(listed(store, { search: "宜家" }).total, 0);
+  assert.equal(listed(store, { search: "大统华 好市多" }).total, 0, "every word, as any search");
+  assert.equal(listed(store, { search: "costco" }).total, 1, "the line's own words, as before");
+});
+
+test("the person's own names are kept apart: shown as written, even on Chinese pages", async () => {
+  const { store, line } = await fixture();
+  line("COSTCO WHOLESALE #55");
+  assert.ok(saveName(store, offerName(store, { phrase: "COSTCO", name: "Costco" })!.alias).ok);
+  const own = ownNames(store);
+  assert.ok(own.has("Costco"));
+  assert.equal(shownName("Costco", "zh", own), "Costco");
+});
