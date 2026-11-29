@@ -497,7 +497,10 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   mask on the board's flat frame (`.board-pan`, `FOG` in `ui/Ride.tsx`), the far part of the view
   going into the haze, never on the leaning board itself: a mask on a picture in perspective makes
   Chromium paint it at one pixel to each of its own whatever the zoom, and the camera's 2.4× push-in
-  blew the names, icons and lines up soft and stepped (11-29). On the big screen the board runs past
+  blew the names, icons and lines up soft and stepped (11-29). For the same reason a phone's or a
+  laptop's board is drawn twice as big as it shows and shrunk back last in its own transform
+  (`DRAW` in `ui/Board.tsx`, `data-draw` read by `viewBoard`): leaning back at rest under a map made
+  bigger, the satellite map had come out in blocks. On the big screen the board runs past
   its square as the camera pushes in, and its outermost 4% goes soft into the night there instead of
   ending at a cut; the dice parked in its corner stay clear of its rounded corner.
 * **Dice are thrown like dice** (`die-throw`, `die-spin`, `die-shadow` in `styles.css`): up from the

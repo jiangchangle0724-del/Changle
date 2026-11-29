@@ -236,11 +236,18 @@ export function viewBoard(svg: HTMLElement | SVGElement, c: Cam, drawn: number, 
   // (about a line across the board at the camera's point; the zoom and the turn about its middle; a
   // phone's bigger map over all of it, as the board shows, round the box's middle)
   const ay = CAM.ay * k;
-  const tf = still
+  const core = still
     ? ""
     : `${mapped ? `translate(${((c.mx ?? 0) * k).toFixed(1)}px, ${(((c.my ?? 0) + (mz - 1) * CAM.ay) * k).toFixed(1)}px) scale(${mz.toFixed(4)}) ` : ""}` +
       `${c.tilt >= 0.05 ? `perspective(${Math.round(CAM.lens * size)}px) rotateX(${c.tilt.toFixed(2)}deg) scale(${c.g.toFixed(4)}) ` : ""}` +
       `translate(${(c.tx * k).toFixed(1)}px, ${(c.ty * k - ay).toFixed(1)}px) scale(${c.z.toFixed(4)}) rotate(${turn.toFixed(2)}deg) translate(0px, ${ay.toFixed(1)}px)`;
+  // A board drawn bigger than it shows (`data-draw`, ui/Board.tsx DRAW) is shrunk back last, about the
+  // same point: the same picture on the screen, painted with more pixels.
+  const R = Number((svg as HTMLElement).dataset?.draw) || 1;
+  const tf =
+    R > 1
+      ? `translate(${(-(R - 1) * 0.5 * size).toFixed(1)}px, ${(-(R - 1) * ((CAM.ay + 500) / 1000) * size).toFixed(1)}px)${core ? ` ${core}` : ""} scale(${(1 / R).toFixed(4)})`
+      : core;
   if (svg.style.transform !== tf) {
     svg.style.transformOrigin = `50% ${(CAM.ay + 500) / 10}%`;
     svg.style.transform = tf;
@@ -425,11 +432,13 @@ export function Ride({
     const reduced = reducedMotion();
     // Sizes are read once (and again if the screen turns), never inside a frame: a read after the
     // frame's writes would make the browser lay the page out again on the spot.
-    const box = { w: el.clientWidth, h: el.clientHeight, board: rig.current?.svg.clientWidth || 1 };
+    // (the board's width as it shows: its frame's, the drawing inside it may be drawn bigger)
+    const boardWidth = () => (view?.parentElement ?? rig.current?.svg)?.clientWidth || 1;
+    const box = { w: el.clientWidth, h: el.clientHeight, board: boardWidth() };
     const sized = new ResizeObserver(() => {
       box.w = el.clientWidth;
       box.h = el.clientHeight;
-      box.board = rig.current?.svg.clientWidth || 1;
+      box.board = boardWidth();
     });
     sized.observe(el);
     // The map's view on a phone (ui/mapView.ts): the camera starts where the map is, at its zoom, and
