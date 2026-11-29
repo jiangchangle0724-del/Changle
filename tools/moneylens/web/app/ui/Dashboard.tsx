@@ -10,6 +10,8 @@ import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { amountText, dateText, moneyText, todayHere, useLang } from "./common";
 import { kindText } from "./Import";
+import { isDemo } from "./room";
+import { reminderOf } from "../../../src/app/exports";
 import { Bars, categoryClass, monthText, Pace, Ring } from "./charts";
 
 function insightText(i: Insight, categoryText: (id: string | null) => string): string {
@@ -64,6 +66,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     return data ? paceOf(data.entries, data.kindOf, currency, start, end) : [];
   };
   const done = store ? imports(store) : [];
+  // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
+  const reminder = store && lines.length > 0 && !isDemo() ? reminderOf(store) : null;
   return <div class="dashboard">
     {store && lines.length === 0 && <p class="hint">{t("dashEmpty")}</p>}
     {currencies.map((currency) => {
@@ -79,6 +83,10 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <Pace currency={currency} current={pace(currency, first, today)} previous={pace(currency, addMonths(first, -1), addDays(first, -1))} />
       </section>;
     })}
+    {reminder && <div class="export-reminder">
+      <p class="hint">{reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days })}</p>
+      <button type="button" class="btn btn-quiet" onClick={privacy}>{t("exportRemindButton")}</button>
+    </div>}
     {found.length > 0 && <section class="dashboard-insights" aria-labelledby="dashboard-insights">
       <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
       <ul class="list">{found.map((i, n) => <li class="panel" key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { exportName, settingsJson, transactionsCsv } from "../../../src/app/export";
+import { recordExport, type ExportKind } from "../../../src/app/exports";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { putImportBack, removeImport } from "../../../src/app/transactions";
 import type { ImportRecord, Txn } from "../../../src/core/model";
@@ -10,6 +11,30 @@ import { dateText, downloadText, Note, Shell, SyncLine, todayHere, useLang, type
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 type Undo = { removed: Txn[]; record: ImportRecord };
+
+/**
+ * Makes one export file for the person and notes that it was made (src/app/exports.ts). False when the file could not
+ * be made (nothing is noted then). That the note could not be kept does not stop the file: it is the person's already.
+ */
+export function makeExport(store: Store, kind: ExportKind): boolean {
+  try {
+    const today = todayHere();
+    downloadText(kind === "transactions" ? transactionsCsv(store, getLang()) : settingsJson(store, today), exportName(kind, today), kind === "transactions" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8");
+  } catch {
+    return false;
+  }
+  recordExport(store, kind);
+  return true;
+}
+
+/** The two export buttons, as the Privacy page and the erase screen both have them. */
+export function ExportButtons({ onExport }: { onExport: (kind: ExportKind) => void }) {
+  useLang();
+  return <>
+    <button type="button" class="btn btn-quiet" onClick={() => onExport("transactions")}>{t("privacyCsv")}</button>
+    <button type="button" class="btn btn-quiet" onClick={() => onExport("settings")}>{t("privacyJson")}</button>
+  </>;
+}
 
 export function Privacy({ vault, back, erase, locked, gone, signedOut }: { vault: OpenVault; back: () => void; erase: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
@@ -87,14 +112,10 @@ export function Privacy({ vault, back, erase, locked, gone, signedOut }: { vault
     setUndos((all) => all.filter((u) => u !== item));
     keep(store);
   };
-  const exportFile = (kind: "transactions" | "settings"): void => {
-    try {
-      const today = todayHere();
-      downloadText(kind === "transactions" ? transactionsCsv(store, getLang()) : settingsJson(store, today), exportName(kind, today), kind === "transactions" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8");
-      setProblem(null);
-    } catch {
-      setProblem("privacyExportFailed");
-    }
+  const exportFile = (kind: ExportKind): void => {
+    if (!makeExport(store, kind)) return setProblem("privacyExportFailed");
+    setProblem(null);
+    keep(store); // (the record of this export goes to the server with the rest)
   };
   return <Shell back={back} heading="privacyTitle">
     {!isDemo() && <SyncLine sync={sync} />}
@@ -109,8 +130,7 @@ export function Privacy({ vault, back, erase, locked, gone, signedOut }: { vault
     </section>
     <section class="panel privacy-section" aria-labelledby="privacy-export">
       <h2 class="sub" id="privacy-export">{t("privacyExport")}</h2>
-      <button type="button" class="btn btn-quiet" onClick={() => exportFile("transactions")}>{t("privacyCsv")}</button>
-      <button type="button" class="btn btn-quiet" onClick={() => exportFile("settings")}>{t("privacyJson")}</button>
+      <ExportButtons onExport={exportFile} />
       <p>{t("privacyExportCopy")}</p>
     </section>
     <section class="panel privacy-section" aria-labelledby="privacy-correct">
