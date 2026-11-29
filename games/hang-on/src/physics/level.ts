@@ -292,6 +292,11 @@ export interface Level {
   world?: string;
   name?: { zh: string; en: string };
   teaches?: string;
+  /**
+   * false：一个人走不了（C24，出生的地方抓不住、手又够不着别的东西，只能靠队友拉、扔），单人和比谁先不出这关。
+   * 测试（stuck-scan.test.ts）每关每种人数开局都试着爬，有人一步都挪不动就报错。
+   */
+  solo?: boolean;
   /** 画面尺寸（摄像机边界），不是碰撞体。 */
   w: number;
   h: number;

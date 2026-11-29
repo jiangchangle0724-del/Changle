@@ -541,6 +541,8 @@ export class Sim {
   private readonly offSolid: number[] = [];
   private readonly airCut: boolean[] = [];
   private acc = 0;
+  /** 胳膊绕住（hooked，C24）以后：按着这只手的键多少秒、摇杆推到头手停在 at 附近多少秒。 */
+  private readonly hookT = new WeakMap<Arm, { grab: number; firm: number; at: Pt }>();
 
   constructor(level: Level, nPlayers: number, rules: Rules = CLIMB) {
     this.level = forPlayers(level, nPlayers);
@@ -2117,6 +2119,10 @@ export class Sim {
    * 没抓东西的手，手心嵌进硬东西 handStuckDepth px 以上、连着 handStuckT 秒：这条胳膊直接摆回肩膀旁边一个空地方
    * （和瞬移时摆胳膊一样）。手贴着表面时手心在外面，被动台挤一下手心进去几 px 也常有、一会儿就出来，这些都不算
    * （录好的回放里嵌进 5 px 以上最长 0.73 秒，所以门槛是 1 秒，回放不受影响）。几个方向都摆不下（身子挤在墙角）就过一会儿再试。
+   * 胳膊绕住（C24，Steve 11-28：手绕到台子边下面、台子另一面，摇杆怎么推都拉不回来）：手心没嵌进去，可胳膊挂在台子边上，
+   * 手被弹簧直直往要去的地方拉、顶在台子上过不去（hooked）。玩家在使劲的时候才管，摆回肩膀旁边、先试摇杆指的方向：
+   * 按着这只手的键却什么也没抓住 handHookGrabT 秒，或者摇杆推到头（handHookFirm）、手停在原地（handHookSlide px 以内）handHookT 秒。
+   * 光挂着、摇杆轻轻推着等队友的不管（录好的回放里这样挂着的有好几秒，玩家没在意，回放靠它）。
    */
   private unstickHands(dt: number): void {
     for (const p of this.players) {
@@ -2124,18 +2130,50 @@ export class Sim {
       p.arms.forEach((arm, k) => {
         if (!arm.grip && this.embedDepth(arm.hand) >= CFG.handStuckDepth) arm.stuckT += dt;
         else arm.stuckT = 0;
-        if (arm.stuckT < CFG.handStuckT) return;
-        arm.stuckT = 0;
-        this.freeArm(p, k);
+        const want = arm.grip ? null : this.hooked(p, arm);
+        const hook = this.hookT.get(arm) ?? { grab: 0, firm: 0, at: { ...arm.hand } };
+        const moved = dist(hook.at, arm.hand) > CFG.handHookSlide;
+        if (!want || moved) {
+          hook.at.x = arm.hand.x;
+          hook.at.y = arm.hand.y;
+        }
+        hook.grab = want && p.grab[k] ? hook.grab + dt : 0;
+        hook.firm = want && !moved && Math.hypot(p.aim.x, p.aim.y) >= CFG.handHookFirm ? hook.firm + dt : 0;
+        this.hookT.set(arm, hook);
+        if (arm.stuckT >= CFG.handStuckT) {
+          arm.stuckT = 0;
+          this.freeArm(p, k);
+        } else if (want && (hook.grab >= CFG.handHookGrabT || hook.firm >= CFG.handHookT)) {
+          hook.grab = hook.firm = 0;
+          this.freeArm(p, k, want);
+        }
       });
     }
   }
 
-  /** 卡住的胳膊摆回肩膀旁边：平时的样子、朝上、朝外、朝里、朝下，挑第一个整条胳膊碰不着硬东西的。 */
-  private freeArm(p: Player, k: number): void {
+  /**
+   * 空手绕在硬东西上拉不回来（C24）：摇杆推着，手离要去的地方还远（reach × handHookFar 以上），要去的地方是空的
+   * （往墙里推是顶着，不算），肩膀到手心的直线穿过硬东西（胳膊绕过了台子边，手在台子另一面）。返回要去的地方。
+   */
+  private hooked(p: Player, arm: Arm): Pt | null {
+    if (p.aim.x === 0 && p.aim.y === 0) return null;
+    const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
+    const want = { x: shoulder.x + p.aim.x * CFG.reach, y: shoulder.y + p.aim.y * CFG.reach };
+    if (dist(arm.hand, want) < CFG.reach * CFG.handHookFar || this.insideSolid(want)) return null;
+    const delta = { x: arm.hand.x - shoulder.x, y: arm.hand.y - shoulder.y };
+    const len = Math.hypot(delta.x, delta.y);
+    if (len < 1) return null;
+    const hit = this.world.castRay(new RAPIER.Ray(shoulder, delta), 1, true, undefined, ARM_GROUPS, undefined, undefined, (col) => this.solid(col));
+    // 手心贴着表面时离表面一个手的半径：直线在手心前一个手的半径以内碰到的是手底下那块，不算绕住
+    return hit && hit.timeOfImpact * len > 0.5 && hit.timeOfImpact * len < len - CFG.handR ? want : null;
+  }
+
+  /** 卡住的胳膊摆回肩膀旁边：先试 prefer（摇杆指的地方），再试平时的样子、朝上、朝外、朝里、朝下，挑第一个整条胳膊碰不着硬东西的。 */
+  private freeArm(p: Player, k: number, prefer?: Pt): void {
     const arm = p.arms[k] as Arm;
     const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
     const tries: Pt[] = [
+      ...(prefer ? [{ x: prefer.x - shoulder.x, y: prefer.y - shoulder.y }] : []),
       { x: arm.side * 55, y: -20 },
       { x: arm.side * 15, y: -60 },
       { x: arm.side * 60, y: 10 },
@@ -2180,6 +2218,22 @@ export class Sim {
       ARM_GROUPS,
     );
     return depth;
+  }
+
+  /** 这一点在不在硬东西里头。 */
+  private insideSolid(pt: Pt): boolean {
+    let inside = false;
+    this.world.intersectionsWithPoint(
+      pt,
+      (col) => {
+        if (!this.solid(col)) return true;
+        inside = true;
+        return false;
+      },
+      undefined,
+      ARM_GROUPS,
+    );
+    return inside;
   }
 
   /** 照这个样子摆胳膊，三节和手（各缩小 2 px）都碰不着硬东西。 */
