@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { HostAction, RoomView } from '../net/protocol';
 import type { Sim } from '../physics/world';
+import type { Level } from '../physics/level';
 
 const harness = vi.hoisted(() => {
   class Element extends EventTarget {
@@ -30,11 +31,25 @@ const harness = vi.hoisted(() => {
     Element,
     elements: new Map<string, Element>(),
     send: (_action: HostAction): void => {},
+    addPad: (_id: string): void => {},
+    deferSim: false,
+    pendingSims: [] as (() => void)[],
     /** 页面地址的 ?…（手机局的测试改它）。 */
     search: '?level=table-01',
     /** openRoom 收到的选项。 */
     opened: null as { hostPlays?: boolean } | null,
     bodyClasses: new Set<string>(),
+  };
+});
+vi.mock('../physics/world', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../physics/world')>();
+  return {
+    ...real,
+    createSim: async (...args: Parameters<typeof real.createSim>) => {
+      const sim = await real.createSim(...args);
+      if (harness.deferSim) await new Promise<void>((resolve) => harness.pendingSims.push(resolve));
+      return sim;
+    },
   };
 });
 vi.mock('../net/host-link', async () => {
@@ -54,6 +69,11 @@ vi.mock('../net/host-link', async () => {
         this.room.connect({ role: 'pad', seat: 'pad-00000001' }, '阿一');
         this.room.flush();
         harness.send = action => this.act(action);
+        harness.addPad = (id) => {
+          this.room.connect({ role: 'pad', seat: id }, id);
+          this.room.flush();
+          this.ev.onRoom?.(this.room.view());
+        };
         queueMicrotask(() => this.ev.onRoom?.(this.room.view()));
       }
       act(action: HostAction): void {
@@ -74,7 +94,7 @@ vi.mock('../render/stage', () => ({ Stage: { create: async () => ({
   setLevel() {}, syncPlayers() {}, setPlayerStyle() {}, reset() {}, intro() {},
 }) } }));
 
-type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
+type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setTier(t: 0 | 1 | 2): void; pickLevel(i: number): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
 let host: Host;
 /** 照这个地址把主机页的模块从头跑一遍（电脑上：鼠标、大屏幕）。 */
 async function boot(search: string): Promise<void> {
@@ -106,7 +126,7 @@ async function boot(search: string): Promise<void> {
   vi.stubGlobal('requestAnimationFrame', vi.fn());
   vi.stubGlobal('addEventListener', vi.fn());
   await import('./main');
-  await Promise.resolve();
+  for (let i = 0; i < 12; i++) await Promise.resolve();
   host = (window as unknown as { hangOn: Host }).hangOn;
 }
 beforeEach(async () => {
@@ -181,6 +201,42 @@ it('电脑上打开不是手机局', () => {
   expect(host.localIndex).toBe(-1);
 });
 
+it('大厅人数变化立即过滤 v2 关；移走不匹配的已选关，空池禁用开始', async () => {
+  const { LEVELS, MULTI_LEVELS } = await import('../levels');
+  const saved = MULTI_LEVELS.splice(0);
+  const make = (id: string, players: [number, number]): Level => ({ ...LEVELS[0]!, id, v2: true, tier: 2, players });
+  try {
+    MULTI_LEVELS.push(make('v2-two', [2, 2]), make('v2-three-four', [3, 4]), make('v2-four', [4, 4]));
+    host.setSide('multi');
+    host.setTier(2);
+    expect(host.LEVELS).toEqual([]);
+    expect(harness.elements.get('startBtn')!.disabled).toBe(true);
+    expect(harness.elements.get('levelName')!.textContent).toBe('这个人数暂无可玩的关卡');
+    harness.addPad('pad-00000002');
+    expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-two']);
+    expect(host.level.id).toBe('v2-two');
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    expect(harness.elements.get('startBtn')!.disabled).toBe(false);
+    harness.elements.get('kbBtn')!.click();
+    expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-three-four']);
+    harness.addPad('pad-00000003');
+    expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-three-four', 'v2-four']);
+    host.pickLevel(1);
+    expect(host.level.id).toBe('v2-four');
+    harness.elements.get('kbBtn')!.click();
+    expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-three-four']);
+    expect(host.level.id).toBe('v2-three-four');
+    harness.send({ type: 'KICK', seat: 'pad-00000003' });
+    expect(host.LEVELS.map((l) => l.id)).toEqual(['v2-two']);
+    expect(host.level.id).toBe('v2-two');
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(host.sim.level.id).toBe('v2-two');
+    expect(host.sim.players).toHaveLength(2);
+  } finally {
+    MULTI_LEVELS.splice(0, MULTI_LEVELS.length, ...saved);
+  }
+});
+
 // A7：开局前选玩法。比谁先、坐不住至少 2 个人；坐不住用场地；比谁先分两队时局面带着队。
 it('坐不住：关卡换成场地，一个人开不了，键盘加入凑够两个就能开', async () => {
   host.sim.destroy();
@@ -235,6 +291,7 @@ it('节日档切回简单后恢复普通关，换玩法不残留，单人多人�
 
 it('节日档下一关仍是节日，第四关结算后没有跨到中等的下一关', async () => {
   harness.elements.get('tiers')!.childNodes.find((b) => b.textContent === '🎉 节日')!.click();
+  for (let i = 0; i < 12; i++) await Promise.resolve();
   harness.elements.get('startBtn')!.click();
   expect(harness.elements.get('countLevel')!.textContent).toMatch(/^节日 · 🎄 /);
   harness.send({ type: 'PLAY' });
@@ -252,4 +309,43 @@ it('节日档下一关仍是节日，第四关结算后没有跨到中等的下�
   harness.send({ type: 'FINISH' });
   expect(host.level.id).toBe('fest-midautumn');
   expect(harness.elements.get('nextBtn')!.hidden).toBe(true);
+});
+
+it('人数 3→2→3、旧建局尚未返回时不能抢先开始；等待后跑的是三人关', async () => {
+  const { LEVELS, MULTI_LEVELS } = await import('../levels');
+  const saved = MULTI_LEVELS.splice(0);
+  const make = (id: string, players: [number, number]): Level => ({ ...LEVELS[0]!, id, v2: true, tier: 2, players });
+  try {
+    MULTI_LEVELS.push(make('v2-two', [2, 2]), make('v2-three', [3, 3]));
+    harness.addPad('pad-00000002');
+    harness.addPad('pad-00000003');
+    host.setSide('multi');
+    host.setTier(2);
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    expect(host.sim.level.id).toBe('v2-three');
+    expect(host.sim.layoutFor).toBe(3);
+    harness.deferSim = true;
+    harness.send({ type: 'KICK', seat: 'pad-00000003' });
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+    expect(harness.pendingSims).toHaveLength(1);
+    harness.addPad('pad-00000003');
+    expect(host.level.id).toBe('v2-three');
+    expect(harness.elements.get('startBtn')!.disabled).toBe(true);
+    harness.elements.get('startBtn')!.click();
+    expect(host.phase).toBe('lobby');
+    harness.deferSim = false;
+    harness.pendingSims.splice(0).forEach((resolve) => resolve());
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(host.sim.level.id).toBe('v2-three');
+    expect(host.sim.layoutFor).toBe(3);
+    expect(host.sim.players).toHaveLength(3);
+    expect(harness.elements.get('startBtn')!.disabled).toBe(false);
+    harness.elements.get('startBtn')!.click();
+    expect(host.phase).toBe('countdown');
+  } finally {
+    harness.deferSim = false;
+    harness.pendingSims.splice(0).forEach((resolve) => resolve());
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    MULTI_LEVELS.splice(0, MULTI_LEVELS.length, ...saved);
+  }
 });

@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'vitest';
+import { DAILY_LEVELS, LEVELS, levelForPlayers, levelsFor, MULTI_LEVELS, soloLevel, SOLO_LEVELS, TEAM_LEVELS } from './levels';
+import type { Level } from './physics/level';
+
+const fixture = (id: string, players: [number, number]): Level => ({ ...LEVELS[0]!, id, tier: 2, v2: true, players });
+
+describe('v2 按人数选关', () => {
+  test('单人池剔除必须同时拉远处双拉杆的两关，其余旧关保留', () => {
+    expect(LEVELS.filter((l) => !soloLevel(l)).map((l) => l.id)).toEqual(['space-47', 'space-48']);
+    expect(SOLO_LEVELS).toHaveLength(LEVELS.length - 2);
+    expect(levelsFor('climb')).toEqual(SOLO_LEVELS);
+    for (const id of ['space-47', 'space-48']) expect(levelsFor('race', 2, 'multi').some((l) => l.id === id)).toBe(false);
+    expect(DAILY_LEVELS.every(soloLevel)).toBe(true);
+    const close = { ...fixture('nearby', [1, 1]), gates: [{ id: 'a', x: 0, y: 0, w: 10, h: 10, all: true, move: { x: 0, y: -20 } }], levers: [{ x: 0, y: 0, opens: 'a' }, { x: 100, y: 0, opens: 'a' }] };
+    expect(soloLevel(close)).toBe(true);
+    expect(soloLevel({ ...close, levers: [{ x: 0, y: 0, opens: 'a' }, { x: 400, y: 0, opens: 'a' }] })).toBe(false);
+    expect(soloLevel({ ...close, levers: [{ x: 0, y: 0, opens: 'a' }, { x: 400, y: 0, opens: 'a', players: [2, 4] }] })).toBe(true);
+  });
+
+  test('v2 精确两人、三到四人、精确四人都按范围两端筛；旧关人数布局不变', () => {
+    for (const range of [[2, 2], [3, 4], [4, 4]] as [number, number][]) {
+      const level = fixture('counted', range);
+      expect([1, 2, 3, 4, 5, 6].filter((n) => levelForPlayers(level, n))).toEqual(Array.from({ length: range[1] - range[0] + 1 }, (_, i) => range[0] + i));
+      expect(levelForPlayers({ ...level, v2: undefined }, 6)).toBe(true);
+    }
+  });
+
+  test('整档只有人数不匹配的多人关时返回空池，不回退单人关；大团队也按人数筛', () => {
+    const previous = MULTI_LEVELS.splice(0);
+    const previousTeams = TEAM_LEVELS.splice(0);
+    try {
+      const two = fixture('v2-two', [2, 2]);
+      const threeFour = fixture('v2-three-four', [3, 4]);
+      const four = fixture('v2-four', [4, 4]);
+      MULTI_LEVELS.push(two, threeFour, four);
+      TEAM_LEVELS.push(four);
+      const forCount = (n: number) => levelsFor('climb', 2, 'multi', null, [], n);
+      expect(forCount(2)).toEqual([two]);
+      expect(forCount(3)).toEqual([threeFour]);
+      expect(forCount(4)).toEqual([threeFour, four]);
+      expect(forCount(1)).toEqual([]);
+      expect(forCount(6)).toEqual([]);
+      expect(levelsFor('team', undefined, 'multi', null, [], 4)).toEqual([four]);
+      expect(levelsFor('team', undefined, 'multi', null, [], 6)).toEqual([]);
+      expect(levelsFor('climb', 2, 'solo')).not.toContain(two);
+    } finally {
+      MULTI_LEVELS.splice(0, MULTI_LEVELS.length, ...previous);
+      TEAM_LEVELS.splice(0, TEAM_LEVELS.length, ...previousTeams);
+    }
+  });
+});

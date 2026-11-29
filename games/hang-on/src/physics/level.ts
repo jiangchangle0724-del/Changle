@@ -264,6 +264,10 @@ export interface LeverDef extends Pt {
 
 export interface Level {
   id: string;
+  /** 2.0 人链与手酸规则；不写时完全沿用旧物理。 */
+  v2?: boolean;
+  /** 整关支持的人数（含两端）；v2 大厅按实际人数挑关。 */
+  players?: [number, number];
   /** 涨潮（A12）。 */
   tide?: TideDef;
   /** 摆锤（A12）。 */

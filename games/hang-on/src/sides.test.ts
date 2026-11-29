@@ -2,7 +2,7 @@
  * 单人、多人和三档难度（11-13）：哪关在哪档、几个人能开、大厅里写什么。
  */
 import { describe, expect, test } from 'vitest';
-import { LEVELS, levelsFor, MULTI_LEVELS, teachText, tierOfLevel } from './levels';
+import { LEVELS, levelsFor, MULTI_LEVELS, SOLO_LEVELS, teachText, tierOfLevel } from './levels';
 import type { Level } from './physics/level';
 import { notReadyText } from './mode-text';
 import { maxPlayers, minPlayers, SIDE_MODES, sideFor, tiered } from './sides';
@@ -17,8 +17,8 @@ describe('难度', () => {
     expect(ids(1)).toEqual(['van-07', 'van-08', 'van-09', 'van-10', 'van-11', 'van-12']);
     expect(ids(2)[0]).toBe('table-13');
     expect(ids(2).at(-1)).toBe('van-24');
-    expect(levelsFor('climb', 0).length + levelsFor('climb', 1).length + levelsFor('climb', 2).length).toBe(LEVELS.length);
-    for (const l of LEVELS) expect(levelsFor('climb', tierOfLevel(l))).toContain(l);
+    expect(levelsFor('climb', 0).length + levelsFor('climb', 1).length + levelsFor('climb', 2).length).toBe(SOLO_LEVELS.length);
+    for (const l of SOLO_LEVELS) expect(levelsFor('climb', tierOfLevel(l))).toContain(l);
     for (const l of LEVELS.filter(isScene)) expect(tierOfLevel(l)).toBe(l.tier);
   });
 

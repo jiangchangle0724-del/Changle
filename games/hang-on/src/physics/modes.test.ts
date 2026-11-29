@@ -2,7 +2,7 @@
  * A7：6 个人，和开局前选的玩法（比谁先、坐不住），定时塌的东西，坐不住时手抓久了会滑。
  */
 import { describe, expect, test } from 'vitest';
-import { ARENAS, LEVELS, levelsFor } from '../levels';
+import { ARENAS, LEVELS, SOLO_LEVELS, levelsFor } from '../levels';
 import { resultsOf } from '../results';
 import { CFG } from './config';
 import type { Level } from './level';
@@ -197,7 +197,7 @@ describe('坐不住', () => {
 
   test('场地：每种玩法有自己的一串，场地最后什么都不剩，大家都会掉', async () => {
     expect(levelsFor('last')).toBe(ARENAS);
-    expect(levelsFor('race')).toBe(LEVELS);
+    expect(levelsFor('race')).toEqual(SOLO_LEVELS);
     for (const arena of ARENAS) {
       const sim = await createSim(arena, 2, LAST);
       // 两个人一直按着抓、一动不动：平台塌完、抓久了手滑，迟早都掉下去
