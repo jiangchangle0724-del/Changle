@@ -220,6 +220,15 @@ in one go is remembered only while the page is open.
 Every quick fill, and "clear all" under the grid, can be undone for six seconds, or until the
 next tap on a slot, from the line that comes up at the bottom of the screen.
 
+### Only some people (只看几个人)
+
+In "everyone", "only some people" lays out everyone's names as chips (2026-11-29; as Timeful lets
+people pick some respondents and Crab Fit a person). The grid then counts only the names lit up:
+the numbers, the shading and what a screen reader says of each slot ("1 个人里 1 个有空"), with
+nobody marked as a must among them and no least number. The best three still count everyone, so
+the slot numbers on the grid go while some are picked; "everyone" brings it all back. Nothing is
+saved: it's only how this phone looks at the grid.
+
 ### Who's still to answer, and the words for the group chat
 
 A page in WeChat can't send anyone a notification, so the page gives words to paste into the
