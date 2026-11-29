@@ -101,7 +101,7 @@ const STRINGS = {
   onlyPick: { zh: "点名字，格子上只算这几个人。", en: "Tap names to count only those people on the grid." },
   onlySome: { zh: "格子上只算点亮的 {n} 个人；最佳前三还是算大家的。", en: "The grid counts only the {n} lit up; the best three still count everyone." },
   onlyAll: { zh: "看大家的", en: "Everyone" },
-  allHint: { zh: "数字是有空的人数，+ 后面是可以调的。点一格看是谁。", en: "The number is how many are free, and + how many could move things. Tap a slot to see who." },
+  allHint: { zh: "最亮的格子有空的人最多。数字是有空的人数，+ 后面是可以调的。点一格看是谁。", en: "The brightest slots have the most people free. The number is how many are free, and + how many could move things. Tap a slot to see who." },
   legendFree: { zh: "有空", en: "Free" },
   legendMaybe: { zh: "可以调", en: "Could move things" },
   legendNo: { zh: "没空", en: "Not free" },

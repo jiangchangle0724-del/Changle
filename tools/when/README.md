@@ -251,6 +251,16 @@ nobody marked as a must among them and no least number. The best three still cou
 the slot numbers on the grid go while some are picked; "everyone" brings it all back. Nothing is
 saved: it's only how this phone looks at the grid.
 
+### Who, at a glance on a computer
+
+On a computer (a mouse, `(hover: hover) and (pointer: fine)`), resting on a slot of "everyone"
+shows a card beside it, as Crab Fit's tooltip and When2meet do (2026-11-29): the slot, the line a
+screen reader hears ("5 个人里 3 个有空"), and everyone's names, the free ones lit, the could-moves
+outlined and the rest plain. It follows "only some people". It takes no pointer and is hidden from
+screen readers (the slot's own label says the same); it goes when the mouse leaves, the page
+scrolls or a sheet opens, and a click still opens the full list. Phones never show it: a tap does
+that job. `HoverCard` in `src/client/ui/Event.tsx`; tests in `tests/e2e/heat.spec.ts`.
+
 ### Who's still to answer, and the words for the group chat
 
 A page in WeChat can't send anyone a notification, so the page gives words to paste into the
@@ -421,7 +431,10 @@ Chromium and WebKit.
 it over (a test compares them, and CI runs when it changes). Night colors only; the tool's light is
 the tools' amber. In "everyone", a slot is brighter the more people are free, and says the number
 too: one hue, light to dark, so it reads without telling colors apart. Measured contrast of every
-shade and the text on it is 5.4:1 or better (2026-11-12).
+shade and the text on it is 5.4:1 or better (2026-11-12). Since 2026-11-29 the shading runs from
+nobody to the most any slot has, as Crab Fit's heatmap does, not to everyone asked: the slots most
+people can make are always the brightest, even when only 2 of 9 can (the numbers and the best three
+say how many).
 
 ## Live
 
