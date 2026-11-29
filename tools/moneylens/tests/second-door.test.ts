@@ -492,7 +492,7 @@ test("second look: /enter begins a sign-in only from this origin's own page, or 
   }
 });
 
-test("second look, restated at C12: each kind of line keeps its own 500, and no kind pushes another out", async () => {
+test("second look, restated at C12 and after the erasing's review (finding 4): each kind of line keeps its own number, and no kind pushes another out", async () => {
   const db = sqlite();
   const cfg = configOf({ ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: OWNER })!;
   let now = Date.UTC(2026, 10, 27, 9, 0, 0);
@@ -522,11 +522,13 @@ test("second look, restated at C12: each kind of line keeps its own 500, and no 
   assert.equal(count("kind = 'sign-in'"), 500);
   assert.equal(count("kind = 'vault-started'"), 1);
   const oldestWrong = Number((db.raw.prepare(`SELECT MIN(n) AS n FROM events WHERE kind = 'unlock-failed'`).all()[0] as { n: number }).n);
-  // then 600 right proofs: their kind is held to 500, and not one wrong proof, sign-in or the vault's start goes
+  // then 600 right proofs: not one wrong proof, sign-in or the vault's start goes. (Openings are kept to a number of
+  // their own since the review of the erasing, finding 4: eight a day for the twelve months, so all 600 stay;
+  // tests/openings.test.ts holds them to it.)
   const opener = await session();
   for (let i = 0; i < 600; i++) assert.equal((await ask(opener, "vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
   assert.equal(Number((db.raw.prepare(`SELECT MIN(n) AS n FROM events WHERE kind = 'unlock-failed'`).all()[0] as { n: number }).n), oldestWrong);
-  assert.deepEqual([count("kind = 'unlocked'"), count("kind = 'unlock-failed'"), count("kind = 'sign-in'"), count("kind = 'vault-started'")], [500, 500, 500, 1]);
+  assert.deepEqual([count("kind = 'unlocked'"), count("kind = 'unlock-failed'"), count("kind = 'sign-in'"), count("kind = 'vault-started'")], [600, 500, 500, 1]);
   // and the twelve months still hold for both
   now += 367 * 24 * 60 * minute;
   await session();

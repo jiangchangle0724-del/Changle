@@ -5,7 +5,7 @@
 // is reachable from every screen a signed-in person has (with a vault or without, open or locked),
 // and wrong tries at the passphrase stand on it apart from everything else, at the top.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { deviceOf, endDevice, endOthers, listing, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Trouble } from "../../../src/app/devices";
+import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import type { Pending } from "../../../src/app/erase";
 import { t, type Key } from "../i18n";
@@ -42,10 +42,11 @@ function named(label: string): string {
   return parts.browser ?? parts.system ?? t("deviceBrowser");
 }
 
-/** Which device a line is about, in words. */
+/** Which device a line is about, in words: one that has signed out by the name the line kept, when it kept one. */
 function where(line: Line, devices: readonly Device[]): string | null {
   const on = deviceOf(line, devices);
-  return on.at === "here" ? t("deviceHere") : on.at === "listed" ? named(on.label) : on.at === "gone" ? t("onGone") : null;
+  if (on.at === "gone") return on.label === null ? t("onGone") : t("onGoneNamed", { device: named(on.label) });
+  return on.at === "here" ? t("deviceHere") : on.at === "listed" ? named(on.label) : null;
 }
 
 function Lines({ lines, devices }: { lines: readonly Line[]; devices: readonly Device[] }) {
@@ -61,6 +62,52 @@ function Lines({ lines, devices }: { lines: readonly Line[]; devices: readonly D
               <When at={line.at} />
               {on && <span>{on}</span>}
             </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * The vault opened by other sign-ins, one entry for each kind of device: how many times, the most recent and the first,
+ * and each time on request. The owner's own sign-ins are a few entries however many there were, and another kind of
+ * device stands on its own (the review of the erasing, finding 4).
+ */
+function OpenedList({ opened }: { opened: readonly Opened[] }) {
+  const [each, setEach] = useState<string | null>(null);
+  return (
+    <ul class="list">
+      {opened.map((one, at) => {
+        const key = one.label ?? "";
+        const shown = each === key;
+        const panel = `opened-${at}`;
+        return (
+          <li key={key} class="list-item">
+            <span class="list-main">{one.label === null ? t("openedGone") : named(one.label)}</span>
+            <span class="list-sub facts">
+              <span>{t("openedTimes", { n: one.times.length })}</span>
+              <span>
+                {t("openedLast")} <When at={one.times[0]!} />
+              </span>
+              {one.times.length > 1 && (
+                <span>
+                  {t("openedFirst")} <When at={one.times[one.times.length - 1]!} />
+                </span>
+              )}
+            </span>
+            {one.times.length > 1 && (
+              <button type="button" class="btn btn-quiet btn-small" aria-expanded={shown} aria-controls={shown ? panel : undefined} onClick={() => setEach(shown ? null : key)}>
+                {t(shown ? "openedEachHide" : "openedEach")}
+              </button>
+            )}
+            {shown && (
+              <p class="list-sub facts" id={panel}>
+                {one.times.map((time, i) => (
+                  <When key={i} at={time} />
+                ))}
+              </p>
+            )}
           </li>
         );
       })}
@@ -212,7 +259,7 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
             {t("otherOpenedTitle")}
           </h2>
           <p class="hint">{t("openedHint")}</p>
-          {opened.length > 0 && <Lines lines={opened} devices={state.devices} />}
+          {opened.length > 0 && <OpenedList opened={openedBy(state.lines, state.devices)} />}
         </section>
       )}
 

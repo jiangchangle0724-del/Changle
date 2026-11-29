@@ -24,16 +24,24 @@ export type Device = { id: string; label: string; made: number; seen: number; he
 /** The kinds of line the events log has (account.ts, `EventKind`). A kind this version does not know is "other": it is shown, not dropped. */
 export const KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased"] as const;
 export type Kind = (typeof KINDS)[number] | "other";
-/** One line of what happened. `session`: the session it is about, when it is about one. */
-export type Line = { at: number; kind: Kind; here: boolean; session: string | null };
+/**
+ * One line of what happened. `session`: the session it is about, when it is about one. `label`: that session's device,
+ * as the line keeps it, so that it is named after it has signed out; null for a line about no session, or one written
+ * before lines kept it.
+ */
+export type Line = { at: number; kind: Kind; here: boolean; session: string | null; label: string | null };
 
 export type Trouble = "signed-out" | "busy" | "offline" | "server";
 /** `vault`: the account holds one. `pending`: an erasing of it asked for (erase.ts). */
 export type Listing = { ok: true; devices: Device[]; lines: Line[]; wrong: number; vault: boolean; pending: Pending | null } | { ok: false; why: Trouble };
 
-/** More than the server ever sends of either (eight sessions; fifty lines, thirty wrong proofs and ten of each of six kinds). Past it, the answer is not one. */
+/**
+ * More than the server ever sends of either (eight sessions; fifty lines, thirty wrong proofs, 240 openings by other
+ * sessions and ten of each of five kinds). Past it, the answer is not one. A label is as long as a device's may be.
+ */
 const DEVICES_MOST = 16;
-const LINES_MOST = 200;
+const LINES_MOST = 400;
+const LABEL_MOST = 120;
 
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
@@ -50,7 +58,7 @@ function readDevices(sent: unknown): Device[] | null {
   if (!Array.isArray(sent) || sent.length > DEVICES_MOST) return null;
   const devices: Device[] = [];
   for (const one of sent) {
-    if (!isRecord(one) || !isId(one.id) || typeof one.label !== "string" || one.label.length > 120 || !isTime(one.made) || !isTime(one.seen)) return null;
+    if (!isRecord(one) || !isId(one.id) || typeof one.label !== "string" || one.label.length > LABEL_MOST || !isTime(one.made) || !isTime(one.seen)) return null;
     if (typeof one.here !== "boolean" || typeof one.unlocked !== "boolean" || typeof one.opened !== "boolean") return null;
     // (a device that holds the vault open has opened it: an answer that says otherwise is not one)
     if (one.unlocked && !one.opened) return null;
@@ -67,7 +75,10 @@ function readLines(sent: unknown): Line[] | null {
   for (const one of sent) {
     if (!isRecord(one) || !isTime(one.at) || typeof one.kind !== "string" || typeof one.here !== "boolean") return null;
     if (one.session !== null && !isId(one.session)) return null;
-    lines.push({ at: one.at, kind: (KINDS as readonly string[]).includes(one.kind) ? (one.kind as Kind) : "other", here: one.here, session: one.session });
+    // (a server from before lines kept their device sends none: that line's device is not known)
+    const label = one.label === undefined ? null : one.label;
+    if (label !== null && (typeof label !== "string" || label.length > LABEL_MOST)) return null;
+    lines.push({ at: one.at, kind: (KINDS as readonly string[]).includes(one.kind) ? (one.kind as Kind) : "other", here: one.here, session: one.session, label });
   }
   return lines;
 }
@@ -110,13 +121,33 @@ export const restOf = (lines: readonly Line[]): Line[] => lines.filter((line) =>
 
 /**
  * Which device a line is about, as far as it can be said: this one, one that is still signed in (its label), one
- * that is not any more, or none (a line about the account as a whole).
+ * that is not any more (the label the line kept, when it kept one), or none (a line about the account as a whole).
  */
-export function deviceOf(line: Line, devices: readonly Device[]): { at: "here" } | { at: "listed"; label: string } | { at: "gone" } | { at: "none" } {
+export function deviceOf(line: Line, devices: readonly Device[]): { at: "here" } | { at: "listed"; label: string } | { at: "gone"; label: string | null } | { at: "none" } {
   if (line.here) return { at: "here" };
   if (line.session === null) return { at: "none" };
   const found = devices.find((device) => device.id === line.session);
-  return found ? { at: "listed", label: found.label } : { at: "gone" };
+  return found ? { at: "listed", label: found.label } : { at: "gone", label: line.label };
+}
+
+/**
+ * The vault opened by other sessions, one entry for each kind of device (its label), the most recent first, each with
+ * the times it opened the vault, the most recent first. Many sign-ins of the owner's own few devices are a few entries,
+ * so that another kind of device stands out among them (the review of the erasing, finding 4). Lines whose device is
+ * not known (null) are an entry of their own.
+ */
+export type Opened = { label: string | null; times: number[] };
+export function openedBy(lines: readonly Line[], devices: readonly Device[]): Opened[] {
+  const groups = new Map<string | null, number[]>();
+  for (const line of openedOf(lines)) {
+    const on = deviceOf(line, devices);
+    const label = on.at === "listed" || on.at === "gone" ? on.label : null;
+    groups.set(label, [...(groups.get(label) ?? []), line.at]);
+  }
+  const opened = [...groups.entries()].map(([label, times]) => ({ label, times: times.sort((a, b) => b - a) }));
+  // (the most recent first; two as recent, the unknown last and the rest by name, so that the order does not change
+  // from one reading to the next)
+  return opened.sort((a, b) => b.times[0]! - a.times[0]! || Number(a.label === null) - Number(b.label === null) || (a.label! < b.label! ? -1 : a.label! > b.label! ? 1 : 0));
 }
 
 /**

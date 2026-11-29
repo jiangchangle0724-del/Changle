@@ -615,7 +615,7 @@ test("finding 5 (resolved at 4f2c54fb): reading the vault while an erasing is as
   }
 });
 
-test("finding 4: an intruder's opening of the vault stays in sight after two weeks of the owner's own use", { todo: "finding 4: the openings shown apart are the newest ten by any session but the one asking, nameless once their session ends, so the owner's own other sign-ins push an intruder's out of sight" }, async () => {
+test("finding 4 (fixed after the review): an intruder's opening of the vault stays in sight after two weeks of the owner's own use", async () => {
   const db = sqlite();
   const owner = await device(db, T0, "Safari on iPhone");
   const vault = newId();
