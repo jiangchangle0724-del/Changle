@@ -1208,11 +1208,11 @@ try {
   await timLines.first().click();
   const naming = page.locator(".editor .name-line");
   assert.equal(await naming.getByLabel("描述里有这些字的，都叫这个名字", { exact: true }).inputValue(), "TIM HORTONS");
-  assert.equal(await naming.getByLabel("商家名字", { exact: true }).inputValue(), "Tim Hortons");
-  await naming.getByLabel("商家名字", { exact: true }).fill("");
+  assert.equal(await naming.getByLabel("商户名", { exact: true }).inputValue(), "Tim Hortons");
+  await naming.getByLabel("商户名", { exact: true }).fill("");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByText("名字和字都不能空着。", { exact: true }).waitFor();
-  await naming.getByLabel("商家名字", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   const willName = await naming.getByText(/^\d+ 笔会叫「提姆咖啡」。$/).innerText();
   const namedTim = Number(willName.split(" ")[0]);
@@ -1231,7 +1231,7 @@ try {
   await page.getByText("2 笔", { exact: true }).waitFor();
   assert.match(await timLines.first().innerText(), /Tim Hortons[\s\S]*TIM HORTONS/);
   if ((await timLines.first().getAttribute("aria-expanded")) !== "true") await timLines.first().click();
-  await naming.getByLabel("商家名字", { exact: true }).fill("提姆咖啡");
+  await naming.getByLabel("商户名", { exact: true }).fill("提姆咖啡");
   await naming.getByRole("button", { name: "看看有几笔", exact: true }).click();
   await naming.getByRole("button", { name: "就叫这个", exact: true }).click();
   await page.getByText(`${namedTim} 笔叫「提姆咖啡」了。`, { exact: true }).waitFor();
@@ -1386,7 +1386,7 @@ try {
   assert.equal(await feesRow.getAttribute("aria-expanded"), "false");
   await page.getByText("已经和服务器对过。").waitFor();
   // Eating out, among the other categories when it has no usual here. A wrong amount says why and writes nothing.
-  const otherCategories = page.getByRole("button", { name: "显示其他类别", exact: true });
+  const otherCategories = page.getByRole("button", { name: "显示其他分类", exact: true });
   if (await otherCategories.count()) await otherCategories.click();
   const diningRow = page.locator(".budget-row").filter({ hasText: "外食" });
   await diningRow.click();
