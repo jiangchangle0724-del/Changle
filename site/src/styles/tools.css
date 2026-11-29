@@ -754,6 +754,68 @@
   }
 }
 
+/* 心里有数 · MoneyLens's page here opened by itself (tools/FinanceIntro.tsx): what it is, the demo, when */
+.finance-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: 0 var(--gutter) var(--space-12);
+  line-height: var(--leading);
+}
+.finance-intro .finance-lead {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+}
+.finance-intro .finance-note {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.finance-intro section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.finance-intro h2 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.finance-intro section > p {
+  margin: 0;
+  color: var(--color-text-2);
+}
+.finance-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.finance-points li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+}
+.finance-points svg {
+  flex: none;
+  width: var(--space-6);
+  height: var(--space-6);
+  color: var(--type-tool);
+}
+.finance-intro .finance-open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--type-tool);
+  font-weight: 600;
+}
+
 /* 心里有数 · MoneyLens's page here (tools/Finance.tsx): the moment before the browser leaves for money.changle.ca */
 .finance-going {
   display: flex;

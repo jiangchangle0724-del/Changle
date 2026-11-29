@@ -1,4 +1,4 @@
-import { CircleAlert, LockKeyhole, LogIn, WifiOff } from "lucide-react";
+import { CircleAlert, LogIn, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { api, ApiError } from "../lib/api";
@@ -10,6 +10,7 @@ import { GameHeader } from "../ui/GameHeader";
 import { Skeleton } from "../ui/Skeleton";
 import "../ui/base.css";
 import { AUDIENCE, MONEY, troubleOf, wayIn, type Trouble } from "./financeDoor";
+import { FinanceIntro } from "./FinanceIntro";
 // the tools' styles come with the page, not with the home page
 import "../styles/tools.css";
 
@@ -23,8 +24,8 @@ const leave = () => (mark()?.inSite ? back() : go({ kind: "home", tab: "tools" }
  * to be pressed unless nobody is signed in. financeDoor.ts says why that is safe, and holds the
  * one address this page ever leaves for.
  *
- * Opened without a nonce it says what 心里有数 is and that it is not open to everyone yet. (Its
- * card on the Tools tab and the page that introduces it come later: docs/briefs/moneylens.md.)
+ * Opened without a nonce (its card on the Tools tab, FinanceCard.tsx) it says what 心里有数 is, offers the demo and
+ * says it is not open to everyone yet (FinanceIntro.tsx: links only, nothing of the door).
  */
 export function Finance({ handoff }: { handoff?: string }) {
   const { lang, setLang } = useStore();
@@ -75,15 +76,7 @@ export function Finance({ handoff }: { handoff?: string }) {
   const signIn = { label: zh ? "登录" : "Sign in", onClick: () => openSignIn(true) };
   const again = { label: zh ? "再试一次" : "Try again", onClick: () => void ask() };
   let body;
-  if (!nonce)
-    body = (
-      <EmptyState
-        icon={LockKeyhole}
-        title={zh ? "心里有数还在内测" : "MoneyLens is in a closed test"}
-        body={zh ? "把银行账单变成一本看得懂的账。现在只有受邀的账号进得来。" : "Bank statements, turned into a ledger you can read. For now, invited accounts only."}
-        action={{ label: zh ? "打开心里有数" : "Open MoneyLens", onClick: () => window.location.assign(`${MONEY}/`) }}
-      />
-    );
+  if (!nonce) body = <FinanceIntro zh={zh} />;
   else if (trouble === "sign-in" || (status === "out" && !trouble))
     body = (
       <EmptyState

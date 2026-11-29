@@ -1,0 +1,32 @@
+import { Wallet } from "lucide-react";
+import { useStore } from "../store";
+import { Tile } from "../ui/Tile";
+
+/**
+ * 心里有数 · MoneyLens lives at money.changle.ca (tools/moneylens, its brief docs/briefs/moneylens.md). Its card on the
+ * Tools tab opens its page here, /tools/finance (Finance.tsx, FinanceIntro.tsx): what it is, the demo, and that it is
+ * not open to everyone yet.
+ */
+export const FINANCE = "/tools/finance";
+/** its card says 新 / New until this day: 30 days after it went on the tab (2026-11-28) */
+const NEW_UNTIL = "2026-12-28";
+
+/** The card in the Tools tab: a tool's tile, amber like every tool; the whole card opens the page. */
+export function FinanceCard() {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  return (
+    <section className="tool-finance" id="tool-finance" aria-label={zh ? "心里有数" : "MoneyLens"}>
+      <Tile
+        name={{ zh: "心里有数", en: "MoneyLens" }}
+        lang={lang}
+        icon={Wallet}
+        category="tool"
+        isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
+        line={zh ? "把银行账单变成看得懂的账，加密存着；还在内测，先看演示" : "Bank statements, turned into a ledger you can read and kept encrypted. In a closed test: try the demo."}
+        href={FINANCE}
+        onOpen={() => {}}
+      />
+    </section>
+  );
+}
