@@ -1061,7 +1061,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         t("高举「香水盒」不撒手，越问嗓门越大，揉着眼眶吸鼻子", "Hold up an imaginary perfume box, get louder with every line, and sniffle."),
         s(t("三周年你就送我一束花，副驾底下这盒名牌香水是给谁的！", "Three years together and I get flowers, so who is this designer perfume in your car for?!"), t("男朋友，你别看闺蜜，看着我的眼睛当场交代清楚！", "Boyfriend, stop looking at my bestie for help and explain this to my face!")),
         s(t("我是找充电线才摸到的！你新改的六位锁屏密码……呃，我哪知道你密码！", "I only found it hunting for a charger! Your new six-digit passcode... uh, how would I know your code!"), t("男朋友，你送我的玫瑰包装纸上，怎么还印着加油站便利店的标？", "Boyfriend, why does the wrapping on my anniversary bouquet say Chevron Food Mart?")),
-        s(t("「给我的宝贝，老地方见」？！哪个妈妈会管儿子叫宝贝约老地方！", "“For my baby, same place as always”?! Since when does your mum call you baby!"), t("闺蜜，他每次编瞎话前都先瞄你，你们俩的「老地方」在哪儿？", "Bestie, why does he glance at you before every answer. Where is this usual spot?")),
+        s(t("「给我的宝贝，老地方见」？！哪个妈妈会管儿子叫宝贝约老地方！", "“For my baby, same place as always”?! Since when does your mum call you baby!"), t("闺蜜，他每次编瞎话前都先瞄你，你们俩的「老地方」在哪儿？", "Bestie, why does he glance at you before every answer? Where is this usual spot?")),
         s(t("我连三周年餐厅都提前一个月订好了，怎么可能背着你劈腿！", "I booked our Gastown anniversary table a month ago. No way am I the one cheating!"), t("你们两个谁看到「老地方」那张卡片时手抖了，敢不敢承认？", "Whose hand shook the second that card fell out of the box? Own up!")),
       ),
       r(
@@ -1074,9 +1074,9 @@ export const SCRIPTS: Record<string, SceneScript> = {
       r(
         t("把「蛋糕盒」横在胸前当盾牌，口头禅「大家冷静」，眼神老往车尾飘", "Hold an imaginary cake box like a shield, say “Everybody calm down,” and glance at the trunk."),
         s(t("大家冷静！三周年大好日子，先把这盒草莓蛋糕吹蜡烛切了好不好？", "Everybody calm down! Happy third anniversary. Can we cut the cake before anyone explodes?"), t("男朋友，你解释香水干嘛一直冲我使眼色，搞得像我送的一样！", "Boyfriend, why do you keep blinking at me like Morse code?! Explain your own car!")),
-        s(t("我今天借车只往后备箱放了……野餐垫！大家千万别去掀盖子啊，里面乱得很！", "I only used the car to drop off... picnic blankets! Nobody open the trunk, it's a mess back there!"), t("女朋友，你刚才脱口而出他相册有几张图，你上周偷查他手机了吧？", "Bestie, how did you know the exact folder count on his phone unless you snooped?")),
+        s(t("我今天借车只往后备箱放了……野餐垫！大家千万别去掀盖子啊，里面乱得很！", "I only used the car to drop off... picnic blankets! Nobody open the trunk, it's a mess back there!"), t("女朋友，你刚才脱口而出他相册有几张图，你上周偷查他手机了吧？", "Girlfriend, how do you know how many photos are in his albums unless you snooped last week?")),
         s(t("大家冷静！「老地方」听着就像常去的咖啡馆，说不定是谁落车上的恶作剧！", "Everybody calm down! “Same place” sounds like any Kits coffee shop. Maybe a friend dropped it!"), t("男朋友，你那束花底下还粘着九十二号汽油小票，你老实说几点买的？", "Boyfriend, there's an unleaded fuel receipt taped to those stems. When did you buy them?")),
-        s(t("我是来送三周年蛋糕助攻的，好端端往你们车里塞暧昧卡片干嘛！", "I baked cupcakes for you two! Why on earth would I stash a secret lover's perfume here?!"), t("别装无辜了，你们俩谁心里真正藏着那个不可告人的「老地方」？", "Drop the act: which one of you actually knows the address of “the usual place”?")),
+        s(t("我是来送三周年蛋糕助攻的，好端端往你们车里塞暧昧卡片干嘛！", "I brought you two an anniversary cake! Why on earth would I stash a secret lover's perfume here?!"), t("别装无辜了，你们俩谁心里真正藏着那个不可告人的「老地方」？", "Drop the act: which one of you actually knows the address of “the usual place”?")),
       ),
     ],
     culprit: [
@@ -1096,7 +1096,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       ),
       r(
         t("一手把「座位表」抱在胸前，一手死死捂住手机屏幕，嘴硬说早放下了", "Clutch the seating chart with one arm and shield your phone screen tight with the other."),
-        s(t("多少年前的陈年旧账我早放下了！这张双人桌绝不是我排上去的！", "Ancient history, I moved past their breakup ages ago! I never put them at a sweetheart table!"), t("负责布置的弟弟，桌上那两根心形红蜡烛明明是你亲手摆上去的吧？", "Decorating cousin, didn't you light those ridiculous heart candles with your own two hands?")),
+        s(t("多少年前的陈年旧账我早放下了！这张双人桌绝不是我排上去的！", "Ancient history, I moved past their breakup ages ago! I never put them at a sweetheart table!"), t("负责布置的弟弟，桌上那两根心形红蜡烛明明是你亲手摆上去的吧？", "Little brother, didn't you light those ridiculous heart candles with your own two hands?")),
         s(t("我只负责打印桌次！（死捂手机）屏幕刚弹出来的绝不是他俩当年的备婚相册！", "I only printed the chart! (covering phone) And that folder on my screen is definitely not their old wedding board!"), t("订餐的表亲，全家一共十二口人，酒楼迎宾牌上怎么写着十人位？", "Reservation cousin, twelve relatives were invited, so why does the booking say party of ten?")),
         s(t("两边新欢都要坐主桌？赶紧搬两把折叠椅塞过道，千万别让他们四个人对上眼！", "Both new flames at the head table?! Grab two folding chairs before this turns into a soap opera!"), t("负责布置的弟弟，还不快把那对心形蜡烛吹灭收起来，嫌不够乱吗？", "Little brother, blow out those heart candles right now before the new partners walk in!")),
         s(t("按我的方案，前任分坐包厢南北两头，中间隔八个长辈，清清白白！", "Put one ex by the kitchen door, the other by the window, and eight elders in between!"), t("刚才听说他俩带新对象来，是谁一脸失望直叹气的？", "Who let out a huge disappointed sigh the second we heard they have new partners?")),
@@ -1120,7 +1120,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       r(
         t("昂着下巴装洒脱，口头禅「我早就翻篇了」，手却直往买菜袋那儿挡", "Chin up acting unbothered, repeating “I've totally moved on” while shielding grocery receipts."),
         s(t("我早就翻篇了！新家花盆底下怎么会冒出一把挂着「老地方」的破钥匙！", "I've totally moved on! How did a key tagged “our usual place” end up under my new plant pot?!"), t("来还东西的前任，你刚进门就在阳台花架边站了半天，是你塞的吧？", "Ex, you lingered right by the balcony plants when you walked in. Did you slip that under there?")),
-        s(t("过去的事我忘得一干二净！茶几上超市小票印着谁的积分卡号……纯属收银员刷串了！", "Ancient history! And if yesterday's grocery receipt shows an old loyalty number... cashier error!"), t("来还东西的前任，你抱着那个大纸箱说沉得要命，怎么风一吹箱子角都飘起来了？", "Ex, you claim that box of my stuff weighs a ton, so why did you just toss it onto one finger?")),
+        s(t("过去的事我忘得一干二净！茶几上超市小票印着谁的积分卡号……纯属收银员刷串了！", "Ancient history! And if yesterday's grocery receipt shows an old loyalty number... cashier error!"), t("来还东西的前任，你抱着那个大纸箱说沉得要命，怎么风一吹箱子角都飘起来了？", "Ex, you say that box of my stuff weighs a ton, so why did a little breeze just lift it?")),
         s(t("每个月还要交仓储费？！我早就翻篇了，这笔冤枉钱谁放的钥匙谁自己去交！", "An overdue storage bill?! I've totally moved on. Whoever planted that key pays the locker fee!"), t("搬家帮手，全场就你清楚每件旧东西去哪了，那间储物柜是谁名下的？", "Moving helper, you know where every box went. Whose name is on that storage unit?")),
         s(t("我连门锁密码都换新的了，百分百彻底放下，绝不可能拿旧钥匙试探谁！", "New apartment, new locks, fresh start. I am one hundred percent over the past!"), t("你们两个老实说，刚才是谁盯着「老地方」三个字偷偷观察别人表情的？", "Tell the truth: who planted that tag just to fish around and see who still cares?")),
       ),
@@ -1175,7 +1175,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         s(t("雪屋桌上的旅行基金铁盒没了，还留字条写「先付清旧账」！每一分钱我都记着呢！", "The trip-fund tin vanished, and somebody left a ransom note saying “Settle the old debt first”!"), t("临时加入的朋友，昨晚就你最晚进屋，进门时看见壁炉边的铁盒了吗？", "Last-minute guest, you arrived after midnight. Was the tin on the mantel when you walked in?")),
         s(t("今年缆车费买菜钱笔笔清楚！至于去年那页账嘛……装订粘住了，没必要往回翻！", "Every cent from Whistler this weekend balances! As for last year's page... stuck together, skip it!"), t("临时加入的朋友，你亮转账截图时大拇指干嘛死死按在金额数字上？", "Last-minute guest, why is your thumb covering the dollar figure on your e-Transfer receipt?")),
         s(t("那铁盒居然是装壁炉灰的？！咳，我就说真正的共同基金一直在我线上账户锁着嘛！", "That tin was for fireplace ash?! Right, obviously! Because our real fund stayed safe online!"), t("订小屋的人，既然铁盒是空的，刚才是谁借题发挥想催私下欠款的？", "Chalet booker, since the cash was never in there, who staged a ransom note over old IOUs?")),
-        s(t("账本在此，这趟旅行我们按实付账单AA平摊，一分冤枉钱都不多收！", "Here's my proposal: receipts on the table, split straight down the middle to the penny!"), t("散会前去玄关看看，谁的滑雪靴塞得鼓鼓囊囊不敢让人碰？", "Before we hit the slopes, whose empty ski boot by the door has a tin box jammed inside?")),
+        s(t("账本在此，这趟旅行我们按实付账单AA平摊，一分冤枉钱都不多收！", "Here's my proposal: receipts on the table, split straight down the middle to the penny!"), t("散会前去玄关看看，谁的滑雪靴塞得鼓鼓囊囊不敢让人碰？", "Before we hit the slopes, let's check the hall: whose ski boot is suspiciously stuffed?")),
       ),
       r(
         t("高举手机展示转账页面，大拇指却像焊在屏幕上一样死死挡住金额", "Hold up your phone screen proudly while keeping your thumb glued right over the amount."),
@@ -1265,7 +1265,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         s(t("董事长六十大寿切蛋糕，白衬衫领口怎么多了一道大红口红印！夫人五分钟就回来了！", "Right as the chairman cuts his sixtieth-birthday cake, bright red lipstick on his collar! His wife's back in five!"), t("老同学，刚才在偏厅就你激动得往董事长怀里扑，是不是你蹭上去的？", "Old classmate, you practically tackled him in the foyer earlier. Did your face hit his collar?")),
         s(t("董事长今晚每分钟行程都在我表上！（使劲抿嘴）我涂的是豆沙淡彩，公卡报销也绝没有正红口红！", "I logged every minute of his evening! (pressing lips flat) Mine is sheer balm, definitely not expensed ruby red!"), t("私人健身教练，你一晚上躲在罗马柱后面举手机偷拍谁呢，练深蹲还用录像？", "Personal trainer, why have you been lurking behind pillars filming him instead of eating cake?")),
         s(t("夫人捡到口红了？！（嘴唇抿成一条线）这管外壳满大街都是，跟我的化妆包毫无关系！", "Mrs. Chen found the tube in the washroom?! (lips clamped tight) Half of Vancouver owns that brand!"), t("老同学，夫人正盯着色号比对呢，你怎么往餐桌底下缩脖子？", "Old classmate, she's matching the shade right now. Why are you hiding behind the centrepiece?")),
-        s(t("夫人您最了解我，我跟了董事长八年只管公事，半步越界的事绝不会做！", "Ma'am, eight years I've managed his calendar down to the minute. Strictly business, always!"), t("五分钟到了，刚才谁一边帮夫人骂狐狸精，一边偷偷拿纸巾擦自己嘴角的？", "Time's up: who cursed the homewrecker loudest while surreptitiously wiping their own lip?")),
+        s(t("夫人您最了解我，我跟了董事长八年只管公事，半步越界的事绝不会做！", "Ma'am, eight years I've managed his calendar down to the minute. Strictly business, always!"), t("五分钟到了，刚才谁一边帮夫人骂狐狸精，一边偷偷拿纸巾擦自己嘴角的？", "Time's up: who cursed the homewrecker loudest while sneakily wiping their own lips?")),
       ),
       r(
         t("随时随地曲起胳膊秀二头肌，嘴上喊燃脂，眼神却像雷达一样扫视全场", "Flex your biceps at every chance, talking fitness while scanning everyone like a detective."),
@@ -1361,7 +1361,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         t("全程低头对着手机傻笑，谁点你的名都要慢半拍才茫然抬头", "Grin foolishly at your phone nonstop, looking up a beat late whenever named."),
         s(t("（傻笑两秒才抬头）啊？大屏幕滚什么字了？我刚顾着回消息，一眼都没往上看！", "(grinning at screen, then looking up) Huh? What's on the big screen? I was typing a reply!"), t("寿星的闺蜜，包厢点歌码是你第一个扫的，不会是你自己喝多了乱发的吧？", "Bestie, you were first to scan the room QR code. Sure you didn't send a tipsy confession?")),
         s(t("我今晚真的一首歌都没点！手机里聊的是……正经学术探讨，绝不是刚加的新对象！", "I haven't queued one track all night! I'm just texting about... work spreadsheets, definitely not a cute match!"), t("寿星的闺蜜，已点列表第三首是你前任最爱唱的招牌歌，我一提你怎么狂清嗓子？", "Bestie, track three on the screen is your ex's signature song. Why clear your throat like that?")),
-        s(t("寿星另一半要亲自唱？！哇，这要是唱到高潮被寿星推门听见，包厢屋顶都得掀翻！", "The partner is singing it themselves?! If the birthday star walks back in mid-chorus, we're doomed!"), t("同事，我看你从刚才起就往门后头缩，你怕见服务员还是怕听这首歌？", "Coworker, why are you crouching behind the coat rack. Hiding from staff, or from this song?")),
+        s(t("寿星另一半要亲自唱？！哇，这要是唱到高潮被寿星推门听见，包厢屋顶都得掀翻！", "The partner is singing it themselves?! If the birthday star walks back in mid-chorus, we're doomed!"), t("同事，我看你从刚才起就往门后头缩，你怕见服务员还是怕听这首歌？", "Coworker, why are you crouching behind the coat rack? Hiding from staff, or from this song?")),
         s(t("我点一首欢快情歌献给我手机里……咳，献给天下有情人，绝不惦记朋友的对象！", "I dedicate a happy pop song to someone in my DMs... uh, to single folks everywhere!"), t("刚才每一首情歌响起都跟着深情小声哼唱的人，到底是谁？", "Who's been softly singing every single word to all the slow love songs tonight?")),
       ),
       r(
@@ -1397,7 +1397,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       r(
         t("手里死死攥着皱巴巴的「餐巾纸」念念有词，一被叫名字就吓一哆嗦", "Clutch a crumpled imaginary napkin muttering to yourself, jumping whenever named."),
         s(t("啊？！叫我吗？「本该有的人生」听着像偶像剧台词，谁在新郎婚礼上搞这套啊！", "Huh?! Me? “The life we should have had” sounds like a late-night drama. Who does that at a wedding?!"), t("收礼金的人，箱子钥匙只有你握着，该不会是你拿错别人托带的信封了吧？", "Gift-box keeper, nobody touches that slot without passing you. Who leaned over your table?")),
-        s(t("我蹲桌边只是在润色……早就背得滚瓜烂熟的致辞，餐巾纸上绝不是现编的救场词！", "I was only polishing my... totally memorized toast! Zero last-minute rewriting on this cocktail napkin!"), t("婚礼摄影师，新郎新娘交换戒指你没拍着，镜头怎么一直追着伴娘团那桌拍特写？", "Photographer, during the ring exchange, why was your zoom lens locked onto one guest at table four?")),
+        s(t("我蹲桌边只是在润色……早就背得滚瓜烂熟的致辞，餐巾纸上绝不是现编的救场词！", "I was only polishing my... totally memorized toast! Zero last-minute rewriting on this cocktail napkin!"), t("婚礼摄影师，新郎新娘交换戒指你没拍着，镜头怎么一直追着四号桌那位客人拍特写？", "Photographer, during the ring exchange, why was your zoom lens locked onto one guest at table four?")),
         s(t("新娘别多心！我们大学宿舍常玩真心话大冒险，肯定是哪个损友写的恶搞祝福！", "Don't read into it, bride! Our dorm used to pull dramatic pranks like this all the time!"), t("婚礼摄影师，快翻翻你七点半的连拍原片，礼金箱旁边到底站着谁？", "Photographer, scroll back to 7:30 on your memory card. Who's standing beside the red box?")),
         s(t("（高举酒杯）祝好兄弟新婚快乐百年好合！我只欠他一顿烧烤，可不欠他一段人生！", "(raising a glass) To my old roommate and his brilliant bride! The only history we share is late-night ramen!"), t("说实话吧，你们当中谁跟新郎有过三年旧情，今晚还特意包大礼来送祝福的？", "Drop the mask: who dated the groom for three years and left their goodbye in cash?")),
       ),
@@ -1720,7 +1720,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         s(t("（翻白眼举高手机）我在睡觉好吗！这荒山野岭一格网都没有，谁稀罕碰破木船！", "(rolling eyes, holding phone up) I was literally asleep! Zero Wi-Fi out here, why would I touch a canoe?!"), t("爸爸，这条船平时除了您谁都不许碰，不会是您自己忘了拴绳子吧？", "Dad, nobody's allowed near that boat without a lecture. Sure you tied it up?")),
         s(t("六点钟我当然蒙头大睡！昨晚去码头尽头只是……吹风看星星，绝对没偷连一格信号跟男朋友视频！", "Dead asleep at six! Going to the tip of the dock at midnight was... stargazing, definitely not video-calling my boyfriend!"), t("女婿，你说你游泳像飞鱼，昨天水深才到膝盖你怎么死活要穿两件救生衣？", "Brother-in-law, if you swim like a pro, why did you wear a life vest in ankle-deep water yesterday?")),
         s(t("让我游去跟野生浣熊抢船？！（猛翻白眼）湖水冰得刺骨，我头发刚吹好绝不下水！", "Swim out to wrestle a lake bandit?! (massive eye-roll) That water's freezing and I just washed my hair!"), t("爸爸，那是您爷爷传下来的宝贝船，当家主的您怎么不亲自游过去救驾？", "Dad, it's your beloved family heirloom. Aren't you diving right in?")),
-        s(t("下个长周末必须带我来，全家就我知道码头哪块木板能搜出一格热点信号！", "You need me next long weekend: I'm the only one who found where one bar of LTE lives!"), t("说真的，今早五点天没亮谁偷偷划船出去看日出没栓紧绳子的？", "For real though, who paddled out for a sunrise selfie and tied a granny knot?")),
+        s(t("下个长周末必须带我来，全家就我知道码头哪块木板能搜出一格热点信号！", "You need me next long weekend: I'm the only one who found where one bar of LTE lives!"), t("说真的，今早五点天没亮谁偷偷划船出去看日出没拴紧绳子的？", "For real though, who paddled out for a sunrise selfie and tied a granny knot?")),
       ),
       r(
         t("笑得格外热情爽朗，一边寒暄套近乎一边老往湖中心瞟", "Smile warmly like the friendliest cottager alive while your eyes keep drifting to the lake."),
@@ -1749,7 +1749,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         t("一脸天真地问最基础的常识，回答时却自信得像冰球解说员", "Ask totally clueless hockey questions while answering every challenge with supreme confidence."),
         s(t("冰球就是拿弯棍子在冰上追小黑饼那个对吧？全猜中难道不是基本操作吗！", "Hockey's the one where they chase the little rubber biscuit on ice, right? Easy game!"), t("经理，表格链接是您群发的，该不会是您自己改完想独吞奖金池吧？", "Manager, you emailed out the pool link. Sure you didn't rig your own bracket?")),
         s(t("球员数据全在我脑子里！选蓝色那队纯看战术阵型……绝不是哪件队服好看选哪队！", "Player stats are all in my head! Picking the blue team was... pure analytics, definitely not choosing the cutest jerseys!"), t("经理，今早您请全组喝手冲咖啡付的那张皱巴巴二十块加币，怎么看着那么眼熟？", "Manager, that crumpled twenty-dollar bill you paid the barista with this morning: look familiar?")),
-        s(t("奖金信封空了？！天哪，我交的那张崭新二十块连冰球长啥样都没捂热呢！", "The cash envelope is empty?! Hey, I put a crisp green twenty in there on Tuesday!"), t("经理，刚才拉开抽屉前您干嘛先心虚说「里头本来还剩好几百」？少过钱啊？", "Manager, what did you mean just now by “most of the twenties were still in there”?! ")),
+        s(t("奖金信封空了？！天哪，我交的那张崭新二十块连冰球长啥样都没捂热呢！", "The cash envelope is empty?! Hey, I put a crisp green twenty in there on Tuesday!"), t("经理，刚才拉开抽屉前您干嘛先心虚说「里头本来还剩好几百」？少过钱啊？", "Manager, what did you mean just now by “most of the twenties were still in there”?!")),
         s(t("下次竞猜归前台玻璃罐保管，贴上封条大家天天盯着最公平！", "Next year put the cash in a taped mason jar at reception where everyone can see it!"), t("你们两个懂球帝老实说，刚才是谁嘴硬喊「我从第一天就是这么猜的」？", "Between the hockey fans here: who swore they picked every upset from day one?")),
       ),
       r(
@@ -1785,7 +1785,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       r(
         t("火急火燎隔两秒看一次手表，说话时眼珠子直往路边厚雪堆里钻", "Check your watch every two seconds in a panic, scanning every snowbank as you talk."),
         s(t("赶时间赶时间，后面还有八十个件要派！我七点整拐进街口时这雪墙已经立在这儿了！", "Clock's ticking, eighty stops left today! That wall of snow was already piled high when I pulled in at seven!"), t("业主协会主席，您每天六点半就出来巡街，没瞅见是谁喷的雪吗？", "Association chair, you patrol this sidewalk at dawn. Didn't you see who blew that pile?")),
-        s(t("七点我刚停稳货车！（伸脚踢踢雪堆）我可没把昨天哪个小包裹顺手搁雪堆顶上找不着了！", "At seven I was sorting boxes in my van! (poking snowbank) Definitely not hunting for a parcel I left on a drift yesterday!"), t("新搬来的爸爸，你手套掌心怎么印着两条橡胶握把的黑油印子？", "New dad, how'd your brand-new mittens get black engine-handle grease on the palms?")),
+        s(t("七点我刚停稳货车！（伸脚踢踢雪堆）我可没把昨天哪个小包裹顺手搁雪堆顶上找不着了！", "At seven I was sorting boxes in my van! (poking snowbank) Definitely not hunting for a parcel I left on a drift yesterday!"), t("新搬来的爸爸，你眼睛熬得通红，昨晚是不是一直在研究什么机器？", "New dad, your eyes are bloodshot. Were you up all night studying some kind of machine?")),
         s(t("（眼睛一亮抄起雪锹）帮老太太铲通车道顺便还能把雪堆翻个底朝天……为了黄油挞拼了！", "(grabbing a shovel eagerly) Clearing every inch of this snowpile sounds fantastic... for the butter tarts, obviously!"), t("有铲雪机的邻居，您家机器出雪口卡扣是不是松的，转歪了都不带响？", "Snowblower neighbour, doesn't the chute on your model swing sideways if you don't lock the pin?")),
         s(t("老太太您慢点走，以后您的包裹我都亲手递进门廊，绝不往雪地边乱放！", "Safe trip to the doctor, ma'am! Your parcels go straight inside your storm door from now on!"), t("趁车道快通了，刚才是谁把黑锅往市政铲雪车头上推的？", "Hold on: city plows only block the curb, so who blamed the plow for burying a whole car?!")),
       ),
@@ -1853,7 +1853,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         t("急得啪啪拍手数拍子，逢人就重复「我们整整练了一个月」", "Clap the eight-count frantically, repeating “We practised for a whole month!”"),
         s(t("五六七八停！桑吉特斗舞之夜，怎么放成新娘家的歌了，我们整整练了一个月！", "Five, six, seven, eight, cut the track! It's sangeet night and we practised for a whole month!"), t("婚礼 DJ，全套伴奏昨天就发你邮箱了，你怎么把对手家的舞曲推出来了？", "DJ, I sent you our final track yesterday! How did the bride's side's song come on?!")),
         s(t("开场前我在侧幕帮伴郎团顺动作！音轨总长多出一分钟……纯属队形走位需要，绝不是给自己加独舞！", "Right before showtime I was lining up cousins! That extra minute in the mix is... spacing, not a longer solo for me!"), t("新娘的表哥，你攥着话筒手心全是汗，主持词反面怎么密密麻麻写着新娘五岁尿床的糗事？", "Bride's cousin, you promised zero embarrassing stories, so what are those three childhood tales on your cue card?")),
-        s(t("奶奶五十年前结婚跳的老歌？！那还争什么，我们练了一个月的舞步正好融进去两家一块跳！", "Grandma's wedding song from fifty years ago?! Forget the rivalry, everybody on the floor together!"), t("新郎的叔叔，两家握言和共舞了，你刚才跟对门偷偷击掌打的什么赌？", "Uncle, now that both sides are dancing together, what happens to that secret bet you made?")),
+        s(t("奶奶五十年前结婚跳的老歌？！那还争什么，我们练了一个月的舞步正好融进去两家一块跳！", "Grandma's wedding song from fifty years ago?! Forget the rivalry, everybody on the floor together!"), t("新郎的叔叔，两家握手言和共舞了，你刚才跟对门偷偷击掌打的什么赌？", "Uncle, now that both sides are dancing together, what happens to that secret bet you made?")),
         s(t("（双手高举转圈抖肩）祝新人百年好合甜如蜜糖，今晚舞台C位永远属于你们！", "(spinning with Bhangra shoulders) May your marriage sparkle brighter than tonight's dance floor!"), t("跳完谢幕了，刚才谁在台下嘴硬说「我整晚都在跳舞哪有空碰电脑」的？", "Big finish! Now who claimed they never stopped dancing long enough to touch the laptop?")),
       ),
       r(
@@ -1925,7 +1925,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         t("双手放膝盖坐得倍儿乖巧，只要有人提「扣费买片」脸就刷地红透", "Sit angelically straight on the rug, blushing bright red whenever paid movies come up."),
         s(t("各位大人别看我，我连遥控器都没摸过，就坐在地毯边乖乖看球呢！", "Don't look at me, Mr. Kapoor, I didn't touch a thing! Just sitting quietly on the rug!"), t("女儿姐姐，刚才广告时间我看你背着大家飞快输了一串字母，干嘛呢？", "Big sister, during the commercial break weren't you typing super fast with the brightness turned down?")),
         s(t("刚才十分钟我手机早就没电关机啦！（脸颊通红）账单要是多出十九块九……绝对不是昨天谁点错了付费大片！", "My phone battery died an hour ago! (blushing crimson) And if the bill's up twenty bucks... nobody rented an action movie yesterday!"), t("叔叔，你刚才趁大家找密码偷偷搜「萨里哪家假发店便宜」干嘛呀？", "Uncle, why did I just see “Surrey wig shops near me” open on your browser?")),
-        s(t("楼上叔叔阿姨全跳起来了！要不我跑上楼敲门问问比分，顺便借他们电视看颁奖？", "Upstairs is celebrating like crazy! Want me to sprint up and ask who won the trophy?"), t("爸爸叔叔，要是你那三位老同学同时挤进直播间，系统会不会自动锁号呀？", "Mr. Kapoor, if four houses stream one final at once, doesn't the app kick everybody out?")),
+        s(t("楼上叔叔阿姨全跳起来了！要不我跑上楼敲门问问比分，顺便借他们电视看颁奖？", "Upstairs is celebrating like crazy! Want me to sprint up and ask who won the trophy?"), t("卡普尔叔叔，要是你那三位老同学同时挤进直播间，系统会不会自动锁号呀？", "Mr. Kapoor, if four houses stream one final at once, doesn't the app kick everybody out?")),
         s(t("我猜新密码是「千万别查本月信用卡账单888」，听着就特别安全！", "My wild password guess: “DontCheckTheCreditCardBill88”! Super secure!"), t("快看插座那边，嘴上说手机一直在充电的人，充电线插头怎么都没插进墙里？", "Wait a second: whoever said their phone was charging, that cord isn't even plugged into the wall!")),
       ),
     ],
@@ -1968,7 +1968,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
     ],
     culprit: [
       t("一边偷偷拿手背蹭嘴角，一边赌咒发誓：「我整晚都在旁边盯着烤火腿，没碰甜点！」", "Subtly wipe the corner of your mouth and insist: “I was watching the ham the whole time, never touched it!”"),
-      t("外婆一说第一盘放了辣椒，立刻憋红了脸拼命拿手扇风，嘴硬说屋里暖气太足。", "Once Lola reveals the chili trap, fan your flushed face furiously and blame the living-room heat."),
+      t("一听说第一盘放了辣椒，你立刻憋红了脸拼命拿手扇风，嘴硬说屋里暖气太足。", "Once the chili trap comes out, fan your flushed face furiously and blame the living-room heat."),
     ],
   },
 
@@ -1993,7 +1993,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         s(t("哎呀别拆别拆，我缠了整整三卷强力胶带才封严实，打开可就合不上了！", "Whoa, nobody cut the tape! That took three full rolls and twenty minutes of muscle!"), t("妈妈，清单上写着每人限重五公斤，你的化妆品瓶瓶罐罐加起来不止吧？", "Mom, your lotion bottles alone felt like bowling pins when I lifted the corner!")),
         s(t("我就塞了两双棉袜子垫边角！（拿胶带挡住侧面）哐当响那是纸板回音……绝不是六大罐牛肉罐头！", "I barely tucked two pairs of socks in! (taping corner) Any metallic clinking is... acoustics, definitely not six cans of corned beef!"), t("儿子，我封口时摸见上面鼓起十几个袖子，你把五年不穿的旧球衣全塞进去了吧？", "Son, how come I counted fourteen sleeves stuffed on top when you said “a few shirts”?")),
         s(t("每公斤二十块是吧？行行行别开箱翻腾了，我掏私房钱刷卡还不行吗！", "Twenty bucks a kilo? Fine, keep the knife away from my tape job, hand me the terminal!"), t("妈妈，一听说我不让开箱检查，你怎么比我还痛快地点头赞成？", "Mom, why did you look so relieved the second I offered to keep the box sealed?")),
-        s(t("告诉老家亲友们，箱子里每寸缝隙塞的都是咱们满满当当的实在心意！", "Tell everyone back home every single kilo in that box is packed with love!"), t("快递车开走了说真话，除了那几听罐头，到底是谁往最底下塞了个旧电饭煲的？", "Courier's gone, level with me: cans don't weigh ten kilos, so who hid an old rice cooker?! ")),
+        s(t("告诉老家亲友们，箱子里每寸缝隙塞的都是咱们满满当当的实在心意！", "Tell everyone back home every single kilo in that box is packed with love!"), t("快递车开走了说真话，除了那几听罐头，到底是谁往最底下塞了个旧电饭煲的？", "Courier's gone, level with me: cans don't weigh ten kilos, so who hid an old rice cooker?!")),
       ),
     ],
     culprit: [
@@ -2034,7 +2034,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       ),
       r(
         t("围着寿星不停帮忙整理蓬蓬裙摆，眼神却每隔三秒往寿星哥哥那边飘", "Fuss constantly over the birthday girl's skirt while sneaking dreamy glances toward her brother."),
-        s(t("深呼吸别慌，你今晚美得像童话公主！至于第十八朵玫瑰是谁，我真的一点风声没听见！", "Deep breath, bestie, you look stunning! And I swear I have zero clue who number eighteen is!"), t("爸爸叔叔，您刚才看名单时嘴里念叨一二三、二二三，是在核对舞伴顺序吗？", "Mr. Santos, weren't you peeking at the podium earlier counting one-two-three, two-two-three?")),
+        s(t("深呼吸别慌，你今晚美得像童话公主！至于第十八朵玫瑰是谁，我真的一点风声没听见！", "Deep breath, bestie, you look stunning! And I swear I have zero clue who number eighteen is!"), t("桑托斯叔叔，您刚才看名单时嘴里念叨一二三、二二三，是在核对舞伴顺序吗？", "Mr. Santos, weren't you peeking at the podium earlier counting one-two-three, two-two-three?")),
         s(t("我一直在化妆间帮你别头纱！（脸红收回眼神）往伴郎桌那边看只是……找发卡，跟寿星哥哥半点关系没有！", "I stayed in the bridal suite pinning your tiara! (looking away fast) Glancing at the head table was... checking candles, not your brother!"), t("过生日的女孩，你昨晚让我替你保密别提表姐没进蜡烛名单的事，玫瑰单你也改了？", "Bestie, since you already cut one cousin off the Candles list, sure you didn't edit Roses too?")),
         s(t("哇这位先生还挺绅士的！快让他跳完这一曲，顺便问问是谁发给他的宴会地址！", "Aw, look how nervously he's holding that rose! Ask him right now who texted him the hall address!"), t("主持的表哥，人家自我介绍说刚搬来温哥华头一个礼拜，你们谁办公室最近招新人了？", "Emcee cousin, he just said he moved to Canada on Monday. Whose office hired a newcomer?")),
         s(t("祝我从小一起长大的好姐妹十八岁快乐，以后咱们说不定亲上加亲永远不分家！", "Happy eighteenth to my lifelong best friend! May we practically be real family someday!"), t("刚才这位先生一进门，是谁在旁边偷偷松了口气替他指舞台台阶的？", "Did anyone see who quietly pointed him toward the stage steps when he walked in?")),
@@ -2086,7 +2086,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
     ],
     culprit: [
       t("偷偷抿一下嘴唇上的油光，一本正经说：「我一早上都守在供桌边摆果盘，哪动过煎饼！」", "Lick the grease off your lip fast and insist: “I was guarding the ancestral table the whole time!”"),
-      t("奶奶一宣布要闻手上的油味，赶紧把手指在围裙或裤兜边使劲蹭两下。", "When Grandma announces the hand-sniffing test, rub your fingers furiously against your pants."),
+      t("一有人要闻大家手上的油味，你赶紧把手指在围裙或裤兜边使劲蹭两下。", "When anyone wants to sniff hands for grease, rub your fingers furiously against your apron or pants."),
     ],
   },
 
@@ -2097,13 +2097,13 @@ export const SCRIPTS: Record<string, SceneScript> = {
         s(t("（鞠躬赔笑）各位先停筷子别动！放在桌角的黑色公司法人卡怎么眨眼没影了！", "(bowing anxiously) Nobody move a chopstick! The black company card was right by the grill and now it's gone!"), t("科长，第一轮五花肉结账单刚才就搁在您手边，您看见卡递给谁了吗？", "Section chief, the receipt tray landed right beside your elbow after round one. Where'd the card go?")),
         s(t("结完第一轮我就去门口接电话了！上个月财务单那笔周日家庭烤肉……纯属客户团建，账目绝没问题！", "After round one I stepped out to take a call! And last month's Sunday barbecue charge was... client relations, totally valid!"), t("科长，全首尔……全温哥华八百家烤肉店，您怎么偏偏非订这家偏僻新店不可？", "Section chief, out of twenty Korean grill spots on North Road, why did you insist we book this exact place?")),
         s(t("（冷汗直流九十度鞠躬）部长大人欢迎光临！卡……卡正让财务远程升级额度呢，大家快装作正常吃肉！", "(sweating, deep bow) Welcome, Department Head! Everything's totally normal, nobody mention missing plastic!"), t("新来的职员，你还愣着干嘛，快给部长满上麦茶挡住空账单夹！", "New hire, pour the boss a tall barley tea right over that empty bill folder, quick!")),
-        s(t("（双手举杯）敬咱们营业三组业绩长虹，丢头都不丢团队精神，干杯！", "(two-handed toast) To Team Three! May our targets soar and our expense reports balance!"), t("趁部长去洗手间，刚才谁说自己满手烤肉油没碰卡、还赖服务员收桌子的？", "Quick while the boss steps away: who blamed greasy tongs and the server clearing plates?")),
+        s(t("（双手举杯）敬咱们营业三组业绩长虹，丢卡不丢团队精神，干杯！", "(two-handed toast) To Team Three! May our targets soar and our expense reports balance!"), t("趁部长去洗手间，刚才谁说自己满手烤肉油没碰卡、还赖服务员收桌子的？", "Quick while the boss steps away: who blamed greasy tongs and the server clearing plates?")),
       ),
       r(
         t("拘谨得像新兵蛋子，双手捧壶不停给大家添水，谁一问话刷地弹起来立正", "Refill water glasses nervously with both hands, shooting bolt upright whenever addressed."),
         s(t("（刷地站直）组长！我、我第一次参加部门聚餐，整晚光顾着双手倒水，半步没敢碰卡！", "(springing upright) Team Leader! It's my first hoesik, I've only touched the water pitcher all night!"), t("组长，刚才第一轮买单回来，是不是您自己顺手塞进西装内袋忘拿出来了？", "Sir, after round one got settled, are you sure nobody tucked the card into their own wallet?")),
         s(t("（立正倒水）第一轮结完我去前台拿薄荷糖了！包里那份下个月入职别家的合同……呃，那是租房协议！", "(pouring water fast) After round one I grabbed toothpicks! Any offer letter in my bag is... a gym membership, I'm staying forever!"), t("组长，财务姐姐昨天还找您核对上个月一笔儿童乐园旁边的公司卡消费呢，谁家客户带娃吃烤肉？", "Team Leader, why was Accounting asking you yesterday about a Sunday family-set charge on that card?")),
-        s(t("（吓得连鞠三躬）部长晚上好！五花肉刚翻面滋滋冒油，您请坐最里面主位！", "(three rapid bows) Good evening, Department Head! Fresh pork belly sizzling right on cue, have the head seat!"), t("科长，部长一说今晚公司买单要加点韩牛拼盘，您怎么急着拿菜单挡价格？", "Section chief, why are you subtly steering the boss toward the pricey beef platter?! ")),
+        s(t("（吓得连鞠三躬）部长晚上好！五花肉刚翻面滋滋冒油，您请坐最里面主位！", "(three rapid bows) Good evening, Department Head! Fresh pork belly sizzling right on cue, have the head seat!"), t("科长，部长一说今晚公司买单要加点韩牛拼盘，您怎么急着拿菜单挡价格？", "Section chief, why are you subtly steering the boss toward the pricey beef platter?!")),
         s(t("（双手捧杯侧身一饮而尽）敬各位前辈多多关照，新人祝部门顺风顺水不丢卡！", "(polite two-handed toast, turning sideways) To the best mentors a rookie could ask for, cheers!"), t("说实话，刚才结完第一轮账顺手把公司卡揣进自己钱包忘拿出来的是哪位前辈？", "Whisper honestly: who paid round one, slipped the card in their own wallet, and froze up?")),
       ),
       r(
@@ -2152,7 +2152,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       ),
       r(
         t("双臂抱胸摆出高冷不屑脸，可一听见男主角三个字眼睛瞬间放光", "Keep your arms crossed acting way too cool for K-dramas, lighting up if the lead actor's named."),
-        s(t("（高冷抱臂）你们为了部言情韩剧大惊小怪至于吗……等一下，「是他」指车银优演的男一还是男二？！", "(arms crossed, aloof) Imagine losing sleep over cheesy K-dramas... wait, “him” meaning our gorgeous lead actor?!"), t("追剧团团长，昨晚半夜两点客厅无线网流量飙升，谁在偷拉高清进度条？", "Organizer, router lights were blinking like crazy at two in the morning. Streaming 4K in bed?")),
+        s(t("（高冷抱臂）你们为了部言情韩剧大惊小怪至于吗……等一下，「是他」指男一还是男二？！", "(arms crossed, aloof) Imagine losing sleep over cheesy K-dramas... wait, “him” meaning our gorgeous lead actor?!"), t("追剧团团长，昨晚半夜两点客厅无线网流量飙升，谁在偷拉高清进度条？", "Organizer, router lights were blinking like crazy at two in the morning. Streaming 4K in bed?")),
         s(t("昨晚我在书房看纪录片，我对韩剧零兴趣！（把应援扇往垫子下塞）手机壳后面绝没夹男主角官方后援会金卡！", "Last night I read history articles, K-dramas bore me! (hiding photo card) Definitely not a VIP member of the lead actor's fan club!"), t("嘴最快的朋友，第十集根本没有下雨戏，你刚张口说淋雨是不是解说号看串剧了？", "Loud friend, episode ten took place in a desert, where'd you get a rain scene? Watching TikTok recaps?!")),
         s(t("（瞬间放下胳膊激动拍桌）必须投男主角幸福活下来的结局！哥哥流一滴眼泪我都不同意……咳，随便投投！", "(slamming table passionately) Vote happy ending where our prince smiles forever! ...Uh, objectively speaking, whatever!"), t("你们两个看看茶几纸巾盒，昨晚还满满一盒抽纸，今早怎么空见底了？", "Both of you look at the coffee table: how did a brand-new tissue box vanish overnight?")),
         s(t("我随便猜一句：男主角穿黑色高领毛衣帅气出场三分钟，别的剧情我才不关心。", "Random guess from a non-viewer: he wears a black turtleneck and saves the day effortlessly."), t("老实招了吧，昨晚失眠一口气刷完大结局哭到天亮的人，墨镜摘下来瞧瞧？", "Confess already: who binged the leaked finale at midnight and blamed allergies for swollen eyes?")),
@@ -2189,7 +2189,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       ),
       r(
         t("逢人就双手恭敬递上空气名片，客气周到，眼神却四处闪躲找下家", "Offer imaginary business cards with two hands to everyone, polite yet shifty-eyed."),
-        s(t("（双手递名片）各位前辈幸会，请多指教！部长的空便当盒？我刚到时就已经空空如也了！", "(offering card with both hands) Lovely weather, here's my card! And that bento box was empty when I sat down!"), t("新员工，我十点路过公园喷泉时，怎么看见你躺在垫子正中间呼呼大睡？", "New hire, when I walked past the pond at ten, weren't you snoring flat on your back on this tarp?")),
+        s(t("（双手递名片）各位前辈幸会，请多指教！部长的便当空了？我一上午忙着跟人换名片，真没留意！", "(offering card with both hands) Lovely weather, here's my card! The boss's bento is empty? I've been swapping cards all morning, never noticed!"), t("新员工，我十点路过公园喷泉时，怎么看见你躺在垫子正中间呼呼大睡？", "New hire, when I walked past the pond at ten, weren't you snoring flat on your back on this tarp?")),
         s(t("上午我去打印店印赏樱歌单了！（捂紧西装内袋）信封里鼓鼓的是……歌词纸，绝不是二十份求职简历！", "This morning I printed picnic song sheets! (clutching inner pocket) Those crisp white pages in my jacket are... lyrics, not résumés!"), t("前辈，课长刚夸今年订了豪华怀石料理，你在后头偷偷冷笑掏饭团是怎么回事？", "Senior coworker, why did you smirk at the “gourmet” announcement like you already knew the menu?")),
         s(t("部长夫人的亲笔信？！（急忙翻自己公文包）可千万别混进我刚发出去的那沓资料夹里啊！", "A handwritten note from his wife?! (checking folder fast) Pray nobody mistook it for a cover letter!"), t("课长，要是便当本来就是便利店买的，会不会结账时店员往袋子里塞错小票了？", "Section manager, sure that “letter” wasn't just a convenience-store coupon slip?")),
         s(t("（对着樱花九十度鞠躬）就算下个月合同到期，今天我也是守护部门名誉的一员！", "(polite bow to the tree) Even if my contract wraps next month, I'd never eat the boss's lunch!"), t("大家回想一下，刚才是谁脱口而出「我来的时候盒子就是空的」背得比台词还熟？", "Think back: who blurted out “it was already empty when I got here” half a second too fast?")),
@@ -2307,9 +2307,9 @@ export const SCRIPTS: Record<string, SceneScript> = {
       ),
       r(
         t("神色淡定慢悠悠讲六十年前过年老故事，眼神时不时往金鱼缸瞟", "Tell calm childhood Nowruz stories from decades ago while sneaking looks at the goldfish bowl."),
-        s(t("我十岁那年在设拉子过年，麦苗也不见了，你们猜怎么着……先别急着掀桌布呀。", "When I was a girl in Shiraz, the sabzeh vanished one spring too... calm down before you tip the table!"), t("爸爸，女婿，你刚才往玄关走三步又退回来，车里藏着什么大包装盒不敢开门？", "Son-in-law, why do you keep offering to go to the shops without opening the front hall closet?")),
+        s(t("我十岁那年在设拉子过年，麦苗也不见了，你们猜怎么着……先别急着掀桌布呀。", "When I was a girl in Shiraz, the sabzeh vanished one spring too... calm down before you tip the table!"), t("女婿，你刚才往玄关走三步又退回来，车里藏着什么大包装盒不敢开门？", "Son-in-law, why do you keep offering to go to the shops without opening the front hall closet?")),
         s(t("昨晚九点外婆就回房歇着了！（侧身挡住玻璃缸）今年这条小红金鱼游得多欢……跟前天那条绝对是同一条！", "Grandma was tucked in bed by nine! (blocking fishbowl) Look how lively our little goldfish is... definitely the exact same fish from Monday!"), t("女儿，外婆刚用波斯语问你男朋友要不要喝茶，他怎么微笑着回了一句「谢谢再见」？", "Granddaughter, I just asked your young man in Farsi if he'd like tea, and he answered “Hello thank you”!")),
-        s(t("舅舅一家最守老礼数，快抓一把开心果撒在空盘子上，就说麦苗已经带着晦气送去河边了！", "Your uncle's a stickler for tradition! Fill a dish with green pistachios and stand tall!"), t("妈妈，别乱挪金鱼缸了，把蜡烛往中间聚一聚看着就满当了！", "Daughter, hands off the goldfish bowl, just centre the mirror and light the candles!")),
+        s(t("舅舅一家最守老礼数，快抓一把开心果撒在空盘子上，就说麦苗已经带着晦气送去河边了！", "Your uncle's a stickler for tradition! Fill a dish with green pistachios and stand tall!"), t("闺女，别乱挪金鱼缸了，把蜡烛往中间聚一聚看着就满当了！", "Daughter, hands off the goldfish bowl, just centre the mirror and light the candles!")),
         s(t("外婆祝孩子们岁岁平安，像桌上的金鱼一样活蹦乱跳年年有余！", "Nowruz blessings, my darlings, lively and bright as the goldfish swimming on our table!"), t("开门迎客前自己招了吧，昨晚半夜谁把麦苗盘碰翻在地板上扫进簸箕的？", "Before we unlatch the door: whose bedroom slippers have damp potting soil on the soles?")),
       ),
     ],
@@ -2337,9 +2337,9 @@ export const SCRIPTS: Record<string, SceneScript> = {
       ),
       r(
         t("不停拽着两只黏糊糊的毛衣袖口，三句话就要提一次多伦多", "Tug constantly at your sticky sweater cuffs, bringing up Toronto in every answer."),
-        s(t("（扯扯黏袖子）在多伦多过雅尔达夜大家都是切好了端盘子，从瓜底掏地道太有创意了！", "(pulling sticky cuff) Back in Toronto we slice watermelon on platters! Digging a tunnel underneath is wild!"), t("小儿子，表弟，全屋就你嘴上喊减肥肚子咕咕叫得比水壶还响吧？", "Little cousin, your stomach has been growling louder than the kettle since nine o'clock!")),
+        s(t("（扯扯黏袖子）在多伦多过雅尔达夜大家都是切好了端盘子，从瓜底掏地道太有创意了！", "(pulling sticky cuff) Back in Toronto we slice watermelon on platters! Digging a tunnel underneath is wild!"), t("表弟，全屋就你嘴上喊减肥肚子咕咕叫得比水壶还响吧？", "Little cousin, your stomach has been growling louder than the kettle since nine o'clock!")),
         s(t("八点后我在客房收箱子！（扯袖口）袖子黏是护手霜，带的枫糖浆绝没洒满行李箱！", "Since eight I was unpacking! (tugging cuff) Sticky sleeves are hand cream, the Toronto maple syrup didn't spill in my bag!"), t("小儿子，我刚去阳台透风踢到一个满当当的保鲜盒，谁把甜石榴藏花盆后头吃独食？", "Cousin, when I stepped onto the balcony for air, whose secret tub of pomegranates did I nearly trip over?")),
-        s(t("（捧诗集念）这页写……「远客衣袖甜如蜜，金浆暗洒无人知」……哈菲兹真懂写秋景！", "(reading dramatically) Listen... “A traveller's cuffs smell sweet as amber, golden drops unseen”... pure autumn poetry!"), t("你们听刚才谁念心事诗的时候，句句都在心虚撇清厨房那把长柄勺？", "Did everyone hear whose “ancient poem” mysteriously rhymed with kitchen spoon?!")),
+        s(t("（捧诗集念）这页写……「远客衣袖甜如蜜，金浆暗洒无人知」……哈菲兹真懂写冬景！", "(reading dramatically) Listen... “A traveller's cuffs smell sweet as amber, golden drops unseen”... pure winter poetry!"), t("你们听刚才谁念心事诗的时候，句句都在心虚撇清厨房那把长柄勺？", "Did everyone hear whose “ancient poem” mysteriously rhymed with kitchen spoon?!")),
         s(t("倒数零点啦！祝全家新的一年像枫糖和石榴一样甜甜蜜蜜！", "Midnight, Shab-e Yalda Mobarak! Wishing this family the sweetest winter from Vancouver to Toronto!"), t("快去厨房水槽看看，谁挖完西瓜心虚，把沾着红瓤的汤勺藏碗底下了？", "Check the sink before tea: who rinsed pink watermelon juice off a soup spoon at nine-thirty?")),
       ),
     ],
@@ -2369,7 +2369,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         t("威严端坐客厅主位慢条斯理开口，专门挑让人冒汗的刁钻问题发问", "Sit grandly in the head armchair speaking slowly, lobbing impossible dad questions."),
         s(t("（慢悠悠放下茶碟）年轻人，先别急着谈工作，咱们先聊聊这罐糖怎么变成海盐了。", "(setting saucer down slowly) Before we discuss career five-year plans, let's discuss why our guest is drinking brine."), t("男方的妈妈，亲家母刚才借口看庭院玫瑰路过厨房门口，进去参观过了？", "Madam, when you admired our hallway paintings earlier, did your tour include the pantry?")),
         s(t("老夫今天一直在主位泡藏红花，半步没进后厨！提我老朋友家那个医学博士儿子……纯属闲聊，绝无内定偏心！", "I've sat right here guarding the saffron! Mentioning my old friend's surgeon son was... casual chat, zero secret preference!"), t("男方，你说上礼拜已经升任经理，怎么刚才手机日历弹出一条「下月十号晋升初试」？", "Young man, if you were promoted last Friday, why did your lock screen flash “First-Round Interview Prep”?")),
-        s(t("（捋胡子微微点头）明知是盐水还面不改色一口闷，这小伙子倒有几分担当定力！", "(nodding slowly) Drinking pure salt tea without flinching to save face. Not bad, kid, not bad at all!"), t("女方，女儿呀，看他咸得嘴角直抽还硬夸好茶，你心里给打几分？", "Sweetheart, watching him smile through two tablespoons of salt: what's your verdict?")),
+        s(t("（捋胡子微微点头）明知是盐水还面不改色一口闷，这小伙子倒有几分担当定力！", "(nodding slowly) Drinking pure salt tea without flinching to save face. Not bad, kid, not bad at all!"), t("女儿呀，看他咸得嘴角直抽还硬夸好茶，你心里给打几分？", "Sweetheart, watching him smile through two tablespoons of salt: what's your verdict?")),
         s(t("茶虽咸了点，礼数没乱，老夫松个口：准你们年轻人再约着喝几回甜茶！", "Salt happens, character counts: this father approves a second cup of tea next week!"), t("亲事归亲事，刚才进厨房端甜点顺手把盐罐糖罐摆反的糊涂虫是谁？", "Now then, who popped into the kitchen to grab pastries and swapped our matching jars?")),
       ),
       r(
@@ -2419,7 +2419,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
       r(
         t("嗓门洪亮豪爽拍胸脯，只要有人提「还零钱」立马哈哈大笑岔开话", "Booming and hearty, laughing loudly to change the subject whenever borrowed change comes up."),
         s(t("哈哈老街坊别上火！圣诞市集人挤人，一百欧指不定夹在姜饼包装纸底下呢！", "Ha, thirty years side by side at this market, don't stress! Check under the gingerbread trays!"), t("来帮忙的侄女，小姑娘一晚上挥手招呼了半条街的朋友，收钱找零忙晕头了吧？", "Niece, you were chatting with ten friends at once by the counter. Lose track of a big bill?")),
-        s(t("我手粗连你们钱箱扣都没碰过，都是站外头等你们递！（爽朗大笑）借那点散碎零钱？哈哈老邻居谁记那些小账！", "Never touched your box myself! (booming laugh) Thirty euros in borrowed change?! Ha, between stall neighbours who keeps score!"), t("摊主，老伙计你牌子上热巧克力写三欧五，刚才我听你收游客四欧，偷摸涨价啦？", "Stall owner, your painted board says three-fifty a mug, so why'd you charge tourists four all night?")),
+        s(t("我手粗连你们钱箱扣都没碰过，都是站外头等你们递！（爽朗大笑）借那点散碎零钱？哈哈老邻居谁记那些小账！", "Never touched your box myself! (booming laugh) Borrowed change?! Ha, between stall neighbours who keeps score!"), t("摊主，老伙计你牌子上热巧克力写三欧五，刚才我听你收游客四欧，偷摸涨价啦？", "Stall owner, your painted board says three-fifty a mug, so why'd you charge tourists four all night?")),
         s(t("（大步跨进雪地帮着捡）好家伙，一地一欧两欧的硬币，比我雕的胡桃夹子还闪亮！", "(tromping through snow) Look at this trail of two-euro coins leading straight between our two stalls!"), t("来帮忙的侄女，这条硬币印子怎么顺着烤杏仁摊那边一路洒过来的？", "Niece, follow these footprints in the frost: who walked next door to break a hundred?")),
         s(t("圣诞快乐老伙计！明年管钱箱还得靠你这双鹰眼，我先祝大家生意兴隆！", "Merry Christmas, friends! Keep the stall owner on the till next year, plus I'll bring my own coins!"), t("别装傻了，刚才谁举着搅巧克力的木勺赌咒自己一步没离开锅边的？", "Own up warmly: who swore they stirred chocolate all night when they ran next door for change?")),
       ),
@@ -2458,7 +2458,7 @@ export const SCRIPTS: Record<string, SceneScript> = {
         s(t("天哪，在我们意大利圣雷莫音乐节，唱成这样早被观众轰下台了，谁敢给满分十二分！", "Mamma mia, back home at Sanremo a song like that wouldn't survive thirty seconds, never mind full marks!"), t("带零食来的邻居，刚才广告投票那会儿我看你趴在茶几边拿圆珠笔涂涂画画，干嘛呢？", "Snack neighbour, during the interval act weren't you leaning right over the scoresheet pile with a pen?")),
         s(t("我给它打了一分！每首歌我都严密打分……意大利十二分靠实力，绝非别的国家瞎填！", "I gave it one point! Every country got rigorous grading... Italy earned twelve on pure talent, I didn't guess the rest!"), t("算分的朋友，十二加八明明等于二十，你草稿纸上怎么堂而皇之写着二十七？", "Scorekeeper, twelve plus eight is twenty in every country, so why does your tally sheet say twenty-seven?!")),
         s(t("（双手抱头夸张惊叹）居然赢了全欧洲？！好吧，仔细听听那段电音驴叫确实充满了后现代生命力！", "(throwing hands to sky) It won Eurovision?! Magnifico, raw existential scream-pop at its finest, bellissimo!"), t("算分的朋友，按你那个神奇计算器重算一遍，它现在在咱们客厅是不是双料冠军了？", "Scorekeeper, crunch those creative numbers again: did our culprit actually predict history?!")),
-        s(t("（美声咏叹调起范儿唱）唯有意大利的深情情歌——永远是我心中的唯一冠军！", "(operatic vibrato) Volare, oh-oh, my personal champion is Roma forever!"), t("唱完了快看笔迹，把阿拉伯数字1添两笔改成12的人就在这屋里，是谁？", "Bravo! Now look at the ink: who turned a lonely 1 into a 12 while nobody watched?")),
+        s(t("（美声咏叹调起范儿唱）唯有意大利的深情情歌——永远是我心中的唯一冠军！", "(operatic vibrato) Amore, amore, my one true champion is Italy forever!"), t("唱完了快看笔迹，把阿拉伯数字1添两笔改成12的人就在这屋里，是谁？", "Bravo! Now look at the ink: who turned a lonely 1 into a 12 while nobody watched?")),
       ),
       r(
         t("端着大蛋糕盘满屋给人硬塞切块，谁低头细看糖花就立刻转盘子挡住", "Carry a cake platter around pushing slices on everyone, spinning it if anyone inspects the frosting."),

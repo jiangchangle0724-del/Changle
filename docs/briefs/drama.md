@@ -128,6 +128,9 @@
 
 ## 现在
 
+- 11-29 C10 和 C11 合并（#918：18 个辣一点的简单剧本、24 个各族群生活的剧本，加上原来的 10 个和 C9 的 23 个，75 个简单剧本全有新手台词本）。都是 Antigravity 的 Gemini 4 Carbon 写的，它的额度一晚上用完三次，每次只够干 20 到 40 分钟（Antigravity 里 Claude 模型那份额度更少，而且 Gemini 没额度时它每跑一个命令都要人点批准）。Steve 23:28 说用 DeepSeek 或 Kimi 的桌面版：DeepSeek Harness 一发送就报 browser time zone is unavailable，重开、检查更新都没用；Kimi Work 在 Steve 登录后读完现状就一直报 Too many people are chatting（K3、K2.8 都一样），什么都没改。最后等 Gemini 00:16 恢复，在原对话点 Retry 写完。没开任何付费。
+  - 审下来：C10 九处（一句问错了人、两处问号写成句号、一句把坏人藏东西的地方说死了、摄影师暗恋的桌号对不上、几个英文词）。C11 二十二处：两条坏人提示写着在场角色的名字（外婆、奶奶），改成谁当坏人都能用；赏樱那场有个角色第一句就说了坏人的托词；铲雪那场一句指控不是对方的秘密；几处中文称呼叠在一起（「爸爸叔叔」「女方，女儿呀」）；去掉一句受版权保护的歌词（Volare）和一个真明星的名字；错别字（栓、握言和、丢头）。
+  - 以后批量写内容：先交给 Antigravity；它额度没了试 Kimi Work 或 DeepSeek Harness（等它的时区错误修好）。
 - 11-28 C9 合并（#911，23 个全年龄简单剧本的新手台词本，现在 33 个剧本有台词本）：Steve 11-28 下午说有了 Google Antigravity，要我控制 Codex 和 Antigravity 一起干活省 token。Codex 的 Work 沙盒没网（git fetch 解析不了 github.com），也写不了它项目以外的文件夹，这两样是 Steve 那边的设置，没动；改交给 Antigravity（Gemini 4 Carbon，对话「Create Drama C9 Scripts Worktree」），它在 Steve 电脑上用 git worktree 开了 `C:\Users\OWNER\Documents\Antigravity\drama-c9`，40 分钟写完、四项检查都过、推上分支；它没有 gh，PR 是这个对话开的。
   - 审下来：长度、四步、点名都过了测试；八句把自己的小秘密直接说出来了，改成只露馅；英文 200 多处破折号换成句号或省略号（前 10 个剧本一个没有）；一句指控对不上那人的秘密（评委收的是茶不是表）；还有 a cappella、Canada、perfect recall 几个词。这几条写进了 C9 卡的规矩（11 到 13），C10、C11 照做。
   - 下一步：C10 和 C11 一起交给 Antigravity，同一个分支 `codex/drama-c10-c11-scripts`，先写完 C10 推一次，这个对话边审 C10 边等它写 C11，两张都审完一起合。
@@ -346,6 +349,7 @@ Steve 11-05 下午的要求，接下来的几步（每步一个 PR，合并前�
 
 ## 交给别的对话
 
+- 分账那个对话（`site/src/split/`，11-29）：文件夹里有 `photos.ts` 和 `Photos.tsx`，名字只差大小写。Windows 和 Mac 的磁盘默认不分大小写，`./Photos` 会被认成 `photos.ts`，在 Steve 的电脑上 `tsc --noEmit` 报 TS1149、TS2305、TS2307（Antigravity 只能把那个文件夹设成区分大小写才过）。CI 在 Linux 上不受影响。把其中一个改名就好。
 - 平台 · 全站设计（11-23）：Steve 说进了游戏也要能换语言。其实两种玩法都有，只是藏着：联机在顶上人数按钮打开的「这桌」里，单机在「玩法」(?) 里，他没找到。请在所有游戏的顶栏放一个看得见的「中 / EN」（联机的 `online/NetFrame.tsx`，单机的 `ui/GameHeader.tsx`），DESIGN.md 顶栏那一条跟着改。戏精大赏这边不用改：游戏里的字（朗读的词也是）当场跟着语言换。已把这段交给 Steve 转过去。
 - 房间与联机（或全站设计）：11-05 的 8ecdd652 把联机大厅的游戏换成首页的方块以后，`data-tile` 挂在外面那层 `.board-cell` 上，方块自己的 class 是 `.ui-tile`；`site/scripts/` 里的 `party_test.py`、`net_test.py`、`watch_test.py`、`live_check.py`、`live_tune_check.py` 还在找 `.lobby .tile[data-tile="N"]`，所以这些脚本里每个联机测试都卡在大厅选游戏这一步（30 秒超时）。改成 `.lobby [data-tile="N"] .ui-tile` 就好（这个对话 11-12 在临时副本里这样改过，戏精的联机测试全过）。另外 `party_test.py` 的 `ORDER` 里有 `limbo-coach`、`limbo-band`，`ONLINE_GAMES` 里没有，林波舞后面的游戏序号都差两位。
 - 全站设计：#167 以后戏精单机连点会点穿到下一屏，这个对话修了（`ShellActions.tsx` 的 `useSettle`：换屏后 0.6 秒内按钮不收点击）。别的迁进底部动作区的游戏里，谁是卧底有防连点，其余的没查过，建议查一遍，最好在游戏壳里统一防。另外顶栏写「第 1 / 5 轮」，这个游戏里叫「幕」。
