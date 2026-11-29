@@ -1,14 +1,14 @@
 import { useEffect, useState } from "preact/hooks";
-import { accounts, imports, txns } from "../../../src/app/ledger";
 import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
-import { dateText, Title, TopBar, useLang } from "./common";
-import { Import, kindText } from "./Import";
+import { Title, TopBar, useLang } from "./common";
+import { Import } from "./Import";
 import { Ledger } from "./Ledger";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
+import { Dashboard } from "./Dashboard";
 
 const LAID = ["import", "ledger", "overview", "privacy"] as const;
 type Laid = typeof LAID[number];
@@ -32,7 +32,6 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   };
   const back = (): void => history.back();
   const props = { vault, back, locked: stay, gone: stay, signedOut: stay };
-  const done = imports(store);
   return <div class="page">
     <TopBar />
     <main class="main">
@@ -46,22 +45,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
         : <section class="hero">
           <Title>{t("homeTitle")}</Title>
-          <section class="panel" aria-labelledby="demo-accounts">
-            <h2 class="sub" id="demo-accounts">{t("homeAccounts")}</h2>
-            <ul class="list">{accounts(store).filter((a) => !a.closed).map((a) => {
-              const last = done.filter((i) => i.account === a.id).map((i) => i.at).sort().at(-1);
-              return <li key={a.id}><button type="button" class="list-item pick" onClick={() => { setAccount(a.id); lay("ledger"); }}>
-                <span class="list-main">{a.name}</span>
-                <span class="list-sub facts"><span>{kindText(a.kind)} · {a.currency}</span><span>{t("homeAccountLines", { n: txns(store, a.id).length })}</span>{last && <span>{t("homeAccountLast", { at: dateText(Date.parse(last)) })}</span>}</span>
-              </button></li>;
-            })}</ul>
-          </section>
-          <button type="button" class="btn btn-primary btn-block" onClick={() => lay("import")}>{t("importLink")}</button>
-          <div class="row overview-links">
-            <button type="button" class="btn btn-quiet" onClick={() => { setAccount(null); lay("ledger"); }}>{t("ledgerLink")}</button>
-            <button type="button" class="btn btn-quiet" onClick={() => lay("overview")}>{t("overviewLink")}</button>
-          </div>
-          <button type="button" class="btn btn-quiet btn-block" onClick={() => lay("privacy")}>{t("privacyLink")}</button>
+          <Dashboard store={store} accountsId="demo-accounts" importing={() => lay("import")} ledger={(id) => { setAccount(id); lay("ledger"); }} overview={() => lay("overview")} privacy={() => lay("privacy")} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt">{t("licences")}</a></footer>

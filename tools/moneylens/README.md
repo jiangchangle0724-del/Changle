@@ -529,3 +529,9 @@ More: `MONEYLENS_SEEDS=500 npx tsx --test tests/sync.test.ts`. One of them again
 What ships is small on purpose: PDF.js (`pdfjs-dist`, Apache 2.0) in the statement check, and
 Preact (MIT) in the app's pages. The others (`esbuild`, `playwright-core`,
 `@axe-core/playwright`, `tsx`, `typescript`, `wrangler`) build and test.
+
+## Bright
+
+Bright, unlike the rest of changle.ca (Steve's call on 2026-11-29: plain and bright), the way 跟一单 is: `web/app/styles.css`
+maps the site's tokens on `:root` to paper and ink, with greys mixed from the two; the tools' amber, success and danger
+in deeper mixes that read on paper; a colour per category from the site's gels, mixed toward ink.

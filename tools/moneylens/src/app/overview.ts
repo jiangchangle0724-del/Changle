@@ -4,6 +4,7 @@ import { classify, guessMerchant } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import { total } from "../core/money";
 import { findRecurring, type Charge, type Recurring } from "../core/recurring";
+import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
 
@@ -32,24 +33,13 @@ export function overviewOf(store: Store, o: { month?: string; today: Day }): Ove
   const last = addDays(addMonths(first, 1), -1);
   const asOf = o.today < last ? o.today : last;
   const from = addMonths(first, -14);
-  const book = bookOf(store);
-  const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
-  const kindOf = (id: string) => kinds.get(id);
-  const entries: Entry[] = [];
-  const charges: Charge[] = [];
   const firstMonths = new Map<string, string>();
   for (const txn of lines) {
     const currency = kept.get(txn.account)!.currency;
     const postedMonth = monthOf(txn.posted);
     if (!firstMonths.has(currency) || postedMonth < firstMonths.get(currency)!) firstMonths.set(currency, postedMonth);
-    // The month list and first month need dates only. Never classify years of history just to draw this screen.
-    if (txn.posted < from || txn.posted > last) continue;
-    const classified = classify(txn, book);
-    entries.push({ posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
-    if (txn.posted <= asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer") {
-      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: classified.merchant ?? guessMerchant(txn.description) });
-    }
   }
+  const { entries, charges, kindOf } = overviewData(store, { from, to: last, asOf }, lines.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency })));
   const chosen = summarize(entries, kindOf, { from: first, to: last });
   const history = monthly(entries, kindOf);
   const recurring = findRecurring(charges, asOf).filter((r) => r.active);
@@ -70,4 +60,27 @@ export function overviewOf(store: Store, o: { month?: string; today: Day }): Ove
     return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)) };
   });
   return { months, month, asOf, currencies };
+}
+
+/** Shared read-only classification; summarize remains the authority for splits, moves and refunds. */
+export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day }, source?: readonly { txn: Txn; currency: string }[]) {
+  if (!source) {
+    const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
+    source = txns(store).filter((txn) => kept.has(txn.account)).map((txn) => ({ txn, currency: kept.get(txn.account)!.currency }));
+  }
+  const book = bookOf(store);
+  const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
+  const kindOf = (id: string) => kinds.get(id);
+  const entries: Entry[] = [];
+  const charges: Charge[] = [];
+  for (const { txn, currency } of source) {
+    // The month list and first month need dates only. Never classify years of history.
+    if (txn.posted < o.from || txn.posted > o.to) continue;
+    const classified = classify(txn, book);
+    entries.push({ posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
+    if (txn.posted <= o.asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer") {
+      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: classified.merchant ?? guessMerchant(txn.description) });
+    }
+  }
+  return { entries, charges, kindOf };
 }

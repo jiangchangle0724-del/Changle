@@ -1,9 +1,34 @@
 /*
  * 心里有数 · MoneyLens: its own styles. Every color, type size, corner, shadow and timing comes from
  * tokens.css (a copy of changle.ca's, bundled in front of this file); tests/design.test.ts keeps
- * it that way. Night colors only. A tool's color is amber, so amber is the light in this room:
- * the thing to press.
+ * it that way. Paper and ink, by the owner's C23 brief: quiet greys, plain headings,
+ * ink buttons, and amber only where something wants noticing.
  */
+
+/* Semantic overrides keep every screen, including the demo and sheets, on paper. */
+:root {
+  --color-bg: var(--color-paper);
+  --color-sheet: var(--color-paper);
+  --color-surface: color-mix(in oklab, var(--night) 4%, var(--color-paper));
+  --color-raised: color-mix(in oklab, var(--night) 8%, var(--color-paper));
+  --color-text: var(--night);
+  --color-text-2: color-mix(in oklab, var(--night) 64%, var(--color-paper));
+  --color-text-3: var(--color-text-2);
+  --color-line: color-mix(in oklab, var(--night) 12%, var(--color-paper));
+  --color-line-soft: var(--color-line);
+  --color-accent: var(--night);
+  --font-display: var(--font-text);
+  --press: var(--night);
+  --on-press: var(--color-paper);
+  --gel-ink: color-mix(in oklab, var(--type-tool) 50%, var(--night));
+  --success-ink: color-mix(in oklab, var(--gel-mint) 45%, var(--night));
+  --danger-ink: color-mix(in oklab, var(--stop) 65%, var(--night));
+  --color-success: var(--success-ink);
+  --color-warning: var(--gel-ink);
+  --color-danger: var(--danger-ink);
+  --color-on-danger: var(--color-paper);
+  --shadow-flat: inset 0 0 0 1px var(--color-line);
+}
 
 /* ---------- the page ---------- */
 *,
@@ -18,7 +43,7 @@ html {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-text);
-  color-scheme: dark;
+  color-scheme: light;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -36,15 +61,6 @@ body {
   -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
-}
-/* the lamp over the table */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  height: 46vh;
-  pointer-events: none;
-  background: radial-gradient(120% 100% at 50% -24%, color-mix(in oklab, var(--type-tool) 20%, transparent), transparent 72%);
 }
 #app {
   --gel: var(--type-tool);
@@ -257,7 +273,7 @@ noscript {
   gap: var(--space-4);
   padding: var(--space-4);
   border-radius: var(--r-tile);
-  background: var(--color-sheet);
+  background: var(--color-surface);
   box-shadow: var(--shadow-flat);
 }
 .field {
@@ -286,7 +302,7 @@ noscript {
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--r-field);
-  background: var(--color-surface);
+  background: var(--color-raised);
   box-shadow: var(--shadow-flat);
   color: var(--color-text);
   font-size: var(--text-md);
@@ -365,7 +381,7 @@ noscript {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--gel);
+  accent-color: var(--gel-ink);
 }
 .row {
   display: flex;
@@ -404,11 +420,11 @@ noscript {
   flex-shrink: 0;
 }
 .btn-primary {
-  background: var(--gel);
-  box-shadow: var(--glow);
-  color: var(--on-gel);
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
 }
-/* a faded gel reads as mud on the dark room: a resting button goes grey instead */
+/* A resting primary button goes grey and keeps readable ink. */
 .btn-primary:disabled {
   background: var(--color-raised);
   box-shadow: none;
@@ -432,7 +448,7 @@ noscript {
   align-items: center;
   min-height: var(--tap);
   padding: 0 var(--space-2);
-  color: var(--gel);
+  color: var(--gel-ink);
   font-size: var(--text-sm);
   font-weight: 700;
   text-decoration: underline;
@@ -537,10 +553,10 @@ ul {
 .ways-out .note {
   flex-basis: 100%;
 }
-/* a button that deletes: the danger color, words in the night's (DESIGN.md: text on danger is night-colored) */
+/* C23 uses deep danger ink on paper; its solid danger button carries paper text. */
 .btn-danger {
   background: var(--color-danger);
-  color: var(--night);
+  color: var(--color-on-danger);
 }
 .btn-danger:disabled {
   background: var(--color-raised);
@@ -574,21 +590,11 @@ ul {
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
-  color: var(--gel);
+  color: var(--gel-ink);
   font-weight: 600;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .main {
-    animation: none;
-  }
-  .btn {
-    transition: none;
-  }
-  .btn:active:not(:disabled) {
-    transform: none;
-  }
-}
+
 
 /* ---------- importing a statement ---------- */
 /* a group of choices: a legend over radios, without the browser's own frame */
@@ -611,7 +617,7 @@ ul {
   padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--r-field);
-  background: var(--color-surface);
+  background: var(--color-raised);
   box-shadow: var(--shadow-flat);
   color: var(--color-text);
   font-size: var(--text-md);
@@ -709,8 +715,8 @@ label.btn {
   color: var(--color-text);
 }
 .chip[aria-pressed="true"] {
-  background: var(--gel);
-  color: var(--on-gel);
+  background: var(--press);
+  color: var(--on-press);
 }
 
 .split-editor,
@@ -779,7 +785,7 @@ label.btn {
   height: var(--space-2);
   border-radius: var(--r-pill);
   background: var(--color-surface);
-  fill: var(--type-tool);
+  fill: var(--gel-ink);
 }
 .overview-flow {
   width: 100%;
@@ -798,7 +804,10 @@ label.btn {
   border-bottom: thin solid var(--color-line-soft);
   text-align: right;
   vertical-align: top;
-  overflow-wrap: anywhere;
+}
+/* an amount is never broken across lines (review); a month's name may wrap at its space */
+.overview-flow td {
+  white-space: nowrap;
 }
 .overview-flow th:first-child {
   text-align: left;
@@ -842,4 +851,90 @@ label.btn {
 .privacy-import {
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* ---------- the shared dashboard and its charts ---------- */
+.dashboard, .dashboard-insights, .chart-block {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.dashboard { gap: var(--gap-section); }
+.dashboard-month { gap: var(--space-3); }
+.dashboard-amount {
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.chart-svg { display: block; width: 100%; overflow: visible; }
+.chart-ring-shell { display: grid; place-items: center; min-width: 0; width: 100%; max-width: calc(var(--tap) * 6); justify-self: center; }
+.chart-ring-shell > .chart-ring, .chart-ring-shell > .chart-ring-total { grid-area: 1 / 1; }
+.chart-ring { max-width: calc(var(--tap) * 6); }
+.chart-ring-total {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  max-width: 62%;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.chart-ring-total strong { font-size: var(--text-xl); }
+.chart-ring-total span { color: var(--color-text-2); font-size: var(--text-sm); }
+.chart-segment { stroke: currentColor; }
+.chart-track { stroke: var(--color-raised); }
+.chart-key {
+  display: inline-block;
+  flex-shrink: 0;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--r-pill);
+  background: currentColor;
+}
+.chart-category { display: inline-flex; align-items: center; gap: var(--space-2); }
+.chart-income { fill: var(--success-ink); }
+.chart-spending { fill: var(--danger-ink); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; color: var(--color-text-2); }
+.chart-income-key { color: var(--success-ink); }
+.chart-spending-key { color: var(--danger-ink); }
+/* a month's name stays on one line too (review) */
+.overview-flow tbody th { white-space: nowrap; }
+.chart-axis { stroke: var(--color-line); }
+.chart-month { fill: var(--color-text-2); font-size: var(--text-sm); }
+.chart-current { stroke: var(--danger-ink); stroke-width: 3; }
+.chart-previous { stroke: var(--color-text-2); stroke-width: 3; stroke-dasharray: 6 4; }
+.chart-current-words { color: var(--danger-ink); }
+.chart-previous-words { color: var(--color-text-2); }
+.chart-details summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; }
+.category-unsorted { color: var(--color-text-2); }
+.category-0 { color: color-mix(in oklab, var(--gel-coral) 70%, var(--night)); }
+.category-1 { color: color-mix(in oklab, var(--gel-violet) 70%, var(--night)); }
+.category-2 { color: color-mix(in oklab, var(--gel-lime) 70%, var(--night)); }
+.category-3 { color: color-mix(in oklab, var(--gel-aqua) 70%, var(--night)); }
+.category-4 { color: color-mix(in oklab, var(--gel-amber) 70%, var(--night)); }
+.category-5 { color: color-mix(in oklab, var(--gel-mint) 70%, var(--night)); }
+.category-6 { color: color-mix(in oklab, var(--gel-pink) 70%, var(--night)); }
+.category-7 { color: color-mix(in oklab, var(--gel-tangerine) 70%, var(--night)); }
+.category-8 { color: color-mix(in oklab, var(--gel-lemon) 70%, var(--night)); }
+.category-9 { color: color-mix(in oklab, var(--gel-jade) 70%, var(--night)); }
+.category-10 { color: color-mix(in oklab, var(--gel-cyan) 70%, var(--night)); }
+.category-11 { color: color-mix(in oklab, var(--gel-blue) 70%, var(--night)); }
+.category-12 { color: color-mix(in oklab, var(--gel-periwinkle) 70%, var(--night)); }
+.category-13 { color: color-mix(in oklab, var(--gel-orchid) 70%, var(--night)); }
+.category-14 { color: color-mix(in oklab, var(--gel-rose) 70%, var(--night)); }
+
+.category-15 { color: color-mix(in oklab, var(--gel-vermilion) 70%, var(--night)); }
+.category-16 { color: color-mix(in oklab, var(--gel-honey) 70%, var(--night)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .main {
+    animation: none;
+  }
+  .btn {
+    transition: none;
+  }
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
 }
