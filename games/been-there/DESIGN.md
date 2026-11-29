@@ -85,7 +85,9 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
   in toward the middle, a little smaller the more there are (`slots`), each whole and wearing its
   team's letter like the owner's mark on a city; the one whose turn it is hops.
 * **Each city** has a poster built around its rule (Venice floods, Tokyo's trains are packed) and a
-  passport stamp whose outline is its region's shape.
+  passport stamp whose outline is its region's shape. The lobbies open on them: five on the big
+  screen above the game's name, three fanned out and dealt in beside it on a phone (`.lobby-hero`,
+  11-29), so a player who scans in sees the game before the form.
 * **Moments are animated**: dice landing, banknotes changing hands, cards coming off their deck, the first-person
   touchdown in each new city (out of the plane window, through the clouds, the real local time and
   the live weather), and the finale (an exit stamp, teams read out last to first, the winners'

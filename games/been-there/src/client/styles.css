@@ -3362,6 +3362,62 @@ button.trivia-opt:active {
   display: grid;
   gap: 6px;
 }
+/* A phone's lobby opens on three of the game's postcards, fanned out and dealt in one after another,
+   beside its name (as the big screen's lobby does, bigger). */
+.lobby-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.lobby-hero h1 {
+  margin: 0;
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+.lobby-posters {
+  display: flex;
+  flex: none;
+  padding: 4px 8px 10px;
+}
+.lobby-posters .poster {
+  width: 46px;
+  aspect-ratio: 4 / 5;
+  margin-inline: -5px;
+  border: 3px solid #f8f0dc;
+  box-shadow: 0 10px 18px -8px rgba(0, 0, 0, 0.75);
+  animation: lobby-deal 0.5s var(--ease-out) both;
+}
+.lobby-posters .poster:nth-child(1) {
+  --turn: -8deg;
+}
+.lobby-posters .poster:nth-child(2) {
+  --turn: 2deg;
+  z-index: 1;
+  translate: 0 -4px;
+  animation-delay: 0.08s;
+}
+.lobby-posters .poster:nth-child(3) {
+  --turn: 9deg;
+  animation-delay: 0.16s;
+}
+.lobby-posters .poster {
+  rotate: var(--turn);
+}
+@keyframes lobby-deal {
+  from {
+    opacity: 0;
+    transform: translateY(14px) rotate(-6deg) scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lobby-posters .poster {
+    animation: none;
+  }
+}
+:root[data-reduced="1"] .lobby-posters .poster {
+  animation: none;
+}
 
 /* ---------- step 5: faces, arrival card, passport, posters on the home screen ---------- */
 /* On a dark page the characters' navy ink would sink into the card, so they get a thin paper edge,
