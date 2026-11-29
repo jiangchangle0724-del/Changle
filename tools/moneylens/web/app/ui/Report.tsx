@@ -1,6 +1,7 @@
 // A year on one page (C31): read-only, like the overview it is reached from. Only its export changes the vault: the
 // record that an export was made (C26), which syncs like the rest. The page prints as its tables alone.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { askOver } from "../../../src/app/door";
 import { recordExport } from "../../../src/app/exports";
 import { bookOf } from "../../../src/app/ledger";
 import { reportCsv, reportName, reportOf, type Row } from "../../../src/app/report";
@@ -13,7 +14,11 @@ import { isDemo, openRoom, roomRemote, type Room } from "./room";
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1)));
 
-/** Makes the year's file and notes that an export was made. False when the file could not be made (nothing noted then). */
+/**
+ * Makes the year's file, notes that an export was made, and tells the server, which keeps a line of it in the account's
+ * record (SEC-17, card C30; not waited for, as the Privacy page's). False when the file could not be made (nothing noted
+ * or told then).
+ */
 function exportYear(store: Store, year: string): boolean {
   try {
     downloadText(reportCsv(store, year, getLang()), reportName(year), "text/csv;charset=utf-8");
@@ -21,6 +26,7 @@ function exportYear(store: Store, year: string): boolean {
     return false;
   }
   recordExport(store, "transactions");
+  if (!isDemo()) void askOver()("vault/exported", { what: "transactions" });
   return true;
 }
 

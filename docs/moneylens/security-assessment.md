@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.32, 29 November 2026. It records the choices the requirements leave to this document
+Version 0.33, 29 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -946,7 +946,8 @@ last day it wrote on: a clock set back does not hand out a second day's writes.
 
 **The events log (SEC-17).** In the person's own database: what happened (a sign-in, a
 sign-out, a session ended from another device, a vault started, the vault unlocked, a wrong
-proof shown for it, an email change, an erasing asked for, called off, or done: 1.11), when, and
+proof shown for it, an email change, an erasing asked for, called off, or done: 1.11; an export
+made, which of the two files: 1.15), when, and
 in which session, with the label of that session's device (the server's few fixed words for a
 browser and a system, "Chrome on Windows": nothing about the person, and what the list of sessions
 already shows). No contents. Twelve months are kept, and at most 500 lines of each kind. An opening
@@ -966,7 +967,8 @@ with them, however many lines came after, the newest of the kinds a person must 
 proofs, thirty, as many as can be made in a day (1.9); the vault opened by sessions other than
 the one asking, the newest 240 of them, eight sign-ins a day for thirty days (the review of the
 devices' screen, finding 3; of 1.11, finding 4); and ten each of the vault
-made, an erasing asked for, called off and done, and the email address changed. So no number
+made, an erasing asked for, called off and done, the email address changed, and each of the two
+files exported. So no number
 of sign-ins hides from the owner that the passphrase was guessed at, that another device opened
 the vault, or that it was asked to be erased; and two weeks of the owner's own sign-ins, each
 opening the vault, leave another device's opening in sight. Each line carries the id of the
@@ -1894,9 +1896,20 @@ the vault yet (ARCH-10), so the page says to erase first. Tested on Node (the ex
 deletion; each rule taken out in turn, 35 of 35 fail a test) and in the browser (both files
 downloaded and read back, an import deleted and put back, nothing sent by viewing or exporting).
 
-**Limits.** An export is not recorded in the security event log yet (SEC-17 lists exports; it needs
-a server change). Nothing prompts for an export yet (VAULT-5: at set-up and before erasing). The
-overview's figures are not exported ("reports" in PRIV-6). These are the next slices'.
+**Exports in the account's record (SEC-17, card C30).** Written by Antigravity (Gemini), integrated
+and reviewed by Claude, reviewed again by a second model (`reviews/export-events-sonnet.md`). After
+an export file is made (the Privacy page, the erase screen, the year report), the page tells the
+server, without waiting and without holding the file back if it fails: `vault/exported`, from a
+session with the vault open, with which of the two files it was and nothing else (no name, no count,
+no amount). It is a line in that session's name, of a kind of its own for each file, held to its
+500 and shown apart, ten of each (1.8), so another sign-in's export stays in sight on the devices
+screen, by its device's name. A session without the vault open is refused, and anything else in
+the body. The line is the page's word: whoever has the vault open could make a file without this
+app's buttons and say nothing, so the record shows the exports made through the app, not every
+copy there is.
+
+**Limits.** The year report (card C31) exports the year's table; the overview's month is not exported
+on its own ("reports" in PRIV-6).
 
 ### 1.16 The demo (UX-1)
 

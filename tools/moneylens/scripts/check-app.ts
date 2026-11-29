@@ -1613,10 +1613,13 @@ try {
   assert.equal(await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).isVisible(), false);
   await page.emulateMedia({ media: "screen" });
   await screen(page, "report");
-  // the export: the same table as a file, and its record sent with the rest (C26)
+  // the export: the same table as a file, its record sent with the rest (C26), and the server told (C30)
   const reportComing = page.waitForEvent("download");
+  const toldBefore = times("vault/exported");
   await page.getByRole("button", { name: "导出这一年（CSV）", exact: true }).click();
   const reportDownload = await reportComing;
+  for (let i = 0; i < 50 && times("vault/exported") === toldBefore; i++) await page.waitForTimeout(100);
+  assert.equal(times("vault/exported"), toldBefore + 1, "the report's export was not told to the server");
   assert.equal(reportDownload.suggestedFilename(), "moneylens-report-2026.csv");
   const { readFile: readReport } = await import("node:fs/promises");
   const { parseCsv: readReportCsv } = await import("../src/core/csv");
