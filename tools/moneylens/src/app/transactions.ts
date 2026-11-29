@@ -10,7 +10,7 @@
  *
  * Nothing here touches the page or the network: tested on Node (tests/transactions.test.ts).
  */
-import { classify, guessMerchant, phraseOf, previewRule, type Classified, type Rule } from "../core/classify";
+import { aliasFinder, classify, guessMerchant, phraseOf, previewRule, type Classified, type Rule } from "../core/classify";
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import { isDay, type Day } from "../core/dates";
@@ -33,9 +33,9 @@ const searchable = (text: string): string => text.normalize("NFKD").replace(/\p{
 
 const wordsOf = (search: string): string[] => searchable(search).split(" ").filter(Boolean);
 /** Does the line hold every one of the words (already `searchable`)? No words: every line does, and none is read. */
-function holds(txn: Txn, words: readonly string[]): boolean {
+function holds(txn: Txn, words: readonly string[], name = ""): boolean {
   if (!words.length) return true;
-  const hay = ` ${searchable(`${txn.description} ${txn.memo ?? ""} ${txn.note ?? ""}`)} `;
+  const hay = ` ${searchable(`${txn.description} ${txn.memo ?? ""} ${txn.note ?? ""} ${name}`)} `;
   return words.every((w) => hay.includes(w));
 }
 
@@ -45,16 +45,18 @@ export const matchesSearch = (txn: Txn, search: string): boolean => holds(txn, w
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * The transactions of one account, or of every account still kept, newest first: those whose words, or note, hold
- * every word of the search (case and accents aside), at most `most` of them, and how many there are in all.
+ * The transactions of one account, or of every account still kept, newest first: those whose words, note, or the
+ * name the person gave the merchant hold every word of the search (case and accents aside), at most `most` of them,
+ * and how many there are in all.
  */
 export function listed(store: Store, o: { account?: string; search?: string; most?: number } = {}): { rows: Shown[]; total: number } {
   const book = bookOf(store);
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
   const words = wordsOf(o.search ?? "");
+  const nameFor = words.length && book.aliases.length ? aliasFinder(book.aliases) : undefined;
   const found = txns(store, o.account)
     .filter((t) => kept.has(t.account))
-    .filter((t) => holds(t, words))
+    .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)))
     .sort(newestFirst);
   const most = Math.max(0, Math.floor(o.most ?? 200));
   return { rows: found.slice(0, most).map((txn) => ({ txn, account: kept.get(txn.account)!, classified: classify(txn, book) })), total: found.length };

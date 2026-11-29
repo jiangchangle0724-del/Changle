@@ -7,7 +7,8 @@ import { accounts, bookOf } from "../../../src/app/ledger";
 import { addLine, choose, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
-import type { Classified, Rule } from "../../../src/core/classify";
+import type { Alias, Classified, Rule } from "../../../src/core/classify";
+import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -21,7 +22,8 @@ const PAGE = 100;
 const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
-type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] };
+type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
+  | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
 export function Ledger({ vault, account, back, locked, gone, signedOut }: { vault: OpenVault; account: string | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
@@ -165,12 +167,16 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {undo && (
         <div class="row">
-          <Note tone="done">{undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed }) : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}</Note>
+          <Note tone="done">{undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
+            : undo.kind === "named" ? t("ledgerNamed", { n: undo.offer.lines, name: undo.offer.alias.name }) : undo.kind === "unnamed" ? t("ledgerUnnamed", { name: undo.was.name })
+            : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}</Note>
           <button
             type="button"
             class="btn btn-quiet btn-small"
             onClick={() => {
-              if (did(undo.kind === "choice" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id) : putBack(store, undo.lines, undo.records))) setUndo(null);
+              if (did(undo.kind === "choice" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id)
+                : undo.kind === "named" ? undoName(store, undo.offer) : undo.kind === "unnamed" ? saveName(store, undo.was)
+                : putBack(store, undo.lines, undo.records))) setUndo(null);
             }}
           >
             {t("ledgerUndo")}
@@ -251,8 +257,9 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
       <button type="button" class="pick line-head" aria-expanded={open} aria-controls={panel} onClick={toggle}>
         <span class="list-main">
           <span class="amount">{moneyText(txn.amount, account.currency)}</span>
-          <span>{txn.description}</span>
+          <span>{classified.merchant ?? txn.description}</span>
         </span>
+        {classified.merchant !== undefined && <span class="list-sub line-words">{txn.description}</span>}
         <span class="list-sub facts">
           <span>{txn.posted}</span>
           {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span>{categoryText(current)}</span>}
@@ -266,6 +273,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
         <div class="editor" id={panel}>
           {txn.importId === undefined && <p class="hint">{t("whyEntered")}</p>}
           <p class="hint">{txn.splits?.length ? t("whySplit") : why(classified, store)}</p>
+          <NameLine txn={txn} store={store} did={did} made={made} />
           {!txn.splits?.length && <fieldset class="choices">
             <legend class="field-label">{t("ledgerCategory")}</legend>
             <div class="chips">
@@ -349,6 +357,58 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * The name this line's merchant goes by (aliases): the person's words for it, and the words that find its lines;
+ * shown first for how many lines it will name, then saved, changed, or taken back.
+ */
+function NameLine({ txn, store, did, made }: { txn: Txn; store: Store; did: (outcome: { ok: true } | { ok: false; why: string }) => boolean; made: (undo: Undo) => void }) {
+  const current = nameOf(store, txn);
+  const [name, setName] = useState(current.alias?.name ?? current.name ?? "");
+  const [phrase, setPhrase] = useState(current.alias?.phrase ?? ruleWords(txn));
+  const [offer, setOffer] = useState<NameOffer | null>(null);
+  const [wrong, setWrong] = useState(false);
+  const panel = `name-${txn.id}`;
+  // the offer takes the place of its button: the focus goes to the button that saves it (the count is read out)
+  const save = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (offer) save.current?.focus(); }, [offer]);
+  return (
+    <div class="name-line">
+      <div class="field">
+        <label class="field-label" for={`${panel}-name`}>{t("ledgerName")}</label>
+        <input id={`${panel}-name`} value={name} maxLength={NAME_MAX} autoComplete="off" aria-invalid={wrong} onInput={(e) => (setName((e.currentTarget as HTMLInputElement).value), setOffer(null), setWrong(false))} />
+      </div>
+      <div class="field">
+        <label class="field-label" for={`${panel}-phrase`}>{t("ledgerNamePhrase")}</label>
+        <input id={`${panel}-phrase`} value={phrase} maxLength={PHRASE_MAX} autoComplete="off" aria-invalid={wrong} onInput={(e) => (setPhrase((e.currentTarget as HTMLInputElement).value), setOffer(null), setWrong(false))} />
+      </div>
+      {wrong && <Note tone="error">{t("ledgerNameWrong")}</Note>}
+      {offer ? (
+        <div class="panel">
+          <p role="status">{t("ledgerNameLines", { n: offer.lines, name: offer.alias.name })}</p>
+          <div class="row">
+            <button type="button" class="btn btn-primary btn-small" ref={save} onClick={() => {
+              if (!did(saveName(store, offer.alias))) return;
+              made({ kind: "named", offer });
+              setOffer(null);
+            }}>{t("ledgerNameSave")}</button>
+            <button type="button" class="btn btn-quiet btn-small" onClick={() => setOffer(null)}>{t("ledgerRuleCancel")}</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" class="btn btn-quiet btn-small" onClick={() => {
+          const offered = offerName(store, { phrase, name });
+          setWrong(offered === null);
+          setOffer(offered);
+        }}>{t("ledgerNameOffer")}</button>
+      )}
+      {current.alias && <button type="button" class="link-btn" onClick={() => {
+        const was = current.alias!;
+        if (did(removeName(store, was.id))) made({ kind: "unnamed", was });
+      }}>{t("ledgerNameRemove", { name: current.alias.name })}</button>}
+    </div>
   );
 }
 

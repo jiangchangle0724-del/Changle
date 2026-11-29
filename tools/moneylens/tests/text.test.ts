@@ -20,6 +20,7 @@ test("tidying a line", () => {
   const override = String.fromCharCode(0x202e);
   assert.equal(tidy("  TIM   HORTONS\t#12\r\n"), "TIM HORTONS #12");
   assert.equal(tidy(`A${zeroWidth}B${override}C\u0000D`), "A B C D");
+  assert.equal(tidy("A\u2066B\u2069C\u061cD"), "A B C D", "the isolates and Arabic letter mark that turn text around");
   assert.equal(tidy("x".repeat(500)).length, 200);
   assert.equal(tidy("x".repeat(500), 10), "xxxxxxxxxx");
   assert.equal(tidy(""), "");
