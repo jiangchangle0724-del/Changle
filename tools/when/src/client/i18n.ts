@@ -35,6 +35,7 @@ const STRINGS = {
 
   // ---------- a gathering ----------
   loading: { zh: "正在打开", en: "Opening" },
+  loadingSlow: { zh: "网有点慢，马上就好", en: "The network is slow. Almost there" },
   goneTitle: { zh: "找不到这个聚会", en: "Can't find this gathering" },
   goneBody: { zh: "链接可能不全，或者它建好已经过了 60 天，被删掉了。", en: "The link may be incomplete, or its 60 days are up and it has been deleted." },
   goneAction: { zh: "约一次新的", en: "Plan a new one" },
