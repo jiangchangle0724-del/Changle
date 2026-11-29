@@ -5,6 +5,7 @@ import type { Source } from "../core/model";
 import { toDecimalString } from "../core/money";
 import type { Store } from "../vault/sync";
 import { budgetsOf } from "./budgets";
+import { goalsOf } from "./goals";
 import { accounts, bookOf, txns } from "./ledger";
 
 export type Lang = "zh" | "en";
@@ -51,7 +52,9 @@ export function settingsJson(store: Store, today: Day): string {
   const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0); // (the same on every device, whatever its language)
   const budgets = budgetsOf(store).sort((a, b) => order(a.category, b.category) || order(a.currency, b.currency))
     .map(({ category, currency, amount }) => ({ category, currency, amount: toDecimalString(amount, currency) }));
-  return `${JSON.stringify({ format: "moneylens-settings", version: 1, exported: today, categories, rules, aliases, accounts: accounts(store), budgets }, null, 2)}\n`;
+  // (in the order they were made, as the goals screen lists them; `by` is null when a goal has no day)
+  const goals = goalsOf(store).map(({ name, currency, target, account, by }) => ({ name, currency, target: toDecimalString(target, currency), account, by: by ?? null }));
+  return `${JSON.stringify({ format: "moneylens-settings", version: 1, exported: today, categories, rules, aliases, accounts: accounts(store), budgets, goals }, null, 2)}\n`;
 }
 
 export function exportName(kind: "transactions" | "settings", today: Day): string {
