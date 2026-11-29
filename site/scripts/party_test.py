@@ -559,10 +559,10 @@ def t_freeze_single(browser):
     pg.wait_for_selector(".setup-panel")
     shot(pg, "fz-setup")
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".floor")
+    pg.wait_for_selector(".fz-stage.is-dance")
     pg.wait_for_timeout(1500)
     shot(pg, "fz-dance")
-    pg.wait_for_selector(".freeze", timeout=22000)
+    pg.wait_for_selector(".fz-stage.is-freeze", timeout=22000)
     pg.wait_for_timeout(500)
     pg.locator(".fz-catch-btn").first.click()
     shot(pg, "fz-freeze")
@@ -570,7 +570,7 @@ def t_freeze_single(browser):
     pg.wait_for_timeout(900)
     ok(pg.locator(".stamp-layer").count() == 1, "the caught dancer drinks before the music comes back")
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".floor").count() == 1, 4000), "music back on: round 2")
+    ok(until(lambda: pg.locator(".fz-stage.is-dance").count() == 1, 4000), "music back on: round 2")
     errors([pg])
     pg.context.close()
 
@@ -601,7 +601,7 @@ def t_freeze_sound(browser):
     ok(pg.locator(".fz-sound").count() == 0, "sound on: nothing to say on the setup screen")
     pg.get_by_role("button", name="迪斯科").click()  # the busiest groove, so the note counts below mean something
     pg.get_by_role("button", name="放音乐").click()
-    pg.wait_for_selector(".floor")
+    pg.wait_for_selector(".fz-stage.is-dance")
     pg.evaluate(SPY_NOTES)
     ok(notes_in(pg, 1000) > 8, "the music plays")
     btn = pg.get_by_role("button", name="没声音？")
@@ -612,7 +612,7 @@ def t_freeze_sound(browser):
     ok(notes_in(pg, 1000) > 8, "and the music goes on")
     ok("静音键" in pg.locator(".fz-sound .hint").inner_text(), "with the things to check on the phone")
     shot(pg, "fz-nosound")
-    pg.wait_for_selector(".freeze", timeout=22000)
+    pg.wait_for_selector(".fz-stage.is-freeze", timeout=22000)
     pg.wait_for_timeout(400)
     ok(notes_in(pg, 600) == 0, "the restarted music stops with the cut too")
     ok(pg.locator(".fz-sound").count() == 0, "no sound line while frozen")
@@ -620,7 +620,7 @@ def t_freeze_sound(browser):
     pg.locator(".game-actions button.btn-primary").click()
     pg.wait_for_timeout(900)
     clear_stamps([pg])
-    ok(until(lambda: pg.locator(".floor").count() == 1, 4000), "round 2")
+    ok(until(lambda: pg.locator(".fz-stage.is-dance").count() == 1, 4000), "round 2")
     pg.wait_for_timeout(1000)
     ok(pg.evaluate("() => window.__kicks") == 2 and notes_in(pg, 1000) > 8, "every round stops and starts the sound once before the music")
     errors([pg])
@@ -660,6 +660,72 @@ def t_freeze_online(browser):
     v = view(host)
     ok(v["phase"] == "end" and v["winner"] == me(host), "knockout: Mia and Jay out, Steve wins")
     clear_stamps(everyone)
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
+# A stand-in for the phone's motion: a devicemotion reading every 16 ms with window.__acc m/s² of
+# acceleration (gravity taken out); 0 is a phone held dead still, 6 a dance step.
+FAKE_MOTION = """() => {
+  if (window.__mot) return;
+  window.__acc = 0;
+  window.__mot = setInterval(() => {
+    const e = new Event('devicemotion');
+    Object.defineProperty(e, 'acceleration', { value: { x: window.__acc, y: 0, z: 0 } });
+    Object.defineProperty(e, 'accelerationIncludingGravity', { value: { x: window.__acc, y: 9.8, z: 0 } });
+    Object.defineProperty(e, 'rotationRate', { value: { alpha: 0, beta: 0, gamma: 0 } });
+    window.dispatchEvent(e);
+  }, 16);
+}"""
+
+
+def t_freeze_online_more(browser):
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    mia, jay = guests
+    start_game(host, everyone, "freeze")
+    host.get_by_role("button", name="喝酒版").click()
+    ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
+    ok(host.locator(".fz-option").get_attribute("aria-pressed") == "true", "freeze poses on by default")
+    ok(mia.locator(".fz-option").is_disabled(), "only the host switches poses")
+    fake_sensor(mia)
+    mia.evaluate(FAKE_MOTION)
+    host.get_by_role("button", name="放音乐").click()
+    ok(all(until(lambda g=g: view(g)["phase"] == "dance") for g in everyone), "dancing")
+    pose = view(host)["pose"]
+    ok(pose >= 0, "this round has a pose")
+    names = [g.locator(".fz-pose strong").inner_text() for g in everyone]
+    ok(len(set(names)) == 1 and names[0], f"every phone shows the same pose while they dance ({names[0]})")
+    # Mia didn't turn sensing on before the game: she still can
+    mia.get_by_role("button", name=re.compile("开动作感应")).click()
+    ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "sensing turned on mid-game")
+    ok(mia.locator(".fz-late-sensor").count() == 0, "and the button goes")
+    # held still while the music plays: a nudge; dancing again: gone
+    ok(until(lambda: mia.locator(".fz-nudge").count() == 1, 6000), "a phone held still a while gets 动起来")
+    shot(mia, "fz-net-nudge")
+    mia.evaluate("() => { window.__acc = 6; }")
+    ok(until(lambda: mia.locator(".fz-nudge").count() == 0, 2000), "dancing again: the nudge goes")
+    ok(until(lambda: view(host)["phase"] == "freeze", 22000), "the music cut")
+    t0 = time.time()
+    ok(until(lambda: me(mia) in view(host)["moved"], 4000, 40), "a held phone that keeps moving gives its owner away")
+    took = time.time() - t0
+    ok(1.0 < took < 2.6, f"...after the time to strike the pose ({took:.1f}s)")
+    ok(mia.locator(".fz-stage.is-caught").count() == 1, "her stage says she moved")
+    ok(host.locator(".fz-pose.is-now strong").inner_text() == names[0], "the pose, big, at the freeze")
+    shot(mia, "fz-net-caught")
+    mia.evaluate("() => { window.__acc = 0; }")
+    ok(until(lambda: view(host)["phase"] == "result", 6000), "judged")
+    clear_stamps(everyone)
+    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-result").inner_text(), 3000), "every phone counts down to the next round")
+    host.get_by_role("button", name="暂停").click()
+    ok(until(lambda: "主人暂停了" in jay.locator(".fz-result").inner_text(), 3000), "paused: the others see it")
+    ok(host.get_by_role("button", name="继续自动下一轮").count() == 1, "the host's button says what it does now")
+    host.wait_for_timeout(6500)
+    ok(view(host)["phase"] == "result", "still paused after the usual wait")
+    host.get_by_role("button", name="继续自动下一轮").click()
+    ok(until(lambda: "秒后下一轮" in jay.locator(".fz-result").inner_text(), 3000), "resumed: the countdown is back")
+    ok(until(lambda: view(host)["phase"] == "dance", 8000), "and the next round starts")
     errors(everyone)
     for g in everyone:
         g.context.close()
@@ -2399,7 +2465,7 @@ TESTS = {
     "drama": [t_drama_single, t_drama_duel, t_drama_online, t_drama_written, t_drama_cast_single, t_drama_cast_online, t_drama_classic, t_drama_groups, t_drama_read],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more],
     "limbo": [t_limbo_single, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],

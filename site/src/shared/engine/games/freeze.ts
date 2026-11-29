@@ -6,6 +6,9 @@ import { t, type Api, type GameDef } from "../api";
  * Phones held in hand feel the motion and report it; everyone else is judged by the host
  * (or owns up). Knockout mode: whoever moves is out, last dancer standing wins.
  * Drinking mode: whoever moves drinks, everyone keeps dancing.
+ * Freeze poses (on by default): each round names a pose (定格造型) everyone snaps into when the
+ * music cuts, from freeze dance's "dance move roulette". The judge catches whoever moved or isn't
+ * in it. The pose shows while they dance, so the freeze is still instant.
  */
 
 type S = {
@@ -22,6 +25,12 @@ type S = {
   sensors: string[];
   winner: string | null;
   auto: boolean;
+  /** freeze poses on */
+  poses: boolean;
+  /** this round's pose (an index into the phones' POSES), -1 for none */
+  pose: number;
+  /** when the next round starts by itself (0: it doesn't, paused or not judged yet) */
+  nextAt: number;
 };
 
 const GROOVES = ["disco", "house", "funk", "electro", "hiphop"];
@@ -29,6 +38,8 @@ const GROOVES = ["disco", "house", "funk", "electro", "hiphop"];
 const LEAD_MS = 1800;
 const FREEZE_MS = 3800;
 const BETWEEN_MS = 5500;
+/** how many poses the phones can draw (site/src/party/freeze/poses.tsx POSES) */
+export const POSE_COUNT = 12;
 
 function startRound(s: S, api: Api) {
   s.round += 1;
@@ -42,6 +53,9 @@ function startRound(s: S, api: Api) {
   s.stopAt = s.musicAt + lo + api.int(hi - lo);
   s.judgeAt = s.stopAt + FREEZE_MS;
   s.moved = [];
+  // a new pose each round, never the same twice running
+  s.pose = s.poses ? (s.pose < 0 ? api.int(POSE_COUNT) : (s.pose + 1 + api.int(POSE_COUNT - 1)) % POSE_COUNT) : -1;
+  s.nextAt = 0;
   s.phase = "dance";
   api.timer("stop", s.stopAt);
   api.timer("judge", s.judgeAt);
@@ -70,14 +84,34 @@ function judge(s: S, api: Api) {
     api.fx("win", s.winner ?? undefined);
     return;
   }
-  if (s.auto) api.timer("auto", api.now + BETWEEN_MS);
+  if (s.auto) {
+    s.nextAt = api.now + BETWEEN_MS;
+    api.timer("auto", s.nextAt);
+  }
 }
 
 export const freeze: GameDef<S> = {
   id: "freeze",
   min: 2,
   init(api) {
-    return { phase: "ready", mode: "out", round: 0, groove: "disco", musicAt: 0, stopAt: 0, judgeAt: 0, alive: api.ids(), out: [], moved: [], sensors: [], winner: null, auto: true };
+    return {
+      phase: "ready",
+      mode: "out",
+      round: 0,
+      groove: "disco",
+      musicAt: 0,
+      stopAt: 0,
+      judgeAt: 0,
+      alive: api.ids(),
+      out: [],
+      moved: [],
+      sensors: [],
+      winner: null,
+      auto: true,
+      poses: true,
+      pose: -1,
+      nextAt: 0,
+    };
   },
 
   act(s, pid, g, api) {
@@ -86,6 +120,11 @@ export const freeze: GameDef<S> = {
       case "mode": {
         if (!host || s.phase !== "ready" || (g.mode !== "out" && g.mode !== "drink")) return;
         s.mode = g.mode;
+        return;
+      }
+      case "poses": {
+        if (!host || s.phase !== "ready") return;
+        s.poses = !!g.on;
         return;
       }
       case "go": {
@@ -97,8 +136,13 @@ export const freeze: GameDef<S> = {
         // stop after this round instead of rolling straight into the next
         if (!host) return;
         s.auto = !s.auto;
-        if (!s.auto) api.clear("auto");
-        else if (s.phase === "result") api.timer("auto", api.now + BETWEEN_MS);
+        if (!s.auto) {
+          api.clear("auto");
+          s.nextAt = 0;
+        } else if (s.phase === "result") {
+          s.nextAt = api.now + BETWEEN_MS;
+          api.timer("auto", s.nextAt);
+        }
         return;
       }
       case "moved": {
@@ -122,7 +166,7 @@ export const freeze: GameDef<S> = {
       }
       case "again": {
         if (!host || s.phase !== "end") return;
-        Object.assign(s, { phase: "ready", round: 0, alive: api.ids(), out: [], moved: [], winner: null, auto: true });
+        Object.assign(s, { phase: "ready", round: 0, alive: api.ids(), out: [], moved: [], winner: null, auto: true, pose: -1, nextAt: 0 });
         return;
       }
     }
@@ -151,6 +195,7 @@ export const freeze: GameDef<S> = {
       api.clear("auto");
       s.phase = "end";
       s.winner = s.alive[0] ?? null;
+      s.nextAt = 0;
     }
   },
 
@@ -170,6 +215,9 @@ export const freeze: GameDef<S> = {
       sensors: s.sensors,
       winner: s.winner,
       auto: s.auto,
+      poses: s.poses,
+      pose: s.phase === "ready" ? -1 : s.pose,
+      nextAt: s.nextAt,
     };
   },
 };
