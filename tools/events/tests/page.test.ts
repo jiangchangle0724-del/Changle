@@ -101,7 +101,7 @@ describe("the page", () => {
     // a night that ends by 5 am ends at a time, not on a day
     expect(html).toContain('<p class="when"><span>21:00</span><span>至 02:00</span></p>');
     // the street, not the city, province and postcode the area already says; it opens a map
-    expect(html).toContain('<p class="place">Kensington Branch · 温哥华市<span class="addr"><a href="https://www.google.com/maps/search/?api=1&#38;query=');
+    expect(html).toContain('<p class="place">Kensington Branch · 温哥华市<span class="addr"><a class="map" href="https://www.google.com/maps/search/?api=1&#38;query=');
     expect(html).toContain(`query=${encodeURIComponent("Kensington Branch, 1428 Cedar Cottage Mews, Vancouver, British Columbia, V5N 5Z6, Canada")}" target="_blank" rel="noopener noreferrer">1428 Cedar Cottage Mews<span class="vh">（地图）</span></a></span></p>`);
     expect(html).toContain("<span>免费</span><span>亲子家庭</span><span>温哥华公共图书馆</span>");
     expect(html).toContain("<span>$35.50 起</span><span>演出音乐</span><span>Ticketmaster</span>");
@@ -286,5 +286,57 @@ describe("GET /go", () => {
     const res = await get("/go");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("第一轮还没跑完");
+  });
+});
+
+describe("the page's look (29 November 2026)", () => {
+  const at = (title: string, extra: Partial<PublicEvent> = {}) => ev({ id: `luma:${title}`, title, start: "2026-11-14T19:00:00-07:00", venue: "The Pearl", area: "vancouver", category: "shows", sourceName: "Luma", ...extra });
+
+  it("the three filters are one row of menus, the one chosen lit and named", () => {
+    const html = render();
+    expect([...html.matchAll(/<details class="pick" name="filter"><summary>(.*?)<span class="caret"/g)].map((m) => m[1])).toEqual(["分类", "地区", "价格"]);
+    expect(render("cat=shows")).toContain('<summary class="on">演出音乐<span class="vh"> (分类)</span><span class="caret" aria-hidden="true"></span></summary>');
+    expect(render("area=richmond", "en")).toContain('<summary class="on">Richmond<span class="vh"> (Area)</span>');
+  });
+
+  it("the day's own events come by part of the day, each part with how many", () => {
+    const heads = [...render().matchAll(/<section class="part"><h3>(.*?)<span class="n">(\d+)/g)].map((m) => `${m[1]} ${m[2]}`);
+    expect(heads).toEqual(["上午 1", "下午 1", "晚上 1", "全天 1", "时间待定 1"]);
+    expect([...render("", "en").matchAll(/<section class="part"><h3>(.*?)<span/g)].map((m) => m[1])).toEqual(["Morning", "Afternoon", "Evening", "All day", "Time to be announced"]);
+  });
+
+  it("a picture several different events share (a library's banner) isn't shown; a show's own poster on each date is", () => {
+    const banner = "https://vpl.example/banner.png";
+    const poster = "https://img.example/nutcracker.jpg";
+    const list = [
+      ...["Babytime", "Family Storytime", "LEGO Club"].map((t, i) => ev({ id: `vpl:${i}`, title: t, start: "2026-11-14T10:00:00-07:00", imageUrl: banner, sourceName: "Vancouver Public Library" })),
+      ev({ id: "tm:a", title: "The Nutcracker", start: "2026-11-14T19:00:00-07:00", imageUrl: poster }),
+      ev({ id: "tm:b", title: "The Nutcracker", start: "2026-11-15T19:00:00-07:00", imageUrl: poster }),
+      ev({ id: "tm:c", title: "The Nutcracker", start: "2026-11-16T19:00:00-07:00", imageUrl: poster }),
+    ];
+    const html = render("", "zh", { ...pub, events: list, count: list.length });
+    expect(html).not.toContain(banner);
+    expect(html).toContain(`<img class="pic" src="${poster}"`);
+  });
+
+  it("a place named by its street is said once, and that's the map's link", () => {
+    const html = render("", "zh", { ...pub, events: [at("Open Mic", { venue: "322 Water St", address: "322 Water St., Vancouver, BC" })], count: 1 });
+    expect(html).toContain('<p class="place"><a class="map" href="https://www.google.com/maps/search/?api=1&#38;query=');
+    expect(html).toContain('>322 Water St<span class="vh">（地图）</span></a> · 温哥华市</p>');
+    expect(html).not.toContain('class="addr"');
+  });
+
+  it("highlights: a few with their own pictures, not the libraries' programs first; only on a full day", () => {
+    const many = Array.from({ length: 12 }, (_, i) =>
+      i < 7
+        ? ev({ id: `vpl:${i}`, title: `Program ${i}`, start: `2026-11-14T1${i}:00:00-07:00`, imageUrl: `https://vpl.example/${i}.png`, sourceName: "Vancouver Public Library", category: "family" })
+        : at(`Show ${i}`, { start: `2026-11-14T1${i - 7}:30:00-07:00`, imageUrl: `https://img.example/${i}.jpg`, url: `https://example.com/${i}` }),
+    );
+    const html = render("", "zh", { ...pub, events: many, count: many.length });
+    const cards = [...html.matchAll(/<a class="hlc" href="([^"]+)"/g)].map((m) => m[1]);
+    expect(cards).toEqual(["https://example.com/7", "https://example.com/8", "https://example.com/9", "https://example.com/10", "https://example.com/11"]);
+    expect(html).toContain('<section class="hl" aria-label="看点"><h3>看点</h3>');
+    // a short day: no highlights, the list is short enough
+    expect(render("", "zh", { ...pub, events: many.slice(0, 11), count: 11 })).not.toContain('class="hl"');
   });
 });
