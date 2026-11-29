@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.28, 28 November 2026. It records the choices the requirements leave to this document
+Version 0.29, 28 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -77,6 +77,7 @@ and moves the readers into a worker of the page's own (1.11, 1.12). Version 0.26
 transactions screen (1.13), and fixes the two things the review of 0.25 found (1.12). Version
 0.27 adds a line split, a line entered by hand and the same line twice to it (1.13). Version 0.28
 adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
+Version 0.29 adds export and the Privacy and Data page (1.15).
 
 ## 1. The vault
 
@@ -1834,7 +1835,31 @@ Tested on Node (12 tests; each rule taken out in turn, 20 of 20 fail a test) and
 server by looking).
 
 **Limits.** No budgets or goals yet (the core has none), no chart over more than six months, and
-no export of these figures (BAK-2 is the next slices').
+no export of these figures.
+
+### 1.15 Export and the Privacy and Data page (BAK-2, PRIV-6)
+
+Written by Codex from card C19, reviewed by Claude (`reviews/privacy-claude.md`). **Export
+(BAK-2):** two files made in the browser from the open vault and handed over as a download; nothing
+is sent to the server or anywhere else. The transactions file (CSV) holds every line of every
+account, closed ones too, oldest first, a split line one row per part, with each line's category
+and where it came from in the page's language. It is UTF-8 with a byte order mark (so spreadsheets
+read Chinese), quoted as RFC 4180 says, and a text field that would start with `=`, `+`, `-`, `@`, a
+tab or CR is given a leading `'`, so that no spreadsheet runs a statement's words as a formula. The
+settings file (JSON) holds the categories, rules, merchant names and accounts, and none of the
+transactions, imports or notes. The page says the files are not encrypted. **The page (PRIV-6):**
+what the vault holds (counts), what the server holds and cannot read, the two exports, where
+records are corrected (the transactions screen), each import with a way to delete its lines (asked
+first, whole or not at all, undone while the page is open; a line paired with a deleted one is
+unpaired and paired again on undo), that no data goes to an AI, and erasing: the recovery history
+may keep a locked copy for up to 30 days (1.12), and deleting the changle.ca account does not erase
+the vault yet (ARCH-10), so the page says to erase first. Tested on Node (the export and the
+deletion; each rule taken out in turn, 35 of 35 fail a test) and in the browser (both files
+downloaded and read back, an import deleted and put back, nothing sent by viewing or exporting).
+
+**Limits.** An export is not recorded in the security event log yet (SEC-17 lists exports; it needs
+a server change). Nothing prompts for an export yet (VAULT-5: at set-up and before erasing). The
+overview's figures are not exported ("reports" in PRIV-6). These are the next slices'.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

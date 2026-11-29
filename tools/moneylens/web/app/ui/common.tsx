@@ -241,6 +241,23 @@ export type Sync = "working" | "done" | "offline" | { pending: number } | { why:
 /** A device's calendar day, without converting it to UTC. */
 export const todayHere = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
+/** Hand a file made on this device to the browser, then release its temporary URL. */
+export function downloadText(text: string, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.hidden = true;
+  try {
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link.remove();
+    // Safari on a phone can still be reading the file a moment after the click: let go of it a minute later.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+}
+
 export function SyncLine({ sync }: { sync: Sync }) {
   if (sync === "working")
     return (
