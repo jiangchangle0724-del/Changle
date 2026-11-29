@@ -1,0 +1,355 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:Meeple Leaf
+X-WR-CALNAME:Meeple Leaf
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Vancouver
+X-LIC-LOCATION:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_312348291@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261129T110000
+DTEND;TZID=America/Vancouver:20261129T160000
+SUMMARY:🎲 Friendship Club Gaming 🎲 (FREE at the Anvil Centre)
+DESCRIPTION:Meeple Leaf\n**FREE board gaming at the Anvil Centre on Sunday
+ s (12-5pm) !**\n\nJoin us any time after **12-noon** and play as long as y
+ ou like until **5pm**.\nEnjoy our **[huge collection of board games](https
+ ://docs.google.com/spreadsheets/d/1-q6uoLowv6QEvalKMBXIKTX1RBX8UfD4mEsiJio
+ SKco/)** and/or bring your own!\nWe're on the first floor of the Anvil Cen
+ tre\, next to the New Westminster skytrain station.\nThis is a great locat
+ ion if you live in **Surrey** or **Coquitlam** .. and almost anywhere in t
+ he **Lower Mainland**.\nWe don't check meetup messages during an event\; i
+ f you need help\, please write us 1+ day(s) prior.\n👉 find next week's 
+ event **[HERE](https://www.meetup.com/find/?slug=ww.meetup.com/meeple-leaf
+ &eventId=mnckgtyfclbrb&keywords=Friendship%20Club%20Gaming&source=EVENTS&e
+ ventType=inPerson&location=ca--bc--New%20Westminster&distance=fiveMiles)**
+  👈\n\n**-ACKNOWLEDGEMENTS-**\n\n* We're so very thankful to the **wonde
+ rful people** 💖 at the [City of New Westminster](https://www.newwestcit
+ y.ca/) and [Neighbourhood Small Grants](https://neighbourhoodsmallgrants.c
+ a/our-communities/new-west/) for their invaluable help\, through support a
+ nd grants\, allowing us to continue offering you this free event! 💖\n* 
+ [https://www.newwestcity.ca/](https://www.newwestcity.ca/)\n* [https://nei
+ ghbourhoodsmallgrants.ca/our-communities/new-west/](https://neighbourhoods
+ mallgrants.ca/our-communities/new-west/)\n* And a warm thank-you to the fi
+ ne folks at [Games on the Drive](https://www.gamesonthedrive.com/) for the
+ ir continued support of us and every gamer!\n* [https://www.gamesonthedriv
+ e.com/](https://www.gamesonthedrive.com/)\n\n**-PARKING-**\n\n* [parkopedi
+ a.ca for the area](https://en.parkopedia.com/parking/locations/777_columbi
+ a_street_new_westminster_british_columbia_v3m_1b6_canada_dj7cc28xghfv0qqfc
+ 8/?country=ca&arriving=202606141200&leaving=202606141700)\n\n**-EQUIPMENT-
+ **\n\n* Please inform [Marc](https://www.meetup.com/members/52329542/group
+ /30860439/) of any problems you may find with the tables and/or chairs we 
+ use.\n* Please let us resolve any/all issues as it's the best and quickest
+  way of helping you!\n* [https://www.meetup.com/members/52329542/group/308
+ 60439/](https://www.meetup.com/members/52329542/group/30860439/)\n\n**-DIS
+ CORD-**\nThe **Friendship Club has a Discord Server** here (invite link):\
+ n\n* [https://discord.gg/QQnp4suuf9](https://discord.gg/QQnp4suuf9)\n\\* 
+ ☝ you'll see all our in-real-life/online event info\, and it's where you
+  can chat with like-minded folks
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/312348291/
+STATUS:CONFIRMED
+CREATED:20251208T043651Z
+LAST-MODIFIED:20251208T043651Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316917142@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261129T140000
+DTEND;TZID=America/Vancouver:20261129T164500
+SUMMARY:Sunday Afternoon Board Games
+DESCRIPTION:Meeple Leaf\nOne More Meeple Presents - Sunday Afternoon Board
+  Games!\n\nThis community center event occurs every 2nd\, 4th\, and 5th Su
+ ndays of the month at the Mount Pleasant Community Center\, at the low cos
+ t of $3 per person. Please be sure to pay at the front desk of the center 
+ before entering Multi-Purpose Room 2\, where the events are held.\nThere i
+ s a great\, rotating selection of games to enjoy\, and hosts available to 
+ teach them.\nLots to choose from\, there is always something fun to learn.
+ \n\nCome out\, enjoy some games\, and make some friends!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/316917142/
+STATUS:CONFIRMED
+CREATED:20261009T231010Z
+LAST-MODIFIED:20261009T231010Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317378138@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261130T190000
+DTEND;TZID=America/Vancouver:20261130T220000
+SUMMARY:Board Game Arena
+DESCRIPTION:Meeple Leaf\nBoard Game Arena (BGA) is an online platform wher
+ e you can play many popular tabletop games\, for free\, right in your brow
+ ser!\n\nTo play the games\, please join the Vancouver Boardgamers Discord 
+ server at the link in the event description. That will allow us to chat vi
+ a audio in real time.\n\nFor each event we'll start in the "Welcome/LFG (l
+ ooking for game)" audio channel. Depending on the number of players and wh
+ at kind of game they want to play\, we may split up into different channel
+ s.\n\nWe generally start between 8:00-8:30pm however this may depend on pl
+ ayer & host availability. (If you join the voice channel and nobody is the
+ re yet\, please hang tight!)\n\nYou will need to register on BGA (boardgam
+ earena.com)\, which only takes a minute or so. It's free to sign up for a 
+ basic account. Then please put your BGA username in the "Board Game Arena 
+ (BGA) usernames" text channel so the host can easily invite you to the gam
+ es.\n\nMany of the games on BGA are free for anyone to play. Some games re
+ quire a premium (paid) account\; a few of our regular attendees have premi
+ um accounts. (It's quite affordable\, at about $5 per month\, or $60 for a
+  full year.) If you're brand new to BGA and need any guidance on creating 
+ an account\, please join the Discord server at the beginning of a game nig
+ ht and ask if one of the other attendees can help you to get set up before
+  the games begin.\n\nHappy Gaming\, everyone!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/317378138/
+STATUS:CONFIRMED
+CREATED:20261111T041459Z
+LAST-MODIFIED:20261111T041459Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316917430@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261202T173000
+DTEND;TZID=America/Vancouver:20261202T203000
+SUMMARY:Wednesday Night Board Games
+DESCRIPTION:Meeple Leaf\nOne More Meeple Presents - Wednesday Night Board 
+ Games!\n\nThis weekly community center event occurs at the Killarney Commu
+ nity Center at the low cost of $3 per person. Please be sure to pay at the
+  front desk of the center before entering the Grand Hall\, where the event
+ s are held.\nThere is a great\, rotating selection of games to enjoy\, and
+  hosts available to teach them.\nLots to choose from\, there is always som
+ ething fun to learn.\n\nCome out\, enjoy some games\, and make some friend
+ s!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/316917430/
+STATUS:CONFIRMED
+CREATED:20261009T231332Z
+LAST-MODIFIED:20261009T231332Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317407159@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261202T190000
+DTEND;TZID=America/Vancouver:20261202T220000
+SUMMARY:Board Game Arena
+DESCRIPTION:Meeple Leaf\nBoard Game Arena (BGA) is an online platform wher
+ e you can play many popular tabletop games\, for free\, right in your brow
+ ser!\n\nTo play the games\, please join the Vancouver Boardgamers Discord 
+ server at the link in the event description. That will allow us to chat vi
+ a audio in real time.\n\nFor each event we'll start in the "Welcome/LFG (l
+ ooking for game)" audio channel. Depending on the number of players and wh
+ at kind of game they want to play\, we may split up into different channel
+ s.\n\nWe generally start between 8:00-8:30pm however this may depend on pl
+ ayer & host availability. (If you join the voice channel and nobody is the
+ re yet\, please hang tight!)\n\nYou will need to register on BGA (boardgam
+ earena.com)\, which only takes a minute or so. It's free to sign up for a 
+ basic account. Then please put your BGA username in the "Board Game Arena 
+ (BGA) usernames" text channel so the host can easily invite you to the gam
+ es.\n\nMany of the games on BGA are free for anyone to play. Some games re
+ quire a premium (paid) account\; a few of our regular attendees have premi
+ um accounts. (It's quite affordable\, at about $5 per month\, or $60 for a
+  full year.) If you're brand new to BGA and need any guidance on creating 
+ an account\, please join the Discord server at the beginning of a game nig
+ ht and ask if one of the other attendees can help you to get set up before
+  the games begin.\n\nHappy Gaming\, everyone!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/317407159/
+STATUS:CONFIRMED
+CREATED:20261113T042235Z
+LAST-MODIFIED:20261113T042235Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317436399@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261204T190000
+DTEND;TZID=America/Vancouver:20261204T220000
+SUMMARY:Board Game Arena
+DESCRIPTION:Meeple Leaf\nBoard Game Arena (BGA) is an online platform wher
+ e you can play many popular tabletop games\, for free\, right in your brow
+ ser!\n\nTo play the games\, please join the Vancouver Boardgamers Discord 
+ server at the link in the event description. That will allow us to chat vi
+ a audio in real time.\n\nFor each event we'll start in the "Welcome/LFG (l
+ ooking for game)" audio channel. Depending on the number of players and wh
+ at kind of game they want to play\, we may split up into different channel
+ s.\n\nWe generally start between 8:00-8:30pm however this may depend on pl
+ ayer & host availability. (If you join the voice channel and nobody is the
+ re yet\, please hang tight!)\n\nYou will need to register on BGA (boardgam
+ earena.com)\, which only takes a minute or so. It's free to sign up for a 
+ basic account. Then please put your BGA username in the "Board Game Arena 
+ (BGA) usernames" text channel so the host can easily invite you to the gam
+ es.\n\nMany of the games on BGA are free for anyone to play. Some games re
+ quire a premium (paid) account\; a few of our regular attendees have premi
+ um accounts. (It's quite affordable\, at about $5 per month\, or $60 for a
+  full year.) If you're brand new to BGA and need any guidance on creating 
+ an account\, please join the Discord server at the beginning of a game nig
+ ht and ask if one of the other attendees can help you to get set up before
+  the games begin.\n\nHappy Gaming\, everyone!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/317436399/
+STATUS:CONFIRMED
+CREATED:20261115T042015Z
+LAST-MODIFIED:20261115T042015Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_312348292@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261206T110000
+DTEND;TZID=America/Vancouver:20261206T160000
+SUMMARY:(cancelled today 🙁) 🎲 Friendship Club Gaming 🎲 (FREE at t
+ he Anvil Centre)
+DESCRIPTION:Meeple Leaf\n**👉 ! TODAY'S EVENT IS CANCELLED ! 👈**\n(pl
+ ease join us next week 🙏)\n\n**FREE board gaming at the Anvil Centre on
+  Sundays (12-5pm) !**\n\nJoin us any time after **12-noon** and play as lo
+ ng as you like until **5pm**.\nEnjoy our **[huge collection of board games
+ ](https://docs.google.com/spreadsheets/d/1-q6uoLowv6QEvalKMBXIKTX1RBX8UfD4
+ mEsiJioSKco/)** and/or bring your own!\nWe're on the first floor of the An
+ vil Centre\, next to the New Westminster skytrain station.\nThis is a grea
+ t location if you live in **Surrey** or **Coquitlam** .. and almost anywhe
+ re in the **Lower Mainland**.\nWe don't check meetup messages during an ev
+ ent\; if you need help\, please write us 1+ day(s) prior.\n👉 find next 
+ week's event **[HERE](https://www.meetup.com/find/?slug=ww.meetup.com/meep
+ le-leaf&eventId=mnckgtyfclbrb&keywords=Friendship%20Club%20Gaming&source=E
+ VENTS&eventType=inPerson&location=ca--bc--New%20Westminster&distance=fiveM
+ iles)** 👈\n\n**-ACKNOWLEDGEMENTS-**\n\n* We're so very thankful to the 
+ **wonderful people** 💖 at the [City of New Westminster](https://www.new
+ westcity.ca/) and [Neighbourhood Small Grants](https://neighbourhoodsmallg
+ rants.ca/our-communities/new-west/) for their invaluable help\, through su
+ pport and grants\, allowing us to continue offering you this free event! 
+ 💖\n* [https://www.newwestcity.ca/](https://www.newwestcity.ca/)\n* [htt
+ ps://neighbourhoodsmallgrants.ca/our-communities/new-west/](https://neighb
+ ourhoodsmallgrants.ca/our-communities/new-west/)\n* And a warm thank-you t
+ o the fine folks at [Games on the Drive](https://www.gamesonthedrive.com/)
+  for their continued support of us and every gamer!\n* [https://www.gameso
+ nthedrive.com/](https://www.gamesonthedrive.com/)\n\n**-PARKING-**\n\n* [p
+ arkopedia.ca for the area](https://en.parkopedia.com/parking/locations/777
+ _columbia_street_new_westminster_british_columbia_v3m_1b6_canada_dj7cc28xg
+ hfv0qqfc8/?country=ca&arriving=202606141200&leaving=202606141700)\n\n**-EQ
+ UIPMENT-**\n\n* Please inform [Marc](https://www.meetup.com/members/523295
+ 42/group/30860439/) of any problems you may find with the tables and/or ch
+ airs we use.\n* Please let us resolve any/all issues as it's the best and 
+ quickest way of helping you!\n* [https://www.meetup.com/members/52329542/g
+ roup/30860439/](https://www.meetup.com/members/52329542/group/30860439/)\n
+ \n**-DISCORD-**\nThe **Friendship Club has a Discord Server** here (invite
+  link):\n\n* [https://discord.gg/QQnp4suuf9](https://discord.gg/QQnp4suuf9
+ )\n\\* ☝ you'll see all our in-real-life/online event info\, and it's wh
+ ere you can chat with like-minded folks
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/312348292/
+STATUS:CONFIRMED
+CREATED:20251208T043652Z
+LAST-MODIFIED:20251208T043652Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317478012@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261207T190000
+DTEND;TZID=America/Vancouver:20261207T220000
+SUMMARY:Board Game Arena
+DESCRIPTION:Meeple Leaf\nBoard Game Arena (BGA) is an online platform wher
+ e you can play many popular tabletop games\, for free\, right in your brow
+ ser!\n\nTo play the games\, please join the Vancouver Boardgamers Discord 
+ server at the link in the event description. That will allow us to chat vi
+ a audio in real time.\n\nFor each event we'll start in the "Welcome/LFG (l
+ ooking for game)" audio channel. Depending on the number of players and wh
+ at kind of game they want to play\, we may split up into different channel
+ s.\n\nWe generally start between 8:00-8:30pm however this may depend on pl
+ ayer & host availability. (If you join the voice channel and nobody is the
+ re yet\, please hang tight!)\n\nYou will need to register on BGA (boardgam
+ earena.com)\, which only takes a minute or so. It's free to sign up for a 
+ basic account. Then please put your BGA username in the "Board Game Arena 
+ (BGA) usernames" text channel so the host can easily invite you to the gam
+ es.\n\nMany of the games on BGA are free for anyone to play. Some games re
+ quire a premium (paid) account\; a few of our regular attendees have premi
+ um accounts. (It's quite affordable\, at about $5 per month\, or $60 for a
+  full year.) If you're brand new to BGA and need any guidance on creating 
+ an account\, please join the Discord server at the beginning of a game nig
+ ht and ask if one of the other attendees can help you to get set up before
+  the games begin.\n\nHappy Gaming\, everyone!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/317478012/
+STATUS:CONFIRMED
+CREATED:20261118T042137Z
+LAST-MODIFIED:20261118T042137Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316917447@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261209T173000
+DTEND;TZID=America/Vancouver:20261209T203000
+SUMMARY:Wednesday Night Board Games
+DESCRIPTION:Meeple Leaf\nOne More Meeple Presents - Wednesday Night Board 
+ Games!\n\nThis weekly community center event occurs at the Killarney Commu
+ nity Center at the low cost of $3 per person. Please be sure to pay at the
+  front desk of the center before entering the Grand Hall\, where the event
+ s are held.\nThere is a great\, rotating selection of games to enjoy\, and
+  hosts available to teach them.\nLots to choose from\, there is always som
+ ething fun to learn.\n\nCome out\, enjoy some games\, and make some friend
+ s!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/316917447/
+STATUS:CONFIRMED
+CREATED:20261009T231345Z
+LAST-MODIFIED:20261009T231345Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317510014@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060324Z
+DTSTART;TZID=America/Vancouver:20261209T190000
+DTEND;TZID=America/Vancouver:20261209T220000
+SUMMARY:Board Game Arena
+DESCRIPTION:Meeple Leaf\nBoard Game Arena (BGA) is an online platform wher
+ e you can play many popular tabletop games\, for free\, right in your brow
+ ser!\n\nTo play the games\, please join the Vancouver Boardgamers Discord 
+ server at the link in the event description. That will allow us to chat vi
+ a audio in real time.\n\nFor each event we'll start in the "Welcome/LFG (l
+ ooking for game)" audio channel. Depending on the number of players and wh
+ at kind of game they want to play\, we may split up into different channel
+ s.\n\nWe generally start between 8:00-8:30pm however this may depend on pl
+ ayer & host availability. (If you join the voice channel and nobody is the
+ re yet\, please hang tight!)\n\nYou will need to register on BGA (boardgam
+ earena.com)\, which only takes a minute or so. It's free to sign up for a 
+ basic account. Then please put your BGA username in the "Board Game Arena 
+ (BGA) usernames" text channel so the host can easily invite you to the gam
+ es.\n\nMany of the games on BGA are free for anyone to play. Some games re
+ quire a premium (paid) account\; a few of our regular attendees have premi
+ um accounts. (It's quite affordable\, at about $5 per month\, or $60 for a
+  full year.) If you're brand new to BGA and need any guidance on creating 
+ an account\, please join the Discord server at the beginning of a game nig
+ ht and ask if one of the other attendees can help you to get set up before
+  the games begin.\n\nHappy Gaming\, everyone!
+URL;VALUE=URI:https://www.meetup.com/meeple-leaf/events/317510014/
+STATUS:CONFIRMED
+CREATED:20261120T041256Z
+LAST-MODIFIED:20261120T041256Z
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/meeple-leaf/events/ical/
+X-WR-CALNAME:Meeple Leaf
+END:VCALENDAR

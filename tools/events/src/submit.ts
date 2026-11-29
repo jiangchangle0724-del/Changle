@@ -6,7 +6,7 @@
 // "submitted", the poster its picture, and an Eventbrite event's organization is followed from then on.
 import { ask } from "./ai";
 import { readCapped } from "./body";
-import { followEvent } from "./follows";
+import { followEvent, followMeetup, meetupGroupIn } from "./follows";
 import { parseEventbrite, type EbEvent } from "./parsers/eventbrite";
 import { storeEvents } from "./store";
 import { fromVan, vanIso, vanParts } from "./time";
@@ -374,6 +374,9 @@ export async function decide(
   const eventId = `submitted:${id}`;
   await env.DB.prepare("UPDATE submissions SET status = 'approved', decided_at = ?2, draft = ?3, event_id = ?4 WHERE id = ?1").bind(id, at, JSON.stringify(draft), eventId).run();
   if (draft.eventbriteId) await followEvent(env.DB, draft.eventbriteId, "submission", now);
+  // a Meetup event's group: its calendar is read from the next morning on
+  const group = meetupGroupIn(draft.url);
+  if (group) await followMeetup(env.DB, group, "submission", now);
   await republish();
   return { ok: true, status: "approved", eventId };
 }

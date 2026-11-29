@@ -131,7 +131,18 @@ Eventbrite (0006, `eventbrite_follows`): an organization followed is learned fro
 "eventbrite" step asks Eventbrite (`/v3/events/{id}/`) for up to 10 not yet known (404: set aside),
 then each part reads one organization's events (`/v3/organizations/{id}/events/`). A source with
 `keys` has exactly as many parts as keys; none: nothing asked, done for the day (the log's note is
-the source's `noKeys`). VCC's (`vccPages`): part 0 reads its list of community events and keeps
+the source's `noKeys`). A part of such a source that fails (an organization's page refused, a
+Meetup group renamed or gone) is logged and the next one is still read (`nextKey`, `src/run.ts`);
+the source is then not done for the day, so publish keeps what it listed before.
+Meetup (0010, `meetup_groups`): the groups followed (`MEETUP_GROUPS` in `src/follows.ts`, put in
+on part 0, and a group whose event is let in from a submission), one group a part, each read from
+its own public calendar, `https://www.meetup.com/<group>/events/ical/` (`src/parsers/meetup.ts`):
+its next 10 events, with no place. Where each is comes from what it says (a city or landmark in its
+title or its description's short first line, a venue after "@" or "at", a postal code; else the
+group's city), and what's online by its title isn't kept, nor a lesson booked one to one. Meetup
+writes its times by the Pacific rules of before March 2026 (PST from November): `meetupZone`
+renames the zone so the calendar's own VTIMEZONE is used, and each time is the right instant.
+VCC's (`vccPages`): part 0 reads its list of community events and keeps
 the pages of those coming up in KV (`vcc:pages:<date>`, 2 days) for the day's other parts, one page
 a part.
 

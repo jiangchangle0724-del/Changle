@@ -1,0 +1,750 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:🇨🇦 Canadays English Social 【初心者歓迎｜초보 환영
+ 】
+X-WR-CALNAME:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Vancouver
+X-LIC-LOCATION:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_317589548@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060335Z
+DTSTART;TZID=America/Vancouver:20261130T153000
+DTEND;TZID=America/Vancouver:20261130T170000
+SUMMARY:JP/KR/EN 1 on 1 Language Exchange
+DESCRIPTION:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】\n【jp/kr/en language exchange \\| 1\\-on\\-1 speed friending】
+ \nWant to practice Japanese\, Korean\, or English in Vancouver? Tired of l
+ arge group circles where it’s hard to get a word in? This event is for y
+ ou!\nWe use a 1-on-1 speed rotation style so that everyone\, including beg
+ inners and those who are a bit shy\, gets a fair chance to speak and conne
+ ct.\n\n✨ 90% of our guests join solo!\nDon’t worry if your language sk
+ ills aren't perfect yet. In a 1-on-1 setting\, you can speak at your own p
+ ace without the pressure of a crowd. Come find your new squad and make you
+ r Vancouver life even better!\n\n🗣 how it works\nIt’s a 1-on-1 rotati
+ on meetup where you’ll meet a new partner every 15 minutes.\n\n* flexibl
+ e language split: You decide how to use your time! (e.g.\, 7 mins Japanese
+  / 7 mins English)\n* icebreakers provided: We provide conversation topics
+  and useful phrases at every table to keep the talk flowing.\n* maximum pr
+ actice: Meet multiple people in a short time and get real-world practice!\
+ n\n💡 why join us?\n\n* beginner friendly: No need to be perfect! It’s
+  all about helping each other learn.\n* 1-on-1 focus: No more feeling left
+  out of group conversations.\n* global mix: Meet people from Japan\, Korea
+ \, Canada\, and beyond.\n\n🎯 perfect for you if you:\n\n* Want to pract
+ ice Japanese\, Korean\, or English.\n* Need a boost in your language-learn
+ ing motivation.\n* Want to make friends who love Japanese or Korean cultur
+ e.\n* Prefer deep 1-on-1 conversations over loud parties.\n\n🎁 rewards 
+ & referral system\nWe have a stamp card system for our participants!\n👉
+  Get 1 stamp per visit\n👉 Collect 3 stamps → Get 1 free entry ticket\
+ n👉 The free ticket can be used on your next visit\nTo use the stamp car
+ d\, please join our LINE official account.\n👥 bring a friend bonus\nBri
+ ng a friend for the first time → Your friend joins for free!\nPlus👇\n
+ We also have a referral stamp card:\n👉 Refer 3 friends within 30 days\n
+ 👉 Get 1 free entry ticket\n⚠️ Your friend must come with you to be 
+ counted as a referral.\n\n【who should join】\nThis event is perfect if 
+ you:\n• want to practice speaking English\n• want to meet internationa
+ l students\n• want to make new friends in Vancouver\n• want a relaxed 
+ place to chat\nAll levels are welcome!\n\n【event schedule】\n18:00–18
+ :10 Check-in & Opening\n18:10–19:15 Main 1-on-1 Session\n19:15–19:30 F
+ ree Talk\n※ Seats will rotate every 15 minutes.\n※ You are welcome to 
+ join at any time.\n\n【location】\nWaves Coffee\n\n【participation fee
+ 】\n$5 (if you follow our Instagram)\n$10 (if not)\n\n🌐 about canadays
+ \nCanadays is an all-in-one Canada life portal for international students 
+ and newcomers.\nWe provide support for:\n• Housing\n• Jobs\n• Daily 
+ life\n• Troubles & issues in Canada\nExplore more here👇\n[https://can
+ adays.jp/](https://canadays.jp/)\n\n📱 stay connected\n📸 Instagram\n[
+ https://www.instagram.com/canadays.meetup/](https://www.instagram.com/cana
+ days.meetup/)\n💬 LINE (Required for stamp card)\n[https://lin.ee/oOMDwQ
+ Z](https://lin.ee/oOMDwQZ)\n【notice】\n・Please order at least one ite
+ m from the cafe\n・Photos/videos may be used for social media\n・No soli
+ citation (business/religion)\n・No harassment\n\n【日韓英 言語交
+ 換会 \\| 1on1 language exchange】\nバンクーバーで、日本語・
+ 韓国語・英語を話したい人集まれ！\n「グループトーク
+ だと話しにくい…」なんて経験はありませんか？\nこの
+ イベントは1対1のスピード形式。特定の時間で区切るか
+ ら、シャイな方でも、初心者の方でも、確実にアウト
+ プットができます！\n✨ 9割が一人参加！\n「言語に自
+ 信がないから不安」という方も大丈夫。1対1なら周りを
+ 気にせず自分のペースで話せます。\n新しい言語の友達
+ （squad）を作って、バンクーバー生活をもっと充実させ
+ ましょう！\n\n🗣 イベントの進め方\n1対1のローテーシ
+ ョン形式で、15分ごとにパートナーが変わります。\n\n* 
+ 15分間の使い方は自由！（例：半分は日本語、半分は英
+ 語など）\n* 会話が弾むように、各テーブルに「トーク
+ テーマ・お助けフレーズ」を用意しています。\n* 短時
+ 間で多くの人と話せるので、自然に実践練習ができま
+ す。\n\n💡 このイベントの特徴\n\n* 初心者大歓迎：完
+ 璧じゃなくてok！みんなで教え合う雰囲気です。\n* 1on1
+ 集中スタイル：グループの輪に入れない心配はありま
+ せん。\n* 日韓英のミックス：日本、韓国、カナダ、そ
+ の他の国から同世代が集まります。\n\n🎯 こんな人に
+ おすすめ！\n\n* 日本語、韓国語、英語のいずれかを練
+ 習したい\n* 言語学習のモチベーションを上げたい\n* 日
+ 本や韓国の文化に興味がある友達を作りたい\n* 大人数
+ のパーティーよりも、深く1人と話したい\n\n🎁 特典＆
+ スタンプカード\n来店ごとにスタンプが貯まる制度があ
+ ります！\n👉 1回の参加でスタンプ1つ\n👉 3個貯まると
+  → 参加1回無料チケットget\n👉 無料チケットは次回以
+ 降に利用可能\n※利用には公式lineの登録が必要です\n※
+ 多くの方と交流を楽しんでいただくため、スタンプポ
+ イントはイベント終了時に付与しています。\n※途中退
+ 席の場合はポイント付与対象外となります。\n\n👥 友
+ 達紹介特典\n初参加のお友達を連れてくると → そのお
+ 友達は無料！\nさらに👇\n紹介スタンプカードあり！\n
+ 👉 30日以内に友達3人紹介で\n👉 参加1回無料チケットg
+ et\n⚠️ 必ず一緒に来店した場合のみカウントされます
+ 。\n\n【こんな方におすすめ】\n・英語を話す機会が欲
+ しい\n・留学生と交流したい\n・友達を作りたい\n・リ
+ ラックスして会話したい\n初心者〜上級者まで大歓迎！
+ \n\n【イベントの流れ】\n18:00〜18:10 受付・オープニング
+ \n18:10〜19:15 1on1 メインセクション\n19:15〜19:30 フリート
+ ーク\n※15分ごとに席替えします。\n※途中参加も可能
+ です。\n\n【場所】\nWaves Coffee\n\n【参加費】\n5ドル（イ
+ ンスタフォローあり）\n10ドル（フォローなし）\n\n🌐 c
+ anadaysについて\nCanadaysはカナダ生活をサポートする総合
+ ポータルサイトです。\n・家探し\n・仕事\n・日常生活\n
+ ・トラブル対応\nなど、カナダ生活に関する情報やサポ
+ ートを提供しています。\n[https://canadays.jp/](https://canadays
+ .jp/)\n📱 sns・line\n📸 Instagram\n[https://www.instagram.com/canaday
+ s_vancouver/](https://www.instagram.com/canadays_vancouver/)\n💬 LINE（
+ スタンプカード利用に必要）\n[https://lin.ee/oOMDwQZ](https://
+ lin.ee/oOMDwQZ)\n\n【注意事項】\n・カフェで1品以上注文し
+ てください\n・SNS用の撮影あり\n・勧誘禁止\n・ハラス
+ メント禁止\n【한·일·영 언어 교환 \\| 1:1 스피드 랭귀
+ 지 익스체인지】\n밴쿠버에서 일본어\, 한국어\, 영어를 
+ 연습하고 싶은 분들 모두 모여라!\n"여러 명이서 대화하
+ 면 말하기가 힘들다..."라고 느낀 적 없으신가요?\n이 이
+ 벤트는 1:1 로테이션 방식으로 진행됩니다. 정해진 시간 
+ 동안 대화하기 때문에\, 낯을 가리는 분도 초보자도 확
+ 실하게 말할 기회를 가질 수 있어요!\n✨ 참가자의 90%가 
+ 혼자 방문합니다!\n언어 실력에 자신이 없어도 괜찮습니
+ 다. 1:1 대화라면 주위 눈치 보지 않고 내 페이스대로 편
+ 하게 이야기할 수 있어요.\n새로운 외국인 친구(squad)를 
+ 사귀고 밴쿠버 생활을 더욱 즐겁게 만들어 보세요!\n🗣 
+ 진행 방식\n1:1 로테이션 형식으로\, 15분마다 대화 상대
+ 가 바뀝니다.\n\n* 자유로운 언어 사용: 15분 활용은 여러
+ 분 마음대로! (예: 절반은 일본어\, 절반은 영어 등)\n* 대
+ 화 가이드 제공: 테이블마다 '토픽 카드 & 유용한 표현'
+ 이 준비되어 있어 대화가 끊길 걱정이 없습니다.\n* 효율
+ 적인 연습: 짧은 시간 안에 여러 사람과 대화하며 자연
+ 스럽게 실전 감각을 익힐 수 있습니다.\n\n💡 이벤트 특
+ 징\n\n* 초보자 대환영: 완벽하지 않아도 ok! 서로 가르쳐
+ 주고 배우는 따뜻한 분위기입니다.\n* 1:1 집중 스타일: 
+ 그룹 대화에서 소외될 걱정이 없습니다.\n* 글로벌 네트
+ 워크: 일본\, 한국\, 캐나다 등 다양한 국적의 또래 친구
+ 들이 모입니다.\n\n🎯 이런 분들께 추천해요!\n\n* 일본어
+ \, 한국어\, 영어 중 하나라도 연습하고 싶으신 분\n* 언
+ 어 학습에 대한 동기부여가 필요하신 분\n* 일본이나 한
+ 국 문화에 관심 있는 친구를 사귀고 싶은 분\n* 시끄러운
+  파티보다 1:1로 깊게 대화하는 것을 선호하시는 분\n\n
+ 🎁 특전 & 스탬프 카드 제도\n참가자분들을 위한 스탬프
+  카드 시스템을 운영하고 있습니다!\n👉 1회 방문당 스
+ 탬프 1개 적립\n👉 스탬프 3개 적립 시 → 무료 참가권 1
+ 매 증정\n👉 무료 티켓은 다음 방문 시부터 사용 가능\n
+ ※ 스탬프 카드 이용을 위해 LINE 공식 계정을 추가해 주
+ 세요.\n👥 친구 동반 보너스\n처음 참여하는 친구와 함
+ 께 오면 → 친구는 참가비 무료!\n여기에 더해👇\n친구 
+ 추천 스탬프 카드도 있습니다.\n👉 30일 이내에 친구 3명
+  추천(동반 방문) 시\n👉 무료 참가권 1매 증정\n⚠️ 반
+ 드시 친구와 함께 방문하셔야 추천으로 인정됩니다.\n\n
+ 【참가 대상】\n\n* 영어 회화 기회가 필요하신 분\n* 다
+ 양한 국적의 학생들과 교류하고 싶은 분\n* 밴쿠버에서 
+ 새로운 친구를 만들고 싶은 분\n* 편안한 분위기에서 대
+ 화하고 싶은 분\n* 왕초보부터 상급자까지 모두 환영!\n\n
+ 【이벤트 일정】\n18:00〜18:10 접수 및 오프닝\n18:10〜19:15 
+ 1:1 메인 세션\n19:15〜19:30 자유 대화\n※ 15분마다 자리 이
+ 동이 있습니다.\n※ 중간 참여도 가능합니다.\n\n【장소
+ 】\nWaves Coffee\n\n【참가비】\n\n* $5 (인스타그램 팔로우 
+ 시)\n* $10 (팔로우 미완료 시)\n\n📱 sns & 문의\n📸 Instagram
+ \n[https://www.instagram.com/canadays_vancouver/](https://www.instagram.co
+ m/canadays_vancouver/)\n💬 LINE (스탬프 카드 이용 시 필수)\n[h
+ ttps://lin.ee/oOMDwQZ](https://lin.ee/oOMDwQZ)\n\n【주의 사항】\n\n*
+  카페에서 최소 1인 1메뉴를 주문해 주세요.\n* SNS 홍보를
+  위한 사진 및 영상 촬영이 있을 수 있습니다.\n* 영업 및
+  종교 포교 활동을 금지합니다.\n* 상대방에게 불쾌감을 
+ 주는 행동(하라스먼트)은 엄격히 금지됩니다.
+URL;VALUE=URI:https://www.meetup.com/canadays-eng-jp-exchange/events/31758
+ 9548/
+STATUS:CONFIRMED
+CREATED:20261126T041010Z
+LAST-MODIFIED:20261126T041010Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317586109@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060335Z
+DTSTART;TZID=America/Vancouver:20261201T140000
+DTEND;TZID=America/Vancouver:20261201T153000
+SUMMARY:【初心者大歓迎（왕초보 환영）】Board Game Night
+DESCRIPTION:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】\n日本語訳は下にあります。\n한국어 번역은 아
+ 래에 있습니다。\n\n【Board Game Night \\| Open to Everyone】\nLoo
+ king to meet new people in Vancouver and practice speaking English while h
+ aving fun?\nJoin our Board Game Night hosted by Canadays!\n✨ Most people
+  come alone\, so it's very easy to meet new people!\n🎲 About\nThis meet
+ up is designed especially for beginners and casual players.\nEasy and fun 
+ games\nFriendly and relaxed atmosphere\nNo pressure — just enjoy convers
+ ations and games!\n\nPerfect if you:\nwant to make new friends\nwant to pr
+ actice English naturally\nwant something fun to do after work or school\nw
+ ant to meet international people\n\n【Who Should Join】\nThis event is p
+ erfect if you:\n• want to meet new people\n• want to make internationa
+ l friends\n• enjoy board games\n• want a relaxed place to hang out\nAl
+ l English levels are welcome!\n\n【Event Schedule】\n15:00-15:30 First g
+ ame session\n15:30-16:00 Second game session\n16:00-16:30 Third game sessi
+ on\n※We change tables every 30 minutes\n※Late arrivals are welcome!\n
+ ※To help everyone enjoy more conversations\, stamp points are given at t
+ he end of the event\n※Participants who leave early will not be eligible 
+ for points\n\n【Location】\nPistachio Sweetery Cafe\n\n【Special coupon
+ 】\nCafe coupons are valid for drink orders until 5 PM.\nWe recommend arr
+ iving a little before 17:00 and placing your order in advance.\n[https://g
+ ocanadays.com/deals](https://gocanadays.com/deals)\n\n【Participation Fee
+ 】\n$5 (if you follow our Instagram)\n$10 (if not)\n\n🌐 About Canadays
+ \nCanadays is an all-in-one Canada life portal for international students 
+ and newcomers.\nWe provide support for:\n• Housing\n• Jobs\n• Daily 
+ life\n• Troubles & issues in Canada\nExplore more here👇\n[https://can
+ adays.jp/](https://canadays.jp/)\n\n📱 Stay Connected\n📸 Instagram\n[
+ https://www.instagram.com/canadays.meetup/](https://www.instagram.com/cana
+ days.meetup/)\n💬 LINE (Required for stamp card)\n[https://lin.ee/oOMDwQ
+ Z](https://lin.ee/oOMDwQZ)\n\n【Notice】\n・Please order at least one i
+ tem from the cafe\n・Photos/videos may be used for social media\n・No so
+ licitation (business/religion)\n・No harassment\n\n【ボードゲーム
+ ナイト｜誰でも参加OK】\nバンクーバーで新しい出会い
+ や英語を話す機会を探していますか？\nCanadays（カナデ
+ イズ）主催のボードゲームナイトにぜひご参加くださ
+ い！\n✨ ほとんどの方が1人参加なので安心です！\n\n
+ 🎲 内容\n初心者でも気軽に楽しめるイベントです！\n
+ 簡単で楽しいボードゲーム\nリラックスした雰囲気\n英
+ 語に自信がなくてもOK！\nこんな人におすすめ：\n新し
+ い友達を作りたい\n自然に英語を練習したい\n仕事や学
+ 校終わりに楽しみたい\n国際交流したい\n\n【こんな方
+ におすすめ】\n・新しい友達を作りたい\n・国際交流し
+ たい\n・ボードゲームが好き\n・リラックスして楽しみ
+ たい\n英語レベル問わず大歓迎！\n\n【イベントの流れ
+ 】\n15:00〜15:30｜1回目のゲーム\n15:30〜16:00｜2回目のゲー
+ ム\n16:00〜16:30｜3回目のゲーム\n🔁 30分ごとにテーブル
+ 替え\n⏰ 途中参加OK\n※多くの方と交流を楽しんでいた
+ だくため、スタンプポイントはイベント終了時に付与
+ しています\n※途中退席の場合はポイント付与対象外と
+ なります\n\n【場所】\nPistachio Sweetery Cafe\n\n【クーポン
+ 】\n17時までドリンクを注文すれば、カフェのクーポン
+ が使えるので、17時少し前に来て、先に注文しておくこ
+ とをおすすめします。\n[https://gocanadays.com/deals](https://goc
+ anadays.com/deals)\n\n【参加費】\n5ドル（インスタフォロー
+ あり）\n10ドル（フォローなし）\n🌐 Canadaysについて\nCa
+ nadaysはカナダ生活をサポートする総合ポータルサイト
+ です。\n・家探し\n・仕事\n・日常生活\n・トラブル対応
+ \nなど、カナダ生活に関する情報やサポートを提供して
+ います。\n[https://canadays.jp/](https://canadays.jp/)\n\n📱 SNS・L
+ INE\n📸 Instagram\n[https://www.instagram.com/canadays_vancouver/](https
+ ://www.instagram.com/canadays_vancouver/)\n💬 LINE（スタンプカー
+ ド利用に必要）\n[https://lin.ee/oOMDwQZ](https://lin.ee/oOMDwQZ)\n\
+ n【注意事項】\n・カフェで1品以上注文してください\n
+ ・SNS用の撮影あり\n・勧誘禁止\n・ハラスメント禁止\n\n
+ 【보드게임 나이트 \\| 누구나 참여 가능】\n밴쿠버에서 
+ 새로운 친구를 만나고 영어를 자연스럽게 연습하고 싶
+ 으신가요?\nCanadays(카나데이즈)가 주최하는 보드게임 나
+ 이트에 참여해 보세요!\n✨ 대부분 혼자 오시는 분들이
+ 라 새로운 사람들과 친해지기 아주 쉽습니다!\n\n🎲 상
+ 세 내용\n초보자도 부담 없이 즐길 수 있는 이벤트입니
+ 다!\n쉽고 재미있는 보드게임\n편안하고 친근한 분위기\n
+ 영어에 자신 없어도 괜찮아요!\n이런 분들께 추천합니다
+ :\n새로운 친구를 만들고 싶은 분\n자연스럽게 영어를 연
+ 습하고 싶은 분\n퇴근/수업 후 즐길 거리를 찾는 분\n국
+ 제 교류를 하고 싶은 분\n\n【추천 대상】\n새로운 친구
+ 를 만들고 싶은 분\n국제 친구를 사귀고 싶은 분\n보드게
+ 임을 좋아하는 분\n편하게 즐기고 싶은 분\n영어 레벨 상
+ 관없이 누구나 환영!\n\n【이벤트 일정】\n17:00-17:30 첫 번
+ 째 게임\n17:30-18:00 두 번째 게임\n18:00-18:30 세 번째 게임\n
+ ※ 30분마다 테이블 이동\n※ 늦게 오셔도 참여 가능합니
+ 다!\n※ 다양한 분들과 교류를 위해 스탬프는 이벤트 종
+ 료 시 지급됩니다.\n※ 중도 퇴장 시 스탬프 지급 대상에
+ 서 제외됩니다.\n\n【장소】\nPistachio Sweetery Cafe\n\n【Specia
+ l Coupon】\n17시까지 음료 주문 시 카페 쿠폰 사용 가능!\n1
+ 7시 전에 미리 와서 주문하시는 것을 추천드립니다.\n[htt
+ ps://gocanadays.com/deals](https://gocanadays.com/deals)\n\n【참가비
+ 】\n$5 (인스타그램 팔로우 시)\n$10 (팔로우 안 한 경우)\n\
+ n📱 SNS & 문의\n📸 Instagram\n[https://www.instagram.com/canadays_va
+ ncouver/](https://www.instagram.com/canadays_vancouver/)\n💬 LINE (스
+ 탬프 카드 이용 필수)\n[https://lin.ee/oOMDwQZ](https://lin.ee/oOMD
+ wQZ)\n\n【주의 사항】\n카페에서 최소 1인 1메뉴 주문 부
+ 탁드립니다.\nSNS 홍보용 사진 및 영상 촬영이 있을 수 있
+ 습니다.\n영업 및 종교 권유 금지\n하라스먼트 금지
+URL;VALUE=URI:https://www.meetup.com/canadays-eng-jp-exchange/events/31758
+ 6109/
+STATUS:CONFIRMED
+CREATED:20261125T232836Z
+LAST-MODIFIED:20261125T232836Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317615184@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060335Z
+DTSTART;TZID=America/Vancouver:20261202T140000
+DTEND;TZID=America/Vancouver:20261202T153000
+SUMMARY:JP/KR/EN 1 on 1 Language Exchange
+DESCRIPTION:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】\n【jp/kr/en language exchange \\| 1\\-on\\-1 speed friending】
+ \nWant to practice Japanese\, Korean\, or English in Vancouver? Tired of l
+ arge group circles where it’s hard to get a word in? This event is for y
+ ou!\nWe use a 1-on-1 speed rotation style so that everyone\, including beg
+ inners and those who are a bit shy\, gets a fair chance to speak and conne
+ ct.\n\n✨ 90% of our guests join solo!\nDon’t worry if your language sk
+ ills aren't perfect yet. In a 1-on-1 setting\, you can speak at your own p
+ ace without the pressure of a crowd. Come find your new squad and make you
+ r Vancouver life even better!\n\n🗣 how it works\nIt’s a 1-on-1 rotati
+ on meetup where you’ll meet a new partner every 15 minutes.\n\n* flexibl
+ e language split: You decide how to use your time! (e.g.\, 7 mins Japanese
+  / 7 mins English)\n* icebreakers provided: We provide conversation topics
+  and useful phrases at every table to keep the talk flowing.\n* maximum pr
+ actice: Meet multiple people in a short time and get real-world practice!\
+ n\n💡 why join us?\n\n* beginner friendly: No need to be perfect! It’s
+  all about helping each other learn.\n* 1-on-1 focus: No more feeling left
+  out of group conversations.\n* global mix: Meet people from Japan\, Korea
+ \, Canada\, and beyond.\n\n🎯 perfect for you if you:\n\n* Want to pract
+ ice Japanese\, Korean\, or English.\n* Need a boost in your language-learn
+ ing motivation.\n* Want to make friends who love Japanese or Korean cultur
+ e.\n* Prefer deep 1-on-1 conversations over loud parties.\n\n🎁 rewards 
+ & referral system\nWe have a stamp card system for our participants!\n👉
+  Get 1 stamp per visit\n👉 Collect 3 stamps → Get 1 free entry ticket\
+ n👉 The free ticket can be used on your next visit\nTo use the stamp car
+ d\, please join our LINE official account.\n👥 bring a friend bonus\nBri
+ ng a friend for the first time → Your friend joins for free!\nPlus👇\n
+ We also have a referral stamp card:\n👉 Refer 3 friends within 30 days\n
+ 👉 Get 1 free entry ticket\n⚠️ Your friend must come with you to be 
+ counted as a referral.\n\n【who should join】\nThis event is perfect if 
+ you:\n• want to practice speaking English\n• want to meet internationa
+ l students\n• want to make new friends in Vancouver\n• want a relaxed 
+ place to chat\nAll levels are welcome!\n\n【event schedule】\n15:00–15
+ :10 Check-in & Opening\n15:10–16:15 Main 1-on-1 Session\n16:15–16:30 F
+ ree Talk\n※ Seats will rotate every 15 minutes.\n※ You are welcome to 
+ join at any time.\n\n【location】\nWaves Coffee\n\n【participation fee
+ 】\n$5 (if you follow our Instagram)\n$10 (if not)\n\n🌐 about canadays
+ \nCanadays is an all-in-one Canada life portal for international students 
+ and newcomers.\nWe provide support for:\n• Housing\n• Jobs\n• Daily 
+ life\n• Troubles & issues in Canada\nExplore more here👇\n[https://can
+ adays.jp/](https://canadays.jp/)\n\n📱 stay connected\n📸 Instagram\n[
+ https://www.instagram.com/canadays.meetup/](https://www.instagram.com/cana
+ days.meetup/)\n💬 LINE (Required for stamp card)\n[https://lin.ee/oOMDwQ
+ Z](https://lin.ee/oOMDwQZ)\n【notice】\n・Please order at least one ite
+ m from the cafe\n・Photos/videos may be used for social media\n・No soli
+ citation (business/religion)\n・No harassment\n\n【日韓英 言語交
+ 換会 \\| 1on1 language exchange】\nバンクーバーで、日本語・
+ 韓国語・英語を話したい人集まれ！\n「グループトーク
+ だと話しにくい…」なんて経験はありませんか？\nこの
+ イベントは1対1のスピード形式。特定の時間で区切るか
+ ら、シャイな方でも、初心者の方でも、確実にアウト
+ プットができます！\n✨ 9割が一人参加！\n「言語に自
+ 信がないから不安」という方も大丈夫。1対1なら周りを
+ 気にせず自分のペースで話せます。\n新しい言語の友達
+ （squad）を作って、バンクーバー生活をもっと充実させ
+ ましょう！\n\n🗣 イベントの進め方\n1対1のローテーシ
+ ョン形式で、15分ごとにパートナーが変わります。\n\n* 
+ 15分間の使い方は自由！（例：半分は日本語、半分は英
+ 語など）\n* 会話が弾むように、各テーブルに「トーク
+ テーマ・お助けフレーズ」を用意しています。\n* 短時
+ 間で多くの人と話せるので、自然に実践練習ができま
+ す。\n\n💡 このイベントの特徴\n\n* 初心者大歓迎：完
+ 璧じゃなくてok！みんなで教え合う雰囲気です。\n* 1on1
+ 集中スタイル：グループの輪に入れない心配はありま
+ せん。\n* 日韓英のミックス：日本、韓国、カナダ、そ
+ の他の国から同世代が集まります。\n\n🎯 こんな人に
+ おすすめ！\n\n* 日本語、韓国語、英語のいずれかを練
+ 習したい\n* 言語学習のモチベーションを上げたい\n* 日
+ 本や韓国の文化に興味がある友達を作りたい\n* 大人数
+ のパーティーよりも、深く1人と話したい\n\n🎁 特典＆
+ スタンプカード\n来店ごとにスタンプが貯まる制度があ
+ ります！\n👉 1回の参加でスタンプ1つ\n👉 3個貯まると
+  → 参加1回無料チケットget\n👉 無料チケットは次回以
+ 降に利用可能\n※利用には公式lineの登録が必要です\n※
+ 多くの方と交流を楽しんでいただくため、スタンプポ
+ イントはイベント終了時に付与しています。\n※途中退
+ 席の場合はポイント付与対象外となります。\n\n👥 友
+ 達紹介特典\n初参加のお友達を連れてくると → そのお
+ 友達は無料！\nさらに👇\n紹介スタンプカードあり！\n
+ 👉 30日以内に友達3人紹介で\n👉 参加1回無料チケットg
+ et\n⚠️ 必ず一緒に来店した場合のみカウントされます
+ 。\n\n【こんな方におすすめ】\n・英語を話す機会が欲
+ しい\n・留学生と交流したい\n・友達を作りたい\n・リ
+ ラックスして会話したい\n初心者〜上級者まで大歓迎！
+ \n\n【イベントの流れ】\n15:00〜15:10 受付・オープニング
+ \n15:10〜16:15 1on1 メインセクション\n16:15〜16:30 フリート
+ ーク\n※15分ごとに席替えします。\n※途中参加も可能
+ です。\n\n【場所】\nWaves Coffee\n\n【参加費】\n5ドル（イ
+ ンスタフォローあり）\n10ドル（フォローなし）\n\n🌐 c
+ anadaysについて\nCanadaysはカナダ生活をサポートする総合
+ ポータルサイトです。\n・家探し\n・仕事\n・日常生活\n
+ ・トラブル対応\nなど、カナダ生活に関する情報やサポ
+ ートを提供しています。\n[https://canadays.jp/](https://canadays
+ .jp/)\n📱 sns・line\n📸 Instagram\n[https://www.instagram.com/canaday
+ s_vancouver/](https://www.instagram.com/canadays_vancouver/)\n💬 LINE（
+ スタンプカード利用に必要）\n[https://lin.ee/oOMDwQZ](https://
+ lin.ee/oOMDwQZ)\n\n【注意事項】\n・カフェで1品以上注文し
+ てください\n・SNS用の撮影あり\n・勧誘禁止\n・ハラス
+ メント禁止\n【한·일·영 언어 교환 \\| 1:1 스피드 랭귀
+ 지 익스체인지】\n밴쿠버에서 일본어\, 한국어\, 영어를 
+ 연습하고 싶은 분들 모두 모여라!\n"여러 명이서 대화하
+ 면 말하기가 힘들다..."라고 느낀 적 없으신가요?\n이 이
+ 벤트는 1:1 로테이션 방식으로 진행됩니다. 정해진 시간 
+ 동안 대화하기 때문에\, 낯을 가리는 분도 초보자도 확
+ 실하게 말할 기회를 가질 수 있어요!\n✨ 참가자의 90%가 
+ 혼자 방문합니다!\n언어 실력에 자신이 없어도 괜찮습니
+ 다. 1:1 대화라면 주위 눈치 보지 않고 내 페이스대로 편
+ 하게 이야기할 수 있어요.\n새로운 외국인 친구(squad)를 
+ 사귀고 밴쿠버 생활을 더욱 즐겁게 만들어 보세요!\n🗣 
+ 진행 방식\n1:1 로테이션 형식으로\, 15분마다 대화 상대
+ 가 바뀝니다.\n\n* 자유로운 언어 사용: 15분 활용은 여러
+ 분 마음대로! (예: 절반은 일본어\, 절반은 영어 등)\n* 대
+ 화 가이드 제공: 테이블마다 '토픽 카드 & 유용한 표현'
+ 이 준비되어 있어 대화가 끊길 걱정이 없습니다.\n* 효율
+ 적인 연습: 짧은 시간 안에 여러 사람과 대화하며 자연
+ 스럽게 실전 감각을 익힐 수 있습니다.\n\n💡 이벤트 특
+ 징\n\n* 초보자 대환영: 완벽하지 않아도 ok! 서로 가르쳐
+ 주고 배우는 따뜻한 분위기입니다.\n* 1:1 집중 스타일: 
+ 그룹 대화에서 소외될 걱정이 없습니다.\n* 글로벌 네트
+ 워크: 일본\, 한국\, 캐나다 등 다양한 국적의 또래 친구
+ 들이 모입니다.\n\n🎯 이런 분들께 추천해요!\n\n* 일본어
+ \, 한국어\, 영어 중 하나라도 연습하고 싶으신 분\n* 언
+ 어 학습에 대한 동기부여가 필요하신 분\n* 일본이나 한
+ 국 문화에 관심 있는 친구를 사귀고 싶은 분\n* 시끄러운
+  파티보다 1:1로 깊게 대화하는 것을 선호하시는 분\n\n
+ 🎁 특전 & 스탬프 카드 제도\n참가자분들을 위한 스탬프
+  카드 시스템을 운영하고 있습니다!\n👉 1회 방문당 스
+ 탬프 1개 적립\n👉 스탬프 3개 적립 시 → 무료 참가권 1
+ 매 증정\n👉 무료 티켓은 다음 방문 시부터 사용 가능\n
+ ※ 스탬프 카드 이용을 위해 LINE 공식 계정을 추가해 주
+ 세요.\n👥 친구 동반 보너스\n처음 참여하는 친구와 함
+ 께 오면 → 친구는 참가비 무료!\n여기에 더해👇\n친구 
+ 추천 스탬프 카드도 있습니다.\n👉 30일 이내에 친구 3명
+  추천(동반 방문) 시\n👉 무료 참가권 1매 증정\n⚠️ 반
+ 드시 친구와 함께 방문하셔야 추천으로 인정됩니다.\n\n
+ 【참가 대상】\n\n* 영어 회화 기회가 필요하신 분\n* 다
+ 양한 국적의 학생들과 교류하고 싶은 분\n* 밴쿠버에서 
+ 새로운 친구를 만들고 싶은 분\n* 편안한 분위기에서 대
+ 화하고 싶은 분\n* 왕초보부터 상급자까지 모두 환영!\n\n
+ 【이벤트 일정】\n15:00〜15:10 접수 및 오프닝\n15:10〜16:15 
+ 1:1 메인 세션\n16:15〜16:30 자유 대화\n※ 15분마다 자리 이
+ 동이 있습니다.\n※ 중간 참여도 가능합니다.\n\n【장소
+ 】\nWaves Coffee\n\n【참가비】\n\n* $5 (인스타그램 팔로우 
+ 시)\n* $10 (팔로우 미완료 시)\n\n📱 sns & 문의\n📸 Instagram
+ \n[https://www.instagram.com/canadays_vancouver/](https://www.instagram.co
+ m/canadays_vancouver/)\n💬 LINE (스탬프 카드 이용 시 필수)\n[h
+ ttps://lin.ee/oOMDwQZ](https://lin.ee/oOMDwQZ)\n\n【주의 사항】\n\n*
+  카페에서 최소 1인 1메뉴를 주문해 주세요.\n* SNS 홍보를
+  위한 사진 및 영상 촬영이 있을 수 있습니다.\n* 영업 및
+  종교 포교 활동을 금지합니다.\n* 상대방에게 불쾌감을 
+ 주는 행동(하라스먼트)은 엄격히 금지됩니다.
+URL;VALUE=URI:https://www.meetup.com/canadays-eng-jp-exchange/events/31761
+ 5184/
+STATUS:CONFIRMED
+CREATED:20261128T055423Z
+LAST-MODIFIED:20261128T055423Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317622479@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060335Z
+DTSTART;TZID=America/Vancouver:20261204T130000
+DTEND;TZID=America/Vancouver:20261204T135000
+SUMMARY:【Only 1 spot】1 on 1 Japanese Private Lesson
+DESCRIPTION:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】\n【1\\-on\\-1 Japanese lesson \\| private session with a Japane
+ se teacher】\nWant to learn Japanese in Vancouver — with a real teacher
+ \, at your own pace?\nTired of group classes where you barely get to speak
+ ? This lesson is for you!\nIt's a private 1-on-1 lesson with Hina\, an exp
+ erienced native Japanese teacher. Every minute is yours: your questions\, 
+ your goals\, your speaking time.\n⚠️ Only 1 spot available — advance
+  booking required!\n\n🗣 how it works\nOne teacher\, one student\, 50 mi
+ nutes.\nbuilt around you: Tell us your goal — travel\, work\, culture\, 
+ anime\, or the JLPT — and the lesson is planned around it.\nreal convers
+ ation from day one: Lots of speaking practice\, not just textbook drills.\
+ nyour level\, your pace: Complete beginners to advanced learners are all w
+ elcome.\n\n💡 why learn with us?\nexperienced teacher: Hina is a native 
+ Japanese speaker with teaching experience.\n100% your time: No waiting for
+  your turn like in group classes.\nin person in Vancouver: Face-to-face pr
+ actice makes it stick.\n\n🎯 perfect for you if you:\nWant to start Japa
+ nese but don't know where to begin.\nHave studied on your own and want to 
+ actually speak.\nAre preparing for a trip\, a job\, or the JLPT.\nWant hon
+ est feedback on your pronunciation and grammar.\n\n【lesson details】\nF
+ ormat: In person\nLength: 50 min\nFee: $20 / lesson\nDate & time: 14:00-14
+ :50\nLocation: Waves Coffee\n\n【how to book】\n⚠️ Advance booking i
+ s required. We only have 1 spot\, so first come\, first served!\n📸 Send
+  us a DM on Instagram to reserve:\nhttps://www.instagram.com/canadays_vanc
+ ouver/\n\n【notice】\n・Booking is confirmed once you receive our reply
+  on Instagram\n・No solicitation (business/religion)\n・No harassment
+URL;VALUE=URI:https://www.meetup.com/canadays-eng-jp-exchange/events/31762
+ 2479/
+STATUS:CONFIRMED
+CREATED:20261128T235237Z
+LAST-MODIFIED:20261128T235237Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317615186@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060335Z
+DTSTART;TZID=America/Vancouver:20261204T140000
+DTEND;TZID=America/Vancouver:20261204T153000
+SUMMARY:【初心者歓迎｜초보 환영】Friday Social MeetUP
+DESCRIPTION:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】\n日本語訳は下にあります。\n한국어 번역은 아
+ 래에 있습니다.\n\\[1on1 Meetup \\| Meet New People in Vancouver\\]\n
+ Looking to make new friends and meet people in Vancouver? Join our 1on1 Me
+ etup!\nForget awkward group conversations. We use a simple 1-on-1 rotation
+  system where you meet a new person every 15 minutes. It's a relaxed way t
+ o connect with multiple people and naturally practice your English!\n✨ 9
+ 0% of our participants come alone! Don't worry about showing up by yoursel
+ f. Everyone is here to meet new people\, so it's easy to start a conversat
+ ion and make friends!\n\n🗣 What to Expect\nThis is a 1-on-1 rotation-st
+ yle meetup.\nYou will talk with a different person every 15 minutes.\nIt's
+  a great opportunity to:\n・Meet multiple people in a short time\n・Prac
+ tice speaking English naturally\n・Connect with people from different bac
+ kgrounds\n\n💡 Features\n・Beginner-friendly environment\n・Speak at y
+ our own pace\n・It's okay to make mistakes\n・No pressure\n・Conversati
+ on topics provided\n\n🎯 Perfect for you if you:\n・Want more opportuni
+ ties to speak English\n・Want to meet international students\n・Want to 
+ make new friends in Vancouver\n・Prefer relaxed 1-on-1 conversations\nAll
+  English levels are welcome!\n\n🎁 Rewards & Stamp Card\nWe offer a stam
+ p card system for our participants!\n👉 Get 1 stamp per visit\n👉 Coll
+ ect 3 stamps → Get 1 FREE Entry Ticket\n👉 The free ticket can be used
+  on your next visit\n※ Please join our official LINE account to use the 
+ stamp card.\n※ Stamps are given at the end of the event.\n※ Participan
+ ts who leave early are not eligible for a stamp.\n\n👥 Bring a Friend Bo
+ nus\nBring a friend who is attending for the first time\, and your friend 
+ joins for FREE!\nPlus\, we also have a referral stamp card:\n👉 Refer 3 
+ friends within 30 days\n👉 Get 1 FREE Entry Ticket\n⚠️ Your friends 
+ must attend the event together with you to count as referrals.\n\n【Event
+  Schedule】\n15:00–15:10 Check-in & Opening\n15:10–16:15 Main 1-on-1 
+ Session\n16:15–16:30 Free Talk\n※ Conversation partners change every 1
+ 5 minutes.\n※ You are welcome to join at any time.\n\n【Location】\nWa
+ ves Coffee\n\n【Participation Fee】\n$5 (if you follow our Instagram)\n$
+ 10 (if you don't follow us)\n🌐 About Canadays\nCanadays is an all-in-on
+ e Canada life portal for international students and newcomers.\nWe provide
+  support for:\n・Housing\n・Jobs\n・Daily life\n・Troubles & issues in
+  Canada\nExplore more here:\n[https://canadays.jp/](https://canadays.jp/)\
+ n📱 Stay Connected\n📸 Instagram\n[https://www.instagram.com/canadays_
+ vancouver/](https://www.instagram.com/canadays_vancouver/)\n💬 LINE (Req
+ uired for stamp card)\n[https://lin.ee/oOMDwQZ](https://lin.ee/oOMDwQZ)\n\
+ n【Notice】\n・Please order at least one item from the cafe.\n・Photos
+  and videos may be taken for social media.\n・No business or religious so
+ licitation.\n・Harassment is strictly prohibited.\n\n【1on1ミートア
+ ップ \\| 新しい友達と出会おう！】\nバンクーバーで新
+ しい友達を作りたい方、いろいろな人と交流したい方
+ におすすめのイベントです！\n大人数のグループで話す
+ のが苦手な方でも安心！15分ごとに会話相手が入れ替わ
+ る1対1の交流形式なので、参加者同士でじっくりお話し
+ できます。\n✨ 参加者の約90％が一人参加です！一人で
+ 参加しても心配ありません。初参加の方も多く、自然
+ に会話が始まるカジュアルな雰囲気です！\n🗣 イベン
+ ト内容\nこのイベントは、15分ごとに会話相手が入れ替
+ わる1on1形式のミートアップです。\n短時間で複数の人
+ と交流できるので、自然に英語を話す機会も増やせま
+ す！\n💡 イベントの特徴\n・初心者でも安心して参加
+ できる環境\n・自分のペースで会話してOK\n・英語を間
+ 違えても大丈夫\n・プレッシャーのないリラックスした
+ 雰囲気\n・会話に困らないようトークテーマをご用意\n
+ 🎯 こんな方におすすめ\n・英語を話す機会を増やした
+ い\n・留学生やさまざまな国の人と交流したい\n・バン
+ クーバーで新しい友達を作りたい\n・1対1でゆっくり会
+ 話を楽しみたい\n英語初心者から上級者まで大歓迎！\n\
+ n🎁 特典＆スタンプカード\n参加者向けのスタンプカー
+ ド制度があります！\n👉 1回の参加でスタンプ1つ\n👉 3
+ 個貯まると参加1回無料チケットをプレゼント！\n👉 無
+ 料チケットは次回以降の参加時に利用可能\n※スタンプ
+ カードの利用には公式LINEへの登録が必要です。\n※ス
+ タンプはイベント終了時に付与します。\n※途中退席の
+ 場合はスタンプ付与の対象外となります。\n\n【イベン
+ トの流れ】\n15:00〜15:10 受付・オープニング\n15:10〜16:15 
+ 1on1メインセッション\n16:15〜16:30 フリートーク\n※15分
+ ごとに会話相手が入れ替わります。\n※途中参加も可能
+ です。\n\n【場所】\nWaves Coffee\n\n【参加費】\n$5（Instagram
+ フォローあり）\n$10（Instagramフォローなし）\n🌐 Canadays
+ について\nCanadaysは、留学生やカナダで暮らす方に向け
+ た総合生活サポートポータルです。\n・家探し\n・仕事
+ 探し\n・日常生活\n・カナダでのトラブルや困りごと\n
+ カナダ生活に役立つ情報やサポートを提供しています
+ 。\n[https://canadays.jp/](https://canadays.jp/)\n📱 SNS・LINE\n📸 I
+ nstagram\n[https://www.instagram.com/canadays_vancouver/](https://www.inst
+ agram.com/canadays_vancouver/)\n💬 LINE（スタンプカード利用に
+ 必要）\n[https://lin.ee/oOMDwQZ](https://lin.ee/oOMDwQZ)\n【注意事
+ 項】\n・カフェで1人1品以上の注文をお願いします。\n
+ ・SNS掲載用の写真・動画を撮影する場合があります。\n
+ ・営業・宗教などの勧誘は禁止です。\n・ハラスメント
+ 行為は禁止です。\n\n\\[1on1 Meetup \\| 새로운 사람들과 만
+ 나보세요\\!\\]\n밴쿠버에서 새로운 친구를 사귀고 다양
+ 한 사람들과 교류하고 싶으신가요?\n여러 명이 함께 대
+ 화하는 것이 부담스럽다면 걱정하지 마세요! 이 밋업은 
+ 15분마다 대화 상대가 바뀌는 1:1 로테이션 방식으로 진
+ 행됩니다. 한 사람과 충분히 대화하면서 여러 참가자와 
+ 자연스럽게 친해질 수 있습니다.\n✨ 참가자의 약 90%가 
+ 혼자 방문합니다! 혼자 오셔도 걱정하지 마세요. 새로운
+  사람을 만나고 싶어 하는 참가자들이 모이기 때문에 편
+ 안하게 대화를 시작할 수 있습니다!\n\n🗣 프로그램 소
+ 개\n15분마다 대화 상대가 바뀌는 1:1 로테이션 형식의 밋
+ 업입니다.\n짧은 시간 동안 다양한 사람들과 만나고 자
+ 연스럽게 영어 회화 연습도 할 수 있습니다!\n\n💡 밋업
+ 의 특징\n・초보자도 편하게 참여할 수 있는 분위기\n・
+ 자신의 속도에 맞춰 대화 가능\n・영어 실수를 해도 괜
+ 찮아요\n・부담 없이 편안한 분위기\n・대화를 돕는 다
+ 양한 토픽 제공\n\n🎯 이런 분들에게 추천합니다\n・영
+ 어로 대화할 기회를 늘리고 싶은 분\n・다양한 국적의 
+ 학생들과 교류하고 싶은 분\n・밴쿠버에서 새로운 친구
+ 를 만들고 싶은 분\n・1:1로 편안하게 대화하고 싶은 분\n
+ 영어 초보자부터 상급자까지 모두 환영합니다!\n\n🎁 혜
+ 택 & 스탬프 카드\n참가자를 위한 스탬프 카드 제도를 운
+ 영하고 있습니다!\n👉 1회 방문 시 스탬프 1개 적립\n👉 
+ 스탬프 3개 적립 시 무료 참가권 1매 증정\n👉 무료 참가
+ 권은 다음 방문부터 사용 가능\n※ 스탬프 카드 이용을 
+ 위해 LINE 공식 계정을 추가해 주세요.\n※ 스탬프는 이벤
+ 트 종료 시 적립됩니다.\n※ 중도 퇴장 시 스탬프 적립 
+ 대상에서 제외됩니다.\n👥 친구 동반 혜택\n처음 참여하
+ 는 친구와 함께 오시면 친구는 무료로 참여할 수 있습니
+ 다!\n추가로 친구 추천 스탬프 카드도 운영하고 있습니
+ 다.\n👉 30일 이내에 친구 3명 추천\n👉 무료 참가권 1매 
+ 증정!\n⚠️ 추천한 친구와 반드시 함께 방문해야 인정
+ 됩니다.\n\n【이벤트 일정】\n15:00\\~15:10 접수 및 오프닝\n
+ 15:10\\~16:15 1:1 메인 세션\n16:15\\~16:30 자유 대화\n※ 15분마
+ 다 대화 상대가 바뀝니다.\n※ 중간 참여도 가능합니다.\
+ n\n【장소】\nWaves Coffee\n\n【참가비】\n$5 (인스타그램 팔
+ 로우 시)\n$10 (팔로우하지 않을 경우)\n🌐 Canadays 소개\nCa
+ nadays는 캐나다 유학생과 신규 이민자 및 방문자를 위한 
+ 종합 생활 지원 플랫폼입니다.\n・집 구하기\n・일자리 
+ 찾기\n・일상생활 정보\n・캐나다 생활 중 발생하는 문
+ 제 및 어려움\n캐나다 생활에 필요한 다양한 정보와 지
+ 원을 제공합니다.\n[https://canadays.jp/](https://canadays.jp/)\n
+ 📱 SNS & LINE\n📸 Instagram\n[https://www.instagram.com/canadays_vanco
+ uver/](https://www.instagram.com/canadays_vancouver/)\n💬 LINE (스탬
+ 프 카드 이용 시 필수)\n[https://lin.ee/oOMDwQZ](https://lin.ee/oOM
+ DwQZ)\n【주의 사항】\n・카페에서 최소 1인 1메뉴를 주문
+ 해 주세요.\n・SNS 홍보용 사진 및 영상 촬영이 있을 수 
+ 있습니다.\n・영업 및 종교 포교 활동을 금지합니다.\n・
+ 괴롭힘 및 상대방에게 불쾌감을 주는 행동은 엄격히 금
+ 지됩니다.
+URL;VALUE=URI:https://www.meetup.com/canadays-eng-jp-exchange/events/31761
+ 5186/
+STATUS:CONFIRMED
+CREATED:20261128T055454Z
+LAST-MODIFIED:20261128T055454Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317622482@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060335Z
+DTSTART;TZID=America/Vancouver:20261204T160000
+DTEND;TZID=America/Vancouver:20261204T165000
+SUMMARY:【Only 1 spot】1 on 1 Japanese Private Lesson
+DESCRIPTION:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】\n【1\\-on\\-1 Japanese lesson \\| private session with a Japane
+ se teacher】\nWant to learn Japanese in Vancouver — with a real teacher
+ \, at your own pace?\nTired of group classes where you barely get to speak
+ ? This lesson is for you!\nIt's a private 1-on-1 lesson with Hina\, an exp
+ erienced native Japanese teacher. Every minute is yours: your questions\, 
+ your goals\, your speaking time.\n⚠️ Only 1 spot available — advance
+  booking required!\n\n🗣 how it works\nOne teacher\, one student\, 50 mi
+ nutes.\nbuilt around you: Tell us your goal — travel\, work\, culture\, 
+ anime\, or the JLPT — and the lesson is planned around it.\nreal convers
+ ation from day one: Lots of speaking practice\, not just textbook drills.\
+ nyour level\, your pace: Complete beginners to advanced learners are all w
+ elcome.\n\n💡 why learn with us?\nexperienced teacher: Hina is a native 
+ Japanese speaker with teaching experience.\n100% your time: No waiting for
+  your turn like in group classes.\nin person in Vancouver: Face-to-face pr
+ actice makes it stick.\n\n🎯 perfect for you if you:\nWant to start Japa
+ nese but don't know where to begin.\nHave studied on your own and want to 
+ actually speak.\nAre preparing for a trip\, a job\, or the JLPT.\nWant hon
+ est feedback on your pronunciation and grammar.\n\n【lesson details】\nF
+ ormat: In person\nLength: 50 min\nFee: $20 / lesson\nDate & time: 17:00-17
+ :50\nLocation: Waves Coffee\n\n【how to book】\n⚠️ Advance booking i
+ s required. We only have 1 spot\, so first come\, first served!\n📸 Send
+  us a DM on Instagram to reserve:\nhttps://www.instagram.com/canadays_vanc
+ ouver/\n\n【notice】\n・Booking is confirmed once you receive our reply
+  on Instagram\n・No solicitation (business/religion)\n・No harassment
+URL;VALUE=URI:https://www.meetup.com/canadays-eng-jp-exchange/events/31762
+ 2482/
+STATUS:CONFIRMED
+CREATED:20261128T235405Z
+LAST-MODIFIED:20261128T235405Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317623197@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060335Z
+DTSTART;TZID=America/Vancouver:20261213T160000
+DTEND;TZID=America/Vancouver:20261213T173000
+SUMMARY:社会人限定日本人ミートアップ
+DESCRIPTION:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】\n※インスタグラムからの予約必須です。\n※本
+ イベントは、現在バンクーバーにいる社会人の方限定
+ です。\n\nこんにちは！Canadaysです！\n今回は、バンクー
+ バーで生活・仕事をしている社会人同士が気軽につな
+ がれる、社会人限定ミートアップを開催します！\nバン
+ クーバーに来たばかりで日本人の友達を作りたい方、
+ これまで仲良くしていた日本人の友達が帰国してしま
+ い、新しい友達が欲しい方、海外生活や仕事について
+ 情報交換したい方など、どなたでも大歓迎です！\n「バ
+ ンクーバーに来たばかりで、まだ友達が少ない」\n「日
+ 本人の友達を新しく作りたい」\n「仲の良かった友達が
+ 帰国してしまった」\n「仕事や海外生活について気軽に
+ 情報交換したい」\n「休日に一緒に出かけられる友達が
+ 欲しい」\nそんな方はぜひ気軽に参加してください！\n
+ 年齢・職種・業種は問いません。\nワーホリ中、留学中
+ 、カナダで働いている方など、現在バンクーバーにい
+ る社会人の方ならどなたでも参加できます！\n\n【日時
+ 】\n12月13日（日）17:00〜18:30\n\n【イベント内容】\n社会
+ 人同士で自由に交流するカジュアルなミートアップで
+ す！\nバンクーバーでの仕事や生活、家探し、ワーホリ
+ ・留学の経験など、さまざまな情報を交換しながら、
+ 新しい友達を作ることができます。\n初参加の方や、お
+ 一人での参加も大歓迎です！\n気軽に会話を楽しみなが
+ ら、新しいつながりを作りましょう！\n\n【場所】\nPista
+ chio Cafe\n\n【参加費】\n5ドル\n※参加条件として、Canadays
+ のInstagramをフォローしてください。\n\n【参加条件】\n
+ ・現在バンクーバーにいる社会人の方\n・CanadaysのInstagr
+ amをフォロー\n\n【参加方法】\nCanadaysのInstagramアカウン
+ トへDMで参加希望の旨をお送りください。\nInstagram：\n@c
+ anadays_vancouver\n※参加には事前予約が必要です。\n※当
+ 日の飛び入り参加はできません。\n\n【Canadaysについて
+ 】\nCanadaysは、バンクーバーを拠点に、日本人を中心と
+ した国際交流コミュニティを運営しています。\nミート
+ アップや交流イベントを開催し、留学・ワーホリ・海
+ 外生活を通じた新しい出会いやつながりを提供してい
+ ます。\nバンクーバーに来てからも、気軽に相談できる
+ 友達や仲間ができる場所を目指しています。\n初めての
+ 方も、お一人での参加も大歓迎です！\nぜひ気軽に遊び
+ に来てください！🇨🇦
+URL;VALUE=URI:https://www.meetup.com/canadays-eng-jp-exchange/events/31762
+ 3197/
+STATUS:CONFIRMED
+CREATED:20261129T005558Z
+LAST-MODIFIED:20261129T005558Z
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/canadays-eng-jp-exchange/events/ical
+ /
+X-WR-CALNAME:🇨🇦 Canadays English Social 【初心者歓迎｜초보 
+ 환영】
+END:VCALENDAR

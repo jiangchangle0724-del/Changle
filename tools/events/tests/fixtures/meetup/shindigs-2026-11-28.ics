@@ -1,0 +1,273 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:Shindigs & Board Games with Friendly Folks
+X-WR-CALNAME:Shindigs & Board Games with Friendly Folks
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Vancouver
+X-LIC-LOCATION:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_317321006@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261130T151500
+DTEND;TZID=America/Vancouver:20261130T194500
+SUMMARY:Thursday Night Board Games at Craving for a Game
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\nCraving for a Game
+ \, Surrey Central Mall\n\nBuck (the store owner) has opened up the back ta
+ bles again for open box board gaming. The store has a selection of open bo
+ x games that are free to use or you can bring your own. Seating is limited
+  to 20…first come first serve but overflow could go to the food court wi
+ th their own games.\n\nNote that the host (William) may not be at every ev
+ ent but Jason is usually there and is a welcoming individual with a vast k
+ nowledge of board games and rules.
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/317321006/
+STATUS:CONFIRMED
+CREATED:20261107T005010Z
+LAST-MODIFIED:20261107T005010Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317422971@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261203T151500
+DTEND;TZID=America/Vancouver:20261203T194500
+SUMMARY:Thursday Night Board Games at Craving for a Game
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\nCraving for a Game
+ \, Surrey Central Mall\n\nBuck (the store owner) has opened up the back ta
+ bles again for open box board gaming. The store has a selection of open bo
+ x games that are free to use or you can bring your own. Seating is limited
+  to 20…first come first serve but overflow could go to the food court wi
+ th their own games.\n\nNote that the host (William) may not be at every ev
+ ent but Jason is usually there and is a welcoming individual with a vast k
+ nowledge of board games and rules.
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/317422971/
+STATUS:CONFIRMED
+CREATED:20261114T004910Z
+LAST-MODIFIED:20261114T004910Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317434832@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261204T160000
+DTEND;TZID=America/Vancouver:20261204T200000
+SUMMARY:Fun Friday Board Games
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\n**This is a casual
+ \, drop-in event and doesn't strictly begin at 5pm. Hosts may not be there
+  or arrive on time due to their schedules\, but feel free to join any game
+ s.**\n\nHave a fun Friday night of board games at the Waterfront Food Cour
+ t! We occupy the tables in front of *My Toan Vietnamese* and *Fatburger* f
+ ood stall. We have multiple rounds of different games throughout the night
+ . Feel free to share your own favorite board game.\n\nIf you're completely
+  unfamiliar with board games\, don't worry! Experienced players will be ha
+ ppy to explain the rules patiently. We all started out as beginners.\n\nWe
+  also have a sister group\; **[Vancouver Board Games](https://www.meetup.c
+ om/vancouverbg/)**[ ](https://www.meetup.com/vancouverbg/)which has board 
+ game nights on Mondays\, consider checking it out.\n\n**HOUSE RULES:** Thi
+ s group is intended to be a safe\, comfortable space to play games and soc
+ ialize with people. This is not a dating meetup group. **Please do not hit
+  on people** (especially when they are new). **Please only offer your numb
+ er** to people\, don't ask for theirs. If you are uncomfortable and feel s
+ omeone has broken these rules\, please contact the organizer\, **[Will.](h
+ ttps://www.meetup.com/members/357345643/)**
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/317434832/
+STATUS:CONFIRMED
+CREATED:20261115T011503Z
+LAST-MODIFIED:20261115T011503Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_bwdfcvyjcqbkb@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261207T151500
+DTEND;TZID=America/Vancouver:20261207T194500
+SUMMARY:Thursday Night Board Games at Craving for a Game
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\nCraving for a Game
+ \, Surrey Central Mall\n\nBuck (the store owner) has opened up the back ta
+ bles again for open box board gaming. The store has a selection of open bo
+ x games that are free to use or you can bring your own. Seating is limited
+  to 20…first come first serve but overflow could go to the food court wi
+ th their own games.\n\nNote that the host (William) may not be at every ev
+ ent but Jason is usually there and is a welcoming individual with a vast k
+ nowledge of board games and rules.
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/bwdfcvyjcqbkb/
+STATUS:CONFIRMED
+CREATED:20261126T225623Z
+LAST-MODIFIED:20261126T225623Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317520475@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261210T151500
+DTEND;TZID=America/Vancouver:20261210T194500
+SUMMARY:Thursday Night Board Games at Craving for a Game
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\nCraving for a Game
+ \, Surrey Central Mall\n\nBuck (the store owner) has opened up the back ta
+ bles again for open box board gaming. The store has a selection of open bo
+ x games that are free to use or you can bring your own. Seating is limited
+  to 20…first come first serve but overflow could go to the food court wi
+ th their own games.\n\nNote that the host (William) may not be at every ev
+ ent but Jason is usually there and is a welcoming individual with a vast k
+ nowledge of board games and rules.
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/317520475/
+STATUS:CONFIRMED
+CREATED:20261121T002600Z
+LAST-MODIFIED:20261121T002600Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317532421@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261211T160000
+DTEND;TZID=America/Vancouver:20261211T200000
+SUMMARY:Fun Friday Board Games
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\n**This is a casual
+ \, drop-in event and doesn't strictly begin at 5pm. Hosts may not be there
+  or arrive on time due to their schedules\, but feel free to join any game
+ s.**\n\nHave a fun Friday night of board games at the Waterfront Food Cour
+ t! We occupy the tables in front of *My Toan Vietnamese* and *Fatburger* f
+ ood stall. We have multiple rounds of different games throughout the night
+ . Feel free to share your own favorite board game.\n\nIf you're completely
+  unfamiliar with board games\, don't worry! Experienced players will be ha
+ ppy to explain the rules patiently. We all started out as beginners.\n\nWe
+  also have a sister group\; **[Vancouver Board Games](https://www.meetup.c
+ om/vancouverbg/)**[ ](https://www.meetup.com/vancouverbg/)which has board 
+ game nights on Mondays\, consider checking it out.\n\n**HOUSE RULES:** Thi
+ s group is intended to be a safe\, comfortable space to play games and soc
+ ialize with people. This is not a dating meetup group. **Please do not hit
+  on people** (especially when they are new). **Please only offer your numb
+ er** to people\, don't ask for theirs. If you are uncomfortable and feel s
+ omeone has broken these rules\, please contact the organizer\, **[Will.](h
+ ttps://www.meetup.com/members/357345643/)**
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/317532421/
+STATUS:CONFIRMED
+CREATED:20261122T012324Z
+LAST-MODIFIED:20261122T012324Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_bwdfcvyjcqbsb@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261214T151500
+DTEND;TZID=America/Vancouver:20261214T194500
+SUMMARY:Thursday Night Board Games at Craving for a Game
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\nCraving for a Game
+ \, Surrey Central Mall\n\nBuck (the store owner) has opened up the back ta
+ bles again for open box board gaming. The store has a selection of open bo
+ x games that are free to use or you can bring your own. Seating is limited
+  to 20…first come first serve but overflow could go to the food court wi
+ th their own games.\n\nNote that the host (William) may not be at every ev
+ ent but Jason is usually there and is a welcoming individual with a vast k
+ nowledge of board games and rules.
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/bwdfcvyjcqbsb/
+STATUS:CONFIRMED
+CREATED:20261126T225623Z
+LAST-MODIFIED:20261126T225623Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317614187@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261217T173000
+DTEND;TZID=America/Vancouver:20261217T190000
+SUMMARY:Genre Book Club: Exact book/date to be decided
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\nA book club which 
+ (usually) occurs every 4 weeks. Mainly focused on sci-fi/fantasy\, but oth
+ er genres too: mystery\, crime\, horror\, etc. We're open to any suggestio
+ ns.\n\n**Date/Time:** exact date to be confirmed\n\n**Location:** Study ro
+ om inside Mount Pleasant Library\n**Book:** To be decided\nAvailable at ..
+ . library.\n\n**Discord server: [Vancouver Genre Book Club](https://discor
+ d.gg/SvZkwqmamR)**\nJoin the server to make book suggestions and other res
+ ources.\n\n**[Brainstorm your book ideas here for future meetups.](https:/
+ /docs.google.com/spreadsheets/d/1HUEXeJ8NwSR-Wwtdbft_t8NeW5OTmHQkMm2hn5FQl
+ sQ/edit?gid=2128114967#gid=2128114967)**\n\n**\\*\\*NOTE:** If you cannot 
+ attend\, please change your status in Meetup. Meetup will not start until 
+ everyone arrives.**\\*\\***
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/317614187/
+STATUS:CONFIRMED
+CREATED:20261128T024204Z
+LAST-MODIFIED:20261128T024204Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317623359@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261218T160000
+DTEND;TZID=America/Vancouver:20261218T200000
+SUMMARY:Fun Friday Board Games
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\n**This is a casual
+ \, drop-in event and doesn't strictly begin at 5pm. Hosts may not be there
+  or arrive on time due to their schedules\, but feel free to join any game
+ s.**\n\nHave a fun Friday night of board games at the Waterfront Food Cour
+ t! We occupy the tables in front of *My Toan Vietnamese* and *Fatburger* f
+ ood stall. We have multiple rounds of different games throughout the night
+ . Feel free to share your own favorite board game.\n\nIf you're completely
+  unfamiliar with board games\, don't worry! Experienced players will be ha
+ ppy to explain the rules patiently. We all started out as beginners.\n\nWe
+  also have a sister group\; **[Vancouver Board Games](https://www.meetup.c
+ om/vancouverbg/)**[ ](https://www.meetup.com/vancouverbg/)which has board 
+ game nights on Mondays\, consider checking it out.\n\n**HOUSE RULES:** Thi
+ s group is intended to be a safe\, comfortable space to play games and soc
+ ialize with people. This is not a dating meetup group. **Please do not hit
+  on people** (especially when they are new). **Please only offer your numb
+ er** to people\, don't ask for theirs. If you are uncomfortable and feel s
+ omeone has broken these rules\, please contact the organizer\, **[Will.](h
+ ttps://www.meetup.com/members/357345643/)**
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/317623359/
+STATUS:CONFIRMED
+CREATED:20261129T011421Z
+LAST-MODIFIED:20261129T011421Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_bwdfcvyjcqbcc@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060320Z
+DTSTART;TZID=America/Vancouver:20261221T151500
+DTEND;TZID=America/Vancouver:20261221T194500
+SUMMARY:Thursday Night Board Games at Craving for a Game
+DESCRIPTION:Shindigs & Board Games with Friendly Folks\nCraving for a Game
+ \, Surrey Central Mall\n\nBuck (the store owner) has opened up the back ta
+ bles again for open box board gaming. The store has a selection of open bo
+ x games that are free to use or you can bring your own. Seating is limited
+  to 20…first come first serve but overflow could go to the food court wi
+ th their own games.\n\nNote that the host (William) may not be at every ev
+ ent but Jason is usually there and is a welcoming individual with a vast k
+ nowledge of board games and rules.
+URL;VALUE=URI:https://www.meetup.com/shindigs/events/bwdfcvyjcqbcc/
+STATUS:CONFIRMED
+CREATED:20261126T225623Z
+LAST-MODIFIED:20261126T225623Z
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/shindigs/events/ical/
+X-WR-CALNAME:Shindigs & Board Games with Friendly Folks
+END:VCALENDAR

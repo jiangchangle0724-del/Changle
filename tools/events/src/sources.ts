@@ -7,9 +7,10 @@ import { isLwPage, parseLiveWhale } from "./parsers/livewhale";
 import { isSpPage, parseShowpass } from "./parsers/showpass";
 import { isEbPage, parseEventbrite } from "./parsers/eventbrite";
 import { parseCapu, parseDouglas, parseLangara, parseVcc, vccList } from "./parsers/schools";
+import { meetupGroupOf, parseMeetup } from "./parsers/meetup";
 import { readCapped } from "./body";
 import { parseSidearm } from "./parsers/sidearm";
-import { followedOrganizations } from "./follows";
+import { followedGroups, MEETUP_GROUPS, followedOrganizations } from "./follows";
 import { parseTicketmaster, type TmPage } from "./parsers/ticketmaster";
 import { resolveArea } from "./area";
 import { addDays, fromVan, vanIso, vanParts } from "./time";
@@ -313,6 +314,28 @@ export const SOURCES: SourceDef[] = [
     },
   },
   {
+    // Meetup groups round Vancouver (src/follows.ts: MEETUP_GROUPS, and the groups of Meetup events
+    // let in through 投稿), one group's own calendar a step (src/parsers/meetup.ts): its next ten
+    // events. Kept (meetupOpen): in person, at a place in Greater Vancouver, not a private lesson.
+    id: "meetup",
+    name: "Meetup",
+    kind: "ical",
+    tier: 2,
+    lang: "en",
+    url: "https://www.meetup.com/",
+    maxParts: 40,
+    keys: (env, part) => followedGroups(env, part === 0),
+    noKeys: "no group followed",
+    request(_part, _env, _w, key) {
+      return `https://www.meetup.com/${encodeURIComponent(key ?? "")}/events/ical/`;
+    },
+    parse(raw, _part, w) {
+      const group = meetupGroupOf(raw);
+      const home = MEETUP_GROUPS.find((g) => g.urlname === group)?.city ?? "Vancouver";
+      return { events: meetupOpen(parseMeetup(raw, { source: this.id, fromMs: w.fromMs, toMs: w.toMs, home })), more: true };
+    },
+  },
+  {
     // Showpass's every date (src/parsers/showpass.ts): about 600 items in two weeks round Greater
     // Vancouver, half of them the Christmas Market's and VanDusen's half-hour slots (left out: their
     // seasons come from "showpass-season"). 20 a page, about 250 KB: a step's 10 ms of CPU.
@@ -480,6 +503,11 @@ export function here(events: NormalizedEvent[]): NormalizedEvent[] {
     const where = resolveArea(e.place);
     return !!where.area && !where.check && !where.outside;
   });
+}
+
+/** A Meetup group's event that anyone can walk into: in person, round Vancouver, not a lesson booked one to one. */
+export function meetupOpen(events: NormalizedEvent[]): NormalizedEvent[] {
+  return here(events).filter((e) => !/\b(private lessons?|1 ?on ?1 [\w ]*lessons?)\b/i.test(e.title));
 }
 
 /** Not something to walk into: a ceremony, an info session, a recruiter's table, a meeting. */

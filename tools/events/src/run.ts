@@ -8,7 +8,7 @@
 import { readCapped } from "./body";
 import { takeHandoff } from "./handoff";
 import { ensureSchema } from "./schema";
-import { MAX_BYTES, nextPart, requestOf, SOURCE_BY_ID, SOURCES, type Window } from "./sources";
+import { MAX_BYTES, nextPart, requestOf, SOURCE_BY_ID, SOURCES, type SourceDef, type Window } from "./sources";
 import { endMs, seenAgain, startMs, storeEvents } from "./store";
 import { windowOf } from "./time";
 import type { FetchLog } from "./types";
@@ -31,7 +31,10 @@ export interface StepResult {
   log: FetchLog;
 }
 
-/** Every part of a source before `part` read today, as the log says (a step that failed ends its source for the day). */
+/**
+ * Every part of a source before `part` read today, as the log says (a step that failed ends its
+ * source for the day, except one list of a source read list by list: see `nextKey`).
+ */
 async function everyPartBefore(db: D1Database, runId: string, source: string, part: number): Promise<boolean> {
   if (part === 0) return true;
   const row = await db
@@ -52,6 +55,15 @@ async function writeLog(db: D1Database, l: FetchLog): Promise<void> {
 }
 
 /**
+ * The next list of a source read one list at a time (`keys`), or null after its last. A list that
+ * fails (a Meetup group renamed or gone, an organizer's page refused) is logged, and the ones after
+ * it are still read.
+ */
+function nextKey(keys: string[], src: SourceDef, part: number): number | null {
+  return part + 1 < Math.min(keys.length, src.maxParts) ? part + 1 : null;
+}
+
+/**
  * One step: fetch a part of a source (or take the page handed over for it today), keep the raw
  * answer, read it, store what's in the window.
  */
@@ -59,6 +71,7 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
   const started = Date.now();
   const log: FetchLog = { runId: args.runId, source: args.source, part: args.part, startedAt: new Date(started).toISOString(), ms: 0, via: null, note: null, httpStatus: null, notModified: false, bytes: 0, rawKey: null, found: 0, inWindow: 0, added: 0, updated: 0, error: null };
   let next: number | null = null;
+  let keys: string[] | null = null;
   await ensureSchema(env.DB);
   const src = SOURCE_BY_ID[args.source];
   try {
@@ -73,7 +86,7 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
     const w = windowOf(args.runId);
     const win: Window = { runId: args.runId, fromMs: w.fromMs, toMs: w.toMs };
     // a source read one list at a time (each organization followed): this part's, if there's one left
-    const keys = src.keys ? await src.keys(env, args.part) : null;
+    keys = src.keys ? await src.keys(env, args.part) : null;
     if (keys && args.part >= keys.length) {
       log.note = keys.length ? `${keys.length} read` : (src.noKeys ?? "nothing to read");
     }
@@ -124,7 +137,7 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
       const stored = await storeEvents(env.DB, args.runId, inWindow);
       log.added = stored.added;
       log.updated = stored.updated;
-      next = keys ? (args.part + 1 < Math.min(keys.length, src.maxParts) ? args.part + 1 : null) : nextPart(src, args.part, more);
+      next = keys ? nextKey(keys, src, args.part) : nextPart(src, args.part, more);
     }
     // The source is done for today only once its last page is read, and every page before it was.
     // Until then (a later page failed) publish keeps its events from before today (src/publish.ts):
@@ -139,6 +152,7 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
       .run();
   } catch (e) {
     log.error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+    if (src && keys) next = nextKey(keys, src, args.part);
     if (src) await env.DB.prepare("UPDATE sources SET last_error = ?2 WHERE id = ?1").bind(src.id, log.error).run();
   } finally {
     log.ms = Date.now() - started;
