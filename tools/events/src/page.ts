@@ -129,9 +129,25 @@ const titleLang = (title: string): Lang => (/[\u3400-\u9fff]/.test(title) ? "zh"
 /** Words only a screen reader hears ("43" on a chip is "43 events"). */
 const hidden = (text: string) => `<span class="vh">${text}</span>`;
 
-/** The source's picture of the event, over https; none when it has none. */
-function picture(e: PublicEvent): string {
-  const src = e.imageUrl ? webUrl(e.imageUrl.replace(/^http:\/\//i, "https://")) : null;
+/**
+ * The pictures several different events share: a library's one banner for all its programs ("Activities
+ * and Games" on 114 events on 29 November). Shown on every card they made the list one long repeat, so
+ * they're left out; a show's own poster on each of its dates (one name) stays.
+ */
+export function sharedPictures(events: PublicEvent[]): Set<string> {
+  const names = new Map<string, Set<string>>();
+  for (const e of events) {
+    if (!e.imageUrl) continue;
+    const seen = names.get(e.imageUrl);
+    if (seen) seen.add(e.title);
+    else names.set(e.imageUrl, new Set([e.title]));
+  }
+  return new Set([...names].filter(([, titles]) => titles.size >= 3).map(([url]) => url));
+}
+
+/** The source's picture of the event, over https; none when it has none, or one others share. */
+function picture(e: PublicEvent, shared: Set<string>): string {
+  const src = e.imageUrl && !shared.has(e.imageUrl) ? webUrl(e.imageUrl.replace(/^http:\/\//i, "https://")) : null;
   // decorative (the name says what it is); lazy, and no address of this page sent with it
   return src ? `<img class="pic" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : "";
 }
@@ -141,7 +157,10 @@ const langAttr = (text: string, lang: Lang) => {
   return own === lang ? "" : ` lang="${own === "zh" ? "zh-CN" : "en"}"`;
 };
 
-function eventItem(e: PublicEvent, day: string, lang: Lang): string {
+/** "322 Water St" and "322 Water St." are one place: compared without case, spaces or dots. */
+const plain = (s: string) => s.toLowerCase().replace(/[\s.,]/g, "");
+
+function eventItem(e: PublicEvent, day: string, lang: Lang, shared: Set<string>): string {
   const zh = lang === "zh";
   const L = (p: Pair) => (zh ? p[0] : p[1]);
   const url = webUrl(e.url);
@@ -159,7 +178,10 @@ function eventItem(e: PublicEvent, day: string, lang: Lang): string {
   const flags: string[] = [];
   if (e.status !== "scheduled") flags.push(`<span class="flag warn">${L(STATUS_LABEL[e.status])}</span>`);
   if (e.featured) flags.push(`<span class="flag">${L(TAG_LABEL.featured)}</span>`);
-  const where = [e.venue, e.area ? L(AREA_LABEL[e.area]) : null].filter((s): s is string => !!s);
+  // a place named by its street ("322 Water St") is said once, and that is the map's link
+  const venueIsStreet = !!(street && e.venue && plain(street) === plain(e.venue));
+  const mapLink = (text: string) => `<a class="map" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${esc(text)}${hidden(zh ? "（地图）" : " (map)")}</a>`;
+  const where = [venueIsStreet ? null : e.venue, e.area ? L(AREA_LABEL[e.area]) : null].filter((s): s is string => !!s);
   const facts: string[] = [];
   if (isFree(e)) facts.push(L(TAG_LABEL.free));
   else if (e.priceMin !== null) facts.push(zh ? `${dollars(e.priceMin)} 起` : `From ${dollars(e.priceMin)}`);
@@ -175,20 +197,27 @@ function eventItem(e: PublicEvent, day: string, lang: Lang): string {
   });
   return (
     `<li class="ev"><p class="when">${whenLines(e, day, lang).map((l) => `<span>${esc(l)}</span>`).join("")}</p><div class="what">` +
-    picture(e) +
+    picture(e, shared) +
     (flags.length ? `<p class="flags">${flags.join("")}</p>` : "") +
     `<h3 class="title"${titleAttr}>${title}</h3>` +
     (original ? `<p class="orig"${langAttr(original, lang)}>${esc(original)}</p>` : "") +
     (summary ? `<p class="sum">${esc(summary)}</p>` : "") +
     (where.length || street
-      ? `<p class="place">${where.map(esc).join(" · ")}${street ? `<span class="addr"><a href="${esc(map)}" target="_blank" rel="noopener noreferrer">${esc(street)}${hidden(zh ? "（地图）" : " (map)")}</a></span>` : ""}</p>`
+      ? venueIsStreet
+        ? `<p class="place">${[mapLink(e.venue!), ...where.map(esc)].join(" · ")}</p>`
+        : `<p class="place">${where.map(esc).join(" · ")}${street ? `<span class="addr">${mapLink(street)}</span>` : ""}</p>`
       : "") +
     `<p class="facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${also.length ? `<span class="also">${zh ? "也在 " : "Also on "}${also.join(zh ? "、" : ", ")}</span>` : ""}</p></div></li>`
   );
 }
 
-/** A row of choices: "all" first, then each value with how many events it would show. */
-function chipRow<T extends string>(
+/**
+ * One filter as a button in the row of three ("分类", or the kind chosen, lit), opening its choices
+ * under the row: "all" first, then each value with how many events it would show. Three rows of chips
+ * used to fill the phone's first screen before any event; this is one row. A details element, so it
+ * works without the script; `name` lets only one be open.
+ */
+function filterMenu<T extends string>(
   name: string,
   values: readonly T[],
   label: (v: T) => string,
@@ -201,7 +230,46 @@ function chipRow<T extends string>(
   const chip = (text: string, to: string, on: boolean, n: number | null) =>
     `<li><a class="chip" href="${esc(to)}"${on ? ' aria-current="true"' : ""}>${esc(text)}${n === null ? "" : `<span class="n">${n}${hidden(unit)}</span>`}</a></li>`;
   const items = values.filter((v) => v === active || count(v) > 0).map((v) => chip(label(v), link(v === active ? null : v), v === active, count(v)));
-  return `<nav class="row" aria-label="${esc(name)}"><ul class="chips">${chip(allLabel, link(null), active === null, null)}${items.join("")}</ul></nav>`;
+  return `<details class="pick" name="filter"><summary${active ? ' class="on"' : ""}>${esc(active ? label(active) : name)}${active ? hidden(` (${name})`) : ""}<span class="caret" aria-hidden="true"></span></summary><nav class="row" aria-label="${esc(name)}"><ul class="chips">${chip(allLabel, link(null), active === null, null)}${items.join("")}</ul></nav></details>`;
+}
+
+/** The parts of a day the list is cut into, each with its own heading and count. */
+const PARTS: { label: Pair; has: (e: PublicEvent) => boolean }[] = [
+  { label: ["上午", "Morning"], has: (e) => !e.allDay && !e.timeTBD && e.start.slice(11, 13) < "12" },
+  { label: ["下午", "Afternoon"], has: (e) => !e.allDay && !e.timeTBD && e.start.slice(11, 13) >= "12" && e.start.slice(11, 13) < "18" },
+  { label: ["晚上", "Evening"], has: (e) => !e.allDay && !e.timeTBD && e.start.slice(11, 13) >= "18" },
+  { label: ["全天", "All day"], has: (e) => e.allDay && !e.timeTBD },
+  { label: ["时间待定", "Time to be announced"], has: (e) => e.timeTBD },
+];
+
+/** The libraries' programs: many, alike, and with the same banners. Not the ones to show first. */
+const LIBRARY = /^(vpl|rpl|bpl):/;
+const OUT_FOR = new Set(["shows", "festivals", "nightlife", "food", "arts"]);
+
+/**
+ * A few of the day's events to look at first, with their own pictures: the ones Steve marked, then
+ * those that aren't a library's program, then shows, festivals, nights out, food and art; by time.
+ * Only on a day with plenty on (otherwise it's the list again), and at least three of them.
+ */
+function highlights(list: PublicEvent[], shared: Set<string>, lang: Lang): string {
+  if (list.length < 12) return "";
+  const zh = lang === "zh";
+  const score = (e: PublicEvent) => (e.featured ? 4 : 0) + (LIBRARY.test(e.id) ? 0 : 2) + (e.category && OUT_FOR.has(e.category) ? 1 : 0);
+  const pictures = new Set<string>();
+  const picks = list
+    .filter((e) => e.imageUrl && !shared.has(e.imageUrl) && webUrl(e.url) && !e.allDay && !e.timeTBD)
+    .sort((a, b) => score(b) - score(a) || cmp(a.start, b.start))
+    .filter((e) => !pictures.has(e.imageUrl!) && !!pictures.add(e.imageUrl!))
+    .slice(0, 5)
+    .sort((a, b) => cmp(a.start, b.start));
+  if (picks.length < 3) return "";
+  const card = (e: PublicEvent) => {
+    const name = zh && e.titleZh ? e.titleZh : e.title;
+    const src = webUrl(e.imageUrl!.replace(/^http:\/\//i, "https://"))!;
+    const where = e.venue ?? (e.area ? (zh ? AREA_LABEL[e.area][0] : AREA_LABEL[e.area][1]) : "");
+    return `<li><a class="hlc" href="${esc(webUrl(e.url)!)}" target="_blank" rel="noopener noreferrer"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="t"${langAttr(name, lang)}>${esc(name)}</span><span class="w">${esc([clock(e.start, lang), where].filter(Boolean).join(" · "))}</span></a></li>`;
+  };
+  return `<section class="hl" aria-label="${zh ? "看点" : "Highlights"}"><h3>${zh ? "看点" : "Highlights"}</h3><ul>${picks.map(card).join("")}</ul></section>`;
 }
 
 /** The days to pick from: each published day from the first shown, with how many events it has. */
@@ -302,6 +370,17 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .chip .n{color:var(--haze);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
 .chip[aria-current]{background:var(--gel);border-color:var(--gel);color:var(--on-gel);font-weight:600}
 .chip[aria-current] .n{color:var(--on-gel)}
+.filters{position:relative;display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-3) 0 0}
+.pick summary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap-crowded);padding:0 var(--space-4);border-radius:var(--r-pill);background:var(--dusk);border:1px solid var(--line);font-size:var(--text-sm);white-space:nowrap;cursor:pointer;list-style:none}
+.pick summary::-webkit-details-marker{display:none}
+.pick summary:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.pick summary.on{background:var(--gel);border-color:var(--gel);color:var(--on-gel);font-weight:600}
+.pick[open] summary{border-color:var(--haze)}
+.pick[open] summary.on{border-color:var(--moon)}
+.caret{width:6px;height:6px;margin:0 2px 3px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.pick[open] .caret{margin-bottom:0;transform:rotate(225deg)}
+.pick .row{position:absolute;left:0;right:0;top:100%;z-index:4;margin:var(--space-2) 0 0;padding:var(--space-3);overflow:visible;border-radius:var(--r-field);background:var(--dusk);border:1px solid var(--line)}
+.pick .chips{flex-wrap:wrap;width:auto;padding:0}
 .head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-3);margin:var(--space-6) 0 0;padding-bottom:var(--space-2);border-bottom:1px solid var(--line)}
 .head h2{font-size:var(--text-lg);line-height:var(--leading-tight);margin:0}
 .head p{margin:0;color:var(--haze);font-size:var(--text-sm);text-align:right}
@@ -315,19 +394,29 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .what{min-width:0;overflow-wrap:anywhere}
 .what p{margin:var(--space-1) 0 0}
 .title{font-size:var(--text-md);margin:0;font-weight:600;overflow-wrap:anywhere}
-.title a{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-.title a:hover{text-decoration-color:var(--gel)}
+.title a{text-decoration:none}
+.title a:hover{text-decoration:underline;text-decoration-color:var(--gel);text-underline-offset:3px}
 .title a::after{content:"";position:absolute;inset:0}
 .pic{display:block;width:100%;max-width:22rem;aspect-ratio:3/1;object-fit:cover;object-position:50% 30%;border-radius:var(--r-small);background:var(--dusk);margin:0 0 var(--space-2)}
 .orig{color:var(--haze);font-size:var(--text-xs);overflow-wrap:anywhere}
 .sum{font-size:var(--text-sm)}
 .place{color:var(--haze);font-size:var(--text-sm);overflow-wrap:anywhere}
 .addr{display:block;color:var(--fog)}
-.addr a,.also a{position:relative;z-index:1;display:inline-block;padding:var(--space-3) 0;margin:calc(-1 * var(--space-3)) 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.addr a,.also a,.place .map{position:relative;z-index:1;display:inline-block;padding:var(--space-3) 0;margin:calc(-1 * var(--space-3)) 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .facts{display:flex;flex-wrap:wrap;column-gap:var(--space-3);color:var(--haze);font-size:var(--text-xs)}
 .flags{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-1)!important}
 .flag{font-size:var(--text-xs);padding:0 var(--space-2);border-radius:var(--r-pill);background:var(--dusk-2);color:var(--gel)}
 .flag.warn{color:var(--moon)}
+.part>h3{display:flex;align-items:baseline;gap:var(--space-2);margin:var(--space-6) 0 0;padding-bottom:var(--space-1);font-size:var(--text-sm);color:var(--gel);border-bottom:1px solid var(--line-soft)}
+.part>h3 .n{color:var(--haze);font-weight:400;font-size:var(--text-xs);font-variant-numeric:tabular-nums}
+.hl>h3{margin:var(--space-4) 0 var(--space-2);font-size:var(--text-sm);color:var(--gel)}
+.hl ul{display:flex;gap:var(--space-3);margin:0 calc(-1 * var(--space-4));padding:0 var(--space-4) var(--space-1);list-style:none;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:var(--space-4);scrollbar-width:none}
+.hl ul::-webkit-scrollbar{display:none}
+.hl li{flex:0 0 auto;scroll-snap-align:start}
+.hlc{display:flex;flex-direction:column;gap:var(--space-1);width:15rem;text-decoration:none}
+.hlc img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;object-position:50% 30%;border-radius:var(--r-small);background:var(--dusk);margin-bottom:var(--space-1)}
+.hlc .t{font-weight:600;font-size:var(--text-sm);line-height:var(--leading);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hlc .w{color:var(--haze);font-size:var(--text-xs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more{margin-top:var(--space-4)}
 .more summary{display:flex;align-items:center;gap:var(--space-2);min-height:var(--tap);color:var(--gel);cursor:pointer;font-size:var(--text-sm);list-style:none}
 .more summary::-webkit-details-marker{display:none}
@@ -340,7 +429,8 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 footer{color:var(--haze);font-size:var(--text-sm);margin-top:var(--space-8);border-top:1px solid var(--line);padding-top:var(--space-4)}
 footer p{margin:0 0 var(--space-3)}
 footer a{color:var(--gel)}
-@media (min-width:720px){.days,.row{margin-inline:0;overflow:visible}.days ul,.chips{flex-wrap:wrap;width:auto;padding:0}}`;
+@media (max-width:719.98px){.days{position:sticky;top:0;z-index:3;padding:var(--space-2) 0;background:var(--night);border-bottom:1px solid var(--line-soft)}}
+@media (min-width:720px){.days,.row{margin-inline:0;overflow:visible}.days ul,.chips{flex-wrap:wrap;width:auto;padding:0}.hl ul{margin-inline:0;padding-inline:0;scroll-padding-inline:0}}`;
 
 /*
  * Keeps the language in step with changle.ca, which saves the reader's choice in this browser
@@ -351,9 +441,11 @@ footer a{color:var(--gel)}
 // near something that listens for clicks, so the page itself listens)
 export const SCRIPT = `document.documentElement.addEventListener("click",function(){});(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
 
+// (at the end of the page: the day chosen is scrolled into the middle of the strip, and a filter's
+// menu closes on a tap anywhere else)
 function shell(lang: Lang, langLink: string, body: string): string {
   const zh = lang === "zh";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver"}</title><meta name="description" content="${zh ? "大温哥华未来两周的活动，每天早上更新。" : "What's on around Greater Vancouver in the next two weeks, updated every morning."}"><script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="/tools">‹ ${zh ? "工具" : "Tools"}</a><a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2}catch(_){}</script></body></html>`;
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver"}</title><meta name="description" content="${zh ? "大温哥华未来两周的活动，每天早上更新。" : "What's on around Greater Vancouver in the next two weeks, updated every morning."}"><script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="/tools">‹ ${zh ? "工具" : "Tools"}</a><a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
 }
 
 /** The whole page for the published events (null before the first run), a query and a language. */
@@ -381,9 +473,10 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const forArea = onDay("area");
   const forPrice = onDay("price");
   const filters =
-    chipRow(zh ? "分类" : "Category", CATEGORIES, (c) => L(CATEGORY_LABEL[c]), (c) => forCat.filter((e) => e.category === c).length, v.cat, (c) => href(v, { cat: c }, first), zh ? "全部分类" : "All kinds", unit) +
-    chipRow(zh ? "地区" : "Area", AREAS, (a) => L(AREA_LABEL[a]), (a) => forArea.filter((e) => e.area === a).length, v.area, (a) => href(v, { area: a }, first), zh ? "全部地区" : "All areas", unit) +
-    chipRow<Price>(
+    `<div class="filters">` +
+    filterMenu(zh ? "分类" : "Category", CATEGORIES, (c) => L(CATEGORY_LABEL[c]), (c) => forCat.filter((e) => e.category === c).length, v.cat, (c) => href(v, { cat: c }, first), zh ? "全部分类" : "All kinds", unit) +
+    filterMenu(zh ? "地区" : "Area", AREAS, (a) => L(AREA_LABEL[a]), (a) => forArea.filter((e) => e.area === a).length, v.area, (a) => href(v, { area: a }, first), zh ? "全部地区" : "All areas", unit) +
+    filterMenu<Price>(
       zh ? "价格" : "Price",
       ["free", "20"],
       (p) => (p === "free" ? L(TAG_LABEL.free) : zh ? "$20 以内" : "$20 or less"),
@@ -392,7 +485,8 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
       (p) => href(v, { price: p }, first),
       zh ? "价格不限" : "Any price",
       unit,
-    );
+    ) +
+    `</div>`;
 
   const all = pick(pub.events, v, v.day);
   const byTime = (a: PublicEvent, b: PublicEvent) => order(a) - order(b) || cmp(a.start, b.start) || cmp(a.title, b.title);
@@ -407,18 +501,25 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const starting = all.filter((e) => dayOf(e.start) >= v.day && !isOver(e)).sort(byTime);
   const running = all.filter((e) => dayOf(e.start) < v.day && !isOver(e)).sort((a, b) => cmp(a.end ?? a.start, b.end ?? b.start) || cmp(a.title, b.title));
   const list = [...starting, ...running, ...ended];
+  const shared = sharedPictures(pub.events);
+  const item = (e: PublicEvent) => eventItem(e, v.day, lang, shared);
   const filtered = v.cat !== null || v.area !== null || v.price !== null;
   const dayLabel = `${v.day === today ? (zh ? "今天 " : "Today, ") : v.day === addDays(today, 1) ? (zh ? "明天 " : "Tomorrow, ") : ""}${zh ? `${shortDate(v.day, lang)} ${WEEKDAY.zh[weekday(v.day)]}` : `${WEEKDAY.en[weekday(v.day)]} ${shortDate(v.day, lang)}`}`;
   const clear = href(v, { cat: null, area: null, price: null }, first);
   const head = `<div class="head"><h2>${esc(dayLabel)}</h2><p>${zh ? `${list.length} 个活动` : `${list.length} ${list.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
   const folded = running.length
-    ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map((e) => eventItem(e, v.day, lang)).join("")}</ol></details>`
+    ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map(item).join("")}</ol></details>`
     : "";
   const done = ended.length
-    ? `<details class="more"${starting.length || running.length ? "" : " open"}><summary>${zh ? `今天早些时候的 ${ended.length} 个（已经结束或开始很久了）` : `${ended.length} earlier today (over, or started hours ago)`}</summary><ol class="events">${ended.map((e) => eventItem(e, v.day, lang)).join("")}</ol></details>`
+    ? `<details class="more"${starting.length || running.length ? "" : " open"}><summary>${zh ? `今天早些时候的 ${ended.length} 个（已经结束或开始很久了）` : `${ended.length} earlier today (over, or started hours ago)`}</summary><ol class="events">${ended.map(item).join("")}</ol></details>`
     : "";
+  // the day's own events by part of the day, each with how many: a hundred in one list was hard to look through
+  const parts = PARTS.map((part) => ({ label: L(part.label), events: starting.filter(part.has) })).filter((part) => part.events.length);
+  const byPart = parts
+    .map((part) => `<section class="part"><h3>${esc(part.label)}<span class="n">${part.events.length}${hidden(unit)}</span></h3><ol class="events">${part.events.map(item).join("")}</ol></section>`)
+    .join("");
   const body = list.length
-    ? `${starting.length ? `<ol class="events">${starting.map((e) => eventItem(e, v.day, lang)).join("")}</ol>` : ""}${folded}${done}`
+    ? `${highlights(starting, shared, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
   const sources = [...new Set(pub.events.map((e) => sourceName(e.sourceName, lang)))];

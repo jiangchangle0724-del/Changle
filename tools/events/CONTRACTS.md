@@ -226,7 +226,13 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   `lang`, the browser's first language decides (Chinese if Chinese, English otherwise), and a few lines
   of script then follow the language chosen on changle.ca (`lazysusan.settings.v1`). Plain HTML, every
   filter a link; `noindex` for now. Events that started on an earlier day are folded under the day's
-  own; a night that ends by 05:00 isn't on the next day's list. With a query string it must be `/go/?…`:
+  own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
+  the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
+  elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
+  by part of the day (上午, 下午, 晚上, 全天, 时间待定) with counts, a day with 12 or more starts with up to five
+  "看点" with their own pictures (Steve's featured, then not a library's program, then shows, festivals,
+  nights out, food, art), a picture three or more different events share (a library's banner) isn't
+  shown, and a place named by its street is said once, as the map's link. With a query string it must be `/go/?…`:
   the route `changle.ca/go` takes only the bare address, so `/go?lang=zh` goes to the site instead.
   On the Chinese page an event shows its Chinese name (`titleZh`) with the source's own under it, small,
   and the AI's sentence (`summaryZh`); the English page shows the source's name. The source's picture
