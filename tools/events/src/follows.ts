@@ -60,6 +60,9 @@ export async function followedOrganizations(env: FollowEnv, learn: boolean, now 
         await db.prepare("UPDATE eventbrite_follows SET error = 'not found' WHERE event_id = ?1").bind(event_id).run();
         continue;
       }
+      // a token Eventbrite turns down (mistyped, the key deleted) is the step's error, so the
+      // daily check sees it; skipped, it would look like a morning with nothing followed
+      if (res.status === 401 || res.status === 403) throw new Error(`Eventbrite refused the token (HTTP ${res.status})`);
       if (!res.ok) continue;
       const ev = (await res.json().catch(() => null)) as { organization_id?: unknown; organizer?: { name?: unknown } | null } | null;
       const org = typeof ev?.organization_id === "string" && /^\d{1,20}$/.test(ev.organization_id) ? ev.organization_id : null;

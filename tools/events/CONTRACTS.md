@@ -128,7 +128,8 @@ Each `fetch_log` row says how its step got its answer: `via` is `fetch` or `hand
 `note` why, in a few words.
 Eventbrite (0006, `eventbrite_follows`): an organization followed is learned from one of its events
 (`src/follows.ts`: a seed there, or an event let in from a submission): part 0 of the morning's
-"eventbrite" step asks Eventbrite (`/v3/events/{id}/`) for up to 10 not yet known (404: set aside),
+"eventbrite" step asks Eventbrite (`/v3/events/{id}/`) for up to 10 not yet known (404: set aside;
+401 or 403, the token refused: the step's error, so the daily check sees it),
 then each part reads one organization's events (`/v3/organizations/{id}/events/`). A source with
 `keys` has exactly as many parts as keys; none: nothing asked, done for the day (the log's note is
 the source's `noKeys`). A part of such a source that fails (an organization's page refused, a

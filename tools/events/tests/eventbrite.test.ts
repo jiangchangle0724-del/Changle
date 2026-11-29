@@ -129,6 +129,14 @@ describe("the morning's Eventbrite steps", () => {
     expect(src?.last_ok_run).toBe(RUN);
   });
 
+  it("a token Eventbrite turns down is the step's error, not a morning with nothing followed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response('{"status_code":401,"error":"INVALID_AUTH"}', { status: 401 }));
+    const r = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
+    expect(r.next).toBeNull();
+    expect(r.log).toMatchObject({ found: 0, error: "Eventbrite refused the token (HTTP 401)" });
+    expect((await env.DB.prepare("SELECT last_ok_run FROM sources WHERE id = 'eventbrite'").first<{ last_ok_run: string | null }>())?.last_ok_run).toBeNull();
+  });
+
   it("nothing followed yet: nothing asked, and the source is done for the day", async () => {
     const calls = eventbrite({});
     const r = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
