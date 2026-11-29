@@ -20,7 +20,7 @@ const SOURCES: Record<Lang, Record<Source, string>> = {
 };
 const quote = (text: string): string => /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 /** Guard before quoting: a quoted spreadsheet field can still be a formula. */
-const textCell = (text: string): string => quote(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
+export const textCell = (text: string): string => quote(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
 const compare = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0;
 
 /** Every transaction, including accounts the person stopped tracking; a split has one row per part. */

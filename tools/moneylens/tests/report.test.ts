@@ -174,7 +174,7 @@ test("the CSV: BOM, CRLF, the header in each language, a formula-looking name gu
     assert.ok(csv.endsWith("\r\n"));
     assert.doesNotMatch(csv.replaceAll("\r\n", ""), /[\r\n]/);
     const rows = parseCsv(csv);
-    assert.deepEqual(rows[0], lang === "zh" ? ["币种", "收支", "类别", ...months, "全年"] : ["Currency", "In or out", "Category", ...months, "Year"]);
+    assert.deepEqual(rows[0], lang === "zh" ? ["币种", "收支", "分类", ...months, "全年"] : ["Currency", "In or out", "Category", ...months, "Year"]);
     const [inWord, outWord, netWord, totals, unsorted] = lang === "zh" ? ["收入", "支出", "结余", "合计", "未分类"] : ["Money in", "Money out", "Left over", "Totals", "Uncategorized"];
     const pad = (...first: string[]) => [...first, ...Array(12 - first.length).fill("0.00")];
     assert.deepEqual(rows.slice(1), [

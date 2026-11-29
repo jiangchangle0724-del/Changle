@@ -1591,10 +1591,10 @@ try {
   await reportYear.selectOption("2026");
   const yearTable = page.getByRole("table", { name: "2026 年 · CAD", exact: true });
   await yearTable.waitFor();
-  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["类别", ...Array.from({ length: 12 }, (_, i) => `${i + 1}月`), "全年"]);
+  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: 12 }, (_, i) => `${i + 1}月`), "全年"]);
   // money in, out and left over first; then income by category, then spending by category
   const reportRow = (name: string) => yearTable.locator("tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) }).locator("td");
-  assert.deepEqual((await yearTable.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["收入", "支出", "结余", "收入，按类别"]);
+  assert.deepEqual((await yearTable.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["收入", "支出", "结余", "收入，按分类"]);
   const dollars = (text: string): number => Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
   const yearIn = await reportRow("收入").allInnerTexts(), yearOut = await reportRow("支出").allInnerTexts();
   assert.equal(yearIn.length, 13);
@@ -1623,7 +1623,7 @@ try {
   const reportText = await readReport((await reportDownload.path())!, "utf8");
   assert.equal(reportText.charCodeAt(0), 0xfeff); assert.ok(reportText.endsWith("\r\n"));
   const reportRows = readReportCsv(reportText);
-  assert.deepEqual(reportRows[0], ["币种", "收支", "类别", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`), "全年"]);
+  assert.deepEqual(reportRows[0], ["币种", "收支", "分类", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`), "全年"]);
   assert.deepEqual(reportRows[1]!.slice(0, 3), ["CAD", "合计", "收入"]);
   assert.equal(reportRows[1]![12], (dollars(flowByMonth.get(10)![0]!) / 100).toFixed(2)); // a decimal, with no $ or grouping
   assert.equal(reportRows[2]![15], (dollars(yearOut[12]!) / 100).toFixed(2));

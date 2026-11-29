@@ -8,7 +8,7 @@ import { summarize, type Totals } from "../core/analytics";
 import type { Day } from "../core/dates";
 import { toDecimalString } from "../core/money";
 import type { Store } from "../vault/sync";
-import type { Lang } from "./export";
+import { textCell, type Lang } from "./export";
 import { accounts, bookOf, txns } from "./ledger";
 import { overviewData } from "./overview";
 
@@ -74,12 +74,9 @@ export function reportOf(store: Store, year?: string): Report {
 }
 
 const WORDS = {
-  zh: { header: ["币种", "收支", "类别"], total: "全年", totals: "合计", in: "收入", out: "支出", net: "结余", unsorted: "未分类" },
+  zh: { header: ["币种", "收支", "分类"], total: "全年", totals: "合计", in: "收入", out: "支出", net: "结余", unsorted: "未分类" },
   en: { header: ["Currency", "In or out", "Category"], total: "Year", totals: "Totals", in: "Money in", out: "Money out", net: "Left over", unsorted: "Uncategorized" },
 };
-// As export.ts writes its cells: quoted when it must be, and a cell a spreadsheet would read as a formula guarded first.
-const quote = (text: string): string => /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-const textCell = (text: string): string => quote(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
 
 /** The report's table as a file: a row for each line of each currency's table, amounts as decimals. */
 export function reportCsv(store: Store, year: string, lang: Lang): string {
