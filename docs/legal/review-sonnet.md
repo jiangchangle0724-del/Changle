@@ -82,3 +82,15 @@ Each finding was checked against the code it cites before any change. All four d
 20. Heading "Limitation of Liability" renamed "Disclaimers" because the text has no limitation of liability.
 21. No change needed.
 Also: review's extra items were added to the inventory's list of items for Steve (items 10 to 18). Not verified: the file:line ranges of browser-preference rows that the review did not verify either.
+
+## Correction and decisions (Claude, 2026-11-29)
+
+- Finding 4 was wrong to call the refund terms invented: Steve set them on 2026-11-26 (`docs/membership.md`, "退款":
+  monthly none; annual and lifetime in full within 7 days), and the first draft followed them. The tax note was his
+  decision too (no GST or PST added while below the thresholds). Both are back in the Terms, as decided.
+- The same day Steve changed the refunds to follow BC's subscription rules in force since 2026-08-01 (monthly
+  cancellable at any time and refunded when cancelled after a renewal; annual with a notice 30 to 60 days before each
+  renewal; lifetime in full within 7 days). The amounts after a renewal are on the list for counsel. The membership code
+  has to send the notice and handle these refunds before real payments start (`docs/membership.md`).
+- Finding 6: Cloudflare Web Analytics is on (its script is in changle.ca's pages, checked with curl). Steve keeps it on
+  for changle.ca; MoneyLens's answers now say `no-transform`, which keeps it off `money.changle.ca`. The drafts say so.
