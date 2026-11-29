@@ -237,7 +237,7 @@ try {
   assert.match(asked.find((line) => line.startsWith(`GET ${MAIN}`))!, /^GET https:\/\/main\.changle\.test\/tools\/finance\?handoff=[A-Za-z0-9_-]{43}$/);
   assert.equal(times("session"), 1);
   // (a screen starts at its title, for the keyboard and the screen reader; no keyboard comes up before the words were read)
-  assert.equal(await page.evaluate("document.activeElement?.tagName"), "H1");
+  await until(page, `document.activeElement?.tagName === "H1"`, "the screen starts at its title");
   await screen(page, "new-vault");
   // (who is signed in can be seen from here too, before there is a vault: one device, this one, and no word of a vault there is not)
   await page.getByRole("button", { name: "设备和记录" }).click();
@@ -391,7 +391,7 @@ try {
   await title(page, "打开你的账").waitFor();
   await until(page, LOCKED, "the server is told that the vault was locked");
   // (the one thing to do here is to type the passphrase: the field is ready for it)
-  assert.equal(await page.evaluate("document.activeElement?.id"), "secret");
+  await until(page, `document.activeElement?.id === "secret"`, "the passphrase's field is ready for it");
   await screen(page, "locked");
   await unreadable("locked");
 
