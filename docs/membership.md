@@ -21,8 +21,8 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 ## 分四步
 
 1. 计次和会员页，还不收钱。平台这边做完了（全站设计这个对话，2026-11-26），见下面「已经有的」。各个工具接上计次，是各自对话的事，见「各个对话要做的」。
-2. 接 Stripe 测试模式。代码做完了（2026-11-26，见下面「已经有的（第 2 步）」）。Steve 注册了 Stripe（沙盒）。只要一把钥匙：沙盒的 secret key 放进 Cloudflare `changle-rooms` 的 `STRIPE_SECRET_KEY`（加密的 Secret），然后在后台「会员」上面的「付款」点「设置付款」，价格、账单页、付款通知（webhook）都自动建好。钥匙不进聊天、不进仓库。然后用测试卡把三档走一遍。
-3. 正式收钱：条款和退款说明上线（中英文），切到正式模式；Steve 用自己的卡买一次月付再退，确认钱到账。
+2. 接 Stripe 测试模式。做完了：代码 2026-11-26 上线（#863，见下面「已经有的（第 2 步）」）；11-28 沙盒钥匙进了 Cloudflare `changle-rooms` 的 `STRIPE_SECRET_KEY`（加密的 Secret，Steve 自己粘的），后台「设置付款」建好了价格、账单页和 webhook；11-29 Steve 用测试卡买了一次月付，全程通过：付款页、回到 changle.ca 马上开通、Stripe 的通知全部送到（200）、「管理付款」能打开、后台结束会员时 Stripe 里的订阅也取消了。测试会员已经清掉。
+3. 正式收钱：Steve 在 Stripe 激活账户（营业资料、银行账户、身份验证，只有他能填），把公开的商家名称改成 changle.ca（现在账单页上写着 Changle sandbox）；条款和退款说明上线（中英文）；正式的受限钥匙（rk_live_，权限见下面）放进 `STRIPE_SECRET_KEY`，后台再点一次「设置付款」；Steve 用自己的卡买一次月付再退，确认钱到账。
 4. 跟一单开店接上会员（见下面跟一单那条）。
 
 ## 已经有的（第 1 步，平台）
@@ -49,7 +49,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 - 终身 5 个：有人在付款页上（最多 31 分钟），那个名额先占着，别人看到少一个；页面关了或过期就放回来。银行转账这种慢付款，占着等到账（最多 14 天）。
 - 自动处理的：全额退款，终身的名额放回去，订阅马上取消、会员当时结束；部分退款不动。争议：会员结束，给站长发邮件。疑似盗刷提醒：只给站长发邮件（退不退款站长定）。后台结束一个付费会员，或者账号删了：订阅在 Stripe 里马上取消（不退钱，退款在 Stripe 后台点；取消失败会给站长发邮件）。后台送终身给正在订阅的人：订阅改成到期不续。同一个人开新付款页，旧的那个会关掉，不会付两次；万一一个账号有两个订阅，给站长发邮件。
 - 测试模式（钥匙是 sk_test_ 或 rk_test_）：只有站长和管理员（`ADMIN_EMAILS`）看得见按钮、能付；会员页写着用测试卡 4242 4242 4242 4242。换成正式钥匙（sk_live_ 或 rk_live_）就所有人都能买；正式模式再点一次「设置付款」，正式的价格和 webhook 会另建一套。
-- 税：现在不加。价格设成含税（`tax_behavior: inclusive`），产品税码 `txcd_10103000`（SaaS，个人用）。以后登记了 GST/PST，Cloudflare 加变量 `STRIPE_TAX=on`，付款页就自动算税，会员付的钱不变（税从价钱里出）。Stripe 后台「税务」里填好营业地址，就能免费看离门槛还有多远。
+- 税：现在不加。价格设成含税（`tax_behavior: inclusive`），产品税码 `txcd_10103000`（SaaS，个人用）。以后登记了 GST/PST，Cloudflare 加变量 `STRIPE_TAX=on`，付款页就自动算税，会员付的钱不变（税从价钱里出）。注意：商家设在加拿大的话，Stripe 不替我们盯联邦 GST/HST 的 C$30,000 门槛，只盯别的省的省税（docs.stripe.com/tax/supported-countries/canada）。GST 和 BC PST（C$10,000）离门槛多远，要看 Stripe 后台的收入数字自己算，快到了找会计。
 - 存在 hub 里的表：`stripe_kv`（建好的价格、账单页、webhook 的编号和签名密钥，按测试/正式分开，不显示给任何人）、`stripe_customers`（账号对应的 Stripe 客户）、`stripe_subs`（订阅现在的样子）、`stripe_events`（办过的事件，留 60 天）、`life_sales`（每一笔终身）。会员本身还是 `members` 表，`source = 'stripe'`。
 - 接口：`GET /api/member` 多了 `pay`（"live"、"test" 或 null：这个人现在能不能买）；`GET /api/me/member` 多了 `pay`、`sub`、`billing`；`POST /api/stripe/checkout {plan, lang, site}`、`POST /api/stripe/portal {lang, site}`、`GET /api/stripe/done?id=`；后台 `GET /api/admin/stripe`、`POST /api/admin/stripe/setup`。
 - 正式上线时建议用受限钥匙（rk_live_），只给这些权限：Checkout Sessions 写、Customers 写、Products 写、Prices 写、Subscriptions 写、Customer portal 写、Webhook Endpoints 写、Invoices 读、Invoice payments 读、Charges 读。
