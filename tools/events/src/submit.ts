@@ -3,7 +3,7 @@
 // token), a page's own schema.org Event, else the words (the link's page, or what was typed) by the
 // AI. Nothing is published until the site's owner lets it in at /go/admin, signed in with changle.ca
 // (the rooms server says who a session is, as for 跟一单); then it's an event of the source
-// "submitted", the poster its picture, and an Eventbrite event's organization is followed from then on.
+// "submitted", the poster its picture, and an Eventbrite event's venue is followed from then on.
 import { ask } from "./ai";
 import { readCapped } from "./body";
 import { followEvent, followMeetup, meetupGroupIn } from "./follows";
@@ -27,7 +27,7 @@ export interface Draft {
   isFree: boolean | null;
   url: string | null;
   description: string | null;
-  /** an Eventbrite event's id: its organization is followed when it's let in */
+  /** an Eventbrite event's id: its venue is followed when it's let in */
   eventbriteId?: string | null;
 }
 
@@ -349,7 +349,7 @@ export function eventOf(id: string, d: Draft, hasImage: boolean): NormalizedEven
 
 /**
  * The owner's answer: "approve" (with the draft as corrected) stores the event, follows an Eventbrite
- * event's organization, and publishes the page again; "reject" only marks it.
+ * event's venue, and publishes the page again; "reject" only marks it.
  */
 export async function decide(
   env: Pick<Env, "DB">,

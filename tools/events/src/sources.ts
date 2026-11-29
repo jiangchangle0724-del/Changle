@@ -12,7 +12,7 @@ import { isTribePage, parseTribe } from "./parsers/tribe";
 import { parseCivicPlus } from "./parsers/civicplus";
 import { readCapped } from "./body";
 import { parseSidearm } from "./parsers/sidearm";
-import { followedGroups, MEETUP_GROUPS, followedOrganizations } from "./follows";
+import { followedGroups, followedVenues, MEETUP_GROUPS } from "./follows";
 import { parseTicketmaster, type TmPage } from "./parsers/ticketmaster";
 import { resolveArea } from "./area";
 import { addDays, fromVan, vanIso, vanParts } from "./time";
@@ -36,7 +36,7 @@ export interface SourceDef extends Source {
   /** The URL for part `part` (a page, or the `key`'s list), with any key; never logged. */
   request(part: number, env: RequestEnv, w: Window, key?: string): string;
   /**
-   * A source read one list at a time (each organization followed on Eventbrite): what each part
+   * A source read one list at a time (each venue followed on Eventbrite): what each part
    * reads, asked for at every step; part 0 may first learn what's new. Its parts are these and no more.
    */
   keys?(env: Env, part: number): Promise<string[]>;
@@ -444,20 +444,21 @@ export const SOURCES: SourceDef[] = [
     },
   },
   {
-    // Eventbrite, with Steve's own token (src/follows.ts): each organization followed, one a part,
-    // its public events still to come (50 a page: the soonest, more than two weeks of them)
+    // Eventbrite, with Steve's own token (src/follows.ts): each venue followed, one a part, its
+    // public events still to come (50 a page: the soonest). Not each organization's list: Eventbrite
+    // gives that only to the organization's own members (HTTP 403, 29 November 2026).
     id: "eventbrite",
     name: "Eventbrite",
     kind: "json",
     tier: 1,
     lang: "en",
     needs: "EVENTBRITE_TOKEN",
-    url: "https://www.eventbriteapi.com/v3/organizations/",
+    url: "https://www.eventbriteapi.com/v3/venues/",
     maxParts: 60,
-    keys: (env, part) => followedOrganizations(env, part === 0),
+    keys: (env, part) => followedVenues(env, part === 0),
     noKeys: "nothing followed yet",
     request(_part, env, _w, key) {
-      return `${this.url}${encodeURIComponent(key ?? "")}/events/?status=live&order_by=start_asc&time_filter=current_future&page_size=50&expand=venue,ticket_availability,organizer&token=${encodeURIComponent(env.EVENTBRITE_TOKEN ?? "")}`;
+      return `${this.url}${encodeURIComponent(key ?? "")}/events/?status=live&only_public=true&order_by=start_asc&page_size=50&expand=venue,ticket_availability,organizer&token=${encodeURIComponent(env.EVENTBRITE_TOKEN ?? "")}`;
     },
     parse(raw) {
       const page = JSON.parse(raw) as unknown;
@@ -621,7 +622,7 @@ export function showpassOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   });
 }
 
-/** An organization's events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online). */
+/** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online). */
 export function eventbriteOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   return events.filter((e) => {
     if (e.online || !e.place) return false;

@@ -1,12 +1,14 @@
-// The Eventbrite organizations What's On follows (Steve's call, 25 November 2026: option A). Each
-// is learned from one of its events: a seed below, or an event someone sent in and Steve let in.
-// Eventbrite's API gives an event's organization (its organization_id); the morning's run then
-// reads each organization's public events (src/sources.ts, "eventbrite"), one a part.
+// The Eventbrite organizers What's On follows (Steve's call, 25 November 2026: option A), each
+// through one of its events: a seed below, or an event someone sent in and Steve let in.
+// Eventbrite's API says where an event is (its venue_id); the morning's run then reads each venue's
+// public events (src/sources.ts, "eventbrite"), one a part. (Until 29 November it read each
+// organization's list, which Eventbrite gives only to the organization's own members: HTTP 403.)
 
 /**
- * Events to start from, each one an organization's: Vancouver organizers who put on something most
- * weeks. Only the id is needed (the number at the end of the event's address, as a web search
- * lists it: Eventbrite's own pages aren't read). Ten at most: a morning learns ten.
+ * Events to start from, each one an organizer's at the place it puts its events on: Vancouver
+ * organizers who put on something most weeks. Only the id is needed (the number at the end of the
+ * event's address, as a web search lists it: Eventbrite's own pages aren't read). Ten at most: a
+ * morning learns ten.
  */
 export const EVENTBRITE_SEEDS: { event: string; who: string }[] = [
   { event: "1993949843658", who: "Rickshaw Theatre" },
@@ -23,30 +25,34 @@ export const EVENTBRITE_SEEDS: { event: string; who: string }[] = [
 ];
 
 const API = "https://www.eventbriteapi.com/v3";
-/** Organizations learned in one go, at most: each is a request of its own. */
+/** Events asked about in one go, at most: each is a request of its own. */
 const LEARN_AT_ONCE = 10;
 
 type FollowEnv = Pick<Env, "DB" | "EVENTBRITE_TOKEN">;
 
-/** Follow the organization of an event (an approved submission's): learned on the next morning's run. */
+/** Follow an event's venue (an approved submission's): learned on the next morning's run. */
 export async function followEvent(db: D1Database, event: string, by: string, now = Date.now()): Promise<void> {
   if (!/^\d{6,20}$/.test(event)) return;
   await db.prepare("INSERT OR IGNORE INTO eventbrite_follows (event_id, added_by, added_at) VALUES (?1, ?2, ?3)").bind(event, by, new Date(now).toISOString()).run();
 }
 
 /**
- * The organizations followed, oldest first. `learn`: first ask Eventbrite which organization each
- * new event is (the seeds too): a few a morning, so one bad answer can't hold the run up. An event
- * Eventbrite doesn't know (404) is set aside with the reason; anything else is asked again tomorrow.
+ * The venues followed, oldest first: where each event followed is on. Eventbrite gives an
+ * organization's list only to its own members (HTTP 403 for each of the nine, 29 November 2026) and
+ * a venue's public events to anyone: its developers' advice is to ask for one event, then for its
+ * venue's events. So an organizer is followed through the place it puts its events on.
+ * `learn`: first ask Eventbrite where each new event is (the seeds too): a few a morning, so one bad
+ * answer can't hold the run up. An event Eventbrite doesn't know (404) is set aside with the reason;
+ * one with no venue (online) is kept with an empty one; anything else is asked again tomorrow.
  */
-export async function followedOrganizations(env: FollowEnv, learn: boolean, now = Date.now()): Promise<string[]> {
+export async function followedVenues(env: FollowEnv, learn: boolean, now = Date.now()): Promise<string[]> {
   const db = env.DB;
   if (learn) {
     const at = new Date(now).toISOString();
     await db.batch(EVENTBRITE_SEEDS.map((s) => db.prepare("INSERT OR IGNORE INTO eventbrite_follows (event_id, added_by, added_at) VALUES (?1, 'seed', ?2)").bind(s.event, at)));
     const token = env.EVENTBRITE_TOKEN;
     const { results } = await db
-      .prepare("SELECT event_id FROM eventbrite_follows WHERE organization_id IS NULL AND error IS NULL ORDER BY added_at, event_id LIMIT ?1")
+      .prepare("SELECT event_id FROM eventbrite_follows WHERE venue_id IS NULL AND error IS NULL ORDER BY added_at, event_id LIMIT ?1")
       .bind(LEARN_AT_ONCE)
       .all<{ event_id: string }>();
     for (const { event_id } of token ? results : []) {
@@ -64,17 +70,18 @@ export async function followedOrganizations(env: FollowEnv, learn: boolean, now 
       // daily check sees it; skipped, it would look like a morning with nothing followed
       if (res.status === 401 || res.status === 403) throw new Error(`Eventbrite refused the token (HTTP ${res.status})`);
       if (!res.ok) continue;
-      const ev = (await res.json().catch(() => null)) as { organization_id?: unknown; organizer?: { name?: unknown } | null } | null;
-      const org = typeof ev?.organization_id === "string" && /^\d{1,20}$/.test(ev.organization_id) ? ev.organization_id : null;
-      if (!org) continue;
-      const name = typeof ev?.organizer?.name === "string" ? ev.organizer.name.slice(0, 120) : null;
-      await db.prepare("UPDATE eventbrite_follows SET organization_id = ?2, name = ?3 WHERE event_id = ?1").bind(event_id, org, name).run();
+      const ev = (await res.json().catch(() => null)) as { id?: unknown; organization_id?: unknown; venue_id?: unknown; organizer?: { name?: unknown } | null } | null;
+      if (typeof ev?.id !== "string") continue;
+      const org = typeof ev.organization_id === "string" && /^\d{1,20}$/.test(ev.organization_id) ? ev.organization_id : null;
+      const venue = typeof ev.venue_id === "string" && /^\d{1,20}$/.test(ev.venue_id) ? ev.venue_id : "";
+      const name = typeof ev.organizer?.name === "string" ? ev.organizer.name.slice(0, 120) : null;
+      await db.prepare("UPDATE eventbrite_follows SET organization_id = ?2, name = ?3, venue_id = ?4 WHERE event_id = ?1").bind(event_id, org, name, venue).run();
     }
   }
   const { results } = await db
-    .prepare("SELECT organization_id FROM eventbrite_follows WHERE organization_id IS NOT NULL GROUP BY organization_id ORDER BY min(added_at), organization_id")
-    .all<{ organization_id: string }>();
-  return results.map((r) => r.organization_id);
+    .prepare("SELECT venue_id FROM eventbrite_follows WHERE venue_id <> '' GROUP BY venue_id ORDER BY min(added_at), venue_id")
+    .all<{ venue_id: string }>();
+  return results.map((r) => r.venue_id);
 }
 
 /**

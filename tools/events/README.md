@@ -12,7 +12,7 @@ calendar (LiveWhale's JSON, `src/parsers/livewhale.ts`; the same rule: SFU's aud
 person, not a defence, info session or student service, except an art student's thesis show),
 Showpass (its public API, `src/parsers/showpass.ts`: every date as "showpass", what runs longer than
 a day, like the Christmas Market's season, as "showpass-season"; no student club's, nothing on a
-campus, no membership or pass), Eventbrite (the organizations followed, with Steve's token), Meetup
+campus, no membership or pass), Eventbrite (the venues of the organizers followed, with Steve's token), Meetup
 (since 28 November: the groups followed, each one's own public calendar, `src/parsers/meetup.ts`), three
 venues' own calendars and the City of Coquitlam's (since 29 November: `src/parsers/tribe.ts`, The
 Events Calendar's REST API, for Roundhouse, The Dance Centre and Evergreen; `src/parsers/civicplus.ts`), five
@@ -79,9 +79,9 @@ for preview branches are off: `wrangler preview` (beta) would need a `previews` 
 - Ticketmaster (Steve, once): on the Worker, Settings > Variables and Secrets > add a Secret named
   `TICKETMASTER_KEY` (from developer.ticketmaster.com). Without it that source is skipped.
 - Eventbrite (Steve, once; his call on 25 November): its public search is gone, so What's On follows
-  organizations, each learned from one of their events (`src/follows.ts`: the seeds there, and later
-  the events Steve lets in from submissions), and reads each one's public events with Steve's own
-  token. On the Worker, Settings > Variables and Secrets > add a Secret named `EVENTBRITE_TOKEN`: the
+  organizers, each through one of their events (`src/follows.ts`: the seeds there, and later the
+  events Steve lets in from submissions), and reads the public events at each one's venue with
+  Steve's own token (an organization's own list Eventbrite gives only to its members: HTTP 403). On the Worker, Settings > Variables and Secrets > add a Secret named `EVENTBRITE_TOKEN`: the
   "Private token" of an API key made at eventbrite.com/platform/api-keys. Without it that source is
   skipped, and the daily check doesn't count that as a problem.
 - The Vancouver and Richmond libraries come by a hand-over (`src/handoff.ts`): their site,
@@ -137,7 +137,7 @@ Steve 11 月 25 日说学校里大众能去的活动也收。每天早上读这�
 
 ### Eventbrite 的钥匙（Steve 设一次）
 
-Eventbrite 2019 年起关掉了公开搜索，它的网页也不让程序读。玩什么用它允许的办法：用 Steve 自己的免费钥匙，读一批「关注」的主办方（organization）的公开活动。关注谁：`src/follows.ts` 里列了几场活动做起点（11 月 29 日起 10 个主办方：Rickshaw Theatre、The Invisible Orange、华埠团结、华埠基金会的讲故事中心、中山古典园林，和五个常办喜剧的），每场活动属于哪个主办方，网站第一次读的时候问 Eventbrite；以后网友投稿、Steve 同意的 Eventbrite 活动，它的主办方也会加进来。
+Eventbrite 2019 年起关掉了公开搜索，它的网页也不让程序读。玩什么用它允许的办法：用 Steve 自己的免费钥匙，读一批「关注」的主办方办活动的场地（venue）上的公开活动。关注谁：`src/follows.ts` 里列了几场活动做起点（11 月 29 日起 10 个主办方：Rickshaw Theatre、The Invisible Orange、华埠团结、华埠基金会的讲故事中心、中山古典园林，和五个常办喜剧的），每场活动在哪个场地，网站第一次读的时候问 Eventbrite；以后网友投稿、Steve 同意的 Eventbrite 活动，它的场地也会加进来。（原来读每个主办方自己的活动单，11 月 29 日发现 Eventbrite 只给主办方自己的成员看，别人一律 403，所以改成按场地读，这是 Eventbrite 开发者论坛上他们自己人给的办法。）
 
 1. 打开 https://www.eventbrite.com/platform/api-keys ，用自己的邮箱注册或登录（免费）。
 2. 点 Create API Key：名字填「changle.ca 玩什么」，网址填 https://changle.ca/go，勾选同意条款，点 Create Key。Eventbrite 可能先发邮件批准。

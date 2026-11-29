@@ -64,6 +64,24 @@ function nextKey(keys: string[], src: SourceDef, part: number): number | null {
 }
 
 /**
+ * What a site said when it turned a request down (Eventbrite: "NOT_AUTHORIZED", and why), from the
+ * start of its answer. It goes into the step's error, which the status page and the daily check
+ * show, so anything from the settings in it (a key, a token) is taken out.
+ */
+async function refusal(res: Response, env: Env): Promise<string> {
+  let said: string;
+  try {
+    said = (await readCapped(res, 4096)).slice(0, 600);
+  } catch {
+    return "";
+  }
+  said = said.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  for (const v of Object.values(env)) if (typeof v === "string" && v.length >= 8) for (const form of [v, encodeURIComponent(v)]) said = said.split(form).join("…");
+  said = said.replace(/\b(token|key|apikey|api_key|secret)=[^&\s"']+/gi, "$1=…").slice(0, 160);
+  return said ? `: ${said}` : "";
+}
+
+/**
  * One step: fetch a part of a source (or take the page handed over for it today), keep the raw
  * answer, read it, store what's in the window.
  */
@@ -118,7 +136,7 @@ export async function fetchStep(env: Env, args: StepArgs): Promise<StepResult> {
         log.notModified = true;
         await seenAgain(env.DB, src.id, args.runId, win.fromMs);
       } else {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}${await refusal(res, env)}`);
         raw = await readCapped(res, MAX_BYTES);
       }
       if (single) {
