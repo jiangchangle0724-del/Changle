@@ -131,7 +131,7 @@ export interface Arm {
   pts: Pt[];
   /** 坐不住：刚滑脱，还有几秒抓不了。 */
   slipCd: number;
-  /** 没抓东西的手，手心嵌在台子、动台这些硬东西里头多少秒了（unstickHands）。 */
+  /** 空胳膊卡住的累计时间：穿透，或绕着实体拉不回；短暂缓解会衰减（unstickHands）。 */
   stuckT: number;
   /** 长辈小孩模式（11-26）：这只手抓着的是掉的时候自己抓住的（没按键）。按一下键、站稳了就松开。 */
   auto: boolean;
@@ -543,6 +543,7 @@ export class Sim {
   private readonly airCut: boolean[] = [];
   private acc = 0;
   private readonly emptyPullT = new Map<number, number>();
+  private readonly blockedAt = new Map<Arm, Pt>();
 
   constructor(level: Level, nPlayers: number, rules: Rules = CLIMB) {
     this.level = forPlayers(level, nPlayers);
@@ -1838,9 +1839,13 @@ export class Sim {
   private removePlayer(): void {
     const p = this.players.pop();
     if (!p) return;
+    this.emptyPullT.delete(p.id);
     this.releaseAll(p);
     this.releaseGripsOn(p.id);
-    for (const arm of p.arms) for (const rb of arm.segs) this.world.removeRigidBody(rb);
+    for (const arm of p.arms) {
+      this.blockedAt.delete(arm);
+      for (const rb of arm.segs) this.world.removeRigidBody(rb);
+    }
     this.world.removeRigidBody(p.rb);
     for (const [h, i] of [...this.info]) if (i.kind === 'player' && i.player === p.id) this.info.delete(h);
   }
@@ -1997,6 +2002,8 @@ export class Sim {
     p.rb.setTranslation({ x, y }, true);
     p.rb.setLinvel({ x: 0, y: 0 }, true);
     p.arms.forEach((arm, k) => {
+      arm.stuckT = 0;
+      this.blockedAt.delete(arm);
       const shoulder = { x: x + arm.side * CFG.shoulderDX, y: y + CFG.shoulderDY };
       const want = opts.hands?.[k] ?? { x: shoulder.x + arm.side * 55, y: shoulder.y - 20 };
       const pose = chainPose(shoulder, want);
@@ -2134,7 +2141,8 @@ export class Sim {
    * 手卡住（11-23，Steve 在大屏上看到手嵌在台子里出不来）：动台、转杆、门、摆锤这些会动的硬东西能把手压进去，
    * 抓着会动的东西的手也会被拖着穿过墙；手心进到硬东西里头，胳膊被里外的碰撞夹着，可能出不来。
    * C24：每个子步退出手心穿透（0.5 px 数值容差），包括抓握中的手。优先退回进入的一侧；实体重叠时找并集外部，
-   * 不能满足的受压握点先松开。极端封闭处找不到出口，仍保留旧的延迟整臂复位作为兜底。
+   * 不能满足的受压握点先松开。空手绕过实体、持续拉不回且身体停住时，整臂安全收回；被队友握住的胳膊不复位。
+   * 极端封闭处找不到手心出口，也保留延迟整臂复位作为兜底。
    */
   private unstickHands(dt: number, before: Pt[][]): void {
     for (const p of this.players) {
@@ -2202,10 +2210,47 @@ export class Sim {
             this.refreshPlayer(p);
           }
         }
-        if (!arm.grip && this.embedDepth(arm.hand) >= CFG.handStuckDepth) arm.stuckT += dt;
-        else arm.stuckT = 0;
-        if (arm.stuckT < CFG.handStuckT) return;
+        const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
+        const wanted = { x: shoulder.x + p.aim.x * CFG.reach, y: shoulder.y + p.aim.y * CFG.reach };
+        // A free palm may be outside the platform while the elbow has wrapped
+        // underneath it. Pulling with the other hand then pins the whole body.
+        // A straight shoulder-to-palm path must cross a solid: simply pressing
+        // against a wall is not a wrapped arm. Never reset a teammate's hold.
+        const aimed = Math.hypot(p.aim.x, p.aim.y) > 0.12;
+        let wrapped = !arm.grip && aimed &&
+          dist(arm.hand, wanted) > CFG.reach * 0.65 && this.embedDepth(wanted) <= 0.5;
+        if (wrapped) {
+          const delta = { x: arm.hand.x - shoulder.x, y: arm.hand.y - shoulder.y };
+          const length = Math.hypot(delta.x, delta.y);
+          const hit = length > 0.5 ? this.world.castRay(new RAPIER.Ray(shoulder, delta), 1, true,
+            undefined, ARM_GROUPS, undefined, undefined, (col) => this.solid(col)) : null;
+          wrapped = !!hit && hit.timeOfImpact * length < length - 0.5;
+        }
+        if (wrapped) {
+          let origin = this.blockedAt.get(arm);
+          if (!origin) { origin = { x: p.body.x, y: p.body.y }; this.blockedAt.set(arm, origin); }
+          const progress = ((p.body.x - origin.x) * p.aim.x + (p.body.y - origin.y) * p.aim.y) / Math.hypot(p.aim.x, p.aim.y);
+          // Joint bobbing can have high instantaneous velocity but no useful
+          // progress. Only a real advance during a pull clears the attempt.
+          if ((p.grab[0] || p.grab[1]) && progress > 15) {
+            arm.stuckT = 0;
+            this.blockedAt.set(arm, { x: p.body.x, y: p.body.y });
+            wrapped = false;
+          }
+        }
+        const deep = !arm.grip && this.embedDepth(arm.hand) >= CFG.handStuckDepth;
+        let held = false;
+        if (wrapped || deep) for (const { g } of this.grips.values()) {
+          if (arm.segs.includes(g.target)) { held = true; break; }
+        }
+        const blocked = !arm.grip && !held && (wrapped || deep);
+        if (blocked) arm.stuckT += dt;
+        else if (arm.grip || held || !aimed) arm.stuckT = 0;
+        else arm.stuckT = Math.max(0, arm.stuckT - dt * 0.25);
+        if (arm.stuckT === 0) this.blockedAt.delete(arm);
+        if (!blocked || arm.stuckT < CFG.handStuckT) return;
         arm.stuckT = 0;
+        this.blockedAt.delete(arm);
         this.freeArm(p, k);
       });
     }

@@ -23,6 +23,29 @@ const base: Level = {
 const depth = (sim: Sim, pt: { x: number; y: number }): number => (sim as unknown as { embedDepth(p: { x: number; y: number }): number }).embedDepth(pt);
 
 describe('手卡在硬东西里', () => {
+  test.each([-1, 1])('手心在台子外面，空胳膊绕到薄台子下面：往 %i 抓拉会收回它', async (direction) => {
+    const platform = { x: 100, y: 440, w: 600, h: 22 };
+    const sim = await createSim({ ...base, spawn: { x: 130, y: 416 }, rects: [platform, { x: 0, y: 800, w: 1600, h: 100 }] }, 1);
+    try {
+      const x = direction === 1 ? 130 : 670;
+      const free = direction === 1 ? 0 : 1;
+      sim.teleport(0, x, 416, { hands: direction === 1
+        ? [{ x: 99, y: 485 }, { x: 175, y: 440 }]
+        : [{ x: 625, y: 440 }, { x: 701, y: 485 }] });
+      const p = sim.players[0]!;
+      let initiallyPinned = 0;
+      for (let f = 0; f < 480; f++) {
+        sim.setInput(0, { ax: direction, ay: 0, gl: direction === -1, gr: direction === 1 });
+        sim.step(CFG.step);
+        expect(depth(sim, p.arms[free].hand), '绕在下面的手没有嵌入').toBeLessThanOrEqual(0.5);
+        if (f === 59) initiallyPinned = p.body.x;
+      }
+      if (direction === 1) expect(initiallyPinned, '负对照：开头确实被胳膊牵在原地').toBeLessThan(140);
+      expect(p.arms[1 - free]!.grip, '操作的手一直真实抓着台子').not.toBeNull();
+      expect(direction * (p.body.x - x), '空胳膊收回后身体能前进').toBeGreaterThan(70);
+      expect(p.arms[free].hand.y).toBeLessThan(platform.y);
+    } finally { sim.destroy(); }
+  });
   test('手被塞进薄台子后，每个物理子步都回到表面外', async () => {
     // Steve 11-23 的照片：人站在台子上，胳膊搭过台子边，手嵌在台子里靠下的地方出不来
     const plat = { x: 100, y: 440, w: 600, h: 22, material: 'wood' };
@@ -43,6 +66,27 @@ describe('手卡在硬东西里', () => {
       expect(depth(sim, p.arms[1].hand)).toBeLessThanOrEqual(0.5);
     }
     sim.destroy();
+  });
+
+  test('绕在台子下面的手被队友握住时，不复位这条人链胳膊', async () => {
+    const sim = await createSim({ ...base, v2: true, rects: [{ x: 100, y: 440, w: 600, h: 22 }, { x: 0, y: 800, w: 1600, h: 100 }] }, 2);
+    try {
+      sim.teleport(0, 130, 416, { hands: [{ x: 99, y: 485 }, { x: 175, y: 440 }] });
+      sim.teleport(1, 90, 570, { hands: [{ x: 99, y: 485 }, { x: 100, y: 650 }] });
+      sim.setInput(0, { ax: 1, ay: 0, gl: false, gr: true });
+      sim.setInput(1, { ax: 0, ay: 0, gl: true, gr: false });
+      sim.step(1 / 60);
+      for (let f = 0; f < 240; f++) {
+        sim.setInput(0, { ax: 1, ay: 0, gl: false, gr: true });
+        sim.setInput(1, { ax: 0, ay: 0, gl: true, gr: false });
+        sim.step(CFG.step);
+        const hand = sim.players[0]!.arms[0];
+        const grip = sim.players[1]!.arms[0].grip;
+        expect(grip).toMatchObject({ kind: 'player', player: 0, hand: 0 });
+        expect(hand.stuckT, '被握住的空手属于人链，不能收走').toBe(0);
+        expect(Math.hypot(grip!.x - hand.hand.x, grip!.y - hand.hand.y)).toBeLessThan(0.1);
+      }
+    } finally { sim.destroy(); }
   });
 
   test('抓住动台，动台把手拖进另一块台子时松开受压的手', async () => {
