@@ -1,0 +1,424 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:The Vancouver Chinese Language Club
+X-WR-CALNAME:The Vancouver Chinese Language Club
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Vancouver
+X-LIC-LOCATION:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_317214496@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261202T170000
+DTEND;TZID=America/Vancouver:20261202T200000
+SUMMARY:[Casual] Mandarin Conversations - Metrotown Food Court
+DESCRIPTION:The Vancouver Chinese Language Club\nJoin us in-person on the 
+ **1st\, 3rd\, and 5th Wednesday of the month 6-9pm** for Casual Mandarin C
+ onversations at Metrotown Food Court! Find us at the *large round tables n
+ ear the window side of the food court\, at the corner beside Burger King*.
+  Other Wednesdays of the month will be virtual meetings on Zoom at the sam
+ e time.\n\nThe casual conversation session is a language and cultural exch
+ ange through engaging in conversations in an informal\, open floor\, no st
+ ructure\, friendly environment. During each session\, members are encourag
+ ed to participate by using as much Chinese as possible in their discussion
+ s. Native Chinese speakers are encouraged to help others with pronunciatio
+ n\, sentence structure\, and using proper choice of words. Remember\, the 
+ best way to learn a language is to have friends that also speak the langua
+ ge!\n\nHowever\, if you are a complete beginner of Chinese\, you may find 
+ it too overwhelming as most conversations are in Chinese. You should have 
+ a basic level of listening before you join.\n\n**RULES FOR MEETING**\n\n* 
+ Treat others with respect\, as attendees are from all over the world with 
+ different backgrounds.\n* Do not engage in sensitive topics unless if othe
+ rs are all comfortable with it. Keep it a casual social conversation.\n* R
+ SVP if you are going to attend\, but cancel RSVP if you cannot! Please res
+ pect others on the waiting list.\n* If you get lost or you're unable to fi
+ nd us\, please be patient! Walk around and try to locate us\, or leave a m
+ essage in the comments section. Sometimes we have late comers so the group
+  may seem smaller at first. We gather at the large round tables near the w
+ indow side of the food court.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/317214496/
+STATUS:CONFIRMED
+CREATED:20261031T011619Z
+LAST-MODIFIED:20261031T011619Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316808235@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261210T180000
+DTEND;TZID=America/Vancouver:20261210T193000
+SUMMARY:[VML Club] Casual Public Speaking in Mandarin - Virtual Meeting
+DESCRIPTION:The Vancouver Chinese Language Club\nDo you want to advance yo
+ ur Mandarin language speaking skills? Whether you're a Mandarin language l
+ earner or a native speaker of Mandarin\, join our club to improve your spe
+ aking and language skills!\n\nOur meetings are conducted entirely in Manda
+ rin Chinese with members whose Mandarin language abilities range from **in
+ termediate to advanced**. If you've been struggling to get past the interm
+ ediate level of Chinese\, this is the club for you! Take an active part in
+  your language learning by writing and delivering speeches\, improving you
+ r listening comprehension\, answering impromptu questions\, and receiving 
+ feedback.\n\n**Please RSVP to receive a link to our Zoom meeting.** The me
+ eting will begin promptly at 6pm\, but please sign in 10 minutes before it
+  starts to test your webcam and microphone. **We ask all guests joining ou
+ r meetings to please respect the following meeting etiquette**:\n\n* Join 
+ the meeting on time. Please sign in 10 minutes before the meeting starts.\
+ n* Turn camera on and face the camera. Make sure you are in a well-lit env
+ ironment.\n* Avoid multitasking or walking around during the meeting as th
+ is can be distracting to other guests\n* Participate in the breakout room 
+ you're assigned to\n\nIf the etiquette is not respected\, the Sergeant-at-
+ arms will remove the offender.\n\n**We meet twice a month\, every second a
+ nd fourth Thursday of the month.**\n\nHave you always wanted to feel more 
+ comfortable speaking in group settings? Are you looking for a way to impro
+ ve your Mandarin language skills? Or\, do you want to meet Mandarin learne
+ rs from a wide variety of backgrounds\, languages\, and cultures\, who sha
+ re a common interest and enthusiasm for learning and personal development?
+ \n\nJoin us for a casual and friendly virtual session where you can share 
+ your ideas about various topics and learn from other Mandarin speakers. If
+  you are a native Mandarin speaker\, this is a unique opportunity to gain 
+ experience in public speaking without worrying about language. If you are 
+ a Mandarin learner\, don't let the words "Public Speaking" intimidate you 
+ - if you are a beginner learner\, all the more reason to join!\n\n**Native
+  Mandarin Speakers**: Gain experience speaking and presenting in your nati
+ ve language\, so you can focus solely on improving your public speaking sk
+ ills. You can also meet a large number of native English speakers who shar
+ e an interest in your language and culture.\n\n**Mandarin Learners:** gain
+  experience using the Mandarin language to express your ideas and learn fr
+ om more advanced speakers. Our club consists of members from Beginner leve
+ l to native speaking. With the wide range of language proficiency levels\,
+  you have a unique opportunity to practice public speaking in Mandarin in 
+ a comfortable and pressure-free setting. We also offer a language buddy pr
+ ogram if you want to be paired with a native Mandarin speaker.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/316808235/
+STATUS:CONFIRMED
+CREATED:20261002T024714Z
+LAST-MODIFIED:20261002T024714Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316808254@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261213T120000
+DTEND;TZID=America/Vancouver:20261213T150000
+SUMMARY:[Casual] Mandarin Conversations & Chengyu Study - Virtual Meeting
+DESCRIPTION:The Vancouver Chinese Language Club\n• What we'll do\n\nEver
+ y second Sunday from 1-4 pm each month\, come to talk\, listen\, discuss\,
+  and learn at this online meeting.\n\nRemember\, the key to learning a lan
+ guage is to befriend people from that background.\n\nAs the host\, I have 
+ prepared some handouts including comparisons between Chinese and English i
+ dioms and Chinese " Chengyu 成语 " stories. The link for the handouts is
+  as below under " Comments ".\n\nI am hosting the meeting virtually on Zoo
+ m. Please familiarize yourself with Zoom software beforehand (http://zoom.
+ us).\n\n**RULES FOR ONLINE MEETING**\n\n* Treat others with respect\, as a
+ ttendees are from all over the world with different backgrounds.\n* Do not
+  engage in sensitive topics unless if your break out room's participants a
+ re all comfortable with it. Keep it a casual social conversation.\n* If po
+ ssible\, turn on your camera and actively engage in conversations.\n* Atte
+ nd the meeting in a quiet environment.\n* Screen sharing allowed only on r
+ equest.\n* Recording is disabled and not allowed.\n* Taking photos of part
+ icipants and posting them online without permission is not allowed.\n* RSV
+ P if you are going to attend\, but cancel RSVP if you cannot! Please respe
+ ct others on the waiting list.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/316808254/
+STATUS:CONFIRMED
+CREATED:20261002T024919Z
+LAST-MODIFIED:20261002T024919Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317330887@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261216T170000
+DTEND;TZID=America/Vancouver:20261216T200000
+SUMMARY:[Casual] Mandarin Conversations - Metrotown Food Court
+DESCRIPTION:The Vancouver Chinese Language Club\nJoin us in-person on the 
+ **1st\, 3rd\, and 5th Wednesday of the month 6-9pm** for Casual Mandarin C
+ onversations at Metrotown Food Court! Find us at the *large round tables n
+ ear the window side of the food court\, at the corner beside Burger King*.
+  Other Wednesdays of the month will be virtual meetings on Zoom at the sam
+ e time.\n\nThe casual conversation session is a language and cultural exch
+ ange through engaging in conversations in an informal\, open floor\, no st
+ ructure\, friendly environment. During each session\, members are encourag
+ ed to participate by using as much Chinese as possible in their discussion
+ s. Native Chinese speakers are encouraged to help others with pronunciatio
+ n\, sentence structure\, and using proper choice of words. Remember\, the 
+ best way to learn a language is to have friends that also speak the langua
+ ge!\n\nHowever\, if you are a complete beginner of Chinese\, you may find 
+ it too overwhelming as most conversations are in Chinese. You should have 
+ a basic level of listening before you join.\n\n**RULES FOR MEETING**\n\n* 
+ Treat others with respect\, as attendees are from all over the world with 
+ different backgrounds.\n* Do not engage in sensitive topics unless if othe
+ rs are all comfortable with it. Keep it a casual social conversation.\n* R
+ SVP if you are going to attend\, but cancel RSVP if you cannot! Please res
+ pect others on the waiting list.\n* If you get lost or you're unable to fi
+ nd us\, please be patient! Walk around and try to locate us\, or leave a m
+ essage in the comments section. Sometimes we have late comers so the group
+  may seem smaller at first. We gather at the large round tables near the w
+ indow side of the food court.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/317330887/
+STATUS:CONFIRMED
+CREATED:20261107T192444Z
+LAST-MODIFIED:20261107T192444Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316942590@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261224T180000
+DTEND;TZID=America/Vancouver:20261224T193000
+SUMMARY:[VML Club] Casual Public Speaking in Mandarin - Virtual Meeting
+DESCRIPTION:The Vancouver Chinese Language Club\nDo you want to advance yo
+ ur Mandarin language speaking skills? Whether you're a Mandarin language l
+ earner or a native speaker of Mandarin\, join our club to improve your spe
+ aking and language skills!\n\nOur meetings are conducted entirely in Manda
+ rin Chinese with members whose Mandarin language abilities range from **in
+ termediate to advanced**. If you've been struggling to get past the interm
+ ediate level of Chinese\, this is the club for you! Take an active part in
+  your language learning by writing and delivering speeches\, improving you
+ r listening comprehension\, answering impromptu questions\, and receiving 
+ feedback.\n\n**Please RSVP to receive a link to our Zoom meeting.** The me
+ eting will begin promptly at 6pm\, but please sign in 10 minutes before it
+  starts to test your webcam and microphone. **We ask all guests joining ou
+ r meetings to please respect the following meeting etiquette:**\n\n* Join 
+ the meeting on time. Please sign in 5-10 minutes before the meeting starts
+ .\n* Turn camera on and face the camera. Make sure you are in a well-lit e
+ nvironment.\n* Avoid multitasking or walking around during the meeting as 
+ this can be distracting to other guests\n* Participate in the breakout roo
+ m you're assigned to\n\nIf the etiquette is not respected\, the Sergeant-a
+ t-arms will remove the offender.\n\n**We meet twice a month\, every second
+  and fourth Thursday of the month.**\n\nHave you always wanted to feel mor
+ e comfortable speaking in group settings? Are you looking for a way to imp
+ rove your Mandarin language skills? Or\, do you want to meet Mandarin lear
+ ners from a wide variety of backgrounds\, languages\, and cultures\, who s
+ hare a common interest and enthusiasm for learning and personal developmen
+ t?\n\nJoin us for a casual and friendly virtual session where you can shar
+ e your ideas about various topics and learn from other Mandarin speakers. 
+ If you are a native Mandarin speaker\, this is a unique opportunity to gai
+ n experience in public speaking without worrying about language. If you ar
+ e a Mandarin learner\, don't let the words "Public Speaking" intimidate yo
+ u - if you are a beginner learner\, all the more reason to join!\n\n**Nati
+ ve Mandarin Speakers:** Gain experience speaking and presenting in your na
+ tive language\, so you can focus solely on improving your public speaking 
+ skills. You can also meet a large number of native English speakers who sh
+ are an interest in your language and culture.\n\n**Mandarin Learners:** ga
+ in experience using the Mandarin language to express your ideas and learn 
+ from more advanced speakers. Our club consists of members from Beginner le
+ vel to native speaking. With the wide range of language proficiency levels
+ \, you have a unique opportunity to practice public speaking in Mandarin i
+ n a comfortable and pressure-free setting. We also offer a language buddy 
+ program if you want to be paired with a native Mandarin speaker.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/316942590/
+STATUS:CONFIRMED
+CREATED:20261012T023930Z
+LAST-MODIFIED:20261012T023930Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316943755@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261227T120000
+DTEND;TZID=America/Vancouver:20261227T150000
+SUMMARY:[Casual] Mandarin Conversations & Chengyu Study - Virtual Meeting
+DESCRIPTION:The Vancouver Chinese Language Club\n• What we'll do\n\nEver
+ y fourth Sunday from 1:00 to 4:00 pm each month\, join us for an online me
+ eting to talk\, listen\, discuss\, and learn.\n\nRemember\, the key to lea
+ rning a language is to befriend people from that background.\n\nAs the hos
+ t\, I have prepared a handout including comparisons between Chinese and En
+ glish idioms and Chinese " Chengyu 成语 " stories. The link for that han
+ dout can be found in " Comments " below.\n\nI am hosting the meeting virtu
+ ally on Zoom. Please familiarize yourself with Zoom software beforehand (h
+ ttp://zoom.us).\n\n**RULES FOR ONLINE MEETING**\n\n* Treat others with res
+ pect\, as attendees are from all over the world with different backgrounds
+ .\n* Do not engage in sensitive topics unless if your break out room's par
+ ticipants are all comfortable with it. Keep it a casual social conversatio
+ n.\n* If possible\, turn on your camera and actively engage in conversatio
+ ns.\n* Attend the meeting in a quiet environment.\n* Screen sharing allowe
+ d only on request.\n* Recording is disabled and not allowed.\n* Taking pho
+ tos of participants and posting them online without permission is not allo
+ wed.\n* RSVP if you are going to attend\, but cancel RSVP if you cannot! P
+ lease respect others on the waiting list.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/316943755/
+STATUS:CONFIRMED
+CREATED:20261012T051839Z
+LAST-MODIFIED:20261012T051839Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317214498@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20270106T170000
+DTEND;TZID=America/Vancouver:20270106T200000
+SUMMARY:[Casual] Mandarin Conversations - Metrotown Food Court
+DESCRIPTION:The Vancouver Chinese Language Club\nJoin us in-person on the 
+ **1st\, 3rd\, and 5th Wednesday of the month 6-9pm** for Casual Mandarin C
+ onversations at Metrotown Food Court! Find us at the *large round tables n
+ ear the window side of the food court\, at the corner beside Burger King*.
+  Other Wednesdays of the month will be virtual meetings on Zoom at the sam
+ e time.\n\nThe casual conversation session is a language and cultural exch
+ ange through engaging in conversations in an informal\, open floor\, no st
+ ructure\, friendly environment. During each session\, members are encourag
+ ed to participate by using as much Chinese as possible in their discussion
+ s. Native Chinese speakers are encouraged to help others with pronunciatio
+ n\, sentence structure\, and using proper choice of words. Remember\, the 
+ best way to learn a language is to have friends that also speak the langua
+ ge!\n\nHowever\, if you are a complete beginner of Chinese\, you may find 
+ it too overwhelming as most conversations are in Chinese. You should have 
+ a basic level of listening before you join.\n\n**RULES FOR MEETING**\n\n* 
+ Treat others with respect\, as attendees are from all over the world with 
+ different backgrounds.\n* Do not engage in sensitive topics unless if othe
+ rs are all comfortable with it. Keep it a casual social conversation.\n* R
+ SVP if you are going to attend\, but cancel RSVP if you cannot! Please res
+ pect others on the waiting list.\n* If you get lost or you're unable to fi
+ nd us\, please be patient! Walk around and try to locate us\, or leave a m
+ essage in the comments section. Sometimes we have late comers so the group
+  may seem smaller at first. We gather at the large round tables near the w
+ indow side of the food court.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/317214498/
+STATUS:CONFIRMED
+CREATED:20261031T011635Z
+LAST-MODIFIED:20261031T011635Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316940976@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20270110T120000
+DTEND;TZID=America/Vancouver:20270110T150000
+SUMMARY:[Casual] Mandarin Conversations & Chengyu Study - Virtual Meeting
+DESCRIPTION:The Vancouver Chinese Language Club\n• What we'll do\n\nEver
+ y second Sunday from 1-4 pm each month\, come to talk\, listen\, discuss\,
+  and learn at this online meeting.\n\nRemember\, the key to learning a lan
+ guage is to befriend people from that background.\n\nAs the host\, I have 
+ prepared some handouts including comparisons between Chinese and English i
+ dioms and Chinese " Chengyu 成语 " stories. The link for the handouts is
+  as below under " Comments ".\n\nI am hosting the meeting virtually on Zoo
+ m. Please familiarize yourself with Zoom software beforehand (http://zoom.
+ us).\n\n**RULES FOR ONLINE MEETING**\n\n* Treat others with respect\, as a
+ ttendees are from all over the world with different backgrounds.\n* Do not
+  engage in sensitive topics unless if your break out room's participants a
+ re all comfortable with it. Keep it a casual social conversation.\n* If po
+ ssible\, turn on your camera and actively engage in conversations.\n* Atte
+ nd the meeting in a quiet environment.\n* Screen sharing allowed only on r
+ equest.\n* Recording is disabled and not allowed.\n* Taking photos of part
+ icipants and posting them online without permission is not allowed.\n* RSV
+ P if you are going to attend\, but cancel RSVP if you cannot! Please respe
+ ct others on the waiting list.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/316940976/
+STATUS:CONFIRMED
+CREATED:20261011T233104Z
+LAST-MODIFIED:20261011T233104Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_316892945@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20270114T180000
+DTEND;TZID=America/Vancouver:20270114T193000
+SUMMARY:[VML Club] Casual Public Speaking in Mandarin - Virtual Meeting
+DESCRIPTION:The Vancouver Chinese Language Club\nDo you want to advance yo
+ ur Mandarin language speaking skills? Whether you're a Mandarin language l
+ earner or a native speaker of Mandarin\, join our club to improve your spe
+ aking and language skills!\n\nOur meetings are conducted entirely in Manda
+ rin Chinese with members whose Mandarin language abilities range from **in
+ termediate to advanced**. If you've been struggling to get past the interm
+ ediate level of Chinese\, this is the club for you! Take an active part in
+  your language learning by writing and delivering speeches\, improving you
+ r listening comprehension\, answering impromptu questions\, and receiving 
+ feedback.\n\n**Please RSVP to receive a link to our Zoom meeting.** The me
+ eting will begin promptly at 6pm\, but please sign in 10 minutes before it
+  starts to test your webcam and microphone. **We ask all guests joining ou
+ r meetings to please respect the following meeting etiquette**:\n\n* Join 
+ the meeting on time. Please sign in 10 minutes before the meeting starts.\
+ n* Turn camera on and face the camera. Make sure you are in a well-lit env
+ ironment.\n* Avoid multitasking or walking around during the meeting as th
+ is can be distracting to other guests\n* Participate in the breakout room 
+ you're assigned to\n\nIf the etiquette is not respected\, the Sergeant-at-
+ arms will remove the offender.\n\n**We meet twice a month\, every second a
+ nd fourth Thursday of the month.**\n\nHave you always wanted to feel more 
+ comfortable speaking in group settings? Are you looking for a way to impro
+ ve your Mandarin language skills? Or\, do you want to meet Mandarin learne
+ rs from a wide variety of backgrounds\, languages\, and cultures\, who sha
+ re a common interest and enthusiasm for learning and personal development?
+ \n\nJoin us for a casual and friendly virtual session where you can share 
+ your ideas about various topics and learn from other Mandarin speakers. If
+  you are a native Mandarin speaker\, this is a unique opportunity to gain 
+ experience in public speaking without worrying about language. If you are 
+ a Mandarin learner\, don't let the words "Public Speaking" intimidate you 
+ - if you are a beginner learner\, all the more reason to join!\n\n**Native
+  Mandarin Speakers**: Gain experience speaking and presenting in your nati
+ ve language\, so you can focus solely on improving your public speaking sk
+ ills. You can also meet a large number of native English speakers who shar
+ e an interest in your language and culture.\n\n**Mandarin Learners:** gain
+  experience using the Mandarin language to express your ideas and learn fr
+ om more advanced speakers. Our club consists of members from Beginner leve
+ l to native speaking. With the wide range of language proficiency levels\,
+  you have a unique opportunity to practice public speaking in Mandarin in 
+ a comfortable and pressure-free setting. We also offer a language buddy pr
+ ogram if you want to be paired with a native Mandarin speaker.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/316892945/
+STATUS:CONFIRMED
+CREATED:20261008T043631Z
+LAST-MODIFIED:20261008T043631Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_ppvdwtykccbgc@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20270124T120000
+DTEND;TZID=America/Vancouver:20270124T150000
+SUMMARY:[Casual] Mandarin Conversations & Chengyu Study - Virtual Meeting
+DESCRIPTION:The Vancouver Chinese Language Club\n• What we'll do\n\nEver
+ y fourth Sunday from 1:00 to 4:00 pm each month\, join us for an online me
+ eting to talk\, listen\, discuss\, and learn.\n\nRemember\, the key to lea
+ rning a language is to befriend people from that background.\n\nAs the hos
+ t\, I have prepared a handout including comparisons between Chinese and En
+ glish idioms and Chinese " Chengyu 成语 " stories. The link for that han
+ dout can be found in " Comments " below.\n\nI am hosting the meeting virtu
+ ally on Zoom. Please familiarize yourself with Zoom software beforehand (h
+ ttp://zoom.us).\n\n**RULES FOR ONLINE MEETING**\n\n* Treat others with res
+ pect\, as attendees are from all over the world with different backgrounds
+ .\n* Do not engage in sensitive topics unless if your break out room's par
+ ticipants are all comfortable with it. Keep it a casual social conversatio
+ n.\n* If possible\, turn on your camera and actively engage in conversatio
+ ns.\n* Attend the meeting in a quiet environment.\n* Screen sharing allowe
+ d only on request.\n* Recording is disabled and not allowed.\n* Taking pho
+ tos of participants and posting them online without permission is not allo
+ wed.\n* RSVP if you are going to attend\, but cancel RSVP if you cannot! P
+ lease respect others on the waiting list.
+URL;VALUE=URI:https://www.meetup.com/vancouverchinese/events/ppvdwtykccbgc
+ /
+STATUS:CONFIRMED
+CREATED:20260221T103638Z
+LAST-MODIFIED:20260221T103638Z
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/vancouverchinese/events/ical/
+X-WR-CALNAME:The Vancouver Chinese Language Club
+END:VCALENDAR

@@ -1,0 +1,116 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:Vancouver Gaymers - LGBT+ Geeks and Gaymers
+X-WR-CALNAME:Vancouver Gaymers - LGBT+ Geeks and Gaymers
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Vancouver
+X-LIC-LOCATION:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_317066496@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060326Z
+DTSTART;TZID=America/Vancouver:20261130T163000
+DTEND;TZID=America/Vancouver:20261130T190000
+SUMMARY:[19+] Langley Board Games in the Burbs 
+DESCRIPTION:Vancouver Gaymers - LGBT+ Geeks and Gaymers\nNEW LOCATION\nIn 
+ conjunction with our lovely partners at [Langley Pride Society](https://ww
+ w.langleypridesociety.ca/).\n\nThe Gaymers are coming to the burbs! Join u
+ s for an evening with board games and great times at Five Roads Brewing Co
+ .\n\nBring your favourite games to share if you'd like\, or join a group a
+ nd start a new board game in a fun and safe space.\n\n\\-\\-\\-\\-\\-\\-\\
+ -\\-\\-\\-\\-\\-\\-\\-\n\nThe event is held at a licensed venue (19+)\, so
+  bring valid ID.\n\n**Address**: Five Roads Brewing Co.\n6263 202 St #1\, 
+ Langley BC\n\n**Accessibility**\nVenue is accessible by wheelchair\nWashro
+ oms are all-gender\n\nPlease\, remember to support and respect the venue a
+ nd staff by buying food/drinks (alcoholic or non-alcoholic)\, or by tippin
+ g servers and staff. Your support allows us to keep using the space and cr
+ eating community. The food & drinks menu are available here [https://fiver
+ oadsbrewing.com/langley-taproom/](https://fiveroadsbrewing.com/langley-tap
+ room/?v=c37aea192cd9)\n\nFirst time joining us? Need help finding a group?
+  Look for volunteers wearing a purple lanyard at the event and we’ll get
+  you set up!
+URL;VALUE=URI:https://www.meetup.com/vangaymers/events/317066496/
+STATUS:CONFIRMED
+CREATED:20261020T234459Z
+LAST-MODIFIED:20261020T234459Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317519015@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060326Z
+DTSTART;TZID=America/Vancouver:20261206T103000
+DTEND;TZID=America/Vancouver:20261206T160000
+SUMMARY:[19+] New West Kelly O'Bryan's - Board Game Pub Social
+DESCRIPTION:Vancouver Gaymers - LGBT+ Geeks and Gaymers\nCome join us for 
+ another day of gaming and brunch munchies at Kelly O'Bryan's\, just a brie
+ f walk away in New Westminster Skytrain station. We have the whole upstair
+ s area reserved!\n\nBring along your favourite board games or try a game s
+ omeone else brings along!\n\n\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-
+ \\-\\-\\-\n\nThe event is held at a licensed venue (19+)\, so bring valid 
+ ID.\n\n**Address**: Kelly O'Bryans\n800 Columbia St\, New Westminster BC\n
+ \n**Accessibility**\nThis venue does not have wheelchair access to the upp
+ er level where the event is held.\n\nPlease\, remember to support and resp
+ ect the venue and staff by buying food/drinks (alcoholic or non-alcoholic)
+ \, or by tipping your server. Your support allows us to keep using the spa
+ ce and creating community. The food & drinks menu are available here https
+ ://www.kobcob.com/menu/\n\nFirst time joining us? Need help finding a grou
+ p? Look for volunteers wearing a purple lanyard at the event and we’ll g
+ et you set up!
+URL;VALUE=URI:https://www.meetup.com/vangaymers/events/317519015/
+STATUS:CONFIRMED
+CREATED:20261120T220535Z
+LAST-MODIFIED:20261120T220535Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317519020@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060326Z
+DTSTART;TZID=America/Vancouver:20261213T170000
+DTEND;TZID=America/Vancouver:20261213T220000
+SUMMARY:[+19] Gaymers @ Numbers Cabaret
+DESCRIPTION:Vancouver Gaymers - LGBT+ Geeks and Gaymers\nFinish your weeke
+ nd with a blast at Numbers Cabaret with board games and Switch video games
+  galore! Grab a controller or bring your favourite table games to share wi
+ th friends old and new.\n\nThe whole upstairs area will be available for u
+ s!\n\n**We are also looking for volunteers to help host this event. Send u
+ s a message for more information and be part of one of our most popular ev
+ ents!**\n\n\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\\-\n\nThe event is h
+ eld at a licensed venue (19+)\, so bring valid ID.\n\n**Address**: Numbers
+  Cabaret\n1042 Davie St\, Vancouver BC\n\n**Accessibility**\nThis venue do
+ es not have wheelchair access to the upper level where the event is held.\
+ n\nRemember to support and respect the venue and staff by ordering drinks 
+ (alcoholic or non-alcoholic)\, or by tipping the bar staff. Your support a
+ llows us to keep using the space and build our community. No food is serve
+ d at this venue.\n\nFirst time joining us? Need help finding a group? Look
+  for volunteers wearing a purple lanyard at the event and we’ll get you 
+ set up!
+URL;VALUE=URI:https://www.meetup.com/vangaymers/events/317519020/
+STATUS:CONFIRMED
+CREATED:20261120T220627Z
+LAST-MODIFIED:20261120T220627Z
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/vangaymers/events/ical/
+X-WR-CALNAME:Vancouver Gaymers - LGBT+ Geeks and Gaymers
+END:VCALENDAR

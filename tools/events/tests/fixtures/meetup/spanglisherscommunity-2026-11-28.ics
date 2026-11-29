@@ -1,0 +1,585 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:Spanglishers Community
+X-WR-CALNAME:Spanglishers Community
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Vancouver
+X-LIC-LOCATION:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_317391136@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261201T170000
+DTEND;TZID=America/Vancouver:20261201T190000
+SUMMARY:Spanish-English Conversation Practice On-Line Tuesdays/Martes
+DESCRIPTION:Spanglishers Community\n[Español abajo]\nAre you learning Spa
+ nish and wanting to practice with native Spanish speakers from Latin Ameri
+ ca? This is an **on-line** language exchange in pairs or small groups\, as
+  you please. Duration is two one-hour segments\, 30 minutes in Spanish the
+ n 30 minutes in English. Repeat in the second hour. Come for one hour or b
+ oth. We use **Discord**\, the link is visible after you click "ATTEND". Pl
+ ease take a few minutes to create your free account before the Meetup.\n\n
+ Practica inglés con hablantes nativos en inglés. Este es un intercambio 
+ de idiomas **en línea** en formato de parejas o pequeños grupos\, como s
+ e gusta. Dura dos horas\, 30 minutos en español y 30 minutos en inglés. 
+ En segunda hora\, repetimos. Ven por una hora o dos horas. Usamos el sitio
+  **Discord**\, el vinculo está visible a los participantes (haz clic en "
+ ATTEND"). Por favor\, crea tu cuenta (gratis) antes de la reunión.\n\nQue
+ stions/preguntas? spanglisherscommunity@gmail.com
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31739113
+ 6/
+STATUS:CONFIRMED
+CREATED:20261112T021903Z
+LAST-MODIFIED:20261112T021903Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317424382@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261203T170000
+DTEND;TZID=America/Vancouver:20261203T190000
+SUMMARY:Spanish–English Conversation (Language Exchange)
+DESCRIPTION:Spanglishers Community\nEste es un intercambio de idiomas entr
+ e Anglo parlantes e Hispano hablantes\, hablamos 1 hora en Español y 1 ho
+ ra en Inglés. La proporción de la mesa es de 1-1\, 2-1\, o 3-1 dependien
+ do de la asistencia.\nEl evento es en un ambiente de respeto\, coordialida
+ d y apertura\, donde lo importante es ayudarnos mutuamente a mejorar nuest
+ ros idiomas\, además de conocer gente nueva\, hacer amigos y pasar un rat
+ o agradable.\nEl lugar de la reunión es en el Waves Coffee House de 900 H
+ owe St #100\, Vancouver\, BC V6Z 2M4 (Smithe St & Howe St) a las 6pm en pu
+ nto. Llega unos minutos antes para poder acomodarte en la mesa adecuada.\n
+ REGLAS IMPORTANTES DEL EVENTO:\n\n* NIVEL: Se requiere un nivel mínimo pa
+ ra mantener una conversación fluida. Informe su nivel al anfitrión.\n* B
+ ALANCE: Practique ambos idiomas por igual (una hora cada uno).\n* SENSIBIL
+ IDAD: Evite temas incómodos o controversiales. Respete las diferencias cu
+ lturales.\n* CORRECCIÓN: Corríjanse respetuosamente y explique palabras 
+ desconocidas.\n* COMPROMISO: Llegue a tiempo\, participe activamente y ayu
+ de a los demás.\n* CONDUCTA: No es un grupo de citas. No se tolera compor
+ tamiento inapropiado.\n* APOYO: Consuma al menos una bebida en Waves Coffe
+ e para mantener el espacio que amablemente nos prestan.\n* RSVP: Confirme 
+ su asistencia\, esto nos ayuda a organizar mejor el evento y animar a más
+  personas a participar.\n* HORARIO: El intercambio dura una hora por idiom
+ a. Por favor sea puntual.\n* VOLUNTARIOS: La comunidad es organizada por v
+ oluntarios. La cuota de 2CAD cubre gastos operativos.\n* REPORTES: Informe
+  comportamientos inapropiados a cualquiera de los organizadores o a [[span
+ glisherscommunity@gmail.com](http://spanglisherscommunity@gmail.com/)]([ma
+ ilto:spanglisherscommunity@gmail.com](http://mailto:spanglisherscommunity@
+ gmail.com/)).\n\nSOMOS SPANGLISHERS\, la comunidad que une a hispanohablan
+ tes y angloparlantes para intercambiar idiomas\, cultura\, mejorar habilid
+ ades de comunicación\, hacer actividades grupales y conocer gente nueva.\
+ n\\~\\~\\~\\~\\~\nThis is a language exchange between English speakers and
+  Spanish speakers\, we speak 1 hour in Spanish and 1 hour in English. The 
+ table ratio is 1-1\, 2-1\, or 3-1 depending on attendance.\nThe event is i
+ n an atmosphere of respect\, cordiality and openness\, where the important
+  thing is to help each other improve our languages\, in addition to meetin
+ g new people\, making friends and having a good time.\nThe meeting place i
+ s at Waves Coffee House at 900 Howe St #100\, Vancouver\, BC V6Z 2M4 (Smit
+ he St & Howe St) at 6pm sharp. Come a few minutes early to be paired with 
+ a practice partner.\nIMPORTANT EVENT RULES:\n\n* LEVEL: A minimum level is
+  required to maintain a fluent conversation. Inform the host of your level
+ .\n* BALANCE: Practice both languages equally (one hour each).\n* SENSITIV
+ ITY: Avoid uncomfortable or controversial topics. Respect cultural differe
+ nces.\n* CORRECTION: Correct each other respectfully and explain unknown w
+ ords.\n* ENGAGEMENT: Arrive on time\, participate actively\, and help othe
+ rs.\n* CONDUCT: This is not a dating group. Inappropriate behavior is not 
+ tolerated.\n* SUPPORT: Consume at least one drink at Waves Coffee to maint
+ ain the space they kindly lend us.\n* RSVP: Confirm your attendance\, this
+  helps us better organize the event and encourage more people to participa
+ te.\n* SCHEDULE: The exchange lasts one hour per language. Be punctual.\n*
+  VOLUNTEERS: The community is organized by volunteers. The 2CAD fee covers
+  operating expenses.\n* REPORTING: Report inappropriate behavior to any of
+  the organizers or to [[SpanglishersCommunity@gmail.com](http://Spanglishe
+ rsCommunity@gmail.com/)]([mailto:SpanglishersCommunity@gmail.com](http://m
+ ailto:SpanglishersCommunity@gmail.com/)).\n\nWE ARE SPANGLISHERS\, the com
+ munity that unites Spanish and English to exchange languages\, culture\, i
+ mprove communication skills\, do group activities and make friends.
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31742438
+ 2/
+STATUS:CONFIRMED
+CREATED:20261114T022525Z
+LAST-MODIFIED:20261114T022525Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317424386@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261203T170000
+DTEND;TZID=America/Vancouver:20261203T190000
+SUMMARY:Spanish–English Conversation (Language Exchange)
+DESCRIPTION:Spanglishers Community\nEste es un intercambio de idiomas entr
+ e Anglo parlantes e Hispano hablantes\, hablamos 1 hora en Español y 1 ho
+ ra en Inglés. La proporción de la mesa es de 1-1\, 2-1\, o 3-1 dependien
+ do de la asistencia.\nEl evento es en un ambiente de respeto\, coordialida
+ d y apertura\, donde lo importante es ayudarnos mutuamente a mejorar nuest
+ ros idiomas\, además de conocer gente nueva\, hacer amigos y pasar un rat
+ o agradable.\nEl lugar de la reunión es en el Waves Coffee House de 900 H
+ owe St #100\, Vancouver\, BC V6Z 2M4 (Smithe St & Howe St) a las 6pm en pu
+ nto. Llega unos minutos antes para poder acomodarte en la mesa adecuada.\n
+ REGLAS IMPORTANTES DEL EVENTO:\n\n* NIVEL: Se requiere un nivel mínimo pa
+ ra mantener una conversación fluida. Informe su nivel al anfitrión.\n* B
+ ALANCE: Practique ambos idiomas por igual (una hora cada uno).\n* SENSIBIL
+ IDAD: Evite temas incómodos o controversiales. Respete las diferencias cu
+ lturales.\n* CORRECCIÓN: Corríjanse respetuosamente y explique palabras 
+ desconocidas.\n* COMPROMISO: Llegue a tiempo\, participe activamente y ayu
+ de a los demás.\n* CONDUCTA: No es un grupo de citas. No se tolera compor
+ tamiento inapropiado.\n* APOYO: Consuma al menos una bebida en Waves Coffe
+ e para mantener el espacio que amablemente nos prestan.\n* RSVP: Confirme 
+ su asistencia\, esto nos ayuda a organizar mejor el evento y animar a más
+  personas a participar.\n* HORARIO: El intercambio dura una hora por idiom
+ a. Por favor sea puntual.\n* VOLUNTARIOS: La comunidad es organizada por v
+ oluntarios. La cuota de 2CAD cubre gastos operativos.\n* REPORTES: Informe
+  comportamientos inapropiados a cualquiera de los organizadores o a [[span
+ glisherscommunity@gmail.com](http://spanglisherscommunity@gmail.com/)]([ma
+ ilto:spanglisherscommunity@gmail.com](http://mailto:spanglisherscommunity@
+ gmail.com/)).\n\nSOMOS SPANGLISHERS\, la comunidad que une a hispanohablan
+ tes y angloparlantes para intercambiar idiomas\, cultura\, mejorar habilid
+ ades de comunicación\, hacer actividades grupales y conocer gente nueva.\
+ n\\~\\~\\~\\~\\~\nThis is a language exchange between English speakers and
+  Spanish speakers\, we speak 1 hour in Spanish and 1 hour in English. The 
+ table ratio is 1-1\, 2-1\, or 3-1 depending on attendance.\nThe event is i
+ n an atmosphere of respect\, cordiality and openness\, where the important
+  thing is to help each other improve our languages\, in addition to meetin
+ g new people\, making friends and having a good time.\nThe meeting place i
+ s at Waves Coffee House at 900 Howe St #100\, Vancouver\, BC V6Z 2M4 (Smit
+ he St & Howe St) at 6pm sharp. Come a few minutes early to be paired with 
+ a practice partner.\nIMPORTANT EVENT RULES:\n\n* LEVEL: A minimum level is
+  required to maintain a fluent conversation. Inform the host of your level
+ .\n* BALANCE: Practice both languages equally (one hour each).\n* SENSITIV
+ ITY: Avoid uncomfortable or controversial topics. Respect cultural differe
+ nces.\n* CORRECTION: Correct each other respectfully and explain unknown w
+ ords.\n* ENGAGEMENT: Arrive on time\, participate actively\, and help othe
+ rs.\n* CONDUCT: This is not a dating group. Inappropriate behavior is not 
+ tolerated.\n* SUPPORT: Consume at least one drink at Waves Coffee to maint
+ ain the space they kindly lend us.\n* RSVP: Confirm your attendance\, this
+  helps us better organize the event and encourage more people to participa
+ te.\n* SCHEDULE: The exchange lasts one hour per language. Be punctual.\n*
+  VOLUNTEERS: The community is organized by volunteers. The 2CAD fee covers
+  operating expenses.\n* REPORTING: Report inappropriate behavior to any of
+  the organizers or to [[SpanglishersCommunity@gmail.com](http://Spanglishe
+ rsCommunity@gmail.com/)]([mailto:SpanglishersCommunity@gmail.com](http://m
+ ailto:SpanglishersCommunity@gmail.com/)).\n\nWE ARE SPANGLISHERS\, the com
+ munity that unites Spanish and English to exchange languages\, culture\, i
+ mprove communication skills\, do group activities and make friends.
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31742438
+ 6/
+STATUS:CONFIRMED
+CREATED:20261114T022528Z
+LAST-MODIFIED:20261114T022528Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317123477@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261205T130000
+DTEND;TZID=America/Vancouver:20261205T150000
+SUMMARY:Spanish–English Conversation (Language Exchange)
+DESCRIPTION:Spanglishers Community\n[English below]\nEste es un intercambi
+ o de idiomas entre Anglo parlantes e Hispano hablantes\, hablamos 1 hora e
+ n Español y 1 hora en Inglés. La proporción de la mesa es de 1-1\, 2-1\
+ , o 3-1 dependiendo de la asistencia.\n\nEl evento es en un ambiente de re
+ speto\, coordialidad y apertura\, donde lo importante es ayudarnos mutuame
+ nte a mejorar nuestros idiomas\, además de conocer gente nueva\, hacer am
+ igos y pasar un rato agradable.\n\nEl lugar de la reunión es en el Waves 
+ Coffee House de 900 Howe St #100\, Vancouver\, BC V6Z 2M4 (Smithe St & How
+ e St) a las 2pm en punto. Llega unos minutos antes para poder acomodarte e
+ n la mesa adecuada.\n\nREGLAS IMPORTANTES DEL EVENTO:\n\n* NIVEL: Se requi
+ ere un nivel mínimo para mantener una conversación fluida. Informe su ni
+ vel al anfitrión.\n* BALANCE: Practique ambos idiomas por igual (una hora
+  cada uno).\n* SENSIBILIDAD: Evite temas incómodos o controversiales. Res
+ pete las diferencias culturales.\n* CORRECCIÓN: Corríjanse respetuosamen
+ te y explique palabras desconocidas.\n* COMPROMISO: Llegue a tiempo\, part
+ icipe activamente y ayude a los demás.\n* CONDUCTA: No es un grupo de cit
+ as. No se tolera comportamiento inapropiado.\n* APOYO: Consuma al menos un
+ a bebida en Waves Coffee para mantener el espacio que amablemente nos pres
+ tan.\n* RSVP: Confirme su asistencia\, esto nos ayuda a organizar mejor el
+  evento y animar a más personas a participar.\n* HORARIO: El intercambio 
+ dura una hora por idioma. Por favor sea puntual.\n* VOLUNTARIOS: La comuni
+ dad es organizada por voluntarios. La cuota de 2CAD cubre gastos operativo
+ s.\n* REPORTES: Informe comportamientos inapropiados a cualquiera de los o
+ rganizadores o a [spanglisherscommunity@gmail.com](mailto:spanglisherscomm
+ unity@gmail.com).\n\nSOMOS SPANGLISHERS\, la comunidad que une a hispanoha
+ blantes y angloparlantes para intercambiar idiomas\, cultura\, mejorar hab
+ ilidades de comunicación\, hacer actividades grupales y conocer gente nue
+ va.\n\n\\~\\~\\~\\~\\~\\~\n\nThis is a language exchange between English s
+ peakers and Spanish speakers\, we speak 1 hour in Spanish and 1 hour in En
+ glish. The table ratio is 1-1\, 2-1\, or 3-1 depending on attendance.\n\nT
+ he event is in an atmosphere of respect\, cordiality and openness\, where 
+ the important thing is to help each other improve our languages\, in addit
+ ion to meeting new people\, making friends and having a good time.\n\nThe 
+ meeting place is at Waves Coffee House at 900 Howe St #100\, Vancouver\, B
+ C V6Z 2M4 (Smithe St & Howe St) at 2pm sharp. Come a few minutes early to 
+ be paired with a practice partner.\n\nIMPORTANT EVENT RULES:\n\n* LEVEL: A
+  minimum level is required to maintain a fluent conversation. Inform the h
+ ost of your level.\n* BALANCE: Practice both languages equally (one hour e
+ ach).\n* SENSITIVITY: Avoid uncomfortable or controversial topics. Respect
+  cultural differences.\n* CORRECTION: Correct each other respectfully and 
+ explain unknown words.\n* ENGAGEMENT: Arrive on time\, participate activel
+ y\, and help others.\n* CONDUCT: This is not a dating group. Inappropriate
+  behavior is not tolerated.\n* SUPPORT: Consume at least one drink at Wave
+ s Coffee to maintain the space they kindly lend us.\n* RSVP: Confirm your 
+ attendance\, this helps us better organize the event and encourage more pe
+ ople to participate.\n* SCHEDULE: The exchange lasts one hour per language
+ . Be punctual.\n* VOLUNTEERS: The community is organized by volunteers. Th
+ e 2CAD fee covers operating expenses.\n* REPORTING: Report inappropriate b
+ ehavior to any of the organizers or to [SpanglishersCommunity@gmail.com](m
+ ailto:SpanglishersCommunity@gmail.com).\n\nWE ARE SPANGLISHERS\, the commu
+ nity that unites Spanish and English to exchange languages\, culture\, imp
+ rove communication skills\, do group activities and make friends.
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31712347
+ 7/
+STATUS:CONFIRMED
+CREATED:20261024T201928Z
+LAST-MODIFIED:20261024T201928Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317492077@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261208T170000
+DTEND;TZID=America/Vancouver:20261208T190000
+SUMMARY:Spanish-English Conversation Practice On-Line Tuesdays/Martes
+DESCRIPTION:Spanglishers Community\n[Español abajo]\nAre you learning Spa
+ nish and wanting to practice with native Spanish speakers from Latin Ameri
+ ca? This is an **on-line** language exchange in pairs or small groups\, as
+  you please. Duration is two one-hour segments\, 30 minutes in Spanish the
+ n 30 minutes in English. Repeat in the second hour. Come for one hour or b
+ oth. We use **Discord**\, the link is visible after you click "ATTEND". Pl
+ ease take a few minutes to create your free account before the Meetup.\n\n
+ Practica inglés con hablantes nativos en inglés. Este es un intercambio 
+ de idiomas **en línea** en formato de parejas o pequeños grupos\, como s
+ e gusta. Dura dos horas\, 30 minutos en español y 30 minutos en inglés. 
+ En segunda hora\, repetimos. Ven por una hora o dos horas. Usamos el sitio
+  **Discord**\, el vinculo está visible a los participantes (haz clic en "
+ ATTEND"). Por favor\, crea tu cuenta (gratis) antes de la reunión.\n\nQue
+ stions/preguntas? spanglisherscommunity@gmail.com
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31749207
+ 7/
+STATUS:CONFIRMED
+CREATED:20261119T021807Z
+LAST-MODIFIED:20261119T021807Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317522329@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261210T170000
+DTEND;TZID=America/Vancouver:20261210T190000
+SUMMARY:Spanish–English Conversation (Language Exchange)
+DESCRIPTION:Spanglishers Community\nEste es un intercambio de idiomas entr
+ e Anglo parlantes e Hispano hablantes\, hablamos 1 hora en Español y 1 ho
+ ra en Inglés. La proporción de la mesa es de 1-1\, 2-1\, o 3-1 dependien
+ do de la asistencia.\nEl evento es en un ambiente de respeto\, coordialida
+ d y apertura\, donde lo importante es ayudarnos mutuamente a mejorar nuest
+ ros idiomas\, además de conocer gente nueva\, hacer amigos y pasar un rat
+ o agradable.\nEl lugar de la reunión es en el Waves Coffee House de 900 H
+ owe St #100\, Vancouver\, BC V6Z 2M4 (Smithe St & Howe St) a las 6pm en pu
+ nto. Llega unos minutos antes para poder acomodarte en la mesa adecuada.\n
+ REGLAS IMPORTANTES DEL EVENTO:\n\n* NIVEL: Se requiere un nivel mínimo pa
+ ra mantener una conversación fluida. Informe su nivel al anfitrión.\n* B
+ ALANCE: Practique ambos idiomas por igual (una hora cada uno).\n* SENSIBIL
+ IDAD: Evite temas incómodos o controversiales. Respete las diferencias cu
+ lturales.\n* CORRECCIÓN: Corríjanse respetuosamente y explique palabras 
+ desconocidas.\n* COMPROMISO: Llegue a tiempo\, participe activamente y ayu
+ de a los demás.\n* CONDUCTA: No es un grupo de citas. No se tolera compor
+ tamiento inapropiado.\n* APOYO: Consuma al menos una bebida en Waves Coffe
+ e para mantener el espacio que amablemente nos prestan.\n* RSVP: Confirme 
+ su asistencia\, esto nos ayuda a organizar mejor el evento y animar a más
+  personas a participar.\n* HORARIO: El intercambio dura una hora por idiom
+ a. Por favor sea puntual.\n* VOLUNTARIOS: La comunidad es organizada por v
+ oluntarios. La cuota de 2CAD cubre gastos operativos.\n* REPORTES: Informe
+  comportamientos inapropiados a cualquiera de los organizadores o a [[span
+ glisherscommunity@gmail.com](http://spanglisherscommunity@gmail.com/)]([ma
+ ilto:spanglisherscommunity@gmail.com](http://mailto:spanglisherscommunity@
+ gmail.com/)).\n\nSOMOS SPANGLISHERS\, la comunidad que une a hispanohablan
+ tes y angloparlantes para intercambiar idiomas\, cultura\, mejorar habilid
+ ades de comunicación\, hacer actividades grupales y conocer gente nueva.\
+ n\\~\\~\\~\\~\\~\nThis is a language exchange between English speakers and
+  Spanish speakers\, we speak 1 hour in Spanish and 1 hour in English. The 
+ table ratio is 1-1\, 2-1\, or 3-1 depending on attendance.\nThe event is i
+ n an atmosphere of respect\, cordiality and openness\, where the important
+  thing is to help each other improve our languages\, in addition to meetin
+ g new people\, making friends and having a good time.\nThe meeting place i
+ s at Waves Coffee House at 900 Howe St #100\, Vancouver\, BC V6Z 2M4 (Smit
+ he St & Howe St) at 6pm sharp. Come a few minutes early to be paired with 
+ a practice partner.\nIMPORTANT EVENT RULES:\n\n* LEVEL: A minimum level is
+  required to maintain a fluent conversation. Inform the host of your level
+ .\n* BALANCE: Practice both languages equally (one hour each).\n* SENSITIV
+ ITY: Avoid uncomfortable or controversial topics. Respect cultural differe
+ nces.\n* CORRECTION: Correct each other respectfully and explain unknown w
+ ords.\n* ENGAGEMENT: Arrive on time\, participate actively\, and help othe
+ rs.\n* CONDUCT: This is not a dating group. Inappropriate behavior is not 
+ tolerated.\n* SUPPORT: Consume at least one drink at Waves Coffee to maint
+ ain the space they kindly lend us.\n* RSVP: Confirm your attendance\, this
+  helps us better organize the event and encourage more people to participa
+ te.\n* SCHEDULE: The exchange lasts one hour per language. Be punctual.\n*
+  VOLUNTEERS: The community is organized by volunteers. The 2CAD fee covers
+  operating expenses.\n* REPORTING: Report inappropriate behavior to any of
+  the organizers or to [[SpanglishersCommunity@gmail.com](http://Spanglishe
+ rsCommunity@gmail.com/)]([mailto:SpanglishersCommunity@gmail.com](http://m
+ ailto:SpanglishersCommunity@gmail.com/)).\n\nWE ARE SPANGLISHERS\, the com
+ munity that unites Spanish and English to exchange languages\, culture\, i
+ mprove communication skills\, do group activities and make friends.
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31752232
+ 9/
+STATUS:CONFIRMED
+CREATED:20261121T022329Z
+LAST-MODIFIED:20261121T022329Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317522333@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261210T170000
+DTEND;TZID=America/Vancouver:20261210T190000
+SUMMARY:Spanish–English Conversation (Language Exchange)
+DESCRIPTION:Spanglishers Community\nEste es un intercambio de idiomas entr
+ e Anglo parlantes e Hispano hablantes\, hablamos 1 hora en Español y 1 ho
+ ra en Inglés. La proporción de la mesa es de 1-1\, 2-1\, o 3-1 dependien
+ do de la asistencia.\nEl evento es en un ambiente de respeto\, coordialida
+ d y apertura\, donde lo importante es ayudarnos mutuamente a mejorar nuest
+ ros idiomas\, además de conocer gente nueva\, hacer amigos y pasar un rat
+ o agradable.\nEl lugar de la reunión es en el Waves Coffee House de 900 H
+ owe St #100\, Vancouver\, BC V6Z 2M4 (Smithe St & Howe St) a las 6pm en pu
+ nto. Llega unos minutos antes para poder acomodarte en la mesa adecuada.\n
+ REGLAS IMPORTANTES DEL EVENTO:\n\n* NIVEL: Se requiere un nivel mínimo pa
+ ra mantener una conversación fluida. Informe su nivel al anfitrión.\n* B
+ ALANCE: Practique ambos idiomas por igual (una hora cada uno).\n* SENSIBIL
+ IDAD: Evite temas incómodos o controversiales. Respete las diferencias cu
+ lturales.\n* CORRECCIÓN: Corríjanse respetuosamente y explique palabras 
+ desconocidas.\n* COMPROMISO: Llegue a tiempo\, participe activamente y ayu
+ de a los demás.\n* CONDUCTA: No es un grupo de citas. No se tolera compor
+ tamiento inapropiado.\n* APOYO: Consuma al menos una bebida en Waves Coffe
+ e para mantener el espacio que amablemente nos prestan.\n* RSVP: Confirme 
+ su asistencia\, esto nos ayuda a organizar mejor el evento y animar a más
+  personas a participar.\n* HORARIO: El intercambio dura una hora por idiom
+ a. Por favor sea puntual.\n* VOLUNTARIOS: La comunidad es organizada por v
+ oluntarios. La cuota de 2CAD cubre gastos operativos.\n* REPORTES: Informe
+  comportamientos inapropiados a cualquiera de los organizadores o a [[span
+ glisherscommunity@gmail.com](http://spanglisherscommunity@gmail.com/)]([ma
+ ilto:spanglisherscommunity@gmail.com](http://mailto:spanglisherscommunity@
+ gmail.com/)).\n\nSOMOS SPANGLISHERS\, la comunidad que une a hispanohablan
+ tes y angloparlantes para intercambiar idiomas\, cultura\, mejorar habilid
+ ades de comunicación\, hacer actividades grupales y conocer gente nueva.\
+ n\\~\\~\\~\\~\\~\nThis is a language exchange between English speakers and
+  Spanish speakers\, we speak 1 hour in Spanish and 1 hour in English. The 
+ table ratio is 1-1\, 2-1\, or 3-1 depending on attendance.\nThe event is i
+ n an atmosphere of respect\, cordiality and openness\, where the important
+  thing is to help each other improve our languages\, in addition to meetin
+ g new people\, making friends and having a good time.\nThe meeting place i
+ s at Waves Coffee House at 900 Howe St #100\, Vancouver\, BC V6Z 2M4 (Smit
+ he St & Howe St) at 6pm sharp. Come a few minutes early to be paired with 
+ a practice partner.\nIMPORTANT EVENT RULES:\n\n* LEVEL: A minimum level is
+  required to maintain a fluent conversation. Inform the host of your level
+ .\n* BALANCE: Practice both languages equally (one hour each).\n* SENSITIV
+ ITY: Avoid uncomfortable or controversial topics. Respect cultural differe
+ nces.\n* CORRECTION: Correct each other respectfully and explain unknown w
+ ords.\n* ENGAGEMENT: Arrive on time\, participate actively\, and help othe
+ rs.\n* CONDUCT: This is not a dating group. Inappropriate behavior is not 
+ tolerated.\n* SUPPORT: Consume at least one drink at Waves Coffee to maint
+ ain the space they kindly lend us.\n* RSVP: Confirm your attendance\, this
+  helps us better organize the event and encourage more people to participa
+ te.\n* SCHEDULE: The exchange lasts one hour per language. Be punctual.\n*
+  VOLUNTEERS: The community is organized by volunteers. The 2CAD fee covers
+  operating expenses.\n* REPORTING: Report inappropriate behavior to any of
+  the organizers or to [[SpanglishersCommunity@gmail.com](http://Spanglishe
+ rsCommunity@gmail.com/)]([mailto:SpanglishersCommunity@gmail.com](http://m
+ ailto:SpanglishersCommunity@gmail.com/)).\n\nWE ARE SPANGLISHERS\, the com
+ munity that unites Spanish and English to exchange languages\, culture\, i
+ mprove communication skills\, do group activities and make friends.
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31752233
+ 3/
+STATUS:CONFIRMED
+CREATED:20261121T022333Z
+LAST-MODIFIED:20261121T022333Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317377516@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261212T130000
+DTEND;TZID=America/Vancouver:20261212T150000
+SUMMARY:Spanish–English Conversation (Language Exchange)
+DESCRIPTION:Spanglishers Community\n[English below]\nEste es un intercambi
+ o de idiomas entre Anglo parlantes e Hispano hablantes\, hablamos 1 hora e
+ n Español y 1 hora en Inglés. La proporción de la mesa es de 1-1\, 2-1\
+ , o 3-1 dependiendo de la asistencia.\n\nEl evento es en un ambiente de re
+ speto\, coordialidad y apertura\, donde lo importante es ayudarnos mutuame
+ nte a mejorar nuestros idiomas\, además de conocer gente nueva\, hacer am
+ igos y pasar un rato agradable.\n\nEl lugar de la reunión es en el Waves 
+ Coffee House de 900 Howe St #100\, Vancouver\, BC V6Z 2M4 (Smithe St & How
+ e St) a las 2pm en punto. Llega unos minutos antes para poder acomodarte e
+ n la mesa adecuada.\n\nREGLAS IMPORTANTES DEL EVENTO:\n\n* NIVEL: Se requi
+ ere un nivel mínimo para mantener una conversación fluida. Informe su ni
+ vel al anfitrión.\n* BALANCE: Practique ambos idiomas por igual (una hora
+  cada uno).\n* SENSIBILIDAD: Evite temas incómodos o controversiales. Res
+ pete las diferencias culturales.\n* CORRECCIÓN: Corríjanse respetuosamen
+ te y explique palabras desconocidas.\n* COMPROMISO: Llegue a tiempo\, part
+ icipe activamente y ayude a los demás.\n* CONDUCTA: No es un grupo de cit
+ as. No se tolera comportamiento inapropiado.\n* APOYO: Consuma al menos un
+ a bebida en Waves Coffee para mantener el espacio que amablemente nos pres
+ tan.\n* RSVP: Confirme su asistencia\, esto nos ayuda a organizar mejor el
+  evento y animar a más personas a participar.\n* HORARIO: El intercambio 
+ dura una hora por idioma. Por favor sea puntual.\n* VOLUNTARIOS: La comuni
+ dad es organizada por voluntarios. La cuota de 2CAD cubre gastos operativo
+ s.\n* REPORTES: Informe comportamientos inapropiados a cualquiera de los o
+ rganizadores o a [spanglisherscommunity@gmail.com](mailto:spanglisherscomm
+ unity@gmail.com).\n\nSOMOS SPANGLISHERS\, la comunidad que une a hispanoha
+ blantes y angloparlantes para intercambiar idiomas\, cultura\, mejorar hab
+ ilidades de comunicación\, hacer actividades grupales y conocer gente nue
+ va.\n\n\\~\\~\\~\\~\\~\\~\n\nThis is a language exchange between English s
+ peakers and Spanish speakers\, we speak 1 hour in Spanish and 1 hour in En
+ glish. The table ratio is 1-1\, 2-1\, or 3-1 depending on attendance.\n\nT
+ he event is in an atmosphere of respect\, cordiality and openness\, where 
+ the important thing is to help each other improve our languages\, in addit
+ ion to meeting new people\, making friends and having a good time.\n\nThe 
+ meeting place is at Waves Coffee House at 900 Howe St #100\, Vancouver\, B
+ C V6Z 2M4 (Smithe St & Howe St) at 2pm sharp. Come a few minutes early to 
+ be paired with a practice partner.\n\nIMPORTANT EVENT RULES:\n\n* LEVEL: A
+  minimum level is required to maintain a fluent conversation. Inform the h
+ ost of your level.\n* BALANCE: Practice both languages equally (one hour e
+ ach).\n* SENSITIVITY: Avoid uncomfortable or controversial topics. Respect
+  cultural differences.\n* CORRECTION: Correct each other respectfully and 
+ explain unknown words.\n* ENGAGEMENT: Arrive on time\, participate activel
+ y\, and help others.\n* CONDUCT: This is not a dating group. Inappropriate
+  behavior is not tolerated.\n* SUPPORT: Consume at least one drink at Wave
+ s Coffee to maintain the space they kindly lend us.\n* RSVP: Confirm your 
+ attendance\, this helps us better organize the event and encourage more pe
+ ople to participate.\n* SCHEDULE: The exchange lasts one hour per language
+ . Be punctual.\n* VOLUNTEERS: The community is organized by volunteers. Th
+ e 2CAD fee covers operating expenses.\n* REPORTING: Report inappropriate b
+ ehavior to any of the organizers or to [SpanglishersCommunity@gmail.com](m
+ ailto:SpanglishersCommunity@gmail.com).\n\nWE ARE SPANGLISHERS\, the commu
+ nity that unites Spanish and English to exchange languages\, culture\, imp
+ rove communication skills\, do group activities and make friends.
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31737751
+ 6/
+STATUS:CONFIRMED
+CREATED:20261111T030254Z
+LAST-MODIFIED:20261111T030254Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317588344@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261215T170000
+DTEND;TZID=America/Vancouver:20261215T190000
+SUMMARY:Spanish-English Conversation Practice On-Line Tuesdays/Martes
+DESCRIPTION:Spanglishers Community\n[Español abajo]\nAre you learning Spa
+ nish and wanting to practice with native Spanish speakers from Latin Ameri
+ ca? This is an **on-line** language exchange in pairs or small groups\, as
+  you please. Duration is two one-hour segments\, 30 minutes in Spanish the
+ n 30 minutes in English. Repeat in the second hour. Come for one hour or b
+ oth. We use **Discord**\, the link is visible after you click "ATTEND". Pl
+ ease take a few minutes to create your free account before the Meetup.\n\n
+ Practica inglés con hablantes nativos en inglés. Este es un intercambio 
+ de idiomas **en línea** en formato de parejas o pequeños grupos\, como s
+ e gusta. Dura dos horas\, 30 minutos en español y 30 minutos en inglés. 
+ En segunda hora\, repetimos. Ven por una hora o dos horas. Usamos el sitio
+  **Discord**\, el vinculo está visible a los participantes (haz clic en "
+ ATTEND"). Por favor\, crea tu cuenta (gratis) antes de la reunión.\n\nQue
+ stions/preguntas? spanglisherscommunity@gmail.com
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31758834
+ 4/
+STATUS:CONFIRMED
+CREATED:20261126T022017Z
+LAST-MODIFIED:20261126T022017Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317613986@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T055840Z
+DTSTART;TZID=America/Vancouver:20261217T170000
+DTEND;TZID=America/Vancouver:20261217T190000
+SUMMARY:Spanish–English Conversation (Language Exchange)
+DESCRIPTION:Spanglishers Community\nEste es un intercambio de idiomas entr
+ e Anglo parlantes e Hispano hablantes\, hablamos 1 hora en Español y 1 ho
+ ra en Inglés. La proporción de la mesa es de 1-1\, 2-1\, o 3-1 dependien
+ do de la asistencia.\nEl evento es en un ambiente de respeto\, coordialida
+ d y apertura\, donde lo importante es ayudarnos mutuamente a mejorar nuest
+ ros idiomas\, además de conocer gente nueva\, hacer amigos y pasar un rat
+ o agradable.\nEl lugar de la reunión es en el Waves Coffee House de 900 H
+ owe St #100\, Vancouver\, BC V6Z 2M4 (Smithe St & Howe St) a las 6pm en pu
+ nto. Llega unos minutos antes para poder acomodarte en la mesa adecuada.\n
+ REGLAS IMPORTANTES DEL EVENTO:\n\n* NIVEL: Se requiere un nivel mínimo pa
+ ra mantener una conversación fluida. Informe su nivel al anfitrión.\n* B
+ ALANCE: Practique ambos idiomas por igual (una hora cada uno).\n* SENSIBIL
+ IDAD: Evite temas incómodos o controversiales. Respete las diferencias cu
+ lturales.\n* CORRECCIÓN: Corríjanse respetuosamente y explique palabras 
+ desconocidas.\n* COMPROMISO: Llegue a tiempo\, participe activamente y ayu
+ de a los demás.\n* CONDUCTA: No es un grupo de citas. No se tolera compor
+ tamiento inapropiado.\n* APOYO: Consuma al menos una bebida en Waves Coffe
+ e para mantener el espacio que amablemente nos prestan.\n* RSVP: Confirme 
+ su asistencia\, esto nos ayuda a organizar mejor el evento y animar a más
+  personas a participar.\n* HORARIO: El intercambio dura una hora por idiom
+ a. Por favor sea puntual.\n* VOLUNTARIOS: La comunidad es organizada por v
+ oluntarios. La cuota de 2CAD cubre gastos operativos.\n* REPORTES: Informe
+  comportamientos inapropiados a cualquiera de los organizadores o a [[span
+ glisherscommunity@gmail.com](http://spanglisherscommunity@gmail.com/)]([ma
+ ilto:spanglisherscommunity@gmail.com](http://mailto:spanglisherscommunity@
+ gmail.com/)).\n\nSOMOS SPANGLISHERS\, la comunidad que une a hispanohablan
+ tes y angloparlantes para intercambiar idiomas\, cultura\, mejorar habilid
+ ades de comunicación\, hacer actividades grupales y conocer gente nueva.\
+ n\\~\\~\\~\\~\\~\nThis is a language exchange between English speakers and
+  Spanish speakers\, we speak 1 hour in Spanish and 1 hour in English. The 
+ table ratio is 1-1\, 2-1\, or 3-1 depending on attendance.\nThe event is i
+ n an atmosphere of respect\, cordiality and openness\, where the important
+  thing is to help each other improve our languages\, in addition to meetin
+ g new people\, making friends and having a good time.\nThe meeting place i
+ s at Waves Coffee House at 900 Howe St #100\, Vancouver\, BC V6Z 2M4 (Smit
+ he St & Howe St) at 6pm sharp. Come a few minutes early to be paired with 
+ a practice partner.\nIMPORTANT EVENT RULES:\n\n* LEVEL: A minimum level is
+  required to maintain a fluent conversation. Inform the host of your level
+ .\n* BALANCE: Practice both languages equally (one hour each).\n* SENSITIV
+ ITY: Avoid uncomfortable or controversial topics. Respect cultural differe
+ nces.\n* CORRECTION: Correct each other respectfully and explain unknown w
+ ords.\n* ENGAGEMENT: Arrive on time\, participate actively\, and help othe
+ rs.\n* CONDUCT: This is not a dating group. Inappropriate behavior is not 
+ tolerated.\n* SUPPORT: Consume at least one drink at Waves Coffee to maint
+ ain the space they kindly lend us.\n* RSVP: Confirm your attendance\, this
+  helps us better organize the event and encourage more people to participa
+ te.\n* SCHEDULE: The exchange lasts one hour per language. Be punctual.\n*
+  VOLUNTEERS: The community is organized by volunteers. The 2CAD fee covers
+  operating expenses.\n* REPORTING: Report inappropriate behavior to any of
+  the organizers or to [[SpanglishersCommunity@gmail.com](http://Spanglishe
+ rsCommunity@gmail.com/)]([mailto:SpanglishersCommunity@gmail.com](http://m
+ ailto:SpanglishersCommunity@gmail.com/)).\n\nWE ARE SPANGLISHERS\, the com
+ munity that unites Spanish and English to exchange languages\, culture\, i
+ mprove communication skills\, do group activities and make friends.
+URL;VALUE=URI:https://www.meetup.com/spanglisherscommunity/events/31761398
+ 6/
+STATUS:CONFIRMED
+CREATED:20261128T021552Z
+LAST-MODIFIED:20261128T021552Z
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/spanglisherscommunity/events/ical/
+X-WR-CALNAME:Spanglishers Community
+END:VCALENDAR

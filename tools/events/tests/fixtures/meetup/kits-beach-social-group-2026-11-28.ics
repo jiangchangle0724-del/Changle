@@ -1,0 +1,296 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Meetup//Meetup Calendar 1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+NAME:East Vancouver + Kits Beach Evening Socials
+X-WR-CALNAME:East Vancouver + Kits Beach Evening Socials
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+TZURL:http://tzurl.org/zoneinfo-outlook/America/Vancouver
+X-LIC-LOCATION:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:19700308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:19701101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:event_317149953@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060340Z
+DTSTART;TZID=America/Vancouver:20261129T160000
+DTEND;TZID=America/Vancouver:20261129T180000
+SUMMARY:Kits Beach Evening Meetup @ Library Square Pub
+DESCRIPTION:East Vancouver + Kits Beach Evening Socials\n**Having trouble 
+ making new social connections in Vancouver?**\n\nWhether you're a local or
+  just visiting\, come connect with like-minded individuals in our lovely c
+ ity. We host these Meetups to provide an opportunity to make new friends a
+ nd connect with people in your community! **This is a regular weekly event
+  that occurs on Sundays at The Library Square Pub.**\n\n**Note that we hav
+ e formally shifted from the old location at St. Augustine's on Commercial 
+ Drive**\n\nLooking to connect in other ways? Check out our page to see our
+  Special events such as Valentines day\, New years\, Halloween\, and Chris
+ tmas events!\n\nPurchasing Rules: This venue has requested that each parti
+ cipant purchase a single item off of the menu to support their business.\n
+ \nSAFETY RULES: This group is intended to be a safe\, comfortable space to
+  do group activities\, and socialize with people. This is not a dating mee
+ tup group. Please do not hit on people (especially when they are new). Ple
+ ase only offer your number to people\, don't ask for theirs. That way it's
+  their choice if they would like to contact you. We also do not tolerate r
+ acism\, sexism\, homophobia or other forms of discrimination as well. If y
+ ou are uncomfortable and feel someone has broken these rules\, please cont
+ act one of the organizers. This is a continuation of the Kits Beach Suns
+ et Social Group! As the weather is worsening in the fall\, we will host 
+ other activities including restaurants\, karaoke\, bar hopping/hangout\, m
+ ini-golf\, and maybe more! Don't forget to RSVP\, and we look forward to
+  seeing you there! Feel free to send an organizer a message if you have 
+ any questions or concerns!\n\n**Donations:** If you are willing to provide
+  a donation for us to fund the group membership\, feel free to send me a m
+ essage for an etransfer email! Unfortunately meetup costs are beginning to
+  be a bit challenging for me\, the main organizer to pay on my own. As of 
+ November 2026\, the cost is 500+ CAD/year. If you are able to support\, we
+  would really appreciate it\, if not\, you are still welcome to join our g
+ roup. **Our group has never incurred a cost to join** **our events** (unle
+ ss we book a room like for karaoke)\, and it will continue not to.
+URL;VALUE=URI:https://www.meetup.com/kits-beach-social-group/events/317149
+ 953/
+STATUS:CONFIRMED
+CREATED:20261026T192102Z
+LAST-MODIFIED:20261026T192102Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317150697@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060340Z
+DTSTART;TZID=America/Vancouver:20261206T160000
+DTEND;TZID=America/Vancouver:20261206T180000
+SUMMARY:Kits Beach Evening Meetup @ Library Square Pub
+DESCRIPTION:East Vancouver + Kits Beach Evening Socials\n**Having trouble 
+ making new social connections in Vancouver?**\n\nWhether you're a local or
+  just visiting\, come connect with like-minded individuals in our lovely c
+ ity. We host these Meetups to provide an opportunity to make new friends a
+ nd connect with people in your community! **This is a regular weekly event
+  that occurs on Sundays at The Library Square Pub.**\n\n**Note that we hav
+ e formally shifted from the old location at St. Augustine's on Commercial 
+ Drive**\n\nLooking to connect in other ways? Check out our page to see our
+  Special events such as Valentines day\, New years\, Halloween\, and Chris
+ tmas events!\n\nPurchasing Rules: This venue has requested that each parti
+ cipant purchase a single item off of the menu to support their business.\n
+ \nSAFETY RULES: This group is intended to be a safe\, comfortable space to
+  do group activities\, and socialize with people. This is not a dating mee
+ tup group. Please do not hit on people (especially when they are new). Ple
+ ase only offer your number to people\, don't ask for theirs. That way it's
+  their choice if they would like to contact you. We also do not tolerate r
+ acism\, sexism\, homophobia or other forms of discrimination as well. If y
+ ou are uncomfortable and feel someone has broken these rules\, please cont
+ act one of the organizers. This is a continuation of the Kits Beach Suns
+ et Social Group! As the weather is worsening in the fall\, we will host 
+ other activities including restaurants\, karaoke\, bar hopping/hangout\, m
+ ini-golf\, and maybe more! Don't forget to RSVP\, and we look forward to
+  seeing you there! Feel free to send an organizer a message if you have 
+ any questions or concerns!\n\n**Donations:** If you are willing to provide
+  a donation for us to fund the group membership\, feel free to send me a m
+ essage for an etransfer email! Unfortunately meetup costs are beginning to
+  be a bit challenging for me\, the main organizer to pay on my own. As of 
+ November 2026\, the cost is 500+ CAD/year. If you are able to support\, we
+  would really appreciate it\, if not\, you are still welcome to join our g
+ roup. **Our group has never incurred a cost to join** **our events** (unle
+ ss we book a room like for karaoke)\, and it will continue not to.
+URL;VALUE=URI:https://www.meetup.com/kits-beach-social-group/events/317150
+ 697/
+STATUS:CONFIRMED
+CREATED:20261026T201336Z
+LAST-MODIFIED:20261026T201336Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317545835@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060340Z
+DTSTART;TZID=America/Vancouver:20261212T130000
+DTEND;TZID=America/Vancouver:20261212T160000
+SUMMARY:JOIN US FOR Christmas market at Shipyards in North Vancouver
+DESCRIPTION:East Vancouver + Kits Beach Evening Socials\nThe holidays are 
+ a fun time for some and a lonely one for others. Spending time on your own
+  this Christmas and want to meetup with some people?\n\nJoin us for a soci
+ al evening hangout at the Annual North Vancouver Shipyards Christmas marke
+ t!\n\nWhether you're a local or just visiting\, come connect with like-min
+ ded individuals and celebrate the holidays.\n\nWe host these Meetups to pr
+ ovide an opportunity to make new friends and connect with people in your c
+ ommunity! **Most importantly to connect in a meaningful way.** Hopefully w
+ e can make Vancouver a more welcoming place for all.\n\nBring your best se
+ lf and come get out of your comfort zone \;)\n\nSAFETY RULES: This group i
+ s intended to be a safe\, comfortable space to do group activities\, and s
+ ocialize with people. This is not a dating meetup group. Please do not hit
+  on people (especially when they are new). Please only offer your number t
+ o people\, don't ask for theirs. That way it's their choice if they would 
+ like to contact you.\nWe also do not tolerate racism\, sexism\, homophobia
+  or other forms of discrimination as well. If you are uncomfortable and fe
+ el someone has broken these rules\, please contact one of the organizers.\
+ n\n**Donations:** If you are willing to provide a donation for us to fund 
+ the group membership\, feel free to send me a message for an etransfer ema
+ il! Unfortunately meetup costs are beginning to be a bit challenging for m
+ e\, the main organizer to pay on my own. As of November 2026\, the cost is
+  500+ CAD/year. If you are able to support\, we would really appreciate it
+ \, if not\, you are still welcome to join our group. Our group has never i
+ ncurred a cost to join our events (unless we book a room like for karaoke)
+ \, and it will continue not to.\n\n**RSVP**: Don't forget to RSVP\, and we
+  look forward to seeing you there! Only RSVP to come if you can attend\, a
+ s there will be limited spaces. If you RSVP and do not arrive without noti
+ ce\, you will be kicked out of the group.
+URL;VALUE=URI:https://www.meetup.com/kits-beach-social-group/events/317545
+ 835/
+STATUS:CONFIRMED
+CREATED:20261123T020103Z
+LAST-MODIFIED:20261123T020103Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317442510@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060340Z
+DTSTART;TZID=America/Vancouver:20261213T160000
+DTEND;TZID=America/Vancouver:20261213T180000
+SUMMARY:Kits Beach Evening Meetup @ Library Square Pub
+DESCRIPTION:East Vancouver + Kits Beach Evening Socials\n**Having trouble 
+ making new social connections in Vancouver?**\n\nWhether you're a local or
+  just visiting\, come connect with like-minded individuals in our lovely c
+ ity. We host these Meetups to provide an opportunity to make new friends a
+ nd connect with people in your community! **This is a regular weekly event
+  that occurs on Sundays at The Library Square Pub.**\n\n**Note that we hav
+ e formally shifted from the old location at St. Augustine's on Commercial 
+ Drive**\n\nLooking to connect in other ways? Check out our page to see our
+  Special events such as Valentines day\, New years\, Halloween\, and Chris
+ tmas events!\n\nPurchasing Rules: This venue has requested that each parti
+ cipant purchase a single item off of the menu to support their business.\n
+ \nSAFETY RULES: This group is intended to be a safe\, comfortable space to
+  do group activities\, and socialize with people. This is not a dating mee
+ tup group. Please do not hit on people (especially when they are new). Ple
+ ase only offer your number to people\, don't ask for theirs. That way it's
+  their choice if they would like to contact you. We also do not tolerate r
+ acism\, sexism\, homophobia or other forms of discrimination as well. If y
+ ou are uncomfortable and feel someone has broken these rules\, please cont
+ act one of the organizers. This is a continuation of the Kits Beach Suns
+ et Social Group! As the weather is worsening in the fall\, we will host 
+ other activities including restaurants\, karaoke\, bar hopping/hangout\, m
+ ini-golf\, and maybe more! Don't forget to RSVP\, and we look forward to
+  seeing you there! Feel free to send an organizer a message if you have 
+ any questions or concerns!\n\n**Donations:** If you are willing to provide
+  a donation for us to fund the group membership\, feel free to send me a m
+ essage for an etransfer email! Unfortunately meetup costs are beginning to
+  be a bit challenging for me\, the main organizer to pay on my own. As of 
+ November 2026\, the cost is 500+ CAD/year. If you are able to support\, we
+  would really appreciate it\, if not\, you are still welcome to join our g
+ roup. **Our group has never incurred a cost to join** **our events** (unle
+ ss we book a room like for karaoke)\, and it will continue not to.
+URL;VALUE=URI:https://www.meetup.com/kits-beach-social-group/events/317442
+ 510/
+STATUS:CONFIRMED
+CREATED:20261115T175950Z
+LAST-MODIFIED:20261115T175950Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317442512@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060340Z
+DTSTART;TZID=America/Vancouver:20261220T160000
+DTEND;TZID=America/Vancouver:20261220T180000
+SUMMARY:Kits Beach Evening Meetup @ Library Square Pub
+DESCRIPTION:East Vancouver + Kits Beach Evening Socials\n**Having trouble 
+ making new social connections in Vancouver?**\n\nWhether you're a local or
+  just visiting\, come connect with like-minded individuals in our lovely c
+ ity. We host these Meetups to provide an opportunity to make new friends a
+ nd connect with people in your community! **This is a regular weekly event
+  that occurs on Sundays at The Library Square Pub.**\n\n**Note that we hav
+ e formally shifted from the old location at St. Augustine's on Commercial 
+ Drive**\n\nLooking to connect in other ways? Check out our page to see our
+  Special events such as Valentines day\, New years\, Halloween\, and Chris
+ tmas events!\n\nPurchasing Rules: This venue has requested that each parti
+ cipant purchase a single item off of the menu to support their business.\n
+ \nSAFETY RULES: This group is intended to be a safe\, comfortable space to
+  do group activities\, and socialize with people. This is not a dating mee
+ tup group. Please do not hit on people (especially when they are new). Ple
+ ase only offer your number to people\, don't ask for theirs. That way it's
+  their choice if they would like to contact you. We also do not tolerate r
+ acism\, sexism\, homophobia or other forms of discrimination as well. If y
+ ou are uncomfortable and feel someone has broken these rules\, please cont
+ act one of the organizers. This is a continuation of the Kits Beach Suns
+ et Social Group! As the weather is worsening in the fall\, we will host 
+ other activities including restaurants\, karaoke\, bar hopping/hangout\, m
+ ini-golf\, and maybe more! Don't forget to RSVP\, and we look forward to
+  seeing you there! Feel free to send an organizer a message if you have 
+ any questions or concerns!\n\n**Donations:** If you are willing to provide
+  a donation for us to fund the group membership\, feel free to send me a m
+ essage for an etransfer email! Unfortunately meetup costs are beginning to
+  be a bit challenging for me\, the main organizer to pay on my own. As of 
+ November 2026\, the cost is 500+ CAD/year. If you are able to support\, we
+  would really appreciate it\, if not\, you are still welcome to join our g
+ roup. **Our group has never incurred a cost to join** **our events** (unle
+ ss we book a room like for karaoke)\, and it will continue not to.
+URL;VALUE=URI:https://www.meetup.com/kits-beach-social-group/events/317442
+ 512/
+STATUS:CONFIRMED
+CREATED:20261115T175953Z
+LAST-MODIFIED:20261115T175953Z
+CLASS:PUBLIC
+END:VEVENT
+BEGIN:VEVENT
+UID:event_317442515@meetup.com
+SEQUENCE:1
+DTSTAMP:20261129T060340Z
+DTSTART;TZID=America/Vancouver:20261227T160000
+DTEND;TZID=America/Vancouver:20261227T180000
+SUMMARY:Kits Beach Evening Meetup @ Library Square Pub
+DESCRIPTION:East Vancouver + Kits Beach Evening Socials\n**Having trouble 
+ making new social connections in Vancouver?**\n\nWhether you're a local or
+  just visiting\, come connect with like-minded individuals in our lovely c
+ ity. We host these Meetups to provide an opportunity to make new friends a
+ nd connect with people in your community! **This is a regular weekly event
+  that occurs on Sundays at The Library Square Pub.**\n\n**Note that we hav
+ e formally shifted from the old location at St. Augustine's on Commercial 
+ Drive**\n\nLooking to connect in other ways? Check out our page to see our
+  Special events such as Valentines day\, New years\, Halloween\, and Chris
+ tmas events!\n\nPurchasing Rules: This venue has requested that each parti
+ cipant purchase a single item off of the menu to support their business.\n
+ \nSAFETY RULES: This group is intended to be a safe\, comfortable space to
+  do group activities\, and socialize with people. This is not a dating mee
+ tup group. Please do not hit on people (especially when they are new). Ple
+ ase only offer your number to people\, don't ask for theirs. That way it's
+  their choice if they would like to contact you. We also do not tolerate r
+ acism\, sexism\, homophobia or other forms of discrimination as well. If y
+ ou are uncomfortable and feel someone has broken these rules\, please cont
+ act one of the organizers. This is a continuation of the Kits Beach Suns
+ et Social Group! As the weather is worsening in the fall\, we will host 
+ other activities including restaurants\, karaoke\, bar hopping/hangout\, m
+ ini-golf\, and maybe more! Don't forget to RSVP\, and we look forward to
+  seeing you there! Feel free to send an organizer a message if you have 
+ any questions or concerns!\n\n**Donations:** If you are willing to provide
+  a donation for us to fund the group membership\, feel free to send me a m
+ essage for an etransfer email! Unfortunately meetup costs are beginning to
+  be a bit challenging for me\, the main organizer to pay on my own. As of 
+ November 2026\, the cost is 500+ CAD/year. If you are able to support\, we
+  would really appreciate it\, if not\, you are still welcome to join our g
+ roup. **Our group has never incurred a cost to join** **our events** (unle
+ ss we book a room like for karaoke)\, and it will continue not to.
+URL;VALUE=URI:https://www.meetup.com/kits-beach-social-group/events/317442
+ 515/
+STATUS:CONFIRMED
+CREATED:20261115T175957Z
+LAST-MODIFIED:20261115T175957Z
+CLASS:PUBLIC
+END:VEVENT
+X-ORIGINAL-URL:https://www.meetup.com/kits-beach-social-group/events/ical/
+X-WR-CALNAME:East Vancouver + Kits Beach Evening Socials
+END:VCALENDAR

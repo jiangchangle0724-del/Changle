@@ -26,7 +26,7 @@ const asOwner = (path: string) => call(path, { headers: { authorization: `Bearer
 const rows = async () => (await env.DB.prepare("SELECT * FROM submissions ORDER BY created_at").all<Record<string, unknown>>()).results;
 
 async function reset() {
-  for (const t of ["events", "venues", "sources", "fetch_log", "review_queue", "runs", "submissions", "eventbrite_follows"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${t}`).run();
+  for (const t of ["events", "venues", "sources", "fetch_log", "review_queue", "runs", "submissions", "eventbrite_follows", "meetup_groups"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${t}`).run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)").run();
   await env.DB.prepare("DELETE FROM schema_migrations").run();
   await ensureSchema(env.DB);
@@ -137,6 +137,15 @@ describe("the owner's page (/go/admin)", () => {
     expect((await call(`/go/poster/${sent.id}`)).status).toBe(200);
     expect(await env.DB.prepare("SELECT event_id, added_by FROM eventbrite_follows").first()).toEqual({ event_id: "1993949843658", added_by: "submission" });
     expect((await asOwner("/go/api/admin/submissions")).body).toMatchObject({ pending: [], decided: [{ id: sent.id, status: "approved" }] });
+  });
+
+  it("a Meetup event let in: its group is followed, so its calendar is read every morning", async () => {
+    const e = { ...env, AI: ai("nothing") } as unknown as Env;
+    const sent = await receive(e, { text: "Lynn Canyon hike, Saturday 10am" }, "net", NOW);
+    if (!sent.ok) throw new Error("not received");
+    const draft = { title: "Lynn Canyon Hike", start: "2026-12-05T10:00", city: "North Vancouver", url: "https://www.meetup.com/Vancouver-Hiking-Group/events/312345678/" };
+    expect(await decide(env, sent.id, { action: "approve", draft }, vi.fn(async () => {}), NOW)).toMatchObject({ ok: true, status: "approved" });
+    expect((await env.DB.prepare("SELECT urlname, added_by FROM meetup_groups").all()).results).toEqual([{ urlname: "vancouver-hiking-group", added_by: "submission" }]);
   });
 
   it("an answer needs a name and a date to let in; turned down, it's only marked", async () => {

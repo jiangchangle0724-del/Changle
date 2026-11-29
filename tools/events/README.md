@@ -12,7 +12,8 @@ calendar (LiveWhale's JSON, `src/parsers/livewhale.ts`; the same rule: SFU's aud
 person, not a defence, info session or student service, except an art student's thesis show),
 Showpass (its public API, `src/parsers/showpass.ts`: every date as "showpass", what runs longer than
 a day, like the Christmas Market's season, as "showpass-season"; no student club's, nothing on a
-campus, no membership or pass), Eventbrite (the organizations followed, with Steve's token), five
+campus, no membership or pass), Eventbrite (the organizations followed, with Steve's token), Meetup
+(since 28 November: the groups followed, each one's own public calendar, `src/parsers/meetup.ts`), five
 colleges' and their teams' public events (since 26 November, `src/parsers/schools.ts` and
 `src/parsers/sidearm.ts`: UBC's and SFU's games played in Greater Vancouver; Capilano's Centre for
 Performing Arts; Langara's Studio 58 plays and community talks; Douglas College's stages, gallery
@@ -139,6 +140,12 @@ Eventbrite 2019 年起关掉了公开搜索，它的网页也不让程序读。�
 4. Cloudflare → Workers & Pages → changle-events → Settings → Variables and Secrets → Add：类型 Secret，名字 `EVENTBRITE_TOKEN`，值粘贴刚才的 token → Deploy。不要发给任何人。
 
 没设钥匙时这个来源跳过，每天的检查不把它算成问题。
+
+### Meetup（什么都不用设）
+
+Meetup 给每个群组一份公开的日历（给手机日历订阅用的），不用钥匙，不花钱。每天早上读一批温哥华的群组，每个群组最近的 10 场。起点是 `src/follows.ts` 里的 11 个：中文俱乐部、中英和日英的语言交换、桌游、同志玩家、Kits Beach 的社交群。网友投稿 Meetup 活动的链接，你同意了，那个群组也会加进来，以后它的活动自动进来。
+
+Meetup 的日历不写地点，所以地点从活动名字里认（「@ Library Square Pub」「Metrotown Food Court」「North Vancouver」），认不出就写温哥华。名字里写了 online、Zoom 的线上活动不收，一对一的私教课不收。Meetup 的官方接口要付费的 Pro 账号，所以只读这份公开日历。
 
 ### 中文名和介绍（什么都不用设）
 

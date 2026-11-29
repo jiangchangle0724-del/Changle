@@ -63,3 +63,46 @@ export async function followedOrganizations(env: FollowEnv, learn: boolean, now 
     .all<{ organization_id: string }>();
   return results.map((r) => r.organization_id);
 }
+
+/**
+ * The Meetup groups followed to start with (28 November 2026), each with its city, where an event
+ * of its is placed when nothing in it says where (src/parsers/meetup.ts): groups round Vancouver that
+ * meet in person most weeks and that anyone can join: language exchanges, board games, socials.
+ * Not dating groups, not hiking groups (their walks are mostly out of town, and their calendars
+ * don't say where).
+ */
+export const MEETUP_GROUPS: { urlname: string; city: string; what: string }[] = [
+  { urlname: "vancouverchinese", city: "Vancouver", what: "The Vancouver Chinese Language Club" },
+  { urlname: "vancouver-chinese-english-language-exchange", city: "Vancouver", what: "Chinese/English exchange" },
+  { urlname: "spanglisherscommunity", city: "Vancouver", what: "Spanish/English exchange" },
+  { urlname: "wasabi", city: "Vancouver", what: "Japanese/English exchange" },
+  { urlname: "an-effective-language-practice-english-japanese", city: "Vancouver", what: "Japanese/English exchange" },
+  { urlname: "canadays-eng-jp-exchange", city: "Vancouver", what: "Japanese/Korean/English exchange" },
+  { urlname: "vancouverbg", city: "Vancouver", what: "Vancouver Board Games" },
+  { urlname: "shindigs", city: "Vancouver", what: "Shindigs & Board Games" },
+  { urlname: "meeple-leaf", city: "Vancouver", what: "Meeple Leaf board games" },
+  { urlname: "vangaymers", city: "Vancouver", what: "Vancouver Gaymers (LGBTQ+ games, 19+)" },
+  { urlname: "kits-beach-social-group", city: "Vancouver", what: "Kits Beach Evening Social" },
+];
+
+/** A Meetup group's name in a link to it or one of its events ("meetup.com/vancouverbg/events/…"). */
+export function meetupGroupIn(link: string | null | undefined): string | null {
+  const m = /^https?:\/\/(?:www\.)?meetup\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?([A-Za-z0-9_-]{2,80})(?:\/|$)/.exec(link ?? "");
+  return m && !/^(find|topics|cities|events|login|register|apps|help|lp|pro|blog|about)$/i.test(m[1]) ? m[1].toLowerCase() : null;
+}
+
+/** Follow a Meetup group (an approved submission's): read from the next morning on. */
+export async function followMeetup(db: D1Database, urlname: string, by: string, now = Date.now()): Promise<void> {
+  await db.prepare("INSERT OR IGNORE INTO meetup_groups (urlname, added_by, added_at) VALUES (?1, ?2, ?3)").bind(urlname, by, new Date(now).toISOString()).run();
+}
+
+/** The groups followed, oldest first; the seeds are put in on part 0. */
+export async function followedGroups(env: Pick<Env, "DB">, seed: boolean, now = Date.now()): Promise<string[]> {
+  const db = env.DB;
+  if (seed) {
+    const at = new Date(now).toISOString();
+    await db.batch(MEETUP_GROUPS.map((g) => db.prepare("INSERT OR IGNORE INTO meetup_groups (urlname, added_by, added_at) VALUES (?1, 'seed', ?2)").bind(g.urlname, at)));
+  }
+  const { results } = await db.prepare("SELECT urlname FROM meetup_groups ORDER BY added_at, urlname").all<{ urlname: string }>();
+  return results.map((r) => r.urlname);
+}
