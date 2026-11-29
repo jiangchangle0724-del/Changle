@@ -2217,15 +2217,22 @@ export class Sim {
         // A straight shoulder-to-palm path must cross a solid: simply pressing
         // against a wall is not a wrapped arm. Never reset a teammate's hold.
         const aimed = Math.hypot(p.aim.x, p.aim.y) > 0.12;
-        let wrapped = !arm.grip && aimed &&
-          dist(arm.hand, wanted) > CFG.reach * 0.65 && this.embedDepth(wanted) <= 0.5;
-        if (wrapped) {
-          const delta = { x: arm.hand.x - shoulder.x, y: arm.hand.y - shoulder.y };
-          const length = Math.hypot(delta.x, delta.y);
-          const hit = length > 0.5 ? this.world.castRay(new RAPIER.Ray(shoulder, delta), 1, true,
-            undefined, ARM_GROUPS, undefined, undefined, (col) => this.solid(col)) : null;
-          wrapped = !!hit && hit.timeOfImpact * length < length - 0.5;
+        const far = dist(arm.hand, wanted) > CFG.reach / 2;
+        let obstructed = false;
+        if (!arm.grip && aimed && (far || this.blockedAt.has(arm))) {
+          const crosses = (from: Pt, to: Pt): boolean => {
+            const delta = { x: to.x - from.x, y: to.y - from.y };
+            const length = Math.hypot(delta.x, delta.y);
+            const hit = length > 0.5 ? this.world.castRay(new RAPIER.Ray(from, delta), 1, true,
+              undefined, ARM_GROUPS, undefined, undefined, (col) => this.solid(col)) : null;
+            return !!hit && hit.timeOfImpact * length < length - 0.5;
+          };
+          obstructed = crosses(shoulder, arm.hand);
+          // A folded elbow can penetrate even when the palm-to-shoulder
+          // shortcut is clear. Check the actual links as well.
+          for (let s = 1; !obstructed && s < arm.pts.length; s++) obstructed = crosses(arm.pts[s - 1]!, arm.pts[s]!);
         }
+        let wrapped = !arm.grip && aimed && far && obstructed && this.embedDepth(wanted) <= 0.5;
         if (wrapped) {
           let origin = this.blockedAt.get(arm);
           if (!origin) { origin = { x: p.body.x, y: p.body.y }; this.blockedAt.set(arm, origin); }
@@ -2247,17 +2254,19 @@ export class Sim {
         if (blocked) arm.stuckT += dt;
         else if (arm.grip || held || !aimed) arm.stuckT = 0;
         else arm.stuckT = Math.max(0, arm.stuckT - dt * 0.25);
-        if (arm.stuckT === 0) this.blockedAt.delete(arm);
+        // Keep the forward mark through a brief release or backward bob;
+        // rebasing there would count the same oscillation as new progress.
+        if (arm.grip || held || !aimed || (!obstructed && arm.stuckT === 0)) this.blockedAt.delete(arm);
         if (!blocked || arm.stuckT < CFG.handStuckT) return;
         arm.stuckT = 0;
         this.blockedAt.delete(arm);
-        this.freeArm(p, k);
+        this.freeArm(p, k, wrapped ? wanted : undefined);
       });
     }
   }
 
   /** 卡住的胳膊摆回肩膀旁边：平时的样子、朝上、朝外、朝里、朝下，挑第一个整条胳膊碰不着硬东西的。 */
-  private freeArm(p: Player, k: number): boolean {
+  private freeArm(p: Player, k: number, preferred?: Pt): boolean {
     const arm = p.arms[k] as Arm;
     const shoulder = { x: p.body.x + arm.side * CFG.shoulderDX, y: p.body.y + CFG.shoulderDY };
     const tries: Pt[] = [
@@ -2267,6 +2276,7 @@ export class Sim {
       { x: -arm.side * 35, y: -50 },
       { x: arm.side * 25, y: 55 },
     ];
+    if (preferred) tries.unshift({ x: preferred.x - shoulder.x, y: preferred.y - shoulder.y });
     for (const d of tries) {
       const pose = chainPose(shoulder, { x: shoulder.x + d.x, y: shoulder.y + d.y });
       if (!this.poseClear(pose)) continue;

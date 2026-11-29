@@ -1,8 +1,8 @@
 /** Reusable deterministic ho-C24 checks. The CLI also runs these against a frozen old simulator. */
 import { CFG } from './config';
 import { forPlayers, leverRect, type Level, type Pt, type Rect } from './level';
-import { liftChairs, liftParts, moverAt, pendulumAt, spinnerAngle, spinnerArm } from './motion';
-import { createSim, type Rules } from './world';
+import { circleHitsBar, circleHitsRect, liftChairs, liftParts, moverAt, pendulumAt, spinnerAngle, spinnerArm } from './motion';
+import { chainPose, createSim, type Rules } from './world';
 
 export type SimFactory = typeof createSim;
 /** Match the real level pools: gold needs its ingot and individual spawn positions. */
@@ -176,4 +176,140 @@ export async function scanHands(level: Level, layout: number, seconds = 3, facto
 export function handLayouts(level: Level): number[] {
   const seen = new Set<string>();
   return supportedCounts(level).filter((n) => { const key = JSON.stringify(forPlayers(level, n)); if (seen.has(key)) return false; seen.add(key); return true; });
+}
+
+export interface TopologyCase {
+  level: string; layout: number; rect: number; posture: 'ground' | 'air'; direction: number; pattern: 'continuous' | 'crawl';
+}
+export interface TopologyFailure extends TopologyCase { moved: number; maxPalmDepth: number; acquiredAnchor: boolean; deaths: number }
+export interface TopologySkipped extends TopologyCase { reason: string }
+export interface TopologyScan { cases: number; steps: number; failures: TopologyFailure[]; skipped: TopologySkipped[] }
+/** The eight clean-palm hooks that exposed the C24 topology bug, not just penetration. */
+export const topologyFixture = (): Level => ({
+  id: 'topology-fixture', world: 'table', w: 1000, h: 1000, spawn: { x: 130, y: 416 },
+  goal: { x: 900, y: 700, w: 80, h: 80 }, deathY: 1100,
+  rects: [{ x: 100, y: 440, w: 600, h: 22 }, { x: 0, y: 800, w: 1000, h: 100 }],
+});
+
+/** Mirror a free arm around every thin static platform while the other hand pulls inward.
+ * A clear body corridor and clear requested whole-arm pose make >40px a real escape, not a wall test.
+ * Initial states are the only teleports; all subsequent state follows normal PadInput and 120Hz physics.
+ */
+export async function scanTopology(level: Level, layout: number, factory: SimFactory = createSim, only?: Pick<TopologyCase, 'posture' | 'direction' | 'pattern'> & { rect?: number }): Promise<TopologyScan> {
+  const result: TopologyScan = { cases: 0, steps: 0, failures: [], skipped: [] };
+  const laid = forPlayers(level, layout);
+  for (const [index, rect] of laid.rects.entries()) {
+    if (only?.rect !== undefined && only.rect !== index) continue;
+    if (rect.h > 26 || rect.w < 150) continue;
+    for (const posture of ['ground', 'air'] as const) for (const direction of [1, -1]) for (const pattern of ['continuous', 'crawl'] as const) {
+      if (only && (only.posture !== posture || only.direction !== direction || only.pattern !== pattern)) continue;
+      const key: TopologyCase = { level: level.id, layout, rect: index, posture, direction, pattern };
+      const skip = (reason: string): void => { result.skipped.push({ ...key, reason }); };
+      if (rect.grab === false || (rect.until ?? Infinity) < 5 || (rect.crumble ?? Infinity) < 5) { skip('anchor is ungrabbable or disappears during the probe'); continue; }
+      const sim = await factory(level, layout, scanRules(level));
+      sim.setPlayers(1);
+      try {
+        const p = sim.players[0]!;
+        const x = direction > 0 ? rect.x + 30 : rect.x + rect.w - 30;
+        const y = posture === 'ground' ? rect.y - CFG.bodyR : rect.y + rect.h + 38;
+        const free = { x: direction > 0 ? rect.x - 1 : rect.x + rect.w + 1, y: posture === 'ground' ? rect.y + rect.h + 23 : rect.y - 25 };
+        const anchor = { x: x + direction * 45, y: posture === 'ground' ? rect.y : rect.y + rect.h };
+        const freeIndex = direction > 0 ? 0 : 1;
+        const matches = (r?: Rect): boolean => !!r && r.x === rect.x && r.y === rect.y && r.w === rect.w && r.h === rect.h;
+        const deathLine = Math.min(laid.deathY, sim.tideY ?? Infinity);
+        if (y + CFG.bodyR >= deathLine) { skip('hook setup is already at the death line'); continue; }
+        if (posture === 'air' && pattern === 'crawl') {
+          const left = Math.min(x, x + direction * 48), right = Math.max(x, x + direction * 48);
+          const floating = (laid.zerog ?? []).some((z) => z.x <= left && z.x + z.w >= right && z.y <= y && z.y + z.h >= y);
+          const landing = laid.rects.some((r) => r.y >= y + CFG.bodyR && r.y < deathLine && r.x <= left - CFG.bodyR && r.x + r.w >= right + CFG.bodyR && (r.until ?? Infinity) >= 5 && (r.crumble ?? Infinity) >= 5);
+          if (!floating && !landing) { skip('airborne release cycle has no safe landing or zero-gravity escape'); continue; }
+        }
+        if (Array.from({ length: 7 }, (_, i) => x + direction * i * 8).some((at) => at > laid.goal.x && at < laid.goal.x + laid.goal.w && y > laid.goal.y && y < laid.goal.y + laid.goal.h)) {
+          skip('escape corridor reaches the goal and normally ends the simulation'); continue;
+        }
+        const solid = (col: Parameters<Parameters<typeof sim.world.forEachCollider>[0]>[0]): boolean => (sim as unknown as { solid(c: typeof col): boolean }).solid(col);
+        const info = (sim as unknown as { info: Map<number, { kind: string; rect?: Rect }> }).info;
+        let ambiguousAnchor = false;
+        sim.world.forEachCollider((col) => {
+          if (!solid(col)) return;
+          const at = col.projectPoint(anchor, true);
+          if (!at || (!at.isInside && Math.hypot(at.point.x - anchor.x, at.point.y - anchor.y) > 0.01)) return;
+          const tag = info.get(col.handle);
+          if (tag?.kind !== 'terrain' || !matches(tag.rect) || !col.parent()?.isFixed()) ambiguousAnchor = true;
+        });
+        if (ambiguousAnchor) { skip('intended static anchor coincides with another collider'); continue; }
+        let blocked = false;
+        for (let offset = 0; offset <= 48; offset += 8) {
+          const at = { x: x + direction * offset, y };
+          sim.world.forEachCollider((col) => {
+            if (!solid(col)) return;
+            const projected = col.projectPoint(at, true);
+            if (projected && (projected.isInside || Math.hypot(projected.point.x - at.x, projected.point.y - at.y) < CFG.bodyR - 1)) blocked = true;
+          });
+          if ((laid.hazards ?? []).some((h) => h.x < at.x + CFG.bodyR + 8 && h.x + h.w > at.x - CFG.bodyR - 8 && h.y < y + CFG.bodyR + 8 && h.y + h.h > y - CFG.bodyR - 8)) blocked = true;
+        }
+        if (blocked) { skip('initial body or 48px escape corridor intersects a solid or hazard'); continue; }
+        let palmBlocked = false;
+        sim.world.forEachCollider((col) => { if (solid(col) && col.projectPoint(free, true)?.isInside) palmBlocked = true; });
+        if (palmBlocked) { skip('initial free palm is embedded, not a clean-palm topology probe'); continue; }
+        const arm = p.arms[freeIndex]!;
+        const shoulder = { x: x + arm.side * CFG.shoulderDX, y: y + CFG.shoulderDY };
+        const pose = chainPose(shoulder, { x: shoulder.x + direction * CFG.reach, y: shoulder.y });
+        const segmentShape = arm.segs[0]!.collider(0).shape;
+        const palmShape = arm.segs[CFG.armSegs - 1]!.collider(1).shape;
+        sim.world.forEachCollider((col) => {
+          if (!solid(col)) return;
+          if (pose.centers.some((c, i) => col.intersectsShape(segmentShape, c, pose.angles[i]! + Math.PI / 2)) || col.intersectsShape(palmShape, pose.end, 0)) blocked = true;
+        });
+        if (blocked) { skip('requested whole-arm pose has no clear escape'); continue; }
+        let hazardous = false;
+        // Validate the entire hook, not just its body, before starting the input trace.
+        // A released airborne hand can bob downward during the 0.3s reach phase.
+        for (const drop of posture === 'air' && pattern === 'crawl' ? [0, 40, 80, 120] : [0]) {
+          if (y + drop + CFG.bodyR >= deathLine) hazardous = true;
+          for (let offset = 0; offset <= 48; offset += 8) {
+            const dx = direction * offset;
+            const shiftedFree = { x: free.x + dx, y: free.y + drop };
+            const shiftedAnchor = { x: anchor.x + dx, y: anchor.y + drop };
+            sim.teleport(0, x + dx, y + drop, { hands: direction > 0 ? [shiftedFree, shiftedAnchor] : [shiftedAnchor, shiftedFree] });
+            if ((sim as unknown as { hazardHit(player: typeof p): unknown }).hazardHit(p)) hazardous = true;
+            const parts = [{ at: p.body, r: CFG.bodyR * 0.85 }, ...p.arms.flatMap((a) => [{ at: a.hand, r: CFG.handR }, ...a.pts.slice(1, -1).map((at) => ({ at, r: CFG.segR }))])];
+            // This is a local unhooking test, not an obstacle-avoidance replay:
+            // exclude any deadly mechanism crossing the setup/corridor during its four seconds.
+            for (let time = 0; time <= 4 && !hazardous; time += 1 / 30) {
+              for (const moving of laid.movers ?? []) if (moving.deadly && (moving.until === undefined || moving.until > time)) {
+                const at = moverAt(moving, time);
+                if (parts.some((part) => circleHitsRect(part.at, part.r, { ...moving, ...at }))) hazardous = true;
+              }
+              for (const spinning of laid.spinners ?? []) if (spinning.deadly && (spinning.until === undefined || spinning.until > time)) {
+                for (let arm = 0; arm < spinning.arms; arm++) if (parts.some((part) => circleHitsBar(part.at, part.r, spinnerArm(spinning, arm, spinnerAngle(spinning, time))))) hazardous = true;
+              }
+              for (const swinging of laid.pendulums ?? []) if (swinging.deadly) {
+                const at = pendulumAt(swinging, time);
+                if (parts.some((part) => Math.hypot(part.at.x - at.x, part.at.y - at.y) < part.r + (swinging.r ?? 34))) hazardous = true;
+              }
+            }
+          }
+        }
+        if (hazardous) { skip('initial hook or released-hand bob corridor touches a hazard or death line'); continue; }
+        sim.teleport(0, x, y, { hands: direction > 0 ? [free, anchor] : [anchor, free] });
+        const continuous = { ax: direction, ay: 0, gl: direction < 0, gr: direction > 0 };
+        let moved = 0, maxPalmDepth = 0, acquiredAnchor = false;
+        for (let frame = 0; frame < 490; frame++) {
+          sim.setInput(0, frame < 10 || pattern === 'continuous' ? continuous : crawlInput(direction, frame - 10));
+          const before = sim.time;
+          sim.step(CFG.step);
+          if (sim.time === before) break;
+          result.steps++;
+          const grip = p.arms[1 - freeIndex]!.grip as { kind: string; rect?: Rect; target: { isFixed(): boolean } } | null;
+          acquiredAnchor ||= !!grip && grip.kind === 'terrain' && matches(grip.rect) && grip.target.isFixed();
+          if (!p.dead && !p.deaths) moved = Math.max(moved, direction * (p.body.x - x));
+          if (!p.dead) for (const hand of p.arms) maxPalmDepth = Math.max(maxPalmDepth, (sim as unknown as { embedDepth(pt: Pt): number }).embedDepth(hand.hand));
+        }
+        result.cases++;
+        if (moved <= 40 || maxPalmDepth > 0.5 || !acquiredAnchor) result.failures.push({ ...key, moved: +moved.toFixed(3), maxPalmDepth: +maxPalmDepth.toFixed(3), acquiredAnchor, deaths: p.deaths });
+      } finally { sim.destroy(); }
+    }
+  }
+  return result;
 }

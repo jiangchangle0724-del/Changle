@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { arenaLevels, goldArenas } from './arenas';
 import { CFG } from './config';
 import { boulderLevel, gadgetsLevel, gatesLevel, houseLevel, kitchenLevel, machinesLevel, sampleLevel, scrollLevel, showcaseLevel, snowLevel, spaceLevel, type Level } from './level';
-import { scanHands, scanOverlap, scanRules, scanStartup, supportedCounts } from './stuck-scan';
+import { scanHands, scanOverlap, scanRules, scanStartup, scanTopology, supportedCounts, topologyFixture } from './stuck-scan';
 import { createSim } from './world';
 
 const files = import.meta.glob(['../../levels/*.json', '../../levels/multi/*.json', '../../levels/team/*.json', '../../levels/fest/*.json'], { eager: true, import: 'default' }) as Record<string, Level>;
@@ -27,6 +27,33 @@ describe('ho-C24: screenshot levels, every edge/underside/mechanism, including g
     expect(result.sites).toBeGreaterThan(0);
     expect(result.gripSteps, 'the probes really acquired grips').toBeGreaterThan(0);
     expect(result.failures, 'no palm can enter a solid by more than 0.5px, even while holding another object').toEqual([]);
+  });
+});
+
+describe('ho-C24: clean palms can still hide an elbow hooked around a thin platform', () => {
+  for (const posture of ['ground', 'air'] as const) for (const direction of [1, -1]) for (const pattern of ['continuous', 'crawl'] as const) {
+    test(`${posture}, direction ${direction}, ${pattern}`, async () => {
+      const result = await scanTopology(topologyFixture(), 1, undefined, { posture, direction, pattern });
+      expect(result.skipped).toEqual([]);
+      expect(result.cases).toBe(1);
+      expect(result.failures, 'the held hand really grips; the free elbow unhooks; horizontal movement exceeds 40px with clean palms').toEqual([]);
+    });
+  }
+});
+
+describe('ho-C24: real thin-platform topology regressions', () => {
+  for (const scenario of [
+    { id: 'kitchen-29', layout: 5, rect: 5, posture: 'ground', direction: 1, pattern: 'continuous' },
+    { id: 'kitchen-30', layout: 5, rect: 5, posture: 'ground', direction: 1, pattern: 'crawl' },
+    { id: 'table-14', layout: 1, rect: 8, posture: 'ground', direction: 1, pattern: 'continuous' },
+    { id: 'fest-midautumn', layout: 1, rect: 6, posture: 'ground', direction: 1, pattern: 'crawl' },
+    { id: 'fest-midautumn', layout: 1, rect: 6, posture: 'air', direction: -1, pattern: 'crawl' },
+  ] as const) test(`${scenario.id} layout ${scenario.layout}, ${scenario.posture}, ${scenario.pattern}`, async () => {
+    const level = levels.find((l) => l.id === scenario.id)!;
+    const result = await scanTopology(level, scenario.layout, undefined, scenario);
+    expect(result.skipped, 'the known safe local escape is actually exercised').toEqual([]);
+    expect(result.cases).toBe(1);
+    expect(result.failures, 'a genuinely fixed static anchor releases the wrapped free elbow without a death or embedded palm').toEqual([]);
   });
 });
 
