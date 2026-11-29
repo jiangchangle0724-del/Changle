@@ -394,3 +394,80 @@ test("each line in its place: wrong tries, the vault opened by other devices, an
   // (this device's own opening is one of the rest)
   assert.deepEqual(restOf(lines).map((one) => [one.kind, one.here]), [["unlocked", true], ["sign-in", true]]);
 });
+
+test("exported lines in devices: what is required, and what is not understood is trouble", async () => {
+  const ok = await listing(good({ events: [line({ kind: "exported", what: "transactions" }), line({ kind: "exported", what: "settings" })] }));
+  assert.ok(ok.ok);
+  assert.deepEqual(
+    ok.lines.map((one) => [one.kind, one.what]),
+    [
+      ["exported", "transactions"],
+      ["exported", "settings"],
+    ],
+  );
+  for (const bad of [line({ kind: "exported" }), line({ kind: "exported", what: "other" }), line({ kind: "exported", what: 7 }), line({ kind: "exported", what: null })]) {
+    assert.deepEqual(await listing(good({ events: [bad] })), { ok: false, why: "server" });
+  }
+});
+
+test("vault/exported: only an unlocked session with a valid body writes one exported event, shown apart and capped like other kinds", async () => {
+  const s = server();
+  const owner = await s.device("Safari on iPhone");
+  const other = await s.device("Chrome on Windows");
+  const vault = newId();
+  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+
+  // before a vault exists, or from a session that has not opened it: refused and writes nothing
+  assert.equal((await owner.ask("vault/exported", { what: "transactions" }))!.status, 423);
+  assert.equal((await owner.ask("vault/start", { vault, ways }))!.status, 200);
+  assert.equal((await other.ask("vault/exported", { what: "transactions" }))!.status, 423);
+
+  // signed-out / unknown session: refused (401) and writes nothing
+  assert.equal(act(s.db, { account: A, hash: (await hashOf(newToken()))!, action: "vault/exported", body: new TextEncoder().encode('{"what":"transactions"}'), proofs: [] }, T0 + 1000, cfg).status, 401);
+
+  // wrong bodies from an unlocked session: refused and writes nothing
+  for (const body of [{}, { what: "other" }, { what: 123 }, { what: "transactions", file: "a.csv" }, { what: "settings", count: 5 }, [], null, "transactions"]) {
+    assert.equal((await owner.ask("vault/exported", body as Record<string, unknown>))!.status, 400);
+  }
+  const before = await listing(owner.ask);
+  assert.ok(before.ok);
+  assert.equal(before.lines.some((l) => l.kind === "exported"), false);
+
+  // database made before the exported table existed: dropping it before any exported event does not break reading or writing
+  s.db.raw.exec("DROP TABLE exported");
+  const afterDrop = await listing(owner.ask);
+  assert.ok(afterDrop.ok);
+
+  // unlocked session writes one exported event per call, with kind, time, session and what only
+  assert.equal((await owner.ask("vault/exported", { what: "transactions" }))!.status, 200);
+  assert.equal((await owner.ask("vault/exported", { what: "settings" }))!.status, 200);
+  const rawEvents = (await owner.ask("events", {}))!.json.events as Record<string, unknown>[];
+  const exportedRaw = rawEvents.filter((e) => e.kind === "exported");
+  assert.equal(exportedRaw.length, 2);
+  for (const e of exportedRaw) assert.deepEqual(Object.keys(e).sort(), ["at", "here", "kind", "session", "what"]);
+  assert.deepEqual(
+    exportedRaw.map((e) => [e.what, e.here, e.session]),
+    [
+      ["settings", true, owner.id],
+      ["transactions", true, owner.id],
+    ],
+  );
+
+  // an export by another sign-in is shown apart and survives many subsequent lines
+  assert.equal((await other.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof }))!.status, 200);
+  assert.equal((await other.ask("vault/exported", { what: "transactions" }))!.status, 200);
+  for (let i = 0; i < 60; i++) {
+    s.later(6 * 60_000);
+    const b = await s.device("Edge on Windows");
+    await b.ask("session/end", {});
+    await owner.ask("vault", {});
+  }
+  const afterNoise = await listing(owner.ask);
+  assert.ok(afterNoise.ok);
+  assert.ok(afterNoise.lines.some((l) => l.kind === "exported" && l.what === "transactions" && l.session === other.id && !l.here));
+
+  // per-kind cap (500): writing more than 500 exported events keeps at most 500 in events and exported
+  for (let i = 0; i < 505; i++) assert.equal((await owner.ask("vault/exported", { what: "transactions" }))!.status, 200);
+  assert.equal((s.db.raw.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'exported'").all()[0] as { n: number }).n, 500);
+  assert.equal((s.db.raw.prepare("SELECT COUNT(*) AS n FROM exported").all()[0] as { n: number }).n, 500);
+});

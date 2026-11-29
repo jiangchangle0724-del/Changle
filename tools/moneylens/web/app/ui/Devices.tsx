@@ -23,6 +23,7 @@ const HAPPENED: Record<Kind, Key> = {
   "erase-asked": "evEraseAsked",
   "erase-cancelled": "evEraseCancelled",
   "vault-erased": "evVaultErased",
+  exported: "evExportedTransactions",
   other: "evOther",
 };
 /** The list could not be read; and: what was asked for was not done. */
@@ -56,7 +57,7 @@ function Lines({ lines, devices }: { lines: readonly Line[]; devices: readonly D
         return (
           <li key={at} class="list-item">
             {/* (a vault erased in no session's name was erased by its seven days) */}
-            <span class="list-main">{t(line.kind === "vault-erased" && line.session === null ? "evVaultErasedLater" : HAPPENED[line.kind])}</span>
+            <span class="list-main">{t(line.kind === "vault-erased" && line.session === null ? "evVaultErasedLater" : line.kind === "exported" ? (line.what === "settings" ? "evExportedSettings" : "evExportedTransactions") : HAPPENED[line.kind])}</span>
             <span class="list-sub facts">
               <When at={line.at} />
               {on && <span>{on}</span>}

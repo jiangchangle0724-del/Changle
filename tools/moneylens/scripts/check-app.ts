@@ -1609,6 +1609,23 @@ try {
   assert.equal(await privacyCount("Transactions").innerText(), "34");
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await screen(page, "privacy"); // axe, 390px overflow and screenshot, as for every screen
+  // C30: both exports on Privacy put their lines on Devices and activity, in zh and en
+  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.getByRole("button", { name: "设备和记录", exact: true }).click();
+  await title(page, "设备和记录").waitFor();
+  await page.getByText("导出了交易（CSV）", { exact: true }).first().waitFor();
+  await page.getByText("导出了分类、规则、预算和目标（JSON）", { exact: true }).first().waitFor();
+  await screen(page, "devices-exported");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await title(page, "Devices and activity").waitFor();
+  await page.getByText("Exported the transactions (CSV)", { exact: true }).first().waitFor();
+  await page.getByText("Exported categories, rules, budgets and goals (JSON)", { exact: true }).first().waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.getByRole("button", { name: "隐私和数据", exact: true }).click();
+  await title(page, "隐私和数据").waitFor();
   // The existing erasing screen is reached from here; back returns here without erasing.
   await page.getByRole("button", { name: "清空保险库", exact: true }).click();
   assert.equal(await page.evaluate("history.state?.moneylens"), "erase");

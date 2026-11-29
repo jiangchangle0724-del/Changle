@@ -22,10 +22,11 @@ import { pendingOf, type Pending } from "./erase";
 export type Device = { id: string; label: string; made: number; seen: number; here: boolean; unlocked: boolean; opened: boolean };
 
 /** The kinds of line the events log has (account.ts, `EventKind`). A kind this version does not know is "other": it is shown, not dropped. */
-export const KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased"] as const;
+export const KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported"] as const;
 export type Kind = (typeof KINDS)[number] | "other";
+export type ExportedWhat = "transactions" | "settings";
 /** One line of what happened. `session`: the session it is about, when it is about one. */
-export type Line = { at: number; kind: Kind; here: boolean; session: string | null };
+export type Line = { at: number; kind: Kind; here: boolean; session: string | null; what?: ExportedWhat };
 
 export type Trouble = "signed-out" | "busy" | "offline" | "server";
 /** `vault`: the account holds one. `pending`: an erasing of it asked for (erase.ts). */
@@ -67,6 +68,11 @@ function readLines(sent: unknown): Line[] | null {
   for (const one of sent) {
     if (!isRecord(one) || !isTime(one.at) || typeof one.kind !== "string" || typeof one.here !== "boolean") return null;
     if (one.session !== null && !isId(one.session)) return null;
+    if (one.kind === "exported") {
+      if (one.what !== "transactions" && one.what !== "settings") return null;
+      lines.push({ at: one.at, kind: "exported", here: one.here, session: one.session, what: one.what });
+      continue;
+    }
     lines.push({ at: one.at, kind: (KINDS as readonly string[]).includes(one.kind) ? (one.kind as Kind) : "other", here: one.here, session: one.session });
   }
   return lines;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { askOver } from "../../../src/app/door";
 import { exportName, settingsJson, transactionsCsv } from "../../../src/app/export";
 import { recordExport, type ExportKind } from "../../../src/app/exports";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
@@ -24,6 +25,7 @@ export function makeExport(store: Store, kind: ExportKind): boolean {
     return false;
   }
   recordExport(store, kind);
+  if (!isDemo()) void askOver()("vault/exported", { what: kind });
   return true;
 }
 

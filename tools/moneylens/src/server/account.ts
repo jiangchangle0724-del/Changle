@@ -56,10 +56,10 @@ const EVENTS_SHOWN = 50;
 const WRONG_SHOWN = TRIES_PER_DAY;
 const APART_SHOWN = 10;
 
-export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased"] as const;
+export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 /** The kinds shown apart, besides wrong proofs and the vault opened by other sessions. */
-const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed"];
+const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported"];
 export type Event = { at: number; kind: EventKind; session: string | null };
 
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
@@ -79,11 +79,23 @@ function whose(db: Db): { id: string; owner: boolean } | null {
  * daily number, LIM-1; the review of this slice, finding 5b): the lines too old are found by their time, and the kind's
  * oldest past its number by kind. A line of a kind this code does not know is kept for its twelve months, like any other.
  */
-function note(db: Db, kind: EventKind, session: string | null, now: number): void {
+function exportedTable(db: Db): void {
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS exported (n INTEGER PRIMARY KEY, what TEXT NOT NULL)`);
+}
+
+function note(db: Db, kind: EventKind, session: string | null, now: number, what?: "transactions" | "settings"): void {
   db.sql.exec(`INSERT INTO events (at, kind, session) VALUES (?, ?, ?)`, now, kind, session);
+  if (kind === "exported" && what) {
+    exportedTable(db);
+    db.sql.exec(`INSERT INTO exported (n, what) VALUES (last_insert_rowid(), ?)`, what);
+  }
   eventIndex(db);
   db.sql.exec(`DELETE FROM events WHERE at < ?`, now - EVENTS_KEPT);
   db.sql.exec(`DELETE FROM events WHERE kind = ? AND n <= (SELECT n FROM events WHERE kind = ? ORDER BY n DESC LIMIT 1 OFFSET ?)`, kind, kind, EVENTS_MOST);
+  if (kind === "exported") {
+    exportedTable(db);
+    db.sql.exec(`DELETE FROM exported WHERE n NOT IN (SELECT n FROM events WHERE kind = 'exported')`);
+  }
 }
 
 /**
@@ -101,16 +113,17 @@ function eventIndex(db: Db): void {
  * however many lines came after them (above). One small query for each, put together here: Cloudflare's SQLite takes
  * few terms in one compound SELECT.
  */
-function shownEvents(db: Db, session: string): { at: number; kind: string; session: unknown }[] {
+function shownEvents(db: Db, session: string): { at: number; kind: string; session: unknown; what: unknown }[] {
   eventIndex(db);
+  exportedTable(db);
   const sets = [
-    db.sql.exec(`SELECT n, at, kind, session FROM events ORDER BY n DESC LIMIT ?`, EVENTS_SHOWN),
-    db.sql.exec(`SELECT n, at, kind, session FROM events WHERE kind = 'unlock-failed' ORDER BY n DESC LIMIT ?`, WRONG_SHOWN),
-    db.sql.exec(`SELECT n, at, kind, session FROM events WHERE kind = 'unlocked' AND (session IS NULL OR session != ?) ORDER BY n DESC LIMIT ?`, session, APART_SHOWN),
-    ...SHOWN_APART.map((kind) => db.sql.exec(`SELECT n, at, kind, session FROM events WHERE kind = ? ORDER BY n DESC LIMIT ?`, kind, APART_SHOWN)),
+    db.sql.exec(`SELECT events.n, events.at, events.kind, events.session, exported.what FROM events LEFT JOIN exported ON exported.n = events.n ORDER BY events.n DESC LIMIT ?`, EVENTS_SHOWN),
+    db.sql.exec(`SELECT events.n, events.at, events.kind, events.session, exported.what FROM events LEFT JOIN exported ON exported.n = events.n WHERE events.kind = 'unlock-failed' ORDER BY events.n DESC LIMIT ?`, WRONG_SHOWN),
+    db.sql.exec(`SELECT events.n, events.at, events.kind, events.session, exported.what FROM events LEFT JOIN exported ON exported.n = events.n WHERE events.kind = 'unlocked' AND (events.session IS NULL OR events.session != ?) ORDER BY events.n DESC LIMIT ?`, session, APART_SHOWN),
+    ...SHOWN_APART.map((kind) => db.sql.exec(`SELECT events.n, events.at, events.kind, events.session, exported.what FROM events LEFT JOIN exported ON exported.n = events.n WHERE events.kind = ? ORDER BY events.n DESC LIMIT ?`, kind, APART_SHOWN)),
   ];
-  const lines = new Map<number, { at: number; kind: string; session: unknown }>();
-  for (const set of sets) for (const row of set.toArray()) lines.set(Number(row.n), { at: Number(row.at), kind: String(row.kind), session: row.session });
+  const lines = new Map<number, { at: number; kind: string; session: unknown; what: unknown }>();
+  for (const set of sets) for (const row of set.toArray()) lines.set(Number(row.n), { at: Number(row.at), kind: String(row.kind), session: row.session, what: row.what });
   return [...lines.entries()].sort(([a], [b]) => b - a).map(([, line]) => line);
 }
 
@@ -274,7 +287,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "sync/pull", "sync/push", "events"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -485,6 +498,16 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       });
       return cancelled ? { status: 200, json: { ok: true } } : no(404, "no-erase");
     }
+    case "vault/exported": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const body = said(asked.body);
+      if (!body || Object.keys(body).length !== 1 || (body.what !== "transactions" && body.what !== "settings")) return no(400, "bad-request");
+      const what = body.what;
+      db.atomically(() => {
+        note(db, "exported", session.id, now, what);
+      });
+      return { status: 200, json: { ok: true } };
+    }
     case "sync/pull": {
       // (sync is for a session that has shown it can open the vault: no other reads anything, ciphertext included)
       if (!isUnlocked(db, session.id)) return no(423, "locked");
@@ -505,7 +528,13 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
           ok: true,
           // (the newest lines, and the newest of the kinds shown apart wherever they stand among them: one list, newest
           // first. `session` is the id of the session a line is about, for naming the device when it is still in the list.)
-          events: shownEvents(db, session.id).map((row) => ({ at: row.at, kind: row.kind, here: row.session === session.id, session: typeof row.session === "string" ? row.session : null })),
+          events: shownEvents(db, session.id).map((row) => ({
+            at: row.at,
+            kind: row.kind,
+            here: row.session === session.id,
+            session: typeof row.session === "string" ? row.session : null,
+            ...(row.kind === "exported" && (row.what === "transactions" || row.what === "settings") ? { what: row.what } : {}),
+          })),
           // (how many wrong proofs in the last day, of those that are kept)
           wrong: Number(db.sql.exec(`SELECT COUNT(*) AS n FROM events WHERE kind = 'unlock-failed' AND at > ?`, now - DAY).toArray()[0]?.n ?? 0),
         },

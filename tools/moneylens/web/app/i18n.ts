@@ -273,6 +273,8 @@ const STRINGS = {
   evEraseCancelled: { zh: "取消了清空", en: "Called off erasing the vault" },
   evVaultErased: { zh: "清空了保险库", en: "Erased the vault" },
   evVaultErasedLater: { zh: "7 天到了，保险库清空了", en: "The 7 days were up, and the vault was erased" },
+  evExportedTransactions: { zh: "导出了交易（CSV）", en: "Exported the transactions (CSV)" },
+  evExportedSettings: { zh: "导出了分类、规则、预算和目标（JSON）", en: "Exported categories, rules, budgets and goals (JSON)" },
 
   // ---------- erasing the vault: at once with it open, in seven days without it ----------
   eraseLink: { zh: "清空保险库", en: "Erase the vault" },
