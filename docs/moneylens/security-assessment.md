@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.26, 28 November 2026. It records the choices the requirements leave to this document
+Version 0.27, 28 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -74,7 +74,8 @@ tidies only its own kind (1.8). Version 0.23 adds the import page (1.12), and co
 recovery window (BAK-3, 1.12). Version 0.24 fixes what the review of the import page and the
 third look at erasing found (1.11, 1.12). Version 0.25 fixes what the review of those fixes found,
 and moves the readers into a worker of the page's own (1.11, 1.12). Version 0.26 adds the
-transactions screen (1.13), and fixes the two things the review of 0.25 found (1.12).
+transactions screen (1.13), and fixes the two things the review of 0.25 found (1.12). Version
+0.27 adds a line split, a line entered by hand and the same line twice to it (1.13).
 
 ## 1. The vault
 
@@ -1789,10 +1790,24 @@ time is the latest a Date can hold leaves a new rule tied with it, and the older
 its test is `todo`). For the next slice: order rules by something that has no ceiling, or refuse
 the rule with a word to the person.
 
-**Limits.** No line is split, entered by hand or removed yet, and two devices that import the same
-file before either sends keep its lines twice (the import review's obligation for this screen: to
-see and remove exact duplicates). Merchant names and the operator's dictionary are not offered here
-yet. These are the next slices'.
+**A line split, a line entered by hand, the same line twice (0.27; card C17).** Written by Codex,
+reviewed by Claude (`reviews/ledger-edit-claude.md`). A line can be split into 2 to 12 parts of its
+own sign that add up to it exactly, each with its own category (the totals count the parts:
+`core/analytics.ts`); a paired line is not split. A line can be entered by hand, into an account that is
+open, on a day no later than today; it carries no import, and only such a line can be removed, with
+undo. When one statement was imported on two devices before either sent it, its lines are there
+twice: the screen says how many, shows them, removes them with one press, and puts them back with
+another. Alike lines of one import are separate purchases and stay; the import with the most of an
+alike set keeps its own; the import records' counts follow (`lines` less, `duplicates` more), so
+that they add up to what the statement held. Each of these is whole or not at all. A line paired
+with a removed one is unpaired in the same go. Tested on Node (59 tests; each rule taken out in
+turn, 18 of 18 fail a test) and in the browser, the duplicates across two devices, one of them cut
+off from the server while it imports.
+
+**Limits.** Imported lines are not removed one by one, nor edited (a line entered by hand is
+removed and entered again). The screen classifies every line at each drawing to find the
+duplicates in sight, which is slow for very large vaults (the review's finding 1). Merchant names
+and the operator's dictionary are not offered here yet. These are the next slices'.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

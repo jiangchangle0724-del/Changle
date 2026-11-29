@@ -51,7 +51,7 @@ export const txns = (store: Store, account?: string): Txn[] => read<Txn>(store, 
 /** When a rule was made, as a number to order by; one with no time, or one that is not a time, comes last. */
 export function madeAt(rule: Rule): number {
   const at = Date.parse(rule.made ?? "");
-  return Number.isFinite(at) ? at : -Infinity;
+  return Number.isFinite(at) && at <= 8.64e15 - 86_400_000 ? at : -Infinity;
 }
 
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */

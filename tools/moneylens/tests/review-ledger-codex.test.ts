@@ -172,7 +172,7 @@ test("finding 2 regression: leaving during the first pull retains the lock and o
   }
 });
 
-test("finding 3: a rule at the Date ceiling must not defeat the newly previewed rule", { todo: "finding 3" }, async () => {
+test("finding 3: a rule at the Date ceiling must not defeat the newly previewed rule", async () => {
   const { store } = await filled();
   // This valid, but extreme, timestamp can be read from a vault. Use a deterministic id tie-break.
   assert.ok(store.add("rule", BOOK, { id: idOf(0), text: phrase, category: "housing", made: new Date(8.64e15).toISOString() }).ok);

@@ -12,10 +12,13 @@
  */
 import { classify, guessMerchant, phraseOf, previewRule, type Classified, type Rule } from "../core/classify";
 import { newId } from "../core/ids";
-import type { Account, Txn } from "../core/model";
+import type { Account, ImportRecord, Txn } from "../core/model";
+import { isDay, type Day } from "../core/dates";
+import { isMinor, total } from "../core/money";
+import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, madeAt, txns } from "./ledger";
+import { accounts, BOOK, bookOf, groupOf, imports, madeAt, txns } from "./ledger";
 
 /** A transaction as the screen shows it: with its account, and its category and where that came from. */
 export type Shown = { txn: Txn; account: Account; classified: Classified };
@@ -121,4 +124,122 @@ function firstTime(store: Store, was?: string): string {
 export function takeBack(store: Store, ruleId: string): Changed {
   if (!store.list("rule").some((r) => r.id === ruleId)) return { ok: false, why: "unknown" };
   return outcome(store.remove(ruleId));
+}
+
+export type Part = { category: string | null; amount: number; note?: string };
+const knownCategory = (store: Store, category: string | null | undefined): boolean => category == null || bookOf(store).categories.some((c) => c.id === category);
+const valueOf = (record: object): Value => Object.fromEntries(Object.entries(record).filter(([, v]) => v !== undefined)) as Value;
+
+/** The person's own split; changing it never changes the statement's line. */
+export function splitLine(store: Store, id: string, parts: readonly Part[] | null): Changed {
+  const txn = txns(store).find((t) => t.id === id);
+  if (!txn) return { ok: false, why: "unknown" };
+  if (txn.pair !== undefined) return { ok: false, why: "invalid" };
+  if (parts !== null) {
+    if (parts.length < 2 || parts.length > 12 || parts.some((p) => !Number.isSafeInteger(p.amount) || p.amount === 0 || Math.sign(p.amount) !== Math.sign(txn.amount) || !knownCategory(store, p.category))) return { ok: false, why: "invalid" };
+    try { if (total(parts.map((p) => p.amount)) !== txn.amount) return { ok: false, why: "invalid" }; }
+    catch { return { ok: false, why: "invalid" }; }
+  }
+  return outcome(store.change(id, { splits: parts === null ? undefined : parts.map((p) => {
+    const note = tidy(p.note ?? "", NOTE_MAX);
+    return { category: p.category, amount: p.amount, ...(note ? { note } : {}) };
+  }) }));
+}
+
+export type Entered = { account: string; posted: Day; amount: number; description: string; category?: string | null; note?: string };
+export function addLine(store: Store, line: Entered, today: Day): { ok: true; id: string } | { ok: false; why: "unknown" | "invalid" | "full" } {
+  const account = accounts(store).find((a) => a.id === line.account);
+  if (!account) return { ok: false, why: "unknown" };
+  const description = tidy(line.description, 201);
+  if (account.closed || !isDay(line.posted) || !isDay(today) || line.posted > today || !isMinor(line.amount) || line.amount === 0 || !description || description.length > 200 || !knownCategory(store, line.category)) return { ok: false, why: "invalid" };
+  const id = newId();
+  const note = tidy(line.note ?? "", NOTE_MAX);
+  const result = outcome(store.add("txn", groupOf(account.id), valueOf({ id, account: account.id, posted: line.posted, amount: line.amount, description, ...(line.category ? { category: line.category } : {}), ...(note ? { note } : {}) })));
+  return result.ok ? { ok: true, id } : result;
+}
+
+// Undo lives only while the screen is open. Remember even one-way incoming pairs without adding fields to a Txn
+// or changing the vault format. The returned transaction itself is the undo handle (also for removeLine).
+const clearedPairs = new WeakMap<Txn, Txn[]>();
+type Step = { run: () => { ok: boolean }; undo: () => void };
+function whole(steps: Step[]): boolean {
+  const done: Step[] = [];
+  for (const step of steps) {
+    if (!step.run().ok) { for (const was of done.reverse()) was.undo(); return false; }
+    done.push(step);
+  }
+  return true;
+}
+const changeStep = (store: Store, id: string, fields: Record<string, Json | undefined>): Step => {
+  const was = store.get(id)!;
+  const before = Object.fromEntries(Object.keys(fields).map((key) => [key, was[key]]));
+  return { run: () => store.change(id, fields), undo: () => { store.change(id, before); } };
+};
+function removal(store: Store, removed: Txn[], records: ImportRecord[]): boolean {
+  const ids = new Set(removed.map((t) => t.id));
+  const pairs = txns(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));
+  const steps = pairs.map((t) => changeStep(store, t.id, { pair: undefined }));
+  for (const r of records) {
+    const n = removed.filter((t) => t.importId === r.id).length;
+    if (!Number.isSafeInteger(r.lines - n) || r.lines < n || !Number.isSafeInteger(r.duplicates + n)) return false;
+    steps.push(changeStep(store, r.id, { lines: r.lines - n, duplicates: r.duplicates + n }));
+  }
+  steps.push(...removed.map((t): Step => ({ run: () => store.remove(t.id), undo: () => { store.add("txn", groupOf(t.account), valueOf(t)); } })));
+  if (!whole(steps)) return false;
+  for (const t of removed) clearedPairs.set(t, pairs.filter((p) => p.pair === t.id));
+  return true;
+}
+
+export function removeLine(store: Store, id: string): { ok: true; removed: Txn } | { ok: false; why: "unknown" | "invalid" } {
+  const txn = txns(store).find((t) => t.id === id);
+  if (!txn) return { ok: false, why: "unknown" };
+  if (txn.importId !== undefined || !removal(store, [txn], [])) return { ok: false, why: "invalid" };
+  return { ok: true, removed: txn };
+}
+
+/** Copies across imports, preserving repeated purchases within the keeper's import. */
+export function twice(store: Store, account?: string): { txn: Txn; account: Account; keeps: string }[] {
+  const held = new Map(accounts(store).map((a) => [a.id, a]));
+  const history = new Map(imports(store).map((r) => [r.id, r]));
+  const sets = new Map<string, Map<string, Txn[]>>();
+  for (const t of txns(store, account)) {
+    if (!t.importId || !held.has(t.account)) continue;
+    const key = JSON.stringify([t.account, t.posted, t.amount, t.description, t.memo ?? "", t.ref ?? ""]);
+    if (!sets.has(key)) sets.set(key, new Map());
+    const group = sets.get(key)!;
+    if (!group.has(t.importId)) group.set(t.importId, []);
+    group.get(t.importId)!.push(t);
+  }
+  const out: ReturnType<typeof twice> = [];
+  const time = (id: string): number => { const at = Date.parse(history.get(id)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
+  for (const group of sets.values()) {
+    const ordered = [...group].sort(([a, aa], [b, bb]) => bb.length - aa.length || time(a) - time(b) || (a < b ? -1 : a > b ? 1 : 0));
+    const keeps = ordered[0]![1].map((t) => t.id).sort()[0]!;
+    for (const [, lines] of ordered.slice(1)) for (const txn of lines) out.push({ txn, account: held.get(txn.account)!, keeps });
+  }
+  return out.sort((a, b) => newestFirst(a.txn, b.txn));
+}
+
+export function removeTwice(store: Store, ids: readonly string[]): { ok: true; removed: Txn[]; records: ImportRecord[] } | { ok: false; why: "invalid" | "full" } {
+  const copies = new Map(twice(store).map((r) => [r.txn.id, r.txn]));
+  if (new Set(ids).size !== ids.length || ids.some((id) => !copies.has(id))) return { ok: false, why: "invalid" };
+  const removed = ids.map((id) => copies.get(id)!);
+  const importIds = new Set(removed.map((t) => t.importId!));
+  const records = imports(store).filter((r) => importIds.has(r.id));
+  return removal(store, removed, records) ? { ok: true, removed, records } : { ok: false, why: "full" };
+}
+
+/** Restore the removed lines and their import counts, or change nothing. */
+export function putBack(store: Store, removed: readonly Txn[], records: readonly ImportRecord[]): Changed {
+  if (new Set(removed.map((t) => t.id)).size !== removed.length || removed.some((t) => store.get(t.id)) || records.some((r) => store.kind(r.id) !== "import")) return { ok: false, why: "invalid" };
+  if (removed.some((t) => !entryOf("txn", 0, valueOf(t))) || records.some((r) => !entryOf("import", 0, valueOf(r)))) return { ok: false, why: "full" };
+  const steps: Step[] = removed.map((t) => ({ run: () => store.add("txn", groupOf(t.account), valueOf(t)), undo: () => { store.remove(t.id); } }));
+  for (const r of records) {
+    const fields: Record<string, Json | undefined> = Object.fromEntries(Object.keys(store.get(r.id)!).map((key) => [key, undefined]));
+    steps.push(changeStep(store, r.id, { ...fields, ...valueOf(r) }));
+  }
+  for (const t of removed) for (const p of clearedPairs.get(t) ?? []) {
+    if (store.kind(p.id) === "txn" && store.get(p.id)?.pair === undefined) steps.push(changeStep(store, p.id, { pair: p.pair }));
+  }
+  return whole(steps) ? { ok: true } : { ok: false, why: "full" };
 }

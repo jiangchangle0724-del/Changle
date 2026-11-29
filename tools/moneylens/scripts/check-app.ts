@@ -33,6 +33,8 @@ const PASSPHRASE = "seven tidal marmots in a canoe";
 const OPEN_CSV = "Date,Description,Amount\n10/01/2026,CAFE MAPLE,4.50\n10/02/2026,NORTH SHORE GROCER,82.17\n10/05/2026,PAYROLL MAPLE CO,2500.00\n";
 const UNCLEAR_CSV = "2026-10-11,BOOKSHOP,-21.00,3400.00,3500.00\n2026-10-12,BAKERY,-6.25,3393.75,3493.75\n2026-10-13,REFUND,15.00,3408.75,3508.75\n";
 const LATER_CSV = "Date,Description,Amount\n11/02/2026,CAFE MAPLE,4.50\n11/03/2026,TRANSIT PASS,98.00\n";
+// one statement imported on two devices before either sent it; two of its lines are two real purchases alike
+const TWICE_CSV = "Date,Description,Amount\n11/10/2026,BAKERY ON MAIN,6.75\n11/10/2026,BAKERY ON MAIN,6.75\n11/12/2026,HARDWARE STORE,23.10\n";
 const CARD_OFX = cardV2();
 const TWO_ACCOUNTS = bankV1().replace("</OFX>", `${CARD_OFX.slice(CARD_OFX.indexOf("<CREDITCARDMSGSRSV1>"), CARD_OFX.indexOf("</OFX>"))}</OFX>`);
 const file = (name: string, text: string) => ({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "text/csv", buffer: Buffer.from(text, "latin1") });
@@ -1097,6 +1099,38 @@ try {
   await page.getByText("已经和服务器对过。").waitFor();
   const keptNotes = (await page.evaluate(STORED)) as Stored;
   assert.ok(!keptNotes.text.includes("coffee with Sam") && !keptNotes.text.includes("TIM HORTONS"), "a note or a line's words are kept in the clear");
+  // Split the searched line in its own currency, see both parts, and take the split away.
+  await page.getByRole("button", { name: "拆分", exact: true }).click();
+  const split = page.locator(".split-editor form");
+  const splitAmount = await split.getByLabel("金额", { exact: true }).first().inputValue();
+  // The invented coffee purchase here is at least two cents. Keep the arithmetic in whole cents.
+  const splitCents = Math.round(Number(splitAmount) * 100);
+  await split.getByLabel("金额", { exact: true }).first().fill(((splitCents - 1) / 100).toFixed(2));
+  await split.getByLabel("金额", { exact: true }).nth(1).fill("0.01");
+  await split.getByLabel("分到哪一类", { exact: true }).first().selectOption("dining");
+  await split.getByLabel("分到哪一类", { exact: true }).nth(1).selectOption("groceries");
+  await split.getByRole("button", { name: "存拆分", exact: true }).click();
+  await lines.first().filter({ hasText: "你拆分的" }).filter({ hasText: "外食" }).filter({ hasText: "买菜" }).waitFor();
+  assert.equal(await page.locator(".editor .chips").count(), 0);
+  await page.getByRole("button", { name: "不拆分了", exact: true }).click();
+  await page.getByText("这一笔是你自己分的，规则不会改它。").waitFor();
+  // Enter a line, find it by its invented words, remove it, undo, then remove it again.
+  await page.getByRole("button", { name: "手记一笔", exact: true }).click();
+  await page.locator("#entry-amount").fill("12.50");
+  await page.locator("#entry-description").fill("INVENTED COMET NOTEBOOK");
+  await page.locator("#entry-category").selectOption("shopping");
+  await page.getByRole("button", { name: "存这一笔", exact: true }).click();
+  await page.getByText("这一笔记好了。", { exact: true }).waitFor();
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("comet notebook");
+  await lines.first().filter({ hasText: "INVENTED COMET NOTEBOOK" }).filter({ hasText: "你手记的" }).waitFor();
+  await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
+  await page.getByText("没有找到。", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await lines.first().filter({ hasText: "INVENTED COMET NOTEBOOK" }).waitFor();
+  // Restoring a line preserves the open editor's id.
+  await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
+  await page.getByText("没有找到。", { exact: true }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
   // back: no step of the history left; every account's lines from the open vault
   await page.getByRole("button", { name: "返回" }).click();
   await title(page, "保险库打开了").waitFor();
@@ -1132,6 +1166,72 @@ try {
   await page.getByText("已经和服务器对过。").waitFor();
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
+
+  // ---- the same statement imported on two devices before either sent it (C17): its lines are in the vault twice, the
+  // transactions screen says so, takes the copies away (the two alike purchases of one file stay two), and puts them back
+  const desks = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
+  const desk = await desks.newPage();
+  watch(desk);
+  await desk.goto(`${ORIGIN}/`);
+  await desk.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
+  await title(desk, "打开你的账").waitFor();
+  await desk.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
+  await desk.getByRole("button", { name: "打开", exact: true }).click();
+  await title(desk, "保险库打开了").waitFor();
+  await desk.getByText("已经和服务器对过。").waitFor();
+  const importTwice = async (on: Page): Promise<void> => {
+    await on.getByRole("button", { name: "导入账单" }).click();
+    await on.getByRole("radio", { name: /^Maple 支票/ }).check();
+    await on.getByRole("button", { name: "下一步：选文件" }).click();
+    await on.setInputFiles("#statement-file", file("twice.csv", TWICE_CSV));
+    await on.getByRole("heading", { name: "看一下再存" }).waitFor();
+    await on.getByText("新的 3 笔，账户里已经有的 0 笔，可能重复的 0 笔。").waitFor();
+    await on.getByRole("button", { name: "存进保险库（3 笔）" }).click();
+  };
+  // the desk cannot reach the server's copy of the vault for a while, and imports the statement meanwhile
+  await desk.route("**/api/sync/**", (route) => route.abort());
+  await importTwice(desk);
+  await desk.getByText(/^存在这台设备上了，还没送到服务器/).waitFor();
+  await desk.getByRole("button", { name: "好了" }).click();
+  await title(desk, "保险库打开了").waitFor();
+  // this device imports it too, and sends it
+  await importTwice(page);
+  await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
+  await page.getByRole("button", { name: "好了" }).click();
+  await title(page, "保险库打开了").waitFor();
+  // the desk reaches the server again, and sends its copy (the transactions screen gets in step as it opens)
+  await desk.unroute("**/api/sync/**");
+  await desk.getByRole("button", { name: "流水", exact: true }).click();
+  await title(desk, "流水").waitFor();
+  await desk.getByText("已经和服务器对过。").waitFor();
+  await desks.close();
+  // here: the copies are said, seen, taken away, put back, and taken away again
+  await page.getByRole("button", { name: /^Maple 支票/ }).click();
+  await title(page, "流水").waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("16 笔", { exact: true }).waitFor();
+  await page.getByText("有 3 笔重复了：同一份账单导入了两次（比如两台设备都导入了）。").waitFor();
+  await page.getByRole("button", { name: "看看重复的" }).click();
+  assert.deepEqual(
+    (await page.locator(".panel li.list-sub").allInnerTexts()).map((line) => line.replace(/\s+/g, " ")).sort(),
+    ["2026-11-10 · BAKERY ON MAIN · -$6.75", "2026-11-10 · BAKERY ON MAIN · -$6.75", "2026-11-12 · HARDWARE STORE · -$23.10"],
+  );
+  await screen(page, "ledger-twice");
+  await page.getByRole("button", { name: "删掉这些重复的" }).click();
+  await page.getByText("13 笔", { exact: true }).waitFor();
+  assert.equal(await page.getByText(/笔重复了/).count(), 0);
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("bakery on main");
+  await page.getByText("2 笔", { exact: true }).waitFor();
+  await page.getByLabel("找一笔（描述或备注里的字）").fill("");
+  await page.getByRole("button", { name: "撤销" }).click();
+  await page.getByText("16 笔", { exact: true }).waitFor();
+  await page.getByText("有 3 笔重复了：同一份账单导入了两次（比如两台设备都导入了）。").waitFor();
+  await page.getByRole("button", { name: "删掉这些重复的" }).click();
+  await page.getByText("13 笔", { exact: true }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "13 笔交易" }).waitFor();
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
 

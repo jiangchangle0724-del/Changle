@@ -679,3 +679,21 @@ label.btn {
   color: var(--on-gel);
 }
 
+.split-editor,
+.split-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.split-editor .panel {
+  margin-top: var(--space-3);
+}
+.split-part + .split-part {
+  padding-top: var(--space-3);
+}
+.panel input,
+.panel select {
+  min-height: var(--tap-crowded);
+}
+
