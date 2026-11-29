@@ -40,6 +40,9 @@
   /* the shell: a bar along a phone's bottom, a rail down a computer's side */
   --tabs-h: 64px;
   --rail-w: 232px;
+  /* an account's card, and how much of it shows when the wallet is fanned out (its name and this month's spending) */
+  --card-h: 118px;
+  --fan-step: 66px;
   --app-max: 1120px;
   --read-max: 760px;
   /* a corner that is not one: the rows of a sheet */
@@ -1408,9 +1411,9 @@ label.btn {
   position: relative;
   transform-origin: 50% 100%;
 }
-.wallet-card:nth-child(1) { z-index: 3; }
-.wallet-card:nth-child(2) { z-index: 2; }
-.wallet-card:nth-child(3) { z-index: 1; }
+.wallet:not([data-open]) .wallet-card:nth-child(1) { z-index: 3; }
+.wallet:not([data-open]) .wallet-card:nth-child(2) { z-index: 2; }
+.wallet:not([data-open]) .wallet-card:nth-child(3) { z-index: 1; }
 .wallet:not([data-open]) .wallet-card + .wallet-card {
   margin-top: -98px;
 }
@@ -1428,7 +1431,7 @@ label.btn {
   gap: var(--space-2);
   overflow: hidden;
   width: 100%;
-  min-height: 118px;
+  min-height: var(--card-h);
   padding: var(--space-4) var(--space-4) var(--space-3) var(--space-6);
   border-radius: var(--r-tile);
   background: linear-gradient(135deg, color-mix(in oklab, var(--card) 84%, var(--color-paper)) 0%, var(--card) 48%, color-mix(in oklab, var(--card) 78%, var(--night)) 100%);
@@ -1456,14 +1459,60 @@ label.btn {
   color: color-mix(in oklab, var(--color-paper) 86%, var(--card));
   font-size: var(--text-sm);
 }
-.wallet:not([data-open]) .wallet-card-facts {
+.wallet:not([data-open]) .wallet-card-facts,
+.wallet:not([data-open]) .wallet-card-spent {
   display: none;
+}
+.wallet-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.wallet-card-spent {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  line-height: var(--leading-tight);
+}
+.wallet-card-spent-label {
+  color: color-mix(in oklab, var(--color-paper) 80%, var(--card));
+  font-size: var(--text-xs);
+}
+.wallet-card-spent-amount {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .wallet[data-open] .wallet-stack {
   margin-top: var(--space-3);
 }
-.wallet[data-open] .wallet-cards {
-  gap: var(--space-2);
+/* fanned out: the cards overlap by a fixed step, each showing its top and the last one whole, as in a wallet */
+.wallet[data-open] .wallet-card + .wallet-card {
+  margin-top: calc(var(--fan-step) - var(--card-h));
+}
+.wallet[data-open] .wallet-card-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a card the next one covers keeps its facts out of sight, so that no slice of them shows between the two */
+.wallet[data-open] .wallet-card:not(:last-child) .wallet-card-facts {
+  visibility: hidden;
+}
+.wallet[data-open] .wallet-card-face {
+  transition: transform var(--dur-enter) var(--ease-out), box-shadow var(--dur-enter) var(--ease-out);
+}
+/* a card pointed at or reached with the keyboard comes a little way out of its slot */
+@media (hover: hover) {
+  .wallet[data-open] .wallet-card:not(:last-child) .wallet-card-face:hover {
+    transform: translateY(calc(var(--space-2) * -1));
+    box-shadow: var(--shadow-lift);
+  }
+}
+.wallet[data-open] .wallet-card:not(:last-child) .wallet-card-face:focus-visible {
+  transform: translateY(calc(var(--space-2) * -1));
 }
 .wallet[data-open] .wallet-card-face:active {
   box-shadow: var(--shadow-lift);
@@ -1648,6 +1697,7 @@ label.btn {
     animation: none;
   }
   .nav-icon,
+  .wallet[data-open] .wallet-card-face,
   .dash-main > :not(.wallet),
   .dash-side,
   .chart-details summary::before,
