@@ -1839,8 +1839,20 @@ try {
   await page.getByRole("button", { name: "换口令", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "口令不对。" }).waitFor();
   await screen(page, "secrets-wrong");
+  // the change and the question asked after it get no answer: the screen says it does not know, keeps the same change
+  // (the fields stay as they were), and sends that one again (the review of this slice, finding 1; a change done before
+  // whose answer was lost is settled the same way: door-replace.test.ts)
+  await page.route("**/api/vault/replace", async (route) => {
+    await page.route("**/api/vault/way", (way) => way.abort());
+    await route.abort();
+  });
   await page.getByLabel("现在的口令", { exact: true }).fill(PASSPHRASE);
   await page.getByRole("button", { name: "换口令", exact: true }).click();
+  await page.getByText("没收到服务器的回音，不知道换成了没有。再试一次就清楚了：已经换了的，不会再换一次。", { exact: true }).waitFor();
+  await page.unroute("**/api/vault/replace");
+  await page.unroute("**/api/vault/way");
+  assert.equal(await page.getByLabel("现在的口令", { exact: true }).isDisabled(), true, "the same change is sent again, not a new one");
+  await page.getByRole("button", { name: "再试一次", exact: true }).click();
   await page.getByText("口令换好了。下次用新口令打开；别的设备也要用新口令重新打开。", { exact: true }).waitFor();
   await screen(page, "secrets-passphrase-done");
   await page.getByRole("button", { name: "好了", exact: true }).click();

@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newId } from "../src/core/ids";
-import { act, proofsIn, signIn, type Answer } from "../src/server/account";
+import { ACTIONS, act, proofsIn, signIn, type Answer } from "../src/server/account";
+import { ERASE_DELAY, pendingErase } from "../src/server/erase";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { TRIES_PER_HOUR } from "../src/server/ways";
@@ -102,10 +103,75 @@ test("a wrong proof is a wrong try: counted and noted as an unlocking's is, and 
   assert.ok(!kinds(db).includes("passphrase-changed"));
   assert.equal((await unlock(owner, passphrase, T0 + 6)).status, 200);
   assert.equal((await unlock(owner, next, T0 + 7)).status, 404);
-  // past the count, not even the right proof is looked at
+  // past the count, not even the right proof is looked at, and the answer says when to try again
   for (let i = 1; i < TRIES_PER_HOUR; i++) await replacing(owner, vault, passphrase, next, T0 + 10 + i, newToken());
-  assert.equal((await replacing(owner, vault, passphrase, next, T0 + 30)).status, 429);
+  const full = await replacing(owner, vault, passphrase, next, T0 + 30);
+  assert.equal(full.status, 429);
+  assert.equal(full.json!.why, "too-many");
+  assert.ok(typeof full.json!.again === "number" && full.json!.again > 0);
   assert.equal((await unlock(owner, next, T0 + 31)).status, 404);
+});
+
+const HOUR = 3_600_000;
+const tries = (db: Store): number => (db.raw.prepare(`SELECT COUNT(*) AS n FROM tries`).get() as { n: number }).n;
+
+test("a right proof is not a try: the count is as it was after a replacement (the review of the door)", async () => {
+  const db = sqlite();
+  const { owner, vault, passphrase, recovery } = await withVault(db);
+  assert.equal((await replacing(owner, vault, passphrase, way(vault, "passphrase"), T0 + 5, newToken())).status, 422);
+  assert.equal(tries(db), 1);
+  assert.equal((await replacing(owner, vault, recovery, way(vault, "recovery"), T0 + 6)).status, 200);
+  assert.equal(tries(db), 1);
+});
+
+test("wrong proofs that fill the count hold a waiting erasing back, as an unlocking's do", async () => {
+  const db = sqlite();
+  const { owner, vault, passphrase } = await withVault(db);
+  const other = await device(db, T0 + 3, "Firefox on Linux");
+  const asked = T0 + 4;
+  assert.equal((await other.ask("vault/erase-later", asked, { vault })).status, 200);
+  const due = (): number => pendingErase(db)!.due;
+  assert.equal(due(), asked + ERASE_DELAY);
+  const next = way(vault, "passphrase");
+  for (let i = 1; i < TRIES_PER_HOUR; i++) assert.equal((await replacing(owner, vault, passphrase, next, T0 + 10 + i, newToken())).status, 422);
+  assert.equal(due(), asked + ERASE_DELAY);
+  // the last try the hour allows fills the count: the erasing waits until seven days after the count frees
+  assert.equal((await replacing(owner, vault, passphrase, next, T0 + 10 + TRIES_PER_HOUR, newToken())).status, 422);
+  assert.equal(due(), T0 + 11 + HOUR + ERASE_DELAY);
+});
+
+test("a replacement's line is shown apart: however many lines come after it, it stays in the record (the review of the devices)", async () => {
+  const db = sqlite();
+  const { owner, vault, passphrase } = await withVault(db);
+  const next = way(vault, "passphrase");
+  assert.equal((await replacing(owner, vault, passphrase, next, T0 + 5)).status, 200);
+  assert.equal((await replacing(owner, vault, next, way(vault, "recovery"), T0 + 6)).status, 200);
+  // sixty sign-ins come after them (six minutes apart, within the hour's limit), more than the newest lines shown together
+  let last = owner;
+  for (let i = 1; i <= 60; i++) last = await device(db, T0 + i * 6 * 60_000, "Chrome on Windows");
+  const shown = ((await last.ask("events", T0 + 61 * 6 * 60_000)).json!.events as { kind: string }[]).map((line) => line.kind);
+  assert.ok(shown.filter((kind) => kind === "sign-in").length >= 50);
+  assert.ok(shown.includes("passphrase-changed"));
+  assert.ok(shown.includes("recovery-changed"));
+});
+
+test("a session that opened the vault and locked it is marked as having opened it before; opened again since, it is not, locked or not", async () => {
+  const db = sqlite();
+  const { owner, vault, passphrase, recovery } = await withVault(db);
+  const phone = await device(db, T0 + 3, "Chrome on Android");
+  assert.equal((await unlock(phone, recovery, T0 + 4)).status, 200);
+  assert.equal((await phone.ask("vault/lock", T0 + 5)).status, 200);
+  const next = way(vault, "passphrase");
+  assert.equal((await replacing(owner, vault, passphrase, next, T0 + 6)).status, 200);
+  const mark = async (at: number): Promise<boolean> => (await listed(owner, at)).find((s) => s.id === phone.session)!.before;
+  assert.equal(await mark(T0 + 7), true);
+  assert.equal((await unlock(phone, next, T0 + 8)).status, 200);
+  assert.equal((await phone.ask("vault/lock", T0 + 9)).status, 200);
+  assert.equal(await mark(T0 + 10), false);
+});
+
+test("the replacement is one of the actions the Worker routes", () => {
+  assert.ok(ACTIONS.includes("vault/replace"));
 });
 
 test("a new way that does not fit is refused before the proof is looked at, and costs no try", async () => {

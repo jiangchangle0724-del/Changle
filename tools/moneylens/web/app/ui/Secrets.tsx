@@ -99,9 +99,10 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut }: { w
       return setSaid(prepared.why in WEAK ? { key: WEAK[prepared.why as keyof typeof WEAK] } : sayOf(prepared as Exclude<typeof prepared, { why: keyof typeof WEAK }>, byCode));
     }
     setTyped("");
-    if (what === "passphrase") return void send(prepared.replacement);
-    // (a new code: shown first, and sent only once it is written down)
+    // (kept until it is known to be in place or not, so that an answer that did not come is settled by sending the same one again)
     setMade(prepared.replacement);
+    // (a new code: shown first, and sent only once it is written down)
+    if (what === "passphrase") return void send(prepared.replacement);
   };
 
   const swap = (): void => {

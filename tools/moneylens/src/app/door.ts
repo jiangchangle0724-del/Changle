@@ -250,7 +250,8 @@ export async function prepareReplace(ask: Ask, vault: string, by: Secret, to: { 
   if (!made.ok) return { ok: false, why: made.why === "wrong-secret" ? "changed" : made.why === "unsupported" ? "unsupported" : made.why };
   const secret: Secret = to.kind === "passphrase" ? { kind: "passphrase", passphrase: to.passphrase } : { kind: "recovery", code: made.recoveryCode! };
   const proved = await newProof(vault, secret);
-  if (!proved) throw new Error("door: a new way in's proof could not be made");
+  // (it can always be made for a secret made or checked here; if not, nothing has been sent, and nothing is replaced)
+  if (!proved) return { ok: false, why: "server" };
   return { ok: true, replacement: { vault, shown: { id: shown.id, proof: shown.proof }, way: { wrapper: made.wrapper, ...proved }, ...(made.recoveryCode ? { recoveryCode: made.recoveryCode } : {}) } };
 }
 
@@ -278,20 +279,29 @@ export type ReplaceResult =
  */
 export async function replace(ask: Ask, made: Replacement): Promise<ReplaceResult> {
   const answer = await ask("vault/replace", { vault: made.vault, id: made.shown.id, proof: made.shown.proof, way: made.way });
+  /** Which way in of the new one's kind the vault holds now: this one, another, or not known (no answer). */
+  const inPlace = async (): Promise<"ours" | "other" | "unknown"> => {
+    const now = await ask("vault/way", { kind: made.way.wrapper.kind });
+    if (now === null || now.status !== 200 || typeof now.json.id !== "string") return "unknown";
+    return now.json.id === made.way.wrapper.id ? "ours" : "other";
+  };
   if (answer) {
     if (answer.status === 200 && answer.json.ok === true) return answer.json.erasing === "called-off" ? { ok: true, calledOff: true } : { ok: true };
     if (answer.status === 401 || answer.status === 403) return { ok: false, why: "signed-out" };
     if (answer.status === 422) return { ok: false, why: "wrong-secret", left: typeof answer.json.left === "number" ? answer.json.left : null };
     if (answer.status === 429 && answer.json.why === "slow-down") return { ok: false, why: "busy" };
     if (answer.status === 429) return { ok: false, why: "too-many", again: typeof answer.json.again === "number" && answer.json.again > 0 ? answer.json.again : 60_000 };
-    if (answer.status === 423) return { ok: false, why: "locked" };
+    if (answer.status === 423) {
+      // (locked here: by a change made on another device since, or by this same replacement done before, its answer lost)
+      const now = await inPlace();
+      return now === "ours" ? { ok: true } : { ok: false, why: now === "unknown" ? "unknown" : "locked" };
+    }
     if (answer.status === 409) return { ok: false, why: "another" };
     if (answer.status === 404 && answer.json.why === "no-vault") return { ok: false, why: "gone" };
   }
-  const now = await ask("vault/way", { kind: made.way.wrapper.kind });
-  const settled = now !== null && now.status === 200 && typeof now.json.id === "string";
-  if (settled && now.json.id === made.way.wrapper.id) return { ok: true };
-  if (!settled) return { ok: false, why: "unknown" };
+  const now = await inPlace();
+  if (now === "ours") return { ok: true };
+  if (now === "unknown") return { ok: false, why: "unknown" };
   // (the vault holds another way in of that kind: this replacement was not done)
   if (answer === null) return { ok: false, why: "offline" };
   if (answer.status >= 500) return { ok: false, why: "server" };

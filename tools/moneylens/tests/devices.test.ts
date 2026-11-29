@@ -290,6 +290,12 @@ test("a list this code only half understands is trouble, never a shorter list", 
     assert.deepEqual(await listing(good({ vault, erasing })), server, JSON.stringify([vault, erasing]));
 });
 
+test("a new passphrase and a new recovery code are lines of their own kinds, each known and said (VAULT-7)", async () => {
+  const got = await listing(good({ events: [line({ kind: "passphrase-changed" }), line({ kind: "recovery-changed", at: T0 - 1 })] }));
+  assert.ok(got.ok);
+  assert.deepEqual(got.lines.map((one) => one.kind), ["passphrase-changed", "recovery-changed"]);
+});
+
 test("a line of a kind this version does not know is shown as something else, not dropped; and a line about no device says so", async () => {
   const got = await listing(good({ sessions: [device(), device({ id: ID[1], here: false, label: "Firefox on Linux" })], events: [line({ kind: "passkey-added", here: false, session: ID[1] }), line({ kind: "email-changed", here: false, session: null }), line({ kind: "unlock-failed", here: false, session: ID[2] }), line()], wrong: 1 }));
   assert.ok(got.ok);

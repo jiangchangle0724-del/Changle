@@ -1971,7 +1971,8 @@ same totals the dashboard shows; the words describe the person's own numbers and
 On Privacy and data, with the vault open: "change the passphrase" and "make a new recovery code"
 (`web/app/ui/Secrets.tsx`). Each is VAULT-7's "show the proof again, then replace the way in", as
 1.3 describes it, and nothing else changes: the vault key, the records and the cache stay as they
-are.
+are. Reviewed by a second model, Claude Sonnet 5.5 (`reviews/change-secrets-sonnet.md`); what it
+found is done, below.
 
 **What it takes.** A session that holds the vault open (423 otherwise), for the vault the account
 holds (404, 409), and a secret typed again, even though the vault is open here. Either of the two
@@ -1985,7 +1986,9 @@ signed-in session can open the vault with it and erase it at once already (1.11)
 twice. On the device, as an
 opening is: the server hands the wrapper only against its proof (1.9), and the key is unwrapped
 from it in exportable form for this alone (1.3). Then on the server, again, in the same request
-as the new way in (`vault/replace`). A wrong secret is a wrong try either time, counted, noted
+as the new way in (`vault/replace`). The first is an opening in its own right (`vault/unlock`), so
+in the app the session holds the vault open from that moment, whatever it held before; the
+server's own condition matters for any other client. A wrong secret is a wrong try either time, counted, noted
 and holding a waiting erasing back exactly as a wrong opening is (1.9, 1.11); a right one leaves
 the count as it was; past the count, nothing is looked at. A right one calls a waiting erasing off and says so, as an opening does.
 
@@ -2013,8 +2016,9 @@ then changes nothing, and the screen says so.
 
 **An answer that did not come.** The same replacement can be sent again, and is done once: the new
 way's id is the test. Sent twice, the second finds the old way gone (404 `no-way`, same kind) or
-the new id taken (400, the other kind). After such an answer, a server error or no answer, the
-app asks which way of that kind is in place (`vault/way`) before it says anything: its own, and
+the new id taken (400, the other kind). After such an answer, a server error, no answer, or
+"locked" (this session's opening ended by a change made elsewhere since, or by this same one done
+before), the app asks which way of that kind is in place (`vault/way`) before it says anything: its own, and
 it is done; another, and it was not; no answer, and the screen says it does not know, keeps the
 same replacement, and sends it again on the next press, the same code included, so a person is
 never left with a code they did not see. Wrong secret, too many tries, locked, signed out and a
@@ -2032,8 +2036,11 @@ had already read.
   leaked needs a new key: export, erase, import again (1.3).
 - Nothing is sent to the owner's mailbox when a way in is replaced; it is seen in MoneyLens only
   (the record, the list of devices). The same mail as an erasing's would carry it (section 3).
-- Whoever holds a secret and a signed-in session can replace both ways in and keep the owner out
-  of the vault. They could erase it at once in any case (1.11); what the owner has left is an
+- Whoever holds a secret and a signed-in session can replace both ways in, the other one with
+  the first and then the first, and keep the owner out of the vault (the review's judgment of
+  "either secret": accepted, with this cost named). The owner sees it in the record and in the
+  marks on the devices; the mail, when it exists, is to say most plainly when a way is replaced
+  with the proof of the other kind. They could erase it at once in any case (1.11); what the owner has left is an
   export made earlier (BAK-2) and the bank's own statements. The cache on the owner's devices is
   sealed under the key and opens with no secret of theirs.
 
@@ -2041,15 +2048,21 @@ had already read.
 passphrase and the other sessions' unlocking ended and marked; either way standing for the other;
 a wrong proof counted, then too many; a way that would be refused costs no try, and a way in that
 is not there; only an open session, for the vault held; the two proofs' hashes; an erasing called
-off; erasing clears the marks. The app against the same server with real keys
+off; erasing clears the marks; a right proof leaves the count as it was; wrong proofs that fill
+the count hold a waiting erasing back; the lines stay in the record behind sixty newer sign-ins;
+a session that opened the vault and locked it is marked, and one that opened it again since is
+not, locked or not; the Worker routes the action. Each of these was checked against the change
+that would break it. The app against the same server with real keys
 (`tests/door-replace.test.ts`): a weak passphrase refused before anything is asked; the new
 passphrase opens and the old one does not; a new code opens and the old one does not, and the old
 one still opens until the new one is sent; a wrong secret is a try and makes nothing; the same
-replacement sent twice, of either kind; and every answer, including each lost one and what the
-question afterwards settles. Reading the devices' marks (`tests/devices.test.ts`). In a browser
+replacement sent twice, of either kind; and every answer, including each lost one and a locked
+one, and what the question afterwards settles. Reading the devices' marks (`tests/devices.test.ts`). In a browser
 against the local runtime (`scripts/check-app.ts`): a wrong current passphrase, a new passphrase,
-a new code (shown, the button waiting for the box), both lines in the record, then locking, the
-old passphrase refused and the new code and the new passphrase opening the vault.
+a change and the question after it that get no answer (the screen says it does not know, keeps
+the same change, and sends that one again), a new code (shown, the button
+waiting for the box), both lines in the record, then locking, the old passphrase refused and the
+new code and the new passphrase opening the vault.
 
 **Not in this.** Removing a way in, passkeys, a fingerprint of the ways in kept on the device (the
 marks in the list of devices are what is shown instead), and the mail.

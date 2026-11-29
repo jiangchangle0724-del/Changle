@@ -134,7 +134,10 @@ test("what each answer to a replacement means", async () => {
     [{ status: 422, json: { left: 4 } }, null, { ok: false, why: "wrong-secret", left: 4 }],
     [{ status: 429, json: { why: "slow-down" } }, null, { ok: false, why: "busy" }],
     [{ status: 429, json: { why: "too-many", again: 5000 } }, null, { ok: false, why: "too-many", again: 5000 }],
-    [{ status: 423 }, null, { ok: false, why: "locked" }],
+    // locked here: by another device's change since (another way in of the kind), or by this same one done before
+    [{ status: 423 }, theirs, { ok: false, why: "locked" }],
+    [{ status: 423 }, ours, { ok: true }],
+    [{ status: 423 }, null, { ok: false, why: "unknown" }],
     [{ status: 409 }, null, { ok: false, why: "another" }],
     [{ status: 404, json: { why: "no-vault" } }, null, { ok: false, why: "gone" }],
     // an answer that may hide this same replacement done before: settled by the way in place now
