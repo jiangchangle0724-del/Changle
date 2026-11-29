@@ -7,6 +7,7 @@
  *  3. The page itself never reads where to go from the address, and leaves for nowhere else.
  */
 import { readFileSync } from "node:fs";
+import ts from "typescript";
 import { AUDIENCE, isNonce, MONEY, troubleOf, wayIn } from "../src/tools/financeDoor";
 import { AUDIENCES } from "../worker/handoffCodes";
 
@@ -52,26 +53,113 @@ ok(!/location\.(href|search|hash|pathname)|URLSearchParams|document\.referrer|wi
 ok(/body: \{ aud: AUDIENCE, nonce \}/.test(page), "it asks for a code for MoneyLens, bound to the nonce it was opened with");
 ok(!/localStorage|sessionStorage|document\.cookie|console\./.test(page), "the code and the nonce are kept nowhere and written to no log");
 
-// 4. the page opened by itself (FinanceIntro.tsx): plain links to the demo and to MoneyLens, and nothing that runs
-// (Codex's review of the intro, finding 1: every anchor and every href is read, whatever its form, and the checks are
-// shown to fail on an extra link, a request and a handler)
+// 4. the page opened by itself (FinanceIntro.tsx): plain links to the demo and to MoneyLens, and nothing that runs.
+// (Two other models' reviews of the intro, three rounds: a list of forbidden spellings can be got round, so the source
+// is parsed and held to exactly what it holds. Every name it declares or uses is on the list below, so nothing can
+// be reached from outside or shadowed; the only call is `points.map` with an arrow function; no spread, `new`,
+// computed name or dynamic import; only the page's own elements and attributes; and the two links' addresses,
+// written out. When the intro changes on purpose, these lists change with it.)
+const IMPORTS: Record<string, readonly string[]> = { "lucide-react": ["ChartPie", "Download", "FileSpreadsheet", "KeyRound", "LockKeyhole", "Play", "ShieldCheck", "Tags", "LucideIcon"], "./financeDoor": ["MONEY"] };
+/** the names the intro declares itself: its type, its two lists, its two functions, and their parameters */
+const DECLARED = ["Point", "DOES", "KEEPS", "Points", "FinanceIntro", "points", "zh", "Icon", "z", "en"];
+const NAMES = new Set([...Object.values(IMPORTS).flat(), ...DECLARED, "string", "boolean"]);
+/** the page's own elements and attributes: text, lists, sections and links; nothing that loads, runs or sends */
+const TAGS = ["div", "p", "a", "section", "h2", "ul", "li", "span"];
+const ATTRIBUTES = ["className", "href", "id", "key", "aria-hidden", "aria-labelledby"];
 const passive = (source: string): string[] => {
-  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   const wrong: string[] = [];
-  const anchors = [...code.matchAll(/<a\b/g)].length;
-  const hrefs = [...code.matchAll(/\bhref\s*=\s*(\{`[^`]*`\}|"[^"]*"|'[^']*'|\{[^}]*\})/g)].map((m) => m[1]);
+  const file = ts.createSourceFile("FinanceIntro.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  for (const statement of file.statements) {
+    if (ts.isImportDeclaration(statement)) {
+      const from = (statement.moduleSpecifier as ts.StringLiteral).text;
+      const bound = statement.importClause?.namedBindings;
+      const names = bound && ts.isNamedImports(bound) ? bound.elements.map((e) => (e.propertyName ?? e.name).text + (e.propertyName ? ` as ${e.name.text}` : "")) : [];
+      if (!IMPORTS[from] || !statement.importClause || statement.importClause.name || !names.length || names.some((n) => !IMPORTS[from]!.includes(n))) wrong.push(`an import from ${from}`);
+    } else if (ts.isTypeAliasDeclaration(statement)) {
+      if (statement.name.text !== "Point" || statement.modifiers?.length) wrong.push(`the type ${statement.name.text}`);
+    } else if (ts.isVariableStatement(statement)) {
+      // its two lists, and nothing else at the top: arrays written out, of points written out
+      for (const d of statement.declarationList.declarations) if (!ts.isIdentifier(d.name) || !["DOES", "KEEPS"].includes(d.name.text) || !d.initializer || !ts.isArrayLiteralExpression(d.initializer) || statement.modifiers?.length) wrong.push(`the list ${d.name.getText(file)}`);
+    } else if (ts.isFunctionDeclaration(statement)) {
+      const name = statement.name?.text ?? "";
+      const modifiers = (statement.modifiers ?? []).map((m) => m.getText(file)).join(" ");
+      if (!((name === "Points" && modifiers === "") || (name === "FinanceIntro" && modifiers === "export"))) wrong.push(`the function ${name} (${modifiers})`);
+    } else wrong.push(`a statement of kind ${ts.SyntaxKind[statement.kind]}`);
+  }
+  let anchors = 0;
+  const hrefs: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const parent = node.parent;
+    // what is declared: only the intro's own names
+    if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isParameter(node) || ts.isBindingElement(node)) && node.name && ts.isIdentifier(node.name) && !DECLARED.includes(node.name.text)) wrong.push(`a declaration of ${node.name.text}`);
+    // what is used: only those names and the imports (a property's own name, a JSX attribute's and a plain element's aside)
+    if (ts.isIdentifier(node) && parent) {
+      const tag = (ts.isJsxOpeningElement(parent) || ts.isJsxClosingElement(parent) || ts.isJsxSelfClosingElement(parent)) && parent.tagName === node;
+      const property = (ts.isPropertyAccessExpression(parent) && parent.name === node) || ((ts.isPropertyAssignment(parent) || ts.isPropertySignature(parent)) && parent.name === node) || (ts.isBindingElement(parent) && parent.propertyName === node) || ts.isImportSpecifier(parent) || ts.isJsxAttribute(parent);
+      if (!(tag && /^[a-z]/.test(node.text)) && !property && !NAMES.has(node.text)) wrong.push(`the name ${node.text}`);
+    }
+    // a function only draws: one return, or an arrow's single expression
+    if ((ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)) && node.body && ts.isBlock(node.body) && !(node.body.statements.length === 1 && ts.isReturnStatement(node.body.statements[0]!))) wrong.push(`a function that does more than draw: ${node.getText(file).slice(0, 40)}`);
+    if (ts.isFunctionExpression(node) || ts.isClassLike(node) || ts.isDeleteExpression(node) || ts.isPrefixUnaryExpression(node) && [ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken].includes(node.operator) || ts.isPostfixUnaryExpression(node)) wrong.push(`${ts.SyntaxKind[node.kind]}: ${node.getText(file).slice(0, 40)}`);
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment) wrong.push(`an assignment: ${node.getText(file).slice(0, 40)}`);
+    // a point's icon is one of the imported icons, never a string that would become an element
+    if (ts.isPropertyAssignment(node) && node.name.getText(file) === "icon" && !(ts.isIdentifier(node.initializer) && IMPORTS["lucide-react"]!.includes(node.initializer.text))) wrong.push(`an icon: ${node.initializer.getText(file).slice(0, 40)}`);
+    // the one property read is the list's own `points.map`
+    if (ts.isPropertyAccessExpression(node) && !(node.name.text === "map" && ts.isIdentifier(node.expression) && node.expression.text === "points" && parent && ts.isCallExpression(parent) && parent.expression === node)) wrong.push(`a property read: ${node.getText(file).slice(0, 40)}`);
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression;
+      const mapsPoints = ts.isPropertyAccessExpression(callee) && callee.name.text === "map" && ts.isIdentifier(callee.expression) && callee.expression.text === "points" && node.arguments.length === 1 && ts.isArrowFunction(node.arguments[0]!);
+      if (!mapsPoints) wrong.push(`a call: ${callee.getText(file).slice(0, 40)}`);
+    }
+    if (ts.isNewExpression(node) || ts.isTaggedTemplateExpression(node) || node.kind === ts.SyntaxKind.ImportKeyword || ts.isAwaitExpression(node) || ts.isJsxSpreadAttribute(node) || ts.isSpreadAssignment(node) || ts.isSpreadElement(node) || ts.isComputedPropertyName(node) || ts.isGetAccessor(node) || ts.isSetAccessor(node) || ts.isElementAccessExpression(node)) wrong.push(`${ts.SyntaxKind[node.kind]}: ${node.getText(file).slice(0, 40)}`);
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(file);
+      if (tag === "a") anchors++;
+      if (/^[a-z]/.test(tag) && !TAGS.includes(tag)) wrong.push(`the element <${tag}>`);
+      // (the intro's own list takes its points and the language; an icon, only to be hidden from screen readers)
+      const allowed = tag === "Points" ? ["points", "zh"] : /^[A-Z]/.test(tag) ? ["aria-hidden"] : ATTRIBUTES;
+      for (const attribute of node.attributes.properties) {
+        if (!ts.isJsxAttribute(attribute)) continue;
+        const name = attribute.name.getText(file);
+        if (!allowed.includes(name)) wrong.push(`the attribute ${name} on <${tag}>`);
+        if (name === "href") hrefs.push(attribute.initializer ? attribute.initializer.getText(file) : "");
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
   if (anchors !== 2 || JSON.stringify(hrefs) !== JSON.stringify(["{`${MONEY}/demo`}", "{`${MONEY}/`}"])) wrong.push(`links: ${anchors} anchors, ${hrefs.join(" ")}`);
-  const runs = /\bon[A-Z]\w*\s*=|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.|\bwindow\b|\blocation\b|\bdocument\b|localStorage|sessionStorage|\buse[A-Z]\w*\s*\(|\bimport\s*\(|\bapi\s*\(|handoff|nonce|<(button|form|input|iframe|script|img)\b|\bsrc\s*=|\baction\s*=/.exec(code);
-  if (runs) wrong.push(`runs or reaches out: ${runs[0]}`);
   return wrong;
 };
 const intro = readFileSync(new URL("../src/tools/FinanceIntro.tsx", import.meta.url), "utf8");
 ok(passive(intro).length === 0, `the intro links to the demo and to MoneyLens's front page and nowhere else, and runs nothing (${passive(intro).join("; ")})`);
+const body = "export function FinanceIntro({ zh }: { zh: boolean }) {";
 const close = intro.lastIndexOf("</div>");
+const front = '<a className="finance-open" href={`${MONEY}/`}';
 for (const [what, changed] of [
   ["an extra link", intro.slice(0, close) + '<a href="https://elsewhere.example/">x</a>' + intro.slice(close)],
-  ["a request", intro.replace("export function FinanceIntro({ zh }: { zh: boolean }) {", 'export function FinanceIntro({ zh }: { zh: boolean }) {\n  void fetch("https://elsewhere.example/");')],
-  ["a handler", intro.replace('<a className="finance-open"', '<a onClick={() => undefined} className="finance-open"')],
+  ["a request", intro.replace(body, `${body}\n  void fetch("https://elsewhere.example/");`)],
+  ["a request by another name", intro.replace(body, `${body}\n  const request = fetch;\n  request("https://elsewhere.example/");`)],
+  ["an optional call", intro.replace(body, `${body}\n  fetch?.("https://elsewhere.example/");`)],
+  ["a handler", intro.replace(front, `${front} onClick={() => undefined}`)],
+  ["a destination overridden by a spread", intro.replace(front, `${front} {...{ [String("href")]: "https://elsewhere.example/" }}`)],
+  ["a destination overridden by HREF", intro.replace(front, `${front} HREF="https://elsewhere.example/"`)],
+  ["a ping", intro.replace(front, `${front} ping="https://elsewhere.example/"`)],
+  ["a style that loads", intro.replace('<div className="finance-intro">', '<div className="finance-intro" style={{ backgroundImage: "url(https://elsewhere.example/a.png)" }}>')],
+  ["MONEY shadowed", intro.replace(body, `${body}\n  const MONEY = "https://elsewhere.example";`)],
+  ["a parameter named for the address", intro.replace("function Points({ points, zh }", "function Points({ points, zh, location }").replace("<span>{zh ? z : en}</span>", "<span>{zh ? z : en}{location.search}</span>")],
+  ["a function built through map", intro.replace("type Point =", 'const o = { map: DOES.map.constructor };\ntype Point =').replace("<p className=\"finance-lead\">", "<p className=\"finance-lead\">{[1].map(o.map(\"return 1\"))}")],
+  ["an import run for its effect", `import "./tracking";\n${intro}`],
+  ["the window", intro.replace(body, `${body}\n  const w = window;`)],
+  ["a picture", intro.slice(0, close) + '<img alt="" />' + intro.slice(close)],
+  ["a prototype changed", intro.replace(body, `${body}\n  DOES.constructor.prototype.x = zh;`)],
+  ["__proto__ changed", intro.replace(body, `${body}\n  DOES.__proto__ = null;`)],
+  ["a delete", intro.replace(body, `${body}\n  delete DOES.length;`)],
+  ["a loop", intro.replace(body, `${body}\n  while (zh) {}`)],
+  ["a throw", intro.replace(body, `${body}\n  throw zh;`)],
+  ["a list named points at the top", intro.replace("type Point =", 'const points = { map: DOES.map.constructor };\ntype Point =')],
+  ["a default export", intro.replace("export function FinanceIntro", "export default function FinanceIntro")],
+  ["an icon that is a string", intro.replace("{ icon: Download,", '{ icon: "img" as never,')],
 ] as const) ok(changed !== intro && passive(changed).length > 0, `the check catches ${what}`);
 
 if (failed) {
