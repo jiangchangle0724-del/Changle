@@ -1232,6 +1232,34 @@ try {
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "13 笔交易" }).waitFor();
+  // ---- C18: the overview reads the same vault without changing it. November is the latest month (LATER_CSV and
+  // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), classified above in Cedar 支票.
+  // The other imports have no fees category or rules. Undo removed the offered TIM HORTONS rule and the manual line.
+  const beforeOverview = times("sync/push");
+  await page.getByRole("button", { name: "看板", exact: true }).click();
+  await title(page, "看板").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "overview");
+  await page.getByText("已经和服务器对过。").waitFor();
+  const overviewMonth = page.getByLabel("月份", { exact: true });
+  assert.equal(await overviewMonth.inputValue(), "2026-11");
+  assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026年11月");
+  await overviewMonth.selectOption("2026-10");
+  assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026年10月");
+  const feeShare = page.locator(".overview-share").filter({ hasText: "手续费和利息" });
+  assert.match(await feeShare.innerText(), /(^|[^+\-$])\$4\.00 · /); // how much, with no plus sign
+  const flow = page.getByRole("table", { name: "这几个月", exact: true });
+  await flow.waitFor();
+  await flow.getByRole("rowheader", { name: "2026年10月", exact: true }).waitFor();
+  // Language changes keep the selected month; UTC month formatting cannot shift it to the previous day locally.
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  assert.equal(await page.getByLabel("Month", { exact: true }).locator("option:checked").innerText(), "October 2026");
+  await page.getByRole("table", { name: "Month by month", exact: true }).waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await screen(page, "overview"); // also runs axe and the 390px overflow check
+  assert.equal(times("sync/push"), beforeOverview, "viewing the overview must not change any records");
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  assert.equal(await page.evaluate("history.state"), null);
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
 

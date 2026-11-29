@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.27, 28 November 2026. It records the choices the requirements leave to this document
+Version 0.28, 28 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -75,7 +75,8 @@ recovery window (BAK-3, 1.12). Version 0.24 fixes what the review of the import 
 third look at erasing found (1.11, 1.12). Version 0.25 fixes what the review of those fixes found,
 and moves the readers into a worker of the page's own (1.11, 1.12). Version 0.26 adds the
 transactions screen (1.13), and fixes the two things the review of 0.25 found (1.12). Version
-0.27 adds a line split, a line entered by hand and the same line twice to it (1.13).
+0.27 adds a line split, a line entered by hand and the same line twice to it (1.13). Version 0.28
+adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
 
 ## 1. The vault
 
@@ -1804,10 +1805,36 @@ with a removed one is unpaired in the same go. Tested on Node (59 tests; each ru
 turn, 18 of 18 fail a test) and in the browser, the duplicates across two devices, one of them cut
 off from the server while it imports.
 
+**Speed (0.28; card C18, part 3).** The screen no longer classifies every line to find the
+duplicates in sight: it works them out once per change (any change made on the screen, any sync)
+and searches their words alone. A line entered by hand is shown open above the list while it is
+not among the lines drawn, instead of the whole account being drawn. A refusal is called `full`
+only when the vault refused for lack of room.
+
 **Limits.** Imported lines are not removed one by one, nor edited (a line entered by hand is
-removed and entered again). The screen classifies every line at each drawing to find the
-duplicates in sight, which is slow for very large vaults (the review's finding 1). Merchant names
-and the operator's dictionary are not offered here yet. These are the next slices'.
+removed and entered again). Merchant names and the operator's dictionary are not offered here yet.
+These are the next slices'.
+
+### 1.14 The overview (ACC-4, ACC-6, UX-6)
+
+Written by Codex from card C18, reviewed by Claude (`reviews/overview-claude.md`). A screen that
+reads the vault and changes nothing in it (it keeps it in step with the server, as every screen
+does). For a month the person picks (the newest with lines, at first): what came in, what went
+out and what was left, where it went and where it came from by category, the months before it
+(up to six, from the first month with lines), and the charges that come back (subscriptions and
+bills, `core/recurring.ts`). Each currency is apart and never converted (ACC-6). Moves between the
+person's own accounts and credit card payments are neither income nor spending (ACC-4), and a
+paired line is never taken for a charge that comes back, whatever category the person gave it.
+Accounts the person stopped tracking are left out. The charges that come back are described, not
+forecast: the next day is said to be only where the pattern points, and nothing says what to
+cancel. Only the lines from fourteen months before the chosen month to its end are classified, so
+that years of history do not slow the screen. Words a statement brought are written as text.
+Tested on Node (12 tests; each rule taken out in turn, 20 of 20 fail a test) and in the browser
+(the month chosen, a category's amount, the table, both languages, axe, nothing sent to the
+server by looking).
+
+**Limits.** No budgets or goals yet (the core has none), no chart over more than six months, and
+no export of these figures (BAK-2 is the next slices').
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

@@ -697,3 +697,79 @@ label.btn {
   min-height: var(--tap-crowded);
 }
 
+/* ---------- the read-only overview ---------- */
+.overview-links > .btn {
+  flex: 1;
+  min-height: var(--tap-crowded);
+}
+.overview-currency {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-section);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.overview-totals {
+  margin: 0;
+}
+.overview-totals > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.overview-totals dt {
+  color: var(--color-text-2);
+}
+.overview-totals dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.overview-share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+.overview-share-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.overview-bar {
+  display: block;
+  width: 100%;
+  height: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  fill: var(--type-tool);
+}
+.overview-flow {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.overview-flow caption {
+  padding-bottom: var(--space-3);
+  text-align: left;
+}
+.overview-flow th,
+.overview-flow td {
+  padding: var(--space-2) var(--space-1);
+  border-bottom: thin solid var(--color-line-soft);
+  text-align: right;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.overview-flow th:first-child {
+  text-align: left;
+}
+.overview-flow thead {
+  color: var(--color-text-2);
+}
+
