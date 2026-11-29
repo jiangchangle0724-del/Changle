@@ -1812,9 +1812,15 @@ and searches their words alone. A line entered by hand is shown open above the l
 not among the lines drawn, instead of the whole account being drawn. A refusal is called `full`
 only when the vault refused for lack of room.
 
+**The dictionary (card C21).** Common merchants and statement words in Canada (590, from public
+knowledge; brands and words only, no people) are filed by themselves, after the person's own
+choices, rules and merchant names (CLS-1); the line says so (按常见商户). The list is part of the app:
+nothing is looked up and no line leaves the device. Written by Codex, reviewed by Claude
+(`reviews/dictionary-claude.md`).
+
 **Limits.** Imported lines are not removed one by one, nor edited (a line entered by hand is
-removed and entered again). Merchant names and the operator's dictionary are not offered here yet.
-These are the next slices'.
+removed and entered again). The person cannot yet name a merchant from the screen. These are the
+next slices'.
 
 ### 1.14 The overview (ACC-4, ACC-6, UX-6)
 

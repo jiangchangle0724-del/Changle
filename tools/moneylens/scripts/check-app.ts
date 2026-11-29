@@ -1070,14 +1070,15 @@ try {
   await page.getByLabel("找一笔（描述或备注里的字）").fill("tim hortons");
   await page.getByText("2 笔", { exact: true }).waitFor();
   await lines.first().click();
-  await page.getByText("还没有分类。在下面选一类。").waitFor();
-  await page.getByRole("button", { name: "外食", exact: true }).click();
-  await page.getByText("分到了「外食」。").waitFor();
-  assert.equal(await page.getByRole("button", { name: "外食", exact: true }).getAttribute("aria-pressed"), "true");
+  await lines.first().filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
+  // Correct the dictionary's dining category, then turn that correction into a rule.
+  await page.getByRole("button", { name: "购物", exact: true }).click();
+  await page.getByText("分到了「购物」。").waitFor();
+  assert.equal(await page.getByRole("button", { name: "购物", exact: true }).getAttribute("aria-pressed"), "true");
   await page.getByText("这一笔是你自己分的，规则不会改它。").waitFor();
   // offered as a rule: what it would change shown first
   assert.equal(await page.getByLabel("以后描述里有这些字的，都分到这一类").inputValue(), "TIM HORTONS");
-  await page.getByRole("button", { name: "看看会改哪些：「TIM HORTONS」分到「外食」" }).click();
+  await page.getByRole("button", { name: "看看会改哪些：「TIM HORTONS」分到「购物」" }).click();
   await page.getByText("会改 1 笔以前的交易：").waitFor();
   await screen(page, "ledger-rule");
   const pushedBeforeRule = times("sync/push");
@@ -1085,10 +1086,10 @@ try {
   await page.getByText("规则建好了，改了 1 笔以前的交易。").waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
   assert.ok(times("sync/push") > pushedBeforeRule, "the rule was not sent");
-  assert.match(await lines.nth(1).innerText(), /外食\n?.*按你的规则/s);
+  assert.match(await lines.nth(1).innerText(), /购物\n?.*按你的规则/s);
   // taken back: the other line is as it was
   await page.getByRole("button", { name: "撤销" }).click();
-  await page.locator("button.line-head").nth(1).filter({ hasText: "未分类" }).waitFor();
+  await page.locator("button.line-head").nth(1).filter({ hasText: "外食" }).filter({ hasText: "按常见商户" }).waitFor();
   assert.doesNotMatch(await lines.nth(1).innerText(), /按你的规则/);
   // a note, found by the search, and kept only sealed
   await page.getByRole("textbox", { name: "备注", exact: true }).fill("coffee with Sam");
@@ -1233,7 +1234,8 @@ try {
   await title(page, "保险库打开了").waitFor();
   await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "13 笔交易" }).waitFor();
   // ---- C18: the overview reads the same vault without changing it. November is the latest month (LATER_CSV and
-  // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), classified above in Cedar 支票.
+  // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), initially dictionary-filed,
+  // then confirmed by hand above in Cedar 支票.
   // The other imports have no fees category or rules. Undo removed the offered TIM HORTONS rule and the manual line.
   const beforeOverview = times("sync/push");
   await page.getByRole("button", { name: "看板", exact: true }).click();
