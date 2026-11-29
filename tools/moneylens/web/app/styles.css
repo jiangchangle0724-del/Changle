@@ -959,3 +959,8 @@ label.btn {
     transform: none;
   }
 }
+
+/* C27: a line shown by its merchant's name keeps its own words under it; the name's fields sit together */
+.line-words { overflow-wrap: anywhere; }
+.name-line { display: grid; gap: var(--space-3); }
+.line-head .list-main > span:last-child { overflow-wrap: anywhere; } /* (a long name of the person's) */

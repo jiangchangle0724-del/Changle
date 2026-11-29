@@ -25,7 +25,7 @@ export function decodeText(bytes: Uint8Array, hint?: Charset): string {
 
 /** One line of statement text, tidied: control characters out, runs of spaces to one, ends trimmed, and no longer than `most`. */
 export function tidy(text: string, most = 200): string {
-  return text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
+  return text.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060\u2066-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, most);
 }
 
 /** The last four digits of an account or card number, however it was written ("1234-567 8901" gives "8901"). Fewer than four digits: those. */

@@ -18,7 +18,8 @@
  * Nothing here reads a file or touches the network. The lines come from core/read.ts, already
  * cut down to what may be kept (card numbers to four digits, no name, no address).
  */
-import { CATEGORIES, classify, type Alias, type Book, type Category, type Classified, type Rule } from "../core/classify";
+import { aliasOrder, CATEGORIES, classify, type Alias, type Book, type Category, type Classified, type Rule } from "../core/classify";
+import { tidy } from "../core/text";
 import { findDuplicates } from "../core/dedupe";
 import { isId, newId } from "../core/ids";
 import type { Account, AccountKind, CsvLayout, ImportRecord, ParsedLine, ParsedStatement, Txn } from "../core/model";
@@ -39,7 +40,8 @@ const isAccount = (v: Value): boolean => isKind(v.kind) && isText(v.currency) &&
 const isTxn = (v: Value): boolean => isId(v.account) && isDay(v.posted) && Number.isSafeInteger(v.amount) && isText(v.description);
 const isImport = (v: Value): boolean => isId(v.account) && isText(v.parser) && isText(v.at) && Number.isSafeInteger(v.lines);
 const isRule = (v: Value): boolean => isText(v.category);
-const isAlias = (v: Value): boolean => isText(v.phrase) && isText(v.name);
+// (one with no name would hide the dictionary's name behind a blank: left out; one with no words finds nothing anyway)
+const isAlias = (v: Value): boolean => isText(v.phrase) && isText(v.name) && tidy(v.name) !== "";
 const isCategory = (v: Value): boolean => (v.kind === "expense" || v.kind === "income" || v.kind === "transfer") && isText(v.zh) && isText(v.en);
 
 const read = <T>(store: Store, kind: string, fits: (v: Value) => boolean): T[] => store.list(kind).filter(fits) as unknown as T[];
@@ -61,7 +63,7 @@ export function bookOf(store: Store): Book {
     categories: [...CATEGORIES, ...read<Category>(store, "category", isCategory)],
     // the person's rules, the newest first: a rule made from a correction comes before the ones it corrects
     rules: read<Rule>(store, "rule", isRule).sort((a, b) => madeAt(b) - madeAt(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
-    aliases: read<Alias>(store, "alias", isAlias),
+    aliases: aliasOrder(read<Alias>(store, "alias", isAlias)),
     dictionary: DICTIONARY,
   };
 }

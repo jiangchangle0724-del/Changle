@@ -64,7 +64,17 @@ export const CATEGORIES: readonly Category[] = [
 export type Rule = { id: string; category: string; text?: string; account?: string; direction?: "in" | "out"; min?: number; max?: number; off?: boolean; made?: string };
 
 /** A merchant the user named: a phrase in the wording, the name to show for it, and the category it usually is. */
-export type Alias = { id: string; phrase: string; name: string; category?: string };
+export type Alias = { id: string; phrase: string; name: string; category?: string; made?: string };
+
+/**
+ * The order aliases are tried in, the same on every device: the newest first (an alias without a time, or with one
+ * that is not a time, last), then by id. `classify` takes the longest phrase found; of two as long, the first in this
+ * order, so the name the person gave last wins.
+ */
+export function aliasOrder(aliases: readonly Alias[]): Alias[] {
+  const at = (a: Alias): number => { const t = typeof a.made === "string" ? Date.parse(a.made) : NaN; return Number.isNaN(t) ? -Infinity : t; };
+  return [...aliases].sort((a, b) => at(b) - at(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
 
 /** One line of the site's dictionary. */
 export type DictionaryEntry = { phrase: string; name: string; category: string };
@@ -138,6 +148,22 @@ function longest<T extends { phrase: string }>(entries: readonly T[], hay: strin
     }
   }
   return best;
+}
+
+/** The person's alias that names this line: the longest phrase found in its wording (as classify takes it). */
+export function aliasFor(t: { description: string; memo?: string }, aliases: readonly Alias[]): Alias | undefined {
+  return longest(aliases, haystack(t));
+}
+
+/** `aliasFor` for many lines: the phrases folded once, not once a line (a search runs over every line on every key). */
+export function aliasFinder(aliases: readonly Alias[]): (t: { description: string; memo?: string }) => Alias | undefined {
+  const folded = aliases.map((alias) => ({ alias, phrase: phraseOf(alias.phrase) })).filter((f) => f.phrase !== "");
+  return (t) => {
+    const hay = haystack(t);
+    let best: Alias | undefined, length = 0;
+    for (const f of folded) if (f.phrase.length > length && has(hay, f.phrase)) { best = f.alias; length = f.phrase.length; }
+    return best;
+  };
 }
 
 export function classify(t: Classifiable, book: Book): Classified {
