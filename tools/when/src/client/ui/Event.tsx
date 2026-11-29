@@ -9,7 +9,7 @@ import type { Answers, Day, EventState, Here, Lang, Part, Person, Quick, SlotKey
 import type { Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import type { Snapshot } from "../../room/protocol";
-import { api, ApiFail, crews, forget, remember, rememberCrew, savedName, saveName, type Crew } from "../api";
+import { adoptKey, api, ApiFail, crews, forget, moveLink, remember, rememberCrew, savedName, saveName, storedKey, type Crew } from "../api";
 import emptyArt from "../art/empty.webp";
 import { t, type Key } from "../i18n";
 import { watch } from "../live";
@@ -29,6 +29,8 @@ type Open =
   | { kind: "time"; slot: SlotKey }
   | { kind: "setTime" }
   | { kind: "person"; id: string }
+  | { kind: "move" }
+  | { kind: "moveAsk"; key: string; here: string; there: string }
   | { kind: "claim" }
   | { kind: "qr" }
   | { kind: "invite" }
@@ -80,9 +82,20 @@ function DayNotes({ day, days, lang }: { day: Day; days: readonly Day[]; lang: L
   );
 }
 
-export function EventPage({ code }: { code: string }) {
+/** `moving`: a key someone's own "edit on another phone" link brought (换手机也能改). */
+export function EventPage({ code, moving = null }: { code: string; moving?: string | null }) {
   const lang = useLang();
   const link = `${location.origin}${BASE}/${code}`;
+  // 换手机也能改: with no key of its own for the gathering, this phone takes the one the link brought
+  // before it asks anything; one it had already is weighed once the page has looked (below)
+  const [arrived] = useState(() => {
+    if (!moving) return null;
+    const own = storedKey(code);
+    if (own === null || own === moving) adoptKey(code, moving);
+    return { key: moving, taken: own === null || own === moving };
+  });
+  // which key the page looks and listens with: a key taken later opens the live line again
+  const [keyTurn, setKeyTurn] = useState(0);
   const [snap, setSnap] = useState<Snapshot | null>(null);
   // who else has the page open: the newest the page was told, by the server's clock
   const [here, setHere] = useState<Here | null>(null);
@@ -121,6 +134,8 @@ export function EventPage({ code }: { code: string }) {
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const saving = useRef(false);
   const firstLook = useRef(true);
+  // the first look with a key a link brought says whose row this phone edits now
+  const welcome = useRef(arrived?.taken ?? false);
 
   const say = (key: Key, vars?: Record<string, string | number>) => {
     setToast(t(key, vars));
@@ -147,6 +162,11 @@ export function EventPage({ code }: { code: string }) {
           if (mine) setName(mine.name);
           // someone coming back to look, or a time already set: show everyone first
           if (fresh.state.settled || (mine && Object.keys(mine.answers).length > 0)) setMode("all");
+          if (welcome.current) {
+            welcome.current = false;
+            if (mine) say("moveDone", { name: mine.name });
+            else say("moveNone");
+          }
         }
       },
       (error) => {
@@ -169,7 +189,38 @@ export function EventPage({ code }: { code: string }) {
       // private mode
     }
     return watch(code, { state: (state) => take(state), here: takeHere, gone: () => setGone(true), live: () => undefined, refresh: () => void refresh() });
-  }, [code]);
+  }, [code, keyTurn]);
+
+  /** 换手机也能改: this phone edits the row of the key a link brought from now on (the page looks again, and its live line opens with that key). */
+  const switchTo = (key: string, name: string) => {
+    adoptKey(code, key);
+    setDraft(null);
+    setProxy(null);
+    firstLook.current = true;
+    setKeyTurn((n) => n + 1);
+    say("moveDone", { name });
+  };
+
+  // A link brought a key and this phone had one of its own: the gathering as the link's key sees it
+  // decides. Nobody's row in it: nothing changes. This phone runs the gathering and the link's key
+  // doesn't: it keeps its own. This phone has no row of its own: it takes the link's. Both have a
+  // row: it asks.
+  const weighed = useRef(false);
+  useEffect(() => {
+    if (!snap || !arrived || arrived.taken || weighed.current) return;
+    weighed.current = true;
+    const ours = snap.me ? snap.state.people.find((p) => p.id === snap.me) : undefined;
+    api.peek(code, arrived.key).then(
+      (there) => {
+        const theirs = there.me ? there.state.people.find((p) => p.id === there.me) : undefined;
+        if (!theirs) return say("moveNone");
+        if (snap.host && !there.host) return say("moveHostKeep");
+        if (!ours) return switchTo(arrived.key, theirs.name);
+        setOpen({ kind: "moveAsk", key: arrived.key, here: ours.name, there: theirs.name });
+      },
+      () => say("failed"),
+    );
+  }, [snap]);
 
   // the deadline passing changes the page (who's still to answer is marked): look again then
   const deadline = snap?.state.deadline ?? null;
@@ -632,9 +683,14 @@ export function EventPage({ code }: { code: string }) {
             <p class="you">
               {t("youAre")} <b>{me!.name}</b>
             </p>
-            <button type="button" class="link-btn" onClick={() => setNaming(true)}>
-              {t("rename")}
-            </button>
+            <span class="you-tools">
+              <button type="button" class="link-btn" onClick={() => setNaming(true)}>
+                {t("rename")}
+              </button>
+              <button type="button" class="link-btn" onClick={() => setOpen({ kind: "move" })}>
+                {t("moveOpen")}
+              </button>
+            </span>
           </div>
         )}
 
@@ -1033,6 +1089,8 @@ export function EventPage({ code }: { code: string }) {
           onClose={() => setOpen(null)}
         />
       )}
+      {open?.kind === "move" && <MoveSheet link={moveLink(link, code)} host={host} onClose={() => setOpen(null)} />}
+      {open?.kind === "moveAsk" && <MoveAskSheet here={open.here} there={open.there} onYes={() => (setOpen(null), switchTo(open.key, open.there))} onClose={() => setOpen(null)} />}
       {open?.kind === "qr" && (
         <Sheet title={t("qr")} onClose={() => setOpen(null)}>
           <Qr text={link} label={t("qr")} />
@@ -1060,9 +1118,18 @@ export function EventPage({ code }: { code: string }) {
           </div>
         </Sheet>
       )}
+      {/* "undo" and the slot just tapped belong to the grid: not over a sheet (what the page says still is) */}
       <Toast
-        text={toast ?? (undo ? t(undo.said) : tapped ? tappedLine(tapped) : null)}
-        action={toast ? undefined : undo ? { label: t("undo"), run: takeBack } : tapped ? { label: t("timeAdjust"), run: () => (setTapped(null), setOpen({ kind: "time", slot: tapped })) } : undefined}
+        text={toast ?? (open ? null : undo ? t(undo.said) : tapped ? tappedLine(tapped) : null)}
+        action={
+          toast || open
+            ? undefined
+            : undo
+              ? { label: t("undo"), run: takeBack }
+              : tapped
+                ? { label: t("timeAdjust"), run: () => (setTapped(null), setOpen({ kind: "time", slot: tapped })) }
+                : undefined
+        }
       />
     </div>
   );
@@ -1218,6 +1285,42 @@ function PersonSheet({ person, onAct, onFill, onClose }: { person: Person; onAct
           {t("remove")}
         </button>
       )}
+    </Sheet>
+  );
+}
+
+/**
+ * 换手机也能改 (the plan's "claim your row" of V2, the way Rallly's personal links and Crab Fit's
+ * name-and-password do it): a link and its code carry this phone's key for the gathering to the
+ * person's other phone or browser, which then edits the same row. For their eyes only: whoever
+ * has it edits the row, and a host's runs the gathering too.
+ */
+function MoveSheet({ link, host, onClose }: { link: string; host: boolean; onClose: () => void }) {
+  useLang();
+  return (
+    <Sheet title={t("moveTitle")} onClose={onClose}>
+      <p>{t("moveHint")}</p>
+      <p class="note" role="note">
+        {t(host ? "moveWarnHost" : "moveWarn")}
+      </p>
+      <Qr text={link} label={t("moveQr")} />
+      <CopyButton text={link} label={t("moveCopy")} kind="primary" />
+    </Sheet>
+  );
+}
+
+/** A link brought someone's key to a phone with a row of its own: which row this phone edits from now on. */
+function MoveAskSheet({ here, there, onYes, onClose }: { here: string; there: string; onYes: () => void; onClose: () => void }) {
+  useLang();
+  return (
+    <Sheet title={t("moveAskTitle")} onClose={onClose}>
+      <p>{t("moveAsk", { here, there })}</p>
+      <button type="button" class="btn btn-primary btn-block" onClick={onYes}>
+        {t("moveYes", { name: there })}
+      </button>
+      <button type="button" class="btn btn-quiet btn-block" onClick={onClose}>
+        {t("moveNo", { name: here })}
+      </button>
     </Sheet>
   );
 }

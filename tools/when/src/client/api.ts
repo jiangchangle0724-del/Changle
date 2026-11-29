@@ -37,6 +37,22 @@ export function keyFor(code: string): string {
   return key;
 }
 export const adoptKey = (code: string, key: string): void => write(`when.k.${code}`, key);
+/** The key this phone already has for a gathering, if any (keyFor makes one when there is none). */
+export const storedKey = (code: string): string | null => read(`when.k.${code}`);
+
+/**
+ * 换手机也能改: the gathering's link with this phone's key for it after "#k=", for the person's own
+ * other phone or browser. What follows "#" never goes to a server, and the page takes it off the
+ * address the moment it opens (takeMoveKey).
+ */
+export const moveLink = (link: string, code: string): string => `${link}#k=${keyFor(code)}`;
+/** A key such a link brought (32 random bytes as base64url), taken off the address at once so it goes no further. */
+export function takeMoveKey(): string | null {
+  if (!location.hash.startsWith("#k=")) return null;
+  const found = /^#k=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  history.replaceState(history.state, "", location.pathname + location.search);
+  return found ? found[1] : null;
+}
 
 export const savedName = (): string => read("when.name") ?? "";
 export const saveName = (name: string): void => write("when.name", name);
@@ -105,6 +121,8 @@ async function call<T>(path: string, key: string, body?: unknown): Promise<T> {
 export const api = {
   create: (body: CreateBody, key: string) => call<Created>("/events", key, body),
   get: (code: string) => call<Snapshot>(`/e/${code}`, keyFor(code)),
+  /** the gathering as another key sees it: whose row that key's is, and whether it runs the gathering */
+  peek: (code: string, key: string) => call<Snapshot>(`/e/${code}`, key),
   save: (code: string, body: SaveBody) => call<Saved>(`/e/${code}/me`, keyFor(code), body),
   host: (code: string, action: HostAction) => call<Hosted>(`/e/${code}/host`, keyFor(code), action),
   /** the start times asked about that suit this phone's person (几点开始) */
