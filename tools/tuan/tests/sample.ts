@@ -2,6 +2,7 @@
 // really runs them: three pickup points; delivery to Vancouver and Burnaby from $98 of goods, on
 // Fridays; to Richmond any day for $5, free from $68. The goods, prices and places are made up: a
 // few counted things, and one sold by weight, by the half pound and no less than a pound.
+import { lookOf } from "../src/engine/look";
 import type { OfferBook } from "../src/engine/types";
 
 /** A group buy as a merchant would send it (POST /tuan/api/my/shops/<slug>/offers). */
@@ -32,7 +33,7 @@ export const offerDoc = (closesAt: number) => ({
 /** The same group buy as the server keeps it, for the tests of the rules alone. */
 export function sampleBook(now: number): OfferBook {
   return {
-    shop: { id: "sshop000001", slug: "rice-test", name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", permit: "", status: "live" },
+    shop: { id: "sshop000001", slug: "rice-test", name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", permit: "", status: "live", tagline: "", look: lookOf("{}") },
     offer: { id: "aaaa2222", shopId: "sshop000001", title: "本周大米团 · 周五到货", note: "", status: "open", closesAt: now + 86_400_000, roster: "names", arrived: null },
     items: [
       { id: "rice", section: "米面", name: "五常大米 10kg", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null, case: null, sold: 0, allergens: "" },

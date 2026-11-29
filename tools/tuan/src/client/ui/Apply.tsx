@@ -7,10 +7,10 @@ import { useEffect, useState } from "preact/hooks";
 import type { Application } from "../../api";
 import { DECLARATION } from "../../engine/apply";
 import { SLUG_RE } from "../../engine/ids";
-import type { ShopKind } from "../../engine/types";
+import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { ApiFail, applyForShop, dropApply, saveApply, savedApply } from "../api";
 import { t } from "../i18n";
-import { IconCheck, Lines } from "./common";
+import { IconCheck, kindWord, Lines } from "./common";
 
 interface Typed {
   name: string;
@@ -103,9 +103,11 @@ function ApplyForm({ start, again = false, onSent }: { start?: Application; agai
       <label class="field">
         <span class="field-label">{t("ownerKind")}</span>
         <select name="kind" value={typed.kind} onChange={(event) => set({ kind: event.currentTarget.value as ShopKind })}>
-          <option value="leader">{t("kindLeader")}</option>
-          <option value="kitchen">{t("kindKitchen")}</option>
-          <option value="farm">{t("kindFarm")}</option>
+          {SHOP_KINDS.map((each) => (
+            <option key={each} value={each}>
+              {kindWord(each)}
+            </option>
+          ))}
         </select>
       </label>
       <label class="field">

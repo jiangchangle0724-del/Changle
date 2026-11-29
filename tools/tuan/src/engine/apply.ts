@@ -56,7 +56,15 @@ export function readDecision(input: unknown): ReadDecision {
   return { ok: true, decision: raw.do === "return" ? { do: "return", reply } : { do: "decline", reply } };
 }
 
-const KIND: Record<ShopKind, [zh: string, en: string]> = { leader: ["团长", "group-buy leader"], kitchen: ["私厨", "home kitchen"], farm: ["农场", "farm"] };
+const KIND: Record<ShopKind, [zh: string, en: string]> = {
+  kitchen: ["私厨", "home kitchen"],
+  bakery: ["烘焙甜点", "bakes and sweets"],
+  handmade: ["手作饰品", "handmade"],
+  care: ["手工皂和护肤", "soap and care"],
+  farm: ["农场", "farm"],
+  leader: ["团长", "group-buy leader"],
+  other: ["其他好物", "other finds"],
+};
 
 type Mail = { subject: string; text: string };
 const mail = (subject: string, zh: string[], en: string[]): Mail => ({ subject: clip(subject, SUBJECT_MAX), text: clip([...zh, "", ...en].join("\n"), TEXT_MAX) });
@@ -69,7 +77,7 @@ const mail = (subject: string, zh: string[], en: string[]): Mail => ({ subject: 
 export function appliedNotice(name: string, kind: ShopKind, email: string, again: boolean): Mail {
   const [zh, en] = KIND[kind];
   return mail(
-    `跟一单 开店申请 · Shop application · ${name}`,
+    `温村好物 开店申请 · Shop application · ${name}`,
     [`${again ? "改过以后又交来的开店申请" : "新的开店申请"}：「${name}」（${zh}），申请人 ${email}。`, "在「我的团」最上面审核：通过、退回或不通过。"],
     [`${again ? "Sent again after changes" : "A new shop application"}: "${name}" (${en}), from ${email}.`, "Review it at the top of My group buys: approve it, send it back or decline it."],
   );
@@ -79,20 +87,20 @@ export function appliedNotice(name: string, kind: ShopKind, email: string, again
 export function decidedNotice(decision: Decision, name: string): Mail {
   if (decision.do === "accept") {
     return mail(
-      `跟一单 「${name}」开通了 · Your shop is open`,
+      `温村好物 「${name}」开通了 · Your shop is open`,
       [`你的店「${name}」通过了审核，开通了。现在可以开团，把开团页的链接发进群里，买家就能下单。`],
       [`"${name}" has been approved and is open. Start a group buy and share its link: buyers can order right away.`],
     );
   }
   if (decision.do === "return") {
     return mail(
-      `跟一单 开店申请请改一下 · Please update your application`,
+      `温村好物 开店申请请改一下 · Please update your application`,
       [`站长看了「${name}」的开店申请，请照下面说的改一下，再在「我的团」里重新提交：`, "", decision.reply],
       [`The site's owner has looked at the application for "${name}". Please change what's asked above, then send it again from My group buys.`],
     );
   }
   return mail(
-    `跟一单 开店申请没有通过 · Application not approved`,
+    `温村好物 开店申请没有通过 · Application not approved`,
     [`「${name}」的开店申请没有通过。`, ...(decision.reply ? ["", decision.reply] : [])],
     [`The application for "${name}" was not approved.`],
   );

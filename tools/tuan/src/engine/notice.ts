@@ -38,7 +38,7 @@ function orderText(book: OfferBook, order: Order, zh: boolean): string {
  */
 export function ordersNotice(book: OfferBook, fresh: readonly Order[], n: number, standing: number): { subject: string; text: string } {
   const title = book.offer.title;
-  const subject = clip(`跟一单 新订单 ${n} 张 · ${n} new order${n === 1 ? "" : "s"} · ${title}`, SUBJECT_MAX);
+  const subject = clip(`温村好物 新订单 ${n} 张 · ${n} new order${n === 1 ? "" : "s"} · ${title}`, SUBJECT_MAX);
   // as many written out as fit the door's limit, the rest counted
   for (let listed = Math.min(fresh.length, NOTICE_ORDERS_MAX); ; listed--) {
     const rest = n - listed;

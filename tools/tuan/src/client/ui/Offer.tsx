@@ -12,7 +12,7 @@ import { weighed, type DeliveryRule, type How } from "../../engine/types";
 import { ApiFail, changeOrder, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
-import { ArrivedNote, Copyable, emailIn, IconBack, IconClock, IconNext, IconPin, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPin, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -301,7 +301,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   }
 
   // the first picture of its goods across the top, the page's card sliding over it as it scrolls
-  const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? null);
+  // (where none of its goods has one: the shop's own cover)
+  const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover ?? null);
   return (
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
       {cover && (
@@ -316,7 +317,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
       </div>
 
       <section class="hero hero-offer">
-        <a class="shop-name" href={`${BASE}/s/${page.shop.slug}`}>
+        <a class={page.shop.look.logo ? "shop-name shop-name-logo" : "shop-name"} href={`${BASE}/s/${page.shop.slug}`}>
+          {page.shop.look.logo && <img class="shop-name-pic" src={photoUrl(page.shop.look.logo, true)} alt="" width={28} height={28} decoding="async" />}
           {page.shop.name}
           <IconNext size={14} />
         </a>
@@ -389,7 +391,7 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
       {!changing && (
         <section class="panel">
           <h2 class="panel-title">{page.shop.name}</h2>
-          <p class="hint">{t(page.shop.kind === "kitchen" ? "kindKitchen" : page.shop.kind === "farm" ? "kindFarm" : "kindLeader")}</p>
+          <p class="hint">{kindWord(page.shop.kind)}</p>
           {page.shop.about && <Lines text={page.shop.about} />}
           {page.shop.contact && (
             <div class="fact">

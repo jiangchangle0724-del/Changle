@@ -17,13 +17,15 @@ export interface NewShop {
   contact: string;
   pay: string;
   permit: string;
+  /** one line under its name */
+  tagline: string;
   status: ShopStatus;
   /** the accounts that run it, by email, lower case */
   members: string[];
 }
 
 /** What a shop says about itself: everything but its address, who runs it and whether it's taking orders. */
-export type ShopWords = Pick<NewShop, "name" | "kind" | "about" | "contact" | "pay" | "permit">;
+export type ShopWords = Pick<NewShop, "name" | "kind" | "about" | "contact" | "pay" | "permit" | "tagline">;
 
 export type ShopError = "bad" | "slug" | "name" | "members";
 export type ReadShop = { ok: true; shop: NewShop } | { ok: false; error: ShopError };
@@ -46,6 +48,7 @@ export function readShopWords(input: unknown): ReadWords {
       contact: cleanLines(raw.contact, 300),
       pay: cleanLines(raw.pay, 600),
       permit: cleanLine(raw.permit, 200) ?? "",
+      tagline: cleanLine(raw.tagline, 60) ?? "",
     },
   };
 }

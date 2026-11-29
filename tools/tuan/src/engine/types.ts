@@ -1,6 +1,7 @@
 // What a group buy is made of. Plain data: no browser and no Cloudflare in src/engine.
 // Money is whole cents (CAD). Amounts of goods are whole thousandths of the item's unit
 // (1500 = 1.5 lb, 2000 = 2 bags). Times are milliseconds since 1970.
+import type { ShopLook } from "./look";
 
 /** How a thing is sold. Only "lb" is weighed: its price is per pound and its amount is an estimate until the merchant weighs it. */
 export const UNITS = ["each", "box", "bag", "pack", "portion", "lb"] as const;
@@ -8,8 +9,11 @@ export type Unit = (typeof UNITS)[number];
 export const isUnit = (value: unknown): value is Unit => (UNITS as readonly unknown[]).includes(value);
 export const weighed = (unit: Unit): boolean => unit === "lb";
 
-export const SHOP_KINDS = ["leader", "kitchen", "farm"] as const;
+/** What kind of shop it is, in the order the forms list them (the first three were the only ones before 2026-11-29). */
+export const SHOP_KINDS = ["kitchen", "bakery", "handmade", "care", "farm", "leader", "other"] as const;
 export type ShopKind = (typeof SHOP_KINDS)[number];
+/** What the shops table's own kind column holds (its CHECK allows only the first three kinds): the nearest of them. */
+export const legacyKind = (kind: ShopKind): "leader" | "kitchen" | "farm" => (kind === "kitchen" || kind === "bakery" ? "kitchen" : kind === "farm" ? "farm" : "leader");
 export type ShopStatus = "pending" | "live" | "paused";
 
 export interface Shop {
@@ -24,6 +28,10 @@ export interface Shop {
   pay: string;
   permit: string;
   status: ShopStatus;
+  /** one line under its name */
+  tagline: string;
+  /** how its page is dressed (src/engine/look.ts) */
+  look: ShopLook;
 }
 
 export type OfferStatus = "draft" | "open" | "closed";

@@ -49,7 +49,7 @@ test("pick counted goods and something by weight, check out for pickup, and have
 
   const first = await page.goto(url);
   expect(first?.status()).toBe(200);
-  await expect(page).toHaveTitle("本周大米团 · 周五到货 · 大米团（测试） · 跟一单");
+  await expect(page).toHaveTitle("本周大米团 · 周五到货 · 大米团（测试） · 温村好物");
   await expect(page.locator(".hero h1")).toHaveText("本周大米团 · 周五到货");
   await expect(page.locator(".shop-name")).toHaveText("大米团（测试）");
   await expect(page.locator(".state")).toContainText("截单");
@@ -136,7 +136,7 @@ test("pick counted goods and something by weight, check out for pickup, and have
   // the order's own page; "just placed" is said once
   await expect(page).toHaveURL(ORDER_URL);
   const code = await codeOf(page);
-  await expect(page).toHaveTitle(`订单 ${code} · 跟一单`);
+  await expect(page).toHaveTitle(`订单 ${code} · 温村好物`);
   await expect(page.locator(".placed")).toHaveText("下单成功");
   await expect(page.locator(".chip")).toHaveText(["待商家确认", "第 1 位", "未付款"]);
   await expect(page.locator(".sums-total")).toHaveText("合计（预估）$128.49");
@@ -344,7 +344,7 @@ test("in English, and the choice stays", async ({ browser, request }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator(".bar-brand")).toHaveText("Count Me In");
+  await expect(page.locator(".bar-brand")).toHaveText("Van Finds");
   // what the merchant wrote stays as written
   await expect(page.locator(".hero h1")).toHaveText("本周大米团 · 周五到货");
   await expect(page.locator(".state")).toContainText("Closes");
@@ -354,7 +354,7 @@ test("in English, and the choice stays", async ({ browser, request }) => {
   await page.getByRole("button", { name: "More 五常大米 10kg" }).click();
   await expect(dock(page).locator(".dock-count")).toHaveText("2 items");
   await page.reload();
-  await expect(page.locator(".bar-brand")).toHaveText("Count Me In");
+  await expect(page.locator(".bar-brand")).toHaveText("Van Finds");
   await dock(page).getByRole("button", { name: "Check out" }).click();
   await page.locator('form.page button[type="submit"]').click();
   await expect(page.locator(".problem")).toHaveText(["Choose a pickup point", "Add a name", "Add a phone number we can reach, at least 10 digits"]);
@@ -381,7 +381,7 @@ test("in WeChat it starts in Chinese, whatever language the phone is in; a choic
   await wechat.goto(url);
   await expect(wechat.locator("html")).toHaveAttribute("lang", "zh-CN");
   await expect(wechat.locator(".state")).toContainText("截单");
-  await expect(wechat).toHaveTitle(/跟一单$/);
+  await expect(wechat).toHaveTitle(/温村好物$/);
   await wechat.goto("/tuan/my");
   await expect(wechat.locator(".panel-title")).toHaveText("商家请先登录");
   // the switch still works there, and what was chosen stays
@@ -431,7 +431,7 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   }
   const res = await page.goto("/tuan/");
   expect(res?.headers()["x-robots-tag"]).toBeUndefined();
-  await expect(page.locator(".hero h1")).toHaveText("大温私厨 · 团购");
+  await expect(page.locator(".hero h1")).toHaveText("大温小店的好东西");
   await expect(page.getByRole("link", { name: "商家入口：我的团" })).toHaveAttribute("href", "/tuan/my");
   // every other page stays out of search engines
   expect((await page.goto(url))?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
@@ -449,8 +449,8 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
 
   const page = await phone(browser);
   await page.goto("/tuan/");
-  await expect(page.locator(".hero h1")).toHaveText("大温私厨 · 团购");
-  const search = page.getByRole("searchbox", { name: "搜团、店或者商品" });
+  await expect(page.locator(".hero h1")).toHaveText("大温小店的好东西");
+  const search = page.getByRole("searchbox", { name: "搜店、商品或者团购" });
   const cards = page.locator(".deck > li");
   const titles = page.locator(".deck .deal-title");
   // their word: the one closing sooner first
@@ -479,9 +479,10 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   await expect(titles).toHaveText([`首页的团 ${w}`]);
   await search.fill(farmName);
   await expect(titles).toHaveText([`菜园的团 ${w}`]);
-  await expect(page.locator(".shops .shop-row strong")).toHaveText([farmName]);
-  await expect(page.locator(".shops .shop-about")).toHaveText("自家种的菜，周六自提。");
-  await expect(page.locator(".shops .shop-row .hint")).toHaveText("农场 · 1 个团在开");
+  await expect(page.locator(".stores .store-name")).toHaveText([farmName]);
+  await expect(page.locator(".stores .store-line")).toHaveText("自家种的菜，周六自提。");
+  await expect(page.locator(".stores .store-kind")).toHaveText("农场");
+  await expect(page.locator(".stores .store-open")).toHaveText("1 个团在开");
   await search.fill(`没有这个 ${w}`);
   await expect(titles).toHaveCount(0);
   await expect(page.locator(".home-none")).toHaveText("没有找到。换个词，或者看看全部。");
@@ -493,9 +494,9 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   // the farm keeps off home: gone from it, its links working all the same
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto(`/tuan/my/s/${farm.slug}`);
-  const listed = merchant.getByRole("checkbox", { name: /^在跟一单首页展示这家店/ });
+  const listed = merchant.getByRole("checkbox", { name: /^在温村好物首页展示这家店/ });
   await expect(listed).toBeChecked();
-  await merchant.locator("label.choice-tick", { hasText: "在跟一单首页展示" }).click();
+  await merchant.locator("label.choice-tick", { hasText: "在温村好物首页展示" }).click();
   await expect(listed).not.toBeChecked();
   await merchant.getByRole("button", { name: "保存" }).click();
   await expect(merchant.getByText("存好了。")).toBeVisible();
