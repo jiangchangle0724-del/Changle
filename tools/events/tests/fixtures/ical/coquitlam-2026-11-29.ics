@@ -1,0 +1,168 @@
+BEGIN:VCALENDAR
+PRODID:iCalendar-Ruby
+VERSION:2.0
+X-WR-TIMEZONE:America/Los_Angeles
+BEGIN:VTIMEZONE
+TZID:America/Los_Angeles
+X-LIC-LOCATION:America/Los_Angeles
+BEGIN:STANDARD
+DTSTART:20241103T020000
+RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=11
+TZNAME:PST
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:20250309T020000
+RRULE:FREQ=YEARLY;BYDAY=2SU;BYMONTH=3
+TZNAME:PDT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3022
+DTEND;TZID=America/Los_Angeles:20270130T203000
+DTSTAMP;TZID=America/Los_Angeles:20261105T151304
+DTSTART;TZID=America/Los_Angeles:20270130T190000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261105T151304
+LOCATION: - Place des Arts 1120 Brunette Avenue Coquitlam BC V3K 1G2
+SEQUENCE:0
+SUMMARY:Music and Mindfulness
+UID:3022
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3021
+DTEND;TZID=America/Los_Angeles:20270122T210000
+DTSTAMP;TZID=America/Los_Angeles:20261105T150834
+DTSTART;TZID=America/Los_Angeles:20270122T190000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261105T150834
+LOCATION: - Place des Arts 1120 Brunette Avenue Coquitlam BC V3K 1G2
+SEQUENCE:0
+SUMMARY:January Exhibition Opening Reception
+UID:3021
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3020
+DTEND;TZID=America/Los_Angeles:20270116T213000
+DTSTAMP;TZID=America/Los_Angeles:20261105T150529
+DTSTART;TZID=America/Los_Angeles:20270116T193000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261105T150529
+LOCATION: - Place des Arts 1120 Brunette Avenue Coquitlam BC V3K 1G2
+SEQUENCE:0
+SUMMARY:A Celebration of Robbie Burns with Blackthorn
+UID:3020
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3030
+DTEND;TZID=America/Los_Angeles:20270110T160000
+DTSTAMP;TZID=America/Los_Angeles:20261119T092020
+DTSTART;TZID=America/Los_Angeles:20270110T090000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261119T092020
+LOCATION: - Various locations across the City    
+SEQUENCE:0
+SUMMARY:Holiday Tree Chipping Event
+UID:3030
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3027
+DTEND;TZID=America/Los_Angeles:20270109T140000
+DTSTAMP;TZID=America/Los_Angeles:20261119T091341
+DTSTART;TZID=America/Los_Angeles:20270109T100000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261119T091341
+LOCATION: - Dogwood Pavilion - Mike Butler Room 1655 Winslow Avenue Coquitl
+ am BC V3J 7X1
+SEQUENCE:0
+SUMMARY:Repair Cafe
+UID:3027
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3029
+DTEND;TZID=America/Los_Angeles:20270109T160000
+DTSTAMP;TZID=America/Los_Angeles:20261119T091937
+DTSTART;TZID=America/Los_Angeles:20270109T090000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261119T091937
+LOCATION: - Various locations across the City    
+SEQUENCE:0
+SUMMARY:Holiday Tree Chipping Event
+UID:3029
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3028
+DTEND;TZID=America/Los_Angeles:20270102T150000
+DTSTAMP;TZID=America/Los_Angeles:20261119T091810
+DTSTART;TZID=America/Los_Angeles:20270102T090000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261119T091810
+LOCATION: - Various locations across the City    
+SEQUENCE:0
+SUMMARY:Holiday Tree Chipping Event
+UID:3028
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3031
+DTEND;TZID=America/Los_Angeles:20261208T183000
+DTSTAMP;TZID=America/Los_Angeles:20261123T092405
+DTSTART;TZID=America/Los_Angeles:20261208T173000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261123T092405
+LOCATION: - Spirit Square 3000 Burlington Drive Coquitlam BC V3B 2P7
+SEQUENCE:0
+SUMMARY:Grand Menorah Lighting in Spirit Square
+UID:3031
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3035
+DTEND;TZID=America/Los_Angeles:20261205T160000
+DTSTAMP;TZID=America/Los_Angeles:20261125T123008
+DTSTART;TZID=America/Los_Angeles:20261205T120000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261125T123008
+LOCATION: - Real Canadian Superstore 1301 Lougheed Hwy Coquitlam BC V3B 0P7
+SEQUENCE:0
+SUMMARY:Coquitlam RCMP Cram the Cruiser
+UID:3035
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3026
+DTEND;TZID=America/Los_Angeles:20261201T160000
+DTSTAMP;TZID=America/Los_Angeles:20261116T150905
+DTSTART;TZID=America/Los_Angeles:20261201T143000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261116T150905
+LOCATION: - Dogwood Pavilion 1655 Winslow Avenue Coquitlam BC V3J 0E7
+SEQUENCE:0
+SUMMARY:Dogwood Drama Performances 
+UID:3026
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3025
+DTEND;TZID=America/Los_Angeles:20261130T150000
+DTSTAMP;TZID=America/Los_Angeles:20261116T150812
+DTSTART;TZID=America/Los_Angeles:20261130T133000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261116T150812
+LOCATION: - Dogwood Pavilion 1655 Winslow Avenue Coquitlam BC V3J 0E7
+SEQUENCE:0
+SUMMARY:Dogwood Drama Performances 
+UID:3025
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+BEGIN:VEVENT
+DESCRIPTION: https://www.coquitlam.ca/calendar.aspx?EID=3024
+DTEND;TZID=America/Los_Angeles:20261129T150000
+DTSTAMP;TZID=America/Los_Angeles:20261116T150718
+DTSTART;TZID=America/Los_Angeles:20261129T133000
+LAST-MODIFIED;TZID=America/Los_Angeles:20261116T150718
+LOCATION: - Dogwood Pavilion 1655 Winslow Avenue Coquitlam BC V3J 0E7
+SEQUENCE:0
+SUMMARY:Dogwood Drama Performances 
+UID:3024
+URL:/common/modules/iCalendar/iCalendar.aspx?feed=calendar&catID=22
+END:VEVENT
+END:VCALENDAR

@@ -8,13 +8,15 @@ import { isSpPage, parseShowpass } from "./parsers/showpass";
 import { isEbPage, parseEventbrite } from "./parsers/eventbrite";
 import { parseCapu, parseDouglas, parseLangara, parseVcc, vccList } from "./parsers/schools";
 import { meetupGroupOf, parseMeetup } from "./parsers/meetup";
+import { isTribePage, parseTribe } from "./parsers/tribe";
+import { parseCivicPlus } from "./parsers/civicplus";
 import { readCapped } from "./body";
 import { parseSidearm } from "./parsers/sidearm";
 import { followedGroups, MEETUP_GROUPS, followedOrganizations } from "./follows";
 import { parseTicketmaster, type TmPage } from "./parsers/ticketmaster";
 import { resolveArea } from "./area";
 import { addDays, fromVan, vanIso, vanParts } from "./time";
-import type { Category, NormalizedEvent, Source } from "./types";
+import type { Category, NormalizedEvent, Place, Source } from "./types";
 
 export interface Window {
   runId: string;
@@ -158,6 +160,71 @@ const LANGARA_LISTS: { query: string; label: string; category: Category | null }
 
 /** The latest start in a list (an all-day event's by its day), to tell whether the next page is worth it. */
 const lastStart = (events: NormalizedEvent[]) => Math.max(...events.map((e) => (e.allDay ? fromVan(e.start) : Date.parse(e.start))));
+
+/**
+ * A venue's own calendar on The Events Calendar (WordPress; src/parsers/tribe.ts): its REST API, the
+ * fortnight asked for by date, 50 a page. Found 29 November 2026 by asking 70 sites round Vancouver
+ * for it (robots.txt allows it on each): Roundhouse 12 events, The Dance Centre 29, Evergreen 22.
+ * Richmond Oval has it too, but its robots.txt keeps programs off /wp-json/.
+ */
+function tribeVenue(id: string, name: string, api: string, home?: Place): SourceDef {
+  return {
+    id,
+    name,
+    kind: "json",
+    tier: 1,
+    lang: "en",
+    url: api,
+    maxParts: 4,
+    request(part, _env, w) {
+      return `${api}?per_page=50&start_date=${vanDay(w.fromMs)}&end_date=${vanDay(w.toMs - 1)}&page=${part + 1}`;
+    },
+    parse(raw, part) {
+      const page = JSON.parse(raw) as unknown;
+      if (!isTribePage(page)) throw new Error("not The Events Calendar's events");
+      // at a venue that is one building, an event that names no place is there, and a room ("Studio
+      // D") is one of its; The Dance Centre's calendar is the whole dance community's: none assumed
+      const events = parseTribe(page, this.id).map((e) =>
+        !home ? e : !e.place ? { ...e, place: home } : e.place.city ? e : { ...e, place: { ...home, name: `${home.name} · ${e.place.name}` } },
+      );
+      return { events: here(events), more: (page.total_pages ?? 0) > part + 1 };
+    },
+  };
+}
+
+const VENUE_CALENDARS: SourceDef[] = [
+  tribeVenue("roundhouse", "Roundhouse", "https://www.roundhouse.ca/wp-json/tribe/events/v1/events", {
+    name: "Roundhouse Arts & Recreation Centre",
+    address: "181 Roundhouse Mews",
+    city: "Vancouver",
+    postalCode: "V6Z 2W3",
+  }),
+  tribeVenue("dance-centre", "The Dance Centre", "https://thedancecentre.ca/wp-json/tribe/events/v1/events"),
+  tribeVenue("evergreen", "Evergreen Cultural Centre", "https://evergreenarts.ca/wp-json/tribe/events/v1/events", {
+    name: "Evergreen Cultural Centre",
+    address: "1205 Pinetree Way",
+    city: "Coquitlam",
+    postalCode: "V3B 7Y3",
+  }),
+  {
+    // The City of Coquitlam's own calendar (CivicPlus, its "City Calendar" category's iCal;
+    // src/parsers/civicplus.ts): what the city puts on, a dozen events coming up at a time
+    id: "coquitlam",
+    name: "City of Coquitlam",
+    kind: "ical",
+    tier: 1,
+    lang: "en",
+    url: "https://www.coquitlam.ca/common/modules/iCalendar/iCalendar.aspx?catID=22&feed=calendar",
+    maxParts: 1,
+    request() {
+      return this.url;
+    },
+    parse(raw, _part, w) {
+      if (!raw.includes("BEGIN:VCALENDAR")) throw new Error("not a calendar");
+      return { events: here(parseCivicPlus(raw, { source: this.id, fromMs: w.fromMs, toMs: w.toMs, city: "Coquitlam" })), more: false };
+    },
+  },
+];
 
 export const SOURCES: SourceDef[] = [
   {
@@ -335,6 +402,7 @@ export const SOURCES: SourceDef[] = [
       return { events: meetupOpen(parseMeetup(raw, { source: this.id, fromMs: w.fromMs, toMs: w.toMs, home })), more: true };
     },
   },
+  ...VENUE_CALENDARS,
   {
     // Showpass's every date (src/parsers/showpass.ts): about 600 items in two weeks round Greater
     // Vancouver, half of them the Christmas Market's and VanDusen's half-hour slots (left out: their

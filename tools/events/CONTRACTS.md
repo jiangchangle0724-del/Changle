@@ -135,6 +135,13 @@ then each part reads one organization's events (`/v3/organizations/{id}/events/`
 the source's `noKeys`). A part of such a source that fails (an organization's page refused, a
 Meetup group renamed or gone) is logged and the next one is still read (`nextKey`, `src/run.ts`);
 the source is then not done for the day, so publish keeps what it listed before.
+The venues on The Events Calendar (`tribeVenue` in `src/sources.ts`, `src/parsers/tribe.ts`): the REST
+API's fortnight by date, 50 a page; times from `start_date`, the site's wall time (its `utc_*` use the
+rules of before March 2026); a venue that is one building (Roundhouse, Evergreen) gives an event that
+names no place its own, and a room its city; The Dance Centre's calendar is the dance community's, so
+there only events that name a place are kept. Coquitlam's calendar (CivicPlus, `src/parsers/civicplus.ts`):
+times written in "America/Los_Angeles" are the city's wall times, read as Vancouver's; LOCATION gets
+commas (name, street, city); the event's page is its DESCRIPTION, the URL being the module's.
 Meetup (0010, `meetup_groups`): the groups followed (`MEETUP_GROUPS` in `src/follows.ts`, put in
 on part 0, and a group whose event is let in from a submission), one group a part, each read from
 its own public calendar, `https://www.meetup.com/<group>/events/ical/` (`src/parsers/meetup.ts`):
