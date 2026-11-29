@@ -237,11 +237,11 @@ test("a list this code only half understands is trouble, never a shorter list", 
     // (a label is a few words, or null; the review of the erasing, finding 4)
     [line({ label: 7 })],
     [line({ label: "x".repeat(121) })],
-    Array.from({ length: 401 }, () => line()),
+    Array.from({ length: 501 }, () => line()),
   ])
     assert.deepEqual(await listing(good({ events })), server, JSON.stringify(events)?.slice(0, 80));
-  // (four hundred are taken: more than the server ever sends, 240 openings by other sessions among them)
-  assert.equal((await listing(good({ events: Array.from({ length: 400 }, () => line()) }))).ok, true);
+  // (five hundred are taken: more than the server ever sends, 240 openings by other sessions among them)
+  assert.equal((await listing(good({ events: Array.from({ length: 500 }, () => line()) }))).ok, true);
   // a line keeps its device's label as it came, up to 120 characters; a server from before lines kept one sends none,
   // and the line's device is not known
   for (const [label, read] of [["Chrome on Windows", "Chrome on Windows"], ["x".repeat(120), "x".repeat(120)], ["", ""], [null, null], [undefined, null]] as const) {
@@ -437,4 +437,69 @@ test("each line in its place: wrong tries, the vault opened by other devices, an
   assert.deepEqual(openedOf(lines).map((one) => [one.kind, one.session]), [["unlocked", ID[1]], ["unlocked", null]]);
   // (this device's own opening is one of the rest)
   assert.deepEqual(restOf(lines).map((one) => [one.kind, one.here]), [["unlocked", true], ["sign-in", true]]);
+});
+
+test("an export's line is one of two kinds, the file's: each is known and said, and a line of any other kind is something else (C30)", async () => {
+  const got = await listing(good({ events: [line({ kind: "exported-transactions" }), line({ kind: "exported-settings" }), line({ kind: "exported" })] }));
+  assert.ok(got.ok);
+  assert.deepEqual(got.lines.map((one) => one.kind), ["exported-transactions", "exported-settings", "other"]);
+  assert.deepEqual(restOf(got.lines).length, 3);
+});
+
+test("vault/exported: only a session with the vault open, with what was exported and nothing else, writes a line, of the file's kind; it is shown apart and held to its number (C30, SEC-17)", async () => {
+  const s = server();
+  const owner = await s.device("Safari on iPhone");
+  const other = await s.device("Chrome on Windows");
+  const vault = newId();
+  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  const exportLines = (): number => (s.db.raw.prepare("SELECT COUNT(*) AS n FROM events WHERE kind LIKE 'exported%'").all()[0] as { n: number }).n;
+
+  // before a vault exists, or from a session that has not opened it: refused, and nothing is written
+  assert.equal((await owner.ask("vault/exported", { what: "transactions" }))!.status, 423);
+  assert.equal((await owner.ask("vault/start", { vault, ways }))!.status, 200);
+  assert.equal((await other.ask("vault/exported", { what: "transactions" }))!.status, 423);
+  // a session that locked: refused too
+  assert.equal((await owner.ask("vault/lock", {}))!.status, 200);
+  assert.equal((await owner.ask("vault/exported", { what: "settings" }))!.status, 423);
+  assert.equal((await owner.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof }))!.status, 200);
+  // no session: refused
+  assert.equal(act(s.db, { account: A, hash: (await hashOf(newToken()))!, action: "vault/exported", body: new TextEncoder().encode('{"what":"transactions"}'), proofs: [] }, T0 + 1000, cfg).status, 401);
+  // anything but what was exported, from a session with the vault open: refused
+  for (const body of [{}, { what: "other" }, { what: 123 }, { what: "transactions", file: "a.csv" }, { what: "settings", count: 5 }, [], null, "transactions"]) {
+    assert.equal((await owner.ask("vault/exported", body as Record<string, unknown>))!.status, 400, JSON.stringify(body));
+  }
+  assert.equal(exportLines(), 0);
+
+  // with the vault open: one line for each, of the file's kind, in the session's name, with nothing more than any line
+  assert.equal((await owner.ask("vault/exported", { what: "transactions" }))!.status, 200);
+  assert.equal((await owner.ask("vault/exported", { what: "settings" }))!.status, 200);
+  const shown = ((await owner.ask("events", {}))!.json.events as Record<string, unknown>[]).filter((e) => String(e.kind).startsWith("exported"));
+  for (const e of shown) assert.deepEqual(Object.keys(e).sort(), ["at", "here", "kind", "label", "session"]);
+  assert.deepEqual(shown.map((e) => [e.kind, e.here, e.session, e.label]), [
+    ["exported-settings", true, owner.id, "Safari on iPhone"],
+    ["exported-transactions", true, owner.id, "Safari on iPhone"],
+  ]);
+
+  // another sign-in's export is shown apart, whatever came after it, by its name after it has signed out
+  assert.equal((await other.ask("vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof }))!.status, 200);
+  assert.equal((await other.ask("vault/exported", { what: "transactions" }))!.status, 200);
+  assert.equal((await other.ask("session/end", {}))!.status, 200);
+  for (let i = 0; i < 60; i++) {
+    s.later(6 * 60_000);
+    const passing = await s.device("Edge on Windows");
+    await passing.ask("session/end", {});
+    await owner.ask("vault", {});
+  }
+  const after = await listing(owner.ask);
+  assert.ok(after.ok);
+  const theirs = after.lines.find((l) => l.kind === "exported-transactions" && l.session === other.id);
+  assert.ok(theirs && !theirs.here);
+  assert.deepEqual(deviceOf(theirs, after.devices), { at: "gone", label: "Chrome on Windows" });
+
+  // each kind is held to its 500, and pushes no other out
+  for (let i = 0; i < 505; i++) assert.equal((await owner.ask("vault/exported", { what: "transactions" }))!.status, 200);
+  assert.deepEqual(
+    ["exported-transactions", "exported-settings"].map((kind) => (s.db.raw.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = ?").all(kind)[0] as { n: number }).n),
+    [500, 1],
+  );
 });

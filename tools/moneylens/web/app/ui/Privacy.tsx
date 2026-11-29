@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
+import { askOver } from "../../../src/app/door";
 import { exportName, settingsJson, transactionsCsv } from "../../../src/app/export";
 import { recordExport, type ExportKind } from "../../../src/app/exports";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
@@ -13,8 +14,10 @@ import { isDemo, openRoom, roomRemote, type Room } from "./room";
 type Undo = { removed: Txn[]; record: ImportRecord };
 
 /**
- * Makes one export file for the person and notes that it was made (src/app/exports.ts). False when the file could not
- * be made (nothing is noted then). That the note could not be kept does not stop the file: it is the person's already.
+ * Makes one export file for the person and notes that it was made (src/app/exports.ts), and tells the server, which
+ * keeps a line of it in the account's record (SEC-17, card C30): not waited for, and a failure stops nothing. False when
+ * the file could not be made (nothing is noted or told then). That the note could not be kept does not stop the file:
+ * it is the person's already.
  */
 export function makeExport(store: Store, kind: ExportKind): boolean {
   try {
@@ -24,6 +27,7 @@ export function makeExport(store: Store, kind: ExportKind): boolean {
     return false;
   }
   recordExport(store, kind);
+  if (!isDemo()) void askOver()("vault/exported", { what: kind });
   return true;
 }
 
