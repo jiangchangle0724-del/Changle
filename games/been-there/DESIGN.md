@@ -187,11 +187,21 @@ Each of these was measured or is tested. Check them again after a change.
    trade's cities (`tests/e2e/phone.spec.ts` checks every key screen at 390x844, 375x667 and 320x568).
    Nothing looks tappable that isn't: answers are buttons only where they can be given. Text a player
    needs (labels, tags, the tab's count) is 12 px or more; only printed things go smaller.
+   **What a team has to answer is always on top and never covered.** It's always first in the play
+   window, above the arrival card, the turn's card, the world's news and the travel news (`PARTS` in
+   `ui/Game.tsx`: one order that never changes; moving the question up only on the team's own turn,
+   Preact now and then left it under the news, 11-28). On a phone held sideways the quiz's pop-up and
+   the world's news come down over the board, never over the column with the play window
+   (`tests/e2e/decide.spec.ts` plays a sideways demo with the news in force and taps each question's
+   button where it shows). And a tap is never lost to a dead connection: one the room doesn't answer
+   within 3 s, or one tapped while the connection is down, opens a new one at once and goes again on
+   it if the room still waits for it (`client/net.ts`, `tests/net.test.ts`). (11-28 Steve: 结束回合
+   and 掷骰子 sometimes did nothing.)
 7. **The waiting teams' quiz pops up at the top**, in the same place every time, over everything on
    a phone but a party forfeit, the landing scene included (only the forfeit and the speed test's
    readout, which takes no taps, are stacked higher: `tests/trivia.test.ts` holds every layer in
-   `styles.css` to that): across the top when the phone is held sideways (the answers side by
-   side), top centre on a laptop, at the head of the "now" column on the big screen. All of it shows
+   `styles.css` to that): over the board when the phone is held sideways (the answers side by side;
+   the column with the play window stays clear, 11-28), top centre on a laptop, at the head of the "now" column on the big screen. All of it shows
    without scrolling: `tests/e2e/quiz.spec.ts` checks 390x844 on the phone's own turn and another's,
    375x667, a phone held sideways, a 320 px iPhone SE in English with the longest question the bank
    allows, and the big screen at 1366x768. Only a phone that can answer gets the pop-up (with

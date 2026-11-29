@@ -2963,6 +2963,17 @@ button.trivia-opt:active {
     left: calc(env(safe-area-inset-left, 0px) + var(--board) / 2 + 10px);
     top: 50%;
   }
+  /* The quiz's pop-up and the world's news come down over the board, not across the top: the column
+     on the right holds what this team has to do (a throw, the end of its turn), and nothing may cover
+     that (11-28: a tap on 结束回合 under the quiz's answer did nothing). */
+  .game .quizpop,
+  .game .world-card {
+    left: max(10px, env(safe-area-inset-left, 0px));
+    right: auto;
+    width: var(--board);
+    max-width: none;
+    margin-inline: 0;
+  }
   .tabs {
     left: auto;
     right: max(8px, env(safe-area-inset-right, 0px));
