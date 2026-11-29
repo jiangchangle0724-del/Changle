@@ -456,7 +456,7 @@ const STRINGS = {
   reportTitle: { zh: "年度报告", en: "Year report" },
   reportEmpty: { zh: "还没有交易。导入一份账单，就能在这里看到了。", en: "No transactions yet. Import a statement to see them here." },
   reportYear: { zh: "年份", en: "Year" },
-  reportAbout: { zh: "每个币种一张表：每一类在每个月的金额，最后一列是全年。拆分的按各部分算，退款算在它的类别里，自己账户之间转的钱不算收入和支出。", en: "One table for each currency: each category's amount in each month, and the year's in the last column. A split counts by its parts, a refund in its own category, and money moved between your own accounts is neither income nor spending." },
+  reportAbout: { zh: "每个币种一张表：每一类在每个月的金额，最后一列是全年。拆分的按各部分算，退款算在它的分类里，自己账户之间转的钱不算收入和支出。", en: "One table for each currency: each category's amount in each month, and the year's in the last column. A split counts by its parts, a refund in its own category, and money moved between your own accounts is neither income nor spending." },
   reportCaption: { zh: "{year} 年 · {currency}", en: "{year} · {currency}" },
   reportCategory: { zh: "分类", en: "Category" },
   reportTotal: { zh: "全年", en: "Year" },
