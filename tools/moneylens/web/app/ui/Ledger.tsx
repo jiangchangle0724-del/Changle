@@ -10,11 +10,10 @@ import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Classified, Rule } from "../../../src/core/classify";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
-import { HttpRemote } from "../../../src/web/remote";
 import { getLang, t, type Key } from "../i18n";
 import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { kindText } from "./Import";
-import { openRoom, type Room } from "./room";
+import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 /** How many lines are drawn at first, and added at each "more". */
 const PAGE = 100;
@@ -49,7 +48,7 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
     setSync("working");
     const n = ++round.current;
     void (async () => {
-      const remote = new HttpRemote();
+      const remote = roomRemote();
       let synced: Synced | null;
       try {
         await store.flush();
@@ -134,8 +133,8 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
 
   return (
     <Shell back={back}>
-      <SyncLine sync={sync} />
-      {room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+      {!isDemo() && <SyncLine sync={sync} />}
+      {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       <button type="button" class="btn btn-quiet" onClick={() => setEntering(!entering)}>{t("ledgerEnter")}</button>
       {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
         setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);

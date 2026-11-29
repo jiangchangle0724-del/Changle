@@ -204,15 +204,16 @@ async function route(request: Request, env: Env): Promise<Response> {
 /** The app's page at `/`, what it loads from under `/assets/`, and the licences of what is in it. Nothing else is a page. */
 async function page(request: Request, env: Env, config: Config, path: string): Promise<Response> {
   const file = FILE.test(path);
-  if (path !== "/" && path !== "/licences.txt" && !file) return refuse(404, "no-such-thing");
+  const front = path === "/" || path === "/demo";
+  if (!front && path !== "/licences.txt" && !file) return refuse(404, "no-such-thing");
   if (request.method !== "GET" && request.method !== "HEAD") return reply(405, JSON.stringify({ ok: false, why: "get-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "GET, HEAD" });
   // with the gate shut, nobody is handed the app: the page says so, and there is nothing else
-  if (config.gate.mode === "closed") return path === "/" ? reply(403, SHUT, "text/html; charset=utf-8") : refuse(404, "no-such-thing");
+  if (config.gate.mode === "closed") return front ? reply(403, SHUT, "text/html; charset=utf-8") : refuse(404, "no-such-thing");
   // (asked for by its path alone: nothing of the request goes with it, not its cookies and not its conditions)
-  const found = await env.ASSETS.fetch(new Request(`https://assets.invalid${path}`, { method: request.method }));
+  const found = await env.ASSETS.fetch(new Request(`https://assets.invalid${path === "/demo" ? "/demo.html" : path}`, { method: request.method }));
   // (the file, whole, or nothing: a redirect, a part or "not changed" from there is not passed on, and neither is any header but the kind)
   if (found.status !== 200) return refuse(404, "no-such-thing");
-  return reply(200, found.body, found.headers.get("Content-Type"), [], file ? { "Cache-Control": KEPT } : path === "/" ? { "Content-Security-Policy": PAGE_POLICY } : {});
+  return reply(200, found.body, found.headers.get("Content-Type"), [], file ? { "Cache-Control": KEPT } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
 }
 
 /** Starts a sign-in: the nonce goes into a cookie here and, with the browser, to the main site. */

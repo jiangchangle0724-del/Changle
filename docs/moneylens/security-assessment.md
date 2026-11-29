@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.29, 28 November 2026. It records the choices the requirements leave to this document
+Version 0.30, 28 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -77,7 +77,7 @@ and moves the readers into a worker of the page's own (1.11, 1.12). Version 0.26
 transactions screen (1.13), and fixes the two things the review of 0.25 found (1.12). Version
 0.27 adds a line split, a line entered by hand and the same line twice to it (1.13). Version 0.28
 adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
-Version 0.29 adds export and the Privacy and Data page (1.15).
+Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds the demo (1.16).
 
 ## 1. The vault
 
@@ -1860,6 +1860,21 @@ downloaded and read back, an import deleted and put back, nothing sent by viewin
 **Limits.** An export is not recorded in the security event log yet (SEC-17 lists exports; it needs
 a server change). Nothing prompts for an export yet (VAULT-5: at set-up and before erasing). The
 overview's figures are not exported ("reports" in PRIV-6). These are the next slices'.
+
+### 1.16 The demo (UX-1)
+
+Written by Codex from card C20, reviewed by Claude (`reviews/demo-claude.md`). money.changle.ca/demo is
+a page and a script of their own: an open vault of invented money (six months, three accounts), made
+in the page on each load with a key that cannot be exported, kept in memory only, and gone on
+reload. Its screens are the real ones (流水, 看板, 隐私和数据, 导入账单 with a sample statement);
+the controls that need the server (lock, devices, sign out, erase) are left out, and a line on every
+screen says the money is invented and nothing is sent. The screens reach the server through one place
+(`web/app/ui/room.ts`): in the real app exactly as before; in the demo, one in-memory server. The
+Worker serves `/demo` as it serves `/`, under the same policy and the same gate. The browser check
+counts that the demo asks nothing of `/api/` or any other origin and writes nothing to IndexedDB.
+
+**Limits.** A statement a visitor picks in the demo is read in the page like any other and kept in
+memory only (nothing is sent). The demo's home screen is its own copy of the real one.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

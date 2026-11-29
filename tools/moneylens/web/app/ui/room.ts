@@ -4,6 +4,24 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import { MemoryCache } from "../../../src/vault/memory";
 import { Store } from "../../../src/vault/sync";
 import { holdCache } from "../../../src/web/idbcache";
+import { HttpRemote } from "../../../src/web/remote";
+import type { Remote } from "../../../src/vault/sync";
+
+type ScreenRemote = Remote & { readonly signedOut: number | null; readonly locked: boolean };
+let demo: { vault: OpenVault; store: Store; remote: ScreenRemote; sample: () => File } | null = null;
+let opened = false;
+
+/** Only the demo entry calls this, once, before rendering. The real app keeps its usual cache and HTTP remote. */
+export function setDemoRoom(value: NonNullable<typeof demo>): void {
+  if (opened || demo) throw new Error("room already configured");
+  demo = value;
+}
+export const isDemo = (): boolean => demo !== null;
+export const roomRemote = (): ScreenRemote => demo?.remote ?? new HttpRemote();
+export const sampleStatement = (): File => {
+  if (!demo) throw new Error("no sample outside the demo");
+  return demo.sample();
+};
 
 /**
  * The store, how this device keeps it ("none": in memory only, where the browser keeps nothing), and how to let go of
@@ -14,6 +32,11 @@ export type Room = { store: Store; cache: "ok" | "none"; release: () => void };
 
 /** Opens this device's copy of the vault. "taken": another tab of this browser has it open. Nothing is asked of the server. */
 export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
+  opened = true;
+  if (demo) {
+    if (vault !== demo.vault) throw new Error("another demo vault");
+    return { store: demo.store, cache: "none", release: () => void demo!.store.flush() };
+  }
   const held = await holdCache();
   if (held === "taken") return "taken";
   try {

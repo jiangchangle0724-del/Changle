@@ -102,9 +102,10 @@ test("the fonts and the styles load from this origin and nowhere else", () => {
   const css = [read("../web/app/fonts/fonts.css"), read("../web/app/tokens.css"), read("../web/app/styles.css")].join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.deepEqual([...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]!.replace(/["']/g, "")).sort(), ["/assets/fonts/figtree.woff2", "/assets/fonts/unbounded.woff2"]);
   assert.ok(!/@import/.test(css));
-  // the only address outside this origin that the screens know is the way back to the site's tools: a link, which asks nothing until it is pressed
+  // the only addresses outside this origin that the screens know are the way back to the site's tools, and (the demo,
+  // C20) the site's page about MoneyLens: links, which ask nothing until they are pressed
   const outside = screens.flatMap(({ text }) => text.match(/https?:\/\/[^"'`\s)]+/g) ?? []);
-  assert.deepEqual([...new Set(outside)], ["https://changle.ca/tools"]);
+  assert.deepEqual([...new Set(outside)].sort(), ["https://changle.ca/tools", "https://changle.ca/tools/finance"]);
 });
 
 test("every place the app keeps something in the browser is one of the two it says it has", () => {

@@ -1,6 +1,8 @@
 // Builds the app's pages (web/app) into dist/app, which the Worker hands out (src/server/worker.ts,
 // and `assets` in wrangler.jsonc):
-//   index.html                  the one page
+//   index.html                  the app's page
+//   demo.html                   the separate demo page
+//   assets/demo-<hash>.js       the demo entry and invented vault (never loaded by the app)
 //   assets/app-<hash>.js|css    the script and the styles (the fonts, changle.ca's tokens, the app's own)
 //   assets/pdf-<hash>.js        PDF.js, loaded only when a PDF is chosen (src/web/pdfload.ts)
 //   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
@@ -34,9 +36,9 @@ await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party f
 
 const css = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
-async function page(js, cssName) {
+async function page(js, cssName, name = "index.html") {
   const html = await readFile("web/app/index.html", "utf8");
-  await writeFile(`${out}/index.html`, html.replace("__JS__", js).replace("__CSS__", cssName));
+  await writeFile(`${out}/${name}`, html.replace("__JS__", js).replace("__CSS__", cssName));
 }
 
 // PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
@@ -56,7 +58,7 @@ const readerName = watch ? "reader.js" : hashed("reader", readerCode);
 await writeFile(`${out}/assets/${readerName}`, readerCode);
 
 const options = {
-  entryPoints: { app: "web/app/main.tsx" },
+  entryPoints: { app: "web/app/main.tsx", demo: "web/demo/main.tsx" },
   define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`) },
   outdir: `${out}/assets`,
   format: "iife",
@@ -72,19 +74,22 @@ if (watch) {
   const styles = async () => writeFile(`${out}/assets/app.css`, await css());
   await styles();
   await page("app.js", "app.css");
+  await page("demo.js", "app.css", "demo.html");
   const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "styles", setup: (build) => build.onEnd(styles) }] });
   await ctx.watch();
   console.log("watching…");
 } else {
   const built = await esbuild.build({ ...options, minify: true, entryNames: "[name]-[hash]", metafile: true });
   const js = Object.keys(built.metafile.outputs)
-    .find((file) => file.endsWith(".js"))
+    .find((file) => /\/app-[^/]+\.js$/.test(file))
     .split("/")
     .pop();
   const { code } = await esbuild.transform(await css(), { loader: "css", minify: true, target: options.target });
   const cssName = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
   await writeFile(`${out}/assets/${cssName}`, code);
   await page(js, cssName);
+  const demoJs = Object.keys(built.metafile.outputs).find((file) => /\/demo-[^/]+\.js$/.test(file)).split("/").pop();
+  await page(demoJs, cssName, "demo.html");
   const size = Object.values(built.metafile.outputs).reduce((sum, file) => sum + file.bytes, 0);
-  console.log(`dist/app: script ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
+  console.log(`dist/app: scripts (app and demo) ${Math.round(size / 1024)} KB, styles ${Math.round(code.length / 1024)} KB, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);
 }
