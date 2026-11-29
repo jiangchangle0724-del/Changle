@@ -5,11 +5,21 @@
 
 /**
  * Events to start from, each one an organization's: Vancouver organizers who put on something most
- * weeks. Only the id is needed (the number at the end of the event's address).
+ * weeks. Only the id is needed (the number at the end of the event's address, as a web search
+ * lists it: Eventbrite's own pages aren't read). Ten at most: a morning learns ten.
  */
 export const EVENTBRITE_SEEDS: { event: string; who: string }[] = [
   { event: "1993949843658", who: "Rickshaw Theatre" },
   { event: "1992669810043", who: "The Invisible Orange" },
+  // added 29 November 2026, when Steve's token came: Chinatown, and comedy most nights of the week
+  { event: "1983327895124", who: "Chinatown Together (华埠团结: mahjong afternoons, workshops)" },
+  { event: "1979911102405", who: "Vancouver Chinatown Foundation (Chinatown Storytelling Centre)" },
+  { event: "1999046228081", who: "Dr. Sun Yat-Sen Classical Chinese Garden" },
+  { event: "1999244447962", who: "Blind Tiger Comedy (China Cloud Studios, Main St)" },
+  { event: "2003804433000", who: "see lai comedy (monthly all-Asian comedy, Main St)" },
+  { event: "1127983251269", who: "Jokes Please! (Fridays at The Cambrian Hall)" },
+  { event: "1986030306108", who: "Jokers Canada (comedy nights round Metro Vancouver)" },
+  { event: "872782916197", who: "Underground Comedy Club (Fridays, downtown)" },
 ];
 
 const API = "https://www.eventbriteapi.com/v3";
