@@ -5,10 +5,10 @@
 // from every such screen; importing a statement and erasing the vault at once, from the open vault
 // (Import.tsx, Erase.tsx); and starting over, from the screen that asks for the passphrase.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered, type Opened } from "../../../src/app/door";
+import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered } from "../../../src/app/door";
 import { browserClock, watchIdle } from "../../../src/app/idle";
 import type { OpenVault } from "../../../src/vault/crypto";
-import { weakness, type Weak } from "../../../src/vault/passphrase";
+import { weakness } from "../../../src/vault/passphrase";
 import { accounts, imports, txns } from "../../../src/app/ledger";
 import type { AccountKind } from "../../../src/core/model";
 import { readRecovery } from "../../../src/vault/recovery";
@@ -16,8 +16,9 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, useLang } from "./common";
+import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK, sayOf, useLang } from "./common";
 import { More, Nav, type Place } from "./Nav";
+import { Secrets } from "./Secrets";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 import { Devices } from "./Devices";
@@ -44,7 +45,6 @@ type View =
   | { at: "locked"; vault: string; note?: Key }
   | { at: "open"; vault: OpenVault; note?: Key };
 
-const WEAK: Record<Weak, Key> = { "too-short": "weakTooShort", "too-long": "weakTooLong", pattern: "weakPattern", common: "weakCommon", "few-words": "weakFewWords" };
 const ENTERED: Partial<Record<Entered, Key>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
 
 /** Where the page stands when it opens: a handoff code in the address is traded first, and taken out of the address before anything else. */
@@ -63,7 +63,7 @@ async function arrive(ask: Ask): Promise<View> {
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], passphrase: ["open"], recovery: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -220,7 +220,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   }, [ask]);
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
-  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : (over as Place);
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over === "passphrase" || over === "recovery" ? "privacy" : (over as Place);
   const locks = (): void => lockUp();
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
@@ -236,8 +236,9 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} secrets={(what) => lay(what)} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} erase={() => go("erase")} />}
+        {(over === "passphrase" || over === "recovery") && view.at === "open" && <Secrets key={over} what={over} ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
         {!over && view.at === "starting" && <Starting />}
@@ -419,35 +420,6 @@ function RecoveryCode({ ask, draft: made, done, another, signedOut }: { ask: Ask
       )}
     </section>
   );
-}
-
-/** What to say when a vault did not open. Never that the vault is lost, and a wrapper that does not fit is never a wrong passphrase. */
-function sayOf(result: Exclude<Opened, { ok: true }>, byCode: boolean): { key: Key; values?: Record<string, number>; more?: { key: Key; values?: Record<string, number> } } {
-  switch (result.why) {
-    case "wrong-secret": {
-      const key: Key = byCode ? "wrongCode" : "wrongPassphrase";
-      if (result.left === null || result.left > 3) return { key };
-      return { key, more: result.left === 0 ? { key: "triesNone" } : { key: "triesLeft", values: { n: result.left } } };
-    }
-    case "too-many": {
-      const minutes = Math.ceil(result.again / 60_000);
-      return minutes > 90 ? { key: "tooManyHours", values: { n: Math.ceil(minutes / 60) } } : { key: "tooManyMinutes", values: { n: Math.max(1, minutes) } };
-    }
-    case "no-secret":
-      return { key: "codeTypo" };
-    case "no-way":
-      return { key: "noWay" };
-    case "unsupported":
-      return { key: "unsupported" };
-    case "changed":
-      return { key: "changed" };
-    case "busy":
-      return { key: "busy" };
-    case "offline":
-      return { key: "offlineBody" };
-    default:
-      return { key: "serverBody" };
-  }
 }
 
 function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, reset }: { ask: Ask; vault: string; note?: Key; opened: (vault: OpenVault, calledOff: boolean) => void; gone: () => void; signedOut: () => void; signOut: () => Promise<boolean>; devices: () => void; reset: () => void }) {

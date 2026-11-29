@@ -51,7 +51,7 @@ const canned =
     return answer === undefined ? { status: 404, json: { ok: false, why: "no-such-thing" } } : answer && { status: answer.status, json: answer.json ?? {} };
   };
 const ID = [newId(), newId(), newId()] as const;
-const device = (more: Partial<Record<keyof Device, unknown>> = {}): Record<string, unknown> => ({ id: ID[0], label: "Chrome on Windows", made: T0, seen: T0 + 5, here: true, unlocked: false, opened: false, ...more });
+const device = (more: Partial<Record<keyof Device, unknown>> = {}): Record<string, unknown> => ({ id: ID[0], label: "Chrome on Windows", made: T0, seen: T0 + 5, here: true, unlocked: false, opened: false, before: false, ...more });
 const line = (more: Partial<Record<keyof Line, unknown>> = {}): Record<string, unknown> => ({ at: T0, kind: "sign-in", here: true, session: ID[0], label: null, ...more });
 const VAULT = newId();
 /** A server whose three answers are as they should be, but for what is named (named and undefined is "sent without it"). */
@@ -189,7 +189,13 @@ test("a list this code only half understands is trouble, never a shorter list", 
     [device({ opened: undefined })],
     [device({ opened: "yes" })],
     // a device that holds the vault open has opened it
-    [device({ unlocked: true, opened: false })],
+    [device({ unlocked: true, opened: false, before: false })],
+    // VAULT-7: opened only before the passphrase or the code was changed, or since: not both
+    [device({ before: "yes" })],
+    [device({ before: 1 })],
+    [device({ before: null })],
+    [device({ opened: true, before: true })],
+    [device({ unlocked: true, opened: true, before: true })],
     // one good device and one that is not: not "one device"
     [device(), null],
     [device(), device({ id: ID[1], here: false, unlocked: "no" })],
@@ -208,14 +214,22 @@ test("a list this code only half understands is trouble, never a shorter list", 
   assert.equal((await listing(good({ sessions: [device({ label: "x".repeat(120) })] }))).ok, true);
   assert.equal((await listing(good({ sessions: [device({ label: "" })] }))).ok, true);
   // (each of the three things a device can be said to have done with the vault)
-  assert.deepEqual(await listing(good({ sessions: [device({ unlocked: true, opened: true }), device({ id: ID[1], here: false, opened: true }), device({ id: ID[2], here: false })] })), {
+  assert.deepEqual(await listing(good({ sessions: [device({ unlocked: true, opened: true, before: false }), device({ id: ID[1], here: false, opened: true }), device({ id: ID[2], here: false })] })), {
     ok: true,
-    devices: [device({ unlocked: true, opened: true }), device({ id: ID[1], here: false, opened: true }), device({ id: ID[2], here: false })],
+    devices: [device({ unlocked: true, opened: true, before: false }), device({ id: ID[1], here: false, opened: true }), device({ id: ID[2], here: false })],
     lines: [line()],
     wrong: 0,
     vault: true,
     pending: null,
   });
+  // VAULT-7: a device that opened the vault before a way in was changed, and has not since; a server from before ways
+  // could be changed says nothing of it, and nothing was changed
+  {
+    const { before: _, ...older } = device({ id: ID[1], here: false });
+    const said = await listing(good({ sessions: [device(), device({ id: ID[1], here: false, before: true }), { ...older, id: ID[2] }] }));
+    assert.ok(said.ok);
+    assert.deepEqual(said.devices.map((one) => one.before), [false, true, false]);
+  }
   // the lines
   for (const events of [
     undefined,
@@ -274,6 +288,12 @@ test("a list this code only half understands is trouble, never a shorter list", 
     [VAULT, { ...pending, here: undefined }],
   ] as const)
     assert.deepEqual(await listing(good({ vault, erasing })), server, JSON.stringify([vault, erasing]));
+});
+
+test("a new passphrase and a new recovery code are lines of their own kinds, each known and said (VAULT-7)", async () => {
+  const got = await listing(good({ events: [line({ kind: "passphrase-changed" }), line({ kind: "recovery-changed", at: T0 - 1 })] }));
+  assert.ok(got.ok);
+  assert.deepEqual(got.lines.map((one) => one.kind), ["passphrase-changed", "recovery-changed"]);
 });
 
 test("a line of a kind this version does not know is shown as something else, not dropped; and a line about no device says so", async () => {
@@ -354,9 +374,9 @@ test("a device's label is taken apart into the words the server made it of, so t
 });
 
 test("what is said after a device was asked to be signed out goes by the list read afterwards where the answer does not", () => {
-  const other = (id: string): Device => ({ id, label: "Chrome on Windows", made: T0, seen: T0, here: false, unlocked: false, opened: false });
+  const other = (id: string): Device => ({ id, label: "Chrome on Windows", made: T0, seen: T0, here: false, unlocked: false, opened: false, before: false });
   /** The list as read afterwards: this device, and the others named. */
-  const list = (...others: string[]): Listing => ({ ok: true, devices: [{ id: ID[0], label: "Safari on iPhone", made: T0, seen: T0, here: true, unlocked: true, opened: true }, ...others.map(other)], lines: [], wrong: 0, vault: true, pending: null });
+  const list = (...others: string[]): Listing => ({ ok: true, devices: [{ id: ID[0], label: "Safari on iPhone", made: T0, seen: T0, here: true, unlocked: true, opened: true, before: false }, ...others.map(other)], lines: [], wrong: 0, vault: true, pending: null });
   const unread: Listing = { ok: false, why: "offline" };
 
   // one device. The server said it is signed out (or was already): that is what is said, whatever was read afterwards.
@@ -400,8 +420,8 @@ test("what is said after a device was asked to be signed out goes by the list re
 
 test("the vault opened by other devices, one entry for each kind of device: the most recent first, each with its times; named by the list, or by the line, or not known (the review of the erasing, finding 4)", () => {
   const listed: Device[] = [
-    { id: ID[0], label: "Safari on Mac", made: T0, seen: T0, here: true, unlocked: true, opened: true },
-    { id: ID[1], label: "Safari on iPhone", made: T0, seen: T0, here: false, unlocked: false, opened: true },
+    { id: ID[0], label: "Safari on Mac", made: T0, seen: T0, here: true, unlocked: true, opened: true, before: false },
+    { id: ID[1], label: "Safari on iPhone", made: T0, seen: T0, here: false, unlocked: false, opened: true, before: false },
   ];
   const [gone1, gone2, gone3] = [newId(), newId(), newId()];
   const opened = (at: number, session: string | null, label: string | null, here = false): Line => ({ at, kind: "unlocked", here, session, label });

@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.33, 29 November 2026. It records the choices the requirements leave to this document
+Version 0.34, 29 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -78,7 +78,7 @@ transactions screen (1.13), and fixes the two things the review of 0.25 found (1
 0.27 adds a line split, a line entered by hand and the same line twice to it (1.13). Version 0.28
 adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
 Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds the demo (1.16).
-Version 0.31 adds budgets (1.19).
+Version 0.31 adds budgets (1.19). Version 0.34 adds a new passphrase and a new recovery code (1.20).
 
 ## 1. The vault
 
@@ -1220,10 +1220,10 @@ everyone else. On the local runtime, a second and a third device open a real vau
 passphrase and by recovery code, with a wrong passphrase in between, and sync through it. Each
 of 75 checks in this code taken out in turn fails a test.
 
-**Not in this.** Changing the passphrase, a new recovery code, removing a way in, passkeys
-(VAULT-7's lifecycle: each is "show the proof again, then replace the way in"). The screens. A
-fingerprint of the ways in kept on the device, so that it can tell when they were replaced
-behind its back.
+**Not in this.** Removing a way in and passkeys (VAULT-7's lifecycle: each is "show the proof
+again, then replace the way in"; a new passphrase and a new recovery code are 1.20). The screens.
+A fingerprint of the ways in kept on the device, so that it can tell when they were replaced
+behind its back (1.20 says what is shown instead).
 
 ### 1.10 The pages: what a browser is handed, and what it keeps (SEC-2, SEC-3, VAULT-3, ARCH-3, T-8, T-24)
 
@@ -1452,8 +1452,8 @@ any answer. Both ask until it is so now, and pass.
   `money.changle.ca` serves can read a passphrase as it is typed. This is section 2's limit for
   every browser app, and VAULT-6's wording does not claim otherwise.
 
-**Not in this.** Changing the passphrase, a new recovery code, passkeys. Emptying this device's
-cache on signing out (it is emptied when the account holds no vault: 1.11).
+**Not in this.** Passkeys (a new passphrase and a new recovery code are 1.20). Emptying this
+device's cache on signing out (it is emptied when the account holds no vault: 1.11).
 
 ### 1.11 Erasing a vault (VAULT-5, VAULT-7, T-16, T-25)
 
@@ -1965,6 +1965,107 @@ category and currency (two devices), the newest counts, and setting one again re
 progress (spent this month, left, the part for the days gone) is worked out on the device from the
 same totals the dashboard shows; the words describe the person's own numbers and advise nothing
 (section 6.1). The settings file (BAK-2) now holds the budgets too.
+
+### 1.20 A new passphrase, a new recovery code (VAULT-7, T-25)
+
+On Privacy and data, with the vault open: "change the passphrase" and "make a new recovery code"
+(`web/app/ui/Secrets.tsx`). Each is VAULT-7's "show the proof again, then replace the way in", as
+1.3 describes it, and nothing else changes: the vault key, the records and the cache stay as they
+are. Reviewed by a second model, Claude Sonnet 5.5 (`reviews/change-secrets-sonnet.md`); what it
+found is done, below.
+
+**What it takes.** A session that holds the vault open (423 otherwise), for the vault the account
+holds (404, 409), and a secret typed again, even though the vault is open here. Either of the two
+stands for the other: the passphrase may make a new recovery code, and the recovery code a new
+passphrase. The reviews of the door and of the devices worded it as the proof of the way being
+replaced (`reviews/door.md`, `reviews/devices.md`). Held to that, someone who forgot the
+passphrase could open the vault with the code but never set a new passphrase, which is what a
+recovery code is for (VAULT-5); and whoever lost the code, or had it seen, could never replace
+it. Allowing either gives nobody more than they have: whoever holds either secret and a
+signed-in session can open the vault with it and erase it at once already (1.11). The review of this slice is asked to judge it. The secret is proved
+twice. On the device, as an
+opening is: the server hands the wrapper only against its proof (1.9), and the key is unwrapped
+from it in exportable form for this alone (1.3). Then on the server, again, in the same request
+as the new way in (`vault/replace`). The first is an opening in its own right (`vault/unlock`), so
+in the app the session holds the vault open from that moment, whatever it held before; the
+server's own condition matters for any other client. A wrong secret is a wrong try either time, counted, noted
+and holding a waiting erasing back exactly as a wrong opening is (1.9, 1.11); a right one leaves
+the count as it was; past the count, nothing is looked at. A right one calls a waiting erasing off and says so, as an opening does.
+
+**The new way in.** Made on the device (`prepareReplace`, `src/app/door.ts`): a new passphrase is
+held to the same floor as the first (1.4) before anything is asked; a new code is drawn as the
+first was. The wrapper is proven before it is sent, as every new one is (1.3). Its proof has a salt
+of its own, drawn afresh like the wrapper's, and only the proof's hash is kept by the server,
+never the proof (1.9). The server checks it as
+a new vault's ways in are checked (`fits`): this vault, the kind, the sizes, an id no way in has.
+It does that before the proof, so a way that would be refused costs no try. It cannot see into
+the wrapper: a page that sends one which does not hold the vault key leaves that way in unusable.
+Only someone who holds a secret and a signed-in session can send one, and that person can erase
+the vault anyway; the app sends only wrappers it has opened again. Then, in one transaction
+(`replaceWay`, `src/server/ways.ts`): the way of that kind is deleted and the new one put in its
+place; every other session's unlocking ends; the sessions that had opened the vault are noted as
+having opened it before the change (`opened_before`); the session that asked holds the vault
+open. The change is a line of the record, one kind for each of the two, shown apart so that no
+run of other lines pushes it out of the list. A device that had opened the vault before is marked
+so in the list of devices, until it opens the vault again, so the owner can see which devices had
+the key and sign out one they do not know.
+
+**A new code is shown before it is sent.** The old code opens the vault until the new one is in
+place, and the button that sends it waits for "I have written it down". Leaving the screen before
+then changes nothing, and the screen says so.
+
+**An answer that did not come.** The same replacement can be sent again, and is done once: the new
+way's id is the test. Sent twice, the second finds the old way gone (404 `no-way`, same kind) or
+the new id taken (400, the other kind). After such an answer, a server error, no answer, or
+"locked" (this session's opening ended by a change made elsewhere since, or by this same one done
+before), the app asks which way of that kind is in place (`vault/way`) before it says anything: its own, and
+it is done; another, and it was not; no answer, and the screen says it does not know, keeps the
+same replacement, and sends it again on the next press, the same code included, so a person is
+never left with a code they did not see. Wrong secret, too many tries, locked, signed out and a
+vault erased are each said as what they are.
+
+**Other devices.** They are not told at once. Their next request that needs the vault open is
+answered "locked" (1.9); the page then locks, which forgets the key, and asks for a secret, and
+the new one opens it. A device does not keep a wrapper (1.10), so the old passphrase opens
+nothing there. Until that request, a tab that had the key still holds it in memory, with what it
+had already read.
+
+**Limits.**
+- The vault key is the same. A copy of the old wrapper made before the change, by whoever could
+  read the server's storage then, still opens with the old secret. Someone who thinks a secret
+  leaked needs a new key: export, erase, import again (1.3).
+- Nothing is sent to the owner's mailbox when a way in is replaced; it is seen in MoneyLens only
+  (the record, the list of devices). The same mail as an erasing's would carry it (section 3).
+- Whoever holds a secret and a signed-in session can replace both ways in, the other one with
+  the first and then the first, and keep the owner out of the vault (the review's judgment of
+  "either secret": accepted, with this cost named). The owner sees it in the record and in the
+  marks on the devices; the mail, when it exists, is to say most plainly when a way is replaced
+  with the proof of the other kind. They could erase it at once in any case (1.11); what the owner has left is an
+  export made earlier (BAK-2) and the bank's own statements. The cache on the owner's devices is
+  sealed under the key and opens with no secret of theirs.
+
+**Tested.** On Node's SQLite with the server's own code (`tests/replace.test.ts`): a new
+passphrase and the other sessions' unlocking ended and marked; either way standing for the other;
+a wrong proof counted, then too many; a way that would be refused costs no try, and a way in that
+is not there; only an open session, for the vault held; the two proofs' hashes; an erasing called
+off; erasing clears the marks; a right proof leaves the count as it was; wrong proofs that fill
+the count hold a waiting erasing back; the lines stay in the record behind sixty newer sign-ins;
+a session that opened the vault and locked it is marked, and one that opened it again since is
+not, locked or not; the Worker routes the action. Each of these was checked against the change
+that would break it. The app against the same server with real keys
+(`tests/door-replace.test.ts`): a weak passphrase refused before anything is asked; the new
+passphrase opens and the old one does not; a new code opens and the old one does not, and the old
+one still opens until the new one is sent; a wrong secret is a try and makes nothing; the same
+replacement sent twice, of either kind; and every answer, including each lost one and a locked
+one, and what the question afterwards settles. Reading the devices' marks (`tests/devices.test.ts`). In a browser
+against the local runtime (`scripts/check-app.ts`): a wrong current passphrase, a new passphrase,
+a change and the question after it that get no answer (the screen says it does not know, keeps
+the same change, and sends that one again), a new code (shown, the button
+waiting for the box), both lines in the record, then locking, the old passphrase refused and the
+new code and the new passphrase opening the vault.
+
+**Not in this.** Removing a way in, passkeys, a fingerprint of the ways in kept on the device (the
+marks in the list of devices are what is shown instead), and the mail.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

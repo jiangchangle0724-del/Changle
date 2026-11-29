@@ -6,15 +6,16 @@
  * In order: finishing a sign-in (the handoff code in the address, traded for a session);
  * asking where things stand (signed out, no vault yet, a vault that is locked); making a vault
  * (here on the device, then kept on the server with its two ways in); opening one (the proof,
- * then the wrapper: assessment 1.9); locking.
+ * then the wrapper: assessment 1.9); locking; and replacing a way in: a new passphrase or a new
+ * recovery code (VAULT-7), made here and sent with the proof of a way that may stand for it.
  *
  * What comes from the server is checked before it is used, every time: a proof's parameters
  * before a proof is made from them (`isProofParams`: a server asking for a cheap proof is asking
  * for a cheap way to test guesses), and a wrapper before the secret is tried on it. A wrapper is
  * never kept: it is used once, here, and dropped.
  */
-import { createVault, isWrapper, unlock, type OpenVault, type Secret, type Wrapper } from "../vault/crypto";
-import type { Weak } from "../vault/passphrase";
+import { createVault, isWrapper, rewrap, unlock, type OpenVault, type Secret, type Wrapper } from "../vault/crypto";
+import { weakness, type Weak } from "../vault/passphrase";
 import { isProofParams, newProof, proofOf, type ProofParams } from "../vault/proof";
 
 /**
@@ -174,8 +175,11 @@ export type Opened =
   | { ok: false; why: "too-many"; again: number }
   | { ok: false; why: "no-secret" | "no-way" | "unsupported" | "changed" | "busy" | "signed-out" | "offline" | "server" };
 
-/** Opens the vault with one of its secrets: asks for the proof's parameters, shows the proof, and opens the wrapper that comes back. */
-export async function open(ask: Ask, vault: string, secret: Secret): Promise<Opened> {
+/** A proof shown and taken: the way in's id, the proof, the wrapper that came back (checked as a wrapper, of the secret's kind, not yet opened). */
+type Shown = { ok: true; id: string; proof: string; wrapper: Wrapper; calledOff: boolean } | Exclude<Opened, { ok: true }>;
+
+/** Asks for the proof's parameters of the secret's way in, and shows the proof: the server gives back the wrapper, and counts the session as unlocked. */
+async function showProof(ask: Ask, vault: string, secret: Secret): Promise<Shown> {
   if (secret.kind !== "passphrase" && secret.kind !== "recovery") return { ok: false, why: "no-way" };
   const way = await ask("vault/way", { kind: secret.kind });
   if (!way) return { ok: false, why: "offline" };
@@ -200,9 +204,108 @@ export async function open(ask: Ask, vault: string, secret: Secret): Promise<Ope
   const wrapper = shown.json.wrapper;
   if (!isWrapper(wrapper)) return { ok: false, why: "unsupported" };
   if (wrapper.kind !== secret.kind) return { ok: false, why: "changed" };
-  const opened = await unlock(wrapper, secret, vault);
-  if (opened.ok) return shown.json.erasing === "called-off" ? { ...opened, calledOff: true } : opened;
+  return { ok: true, id: way.json.id, proof, wrapper, calledOff: shown.json.erasing === "called-off" };
+}
+
+/** Opens the vault with one of its secrets: asks for the proof's parameters, shows the proof, and opens the wrapper that comes back. */
+export async function open(ask: Ask, vault: string, secret: Secret): Promise<Opened> {
+  const shown = await showProof(ask, vault, secret);
+  if (!shown.ok) return shown;
+  const opened = await unlock(shown.wrapper, secret, vault);
+  if (opened.ok) return shown.calledOff ? { ...opened, calledOff: true } : opened;
   return { ok: false, why: opened.why === "unsupported" ? "unsupported" : "changed" };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Replacing a way in (VAULT-7): a new passphrase, a new recovery code
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A new way in, made on this device and proven to open the vault, waiting to be sent (`replace`): the way the person
+ * proved with (`shown`: its id and the proof), and the new one (its wrapper, its proof's fresh parameters and the
+ * proof). For a new recovery code, the code, to be shown and written down before it is sent: once the server has the
+ * new one, the old code opens nothing.
+ */
+export type Replacement = { vault: string; shown: { id: string; proof: string }; way: { wrapper: Wrapper; params: ProofParams; proof: string }; recoveryCode?: string };
+
+export type Prepared = { ok: true; replacement: Replacement } | { ok: false; why: Weak } | Exclude<Opened, { ok: true }>;
+
+/**
+ * Makes a new way in here: shows the server the proof of the way the person proves with (`by`: the passphrase, or the
+ * recovery code), which gives back its wrapper as opening does, and wraps the same vault key under the new secret
+ * (`rewrap`): a new passphrase, or a new recovery code made here. Its proof is made with fresh parameters. Nothing is
+ * replaced yet, and nothing of the new secret has left the device. A new passphrase too weak is refused before
+ * anything is asked (VAULT-7).
+ */
+export async function prepareReplace(ask: Ask, vault: string, by: Secret, to: { kind: "passphrase"; passphrase: string } | { kind: "recovery" }): Promise<Prepared> {
+  if (to.kind === "passphrase") {
+    const weak = weakness(to.passphrase);
+    if (weak) return { ok: false, why: weak };
+  }
+  const shown = await showProof(ask, vault, by);
+  if (!shown.ok) return shown;
+  // (a wrapper for another vault, or one that does not open under the secret the server took the proof of, was changed where it is kept)
+  if (shown.wrapper.vault !== vault) return { ok: false, why: "changed" };
+  const made = await rewrap(shown.wrapper, by, to);
+  if (!made.ok) return { ok: false, why: made.why === "wrong-secret" ? "changed" : made.why === "unsupported" ? "unsupported" : made.why };
+  const secret: Secret = to.kind === "passphrase" ? { kind: "passphrase", passphrase: to.passphrase } : { kind: "recovery", code: made.recoveryCode! };
+  const proved = await newProof(vault, secret);
+  // (it can always be made for a secret made or checked here; if not, nothing has been sent, and nothing is replaced)
+  if (!proved) return { ok: false, why: "server" };
+  return { ok: true, replacement: { vault, shown: { id: shown.id, proof: shown.proof }, way: { wrapper: made.wrapper, ...proved }, ...(made.recoveryCode ? { recoveryCode: made.recoveryCode } : {}) } };
+}
+
+/**
+ * How a replacement went. `calledOff`: an erasing was asked for, and the proof called it off. "wrong-secret", "too-many"
+ * and "busy" as for opening. "locked": this session no longer holds the vault open (it locked, or another session
+ * replaced a way in first): nothing was replaced, and the vault is to be opened again. "gone": the vault is gone.
+ * "another": the account holds another vault now. "changed": the way proved with is no longer there, and the new one is
+ * not either: a way in was replaced from elsewhere meanwhile. "unknown": no answer came, or one that could hide this
+ * replacement done before, and asking where the ways in stand did not settle it: sending the same replacement again
+ * does (`replace`). "offline" and "server": it was not done, and the same replacement may be sent again.
+ */
+export type ReplaceResult =
+  | { ok: true; calledOff?: true }
+  | { ok: false; why: "wrong-secret"; left: number | null }
+  | { ok: false; why: "too-many"; again: number }
+  | { ok: false; why: "locked" | "gone" | "another" | "changed" | "signed-out" | "busy" | "unknown" | "offline" | "server" };
+
+/**
+ * Has the server replace the way in with the new one made here. An answer may hide this same replacement done before,
+ * by a send whose answer was lost: the way proved with is gone then (404, when it was of the new one's kind) or the new
+ * one's id is taken (400, when it was the other kind), and an error or no answer says nothing either way. For those it
+ * asks which way in of the new one's kind the vault holds now: the new one, and it is done; another, and it is not.
+ * Sending the same replacement again is safe, then: done once, it is not done twice.
+ */
+export async function replace(ask: Ask, made: Replacement): Promise<ReplaceResult> {
+  const answer = await ask("vault/replace", { vault: made.vault, id: made.shown.id, proof: made.shown.proof, way: made.way });
+  /** Which way in of the new one's kind the vault holds now: this one, another, or not known (no answer). */
+  const inPlace = async (): Promise<"ours" | "other" | "unknown"> => {
+    const now = await ask("vault/way", { kind: made.way.wrapper.kind });
+    if (now === null || now.status !== 200 || typeof now.json.id !== "string") return "unknown";
+    return now.json.id === made.way.wrapper.id ? "ours" : "other";
+  };
+  if (answer) {
+    if (answer.status === 200 && answer.json.ok === true) return answer.json.erasing === "called-off" ? { ok: true, calledOff: true } : { ok: true };
+    if (answer.status === 401 || answer.status === 403) return { ok: false, why: "signed-out" };
+    if (answer.status === 422) return { ok: false, why: "wrong-secret", left: typeof answer.json.left === "number" ? answer.json.left : null };
+    if (answer.status === 429 && answer.json.why === "slow-down") return { ok: false, why: "busy" };
+    if (answer.status === 429) return { ok: false, why: "too-many", again: typeof answer.json.again === "number" && answer.json.again > 0 ? answer.json.again : 60_000 };
+    if (answer.status === 423) {
+      // (locked here: by a change made on another device since, or by this same replacement done before, its answer lost)
+      const now = await inPlace();
+      return now === "ours" ? { ok: true } : { ok: false, why: now === "unknown" ? "unknown" : "locked" };
+    }
+    if (answer.status === 409) return { ok: false, why: "another" };
+    if (answer.status === 404 && answer.json.why === "no-vault") return { ok: false, why: "gone" };
+  }
+  const now = await inPlace();
+  if (now === "ours") return { ok: true };
+  if (now === "unknown") return { ok: false, why: "unknown" };
+  // (the vault holds another way in of that kind: this replacement was not done)
+  if (answer === null) return { ok: false, why: "offline" };
+  if (answer.status >= 500) return { ok: false, why: "server" };
+  return { ok: false, why: answer.status === 404 ? "changed" : "server" };
 }
 
 /** Tells the server this session has locked its vault. Best effort: the key is dropped here whatever the answer. */
