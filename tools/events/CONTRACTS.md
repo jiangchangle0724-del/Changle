@@ -232,7 +232,11 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   by part of the day (上午, 下午, 晚上, 全天, 时间待定) with counts, a day with 12 or more starts with up to five
   "看点" with their own pictures (Steve's featured, then not a library's program, then shows, festivals,
   nights out, food, art), a picture three or more different events share (a library's banner) isn't
-  shown, and a place named by its street is said once, as the map's link. With a query string it must be `/go/?…`:
+  shown, and a place named by its street is said once, as the map's link. Free is a tag of its own
+  (`--color-success`, night text), the start time stands out. From 720 wide (docs/DESIGN.md's two
+  columns): the days and every filter's choices, always shown, in a side column that stays in view
+  (`.side`; on a phone it lays out as before, `display: contents`); from 1200, the cards two by two.
+  With a query string it must be `/go/?…`:
   the route `changle.ca/go` takes only the bare address, so `/go?lang=zh` goes to the site instead.
   On the Chinese page an event shows its Chinese name (`titleZh`) with the source's own under it, small,
   and the AI's sentence (`summaryZh`); the English page shows the source's name. The source's picture

@@ -183,8 +183,9 @@ function eventItem(e: PublicEvent, day: string, lang: Lang, shared: Set<string>)
   const mapLink = (text: string) => `<a class="map" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${esc(text)}${hidden(zh ? "（地图）" : " (map)")}</a>`;
   const where = [venueIsStreet ? null : e.venue, e.area ? L(AREA_LABEL[e.area]) : null].filter((s): s is string => !!s);
   const facts: string[] = [];
-  if (isFree(e)) facts.push(L(TAG_LABEL.free));
-  else if (e.priceMin !== null) facts.push(zh ? `${dollars(e.priceMin)} 起` : `From ${dollars(e.priceMin)}`);
+  // free, the fact most decide by, is a tag of its own (success colored, night text: docs/DESIGN.md)
+  const free = isFree(e);
+  if (!free && e.priceMin !== null) facts.push(zh ? `${dollars(e.priceMin)} 起` : `From ${dollars(e.priceMin)}`);
   if (e.category) facts.push(L(CATEGORY_LABEL[e.category]));
   if (e.lang === "zh") facts.push(zh ? "中文活动" : "In Chinese");
   else if (e.lang === "both") facts.push(zh ? "中英双语" : "Chinese and English");
@@ -207,9 +208,20 @@ function eventItem(e: PublicEvent, day: string, lang: Lang, shared: Set<string>)
         ? `<p class="place">${[mapLink(e.venue!), ...where.map(esc)].join(" · ")}</p>`
         : `<p class="place">${where.map(esc).join(" · ")}${street ? `<span class="addr">${mapLink(street)}</span>` : ""}</p>`
       : "") +
-    `<p class="facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${also.length ? `<span class="also">${zh ? "也在 " : "Also on "}${also.join(zh ? "、" : ", ")}</span>` : ""}</p></div></li>`
+    `<p class="facts">${free ? `<span class="free">${esc(L(TAG_LABEL.free))}</span>` : ""}${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${also.length ? `<span class="also">${zh ? "也在 " : "Also on "}${also.join(zh ? "、" : ", ")}</span>` : ""}</p></div></li>`
   );
 }
+
+/** A filter's choices: "all" first, then each value with how many events it would show. */
+function chipList<T extends string>(values: readonly T[], label: (v: T) => string, count: (v: T) => number, active: T | null, link: (v: T | null) => string, allLabel: string, unit: string): string {
+  const chip = (text: string, to: string, on: boolean, n: number | null) =>
+    `<li><a class="chip" href="${esc(to)}"${on ? ' aria-current="true"' : ""}>${esc(text)}${n === null ? "" : `<span class="n">${n}${hidden(unit)}</span>`}</a></li>`;
+  const items = values.filter((v) => v === active || count(v) > 0).map((v) => chip(label(v), link(v === active ? null : v), v === active, count(v)));
+  return `<ul class="chips">${chip(allLabel, link(null), active === null, null)}${items.join("")}</ul>`;
+}
+
+/** On a wide screen the same choices, always shown, in the column beside the list (docs/DESIGN.md: 720 up, two columns). */
+const filterGroup = (name: string, chips: string) => `<nav class="group" aria-label="${esc(name)}"><h3>${esc(name)}</h3>${chips}</nav>`;
 
 /**
  * One filter as a button in the row of three ("分类", or the kind chosen, lit), opening its choices
@@ -217,20 +229,8 @@ function eventItem(e: PublicEvent, day: string, lang: Lang, shared: Set<string>)
  * used to fill the phone's first screen before any event; this is one row. A details element, so it
  * works without the script; `name` lets only one be open.
  */
-function filterMenu<T extends string>(
-  name: string,
-  values: readonly T[],
-  label: (v: T) => string,
-  count: (v: T) => number,
-  active: T | null,
-  link: (v: T | null) => string,
-  allLabel: string,
-  unit: string,
-): string {
-  const chip = (text: string, to: string, on: boolean, n: number | null) =>
-    `<li><a class="chip" href="${esc(to)}"${on ? ' aria-current="true"' : ""}>${esc(text)}${n === null ? "" : `<span class="n">${n}${hidden(unit)}</span>`}</a></li>`;
-  const items = values.filter((v) => v === active || count(v) > 0).map((v) => chip(label(v), link(v === active ? null : v), v === active, count(v)));
-  return `<details class="pick" name="filter"><summary${active ? ' class="on"' : ""}>${esc(active ? label(active) : name)}${active ? hidden(` (${name})`) : ""}<span class="caret" aria-hidden="true"></span></summary><nav class="row" aria-label="${esc(name)}"><ul class="chips">${chip(allLabel, link(null), active === null, null)}${items.join("")}</ul></nav></details>`;
+function filterMenu(name: string, chosen: string | null, chips: string): string {
+  return `<details class="pick" name="filter"><summary${chosen ? ' class="on"' : ""}>${esc(chosen ?? name)}${chosen ? hidden(` (${name})`) : ""}<span class="caret" aria-hidden="true"></span></summary><nav class="row" aria-label="${esc(name)}">${chips}</nav></details>`;
 }
 
 /** The parts of a day the list is cut into, each with its own heading and count. */
@@ -317,6 +317,8 @@ export const TOKENS: Record<string, string> = {
   "--haze": "#b6b4d0",
   "--fog": "#7f7c9d",
   "--gel-amber": "#ffb82e",
+  "--gel-mint": "#4be38f",
+  "--color-success": "var(--gel-mint)",
   "--font-zh": '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif',
   "--leading-zh": "1.65",
   "--leading-en": "1.5",
@@ -391,6 +393,7 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 :root:lang(en) .ev{grid-template-columns:5.5rem minmax(0,1fr)}
 .when{margin:0;color:var(--haze);font-size:var(--text-sm);font-variant-numeric:tabular-nums;padding-top:2px}
 .when span{display:block}
+.when span:first-child{color:var(--moon);font-size:var(--text-md);font-weight:600}
 .what{min-width:0;overflow-wrap:anywhere}
 .what p{margin:var(--space-1) 0 0}
 .title{font-size:var(--text-md);margin:0;font-weight:600;overflow-wrap:anywhere}
@@ -403,7 +406,8 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .place{color:var(--haze);font-size:var(--text-sm);overflow-wrap:anywhere}
 .addr{display:block;color:var(--fog)}
 .addr a,.also a,.place .map{position:relative;z-index:1;display:inline-block;padding:var(--space-3) 0;margin:calc(-1 * var(--space-3)) 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
-.facts{display:flex;flex-wrap:wrap;column-gap:var(--space-3);color:var(--haze);font-size:var(--text-xs)}
+.facts{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-3);row-gap:var(--space-1);color:var(--haze);font-size:var(--text-xs)}
+.free{padding:0 var(--space-2);border-radius:var(--r-pill);background:var(--color-success);color:var(--on-gel);font-weight:600}
 .flags{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-1)!important}
 .flag{font-size:var(--text-xs);padding:0 var(--space-2);border-radius:var(--r-pill);background:var(--dusk-2);color:var(--gel)}
 .flag.warn{color:var(--moon)}
@@ -429,8 +433,17 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 footer{color:var(--haze);font-size:var(--text-sm);margin-top:var(--space-8);border-top:1px solid var(--line);padding-top:var(--space-4)}
 footer p{margin:0 0 var(--space-3)}
 footer a{color:var(--gel)}
-@media (max-width:719.98px){.days{position:sticky;top:0;z-index:3;padding:var(--space-2) 0;background:var(--night);border-bottom:1px solid var(--line-soft)}}
-@media (min-width:720px){.days,.row{margin-inline:0;overflow:visible}.days ul,.chips{flex-wrap:wrap;width:auto;padding:0}.hl ul{margin-inline:0;padding-inline:0;scroll-padding-inline:0}}`;
+.groups{display:none}
+.group h3{margin:var(--space-6) 0 var(--space-2);font-size:var(--text-sm);color:var(--haze);font-weight:600}
+@media (max-width:719.98px){.side{display:contents}.days{position:sticky;top:0;z-index:3;padding:var(--space-2) 0;background:var(--night);border-bottom:1px solid var(--line-soft)}}
+@media (min-width:720px){.days,.row{margin-inline:0;overflow:visible}.days ul,.chips{flex-wrap:wrap;width:auto;padding:0}.hl ul{margin-inline:0;padding-inline:0;scroll-padding-inline:0}
+main{max-width:calc(var(--page-max) * 2);display:grid;grid-template-columns:calc(var(--page-max) / 2) minmax(0,1fr);column-gap:var(--space-8);align-items:start}
+main>.bar,main>h1,main>.lead,main>.stale{grid-column:1/-1}
+.side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding-bottom:var(--space-6);scrollbar-width:thin}
+.filters{display:none}.groups{display:block}
+.list{min-width:0}.list>.head{margin-top:var(--space-4)}}
+@media (min-width:1200px){.part .events{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);margin-top:var(--space-4)}
+.part .ev{padding:var(--space-4);border:1px solid var(--line-soft);border-radius:var(--r-field);background:var(--dusk)}}`;
 
 /*
  * Keeps the language in step with changle.ca, which saves the reader's choice in this browser
@@ -472,21 +485,14 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const forCat = onDay("cat");
   const forArea = onDay("area");
   const forPrice = onDay("price");
-  const filters =
-    `<div class="filters">` +
-    filterMenu(zh ? "分类" : "Category", CATEGORIES, (c) => L(CATEGORY_LABEL[c]), (c) => forCat.filter((e) => e.category === c).length, v.cat, (c) => href(v, { cat: c }, first), zh ? "全部分类" : "All kinds", unit) +
-    filterMenu(zh ? "地区" : "Area", AREAS, (a) => L(AREA_LABEL[a]), (a) => forArea.filter((e) => e.area === a).length, v.area, (a) => href(v, { area: a }, first), zh ? "全部地区" : "All areas", unit) +
-    filterMenu<Price>(
-      zh ? "价格" : "Price",
-      ["free", "20"],
-      (p) => (p === "free" ? L(TAG_LABEL.free) : zh ? "$20 以内" : "$20 or less"),
-      (p) => forPrice.filter((e) => priceOk(e, p)).length,
-      v.price,
-      (p) => href(v, { price: p }, first),
-      zh ? "价格不限" : "Any price",
-      unit,
-    ) +
-    `</div>`;
+  const priceLabel = (p: Price) => (p === "free" ? L(TAG_LABEL.free) : zh ? "$20 以内" : "$20 or less");
+  const groups: [string, string | null, string][] = [
+    [zh ? "分类" : "Category", v.cat && L(CATEGORY_LABEL[v.cat]), chipList(CATEGORIES, (c) => L(CATEGORY_LABEL[c]), (c) => forCat.filter((e) => e.category === c).length, v.cat, (c) => href(v, { cat: c }, first), zh ? "全部分类" : "All kinds", unit)],
+    [zh ? "地区" : "Area", v.area && L(AREA_LABEL[v.area]), chipList(AREAS, (a) => L(AREA_LABEL[a]), (a) => forArea.filter((e) => e.area === a).length, v.area, (a) => href(v, { area: a }, first), zh ? "全部地区" : "All areas", unit)],
+    [zh ? "价格" : "Price", v.price && priceLabel(v.price), chipList<Price>(["free", "20"], priceLabel, (p) => forPrice.filter((e) => priceOk(e, p)).length, v.price, (p) => href(v, { price: p }, first), zh ? "价格不限" : "Any price", unit)],
+  ];
+  // a phone: one row of menus; a wide screen: every choice shown in the side column
+  const filters = `<div class="filters">${groups.map(([name, chosen, chips]) => filterMenu(name, chosen, chips)).join("")}</div><div class="groups">${groups.map(([name, , chips]) => filterGroup(name, chips)).join("")}</div>`;
 
   const all = pick(pub.events, v, v.day);
   const byTime = (a: PublicEvent, b: PublicEvent) => order(a) - order(b) || cmp(a.start, b.start) || cmp(a.title, b.title);
@@ -525,5 +531,5 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const sources = [...new Set(pub.events.map((e) => sourceName(e.sourceName, lang)))];
   const from = sources.length ? (zh ? `活动来自 ${sources.map(esc).join("、")}。` : `From ${sources.map(esc).join(", ")}. `) : "";
   const footer = `<footer>${feedLinks(v)}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
-  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${dayStrip(pub, v, first, today)}${filters}${head}${body}${footer}`);
+  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}<div class="side">${dayStrip(pub, v, first, today)}${filters}</div><div class="list">${head}${body}${footer}</div>`);
 }
