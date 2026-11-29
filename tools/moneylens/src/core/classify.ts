@@ -304,9 +304,7 @@ export function guessMerchant(description: string): string {
     text = rest;
   }
   let words = fold(text).split(" ").filter(Boolean);
-  // a platform is recognized in the wording as it came too ("APPLE.COM/BILL" loses ".COM/BILL" above)
-  const raw = before.slice(before.findIndex((w, i) => !LEAD.has(w) || i === before.length - 1));
-  const platform = platformOf(words) ?? platformOf(raw);
+  const platform = platformOf(words);
   if (platform) return platform;
   // numbers of three or more digits, and codes that mix letters with digits ("1A2B3C4D5"), past the first word
   words = words.filter((w, i) => i === 0 || !(/^\d{3,}$/.test(w) || (w.length >= 4 && /\d/.test(w) && /\p{L}/u.test(w))));
