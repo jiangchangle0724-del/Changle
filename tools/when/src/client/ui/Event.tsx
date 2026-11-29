@@ -138,6 +138,18 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const saving = useRef(false);
   const firstLook = useRef(true);
+  // A count on "everyone" that changes while the page is open rolls in from the way it went, as
+  // Rallly's scores do: what each slot showed last, and which way it went then (kept while the
+  // number stays, so a render in between doesn't cut the roll short).
+  const shownCounts = useRef(new Map<SlotKey, { n: number; roll?: "up" | "down" }>());
+  const nextCounts = useRef<Map<SlotKey, { n: number; roll?: "up" | "down" }> | null>(null);
+  useEffect(() => {
+    if (nextCounts.current) shownCounts.current = nextCounts.current;
+    nextCounts.current = null;
+  });
+  // Names that join while the page is open rise into "who's in", as Timeful's list moves (the ones
+  // there when it opened just stand there).
+  const firstNames = useRef<ReadonlySet<string> | null>(null);
   // the first look with a key a link brought says whose row this phone edits now
   const welcome = useRef(arrived?.taken ?? false);
 
@@ -359,6 +371,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
   const { state, host } = snap;
   const me = snap.me ? state.people.find((p) => p.id === snap.me) : undefined;
+  firstNames.current ??= new Set(state.people.map((p) => p.id));
+  const counts = new Map<SlotKey, { n: number; roll?: "up" | "down" }>();
+  /** The count a slot shows on "everyone" and which way it just went, if it changed while the page was open. */
+  const rollOf = (slot: SlotKey, n: number): "up" | "down" | undefined => {
+    const before = shownCounts.current.get(slot);
+    const roll = !before ? undefined : n === before.n ? before.roll : n > before.n ? "up" : "down";
+    counts.set(slot, { n, roll });
+    nextCounts.current = counts;
+    return roll;
+  };
   const joined = !!me;
   // the row the grid fills in: this phone's own, or the one a host is filling in for someone
   const proxyRow = proxy ? state.people.find((p) => p.id === proxy.id) : undefined;
@@ -874,7 +896,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                       </>
                     ) : (
                       <>
-                        {(seen.yes.length > 0 || seen.maybe.length > 0) && <b>{seen.yes.length}</b>}
+                        {(() => {
+                          const roll = rollOf(slot, seen.yes.length);
+                          return (
+                            (seen.yes.length > 0 || seen.maybe.length > 0) && (
+                              <b key={seen.yes.length} data-roll={roll}>
+                                {seen.yes.length}
+                              </b>
+                            )
+                          );
+                        })()}
                         {seen.maybe.length > 0 && <small>+{seen.maybe.length}</small>}
                         {rank > 0 && <i class="cell-rank">{rank}</i>}
                       </>
@@ -977,7 +1008,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                   </>
                 );
                 return (
-                  <li key={p.id}>
+                  <li key={p.id} data-new={firstNames.current?.has(p.id) ? undefined : ""}>
                     {host ? (
                       <button type="button" class="person" onClick={() => setOpen({ kind: "person", id: p.id })}>
                         {inner}
