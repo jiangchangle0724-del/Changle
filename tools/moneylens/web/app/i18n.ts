@@ -5,6 +5,10 @@
 export type Lang = "zh" | "en";
 
 const STRINGS = {
+  demoNotice: { zh: "这是演示：账都是编的，只存在这个页面里，关掉或刷新就没了，什么都不会送到服务器。", en: "This is a demo: the money is invented and lives only in this page. Close or reload it and it is gone; nothing is sent to the server." },
+  demoAbout: { zh: "了解心里有数", en: "About MoneyLens" },
+  demoSample: { zh: "用示例账单试试", en: "Try a sample statement" },
+  demoSaved: { zh: "已记在这个演示页面里，关掉或刷新就没了。", en: "Kept in this demo page only. Closing or reloading it clears it." },
   privacyTitle: { zh: "隐私和数据", en: "Privacy and data" },
   privacyLink: { zh: "隐私和数据", en: "Privacy and data" },
   privacyStored: { zh: "这里存着什么", en: "What is stored here" },

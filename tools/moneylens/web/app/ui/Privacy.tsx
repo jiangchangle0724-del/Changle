@@ -5,10 +5,9 @@ import { putImportBack, removeImport } from "../../../src/app/transactions";
 import type { ImportRecord, Txn } from "../../../src/core/model";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
-import { HttpRemote } from "../../../src/web/remote";
 import { getLang, t, type Key } from "../i18n";
 import { dateText, downloadText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { openRoom, type Room } from "./room";
+import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 type Undo = { removed: Txn[]; record: ImportRecord };
 
@@ -29,7 +28,7 @@ export function Privacy({ vault, back, erase, locked, gone, signedOut }: { vault
     setSync("working");
     const n = ++round.current;
     void (async () => {
-      const remote = new HttpRemote();
+      const remote = roomRemote();
       let synced: Synced | null;
       try {
         await store.flush();
@@ -98,15 +97,15 @@ export function Privacy({ vault, back, erase, locked, gone, signedOut }: { vault
     }
   };
   return <Shell back={back} heading="privacyTitle">
-    <SyncLine sync={sync} />
-    {room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+    {!isDemo() && <SyncLine sync={sync} />}
+    {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {problem && <Note tone="error">{t(problem)}</Note>}
     <section class="panel privacy-section" aria-labelledby="privacy-stored">
       <h2 class="sub" id="privacy-stored">{t("privacyStored")}</h2>
       <dl class="privacy-counts" aria-live="polite">
         {([["privacyAccounts", held.length], ["privacyTransactions", lines.length], ["privacyManual", lines.filter((l) => l.importId === undefined).length], ["privacyImports", history.length], ["privacyRules", book.rules.length], ["privacyAliases", book.aliases.length]] as const).map(([key, n]) => <div key={key}><dt>{t(key)}</dt><dd>{n}</dd></div>)}
       </dl>
-      <p>{t("privacyStorageCopy")}</p>
+      {!isDemo() && <p>{t("privacyStorageCopy")}</p>}
     </section>
     <section class="panel privacy-section" aria-labelledby="privacy-export">
       <h2 class="sub" id="privacy-export">{t("privacyExport")}</h2>
@@ -139,10 +138,10 @@ export function Privacy({ vault, back, erase, locked, gone, signedOut }: { vault
       <h2 class="sub" id="privacy-ai">{t("privacyAiTitle")}</h2>
       <p>{t("privacyAiCopy")}</p>
     </section>
-    <section class="panel privacy-section" aria-labelledby="privacy-erase">
+    {!isDemo() && <section class="panel privacy-section" aria-labelledby="privacy-erase">
       <h2 class="sub" id="privacy-erase">{t("privacyErase")}</h2>
       <button type="button" class="btn btn-danger" onClick={erase}>{t("privacyEraseLink")}</button>
       <p>{t("privacyEraseCopy")}</p>
-    </section>
+    </section>}
   </Shell>;
 }

@@ -1377,6 +1377,141 @@ try {
   const expected = [/status of 401 \(/, /status of 422 \(/, /status of 403 \(/, /status of 429 \(/, /status of 423 \(/, /status of 404 \(/, /net::ERR_FAILED/, /Creating a worker from 'blob:[^']*' violates the following Content Security Policy directive: "worker-src 'self'"/];
   assert.deepEqual(errors.filter((line) => !expected.some((known) => known.test(line))), []);
   for (const known of expected) assert.ok(errors.some((line) => known.test(line)), `nothing matched ${known}`);
+
+  // ---- C20 demo, in a new browser context with no session and a fixed device day.
+  // These are additional checks; all the real app's pictures and checks above stay as they were.
+  const demoContext = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
+  try {
+    const demoRequests: string[] = [], demoErrors: string[] = [];
+    demoContext.on("request", (r) => demoRequests.push(r.url())); // includes the readers' workers
+    // (a string, not a function: tsx would wrap a function's inner names in a helper the page does not have)
+    await demoContext.addInitScript(`(() => {
+      const count = { opens: 0, writes: 0 };
+      globalThis.demoIdb = count;
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...args) { count.opens++; return open.apply(this, args); };
+      for (const name of ["add", "put", "delete", "clear"]) {
+        const original = IDBObjectStore.prototype[name];
+        Object.defineProperty(IDBObjectStore.prototype, name, { configurable: true, value: function (...args) {
+          count.writes++;
+          return Reflect.apply(original, this, args);
+        } });
+      }
+    })();`);
+    const demo = await demoContext.newPage();
+    demo.on("pageerror", (e) => demoErrors.push(String(e)));
+    demo.on("console", (m) => { if (m.type() === "error") demoErrors.push(m.text()); });
+    await demo.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
+    const noticeZh = "这是演示：账都是编的，只存在这个页面里，关掉或刷新就没了，什么都不会送到服务器。";
+    const noticeEn = "This is a demo: the money is invented and lives only in this page. Close or reload it and it is gone; nothing is sent to the server.";
+    const banner = async (english = false): Promise<void> => {
+      await demo.locator(".demo-notice").getByText(english ? noticeEn : noticeZh, { exact: true }).waitFor();
+      assert.equal(await demo.getByRole("link", { name: english ? "About MoneyLens" : "了解心里有数", exact: true }).getAttribute("href"), "https://changle.ca/tools/finance");
+      for (const name of ["锁上", "设备和记录", "退出登录", "清空保险库", "Lock", "Devices and activity", "Sign out", "Erase the vault"]) assert.equal(await demo.getByRole("button", { name, exact: true }).count(), 0);
+      assert.equal(await demo.getByText("已经和服务器对过。", { exact: true }).count(), 0);
+      assert.equal(await demo.getByText("In step with the server.", { exact: true }).count(), 0);
+      assert.equal(await demo.getByText("这个窗口不让网页存东西（比如无痕窗口），所以这台设备上什么都不会留，每次都从服务器取。", { exact: true }).count(), 0);
+      assert.equal(await demo.getByText("This window won't let pages keep anything (a private window, for one), so nothing is kept on this device: everything comes from the server each time.", { exact: true }).count(), 0);
+    };
+    await demo.goto(ORIGIN + "/demo");
+    await title(demo, "保险库打开了").waitFor();
+    await banner();
+    const homeAccounts = demo.locator("#demo-accounts + ul button");
+    assert.equal(await homeAccounts.count(), 3);
+    const initialAccounts = await homeAccounts.allTextContents();
+    assert.ok(initialAccounts.every((s) => s.includes("CAD") && /\d+/.test(s)));
+    for (const name of ["Demo chequing", "Demo credit card", "Demo savings"]) assert.ok(initialAccounts.some((s) => s.includes(name)));
+    await screen(demo, "demo");
+    // An account opens the real ledger, and the phone's Back returns at the same address.
+    await homeAccounts.first().click();
+    await title(demo, "流水").waitFor();
+    await until(demo, 'document.querySelector("#ledger-account")?.value !== ""', "demo account selected");
+    await banner();
+    await demo.goBack();
+    await title(demo, "保险库打开了").waitFor();
+    assert.equal(demo.url(), ORIGIN + "/demo");
+    await demo.getByRole("button", { name: "看板", exact: true }).click();
+    await demo.getByLabel("月份", { exact: true }).waitFor();
+    await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "demo month");
+    await demo.getByText(/RUFFLECLOUD/i).waitFor();
+    await demo.getByText(/BELLFERN/i).waitFor();
+    await demo.getByText(/MOSSPARCEL/i).waitFor();
+    await demo.getByText(/每年 ·/).waitFor();
+    await banner();
+    await screen(demo, "demo-overview");
+    await demo.goBack();
+    await demo.getByRole("button", { name: "流水", exact: true }).click();
+    await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
+    await demo.getByText("你拆分的", { exact: true }).waitFor();
+    await banner();
+    await demo.getByRole("button", { name: "看看重复的", exact: true }).click();
+    await demo.getByRole("button", { name: "删掉这些重复的", exact: true }).click();
+    await until(demo, 'Array.from(document.querySelectorAll("button")).every((b) => b.textContent !== "看看重复的")', "demo copies removed");
+    // Make a visible edit; a reload must replace it with the invented vault as new.
+    await demo.getByLabel("找一笔（描述或备注里的字）", { exact: true }).fill("Entered sundry");
+    await demo.locator(".line-head").filter({ hasText: "Entered sundry" }).first().click();
+    await demo.getByLabel("备注", { exact: true }).fill("demo edit to forget");
+    await demo.getByRole("button", { name: "存备注", exact: true }).click();
+    await demo.goBack();
+    await demo.getByRole("button", { name: "隐私和数据", exact: true }).click();
+    const demoCount = (name: string) => demo.locator(".privacy-counts > div").filter({ has: demo.getByText(name, { exact: true }) }).locator("dd");
+    await demoCount("交易").waitFor();
+    const beforeSample = Number(await demoCount("交易").innerText());
+    const demoCsvComing = demo.waitForEvent("download");
+    await demo.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+    const demoCsv = await demoCsvComing;
+    assert.match(demoCsv.suggestedFilename(), /^moneylens-transactions-2026-11-28\.csv$/);
+    const demoCsvPath = await demoCsv.path(); assert.ok(demoCsvPath);
+    const demoCsvText = await readDownload(demoCsvPath, "utf8");
+    assert.equal(readCsvDownload(demoCsvText).length, beforeSample + 2); // header and the split's extra row
+    assert.ok(demoCsvText.includes("demo edit to forget"));
+    await banner();
+    await demo.goBack();
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.getByRole("button", { name: "下一步：选文件", exact: true }).click();
+    await banner();
+    await demo.getByRole("button", { name: "用示例账单试试", exact: true }).click();
+    await demo.getByRole("button", { name: "存进保险库（2 笔）", exact: true }).waitFor();
+    await demo.getByRole("button", { name: "存进保险库（2 笔）", exact: true }).click();
+    await demo.getByText("已记在这个演示页面里，关掉或刷新就没了。", { exact: true }).waitFor();
+    await banner();
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await demo.getByRole("button", { name: "隐私和数据", exact: true }).click();
+    await demoCount("交易").getByText(String(beforeSample + 2), { exact: true }).waitFor();
+    await demo.goBack();
+    await demo.getByRole("button", { name: "English", exact: true }).click();
+    await title(demo, "Your vault is open").waitFor();
+    await banner(true);
+    await demo.getByRole("button", { name: "Overview", exact: true }).click();
+    await demo.getByText(/Yearly ·/).waitFor();
+    await banner(true);
+    await demo.goBack();
+    await demo.getByRole("button", { name: "中文", exact: true }).click();
+    await demo.reload();
+    await title(demo, "保险库打开了").waitFor();
+    assert.deepEqual(await homeAccounts.allTextContents(), initialAccounts);
+    await demo.getByRole("button", { name: "流水", exact: true }).click();
+    await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
+    assert.equal(await demo.getByText("demo edit to forget", { exact: true }).count(), 0);
+    await demo.getByLabel("找一笔（描述或备注里的字）", { exact: true }).fill("Lanternseed");
+    assert.equal(await demo.locator(".line-head").count(), 0);
+    await banner();
+    await demo.goBack();
+    await demo.getByRole("button", { name: "隐私和数据", exact: true }).click();
+    await demoCount("交易").getByText(String(beforeSample + 1), { exact: true }).waitFor(); // the original copy is back
+    assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
+    assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");
+    assert.deepEqual(await demo.evaluate("demoIdb"), { opens: 0, writes: 0 });
+    const demoStored = await demo.evaluate(STORED) as Stored;
+    assert.deepEqual(demoStored.databases, []);
+    assert.deepEqual(demoStored.session, {});
+    assert.deepEqual(demoStored.local, { "moneylens.lang": "zh" });
+    assert.deepEqual(await demoContext.cookies(), []);
+    assert.deepEqual(demoErrors, []);
+  } finally {
+    await demoContext.close();
+  }
+
   console.log(`the app in the browser: ok (${shots || "no"} pictures)`);
 } finally {
   await browser.close();

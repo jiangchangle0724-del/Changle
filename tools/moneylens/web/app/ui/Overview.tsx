@@ -5,10 +5,9 @@ import { overviewOf, type Share } from "../../../src/app/overview";
 import type { Rhythm } from "../../../src/core/recurring";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
-import { HttpRemote } from "../../../src/web/remote";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { openRoom, type Room } from "./room";
+import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
 const monthText = (month: string): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
@@ -28,7 +27,7 @@ export function Overview({ vault, back, locked, gone, signedOut }: { vault: Open
     setSync("working");
     const n = ++round.current;
     void (async () => {
-      const remote = new HttpRemote();
+      const remote = roomRemote();
       let synced: Synced | null;
       try {
         await store.flush();
@@ -73,8 +72,8 @@ export function Overview({ vault, back, locked, gone, signedOut }: { vault: Open
     return c ? (getLang() === "zh" ? c.zh : c.en) : t("overviewUnsorted");
   };
   return <Shell back={back} heading="overviewTitle">
-    <SyncLine sync={sync} />
-    {room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+    {!isDemo() && <SyncLine sync={sync} />}
+    {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {view.month === null ? <p class="lead">{t("overviewEmpty")}</p> : <>
       <div class="field">
         <label class="field-label" for="overview-month">{t("overviewMonth")}</label>

@@ -717,6 +717,52 @@ test("the app's page: one page that may load its own files and talk to its own /
   }
 });
 
+test("the demo is a separate no-sign-in page under the same policy and gate as the app", async () => {
+  const owners = await start(8803, { GATE: "owner", ALLOWED_ACCOUNTS: A });
+  let demoLoads: string[] = [];
+  try {
+    // No session cookie: the demo, like the front page, is public while the operator's gate is open.
+    const demo = await got(owners, "/demo");
+    const html = text(demo.body);
+    assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy], [200, "text/html; charset=utf-8", "no-store", PAGE_POLICY]);
+    assert.equal(html, readFileSync("dist/app/demo.html", "utf8"));
+    assert.notEqual(html, readFileSync("dist/app/index.html", "utf8"));
+    assert.match(html, /src="\/assets\/demo-[0-9A-Z]{8}\.js"/);
+    assert.ok(!/<script(?![^>]*\ssrc=)[^>]*>|<style|\son[a-z]+=|style=|javascript:/i.test(html));
+    demoLoads = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!);
+    for (const path of demoLoads) {
+      const file = await got(owners, path);
+      assert.equal(file.status, 200, path);
+      assert.equal(file.kept, "public, max-age=31536000, immutable");
+      assert.deepEqual(file.body, new Uint8Array(readFileSync(`dist/app${path}`)));
+    }
+    const head = await got(owners, "/demo", "HEAD");
+    assert.deepEqual([head.status, head.policy, head.body.length], [200, PAGE_POLICY, 0]);
+    assert.equal(text((await got(owners, "/demo?try=1")).body), html);
+    for (const path of ["/demo/", "/demo.html"]) assert.equal((await got(owners, path)).status, 404, path);
+    for (const method of ["POST", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
+      const answer = await send(owners, "/demo", method === "OPTIONS" ? null : "{}", new Map(), { method });
+      assert.deepEqual([answer.status, answer.headers.get("Allow")], [405, "GET, HEAD"]);
+    }
+    const conditional = await fetch(`${owners.base}/demo`, { headers: { Range: "bytes=0-9", "If-None-Match": "*", Cookie: "invented=ignored", "Accept-Encoding": "identity" } });
+    assert.equal(conditional.status, 200);
+    assert.equal(await conditional.text(), html);
+  } finally {
+    await owners.stop();
+    rmSync(owners.kept, { recursive: true, force: true });
+  }
+  const shut = await start(8804, { GATE: "closed" });
+  try {
+    const demo = await got(shut, "/demo"), home = await got(shut, "/");
+    assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy, text(demo.body)], [403, home.type, "no-store", NOTHING_POLICY, text(home.body)]);
+    assert.ok(!/<script|<link|<img|<style|href=|src=/i.test(text(demo.body)));
+    for (const path of [...demoLoads, "/demo/", "/demo.html"]) assert.equal((await got(shut, path)).status, 404, path);
+  } finally {
+    await shut.stop();
+    rmSync(shut.kept, { recursive: true, force: true });
+  }
+});
+
 // The gate shut, the gate open to the owner, and no origin set
 // ---------------------------------------------------------------------------------------------
 

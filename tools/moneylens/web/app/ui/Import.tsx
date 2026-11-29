@@ -18,10 +18,9 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
-import { HttpRemote } from "../../../src/web/remote";
 import { getLang, t, type Key } from "../i18n";
 import { IconBack, moneyText, Note, Title, useLang } from "./common";
-import { openRoom, type Room } from "./room";
+import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
 const KIND_KEY: Record<AccountKind, Key> = { chequing: "kindChequing", savings: "kindSavings", credit: "kindCredit" };
@@ -88,7 +87,7 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
         if (!alive.current) return void (opened !== "taken" && opened.release());
         if (opened === "taken") return setRoom("taken");
         held = opened;
-        const remote = new HttpRemote();
+        const remote = roomRemote();
         await opened.store.sync(remote);
         if (!alive.current) return;
         if (remote.signedOut !== null) return ends.current.signedOut();
@@ -199,7 +198,7 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     // This device's copy may refuse to be written (a full disk, a browser that refuses). Since a copy is on record before
     // it leaves (sync.ts), nothing is sent then either, and the lines are only in this page's memory: the screen says
     // they may not be saved, and how to tell. Only a sync that sent everything says otherwise.
-    const remote = new HttpRemote();
+    const remote = roomRemote();
     let kept = true;
     try {
       await store.flush();
@@ -216,7 +215,7 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     if (remote.signedOut !== null) return ends.current.signedOut();
     // (what is said is saving.ts's: tested there, every case)
     const said = afterSaving({ kept, synced, pending: store.status().pending, locked: remote.locked, keeps: room.cache === "ok" });
-    setStep({ at: "saved", ...counted, ...said });
+    setStep({ at: "saved", ...counted, ...said, ...(isDemo() && said.sent === "savedSent" ? { sent: "demoSaved" as const } : {}) });
   };
 
   /** Done, and back where the person came from; a vault that locked or went meanwhile is asked about again. */
@@ -249,6 +248,11 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
               }}
             />
           )}
+          {isDemo() && step.at === "file" && <button type="button" class="btn btn-quiet btn-block" onClick={() => {
+            const target = step.target;
+            setStep({ at: "reading", target, pdf: false });
+            void choose(target, sampleStatement()).catch(() => went(target, { is: "refused", why: "malformed" }));
+          }}>{t("demoSample")}</button>}
           {/* (not while a file is being read: a second reading would share its worker, and its clock; the review of the readers' worker, finding 1) */}
           {step.at === "file" && (
             <button type="button" class="link-btn" onClick={() => setStep({ at: "account" })}>
@@ -340,7 +344,7 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
         <section class="hero">
           <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
           {step.sent !== "savedGone" && step.sent !== "savedNowhere" && step.sent !== "savedUnsure" && <p class="lead">{t("saved", { added: step.added, skipped: step.skipped })}</p>}
-          <Note tone={step.sent === "savedSent" ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
+          <Note tone={(step.sent === "savedSent" || step.sent === "demoSaved") ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
           <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}
           </button>

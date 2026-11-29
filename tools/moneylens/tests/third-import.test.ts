@@ -90,7 +90,10 @@ test("the import's code touches no storage of the browser, no network of its own
   for (const path of ["web/app/ui/Import.tsx", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts"]) assert.doesNotMatch(code(path), forbidden, path);
   // the screen's one way to the server is the vault's own sync, which sends sealed chunks
   const screen = code("web/app/ui/Import.tsx");
-  assert.equal((screen.match(/new HttpRemote\(\)/g) ?? []).length, 2);
+  // (since the demo, C20: the two syncs take their remote from the room, which makes the one real one; review)
+  assert.equal((screen.match(/new HttpRemote\(\)/g) ?? []).length, 0);
+  assert.equal((screen.match(/roomRemote\(\)/g) ?? []).length, 2);
+  assert.deepEqual(code("web/app/ui/room.ts").match(/new HttpRemote\(\)/g), ["new HttpRemote()"]);
   assert.doesNotMatch(screen, /\.name\b[^)]*file|file\.name|file\.type/, "(the file's name and type are never read)");
   // what is scheduled: the page's own timers are none (the idle lock is App's)
   assert.doesNotMatch(screen, /setInterval|setTimeout|BroadcastChannel|storage\b.*addEventListener/);
