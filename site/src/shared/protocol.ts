@@ -463,6 +463,12 @@ export type FreezeView = {
   winner: string | null;
   /** rolls into the next round by itself */
   auto: boolean;
+  /** freeze poses (定格造型) on */
+  poses: boolean;
+  /** this round's pose: an index into party/freeze/poses.tsx POSES, -1 for none */
+  pose: number;
+  /** when the next round starts by itself (server time; 0 when it won't: paused, or the game's over) */
+  nextAt: number;
 };
 
 /** Limbo's variants of a bar: classic, hold steady (稳住), moving bar (跟着动的杆), tilt through (歪着过). */

@@ -1254,153 +1254,561 @@ button.pl-answer:disabled {
   color: var(--night);
   box-sizing: content-box;
 }
-.floor {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: min(78vw, 340px);
-  margin: 4px 0;
-}
-.floor-ring {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  border-radius: 999px;
-  animation: floor-beat var(--beat, 0.5s) cubic-bezier(0.2, 0.8, 0.3, 1) infinite;
-}
-.floor-ring.r1 {
-  width: 92%;
-  aspect-ratio: 1;
-  height: auto;
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 30%, transparent);
-  animation-delay: calc(var(--beat) * -0.66);
-}
-.floor-ring.r2 {
-  width: 68%;
-  aspect-ratio: 1;
-  height: auto;
-  box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--gel) 55%, transparent);
-  animation-delay: calc(var(--beat) * -0.33);
-}
-.floor-ring.r3 {
-  width: 44%;
-  aspect-ratio: 1;
-  height: auto;
-  background: radial-gradient(circle, color-mix(in oklab, var(--gel) 55%, transparent), color-mix(in oklab, var(--gel) 10%, transparent) 70%);
-}
-@keyframes floor-beat {
-  0% {
-    scale: 1.08;
-    opacity: 1;
-  }
-  100% {
-    scale: 0.94;
-    opacity: 0.55;
-  }
-}
-.floor-word {
-  position: relative;
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  animation: floor-bounce var(--beat, 0.5s) cubic-bezier(0.3, 1.6, 0.5, 1) infinite;
-}
-@keyframes floor-bounce {
-  0% {
-    translate: 0 -6px;
-  }
-  50% {
-    translate: 0 2px;
-  }
-}
-.floor-track {
-  position: absolute;
-  bottom: 4px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  color: var(--haze);
-  font-size: 14px;
-  font-weight: 700;
-}
-.floor-track small {
-  color: var(--color-text-2);
-  font-size: 12px;
-}
-.fz-round {
-  position: absolute;
-  top: 4px;
-  color: var(--haze);
-  font-size: 13px;
-  font-weight: 700;
-}
-.freeze {
+/* the stage: a disco floor flashing on the beat, two sweeping beams, everyone dancing on it */
+.fz-stage {
+  --fz-ice: color-mix(in oklab, var(--gel) 55%, var(--moon));
+  --fig-h: clamp(76px, 21vw, 100px);
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 250px;
-  padding: 34px 18px 24px;
-  border-radius: 26px;
-  background: color-mix(in oklab, var(--gel) 12%, transparent);
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel) 70%, transparent);
+  justify-content: flex-end;
+  height: clamp(280px, 46svh, 380px);
+  border-radius: var(--r-tile);
+  background: radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, var(--gel) 16%, var(--night)), var(--night) 70%);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
   overflow: hidden;
-  text-align: center;
+  isolation: isolate;
 }
-.freeze.is-caught {
-  background: color-mix(in oklab, var(--stop) 18%, transparent);
-  box-shadow: inset 0 0 0 2px var(--stop);
+.fz-stage.is-compact {
+  height: clamp(190px, 28svh, 240px);
+  --fig-h: clamp(62px, 17vw, 84px);
 }
-.freeze-flakes {
+.fz-stage.is-crowded {
+  --fig-h: clamp(56px, 15vw, 76px);
+}
+.fz-stage.is-packed {
+  --fig-h: clamp(44px, 11vw, 60px);
+}
+.fz-stage.is-compact.is-crowded,
+.fz-stage.is-compact.is-packed {
+  --fig-h: clamp(44px, 11vw, 60px);
+}
+.fz-lights {
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
 }
-.freeze-flake {
+/* the floor: 7 x 4 light tiles laid back in perspective, each lit on its own beat of the bar */
+.fz-floor {
   position: absolute;
-  color: color-mix(in oklab, var(--gel) 70%, var(--moon));
-  opacity: 0.5;
+  left: -18%;
+  right: -18%;
+  bottom: -6%;
+  height: 52%;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 5px;
+  transform: perspective(380px) rotateX(58deg);
+  transform-origin: 50% 100%;
+  mask-image: linear-gradient(to top, #000 45%, transparent);
 }
-.freeze-flake:nth-child(1) {
-  top: 10%;
-  left: 8%;
+.fz-floor i {
+  border-radius: 4px;
+  background: var(--c);
+  opacity: 0.16;
+  animation: fz-tile calc(var(--beat) * 4) linear infinite;
+  animation-delay: calc(var(--beat-delay) + var(--beat) * var(--k));
 }
-.freeze-flake:nth-child(2) {
-  top: 16%;
-  right: 10%;
+@keyframes fz-tile {
+  0% {
+    opacity: 0.85;
+    box-shadow: 0 0 18px var(--c);
+  }
+  22% {
+    opacity: 0.2;
+    box-shadow: none;
+  }
+  100% {
+    opacity: 0.16;
+  }
 }
-.freeze-flake:nth-child(3) {
-  bottom: 14%;
-  left: 14%;
+/* two spotlights from the rig, sweeping over two bars */
+.fz-beams i {
+  position: absolute;
+  top: -10%;
+  width: 46%;
+  height: 120%;
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--b) 55%, transparent), transparent 85%);
+  mix-blend-mode: screen;
+  transform-origin: 50% 0;
+  animation: fz-sweep calc(var(--beat) * 8) ease-in-out infinite alternate;
+  animation-delay: var(--beat-delay);
 }
-.freeze-flake:nth-child(4) {
-  bottom: 10%;
-  right: 16%;
+.fz-beams i:nth-child(1) {
+  --b: var(--gel);
+  left: 2%;
+  rotate: -24deg;
 }
-.freeze-flake:nth-child(5) {
-  top: 46%;
-  left: 3%;
+.fz-beams i:nth-child(2) {
+  --b: var(--gel-pink);
+  right: 2%;
+  rotate: 24deg;
+  animation-direction: alternate-reverse;
 }
-.freeze-flake:nth-child(6) {
-  top: 52%;
-  right: 4%;
+@keyframes fz-sweep {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(16deg);
+  }
 }
-.freeze-word {
-  position: relative;
+/* before the music: the rig is off, the floor glows faintly */
+.fz-lights.is-idle .fz-beams {
+  opacity: 0;
+}
+.fz-lights.is-idle .fz-floor i {
+  animation: none;
+  opacity: 0.12;
+}
+/* the music cut: everything stops dead where it was, and frosts over */
+.fz-lights.is-frozen :is(.fz-floor i, .fz-beams i),
+.fz-stage:is(.is-freeze, .is-photo) :is(.lineup-fig, .fz-eq i) {
+  animation-play-state: paused;
+}
+.fz-lights.is-frozen {
+  filter: grayscale(0.75) brightness(0.85);
+  transition: filter var(--dur-emphasis) var(--ease-out);
+}
+.fz-stage-top {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 2;
+}
+.fz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.fz-track {
+  margin-left: auto;
+  color: var(--moon);
+}
+.fz-track small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+/* the little equalizer next to the track: three bars on the beat */
+.fz-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+.fz-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--gel);
+  transform-origin: 50% 100%;
+  animation: fz-eq var(--beat) ease-out infinite;
+  animation-delay: var(--beat-delay);
+}
+.fz-eq i:nth-child(2) {
+  animation-delay: calc(var(--beat-delay) - var(--beat) * 0.5);
+}
+.fz-eq i:nth-child(3) {
+  animation-delay: calc(var(--beat-delay) - var(--beat) * 0.25);
+}
+@keyframes fz-eq {
+  0% {
+    scale: 1 1;
+  }
+  100% {
+    scale: 1 0.25;
+  }
+}
+.fz-stage.is-idle .fz-eq i,
+.fz-stage.is-photo .fz-eq i {
+  scale: 1 0.25;
+}
+/* 跳起来 / 定住！ */
+.fz-word {
+  position: absolute;
+  top: 28%;
+  left: 0;
+  right: 0;
+  text-align: center;
   font-family: var(--font-display);
-  font-size: 62px;
+  font-size: var(--text-3xl);
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1;
-  color: var(--moon);
-  text-shadow: 0 0 30px color-mix(in oklab, var(--gel) 80%, transparent);
+  line-height: var(--leading-tight);
+  text-shadow: 0 4px 24px color-mix(in oklab, var(--gel) 60%, transparent);
+  animation: fz-bounce var(--beat) cubic-bezier(0.3, 1.6, 0.5, 1) infinite;
+  animation-delay: var(--beat-delay);
+  z-index: 2;
 }
-.freeze.is-caught .freeze-word {
-  color: #fff;
-  text-shadow: 0 0 30px var(--stop);
+@keyframes fz-bounce {
+  0% {
+    translate: 0 -6px;
+    scale: 1.04;
+  }
+  50% {
+    translate: 0 2px;
+    scale: 1;
+  }
+}
+.fz-stage.is-compact .fz-word {
+  top: 22%;
+}
+.fz-word.is-stop {
+  top: 24%;
+  font-size: var(--text-4xl);
+  color: var(--moon);
+  text-shadow:
+    0 0 2px var(--fz-ice),
+    0 0 28px var(--fz-ice);
+  animation: fz-stamp var(--dur-emphasis) var(--ease-pop) both;
+}
+.fz-stage.is-compact .fz-word.is-stop {
+  font-size: var(--text-3xl);
+}
+.fz-stage.is-caught .fz-word.is-stop {
+  text-shadow: 0 0 28px var(--stop);
+}
+@keyframes fz-stamp {
+  from {
+    scale: 1.7;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+/* the dancers stand on the floor and bop on the beat, neighbours on the off-beat */
+.fz-dancers.lineup {
+  height: calc(var(--fig-h) + 22px);
+  padding-bottom: 16px;
+  gap: 8px;
+  z-index: 1;
+}
+.fz-stage:is(.is-crowded, .is-packed) .fz-dancers.lineup {
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  height: auto;
+  padding: 0 10px 16px;
+}
+.fz-dancers.lineup::before {
+  display: none;
+}
+.fz-stage .lineup-fig[data-pose="dance"] {
+  animation-duration: var(--beat);
+  animation-delay: var(--beat-delay);
+  animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+}
+.fz-stage .lineup-fig[data-pose="dance"]:nth-child(even) {
+  animation-delay: calc(var(--beat-delay) - var(--beat));
+}
+/* stopped mid-move, glinting with frost */
+.fz-stage:is(.is-freeze, .is-photo) .lineup-fig[data-pose="dance"] {
+  filter: saturate(0.55) brightness(1.08) drop-shadow(0 0 7px var(--fz-ice));
+}
+/* whoever moved topples, tagged (the grey on the figure only, so the tag stays red) */
+.fz-stage .lineup-fig[data-pose="caught"] {
+  filter: none;
+  opacity: 1;
+}
+.fz-stage .lineup-fig[data-pose="caught"] > .fig {
+  filter: grayscale(0.85) brightness(0.75);
+  opacity: 0.8;
+}
+.fz-stage .lineup-fig[data-pose="caught"]::after {
+  content: var(--fz-caught-word);
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  translate: -50% -100%;
+  rotate: -16deg;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--stop);
+  color: var(--night);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  white-space: nowrap;
+  animation: fz-stamp var(--dur-emphasis) var(--ease-pop) both;
+}
+/* the freeze: a flash like a camera's, frost creeping in from the edges, the viewfinder */
+.fz-ice {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(130% 90% at 50% 50%, transparent 55%, color-mix(in oklab, var(--fz-ice) 34%, transparent)), color-mix(in oklab, var(--gel) 10%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--fz-ice) 70%, transparent);
+  border-radius: inherit;
+  animation: fz-fade 0.6s var(--ease-out) both;
+}
+.fz-stage.is-caught .fz-ice {
+  background: radial-gradient(130% 90% at 50% 50%, transparent 50%, color-mix(in oklab, var(--stop) 38%, transparent)), color-mix(in oklab, var(--stop) 12%, transparent);
+  box-shadow: inset 0 0 0 2px var(--stop);
+}
+.fz-shutter {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: var(--moon);
+  opacity: 0;
+}
+.fz-stage.is-freeze .fz-shutter {
+  animation: fz-shutter 0.55s var(--ease-out);
+}
+@keyframes fz-shutter {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes fz-fade {
+  from {
+    opacity: 0;
+  }
+}
+.fz-corners i {
+  position: absolute;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--moon);
+  opacity: 0.85;
+  animation: fz-corner var(--dur-emphasis) var(--ease-pop) both;
+}
+.fz-corners i:nth-child(1) {
+  top: 12px;
+  left: 12px;
+  border-width: 3px 0 0 3px;
+  border-top-left-radius: 8px;
+}
+.fz-corners i:nth-child(2) {
+  top: 12px;
+  right: 12px;
+  border-width: 3px 3px 0 0;
+  border-top-right-radius: 8px;
+}
+.fz-corners i:nth-child(3) {
+  bottom: 12px;
+  left: 12px;
+  border-width: 0 0 3px 3px;
+  border-bottom-left-radius: 8px;
+}
+.fz-corners i:nth-child(4) {
+  bottom: 12px;
+  right: 12px;
+  border-width: 0 3px 3px 0;
+  border-bottom-right-radius: 8px;
+}
+@keyframes fz-corner {
+  from {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+.fz-stage.is-freeze .fz-stage-top,
+.fz-stage.is-photo .fz-stage-top {
+  top: calc(var(--space-3) + 14px);
+  left: calc(var(--space-3) + 14px);
+  right: calc(var(--space-3) + 14px);
+}
+/* how long to hold: drains to nothing when the judging comes */
+.fz-hold {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 18px;
+  z-index: 4;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--moon) 18%, transparent);
+  overflow: hidden;
+}
+.fz-hold i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fz-ice);
+  transform-origin: 0 50%;
+  animation: fz-drain var(--hold) linear both;
+  animation-delay: var(--hold-delay);
+}
+@keyframes fz-drain {
+  from {
+    scale: 1 1;
+  }
+  to {
+    scale: 0 1;
+  }
+}
+/* this phone has stood still too long while the music plays */
+.fz-nudge {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  background: var(--gel-amber);
+  color: var(--night);
+  font-size: var(--text-md);
+  font-weight: 800;
+  white-space: nowrap;
+  animation: fz-nudge var(--beat) var(--ease-out) infinite;
+}
+@keyframes fz-nudge {
+  0% {
+    rotate: -4deg;
+    scale: 1.08;
+  }
+  50% {
+    rotate: 4deg;
+    scale: 1;
+  }
+}
+/* this round's pose: what to snap into */
+.fz-pose {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 16px 8px 8px;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.fz-pose .pose-pic {
+  flex: none;
+  width: 52px;
+  height: 62px;
+  padding: 4px;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--gel) 14%, var(--night));
+  color: var(--fz-pose-ink, color-mix(in oklab, var(--gel) 60%, var(--moon)));
+}
+.fz-pose-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.fz-pose-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.fz-pose-text strong {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+.fz-pose.is-now {
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--gel) 75%, transparent),
+    var(--glow);
+}
+.fz-pose.is-now .pose-pic {
+  width: 64px;
+  height: 76px;
+  background: var(--gel);
+  --fz-pose-ink: var(--night);
+  animation: fz-stamp var(--dur-emphasis) var(--ease-pop) both;
+}
+/* host's switch for poses, under the mode */
+.fz-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-crowded, 48px);
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  text-align: left;
+}
+.fz-option .pose-pic {
+  flex: none;
+  width: 40px;
+  height: 48px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--gel) 14%, var(--night));
+  color: color-mix(in oklab, var(--gel) 60%, var(--moon));
+}
+.fz-option-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.fz-option-text strong {
+  font-size: var(--text-md);
+}
+.fz-option-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.fz-switch {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  transition: background-color var(--dur-enter) var(--ease-out);
+}
+.fz-switch::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--moon);
+  transition: translate var(--dur-enter) var(--ease-out);
+}
+.fz-option[aria-pressed="true"] .fz-switch {
+  background: var(--gel);
+}
+.fz-option[aria-pressed="true"] .fz-switch::after {
+  translate: 18px 0;
+  background: var(--night);
+}
+.fz-option:disabled {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fz-stage *,
+  .fz-stage *::after,
+  .fz-pose * {
+    animation: none !important;
+  }
+  .fz-floor i {
+    opacity: 0.3;
+  }
 }
 .still {
   position: relative;
@@ -1428,6 +1836,9 @@ button.pl-answer:disabled {
   border-radius: inherit;
   background: var(--gel);
   transition: width 0.12s linear;
+}
+.still-fill.is-low {
+  background: var(--stop);
 }
 .fz-own {
   position: relative;
@@ -1464,6 +1875,33 @@ button.pl-answer:disabled {
 .fz-catch-btn.is-on {
   background: color-mix(in oklab, var(--stop) 18%, var(--dusk-2));
   box-shadow: inset 0 0 0 2px var(--stop);
+}
+/* a big table: five across, smaller faces, so everyone fits without scrolling during the hold */
+.fz-catch-row.is-many {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.fz-catch-row.is-many .fz-catch-btn {
+  min-height: var(--tap-crowded);
+  padding: 6px 2px;
+  gap: 4px;
+  font-size: var(--text-xs);
+}
+.fz-catch-row.is-many .fz-catch-btn span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fz-center {
+  text-align: center;
+}
+.fz-late-sensor {
+  align-self: center;
+}
+.fz-winner-name {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
 }
 .fz-result {
   display: flex;

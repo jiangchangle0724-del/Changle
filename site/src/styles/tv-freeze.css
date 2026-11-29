@@ -72,15 +72,63 @@
   color: var(--go);
 }
 
-/* the floor, behind the dancers */
-.tvfz-floor {
-  position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 760px;
-  translate: -50% -50%;
-  opacity: 0.85;
-  scale: 1.6;
+/* the club behind the dancers (parts.tsx StageLights): the floor flashing on the beat, two beams */
+.tvfz .fz-lights {
+  z-index: 0;
+}
+.tvfz .fz-floor {
+  height: 58%;
+  gap: 10px;
+  transform: perspective(900px) rotateX(56deg);
+}
+/* the freeze: 定住！ and the pose side by side, above the dancers */
+.tvfz.is-freeze .tvfz-top {
+  flex-direction: row;
+  justify-content: center;
+  gap: 64px;
+  top: 120px;
+}
+.tvfz .fz-floor i {
+  border-radius: 8px;
+}
+
+/* this round's freeze pose */
+.tvfz-pose {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 34px 14px 14px;
+  border-radius: 32px;
+  background: color-mix(in oklab, var(--night) 72%, transparent);
+  box-shadow: inset 0 0 0 2px var(--line-soft);
+  text-align: left;
+}
+.tvfz-pose .pose-pic {
+  width: 96px;
+  height: 115px;
+  padding: 6px;
+  border-radius: 22px;
+  background: color-mix(in oklab, var(--gel) 16%, var(--night));
+  color: color-mix(in oklab, var(--gel) 60%, var(--moon));
+}
+.tvfz-pose small {
+  display: block;
+  color: var(--haze);
+  font-size: 26px;
+  font-weight: 700;
+}
+.tvfz-pose .tvx-bi {
+  font-size: 48px;
+}
+.tvfz-pose.is-now {
+  box-shadow:
+    inset 0 0 0 3px var(--gel),
+    0 0 60px -10px var(--gel);
+  animation: tvx-pop 0.5s var(--ease-pop) both;
+}
+.tvfz-pose.is-now .pose-pic {
+  background: var(--gel);
+  color: var(--night);
 }
 
 /* the moment the track cuts */
@@ -184,6 +232,21 @@
   left: 60px;
   right: 60px;
   bottom: 110px;
+}
+/* dancing on the beat, neighbours on the off-beat; stopped dead mid-move when the music cuts */
+.tvfz-dancers .lineup-fig[data-pose="dance"] {
+  animation-duration: var(--beat);
+  animation-delay: var(--beat-delay);
+  animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1);
+}
+.tvfz-dancers .lineup-fig[data-pose="dance"]:nth-child(even) {
+  animation-delay: calc(var(--beat-delay) - var(--beat));
+}
+.tvfz-dancers.is-frozen .lineup-fig {
+  animation-play-state: paused;
+}
+.tvfz-dancers.is-frozen .lineup-fig[data-pose="dance"] {
+  filter: saturate(0.55) brightness(1.08) drop-shadow(0 0 14px color-mix(in oklab, var(--gel) 55%, var(--moon)));
 }
 .tvfz-dancers .lineup {
   --fig-h: 300px;

@@ -1254,7 +1254,7 @@ def t_freeze(t):
     shot(t.screens, "fz-01-ready")
     t.host.get_by_role("button", name=L("放音乐", "Start the music")).click()
     ok(t.wait_phase("dance"), "freeze: the music plays")
-    fresh_tv(t, ".tvfz-floor .floor", "display", "grid", "freeze")
+    fresh_tv(t, ".tvfz .fz-floor", "display", "grid", "freeze")
     t.tv.wait_for_timeout(1200)
     ok(t.tv.locator('.tvfz-dancers .lineup-fig[data-pose="dance"]').count() == 3, "freeze: everyone dancing (the watcher isn't)")
     ok(all(pg.locator(".tvx-clock").count() == 0 for pg in t.screens), "freeze: nothing counts down to the cut (it's a surprise)")

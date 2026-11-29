@@ -1,5 +1,5 @@
 import { Crown, Snowflake } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Lineup } from "../../components/Figure";
 import { startGroove, type GrooveId } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
@@ -8,7 +8,8 @@ import type { FreezeView } from "../../shared/protocol";
 import { Bi, joinNames, RoundTag, TvClock, TvLineup, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { perfAt } from "../sensors";
-import { DanceFloor } from "./parts";
+import { StageLights, useBeat } from "./parts";
+import { POSES, PosePic } from "./poses";
 import "../../styles/party.css";
 import "../../styles/tv-freeze.css";
 
@@ -30,6 +31,10 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
   const { now } = useRoom();
   const cut = useReached(v.phase === "dance" ? v.stopAt : null);
   const frozen = v.phase === "freeze" || (v.phase === "dance" && cut);
+  // the music's first beat on this screen's clock: the floor and the dancers move with it
+  const startPerf = useMemo(() => perfAt(v.musicAt, now()), [v.musicAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const beat = useBeat(v.groove, startPerf);
+  const pose = v.pose >= 0 ? POSES[v.pose] : null;
 
   // the same track as every phone, cut at the same instant (on the screen that plays the show)
   useEffect(() => {
@@ -47,7 +52,15 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
     if (sound) sfx.sadTrombone(0.7);
   });
 
-  const mode = <RoundTag>{v.round ? tx(`第 ${v.round} 轮 · ${v.mode === "out" ? "淘汰" : "受罚"}`, `Round ${v.round} · ${v.mode === "out" ? "knockout" : "penalty"}`) : v.mode === "out" ? tx("淘汰赛", "Knockout") : tx("受罚版", "Penalty")}</RoundTag>;
+  const mode = (
+    <RoundTag>
+      {v.round
+        ? tx(`第 ${v.round} 轮 · ${v.mode === "out" ? "淘汰" : "受罚"}`, `Round ${v.round} · ${v.mode === "out" ? "knockout" : "penalty"}`)
+        : v.mode === "out"
+          ? tx("淘汰赛", "Knockout")
+          : tx("受罚版", "Penalty")}
+    </RoundTag>
+  );
 
   if (v.phase === "ready" || v.phase === "end") {
     const winner = seat(v.winner);
@@ -74,16 +87,20 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
   }
 
   const shown = [...v.alive, ...(v.phase === "result" ? v.moved.filter((id) => !v.alive.includes(id)) : [])].map((id) => seat(id)).filter((s): s is NonNullable<typeof s> => !!s);
-  const items = shown.map((s) => ({ seat: s, pose: !frozen && v.phase === "dance" ? ("dance" as const) : v.moved.includes(s.id) ? ("caught" as const) : ("frozen" as const) }));
+  // stopped mid-move when the music cuts (paused, like the phones), toppled if caught
+  const items = shown.map((s) => ({ seat: s, pose: v.moved.includes(s.id) && v.phase !== "dance" ? ("caught" as const) : ("dance" as const) }));
   const caught = v.moved.filter((id) => seat(id));
+  const allMoved = v.mode === "out" && caught.length > 0 && caught.every((id) => v.alive.includes(id));
 
   return (
-    <TvShow game="freeze" className={`tvfz is-${frozen ? "freeze" : v.phase}`} phase={v.phase} round={mode} clock={v.phase === "freeze" ? <TvClock endsAt={v.judgeAt} total={FREEZE_MS} sound={false} /> : undefined}>
-      {!frozen && v.phase === "dance" && (
-        <div className="tvfz-floor">
-          <DanceFloor groove={v.groove} />
-        </div>
-      )}
+    <TvShow
+      game="freeze"
+      className={`tvfz is-${frozen ? "freeze" : v.phase}`}
+      phase={v.phase}
+      round={mode}
+      clock={v.phase === "freeze" ? <TvClock endsAt={v.judgeAt} total={FREEZE_MS} sound={false} /> : undefined}
+    >
+      <StageLights groove={v.groove} startPerf={startPerf} frozen={frozen || v.phase === "result"} />
       {frozen && (
         <>
           <i className="tvfz-flash" aria-hidden="true" />
@@ -97,11 +114,31 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
       <div className="tvfz-top">
         {v.phase === "result" ? (
           <h1 className={`tvfz-big ${caught.length ? "is-caught" : "is-still"}`}>
-            {caught.length
-              ? v.mode === "out"
-                ? tx(`${joinNames(caught.map((id) => name(id)), zh)} 动了，出局`, `${joinNames(caught.map((id) => name(id)), zh)} moved: out`)
-                : tx(`${joinNames(caught.map((id) => name(id)), zh)} 动了`, `${joinNames(caught.map((id) => name(id)), zh)} moved`)
-              : tx("全都定住了！", "Nobody moved!")}
+            {allMoved
+              ? tx("全都动了，再来一次", "Everyone moved. Go again")
+              : caught.length
+                ? v.mode === "out"
+                  ? tx(
+                      `${joinNames(
+                        caught.map((id) => name(id)),
+                        zh,
+                      )} 动了，出局`,
+                      `${joinNames(
+                        caught.map((id) => name(id)),
+                        zh,
+                      )} moved: out`,
+                    )
+                  : tx(
+                      `${joinNames(
+                        caught.map((id) => name(id)),
+                        zh,
+                      )} 动了`,
+                      `${joinNames(
+                        caught.map((id) => name(id)),
+                        zh,
+                      )} moved`,
+                    )
+                : tx("全都定住了！", "Nobody moved!")}
           </h1>
         ) : frozen ? (
           <h1 className="tvfz-stop">
@@ -110,10 +147,19 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
         ) : (
           <p className="tvfz-dance">{tx("跳起来！音乐一停就别动", "Dance! When the music stops, don't move")}</p>
         )}
+        {pose && v.phase !== "result" && (
+          <div className={`tvfz-pose ${frozen ? "is-now" : ""}`}>
+            <PosePic pose={v.pose} />
+            <span>
+              <small>{frozen ? tx("摆好造型，别动", "Hold this pose") : tx("音乐一停，摆这个", "When it stops, strike this")}</small>
+              <Bi t={{ zh: pose.zh, en: pose.en }} />
+            </span>
+          </div>
+        )}
         {v.phase === "result" && v.mode === "out" && <p className="tvfz-line tabular">{tx(`还剩 ${v.alive.length} 人`, `${v.alive.length} still dancing`)}</p>}
       </div>
-      <div className="tvfz-dancers">
-        <Lineup items={items} />
+      <div className={`tvfz-dancers ${frozen || v.phase === "result" ? "is-frozen" : ""}`} style={beat}>
+        <Lineup key={v.round} items={items} />
       </div>
     </TvShow>
   );

@@ -16,6 +16,9 @@ import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, TILT_SIDES, barAngleAt, steadyMs } from "../src/shared/engine/games/limbo";
+import { POSE_COUNT } from "../src/shared/engine/games/freeze";
+import { POSES } from "../src/party/freeze/poses";
+import { freezeJudge } from "../src/party/freeze/motion";
 import { GROUPS as DRAMA_GROUPS, PK_LINES as DRAMA_PK_LINES, PK_STYLES as DRAMA_STYLES, SCENES as DRAMA_SCENES, pkSeeUrl, pkStyle } from "../src/data/drama";
 import { castSize as dramaCastSize, MAX_CAST as DRAMA_MAX_CAST, sceneSizes as dramaSizes } from "../src/shared/engine/games/drama";
 import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GUIDES as DRAMA_GUIDES, roleGuide as dramaRoleGuide } from "../src/data/dramaGuide";
@@ -2198,6 +2201,81 @@ test("freeze: shared stop, motion reports, knockout to a winner", () => {
   v = t.view<V<"freeze">>("p0");
   ok(v.phase === "end" && v.winner === "p0", "p1 and p2 out: p0 wins");
   ok(t.pens().some((p) => p.who.includes("p1") && p.who.includes("p2")), "both drink");
+});
+
+test("freeze: a pose each round, never twice running; off means none", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "freeze" });
+  let v = t.view<V<"freeze">>("p1");
+  ok(v.poses && v.pose === -1, "poses on by default, none shown before the first round");
+  t.g("p1", "poses", { on: false });
+  ok(t.view<V<"freeze">>("p1").poses, "only the host switches poses");
+  const seen: number[] = [];
+  t.g("p0", "go");
+  for (let r = 0; r < 6; r++) {
+    v = t.view<V<"freeze">>("p1");
+    ok(v.phase === "dance" && v.pose >= 0 && v.pose < POSE_COUNT, `round ${r + 1} has a pose while they dance`);
+    if (seen.length) ok(v.pose !== seen[seen.length - 1], "not the same pose twice running");
+    seen.push(v.pose);
+    t.advance(v.stopAt - clock + 10);
+    ok(t.view<V<"freeze">>("p1").pose === v.pose, "the same pose at the freeze");
+    t.advance(4000);
+    t.advance(5600);
+  }
+  ok(POSES.length === POSE_COUNT, "the server and the phones count the same poses");
+  const u = setup(2);
+  u.act("p0", { a: "start", game: "freeze" });
+  u.g("p0", "poses", { on: false });
+  u.g("p0", "go");
+  ok(u.view<V<"freeze">>("p1").pose === -1 && !u.view<V<"freeze">>("p1").poses, "poses off: no pose");
+});
+
+test("freeze: a held phone's judge: a bump or a shaky hand passes, a step doesn't", () => {
+  const run = (strength: (i: number) => number, n = 180) => {
+    const j = freezeJudge();
+    for (let i = 0; i < n; i++) if (j.feed(strength(i), i * (1000 / 60))) return i;
+    return -1;
+  };
+  ok(run(() => 0.3) === -1, "a hand's tremor never counts");
+  ok(run((i) => (i === 60 ? 5 : 0.2)) === -1, "one bump doesn't count");
+  ok(run((i) => (i % 15 === 0 ? 2 : 0.3)) === -1, "a shaky hand's twitches don't add up");
+  ok(run(() => 0.8) === -1, "a phone whose sensor reads noisy isn't caught for holding still");
+  const step = run((i) => (i >= 60 ? 3 : 0.2));
+  ok(step > 60 && step < 72, `a step counts within 200 ms (reading ${step - 60})`);
+  const dancing = run(() => 3);
+  ok(dancing >= 18 && dancing <= 20, `still dancing through the 300 ms it learns from: caught as soon as it's learned (reading ${dancing})`);
+});
+
+test("freeze: the next round's time, through a pause; everyone moved in knockout", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "freeze" });
+  t.g("p0", "mode", { mode: "drink" });
+  t.g("p0", "go");
+  let v = t.view<V<"freeze">>("p1");
+  ok(v.nextAt === 0, "no next round while dancing");
+  t.advance(v.stopAt - clock + 10);
+  t.advance(4000);
+  v = t.view<V<"freeze">>("p1");
+  ok(v.phase === "result" && v.nextAt > clock && v.nextAt - clock <= 5500, "judged: the next round has a time");
+  t.g("p0", "pause");
+  ok(t.view<V<"freeze">>("p1").nextAt === 0 && !t.view<V<"freeze">>("p1").auto, "paused: no time, every phone can tell");
+  t.advance(20_000);
+  ok(t.view<V<"freeze">>("p1").phase === "result", "still waiting 20 s later");
+  t.g("p0", "pause");
+  v = t.view<V<"freeze">>("p1");
+  ok(v.auto && v.nextAt === clock + 5500, "resumed: the time counts from now");
+  t.advance(5600);
+  ok(t.view<V<"freeze">>("p1").phase === "dance", "and the round starts then");
+  // knockout: everyone still dancing moved, nobody goes out
+  const k = setup(3);
+  k.act("p0", { a: "start", game: "freeze" });
+  k.g("p0", "go");
+  v = k.view<V<"freeze">>("p0");
+  k.advance(v.stopAt - clock + 10);
+  for (const p of ["p0", "p1", "p2"]) k.g(p, "moved");
+  k.advance(4000);
+  v = k.view<V<"freeze">>("p0");
+  ok(v.phase === "result" && v.alive.length === 3 && v.out.length === 0 && v.moved.length === 3, "all moved: nobody out, all three marked");
 });
 
 test("limbo: lean to pass, miss and drink, last one wins", () => {
