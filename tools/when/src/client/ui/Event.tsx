@@ -64,8 +64,13 @@ const same = (a: Row, b: Row) => {
 };
 /** Times only for slots that are answered. */
 const keepTimes = (answers: Answers, times: Times): Times => Object.fromEntries(Object.entries(times).filter(([slot]) => answers[slot] !== undefined));
-/** 0 to 4: how full a slot is, for its shade. Any one free person is at least 1. */
-const heat = (yes: number, total: number) => (yes === 0 || total === 0 ? 0 : Math.max(1, Math.ceil((yes / total) * 4)));
+/**
+ * How lit a slot is on "everyone", 0 to 4: its count against the most any slot has, as Crab Fit's
+ * heatmap runs from the fewest to the most (2026-11-29). The slots most people can make are the
+ * brightest even when few can; the number on each says how many. Nobody is 0, any one free person
+ * at least 1.
+ */
+const heat = (yes: number, most: number) => (yes === 0 || most === 0 ? 0 : Math.max(1, Math.ceil((yes / most) * 4)));
 
 /** Above a day in the grid: its holidays, its festivals and its long weekend, when it has any. */
 function DayNotes({ day, days, lang }: { day: Day; days: readonly Day[]; lang: Lang }) {
@@ -150,6 +155,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // Names that join while the page is open rise into "who's in", as Timeful's list moves (the ones
   // there when it opened just stand there).
   const firstNames = useRef<ReadonlySet<string> | null>(null);
+  // On a computer, the mouse resting on a slot of "everyone" shows who is free there beside it, as
+  // Crab Fit and When2meet do (phones tap for the same list). Where it is, and gone on a scroll.
+  const [canHover] = useState(() => typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches);
+  const [hovered, setHovered] = useState<{ slot: SlotKey; x: number; top: number; bottom: number } | null>(null);
+  useEffect(() => {
+    if (!hovered) return;
+    const away = () => setHovered(null);
+    addEventListener("scroll", away, { passive: true });
+    return () => removeEventListener("scroll", away);
+  }, [hovered]);
   // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -430,6 +445,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const picked = mode === "all" && only ? people.filter((p) => only.has(p.id)) : [];
   const some = picked.length > 0 ? picked : null;
   const someTallies = some ? tally({ days: state.days, grain: state.grain, people: some.map((p) => ({ ...p, must: false })), minPeople: 0 }) : null;
+  // the most free in any one slot, among the people the grid counts: the brightest
+  const most = Math.max(0, ...(someTallies ?? tallies).map((x) => x.yes.length));
   const toggleOnly = (id: string) =>
     setOnly((was) => {
       const next = new Set(was);
@@ -910,12 +927,21 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                     type="button"
                     key={slot}
                     class="cell"
-                    data-heat={heat(seen.yes.length, seenPeople.length)}
+                    data-heat={heat(seen.yes.length, most)}
                     data-mine={answer === 2 ? "yes" : answer === 1 ? "maybe" : "no"}
                     data-set={slot === settledSlot ? "" : undefined}
                     aria-label={label}
                     aria-pressed={mode === "fill" ? answer !== undefined : undefined}
                     onClick={() => tap(slot)}
+                    onMouseEnter={
+                      canHover && mode === "all"
+                        ? (e) => {
+                            const box = e.currentTarget.getBoundingClientRect();
+                            setHovered({ slot, x: box.left + box.width / 2, top: box.top, bottom: box.bottom });
+                          }
+                        : undefined
+                    }
+                    onMouseLeave={canHover ? () => setHovered(null) : undefined}
                   >
                     {mode === "fill" ? (
                       <>
@@ -948,6 +974,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           ))}
         </div>
 
+        {mode === "all" && hovered && !open && <HoverCard at={hovered} tally={(someTallies ?? tallies).find((x) => x.slot === hovered.slot)} people={some ?? people} lang={lang} />}
         {mode === "fill" ? (
           <ul class="legend" aria-hidden="true">
             <li>
@@ -1444,6 +1471,38 @@ function MoveSheet({ link, host, onClose }: { link: string; host: boolean; onClo
       <Qr text={link} label={t("moveQr")} />
       <CopyButton text={link} label={t("moveCopy")} kind="primary" />
     </Sheet>
+  );
+}
+
+/**
+ * On a computer, beside the slot of "everyone" the mouse rests on: when it is, how many can, and
+ * everyone's names, the free ones lit, the could-moves outlined and the rest dimmed (Crab Fit's
+ * tooltip). It takes no pointer and no screen reader: the slot's own label says the same, and a tap
+ * opens the full list. Below the slot, or above it near the bottom of the window.
+ */
+function HoverCard({ at, tally, people, lang }: { at: { x: number; top: number; bottom: number }; tally: Tally | undefined; people: readonly Person[]; lang: Lang }) {
+  if (!tally) return null;
+  const above = at.bottom > innerHeight * 0.66;
+  const x = Math.min(Math.max(at.x, 140), innerWidth - 140);
+  return (
+    <div
+      class="hover-card"
+      aria-hidden="true"
+      data-above={above ? "" : undefined}
+      style={above ? { left: `${x}px`, bottom: `${innerHeight - at.top + 8}px` } : { left: `${x}px`, top: `${at.bottom + 8}px` }}
+    >
+      <b>{slotLabel(tally.day, tally.part, lang)}</b>
+      <small>{reason(tally, people, lang)}</small>
+      {people.length > 0 && (
+        <ul>
+          {people.map((p) => (
+            <li key={p.id} data-answer={tally.yes.includes(p.id) ? "yes" : tally.maybe.includes(p.id) ? "maybe" : "no"}>
+              {p.name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
