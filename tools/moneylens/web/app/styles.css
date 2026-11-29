@@ -1613,6 +1613,32 @@ label.btn {
 .insight-list li + li {
   border-top: 1px solid var(--color-line-soft);
 }
+.insight-more > .insight-list {
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--color-line-soft);
+}
+/* a block of the home that folds under its own heading (the six months, on a phone) */
+.dash-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  list-style: none;
+  cursor: pointer;
+}
+.dash-fold > summary::-webkit-details-marker { display: none; }
+.dash-fold > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: var(--space-1);
+  border-right: 2px solid var(--color-text-2);
+  border-bottom: 2px solid var(--color-text-2);
+  transform: rotate(45deg);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.dash-fold[open] > summary::after { transform: rotate(-135deg); }
+.dash-fold[open] > summary { margin-bottom: var(--space-3); }
 .chart-list .overview-share + .overview-share {
   border-top: 1px solid var(--color-line-soft);
 }
@@ -1624,7 +1650,8 @@ label.btn {
   .nav-icon,
   .dash-main > :not(.wallet),
   .dash-side,
-  .chart-details summary::before {
+  .chart-details summary::before,
+  .dash-fold > summary::after {
     transition: none;
   }
   ::view-transition-group(*),

@@ -49,6 +49,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
   const [allBudgets, setAllBudgets] = useState(false);
   // the wallet fanned out: the rest of the home is set aside (dimmed, and out of reach of the keyboard and the pointer)
   const [fanned, setFanned] = useState(false);
+  // (a screen wide enough for the second column: the six months open there)
+  const [wide] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 1180px)").matches);
   const today = todayHere();
   const month = monthOf(today), first = `${month}-01`;
   const held = store ? accounts(store).filter((a) => !a.closed) : [];
@@ -124,7 +126,11 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     <div class="dash-side" inert={fanned}>
       {found.length > 0 && <section class="panel dashboard-insights" aria-labelledby="dashboard-insights">
         <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
-        <ul class="insight-list">{found.map((i, n) => <li key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
+        {/* (the first in sight; the rest folded under a line that says how many, so the home stays short on a phone) */}
+        <ul class="insight-list">{found.slice(0, 1).map((i, n) => <li key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
+        {found.length > 1 && <details class="chart-details insight-more"><summary>{t("insightsMore", { n: found.length - 1 })}</summary>
+          <ul class="insight-list">{found.slice(1).map((i, n) => <li key={`${i.currency}-${i.kind}-${n + 1}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
+        </details>}
       </section>}
       {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
         <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
@@ -166,7 +172,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
       </section>}
       {currencies.map((currency) => {
         const rows: Flow[] = Object.entries(history).map(([month, values]) => ({ month, income: values[currency]?.income ?? 0, spending: values[currency]?.spending ?? 0, net: values[currency]?.net ?? 0 }));
-        return <section class="panel dashboard-flow" key={currency}><h2 class="sub">{t("dashFlow")}{many ? ` · ${currency}` : ""}</h2><Bars rows={rows} currency={currency} folded /></section>;
+        // (open beside the rest on a wide screen; folded under its heading on a phone, where the home would run long)
+        return <details class="panel dashboard-flow dash-fold" key={currency} open={wide}><summary><h2 class="sub">{t("dashFlow")}{many ? ` · ${currency}` : ""}</h2></summary><Bars rows={rows} currency={currency} folded /></details>;
       })}
     </div>
   </div>;
