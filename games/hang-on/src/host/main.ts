@@ -156,11 +156,12 @@ const custom = customCode ? await decodeLevel(customCode) : null;
 let customOn = !!custom && !dailyOn;
 if (customOn && mode !== 'race') mode = 'climb';
 let tier: Tier = dailyOn ? tierOfLevel(daily) : (cleanTier(Number(params.get('tier') ?? NaN)) ?? (askedLevel ? tierOfLevel(askedLevel) : 0));
+let holidayOn = false;
 /** 现在这个玩法、这档难度的那一串关（每日一关只有那一关）。 */
-const listNow = (): Level[] => (dailyOn ? [daily] : customOn && custom ? [custom] : levelsFor(mode, tiered(mode) ? tier : undefined, side, fest));
+const listNow = (): Level[] => (dailyOn ? [daily] : customOn && custom ? [custom] : levelsFor(mode, holidayOn ? 'holiday' : tiered(mode) ? tier : undefined, side, fest));
 /** 每种玩法、每档难度记着自己选到第几关，换回来还在那。 */
 const levelIndexOf = new Map<string, number>();
-const slot = (): string => `${dailyOn ? 'daily' : customOn ? 'custom' : mode}:${tiered(mode) ? tier : '-'}`;
+const slot = (): string => `${dailyOn ? 'daily' : customOn ? 'custom' : mode}:${holidayOn ? 'holiday' : tiered(mode) ? tier : '-'}`;
 let levelIndex = Math.max(0, listNow().findIndex((l) => l.id === params.get('level')));
 let level: Level = listNow()[levelIndex] as Level;
 /** 画面上现在画的是哪一版关卡（按人数摆出来的那个对象）。 */
@@ -302,15 +303,26 @@ function setMode(m: GameMode): void {
   // 自制关闯关、比谁先都能玩；换到别的玩法才出来
   if (m !== 'climb' && m !== 'race') customOn = false;
   mode = m;
+  if (m !== 'climb') holidayOn = false;
   relist(true);
 }
 /** 难度（闯关、比谁先）。在每日一关上点哪个难度都是出来回到那一串。 */
 function setTier(t: Tier): void {
-  if ((t === tier && !dailyOn && !customOn) || !tiered(mode)) return;
+  if ((t === tier && !holidayOn && !dailyOn && !customOn) || !tiered(mode)) return;
   levelIndexOf.set(slot(), levelIndex);
   dailyOn = false;
   customOn = false;
+  holidayOn = false;
   tier = t;
+  relist(true);
+}
+function setHoliday(): void {
+  if (mode !== 'climb' || (holidayOn && !dailyOn && !customOn)) return;
+  levelIndexOf.set(slot(), levelIndex);
+  dailyOn = false;
+  customOn = false;
+  holidayOn = true;
+  tier = 0;
   relist(true);
 }
 /** 单人还是多人；`byHand` 是有人点的（之后不再跟着人数走）。单人只有闯关。 */
@@ -344,14 +356,14 @@ function followCount(): void {
 /** 这一边能选的玩法（大团队要有大关）。 */
 const modesNow = (): GameMode[] => SIDE_MODES[side].filter((m) => m !== 'team' || TEAM_LEVELS.length > 0);
 /** 结算页有没有「下一关」：这一档还有，或者这一档打完了接着下一档。 */
-const hasNext = (): boolean => !dailyOn && !customOn && (mode === 'rain' || levelIndex < listNow().length - 1 || (tiered(mode) && tier < 2));
+const hasNext = (): boolean => !dailyOn && !customOn && (mode === 'rain' || levelIndex < listNow().length - 1 || (!holidayOn && tiered(mode) && tier < 2));
 /** 下一关：这一档的下一关；这一档打完了是下一档的第一关。 */
 function goNext(): void {
   if (levelIndex < listNow().length - 1) {
     pickLevel(levelIndex + 1);
     return;
   }
-  if (!tiered(mode) || tier >= 2) return;
+  if (holidayOn || !tiered(mode) || tier >= 2) return;
   levelIndexOf.set(slot(), levelIndex);
   tier = (tier + 1) as Tier;
   levelIndexOf.set(slot(), 0);
@@ -756,6 +768,7 @@ function playFest(): void {
   dailyOn = false;
   customOn = false;
   if (mode !== 'climb' && mode !== 'race') mode = 'climb';
+  holidayOn = false;
   tier = 0;
   levelIndexOf.set(slot(), 0);
   relist(true);
@@ -783,6 +796,7 @@ function startCustom(): void {
   levelIndexOf.set(slot(), levelIndex);
   customOn = true;
   dailyOn = false;
+  holidayOn = false;
   if (mode !== 'race') mode = 'climb';
   levelIndexOf.set(slot(), 0);
   relist(true);
@@ -792,6 +806,7 @@ function startDaily(): void {
   levelIndexOf.set(slot(), levelIndex);
   dailyOn = true;
   customOn = false;
+  holidayOn = false;
   mode = 'climb';
   tier = tierOfLevel(daily);
   levelIndexOf.set(slot(), 0);
@@ -1008,7 +1023,8 @@ function renderModes(): void {
   $('tierRow').hidden = !tiered(mode);
   const tiers = $('tiers');
   tiers.innerHTML = '';
-  for (const t of TIERS) radioBtn(tiers, tierName(t), t === tier, () => setTier(t));
+  for (const t of TIERS) radioBtn(tiers, tierName(t), !holidayOn && t === tier, () => setTier(t));
+  if (mode === 'climb') radioBtn(tiers, tr('🎉 节日', '🎉 Holiday'), holidayOn, setHoliday);
 }
 
 // ---------- 房间 ----------
@@ -1283,7 +1299,7 @@ function name(i: number): string {
 }
 /** 倒数时写的：不是闯关就带上玩法，分难度的带上难度。 */
 function countLabel(): string {
-  const pre = [mode === 'climb' ? '' : modeName(mode), tiered(mode) ? tierName(tier) : ''].filter(Boolean);
+  const pre = [mode === 'climb' ? '' : modeName(mode), holidayOn ? tr('节日', 'Holiday') : tiered(mode) ? tierName(tier) : ''].filter(Boolean);
   return [...pre, pickLang(titleNow())].join(' · ');
 }
 
@@ -1500,7 +1516,16 @@ modeBtn.addEventListener('click', () => {
   q.set('phone', phoneMode ? '0' : '1');
   location.search = q.toString();
 });
+function reserveLobbyToolbar(): void {
+  const hud = document.querySelector<HTMLElement>('.hud')!;
+  const stats = hud.querySelector<HTMLElement>('.stats')!;
+  document.body.style.setProperty('--lobby-toolbar-bottom',
+    Math.ceil(stats.getBoundingClientRect().bottom + parseFloat(getComputedStyle(stats).gap)) + 'px');
+}
+new ResizeObserver(reserveLobbyToolbar).observe(document.querySelector('.hud')!);
+window.addEventListener('resize', reserveLobbyToolbar);
 function renderButtons(): void {
+  document.body.classList.toggle('local-player', localOn());
   if (tableNo) renderTableBtn();
   // 表情、放屁键（11-25）：这台设备上有人在玩（手机局的房主、电视局里键盘加入的）才有 😀 和 💨
   $('emoteBtn').hidden = !localOn();
@@ -1519,6 +1544,7 @@ function renderButtons(): void {
     phoneMode || touchHost ? (sfx.muted ? '🔇' : '🔊') : sfx.muted ? tr('🔇 静音', '🔇 Muted') : locked ? tr('🔈 点一下这页才有声音', '🔈 Click the page for sound') : tr('🔊 声音', '🔊 Sound');
   $('muteBtn').setAttribute('aria-label', tr('声音', 'Sound'));
   $('muteBtn').setAttribute('aria-pressed', String(sfx.muted));
+  reserveLobbyToolbar();
 }
 
 // ---------- 关卡 ----------
@@ -2386,7 +2412,9 @@ function menuFor(): Menu {
     teams: teamsOn,
     tier,
     tiered: tiered(mode),
+    holiday: holidayOn,
     level: {
+      id: level.id,
       n: levelIndex + 1,
       of: list.length,
       name: level.name ?? { zh: level.id, en: level.id },
@@ -2465,6 +2493,11 @@ function runCmd(c: PadCmd): void {
       setTier(t);
       break;
     }
+    case 'holiday':
+      if (phase !== 'lobby') return;
+      sfx.tick();
+      setHoliday();
+      break;
     case 'gacha':
       // 红包扭蛋机（11-25）：手柄上按了扭一个，在电视上扭给大家看
       if (phase !== 'lobby') return;

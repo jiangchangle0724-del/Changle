@@ -6,7 +6,7 @@
  * `?render=0`：不画画面（联机检查用），快照照收。
  */
 import { heardBy, sfx } from '../audio/sfx';
-import { tr } from '../i18n';
+import { pickLang, tr } from '../i18n';
 import { customId, decodeLevel } from '../custom';
 import { festNow } from '../fest';
 import { addCustom, levelById, LEVELS, levelsFor, levelTitle, tierOfLevel } from '../levels';
@@ -14,7 +14,7 @@ import { keyBanner, tideBanner, tierName } from '../mode-text';
 import { tiered } from '../sides';
 import type { Level } from '../physics/level';
 import type { SimEvent } from '../physics/world';
-import type { Cast, Phase, RoomView, Snap } from '../net/protocol';
+import type { Cast, Menu, Phase, RoomView, Snap } from '../net/protocol';
 import { RemoteSim } from '../net/snap';
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
@@ -44,6 +44,7 @@ export class PhoneView {
   events = 0;
   wins = 0;
   private cast_: Cast | null = null;
+  private menu_: Menu | null = null;
   private pending: SimEvent[] = [];
   private shownLevel: Level | null = null;
   private last = performance.now();
@@ -88,6 +89,7 @@ export class PhoneView {
     this.events = 0;
     this.wins = 0;
     this.cast_ = null;
+    this.menu_ = null;
     this.pending = [];
     this.stopCount();
     this.showLevel();
@@ -148,6 +150,12 @@ export class PhoneView {
     this.renderOverlays();
   }
 
+  /** 菜单关名和节日档跟房主一致；按关卡 id 配对，避免菜单与快照先后到达时串名。 */
+  menu(m: Menu): void {
+    this.menu_ = m;
+    this.relang();
+  }
+
   /** 语言换了。 */
   relang(): void {
     this.renderOverlays();
@@ -156,6 +164,12 @@ export class PhoneView {
 
   private levelName(): string {
     const l = this.sim.level;
+    const m = this.menu_;
+    if (m?.level.id === l.id && m.level.title) {
+      const title = pickLang(m.level.title);
+      const label = m.holiday ? tr('节日', 'Holiday') : m.tiered ? tierName(m.tier) : '';
+      return label ? label + ' · ' + title : title;
+    }
     // 按 id 找：按人数摆过的关卡是另一个对象
     const mode = this.cast_?.mode ?? 'climb';
     const tier = tiered(mode) ? tierOfLevel(l) : undefined;

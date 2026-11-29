@@ -161,6 +161,7 @@ function join(code: string, name: string): void {
     onAchv: (id) => gotAchv(id),
     onMenu: (m) => {
       lastMenu = m;
+      view?.menu(m);
       renderMenu();
       if (dlg.open) renderLook();
     },
@@ -241,6 +242,7 @@ function watch(on: boolean): void {
       const room: RoomView | null = link?.room ?? null;
       if (room) view.room(room);
       if (lastCast) view.cast(lastCast);
+      if (lastMenu) view.menu(lastMenu);
     })
     .catch((e: unknown) => {
       // 下载失败（断网）：下次进手机局再试；手柄照样能用
@@ -614,7 +616,8 @@ function renderMenu(): void {
     $('mTierRow').hidden = !m.tiered;
     const tiers = $('mTiers');
     tiers.innerHTML = '';
-    for (const t of TIERS) radio(tiers, tierName(t), t === m.tier, () => send({ do: 'tier', tier: t }));
+    for (const t of TIERS) radio(tiers, tierName(t), !m.holiday && t === m.tier, () => send({ do: 'tier', tier: t }));
+    if (m.mode === 'climb' && m.holiday !== undefined) radio(tiers, tr('🎉 节日', '🎉 Holiday'), m.holiday, () => send({ do: 'holiday' }));
     $('mLevel').textContent = `${m.level.title ? pickLang(m.level.title) : `${m.level.n}. ${pickLang(m.level.name)}`}${m.level.stars ? ` ${m.level.stars}` : ''}`;
     $('mTeach').textContent = pickLang(m.level.teach);
     $<HTMLButtonElement>('mPrev').disabled = m.level.n <= 1;

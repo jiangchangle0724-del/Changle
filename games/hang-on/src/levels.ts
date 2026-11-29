@@ -63,12 +63,21 @@ export function tierOfLevel(l: Level): Tier {
 
 /**
  * 每种玩法从哪一串里选关；闯关、比谁先按难度分（不给难度是全部）。多人的一起闯关这一档有多人的关就用多人的。
+ * tier 为 holiday 时，闯关只选圣诞、春节、万圣节、中秋四关（单人多人相同）。
  * fest：现在是哪个节日（`festNow`），有这个节日的关就排在闯关、比谁先简单那一串最前面（单人多人都是）。
  */
-export function levelsFor(mode: GameMode, tier?: Tier, side: Side = 'solo', fest: FestId | null = null, fests: readonly Level[] = FEST_LEVELS): Level[] {
+export function levelsFor(mode: GameMode, tier?: Tier | 'holiday', side: Side = 'solo', fest: FestId | null = null, fests: readonly Level[] = FEST_LEVELS): Level[] {
   if (mode === 'team') return TEAM_LEVELS;
   if (mode === 'last') return ARENAS;
   if (mode === 'gold' || mode === 'rain') return GOLD_ARENAS;
+  // 节日限定全年可选，固定顺序；别的玩法仍用原来的关卡。
+  if (tier === 'holiday') {
+    if (mode === 'climb') return (['xmas', 'cny', 'halloween', 'midautumn'] as const).flatMap((id) => {
+      const level = festLevel(id, fests);
+      return level ? [level] : [];
+    });
+    tier = 0;
+  }
   if (tier === undefined) return LEVELS;
   const festive = tier === 0 && (mode === 'climb' || mode === 'race') ? festLevel(fest, fests) : undefined;
   const list = (() => {

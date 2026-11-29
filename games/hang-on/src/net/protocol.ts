@@ -223,6 +223,7 @@ export type PadCmd =
   | { do: 'teams'; on: boolean }
   | { do: 'side'; side: Side }
   | { do: 'tier'; tier: Tier }
+  | { do: 'holiday' }
   /** 红包扭蛋机（11-25）：扭一个（大厅里，谁按都行，电视上扭）。 */
   | { do: 'gacha' }
   /** 护送大元宝（11-26）：大厅里打开 / 关上。 */
@@ -247,9 +248,11 @@ export interface Menu {
   /** 难度（简单、中等、困难）；这个玩法分不分难度（闯关、比谁先分）。 */
   tier: Tier;
   tiered: boolean;
+  /** 全年节日限定，只在闯关里可选；旧主机没有此字段。 */
+  holiday?: boolean;
   /** 第几关、一共几关、关名、这关教什么（中英都给，手柄按自己的语言显示）；闯关、大团队带这关拿到过的星（「★★☆」）。 */
   /** title（11-26）：大厅里写的关名（「3. 筷子桥」，节日关「🎄 …」不编号）；老主机没有就用 n 和 name 拼。 */
-  level: { n: number; of: number; name: { zh: string; en: string }; teach: { zh: string; en: string }; stars?: string; title?: { zh: string; en: string } };
+  level: { id?: string; n: number; of: number; name: { zh: string; en: string }; teach: { zh: string; en: string }; stars?: string; title?: { zh: string; en: string } };
   players: number;
   /** 这个玩法至少几个人。 */
   min: number;
