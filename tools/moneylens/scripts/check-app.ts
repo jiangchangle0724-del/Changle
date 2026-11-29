@@ -1391,6 +1391,97 @@ try {
   assert.equal(await budgetSection.locator(".budget-progress-row").count(), 1);
   await budgetSection.getByRole("button", { name: "改预算", exact: true }).waitFor();
   await screen(page, "home-budgets");
+  // ---- C28: savings goals. None yet: the dashboard says so and offers to set one.
+  const goalSection = page.locator(".dashboard-goals");
+  await goalSection.getByText("还没有目标。", { exact: true }).waitFor();
+  await goalSection.getByRole("button", { name: "定目标", exact: true }).click();
+  await title(page, "目标").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "goals");
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("还没有目标。", { exact: true }).waitFor();
+  const newGoal = page.getByRole("button", { name: "新目标", exact: true });
+  await newGoal.click();
+  assert.equal(await newGoal.getAttribute("aria-expanded"), "true");
+  const goalName = page.getByLabel("叫它什么", { exact: true });
+  const goalAmount = page.getByLabel("目标金额", { exact: true });
+  // Cedar 支票's statement (bankV1) closes at $1,234.56 on October 31.
+  await page.getByLabel("存在哪个账户", { exact: true }).selectOption({ label: "Cedar 支票 · CAD" });
+  await page.getByLabel("到哪天（可以不填）", { exact: true }).fill("2027-03-31");
+  const beforeWrongGoal = times("sync/push");
+  // a wrong name (nothing but spaces), then wrong amounts: each says why beside its field and writes nothing
+  await goalName.fill("   ");
+  await goalAmount.fill("3000");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await page.getByText("名字要有 1 到 60 个字", { exact: true }).waitFor();
+  assert.equal(await goalName.getAttribute("aria-invalid"), "true");
+  await until(page, `document.activeElement?.id === "goal-new-name"`, "the focus on the wrong name");
+  await goalName.fill("旅行基金");
+  for (const wrong of ["0", "-5", "abc"]) {
+    await goalAmount.fill(wrong);
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await page.getByText("金额要大于 0，比如 15000 或 15000.50", { exact: true }).waitFor();
+    assert.equal(await goalAmount.getAttribute("aria-invalid"), "true");
+    await until(page, `document.activeElement?.id === "goal-new-amount"`, "the focus on the wrong amount");
+    await page.getByRole("button", { name: "保存", exact: true }).focus();
+  }
+  assert.equal(times("sync/push"), beforeWrongGoal, "a wrong goal writes nothing");
+  await goalAmount.fill("3000");
+  await screen(page, "goal-edit");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  const tripRow = page.locator(".goal-row").filter({ hasText: "旅行基金" });
+  await tripRow.getByText("$3,000.00", { exact: true }).waitFor();
+  await tripRow.getByText("Cedar 支票 · 到 2027 年 3 月 31 日", { exact: true }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  // changed: the amount; the closed editor gives the focus back to its row
+  await tripRow.click();
+  assert.equal(await tripRow.getAttribute("aria-expanded"), "true");
+  assert.equal(await goalName.inputValue(), "旅行基金");
+  assert.equal(await goalAmount.inputValue(), "3000.00");
+  await goalAmount.fill("2000");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await tripRow.getByText("$2,000.00", { exact: true }).waitFor();
+  assert.equal(await tripRow.getAttribute("aria-expanded"), "false");
+  await until(page, `document.activeElement?.classList.contains("goal-row") && document.activeElement.textContent.includes("旅行基金")`, "the focus back on the goal's row");
+  await page.getByText("已经和服务器对过。").waitFor();
+  // a second goal, with no day, then removed
+  await newGoal.click();
+  await goalName.fill("换电脑");
+  await goalAmount.fill("800");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  const laptopRow = page.locator(".goal-row").filter({ hasText: "换电脑" });
+  await laptopRow.getByText("$800.00", { exact: true }).waitFor();
+  assert.equal(await page.locator(".goal-row").count(), 2);
+  await laptopRow.click();
+  await page.getByRole("button", { name: "删掉这个目标", exact: true }).click();
+  await laptopRow.waitFor({ state: "detached" });
+  assert.equal(await page.locator(".goal-row").count(), 1);
+  await page.getByText("已经和服务器对过。").waitFor();
+  await screen(page, "goals");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await title(page, "Goals").waitFor();
+  await page.locator(".goal-row").filter({ hasText: "旅行基金" }).getByText("Cedar 支票 · by March 31, 2027", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "New goal", exact: true }).waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  // On the dashboard: $1,234.56 of $2,000.00 as of October 31; $765.44 over the five month-ends to March 31 is $153.09 a month (rounded up).
+  const goalWordsOn = async (english = false): Promise<void> => {
+    const rows = goalSection.locator(".goal-progress-row");
+    await rows.getByText(english ? "$1,234.56 saved of $2,000.00" : "存了 $1,234.56，目标 $2,000.00", { exact: true }).waitFor();
+    assert.equal(await rows.count(), 1);
+    assert.deepEqual(await rows.evaluateAll((all) => all.map((row) => [...row.querySelectorAll("p")].map((p) => p.textContent))), [english ? [
+      "旅行基金", "$1,234.56 saved of $2,000.00", "As of the statement ending October 31", "$765.44 to go by March 31, 2027, about $153.09 a month",
+    ] : [
+      "旅行基金", "存了 $1,234.56，目标 $2,000.00", "截至 10 月 31 日的账单", "到 2027 年 3 月 31 日还差 $765.44，每月约 $153.09",
+    ]]);
+    assert.equal(await rows.getAttribute("class"), "goal-progress-row goal-plan");
+    await goalSection.getByRole("button", { name: english ? "Change goals" : "改目标", exact: true }).waitFor();
+  };
+  await goalWordsOn();
+  await screen(page, "home-goals");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await goalWordsOn(true);
+  await page.getByRole("button", { name: "中文", exact: true }).click();
   // ---- C18: the overview reads the same vault without changing it. November is the latest month (LATER_CSV and
   // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), initially dictionary-filed,
   // then confirmed by hand above in Cedar 支票.
@@ -1449,14 +1540,17 @@ try {
   assert.ok(csvRows.some((row) => row[0] === "2026-10-01" && row[1] === "Maple 支票" && row[2] === "CAFE MAPLE" && row[4] === "-4.50" && row[5] === "CAD" && row[11] === "导入"));
   assert.ok(csvRows.some((row) => row[8] === "coffee with Sam"));
   const jsonComing = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出分类、规则和预算（JSON）", exact: true }).click();
+  await page.getByRole("button", { name: "导出分类、规则、预算和目标（JSON）", exact: true }).click();
   const jsonDownload = await jsonComing;
   assert.match(jsonDownload.suggestedFilename(), /^moneylens-settings-\d{4}-\d{2}-\d{2}\.json$/);
   const jsonPath = await jsonDownload.path(); assert.ok(jsonPath);
   const exportedSettings = JSON.parse(await readDownload(jsonPath, "utf8"));
   assert.equal(exportedSettings.format, "moneylens-settings"); assert.equal(exportedSettings.version, 1);
-  assert.deepEqual(Object.keys(exportedSettings).sort(), ["accounts", "aliases", "budgets", "categories", "exported", "format", "rules", "version"]);
+  assert.deepEqual(Object.keys(exportedSettings).sort(), ["accounts", "aliases", "budgets", "categories", "exported", "format", "goals", "rules", "version"]);
   assert.deepEqual(exportedSettings.budgets, [{ category: "dining", currency: "CAD", amount: "300.00" }]); // (C24, set above)
+  const cedarId = exportedSettings.accounts.find((a: { name: string }) => a.name === "Cedar 支票")?.id;
+  assert.ok(cedarId);
+  assert.deepEqual(exportedSettings.goals, [{ name: "旅行基金", currency: "CAD", target: "2000.00", account: cedarId, by: "2027-03-31" }]); // (C28, set above)
   assert.deepEqual(exportedSettings.accounts.map((a: { name: string }) => a.name).sort(), ["Maple 支票", "Maple 信用卡", "Cedar 支票", "Cedar 信用卡"].sort());
   assert.ok(exportedSettings.categories.some((c: { id: string }) => c.id === "fees"));
   assert.deepEqual(exportedSettings.rules, []); assert.deepEqual(exportedSettings.aliases, []);
@@ -1613,6 +1707,16 @@ try {
         ["花了 $1,750.00，预算 $1,400.00", "超出 $350.00"], ["花了 $182.60，预算 $149.00", "超出 $33.60"], ["花了 $73.00，预算 $76.00", "还剩 $3.00"],
       ]);
       assert.deepEqual(await budgetRows.evaluateAll((rows) => rows.map((row) => row.className)), ["budget-progress-row budget-over", "budget-progress-row budget-over", "budget-progress-row budget-within"]);
+      // C28: the demo's one goal, on its savings account: $14,113.05 of $20,000.00 as of its statement ending
+      // November 28; $5,886.95 over the eight months (the last one in part) to June 30 is $735.87 a month (rounded up).
+      const goalRows = demo.locator(".dashboard-goals .goal-progress-row");
+      await goalRows.getByText(english ? "$14,113.05 saved of $20,000.00" : "存了 $14,113.05，目标 $20,000.00", { exact: true }).waitFor();
+      assert.equal(await goalRows.count(), 1);
+      assert.deepEqual(await goalRows.evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll("p")].map((p) => p.textContent))), [english ? [
+        "应急备用金 · Emergency fund", "$14,113.05 saved of $20,000.00", "As of the statement ending November 28", "$5,886.95 to go by June 30, 2027, about $735.87 a month",
+      ] : [
+        "应急备用金 · Emergency fund", "存了 $14,113.05，目标 $20,000.00", "截至 11 月 28 日的账单", "到 2027 年 6 月 30 日还差 $5,886.95，每月约 $735.87",
+      ]]);
     };
     await dashboardDemo();
     await screen(demo, "demo");
@@ -1621,6 +1725,14 @@ try {
     await dashboardDemo(true);
     await screen(demo, "demo-en");
     await demo.getByRole("button", { name: "中文", exact: true }).click();
+    // C28: the demo's goals screen, a layer of its own that the phone's Back closes
+    await demo.locator(".dashboard-goals").getByRole("button", { name: "改目标", exact: true }).click();
+    await title(demo, "目标").waitFor();
+    await demo.locator(".goal-row").filter({ hasText: "应急备用金" }).getByText("$20,000.00", { exact: true }).waitFor();
+    await banner();
+    await demo.goBack();
+    await title(demo, "保险库打开了").waitFor();
+    assert.equal(demo.url(), ORIGIN + "/demo");
     // An account opens the real ledger, and the phone's Back returns at the same address.
     await homeAccounts.first().click();
     await title(demo, "流水").waitFor();

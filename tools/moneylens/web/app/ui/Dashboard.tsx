@@ -1,6 +1,7 @@
 // The same read-only home for the open vault and the invented demo. Figures stay on this device.
 import { useState } from "preact/hooks";
 import { budgetsOf, progressOf } from "../../../src/app/budgets";
+import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress } from "../../../src/app/goals";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { insightsOf, type Insight } from "../../../src/app/insights";
 import { overviewData, paceOf, type Flow, type Share } from "../../../src/app/overview";
@@ -11,6 +12,19 @@ import { getLang, t } from "../i18n";
 import { amountText, dateText, moneyText, todayHere, useLang } from "./common";
 import { kindText } from "./Import";
 import { Bars, categoryClass, monthText, Pace, Ring } from "./charts";
+import { dayText } from "./Goals";
+
+/** What a goal's line under its bar says: how far is left, by its day or not, in the person's own numbers. */
+function goalWords(p: GoalProgress, today: Day): string {
+  const amount = (n: number): string => amountText(n, p.currency);
+  switch (p.state) {
+    case "none": return t("goalsNoBalance");
+    case "reached": return t("goalsReached");
+    case "open": return t("goalsLeft", { left: amount(p.left) });
+    case "past": return t("goalsPast", { day: dayText(p.by, today), left: amount(p.left) });
+    case "plan": return t("goalsPlan", { day: dayText(p.by, today), left: amount(p.left), perMonth: amount(p.perMonth) });
+  }
+}
 
 function insightText(i: Insight, categoryText: (id: string | null) => string): string {
   const amount = (n: number): string => amountText(n, i.currency);
@@ -24,9 +38,9 @@ function insightText(i: Insight, categoryText: (id: string | null) => string): s
   }
 }
 
-export function Dashboard({ store, importing, ledger, overview, privacy, budgets, accountsId = "accounts-title" }: {
+export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, accountsId = "accounts-title" }: {
   store: Store | null; importing: () => void; ledger: (account: string | null) => void;
-  overview: () => void; privacy: () => void; budgets: () => void; accountsId?: string;
+  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; accountsId?: string;
 }) {
   useLang();
   // more than five budgets: the rest are shown here, under the first five (the second model's review, finding 4)
@@ -49,6 +63,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
   const found = store && lines.length ? insightsOf(store, today).slice(0, 4) : [];
   const progress = store ? progressOf(budgetsOf(store), totals, today) : [];
   const budgetMany = new Set([...currencies, ...progress.map((p) => p.currency)]).size > 1;
+  const goalHeld = store ? goalAccounts(store) : [];
+  const goalRows = store ? goalsOf(store).map((goal) => ({ goal, p: goalProgressOf(goal, store, today) })) : [];
   const history: Record<string, ReturnType<typeof summarize>> = {};
   if (data) for (let n = -5; n <= 0; n++) {
     const start = addMonths(first, n), end = n === 0 ? today : addDays(addMonths(start, 1), -1);
@@ -102,6 +118,24 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
       })}</ul>}
       {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
       <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
+    </section>}
+    {lines.length > 0 && goalHeld.length > 0 && <section class="panel dashboard-goals" aria-labelledby="dashboard-goals">
+      <h2 class="sub" id="dashboard-goals">{t("goalsTitle")}</h2>
+      {goalRows.length === 0 ? <p class="hint">{t("goalsEmpty")}</p> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
+        const amount = (n: number): string => amountText(n, p.currency);
+        const share = p.state === "none" ? 0 : Math.max(0, Math.min(100, p.saved / p.target * 100));
+        return <li class={"goal-progress-row goal-" + p.state} key={goal.id}>
+          <p class="goal-progress-name">{goal.name}</p>
+          {p.state !== "none" && <p>{t("goalsSaved", { saved: amount(p.saved), target: amount(p.target) })}</p>}
+          {p.state !== "none" && <svg class="budget-meter goal-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <rect class="budget-track" x={0} y={2} width={100} height={8} />
+            <rect class="goal-saved" x={0} y={2} width={share} height={8} />
+          </svg>}
+          {p.state !== "none" && <p class="hint">{t("goalsAsOf", { day: dayText(p.asOf, today) })}</p>}
+          <p class="hint">{goalWords(p, today)}</p>
+        </li>;
+      })}</ul>}
+      <button type="button" class="btn btn-quiet" onClick={goals}>{t(goalRows.length ? "goalsChange" : "goalsSet")}</button>
     </section>}
     {currencies.map((currency) => <section class="panel" key={currency}>
       <h2 class="sub">{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>

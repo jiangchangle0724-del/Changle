@@ -948,6 +948,21 @@ label.btn {
 .budget-over .budget-used { fill: var(--danger-ink); }
 .budget-expected { stroke: var(--color-text); stroke-width: 2; vector-effect: non-scaling-stroke; }
 
+/* ---------- savings goals ---------- */
+.goal-rows, .goal-editor, .goal-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
+/* a row: the name and, under it, the account and day on the left; the amount to reach on the right */
+.goal-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); min-height: var(--tap-crowded); }
+.goal-row-amount { grid-column: 2; grid-row: 1 / span 2; text-align: end; font-variant-numeric: tabular-nums; }
+.goal-row-account { grid-column: 1; }
+.goal-editor { margin-block: var(--space-2) var(--space-4); }
+.goal-editor .btn, .goal-new { min-height: var(--tap-crowded); white-space: normal; }
+.goal-editor .hint { margin: 0; }
+/* a name may run long (up to 60), so it has its own line: then how much of how much, the bar, and the words */
+.goal-progress-row { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-2); padding-block: var(--space-3); font-variant-numeric: tabular-nums; }
+.goal-progress-row p { margin: 0; }
+.goal-progress-name { font-weight: 600; overflow-wrap: break-word; }
+.goal-saved { fill: var(--success-ink); }
+
 @media (prefers-reduced-motion: reduce) {
   .main {
     animation: none;
