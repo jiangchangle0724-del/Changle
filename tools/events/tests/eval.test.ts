@@ -61,7 +61,7 @@ describe("hand-made fixture acceptance", () => {
   });
   it("uses current SOURCES, which now includes UBC and Eventbrite, without inventing stored rows", () => {
     const r = score(golden, stored, readSources(SOURCES.map((s) => s.id)));
-    // (Eventbrite is read now, through the organizations followed: the golden set's 15 aren't in these
+    // (Eventbrite is read now, through the venues followed: the golden set's 15 aren't in these
     // stored rows; and Evergreen's own calendar since 29 November: G29 isn't either)
     expect(r).toMatchObject({
       read: 37,

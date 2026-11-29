@@ -120,11 +120,11 @@ describe("a morning's run, one group a step", () => {
     // the groups in order of name, the seeds all followed at once: an-effective-…, canadays-…, …, wasabi
     expect((await step(0)).next).toBe(1);
     const failed = await step(1);
-    expect(failed.log).toMatchObject({ via: "fetch", httpStatus: 404, error: "HTTP 404" });
+    expect(failed.log).toMatchObject({ via: "fetch", httpStatus: 404, error: "HTTP 404: Not found" });
     expect(failed.next).toBe(2);
     expect((await step(2)).log).toMatchObject({ httpStatus: 200, found: 7, error: null });
     // the last one failing ends the source for the day
-    expect(await step(MEETUP_GROUPS.length - 1)).toMatchObject({ next: null, log: { error: "HTTP 404" } });
+    expect(await step(MEETUP_GROUPS.length - 1)).toMatchObject({ next: null, log: { error: "HTTP 404: Not found" } });
     expect(asked.slice(0, 3)).toEqual([
       "https://www.meetup.com/an-effective-language-practice-english-japanese/events/ical/",
       "https://www.meetup.com/canadays-eng-jp-exchange/events/ical/",

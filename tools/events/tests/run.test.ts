@@ -101,7 +101,7 @@ async function reset() {
   await env.CACHE.delete(LIVE_KEY);
   for (const { name } of (await env.CACHE.list({ prefix: "handoff:" })).keys) await env.CACHE.delete(name);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)").run();
-  for (const t of ["events", "venues", "sources", "fetch_log", "review_queue", "runs"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${t}`).run();
+  for (const t of ["events", "venues", "sources", "fetch_log", "review_queue", "runs", "eventbrite_follows"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${t}`).run();
   await env.DB.prepare("DELETE FROM schema_migrations").run();
 }
 beforeEach(reset);
@@ -207,7 +207,7 @@ describe("a morning run", () => {
     sources({ lumaDown: true });
     await runDay(steps, env.DB, "2026-11-01");
     const failed = (await env.DB.prepare("SELECT error FROM fetch_log WHERE run_id = '2026-11-01' AND source = 'luma-vancouver'").first<{ error: string }>())!;
-    expect(failed.error).toBe("HTTP 503");
+    expect(failed.error).toBe("HTTP 503: busy");
     const pub = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
     expect(pub.runId).toBe("2026-11-01");
     expect(pub.events.some((e) => e.title.startsWith("BIOS SPHERE"))).toBe(true);
@@ -230,7 +230,7 @@ describe("a morning run", () => {
     await runDay(steps, env.DB, "2026-11-01");
     expect((await logOf("2026-11-01")).filter((l) => l.source === "vpl")).toMatchObject([
       { part: 0, found: 40, error: null },
-      { part: 1, http_status: 500, error: "HTTP 500" },
+      { part: 1, http_status: 500, error: "HTTP 500: oops" },
     ]);
     // the second page's events still to come stay up (they were there yesterday), with today's first page
     const { n: upcoming } = (await env.DB.prepare("SELECT count(*) AS n FROM events WHERE source = 'vpl' AND title LIKE '%(page 2)' AND end_utc >= ?1").bind(Date.parse("2026-11-01T07:00:00Z")).first<{ n: number }>())!;
@@ -326,7 +326,7 @@ describe("the libraries' hand-over (src/handoff.ts)", () => {
     expect(libraryRows(await logOf("2026-10-31"))).toMatchObject([
       { source: "vpl", part: 0, via: "handoff", found: 40, added: 40, error: null },
       { source: "vpl", part: 1, via: "handoff", found: 0, error: null },
-      { source: "rpl", part: 0, via: "fetch", http_status: 403, found: 0, error: "HTTP 403", note: "nothing handed over for this page today: fetched directly" },
+      { source: "rpl", part: 0, via: "fetch", http_status: 403, found: 0, error: "HTTP 403: Forbidden", note: "nothing handed over for this page today: fetched directly" },
     ]);
     const pub = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
     expect(pub.events.some((e) => e.sourceName === "Vancouver Public Library")).toBe(true);
@@ -359,7 +359,7 @@ describe("pages handed over after the run went past their library (src/arrival.t
     // the log: the morning's refusal; the two pages, read as they came; the list published again
     const log = (await logOf(RUN)).filter((l) => l.source === "vpl" || l.source === "publish");
     expect(log).toMatchObject([
-      { source: "vpl", part: 0, via: "fetch", http_status: 403, error: "HTTP 403" },
+      { source: "vpl", part: 0, via: "fetch", http_status: 403, error: "HTTP 403: Forbidden" },
       { source: "publish", error: null, note: null },
       { source: "vpl", part: 0, via: "handoff", found: 40, added: 40, error: null },
       { source: "vpl", part: 1, via: "handoff", found: 0, error: null },

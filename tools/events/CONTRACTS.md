@@ -126,13 +126,16 @@ current `AI_VERSION` count; Steve's words, the parsers' categories and Ticketmas
 Never edit a migration that has gone out; add the next number and list it in `src/schema.ts`.
 Each `fetch_log` row says how its step got its answer: `via` is `fetch` or `handoff` (below), and
 `note` why, in a few words.
-Eventbrite (0006, `eventbrite_follows`): an organization followed is learned from one of its events
-(`src/follows.ts`: a seed there, or an event let in from a submission): part 0 of the morning's
-"eventbrite" step asks Eventbrite (`/v3/events/{id}/`) for up to 10 not yet known (404: set aside;
-401 or 403, the token refused: the step's error, so the daily check sees it),
-then each part reads one organization's events (`/v3/organizations/{id}/events/`). A source with
+Eventbrite (0006 and 0011, `eventbrite_follows`): an organizer is followed through one of its
+events (`src/follows.ts`: a seed there, or an event let in from a submission): part 0 of the
+morning's "eventbrite" step asks Eventbrite (`/v3/events/{id}/`) where up to 10 not yet asked about
+are (`venue_id`; '' for one online; 404: set aside; 401 or 403, the token refused: the step's error,
+so the daily check sees it), then each part reads one venue's public events
+(`/v3/venues/{id}/events/`). (Not `/v3/organizations/{id}/events/`: Eventbrite gives that only to
+the organization's own members, HTTP 403, 29 November 2026.) A step's error for a page refused is
+`HTTP {status}: ` and the start of what the site said (160 characters, no key or token in it). A source with
 `keys` has exactly as many parts as keys; none: nothing asked, done for the day (the log's note is
-the source's `noKeys`). A part of such a source that fails (an organization's page refused, a
+the source's `noKeys`). A part of such a source that fails (a venue's page refused, a
 Meetup group renamed or gone) is logged and the next one is still read (`nextKey`, `src/run.ts`);
 the source is then not done for the day, so publish keeps what it listed before.
 The venues on The Events Calendar (`tribeVenue` in `src/sources.ts`, `src/parsers/tribe.ts`): the REST
@@ -226,7 +229,7 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   day from one network, a hundred in all. `GET /go/admin` and `/go/api/admin/…` are the owner's:
   the page sends the phone's changle.ca session and the rooms server (`ROOMS`) says if it's the
   owner's. Let in, a draft is an event of the source "submitted" (its poster at `/go/poster/{id}`,
-  public from then on), an Eventbrite event's organization is followed, and the page is published
+  public from then on), an Eventbrite event's venue is followed, and the page is published
   again. The owner's email is remembered on their first visit, for the mail door (`MAIL`).
 - `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20` (or bare `/go`): the page (`src/page.ts`), one day
   at a time (today by default), at most one category and one area, free or at most $20. Without

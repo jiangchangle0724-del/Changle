@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pageRaw from "./fixtures/eventbrite/organization-events.json?raw";
-import { EVENTBRITE_SEEDS, followEvent, followedOrganizations } from "../src/follows";
+import { EVENTBRITE_SEEDS, followEvent, followedVenues } from "../src/follows";
 import { isEbPage, parseEventbrite, type EbPage } from "../src/parsers/eventbrite";
 import { fetchStep } from "../src/run";
 import { ensureSchema } from "../src/schema";
@@ -22,19 +22,26 @@ async function reset() {
 beforeEach(reset);
 afterEach(() => vi.restoreAllMocks());
 
-/** Eventbrite's API as the tests have it: each event's organization, and each organization's events. */
-function eventbrite(orgOf: Record<string, string | 404>) {
+const REFUSED = '{"status_code": 403, "error_description": "You do not have permission to access the resource you requested.", "error": "NOT_AUTHORIZED"}';
+
+/**
+ * Eventbrite's API as the tests have it: where each event is (its venue; null: online, 404: not
+ * known), each venue's events, and an organization's list refused, as it is to anyone not in it.
+ */
+function eventbrite(venueOf: Record<string, string | null | 404>, venueList = () => new Response(pageRaw, { headers: { "content-type": "application/json" } })) {
   const calls: string[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     calls.push(url.pathname);
     const event = /^\/v3\/events\/(\d+)\/$/.exec(url.pathname)?.[1];
     if (event) {
-      const org = orgOf[event];
-      if (!org || org === 404) return new Response('{"status_code":404,"error":"NOT_FOUND"}', { status: 404 });
-      return Response.json({ id: event, organization_id: org, organizer: { name: `Org ${org}` } });
+      const venue = venueOf[event];
+      if (venue === undefined || venue === 404) return new Response('{"status_code":404,"error":"NOT_FOUND"}', { status: 404 });
+      const org = `7${venue ?? "00"}`;
+      return Response.json({ id: event, organization_id: org, organizer_id: `8${venue ?? "00"}`, venue_id: venue, organizer: { name: `Org ${org}` } });
     }
-    if (/^\/v3\/organizations\/\d+\/events\/$/.test(url.pathname)) return new Response(pageRaw, { headers: { "content-type": "application/json" } });
+    if (/^\/v3\/venues\/\d+\/events\/$/.test(url.pathname)) return venueList();
+    if (/^\/v3\/organizations\/\d+\/events\/$/.test(url.pathname)) return new Response(REFUSED, { status: 403 });
     return new Response("not found", { status: 404 });
   });
   return calls;
@@ -71,62 +78,82 @@ describe("Eventbrite: an organization's events", () => {
     expect(eventbriteOpen(parseEventbrite(page, "eventbrite")).map((e) => e.title)).toEqual(["Chad VanGaalen", "Free Open Mic", "Cancelled Night", "Sold Out Show"]);
   });
 
-  it("asks for an organization's live events, the soonest first, with the token (never logged)", () => {
+  it("asks for a venue's public live events, the soonest first, with the token (never logged)", () => {
     const src = SOURCE_BY_ID.eventbrite;
-    expect(src.request(0, { EVENTBRITE_TOKEN: "abc" }, { runId: RUN, fromMs: 0, toMs: 0 }, "2685490551")).toBe(
-      "https://www.eventbriteapi.com/v3/organizations/2685490551/events/?status=live&order_by=start_asc&time_filter=current_future&page_size=50&expand=venue,ticket_availability,organizer&token=abc",
+    expect(src.request(0, { EVENTBRITE_TOKEN: "abc" }, { runId: RUN, fromMs: 0, toMs: 0 }, "71504829")).toBe(
+      "https://www.eventbriteapi.com/v3/venues/71504829/events/?status=live&only_public=true&order_by=start_asc&page_size=50&expand=venue,ticket_availability,organizer&token=abc",
     );
     expect(() => src.parse('{"status_code":401,"error":"INVALID_AUTH"}', 0, { runId: RUN, fromMs: 0, toMs: 0 })).toThrow("not an Eventbrite events page");
   });
 });
 
-describe("the organizations followed (src/follows.ts)", () => {
+describe("the venues followed (src/follows.ts)", () => {
   it("the seeds: ten at most (a morning learns ten), each an event's id", () => {
     expect(EVENTBRITE_SEEDS.length).toBeLessThanOrEqual(10);
     expect(new Set(EVENTBRITE_SEEDS.map((s) => s.event)).size).toBe(EVENTBRITE_SEEDS.length);
     for (const s of EVENTBRITE_SEEDS) expect(s.event).toMatch(/^\d{9,15}$/);
   });
 
-  it("learns each seed's organization once; one Eventbrite doesn't know is set aside", async () => {
-    eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", [EVENTBRITE_SEEDS[1].event]: 404 });
-    expect(await followedOrganizations(withToken, true)).toEqual(["111"]);
-    const rows = (await env.DB.prepare("SELECT event_id, organization_id, name, error FROM eventbrite_follows ORDER BY event_id").all()).results;
+  it("learns where each seed is, once; one Eventbrite doesn't know is set aside, one online kept with no venue", async () => {
+    eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", [EVENTBRITE_SEEDS[1].event]: 404, [EVENTBRITE_SEEDS[2].event]: null });
+    expect(await followedVenues(withToken, true)).toEqual(["111"]);
+    const rows = (await env.DB.prepare("SELECT event_id, organization_id, venue_id, name, error FROM eventbrite_follows ORDER BY event_id").all()).results;
     expect(rows).toEqual(
       expect.arrayContaining([
-        { event_id: EVENTBRITE_SEEDS[0].event, organization_id: "111", name: "Org 111", error: null },
-        { event_id: EVENTBRITE_SEEDS[1].event, organization_id: null, name: null, error: "not found" },
+        { event_id: EVENTBRITE_SEEDS[0].event, organization_id: "7111", venue_id: "111", name: "Org 7111", error: null },
+        { event_id: EVENTBRITE_SEEDS[1].event, organization_id: null, venue_id: null, name: null, error: "not found" },
+        { event_id: EVENTBRITE_SEEDS[2].event, organization_id: "700", venue_id: "", name: "Org 700", error: null },
       ]),
     );
     // asked again: nothing new to learn
     const calls = eventbrite({});
-    expect(await followedOrganizations(withToken, true)).toEqual(["111"]);
+    expect(await followedVenues(withToken, true)).toEqual(["111"]);
     expect(calls).toEqual([]);
   });
 
-  it("an event let in from a submission adds its organization; two events of one organization, one list", async () => {
+  it("a follow learned before venues were asked about (its organization only) is asked again", async () => {
+    await env.DB.prepare("INSERT INTO eventbrite_follows (event_id, organization_id, name, added_by, added_at) VALUES ('2000000000003', '333', 'Org 333', 'seed', '2026-11-26T13:00:00.000Z')").run();
+    eventbrite({ "2000000000003": "444" });
+    expect(await followedVenues(withToken, true)).toEqual(["444"]);
+  });
+
+  it("an event let in from a submission adds its venue; two events at one venue, one list", async () => {
     await followEvent(env.DB, "2000000000001", "submission");
     await followEvent(env.DB, "2000000000002", "submission");
     await followEvent(env.DB, "not-an-id", "submission");
     eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", "2000000000001": "222", "2000000000002": "222" });
     // (oldest first: the submissions came before the seeds were put in)
-    expect(await followedOrganizations(withToken, true)).toEqual(["222", "111"]);
+    expect(await followedVenues(withToken, true)).toEqual(["222", "111"]);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM eventbrite_follows").first<{ n: number }>())?.n).toBe(2 + EVENTBRITE_SEEDS.length);
   });
 });
 
 describe("the morning's Eventbrite steps", () => {
-  it("one organization a part: learns first, reads each list, keeps what's in Greater Vancouver", async () => {
+  it("one venue a part: learns first, reads each venue's list, keeps what's in Greater Vancouver", async () => {
     await followEvent(env.DB, "2000000000001", "submission");
     const calls = eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", "2000000000001": "222" });
     const first = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
     expect(first.next).toBe(1);
     expect(first.log).toMatchObject({ httpStatus: 200, found: 4, inWindow: 4, added: 4, error: null });
-    expect(calls.filter((c) => c.startsWith("/v3/organizations/"))).toEqual(["/v3/organizations/222/events/"]);
+    expect(calls.filter((c) => c.startsWith("/v3/venues/"))).toEqual(["/v3/venues/222/events/"]);
     const second = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 1 });
     expect(second.next).toBeNull();
-    expect(calls.filter((c) => c.startsWith("/v3/organizations/"))).toEqual(["/v3/organizations/222/events/", "/v3/organizations/111/events/"]);
+    expect(calls.filter((c) => c.startsWith("/v3/venues/"))).toEqual(["/v3/venues/222/events/", "/v3/venues/111/events/"]);
+    expect(calls.some((c) => c.startsWith("/v3/organizations/"))).toBe(false);
     const src = await env.DB.prepare("SELECT last_ok_run FROM sources WHERE id = 'eventbrite'").first<{ last_ok_run: string }>();
     expect(src?.last_ok_run).toBe(RUN);
+  });
+
+  it("a list Eventbrite turns down says why on the status page, with no key in it", async () => {
+    // (as on 29 November, when each organization's list answered only "HTTP 403")
+    eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111" }, () => new Response(REFUSED, { status: 403 }));
+    const r = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
+    expect(r.log.error).toBe(`HTTP 403: ${REFUSED}`);
+    // what a site says back is shown as it says it, never a key, and only the start of a long answer
+    eventbrite({}, () => new Response(`<h1>Bad token</h1> test-token (token=test-token&page=1) ${"x".repeat(500)}`, { status: 403 }));
+    const again = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
+    expect(again.log.error).toMatch(/^HTTP 403: Bad token … \(token=…&page=1\) x+$/);
+    expect(again.log.error?.length).toBe("HTTP 403: ".length + 160);
   });
 
   it("a token Eventbrite turns down is the step's error, not a morning with nothing followed", async () => {

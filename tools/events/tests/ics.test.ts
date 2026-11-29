@@ -279,7 +279,7 @@ describe("the calendar subscription through the Worker", () => {
     await env.CACHE.delete(LIVE_KEY);
     for (const { name } of (await env.CACHE.list({ prefix: "handoff:" })).keys) await env.CACHE.delete(name);
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)").run();
-    for (const table of ["events", "venues", "sources", "fetch_log", "review_queue", "runs"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${table}`).run();
+    for (const table of ["events", "venues", "sources", "fetch_log", "review_queue", "runs", "eventbrite_follows"]) await env.DB.prepare(`DROP TABLE IF EXISTS ${table}`).run();
     await env.DB.prepare("DELETE FROM schema_migrations").run();
 
     const emptyAfter = (page: string): string => {
