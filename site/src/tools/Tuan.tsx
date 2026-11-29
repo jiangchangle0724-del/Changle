@@ -1,4 +1,4 @@
-import { Store } from "lucide-react";
+import { ShoppingBasket } from "lucide-react";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 
@@ -30,10 +30,10 @@ export function Tuan() {
       <Tile
         name={{ zh: "温村好物", en: "Van Finds" }}
         lang={lang}
-        icon={Store}
+        icon={ShoppingBasket}
         category="tool"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
-        line={zh ? "大温小店的好东西：私厨、烘焙、手作，点开就能下单" : "Small shops nearby: home kitchens, bakers and makers. Order without signing up."}
+        line={zh ? "大温小店的好东西，点开就能下单" : "Small shops nearby. Order without signing up."}
         href={TUAN}
         onOpen={() => handOff(lang)}
       />
