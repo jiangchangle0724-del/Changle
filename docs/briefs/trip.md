@@ -136,6 +136,7 @@
 - 画面升级（11-29，Steve：「看看 graphics visual 还有没有什么可改进的地方」「看看 github 或者网上有没有已经类似的开源内容，借鉴一下他们的思路……design，graphics，animation，visual 上也要深度升级」）：
   - 第一视角走棋时棋盘发糊发锯齿（城市名、图标、线条），原因是「远处淡进夜空」的遮罩加在了倾斜的棋盘上：Chromium 遇到带透视的遮罩只按棋盘自己的像素画一遍，镜头一推近 2.4 倍就糊了。遮罩挪到棋盘外面那层平的框上（`.board-pan`，`ui/Ride.tsx` 的 `FOG`），远处照样淡进夜空，棋盘清清楚楚。WebKit 里看过不变差；用 `scripts/ride-perf.mjs` 量过帧没变慢。
   - 平时（不走棋时）手机上的棋盘也发虚：棋盘向后倾斜，再把地图放大，卫星地图一格一格的、城市圆点发糊。同一个原因（透视下浏览器按棋盘自己的像素画）。改成手机和电脑上的棋盘按两倍大画、再在它自己的变形里缩回去（`ui/Board.tsx` 的 `DRAW`），屏幕上一样大，像素多了一倍，卫星地图和字都清楚了。大屏不用（棋盘本来就大，也不放大地图）。
+  - 手机的房间页（大厅）以前一打开就是房间号和表单，看不出是什么游戏；现在顶上是三张扇形摆开、依次发进来的城市明信片，旁边是「到此一游 Been There, Bought That」，跟大屏大厅一个样子（`Lobby.tsx` 的 `.lobby-hero`）。减少动态时不发牌。
   - 骰子按真骰子的样子扔（借鉴开源 3D 骰子 dice-box / Teall 骰子「先算物理，再落在定好的点数上」的思路，但只用 CSS，不加三维引擎）：抛起、在桌上弹三下一下比一下低、每碰一下转速掉一截、最后在那一面上晃一下才停。还是 0.95 秒，每块屏幕点数一样。
   - 大屏镜头推近时棋盘超出方框的边，原来是一刀切，现在最外面 4% 淡进夜色；停在角上的骰子往里挪，不再被圆角切掉、也不再压到「点一下屏幕打开声音」。
   - 看过的开源项目：boardgame.io（回合制游戏引擎）、dice-box-threejs / threejs-dice（物理骰子）、game juice / 12 条动画原则的文章；它们大多数做法这个游戏已经有了（日志、电脑队、跳格的挤压拉伸），这回借的是骰子和镜头清晰度。
@@ -232,6 +233,7 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-11-29 到此一游: a phone's lobby opens on three postcards fanned out beside the game's name
 - 2026-11-29 到此一游: a phone's board at rest is drawn twice as big and shrunk back, so its satellite map and names stay sharp
 - 2026-11-29 到此一游: a ride's board stays sharp under the camera (the far-side fade moved off the leaning board), dice bounce three times and settle, the big screen's board edges go soft as it pushes in
 - 2026-11-29 到此一游: the sound comes back after a look at another app (iOS leaves it "interrupted", or running with a clock that stands still)
@@ -332,3 +334,4 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 - 2026-11-29：Steve 说切到别的程序再回来就没声音，再出去回来一次又有了。原因：iPhone 把声音停成「interrupted」，游戏只会重开「suspended」的。修好见「定过的事」。同一条消息里他还要看看画面、动画还能怎么改，接着做。
 - 2026-11-29：画面升级第一批（同一晚，他还让上网找开源的类似项目借思路）。找到最显眼的毛病是第一视角走棋时棋盘发糊（远处淡出的遮罩加在了透视的棋盘上），挪了遮罩就清楚了；骰子改成弹三下、转速逐次变慢；大屏推镜头时边缘淡出、骰子不被切。`tests/e2e/ride.spec.ts` 改成在盖章那一刻记下出发牌亮了几格（页面忙时走棋可能在测试看之前就收起了）。
 - 2026-11-29：画面升级第二批：平时的棋盘也清楚了（按两倍大画再缩回去）。`scripts/ride-perf.mjs` 量了几遍，帧数在同一个范围里（无头浏览器每次差得多，±10%）。
+- 2026-11-29：画面升级第三批：手机大厅顶上加了明信片和游戏名。

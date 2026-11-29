@@ -6,6 +6,7 @@ import { backToTable, joinUrl, onChangle, tableFrom } from "../base";
 import { colon, money, t, type Key } from "../i18n";
 import { prefs } from "../prefs";
 import { send } from "../store";
+import { CityPoster } from "../art/posters";
 import { WatchTv } from "./Settings";
 import { Btn, GameTitle, TEAM_COLORS, TEAM_LETTERS, TeamFace, styleName, teamLabel } from "./common";
 
@@ -39,6 +40,9 @@ export function RoomCode({ code, table, demo }: { code: string; table: string | 
   );
 }
 
+/** The postcards fanned out at the top of a phone's lobby. */
+const LOBBY_POSTERS = ["venice", "rio", "hongkong"];
+
 export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
   const me = v.members.find((m) => m.id === v.you.id);
   const [name, setName] = useState(me?.name ?? prefs.name);
@@ -53,6 +57,17 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
           ‹ {t("backToTable")}
         </Btn>
       )}
+      {/* (the game's postcards fanned out beside its name, as on the big screen's lobby: Screen.tsx) */}
+      <header class="lobby-hero">
+        <div class="lobby-posters" aria-hidden="true">
+          {LOBBY_POSTERS.map((id) => (
+            <div key={id} class="poster">
+              <CityPoster id={id} />
+            </div>
+          ))}
+        </div>
+        <GameTitle />
+      </header>
       <RoomCode code={v.code} table={table} demo={demo} />
       {!demo && (
         <details class="qrbox">
@@ -67,7 +82,6 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
       )}
       {demo && (
         <header class="demohead">
-          <GameTitle />
           <p class="hint">{t("localDemo")}</p>
         </header>
       )}
