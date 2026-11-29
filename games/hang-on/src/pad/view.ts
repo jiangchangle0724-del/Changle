@@ -268,7 +268,7 @@ export class PhoneView {
       this.banners(evs);
     }
     if (this.stage) {
-      this.stage.updateCamera(this.sim, dt);
+      this.stage.updateCamera(this.sim, dt, this.me);
       this.stage.draw(this.sim, dt);
     }
   }
