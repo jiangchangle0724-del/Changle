@@ -217,21 +217,97 @@ export function previewAlias<T extends Classifiable & { id: string }>(alias: Ali
 
 // Words at the front of a line that say how it was paid, not where.
 const LEAD = new Set(["POS", "PURCHASE", "PURCHASES", "ACHAT", "DEBIT", "CREDIT", "CARD", "VISA", "MC", "MASTERCARD", "AMEX", "INTERAC", "CONTACTLESS", "IDP", "RETAIL", "PREAUTHORIZED", "PRE", "AUTHORIZED", "PAD", "MISC", "INTL", "FX", "ONLINE", "RECURRING", "SQ", "TST", "PAYPAL", "PP", "SP"]);
+// Processors' and platforms' marks, dropped from the front only when a star follows them ("SQ *", "TST*",
+// "GOOGLE *"): without the star, "GOOGLE STORAGE" or "CLOVER FARMS" is the merchant itself.
+const MARK = new Set(["SQ", "TST", "SP", "PP", "PAYPAL", "GOOGLE", "FS", "IC", "CKO", "PY", "ZTL", "SUMUP", "CLOVER", "MOMENT", "BAMBORA", "DD", "WPY"]);
 // Province and state codes that end a line after the city.
 const REGION = new Set(["BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU", "WA", "OR", "CA", "NY", "CAN", "USA"]);
+// Cities that end a line: the larger ones of BC and Canada's largest, folded. Two-word ones go whole.
+const CITY = new Set([
+  "VANCOUVER", "BURNABY", "RICHMOND", "SURREY", "COQUITLAM", "PORT COQUITLAM", "NORTH VANCOUVER", "WEST VANCOUVER",
+  "NEW WESTMINSTER", "DELTA", "LANGLEY", "MAPLE RIDGE", "PORT MOODY", "WHITE ROCK", "SAANICH", "VICTORIA", "KELOWNA",
+  "ABBOTSFORD", "NANAIMO", "KAMLOOPS", "CHILLIWACK", "WHISTLER", "SQUAMISH", "VERNON", "PENTICTON", "PRINCE GEORGE",
+  "TORONTO", "MONTREAL", "MONTRÉAL", "CALGARY", "EDMONTON", "OTTAWA", "WINNIPEG", "MISSISSAUGA", "BRAMPTON", "HAMILTON",
+  "QUEBEC", "QUÉBEC", "QUEBEC CITY", "HALIFAX", "LAVAL", "LONDON", "MARKHAM", "VAUGHAN", "GATINEAU", "SASKATOON",
+  "KITCHENER", "LONGUEUIL", "WINDSOR", "REGINA", "OAKVILLE", "RICHMOND HILL",
+]);
+const OF = new Set(["OF", "DE", "DU", "D"]);
+const MONTH = "JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEPT|SEP|OCT|NOV|DEC";
+// Pieces of wording that are never the merchant, found anywhere before folding (it would split them into
+// innocent-looking words). Each becomes a space, in this order.
+const NOT_NAME: readonly RegExp[] = [
+  // dates: 2026-11-28, 11/28, 28/11, 11/28/26 (two digits each side, so "24/7" stays), NOV28, 28NOV
+  /(?<![\p{L}\p{N}])\d{4}[-/]\d{1,2}[-/]\d{1,2}(?![\p{L}\p{N}])/gu,
+  /(?<![\p{L}\p{N}/])\d{2}\/\d{2}(?:\/(?:\d{4}|\d{2}))?(?![\p{L}\p{N}/])/gu,
+  new RegExp(`(?<![\\p{L}\\p{N}])(?:(?:${MONTH})\\d{1,2}|\\d{1,2}(?:${MONTH}))(?![\\p{L}\\p{N}])`, "gu"),
+  // times: 14:05, 9:30:12, 2:05 PM
+  /(?<![\p{L}\p{N}])\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AP]M)?(?![\p{L}\p{N}])/gu,
+  // card digits: XXXX1234, X1234, ****1234
+  /(?<![\p{L}\p{N}])X+\d{4}(?![\p{L}\p{N}])/gu,
+  /(?<![\p{L}\p{N}*])\*+\d{4}(?![\p{L}\p{N}])/gu,
+  // store numbers after a name: STORE 123, STR 45, NO. 5, then #1234 and # 12 anywhere
+  /(?<=[\p{L}\p{N}][^\p{L}\p{N}]*)(?<![\p{L}\p{N}])(?:(?:STORE|STR)\.?|NO\.)\s*#?\s*\d+(?![\p{L}\p{N}])/gu,
+  /#\s*[\p{L}\p{N}]*\d[\p{L}\p{N}]*/gu,
+  // a web address's ends, when a name stands before them: WWW., .COM, .CA, .NET, .ORG and a path after them
+  /(?<![\p{L}\p{N}])WWW\./gu,
+  /(?<=[\p{L}\p{N}])\.(?:COM|CA|NET|ORG)(?![\p{L}\p{N}])(?:\/[^\s*]*)?/gu,
+];
+// The first word of what is left and what separates it from the rest.
+const LEADING = /^[^\p{L}\p{N}]*([\p{L}\p{N}]+)([^\p{L}\p{N}]*)/u;
+
+/** The big platforms, named the same way whatever follows them. */
+function platformOf(words: readonly string[]): string | undefined {
+  const [first = "", second = "", third = ""] = words;
+  if (first === "AMZN" || first === "AMAZON" || first === "AMZNMKTP") return "AMAZON";
+  if (first === "APPLE" && (second === "COM" || second === "BILL")) return "APPLE";
+  if (first === "UBEREATS" || (first === "UBER" && (words.includes("EATS") || words.includes("UBEREATS")))) return "UBER EATS";
+  if (first === "UBER" || first === "UBERTRIP") return "UBER";
+  if (first.startsWith("DOORDASH")) return "DOORDASH";
+  if (first === "SKIPTHEDISHES" || (first === "SKIP" && second === "THE" && third === "DISHES")) return "SKIP THE DISHES";
+  if (first === "NETFLIX") return "NETFLIX";
+  if (first === "SPOTIFY") return "SPOTIFY";
+  return undefined;
+}
+
+/** The city at the end, with its province or country after it, when something is left without them. */
+function withoutPlace(words: readonly string[]): string[] {
+  let end = words.length;
+  let region = false;
+  while (end > 1 && REGION.has(words[end - 1]!)) { end--; region = true; }
+  const two = end >= 2 ? `${words[end - 2]} ${words[end - 1]}` : "";
+  // a city named as part of the name stays: "BANK OF MONTREAL", "CITY OF VANCOUVER"
+  if (OF.has(words[end - (CITY.has(two) ? 3 : 2)] ?? "")) return words.slice(0, end);
+  if (CITY.has(two)) { if (end > 2) end -= 2; }
+  // after a province, the word before it is a city even when it is not one we know (as before)
+  else if (end > 1 && (region || CITY.has(words[end - 1]!))) end -= 1;
+  return words.slice(0, end);
+}
 
 /**
- * A first guess at the merchant in a line of wording, as a phrase the user can turn into an alias:
- * "POS PURCHASE SAVE ON FOODS #987 VANCOUVER BC" gives "SAVE ON FOODS". It drops how the line was
- * paid from the front, store and reference numbers anywhere, and the province and one word of city
- * from the end, then keeps at most three words. It is only ever a suggestion the user sees and can
+ * A first guess at the merchant in a line of wording, as a phrase the user can turn into an alias,
+ * and what recurring charges are grouped by: "POS PURCHASE SAVE ON FOODS #987 VANCOUVER BC" gives
+ * "SAVE ON FOODS". It drops what is never the merchant anywhere (dates, times, card digits, store
+ * numbers, a web address's ends), how the line was paid and a processor's mark ("SQ *") from the
+ * front, names the big platforms one way ("AMZN MKTP CA*1A2B3C" gives "AMAZON"), drops reference
+ * codes, and the city with its province from the end, then keeps at most three words, folded. A line
+ * with nothing left keeps its own first words. It is only ever a suggestion the user sees and can
  * change before it is used.
  */
 export function guessMerchant(description: string): string {
-  let words = fold(description).split(" ").filter(Boolean);
-  while (words.length > 1 && LEAD.has(words[0]!)) words.shift();
-  // numbers of three or more digits, and codes that mix letters with digits ("1A2B3C4D5")
+  const before = fold(description).split(" ").filter(Boolean);
+  let text = description.normalize("NFKC").toUpperCase();
+  for (const pattern of NOT_NAME) text = text.replace(pattern, " ");
+  for (let m = LEADING.exec(text); m; m = LEADING.exec(text)) {
+    const rest = text.slice(m[0].length);
+    const paidBy = LEAD.has(m[1]!) || (m[2]!.includes("*") && MARK.has(m[1]!));
+    if (!paidBy || !/[\p{L}\p{N}]/u.test(rest)) break;
+    text = rest;
+  }
+  let words = fold(text).split(" ").filter(Boolean);
+  const platform = platformOf(words);
+  if (platform) return platform;
+  // numbers of three or more digits, and codes that mix letters with digits ("1A2B3C4D5"), past the first word
   words = words.filter((w, i) => i === 0 || !(/^\d{3,}$/.test(w) || (w.length >= 4 && /\d/.test(w) && /\p{L}/u.test(w))));
-  if (words.length > 2 && REGION.has(words[words.length - 1]!)) words = words.slice(0, -2);
-  return words.slice(0, 3).join(" ");
+  const guess = withoutPlace(words).slice(0, 3).join(" ");
+  return guess || before.slice(0, 3).join(" ");
 }
