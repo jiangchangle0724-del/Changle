@@ -185,8 +185,8 @@ const STRINGS = {
   codeKept: { zh: "我已经把恢复码抄下来，放在安全的地方了", en: "I have written the recovery code down and put it somewhere safe" },
   codeDone: { zh: "建好保险库", en: "Create my vault" },
   keeping: { zh: "正在建保险库", en: "Creating your vault" },
-  keepOffline: { zh: "没连上，保险库还没建好。检查一下网络，再点一次。恢复码不变。", en: "Couldn't connect, so the vault isn't created yet. Check your connection and press again. The code stays the same." },
-  keepServer: { zh: "服务器没答上来，保险库还没建好。过一会儿再点一次。恢复码不变。", en: "The server didn't answer properly, so the vault isn't created yet. Press again in a little while. The code stays the same." },
+  keepOffline: { zh: "没连上，不知道保险库建好了没有。检查一下网络，再点一次：已经建好的就直接用。恢复码不变。", en: "Couldn't connect, so it isn't known whether the vault was created. Check your connection and press again: if it was, it is used as it is. The code stays the same." },
+  keepServer: { zh: "服务器没答上来，不知道保险库建好了没有。过一会儿再点一次：已经建好的就直接用。恢复码不变。", en: "The server didn't answer properly, so it isn't known whether the vault was created. Press again in a little while: if it was, it is used as it is. The code stays the same." },
   keepBusy: { zh: "这一会儿请求太多了，保险库还没建好。过一分钟再点一次。恢复码不变。", en: "Too many requests just now, so the vault isn't created yet. Press again in a minute. The code stays the same." },
   keepAnother: { zh: "这个账号已经有一个保险库了：可能是刚在另一台设备上建的，也可能是你刚才在这里建的那一个。这一个不建了，去打开那一个，用建它时定的口令。", en: "This account already has a vault: perhaps one just made on another device, or the one you made here a moment ago. This one won't be created: open that one, with the passphrase chosen when it was made." },
 
