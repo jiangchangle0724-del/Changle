@@ -5,7 +5,9 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { accounts, bookOf } from "../../../src/app/ledger";
-import { choose, listed, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, ruleWords, takeBack, type Offer, type Shown } from "../../../src/app/transactions";
+import { addLine, choose, listed, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
+import type { Account, ImportRecord, Txn } from "../../../src/core/model";
+import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Classified, Rule } from "../../../src/core/classify";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
@@ -22,7 +24,10 @@ const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "s
 
 type Sync = "working" | "done" | "offline" | { pending: number } | { why: string };
 /** What the person can take back: the last category chosen, or the last rule made. */
-type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number };
+type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] };
+
+/** A device's calendar day, without converting it to UTC. */
+const todayHere = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export function Ledger({ vault, account, back, locked, gone, signedOut }: { vault: OpenVault; account: string | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
@@ -35,6 +40,8 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
   const [sync, setSync] = useState<Sync>("working");
   const [undo, setUndo] = useState<Undo | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [entering, setEntering] = useState(false);
+  const [seeTwice, setSeeTwice] = useState(false);
   const alive = useRef(true);
   const round = useRef(0);
   const ends = useRef({ locked, gone, signedOut });
@@ -105,6 +112,8 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
   const book = bookOf(store);
   const held = accounts(store);
   const shown = listed(store, { ...(filter ? { account: filter } : {}), search, most });
+  const visibleIds = new Set(listed(store, { ...(filter ? { account: filter } : {}), search, most: Infinity }).rows.map((r) => r.txn.id));
+  const copies = twice(store, filter || undefined).filter((r) => visibleIds.has(r.txn.id));
   const categoryText = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
@@ -127,6 +136,10 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
     <Shell back={back}>
       <SyncLine sync={sync} />
       {room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+      <button type="button" class="btn btn-quiet" onClick={() => setEntering(!entering)}>{t("ledgerEnter")}</button>
+      {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
+        setEntering(false); setFilter(account); setSearch(""); setMost(listed(store, { account, most: 0 }).total); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
+      }} />}
       <div class="field">
         <label class="field-label" for="ledger-account">
           {t("ledgerAccount")}
@@ -153,18 +166,27 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {undo && (
         <div class="row">
-          <Note tone="done">{undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : t("ledgerRuleMade", { n: undo.changed })}</Note>
+          <Note tone="done">{undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed }) : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}</Note>
           <button
             type="button"
             class="btn btn-quiet btn-small"
             onClick={() => {
-              if (did(undo.kind === "choice" ? choose(store, undo.id, undo.was) : takeBack(store, undo.rule.id))) setUndo(null);
+              if (did(undo.kind === "choice" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id) : putBack(store, undo.lines, undo.records))) setUndo(null);
             }}
           >
             {t("ledgerUndo")}
           </button>
         </div>
       )}
+      {copies.length > 0 && <div class="panel">
+        <Note tone="warn">{t("ledgerTwice", { n: copies.length })}</Note>
+        <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeTwice} onClick={() => setSeeTwice(!seeTwice)}>{t("ledgerSeeTwice")}</button>
+        {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
+        <button type="button" class="btn btn-quiet btn-small" onClick={() => {
+          const result = removeTwice(store, copies.map((r) => r.txn.id));
+          if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
+        }}>{t("ledgerRemoveTwice")}</button>
+      </div>}
       {months.map(({ month, rows }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub" id={`month-${month}`}>
@@ -233,16 +255,18 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
         </span>
         <span class="list-sub facts">
           <span>{txn.posted}</span>
-          <span>{categoryText(current)}</span>
-          {classified.source !== "none" && <span>{t(SOURCE[classified.source])}</span>}
+          {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span>{categoryText(current)}</span>}
+          {txn.splits?.length ? <span>{t("sourceSplit")}</span> : classified.source !== "none" && <span>{t(SOURCE[classified.source])}</span>}
+          {txn.importId === undefined && <span>{t("sourceEntered")}</span>}
           {all && <span>{account.name}</span>}
         </span>
         {txn.note && <span class="list-sub">{txn.note}</span>}
       </button>
       {open && (
         <div class="editor" id={panel}>
-          <p class="hint">{why(classified, store)}</p>
-          <fieldset class="choices">
+          {txn.importId === undefined && <p class="hint">{t("whyEntered")}</p>}
+          <p class="hint">{txn.splits?.length ? t("whySplit") : why(classified, store)}</p>
+          {!txn.splits?.length && <fieldset class="choices">
             <legend class="field-label">{t("ledgerCategory")}</legend>
             <div class="chips">
               {categories.map((c) => (
@@ -251,13 +275,13 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
                 </button>
               ))}
             </div>
-          </fieldset>
-          {classified.source === "user" && (
+          </fieldset>}
+          {!txn.splits?.length && classified.source === "user" && (
             <button type="button" class="link-btn" onClick={() => pick(null)}>
               {t("ledgerBackToRules")}
             </button>
           )}
-          {words !== null && current !== null && !offer && (
+          {!txn.splits?.length && words !== null && current !== null && !offer && (
             <div class="field">
               <label class="field-label" for={`${panel}-words`}>
                 {t("ledgerRuleWords")}
@@ -277,7 +301,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
               </button>
             </div>
           )}
-          {offer && (
+          {!txn.splits?.length && offer && (
             <div class="panel">
               <p>{offer.changes.length ? t("ledgerRuleChanges", { n: offer.changes.length }) : t("ledgerRuleNone")}</p>
               {offer.changes.length > 0 && (
@@ -308,6 +332,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
               </div>
             </div>
           )}
+          {txn.pair === undefined && <SplitLine row={row} store={store} categories={categories} categoryText={categoryText} changed={(result) => did(result)} />}
           <div class="field">
             <label class="field-label" for={`${panel}-note`}>
               {t("ledgerNote")}
@@ -317,10 +342,106 @@ function Line({ row, all, open, toggle, categoryText, categories, store, did, ma
               {t("ledgerNoteSave")}
             </button>
           </div>
+          {txn.importId === undefined && <button type="button" class="btn btn-danger btn-small" onClick={() => {
+            const result = removeLine(store, txn.id);
+            if (did(result) && result.ok) made({ kind: "removed", lines: [result.removed], records: [] });
+          }}>{t("ledgerRemoveLine")}</button>}
         </div>
       )}
     </li>
   );
+}
+
+function SplitLine({ row, store, categories, categoryText, changed }: {
+  row: Shown; store: Store; categories: ReturnType<typeof bookOf>["categories"]; categoryText: (id: string | null) => string;
+  changed: (result: { ok: true } | { ok: false; why: string }) => boolean;
+}) {
+  const { txn, account } = row;
+  const [editing, setEditing] = useState(false);
+  const [parts, setParts] = useState<{ amount: string; category: string; note?: string }[]>([]);
+  const [error, setError] = useState(false);
+  const [refused, setRefused] = useState(false);
+  const amounts = parts.map((p) => parseAmount(p.amount, account.currency));
+  // At most twelve MAX_MINOR amounts: this stays within safe integer arithmetic.
+  const left = Math.abs(txn.amount) - amounts.reduce<number>((sum, n) => sum + Math.abs(n ?? 0), 0);
+  const update = (i: number, field: "amount" | "category", value: string): void => {
+    setParts(parts.map((p, n) => n === i ? { ...p, [field]: value } : p)); setError(false); setRefused(false);
+  };
+  return <div class="split-editor">
+    <div class="row">
+      <button type="button" class="btn btn-quiet btn-small" onClick={() => {
+        setParts(txn.splits?.map((p) => ({ amount: toDecimalString(Math.abs(p.amount), account.currency), category: p.category ?? "", note: p.note })) ?? [{ amount: toDecimalString(Math.abs(txn.amount), account.currency), category: "" }, { amount: "", category: "" }]);
+        setEditing(true); setError(false); setRefused(false);
+      }}>{t("ledgerSplit")}</button>
+      {!!txn.splits?.length && <button type="button" class="btn btn-quiet btn-small" onClick={() => { if (changed(splitLine(store, txn.id, null))) setEditing(false); }}>{t("ledgerUnsplit")}</button>}
+    </div>
+    {editing && <form class="panel" onSubmit={(e) => {
+      e.preventDefault();
+      if (amounts.some((n) => n === null || n === 0) || left !== 0) return setError(true);
+      const result = splitLine(store, txn.id, parts.map((p, i) => ({ category: p.category || null, amount: Math.abs(amounts[i]!) * Math.sign(txn.amount), ...(p.note ? { note: p.note } : {}) })));
+      if (changed(result)) setEditing(false); else setRefused(true);
+    }}>
+      {parts.map((p, i) => {
+        const bad = error && (amounts[i] === null || amounts[i] === 0);
+        const id = `split-${txn.id}-${i}`;
+        return <fieldset class="choices split-part" key={i}>
+          <legend class="field-label">{t("ledgerPart", { n: i + 1 })}</legend>
+          <div class="field"><label class="field-label" for={`${id}-amount`}>{t("columnAmount")}</label>
+            <input id={`${id}-amount`} inputMode="decimal" value={p.amount} maxLength={40} aria-invalid={bad} aria-describedby={bad ? `${id}-error` : undefined} onInput={(e) => update(i, "amount", e.currentTarget.value)} />
+            {bad && <p class="hint" role="alert" id={`${id}-error`}>{t("ledgerBadAmount")}</p>}
+          </div>
+          <div class="field"><label class="field-label" for={`${id}-category`}>{t("ledgerCategory")}</label>
+            <select id={`${id}-category`} value={p.category} onChange={(e) => update(i, "category", e.currentTarget.value)}>
+              <option value="">{t("uncategorized")}</option>
+              {p.category && !categories.some((c) => c.id === p.category) && <option value={p.category}>{categoryText(p.category)}</option>}
+              {categories.map((c) => <option key={c.id} value={c.id}>{categoryText(c.id)}</option>)}
+            </select>
+          </div>
+          {parts.length > 2 && <button type="button" class="link-btn" onClick={() => { setParts(parts.filter((_, n) => n !== i)); setError(false); }}>{t("ledgerRemovePart")}</button>}
+        </fieldset>;
+      })}
+      <p class="hint" role="status">{t("ledgerLeft", { amount: moneyText(left, account.currency) })}</p>
+      {error && left !== 0 && <Note tone="error">{t("ledgerSplitTotal")}</Note>}
+      {refused && <Note tone="error">{t("ledgerEditRefused")}</Note>}
+      <div class="row">
+        <button type="button" class="btn btn-quiet btn-small" disabled={parts.length >= 12} onClick={() => setParts([...parts, { amount: "", category: "" }])}>{t("ledgerAddPart")}</button>
+        <button type="submit" class="btn btn-primary btn-small">{t("ledgerSplitSave")}</button>
+        <button type="button" class="btn btn-quiet btn-small" onClick={() => setEditing(false)}>{t("ledgerRuleCancel")}</button>
+      </div>
+    </form>}
+  </div>;
+}
+
+function EnterLine({ store, held, initial, categoryText, saved, cancel }: {
+  store: Store; held: Account[]; initial: string; categoryText: (id: string | null) => string; saved: (id: string, account: string) => void; cancel: () => void;
+}) {
+  const [account, setAccount] = useState(held.find((a) => a.id === initial)?.id ?? held[0]?.id ?? "");
+  const [posted, setPosted] = useState(todayHere());
+  const [direction, setDirection] = useState("out");
+  const [amount, setAmount] = useState("");
+  const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("");
+  const [note, setNote] = useState("");
+  const [failed, setFailed] = useState(false);
+  const currency = held.find((a) => a.id === account)?.currency ?? "CAD";
+  return <form class="panel" onSubmit={(e) => {
+    e.preventDefault();
+    const parsed = parseAmount(amount, currency);
+    const result = addLine(store, { account, posted, amount: parsed === null ? 0 : Math.abs(parsed) * (direction === "out" ? -1 : 1), description, category: category || null, note }, todayHere());
+    if (result.ok) saved(result.id, account); else setFailed(true);
+  }}>
+    <div class="field"><label class="field-label" for="entry-account">{t("ledgerAccount")}</label>
+      <select id="entry-account" value={account} required onChange={(e) => setAccount(e.currentTarget.value)}>{held.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select>
+    </div>
+    <div class="field"><label class="field-label" for="entry-day">{t("columnDate")}</label><input id="entry-day" type="date" min="1900-01-01" max={todayHere()} value={posted} required onInput={(e) => setPosted(e.currentTarget.value)} /></div>
+    <div class="field"><label class="field-label" for="entry-direction">{t("ledgerDirection")}</label><select id="entry-direction" value={direction} onChange={(e) => setDirection(e.currentTarget.value)}><option value="out">{t("columnOut")}</option><option value="in">{t("columnIn")}</option></select></div>
+    <div class="field"><label class="field-label" for="entry-amount">{t("ledgerAmount", { currency })}</label><input id="entry-amount" inputMode="decimal" value={amount} maxLength={40} required onInput={(e) => setAmount(e.currentTarget.value)} /></div>
+    <div class="field"><label class="field-label" for="entry-description">{t("columnDescription")}</label><input id="entry-description" value={description} maxLength={200} required onInput={(e) => setDescription(e.currentTarget.value)} /></div>
+    <div class="field"><label class="field-label" for="entry-category">{t("ledgerCategory")}</label><select id="entry-category" value={category} onChange={(e) => setCategory(e.currentTarget.value)}><option value="">{t("uncategorized")}</option>{bookOf(store).categories.filter((c) => !c.hidden).map((c) => <option key={c.id} value={c.id}>{categoryText(c.id)}</option>)}</select></div>
+    <div class="field"><label class="field-label" for="entry-note">{t("ledgerNote")}</label><input id="entry-note" value={note} maxLength={NOTE_MAX} onInput={(e) => setNote(e.currentTarget.value)} /></div>
+    {failed && <Note tone="error">{t("ledgerEntryInvalid")}</Note>}
+    <div class="row"><button type="submit" class="btn btn-primary btn-small" disabled={!held.length}>{t("ledgerEnterSave")}</button><button type="button" class="btn btn-quiet btn-small" onClick={cancel}>{t("ledgerRuleCancel")}</button></div>
+  </form>;
 }
 
 /** Where a category came from, in a sentence (CLS-2). */
