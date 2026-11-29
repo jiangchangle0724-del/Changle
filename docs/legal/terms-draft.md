@@ -11,7 +11,7 @@
 changle.ca (including its party games, online rooms, and tools) is operated by **`[PLACEHOLDER: Legal Operator Name and Legal Form — Decision D3]`** in British Columbia, Canada. By accessing or using changle.ca, you agree to these Terms and our [Privacy Policy](./privacy-policy-draft.md).
 
 ## 2. Eligibility & Accounts
-- You must be legally able to form a binding agreement in your jurisdiction (or use the site only with a parent or guardian's supervision where permitted).
+- You must be 19 or older (the age of majority in British Columbia). Sign-up requires you to confirm this, and the server refuses an account without it. Accounts for people under 19 are not allowed.
 - Account sign-in uses one-time codes sent to your email address (except Whatever's Fine `/eat`, which currently uses Google Sign-In). You are responsible for keeping your email account secure.
 - You may delete your changle.ca account at any time in account settings. We may suspend or ban accounts or devices that abuse the service.
 
@@ -29,9 +29,9 @@ changle.ca (including its party games, online rooms, and tools) is operated by *
 
 ## 5. Memberships, Billing, and Refunds
 - **Free Uses & Membership:** Certain tools (`随便 /eat`, `两清 /split`, and `心里有数 MoneyLens` once open) include 3 free uses per account; opening a shop on `跟一单 /tuan` requires an active membership (subject to owner approval).
-- **Pricing & Taxes:** Membership tiers are billed in Canadian dollars (CAD): Monthly (`C$5.20/month`), Annual (`C$52/year`), and Lifetime (`C$520` one-time, limited to 5 slots site-wide). `[PLACEHOLDER: Tax registration note — currently no separate GST/PST added while below registration thresholds; Stripe Tax will be enabled if registered]`.
-- **Payments:** Processed by **Stripe**. You can manage or cancel your subscription at any time via the Stripe Customer Portal link on the Membership page; cancellation takes effect at the end of the current billing period.
-- **Refund Policy:** Monthly memberships are non-refundable. Annual and Lifetime memberships are eligible for a full refund within 7 days of purchase by contacting us at `[PLACEHOLDER: support/privacy contact email]`.
+- **Pricing & Taxes:** Membership tiers are billed in Canadian dollars (CAD): Monthly (`C$5.20/month`), Annual (`C$52/year`), and Lifetime (`C$520` one-time, limited to 5 slots site-wide). `[PLACEHOLDER: Tax note. Steve to decide with counsel and an accountant.]`.
+- **Payments:** Processed by **Stripe**. You can manage or cancel your subscription at any time via the Stripe Customer Portal link on the Membership page; when a cancellation takes effect `[PLACEHOLDER: to confirm; this depends on Stripe's settings and is not set in the code]`.
+- **Refund Policy:** `[PLACEHOLDER: Refund terms for Monthly, Annual and Lifetime memberships. Steve to decide. Today the code refunds only when the owner decides, in Stripe. BC consumer rules on refunds and automatic renewal are for counsel to confirm.]` Contact: `[PLACEHOLDER: support contact email]`.
 
 ## 6. Acceptable Use
 You agree not to:
@@ -40,16 +40,26 @@ You agree not to:
 - Upload malicious files or attempt to access another user's private data or ledgers.
 
 ## 7. Service Changes, Winding Down, and Data Export (ADM-5)
-We may update or modify features at any time. However, if we decide to permanently wind down or discontinue changle.ca or a major paid/hosted tool, **we will give at least 60 days' advance notice** (via the site and/or email to registered users) and **provide a working export tool** during that notice period so you can download your data before the service shuts down.
+We may update or modify features at any time. However, if we decide to permanently wind down or discontinue **MoneyLens**, **we will give at least 60 days' advance notice** in the app and **provide a working export** during that notice period (the export of MoneyLens data, which runs in your browser). This follows MoneyLens requirement ADM-5 (`docs/moneylens.md`). `[PLACEHOLDER: There is no export for the rest of changle.ca (accounts, chat, avatars, ledgers, group buys). Steve to decide whether to build one or what to promise for them.]`
 
-## 8. Disclaimers & Limitation of Liability (DOC-2)
+## 8. Disclaimers (DOC-2)
 To the maximum extent permitted by applicable law:
 - The service is provided **"as is"** and **"as available"**, without warranties of uninterrupted availability or error-free operation.
-- **Consumer Rights Preserved:** Nothing in these Terms waives any mandatory consumer protection rights you have under British Columbia or Canadian law, and nothing in these Terms requires mandatory private arbitration, waives your right to participate in a class action, or restricts you from posting honest reviews.
+- **Consumer Rights Preserved:** Nothing in these Terms waives any mandatory consumer protection rights you have under British Columbia or Canadian law, and nothing in these Terms requires mandatory private arbitration, waives your right to participate in a class action, or restricts you from posting honest reviews. `[PLACEHOLDER: counsel to confirm this sentence]`
 
 ## 9. Governing Law & Contact
-These Terms are governed by the laws of the Province of British Columbia and the federal laws of Canada applicable therein.  
+`[PLACEHOLDER: Governing law clause. Counsel to confirm.]` These Terms are intended to be governed by the laws of the Province of British Columbia and the federal laws of Canada applicable therein.  
 Questions: `[PLACEHOLDER: privacy@changle.ca / support contact — not yet set up]`.
+
+## 10. To confirm with counsel
+These statements read as legal conclusions or depend on facts not yet settled. Counsel decides them.
+- The sentence on arbitration, class actions and reviews (section 8), and the consumer-rights sentence.
+- The governing law clause (section 9).
+- When a cancellation takes effect, and BC rules on refunds and automatic renewal (section 5).
+- The tax note (section 5).
+- The age rule of 19 and the position on under-19s (section 2).
+- The 60 days' notice and the export promise, which are scoped to MoneyLens (section 7).
+- The 30-day point-in-time recovery figure in the Privacy Policy.
 
 ---
 
@@ -62,7 +72,7 @@ Questions: `[PLACEHOLDER: privacy@changle.ca / support contact — not yet set u
 changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 **`[PLACEHOLDER: 运营主体法定名称及形式 — 待定事项 D3]`** 在加拿大不列颠哥伦比亚省（BC 省）运营。访问或使用 changle.ca，即表示您同意本条款及我们的[隐私政策](./privacy-policy-draft.md)。
 
 ## 2. 使用资格与账号
-- 您必须具备所在司法管辖区规定的完全民事行为能力（或在法律允许的情况下在家长或监护人监督下使用）。
+- 您必须年满 19 岁（BC 省的成年年龄）。注册时需要您确认这一点，没有确认服务器会拒绝创建账号。不允许未满 19 岁的人注册账号。
 - 账号登录使用发送至您邮箱的一次性验证码（《随便》`/eat` 目前仍使用 Google 登录）。您有责任保管好您的邮箱账号安全。
 - 您可随时在账号设置中删除 changle.ca 账号。对于滥用服务的账号或设备，我们有权暂停或封禁。
 
@@ -80,9 +90,9 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 
 ## 5. 会员、计费与退款
 - **免费次数与会员：** 部分工具（`随便 /eat`、`两清 /split` 以及正式开放后的 `心里有数 MoneyLens`）每个账号包含 3 次免费使用额度；在 `跟一单 /tuan` 开店需要有效会员身份（且需站长审核）。
-- **价格与税费：** 会员以加元（CAD）计费：月付 `C$5.20/月`、年付 `C$52/年`、终身会员 `C$520` 一次付清（全站限量 5 个）。`[PLACEHOLDER: 税务说明 — 目前低于注册门槛，暂不额外加税；如达到门槛并注册 GST/PST，将开启 Stripe 自动算税]`。
-- **付款管理：** 付款由 **Stripe** 处理。您可随时通过会员页面的 Stripe 账单门户管理或取消订阅，取消后将在当前计费周期结束时生效。
-- **退款政策：** 月付会员不支持退款；年付和终身会员可在购买后 7 天内联系 `[PLACEHOLDER: 客服/隐私联系邮箱]` 申请全额退款。
+- **价格与税费：** 会员以加元（CAD）计费：月付 `C$5.20/月`、年付 `C$52/年`、终身会员 `C$520` 一次付清（全站限量 5 个）。`[PLACEHOLDER: 税务说明。由 Steve 与律师、会计师决定。]`。
+- **付款管理：** 付款由 **Stripe** 处理。您可随时通过会员页面的 Stripe 账单门户管理或取消订阅，取消何时生效 `[PLACEHOLDER: 待确认；取决于 Stripe 设置，代码中未设定]`。
+- **退款政策：** `[PLACEHOLDER: 月付、年付和终身会员的退款条款。由 Steve 决定。目前代码只在站长于 Stripe 中决定时才退款。BC 省关于退款和自动续费的消费者规则须由律师确认。]` 联系方式：`[PLACEHOLDER: 客服邮箱]`。
 
 ## 6. 合理使用
 您同意不从事以下行为：
@@ -91,13 +101,23 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 - 上传恶意文件或试图访问他人的私密数据或账本。
 
 ## 7. 服务变更、关停通知与数据导出（ADM-5）
-我们可随时更新或调整网站功能。但如果我们决定永久关停或停止运营 changle.ca 或其中的重要付费/托管工具，**我们将至少提前 60 天发出通知**（通过网站公告及/或向注册用户发送邮件），并在通知期内**提供可用的数据导出功能**，以便您在服务关闭前下载您的数据。
+我们可随时更新或调整网站功能。但如果我们决定永久关停 **MoneyLens**，**我们将至少提前 60 天在应用内发出通知**，并在通知期内**提供可用的导出功能**（导出 MoneyLens 数据，在您的浏览器中进行）。这遵循 MoneyLens 要求 ADM-5（`docs/moneylens.md`）。`[PLACEHOLDER: changle.ca 其余部分（账号、聊天、头像、账本、团购）目前没有导出功能。由 Steve 决定是否开发，或对它们承诺什么。]`
 
-## 8. 免责与责任限制（DOC-2）
+## 8. 免责声明（DOC-2）
 在适用法律允许的最大范围内：
 - 本服务按**“现状”**和**“可用性”**提供，不保证服务永不中断或完全无误。
-- **保留法定消费者权利：** 本条款中的任何内容均不免除您在 BC 省或加拿大法律下享有的强制性消费者权利；本条款不包含强制私人仲裁条款、不放弃集体诉讼权利，也不限制您发表真实评价。
+- **保留法定消费者权利：** 本条款中的任何内容均不免除您在 BC 省或加拿大法律下享有的强制性消费者权利；本条款不包含强制私人仲裁条款、不放弃集体诉讼权利，也不限制您发表真实评价。`[PLACEHOLDER: 此句须由律师确认]`
 
 ## 9. 适用法律与联系方式
-本条款受加拿大不列颠哥伦比亚省法律及适用的加拿大联邦法律管辖。  
+`[PLACEHOLDER: 适用法律条款，须由律师确认。]` 本条款拟受加拿大不列颠哥伦比亚省法律及适用的加拿大联邦法律管辖。  
 如有疑问，请联系：`[PLACEHOLDER: privacy@changle.ca / 联系邮箱 — 尚未启用]`。
+
+## 10. 需与律师确认的事项
+以下内容读起来像法律结论，或依赖尚未确定的事实，由律师决定。
+- 关于仲裁、集体诉讼和评价的句子（第 8 条），以及消费者权利的句子。
+- 适用法律条款（第 9 条）。
+- 取消何时生效，以及 BC 省关于退款和自动续费的规则（第 5 条）。
+- 税务说明（第 5 条）。
+- 19 岁的年龄规则及对未满 19 岁者的处理（第 2 条）。
+- 提前 60 天通知和导出承诺仅限于 MoneyLens（第 7 条）。
+- 隐私政策中 30 天时间点恢复的数字。

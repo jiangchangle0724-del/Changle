@@ -8,7 +8,7 @@
 
 | Data | Collected from | Where kept | Kept until | Who can see it | Leaves for third party |
 |---|---|---|---|---|---|
-| Email address, display name, handle, phone, city, gender, bio, perks, `created_at`, `last_seen`, `banned` | User at sign-up and profile edit | `changle-rooms` Worker, Durable Object `Hub` SQLite table `users` (`site/worker/hub.ts:184-187`, `217-220`) | Until account deletion (`site/worker/hub.ts:1382`); `banned` entries in `bans` (`site/worker/hub.ts:221`) have no automatic expiry in the code | User (`/api/me`); other users (public profile: name, handle, avatar, figure, member badge — not email/phone); Operator in back office `/admin/users` (`site/worker/hub.ts:1788-1799`) | Email address sent to **Resend** (`https://api.resend.com/emails`) for sign-in codes, email-change alerts, and admin alerts (`site/worker/hub.ts:1254`, `site/worker/mailOut.ts:20-61`) |
+| Email address, display name, handle, phone, city, gender, bio, perks, `created_at`, `last_seen`, `banned` | User at sign-up and profile edit | `changle-rooms` Worker, Durable Object `Hub` SQLite table `users` (`site/worker/hub.ts:184-187`, `217-220`) | Until account deletion (`site/worker/hub.ts:1382`); `banned` entries in `bans` (`site/worker/hub.ts:221`) have no automatic expiry in the code | User (`/api/me`); other users (public profile, `publicView`, `site/worker/hub.ts:956-962`: name, city, gender, bio, avatar, figure, member badge — not email/phone; phone, city, gender and bio are required at sign-up, `site/src/account/ProfileForm.tsx:116-123`, `site/worker/hub.ts:185`; the "19+" box is required and the server refuses without it, `site/worker/hub.ts:1328`); Operator in back office `/admin/users` (`site/worker/hub.ts:1788-1799`) | Email address sent to **Resend** (`https://api.resend.com/emails`) for sign-in codes, email-change alerts, and admin alerts (`site/worker/hub.ts:1254`, `site/worker/mailOut.ts:20-61`) |
 | Sign-in one-time codes & sign-up tickets (hashed) | Sign-in / sign-up flow | `Hub` SQLite tables `codes`, `tickets` (`site/worker/hub.ts:204-205`) | `CODE_TTL`: 10 minutes (`site/worker/hub.ts:81`); `TICKET_TTL`: 60 minutes (`site/worker/hub.ts:83`) | Nobody (hashed); verified server-side | Email with code sent via **Resend** |
 | Email change requests, pending changes, and email change history (`old`, `new`, `ip`, `device`) | User changing email | `Hub` SQLite tables `email_changes`, `email_sent`, `email_pending`, `email_history` (`site/worker/emailChange.ts:45-58`) | `EMAIL_CODE_TTL`: 10 minutes (`site/worker/emailChange.ts:32`); `email_sent` pruned after 1 hour (`site/worker/emailChange.ts:111`); `email_history` deleted on account deletion (`site/worker/emailChange.ts:87`, `site/worker/hub.ts:1399`) — otherwise not limited in the code | User; Operator (if inspecting Hub); MoneyLens notified via `MONEY` service binding (`site/worker/hub.ts:43`) | Old and new email addresses notified via **Resend** (`site/worker/mailOut.ts:2-6`) |
 | Sessions (hashed token) & `cs` HttpOnly cookie | Sign-in / session restore | `Hub` SQLite table `sessions` (`site/worker/hub.ts:206`); browser `localStorage` token (`site/src/lib/api.ts:16,23`) and cached profile (`site/src/account/AccountContext.tsx:53,61`); `HttpOnly` cookie `cs` on `/api/auth` (`site/worker/index.ts:90,100`) | `SESSION_TTL`: 5 years after last use (`site/worker/hub.ts:93`); `cs` cookie `Max-Age`: 400 days (`site/worker/index.ts:100`); deleted on sign-out or account deletion (`site/worker/hub.ts:1369`) | User's browser; server verifies hash | None |
@@ -22,7 +22,7 @@
 
 | Data | Collected from | Where kept | Kept until | Who can see it | Leaves for third party |
 |---|---|---|---|---|---|
-| Uploaded avatar photo, AI-generated anime figure (full, round crop, cutout), `choices`, `ver` | User upload or AI avatar generator | `Hub` SQLite tables `avatars` (`site/worker/hub.ts:188`), `figures` (`site/worker/hub.ts:191,243-245`) | Until replaced or account deletion (`site/worker/hub.ts:1371-1372`) | Public (any page may load `/avatar/<uid>` and `/figure/<uid>`, CORS `*`, `site/worker/index.ts:64,71`) | Photo/figure and style prompt sent to **Google Gemini API** (`generativelanguage.googleapis.com`) when generating an anime avatar (`site/worker/draw.ts:14,63`); monthly/daily draw counts stored in `Hub` `draws` & `months` (`site/worker/hub.ts:201,225`) |
+| Uploaded avatar photo, AI-generated anime figure (full, round crop, cutout), `choices`, `ver` | User upload or AI avatar generator | `Hub` SQLite tables `avatars` (`site/worker/hub.ts:188`), `figures` (`site/worker/hub.ts:191,243-245`) | Until replaced or account deletion (`site/worker/hub.ts:1371-1372`) | Public: anyone who has the user id can fetch `/avatar/<uid>` and `/figure/<uid>` without signing in, CORS `*` (`site/worker/index.ts:64,71`) | Photo/figure and style prompt sent to **Google Gemini API** (`generativelanguage.googleapis.com`) when generating an anime avatar (`site/worker/draw.ts:14,63`); monthly/daily draw counts stored in `Hub` `draws` & `months` (`site/worker/hub.ts:201,225`) |
 | 3D figure customization (`look` parameters) | `/me/figure` editor | `Hub` SQLite table `looks` (`site/worker/hub.ts:193`) | Until updated or account deletion (`site/worker/hub.ts:1373`) | Public / table players | None |
 
 ---
@@ -81,6 +81,7 @@
 |---|---|---|---|---|---|
 | Room state (code, player names, scores) | Players, audience, TV | `hang-on` Worker, `HangOnRoom` DO (`games/hang-on/src/server/worker.ts:111-119`) | `IDLE_MS`: 6 hours (`games/hang-on/src/net/protocol.ts:352`, `games/hang-on/src/server/room.ts:98-99,303`), then `deleteAll()` | Table players & TV | None |
 | Crash/WebGL/killed reports (`HangOnReports`) | Browser (`POST /hang-on/api/report`) | `HangOnReports` DO (`games/hang-on/src/server/reports.ts:43-87`) | `DAYS_KEPT`: 60 days, max 200 entries (`games/hang-on/src/server/reports.ts:81,84`); no names/IPs/room codes | Operator (`GET /hang-on/api/reports`) | None |
+| Browser request for fonts | Player's browser | Not stored by the site | Not applicable | Google (not the site) | Browser IP address and request data sent to **Google Fonts** (`fonts.googleapis.com`, `fonts.gstatic.com`; `games/hang-on/index.html:8`) |
 | Daily level leaderboard (`HangOnBoard`) | Daily challenge runs (`names`, `players`, `seconds`, `falls`, `who` host ID) | `HangOnBoard` DO (`games/hang-on/src/server/board.ts:17-27`) | `KEEP_DAYS`: 14 days, max 50 teams/board (`games/hang-on/src/server/board.ts:22,26,62-71`) | Public top 10 (`SHOW = 10`, `who` stripped, `games/hang-on/src/server/board.ts:24,54`) | None |
 
 ### 6.4 一起跳 · Dance Along (`games/party-server/` & `games/party-base/`)
@@ -139,6 +140,13 @@ MoneyLens runs on its own origin (`money.changle.ca`) and is currently gated to 
 
 ---
 
+### 7.8 Cloudflare Web Analytics (site-wide, to confirm)
+| Data | Collected from | Where kept | Kept until | Who can see it | Leaves for third party |
+|---|---|---|---|---|---|
+| Visitor statistics (page, IP address, browser/device details), if switched on | Every visitor | Cloudflare | Not found in the code — to confirm with Steve | Operator in Cloudflare | **Cloudflare** script from `static.cloudflareinsights.com`, reporting to `/cdn-cgi/rum` or `cloudflareinsights.com`; the CSP of `tools/when` and `tools/tuan` allows it (`tools/when/src/server/worker.ts:72-80`, `tools/tuan/src/server/worker.ts:606-613`). Whether it is on: to confirm with Steve |
+
+---
+
 ## 8. Items for Steve to Decide On (Point 4)
 
 The code currently does the following things that the draft Privacy Policy and Terms had to state honestly and that may surprise a user or need a product/legal decision before launch:
@@ -152,3 +160,12 @@ The code currently does the following things that the draft Privacy Policy and T
 7. **两清 (`tools/split`) keeps ledgers and attached receipt photos indefinitely:** Only *unattached* receipt photos in R2 are auto-deleted after 30 days (`tools/split/src/server/worker.ts:871`); attached photos and ledgers stay until wiped or account deletion.
 8. **到此一游 (`games/been-there`) calls `itunes.apple.com` directly from the player's browser:** `games/been-there/src/client/music.ts:78` exposes the player's IP directly to Apple rather than proxying through the Worker.
 9. **Operator identity, privacy contact, and Cloudflare log retention:** Confirm legal entity/name (D3), set up `privacy@changle.ca` / `security@changle.ca` (PRIV-1), and confirm exact Cloudflare Free plan log retention and DO `deleteAll()` point-in-time recovery behavior (BAK-3).
+10. **Google Fonts in `/hang-on`:** `games/hang-on/index.html:8` loads fonts from Google, so players' IP addresses go to Google. Keep and list it, or remove it.
+11. **Cloudflare Web Analytics:** the code of `tools/when` and `tools/tuan` says it is added to every page. Confirm whether it is on. The drafts say "may be on" until you decide.
+12. **Public profile fields and open avatars:** other users can see name, city, gender and bio, and anyone with a user id can fetch an avatar or figure (`site/worker/hub.ts:956-962`, `site/worker/index.ts:64,71`). Decide whether that is intended.
+13. **Required fields:** phone, city, gender and bio are required to create an account (`site/src/account/ProfileForm.tsx:116-123`). Decide whether they should stay required.
+14. **19+ box:** sign-up requires it (`site/worker/hub.ts:1328`). The Terms now say 19 or older, with no route for under-19s. Confirm.
+15. **No export beyond MoneyLens:** only MoneyLens has an export (in the browser). Accounts, chat, avatars, ledgers and group buys have none. The Terms promise notice and export for MoneyLens only. Decide whether to build more.
+16. **Refunds:** the code refunds only by the owner's decision in Stripe (`site/worker/stripe.ts:507`). The invented refund terms were removed and replaced with a placeholder for you to decide. BC consumer rules on refunds and automatic renewal are for counsel.
+17. **Wishes after account deletion:** the user id is removed but the wish text and the name typed stay (`site/worker/hub.ts:1378`).
+18. **Other things the drafts now say:** admin alerts are emailed to the operator, bans are kept by email and device (`site/worker/hub.ts:221`), and the operator has technical access to the chat database though no chat viewer exists.

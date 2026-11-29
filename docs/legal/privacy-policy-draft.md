@@ -10,17 +10,19 @@
 ## 1. Accountability & Contact
 changle.ca (including its party games, online rooms, and tools) is operated by **`[PLACEHOLDER: Legal Operator Name and Legal Form, e.g., Individual or BC Corporation — Decision D3]`** in British Columbia, Canada.
 
-We have designated a Privacy Officer to oversee compliance with British Columbia's *Personal Information Protection Act* (PIPA) and Canada's *Personal Information Protection and Electronic Documents Act* (PIPEDA) where applicable:
-- **Privacy Officer:** `[PLACEHOLDER: Privacy Officer Name]`
+`[PLACEHOLDER: Steve to decide whether a Privacy Officer is designated. No privacy officer exists in the code or the repository yet. If one is designated, name them here as the person responsible for compliance with British Columbia's Personal Information Protection Act (PIPA) and, where applicable, Canada's PIPEDA.]`
+- **Privacy Officer:** `[PLACEHOLDER: Privacy Officer Name, if designated]`
 - **Privacy Contact:** `[PLACEHOLDER: privacy@changle.ca — planned address, not yet set up]`
 
 ## 2. What Personal Information We Collect & Why
 We only collect personal information needed to run the features you choose to use.
 
 ### 2.1 Accounts, Profiles, and Sign-In (`changle.ca`)
-- **What we collect:** Your email address, display name, unique handle, and optional profile fields you provide (phone number, city, gender, short bio), plus your avatar photo, AI-generated anime figure, and 3D figure settings.
+- **What we collect:** Your email address, display name, unique handle, and a phone number, city, gender and short bio. These four profile fields are **required** to create an account (the sign-up form and the server refuse without them). You must also tick a box saying you are 19 or older. We also keep your avatar photo, AI-generated anime figure, and 3D figure settings.
 - **Technical & session data:** Sign-in one-time codes (hashed, expire in 10 minutes), email-change history (old/new email, IP address, and device ID), device IDs used to enforce bans, and session tokens (stored in your browser's `localStorage` and an `HttpOnly` cookie `cs` valid for 400 days; server sessions remain active for up to 5 years from last use).
-- **Why:** To authenticate you without passwords, display your profile and avatar at game tables and to friends, prevent abuse/bans, and notify you of security events such as email changes.
+- **Who can see your profile:** Your name, city, gender and bio are shown on your public profile, which other signed-in users and game tables can load. Your avatar and figure are **public**: anyone who has your user id can fetch them from the site, with no sign-in. Your email address and phone number are not part of the public profile. `[PLACEHOLDER: Steve to confirm this is the intended visibility.]`
+- **Who else can see it:** The site operator can see accounts, tables in use, bans, submitted scenes (with the submitter's email and name) and memberships in the back office. Direct chat messages have no viewer in the back office, but the operator has technical access to the database where they are stored. Admin alerts about site activity are also emailed to the operator.
+- **Why:** To authenticate you without passwords, display your profile and avatar (see above), prevent abuse/bans (bans are kept by email and by device id), and notify you of security events such as email changes.
 
 ### 2.2 Friends, Direct Chat, Wishes, and Game Submissions
 - **Friends & Chat:** Your friend list, block list, and direct chat messages with friends.
@@ -30,11 +32,11 @@ We only collect personal information needed to run the features you choose to us
 - **Online tables:** Room codes, player nicknames, seat/device IDs, and in-game actions.
 - **Been There (`/trip`):** Saved game state (6-letter save code) and anonymized browser crash/error reports.
 - **Hide in the Crowd (`/hide`) & Dance Along (`/party`):** Temporary room state and player nicknames.
-- **Hang On (`/hang-on`):** Temporary room state, anonymized crash/WebGL reports (no names or IPs), and public daily challenge team names/scores.
+- **Hang On (`/hang-on`):** Temporary room state, anonymized crash/WebGL reports (no names or IPs), and public daily challenge team names/scores. One font stylesheet is loaded from Google Fonts, so your browser sends its IP address to Google when you open this game.
 
 ### 2.4 Tools
 - **Whatever's Fine (`/eat`):** Currently uses Google Sign-In (`openid profile`: Google account ID and first name up to 16 characters, stored in a 60-day cookie scoped to `/eat`), your saved diet card (allergies, dislikes, halal, vegetarian, budget), last visited restaurant, and table location/GPS coordinates when searching for restaurants.
-- **When Works (`/when`):** Gathering title, dates, participant names, availability, and a hashed phone key for editing your own response.
+- **When Works (`/when`):** Gathering title, dates, participant names, availability, and a hashed phone key for editing your own response. A per-network daily creation limit is kept for 2 days.
 - **What's On (`/go`):** If you submit an event at `/go/submit`, we store the submitted link, text, optional poster image, optional contact info, and a hashed IP address (`network`) for daily rate-limiting.
 - **Count Me In (`/tuan`):** For merchants: your changle.ca email, shop details, and shop application notes. For buyers (no sign-in required): your name, phone number, optional WeChat ID, delivery address, and order notes, which are shared directly with the merchant of that group buy.
 - **All Square (`/split`):** Shared expense ledgers, participant names, expense details, and optional receipt photos/PDFs.
@@ -45,9 +47,9 @@ We only collect personal information needed to run the features you choose to us
 - If you purchase a membership, we store your account ID, membership tier, and Stripe customer/subscription identifiers. Payment card and bank details are collected and processed directly by **Stripe**, never by changle.ca servers.
 
 ## 3. Consent
-By creating an account or using a feature, you consent to the collection, use, and disclosure described in this Policy.
+`[PLACEHOLDER: How consent is obtained (for example, by using the site or by an explicit step) is for counsel to confirm. See "To confirm with counsel" below.]` This Policy describes the collection, use, and disclosure of personal information on changle.ca.
 - **Optional features:** Features that send data to external AI or third-party APIs (such as AI anime avatar generation, `/split` receipt reading, or location-based restaurant search in `/eat`) only run when you choose to use them.
-- **Withdrawing consent:** You may stop using optional features at any time, delete your `/eat` data in `/eat`, or delete your changle.ca account in account settings. Note that withdrawing consent or deleting your account does not retroactively undo data already shared with merchants in `/tuan` or public wishlist entries (which are anonymized).
+- **Withdrawing consent:** You may stop using optional features at any time, delete your `/eat` data in `/eat`, or delete your changle.ca account in account settings. Note that withdrawing consent or deleting your account does not retroactively undo data already shared with merchants in `/tuan` or public wishlist entries. When an account is deleted, the user id is removed from a wish, but the wish text and the name typed on it stay.
 
 ## 4. Third-Party Services & Cross-Border Processing
 Your information may be stored and processed outside Canada (including in the United States and other countries where our service providers operate) and may be subject to access by courts, law enforcement, and national security authorities in those jurisdictions.
@@ -62,7 +64,10 @@ We use the following processors and external services (see [`vendors.md`](./vend
   - *YouTube:* Song search/metadata and embedded video playback in DJ Booth and `/party`.
 - **Other public/metadata APIs:** Deezer (song tempo lookup), Apple iTunes Lookup (called directly from your browser in `/trip`), Open-Meteo and Environment and Climate Change Canada (weather), Ticketmaster and Eventbrite (public event feeds), and Coinbase / open.er-api.com / Frankfurter (currency exchange rates).
 
-We do **not** sell your personal information, serve third-party ads, or use third-party behavioral analytics or tracking pixels.
+- **Google Fonts:** One game (`/hang-on`) loads a font stylesheet from `fonts.googleapis.com`, so your browser contacts Google (your IP address and standard request data).
+- **Cloudflare Web Analytics:** `[PLACEHOLDER: Steve to confirm whether Cloudflare Web Analytics is switched on.]` The code of some tools says Cloudflare adds its Web Analytics script to every page of changle.ca. If it is on, Cloudflare collects visitor statistics such as the page visited, IP address and browser and device details, and loads its script from `static.cloudflareinsights.com`.
+
+We do **not** sell your personal information or serve third-party ads. Apart from the services listed here (and Cloudflare Web Analytics, if it is on), we found no third-party tracking in the code.
 
 ## 5. How Long We Keep Information (Retention)
 - **Sign-in codes:** 10 minutes (`CODE_TTL`, `EMAIL_CODE_TTL`).
@@ -76,19 +81,29 @@ We do **not** sell your personal information, serve third-party ads, or use thir
   - Account profiles, game history, and direct chat messages are kept until you delete your account. (Deleting your account deletes chat threads for both participants, and removes your `user_id` from wishlist items and card flags while leaving the text.)
   - Membership/use counters and Stripe customer/subscription mappings currently remain in the database after account deletion, though active Stripe subscriptions are canceled.
   - **Count Me In (`/tuan`)** orders, merchant applications, and photos currently have **no automatic expiry or self-serve deletion in the code** and are not automatically deleted when you delete your changle.ca account.
-- **Platform logs & backups:** Cloudflare Free-plan network log retention: `[PLACEHOLDER: confirm exact retention with Cloudflare]`. Durable Object SQLite point-in-time recovery may retain deleted rows for up to 30 days.
+- **Platform logs & backups:** Cloudflare Free-plan network log retention: `[PLACEHOLDER: confirm exact retention with Cloudflare]`. Durable Object SQLite point-in-time recovery may retain deleted rows for up to 30 days `[PLACEHOLDER: to confirm with Cloudflare before stating a number (MoneyLens requirement BAK-3)]`.
 
 ## 6. Safeguards & Accuracy
-We protect data using HTTPS in transit, hashed sign-in codes and session tokens, `HttpOnly` cookies where used, and Cloudflare's platform encryption at rest. You can update your profile information at any time in account settings.
+We use HTTPS in transit, hashed sign-in codes and session tokens, and `HttpOnly` cookies where used. Cloudflare's platform encryption at rest is a platform feature that we rely on (source: `docs/moneylens.md:40`), not something this site's code adds. You can update your profile information at any time in account settings.
 
 ## 7. Your Rights (Access, Correction, Deletion, and Complaints)
-Under BC PIPA, you have the right to request access to your personal information, request corrections, or ask about how your data is handled.
+You can ask to see or correct your personal information, or ask how it is handled. `[PLACEHOLDER: The exact rights under BC PIPA are for counsel to confirm.]`
 - **Self-serve:** You can edit your profile or delete your changle.ca account directly in the app, and delete your `/eat` data in `/eat`.
-- **Requests:** Send privacy or deletion requests (including for `/tuan` orders or `/go` submissions) to `[PLACEHOLDER: privacy@changle.ca]`. We will verify your identity and respond within 30 business days as required by BC PIPA.
+- **Requests:** `[PLACEHOLDER: Steve to decide the request process. The address privacy@changle.ca is planned but not set up, and no identity-check or reply procedure exists yet. The reply period is for counsel to confirm.]` Requests would cover, for example, `/tuan` orders or `/go` submissions.
 - **Complaints:** If you are not satisfied with our response, you may contact the **Office of the Information and Privacy Commissioner for British Columbia (OIPC BC)**: `[PLACEHOLDER: OIPC BC contact details to confirm with counsel]`.
 
 ## 8. Changes to This Policy
 If we make material changes to this Policy, we will update the Effective Date above and notify users through the site.
+
+## 9. To confirm with counsel
+These statements read as legal conclusions or depend on facts not yet settled. Counsel decides them. Do not publish until they are settled.
+- The reply period for access and correction requests under BC PIPA.
+- Whether and how consent is obtained (by use, or by an explicit step), including for the sensitive items.
+- The description of individual rights under BC PIPA and PIPEDA, and the OIPC BC complaint wording.
+- The cross-border wording: data may be stored outside Canada and accessed by courts, law enforcement and national security authorities.
+- Whether a Privacy Officer is required and who it is.
+- The 30-day point-in-time recovery figure (MoneyLens requirement BAK-3 says to confirm with Cloudflare first).
+- Whether the site's retention (for example, no expiry for `/tuan` orders and `/go` submissions) is acceptable.
 
 ---
 
@@ -100,17 +115,19 @@ If we make material changes to this Policy, we will update the Effective Date ab
 ## 1. 责任与联系方式
 changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 **`[PLACEHOLDER: 运营主体法定名称及形式，如个人或 BC 省公司 — 待定事项 D3]`** 在加拿大不列颠哥伦比亚省（BC 省）运营。
 
-我们已指定一名隐私负责人，负责监督遵守 BC 省《个人信息保护法》（PIPA）及适用的加拿大联邦《个人信息保护与电子文件法》（PIPEDA）：
-- **隐私负责人：** `[PLACEHOLDER: 隐私负责人姓名]`
+`[PLACEHOLDER: 由 Steve 决定是否指定隐私负责人。代码和仓库中目前没有隐私负责人。如指定，请在此写明其负责遵守 BC 省《个人信息保护法》（PIPA）及适用的加拿大联邦 PIPEDA。]`
+- **隐私负责人：** `[PLACEHOLDER: 隐私负责人姓名（如已指定）]`
 - **隐私联系邮箱：** `[PLACEHOLDER: privacy@changle.ca — 计划设立，尚未启用]`
 
 ## 2. 我们收集哪些个人信息及用途
 我们仅收集运行您选择使用的功能所必需的个人信息。
 
 ### 2.1 账号、个人资料与登录（`changle.ca`）
-- **收集的信息：** 您的邮箱地址、昵称、唯一账号代号（handle），以及您自愿填写的电话、城市、性别、个人简介，还有头像图片、AI 生成的动漫形象及 3D 形象参数。
+- **收集的信息：** 您的邮箱地址、昵称、唯一账号代号（handle），以及电话、城市、性别和个人简介。这四项资料是创建账号的**必填项**（注册表单和服务器都会拒绝缺项）。您还必须勾选已满 19 岁。我们还会保存头像图片、AI 生成的动漫形象及 3D 形象参数。
 - **技术与会话数据：** 一次性登录验证码（哈希存储，10 分钟过期）、更换邮箱记录（旧邮箱、新邮箱、IP 地址及设备编号）、用于封禁处理的设备编号，以及登录会话凭证（保存在浏览器 `localStorage` 中，另有有效期 400 天的 `HttpOnly` Cookie `cs`；服务器会话在最后一次使用后最长保留 5 年）。
-- **用途：** 免密码验证身份、在游戏房间和好友列表中展示您的资料与头像、防止滥用与封禁，以及在更换邮箱等安全事件时向您发送通知。
+- **谁能看到您的资料：** 您的昵称、城市、性别和简介会显示在您的公开资料页上，其他已登录用户和游戏桌可以读取。您的头像和形象是**公开的**：任何知道您用户编号的人都可以从网站获取，无需登录。邮箱和电话不在公开资料中。`[PLACEHOLDER: 请 Steve 确认这是否为预期的可见范围。]`
+- **还有谁能看到：** 站长可在后台看到账号、在用牌桌、封禁记录、投稿剧本（含投稿人的邮箱和名字）以及会员情况。私信聊天在后台没有查看页面，但站长在技术上可以访问存放私信的数据库。网站活动的管理提醒也会发邮件给站长。
+- **用途：** 免密码验证身份、展示您的资料与头像（见上）、防止滥用与封禁（封禁按邮箱和设备编号记录），以及在更换邮箱等安全事件时向您发送通知。
 
 ### 2.2 好友、私信聊天、心愿单与游戏投稿
 - **好友与聊天：** 您的好友列表、拉黑列表以及与好友之间的私信内容。
@@ -120,11 +137,11 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 - **联机房间：** 房间号、玩家昵称、座位/设备编号及游戏内操作。
 - **到此一游 (`/trip`)：** 存档数据（6 位存档码）及去除了个人标识的浏览器崩溃/错误报告。
 - **藏在人群里 (`/hide`) 与 一起跳 (`/party`)：** 临时房间状态与玩家昵称。
-- **抓紧了 (`/hang-on`)：** 临时房间状态、匿名崩溃/WebGL 报告（不含姓名或 IP），以及公开的每日一关队伍名称与成绩。
+- **抓紧了 (`/hang-on`)：** 临时房间状态、匿名崩溃/WebGL 报告（不含姓名或 IP），以及公开的每日一关队伍名称与成绩。该游戏会从 Google Fonts 加载一个字体样式表，因此打开该游戏时您的浏览器会把 IP 地址发送给 Google。
 
 ### 2.4 网站工具
 - **随便 (`/eat`)：** 目前使用 Google 登录（`openid profile`：Google 账号 ID 与最多 16 字的名字，保存在仅限 `/eat` 路径的 60 天 Cookie 中）、您的饮食卡（过敏、忌口、清真、素食、预算）、最近去过的餐厅记录，以及搜店时的区域或手机定位坐标。
-- **约时间 (`/when`)：** 聚会名称、日期、参与者姓名、空闲时间，以及用于修改本人回复的手机密钥哈希值。
+- **约时间 (`/when`)：** 聚会名称、日期、参与者姓名、空闲时间，以及用于修改本人回复的手机密钥哈希值。按网络地址计的每日创建次数限制记录保留 2 天。
 - **玩什么 (`/go`)：** 如您在 `/go/submit` 投稿活动，我们会保存您提交的链接、文字、可选海报图片、可选联系方式，以及用于每日防刷限流的 IP 哈希值（`network`）。
 - **跟一单 (`/tuan`)：** 商家：您的 changle.ca 邮箱、店铺信息及开店申请备注。买家（无需登录）：您的姓名、手机号、可选微信号、配送地址及订单备注，这些信息会直接提供给该团购的商家。
 - **两清 (`/split`)：** 共享账本、成员名字、消费记录及可选上传的小票照片/PDF。
@@ -135,9 +152,9 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 - 如您购买会员，我们会保存您的账号 ID、会员等级以及 Stripe 客户/订阅编号。银行卡或付款账户信息由 **Stripe** 直接收集和处理，changle.ca 服务器不接触卡号。
 
 ## 3. 同意与撤回
-注册账号或使用相关功能，即表示您同意本政策所述的收集、使用与披露方式。
+`[PLACEHOLDER: 如何取得同意（例如通过使用网站，或通过明确的一步操作）须由律师确认。见下文「需与律师确认的事项」。]` 本政策说明 changle.ca 上个人信息的收集、使用与披露方式。
 - **可选功能：** 涉及向外部 AI 或第三方 API 发送数据的功能（如 AI 动漫头像生成、`/split` 小票识别、`/eat` 定位搜店）仅在您主动触发时才会执行。
-- **撤回同意：** 您可以随时停止使用可选功能、在 `/eat` 中点击删除您的数据，或在账号设置中删除您的 changle.ca 账号。请注意，删除账号无法撤回此前已提供给 `/tuan` 商家的订单信息或已匿名化保留的心愿单文字。
+- **撤回同意：** 您可以随时停止使用可选功能、在 `/eat` 中点击删除您的数据，或在账号设置中删除您的 changle.ca 账号。请注意，删除账号无法撤回此前已提供给 `/tuan` 商家的订单信息，也无法撤回公开的心愿单条目：删除账号时，心愿单条目上的用户编号会被移除，但心愿文字和您填写的名字仍会保留。
 
 ## 4. 第三方服务与跨境处理
 您的信息可能会在加拿大境外（包括美国及我们服务商运营的其他国家/地区）存储和处理，并可能受当地法院、执法或国家安全机构依法调取。
@@ -152,7 +169,10 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
   - *YouTube：* 打碟与 `/party` 的歌曲搜索/信息查询及播放器视频加载。
 - **其他公开/元数据 API：** Deezer（查询歌曲节奏 BPM）、Apple iTunes Lookup（在 `/trip` 中由玩家浏览器直接请求试听片段）、Open-Meteo 与加拿大环境部（天气预报）、Ticketmaster 与 Eventbrite（公开活动列表），以及 Coinbase / open.er-api.com / Frankfurter（汇率）。
 
-我们**不**出售您的个人信息，不投放第三方广告，也不使用第三方行为统计或追踪代码。
+- **Google Fonts：** 一个游戏（`/hang-on`）会从 `fonts.googleapis.com` 加载字体样式表，因此您的浏览器会联系 Google（含 IP 地址和常规请求信息）。
+- **Cloudflare Web Analytics：** `[PLACEHOLDER: 请 Steve 确认是否已开启 Cloudflare Web Analytics。]` 部分工具的代码说明 Cloudflare 会在 changle.ca 的每个页面加入其 Web Analytics 脚本。如已开启，Cloudflare 会收集访问统计，例如所访问页面、IP 地址以及浏览器和设备信息，脚本来自 `static.cloudflareinsights.com`。
+
+我们**不**出售您的个人信息，也不投放第三方广告。除此处列出的服务（以及已开启时的 Cloudflare Web Analytics）外，我们在代码中未发现其他第三方追踪。
 
 ## 5. 数据保留期限
 - **登录验证码：** 10 分钟。
@@ -166,16 +186,26 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
   - 账号资料、游戏记录与私信聊天记录保留至您删除账号。（删除账号会同时删除双方的聊天记录；心愿单与卡牌反馈会解除 `user_id` 关联，但保留文字内容。）
   - 账号删除后，当前代码仍会保留工具使用次数（`uses`）及 Stripe 客户/订阅映射记录（但会立即取消有效订阅）。
   - **跟一单 (`/tuan`)** 的买家订单、商家入驻申请及商品图片**目前在代码中没有自动过期或自助删除机制**，且删除 changle.ca 账号时不会自动通知 `/tuan` 删除。
-- **平台日志与备份：** Cloudflare 免费计划的网络日志保留期限：`[PLACEHOLDER: 需向 Cloudflare 确认]`。SQLite Durable Objects 的时间点恢复功能可能在删除后保留最多 30 天。
+- **平台日志与备份：** Cloudflare 免费计划的网络日志保留期限：`[PLACEHOLDER: 需向 Cloudflare 确认]`。SQLite Durable Objects 的时间点恢复功能可能在删除后保留最多 30 天 `[PLACEHOLDER: 说出具体天数前须先向 Cloudflare 确认（MoneyLens 要求 BAK-3）]`。
 
 ## 6. 安全措施与准确性
-我们通过 HTTPS 加密传输、哈希存储验证码与会话令牌、使用 `HttpOnly` Cookie 及 Cloudflare 平台静态加密来保护数据。您可以随时在账号设置中更新您的个人资料。
+我们使用 HTTPS 加密传输、哈希存储验证码与会话令牌，并在适用处使用 `HttpOnly` Cookie。Cloudflare 平台的静态加密是我们依赖的平台功能（来源：`docs/moneylens.md:40`），不是本站代码额外提供的。您可以随时在账号设置中更新您的个人资料。
 
 ## 7. 您的权利（查阅、更正、删除与投诉）
-根据 BC 省 PIPA，您有权请求查阅或更正您的个人信息，或询问我们如何处理您的数据。
+您可以请求查看或更正您的个人信息，或询问我们如何处理您的数据。`[PLACEHOLDER: BC 省 PIPA 下的具体权利须由律师确认。]`
 - **自助操作：** 您可以在网站内直接修改资料、删除 changle.ca 账号，或在 `/eat` 中删除您的饮食数据。
-- **人工请求：** 如需提出隐私或删除请求（包括 `/tuan` 订单或 `/go` 投稿），请发送邮件至 `[PLACEHOLDER: privacy@changle.ca]`。我们将在核实身份后，按 BC PIPA 要求在 30 个工作日内回复。
+- **人工请求：** `[PLACEHOLDER: 请 Steve 决定请求处理流程。privacy@changle.ca 计划设立但尚未启用，目前也没有身份核实和答复流程。答复期限须由律师确认。]` 例如涉及 `/tuan` 订单或 `/go` 投稿的请求。
 - **投诉途径：** 如您对我们的答复不满意，可联系**不列颠哥伦比亚省信息与隐私专员办公室（OIPC BC）**：`[PLACEHOLDER: OIPC BC 联系方式待律师确认]`。
 
 ## 8. 本政策的变更
 如本政策有重大变更，我们将更新上方的生效日期并在网站上通知用户。
+
+## 9. 需与律师确认的事项
+以下内容读起来像法律结论，或依赖尚未确定的事实，由律师决定。确定前不得发布。
+- BC 省 PIPA 下查阅、更正请求的答复期限。
+- 是否以及如何取得同意（通过使用，还是通过明确的一步操作），包括对敏感信息。
+- BC 省 PIPA 和 PIPEDA 下个人权利的表述，以及 OIPC BC 投诉途径的措辞。
+- 跨境表述：数据可能存放在加拿大境外，并可能被法院、执法和国家安全机构调取。
+- 是否必须设隐私负责人，以及由谁担任。
+- 30 天时间点恢复的数字（MoneyLens 要求 BAK-3 规定须先向 Cloudflare 确认）。
+- 网站的保留期限是否可接受（例如 `/tuan` 订单和 `/go` 投稿没有过期）。
