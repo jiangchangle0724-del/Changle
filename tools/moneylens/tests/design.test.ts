@@ -1,5 +1,5 @@
 // The app's pages follow changle.ca's design rules (docs/DESIGN.md in the repository): the same
-// tokens as the site, night colors, no color or type size written out in the stylesheet, every
+// tokens as the site, bright paper and ink (C23), no color or type size written out in the stylesheet, every
 // word in both languages. And they keep to what the page's content security policy allows
 // (src/server/worker.ts, `PAGE_POLICY`): nothing written into the page to run or to style, and
 // nothing from anywhere but this origin.
@@ -38,8 +38,17 @@ test("corners, shadows and timings come from the tokens", () => {
   assert.deepEqual(times, [], "durations use --dur-*");
 });
 
-test("this is a tool: its light is the tools' amber", () => {
+// C23 replaces the old amber-button/night presentation rule; the shared palette is unchanged.
+test("C23: the tool keeps amber for notices, with paper, ink and ink buttons", () => {
   assert.match(styles, /--gel:\s*var\(--type-tool\)/);
+  for (const role of ["bg", "sheet"]) assert.ok(styles.includes(`--color-${role}: var(--color-paper)`));
+  assert.ok(styles.includes("--color-text: var(--night)"));
+  assert.ok(styles.includes("--font-display: var(--font-text)"));
+  assert.match(styles, /color-scheme:\s*light/);
+  assert.match(styles, /\.btn-primary\s*\{[^}]*background:\s*var\(--press\)[^}]*color:\s*var\(--on-press\)/);
+  assert.match(styles, /--press:\s*var\(--night\)/);
+  assert.match(styles, /--on-press:\s*var\(--color-paper\)/);
+  for (const ink of ["gel", "success", "danger"]) assert.ok(styles.includes(`--${ink}-ink: color-mix(in oklab,`));
 });
 
 test("nothing but a field can be selected, pressing and holding brings up no menu, and a double tap never zooms", () => {

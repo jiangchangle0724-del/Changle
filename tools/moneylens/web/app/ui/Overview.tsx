@@ -8,9 +8,9 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
+import { Bars, monthText, Ring } from "./charts";
 
 const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
-const monthText = (month: string): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 
 export function Overview({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
@@ -86,14 +86,13 @@ export function Overview({ vault, back, locked, gone, signedOut }: { vault: Open
           <div><dt>{t("overviewOut")}</dt><dd>{amountText(c.totals.spending, c.currency)}</dd></div>
           <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>
         </dl>
-        <Shares heading="overviewSpending" rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} />
+        <section class="panel">
+          <h2 class="sub">{t("overviewSpending")}</h2>
+          <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} />
+        </section>
         <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
-        <table class="overview-flow">
-          <caption class="sub">{t("overviewFlow")}</caption>
-          <thead><tr><th scope="col">{t("overviewMonth")}</th><th scope="col">{t("overviewIn")}</th><th scope="col">{t("overviewOut")}</th><th scope="col">{t("overviewNet")}</th></tr></thead>
-          <tbody>{c.flow.map((f) => <tr key={f.month}><th scope="row">{monthText(f.month)}</th><td>{amountText(f.income, c.currency)}</td><td>{amountText(f.spending, c.currency)}</td><td>{moneyText(f.net, c.currency)}</td></tr>)}</tbody>
-        </table>
+        <Bars rows={c.flow} currency={c.currency} />
         <section class="panel">
           <h2 class="sub">{t("overviewRecurring")}</h2>
           <p class="hint">{t("overviewPattern")}</p>

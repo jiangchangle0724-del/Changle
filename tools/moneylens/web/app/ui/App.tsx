@@ -16,14 +16,15 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { CopyButton, dateText, IconLock, Note, SecretField, Title, TopBar, useLang } from "./common";
+import { CopyButton, IconLock, Note, SecretField, Title, TopBar, useLang } from "./common";
 import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
-import { Import, kindText } from "./Import";
+import { Import } from "./Import";
 import { Ledger } from "./Ledger";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
+import { Dashboard } from "./Dashboard";
 
 /** The vault locks itself after this long with nothing pressed (VAULT-3). */
 export const IDLE_MS = 15 * 60_000;
@@ -495,6 +496,7 @@ function heldOf(store: Store): Held[] {
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
 function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, importing, ledger, overview, privacy, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null) => void; overview: () => void; privacy: () => void; signOut: () => Promise<boolean>; devices: () => void; importing: () => void; erase: () => void }) {
   const [room, setRoom] = useState<Room | null>(null);
+  const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
   ends.current = { locked, signedOut };
   useEffect(() => {
@@ -507,6 +509,7 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
         if (opened === "taken") return setRoom({ cache: "taken", sync: "done", accounts: [] });
         release = opened.release;
         const { store, cache } = opened;
+        setStore(store);
         setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
         const remote = new HttpRemote();
         const result = await store.sync(remote);
@@ -541,7 +544,6 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
       <Title>{t("homeTitle")}</Title>
-      {room && room.accounts.length === 0 && <p class="lead">{t("homeEmpty")}</p>}
       {note && <Note tone="done">{t(note)}</Note>}
       <ErasingNotice ask={ask} vault={vault.id} open signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (
@@ -560,37 +562,7 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
         <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-      {room && room.accounts.length > 0 && (
-        <section class="panel" aria-labelledby="accounts-title">
-          <h2 class="sub" id="accounts-title">
-            {t("homeAccounts")}
-          </h2>
-          <ul class="list">
-            {room.accounts.map((a) => (
-              <li key={a.id}>
-                {/* (an account opens its transactions) */}
-                <button type="button" class="list-item pick" onClick={() => ledger(a.id)}>
-                  <span class="list-main">{a.name}</span>
-                  <span class="list-sub facts">
-                    <span>
-                      {kindText(a.kind)} · {a.currency}
-                    </span>
-                    <span>{t("homeAccountLines", { n: a.lines })}</span>
-                    {a.last && <span>{t("homeAccountLast", { at: dateText(Date.parse(a.last)) })}</span>}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <button type="button" class="btn btn-primary btn-block" onClick={importing} disabled={room === null}>
-        {t("importLink")}
-      </button>
-      {room && <div class="row overview-links">
-        {room.accounts.length > 0 && <button type="button" class="btn btn-quiet" onClick={() => ledger(null)}>{t("ledgerLink")}</button>}
-        <button type="button" class="btn btn-quiet" onClick={overview}>{t("overviewLink")}</button>
-      </div>}
+      <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} />
       <div class="row">
         <button type="button" class="btn btn-quiet" onClick={lockNow}>
           <IconLock />
@@ -601,7 +573,6 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
         </button>
         <SignOut signOut={signOut} />
       </div>
-      {room && <button type="button" class="btn btn-quiet btn-block" onClick={privacy}>{t("privacyLink")}</button>}
       <button type="button" class="link-btn" onClick={erase}>
         {t("eraseLink")}
       </button>

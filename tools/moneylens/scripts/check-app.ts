@@ -350,6 +350,9 @@ try {
   assert.equal(times("vault/start"), 2);
   const made = await standing(page);
   assert.deepEqual([made.status, typeof made.vault, made.unlocked], [200, "string", true]);
+  // C23: a first import brings the charts; an empty vault shows just the account actions and this line.
+  await page.getByText("导入第一份账单后，这里就会有图表。", { exact: true }).waitFor();
+  assert.equal(await page.locator(".chart-svg, .dashboard-insights").count(), 0);
   await screen(page, "open");
 
   // ---- what the browser keeps: the cache's own sealed lines and nothing else. Not the passphrase, not the code, no key, no wrapper.
@@ -1246,9 +1249,34 @@ try {
   await page.getByRole("button", { name: "删掉这些重复的" }).click();
   await page.getByText("13 笔", { exact: true }).waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
+  // C23: the dashboard is this device's current month, independent of the day the check is run.
+  // Date alone is fixed; the security/timer checks above have already finished.
+  await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "13 笔交易" }).waitFor();
+  // November's invented lines: 4.50 + 98.00 + 6.75 + 6.75 + 23.10; none is income.
+  // The two equal bakery purchases stay two; the second imported copy of the statement was removed.
+  const dashboardLive = async (english = false): Promise<void> => {
+    assert.equal(await page.locator(".dashboard-amount").innerText(), "$139.10");
+    assert.deepEqual(await page.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$0.00", "-$139.10"]);
+    await page.locator(".dashboard-insights").getByText(english ? "This month, spending exceeded money in by $139.10." : "这个月花的比进的多 $139.10。", { exact: true }).waitFor();
+    assert.ok(await page.locator(".dashboard-insights li").count() <= 4);
+    assert.equal(await page.locator(".chart-svg[role=img][aria-label]").count(), 3);
+    assert.equal(await page.locator(".chart-ring-total strong").innerText(), "$139.10");
+    const ring = page.locator(".chart-list .overview-share");
+    assert.equal(await ring.count(), 1);
+    assert.match(await ring.innerText(), english ? /Uncategorized\s+\$139\.10 · 100%/ : /未分类\s+\$139\.10 · 100%/);
+    const november = page.locator(".chart-bars + table tbody tr").filter({ hasText: english ? "November 2026" : "2026年11月" });
+    assert.deepEqual(await november.locator("td").allInnerTexts(), ["$0.00", "$139.10", "-$139.10"]);
+    assert.equal(await page.locator(".chart-bars + table tbody tr").count(), 6);
+  };
+  await dashboardLive();
+  await screen(page, "home-dashboard");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await dashboardLive(true);
+  await screen(page, "home-dashboard-en");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
   // ---- C18: the overview reads the same vault without changing it. November is the latest month (LATER_CSV and
   // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), initially dictionary-filed,
   // then confirmed by hand above in Cedar 支票.
@@ -1439,7 +1467,34 @@ try {
     const initialAccounts = await homeAccounts.allTextContents();
     assert.ok(initialAccounts.every((s) => s.includes("CAD") && /\d+/.test(s)));
     for (const name of ["Demo chequing", "Demo credit card", "Demo savings"]) assert.ok(initialAccounts.some((s) => s.includes(name)));
+    // C23: the demo uses the same dashboard. Transfers are excluded; the split, refund and duplicate
+    // shopping line all contribute their actual net amounts. The numbers below come from fillDemo's fixtures.
+    const dashboardDemo = async (english = false): Promise<void> => {
+      assert.equal(await demo.locator(".dashboard-amount").innerText(), "$2,221.83");
+      assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$2,680.52"]);
+      await demo.locator(".dashboard-insights").getByText(english ? "This month, money in exceeded spending by $2,680.52." : "这个月进的比花的多 $2,680.52。", { exact: true }).waitFor();
+      assert.ok(await demo.locator(".dashboard-insights li").count() <= 4);
+      assert.equal(await demo.locator(".chart-svg[role=img][aria-label]").count(), 3);
+      assert.equal(await demo.locator(".chart-ring-total strong").innerText(), "$2,221.83");
+      const ring = demo.locator(".chart-list .overview-share");
+      assert.equal(await ring.count(), 8);
+      assert.match(await ring.filter({ hasText: english ? "Housing" : "住房" }).innerText(), /\$1,750\.00 · 79%/);
+      assert.match(await ring.filter({ hasText: english ? "Groceries" : "买菜" }).innerText(), /\$182\.60 · 8%/);
+      assert.match(await ring.filter({ hasText: english ? "Eating out" : "外食" }).innerText(), /\$18\.50 · (?:<1%|1%)/);
+      assert.equal(await demo.locator(".chart-bars + table tbody tr").count(), 6);
+      assert.equal(await demo.locator(".chart-current-words").innerText(), english ? "This month: $2,221.83" : "这个月：$2,221.83");
+      await demo.getByText(english ? "See daily amounts" : "查看每日金额", { exact: true }).click();
+      const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });
+      assert.deepEqual(await daily.locator("td").allInnerTexts(), ["$2,221.83", "$2,060.87"]);
+      await demo.getByText(english ? "See daily amounts" : "查看每日金额", { exact: true }).click();
+    };
+    await dashboardDemo();
     await screen(demo, "demo");
+    await demo.getByRole("button", { name: "English", exact: true }).click();
+    await banner(true);
+    await dashboardDemo(true);
+    await screen(demo, "demo-en");
+    await demo.getByRole("button", { name: "中文", exact: true }).click();
     // An account opens the real ledger, and the phone's Back returns at the same address.
     await homeAccounts.first().click();
     await title(demo, "流水").waitFor();
