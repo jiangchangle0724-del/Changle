@@ -1277,6 +1277,76 @@ try {
   await dashboardLive(true);
   await screen(page, "home-dashboard-en");
   await page.getByRole("button", { name: "中文", exact: true }).click();
+  // ---- C24: budgets. None yet: the dashboard says so and offers to set them.
+  const budgetSection = page.locator(".dashboard-budgets");
+  await budgetSection.getByText("还没有预算。", { exact: true }).waitFor();
+  await budgetSection.getByRole("button", { name: "定预算", exact: true }).click();
+  await title(page, "预算").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "budgets");
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("每类每月一个额度，从每月 1 号算起。", { exact: true }).waitFor();
+  // October's one fee ($4.00, filed by hand above) over the three whole months before November: $1.33 a month.
+  const feesRow = page.locator(".budget-row").filter({ hasText: "手续费和利息" });
+  await feesRow.getByText("近三个月平均 $1.33", { exact: true }).waitFor();
+  await feesRow.getByText("未定", { exact: true }).waitFor();
+  await feesRow.click();
+  assert.equal(await feesRow.getAttribute("aria-expanded"), "true");
+  await page.getByRole("button", { name: "用平均值 $1.33", exact: true }).click();
+  assert.equal(await page.getByLabel("手续费和利息每月预算", { exact: true }).inputValue(), "1.33");
+  await screen(page, "budget-edit");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await feesRow.getByText("每月 $1.33", { exact: true }).waitFor();
+  assert.equal(await feesRow.getAttribute("aria-expanded"), "false");
+  await page.getByText("已经和服务器对过。").waitFor();
+  // Eating out, among the other categories when it has no usual here. A wrong amount says why and writes nothing.
+  const otherCategories = page.getByRole("button", { name: "显示其他类别", exact: true });
+  if (await otherCategories.count()) await otherCategories.click();
+  const diningRow = page.locator(".budget-row").filter({ hasText: "外食" });
+  await diningRow.click();
+  const diningAmount = page.getByLabel("外食每月预算", { exact: true });
+  const beforeWrong = times("sync/push");
+  for (const wrong of ["0", "-5", "abc"]) {
+    await diningAmount.fill(wrong);
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    await page.getByText("金额要大于 0，比如 400 或 400.50", { exact: true }).waitFor();
+    assert.equal(await diningAmount.getAttribute("aria-invalid"), "true");
+    // (each time, the focus goes to the field, so the error is read again)
+    await until(page, `document.activeElement?.getAttribute("aria-invalid") === "true"`, "the focus on the wrong amount");
+    await page.getByRole("button", { name: "保存", exact: true }).focus();
+  }
+  assert.equal(times("sync/push"), beforeWrong, "a wrong amount writes nothing");
+  await diningAmount.fill("400");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await diningRow.getByText("每月 $400.00", { exact: true }).waitFor();
+  // the closed editor gives the focus back to its row
+  await until(page, `document.activeElement?.classList.contains("budget-row") && document.activeElement.textContent.includes("外食")`, "the focus back on the row");
+  await page.getByText("已经和服务器对过。").waitFor();
+  // changed; then the fee's budget removed (its row stays: it has a usual)
+  await diningRow.click();
+  assert.equal(await diningAmount.inputValue(), "400.00");
+  await diningAmount.fill("300");
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await diningRow.getByText("每月 $300.00", { exact: true }).waitFor();
+  await feesRow.click();
+  await page.getByRole("button", { name: "删掉这个预算", exact: true }).click();
+  await feesRow.getByText("未定", { exact: true }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await screen(page, "budgets");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await title(page, "Budgets").waitFor();
+  await page.locator(".budget-row").filter({ hasText: "Eating out" }).getByText("$300.00 a month", { exact: true }).waitFor();
+  await page.locator(".budget-row").filter({ hasText: "Fees and interest" }).getByText("Last three months: $1.33 a month", { exact: true }).waitFor();
+  await screen(page, "budgets-en");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  // On the dashboard: nothing eaten out in November ($139.10 is all uncategorized), all of it left.
+  const diningProgress = budgetSection.locator(".budget-progress-row").filter({ hasText: "外食" });
+  await diningProgress.getByText("花了 $0.00，预算 $300.00", { exact: true }).waitFor();
+  await diningProgress.getByText("还剩 $300.00", { exact: true }).waitFor();
+  assert.equal(await budgetSection.locator(".budget-progress-row").count(), 1);
+  await budgetSection.getByRole("button", { name: "改预算", exact: true }).waitFor();
+  await screen(page, "home-budgets");
   // ---- C18: the overview reads the same vault without changing it. November is the latest month (LATER_CSV and
   // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), initially dictionary-filed,
   // then confirmed by hand above in Cedar 支票.
@@ -1335,13 +1405,14 @@ try {
   assert.ok(csvRows.some((row) => row[0] === "2026-10-01" && row[1] === "Maple 支票" && row[2] === "CAFE MAPLE" && row[4] === "-4.50" && row[5] === "CAD" && row[11] === "导入"));
   assert.ok(csvRows.some((row) => row[8] === "coffee with Sam"));
   const jsonComing = page.waitForEvent("download");
-  await page.getByRole("button", { name: "导出分类和规则（JSON）", exact: true }).click();
+  await page.getByRole("button", { name: "导出分类、规则和预算（JSON）", exact: true }).click();
   const jsonDownload = await jsonComing;
   assert.match(jsonDownload.suggestedFilename(), /^moneylens-settings-\d{4}-\d{2}-\d{2}\.json$/);
   const jsonPath = await jsonDownload.path(); assert.ok(jsonPath);
   const exportedSettings = JSON.parse(await readDownload(jsonPath, "utf8"));
   assert.equal(exportedSettings.format, "moneylens-settings"); assert.equal(exportedSettings.version, 1);
-  assert.deepEqual(Object.keys(exportedSettings).sort(), ["accounts", "aliases", "categories", "exported", "format", "rules", "version"]);
+  assert.deepEqual(Object.keys(exportedSettings).sort(), ["accounts", "aliases", "budgets", "categories", "exported", "format", "rules", "version"]);
+  assert.deepEqual(exportedSettings.budgets, [{ category: "dining", currency: "CAD", amount: "300.00" }]); // (C24, set above)
   assert.deepEqual(exportedSettings.accounts.map((a: { name: string }) => a.name).sort(), ["Maple 支票", "Maple 信用卡", "Cedar 支票", "Cedar 信用卡"].sort());
   assert.ok(exportedSettings.categories.some((c: { id: string }) => c.id === "fees"));
   assert.deepEqual(exportedSettings.rules, []); assert.deepEqual(exportedSettings.aliases, []);
@@ -1487,6 +1558,17 @@ try {
       const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });
       assert.deepEqual(await daily.locator("td").allInnerTexts(), ["$2,221.83", "$2,060.87"]);
       await demo.getByText(english ? "See daily amounts" : "查看每日金额", { exact: true }).click();
+      // C24: the demo's three budgets from its own usual months: rent's at 80% (over all month), groceries' at 100%
+      // (over by the 28th), utilities' at 120% (within).
+      const budgetRows = demo.locator(".dashboard-budgets .budget-progress-row");
+      assert.equal(await budgetRows.count(), 3);
+      const budgetWords = await budgetRows.evaluateAll((rows) => rows.map((row) => [...row.querySelectorAll("p")].map((p) => p.textContent)));
+      assert.deepEqual(budgetWords, english ? [
+        ["$1,750.00 of $1,400.00", "$350.00 over"], ["$182.60 of $149.00", "$33.60 over"], ["$73.00 of $76.00", "$3.00 left"],
+      ] : [
+        ["花了 $1,750.00，预算 $1,400.00", "超出 $350.00"], ["花了 $182.60，预算 $149.00", "超出 $33.60"], ["花了 $73.00，预算 $76.00", "还剩 $3.00"],
+      ]);
+      assert.deepEqual(await budgetRows.evaluateAll((rows) => rows.map((row) => row.className)), ["budget-progress-row budget-over", "budget-progress-row budget-over", "budget-progress-row budget-within"]);
     };
     await dashboardDemo();
     await screen(demo, "demo");

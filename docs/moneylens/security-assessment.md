@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.30, 28 November 2026. It records the choices the requirements leave to this document
+Version 0.31, 29 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -78,6 +78,7 @@ transactions screen (1.13), and fixes the two things the review of 0.25 found (1
 0.27 adds a line split, a line entered by hand and the same line twice to it (1.13). Version 0.28
 adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
 Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds the demo (1.16).
+Version 0.31 adds budgets (1.19).
 
 ## 1. The vault
 
@@ -1905,6 +1906,19 @@ went (a ring), the last six months (bars), each with its figures in words. Insig
 person's own past lines only (spent more or less than came in; a category well above or below its
 usual; the share of money in that was kept; the charges that come back), worked out on the device
 like everything else; they advise nothing and say nothing of investing (section 6.1, securities law).
+
+### 1.19 Budgets (card C24)
+
+Started by Codex, finished by Claude when Codex's quota ran out, reviewed by a second model
+(`reviews/budgets-claude.md`). A budget is a record of its own kind (`budget`) in the book's group, so
+it is sealed, kept and synced like a rule (VAULT-1): an expense category, a currency, an amount for a
+month and the time it was made. Nothing about it reaches the server but ciphertext. It is checked
+again each time it is read: it counts only with an expense category of the book, the currency of an
+open account, a whole amount above 0 and a time in the form the app writes; of two for the same
+category and currency (two devices), the newest counts, and setting one again removes the other. Its
+progress (spent this month, left, the part for the days gone) is worked out on the device from the
+same totals the dashboard shows; the words describe the person's own numbers and advise nothing
+(section 6.1). The settings file (BAK-2) now holds the budgets too.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

@@ -136,7 +136,7 @@ test("settings are exactly the book and accounts, indented and newline terminate
   line(store, 10, { description: "PRIVATE TRANSACTION", note: "PRIVATE NOTE", importId: idOf(50) });
   const text = settingsJson(store, "2026-11-28");
   const { categories, rules, aliases } = bookOf(store);
-  const expected = { format: "moneylens-settings", version: 1, exported: "2026-11-28", categories, rules, aliases, accounts: accounts(store) };
+  const expected = { format: "moneylens-settings", version: 1, exported: "2026-11-28", categories, rules, aliases, accounts: accounts(store), budgets: [] };
   assert.deepEqual(JSON.parse(text), expected);
   assert.equal(text, JSON.stringify(expected, null, 2) + "\n");
   assert.doesNotMatch(text, /PRIVATE TRANSACTION|PRIVATE NOTE|"transactions"|"imports"|"notes"/);

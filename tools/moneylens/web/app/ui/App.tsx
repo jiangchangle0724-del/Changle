@@ -24,6 +24,7 @@ import { Ledger } from "./Ledger";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
+import { Budgets } from "./Budgets";
 import { Dashboard } from "./Dashboard";
 
 /** The vault locks itself after this long with nothing pressed (VAULT-3). */
@@ -57,7 +58,7 @@ async function arrive(ask: Ask): Promise<View> {
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -197,6 +198,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "devices" && <Devices key={view.at} ask={askSettled} back={unlay} signedOut={() => signedOut()} />}
         {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
@@ -208,7 +210,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} importing={() => lay("import")} ledger={(account) => (setLedgerAccount(account), lay("ledger"))} overview={() => lay("overview")} privacy={() => lay("privacy")} erase={() => lay("erase")} />}
+        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} importing={() => lay("import")} ledger={(account) => (setLedgerAccount(account), lay("ledger"))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} erase={() => lay("erase")} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
@@ -494,7 +496,7 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, importing, ledger, overview, privacy, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null) => void; overview: () => void; privacy: () => void; signOut: () => Promise<boolean>; devices: () => void; importing: () => void; erase: () => void }) {
+function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, importing, ledger, overview, privacy, budgets, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null) => void; overview: () => void; privacy: () => void; budgets: () => void; signOut: () => Promise<boolean>; devices: () => void; importing: () => void; erase: () => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
@@ -562,7 +564,7 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
         <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-      <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} />
+      <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} />
       <div class="row">
         <button type="button" class="btn btn-quiet" onClick={lockNow}>
           <IconLock />
