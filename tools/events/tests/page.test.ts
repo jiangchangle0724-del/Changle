@@ -103,7 +103,7 @@ describe("the page", () => {
     // the street, not the city, province and postcode the area already says; it opens a map
     expect(html).toContain('<p class="place">Kensington Branch · 温哥华市<span class="addr"><a class="map" href="https://www.google.com/maps/search/?api=1&#38;query=');
     expect(html).toContain(`query=${encodeURIComponent("Kensington Branch, 1428 Cedar Cottage Mews, Vancouver, British Columbia, V5N 5Z6, Canada")}" target="_blank" rel="noopener noreferrer">1428 Cedar Cottage Mews<span class="vh">（地图）</span></a></span></p>`);
-    expect(html).toContain("<span>免费</span><span>亲子家庭</span><span>温哥华公共图书馆</span>");
+    expect(html).toContain('<span class="free">免费</span><span>亲子家庭</span><span>温哥华公共图书馆</span>');
     expect(html).toContain("<span>$35.50 起</span><span>演出音乐</span><span>Ticketmaster</span>");
     expect(html).toContain('<p class="when"><span>进行中</span><span>至 11/30</span></p>');
     expect(html).toContain("<span>中英双语</span>");
@@ -114,7 +114,7 @@ describe("the page", () => {
     expect(en).toContain('<html lang="en" data-lang="en">');
     expect(en).toContain("<h2>Today, Sat 14 Nov</h2>");
     expect(en).toContain('<p class="when"><span>10:30 am</span><span>to 11:15 am</span></p>');
-    expect(en).toContain("<span>Free</span><span>Family &#38; Kids</span><span>Vancouver Public Library</span>");
+    expect(en).toContain('<span class="free">Free</span><span>Family &#38; Kids</span><span>Vancouver Public Library</span>');
     expect(en).toContain('<h3 class="title" lang="zh-CN">');
     expect(en).toContain("1 more running since an earlier day");
   });
@@ -290,6 +290,16 @@ describe("GET /go", () => {
 });
 
 describe("the page's look (29 November 2026)", () => {
+  it("free is a tag of its own, first; the start time stands out; a wide screen has every filter in the side column", () => {
+    const html = render();
+    expect(html).toContain('<p class="facts"><span class="free">免费</span><span>亲子家庭</span>');
+    expect(html).toContain(".when span:first-child{color:var(--moon);font-size:var(--text-md);font-weight:600}");
+    // the same choices twice: as menus for a phone, and always shown for a wide screen (CSS picks one)
+    expect([...html.matchAll(/<nav class="group" aria-label="(.*?)"><h3>/g)].map((m) => m[1])).toEqual(["分类", "地区", "价格"]);
+    expect(html).toContain('<div class="side"><nav class="days"');
+    expect(html).toMatch(/<\/div><div class="list"><div class="head">/);
+  });
+
   const at = (title: string, extra: Partial<PublicEvent> = {}) => ev({ id: `luma:${title}`, title, start: "2026-11-14T19:00:00-07:00", venue: "The Pearl", area: "vancouver", category: "shows", sourceName: "Luma", ...extra });
 
   it("the three filters are one row of menus, the one chosen lit and named", () => {

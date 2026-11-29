@@ -81,12 +81,15 @@
 
 ## 交给别的对话
 
+- 网站（site）那边：玩什么的 8 个分类（社交、演出、吃喝、户外、艺术、节庆、亲子、夜生活）想各有一个颜色，在卡片上加小圆点（Steve 11 月 29 日同意的第 4 条建议里的一项）。`docs/DESIGN.md` 不让直接用色板名，现在的类型色只给游戏的四类和工具，所以要在 `site/src/styles/tokens.css` 加 8 个 `--type-…`（或者说定从现有的哪几个借），加好了玩什么这边照抄进 `TOKENS` 就能用。
+
 - 网站（site）那边：`site/worker/notice.ts` 的 `NOTICES_A_DAY` 和 `APP_NAMES` 加上 `events`（一天 10 封够用），玩什么的新投稿才会发邮件给站长。玩什么这边已经写好（`tools/events/src/owner.ts` 的 `noticeOwner`，走房间服务器的 `Mail` 入口）；在那之前邮件被拒，别的不受影响。
 
 ## 最近的改动
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-11-29 What's On: free as a tag of its own, the start time first; on a wide screen the filters in a side column and the cards two by two
 - 2026-11-29 What's On: the page: filters in one row, the days stay on top, the day by morning, afternoon and evening, highlights, no repeated banners
 - 2026-11-29 What's On: one event listed by two sources is published once, with the other's link (A4, first step)
 - 2026-11-29 What's On: Eventbrite follows ten organizers from the start: Chinatown's, the Chinese garden, comedy most nights
@@ -202,3 +205,4 @@
 - 2026-11-29 00:12 Steve 把 Eventbrite 的钥匙加好了（他先发了一张带 token 明文的截图，已请他新建一把、删掉旧的；状态页 `keys.EVENTBRITE_TOKEN` true）。起点只有 Rickshaw、The Invisible Orange 两个主办方，读到的会很少，所以从搜索结果里的活动地址（不读 Eventbrite 的网页）又加了 8 个：华埠团结（Chinatown Together，麻将下午、手作工作坊，中英文）、温哥华华埠基金会（讲故事中心的放映和活动）、中山古典园林、Blind Tiger Comedy、see lai comedy（每月一次的亚裔脱口秀）、Jokes Please!（每周五 Cambrian Hall）、Jokers Canada（大温各地的喜剧夜）、Underground Comedy Club（每周五市中心）。一早学 10 个，正好学完；一步读一个主办方，早上那一轮多 10 步，3 次触发还够。没找到 Comedy After Dark（每周几十场）的活动编号，以后从投稿加。
 - 2026-11-29 00:16 Steve：「看看github 或者网上有没有已经类似的开源内容，借鉴一下他们的思路对这个程序进行深度优化」。查了：Calagator（波特兰的社区活动日历，导入 iCal、Meetup）、City Bureau 的 City Scrapers（每天跑爬虫、统一格式、记下取消和改期）、The Events Calendar 的 Event Aggregator（同一来源靠 UID 不重复，不同来源之间的重复它认不出）、Splink 和 event-matcher（记录链接：先「分块」只比可能相同的，再按名字、时间、地点加权）、一个 ICS 合并去重工具（合并后保留每个来源）。用今天发布的 801 个试：名字一样的「Babytime」「Family Storytime」在不同城市的图书馆同一时间都有，只比名字会错并；加上同一地区、同一场馆、90 分钟以内，找出 7 对真重复、0 个错的：Olivia Rodrigo（Ticketmaster 和 Showpass，两天）、UBC 对 TWU 的女子冰球和篮球（雷鸟队和 Showpass）、UBC 男子冰球（雷鸟队和 Ticketmaster）、Mac Barnett 的线上讲座（温哥华和列治文图书馆合办）、Incite（图书馆和 Showpass）。做法见 CONTRACTS（`src/merge.ts`）：保留主办方自己的那条，缺的图、中文、价格从另一条补，另一条的链接写成「也在 Showpass」。CPU：先比场馆再比名字，801 个 1.7 毫秒；发布时不再读回昨天的整份清单（那一下就 1.7 毫秒），所以发布这一步总的 CPU 没变多。`/go/api/status` 的 `merged` 列出每次合并和原因，第一个早上要看一遍有没有错并。
 - 2026-11-29 00:38 Steve 问页面在图像和视觉上有没有改的建议。看了手机和电脑上的 /go：第一屏几乎全是日期和三排筛选，第一个活动只露一半；801 个活动里 313 个用同一批图书馆横幅（一张 114 次）；一天 98 个排一长串；标题都有下划线；「322 Water St」这类地点写两遍；电脑上只用中间一窄条。提了五条，建议先做前三条，Steve 00:41 说「按你的想法做」。做了：①三个筛选并成一排菜单（`<details name="filter">`，选中的亮成琥珀色并写出选了什么，点别处收起；不用脚本也能用）；手机上日期条滑动时停在顶上。②三个以上不同活动共用的图不显示（剧目每场用同一张海报的照样显示），那些卡片变短。③当天的活动按上午、下午、晚上、全天、时间待定分段，带数量；12 个以上的日子最上面横排最多 5 个「看点」（有自己的图；站长标的精选，再是非图书馆的，再是演出、节庆、夜生活、吃喝、艺术）。顺手：标题去掉下划线（整张卡本来就能点），地点就是街道时只写一次并当地图链接。没做：第 4 条的「免费」标签和分类色点（分类没有自己的颜色 token），第 5 条电脑上两列。截图先发给 Steve 看再合并。
+- 2026-11-29 00:51 Steve 看了截图说「可以，接着做4，5」：#932 合并。接着做了第 4 条：「免费」做成单独的小标签（`--color-success` 薄荷绿，字用夜色，照 DESIGN.md），放在一行事实的最前面；左栏开始时间加大加粗，结束时间小一号。分类色点没做：分类没有自己的颜色 token，要网站那边先加（见「交给别的对话」）。「开很久的写全天」也没做：09:00 至 19:00 比「全天」有用。第 5 条：720 宽以上照 DESIGN.md 分两栏，左边一栏是日期和全部筛选（不用点开，一直显示，滑动时停在视野里），右边是列表；1200 以上活动卡两个一排（带底色和圆角，同一排一样高）。手机上照旧（`.side` 在手机上 `display: contents`，日期条还是吸顶）。
