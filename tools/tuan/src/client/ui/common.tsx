@@ -31,7 +31,8 @@ export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${
 export const priceText = (price: number, unit: Unit): string => `${dollars(price)} / ${unitName(unit)}`;
 
 type IconProps = { size?: number };
-const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4) => (
+/** A line icon on a 24 grid, in the text's color. */
+export const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={strokeWidth} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     {children}
   </svg>
@@ -308,7 +309,8 @@ export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canMore = 
  * Copies `text`. If the phone won't (an old WeChat), the text appears in a field that can be
  * pressed, selected and copied by hand.
  */
-export function CopyButton({ text, label }: { text: string; label: string }) {
+/** A button that copies `text`. With an `icon`, it's a tile in a grid of things to do (the merchant's group buy page). */
+export function CopyButton({ text, label, icon }: { text: string; label: string; icon?: ComponentChildren }) {
   useLang();
   const [state, setState] = useState<"idle" | "done" | "manual">("idle");
   useEffect(() => {
@@ -318,8 +320,8 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   }, [state]);
   return (
     <div class="copy">
-      <button type="button" class="btn btn-quiet btn-sm" onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
-        {state === "done" ? <IconCheck size={18} /> : <IconCopy />}
+      <button type="button" class={icon ? "act" : "btn btn-quiet btn-sm"} onClick={async () => setState((await copyText(text)) ? "done" : "manual")}>
+        {state === "done" ? <IconCheck size={icon ? 22 : 18} /> : (icon ?? <IconCopy />)}
         <span aria-live="polite">{state === "done" ? t("copied") : label}</span>
       </button>
       {state === "manual" && (

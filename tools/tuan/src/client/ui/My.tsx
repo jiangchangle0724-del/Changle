@@ -108,6 +108,7 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
                   <span class="mine-what">
                     <strong>{offer.title}</strong>
                     <span class="hint">
+                      <span class={state === "open" ? "mine-dot mine-on" : "mine-dot"} />
                       {stateWord(state)} · {t("closesAt", { when: whenText(offer.closesAt) })}
                     </span>
                     <span class="hint">
@@ -123,20 +124,22 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
         </ul>
       )}
       {!declined && (
-        <a class="btn btn-quiet btn-block" href={`${BASE}/my/new/${shop.slug}`}>
+        <a class="btn btn-add btn-block" href={`${BASE}/my/new/${shop.slug}`}>
           <IconPlus size={18} />
           {t("editNew")}
         </a>
       )}
       {/* (a shop still asking has no page yet, and what it says is changed in the asking itself) */}
       {!asked && (
-        <div class="row">
-          <a class="btn btn-quiet btn-sm" href={`${BASE}/my/s/${shop.slug}`}>
+        <div class="shop-links">
+          <a class="shop-link" href={`${BASE}/my/s/${shop.slug}`}>
             {t("shopEditTitle")}
+            <IconNext size={16} />
           </a>
           {shop.status !== "pending" && (
-            <a class="btn btn-quiet btn-sm" href={`${BASE}/s/${shop.slug}`}>
+            <a class="shop-link" href={`${BASE}/s/${shop.slug}`}>
               {t("shopViewPublic")}
+              <IconNext size={16} />
             </a>
           )}
         </div>
