@@ -140,10 +140,10 @@ MoneyLens runs on its own origin (`money.changle.ca`) and is currently gated to 
 
 ---
 
-### 7.8 Cloudflare Web Analytics (site-wide, to confirm)
+### 7.8 Cloudflare Web Analytics (site-wide; on, kept on by Steve 2026-11-29)
 | Data | Collected from | Where kept | Kept until | Who can see it | Leaves for third party |
 |---|---|---|---|---|---|
-| Visitor statistics (page, IP address, browser/device details), if switched on | Every visitor | Cloudflare | Not found in the code — to confirm with Steve | Operator in Cloudflare | **Cloudflare** script from `static.cloudflareinsights.com`, reporting to `/cdn-cgi/rum` or `cloudflareinsights.com`; the CSP of `tools/when` and `tools/tuan` allows it (`tools/when/src/server/worker.ts:72-80`, `tools/tuan/src/server/worker.ts:606-613`). Whether it is on: to confirm with Steve |
+| Visitor statistics (page, referring site, browser, OS, device type, country, load speed; not on money.changle.ca) | Every visitor | Cloudflare | Not found in the code — to confirm with Steve | Operator in Cloudflare | **Cloudflare** script from `static.cloudflareinsights.com`, reporting to `/cdn-cgi/rum` or `cloudflareinsights.com`; the CSP of `tools/when` and `tools/tuan` allows it (`tools/when/src/server/worker.ts:72-80`, `tools/tuan/src/server/worker.ts:606-613`). Whether it is on: to confirm with Steve |
 
 ---
 
@@ -161,11 +161,11 @@ The code currently does the following things that the draft Privacy Policy and T
 8. **到此一游 (`games/been-there`) calls `itunes.apple.com` directly from the player's browser:** `games/been-there/src/client/music.ts:78` exposes the player's IP directly to Apple rather than proxying through the Worker.
 9. **Operator identity, privacy contact, and Cloudflare log retention:** Confirm legal entity/name (D3), set up `privacy@changle.ca` / `security@changle.ca` (PRIV-1), and confirm exact Cloudflare Free plan log retention and DO `deleteAll()` point-in-time recovery behavior (BAK-3).
 10. **Google Fonts in `/hang-on`:** `games/hang-on/index.html:8` loads fonts from Google, so players' IP addresses go to Google. Keep and list it, or remove it.
-11. **Cloudflare Web Analytics:** the code of `tools/when` and `tools/tuan` says it is added to every page. Confirm whether it is on. The drafts say "may be on" until you decide.
+11. **Cloudflare Web Analytics:** decided 2026-11-29: it is on, and Steve keeps it on for changle.ca. It is kept off MoneyLens by a header (`no-transform`). The drafts say so.
 12. **Public profile fields and open avatars:** other users can see name, city, gender and bio, and anyone with a user id can fetch an avatar or figure (`site/worker/hub.ts:956-962`, `site/worker/index.ts:64,71`). Decide whether that is intended.
 13. **Required fields:** phone, city, gender and bio are required to create an account (`site/src/account/ProfileForm.tsx:116-123`). Decide whether they should stay required.
 14. **19+ box:** sign-up requires it (`site/worker/hub.ts:1328`). The Terms now say 19 or older, with no route for under-19s. Confirm.
 15. **No export beyond MoneyLens:** only MoneyLens has an export (in the browser). Accounts, chat, avatars, ledgers and group buys have none. The Terms promise notice and export for MoneyLens only. Decide whether to build more.
-16. **Refunds:** the code refunds only by the owner's decision in Stripe (`site/worker/stripe.ts:507`). The invented refund terms were removed and replaced with a placeholder for you to decide. BC consumer rules on refunds and automatic renewal are for counsel.
+16. **Refunds:** decided. Steve set them on 2026-11-26 (`docs/membership.md`: monthly none; annual and lifetime in full within 7 days), so the first draft's terms were not invented. On 2026-11-29 he changed them to follow BC's subscription rules in force since 2026-08-01: monthly cancellable at any time, refunded when cancelled after a renewal; annual with a notice 30 to 60 days before each renewal and refunded when cancelled after it; lifetime in full within 7 days. How much is refunded after a renewal is for counsel. The membership code still has to send the notice and allow this before real payments start (`docs/membership.md`).
 17. **Wishes after account deletion:** the user id is removed but the wish text and the name typed stay (`site/worker/hub.ts:1378`).
 18. **Other things the drafts now say:** admin alerts are emailed to the operator, bans are kept by email and device (`site/worker/hub.ts:221`), and the operator has technical access to the chat database though no chat viewer exists.

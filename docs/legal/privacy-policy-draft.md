@@ -65,9 +65,9 @@ We use the following processors and external services (see [`vendors.md`](./vend
 - **Other public/metadata APIs:** Deezer (song tempo lookup), Apple iTunes Lookup (called directly from your browser in `/trip`), Open-Meteo and Environment and Climate Change Canada (weather), Ticketmaster and Eventbrite (public event feeds), and Coinbase / open.er-api.com / Frankfurter (currency exchange rates).
 
 - **Google Fonts:** One game (`/hang-on`) loads a font stylesheet from `fonts.googleapis.com`, so your browser contacts Google (your IP address and standard request data).
-- **Cloudflare Web Analytics:** `[PLACEHOLDER: Steve to confirm whether Cloudflare Web Analytics is switched on.]` The code of some tools says Cloudflare adds its Web Analytics script to every page of changle.ca. If it is on, Cloudflare collects visitor statistics such as the page visited, IP address and browser and device details, and loads its script from `static.cloudflareinsights.com`.
+- **Cloudflare Web Analytics:** changle.ca uses Cloudflare Web Analytics (kept on by the operator, 29 November 2026). Cloudflare adds a small script from `static.cloudflareinsights.com` to the site's pages. It counts page views and visits, the site a visitor came from, the browser, operating system and kind of device, the country, and how fast pages load. Cloudflare says it uses no cookies or local storage for this, and does not track people by IP address or browser fingerprint. It is not used on MoneyLens (`money.changle.ca`).
 
-We do **not** sell your personal information or serve third-party ads. Apart from the services listed here (and Cloudflare Web Analytics, if it is on), we found no third-party tracking in the code.
+We do **not** sell your personal information or serve third-party ads. Apart from the services listed here, including Cloudflare Web Analytics, we found no third-party tracking in the code.
 
 ## 5. How Long We Keep Information (Retention)
 - **Sign-in codes:** 10 minutes (`CODE_TTL`, `EMAIL_CODE_TTL`).
@@ -170,9 +170,9 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 - **其他公开/元数据 API：** Deezer（查询歌曲节奏 BPM）、Apple iTunes Lookup（在 `/trip` 中由玩家浏览器直接请求试听片段）、Open-Meteo 与加拿大环境部（天气预报）、Ticketmaster 与 Eventbrite（公开活动列表），以及 Coinbase / open.er-api.com / Frankfurter（汇率）。
 
 - **Google Fonts：** 一个游戏（`/hang-on`）会从 `fonts.googleapis.com` 加载字体样式表，因此您的浏览器会联系 Google（含 IP 地址和常规请求信息）。
-- **Cloudflare Web Analytics：** `[PLACEHOLDER: 请 Steve 确认是否已开启 Cloudflare Web Analytics。]` 部分工具的代码说明 Cloudflare 会在 changle.ca 的每个页面加入其 Web Analytics 脚本。如已开启，Cloudflare 会收集访问统计，例如所访问页面、IP 地址以及浏览器和设备信息，脚本来自 `static.cloudflareinsights.com`。
+- **Cloudflare Web Analytics：** changle.ca 使用 Cloudflare Web Analytics（站长 2026 年 11 月 29 日决定保留）。Cloudflare 会在网站页面上加入一段来自 `static.cloudflareinsights.com` 的小脚本，统计浏览量和访问次数、从哪个网站过来、浏览器、操作系统和设备类型、国家，以及页面加载速度。按 Cloudflare 的说法，它不为此使用 cookie 或本地存储，也不通过 IP 地址或浏览器指纹追踪个人。MoneyLens（`money.changle.ca`）不使用它。
 
-我们**不**出售您的个人信息，也不投放第三方广告。除此处列出的服务（以及已开启时的 Cloudflare Web Analytics）外，我们在代码中未发现其他第三方追踪。
+我们**不**出售您的个人信息，也不投放第三方广告。除此处列出的服务（包括 Cloudflare Web Analytics）外，我们在代码中未发现其他第三方追踪。
 
 ## 5. 数据保留期限
 - **登录验证码：** 10 分钟。

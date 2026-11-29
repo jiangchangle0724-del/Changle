@@ -29,9 +29,13 @@ changle.ca (including its party games, online rooms, and tools) is operated by *
 
 ## 5. Memberships, Billing, and Refunds
 - **Free Uses & Membership:** Certain tools (`随便 /eat`, `两清 /split`, and `心里有数 MoneyLens` once open) include 3 free uses per account; opening a shop on `跟一单 /tuan` requires an active membership (subject to owner approval).
-- **Pricing & Taxes:** Membership tiers are billed in Canadian dollars (CAD): Monthly (`C$5.20/month`), Annual (`C$52/year`), and Lifetime (`C$520` one-time, limited to 5 slots site-wide). `[PLACEHOLDER: Tax note. Steve to decide with counsel and an accountant.]`.
+- **Pricing & Taxes:** Membership tiers are billed in Canadian dollars (CAD): Monthly (`C$5.20/month`), Annual (`C$52/year`), and Lifetime (`C$520` one-time, limited to 5 slots site-wide). No GST or PST is added for now: the operator is below the registration thresholds, and this is to be checked again with an accountant before they are reached.
 - **Payments:** Processed by **Stripe**. You can manage or cancel your subscription at any time via the Stripe Customer Portal link on the Membership page; when a cancellation takes effect `[PLACEHOLDER: to confirm; this depends on Stripe's settings and is not set in the code]`.
-- **Refund Policy:** `[PLACEHOLDER: Refund terms for Monthly, Annual and Lifetime memberships. Steve to decide. Today the code refunds only when the owner decides, in Stripe. BC consumer rules on refunds and automatic renewal are for counsel to confirm.]` Contact: `[PLACEHOLDER: support contact email]`.
+- **Renewal, cancellation and refunds:**
+  - **Monthly** renews every month until you cancel. You can cancel at any time, before or after a renewal, with no fee. If you cancel after a renewal, that renewal is refunded as British Columbia's rules for subscriptions require `[PLACEHOLDER: the amount, in full or for the unused part, to confirm with counsel]`.
+  - **Annual** renews every year until you cancel. Between 30 and 60 days before each renewal we send you a notice, in Chinese and English, with the renewal date, the price and how to cancel. You can cancel at any time with no fee; if you cancel after a renewal, it is refunded as those rules require `[PLACEHOLDER: the amount, to confirm with counsel]`.
+  - **Lifetime** is paid once and never renews. On request within 7 days of payment, it is refunded in full.
+  - Refunds go back to the card or wallet you paid with, through Stripe. Contact: `[PLACEHOLDER: support contact email]`.
 
 ## 6. Acceptable Use
 You agree not to:
@@ -90,9 +94,13 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 
 ## 5. 会员、计费与退款
 - **免费次数与会员：** 部分工具（`随便 /eat`、`两清 /split` 以及正式开放后的 `心里有数 MoneyLens`）每个账号包含 3 次免费使用额度；在 `跟一单 /tuan` 开店需要有效会员身份（且需站长审核）。
-- **价格与税费：** 会员以加元（CAD）计费：月付 `C$5.20/月`、年付 `C$52/年`、终身会员 `C$520` 一次付清（全站限量 5 个）。`[PLACEHOLDER: 税务说明。由 Steve 与律师、会计师决定。]`。
+- **价格与税费：** 会员以加元（CAD）计费：月付 `C$5.20/月`、年付 `C$52/年`、终身会员 `C$520` 一次付清（全站限量 5 个）。目前不另加 GST 或 PST：站长的营业额在登记门槛以下，接近门槛之前会再请会计确认。
 - **付款管理：** 付款由 **Stripe** 处理。您可随时通过会员页面的 Stripe 账单门户管理或取消订阅，取消何时生效 `[PLACEHOLDER: 待确认；取决于 Stripe 设置，代码中未设定]`。
-- **退款政策：** `[PLACEHOLDER: 月付、年付和终身会员的退款条款。由 Steve 决定。目前代码只在站长于 Stripe 中决定时才退款。BC 省关于退款和自动续费的消费者规则须由律师确认。]` 联系方式：`[PLACEHOLDER: 客服邮箱]`。
+- **续费、取消与退款：**
+  - **月付**每月自动续费，直到您取消。您可以随时取消，续费前后都不收任何费用。续费之后才取消的，按 BC 省对订阅的规定退还这一期 `[PLACEHOLDER: 全额还是按未用部分，请律师确认]`。
+  - **年付**每年自动续费，直到您取消。每次续费前 30 到 60 天，我们会用中文和英文通知您续费日期、价格和取消方法。您可以随时取消，不收任何费用；续费之后才取消的，按上述规定退款 `[PLACEHOLDER: 金额，请律师确认]`。
+  - **终身会员**一次付清，不会续费。付款后 7 天内提出，全额退款。
+  - 退款通过 Stripe 退回您付款用的卡或钱包。联系方式：`[PLACEHOLDER: 客服邮箱]`。
 
 ## 6. 合理使用
 您同意不从事以下行为：
