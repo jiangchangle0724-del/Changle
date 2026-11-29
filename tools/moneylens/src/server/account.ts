@@ -42,13 +42,16 @@ const DAY = 24 * HOUR;
  * Events are kept twelve months (SEC-17), and never more than this many of each kind. Each kind is counted apart, so
  * that no number of lines of one kind pushes a line of another out of what is kept: not sign-ins and sign-outs a wrong
  * proof (the review of the door, finding 2), and not a right proof shown over and over the erasing of a vault.
- * Openings of the vault are kept to a number of their own, eight a day for the twelve months, so that the owner's own
- * use does not push another's out before the year is up (the review of the erasing, finding 4).
+ * An opening of the vault is one line for each session, at its latest opening: a session that opens the vault again
+ * replaces its line, so that no session, however often it shows the passphrase, pushes another's opening out of sight
+ * (the second-model review of finding 4 of the erasing's). Openings are kept to a number of their own, eight sign-ins
+ * a day for the twelve months, so that the owner's own use does not push another's out before the year is up (the
+ * review of the erasing, finding 4).
  *
  * What is shown is the newest lines of all kinds together and, however many lines came after them, the newest of the
  * kinds a person must not miss: wrong proofs, as many as can be made in a day (ways.ts); the vault opened by any other
- * session than the one asking, as many as eight a day for thirty days (the review of the devices' screen, finding 3;
- * of the erasing, finding 4); and the vault made, asked to be erased, kept from being erased, erased, and the account's
+ * session than the one asking, as many sessions as eight sign-ins a day for thirty days (the review of the devices'
+ * screen, finding 3; of the erasing, finding 4); and the vault made, asked to be erased, kept from being erased, erased, and the account's
  * email address changed. Whoever holds the mailbox can sign in and out all afternoon, and the owner is still shown that
  * the passphrase was guessed at, that another device opened the vault, and that it was asked to be erased; and two
  * weeks of the owner's own sign-ins, opening the vault each time, leave another device's opening in sight.
@@ -65,6 +68,8 @@ const OPENED_SHOWN = 8 * 30;
 const APART_SHOWN = 10;
 /** How many lines of a kind are kept: openings their own number, every other kind five hundred. */
 const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST : EVENTS_MOST);
+/** The kinds of which a session has one line, its latest (above). */
+const ONE_EACH: readonly EventKind[] = ["unlocked"];
 
 export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
@@ -94,30 +99,35 @@ function whose(db: Db): { id: string; owner: boolean } | null {
  */
 function note(db: Db, kind: EventKind, who: Who | null, now: number): void {
   eventShape(db);
+  // (a session's line of a kind it has one of replaces the one before, found through the index on the session; the
+  // kind's number is then as it was, and nothing past it is looked for)
+  const replaces = who !== null && ONE_EACH.includes(kind) && db.sql.exec(`SELECT n FROM events WHERE session = ? AND kind = ?`, who.id, kind).toArray().length > 0;
+  if (replaces) db.sql.exec(`DELETE FROM events WHERE session = ? AND kind = ?`, who.id, kind);
   db.sql.exec(`INSERT INTO events (at, kind, session, label) VALUES (?, ?, ?, ?)`, now, kind, who?.id ?? null, who?.label ?? null);
   db.sql.exec(`DELETE FROM events WHERE at < ?`, now - EVENTS_KEPT);
-  db.sql.exec(`DELETE FROM events WHERE kind = ? AND n <= (SELECT n FROM events WHERE kind = ? ORDER BY n DESC LIMIT 1 OFFSET ?)`, kind, kind, mostOf(kind));
+  if (!replaces) db.sql.exec(`DELETE FROM events WHERE kind = ? AND n <= (SELECT n FROM events WHERE kind = ? ORDER BY n DESC LIMIT 1 OFFSET ?)`, kind, kind, mostOf(kind));
 }
 
 /**
- * The lines of each kind by number, so that a kind's newest lines are read without reading the others', and all lines by
- * their time, so that those too old are found without reading the rest (rows read count toward the plan's daily
- * number, LIM-1); and the label each line keeps. The table is older than the indexes and the label, so they are made
- * where they are needed: a line written before the label has none (null). Whether the table has the label is read from
- * how it was made, as SQLite keeps it (an added column is written into it).
+ * The lines of each kind by number, so that a kind's newest lines are read without reading the others'; all lines by
+ * their time, so that those too old are found without reading the rest; and a session's lines by their kind, so that
+ * the one it replaces is found without reading the kind's (rows read count toward the plan's daily number, LIM-1). And
+ * the label each line keeps. The table is older than the indexes and the label, so they are made where they are needed:
+ * a line written before the label has none (null). Whether the table has the label is asked of SQLite by its name
+ * (`pragma_table_info`, which reads as many rows as the table has columns).
  */
 function eventShape(db: Db): void {
   db.sql.exec(`CREATE INDEX IF NOT EXISTS events_by_kind ON events (kind, n)`);
   db.sql.exec(`CREATE INDEX IF NOT EXISTS events_by_at ON events (at)`);
-  const made = db.sql.exec(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'events'`).toArray()[0]?.sql;
-  if (typeof made === "string" && !/\blabel\b/.test(made)) db.sql.exec(`ALTER TABLE events ADD COLUMN label TEXT`);
+  db.sql.exec(`CREATE INDEX IF NOT EXISTS events_by_session ON events (session, kind)`);
+  if (db.sql.exec(`SELECT name FROM pragma_table_info('events') WHERE name = 'label'`).toArray().length === 0) db.sql.exec(`ALTER TABLE events ADD COLUMN label TEXT`);
 }
 
 /**
  * The lines shown to `session`, newest first, each once: the newest of all, and the newest of each kind shown apart
  * however many lines came after them (above). One small query for each, put together here: Cloudflare's SQLite takes
- * few terms in one compound SELECT. Each reads about as many index entries as it gives lines; the openings by others
- * read the asking session's own among them too, which are as many as it has opened the vault.
+ * few terms in one compound SELECT. Each reads about as many index entries as it gives lines, the openings by others
+ * one more at most: the asking session's own, which is one line.
  */
 function shownEvents(db: Db, session: string): { at: number; kind: string; session: unknown; label: unknown }[] {
   eventShape(db);

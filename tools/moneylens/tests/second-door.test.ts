@@ -209,7 +209,9 @@ test("the whole door through the Worker: a vault made on one browser, a second b
   const all = w.dump(OWNER);
   for (const way of made.draft.ways) assert.equal(all.includes(way.proof), false, "a proof is kept as it was shown");
   assert.equal(all.includes(PASSPHRASE) || all.includes(made.draft.recoveryCode), false);
-  assert.match(JSON.stringify(w.table(OWNER, "SELECT kind FROM events ORDER BY n")), /vault-started.*unlock-failed.*unlocked.*unlocked/);
+  // (a session's openings are one line, at its latest, since the second-model review of the erasing's finding 4)
+  assert.match(JSON.stringify(w.table(OWNER, "SELECT kind FROM events ORDER BY n")), /vault-started.*unlock-failed.*unlocked/);
+  assert.equal(w.table(OWNER, "SELECT COUNT(*) AS n FROM events WHERE kind = 'unlocked'")[0]!.n, 1);
 });
 
 test("a session cannot unlock itself, or put its own ways in, by starting the vault it was told of, or another", async () => {
@@ -522,13 +524,13 @@ test("second look, restated at C12 and after the erasing's review (finding 4): e
   assert.equal(count("kind = 'sign-in'"), 500);
   assert.equal(count("kind = 'vault-started'"), 1);
   const oldestWrong = Number((db.raw.prepare(`SELECT MIN(n) AS n FROM events WHERE kind = 'unlock-failed'`).all()[0] as { n: number }).n);
-  // then 600 right proofs: not one wrong proof, sign-in or the vault's start goes. (Openings are kept to a number of
-  // their own since the review of the erasing, finding 4: eight a day for the twelve months, so all 600 stay;
-  // tests/openings.test.ts holds them to it.)
+  // then 600 right proofs: not one wrong proof, sign-in or the vault's start goes. (Since the review of the erasing,
+  // finding 4, and its second-model review, a session's openings are one line, at its latest, and openings are kept to
+  // a number of their own: tests/openings.test.ts holds them to it.)
   const opener = await session();
   for (let i = 0; i < 600; i++) assert.equal((await ask(opener, "vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
   assert.equal(Number((db.raw.prepare(`SELECT MIN(n) AS n FROM events WHERE kind = 'unlock-failed'`).all()[0] as { n: number }).n), oldestWrong);
-  assert.deepEqual([count("kind = 'unlocked'"), count("kind = 'unlock-failed'"), count("kind = 'sign-in'"), count("kind = 'vault-started'")], [600, 500, 500, 1]);
+  assert.deepEqual([count("kind = 'unlocked'"), count("kind = 'unlock-failed'"), count("kind = 'sign-in'"), count("kind = 'vault-started'")], [1, 500, 500, 1]);
   // and the twelve months still hold for both
   now += 367 * 24 * 60 * minute;
   await session();

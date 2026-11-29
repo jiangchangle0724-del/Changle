@@ -132,16 +132,17 @@ export function deviceOf(line: Line, devices: readonly Device[]): { at: "here" }
 
 /**
  * The vault opened by other sessions, one entry for each kind of device (its label), the most recent first, each with
- * the times it opened the vault, the most recent first. Many sign-ins of the owner's own few devices are a few entries,
- * so that another kind of device stands out among them (the review of the erasing, finding 4). Lines whose device is
- * not known (null) are an entry of their own.
+ * the times its sign-ins opened the vault, the most recent first: a sign-in is one line, at its latest opening
+ * (account.ts). Many sign-ins of the owner's own few devices are a few entries, so that another kind of device stands
+ * out among them (the review of the erasing, finding 4). Lines whose device is not known (no label, or an empty one)
+ * are an entry of their own.
  */
 export type Opened = { label: string | null; times: number[] };
 export function openedBy(lines: readonly Line[], devices: readonly Device[]): Opened[] {
   const groups = new Map<string | null, number[]>();
   for (const line of openedOf(lines)) {
     const on = deviceOf(line, devices);
-    const label = on.at === "listed" || on.at === "gone" ? on.label : null;
+    const label = (on.at === "listed" || on.at === "gone") && on.label ? on.label : null;
     groups.set(label, [...(groups.get(label) ?? []), line.at]);
   }
   const opened = [...groups.entries()].map(([label, times]) => ({ label, times: times.sort((a, b) => b - a) }));

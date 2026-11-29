@@ -338,18 +338,20 @@ test("showing proofs does not grow the events log without end, and right proofs 
     for (let i = 0; i < lines; i++) insert.run(at + i, kind);
   };
   const unlock = async (now: number, proof: string): Promise<number> => (await ask(db, maker.hash, "vault/unlock", now, { id: byPassphrase.wrapper.id, proof })).status;
-  // three wrong proofs, and then the right one six hundred times from the one session (a right proof is not counted, and each is a line)
+  // three wrong proofs, and then the right one six hundred times from the one session (a right proof is not counted,
+  // and replaces the session's line: one line for a session's openings, at its latest, since the second-model review of
+  // the erasing's finding 4)
   for (let i = 0; i < 3; i++) assert.equal(await unlock(T0 + 1 + i, newToken()), 422);
   for (let i = 0; i < 600; i++) assert.equal(await unlock(T0 + 10 + i, byPassphrase.proof), 200);
-  // all six hundred are kept (openings are kept to eight a day for twelve months since the review of the erasing,
-  // finding 4: tests/openings.test.ts holds them to it); the lines of other kinds and the three wrong proofs are all still there
-  assert.deepEqual([count("kind = 'unlocked'"), count("kind != 'unlock-failed'"), count("kind = 'unlock-failed'")], [600, 602, 3]);
-  assert.deepEqual((await kinds(db, maker.hash, T0 + 700)).slice(0, 2), ["unlocked", "unlocked"]);
+  // one line of openings, the newest; the lines of other kinds and the three wrong proofs are all still there
+  assert.deepEqual([count("kind = 'unlocked'"), count("kind != 'unlock-failed'"), count("kind = 'unlock-failed'")], [1, 3, 3]);
+  assert.deepEqual((await kinds(db, maker.hash, T0 + 700)).slice(0, 2), ["unlocked", "unlock-failed"]);
+  assert.equal(Number((db.raw.prepare(`SELECT at FROM events WHERE kind = 'unlocked'`).all()[0] as { at: number }).at), T0 + 10 + 599);
   // of wrong proofs too no more than five hundred are kept, and a wrong proof is where that is seen to
   fill(T0 + 1000, 520, "unlock-failed");
   assert.equal(count("kind = 'unlock-failed'"), 523);
   assert.equal(await unlock(T0 + 2000, newToken()), 422);
-  assert.deepEqual([count("kind = 'unlock-failed'"), count("kind != 'unlock-failed'")], [500, 602]);
+  assert.deepEqual([count("kind = 'unlock-failed'"), count("kind != 'unlock-failed'")], [500, 3]);
   // and a line older than twelve months goes at the next proof shown, right or wrong
   for (const [n, proof, status] of [[1, byPassphrase.proof, 200], [2, newToken(), 422]] as const) {
     fill(T0 - 367 * DAY, 4, n === 1 ? "sign-out" : "unlock-failed");

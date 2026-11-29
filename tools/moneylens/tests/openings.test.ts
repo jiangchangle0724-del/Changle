@@ -151,10 +151,11 @@ test("openings are kept to a number of their own, eight a day for the twelve mon
   assert.equal(oldest(), T0 + DAY + 60_000);
 });
 
-test("the openings by other sessions shown apart are the newest 240, whatever came after them; the asking session's own are not among them, and take none of their places", async () => {
+test("the openings by other sessions shown apart are the newest 240, whatever came after them; the asking session's own is not among them, and takes none of their places", async () => {
   const db = sqlite();
   const { ways } = await withVault(db);
-  // three hundred openings by other sessions, then twenty by the session that looks, then a hundred sign-outs
+  // three hundred openings by other sessions, then the session that looks opens the vault twenty times (one line, at its
+  // latest), then a hundred sign-outs
   fill(db, "unlocked", 300, T0 + 2 * HOUR, () => [newId(), "Chrome on Windows"]);
   const looking = await device(db, T0 + DAY, "Safari on iPhone");
   for (let i = 1; i <= 20; i++) assert.equal((await looking.ask("vault/unlock", T0 + DAY + i, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
@@ -165,18 +166,54 @@ test("the openings by other sessions shown apart are the newest 240, whatever ca
   // the newest of the three hundred, each with its device
   assert.deepEqual([others[0]!.at, others.at(-1)!.at], [T0 + 2 * HOUR + 299 * 60_000, T0 + 2 * HOUR + (300 - OPENED_SHOWN) * 60_000]);
   assert.ok(others.every((line) => line.label === "Chrome on Windows"));
-  // (its own openings are not kept in sight for it: they are its own, and the newest fifty lines are sign-outs)
+  // (its own opening is not kept in sight for it: it is its own, and the newest fifty lines are sign-outs)
   assert.equal(shown.filter((line) => line.here && line.kind === "unlocked").length, 0);
-  // seen from another device, the looker's twenty are the newest openings by others, and the rest fill the 240
+  assert.equal(count(db, "kind = 'unlocked'"), 301);
+  // seen from another device, the looker's opening is the newest by others, at its latest, and the rest fill the 240
   const another = await device(db, T0 + DAY + 11 * 60_000, "Firefox on Linux");
   const fromThere = ((await another.ask("events", T0 + DAY + 11 * 60_000 + 1)).json!.events as Shown[]).filter((line) => line.kind === "unlocked" && !line.here);
   assert.equal(fromThere.length, OPENED_SHOWN);
-  assert.deepEqual(fromThere.slice(0, 20).map((line) => line.label), Array(20).fill("Safari on iPhone"));
+  assert.deepEqual([fromThere[0]!.label, fromThere[0]!.at, fromThere[1]!.label], ["Safari on iPhone", T0 + DAY + 20, "Chrome on Windows"]);
   // and the app takes all of it
   const read = await listing(another.tab({ now: T0 + DAY + 11 * 60_000 + 2 }));
   assert.ok(read.ok);
   assert.deepEqual(openedBy(read.lines, read.devices).map((one) => [one.label, one.times.length]), [
-    ["Safari on iPhone", 20],
-    ["Chrome on Windows", OPENED_SHOWN - 20],
+    ["Safari on iPhone", 1],
+    ["Chrome on Windows", OPENED_SHOWN - 1],
   ]);
+});
+
+test("a session that opens the vault over and over is one line, at its latest opening: however often it shows the passphrase, it pushes no other session's opening out of sight (the second-model review of finding 4)", async () => {
+  const db = sqlite();
+  const { ways } = await withVault(db);
+  const proof = { id: ways[0]!.wrapper.id, proof: ways[0]!.proof };
+  // another device opens the vault once
+  const other = await device(db, T0 + HOUR, "Chrome on Windows");
+  assert.equal((await other.ask("vault/unlock", T0 + HOUR + 1, proof)).status, 200);
+  // a session that says it is the owner's phone shows the passphrase three hundred times in a minute, locking between
+  // some of them: as many as one address may send
+  const flood = await device(db, T0 + HOUR + 2, "Safari on iPhone");
+  for (let i = 0; i < 300; i++) {
+    if (i % 3 === 0) assert.equal((await flood.ask("vault/lock", T0 + HOUR + 3 + 2 * i)).status, 200);
+    assert.equal((await flood.ask("vault/unlock", T0 + HOUR + 4 + 2 * i, proof)).status, 200);
+  }
+  const last = T0 + HOUR + 4 + 2 * 299;
+  assert.deepEqual(
+    rows(db, `SELECT session, at FROM events WHERE kind = 'unlocked' ORDER BY n`).map((row) => [row.session === other.session ? "other" : row.session === flood.session ? "flood" : row.session, row.at]),
+    [
+      ["other", T0 + HOUR + 1],
+      ["flood", last],
+    ],
+  );
+  // a third device is shown both, each by its name
+  const looking = await device(db, last + 1, "Firefox on Linux");
+  const read = await listing(looking.tab({ now: last + 2 }));
+  assert.ok(read.ok);
+  assert.deepEqual(openedBy(read.lines, read.devices), [
+    { label: "Safari on iPhone", times: [last] },
+    { label: "Chrome on Windows", times: [T0 + HOUR + 1] },
+  ]);
+  // and so is the flooding session itself, of the other one
+  const fromFlood = ((await flood.ask("events", last + 3)).json!.events as Shown[]).filter((line) => line.kind === "unlocked" && !line.here);
+  assert.deepEqual(fromFlood.map((line) => [line.session, line.label]), [[other.session, "Chrome on Windows"]]);
 });

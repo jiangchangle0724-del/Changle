@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.31, 29 November 2026. It records the choices the requirements leave to this document
+Version 0.32, 29 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -947,7 +947,14 @@ last day it wrote on: a clock set back does not hand out a second day's writes.
 **The events log (SEC-17).** In the person's own database: what happened (a sign-in, a
 sign-out, a session ended from another device, a vault started, the vault unlocked, a wrong
 proof shown for it, an email change, an erasing asked for, called off, or done: 1.11), when, and
-in which session. No contents. Twelve months are kept, and at most 500 lines of each kind. Each
+in which session, with the label of that session's device (the server's few fixed words for a
+browser and a system, "Chrome on Windows": nothing about the person, and what the list of sessions
+already shows). No contents. Twelve months are kept, and at most 500 lines of each kind. An opening
+of the vault is one line for each session, at its latest opening: a session that opens it again
+replaces its line, so that no session, however often it shows the passphrase, pushes another's
+opening out of sight (the second-model review of 1.11's finding 4). Openings are kept to a number
+of their own, eight sign-ins a day for the twelve months (2,928), so that the owner's own use does
+not push another's out before the year is up (the review of 1.11, finding 4). Each
 kind is counted apart, so that no number of lines of one kind pushes a line of another out of
 what is kept: not sign-ins a wrong proof (the review of the door, finding 2), and not a right
 proof shown over and over the erasing of a vault. Each line written lets go of the lines that
@@ -957,11 +964,14 @@ what it reads is about as many index entries as a kind keeps (the review of 1.11
 The events call answers the newest 50 lines of all kinds together and,
 with them, however many lines came after, the newest of the kinds a person must not miss: wrong
 proofs, thirty, as many as can be made in a day (1.9); the vault opened by sessions other than
-the one asking, ten (the review of the devices' screen, finding 3); and ten each of the vault
+the one asking, the newest 240 of them, eight sign-ins a day for thirty days (the review of the
+devices' screen, finding 3; of 1.11, finding 4); and ten each of the vault
 made, an erasing asked for, called off and done, and the email address changed. So no number
 of sign-ins hides from the owner that the passphrase was guessed at, that another device opened
-the vault, or that it was asked to be erased. Each line carries the id of the session it is
-about, which is one of the owner's own and signs nobody in, and the answer says how many wrong
+the vault, or that it was asked to be erased; and two weeks of the owner's own sign-ins, each
+opening the vault, leave another device's opening in sight. Each line carries the id of the
+session it is about, which is one of the owner's own and signs nobody in, and its label, so that a
+device is named after it has signed out; and the answer says how many wrong
 proofs there were in the last 24 hours. The lines are read through an index on their kind,
 each set by a query of its own (Cloudflare's SQLite takes few terms in one compound query), so
 that a kind's newest lines are read without reading the others': rows read count toward the
@@ -1165,6 +1175,21 @@ is often. A session is noted as having opened the vault only for as long as it l
 device that signs in again is a new session that has opened nothing yet, and what an earlier
 one did is in the events log, for as long as its lines are among those shown (section 3).
 
+**The label of each line: a column added to a table that exists.** The first change of the kind
+(the README asks for its plan here first). The events table of a database made before it has no
+`label`. `eventShape` (account.ts), which every read and every write of the table already goes
+through for its indexes, finds whether the table has it and, where it has
+no `label` (asked of SQLite by name, `pragma_table_info`), adds it: `ALTER TABLE events ADD COLUMN
+label TEXT`. With it comes an index on a line's session and kind, through which a session's opening
+is found to be replaced. SQLite adds a column that may be
+null by changing the table's text alone, without writing its rows again, and inside the
+transaction it is in (a sign-in's, an unlocking's): checked on Cloudflare's own runtime (`wrangler
+dev`) as well as on Node. A database made since has the column from its first sign-in. Lines written
+before have none, and the screen says of their device what it said before: one that has since signed
+out. Going back to the code before is safe: it names its columns in every statement, and a column
+it does not know may be null. Nothing of a vault is in it, so erasing is unchanged (1.11). A test
+drops the column before each of the two ways in (tests/openings.test.ts).
+
 **Making a vault.** `vault/start` takes the vault's id and its two ways in, one by passphrase
 and one by recovery code, each with its parameters and its proof, and keeps all of it or none:
 the vault's row, the ways in, the maker's unlocking and the line in the log are one
@@ -1299,8 +1324,12 @@ then said it had locked; or it has not opened the vault since this sign-in. "Loc
 of no device, because that would be the device's own word (1.9, "Unlocked, and having
 opened"). Where a device other than this one has opened the vault, the screen says what that
 means: it has had the key, whatever it says since, and if it is not the person's own, someone
-else knows the passphrase or the recovery code. Then the other events, each with its time and
-the device it was on: this one, one that is still signed in, or one that has since signed out.
+else knows the passphrase or the recovery code. Those openings are one entry for each kind of
+device: how many sign-ins opened it, the latest opening, and each sign-in's time on request; so the owner's many
+sign-ins on his own few devices are a few entries, and another kind of device stands on its own
+(the review of 1.11, finding 4). Then the other events, each with its time and
+the device it was on: this one, one that is still signed in, or one that has since signed out,
+by the name its line kept.
 
 Another device can be signed out there, or all the others at once. This device is not offered
 in its own list: that is signing out (above). After a press the list is read again, and what
@@ -2020,16 +2049,16 @@ same totals the dashboard shows; the words describe the person's own numbers and
   the owner from his vault for as long as they keep at it. A count kept apart for devices that
   have opened the vault before would end that. To settle with changing the passphrase, at the
   latest (the review of 1.11).
-- Which other devices opened the vault (1.8, 1.10): the newest ten openings by any session but
-  the one asking are shown apart, and a session that has ended is not named. The owner's own
-  devices are "other sessions" too, so in ordinary use an intruder's opening leaves the ten in
-  days and the fifty in a week or two; and its kind's 500 lines are shared with the owner's own
-  openings, short of SEC-17's twelve months. To settle before anyone but the owner is let in:
-  keep the session's label with each line, show apart the openings of the last thirty days
-  within a bound, and keep openings for their twelve months within a bound of their own (the
-  review of 1.11, finding 4).
+- Which other devices opened the vault (1.8, 1.10): settled 29 November 2026 (the review of 1.11,
+  finding 4, and its second-model review). Each line keeps its device's label, a session's openings
+  are one line, the newest 240 sessions other than the asker that opened the vault are shown apart,
+  and openings are kept to 2,928 of their own. What stays open: an intruder on the same kind of
+  device as the owner's ("Safari on iPhone") is one more sign-in in that device's entry, told apart
+  only by when it was; and more than eight sign-ins a day by other sessions push the oldest out of
+  the 240 before thirty days (sign-ins are twelve an hour at most, and each is a line of its own).
 - A right proof is counted against nothing. Whoever holds the passphrase can have a line
-  written at each request, three hundred a minute from one address. The lines kept stay within
+  written at each request, three hundred a minute from one address (since the review of 1.11's
+  finding 4, the session's one line of openings, replaced). The lines kept stay within
   their most (1.8), but each is a write, and writes count toward the plan's daily number that
   all of changle.ca shares (LIM-1). So can whoever holds a way in by making a vault and erasing
   it at once, over and over, or by asking for an erasing and calling it off: about a dozen rows

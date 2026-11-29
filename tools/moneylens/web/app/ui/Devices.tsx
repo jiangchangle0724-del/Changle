@@ -45,7 +45,7 @@ function named(label: string): string {
 /** Which device a line is about, in words: one that has signed out by the name the line kept, when it kept one. */
 function where(line: Line, devices: readonly Device[]): string | null {
   const on = deviceOf(line, devices);
-  if (on.at === "gone") return on.label === null ? t("onGone") : t("onGoneNamed", { device: named(on.label) });
+  if (on.at === "gone") return on.label ? t("onGoneNamed", { device: named(on.label) }) : t("onGone");
   return on.at === "here" ? t("deviceHere") : on.at === "listed" ? named(on.label) : null;
 }
 
@@ -70,9 +70,9 @@ function Lines({ lines, devices }: { lines: readonly Line[]; devices: readonly D
 }
 
 /**
- * The vault opened by other sign-ins, one entry for each kind of device: how many times, the most recent and the first,
- * and each time on request. The owner's own sign-ins are a few entries however many there were, and another kind of
- * device stands on its own (the review of the erasing, finding 4).
+ * The vault opened by other sign-ins, one entry for each kind of device: how many sign-ins, the most recent opening,
+ * and each sign-in's time on request. The owner's own sign-ins are a few entries however many there were, and another
+ * kind of device stands on its own (the review of the erasing, finding 4).
  */
 function OpenedList({ opened }: { opened: readonly Opened[] }) {
   const [each, setEach] = useState<string | null>(null);
@@ -90,11 +90,6 @@ function OpenedList({ opened }: { opened: readonly Opened[] }) {
               <span>
                 {t("openedLast")} <When at={one.times[0]!} />
               </span>
-              {one.times.length > 1 && (
-                <span>
-                  {t("openedFirst")} <When at={one.times[one.times.length - 1]!} />
-                </span>
-              )}
             </span>
             {one.times.length > 1 && (
               <button type="button" class="btn btn-quiet btn-small" aria-expanded={shown} aria-controls={shown ? panel : undefined} onClick={() => setEach(shown ? null : key)}>
