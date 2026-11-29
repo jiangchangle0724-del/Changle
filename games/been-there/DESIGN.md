@@ -191,9 +191,13 @@ Each of these was measured or is tested. Check them again after a change.
    window, above the arrival card, the turn's card, the world's news and the travel news (`PARTS` in
    `ui/Game.tsx`: one order that never changes; moving the question up only on the team's own turn,
    Preact now and then left it under the news, 11-28). On a phone held sideways the quiz's pop-up and
-   the world's news come down over the board, never over the column with the play window
-   (`tests/e2e/decide.spec.ts` plays a sideways demo with the news in force and taps each question's
-   button where it shows). And a tap is never lost to a dead connection: one the room doesn't answer
+   the world's news come down over the board, never over the column with the play window. A first
+   visit's landing scene keeps off the play window on every phone: it plays in the free part of the
+   screen beside it (the board's column held sideways or on a wide screen, the top of an upright
+   phone) and gives way to Rio's lesson (`useBeside` in `ui/Touchdown.tsx`; it used to cover the
+   whole screen, so a tap on 掷骰子 under it only skipped it). `tests/e2e/decide.spec.ts` plays the demo
+   held both ways with the news in force and taps each question's button where it shows. And a tap
+   is never lost to a dead connection: one the room doesn't answer
    within 3 s, or one tapped while the connection is down, opens a new one at once and goes again on
    it if the room still waits for it (`client/net.ts`, `tests/net.test.ts`). (11-28 Steve: 结束回合
    and 掷骰子 sometimes did nothing.)

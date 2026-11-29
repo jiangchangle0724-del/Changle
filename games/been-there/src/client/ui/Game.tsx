@@ -237,7 +237,7 @@ export function Game({ v }: { v: RoomView }) {
       <MoneyFx v={v} phone after={Math.max(holdUntil, playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0)} />
       <SpeedMeter />
       <TurnCall myMove={myMove} />
-      <Touchdown v={v} after={rideEnd(ride)} />
+      <Touchdown v={v} after={rideEnd(ride)} busy={dancingHere} />
       <LocalSong v={v} />
       <QuizPop v={v} />
       {/* (over the play window too: on its own turn a team would miss it) */}

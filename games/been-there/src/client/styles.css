@@ -2963,9 +2963,10 @@ button.trivia-opt:active {
     left: calc(env(safe-area-inset-left, 0px) + var(--board) / 2 + 10px);
     top: 50%;
   }
-  /* The quiz's pop-up and the world's news come down over the board, not across the top: the column
-     on the right holds what this team has to do (a throw, the end of its turn), and nothing may cover
-     that (11-28: a tap on 结束回合 under the quiz's answer did nothing). */
+  /* The quiz's pop-up and the world's news come over the board, not across the screen: the column on
+     the right holds what this team has to do (a throw, the end of its turn), and nothing may cover that
+     (11-28: a tap on 结束回合 under the quiz's answer did nothing). The landing scene keeps off it too
+     (ui/Touchdown.tsx useBeside). */
   .game .quizpop,
   .game .world-card {
     left: max(10px, env(safe-area-inset-left, 0px));

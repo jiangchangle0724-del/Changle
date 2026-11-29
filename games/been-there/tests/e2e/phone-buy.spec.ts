@@ -44,7 +44,7 @@ for (const [label, device] of [
     // the window comes up once the ride has landed
     await expect(a.page.locator('.playwin[data-open="1"]')).toHaveCount(1, { timeout: 15_000 });
     await expect(buy).toBeVisible();
-    // (a first landing in a city plays its scene over everything for a few seconds; a tap skips it)
+    // (a first landing in a city plays its scene beside the window for a few seconds; a tap skips it)
     const scene = a.page.locator(".touchdown");
     // (it may fade or finish under the tap: then there's nothing left to skip)
     await scene
