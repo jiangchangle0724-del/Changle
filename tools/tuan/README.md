@@ -84,6 +84,15 @@ blur of itself. A new order's page draws its tick and lets off a short burst of 
 (`ui/confetti.ts`), and every order shows its way as five steps: placed, confirmed, paid, arrived,
 picked up or delivered.
 
+The merchant's pages keep to the same look, quieter (they're for getting things done). A group
+buy's page has what can be done with it as tiles, an icon over a word or two, four to a row (three
+on a small phone): sending it on first (the link, the group-chat text, the poster, its page), then
+running it; while it isn't taking orders, the one button to start is above them. The counts are
+one card, with a thin bar under paid and picked up, and each order has a strip down its side in
+its color (new amber, confirmed green, cancelled grey). On the merchant's home, starting a group
+buy is a dashed empty slot in each shop's card, each group buy has a dot by its state (green when
+taking orders), and the shop's own two pages are quiet words at the card's foot.
+
 One HTML file for every page; the address decides what shows. A buyer's pages are one script
 (`src/client/main.tsx`, with what it shares with the merchant's in a chunk); the merchant's pages
 come in a script of their own (`src/client/my.tsx`, with their words in `src/client/i18n-my.ts`)

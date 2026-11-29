@@ -17,7 +17,7 @@ import { vancouverClock } from "../../engine/time";
 import { UNITS, weighed, type Order, type Unit } from "../../engine/types";
 import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
 import { inWeChat, t, unitName, whenText } from "../i18n";
-import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, Lines, money, Sheet, svg, Toast, TopBar, useLang, useTitle } from "./common";
 import { offerState, onReturn, shutOut, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
 import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText } from "./sheets";
 
@@ -185,6 +185,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const listed = page.orders.filter(passes);
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
+  const shared = state !== "draft" && page.shop.status !== "pending";
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   return (
@@ -208,48 +209,60 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </p>
         {/* a shop still waiting for the owner: its group buys aren't there for buyers yet, so there's no link to give */}
         {page.shop.status === "pending" && <p class="hint">{t("applyPendingOffer")}</p>}
-        <div class="row">
-          {state !== "draft" && page.shop.status !== "pending" && <CopyButton text={link} label={t("copyLink")} />}
-          {/* sending it on: the text for a group chat, and a picture with a code to scan */}
-          {state !== "draft" && page.shop.status !== "pending" && <CopyButton text={chainOf(page, link)} label={t("chainButton")} />}
-          {state !== "draft" && page.shop.status !== "pending" && (
-            <button type="button" class="btn btn-quiet btn-sm" onClick={() => setPoster(true)}>
-              {t("posterButton")}
+        {/* the one thing to do while it isn't taking orders (yet, or again) */}
+        {state !== "open" && now < offer.closesAt && (
+          <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => void turn("open")}>
+            <IconOpen />
+            {t(state === "draft" ? "openDraft" : "reopen")}
+          </button>
+        )}
+        {/* what a merchant does with it, as tiles: sending it on first (the link, the text for a group
+            chat, a picture with a code to scan; not while it's a draft or the shop still waits for the
+            owner: there's no link to give), then running it */}
+        <div class="acts">
+          {shared && <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />}
+          {shared && <CopyButton text={chainOf(page, link)} label={t("chainButton")} icon={<IconChat />} />}
+          {shared && (
+            <button type="button" class="act" onClick={() => setPoster(true)}>
+              <IconPoster />
+              <span>{t("posterButton")}</span>
             </button>
           )}
-          {state !== "draft" && page.shop.status !== "pending" && (
-            <a class="btn btn-quiet btn-sm" href={`${BASE}/t/${offer.id}`}>
-              {t("viewPublic")}
+          {shared && (
+            <a class="act" href={`${BASE}/t/${offer.id}`}>
+              <IconEye />
+              <span>{t("viewPublic")}</span>
             </a>
           )}
-          {state === "open" && (
-            <button type="button" class="btn btn-quiet btn-sm" onClick={() => setClosing(true)}>
-              {t("closeNow")}
-            </button>
-          )}
           {standing.length > 0 && (
-            <button type="button" class="btn btn-quiet btn-sm" onClick={() => setPicking("")}>
-              {t("pickButton")}
+            <button type="button" class="act" onClick={() => setPicking("")}>
+              <IconScan />
+              <span>{t("pickButton")}</span>
             </button>
           )}
-          {state !== "draft" && page.shop.status !== "pending" && !offer.arrived && (
-            <button type="button" class="btn btn-quiet btn-sm" onClick={() => setArriving(true)}>
-              {t("arrivedButton")}
+          {shared && !offer.arrived && (
+            <button type="button" class="act" onClick={() => setArriving(true)}>
+              <IconBox />
+              <span>{t("arrivedButton")}</span>
             </button>
           )}
-          {state !== "open" && now < offer.closesAt && (
-            <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void turn("open")}>
-              {t(state === "draft" ? "openDraft" : "reopen")}
+          {state === "open" && (
+            <button type="button" class="act" onClick={() => setClosing(true)}>
+              <IconLock />
+              <span>{t("closeNow")}</span>
             </button>
           )}
-          <a class="btn btn-quiet btn-sm" href={`${BASE}/my/t/${offer.id}/edit`}>
-            {t("editChange")}
+          <a class="act" href={`${BASE}/my/t/${offer.id}/edit`}>
+            <IconEdit />
+            <span>{t("editChange")}</span>
           </a>
-          <a class="btn btn-quiet btn-sm" href={`${BASE}/my/new/${page.shop.slug}?from=${offer.id}`}>
-            {t("editAgain")}
+          <a class="act" href={`${BASE}/my/new/${page.shop.slug}?from=${offer.id}`}>
+            <IconAgain />
+            <span>{t("editAgain")}</span>
           </a>
-          <button type="button" class="btn btn-quiet btn-sm" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
-            {t("csvButton")}
+          <button type="button" class="act" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
+            <IconDownload />
+            <span>{t("csvButton")}</span>
           </button>
         </div>
       </section>
@@ -282,12 +295,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           <dt>{t("statPaid")}</dt>
           <dd>
             {summary.paid}/{summary.orders}
+            <Bar part={summary.paid} of={summary.orders} />
           </dd>
         </div>
         <div>
           <dt>{t("statPicked")}</dt>
           <dd>
             {summary.picked}/{summary.orders}
+            <Bar part={summary.picked} of={summary.orders} />
           </dd>
         </div>
       </dl>
@@ -691,7 +706,7 @@ function OrderCard({
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
   return (
-    <li class={`order${gone ? " order-gone" : ""}`}>
+    <li class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}`}>
       <div class="order-head">
         <span class="order-n">{order.seq}</span>
         <div class="order-who">
@@ -705,6 +720,7 @@ function OrderCard({
 
       <div class="row">
         <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: order.name })}>
+          <IconPhone />
           {phoneText(order.phone)}
         </a>
         {order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} />}
@@ -814,3 +830,21 @@ function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; 
     </Sheet>
   );
 }
+
+/** How far along (paid, picked up) as a thin bar under the count. */
+const Bar = ({ part, of }: { part: number; of: number }) => <span class="stat-bar" style={{ "--fill": of ? part / of : 0 }} />;
+
+// The tiles' icons (line drawings on the shared 24 grid).
+const IconLink = () => svg(22, <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />, 2);
+const IconChat = () => svg(22, <path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5v-7A2.5 2.5 0 0 1 6.5 4zM8 8.5h8M8 12h5" />, 2);
+const IconPoster = () => svg(22, <path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 15.5l-4.5-4.5L6 20M9.5 8.5v0" />, 2);
+const IconEye = () => svg(22, <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />, 2);
+const IconScan = () => svg(22, <path d="M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2M7.5 12h9" />, 2);
+const IconBox = () => svg(22, <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />, 2);
+const IconLock = () => svg(22, <path d="M7.5 11h9a2.5 2.5 0 0 1 2.5 2.5v4.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18v-4.5A2.5 2.5 0 0 1 7.5 11zM8 11V8a4 4 0 0 1 8 0v3" />, 2);
+const IconEdit = () => svg(22, <path d="M15 5l4 4L8.5 19.5h-4v-4zM13 7l4 4" />, 2);
+const IconAgain = () => svg(22, <path d="M11 8.5h6.5A2.5 2.5 0 0 1 20 11v6.5a2.5 2.5 0 0 1-2.5 2.5H11a2.5 2.5 0 0 1-2.5-2.5V11A2.5 2.5 0 0 1 11 8.5zM5.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5M14.25 11.75v5M11.75 14.25h5" />, 2);
+const IconDownload = () => svg(22, <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" />, 2);
+const IconOpen = () => svg(20, <path d="M8 5.5v13l10-6.5z" />, 2.4);
+const IconPhone = () => svg(16, <path d="M6.5 3.5h2.5l1.5 4-2 1.5a10.5 10.5 0 0 0 6.5 6.5l1.5-2 4 1.5v2.5a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" />, 2);
+
