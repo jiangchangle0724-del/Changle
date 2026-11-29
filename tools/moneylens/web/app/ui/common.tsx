@@ -99,6 +99,13 @@ export function moneyText(minor: number, currency: string): string {
   return shown.format(minor / 10 ** digits);
 }
 
+/** An amount with no plus sign: how much came in or went out, rather than which way it went ("$4.50"; "-$4.50" below zero). */
+export function amountText(minor: number, currency: string): string {
+  const digits = exponentOf(currency);
+  const shown = new Intl.NumberFormat("en-CA", { style: "currency", currency, signDisplay: "auto", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return shown.format(minor / 10 ** digits);
+}
+
 /** What went wrong, what was done, or what to know, in a line with a sign. Read out when it appears. */
 export function Note({ tone = "plain", children }: { tone?: "plain" | "done" | "warn" | "error"; children: ComponentChildren }) {
   return (
@@ -226,5 +233,40 @@ export function CopyButton({ text }: { text: string }) {
         </label>
       )}
     </div>
+  );
+}
+
+export type Sync = "working" | "done" | "offline" | { pending: number } | { why: string };
+
+/** A device's calendar day, without converting it to UTC. */
+export const todayHere = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+export function SyncLine({ sync }: { sync: Sync }) {
+  if (sync === "working")
+    return (
+      <p class="hint" role="status">
+        {t("working")}
+      </p>
+    );
+  if (sync === "done")
+    return (
+      <p class="hint" role="status">
+        {t("syncDone")}
+      </p>
+    );
+  if (sync === "offline") return <Note tone="warn">{t("syncOffline")}</Note>;
+  return "pending" in sync ? <Note tone="warn">{t("syncPending", { n: sync.pending })}</Note> : <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>;
+}
+
+export function Shell({ back, children, heading = "ledgerTitle" }: { back: () => void; children: ComponentChildren; heading?: Key }) {
+  return (
+    <section class="hero">
+      <button type="button" class="link-btn back" onClick={back}>
+        <IconBack />
+        {t("back")}
+      </button>
+      <Title>{t(heading)}</Title>
+      {children}
+    </section>
   );
 }

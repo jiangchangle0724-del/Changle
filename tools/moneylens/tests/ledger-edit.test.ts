@@ -291,7 +291,7 @@ test("removeLine rolls back earlier pair clears when a later change refuses", as
 test("removal rolls back a partially removed set when a removal refuses", async (t) => {
   const { store } = await doubled(), before = snapshot(store), real = store.remove.bind(store); let calls = 0;
   t.mock.method(store, "remove", (id: string) => ++calls === 2 ? { ok: false as const, why: "unknown" as const } : real(id));
-  assert.deepEqual(removeTwice(store, [idOf(303), idOf(304)]), { ok: false, why: "full" }); assert.deepEqual(snapshot(store), before);
+  assert.deepEqual(removeTwice(store, [idOf(303), idOf(304)]), { ok: false, why: "invalid" }); assert.deepEqual(snapshot(store), before);
 });
 
 for (const method of ["add", "change"] as const) test(`undo rolls back when ${method} refuses part way`, async (t) => {
@@ -314,7 +314,7 @@ test("undo refuses existing ids, duplicate ids, missing import records and overs
   assert.deepEqual(putBack(store, [txns(store)[0]!], []), { ok: false, why: "invalid" });
   assert.deepEqual(putBack(store, [removed.removed[0]!, removed.removed[0]!], []), { ok: false, why: "invalid" });
   assert.deepEqual(putBack(store, removed.removed, [{ ...removed.records[0]!, id: idOf(999) }]), { ok: false, why: "invalid" });
-  assert.deepEqual(putBack(store, [{ ...removed.removed[0]!, description: "z".repeat(5000) }], []), { ok: false, why: "full" });
+  assert.deepEqual(putBack(store, [{ ...removed.removed[0]!, description: "z".repeat(5000) }], []), { ok: false, why: "invalid" });
   assert.deepEqual(snapshot(store), before);
 });
 
@@ -323,4 +323,24 @@ test("madeAt rejects only times past one day before the ceiling, as well as miss
   assert.equal(madeAt({ ...rule, made: new Date(8.64e15 - 86_400_000).toISOString() }), 8.64e15 - 86_400_000);
   assert.equal(madeAt({ ...rule, made: new Date(8.64e15 - 86_400_000 + 1).toISOString() }), -Infinity);
   assert.equal(madeAt({ ...rule, made: "invalid" }), -Infinity); assert.equal(madeAt(rule), -Infinity);
+});
+
+test("removing copies whose import count would go below zero answers invalid without changes", async () => {
+  const { store } = await doubled(); store.change(J, { lines: 1 });
+  const before = snapshot(store);
+  assert.deepEqual(removeTwice(store, [idOf(303), idOf(304)]), { ok: false, why: "invalid" });
+  assert.deepEqual(snapshot(store), before);
+});
+
+for (const why of ["unknown", "invalid", "too-big"] as const) test(`removeTwice and putBack answer invalid for a store refusal of ${why}`, async (t) => {
+  const { store } = await doubled();
+  const before = snapshot(store);
+  const change = t.mock.method(store, "change", () => ({ ok: false as const, why }));
+  assert.deepEqual(removeTwice(store, [idOf(303)]), { ok: false, why: "invalid" });
+  assert.deepEqual(snapshot(store), before); change.mock.restore();
+  const removed = removeTwice(store, [idOf(303)]); assert.ok(removed.ok); if (!removed.ok) return;
+  const after = snapshot(store);
+  t.mock.method(store, "add", () => ({ ok: false as const, why }));
+  assert.deepEqual(putBack(store, removed.removed, removed.records), { ok: false, why: "invalid" });
+  assert.deepEqual(snapshot(store), after);
 });

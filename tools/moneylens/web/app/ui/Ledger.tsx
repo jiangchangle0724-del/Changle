@@ -2,10 +2,9 @@
 // its category and where that came from (CLS-2); a category chosen for one with one press (CLS-1), and given back to
 // the rules; a rule made from one, shown first for what it would change, and taken back (UX-6); a note. What it does
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
-import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { accounts, bookOf } from "../../../src/app/ledger";
-import { addLine, choose, listed, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
+import { addLine, choose, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Classified, Rule } from "../../../src/core/classify";
@@ -13,7 +12,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { HttpRemote } from "../../../src/web/remote";
 import { getLang, t, type Key } from "../i18n";
-import { IconBack, moneyText, Note, Title, useLang } from "./common";
+import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { kindText } from "./Import";
 import { openRoom, type Room } from "./room";
 
@@ -22,21 +21,18 @@ const PAGE = 100;
 
 const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
-type Sync = "working" | "done" | "offline" | { pending: number } | { why: string };
 /** What the person can take back: the last category chosen, or the last rule made. */
 type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] };
-
-/** A device's calendar day, without converting it to UTC. */
-const todayHere = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export function Ledger({ vault, account, back, locked, gone, signedOut }: { vault: OpenVault; account: string | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
-  const [, setVersion] = useState(0);
+  const [version, setVersion] = useState(0);
   const [filter, setFilter] = useState<string>(account ?? "");
   const [search, setSearch] = useState("");
   const [most, setMost] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
+  const [entered, setEntered] = useState<string | null>(null);
   const [sync, setSync] = useState<Sync>("working");
   const [undo, setUndo] = useState<Undo | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -94,6 +90,9 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
     };
   }, [vault]);
 
+  // Hook stays before loading/error returns; a search changes neither the account nor the vault.
+  const duplicates = useMemo(() => room && typeof room === "object" ? twice(room.store, filter || undefined) : [], [room, filter, version]);
+
   if (room === "taken" || room === "broken")
     return (
       <Shell back={back}>
@@ -112,8 +111,9 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
   const book = bookOf(store);
   const held = accounts(store);
   const shown = listed(store, { ...(filter ? { account: filter } : {}), search, most });
-  const visibleIds = new Set(listed(store, { ...(filter ? { account: filter } : {}), search, most: Infinity }).rows.map((r) => r.txn.id));
-  const copies = twice(store, filter || undefined).filter((r) => visibleIds.has(r.txn.id));
+  const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search)) : duplicates;
+  const enteredRow = entered && !shown.rows.some((r) => r.txn.id === entered) ? shownOf(store, entered) : null;
+  const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search) ? enteredRow : null;
   const categoryText = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
     return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
@@ -138,7 +138,7 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
       {room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       <button type="button" class="btn btn-quiet" onClick={() => setEntering(!entering)}>{t("ledgerEnter")}</button>
       {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
-        setEntering(false); setFilter(account); setSearch(""); setMost(listed(store, { account, most: 0 }).total); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
+        setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
       <div class="field">
         <label class="field-label" for="ledger-account">
@@ -187,6 +187,7 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
           if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
         }}>{t("ledgerRemoveTwice")}</button>
       </div>}
+      {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} did={did} made={setUndo} /></ul>}
       {months.map(({ month, rows }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub" id={`month-${month}`}>
@@ -463,34 +464,4 @@ function why(classified: Classified, store: Store): string {
     default:
       return t("whyNone");
   }
-}
-
-function SyncLine({ sync }: { sync: Sync }) {
-  if (sync === "working")
-    return (
-      <p class="hint" role="status">
-        {t("working")}
-      </p>
-    );
-  if (sync === "done")
-    return (
-      <p class="hint" role="status">
-        {t("syncDone")}
-      </p>
-    );
-  if (sync === "offline") return <Note tone="warn">{t("syncOffline")}</Note>;
-  return "pending" in sync ? <Note tone="warn">{t("syncPending", { n: sync.pending })}</Note> : <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>;
-}
-
-function Shell({ back, children }: { back: () => void; children: ComponentChildren }) {
-  return (
-    <section class="hero">
-      <button type="button" class="link-btn back" onClick={back}>
-        <IconBack />
-        {t("back")}
-      </button>
-      <Title>{t("ledgerTitle")}</Title>
-      {children}
-    </section>
-  );
 }

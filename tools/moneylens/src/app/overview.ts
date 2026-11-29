@@ -1,0 +1,73 @@
+/** Read-only descriptions of the person's past, in each account's own currency (ACC-4, ACC-6). */
+import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
+import { classify, guessMerchant } from "../core/classify";
+import { addDays, addMonths, monthOf, type Day } from "../core/dates";
+import { total } from "../core/money";
+import { findRecurring, type Charge, type Recurring } from "../core/recurring";
+import type { Store } from "../vault/sync";
+import { accounts, bookOf, txns } from "./ledger";
+
+export type Share = { category: string | null; amount: number };
+export type Flow = { month: string; income: number; spending: number; net: number };
+export type CurrencyView = {
+  currency: string;
+  totals: Totals;
+  spending: Share[];
+  income: Share[];
+  flow: Flow[];
+  recurring: Recurring[];
+  recurringYearly: number;
+};
+export type Overview = { months: string[]; month: string | null; asOf: Day | null; currencies: CurrencyView[] };
+
+const empty = (): Totals => ({ income: 0, spending: 0, net: 0, byCategory: {}, unsortedOut: 0, unsortedIn: 0, movedOut: 0, movedIn: 0, count: 0 });
+
+export function overviewOf(store: Store, o: { month?: string; today: Day }): Overview {
+  const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
+  const lines = txns(store).filter((t) => kept.has(t.account));
+  const months = [...new Set(lines.map((t) => monthOf(t.posted)))].sort().reverse();
+  const month = o.month && months.includes(o.month) ? o.month : months[0] ?? null;
+  if (month === null) return { months, month, asOf: null, currencies: [] };
+  const first = `${month}-01`;
+  const last = addDays(addMonths(first, 1), -1);
+  const asOf = o.today < last ? o.today : last;
+  const from = addMonths(first, -14);
+  const book = bookOf(store);
+  const kinds = new Map(book.categories.map((c) => [c.id, c.kind]));
+  const kindOf = (id: string) => kinds.get(id);
+  const entries: Entry[] = [];
+  const charges: Charge[] = [];
+  const firstMonths = new Map<string, string>();
+  for (const txn of lines) {
+    const currency = kept.get(txn.account)!.currency;
+    const postedMonth = monthOf(txn.posted);
+    if (!firstMonths.has(currency) || postedMonth < firstMonths.get(currency)!) firstMonths.set(currency, postedMonth);
+    // The month list and first month need dates only. Never classify years of history just to draw this screen.
+    if (txn.posted < from || txn.posted > last) continue;
+    const classified = classify(txn, book);
+    entries.push({ posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
+    if (txn.posted <= asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer") {
+      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: classified.merchant ?? guessMerchant(txn.description) });
+    }
+  }
+  const chosen = summarize(entries, kindOf, { from: first, to: last });
+  const history = monthly(entries, kindOf);
+  const recurring = findRecurring(charges, asOf).filter((r) => r.active);
+  const shares = (totals: Totals, kind: "expense" | "income"): Share[] => {
+    const rows: Share[] = Object.entries(totals.byCategory).filter(([id]) => kindOf(id) === kind).map(([category, amount]) => ({ category, amount }));
+    rows.push({ category: null, amount: kind === "expense" ? totals.unsortedOut : totals.unsortedIn });
+    return rows.filter((r) => r.amount !== 0).sort((a, b) => b.amount - a.amount || (a.category ?? "").localeCompare(b.category ?? ""));
+  };
+  const currencies = [...new Set(entries.map((e) => e.currency))].sort((a, b) => (chosen[b]?.count ?? 0) - (chosen[a]?.count ?? 0) || a.localeCompare(b)).map((currency): CurrencyView => {
+    const totals = chosen[currency] ?? empty();
+    const flow: Flow[] = [];
+    const earliest = monthOf(addMonths(first, -5));
+    for (let m = firstMonths.get(currency)! > earliest ? firstMonths.get(currency)! : earliest; m <= month; m = monthOf(addMonths(`${m}-01`, 1))) {
+      const t = history[m]?.[currency] ?? empty();
+      flow.push({ month: m, income: t.income, spending: t.spending, net: t.net });
+    }
+    const found = recurring.filter((r) => r.currency === currency);
+    return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)) };
+  });
+  return { months, month, asOf, currencies };
+}
