@@ -8,9 +8,10 @@ import { Import } from "./Import";
 import { Ledger } from "./Ledger";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
+import { Budgets } from "./Budgets";
 import { Dashboard } from "./Dashboard";
 
-const LAID = ["import", "ledger", "overview", "privacy"] as const;
+const LAID = ["import", "ledger", "overview", "privacy", "budgets"] as const;
 type Laid = typeof LAID[number];
 const laidOf = (): Laid | null => LAID.includes(history.state?.moneylensDemo) ? history.state.moneylensDemo as Laid : null;
 // A guard for the unused door prop: a future import change must not quietly introduce HTTP into the demo.
@@ -41,11 +42,12 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
       </aside>
       {laid === "import" ? <Import {...props} ask={noServer} />
         : laid === "ledger" ? <Ledger {...props} account={account} />
+        : laid === "budgets" ? <Budgets {...props} />
         : laid === "overview" ? <Overview {...props} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
         : <section class="hero">
           <Title>{t("homeTitle")}</Title>
-          <Dashboard store={store} accountsId="demo-accounts" importing={() => lay("import")} ledger={(id) => { setAccount(id); lay("ledger"); }} overview={() => lay("overview")} privacy={() => lay("privacy")} />
+          <Dashboard store={store} accountsId="demo-accounts" importing={() => lay("import")} ledger={(id) => { setAccount(id); lay("ledger"); }} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt">{t("licences")}</a></footer>

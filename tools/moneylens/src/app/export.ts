@@ -4,6 +4,7 @@ import type { Day } from "../core/dates";
 import type { Source } from "../core/model";
 import { toDecimalString } from "../core/money";
 import type { Store } from "../vault/sync";
+import { budgetsOf } from "./budgets";
 import { accounts, bookOf, txns } from "./ledger";
 
 export type Lang = "zh" | "en";
@@ -47,7 +48,9 @@ export function transactionsCsv(store: Store, lang: Lang): string {
 
 export function settingsJson(store: Store, today: Day): string {
   const { categories, rules, aliases } = bookOf(store);
-  return `${JSON.stringify({ format: "moneylens-settings", version: 1, exported: today, categories, rules, aliases, accounts: accounts(store) }, null, 2)}\n`;
+  const budgets = budgetsOf(store).sort((a, b) => a.category.localeCompare(b.category) || a.currency.localeCompare(b.currency))
+    .map(({ category, currency, amount }) => ({ category, currency, amount: toDecimalString(amount, currency) }));
+  return `${JSON.stringify({ format: "moneylens-settings", version: 1, exported: today, categories, rules, aliases, accounts: accounts(store), budgets }, null, 2)}\n`;
 }
 
 export function exportName(kind: "transactions" | "settings", today: Day): string {

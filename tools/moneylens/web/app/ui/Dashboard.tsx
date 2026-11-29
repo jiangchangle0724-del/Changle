@@ -1,14 +1,16 @@
 // The same read-only home for the open vault and the invented demo. Figures stay on this device.
+import { budgetsOf, progressOf } from "../../../src/app/budgets";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { insightsOf, type Insight } from "../../../src/app/insights";
 import { overviewData, type Flow, type Share } from "../../../src/app/overview";
-import { summarize } from "../../../src/core/analytics";
+import { add } from "../../../src/core/money";
+import { summarize, type Entry } from "../../../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { amountText, dateText, moneyText, todayHere, useLang } from "./common";
 import { kindText } from "./Import";
-import { Bars, monthText, Pace, Ring } from "./charts";
+import { Bars, categoryClass, monthText, Pace, Ring } from "./charts";
 
 function insightText(i: Insight, categoryText: (id: string | null) => string): string {
   const amount = (n: number): string => amountText(n, i.currency);
@@ -22,9 +24,25 @@ function insightText(i: Insight, categoryText: (id: string | null) => string): s
   }
 }
 
-export function Dashboard({ store, importing, ledger, overview, privacy, accountsId = "accounts-title" }: {
+/** Each entry goes into one day's total, rather than being recounted on every later day. */
+export function paceOf(entries: readonly Entry[], kindOf: Parameters<typeof summarize>[1], currency: string, start: Day, end: Day): number[] {
+  const days = new Map<Day, Entry[]>();
+  for (const e of entries) if (e.currency === currency && e.posted >= start && e.posted <= end) {
+    const day = days.get(e.posted) ?? [];
+    day.push(e); days.set(e.posted, day);
+  }
+  const values: number[] = [];
+  let spent = 0;
+  for (let day = start; day <= end; day = addDays(day, 1)) {
+    spent = add(spent, summarize(days.get(day) ?? [], kindOf)[currency]?.spending ?? 0);
+    values.push(spent);
+  }
+  return values;
+}
+
+export function Dashboard({ store, importing, ledger, overview, privacy, budgets, accountsId = "accounts-title" }: {
   store: Store | null; importing: () => void; ledger: (account: string | null) => void;
-  overview: () => void; privacy: () => void; accountsId?: string;
+  overview: () => void; privacy: () => void; budgets: () => void; accountsId?: string;
 }) {
   useLang();
   const today = todayHere();
@@ -43,6 +61,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, account
   // the currency is named only when there is more than one (review)
   const many = currencies.length > 1;
   const found = store && lines.length ? insightsOf(store, today).slice(0, 4) : [];
+  const progress = store ? progressOf(budgetsOf(store), totals, today) : [];
+  const budgetMany = new Set([...currencies, ...progress.map((p) => p.currency)]).size > 1;
   const history: Record<string, ReturnType<typeof summarize>> = {};
   if (data) for (let n = -5; n <= 0; n++) {
     const start = addMonths(first, n), end = n === 0 ? today : addDays(addMonths(start, 1), -1);
@@ -55,9 +75,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, account
       .filter((r) => r.amount !== 0).sort((a, b) => b.amount - a.amount || (a.category ?? "").localeCompare(b.category ?? ""));
   };
   const pace = (currency: string, start: Day, end: Day): number[] => {
-    const values: number[] = [];
-    if (data) for (let day = start; day <= end; day = addDays(day, 1)) values.push(summarize(data.entries, data.kindOf, { from: start, to: day })[currency]?.spending ?? 0);
-    return values;
+    return data ? paceOf(data.entries, data.kindOf, currency, start, end) : [];
   };
   const done = store ? imports(store) : [];
   return <div class="dashboard">
@@ -78,6 +96,26 @@ export function Dashboard({ store, importing, ledger, overview, privacy, account
     {found.length > 0 && <section class="dashboard-insights" aria-labelledby="dashboard-insights">
       <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
       <ul class="list">{found.map((i, n) => <li class="panel" key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
+    </section>}
+    {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
+      <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
+      {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, 5).map((p) => {
+        const amount = (n: number): string => amountText(n, p.currency);
+        const words = p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) }) : p.state === "ahead" ? t("budgetsAhead", { left: amount(p.left), extra: amount(p.spent - p.expected) }) : t("budgetsWithin", { left: amount(p.left) });
+        const marker = p.expected / p.amount * 100;
+        return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
+          <div class="overview-share-words"><span class="chart-category"><span class={"chart-key " + categoryClass(p.category)} aria-hidden="true" />{categoryText(p.category)}</span>{budgetMany && <span class="hint">{p.currency}</span>}</div>
+          <p>{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
+          <svg class="budget-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <rect class="budget-track" x={0} y={2} width={100} height={8} />
+            <rect class="budget-used" x={0} y={2} width={Math.min(100, p.spent / p.amount * 100)} height={8} />
+            <line class="budget-expected" x1={marker} x2={marker} y1={0} y2={12} />
+          </svg>
+          <p class="hint">{words}</p>
+        </li>;
+      })}</ul>}
+      {progress.length > 5 && <button type="button" class="btn btn-quiet" onClick={budgets}>{t("budgetsAll", { n: progress.length })}</button>}
+      <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
     </section>}
     {currencies.map((currency) => <section class="panel" key={currency}>
       <h2 class="sub">{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>

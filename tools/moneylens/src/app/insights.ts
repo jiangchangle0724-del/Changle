@@ -6,6 +6,19 @@ import { findRecurring } from "../core/recurring";
 import type { Store } from "../vault/sync";
 import { overviewData } from "./overview";
 
+/** Shared three-month average: refunds and moves retain summarize's meaning. */
+export function usualAmount(sum: number): number { return Math.round(sum / 3); }
+export type Usual = { category: string; currency: string; amount: number };
+/** The three complete calendar months before this one, including months with no lines. */
+export function usualOf(store: Store, today: Day): Usual[] {
+  const first = `${monthOf(today)}-01`;
+  const { entries, kindOf } = overviewData(store, { from: addMonths(first, -3), to: addDays(first, -1), asOf: today });
+  const whole = summarize(entries, kindOf);
+  return Object.entries(whole).flatMap(([currency, totals]) => Object.entries(totals.byCategory)
+    .filter(([category, sum]) => kindOf(category) === "expense" && sum > 0)
+    .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) })));
+}
+
 export type Insight =
   | { kind: "over"; month: string; currency: string; by: number }
   | { kind: "under"; month: string; currency: string; by: number }
@@ -39,7 +52,7 @@ export function insightsOf(store: Store, today: Day): Insight[] {
       const difference = amount * 3 - sum;
       // No invented percentage for a category with no positive usual amount, or net refunds.
       if (sum <= 0 || amount < 0 || Math.abs(difference) * 4 < sum || Math.abs(difference) < 3 * 50 * 10 ** exponentOf(currency)) continue;
-      changes.push({ insight: { kind: difference > 0 ? "rise" : "fall", category, currency, now: amount, usual: Math.round(sum / 3) }, difference: Math.abs(difference) });
+      changes.push({ insight: { kind: difference > 0 ? "rise" : "fall", category, currency, now: amount, usual: usualAmount(sum) }, difference: Math.abs(difference) });
     }
     const history = whole[currency];
     if (history && history.income > 0 && history.net >= 0) kept.push({ kind: "kept", currency, share: history.net / history.income * 100, months: 3 });

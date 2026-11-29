@@ -4,6 +4,7 @@ import { base64url } from "../core/ids";
 import type { Txn } from "../core/model";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
+import { usualOf } from "./budgets";
 import { BOOK, groupOf } from "./ledger";
 
 /** A vault's worth of invented money for the demo: the same every time for the same `today`. */
@@ -91,6 +92,12 @@ export function fillDemo(store: Store, today: Day): void {
       statement(credit, today, today, sample.map((l) => ({ ...l, id: id() })), true);
       balances.set(credit, closing);
     }
+  }
+  // Chosen from this demo's own three complete months; whole dollars, never zero.
+  const usual = usualOf(store, today);
+  for (const [category, scale] of [["housing", 0.8], ["groceries", 1], ["utilities", 1.2]] as const) {
+    const amount = usual.find((u) => u.category === category && u.currency === "CAD")?.amount;
+    if (amount !== undefined) put("budget", BOOK, { id: id(), category, currency: "CAD", amount: Math.max(100, Math.round(amount * scale / 100) * 100), made: today + "T00:00:00.000Z" });
   }
   for (const account of [chequing, credit, savings]) put("txn", groupOf(account), { ...line(account, today, -425, "手记零用 · Entered sundry"), category: "other" });
 }
