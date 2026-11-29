@@ -65,7 +65,24 @@ mixed from paper and ink for cards, chips and fields, ink for text, and `--press
 thing to press, with paper on it. The tools' amber is kept for what wants noticing (what closes
 soon, what a case still wants, the shop's dot, a new order), and as text in a deeper mix that reads
 on paper (`--gel-ink`, and the same for success and danger). Headings are in the text face. The
-pickup code is paper and ink whatever the page is.
+pickup code is paper and ink whatever the page is. Depth on paper is a hairline at rest
+(`--shadow-flat`) and a soft shadow mixed from ink when something is lifted.
+
+A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
+first picture of its goods runs across the top and drifts slower than the page as it scrolls
+(scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
+past the title a slim bar at the top says which group buy it is and how long is left. The sections
+are words in a row with a line under the one in view that slides along to the next. Each row is
+words on the left and the picture on the right, the way into the cart a paper circle on its corner
+that opens out into a pill of ink; an item without a picture has none, as on a menu. The cart is a
+bar of ink floating above the foot of the page. Motion, all of it skipped with reduced motion:
+what's added flies to the cart on a round copy of its picture (`ui/fly.ts`), only the characters of
+the count and the total that changed roll in (`Roll`, the text stays whole for screen readers and
+tests), a picture tapped grows into the details sheet on a copy over everything (the sheet and its
+back-button step come at once, as every sheet's do), and the details show all of the picture on a
+blur of itself. A new order's page draws its tick and lets off a short burst of paper
+(`ui/confetti.ts`), and every order shows its way as five steps: placed, confirmed, paid, arrived,
+picked up or delivered.
 
 One HTML file for every page; the address decides what shows. A buyer's pages are one script
 (`src/client/main.tsx`, with what it shares with the merchant's in a chunk); the merchant's pages

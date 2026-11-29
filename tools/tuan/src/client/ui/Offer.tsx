@@ -11,7 +11,8 @@ import { phoneDigits } from "../../engine/phone";
 import { weighed, type DeliveryRule, type How } from "../../engine/types";
 import { ApiFail, changeOrder, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
-import { ArrivedNote, Copyable, emailIn, IconBack, IconClock, IconNext, IconPin, IconPlus, Lines, money, priceText, qtyText, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle } from "./common";
+import { flyToCart, growInto } from "./fly";
+import { ArrivedNote, Copyable, emailIn, IconBack, IconClock, IconNext, IconPin, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -38,7 +39,7 @@ const ruleText = (rule: DeliveryRule): string =>
     .join(" · ");
 
 export function OfferView({ offerId, changeCode }: { offerId: string; changeCode: string | null }) {
-  useLang();
+  const lang = useLang();
   const [page, setPage] = useState<OfferPage | null>(null);
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   const [cart, setCartState] = useState<Cart>(() => (changeCode ? {} : savedCart(offerId)));
@@ -46,6 +47,12 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   const [changing, setChanging] = useState<OrderPage | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [looking, setLooking] = useState<string | null>(null);
+  // where an item's picture was tapped: it grows from there into its details
+  const growFrom = useRef<DOMRect | null>(null);
+  // past the title, a slim bar at the top says which group buy this is
+  const [past, setPast] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const ink = useRef<HTMLSpanElement>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [checkout, setCheckout] = useState(false);
@@ -171,9 +178,26 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
     const strip = chips.current;
     const lit = strip?.querySelector<HTMLElement>('[aria-current="true"]');
     if (!strip || !lit) return;
+    // (the line under the lit section slides along to it)
+    ink.current?.style.setProperty("--ink-x", `${lit.offsetLeft}px`);
+    ink.current?.style.setProperty("--ink-w", `${lit.offsetWidth}px`);
     const left = lit.offsetLeft - (strip.clientWidth - lit.offsetWidth) / 2;
     strip.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [section]);
+  }, [section, lang]);
+
+  useEffect(() => {
+    const title = titleRef.current;
+    if (!title || checkout) return;
+    const seen = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    seen.observe(title);
+    return () => seen.disconnect();
+  }, [page !== null, checkout]);
+
+  /** An item's details. Opened from its picture, the picture grows out of the row into the sheet. */
+  const look = (item: PublicItem, from: HTMLElement | null) => {
+    growFrom.current = from && item.photo ? from.getBoundingClientRect() : null;
+    setLooking(item.id);
+  };
 
   if (problem === "gone") {
     return (
@@ -276,16 +300,27 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
     );
   }
 
+  // the first picture of its goods across the top, the page's card sliding over it as it scrolls
+  const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? null);
   return (
-    <div class={`page${lines.length && open ? " page-with-dock" : ""}`}>
+    <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
+      {cover && (
+        <div class="cover" aria-hidden="true">
+          <img class="cover-img" src={photoUrl(cover, false)} alt="" decoding="async" />
+        </div>
+      )}
       <TopBar />
+      <div class={past ? "mini mini-on" : "mini"} aria-hidden="true">
+        <span class="mini-title">{changing ? t("changeTitle", { code: changing.order.code }) : page.offer.title}</span>
+        {open && <span class="mini-left">{t("closesIn", { left: leftText(page.offer.closesAt - now) })}</span>}
+      </div>
 
       <section class="hero hero-offer">
         <a class="shop-name" href={`${BASE}/s/${page.shop.slug}`}>
           {page.shop.name}
           <IconNext size={14} />
         </a>
-        <h1>{changing ? t("changeTitle", { code: changing.order.code }) : page.offer.title}</h1>
+        <h1 ref={titleRef}>{changing ? t("changeTitle", { code: changing.order.code }) : page.offer.title}</h1>
         {changing && <p class="hint">{page.offer.title}</p>}
         {changing && (
           <a class="link-btn" href={`${BASE}/o/${changing.order.code}`}>
@@ -312,7 +347,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
       </section>
 
       {sections.length > 1 && (
-        <nav class="tabs" aria-label={t("goods")} ref={chips}>
+        <nav class="tabs tabs-line" aria-label={t("goods")} ref={chips}>
+          <span class="tab-ink" ref={ink} aria-hidden="true" />
           {sections.map((name, at) => (
             <button
               type="button"
@@ -334,7 +370,7 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
             {page.items
               .filter((item) => item.section === name)
               .map((item) => (
-                <ItemRow key={item.id} item={item} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={() => setLooking(item.id)} />
+                <ItemRow key={item.id} item={item} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={(from) => look(item, from)} />
               ))}
           </ul>
         </section>
@@ -386,15 +422,14 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
       </a>
 
       {lines.length > 0 && open && (
-        <div class="dock">
-          <button type="button" class="dock-cart" onClick={() => setCartOpen(true)}>
-            {/* (each number is drawn anew when it changes, and so ticks: the cart heard the tap) */}
-            <span class="dock-count" key={`n${pieces}`}>
-              {t("cartCount", { n: pieces })}
+        <div class="dock dock-ink">
+          <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(goods)}`} onClick={() => setCartOpen(true)}>
+            {/* (only the characters that changed roll in: the cart heard the tap) */}
+            <span class="dock-count">
+              <Roll text={t("cartCount", { n: pieces })} />
             </span>
-            <span class="dock-total" key={`m${goods}`}>
-              {estimate ? `${t("estimate")} ` : ""}
-              {money(goods)}
+            <span class="dock-total">
+              <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(goods)}`} />
             </span>
           </button>
           <button type="button" class="btn btn-primary" onClick={() => setCheckout(true)}>
@@ -405,6 +440,7 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
 
       {lookingItem && (
         <Look
+          from={growFrom.current}
           item={lookingItem}
           qty={cart[lookingItem.id] ?? 0}
           before={heldOf(lookingItem)}
@@ -561,18 +597,28 @@ function Photo({ id, small, name, low = false, onError }: { id: string; small: b
   return <img ref={img} class={`${small ? "item-photo" : low ? "look-photo look-photo-low" : "look-photo"}${waiting ? " photo-waiting" : ""}`} src={photoUrl(id, small)} alt={small ? "" : name} width={small ? 72 : undefined} height={small ? 72 : undefined} loading={small ? "lazy" : undefined} decoding="async" onLoad={came} onError={onError} />;
 }
 
-function Thumb({ item, onLook }: { item: PublicItem; onLook: () => void }) {
+/** An item's large picture, asked for as the finger comes down on its small one (it's on its way when the details open). */
+const fetchLarge = (id: string): HTMLImageElement => {
+  const large = new Image();
+  large.src = photoUrl(id, false);
+  return large;
+};
+
+/** An item's picture in its row (none for an item without one, as on a menu): it opens the details, growing into them. */
+function Thumb({ item, onLook, onGone }: { item: PublicItem; onLook: (from: HTMLElement | null) => void; onGone: () => void }) {
   const [broken, setBroken] = useState(false);
-  if (!item.photo || broken) {
-    return (
-      <span class="item-photo item-nophoto" aria-hidden="true">
-        {Array.from(item.name)[0]}
-      </span>
-    );
-  }
+  if (!item.photo || broken) return null;
   return (
-    <button type="button" class="item-photo-btn" aria-label={t("look", { name: item.name })} onClick={onLook}>
-      <Photo id={item.photo} small name={item.name} onError={() => setBroken(true)} />
+    <button type="button" class="item-photo-btn" aria-label={t("look", { name: item.name })} onPointerDown={() => item.photo && fetchLarge(item.photo)} onClick={(event) => onLook(event.currentTarget.querySelector("img"))}>
+      <Photo
+        id={item.photo}
+        small
+        name={item.name}
+        onError={() => {
+          setBroken(true);
+          onGone();
+        }}
+      />
     </button>
   );
 }
@@ -608,19 +654,22 @@ function CaseBar({ item, qty, before }: { item: PublicItem; qty: number; before:
   );
 }
 
-function ItemRow({ item, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onLook: () => void }) {
+function ItemRow({ item, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
   const gone = room < item.least;
+  // the first one in flies to the cart
+  const add = (event: MouseEvent) => {
+    onMore();
+    flyToCart(event.currentTarget as Element, item.photo ? photoUrl(item.photo, true) : null);
+  };
+  const [pictured, setPictured] = useState(Boolean(item.photo));
   return (
-    <li class={`item${gone ? " item-gone" : ""}`}>
-      <Thumb item={item} onLook={onLook} />
+    <li class={`item${gone ? " item-gone" : ""}${pictured ? " item-pic" : ""}`}>
       <div class="item-what">
         <h3 class="item-name">{item.name}</h3>
         {/* (the whole of the words is the way to the item's details: the full text, the large picture) */}
-        <button type="button" class="item-open" aria-label={t("details", { name: item.name })} onClick={onLook} />
-        {item.detail && <p class="item-detail">{item.detail}</p>}
-        {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
+        <button type="button" class="item-open" aria-label={t("details", { name: item.name })} onClick={() => onLook(null)} />
         <p class="item-price">
           <strong>{money(item.price)}</strong>
           <span> / {unitName(item.unit)}</span>
@@ -628,31 +677,43 @@ function ItemRow({ item, qty, before, room, open, canMore, onLess, onMore, onPic
           {item.perBuyer !== null && <span class="item-tag">{t("perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
           {gone ? <span class="item-tag item-tag-warn">{t("soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
         </p>
+        {item.detail && <p class="item-detail">{item.detail}</p>}
+        {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
         {!gone && <CaseBar item={item} qty={qty} before={before} />}
       </div>
-      {open &&
-        !gone &&
-        (byWeight ? (
-          <button type="button" class={`add${qty ? " add-has" : ""}`} aria-label={t("choose", { name: item.name })} onClick={onPick}>
-            {qty ? qtyText(item.unit, qty) : <IconPlus />}
-          </button>
-        ) : qty ? (
-          <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: item.name })} moreLabel={t("more", { name: item.name })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
-        ) : (
-          <button type="button" class="add" aria-label={t("add", { name: item.name })} onClick={onMore}>
-            <IconPlus />
-          </button>
-        ))}
+      <div class="item-side">
+        <Thumb item={item} onLook={onLook} onGone={() => setPictured(false)} />
+        {open &&
+          !gone &&
+          (byWeight ? (
+            <button type="button" class={`add${qty ? " add-has" : ""}`} aria-label={t("choose", { name: item.name })} onClick={onPick}>
+              {qty ? qtyText(item.unit, qty) : <IconPlus />}
+            </button>
+          ) : qty ? (
+            <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: item.name })} moreLabel={t("more", { name: item.name })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
+          ) : (
+            <button type="button" class="add" aria-label={t("add", { name: item.name })} onClick={add}>
+              <IconPlus />
+            </button>
+          ))}
+      </div>
     </li>
   );
 }
 
 /** An item's picture, large, with what it is and the same way into the cart as its row. */
-function Look({ item, qty, before, open, gone, canMore, onLess, onMore, onPick, onClose }: { item: PublicItem; qty: number; before: number; open: boolean; gone: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onClose: () => void }) {
+function Look({ from, item, qty, before, open, gone, canMore, onLess, onMore, onPick, onClose }: { from: DOMRect | null; item: PublicItem; qty: number; before: number; open: boolean; gone: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onClose: () => void }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
+  // (opened from its picture: the picture grows into its place, once the sheet is on the page)
+  const frame = useRef<HTMLDivElement>(null);
+  const grown = from !== null && Boolean(item.photo);
+  useLayoutEffect(() => {
+    if (grown && from && item.photo && frame.current) growInto(frame.current, from, photoUrl(item.photo, true));
+  }, []);
   return (
     <Sheet
+      grown={grown}
       title={item.name}
       onClose={onClose}
       footer={
@@ -673,7 +734,12 @@ function Look({ item, qty, before, open, gone, canMore, onLess, onMore, onPick, 
         ) : undefined
       }
     >
-      {item.photo && <Photo id={item.photo} small={false} name={item.name} />}
+      {/* all of the picture, edge to edge, on a blur of itself */}
+      {item.photo && (
+        <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
+          <Photo id={item.photo} small={false} name={item.name} />
+        </div>
+      )}
       {item.detail && <Lines class="look-detail" text={item.detail} />}
       {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
       <p class="item-price">

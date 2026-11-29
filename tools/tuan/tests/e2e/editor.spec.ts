@@ -312,8 +312,10 @@ test("an item's photo: picked on the phone, made small there, sent, and buyers s
   const thumb = buyer.locator(".item", { hasText: "五常大米 10kg" }).locator("img.item-photo");
   await expect(thumb).toHaveAttribute("src", `/tuan/img/${photo}/s`);
   await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
-  // the others have none: their first character stands in
-  await expect(buyer.locator(".item", { hasText: "东北珍珠米" }).locator(".item-nophoto")).toHaveText("东");
+  // the others have none, as on a menu: their way into the cart stands on its own
+  const plain = buyer.locator(".item", { hasText: "东北珍珠米" });
+  await expect(plain.locator("img")).toHaveCount(0);
+  await expect(plain).not.toHaveClass(/item-pic/);
   await buyer.getByRole("button", { name: "看大图：五常大米 10kg" }).click();
   const look = buyer.getByRole("dialog", { name: "五常大米 10kg" });
   await expect(look.locator("img.look-photo")).toHaveAttribute("src", `/tuan/img/${photo}`);

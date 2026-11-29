@@ -161,7 +161,11 @@ const isTop = (open: Open) => sheets[sheets.length - 1] === open;
  * The step is added the moment the sheet is on the page, before anything on it can be tapped
  * (a layout effect): a tap or the back button never finds a sheet without its step.
  */
-export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren }) {
+/**
+ * A sheet over the page. One that's `grown` out of the page (an item's picture growing into its
+ * details, Offer.tsx) only fades in: it holds still, so the picture can land in its place.
+ */
+export function Sheet({ title, onClose, children, footer, grown = false }: { title: string; onClose: () => void; children: ComponentChildren; footer?: ComponentChildren; grown?: boolean }) {
   useLang();
   const panel = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
@@ -202,7 +206,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
 
   return (
     <div class="scrim" ref={scrim} onClick={(event) => event.target === event.currentTarget && shut.current()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
+      <div class={grown ? "sheet sheet-grown" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
         <div class="sheet-head">
           <h2>{title}</h2>
           <button type="button" class="icon-btn" aria-label={t("close")} onClick={() => shut.current()}>
@@ -264,6 +268,24 @@ export function useDrawn(): { readonly current: boolean } {
 }
 
 /** Less, how much, more. */
+/**
+ * Text whose changed characters roll in from below, the way a counter turns (a count, a total). Only
+ * the characters that changed move; the text stays plain for a screen reader and for copying.
+ */
+export function Roll({ text }: { text: string }) {
+  const chars = Array.from(text);
+  // (keyed by place from the right, and the character: a changed one is a new one, and comes in)
+  return (
+    <>
+      {chars.map((char, at) => (
+        <span key={`${chars.length - at}:${char}`} class="roll">
+          {char}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canMore = true, large = false, arrives = false }: { text: string; lessLabel: string; moreLabel: string; onLess: () => void; onMore: () => void; canMore?: boolean; large?: boolean; arrives?: boolean }) {
   // (whether it arrived is settled when it first draws: a stepper that was there all along never pops)
   const [arrived] = useState(arrives);
