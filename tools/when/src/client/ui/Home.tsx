@@ -58,7 +58,7 @@ export function Home() {
       const key = newKey();
       const made = await api.create({ title: name, days: [...picked].sort(), grain }, key);
       adoptKey(made.code, key);
-      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now() });
+      remember({ code: made.code, title: made.state.title, mine: true, at: Date.now(), days: made.state.days, grain: made.state.grain });
       // the same people as before: their names are the new gathering's list (it can do without)
       if (crew) await api.host(made.code, { do: "edit", invited: crew.names }).catch(() => undefined);
       try {

@@ -4,18 +4,18 @@
 // time, marks who must be there, and removes a duplicate row.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { addDays, allFree, atTime, best, crewOf, dateLabel, dayLabel, dayNotes, deadlineAt, deadlineDays, deadlineLabel, hoursLabel, INVITED_MAX, inviteText, missing, nextAnswer, nudgeText, parseSlot, partHeading, partHeadingShort, partLabel, partRange, partsOf, quickFill, quickSlots, reason, sameName, shortDate, slotKey, slotLabel, spanLabel, splitNames, startWindow, tally, vancouverDay, vancouverMinutes, weatherAt, weekday, weekdayLabel, whenLabel, withNames } from "../../engine";
+import { addDays, allFree, atTime, best, crewOf, dateLabel, dayLabel, dayNotes, deadlineAt, deadlineDays, deadlineLabel, hoursLabel, INVITED_MAX, inviteText, missing, nextAnswer, nudgeText, parseSlot, partHeading, partHeadingShort, partLabel, partRange, partsOf, quickFill, quickSlots, reason, sameName, shortDate, slotKey, slotLabel, slotsOf, spanLabel, splitNames, startWindow, tally, vancouverDay, vancouverMinutes, weatherAt, weekday, weekdayLabel, whenLabel, withNames } from "../../engine";
 import type { Answers, Day, EventState, Here, Lang, Part, Person, Quick, SlotKey, Span, Times, Weather } from "../../engine";
 import type { Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import type { Snapshot } from "../../room/protocol";
-import { adoptKey, api, ApiFail, crews, forget, moveLink, remember, rememberCrew, savedName, saveName, storedKey, type Crew } from "../api";
+import { adoptKey, api, ApiFail, crews, forget, moveLink, recents, remember, rememberCrew, savedName, saveName, storedKey, type Crew, type Recent } from "../api";
 import emptyArt from "../art/empty.webp";
 import { t, type Key } from "../i18n";
 import { watch } from "../live";
 import { After } from "./After";
 import { AddToCalendar } from "./Calendar";
-import { CopyButton, glued, IconCheck, IconClock, IconPicture, IconQr, IconStar, IconWave, Keep, Qr, Sheet, Toast, TopBar, useLang } from "./common";
+import { CopyButton, glued, IconCheck, IconClock, IconCopy, IconPicture, IconQr, IconStar, IconWave, Keep, Qr, Sheet, Toast, TopBar, useLang } from "./common";
 import { HereLine, useFinished } from "./Here";
 import { MovingList } from "./Moving";
 import { PictureSheet, daysLine, inviteLine, invitePicture } from "./Picture";
@@ -30,6 +30,7 @@ type Open =
   | { kind: "setTime" }
   | { kind: "person"; id: string }
   | { kind: "move" }
+  | { kind: "copy" }
   | { kind: "moveAsk"; key: string; here: string; there: string }
   | { kind: "claim" }
   | { kind: "qr" }
@@ -158,7 +159,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         // "this row is yours", not "you manage this".
         setSnap((before) => (before && fresh.state.v < before.state.v ? { ...fresh, state: before.state, host: fresh.host || before.host, me: fresh.me ?? before.me } : fresh));
         if (fresh.here) takeHere(fresh.here);
-        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now() });
+        remember({ code, title: fresh.state.title, mine: fresh.host, at: Date.now(), days: fresh.state.days, grain: fresh.state.grain });
         if (firstLook.current) {
           firstLook.current = false;
           const mine = fresh.me && fresh.state.people.find((p) => p.id === fresh.me);
@@ -369,6 +370,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const tallies = tally({ days: state.days, grain: state.grain, people, minPeople: state.minPeople });
   const top = best(tallies);
   const rankOf = (slot: SlotKey) => top.findIndex((x) => x.slot === slot) + 1;
+  // other gatherings this phone has opened, asked the same way, with days in common: what it filled in there can come over
+  const others = recents().filter((r) => r.code !== code && r.grain === state.grain && !!r.days?.some((day) => state.days.includes(day)));
   // the people the grid of "everyone" counts: some picked ones (nobody marked as a must among them, no
   // least number), or everyone; the best three always go by everyone
   const picked = mode === "all" && only ? people.filter((p) => only.has(p.id)) : [];
@@ -530,6 +533,28 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
     setQuick(marks);
     put(which.kind === "none" ? {} : quickFill(mine, slots));
+  }
+
+  /**
+   * 照别的聚会填 (as Crab Fit brings over what someone filled in for a recent event): the slots
+   * marked free or could-move in another gathering are those here too, with their times; nothing
+   * else changes, and it can be taken back like a quick fill.
+   */
+  function copyFrom(from: { answers: Answers; times: Times }) {
+    const answers = { ...mine, ...from.answers };
+    const times = { ...myTimes };
+    for (const slot of Object.keys(from.answers)) {
+      if (from.times[slot]) times[slot] = from.times[slot];
+      else delete times[slot];
+    }
+    const marks = new Set(quick);
+    for (const slot of Object.keys(from.answers)) marks.delete(slot);
+    clearTimeout(undoTimer.current);
+    forgetTapped();
+    setUndo({ row: { answers: mine, times: myTimes }, quick, said: "copyDone" });
+    undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
+    setQuick(marks);
+    put(answers, times);
   }
 
   function takeBack() {
@@ -763,6 +788,12 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
               <button type="button" class="quick-minutes" aria-pressed={minuteMode} onClick={() => (setMinuteMode(!minuteMode), setTapped(null))}>
                 <IconClock />
                 {t("minuteMode")}
+              </button>
+            )}
+            {!proxy && others.length > 0 && (
+              <button type="button" class="quick-copy" onClick={() => !nameless() && setOpen({ kind: "copy" })}>
+                <IconCopy />
+                {t("copyOpen")}
               </button>
             )}
           </div>
@@ -1133,6 +1164,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
+      {open?.kind === "copy" && <CopySheet others={others} slots={slotsOf(state.days, state.grain)} onCopy={(from) => (setOpen(null), copyFrom(from))} onClose={() => setOpen(null)} />}
       {open?.kind === "move" && <MoveSheet link={moveLink(link, code)} host={host} onClose={() => setOpen(null)} />}
       {open?.kind === "moveAsk" && <MoveAskSheet here={open.here} there={open.there} onYes={() => (setOpen(null), switchTo(open.key, open.there))} onClose={() => setOpen(null)} />}
       {open?.kind === "qr" && (
@@ -1349,6 +1381,63 @@ function MoveSheet({ link, host, onClose }: { link: string; host: boolean; onClo
       </p>
       <Qr text={link} label={t("moveQr")} />
       <CopyButton text={link} label={t("moveCopy")} kind="primary" />
+    </Sheet>
+  );
+}
+
+/** What this phone filled in for another gathering that can come over: the slots both have, marked free or could-move there. */
+type Lendable = { code: string; title: string; answers: Answers; times: Times; n: number };
+
+/** 照别的聚会填: this phone's answers in its other gatherings with days in common, looked up when asked. */
+function CopySheet({ others, slots, onCopy, onClose }: { others: Recent[]; slots: readonly SlotKey[]; onCopy: (from: Lendable) => void; onClose: () => void }) {
+  useLang();
+  const [found, setFound] = useState<Lendable[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const lend = (r: Recent) =>
+      api.get(r.code).then(
+        (snap): Lendable => {
+          const me = snap.me ? snap.state.people.find((p) => p.id === snap.me) : undefined;
+          const answers: Answers = {};
+          const times: Times = {};
+          for (const slot of slots) {
+            const answer = me?.answers[slot];
+            if (!answer) continue;
+            answers[slot] = answer;
+            const time = me?.times?.[slot];
+            if (time) times[slot] = time;
+          }
+          return { code: r.code, title: snap.state.title, answers, times, n: Object.keys(answers).length };
+        },
+        (error) => {
+          if (error instanceof ApiFail && error.status === 404) forget(r.code);
+          return null;
+        },
+      );
+    void Promise.all(others.map(lend)).then((all) => alive && setFound(all.filter((x): x is Lendable => x !== null)));
+    return () => void (alive = false);
+  }, []);
+  return (
+    <Sheet title={t("copyTitle")} onClose={onClose}>
+      <p class="hint">{t("copyHint")}</p>
+      {found === null ? (
+        <p class="hint" role="status">
+          {t("copyLoading")}
+        </p>
+      ) : found.some((x) => x.n > 0) ? (
+        <ul class="copy-list">
+          {found.map((x) => (
+            <li key={x.code}>
+              <button type="button" class="btn btn-quiet btn-block" disabled={x.n === 0} onClick={() => onCopy(x)}>
+                <b>{x.title}</b>
+                <small>{x.n === 0 ? t("copyNone") : x.n === 1 ? t("copyCountOne") : t("copyCount", { n: x.n })}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="hint">{t("copyEmpty")}</p>
+      )}
     </Sheet>
   );
 }

@@ -220,6 +220,16 @@ in one go is remembered only while the page is open.
 Every quick fill, and "clear all" under the grid, can be undone for six seconds, or until the
 next tap on a slot, from the line that comes up at the bottom of the screen.
 
+### Copy from another gathering (照别的聚会填)
+
+Someone answering several gatherings for the same weeks fills in once (2026-11-29; as Crab Fit
+brings over what someone filled in for a recent event). Under "my times", "copy from another"
+shows when this phone has opened another gathering asked the same way with days in common
+(each gathering this phone opens is remembered with its days and how it asks). The sheet looks
+those up with this phone's own key for each and lists what can come over: the slots on the days
+both have that were marked free or could-move there, with their times. One tap brings them over;
+nothing else changes, and it can be undone like a quick fill. Not while filling in for someone.
+
 ### Only some people (只看几个人)
 
 In "everyone", "only some people" lays out everyone's names as chips (2026-11-29; as Timeful lets
