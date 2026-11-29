@@ -279,6 +279,14 @@ export function flightToFly(v: RoomView): Flight | null {
  * table seen closer, dragged round as it shows: ui/mapView.ts).
  */
 export const LEAN = { tv: 30, table: 26 };
+/**
+ * How much bigger a phone's or a laptop's board is drawn than it shows, shrunk back by its own
+ * transform (ui/Ride.tsx viewBoard): leaning back in perspective, a browser paints the board at one
+ * pixel to each of its own whatever the map's size or the camera's zoom, so the satellite map came out
+ * in blocks and the names and dots soft once the map was made bigger (11-29). Twice as big, it has the
+ * pixels. (Not the big screen: its board is big already and its map is never made bigger.)
+ */
+export const DRAW = 2;
 export const boardLean = (big: boolean): number => (big ? LEAN.tv : LEAN.table);
 
 /**
@@ -488,7 +496,8 @@ export function Board({
     leanShown.current = lean;
     el.classList.toggle("easing", easing);
     const c = rest(r.rotation(), lean);
-    const w = el.clientWidth || 1;
+    // (the board's width as it shows: its frame's; the drawing may be drawn bigger, DRAW)
+    const w = (el.parentElement ?? el).clientWidth || 1;
     viewBoard(el, c, r.rotation(), w);
     if (big) placeCamLayers(Array.from(wrap.current?.querySelectorAll<HTMLElement>(".board-cam") ?? []), c, w);
     if (!easing) return;
@@ -518,7 +527,7 @@ export function Board({
       <div class="board-pan" ref={pan}>
         {/* (the frame a move's camera moves, and the board leans back in at rest: ui/Ride.tsx; another
             team's landing stamps the board itself, so it lies on the board as it leans) */}
-        <div class={`board-view${lean ? " leaning" : ""}`} ref={view}>
+        <div class={`board-view${lean ? " leaning" : ""}`} ref={view} data-draw={zoomable ? DRAW : undefined} style={zoomable ? { "--draw": DRAW } : undefined}>
           {table}
           {landings.map((l) => (
             <OtherStamp key={`${l.seat}-${l.land}`} rig={rig} seat={l.seat} at={l.at} land={l.land} />

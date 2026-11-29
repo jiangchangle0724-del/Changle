@@ -4858,6 +4858,15 @@ h2.departures {
 .board-view {
   position: relative;
 }
+/* A phone's or a laptop's board, drawn bigger than it shows (ui/Board.tsx DRAW) and shrunk back by its
+   transform: it takes the room of its frame, no more (the frame holds its pulled-in margin). */
+.board-pan {
+  display: flow-root;
+}
+.board-view[data-draw] {
+  width: calc(100% * var(--draw));
+  margin-bottom: calc(-100% * (var(--draw) - 1));
+}
 .boardwrap:not(.on-ride) .board-view.easing {
   transition: transform 0.6s var(--ease-out);
 }
