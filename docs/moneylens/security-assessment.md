@@ -1876,6 +1876,11 @@ counts that the demo asks nothing of `/api/` or any other origin and writes noth
 **Limits.** A statement a visitor picks in the demo is read in the page like any other and kept in
 memory only (nothing is sent). The demo's home screen is its own copy of the real one.
 
+The main site's page about MoneyLens, changle.ca/tools/finance (opened by itself; with a nonce it is
+the sign-in door, unchanged), says what MoneyLens does today, that it is not open yet, and links to
+the demo; the Tools tab has its card. Its test holds it to two fixed links and nothing that runs
+(reviewed by Codex and Sonnet 5.5, `reviews/intro-codex.md`).
+
 ## 2. Limits (the reason for VAULT-6's wording)
 
 - **The code the site serves.** The browser runs what `money.changle.ca` sends. Whoever can change
