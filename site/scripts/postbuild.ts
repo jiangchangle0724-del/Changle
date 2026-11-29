@@ -94,7 +94,7 @@ write("split.html", page({ title: `两清 All Square · ${NAME}`, description: "
 write("tools/finance.html", page({ title: `心里有数 MoneyLens · ${NAME}`, description: "把银行账单变成看得懂的账：钱花在哪、每月进出多少、定期扣的钱；账在你的设备上加密。还在内测，可以先看演示。Bank statements turned into a ledger you can read, encrypted on your device. In a closed test: try the demo.", path: "/tools/finance", image: picture("default") }));
 console.log(`postbuild: ${n} game pages, the tools page, ${toolIds.length} tool pages, 两清 and 心里有数 in dist/`);
 
-const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/split", "/tools/finance"];
+const paths = ["/", "/tools", ...toolIds.map((id) => `/tools/${id}`), "/tools/finance", ...GAMES.filter((g) => g.ready && !g.hidden).map((g) => `/g/${g.slug}`), "/eat", "/trip", "/go", "/tuan/", "/split"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
 // Include content revisions as well as names: changing only the HTML must also update the worker.
