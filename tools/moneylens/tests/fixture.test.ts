@@ -132,13 +132,13 @@ test("other ways a CSV is written survive being written again", () => {
     assert.ok(was.ok && is.ok);
     assert.deepEqual(is.layout, was.layout);
   }
-  // A column of balances no longer follows from the amounts: the numbers are invented one by one. The copy says where things are, not what
-  // they add up to; the reader leaves such a balance out and says there is none to check against.
+  // A column of balances follows from the invented amounts, as it did from the real ones: the reader finds it, and the sums agree
+  // (tests/fixture-balances.test.ts goes through the ways a file can write them).
   const balanced = "Date,Description,Amount,Balance\n2026-10-01,PAYROLL,2500.00,3500.00\n2026-10-02,COFFEE,-4.50,3495.50\n2026-10-15,GROCER,-82.17,3413.33\n";
   const made = readAnyCsv(inventCsv(balanced, seeded(4)).text);
   assert.ok(made.ok);
-  assert.equal(made.layout.balance, undefined);
-  assert.deepEqual(made.statements[0]!.warnings, ["no-closing-balance"]);
+  assert.equal(made.layout.balance, 3);
+  assert.deepEqual(made.statements[0]!.warnings, []);
   // text that is no table is still written again, word for word
   assert.match(inventCsv("Dear Avery,\nyour statement is ready.\n", seeded(1)).text, /^[A-Z][a-z]{3} [A-Z][a-z]{4},\nyour statement is [a-z]{5}\.\n$/);
   assert.equal(inventCsv("", seeded(1)).text, "");
