@@ -147,6 +147,18 @@ VCC's (`vccPages`): part 0 reads its list of community events and keeps
 the pages of those coming up in KV (`vcc:pages:<date>`, 2 days) for the day's other parts, one page
 a part.
 
+One event listed by several sources (A4's first step, `src/merge.ts`) is published once: listings
+from different sources on the same day, starting within 90 minutes, in the same area, at places
+that share a word few places have (or, with none, most of the shorter name: "LEC" is the Langley
+Events Centre), with most of the shorter name's words in the other's; or, with no place to compare,
+at the same time with nearly the same name. Only those pairs are compared, the place first ("blocking",
+as record linkage does it): 1.7 ms of CPU for 800 events, where `similarity()` on every pair would
+take the step's 10 ms. The one kept is Steve's (submitted), then the organizer's own, then
+Ticketmaster's, then Showpass's; it takes what it lacks from the others (picture, Chinese, price,
+category, place), and their links go in `alsoOn` ("也在 Showpass" on the page, "Also on" in the
+calendar). A group with two listings from one source (a doubleheader) isn't merged. The publish row's
+note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
+that's up has comes from the last written publish row, not from reading the list back.
 KV: `events:live` (the published `Published`), `raw:<runId>:<source>:<part>` (the raw answer of
 every step, kept 30 days: rerun a parser without fetching again), `handoff:<date>:<source>:<part>`
 (a library's page handed over for that day's run, kept 2 days).
@@ -227,7 +239,8 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
 - `GET /go/api/status`: the last run step by step (the fetch log) and what's published; also
   `sources` (each source in the code's list: `id`, `name`, `enabled`, `lastOkRun`, the last run it was
   read to the end, and `lastError`) and `history` (the last 8 runs, newest first: `run`, `count`
-  published) for the daily health check (`src/health.ts`), which reads it on the Worker's own address.
+  published) for the daily health check (`src/health.ts`), which reads it on the Worker's own address;
+  and `merged` (the last publish's merges, below, each with why).
 - `GET /go/preview`: what's published, day by day, with the same filters as links (`?lang=en` for
   English). Not linked from anywhere, `noindex`: for checking the run, with what the page leaves out
   (areas to check, uncategorised events, every source's count).

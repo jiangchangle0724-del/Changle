@@ -169,6 +169,8 @@ export interface PublicEvent {
   url: string;
   imageUrl: string | null;
   sourceName: string;
+  /** The same event listed by other sources, merged into this one when published (src/merge.ts). */
+  alsoOn?: { source: string; url: string }[];
   featured: boolean;
   updatedAt: string;
 }

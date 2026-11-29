@@ -25,7 +25,10 @@ call, ahead of gate A): one day at a time, by category, area and price, in Chine
 the calendar feed (`/go/api/events.ics`) to subscribe to; search engines are asked to leave it out
 until it's promoted. Since 19 November the Chinese page has each event's name in Chinese and a
 sentence on what kind of event it is, written by Workers AI every hour (`src/ai.ts`; task A3), and the
-sources' pictures. Still to come: duplicates across sources (A4), more sources.
+sources' pictures. Since 29 November one event listed by two sources is published once, with the
+other's link (`src/merge.ts`, A4's first step: 7 of 801 that day, Olivia Rodrigo on Ticketmaster and
+Showpass, UBC's games on its own calendar and Showpass). Still to come: the rest of A4 (the review
+queue for the doubtful ones, Chinese names compared by character), more sources.
 
 The library pieces C4, C5, C9 and C12 are in (Codex, reviewed 1 November). What their reviews
 left for A4, the dedupe step:

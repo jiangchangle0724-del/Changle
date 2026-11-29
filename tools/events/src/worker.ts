@@ -20,7 +20,7 @@ import { renderAdmin, renderSubmit } from "./forms";
 import { noticeOwner, ownerOf } from "./owner";
 import { pickLang, renderPage } from "./page";
 import { renderPreview } from "./preview";
-import { LIVE_KEY, publish } from "./publish";
+import { LIVE_KEY, MERGES_KEY, publish } from "./publish";
 import { filterEvents, readQuery } from "./query";
 import { fetchStep, runDay, type StepArgs, type StepRunner } from "./run";
 import { ensureSchema } from "./schema";
@@ -140,6 +140,8 @@ async function status(env: Env): Promise<Response> {
   const history = (
     await env.DB.prepare("SELECT run_id AS run, max(found) AS count FROM fetch_log WHERE source = 'publish' GROUP BY run_id ORDER BY run_id DESC LIMIT 8").all()
   ).results;
+  // the listings of one event the last publish merged, and why (src/merge.ts): to check them by eye
+  const merged = await env.CACHE.get<{ runId: string; merges: unknown[] }>(MERGES_KEY, "json");
   return json({
     run: last?.run ?? null,
     progress,
@@ -147,6 +149,7 @@ async function status(env: Env): Promise<Response> {
     published: pub ? { runId: pub.runId, generatedAt: pub.generatedAt, from: pub.from, to: pub.to, count: pub.count } : null,
     sources,
     history,
+    merged,
     // whether each key a source needs is set in Cloudflare (yes or no, never the key itself)
     keys: Object.fromEntries([...new Set(SOURCES.flatMap((s) => (s.needs ? [s.needs] : [])))].map((k) => [k, !!env[k]])),
   });

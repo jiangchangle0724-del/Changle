@@ -167,6 +167,12 @@ function eventItem(e: PublicEvent, day: string, lang: Lang): string {
   if (e.lang === "zh") facts.push(zh ? "中文活动" : "In Chinese");
   else if (e.lang === "both") facts.push(zh ? "中英双语" : "Chinese and English");
   facts.push(sourceName(e.sourceName, lang));
+  // the same event as other sources list it (src/merge.ts): their pages, where the tickets may be
+  const also = (e.alsoOn ?? []).map((a) => {
+    const to = webUrl(a.url);
+    const name = esc(sourceName(a.source, lang));
+    return to ? `<a href="${esc(to)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
+  });
   return (
     `<li class="ev"><p class="when">${whenLines(e, day, lang).map((l) => `<span>${esc(l)}</span>`).join("")}</p><div class="what">` +
     picture(e) +
@@ -177,7 +183,7 @@ function eventItem(e: PublicEvent, day: string, lang: Lang): string {
     (where.length || street
       ? `<p class="place">${where.map(esc).join(" · ")}${street ? `<span class="addr"><a href="${esc(map)}" target="_blank" rel="noopener noreferrer">${esc(street)}${hidden(zh ? "（地图）" : " (map)")}</a></span>` : ""}</p>`
       : "") +
-    `<p class="facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</p></div></li>`
+    `<p class="facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${also.length ? `<span class="also">${zh ? "也在 " : "Also on "}${also.join(zh ? "、" : ", ")}</span>` : ""}</p></div></li>`
   );
 }
 
@@ -317,7 +323,7 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .sum{font-size:var(--text-sm)}
 .place{color:var(--haze);font-size:var(--text-sm);overflow-wrap:anywhere}
 .addr{display:block;color:var(--fog)}
-.addr a{position:relative;z-index:1;display:inline-block;padding:var(--space-3) 0;margin:calc(-1 * var(--space-3)) 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.addr a,.also a{position:relative;z-index:1;display:inline-block;padding:var(--space-3) 0;margin:calc(-1 * var(--space-3)) 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .facts{display:flex;flex-wrap:wrap;column-gap:var(--space-3);color:var(--haze);font-size:var(--text-xs)}
 .flags{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-1)!important}
 .flag{font-size:var(--text-xs);padding:0 var(--space-2);border-radius:var(--r-pill);background:var(--dusk-2);color:var(--gel)}
