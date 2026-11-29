@@ -1260,6 +1260,77 @@ try {
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   assert.equal(await page.evaluate("history.state"), null);
+  // ---- C19: four accounts; Maple 13 (3 + 2 + 3 + 2 + 3 after duplicate cleanup), Maple card 5,
+  // Cedar chequing 11 and Cedar card 5 = 34 lines. Nine imports: Maple's four plus two concurrent
+  // copies of TWICE_CSV (one now empty), and one each for the other three accounts. No manual
+  // lines, rules or aliases remain from the earlier editing/undo steps.
+  const beforePrivacy = times("sync/push");
+  await page.getByRole("button", { name: "隐私和数据", exact: true }).click();
+  await title(page, "隐私和数据").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "privacy");
+  await page.getByText("已经和服务器对过。").waitFor();
+  const privacyCount = (name: string) => page.locator(".privacy-counts > div").filter({ has: page.getByText(name, { exact: true }) }).locator("dd");
+  for (const [name, n] of [["账户", 4], ["交易", 34], ["其中你手记的", 0], ["导入记录", 9], ["规则", 0], ["商户名", 0]] as const) {
+    assert.equal(await privacyCount(name).innerText(), String(n));
+  }
+  const { readFile: readDownload } = await import("node:fs/promises");
+  const { parseCsv: readCsvDownload } = await import("../src/core/csv");
+  const csvComing = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  const csvDownload = await csvComing;
+  assert.match(csvDownload.suggestedFilename(), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  const csvPath = await csvDownload.path(); assert.ok(csvPath);
+  const csvText = await readDownload(csvPath, "utf8");
+  assert.equal(csvText.charCodeAt(0), 0xfeff);
+  assert.ok(csvText.endsWith("\r\n"));
+  const csvRows = readCsvDownload(csvText);
+  assert.deepEqual(csvRows[0], ["日期", "账户", "描述", "附言", "金额", "币种", "分类", "分类来源", "备注", "拆分", "自己账户之间", "来源", "参考编号"]);
+  assert.equal(csvRows.length, 35);
+  assert.ok(csvRows.some((row) => row[0] === "2026-10-01" && row[1] === "Maple 支票" && row[2] === "CAFE MAPLE" && row[4] === "-4.50" && row[5] === "CAD" && row[11] === "导入"));
+  assert.ok(csvRows.some((row) => row[8] === "coffee with Sam"));
+  const jsonComing = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出分类和规则（JSON）", exact: true }).click();
+  const jsonDownload = await jsonComing;
+  assert.match(jsonDownload.suggestedFilename(), /^moneylens-settings-\d{4}-\d{2}-\d{2}\.json$/);
+  const jsonPath = await jsonDownload.path(); assert.ok(jsonPath);
+  const exportedSettings = JSON.parse(await readDownload(jsonPath, "utf8"));
+  assert.equal(exportedSettings.format, "moneylens-settings"); assert.equal(exportedSettings.version, 1);
+  assert.deepEqual(Object.keys(exportedSettings).sort(), ["accounts", "aliases", "categories", "exported", "format", "rules", "version"]);
+  assert.deepEqual(exportedSettings.accounts.map((a: { name: string }) => a.name).sort(), ["Maple 支票", "Maple 信用卡", "Cedar 支票", "Cedar 信用卡"].sort());
+  assert.ok(exportedSettings.categories.some((c: { id: string }) => c.id === "fees"));
+  assert.deepEqual(exportedSettings.rules, []); assert.deepEqual(exportedSettings.aliases, []);
+  assert.equal(times("sync/push"), beforePrivacy, "viewing and exporting must not change the vault");
+  const cedarImport = page.locator(".privacy-import").filter({ has: page.getByText("Cedar 支票", { exact: true }) });
+  await cedarImport.getByText("11 笔交易", { exact: true }).waitFor();
+  await cedarImport.getByRole("button", { name: "删掉这次导入的交易", exact: true }).click();
+  await cedarImport.getByText("会删掉这次导入的 11 笔交易和它的导入记录。确定吗？", { exact: true }).waitFor();
+  assert.equal(await privacyCount("交易").innerText(), "34");
+  await cedarImport.getByRole("button", { name: "先不删", exact: true }).click();
+  await cedarImport.getByRole("button", { name: "删掉这次导入的交易", exact: true }).click();
+  await cedarImport.getByRole("button", { name: "确定删掉", exact: true }).click();
+  await privacyCount("交易").getByText("23", { exact: true }).waitFor();
+  assert.equal(await privacyCount("导入记录").innerText(), "8");
+  assert.equal(await privacyCount("账户").innerText(), "4");
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  await privacyCount("交易").getByText("34", { exact: true }).waitFor();
+  assert.equal(await privacyCount("导入记录").innerText(), "9");
+  await cedarImport.getByText("11 笔交易", { exact: true }).waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await title(page, "Privacy and data").waitFor();
+  await page.getByText("AI: off. MoneyLens does not send any of your data to an AI.", { exact: true }).waitFor();
+  assert.equal(await privacyCount("Transactions").innerText(), "34");
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await screen(page, "privacy"); // axe, 390px overflow and screenshot, as for every screen
+  // The existing erasing screen is reached from here; back returns here without erasing.
+  await page.getByRole("button", { name: "清空保险库", exact: true }).click();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "erase");
+  await page.goBack();
+  await title(page, "隐私和数据").waitFor();
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+  assert.equal(await page.evaluate("history.state"), null);
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
 

@@ -773,3 +773,39 @@ label.btn {
   color: var(--color-text-2);
 }
 
+
+/* ---------- privacy and data ---------- */
+.privacy-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.privacy-section p {
+  margin: 0;
+  line-height: var(--leading);
+}
+.privacy-section .btn {
+  min-height: var(--tap-crowded);
+  white-space: normal;
+}
+.privacy-counts {
+  margin: 0;
+}
+.privacy-counts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.privacy-counts dt {
+  color: var(--color-text-2);
+}
+.privacy-counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.privacy-import {
+  gap: var(--space-3);
+  min-width: 0;
+}

@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState } from "preact/hooks";
+import { exportName, settingsJson, transactionsCsv } from "../../../src/app/export";
+import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
+import { putImportBack, removeImport } from "../../../src/app/transactions";
+import type { ImportRecord, Txn } from "../../../src/core/model";
+import type { OpenVault } from "../../../src/vault/crypto";
+import type { Store, Synced } from "../../../src/vault/sync";
+import { HttpRemote } from "../../../src/web/remote";
+import { getLang, t, type Key } from "../i18n";
+import { dateText, downloadText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { openRoom, type Room } from "./room";
+
+type Undo = { removed: Txn[]; record: ImportRecord };
+
+export function Privacy({ vault, back, erase, locked, gone, signedOut }: { vault: OpenVault; back: () => void; erase: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+  useLang();
+  const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
+  const [, setVersion] = useState(0);
+  const [sync, setSync] = useState<Sync>("working");
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [undos, setUndos] = useState<Undo[]>([]);
+  const [problem, setProblem] = useState<Key | null>(null);
+  const alive = useRef(true);
+  const round = useRef(0);
+  const ends = useRef({ locked, gone, signedOut });
+  ends.current = { locked, gone, signedOut };
+  const keep = (store: Store): void => {
+    setVersion((v) => v + 1);
+    setSync("working");
+    const n = ++round.current;
+    void (async () => {
+      const remote = new HttpRemote();
+      let synced: Synced | null;
+      try {
+        await store.flush();
+        synced = await store.sync(remote);
+      } catch {
+        synced = null;
+      }
+      if (!alive.current) return;
+      if (remote.signedOut !== null) return ends.current.signedOut();
+      if (remote.locked) return ends.current.locked();
+      if (synced && !synced.ok && synced.why === "wrong-vault") return ends.current.gone();
+      setVersion((v) => v + 1);
+      if (n !== round.current) return;
+      const pending = store.status().pending;
+      setSync(synced === null ? { why: "device" } : pending === 0 ? "done" : synced.ok ? { pending } : synced.why === "offline" ? "offline" : { why: synced.why });
+    })();
+  };
+  useEffect(() => {
+    alive.current = true;
+    let held: Room | null = null;
+    void (async () => {
+      try {
+        const opened = await openRoom(vault);
+        if (!alive.current) return void (opened !== "taken" && opened.release());
+        if (opened === "taken") return setRoom("taken");
+        held = opened;
+        setRoom(opened);
+        keep(opened.store);
+      } catch {
+        if (alive.current) setRoom("broken");
+      }
+    })();
+    return () => { alive.current = false; held?.release(); };
+  }, [vault]);
+  if (room === "taken" || room === "broken") return <Shell back={back} heading="privacyTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
+  if (room === null) return <Shell back={back} heading="privacyTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
+  const { store } = room;
+  const held = accounts(store);
+  const lines = txns(store);
+  const history = imports(store).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
+  const importCounts = new Map<string, number>();
+  for (const line of lines) if (line.importId !== undefined) importCounts.set(line.importId, (importCounts.get(line.importId) ?? 0) + 1);
+  const book = bookOf(store);
+  const take = (id: string): void => {
+    const result = removeImport(store, id);
+    if (!result.ok) return setProblem(result.why === "full" ? "privacyFull" : "privacyFailed");
+    setProblem(null);
+    setConfirm(null);
+    setUndos((all) => [...all, result]);
+    keep(store);
+  };
+  const undo = (item: Undo): void => {
+    const result = putImportBack(store, item.removed, item.record);
+    if (!result.ok) return setProblem(result.why === "full" ? "privacyFull" : "privacyFailed");
+    setProblem(null);
+    setUndos((all) => all.filter((u) => u !== item));
+    keep(store);
+  };
+  const exportFile = (kind: "transactions" | "settings"): void => {
+    try {
+      const today = todayHere();
+      downloadText(kind === "transactions" ? transactionsCsv(store, getLang()) : settingsJson(store, today), exportName(kind, today), kind === "transactions" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8");
+      setProblem(null);
+    } catch {
+      setProblem("privacyExportFailed");
+    }
+  };
+  return <Shell back={back} heading="privacyTitle">
+    <SyncLine sync={sync} />
+    {room.cache === "none" && <Note>{t("cacheNone")}</Note>}
+    {problem && <Note tone="error">{t(problem)}</Note>}
+    <section class="panel privacy-section" aria-labelledby="privacy-stored">
+      <h2 class="sub" id="privacy-stored">{t("privacyStored")}</h2>
+      <dl class="privacy-counts" aria-live="polite">
+        {([["privacyAccounts", held.length], ["privacyTransactions", lines.length], ["privacyManual", lines.filter((l) => l.importId === undefined).length], ["privacyImports", history.length], ["privacyRules", book.rules.length], ["privacyAliases", book.aliases.length]] as const).map(([key, n]) => <div key={key}><dt>{t(key)}</dt><dd>{n}</dd></div>)}
+      </dl>
+      <p>{t("privacyStorageCopy")}</p>
+    </section>
+    <section class="panel privacy-section" aria-labelledby="privacy-export">
+      <h2 class="sub" id="privacy-export">{t("privacyExport")}</h2>
+      <button type="button" class="btn btn-quiet" onClick={() => exportFile("transactions")}>{t("privacyCsv")}</button>
+      <button type="button" class="btn btn-quiet" onClick={() => exportFile("settings")}>{t("privacyJson")}</button>
+      <p>{t("privacyExportCopy")}</p>
+    </section>
+    <section class="panel privacy-section" aria-labelledby="privacy-correct">
+      <h2 class="sub" id="privacy-correct">{t("privacyCorrect")}</h2>
+      <p>{t("privacyCorrectCopy")}</p>
+    </section>
+    <section class="panel privacy-section" aria-labelledby="privacy-imports">
+      <h2 class="sub" id="privacy-imports">{t("privacyImports")}</h2>
+      {history.length === 0 && <p class="hint">{t("privacyNoImports")}</p>}
+      <ul class="list">{history.map((r) => {
+        const n = importCounts.get(r.id) ?? 0;
+        return <li class="list-item privacy-import" key={r.id}>
+          <span class="list-main">{held.find((a) => a.id === r.account)?.name ?? t("privacyUnknownAccount")}</span>
+          <span class="list-sub">{r.from && r.to ? t("privacyPeriod", { from: r.from, to: r.to }) : dateText(Date.parse(r.at))}</span>
+          <span class="list-sub">{t("privacyLines", { n })}</span>
+          {confirm === r.id ? <div class="privacy-section">
+            <p role="status">{t("privacyConfirm", { n })}</p>
+            <div class="row"><button type="button" class="btn btn-danger" onClick={() => take(r.id)}>{t("privacyDeleteConfirm")}</button><button type="button" class="btn btn-quiet" onClick={() => setConfirm(null)}>{t("privacyKeep")}</button></div>
+          </div> : <button type="button" class="btn btn-quiet" onClick={() => setConfirm(r.id)}>{t("privacyDelete")}</button>}
+        </li>;
+      })}</ul>
+      {undos.map((u) => <div class="privacy-section" key={u.record.id}><Note>{t("privacyRemoved", { n: u.removed.length })}</Note><button type="button" class="btn btn-quiet" onClick={() => undo(u)}>{t("privacyUndo")}</button></div>)}
+    </section>
+    <section class="panel privacy-section" aria-labelledby="privacy-ai">
+      <h2 class="sub" id="privacy-ai">{t("privacyAiTitle")}</h2>
+      <p>{t("privacyAiCopy")}</p>
+    </section>
+    <section class="panel privacy-section" aria-labelledby="privacy-erase">
+      <h2 class="sub" id="privacy-erase">{t("privacyErase")}</h2>
+      <button type="button" class="btn btn-danger" onClick={erase}>{t("privacyEraseLink")}</button>
+      <p>{t("privacyEraseCopy")}</p>
+    </section>
+  </Shell>;
+}

@@ -184,11 +184,15 @@ const changeStep = (store: Store, id: string, fields: Record<string, Json | unde
   const before = Object.fromEntries(Object.keys(fields).map((key) => [key, was[key]]));
   return { run: () => store.change(id, fields), undo: () => { store.change(id, before); } };
 };
-function removal(store: Store, removed: Txn[], records: ImportRecord[]): Whole {
+function removal(store: Store, removed: Txn[], records: ImportRecord[], eraseRecords = false): Whole {
   const ids = new Set(removed.map((t) => t.id));
   const pairs = txns(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));
   const steps = pairs.map((t) => changeStep(store, t.id, { pair: undefined }));
   for (const r of records) {
+    if (eraseRecords) {
+      steps.push({ run: () => store.remove(r.id), undo: () => { store.add("import", BOOK, valueOf(r)); } });
+      continue;
+    }
     const n = removed.filter((t) => t.importId === r.id).length;
     if (!Number.isSafeInteger(r.lines - n) || r.lines < n || !Number.isSafeInteger(r.duplicates + n)) return { ok: false, why: "invalid" };
     steps.push(changeStep(store, r.id, { lines: r.lines - n, duplicates: r.duplicates + n }));
@@ -253,4 +257,30 @@ export function putBack(store: Store, removed: readonly Txn[], records: readonly
     if (store.kind(p.id) === "txn" && store.get(p.id)?.pair === undefined) steps.push(changeStep(store, p.id, { pair: p.pair }));
   }
   return whole(steps);
+}
+
+/** Takes away every line of one import and its record, whole or not at all. */
+export function removeImport(store: Store, importId: string): { ok: true; removed: Txn[]; record: ImportRecord } | { ok: false; why: "unknown" | "invalid" | "full" } {
+  const record = imports(store).find((r) => r.id === importId);
+  if (!record) return { ok: false, why: "unknown" };
+  const removed = txns(store).filter((t) => t.importId === importId);
+  const result = removal(store, removed, [record], true);
+  return result.ok ? { ok: true, removed, record } : result;
+}
+
+/** Puts an import back as it was, without stealing a partner that has been paired since. */
+export function putImportBack(store: Store, removed: readonly Txn[], record: ImportRecord): Changed {
+  if (store.get(record.id) || !entryOf("import", 0, valueOf(record)) || removed.some((t) => t.importId !== record.id)) return { ok: false, why: "invalid" };
+  const ids = new Set(removed.map((t) => t.id));
+  const restore = removed.map((t) => {
+    const partner = t.pair === undefined ? undefined : store.get(t.pair);
+    const line = t.pair !== undefined && !ids.has(t.pair) && (!partner || partner.pair !== undefined && partner.pair !== t.id) ? { ...t, pair: undefined } : t;
+    clearedPairs.set(line, clearedPairs.get(t) ?? []);
+    return line;
+  });
+  return whole([
+    { run: () => store.add("import", BOOK, valueOf(record)), undo: () => { store.remove(record.id); } },
+    // putBack rolls its own partial work back before this outer operation removes the import again.
+    { run: () => putBack(store, restore, []), undo: () => {} },
+  ]);
 }
