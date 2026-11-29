@@ -451,6 +451,20 @@ const STRINGS = {
   overviewNext: { zh: "按规律，下次在 {day} 前后", en: "By the pattern, next around {day}" },
   overviewPerYear: { zh: "一年约 {amount}", en: "About {amount} a year" },
   overviewYearTotal: { zh: "按通常的金额，这些一年合计约 {amount}。", en: "At their usual amounts, these come to about {amount} a year." },
+  overviewReport: { zh: "年度报告", en: "Year report" },
+  // a year's report (Report.tsx, C31)
+  reportTitle: { zh: "年度报告", en: "Year report" },
+  reportEmpty: { zh: "还没有交易。导入一份账单，就能在这里看到了。", en: "No transactions yet. Import a statement to see them here." },
+  reportYear: { zh: "年份", en: "Year" },
+  reportAbout: { zh: "每个币种一张表：每一类在每个月的金额，最后一列是全年。拆分的按各部分算，退款算在它的分类里，自己账户之间转的钱不算收入和支出。", en: "One table for each currency: each category's amount in each month, and the year's in the last column. A split counts by its parts, a refund in its own category, and money moved between your own accounts is neither income nor spending." },
+  reportCaption: { zh: "{year} 年 · {currency}", en: "{year} · {currency}" },
+  reportCategory: { zh: "分类", en: "Category" },
+  reportTotal: { zh: "全年", en: "Year" },
+  reportIncome: { zh: "收入，按分类", en: "Money in, by category" },
+  reportSpending: { zh: "支出，按分类", en: "Money out, by category" },
+  reportNone: { zh: "这一年没有。", en: "None this year." },
+  reportExport: { zh: "导出这一年（CSV）", en: "Export this year (CSV)" },
+  reportExportFailed: { zh: "没导出来，再试一次。", en: "The file could not be made. Try again." },
 
   // the transactions screen (Ledger.tsx)
   ledgerLink: { zh: "流水", en: "Transactions" },

@@ -10,9 +10,10 @@ import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { Budgets } from "./Budgets";
 import { Goals } from "./Goals";
+import { Report } from "./Report";
 import { Dashboard } from "./Dashboard";
 
-const LAID = ["import", "ledger", "overview", "privacy", "budgets", "goals"] as const;
+const LAID = ["import", "ledger", "overview", "privacy", "budgets", "goals", "report"] as const;
 type Laid = typeof LAID[number];
 const laidOf = (): Laid | null => LAID.includes(history.state?.moneylensDemo) ? history.state.moneylensDemo as Laid : null;
 // A guard for the unused door prop: a future import change must not quietly introduce HTTP into the demo.
@@ -45,7 +46,8 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "ledger" ? <Ledger {...props} account={account} />
         : laid === "budgets" ? <Budgets {...props} />
         : laid === "goals" ? <Goals {...props} />
-        : laid === "overview" ? <Overview {...props} />
+        : laid === "report" ? <Report {...props} />
+        : laid === "overview" ? <Overview {...props} report={() => lay("report")} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
         : <section class="hero">
           <Title>{t("homeTitle")}</Title>

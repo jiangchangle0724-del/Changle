@@ -1571,6 +1571,84 @@ try {
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await screen(page, "overview"); // also runs axe and the 390px overflow check
   assert.equal(times("sync/push"), beforeOverview, "viewing the overview must not change any records");
+  // ---- C31: the year's report, from the overview's button. Its figures are the overview's, month by month.
+  await overviewMonth.selectOption("2026-11"); // (the months shown run up to the one chosen)
+  await flow.getByRole("rowheader", { name: "2026年11月", exact: true }).waitFor();
+  // every month the overview shows, by its number: [money in, money out]
+  const flowRows = await flow.locator("tbody tr").evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => (cell as HTMLElement).innerText)));
+  const flowByMonth = new Map(flowRows.map(([month, money, spent]) => [Number(/(\d+)月/.exec(month!)![1]), [money!, spent!]]));
+  assert.ok(flowByMonth.has(10) && flowByMonth.has(11));
+  const reportButton = page.getByRole("button", { name: "年度报告", exact: true });
+  assert.ok((await reportButton.boundingBox())!.height >= 44);
+  await reportButton.click();
+  await title(page, "年度报告").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "report");
+  await page.getByText("已经和服务器对过。").waitFor();
+  assert.equal(times("sync/push"), beforeOverview, "viewing the report must not change any records");
+  const reportYear = page.getByLabel("年份", { exact: true });
+  await until(page, 'document.querySelector("#report-year")?.value === "2026"', "report year");
+  assert.deepEqual(await reportYear.locator("option").allInnerTexts(), ["2026"]); // (this vault's lines are all of 2026)
+  await reportYear.selectOption("2026");
+  const yearTable = page.getByRole("table", { name: "2026 年 · CAD", exact: true });
+  await yearTable.waitFor();
+  assert.deepEqual(await yearTable.locator("thead th").allInnerTexts(), ["分类", ...Array.from({ length: 12 }, (_, i) => `${i + 1}月`), "全年"]);
+  // money in, out and left over first; then income by category, then spending by category
+  const reportRow = (name: string) => yearTable.locator("tr").filter({ has: page.getByRole("rowheader", { name, exact: true }) }).locator("td");
+  assert.deepEqual((await yearTable.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["收入", "支出", "结余", "收入，按分类"]);
+  const dollars = (text: string): number => Math.round(Number(text.replace(/[$,+]/g, "").replace("−", "-")) * 100);
+  const yearIn = await reportRow("收入").allInnerTexts(), yearOut = await reportRow("支出").allInnerTexts();
+  assert.equal(yearIn.length, 13);
+  for (const [month, [money, spent]] of flowByMonth) assert.deepEqual([yearIn[month - 1], yearOut[month - 1]], [money, spent], `month ${month}: the overview's figures`);
+  assert.deepEqual([yearIn[11], yearOut[11]], ["$0.00", "$0.00"]); // (nothing in December yet)
+  for (const row of [yearIn, yearOut]) assert.equal(dollars(row[12]!), row.slice(0, 12).reduce((sum, cell) => sum + dollars(cell), 0), "the year is the sum of its months");
+  assert.equal((await reportRow("手续费和利息").allInnerTexts())[9], "$4.00");
+  await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).waitFor(); // words that describe, and no advice
+  // the table is wider than the phone: it scrolls in its panel (screen() checks the page does not)
+  assert.ok(await page.locator(".report-wrap").first().evaluate((el) => el.scrollWidth > el.clientWidth), "the table scrolls inside its panel");
+  // printed, the page is the table alone
+  await page.emulateMedia({ media: "print" });
+  for (const hidden of [title(page, "年度报告"), page.locator(".bar"), reportYear, page.getByRole("button", { name: "导出这一年（CSV）", exact: true }), page.getByRole("button", { name: "返回", exact: true })]) assert.equal(await hidden.isVisible(), false);
+  await yearTable.getByRole("rowheader", { name: "收入", exact: true }).waitFor({ state: "visible" });
+  assert.equal(await page.locator(".report-wrap").first().evaluate((el) => getComputedStyle(el).overflowX), "visible", "printed, the table does not scroll: it all goes on the paper");
+  assert.equal(await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).isVisible(), false);
+  await page.emulateMedia({ media: "screen" });
+  await screen(page, "report");
+  // the export: the same table as a file, and its record sent with the rest (C26)
+  const reportComing = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出这一年（CSV）", exact: true }).click();
+  const reportDownload = await reportComing;
+  assert.equal(reportDownload.suggestedFilename(), "moneylens-report-2026.csv");
+  const { readFile: readReport } = await import("node:fs/promises");
+  const { parseCsv: readReportCsv } = await import("../src/core/csv");
+  const reportText = await readReport((await reportDownload.path())!, "utf8");
+  assert.equal(reportText.charCodeAt(0), 0xfeff); assert.ok(reportText.endsWith("\r\n"));
+  const reportRows = readReportCsv(reportText);
+  assert.deepEqual(reportRows[0], ["币种", "收支", "分类", ...Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`), "全年"]);
+  assert.deepEqual(reportRows[1]!.slice(0, 3), ["CAD", "合计", "收入"]);
+  assert.equal(reportRows[1]![12], (dollars(flowByMonth.get(10)![0]!) / 100).toFixed(2)); // a decimal, with no $ or grouping
+  assert.equal(reportRows[2]![15], (dollars(yearOut[12]!) / 100).toFixed(2));
+  assert.ok(reportRows.some((row) => row[1] === "支出" && row[2] === "手续费和利息" && row[12] === "4.00"));
+  for (let tries = 0; times("sync/push") === beforeOverview; tries++) {
+    assert.ok(tries < 200, "never: the record of the report's export was sent");
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await title(page, "Year report").waitFor();
+  const yearTableEn = page.getByRole("table", { name: "2026 · CAD", exact: true });
+  assert.deepEqual(await yearTableEn.locator("thead th").allInnerTexts(), ["Category", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"]);
+  assert.deepEqual((await yearTableEn.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["Money in", "Money out", "Left over", "Money in, by category"]);
+  await yearTableEn.getByRole("rowheader", { name: "Fees and interest", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Export this year (CSV)", exact: true }).waitFor();
+  await screen(page, "report-en");
+  const reportEnComing = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export this year (CSV)", exact: true }).click();
+  const reportEnRows = readReportCsv(await readReport((await (await reportEnComing).path())!, "utf8"));
+  assert.deepEqual([reportEnRows[0]![0], reportEnRows[0]![15], reportEnRows[1]![2]], ["Currency", "Year", "Money in"]);
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await page.getByText("已经和服务器对过。").waitFor();
+  await page.goBack();
+  await title(page, "看板").waitFor();
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   assert.equal(await page.evaluate("history.state"), null);
@@ -1839,6 +1917,22 @@ try {
     await demo.getByText(/每年 ·/).waitFor();
     await banner();
     await screen(demo, "demo-overview");
+    // C31: the demo's report, a layer of its own; its year-old line makes a second year to choose
+    await demo.getByRole("button", { name: "年度报告", exact: true }).click();
+    await title(demo, "年度报告").waitFor();
+    const demoYear = demo.getByLabel("年份", { exact: true });
+    await until(demo, 'document.querySelector("#report-year")?.value === "2026"', "demo report year");
+    assert.deepEqual(await demoYear.locator("option").allInnerTexts(), ["2026", "2025"]);
+    await demoYear.selectOption("2025");
+    const demoTable = demo.getByRole("table", { name: "2025 年 · CAD", exact: true });
+    await demoTable.waitFor();
+    assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "订阅", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
+    assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "支出", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
+    await demoTable.getByText("这一年没有。", { exact: true }).waitFor(); // (no income in 2025)
+    await banner();
+    await screen(demo, "demo-report");
+    await demo.goBack();
+    await title(demo, "看板").waitFor();
     await demo.goBack();
     await demo.getByRole("button", { name: "流水", exact: true }).click();
     await demo.getByRole("button", { name: "看看重复的", exact: true }).waitFor();
