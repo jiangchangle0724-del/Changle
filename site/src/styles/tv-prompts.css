@@ -45,7 +45,13 @@
   font-weight: 600;
 }
 
-/* the card */
+/* the card: the phones' card stock, its lead line printed in the gel (辣: Stop Red) */
+.tvpr {
+  --tvpr-mark: color-mix(in oklab, var(--gel) 42%, var(--night));
+}
+.tvpr.is-spicy {
+  --tvpr-mark: color-mix(in oklab, var(--stop) 72%, var(--night));
+}
 .tvpr-card {
   max-width: 1200px;
   padding: 44px 60px 48px;
@@ -54,6 +60,15 @@
   color: var(--night);
   box-shadow: 0 0 100px -24px var(--gel);
   animation: tvx-pop 0.55s var(--ease-pop) both;
+}
+.tvpr-card-lead {
+  margin: 0 0 12px;
+  color: var(--tvpr-mark);
+  font-size: 30px;
+  font-weight: 800;
+}
+.tvpr.is-spicy .tvpr-card {
+  box-shadow: 0 0 100px -24px var(--stop);
 }
 .tvpr-card-main {
   margin: 0;
@@ -80,6 +95,10 @@
 .tvpr-card.is-small .tvpr-card-sub {
   font-size: 24px;
 }
+.tvpr-card.is-small .tvpr-card-lead {
+  margin-bottom: 6px;
+  font-size: 24px;
+}
 .tvpr-answered {
   display: flex;
   align-items: center;
@@ -95,6 +114,7 @@
 .tvpr.is-reveal .tvpr-main {
   justify-content: flex-start;
   bottom: auto;
+  gap: 16px;
 }
 .tvpr-verdict {
   margin: 0;
@@ -147,6 +167,29 @@
   flex: none;
   text-align: start;
 }
+/* the one who folded their last finger (数手指) */
+.tvpr-verdict.is-out {
+  color: var(--stop);
+  text-shadow: 0 0 40px color-mix(in oklab, var(--stop) 45%, transparent);
+}
+/* 数手指: everyone's fingers stand at the right; the rest of the picture makes room */
+.tvpr.has-hands .tvpr-draw,
+.tvpr.has-hands .tvpr-main:not(.is-split) {
+  right: 620px;
+  left: 90px;
+}
+.tvpr.has-hands .tvpr-line-up {
+  right: 620px;
+  left: 60px;
+}
+.tvpr-hands {
+  position: absolute;
+  top: 150px;
+  right: 70px;
+  width: 500px;
+  text-align: start;
+}
+
 /* the tag over each head is the red pill alone */
 .tvpr .tvx-tag {
   padding: 0;

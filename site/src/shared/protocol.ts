@@ -288,17 +288,32 @@ export type KingView = {
   count: number;
 };
 
+/** 我从来没有 so far, per player, for the titles at the end: had done it, was the only one who had, the table's most-likely pick, ran out of fingers. */
+export type PromptsTally = { y?: number; o?: number; v?: number; x?: number };
 export type PromptsView = {
   id: "prompts";
   mode: "never" | "likely";
+  /** 尺度: 1 mild, 2 spicy (a room from before 尺度 has none: mild) */
+  heat?: 1 | 2;
   phase: "draw" | "answer" | "reveal";
   reader: string;
   card: T | null;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
-  result: { yes: string[]; counts: null; votes: null; top: null } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] } | null;
+  /**
+   * `only`: the one player who had done it, asked to tell the story (three or more answered);
+   * `all`: every player had; `out`: who just folded their last finger (数手指), so the next card
+   * starts a new game.
+   */
+  result:
+    | (({ yes: string[]; counts: null; votes: null; top: null; only?: string | null; all?: boolean } | { yes: null; counts: Record<string, number>; votes: Record<string, string>; top: string[] }) & { out?: string[] })
+    | null;
   left: number;
+  /** 数手指: how many each player started with (0: not counting) and how many each has folded */
+  fingers?: 0 | 5 | 10;
+  lost?: Record<string, number>;
+  tally?: Record<string, PromptsTally>;
 };
 
 export type DiceOutcome = "seven" | "eight" | "nine" | "ones" | "safe";

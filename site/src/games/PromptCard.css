@@ -1,0 +1,359 @@
+/*
+ * 我从来没有's table (PromptCard.tsx), on one phone and on every phone online: white card stock
+ * lit by the game's gel, dealt from a deck lying face down, each card turning over as it comes up.
+ * 辣 deals from a Stop Red deck, the color of the 尺度 switch's 辣. The big screen draws its own
+ * (styles/tv-prompts.css).
+ */
+
+/* the props (docs/DESIGN.md: a game's prop colors live at the top of its own file) */
+.pd-deck,
+.pd-hands,
+.pd-out {
+  --pd-light: var(--gel);
+  --pd-paper: var(--color-paper);
+  --pd-ink: var(--night);
+  /* 7.6:1 on the card */
+  --pd-ink-2: color-mix(in oklab, var(--night) 66%, var(--pd-paper));
+  /* the gel printed dark enough to read on the card: 8:1 (辣 5.2:1) */
+  --pd-mark: color-mix(in oklab, var(--pd-light) 42%, var(--night));
+  --pd-rule: color-mix(in oklab, var(--pd-light) 45%, transparent);
+  --pd-stripe: color-mix(in srgb, var(--pd-paper) 16%, transparent);
+  --pd-sheen: color-mix(in srgb, var(--pd-paper) 30%, transparent);
+  --pd-card-h: 264px;
+}
+.pd-deck.is-spicy {
+  --pd-light: var(--stop);
+  --pd-mark: color-mix(in oklab, var(--stop) 72%, var(--night));
+}
+
+/* ---------- the deck ---------- */
+.pd-deck {
+  position: relative;
+  margin-bottom: var(--space-4);
+  perspective: 1400px;
+}
+/* a card's back: the gel, a stripe, a sheen in the top corner (流氓十三张's deck wears the same) */
+.pd-back {
+  border-radius: var(--r-tile);
+  background:
+    repeating-linear-gradient(-45deg, var(--pd-stripe) 0 var(--space-3), transparent var(--space-3) var(--space-6)),
+    radial-gradient(120% 90% at 0% 0%, var(--pd-sheen), transparent 60%),
+    var(--pd-light);
+  color: var(--on-gel);
+}
+/* the cards still under the top one, showing at its bottom edge */
+.pd-under {
+  position: absolute;
+  inset: 0;
+  translate: 0 var(--space-2);
+  rotate: 1.5deg;
+  opacity: 0.5;
+}
+.pd-under.is-2 {
+  translate: 0 var(--space-4);
+  rotate: -2.5deg;
+  opacity: 0.25;
+}
+.pd-emblem {
+  display: grid;
+  place-items: center;
+  width: calc(var(--icon-lg) + var(--space-6));
+  height: calc(var(--icon-lg) + var(--space-6));
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--on-gel);
+}
+.pd-emblem svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+/* face down, before the first card: tapping it draws */
+.pd-down {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--pd-card-h);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-float), var(--glow);
+  text-align: center;
+}
+.pd-down.is-tap {
+  cursor: pointer;
+  transition: scale var(--dur-enter) var(--ease-out);
+}
+.pd-down.is-tap:active {
+  scale: 0.98;
+}
+.pd-down-hint {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: var(--leading);
+}
+
+/* ---------- the card face up ---------- */
+.pd-card {
+  position: relative;
+  min-height: var(--pd-card-h);
+  border-radius: var(--r-tile);
+  box-shadow: var(--shadow-float), var(--glow);
+}
+.pd-turn {
+  position: relative;
+  min-height: inherit;
+  transform-style: preserve-3d;
+}
+.pd-turn.is-new {
+  animation: pd-turn var(--dur-emphasis) var(--ease-out) both;
+}
+@keyframes pd-turn {
+  from {
+    transform: rotateY(-180deg);
+  }
+}
+.pd-face,
+.pd-back-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.pd-back-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: rotateY(180deg);
+}
+.pd-face {
+  position: relative;
+  min-height: var(--pd-card-h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--r-tile);
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--pd-light) 14%, var(--pd-paper)), var(--pd-paper) 55%);
+  color: var(--pd-ink);
+  text-align: center;
+}
+/* the frame printed inside the edge, as on a real card */
+.pd-face::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-2);
+  border: 1px solid var(--pd-rule);
+  border-radius: var(--r-panel);
+  pointer-events: none;
+}
+.pd-pip {
+  position: absolute;
+  top: var(--space-4);
+  left: var(--space-4);
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--pd-mark);
+}
+.pd-pip.is-end {
+  top: auto;
+  left: auto;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  rotate: 180deg;
+}
+.pd-lead {
+  margin: 0;
+  color: var(--pd-mark);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.pd-text {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: var(--leading);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.pd-text.is-short {
+  font-size: var(--text-2xl);
+}
+.pd-other {
+  max-width: 34ch;
+  margin: 0;
+  color: var(--pd-ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+
+/* ---------- 尺度 and 数手指 ---------- */
+.pd-settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+}
+.pd-set {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---------- everyone's fingers ---------- */
+.pd-hands {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pd-hand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-8);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.pd-hand-n {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--pd-light);
+}
+.pd-hand-n svg {
+  width: var(--text-md);
+  height: var(--text-md);
+}
+.pd-hand.is-last .pd-hand-n {
+  color: var(--warn);
+}
+.pd-hand.is-out .pd-hand-name {
+  color: var(--color-text-2);
+  text-decoration: line-through;
+}
+.pd-hand.is-out .pd-hand-n {
+  color: var(--stop);
+}
+.pd-hand.is-hot .pd-hand-n {
+  animation: pd-fold var(--dur-emphasis) var(--ease-pop) both;
+}
+@keyframes pd-fold {
+  from {
+    scale: 1.6;
+  }
+}
+
+/* ---------- this game is over ---------- */
+.pd-out {
+  text-align: center;
+}
+.pd-out-kicker {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.pd-out-who {
+  margin: 0;
+  color: var(--stop);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 这局小结 ---------- */
+.pd-recap {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pd-recap li {
+  display: grid;
+  gap: var(--space-1);
+}
+.pd-recap-title {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.pd-recap-who {
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+}
+.pd-recap-n {
+  color: var(--color-text-2);
+  font-weight: 700;
+}
+.pd-recap-empty {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+}
+
+/* with reduced motion a card fades in instead of turning over, and nothing grows */
+@media (prefers-reduced-motion: reduce) {
+  .pd-turn.is-new {
+    animation: pd-fade var(--dur-enter) var(--ease-out) both;
+  }
+  .pd-hand.is-hot .pd-hand-n {
+    animation: none;
+  }
+  .pd-down.is-tap:active {
+    scale: none;
+  }
+}
+@keyframes pd-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- online: the reveal's lines, and the recap button under the game ---------- */
+.pd-reveal {
+  display: grid;
+  gap: var(--space-1);
+  text-align: center;
+}
+.pd-reveal .reveal-line {
+  margin: 0;
+}
+.pd-more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+.pd-more .btn {
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
+}
+.pd-more svg {
+  width: var(--text-md);
+  height: var(--text-md);
+  flex: none;
+}
+
+/* ---------- one phone: the bar's sheet with 尺度 and 数手指 ---------- */
+.pd-sheet {
+  display: grid;
+  gap: var(--space-4);
+  padding-top: var(--space-2);
+}
+.pd-sheet .pd-settings {
+  justify-content: flex-start;
+}
