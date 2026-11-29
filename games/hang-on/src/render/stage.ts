@@ -26,6 +26,7 @@ import { Foreground } from './fore';
 import { FrameWatch } from './framewatch';
 import { Particles } from './fx';
 import { Terrain } from './terrain';
+import { fadePhoneControls, phoneCameraAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
 export interface Camera {
   x: number;
@@ -672,12 +673,19 @@ export class Stage {
 
   // ---------------------------------------------------------------- 镜头
 
-  updateCamera(sim: SimView, dt: number): void {
+  updateCamera(sim: SimView, dt: number, phonePlayer?: number): void {
     const cam = this.cam;
     const level = sim.level;
+    // 手机房主排在手柄后面；收到快照的手机由 PhoneView 明确传自己的座位。
+    // compact 单独不启用避让（电视局和回放的镜头照旧）。
+    const hostPhone = this.compact && document.body.classList.contains('phone');
+    const me = phonePlayer ?? (hostPhone ? sim.players.length - 1 : -1);
+    const root = this.compact && me >= 0 ? document.getElementById(hostPhone ? 'touch' : 'pad') : null;
+    const phone = root ? readPhoneLayout(root, this.W, this.H) : null;
+    const local = phone ? sim.players[me] : undefined;
     // 镜头跟着还在路上的人（比谁先到了终点的不算）
     const alive = sim.players.filter((p) => !p.dead && !p.done);
-    const ps = alive.length ? alive : sim.players;
+    const ps = local && !local.dead ? [local] : alive.length ? alive : sim.players;
     let tx = level.spawn.x;
     let ty = level.spawn.y - 60;
     let bw = 0;
@@ -695,7 +703,7 @@ export class Stage {
       }
       // 端托盘（后厨，A10）：托盘也在镜头里（落在后面了就拉远，一眼看见忘在哪了）
       const tray = sim.tray && !sim.tray.spilled ? sim.props[sim.tray.prop] : undefined;
-      if (tray) {
+      if (tray && !phone) {
         x0 = Math.min(x0, tray.x);
         x1 = Math.max(x1, tray.x);
         y0 = Math.min(y0, tray.y);
@@ -719,18 +727,33 @@ export class Stage {
     const H = this.H;
     // 缩放：基础按屏幕大小，人分散了再缩到都能看见；手机屏幕小，基础近一些
     const base = this.compact ? Math.max(0.55, Math.min(1.1, Math.min(W / 820, H / 500))) : Math.max(0.6, Math.min(1.25, Math.min(W / 1000, H / 640)));
-    const fit = Math.min(W / (bw + 420), H / (bh + 360));
+    const fit = Math.min((phone?.safe.w ?? W) / (bw + 420), (phone?.safe.h ?? H) / (bh + 360));
     // 坐不住的场地只有一屏：整个场地都看得见（哪块要塌、谁在哪一眼看全）
     let zt = level.arena ? Math.min(W / level.w, H / level.h) : Math.max(0.45, Math.min(base, fit));
+    if (phone) zt = phoneZoom(level, W, H, phone.safe, Math.min(zt, fit));
     // 过关：镜头推近一点看大家一起跳（A8）
-    if (sim.won && !level.arena && !this.reduced) zt *= 1.22;
+    if (sim.won && !level.arena && !this.reduced && !phone) zt *= 1.22;
     const clampX = (x: number, z: number): number => {
+      if (phone) return phoneCameraAxis(x, level.w, W, phone.safe.x, phone.safe.w, z, 60, 60);
       const hw = W / 2 / z;
       return level.w <= hw * 2 ? level.w / 2 : Math.max(hw - 60, Math.min(level.w - hw + 60, x));
     };
     const clampY = (y: number, z: number): number => {
+      if (phone) return phoneCameraAxis(y, level.h, H, phone.safe.y, phone.safe.h, z, 40, 80);
       const hh = H / 2 / z;
       return level.h <= hh * 2 ? level.h / 2 : Math.max(hh - 40, Math.min(level.h - hh + 80, y));
+    };
+    const fade = (): void => {
+      if (!phone) return;
+      if (!local || local.dead) { fadePhoneControls(phone, null); return; }
+      // 身体、名字和两条胳膊都留余量，涵盖抖镜头与瞬间推近的偏移。
+      const points = [this.toScreen(local.body), ...local.arms.flatMap((a) => a.pts.map((p) => this.toScreen(p)))];
+      const xs = points.map((p) => p.x);
+      const ys = points.map((p) => p.y);
+      const margin = Math.max(18, 36 * cam.z);
+      const x = Math.min(...xs) - margin;
+      const y = Math.min(...ys) - margin - 24;
+      fadePhoneControls(phone, { x, y, w: Math.max(...xs) + margin - x, h: Math.max(...ys) + margin - y });
     };
     if (this.introT > 0 && !level.arena) {
       // 开局：从终点扫回起点，中途拉远一点（像摇臂）
@@ -746,6 +769,7 @@ export class Stage {
       cam.x = gx + (clampX(tx, z) - gx) * e;
       cam.y = gy + (clampY(ty, z) - gy) * e;
       cam.trauma = 0;
+      fade();
       return;
     }
     cam.z += (zt - cam.z) * Math.min(1, dt * 2.5);
@@ -755,6 +779,7 @@ export class Stage {
     cam.x += (cx - cam.x) * Math.min(1, dt * 5);
     cam.y += (cy - cam.y) * Math.min(1, dt * 5);
     cam.trauma = Math.max(0, cam.trauma - dt * TRAUMA_DECAY);
+    fade();
   }
 
   /** 世界坐标 → 屏幕坐标（鼠标指向用）。 */
