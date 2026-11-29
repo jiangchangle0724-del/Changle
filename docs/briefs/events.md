@@ -62,6 +62,7 @@
 
 ## 还剩什么
 
+- 开源项目里能借鉴的（11 月 29 日 Steve 要「借鉴他们的思路深度优化」，查过的见记录）：①跨来源去重（A4）：第一步 11 月 29 日做了，见记录；还剩：拿不准的放进 `review_queue` 给站长在后台点「是同一个」「不是」，中文名按字比，场馆名统一（同一场馆多种写法）。②每个来源自己的数量异常：现在每天的检查只看总数不少于一半，一个来源突然从 150 掉到 0（接口改了）总数还够，看不出来；应该按来源比它自己前几天的中位数。③发布前的质量关：缺名字、时间颠倒、跨几个月的「活动」挡在发布前，日志里记原因的数目。④同一系列的场次（每周一的桌游、每天的讲故事）在页面上可以合成「每周一」，等页面改版时做。不做：联邦式的（Mobilizon、Gancio 那种 ActivityPub、Bluesky 的日历），那是另一个产品方向。
 - C2 只是解析器，接哪些网站要另外加来源（接之前先看下面 JSON-LD 那条）。
 - 日历订阅验收门 A 之前先试：Google 日历和 iCloud 是从它们自己的服务器来取 `.ics` 的，changle.ca 的机器人防护已经挡过 GitHub 的机器，可能也会挡它们，订阅就成了空的；另外 robots.txt 不让抓 `/go`（预览页不进搜索），取日历的服务器要是守 robots.txt 也会被挡。真被挡，`.ics` 也像接力那样走 Worker 自己的地址，或者 Steve 关掉防护、robots.txt 放开 `/go/api/events.ics`。11 月 12 日从 Anthropic 的云上用 curl 取是 200，没被挡。
 - iCal 的耗时和预算（#305 第三轮实测，workerd）：每个系列每周约 0.2 毫秒、每日约 0.55 毫秒、每月第几个星期几 0.4 到 0.7 毫秒、每月带 BYSETPOS 约 3 毫秒，单个活动约 0.025 毫秒。20 个「每月第二个周二」已经 10 毫秒，30 个每日系列 17 毫秒。加新的 iCal 来源前，先在 workerd 里量它存下来的文件，超过约 5 毫秒就分页，或者给 ical.js 的 `nthWeekDay` 打一个不复制日期的补丁（审查时试过，20 个月度系列从 21 降到 4 毫秒，输出一样）。预算的代价（都是静默的）：要走 200 步以上才到窗口的 COUNT 系列、一天超过约 13 次的规则会少掉窗口后面的日期，一个文件里大约第 23 个每日系列之后的拿不到日期。永远命中不了的规则（周一开始的 DAILY;INTERVAL=7;BYDAY=TU 这类）会让 ical.js 卡死，那个来源当天失败。
@@ -86,6 +87,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-11-29 What's On: one event listed by two sources is published once, with the other's link (A4, first step)
 - 2026-11-29 What's On: Eventbrite follows ten organizers from the start: Chinatown's, the Chinese garden, comedy most nights
 - 2026-11-28 What's On: Meetup, the groups followed, each one's own calendar; one list that fails doesn't stop the ones after it
 - 2026-11-26 What's On: a name kept in English may be long; the log says why answers were turned down
@@ -197,3 +199,4 @@
 - 2026-11-26 21:05 UTC（#833 后）：问了剩下的 7 个，7 个都写成了（都是名字长的），796 个全有中文。今天 AI 的事到此为止：Gemma 4 每小时补写，被拒的原因写在日志的 note 里；每天的检查管着「一整天一个也没写成」。
 - 2026-11-28 Steve 22:56 问「eventbrite的怎么弄，meetup能不能加，还有什么平台我可以加的」。Eventbrite：`/go/api/status` 的 `keys.EVENTBRITE_TOKEN` 还是 false，钥匙不在 Worker 里（25 日晚上加的多半是「文本」类型，被部署冲掉了），请他按 README 的四步、类型选 Secret 再加一次。Meetup：每个群组有一份公开 iCal（`/events/ical/`），一份最多 10 场，没有 LOCATION；时间按 2026 年 3 月以前的太平洋时区规则写（它的 VTIMEZONE 11 月起是 PST），12 月晚上 6 点的活动写成 17:00，所以把时区改名，让 ical.js 用文件自带的 VTIMEZONE，读出来是对的时刻（Spanglishers「6pm sharp」读成 18:00-07:00）。用 7 个群组 28 日的日历试：留下 39 场，线上的（Board Game Arena、virtual）去掉，场馆认对的有 Library Square Pub、Metrotown Food Court、Anvil Centre、Numbers Cabaret、Craving for a Game（素里，从描述第一行认的）。顺手修了一个老问题：按「关注」读的来源（Eventbrite、Meetup）一步失败，整个来源当天就停了，后面的主办方、群组都不读；现在只记下这一个，接着读下一个。早上那一轮多 11 步：28 日那轮 64 步用了 3 次触发（每次最多 30 步，一早 6 次），加上是 75 步，还是 3 次；每步约 2 秒，对 Meetup 一秒不到一次。图书馆：我跟 Steve 说过北温、西温、高贵林、菲沙河谷的图书馆「跟温哥华图书馆是同一个系统」，查了不是：它们在 BiblioCommons 上的活动是 0（西温 404），要各接各的，今晚没做。
 - 2026-11-29 00:12 Steve 把 Eventbrite 的钥匙加好了（他先发了一张带 token 明文的截图，已请他新建一把、删掉旧的；状态页 `keys.EVENTBRITE_TOKEN` true）。起点只有 Rickshaw、The Invisible Orange 两个主办方，读到的会很少，所以从搜索结果里的活动地址（不读 Eventbrite 的网页）又加了 8 个：华埠团结（Chinatown Together，麻将下午、手作工作坊，中英文）、温哥华华埠基金会（讲故事中心的放映和活动）、中山古典园林、Blind Tiger Comedy、see lai comedy（每月一次的亚裔脱口秀）、Jokes Please!（每周五 Cambrian Hall）、Jokers Canada（大温各地的喜剧夜）、Underground Comedy Club（每周五市中心）。一早学 10 个，正好学完；一步读一个主办方，早上那一轮多 10 步，3 次触发还够。没找到 Comedy After Dark（每周几十场）的活动编号，以后从投稿加。
+- 2026-11-29 00:16 Steve：「看看github 或者网上有没有已经类似的开源内容，借鉴一下他们的思路对这个程序进行深度优化」。查了：Calagator（波特兰的社区活动日历，导入 iCal、Meetup）、City Bureau 的 City Scrapers（每天跑爬虫、统一格式、记下取消和改期）、The Events Calendar 的 Event Aggregator（同一来源靠 UID 不重复，不同来源之间的重复它认不出）、Splink 和 event-matcher（记录链接：先「分块」只比可能相同的，再按名字、时间、地点加权）、一个 ICS 合并去重工具（合并后保留每个来源）。用今天发布的 801 个试：名字一样的「Babytime」「Family Storytime」在不同城市的图书馆同一时间都有，只比名字会错并；加上同一地区、同一场馆、90 分钟以内，找出 7 对真重复、0 个错的：Olivia Rodrigo（Ticketmaster 和 Showpass，两天）、UBC 对 TWU 的女子冰球和篮球（雷鸟队和 Showpass）、UBC 男子冰球（雷鸟队和 Ticketmaster）、Mac Barnett 的线上讲座（温哥华和列治文图书馆合办）、Incite（图书馆和 Showpass）。做法见 CONTRACTS（`src/merge.ts`）：保留主办方自己的那条，缺的图、中文、价格从另一条补，另一条的链接写成「也在 Showpass」。CPU：先比场馆再比名字，801 个 1.7 毫秒；发布时不再读回昨天的整份清单（那一下就 1.7 毫秒），所以发布这一步总的 CPU 没变多。`/go/api/status` 的 `merged` 列出每次合并和原因，第一个早上要看一遍有没有错并。

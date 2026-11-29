@@ -151,6 +151,7 @@ export function toIcs(events: PublicEvent[], opts: IcsOptions): string {
     if (event.summaryEn) description += (description ? "\n" : "") + event.summaryEn;
     if (url) description += (description ? "\n" : "") + url;
     if (event.sourceName) description += (description ? "\n" : "") + `来源 Source: ${event.sourceName}`;
+    for (const also of event.alsoOn ?? []) description += `\n也在 Also on: ${also.source} ${also.url}`;
     lines.push(fold(`DESCRIPTION:${text(description)}`), "END:VEVENT");
   }
   lines.push("END:VCALENDAR");
