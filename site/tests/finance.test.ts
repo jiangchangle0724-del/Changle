@@ -52,6 +52,12 @@ ok(!/location\.(href|search|hash|pathname)|URLSearchParams|document\.referrer|wi
 ok(/body: \{ aud: AUDIENCE, nonce \}/.test(page), "it asks for a code for MoneyLens, bound to the nonce it was opened with");
 ok(!/localStorage|sessionStorage|document\.cookie|console\./.test(page), "the code and the nonce are kept nowhere and written to no log");
 
+// 4. the page opened by itself (FinanceIntro.tsx): plain links to the demo and to MoneyLens, nothing of the door
+const intro = readFileSync(new URL("../src/tools/FinanceIntro.tsx", import.meta.url), "utf8");
+const links = [...intro.matchAll(/href=\{`([^`]*)`\}/g)].map((m) => m[1]);
+ok(JSON.stringify(links) === JSON.stringify(["${MONEY}/demo", "${MONEY}/"]), `it links to the demo and to MoneyLens's front page, and nowhere else (${links.join(", ")})`);
+ok(!/window\.|location|URLSearchParams|document\.|localStorage|sessionStorage|api\(|handoff|nonce/.test(intro.replace(/\/\*[\s\S]*?\*\//g, "")), "it reads nothing of the address or the door, keeps nothing, and asks nothing of the server");
+
 if (failed) {
   console.log(`\n${failed} failed`);
   process.exit(1);
