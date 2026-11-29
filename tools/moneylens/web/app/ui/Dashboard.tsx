@@ -1,10 +1,10 @@
 // The same read-only home for the open vault and the invented demo. Figures stay on this device.
+import { useState } from "preact/hooks";
 import { budgetsOf, progressOf } from "../../../src/app/budgets";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { insightsOf, type Insight } from "../../../src/app/insights";
-import { overviewData, type Flow, type Share } from "../../../src/app/overview";
-import { add } from "../../../src/core/money";
-import { summarize, type Entry } from "../../../src/core/analytics";
+import { overviewData, paceOf, type Flow, type Share } from "../../../src/app/overview";
+import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
@@ -24,27 +24,13 @@ function insightText(i: Insight, categoryText: (id: string | null) => string): s
   }
 }
 
-/** Each entry goes into one day's total, rather than being recounted on every later day. */
-export function paceOf(entries: readonly Entry[], kindOf: Parameters<typeof summarize>[1], currency: string, start: Day, end: Day): number[] {
-  const days = new Map<Day, Entry[]>();
-  for (const e of entries) if (e.currency === currency && e.posted >= start && e.posted <= end) {
-    const day = days.get(e.posted) ?? [];
-    day.push(e); days.set(e.posted, day);
-  }
-  const values: number[] = [];
-  let spent = 0;
-  for (let day = start; day <= end; day = addDays(day, 1)) {
-    spent = add(spent, summarize(days.get(day) ?? [], kindOf)[currency]?.spending ?? 0);
-    values.push(spent);
-  }
-  return values;
-}
-
 export function Dashboard({ store, importing, ledger, overview, privacy, budgets, accountsId = "accounts-title" }: {
   store: Store | null; importing: () => void; ledger: (account: string | null) => void;
   overview: () => void; privacy: () => void; budgets: () => void; accountsId?: string;
 }) {
   useLang();
+  // more than five budgets: the rest are shown here, under the first five (the second model's review, finding 4)
+  const [allBudgets, setAllBudgets] = useState(false);
   const today = todayHere();
   const month = monthOf(today), first = `${month}-01`;
   const held = store ? accounts(store).filter((a) => !a.closed) : [];
@@ -99,7 +85,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     </section>}
     {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
       <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
-      {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, 5).map((p) => {
+      {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
         const amount = (n: number): string => amountText(n, p.currency);
         const words = p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) }) : p.state === "ahead" ? t("budgetsAhead", { left: amount(p.left), extra: amount(p.spent - p.expected) }) : t("budgetsWithin", { left: amount(p.left) });
         const marker = p.expected / p.amount * 100;
@@ -114,7 +100,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
           <p class="hint">{words}</p>
         </li>;
       })}</ul>}
-      {progress.length > 5 && <button type="button" class="btn btn-quiet" onClick={budgets}>{t("budgetsAll", { n: progress.length })}</button>}
+      {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
       <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
     </section>}
     {currencies.map((currency) => <section class="panel" key={currency}>

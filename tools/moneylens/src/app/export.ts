@@ -48,7 +48,8 @@ export function transactionsCsv(store: Store, lang: Lang): string {
 
 export function settingsJson(store: Store, today: Day): string {
   const { categories, rules, aliases } = bookOf(store);
-  const budgets = budgetsOf(store).sort((a, b) => a.category.localeCompare(b.category) || a.currency.localeCompare(b.currency))
+  const order = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0); // (the same on every device, whatever its language)
+  const budgets = budgetsOf(store).sort((a, b) => order(a.category, b.category) || order(a.currency, b.currency))
     .map(({ category, currency, amount }) => ({ category, currency, amount: toDecimalString(amount, currency) }));
   return `${JSON.stringify({ format: "moneylens-settings", version: 1, exported: today, categories, rules, aliases, accounts: accounts(store), budgets }, null, 2)}\n`;
 }

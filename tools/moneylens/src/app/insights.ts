@@ -14,9 +14,11 @@ export function usualOf(store: Store, today: Day): Usual[] {
   const first = `${monthOf(today)}-01`;
   const { entries, kindOf } = overviewData(store, { from: addMonths(first, -3), to: addDays(first, -1), asOf: today });
   const whole = summarize(entries, kindOf);
+  // (more refunds than spending, or a unit that rounds to nothing: no usual then, as no budget can be that amount)
   return Object.entries(whole).flatMap(([currency, totals]) => Object.entries(totals.byCategory)
-    .filter(([category, sum]) => kindOf(category) === "expense" && sum > 0)
-    .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) })));
+    .filter(([category]) => kindOf(category) === "expense")
+    .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) }))
+    .filter((usual) => usual.amount > 0));
 }
 
 export type Insight =

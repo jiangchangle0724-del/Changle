@@ -1,8 +1,8 @@
 /** Read-only descriptions of the person's past, in each account's own currency (ACC-4, ACC-6). */
 import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
-import { classify, guessMerchant } from "../core/classify";
+import { classify, guessMerchant, type CategoryKind } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
-import { total } from "../core/money";
+import { add, total } from "../core/money";
 import { findRecurring, type Charge, type Recurring } from "../core/recurring";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
@@ -83,4 +83,24 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day },
     }
   }
   return { entries, charges, kindOf };
+}
+
+/**
+ * Spending so far in one currency, day by day from `start` to `end`: the dashboard's pace line. Each entry is counted
+ * once, on its own day, and the days are added up (summarize counts each entry by itself, so the running total is the
+ * same as summarizing from `start` to each day, without going over every entry again for every day).
+ */
+export function paceOf(entries: readonly Entry[], kindOf: (id: string) => CategoryKind | undefined, currency: string, start: Day, end: Day): number[] {
+  const days = new Map<Day, Entry[]>();
+  for (const e of entries) if (e.currency === currency && e.posted >= start && e.posted <= end) {
+    const day = days.get(e.posted) ?? [];
+    day.push(e); days.set(e.posted, day);
+  }
+  const values: number[] = [];
+  let spent = 0;
+  for (let day = start; day <= end; day = addDays(day, 1)) {
+    spent = add(spent, summarize(days.get(day) ?? [], kindOf)[currency]?.spending ?? 0);
+    values.push(spent);
+  }
+  return values;
 }
