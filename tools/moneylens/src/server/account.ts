@@ -51,7 +51,8 @@ const DAY = 24 * HOUR;
  * What is shown is the newest lines of all kinds together and, however many lines came after them, the newest of the
  * kinds a person must not miss: wrong proofs, as many as can be made in a day (ways.ts); the vault opened by any other
  * session than the one asking, as many sessions as eight sign-ins a day for thirty days (the review of the devices'
- * screen, finding 3; of the erasing, finding 4); and the vault made, asked to be erased, kept from being erased, erased, and the account's
+ * screen, finding 3; of the erasing, finding 4); the two files exported (SEC-17, card C30); and the vault made, asked
+ * to be erased, kept from being erased, erased, and the account's
  * email address changed. Whoever holds the mailbox can sign in and out all afternoon, and the owner is still shown that
  * the passphrase was guessed at, that another device opened the vault, and that it was asked to be erased; and two
  * weeks of the owner's own sign-ins, opening the vault each time, leave another device's opening in sight.
@@ -68,13 +69,17 @@ const OPENED_SHOWN = 8 * 30;
 const APART_SHOWN = 10;
 /** How many lines of a kind are kept: openings their own number, every other kind five hundred. */
 const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST : EVENTS_MOST);
-/** The kinds of which a session has one line, its latest (above). */
-const ONE_EACH: readonly EventKind[] = ["unlocked"];
+/**
+ * The kinds of which a session has one line, its latest (above): its openings, and its exports of each file, so that no
+ * session, however often it tells the server it exported, pushes other lines out of sight (the second-model review of
+ * C30).
+ */
+const ONE_EACH: readonly EventKind[] = ["unlocked", "exported-transactions", "exported-settings"];
 
-export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased"] as const;
+export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 /** The kinds shown apart, besides wrong proofs and the vault opened by other sessions. */
-const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed"];
+const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings"];
 export type Event = { at: number; kind: EventKind; session: string | null; label: string | null };
 /** The session a line is about, as the line keeps it: its id, and the label of its device. */
 type Who = { id: string; label: string };
@@ -302,7 +307,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "sync/pull", "sync/push", "events"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -512,6 +517,16 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
         return true;
       });
       return cancelled ? { status: 200, json: { ok: true } } : no(404, "no-erase");
+    }
+    case "vault/exported": {
+      // (an export made on a device with the vault open, as the page tells it: what was exported, and nothing else of it.
+      // A kind of line of its own for each of the two files, so that each is held to its number and shown apart; SEC-17)
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const body = said(asked.body);
+      if (!body || Object.keys(body).length !== 1 || (body.what !== "transactions" && body.what !== "settings")) return no(400, "bad-request");
+      const kind = body.what === "transactions" ? "exported-transactions" : "exported-settings";
+      db.atomically(() => note(db, kind, session, now));
+      return { status: 200, json: { ok: true } };
     }
     case "sync/pull": {
       // (sync is for a session that has shown it can open the vault: no other reads anything, ciphertext included)

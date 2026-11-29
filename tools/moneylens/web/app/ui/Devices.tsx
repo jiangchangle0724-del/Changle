@@ -23,6 +23,8 @@ const HAPPENED: Record<Kind, Key> = {
   "erase-asked": "evEraseAsked",
   "erase-cancelled": "evEraseCancelled",
   "vault-erased": "evVaultErased",
+  "exported-transactions": "evExportedTransactions",
+  "exported-settings": "evExportedSettings",
   other: "evOther",
 };
 /** The list could not be read; and: what was asked for was not done. */
