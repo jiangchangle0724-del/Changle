@@ -49,6 +49,15 @@ the four `beats` and each role's `play` and `first`. Then read all ten finished 
    would say (dollars, local places, their own jokes), the Chinese what a Chinese speaker would say.
 10. Your own writing: don't copy lines from published scripts, films, shows or 剧本杀 books.
 
+From the review of this card's scripts (Nov 28), for C10 and C11 too:
+
+11. A role's own little secret only slips out: a pause (我去后台只是想……核对一下录像) or a denial that
+    protests too much. Never said plainly: 「打个盹又不犯法」 or 「我正想悄悄清零呢」 tell it.
+12. When a role accuses another, it uses that role's real little secret from the scene (its `alibi`),
+    not a new one: the judge was given tea, so he's asked about tea, not a watch.
+13. English: no dashes (— or –). A full stop, a comma or "..." as in the first ten scripts. It's
+    Canada (dollars, Vancouver places, neighbour and colour), not America. Chinese may keep ——.
+
 ## Scenes (23 scenes, 74 roles)
 
 | id | 剧本 | Roles |
