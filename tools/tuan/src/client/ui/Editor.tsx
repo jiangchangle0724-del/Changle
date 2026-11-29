@@ -16,7 +16,7 @@ import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PLACES_MAX, STOC
 import { fromField, toField } from "../../engine/time";
 import { UNITS, weighed, type OfferStatus, type Roster, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
-import { t, unitName } from "../i18n";
+import { t, unitName, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { IconBack, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
 import { sendPhoto } from "./photos";
@@ -134,8 +134,11 @@ function SheetFoot({ canRemove, onRemove, onDone }: { canRemove: boolean; onRemo
   );
 }
 
-/** An item's picture: what it is now, and choosing another from the phone, sent at once (the item keeps its name). */
-function PhotoField({ slug, photo, onChange }: { slug: string; photo: string | null; onChange: (photo: string | null) => void }) {
+/**
+ * A picture: what it is now, and choosing another from the phone, sent at once (an item's picture,
+ * and a shop's cover and logo, ShopEdit.tsx: `label`, the field's `name`, and `wide` for a cover).
+ */
+export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = "item-photo", wide = false }: { slug: string; photo: string | null; onChange: (photo: string | null) => void; label?: Key; name?: string; wide?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function pick(file: File | undefined) {
@@ -152,12 +155,12 @@ function PhotoField({ slug, photo, onChange }: { slug: string; photo: string | n
   }
   return (
     <div class="field">
-      <span class="field-label">{t("editPhoto")}</span>
+      <span class="field-label">{t(label)}</span>
       <div class="photo-field">
         {photo ? (
-          <img class="photo-preview" src={photoUrl(photo, true)} alt="" width={72} height={72} />
+          <img class={wide ? "photo-preview photo-wide" : "photo-preview"} src={photoUrl(photo, !wide)} alt="" width={wide ? 128 : 72} height={72} />
         ) : (
-          <span class="photo-preview photo-empty" aria-hidden="true">
+          <span class={wide ? "photo-preview photo-wide photo-empty" : "photo-preview photo-empty"} aria-hidden="true">
             <IconPhoto />
           </span>
         )}
@@ -166,7 +169,7 @@ function PhotoField({ slug, photo, onChange }: { slug: string; photo: string | n
             <input
               type="file"
               accept="image/*"
-              name="item-photo"
+              name={name}
               disabled={busy}
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];

@@ -1,7 +1,12 @@
-# 跟一单 · Count Me In
+# 温村好物 · Van Finds (until 2026-11-29: 跟一单 · Count Me In)
 
-One of changle.ca's tools, at **changle.ca/tuan**: group buys for Greater Vancouver's home
-kitchens, group-buy leaders and farms. A merchant posts a group buy and drops its link in their
+One of changle.ca's tools, at **changle.ca/tuan**. Since 2026-11-29 (Steve) it is a place for
+Greater Vancouver's small shops, an alliance of micro businesses (home kitchens, bakers, handmade
+jewellery, soap, farms) where each shows its goods on a page it dresses itself, laid out the way
+Shopify and Uber Eats are; group buys are one of the things a shop may run. What follows was
+written for the group buys, which work as before.
+
+It began as group buys for Greater Vancouver's home kitchens, group-buy leaders and farms. A merchant posts a group buy and drops its link in their
 WeChat group; buyers order from the link without signing in; the merchant gets the orders, a sheet
 of what to get ready and a sheet of what goes where. The money goes from buyer to merchant
 directly (e-Transfer, WeChat, cash): the site carries the orders and never touches the money.
@@ -83,6 +88,20 @@ back-button step come at once, as every sheet's do), and the details show all of
 blur of itself. A new order's page draws its tick and lets off a short burst of paper
 (`ui/confetti.ts`), and every order shows its way as five steps: placed, confirmed, paid, arrived,
 picked up or delivered.
+
+A shop dresses its own page (`src/engine/look.ts`, kept as JSON on its row, `migrations/0009_look.sql`;
+the page to do it is `/tuan/my/s/<shop>`, 装修店铺): a style (clean, warm, bold), a color from the
+site's own seven, a type (the phone's own or its book face), a cover and a logo (pictures sent the
+way an item's are, each one that was sent here), a line under its name, the parts of its page in
+its order (group buys while some are open, about it, an album of up to nine, its hours, how to
+reach and pay it), its hours, and a WeChat ID, an Instagram name and a phone number that become
+buttons. Choices come from short lists so every page stays readable on a phone; the page has a
+preview that follows along. A shop's kind comes from a longer list (home kitchen, bakes and
+sweets, handmade, soap and care, farm, group buys, other): the `kind` column keeps the nearest of
+the first three its CHECK allows and `category` the kind itself (a table others point at can't be
+rebuilt in D1 without them). Home shows the kinds as tiles and each shop as a large card wearing
+its cover, logo and color, then the group buys open now; a group buy's page shows its shop's logo
+by the shop's name and, where none of its goods has a picture, the shop's cover.
 
 The merchant's pages keep to the same look, quieter (they're for getting things done). A group
 buy's page has what can be done with it as tiles, an icon over a word or two, four to a row (three

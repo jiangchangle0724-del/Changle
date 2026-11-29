@@ -1,4 +1,5 @@
 // The rules alone (src/engine): no database, no network.
+import { LOOK, lookOf, photosOf, readLook } from "../src/engine/look";
 import { describe, expect, it } from "vitest";
 import { appliedNotice, DECLARATION, decidedNotice, NOTE_MAX, readApplication, readDecision, REPLY_MAX } from "../src/engine/apply";
 import { caseFill } from "../src/engine/cases";
@@ -352,7 +353,7 @@ describe("setting a shop up", () => {
   it("reads a shop, its accounts in lower case and once each", () => {
     expect(readShop(shop({ pay: " e-Transfer: pay@example.com \n 备注订单号 " }))).toEqual({
       ok: true,
-      shop: { slug: "rice-test", name: "大米团（测试）", kind: "leader", about: "", contact: "", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", status: "live", members: ["leader@example.com"] },
+      shop: { slug: "rice-test", name: "大米团（测试）", kind: "leader", about: "", contact: "", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", status: "live", members: ["leader@example.com"] },
     });
   });
 
@@ -376,7 +377,7 @@ describe("asking to open a shop", () => {
   const asked = (more: Record<string, unknown> = {}) => ({ slug: "xiao-chu", name: "  小厨房 ", kind: "kitchen", about: "每周三\n\n\n\n开团", note: "群里 80 人", declared: DECLARATION, ...more });
 
   it("reads the shop's words as ever, its address, a note for the owner, and the declaration of now", () => {
-    expect(readApplication(asked())).toEqual({ ok: true, application: { slug: "xiao-chu", words: { name: "小厨房", kind: "kitchen", about: "每周三\n\n开团", contact: "", pay: "", permit: "" }, note: "群里 80 人" } });
+    expect(readApplication(asked())).toEqual({ ok: true, application: { slug: "xiao-chu", words: { name: "小厨房", kind: "kitchen", about: "每周三\n\n开团", contact: "", pay: "", permit: "", tagline: "" }, note: "群里 80 人" } });
     expect(readApplication(null)).toEqual({ ok: false, error: "bad" });
     expect(readApplication([asked()])).toEqual({ ok: false, error: "bad" });
     expect(readApplication(asked({ name: "" }))).toEqual({ ok: false, error: "name" });
@@ -400,11 +401,11 @@ describe("asking to open a shop", () => {
 
   it("mails in both languages, a long name cut to fit the subject", () => {
     const told = appliedNotice("小厨房", "farm", "a@example.com", false);
-    expect(told.subject).toBe("跟一单 开店申请 · Shop application · 小厨房");
+    expect(told.subject).toBe("温村好物 开店申请 · Shop application · 小厨房");
     expect(told.text).toBe(["新的开店申请：「小厨房」（农场），申请人 a@example.com。", "在「我的团」最上面审核：通过、退回或不通过。", "", 'A new shop application: "小厨房" (farm), from a@example.com.', "Review it at the top of My group buys: approve it, send it back or decline it."].join("\n"));
     expect(appliedNotice("小厨房", "leader", "a@example.com", true).text).toMatch(/^改过以后又交来的开店申请：「小厨房」（团长）/);
     expect(Array.from(appliedNotice("长".repeat(200), "leader", "a@example.com", false).subject).length).toBe(SUBJECT_MAX);
-    expect(decidedNotice({ do: "accept" }, "小厨房").subject).toBe("跟一单 「小厨房」开通了 · Your shop is open");
+    expect(decidedNotice({ do: "accept" }, "小厨房").subject).toBe("温村好物 「小厨房」开通了 · Your shop is open");
     expect(decidedNotice({ do: "return", reply: "写上许可号" }, "小厨房").text).toContain("\n\n写上许可号\n\n");
     expect(decidedNotice({ do: "decline", reply: "" }, "小厨房").text).toBe(["「小厨房」的开店申请没有通过。", "", 'The application for "小厨房" was not approved.'].join("\n"));
   });
@@ -557,7 +558,7 @@ describe("the mail that tells the merchant", () => {
   it("writes out the first eight orders and counts the rest", () => {
     const fresh = Array.from({ length: 8 }, (_, n) => order(n + 5));
     const { subject, text } = ordersNotice(book(), fresh, 12, 16);
-    expect(subject).toBe("跟一单 新订单 12 张 · 12 new orders · 本周大米团 · 周五到货");
+    expect(subject).toBe("温村好物 新订单 12 张 · 12 new orders · 本周大米团 · 周五到货");
     expect(text).toContain("新来了 12 张订单，现在一共 16 张。");
     expect(text).toContain("第 5 位 买家5：五常大米 10kg ×2，$76.00，自提 温哥华西区");
     expect(text).toContain("第 12 位 买家12");
@@ -635,5 +636,20 @@ describe("who is shown what", () => {
     expect(offerPage(there, [], NOW).offer.arrived).toEqual(arrived);
     expect(orderPage(there, mine, NOW).offer).toMatchObject({ state: "closed", arrived });
     expect(orderPage(b, mine, NOW).offer.arrived).toBeNull();
+  });
+});
+
+describe("a shop's look (src/engine/look.ts)", () => {
+  it("reads a row leniently: what doesn't fit is the default, the rest kept", () => {
+    expect(lookOf("not json")).toEqual(LOOK);
+    expect(lookOf('{"theme":"neon","color":"jade","parts":["hours"],"gallery":"x"}')).toEqual({ ...LOOK, color: "jade", parts: ["hours"] });
+  });
+  it("reads what a shop sends strictly, and names its pictures once", () => {
+    const cover = "a".repeat(32);
+    const read = readLook({ theme: "bold", cover, logo: cover, gallery: [cover], instagram: "https://www.instagram.com/rice.shop/", phone: "+1 (604) 555-0199" });
+    expect(read).toEqual({ ok: true, look: { ...LOOK, theme: "bold", cover, logo: cover, gallery: [cover], instagram: "rice.shop", phone: "16045550199" } });
+    expect(read.ok && photosOf(read.look)).toEqual([cover]);
+    expect(readLook({ font: "comic" })).toEqual({ ok: false });
+    expect(readLook([])).toEqual({ ok: false });
   });
 });

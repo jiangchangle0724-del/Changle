@@ -1,4 +1,4 @@
-// 跟一单 · Count Me In: the server. One Worker at changle.ca/tuan, with its own D1 database.
+// 温村好物 · Van Finds (it was 跟一单 · Count Me In until 2026-11-29): the server. One Worker at changle.ca/tuan, with its own D1 database.
 //
 // The pages (one file for all of them, src/client; what each shows is decided on the phone):
 //   /tuan/                                    home, the one page search engines may list (/tuan and
@@ -24,7 +24,7 @@
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
-//   POST /tuan/api/my/shops/<slug>            change it: name, kind, about, contact, how to pay, permit, whether home shows it (not its address, who runs it, or whether it's live)
+//   POST /tuan/api/my/shops/<slug>            change it: name, kind, a line under its name, about, contact, how to pay, permit, how its page is dressed, whether home shows it (not its address, who runs it, or whether it's live)
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
 //   GET  /tuan/api/my/offers/<id>             every order in it, and the sheets (src/engine/summary.ts)
 //   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back
@@ -43,6 +43,7 @@ import { finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, LINES_MAX, ORDERS_MAX, takeOrder, without, type Refused } from "../engine/order";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
+import { photosOf, readLook } from "../engine/look";
 import { readShop, readShopWords } from "../engine/shop";
 import { summarize } from "../engine/summary";
 import { cleanLines } from "../engine/text";
@@ -81,10 +82,13 @@ import {
   runsOrAsked,
   saveEdit,
   saveShop,
+  saveShopLook,
   saveShopWords,
   sawOwner,
   setArrived,
   setOfferStatus,
+  offerFaces,
+  knownPhotos,
   setShopListed,
   shopBySlug,
   shopListed,
@@ -184,13 +188,17 @@ async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | 
 
 // ---------- buyers ----------
 
-const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit });
+const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look });
 
 /** A shop's own page. A shop the owner hasn't let in yet isn't there. */
 async function seeShop(db: D1Database, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
   if (!shop || shop.status === "pending") return refuse("notfound");
-  const offers = (await shopOffers(db, shop.id)).map((offer) => ({ id: offer.id, title: offer.title, closesAt: offer.closesAt, state: stateOf({ shop, offer }, now) }));
+  const listed = await shopOffers(db, shop.id);
+  // (the ones taking orders get their first picture and goods: they're cards on the page)
+  const open = listed.filter((offer) => stateOf({ shop, offer }, now) === "open").map((offer) => offer.id);
+  const faces = await offerFaces(db, open);
+  const offers = listed.map((offer) => ({ id: offer.id, title: offer.title, closesAt: offer.closesAt, state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
   return json({ shop: cardOf(shop), offers, now } satisfies ShopPage);
 }
 
@@ -400,7 +408,12 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   const raw = await body(req, ORDER_BODY_MAX);
   const read = readShopWords(raw);
   if (!read.ok) return refuse(read.error);
+  // how its page is dressed, when it's sent: every choice one of the list, every picture one sent here
+  const look = raw?.look === undefined ? null : readLook(raw.look);
+  if (look && !look.ok) return refuse("bad");
+  if (look?.ok && !(await knownPhotos(db, photosOf(look.look)))) return refuse("photo");
   await saveShopWords(db, shop.id, read.words);
+  if (look?.ok) await saveShopLook(db, shop.id, look.look);
   // (shown on the tool's home or not: only when it's said, as a yes or a no)
   if (typeof raw?.listed === "boolean") await setShopListed(db, shop.id, raw.listed);
   return myShop(db, who, slug);
@@ -616,7 +629,7 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   if (listed) headers.delete("x-robots-tag");
   const res = new Response(file.body, { status, headers });
   if (!title) return res;
-  const named = `${title} · 跟一单 Count Me In`;
+  const named = `${title} · 温村好物 Van Finds`;
   // A merchant wrote it: it goes in as text, never as markup. (Inside an attribute the rewriter
   // sees to the quotes; the rest is done here, so the card says exactly what was typed.)
   const attribute = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

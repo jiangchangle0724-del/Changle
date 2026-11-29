@@ -7,13 +7,13 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { HomeOffer, HomePage, HomeShop } from "../../api";
 import { BASE } from "../../base";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
-import type { ShopKind } from "../../engine/types";
+import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { getHome, myOrders, photoUrl } from "../api";
-import { leftText, t, whenText, type Key } from "../i18n";
-import { IconNext, money, TopBar, useLang, useTitle } from "./common";
+import { leftText, t, whenText } from "../i18n";
+import { brandStyle, kindWord, money, TopBar, useLang, useTitle } from "./common";
 
-// (home kitchens first: they and group buys are what this is for)
-const KINDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", leader: "kindLeader", farm: "kindFarm" };
+/** Each kind's picture on its tile (the phone's own emoji: in color everywhere, nothing to download). */
+const KIND_ICONS: Record<ShopKind, string> = { kitchen: "🍲", bakery: "🥐", handmade: "💍", care: "🧼", farm: "🌱", leader: "🧺", other: "✨" };
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Whether what's typed is in any of these words (case and width set aside, as a buyer types). */
@@ -40,16 +40,17 @@ export function Home() {
 
   const q = query.normalize("NFKC").trim().toLowerCase();
   const offers = useMemo(() => (page?.offers ?? []).filter((offer) => (!kind || offer.shop.kind === kind) && (!q || has(q, offer.title, offer.shop.name, ...offer.goods))), [page, kind, q]);
-  const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.about))), [page, kind, q]);
+  const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
   // (a kind is offered only where there's something of it)
-  const kinds = (Object.keys(KINDS) as ShopKind[]).filter((each) => page?.shops.some((shop) => shop.kind === each));
+  const kinds = SHOP_KINDS.filter((each) => page?.shops.some((shop) => shop.kind === each));
+  const nothing = page !== null && !shops.length && !offers.length;
   // (nothing open and no shop: nothing to search)
   const bare = page !== null && !page.offers.length && !page.shops.length;
 
   return (
     <div class="page page-home">
       <TopBar />
-      <section class="hero" ref={hero}>
+      <section class="hero home-hero" ref={hero}>
         <h1>{t("homeTitle")}</h1>
         <p>{t("homeLine")}</p>
       </section>
@@ -78,27 +79,33 @@ export function Home() {
             <div class="tabs home-kinds" role="group" aria-label={t("homeKinds")}>
               <button
                 type="button"
-                class="tab"
+                class="tab cat"
                 aria-pressed={kind === null}
                 onClick={() => {
                   toFound();
                   setKind(null);
                 }}
               >
+                <span class="cat-icon" aria-hidden="true">
+                  🛍️
+                </span>
                 {t("homeAll")}
               </button>
               {kinds.map((each) => (
                 <button
                   key={each}
                   type="button"
-                  class="tab"
+                  class="tab cat"
                   aria-pressed={kind === each}
                   onClick={() => {
                     toFound();
                     setKind(kind === each ? null : each);
                   }}
                 >
-                  {t(KINDS[each])}
+                  <span class="cat-icon" aria-hidden="true">
+                    {KIND_ICONS[each]}
+                  </span>
+                  {kindWord(each)}
                 </button>
               ))}
             </div>
@@ -108,46 +115,47 @@ export function Home() {
 
       <Mine />
 
-      <section class="home-block" aria-labelledby="home-open">
-        <h2 class="home-title" id="home-open">
-          {t("homeOpen")}
-          {page && offers.length > 0 && <span class="home-count">{offers.length}</span>}
-        </h2>
-        {!page ? (
-          failed ? (
-            <p class="problem">{t("homeFailed")}</p>
+      {/* the shops first: they are what this place is for */}
+      {(!page || shops.length > 0) && (
+        <section class="home-block" aria-labelledby="home-shops">
+          <h2 class="home-title" id="home-shops">
+            {t("homeShops")}
+            {page && <span class="home-count">{shops.length}</span>}
+          </h2>
+          {!page ? (
+            failed ? (
+              <p class="problem">{t("homeFailed")}</p>
+            ) : (
+              // (the shape of what's coming, while it comes)
+              <div class="stores" role="status" aria-label={t("loading")}>
+                <span class="deal-ghost" />
+                <span class="deal-ghost" />
+              </div>
+            )
           ) : (
-            // (the shape of what's coming, while it comes)
-            <div class="deck" role="status" aria-label={t("loading")}>
-              <span class="deal-ghost" />
-              <span class="deal-ghost" />
-            </div>
-          )
-        ) : offers.length ? (
+            <ul class="stores">
+              {shops.map((shop, at) => (
+                <Store key={shop.slug} shop={shop} at={at} />
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {offers.length > 0 && page && (
+        <section class="home-block" aria-labelledby="home-open">
+          <h2 class="home-title" id="home-open">
+            {t("homeOpen")}
+            <span class="home-count">{offers.length}</span>
+          </h2>
           <ul class="deck">
             {offers.map((offer, at) => (
               <Deal key={offer.id} offer={offer} now={page.now} at={at} />
             ))}
           </ul>
-        ) : q || kind ? (
-          <p class="hint home-none">{t("homeNothing")}</p>
-        ) : (
-          <p class="hint home-none">{t(page.shops.length ? "homeNoneShops" : "homeNone")}</p>
-        )}
-      </section>
-
-      {shops.length > 0 && (
-        <section class="home-block" aria-labelledby="home-shops">
-          <h2 class="home-title" id="home-shops">
-            {t("homeShops")}
-          </h2>
-          <ul class="shops">
-            {shops.map((shop) => (
-              <ShopRow key={shop.slug} shop={shop} />
-            ))}
-          </ul>
         </section>
       )}
+      {nothing && <p class="hint home-none">{t(q || kind ? "homeNothing" : "homeNone")}</p>}
 
       <section class="panel home-cta">
         <h2 class="panel-title">{t("homeCta")}</h2>
@@ -198,7 +206,7 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
         <span class="deal-body">
           <strong class="deal-title">{offer.title}</strong>
           <span class="deal-shop">
-            {offer.shop.name} · {t(KINDS[offer.shop.kind])}
+            {offer.shop.name} · {kindWord(offer.shop.kind)}
           </span>
           <span class="deal-meta">
             {t("closesAt", { when: whenText(offer.closesAt) })}
@@ -216,22 +224,24 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
   );
 }
 
-function ShopRow({ shop }: { shop: HomeShop }) {
-  const first = shop.about.split("\n").find((line) => line.trim()) ?? "";
+/** A shop as a large card dressed as its page is: its cover across the top (or its color), its logo on the cover's edge, its name and line, its kind. */
+function Store({ shop, at }: { shop: HomeShop; at: number }) {
+  const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
   return (
-    <li>
-      <a class="shop-row" href={`${BASE}/s/${shop.slug}`}>
-        <span class="shop-initial" aria-hidden="true">
-          {[...shop.name.trim()][0] ?? ""}
+    <li style={{ "--at": Math.min(at, 6) }}>
+      <a class="store" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
+        <span class="store-cover">{shop.cover ? <img src={photoUrl(shop.cover, false)} alt="" loading={at > 1 ? "lazy" : undefined} decoding="async" /> : <span class="store-blank" />}</span>
+        <span class="store-logo" aria-hidden="true">
+          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>
-        <span class="shop-what">
-          <strong>{shop.name}</strong>
-          {first && <span class="shop-about">{first}</span>}
-          <span class="hint">
-            {t(KINDS[shop.kind])} · {shop.open ? t("homeShopOpen", { n: shop.open }) : t("homeShopQuiet")}
+        <span class="store-body">
+          <strong class="store-name">{shop.name}</strong>
+          {line && <span class="store-line">{line}</span>}
+          <span class="store-meta">
+            <span class="store-kind">{kindWord(shop.kind)}</span>
+            {shop.open > 0 && <span class="store-open">{t("homeShopOpen", { n: shop.open })}</span>}
           </span>
         </span>
-        <IconNext />
       </a>
     </li>
   );

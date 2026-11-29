@@ -9,7 +9,9 @@ import type { MyHome } from "../../api";
 import { BASE } from "../../base";
 import { fromField, toField } from "../../engine/time";
 import { ApiFail, saveShop, startOffer } from "../api";
+import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
+import { kindWord } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
 const SAMPLE = {
@@ -174,9 +176,11 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
         <label class="field">
           <span class="field-label">{t("ownerKind")}</span>
           <select name="kind" value={shop.kind} onChange={(event) => setShop({ ...shop, kind: event.currentTarget.value })}>
-            <option value="leader">{t("kindLeader")}</option>
-            <option value="kitchen">{t("kindKitchen")}</option>
-            <option value="farm">{t("kindFarm")}</option>
+            {SHOP_KINDS.map((each) => (
+              <option key={each} value={each}>
+                {kindWord(each)}
+              </option>
+            ))}
           </select>
         </label>
         <label class="field">

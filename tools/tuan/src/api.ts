@@ -5,6 +5,7 @@ import type { OfferError } from "./engine/offer";
 import type { RefusalCode } from "./engine/order";
 import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
+import type { Color, ShopLook } from "./engine/look";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
@@ -57,6 +58,10 @@ export interface ShopCard {
   contact: string;
   pay: string;
   permit: string;
+  /** one line under its name */
+  tagline: string;
+  /** how its page is dressed (src/engine/look.ts) */
+  look: ShopLook;
 }
 
 export interface PublicItem {
@@ -125,12 +130,16 @@ export interface HomeOffer {
   freeFrom: number | null;
 }
 
-/** A shop the home shows, with how many group buys it has open. */
+/** A shop the home shows, dressed as its page is (its cover, logo and color), with how many group buys it has open. */
 export interface HomeShop {
   slug: string;
   name: string;
   kind: ShopKind;
   about: string;
+  tagline: string;
+  cover: string | null;
+  logo: string | null;
+  color: Color;
   open: number;
 }
 
@@ -143,7 +152,8 @@ export interface HomePage {
 
 export interface ShopPage {
   shop: ShopCard;
-  offers: { id: string; title: string; closesAt: number; state: OfferState }[];
+  /** its group buys (no drafts); the ones taking orders with their first picture and the names of their first goods */
+  offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
   now: number;
 }
 

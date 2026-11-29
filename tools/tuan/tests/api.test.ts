@@ -470,10 +470,10 @@ describe("a shop's own page", () => {
     expect(said(draft)).toBe("ok");
     const shop = await get<ShopPage>(`/shops/${at.slug}`);
     expect(said(shop)).toBe("ok");
-    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "" });
+    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } });
     expect(shop.data.offers.map((one) => [one.id, one.title, one.state])).toEqual([[later.data.id, "下周的团", "open"], [at.id, "本周大米团 · 周五到货", "closed"]]);
     // nothing about orders or buyers
-    expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "id", "state", "title"]);
+    expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "photo", "state", "title"]);
     expect(said(await get(`/shops/no-such-shop`))).toBe("404 notfound");
     expect(said(await get(`/shops/Not%20A%20Shop`))).toBe("404 notfound");
   });
@@ -504,10 +504,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "" }, status: "live", listed: true });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001" }, status: "live", listed: true });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -557,7 +557,7 @@ describe("the tool's home", () => {
       freeFrom: 6800,
     });
     expect(shown.offers[0].orders).toBe(0);
-    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", open: 2 }]);
+    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2 }]);
     expect(shown.now).toBeTypeOf("number");
   });
 
@@ -1017,17 +1017,17 @@ describe("the pages", () => {
   it("names a group buy's page for the group buy and its shop, as text", async () => {
     const at = await start();
     const res = await open(`/tuan/t/${at.id}`);
-    expect(titleOf(res.html)).toBe("本周大米团 · 周五到货 · 大米团（测试） · 跟一单 Count Me In");
-    expect(cardOf(res.html)).toBe("本周大米团 · 周五到货 · 大米团（测试） · 跟一单 Count Me In");
+    expect(titleOf(res.html)).toBe("本周大米团 · 周五到货 · 大米团（测试） · 温村好物 Van Finds");
+    expect(cardOf(res.html)).toBe("本周大米团 · 周五到货 · 大米团（测试） · 温村好物 Van Finds");
     // home keeps its own name
-    expect(titleOf((await open("/tuan/")).html)).toBe("跟一单 · 大温私厨和团购 · Count Me In");
+    expect(titleOf((await open("/tuan/")).html)).toBe("温村好物 · 大温小店的好东西 · Van Finds");
 
     // whatever a merchant types is text on the page, never markup
     const odd = await start({ title: `<script>alert(1)</script> "米" & 面` });
     const page = await open(`/tuan/t/${odd.id}`);
     expect(page.html).not.toContain("<script>alert(1)</script>");
-    expect(titleOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; \"米\" &amp; 面 · 大米团（测试） · 跟一单 Count Me In");
-    expect(cardOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; &quot;米&quot; &amp; 面 · 大米团（测试） · 跟一单 Count Me In");
+    expect(titleOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; \"米\" &amp; 面 · 大米团（测试） · 温村好物 Van Finds");
+    expect(cardOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; &quot;米&quot; &amp; 面 · 大米团（测试） · 温村好物 Van Finds");
   });
 
   it("gives a group buy's card its first goods, and its first picture where it has one", async () => {
@@ -1038,7 +1038,7 @@ describe("the pages", () => {
     expect(said(plain.html)).toBe("五常大米 10kg、东北珍珠米 15lb、黄小米 2lb、土鸡蛋 30 枚、手切羊肉片");
     expect(pictureOf(plain.html)).toBeUndefined();
     // home keeps its own words
-    expect(said((await open("/tuan/")).html)).toMatch(/^大温哥华的私厨和团购/);
+    expect(said((await open("/tuan/")).html)).toMatch(/^大温哥华的小店都在这里/);
 
     // more than six goods: six and "…"; the first picture, wherever it is; a name as text
     const form = new FormData();
@@ -1063,7 +1063,7 @@ describe("the pages", () => {
       const res = await open(path);
       expect([path, res.status]).toEqual([path, 404]);
       expect(res.html).toContain('<div id="app"></div>');
-      expect(titleOf(res.html)).toBe("跟一单 · 大温私厨和团购 · Count Me In");
+      expect(titleOf(res.html)).toBe("温村好物 · 大温小店的好东西 · Van Finds");
       expect(res.headers.get("cache-control")).toBe("no-store");
     }
     // once it's open, it has its page
@@ -1090,11 +1090,11 @@ describe("the pages", () => {
     expect(real.html).toBe(none.html);
     expect(real.html).not.toContain("本周大米团");
     expect(real.html).not.toContain(mine.code);
-    expect(titleOf(real.html)).toBe("跟一单 · 大温私厨和团购 · Count Me In");
+    expect(titleOf(real.html)).toBe("温村好物 · 大温小店的好东西 · Van Finds");
     // a shop's page: its name in the title; none for a shop that isn't there
     const shopPage = await open(`/tuan/s/${at.slug}`);
     expect(shopPage.status).toBe(200);
-    expect(titleOf(shopPage.html)).toBe("大米团（测试） · 跟一单 Count Me In");
+    expect(titleOf(shopPage.html)).toBe("大米团（测试） · 温村好物 Van Finds");
     expect((await open("/tuan/s/no-such-shop")).status).toBe(404);
     expect((await open("/tuan/s/Not%20A%20Shop")).status).toBe(404);
     // changing a group buy, starting one, and what a shop says about itself are the same page again
@@ -1185,7 +1185,7 @@ describe("telling the merchant by mail", () => {
     const sent = await mails();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ app: "tuan", to: "leader@example.com", lang: "zh", link: `https://changle.ca/tuan/my/t/${at.id}` });
-    expect(sent[0].subject).toBe("跟一单 新订单 1 张 · 1 new order · 本周大米团 · 周五到货");
+    expect(sent[0].subject).toBe("温村好物 新订单 1 张 · 1 new order · 本周大米团 · 周五到货");
     expect(sent[0].text).toContain("「本周大米团 · 周五到货」新来了 1 张订单，现在一共 1 张。");
     expect(sent[0].text).toContain("第 1 位 王阿姨：五常大米 10kg ×2、土鸡蛋 30 枚 ×1，$89.50，自提 温哥华西区");
     expect(sent[0].text).toContain('1 new order for "本周大米团 · 周五到货", 1 in all.');
@@ -1333,7 +1333,7 @@ describe("asking to open a shop", () => {
     const slug = newSlug();
     expect(said(await post("/my/apply", asking(slug)))).toBe("401 signin");
     expect(said(await apply(SESSION.asker1, slug, { name: " " }))).toBe("400 name");
-    expect(said(await apply(SESSION.asker1, slug, { kind: "bakery" }))).toBe("400 bad");
+    expect(said(await apply(SESSION.asker1, slug, { kind: "bank" }))).toBe("400 bad");
     expect(said(await apply(SESSION.asker1, "Not Like This"))).toBe("400 slug");
     expect(said(await apply(SESSION.asker1, slug, { declared: false }))).toBe("400 declare");
     // a wording of the declaration that isn't the one there is now
@@ -1376,7 +1376,7 @@ describe("asking to open a shop", () => {
 
     // the owner: a mail with the shop's name and who asked (what it says stays behind the sign-in), and the asking at the top of their home
     const told = await mails();
-    expect(told.map((mail) => [mail.to, mail.subject, mail.link])).toEqual([["owner@example.com", "跟一单 开店申请 · Shop application · 小厨房", "https://changle.ca/tuan/my"]]);
+    expect(told.map((mail) => [mail.to, mail.subject, mail.link])).toEqual([["owner@example.com", "温村好物 开店申请 · Shop application · 小厨房", "https://changle.ca/tuan/my"]]);
     expect(told[0].text).toContain("新的开店申请：「小厨房」（私厨），申请人 asker2@example.com。");
     expect(told[0].text).toContain('A new shop application: "小厨房" (home kitchen), from asker2@example.com.');
     expect(told[0].text).not.toContain("VCH FP-1234");
@@ -1422,7 +1422,7 @@ describe("asking to open a shop", () => {
 
     expect(said(await answer(slug, { do: "return", reply: "请写上许可号和发证的卫生局。" }))).toBe("ok");
     let told = await mails();
-    expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["asker4@example.com", "跟一单 开店申请请改一下 · Please update your application"]]);
+    expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["asker4@example.com", "温村好物 开店申请请改一下 · Please update your application"]]);
     expect(told[0].text).toContain("请写上许可号和发证的卫生局。");
     let asked = (await home(SESSION.asker4)).shops[0].application;
     expect([asked?.state, asked?.reply]).toEqual(["returned", "请写上许可号和发证的卫生局。"]);
@@ -1439,7 +1439,7 @@ describe("asking to open a shop", () => {
     // let in: the shop opens, with its page, and the group buy it got ready takes orders
     expect(said(await answer(slug, { do: "accept" }))).toBe("ok");
     told = await mails();
-    expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["asker4@example.com", "跟一单 「小厨房」开通了 · Your shop is open"]]);
+    expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["asker4@example.com", "温村好物 「小厨房」开通了 · Your shop is open"]]);
     const mine = (await home(SESSION.asker4)).shops[0];
     expect([mine.status, mine.application]).toEqual(["live", undefined]);
     expect(await listed(slug)).toBeUndefined();
@@ -1459,7 +1459,7 @@ describe("asking to open a shop", () => {
     await mails();
     expect(said(await answer(slug, { do: "decline", reply: "家里厨房做的熟食，暂时不收。" }))).toBe("ok");
     const told = await mails();
-    expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["asker5@example.com", "跟一单 开店申请没有通过 · Application not approved"]]);
+    expect(told.map((mail) => [mail.to, mail.subject])).toEqual([["asker5@example.com", "温村好物 开店申请没有通过 · Application not approved"]]);
     expect(told[0].text).toContain("家里厨房做的熟食，暂时不收。");
     const asked = (await home(SESSION.asker5)).shops[0];
     expect([asked.status, asked.application?.state, asked.application?.reply]).toEqual(["pending", "declined", "家里厨房做的熟食，暂时不收。"]);
@@ -1502,6 +1502,30 @@ describe("pictures of the goods", () => {
     return { status: res.status, data: (await res.json()) as Made & ApiError };
   };
   const img = async (path: string, method = "GET") => worker.fetch(new Request(`https://changle.ca/tuan/img/${path}`, { method }), env);
+
+  it("dress a shop's page: the look is kept as sent, its pictures ones sent here, and what can't be is refused", async () => {
+    const at = await start();
+    // (a picture of its own: the next test counts on the plain one being new)
+    const cover = (await send(at.slug, copies(new Uint8Array([...jpeg, 0])))).data.id;
+    const words = { name: "大米团", kind: "bakery", about: "", contact: "", pay: "", permit: "", tagline: "每周现做" };
+    const look = { theme: "warm", color: "jade", font: "serif", cover, logo: null, parts: ["about", "buys"], gallery: [cover], hours: "周五 11–6", wechat: "rice_shop", instagram: "@rice.shop", phone: "604-555-0199" };
+    const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, { ...words, look }, { session: SESSION.leader });
+    expect(saved.data.shop).toMatchObject({ kind: "bakery", tagline: "每周现做" });
+    expect(saved.data.shop.look).toEqual({ ...look, instagram: "rice.shop", phone: "6045550199" });
+    // buyers see it, and the home's card has its cover, logo and color
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.look.theme).toBe("warm");
+    expect((await get<HomePage>("/home")).data.shops[0]).toMatchObject({ kind: "bakery", tagline: "每周现做", cover, logo: null, color: "jade" });
+    // what can't be is refused, and nothing changes
+    for (const bad of [{ theme: "neon" }, { color: "#ff0000" }, { parts: ["about", "about"] }, { gallery: Array.from({ length: 10 }, () => cover) }, { wechat: "有 空格" }, { phone: "123" }, { cover: "not-a-photo" }]) {
+      expect(said(await post(`/my/shops/${at.slug}`, { ...words, look: { ...look, ...bad } }, { session: SESSION.leader }))).toBe("400 bad");
+    }
+    // a picture that was never sent
+    expect(said(await post(`/my/shops/${at.slug}`, { ...words, look: { ...look, logo: "0".repeat(32) } }, { session: SESSION.leader }))).toBe("400 photo");
+    expect((await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data.shop.look.logo).toBe(null);
+    // the words alone leave the look as it was
+    expect(said(await post(`/my/shops/${at.slug}`, words, { session: SESSION.leader }))).toBe("ok");
+    expect((await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data.shop.look).toMatchObject({ theme: "warm", color: "jade" });
+  });
 
   it("are taken from the shop's own people, two copies of a JPEG or WebP no bigger than allowed, and kept once", async () => {
     const at = await start();

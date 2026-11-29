@@ -7,9 +7,8 @@ import type { Application } from "../../api";
 import { BASE } from "../../base";
 import { ApiFail, answerApplication } from "../api";
 import { t, whenText } from "../i18n";
-import { Lines } from "./common";
+import { kindWord, Lines } from "./common";
 
-const kindWord = (kind: Application["shop"]["kind"]) => t(kind === "kitchen" ? "kindKitchen" : kind === "farm" ? "kindFarm" : "kindLeader");
 
 function Fact({ label, text }: { label: string; text: string }) {
   if (!text) return null;

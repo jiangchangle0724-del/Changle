@@ -4,9 +4,18 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { amountText, dollars, MILLI } from "../../engine/money";
-import { weighed, type Unit } from "../../engine/types";
+import type { Color } from "../../engine/look";
+import { weighed, type ShopKind, type Unit } from "../../engine/types";
 import { copyText } from "../api";
-import { getLang, onLang, setLang, t, unitName } from "../i18n";
+import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
+
+const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", other: "kindOther" };
+/** What kind of shop it is, in words. */
+export const kindWord = (kind: ShopKind): string => t(KIND_WORDS[kind] ?? "kindOther");
+
+/** A shop's color (src/engine/look.ts) as the site's token it's lit with, and the ink that reads on it (paper on ink, night on every light). */
+const BRAND: Record<Color, string> = { amber: "var(--type-tool)", coral: "var(--gel-coral)", rose: "var(--gel-rose)", jade: "var(--gel-jade)", sky: "var(--gel-cyan)", violet: "var(--gel-violet)", ink: "var(--night)" };
+export const brandStyle = (color: Color): Record<string, string> => ({ "--brand": BRAND[color] ?? BRAND.amber, "--on-brand": color === "ink" ? "var(--color-paper)" : "var(--night)" });
 
 /** Re-render when the language changes. */
 export function useLang() {
