@@ -40,6 +40,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, account
   const data = store && lines.length ? overviewData(store, { from: addMonths(first, -14), to: today, asOf: today }) : null;
   const totals = data ? summarize(data.entries, data.kindOf, { from: first, to: today }) : {};
   const currencies = [...new Set(lines.map((l) => held.find((a) => a.id === l.account)!.currency))].sort();
+  // the currency is named only when there is more than one (review)
+  const many = currencies.length > 1;
   const found = store && lines.length ? insightsOf(store, today).slice(0, 4) : [];
   const history: Record<string, ReturnType<typeof summarize>> = {};
   if (data) for (let n = -5; n <= 0; n++) {
@@ -63,7 +65,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, account
     {currencies.map((currency) => {
       const c = totals[currency];
       return <section class="panel dashboard-month" key={currency} aria-label={`${t("dashMonth")} · ${currency}`}>
-        <h2 class="sub">{t("dashMonth")} · {monthText(month)} · {currency}</h2>
+        <h2 class="sub">{t("dashMonth")} · {monthText(month)}{many ? ` · ${currency}` : ""}</h2>
         <p class="hint">{t("overviewOut")}</p>
         <p class="dashboard-amount">{amountText(c?.spending ?? 0, currency)}</p>
         <dl class="overview-totals">
@@ -75,15 +77,15 @@ export function Dashboard({ store, importing, ledger, overview, privacy, account
     })}
     {found.length > 0 && <section class="dashboard-insights" aria-labelledby="dashboard-insights">
       <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
-      <ul class="list">{found.map((i, n) => <li class="panel" key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p><p class="hint">{i.currency}</p></li>)}</ul>
+      <ul class="list">{found.map((i, n) => <li class="panel" key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
     </section>}
     {currencies.map((currency) => <section class="panel" key={currency}>
-      <h2 class="sub">{t("dashWhere")} · {currency}</h2>
+      <h2 class="sub">{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>
       <Ring rows={shares(currency)} total={totals[currency]?.spending ?? 0} currency={currency} categoryText={categoryText} />
     </section>)}
     {currencies.map((currency) => {
       const rows: Flow[] = Object.entries(history).map(([month, values]) => ({ month, income: values[currency]?.income ?? 0, spending: values[currency]?.spending ?? 0, net: values[currency]?.net ?? 0 }));
-      return <section class="panel" key={currency}><h2 class="sub">{t("dashFlow")} · {currency}</h2><Bars rows={rows} currency={currency} /></section>;
+      return <section class="panel" key={currency}><h2 class="sub">{t("dashFlow")}{many ? ` · ${currency}` : ""}</h2><Bars rows={rows} currency={currency} /></section>;
     })}
     {held.length > 0 && <section class="panel" aria-labelledby={accountsId}>
       <h2 class="sub" id={accountsId}>{t("homeAccounts")}</h2>

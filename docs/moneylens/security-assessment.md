@@ -1896,6 +1896,16 @@ it (kind, currency, institution and last four as the file gives them, a CSV's ki
 and the preview says which and why, with one button to change it. The questions left are about the
 data (date order, sign). Saving is as before: the new account and its lines whole or not at all.
 
+### 1.18 Bright, the dashboard and insights (card C23)
+
+Written by Codex, reviewed by Claude (`reviews/bright-claude.md`). The app is bright (Steve's call,
+2026-11-29), as 跟一单 is. The open vault's home screen (and the demo's) is a dashboard: this month's
+money out, in and left over with its pace against last month, up to four insights, where the money
+went (a ring), the last six months (bars), each with its figures in words. Insights describe the
+person's own past lines only (spent more or less than came in; a category well above or below its
+usual; the share of money in that was kept; the charges that come back), worked out on the device
+like everything else; they advise nothing and say nothing of investing (section 6.1, securities law).
+
 ## 2. Limits (the reason for VAULT-6's wording)
 
 - **The code the site serves.** The browser runs what `money.changle.ca` sends. Whoever can change

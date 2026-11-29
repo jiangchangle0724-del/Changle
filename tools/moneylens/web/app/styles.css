@@ -804,7 +804,10 @@ label.btn {
   border-bottom: thin solid var(--color-line-soft);
   text-align: right;
   vertical-align: top;
-  overflow-wrap: anywhere;
+}
+/* an amount is never broken across lines (review); a month's name may wrap at its space */
+.overview-flow td {
+  white-space: nowrap;
 }
 .overview-flow th:first-child {
   text-align: left;
@@ -892,6 +895,11 @@ label.btn {
 .chart-category { display: inline-flex; align-items: center; gap: var(--space-2); }
 .chart-income { fill: var(--success-ink); }
 .chart-spending { fill: var(--danger-ink); }
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; color: var(--color-text-2); }
+.chart-income-key { color: var(--success-ink); }
+.chart-spending-key { color: var(--danger-ink); }
+/* a month's name stays on one line too (review) */
+.overview-flow tbody th { white-space: nowrap; }
 .chart-axis { stroke: var(--color-line); }
 .chart-month { fill: var(--color-text-2); font-size: var(--text-sm); }
 .chart-current { stroke: var(--danger-ink); stroke-width: 3; }
@@ -900,24 +908,24 @@ label.btn {
 .chart-previous-words { color: var(--color-text-2); }
 .chart-details summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; }
 .category-unsorted { color: var(--color-text-2); }
-.category-0 { color: color-mix(in oklab, var(--gel-coral) 45%, var(--night)); }
-.category-1 { color: color-mix(in oklab, var(--gel-violet) 45%, var(--night)); }
-.category-2 { color: color-mix(in oklab, var(--gel-lime) 45%, var(--night)); }
-.category-3 { color: color-mix(in oklab, var(--gel-aqua) 45%, var(--night)); }
-.category-4 { color: color-mix(in oklab, var(--gel-amber) 45%, var(--night)); }
-.category-5 { color: color-mix(in oklab, var(--gel-mint) 45%, var(--night)); }
-.category-6 { color: color-mix(in oklab, var(--gel-pink) 45%, var(--night)); }
-.category-7 { color: color-mix(in oklab, var(--gel-tangerine) 45%, var(--night)); }
-.category-8 { color: color-mix(in oklab, var(--gel-lemon) 45%, var(--night)); }
-.category-9 { color: color-mix(in oklab, var(--gel-jade) 45%, var(--night)); }
-.category-10 { color: color-mix(in oklab, var(--gel-cyan) 45%, var(--night)); }
-.category-11 { color: color-mix(in oklab, var(--gel-blue) 45%, var(--night)); }
-.category-12 { color: color-mix(in oklab, var(--gel-periwinkle) 45%, var(--night)); }
-.category-13 { color: color-mix(in oklab, var(--gel-orchid) 45%, var(--night)); }
-.category-14 { color: color-mix(in oklab, var(--gel-rose) 45%, var(--night)); }
+.category-0 { color: color-mix(in oklab, var(--gel-coral) 70%, var(--night)); }
+.category-1 { color: color-mix(in oklab, var(--gel-violet) 70%, var(--night)); }
+.category-2 { color: color-mix(in oklab, var(--gel-lime) 70%, var(--night)); }
+.category-3 { color: color-mix(in oklab, var(--gel-aqua) 70%, var(--night)); }
+.category-4 { color: color-mix(in oklab, var(--gel-amber) 70%, var(--night)); }
+.category-5 { color: color-mix(in oklab, var(--gel-mint) 70%, var(--night)); }
+.category-6 { color: color-mix(in oklab, var(--gel-pink) 70%, var(--night)); }
+.category-7 { color: color-mix(in oklab, var(--gel-tangerine) 70%, var(--night)); }
+.category-8 { color: color-mix(in oklab, var(--gel-lemon) 70%, var(--night)); }
+.category-9 { color: color-mix(in oklab, var(--gel-jade) 70%, var(--night)); }
+.category-10 { color: color-mix(in oklab, var(--gel-cyan) 70%, var(--night)); }
+.category-11 { color: color-mix(in oklab, var(--gel-blue) 70%, var(--night)); }
+.category-12 { color: color-mix(in oklab, var(--gel-periwinkle) 70%, var(--night)); }
+.category-13 { color: color-mix(in oklab, var(--gel-orchid) 70%, var(--night)); }
+.category-14 { color: color-mix(in oklab, var(--gel-rose) 70%, var(--night)); }
 
-.category-15 { color: color-mix(in oklab, var(--gel-vermilion) 45%, var(--night)); }
-.category-16 { color: color-mix(in oklab, var(--gel-honey) 45%, var(--night)); }
+.category-15 { color: color-mix(in oklab, var(--gel-vermilion) 70%, var(--night)); }
+.category-16 { color: color-mix(in oklab, var(--gel-honey) 70%, var(--night)); }
 
 @media (prefers-reduced-motion: reduce) {
   .main {

@@ -1267,9 +1267,9 @@ try {
     const ring = page.locator(".chart-list .overview-share");
     assert.equal(await ring.count(), 1);
     assert.match(await ring.innerText(), english ? /Uncategorized\s+\$139\.10 · 100%/ : /未分类\s+\$139\.10 · 100%/);
-    const november = page.locator(".chart-bars + table tbody tr").filter({ hasText: english ? "November 2026" : "2026年11月" });
+    const november = page.locator(".chart-bars ~ table tbody tr").filter({ hasText: english ? "November 2026" : "2026年11月" });
     assert.deepEqual(await november.locator("td").allInnerTexts(), ["$0.00", "$139.10", "-$139.10"]);
-    assert.equal(await page.locator(".chart-bars + table tbody tr").count(), 6);
+    assert.equal(await page.locator(".chart-bars ~ table tbody tr").count(), 6);
   };
   await dashboardLive();
   await screen(page, "home-dashboard");
@@ -1481,7 +1481,7 @@ try {
       assert.match(await ring.filter({ hasText: english ? "Housing" : "住房" }).innerText(), /\$1,750\.00 · 79%/);
       assert.match(await ring.filter({ hasText: english ? "Groceries" : "买菜" }).innerText(), /\$182\.60 · 8%/);
       assert.match(await ring.filter({ hasText: english ? "Eating out" : "外食" }).innerText(), /\$18\.50 · (?:<1%|1%)/);
-      assert.equal(await demo.locator(".chart-bars + table tbody tr").count(), 6);
+      assert.equal(await demo.locator(".chart-bars ~ table tbody tr").count(), 6);
       assert.equal(await demo.locator(".chart-current-words").innerText(), english ? "This month: $2,221.83" : "这个月：$2,221.83");
       await demo.getByText(english ? "See daily amounts" : "查看每日金额", { exact: true }).click();
       const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });

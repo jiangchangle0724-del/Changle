@@ -23,12 +23,12 @@ export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; t
   return <div class="chart-block">
     {drawable ? <div class="chart-ring-shell">
       <svg class="chart-svg chart-ring" viewBox="0 0 240 240" role="img" aria-label={t("chartRing", { amount: amountText(total, currency) })}>
-        <circle class="chart-track" cx={120} cy={120} r={94} fill="none" strokeWidth={24} />
+        <circle class="chart-track" cx={120} cy={120} r={94} fill="none" stroke-width={24} />
         {rows.filter((r) => r.amount > 0).map((r) => {
           const share = r.amount / total * 100;
           const start = offset;
           offset += share;
-          return <circle key={r.category ?? "unsorted"} class={`chart-segment ${categoryClass(r.category)}`} cx={120} cy={120} r={94} fill="none" strokeWidth={24} pathLength={100} strokeDasharray={`${share} ${100 - share}`} strokeDashoffset={-start} transform="rotate(-90 120 120)" />;
+          return <circle key={r.category ?? "unsorted"} class={`chart-segment ${categoryClass(r.category)}`} cx={120} cy={120} r={94} fill="none" stroke-width={24} pathLength={100} stroke-dasharray={`${share} ${100 - share}`} stroke-dashoffset={-start} transform="rotate(-90 120 120)" />;
         })}
       </svg>
       <div class="chart-ring-total"><span class="hint">{t("overviewOut")}</span><strong>{amountText(total, currency)}</strong></div>
@@ -59,10 +59,12 @@ export function Bars({ rows, currency }: { rows: Flow[]; currency: string }) {
         return <g key={r.month}>
           <rect class="chart-income" x={x - width - 2} y={Math.min(zero, y(r.income))} width={width} height={Math.abs(zero - y(r.income))} />
           <rect class="chart-spending" x={x + 2} y={Math.min(zero, y(r.spending))} width={width} height={Math.abs(zero - y(r.spending))} />
-          <text class="chart-month" x={x} y={188} textAnchor="middle">{shortMonth(r.month)}</text>
+          <text class="chart-month" x={x} y={188} text-anchor="middle">{shortMonth(r.month)}</text>
         </g>;
       })}
     </svg>
+    {/* which bar is which, in words beside the colours (review) */}
+    <p class="chart-legend"><span class="chart-category"><span class="chart-key chart-income-key" aria-hidden="true" />{t("overviewIn")}</span><span class="chart-category"><span class="chart-key chart-spending-key" aria-hidden="true" />{t("overviewOut")}</span></p>
     <table class="overview-flow chart-table">
       <caption class="sub">{t("overviewFlow")}</caption>
       <thead><tr><th scope="col">{t("overviewMonth")}</th><th scope="col">{t("overviewIn")}</th><th scope="col">{t("overviewOut")}</th><th scope="col">{t("overviewNet")}</th></tr></thead>
@@ -88,8 +90,8 @@ export function Pace({ current, previous, currency }: { current: number[]; previ
       <line class="chart-axis" x1={16} x2={344} y1={y(0)} y2={y(0)} />
       <polyline class="chart-previous" points={points(previous)} fill="none" />
       <polyline class="chart-current" points={points(current)} fill="none" />
-      <text class="chart-month" x={x(0)} y={182} textAnchor="middle">{1}</text>
-      <text class="chart-month" x={x(days - 1)} y={182} textAnchor="end">{days}</text>
+      <text class="chart-month" x={x(0)} y={182} text-anchor="middle">{1}</text>
+      <text class="chart-month" x={x(days - 1)} y={182} text-anchor="end">{days}</text>
     </svg>
     <details class="chart-details"><summary>{t("chartDaily")}</summary>
       <table class="overview-flow chart-table">
