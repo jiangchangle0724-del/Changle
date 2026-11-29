@@ -8,17 +8,18 @@ const harness = vi.hoisted(() => {
   class Element extends EventTarget {
     hidden = false;
     textContent = '';
-    innerHTML = '';
+    set innerHTML(_html: string) { this.childNodes = []; }
     className = '';
     title = '';
-    style = {};
+    style = { setProperty(): void {} };
+    getBoundingClientRect(): { bottom: number } { return { bottom: 58 }; }
     dataset = {};
     childNodes: Element[] = [];
     classList = { toggle(): void {}, add(): void {}, remove(): void {}, contains: (): boolean => false };
     disabled = false;
     width = 0;
     height = 0;
-    append(): void {}
+    append(...nodes: Element[]): void { this.childNodes.push(...nodes); }
     remove(): void {}
     setAttribute(): void {}
     querySelector(): Element { return new Element(); }
@@ -73,7 +74,7 @@ vi.mock('../render/stage', () => ({ Stage: { create: async () => ({
   setLevel() {}, syncPlayers() {}, setPlayerStyle() {}, reset() {}, intro() {},
 }) } }));
 
-type Host = { phase: string; level: { id: string }; sim: Sim; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
+type Host = { LEVELS: { id: string }[]; setSide(s: 'solo' | 'multi'): void; setMode(m: 'climb' | 'race' | 'last' | 'gold' | 'team'): void; phase: string; level: { id: string }; sim: Sim; phoneMode: boolean; localIndex: number; link: { room: { view(): RoomView } } };
 let host: Host;
 /** 照这个地址把主机页的模块从头跑一遍（电脑上：鼠标、大屏幕）。 */
 async function boot(search: string): Promise<void> {
@@ -87,14 +88,18 @@ async function boot(search: string): Promise<void> {
       return harness.elements.get(id);
     },
     createElement: () => new harness.Element(),
+    querySelector: () => new harness.Element(),
     addEventListener: () => {},
     documentElement: { addEventListener: () => {} },
     body: {
+      style: { setProperty() {} },
       dataset: {},
       classList: { toggle: (c: string, on: boolean) => (on ? harness.bodyClasses.add(c) : harness.bodyClasses.delete(c)), contains: (c: string) => harness.bodyClasses.has(c) },
     },
   });
-  vi.stubGlobal('window', {});
+  vi.stubGlobal('window', { addEventListener() {} });
+  vi.stubGlobal('ResizeObserver', class { observe(): void {} });
+  vi.stubGlobal('getComputedStyle', () => ({ gap: '8px' }));
   vi.stubGlobal('location', { origin: 'http://localhost', search });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal('screen', { width: 1920, height: 1080 });
@@ -206,4 +211,45 @@ it('比谁先分两队：局面带着队，结算页的标题按比谁先写', a
   harness.send({ type: 'FINISH' });
   expect(harness.elements.get('winTitle')!.textContent).toBe('没人到终点');
   expect(harness.elements.get('againBtn')!.textContent).toBe('再来一局');
+});
+
+it('节日档切回简单后恢复普通关，换玩法不残留，单人多人都能选', async () => {
+  const holiday = () => harness.elements.get('tiers')!.childNodes.find((b) => b.textContent === '🎉 节日');
+  holiday()!.click();
+  expect(host.LEVELS.map((l) => l.id)).toEqual(['fest-xmas', 'fest-cny', 'fest-halloween', 'fest-midautumn']);
+  expect(host.level.id).toBe('fest-xmas');
+  harness.elements.get('tiers')!.childNodes.find((b) => b.textContent === '简单')!.click();
+  expect(host.level.id).toBe('table-01');
+  holiday()!.click();
+  host.setSide('multi');
+  expect(host.LEVELS).toHaveLength(4);
+  for (const mode of ['race', 'last', 'gold', 'team'] as const) {
+    host.setMode(mode);
+    expect(holiday()).toBeUndefined();
+    expect(host.LEVELS.some((l) => l.id === 'fest-xmas')).toBe(false);
+  }
+  host.setMode('climb');
+  expect(holiday()).toBeDefined();
+  expect(host.LEVELS.some((l) => l.id === 'fest-xmas')).toBe(false);
+});
+
+it('节日档下一关仍是节日，第四关结算后没有跨到中等的下一关', async () => {
+  harness.elements.get('tiers')!.childNodes.find((b) => b.textContent === '🎉 节日')!.click();
+  harness.elements.get('startBtn')!.click();
+  expect(harness.elements.get('countLevel')!.textContent).toMatch(/^节日 · 🎄 /);
+  harness.send({ type: 'PLAY' });
+  harness.send({ type: 'FINISH' });
+  expect(harness.elements.get('nextBtn')!.hidden).toBe(false);
+  harness.elements.get('nextBtn')!.click();
+  expect(host.level.id).toBe('fest-cny');
+  harness.send({ type: 'PLAY' });
+  harness.send({ type: 'FINISH' });
+  harness.elements.get('nextBtn')!.click();
+  harness.send({ type: 'PLAY' });
+  harness.send({ type: 'FINISH' });
+  harness.elements.get('nextBtn')!.click();
+  harness.send({ type: 'PLAY' });
+  harness.send({ type: 'FINISH' });
+  expect(host.level.id).toBe('fest-midautumn');
+  expect(harness.elements.get('nextBtn')!.hidden).toBe(true);
 });

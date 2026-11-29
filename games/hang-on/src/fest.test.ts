@@ -94,3 +94,26 @@ describe('节日关排在哪', () => {
     }
   });
 });
+
+
+describe('全年节日限定', () => {
+  test('单人和一起闯关只给出四个节日关，圣诞、春节、万圣节、中秋的顺序固定', () => {
+    for (const side of ['solo', 'multi'] as const) {
+      for (const fest of [null, 'cny', 'xmas'] as const) {
+        const list = levelsFor('climb', 'holiday', side, fest);
+        expect(list.map((l) => l.id)).toEqual(['fest-xmas', 'fest-cny', 'fest-halloween', 'fest-midautumn']);
+        expect(list).toHaveLength(4);
+        // 文件的加载顺序不影响菜单顺序，也不因当天节日重复加关。
+        expect(levelsFor('climb', 'holiday', side, fest, [...FEST_LEVELS].reverse())).toEqual(list);
+      }
+    }
+  });
+
+  test('其他玩法忽略节日限定，使用原有的简单关或场地、大团队关', () => {
+    for (const mode of ['race', 'last', 'gold', 'rain', 'team'] as const) {
+      for (const fest of [null, 'xmas'] as const) {
+        expect(levelsFor(mode, 'holiday', 'multi', fest)).toEqual(levelsFor(mode, 0, 'multi', fest));
+      }
+    }
+  });
+});

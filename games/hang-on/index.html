@@ -272,9 +272,12 @@
   :is(body.phone, body.short) .overlay { display: flex; overflow: auto; padding: calc(58px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px)); }
   /* 大厅卡片顶到最上面，声音、语言两个键落在卡片右上角里，样子跟卡片里的键一样 */
   :is(body.phone, body.short) #lobby { padding-top: max(4px, env(safe-area-inset-top, 0px)); }
+  /* 有本机玩家时，按顶栏实际高度给二维码、标题和难度键留空。 */
+  :is(body.phone, body.short).local-player #lobby { top: var(--lobby-toolbar-bottom); padding-top: 0; }
   :is(body.phone, body.short) #lobby > .card { margin: 0 auto auto; }
   :is(body.phone, body.short)[data-phase="lobby"] .hud { padding-top: max(14px, env(safe-area-inset-top, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); }
   :is(body.phone, body.short)[data-phase="lobby"] .hud .btn.quiet { background: rgba(42,31,58,.1); color: var(--card-ink); }
+  :is(body.phone, body.short).local-player[data-phase="lobby"] .hud .btn.quiet { background: var(--panel); color: var(--ink); }
   :is(body.phone, body.short) .overlay > * { margin: auto; }
   :is(body.phone, body.short) .card { padding: 16px 18px; gap: 16px; border-radius: 18px; }
   :is(body.phone, body.short) .card h2 { font-size: 22px; }
