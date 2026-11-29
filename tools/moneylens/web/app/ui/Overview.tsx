@@ -13,7 +13,7 @@ import { Bars, monthText, Ring } from "./charts";
 
 const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
 
-export function Overview({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Overview({ vault, back, report, locked, gone, signedOut }: { vault: OpenVault; back: () => void; report: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -78,6 +78,7 @@ export function Overview({ vault, back, locked, gone, signedOut }: { vault: Open
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {view.month === null ? <p class="lead">{t("overviewEmpty")}</p> : <>
+      <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
       <div class="field">
         <label class="field-label" for="overview-month">{t("overviewMonth")}</label>
         <select id="overview-month" value={view.month} onChange={(e) => setMonth(e.currentTarget.value)}>{view.months.map((m) => <option key={m} value={m}>{monthText(m)}</option>)}</select>

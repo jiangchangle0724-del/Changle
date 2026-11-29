@@ -26,6 +26,7 @@ import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
 import { Budgets } from "./Budgets";
 import { Goals } from "./Goals";
+import { Report } from "./Report";
 import { Dashboard } from "./Dashboard";
 
 /** The vault locks itself after this long with nothing pressed (VAULT-3). */
@@ -59,7 +60,7 @@ async function arrive(ask: Ask): Promise<View> {
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -201,7 +202,8 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}

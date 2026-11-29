@@ -981,6 +981,68 @@ label.btn {
 .goal-progress-name { font-weight: 600; overflow-wrap: break-word; }
 .goal-saved { fill: var(--success-ink); }
 
+/* ---------- a year's report (C31) ---------- */
+.overview-report, .report-export { white-space: normal; }
+.report-choice { max-width: 16rem; }
+.report-about { margin: 0; }
+.report-currency { min-width: 0; }
+/* the widest table scrolls inside its panel, never the page */
+.report-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--r-field);
+}
+.report-table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.report-table caption {
+  padding-bottom: var(--space-3);
+  text-align: left;
+}
+.report-table th,
+.report-table td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: thin solid var(--color-line-soft);
+  text-align: right;
+  white-space: nowrap;
+}
+.report-table thead { color: var(--color-text-2); }
+/* the category stays in sight as the months scroll by */
+.report-table th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 7.5rem;
+  max-width: 11rem;
+  background: var(--color-surface);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.report-table .report-total { font-weight: 700; }
+.report-sums th, .report-sums td { font-weight: 700; }
+.report-net th, .report-net td { border-bottom: thin solid var(--color-line); }
+.report-table .report-group th {
+  padding-top: var(--space-4);
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.report-table .report-none { color: var(--color-text-2); text-align: left; }
+
+/* printed, the report is its tables alone, in the words the page shows */
+@media print {
+  @page { size: landscape; margin: 12mm; }
+  .page:has(.report-currency) > :not(.main),
+  .hero:has(.report-currency) > :not(.report-currency),
+  .report-currency > :not(.report-wrap) { display: none; }
+  .page:has(.report-currency) { max-width: none; padding: 0; }
+  .report-currency { padding: 0; box-shadow: none; break-inside: avoid; }
+  .report-wrap { overflow: visible; }
+  .report-table { font-size: var(--text-xs); }
+  .report-table th:first-child { position: static; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .main {
     animation: none;
