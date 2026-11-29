@@ -239,6 +239,7 @@ const STRINGS = {
   deviceOpen: { zh: "保险库开着", en: "Vault open" },
   deviceOpened: { zh: "打开过保险库，后来说是锁上了", en: "Opened the vault, then said it had locked" },
   deviceNotOpened: { zh: "这次登录后没打开过保险库", en: "Has not opened the vault since this sign-in" },
+  deviceBefore: { zh: "换口令或恢复码之前打开过保险库，之后没再打开", en: "Opened the vault before the passphrase or recovery code was changed, not since" },
   openedHint: { zh: "打开过保险库的设备拿到过钥匙，它后来怎么说都一样。同一种设备算在一起，一次登录算一次。其中要是有你不认识的，说明口令或恢复码已经被别人知道了。", en: "A device that has opened the vault has had its key, whatever it says since. Devices of the same kind are counted together, each sign-in once. If one of them is not yours, someone else knows your passphrase or recovery code." },
   deviceMade: { zh: "登录于", en: "Signed in" },
   deviceSeen: { zh: "最近使用", en: "Last used" },
@@ -281,6 +282,8 @@ const STRINGS = {
   evVaultErasedLater: { zh: "7 天到了，保险库清空了", en: "The 7 days were up, and the vault was erased" },
   evExportedTransactions: { zh: "导出了交易（CSV）", en: "Exported the transactions (CSV)" },
   evExportedSettings: { zh: "导出了分类、规则、预算和目标（JSON）", en: "Exported categories, rules, budgets and goals (JSON)" },
+  evPassphraseChanged: { zh: "换了口令", en: "Changed the passphrase" },
+  evRecoveryChanged: { zh: "换了恢复码", en: "Changed the recovery code" },
 
   // ---------- erasing the vault: at once with it open, in seven days without it ----------
   eraseLink: { zh: "清空保险库", en: "Erase the vault" },

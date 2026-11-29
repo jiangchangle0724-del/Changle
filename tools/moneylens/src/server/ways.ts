@@ -66,6 +66,14 @@ export function wayTables(db: Db): void {
 function openedTable(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS opened (session TEXT PRIMARY KEY, at INTEGER NOT NULL)`);
 }
+/**
+ * The sessions that had opened the vault when one of its ways in was last replaced (`replaceWay`): their owner is told
+ * which devices had the key before the change, until they open it again (the review of the devices' screen,
+ * obligations). Newer than every database made before it, so made where it is needed, like `opened`.
+ */
+function beforeTable(db: Db): void {
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS opened_before (session TEXT PRIMARY KEY, at INTEGER NOT NULL)`);
+}
 /** This session has opened the vault: noted once, the first time. */
 function noteOpened(db: Db, session: string, now: number): void {
   openedTable(db);
@@ -156,19 +164,15 @@ export function turnedAwayUntil(db: Db, now: number): number | null {
   return wait > 0 ? now + wait : null;
 }
 
+type Proved = { ok: true } | Extract<Unlock, { why: "wrong-secret" | "too-many" }>;
+
 /**
- * A session shows a proof for one way in. `verifier` is the hash of what it showed.
- *
- * Right: the session is unlocked, and the wrapper is the answer. Wrong: counted, with how many more may be wrong
- * this hour and today (`left`), and how long from now every proof is turned away because of it (`held`, 0 when the
- * count is not full: an erasing asked for waits for that, erase.ts). Past the count: turned away unlooked at, with how
- * long until one more may be shown (`again`, milliseconds). A way in that is not there is not a guess, and is not
- * counted.
+ * Checks a proof shown for a way in whose verifier is `kept`, against the account's count. Right: nothing is counted.
+ * Wrong: counted, with how many more may be wrong this hour and today (`left`), and how long from now every proof is
+ * turned away because of it (`held`, 0 when the count is not full: an erasing asked for waits for that, erase.ts).
+ * Past the count: turned away unlooked at, with how long until one more may be shown (`again`, milliseconds).
  */
-export function tryUnlock(db: Db, id: unknown, verifier: unknown, session: string, now: number): Unlock {
-  if (!isTime(now) || !isId(session)) throw new Error("unlock");
-  const way = isId(id) ? db.sql.exec(`SELECT wrapper, verifier FROM ways WHERE id = ?`, id).toArray()[0] : undefined;
-  if (!way || typeof way.wrapper !== "string" || !isHash(way.verifier)) return { ok: false, why: "no-way" };
+function prove(db: Db, kept: string, verifier: unknown, now: number): Proved {
   // (a try made under a clock that has since gone back counts for as long as it reads as later than now, and a day more)
   db.sql.exec(`DELETE FROM tries WHERE at <= ?`, now - DAY);
   const tries = db.sql
@@ -178,13 +182,72 @@ export function tryUnlock(db: Db, id: unknown, verifier: unknown, session: strin
   const hour = tries.filter((at) => at > now - HOUR);
   const wait = waitOf(tries, now);
   if (wait > 0) return { ok: false, why: "too-many", again: Math.max(1, wait) };
-  if (!isHash(verifier) || !same(way.verifier, verifier)) {
+  if (!isHash(verifier) || !same(kept, verifier)) {
     db.sql.exec(`INSERT INTO tries (at) VALUES (?)`, now);
     return { ok: false, why: "wrong-secret", left: Math.min(TRIES_PER_HOUR - hour.length, TRIES_PER_DAY - tries.length) - 1, held: waitOf([now, ...tries], now) };
   }
+  return { ok: true };
+}
+
+/** The session holds the vault open, and has opened it. */
+function unlockSession(db: Db, session: string, now: number): void {
   db.sql.exec(`INSERT INTO unlocked (session, at) VALUES (?, ?) ON CONFLICT (session) DO UPDATE SET at = excluded.at`, session, now);
   noteOpened(db, session, now);
+}
+
+/**
+ * A session shows a proof for one way in. `verifier` is the hash of what it showed.
+ *
+ * Right: the session is unlocked, and the wrapper is the answer. Wrong, or past the count: as `prove` says. A way in
+ * that is not there is not a guess, and is not counted.
+ */
+export function tryUnlock(db: Db, id: unknown, verifier: unknown, session: string, now: number): Unlock {
+  if (!isTime(now) || !isId(session)) throw new Error("unlock");
+  const way = isId(id) ? db.sql.exec(`SELECT wrapper, verifier FROM ways WHERE id = ?`, id).toArray()[0] : undefined;
+  if (!way || typeof way.wrapper !== "string" || !isHash(way.verifier)) return { ok: false, why: "no-way" };
+  const proved = prove(db, way.verifier, verifier, now);
+  if (!proved.ok) return proved;
+  unlockSession(db, session, now);
   return { ok: true, wrapper: JSON.parse(way.wrapper) as unknown };
+}
+
+export type Replaced = { ok: true; kind: Kind } | { ok: false; why: "no-way" | "bad-way" } | Extract<Unlock, { why: "wrong-secret" | "too-many" }>;
+
+/**
+ * Replaces the vault's way in of one kind with a new one (VAULT-7: "show the proof again, then replace the way in"),
+ * for a session that holds the vault open (the caller checks) and shows, in the same request, the proof of one of
+ * the vault's ways in, either of them. The passphrase or the recovery code, each proves the person holds the vault: a
+ * forgotten passphrase is replaced with the code, and a lost code (or one someone may have seen) with the passphrase,
+ * as other end-to-end encrypted services do. A code replaced only with its own proof would leave whoever lost it, or
+ * had it taken, unable ever to replace it; and whoever holds the passphrase and a signed-in session can erase the vault
+ * at once in any case (VAULT-7), so holding the code back from them protects nothing (assessment 1.20).
+ *
+ * The new way is checked as a new vault's are (`fits`): for this vault, of that kind, not long, with an id no way in
+ * has. It is checked before the proof is, so a way that would be refused costs no try. The proof is counted as an
+ * unlocking's is (`prove`): a right one is not counted, a wrong one is a try, and past the count nothing is looked at.
+ * The wrapper, its parameters and its verifier are replaced together. With it, every other session's unlocking ends,
+ * and the sessions that had opened the vault are noted as having done so before the change (`opened_before`); the
+ * session that asks holds the vault open, as after any right proof. All of it in the caller's transaction.
+ */
+export function replaceWay(db: Db, vault: string, shownId: unknown, verifier: unknown, way: NewWay, session: string, now: number): Replaced {
+  if (!isTime(now) || !isId(session) || !isId(vault)) throw new Error("replace");
+  const shown = isId(shownId) ? db.sql.exec(`SELECT kind, verifier FROM ways WHERE id = ?`, shownId).toArray()[0] : undefined;
+  if (!shown || !isKind(shown.kind) || !isHash(shown.verifier)) return { ok: false, why: "no-way" };
+  const next = fits(vault, way);
+  if (!next || db.sql.exec(`SELECT id FROM ways WHERE id = ?`, next.id).toArray().length > 0) return { ok: false, why: "bad-way" };
+  const proved = prove(db, shown.verifier, verifier, now);
+  if (!proved.ok) return proved;
+  db.sql.exec(`DELETE FROM ways WHERE kind = ?`, next.kind);
+  db.sql.exec(`INSERT INTO ways (id, kind, wrapper, params, verifier, made) VALUES (?, ?, ?, ?, ?, ?)`, next.id, next.kind, next.wrapper, next.params, next.verifier, now);
+  openedTable(db);
+  beforeTable(db);
+  // (a session unlocked before `opened` was there has opened the vault too: `openedSessions`)
+  db.sql.exec(`INSERT INTO opened_before (session, at) SELECT session, at FROM opened WHERE session != ? ON CONFLICT (session) DO NOTHING`, session);
+  db.sql.exec(`INSERT INTO opened_before (session, at) SELECT session, at FROM unlocked WHERE session != ? ON CONFLICT (session) DO NOTHING`, session);
+  db.sql.exec(`DELETE FROM opened WHERE session != ?`, session);
+  db.sql.exec(`DELETE FROM unlocked WHERE session != ?`, session);
+  unlockSession(db, session, now);
+  return { ok: true, kind: next.kind };
 }
 
 /** Has this session shown a proof, and not locked since? */
@@ -202,11 +265,25 @@ export function openedSessions(db: Db): Set<string> {
   return new Set(db.sql.exec(`SELECT session FROM opened UNION SELECT session FROM unlocked`).toArray().map((row) => String(row.session)));
 }
 
+/**
+ * The sessions that had opened the vault before one of its ways in was last replaced, and have not opened it since:
+ * which devices had its key before the change.
+ */
+export function openedBeforeSessions(db: Db): Set<string> {
+  openedTable(db);
+  beforeTable(db);
+  return new Set(
+    db.sql
+      .exec(`SELECT session FROM opened_before WHERE session NOT IN (SELECT session FROM opened UNION SELECT session FROM unlocked)`)
+      .toArray()
+      .map((row) => String(row.session)),
+  );
+}
+
 /** The session that made the vault holds its key: it is unlocked without showing a proof. For `vault/start` alone. */
 export function unlockMaker(db: Db, session: string, now: number): void {
   if (!isId(session) || !isTime(now)) throw new Error("unlock");
-  db.sql.exec(`INSERT INTO unlocked (session, at) VALUES (?, ?) ON CONFLICT (session) DO UPDATE SET at = excluded.at`, session, now);
-  noteOpened(db, session, now);
+  unlockSession(db, session, now);
 }
 
 /** The session has locked its vault, or has ended. That it opened the vault stays noted while it is a session. */
@@ -224,6 +301,8 @@ export function forgetWays(db: Db): void {
   db.sql.exec(`DELETE FROM unlocked`);
   openedTable(db);
   db.sql.exec(`DELETE FROM opened`);
+  beforeTable(db);
+  db.sql.exec(`DELETE FROM opened_before`);
 }
 
 /** Forgets the unlocking, and the having opened, of sessions that are no longer there. */
@@ -231,4 +310,6 @@ export function tidyUnlocked(db: Db): void {
   db.sql.exec(`DELETE FROM unlocked WHERE session NOT IN (SELECT id FROM sessions)`);
   openedTable(db);
   db.sql.exec(`DELETE FROM opened WHERE session NOT IN (SELECT id FROM sessions)`);
+  beforeTable(db);
+  db.sql.exec(`DELETE FROM opened_before WHERE session NOT IN (SELECT id FROM sessions)`);
 }

@@ -5,7 +5,7 @@
 // from every such screen; importing a statement and erasing the vault at once, from the open vault
 // (Import.tsx, Erase.tsx); and starting over, from the screen that asks for the passphrase.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered, type Opened } from "../../../src/app/door";
+import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered } from "../../../src/app/door";
 import { browserClock, watchIdle } from "../../../src/app/idle";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { weakness, type Weak } from "../../../src/vault/passphrase";
@@ -16,7 +16,7 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { CopyButton, IconLock, Note, SecretField, Title, TopBar, useLang } from "./common";
+import { CopyButton, IconLock, Note, SecretField, Title, TopBar, sayOf, useLang } from "./common";
 import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
 import { Import } from "./Import";
@@ -386,35 +386,6 @@ function RecoveryCode({ ask, draft: made, done, another, signedOut }: { ask: Ask
       )}
     </section>
   );
-}
-
-/** What to say when a vault did not open. Never that the vault is lost, and a wrapper that does not fit is never a wrong passphrase. */
-function sayOf(result: Exclude<Opened, { ok: true }>, byCode: boolean): { key: Key; values?: Record<string, number>; more?: { key: Key; values?: Record<string, number> } } {
-  switch (result.why) {
-    case "wrong-secret": {
-      const key: Key = byCode ? "wrongCode" : "wrongPassphrase";
-      if (result.left === null || result.left > 3) return { key };
-      return { key, more: result.left === 0 ? { key: "triesNone" } : { key: "triesLeft", values: { n: result.left } } };
-    }
-    case "too-many": {
-      const minutes = Math.ceil(result.again / 60_000);
-      return minutes > 90 ? { key: "tooManyHours", values: { n: Math.ceil(minutes / 60) } } : { key: "tooManyMinutes", values: { n: Math.max(1, minutes) } };
-    }
-    case "no-secret":
-      return { key: "codeTypo" };
-    case "no-way":
-      return { key: "noWay" };
-    case "unsupported":
-      return { key: "unsupported" };
-    case "changed":
-      return { key: "changed" };
-    case "busy":
-      return { key: "busy" };
-    case "offline":
-      return { key: "offlineBody" };
-    default:
-      return { key: "serverBody" };
-  }
 }
 
 function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, reset }: { ask: Ask; vault: string; note?: Key; opened: (vault: OpenVault, calledOff: boolean) => void; gone: () => void; signedOut: () => void; signOut: () => Promise<boolean>; devices: () => void; reset: () => void }) {

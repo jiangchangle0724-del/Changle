@@ -31,7 +31,7 @@ import { askErase, cancelErase, carrySpent, eraseVault, holdErase, pendingErase,
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
 import { checkSession, crowded, endAllSessions, endSession, hashOf, listSessions, openSession, sessionTables, type Session } from "./sessions";
-import { isUnlocked, listWays, lock, openedSessions, paramsOf, startWays, tidyUnlocked, tryUnlock, turnedAwayUntil, unlockedSessions, unlockMaker, wayTables, TRIES_PER_DAY } from "./ways";
+import { isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, paramsOf, replaceWay, startWays, tidyUnlocked, tryUnlock, turnedAwayUntil, unlockedSessions, unlockMaker, wayTables, TRIES_PER_DAY } from "./ways";
 import { packPulled, packPushed, unpackPush } from "./wire";
 
 /** Sign-ins one account may make in an hour. Eight sessions are kept, so signing in over and over pushes other devices out. */
@@ -51,7 +51,8 @@ const DAY = 24 * HOUR;
  * What is shown is the newest lines of all kinds together and, however many lines came after them, the newest of the
  * kinds a person must not miss: wrong proofs, as many as can be made in a day (ways.ts); the vault opened by any other
  * session than the one asking, as many sessions as eight sign-ins a day for thirty days (the review of the devices'
- * screen, finding 3; of the erasing, finding 4); the two files exported (SEC-17, card C30); and the vault made, asked
+ * screen, finding 3; of the erasing, finding 4); the two files exported (SEC-17, card C30); the passphrase or the
+ * recovery code replaced (VAULT-7; the review of the devices' screen, obligations); and the vault made, asked
  * to be erased, kept from being erased, erased, and the account's
  * email address changed. Whoever holds the mailbox can sign in and out all afternoon, and the owner is still shown that
  * the passphrase was guessed at, that another device opened the vault, and that it was asked to be erased; and two
@@ -76,10 +77,10 @@ const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST
  */
 const ONE_EACH: readonly EventKind[] = ["unlocked", "exported-transactions", "exported-settings"];
 
-export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings"] as const;
+export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 /** The kinds shown apart, besides wrong proofs and the vault opened by other sessions. */
-const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings"];
+const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed"];
 export type Event = { at: number; kind: EventKind; session: string | null; label: string | null };
 /** The session a line is about, as the line keeps it: its id, and the label of its device. */
 type Who = { id: string; label: string };
@@ -307,7 +308,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "vault/replace", "sync/pull", "sync/push", "events"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -323,14 +324,22 @@ function said(body: Uint8Array): Record<string, unknown> | null {
 }
 
 /**
- * The hashes of the proofs a request carries (vault/proof.ts), for the two requests that carry any: one for
- * `vault/unlock`, one for each way in for `vault/start`. Null when a proof is missing or is not 43 characters of
- * base64url. Done before `act`, because hashing waits; `act` goes by these and never sees a proof.
+ * The hashes of the proofs a request carries (vault/proof.ts), for the three requests that carry any: one for
+ * `vault/unlock`; one for each way in for `vault/start`; for `vault/replace`, the one shown and the new way's. Null when
+ * a proof is missing or is not 43 characters of base64url. Done before `act`, because hashing waits; `act` goes by these
+ * and never sees a proof.
  */
 export async function proofsIn(action: string, body: Uint8Array): Promise<readonly string[] | null> {
-  if (action !== "vault/unlock" && action !== "vault/start") return [];
+  if (action !== "vault/unlock" && action !== "vault/start" && action !== "vault/replace") return [];
   const read = said(body);
-  const shown: unknown[] = action === "vault/unlock" ? [read?.proof] : Array.isArray(read?.ways) && read.ways.length <= 8 ? read.ways.map((way: unknown) => (way as { proof?: unknown } | null)?.proof) : [undefined];
+  const shown: unknown[] =
+    action === "vault/unlock"
+      ? [read?.proof]
+      : action === "vault/replace"
+        ? [read?.proof, (read?.way as { proof?: unknown } | null | undefined)?.proof]
+        : Array.isArray(read?.ways) && read.ways.length <= 8
+          ? read.ways.map((way: unknown) => (way as { proof?: unknown } | null)?.proof)
+          : [undefined];
   const hashes = await Promise.all(shown.map((proof) => hashOf(proof)));
   return hashes.every((hash): hash is string => hash !== null) ? hashes : null;
 }
@@ -373,9 +382,10 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
     case "sessions": {
       // What their owner is shown of each besides (the review of the door, obligations; of the devices' screen,
       // finding 1). `unlocked`: it counts as holding the vault open, by its own word. `opened`: it has opened the
-      // vault since it signed in, which the server knows whatever the session says since.
-      const [open, opened] = [unlockedSessions(db), openedSessions(db)];
-      return { status: 200, json: { ok: true, sessions: listSessions(db, now).map((one) => ({ ...one, here: one.id === session.id, unlocked: open.has(one.id), opened: opened.has(one.id) })) } };
+      // vault since it signed in, which the server knows whatever the session says since. `before`: it had opened
+      // the vault before a way in was last replaced, and has not since (the review of the devices' screen, obligations).
+      const [open, opened, before] = [unlockedSessions(db), openedSessions(db), openedBeforeSessions(db)];
+      return { status: 200, json: { ok: true, sessions: listSessions(db, now).map((one) => ({ ...one, here: one.id === session.id, unlocked: open.has(one.id), opened: opened.has(one.id), before: before.has(one.id) })) } };
     }
     case "sessions/end": {
       const body = said(asked.body);
@@ -517,6 +527,35 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
         return true;
       });
       return cancelled ? { status: 200, json: { ok: true } } : no(404, "no-erase");
+    }
+    case "vault/replace": {
+      // A new passphrase or recovery code (VAULT-7), for a session that holds the vault open and shows a proof in the
+      // same request (ways.ts, `replaceWay`), the vault named as erasing names it. Never through `vault/start`, which
+      // keeps the ways a vault already has. The replacement is a line shown apart; a wrong proof is a wrong try, counted
+      // and noted as an unlocking's is; a right one calls an erasing off, as an unlocking's does.
+      const body = said(asked.body);
+      if (!body || !isId(body.vault)) return no(400, "bad-request");
+      const held = vaultHeld(db);
+      if (held === null) return no(404, "no-vault");
+      if (held !== body.vault) return no(409, "another-vault");
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const way = body.way as { wrapper?: unknown; params?: unknown } | null | undefined;
+      return db.atomically((): Answer => {
+        const done = replaceWay(db, held, body.id, asked.proofs?.[0], { wrapper: way?.wrapper, params: way?.params, verifier: asked.proofs?.[1] }, session.id, now);
+        if (done.ok) {
+          note(db, done.kind === "passphrase" ? "passphrase-changed" : "recovery-changed", session, now);
+          const kept = cancelErase(db);
+          if (kept) note(db, "erase-cancelled", session, now);
+          return { status: 200, json: { ok: true, ...(kept ? { erasing: "called-off" } : {}) } };
+        }
+        if (done.why === "too-many") return { status: 429, json: { ok: false, why: "too-many", again: done.again } };
+        if (done.why === "wrong-secret") {
+          note(db, "unlock-failed", session, now);
+          if (done.held > 0) holdErase(db, now + done.held);
+          return { status: 422, json: { ok: false, why: "wrong-secret", left: done.left } };
+        }
+        return done.why === "no-way" ? no(404, "no-way") : no(400, done.why);
+      });
     }
     case "vault/exported": {
       // (an export made on a device with the vault open, as the page tells it: what was exported, and nothing else of it.
