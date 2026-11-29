@@ -25,6 +25,7 @@ import type { Account, AccountKind, CsvLayout, ImportRecord, ParsedLine, ParsedS
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
+import { DICTIONARY } from "./dictionary";
 
 /** The group of everything that is not a transaction: accounts, imports, rules, aliases, categories. */
 export const BOOK = "book";
@@ -61,6 +62,7 @@ export function bookOf(store: Store): Book {
     // the person's rules, the newest first: a rule made from a correction comes before the ones it corrects
     rules: read<Rule>(store, "rule", isRule).sort((a, b) => madeAt(b) - madeAt(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     aliases: read<Alias>(store, "alias", isAlias),
+    dictionary: DICTIONARY,
   };
 }
 
