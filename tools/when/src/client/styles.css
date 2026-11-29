@@ -15,6 +15,8 @@
   touch-action: manipulation;
 }
 html {
+  /* a slot brought into view lands below the period names that stay at the top (.grid-heads) */
+  scroll-padding-top: calc(var(--tap-crowded) + var(--space-2));
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-text);
@@ -812,6 +814,16 @@ textarea {
     align-items: flex-end;
     padding-bottom: 2px;
   }
+}
+/* the period names stay at the top of the screen while the days scroll under them, as Timeful's
+   row of days does: on a long list, which column is evening is never out of sight */
+.grid-heads {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 2;
+  margin: calc(var(--space-2) * -1) 0 0;
+  padding: var(--space-2) 0 var(--space-1);
+  background: var(--color-sheet);
 }
 .grid-heads > span {
   container-type: inline-size;
@@ -1683,4 +1695,66 @@ html.has-sheet body {
 }
 .proxy-bar .you b {
   color: var(--gel);
+}
+
+/* ---------- opening: the page's shape before its words (Crab Fit's and Rallly's skeletons, and
+   the site's rule for loading: no blank screen, and after 2 seconds a word that it's slow) ---------- */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-top: var(--space-4);
+}
+.sk {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+}
+.sk::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--color-line-soft), transparent);
+  animation: shimmer calc(var(--dur-emphasis) * 5) var(--ease-out) infinite;
+}
+.sk-title {
+  width: 62%;
+  height: var(--space-8);
+}
+.sk-line {
+  width: 78%;
+  height: var(--space-4);
+}
+.sk-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.sk-chip {
+  width: calc(var(--tap) * 2);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+}
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.sk-cell {
+  aspect-ratio: 1;
+  border-radius: var(--r-field);
+}
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk::after {
+    animation: none;
+  }
 }

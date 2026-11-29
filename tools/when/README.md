@@ -101,6 +101,12 @@ always one line, so nothing below it moves when people come and go.
 - When the best three change order, they slide to their new places and one new to them rises in
   (`src/client/ui/Moving.tsx`, the site's timings). With the phone set to reduce motion, they just
   change places, and the tick just appears.
+- The period names over the grid stay at the top of the screen while the days scroll under them,
+  as Timeful's row of days does (2026-11-29; `.grid-heads` is sticky, and a slot brought into view
+  lands below them: `scroll-padding-top`).
+- Opening, the page shows its shape first, all grey (a title, a line, the buttons, the grid), as
+  Crab Fit and Rallly do and the site's rule for loading asks; still opening after 2 seconds, it
+  says "网有点慢，马上就好". A screen reader hears "正在打开".
 - Borrowed from Rallly and Timeful (2026-11-29): a tapped slot's tick or wave pops in, as Rallly's
   vote icons grow in; a count on "everyone" that changes while the page is open rolls in from the
   way it went, up when it grew and down when it fell, as Rallly's scores do (the counts there when

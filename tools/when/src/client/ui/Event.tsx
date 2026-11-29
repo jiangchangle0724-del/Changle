@@ -150,6 +150,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // Names that join while the page is open rise into "who's in", as Timeful's list moves (the ones
   // there when it opened just stand there).
   const firstNames = useRef<ReadonlySet<string> | null>(null);
+  // still opening after 2 seconds: the page says the network is slow (the site's rule for loading)
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (snap) return;
+    const timer = setTimeout(() => setSlow(true), 2000);
+    return () => clearTimeout(timer);
+  }, [snap === null]);
   // the first look with a key a link brought says whose row this phone edits now
   const welcome = useRef(arrived?.taken ?? false);
 
@@ -359,12 +366,36 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     );
   }
   if (!snap) {
+    // the page's shape while it opens, as Crab Fit and Rallly show theirs: a title, a line, the
+    // buttons and the grid, all grey
     return (
       <div class="page">
         <TopBar />
-        <p class="loading" role="status">
-          {t("loading")}
-        </p>
+        <div class="skeleton" aria-busy="true">
+          <p class="sr-only" role="status">
+            {t("loading")}
+          </p>
+          <span class="sk sk-title" />
+          <span class="sk sk-line" />
+          <div class="sk-row">
+            <span class="sk sk-chip" />
+            <span class="sk sk-chip" />
+            <span class="sk sk-chip" />
+          </div>
+          <div class="panel">
+            <span class="sk sk-line" />
+            <div class="sk-grid">
+              {Array.from({ length: 30 }, (_, i) => (
+                <span class="sk sk-cell" key={i} />
+              ))}
+            </div>
+          </div>
+          {slow && (
+            <p class="loading" role="status">
+              {t("loadingSlow")}
+            </p>
+          )}
+        </div>
       </div>
     );
   }
