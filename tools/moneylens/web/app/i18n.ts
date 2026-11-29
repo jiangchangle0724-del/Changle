@@ -438,6 +438,7 @@ const STRINGS = {
   importFirst: { zh: "导入第一份账单", en: "Bring in your first statement" },
   paceTitle: { zh: "这个月的节奏", en: "This month's pace" },
   chartMonths: { zh: "每个月的数", en: "Month by month" },
+  insightsMore: { zh: "还有 {n} 条", en: "{n} more" },
   // the overview (Overview.tsx)
   overviewLink: { zh: "看板", en: "Overview" },
   overviewTitle: { zh: "看板", en: "Overview" },

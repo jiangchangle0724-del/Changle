@@ -43,7 +43,9 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Unresolved, after the first finish review (2026-11-29)
 
-- The in-page "返回" on screens the navigation also reaches is the incumbent behaviour (the browser check and the
-  phone's back both lean on it); kept for now, to be weighed against the tab bar in the next slice.
+- The phone home's length: insights now show one line with the rest folded, and the six months fold under their
+  heading on a phone (second slice); budgets and goals stay whole on the home.
+
+- The in-page "返回" is gone from the places the navigation reaches (流水, 导入账单, 预算, 更多); the others keep it.
 - The fan is a list of full cards when open; a fixed overlap step (a real fan) is for the next slice.
 - The account cards could carry a figure of their own (this month's spending on that account).
