@@ -37,6 +37,16 @@ export const IconLock = () =>
     </>,
     2,
   );
+/** The vault open: the lock's shackle up. */
+export const IconOpen = () =>
+  svg(
+    20,
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 7.6-1.8" />
+    </>,
+    2,
+  );
 /** A warning is never told by its color alone (amber is also the tools' own color): it carries this sign. */
 export const IconWarn = () =>
   svg(
@@ -68,11 +78,12 @@ export function TopBar() {
 }
 
 /** A screen's title, which takes the focus when the screen appears, so that a screen reader starts there and the keyboard too. */
-export function Title({ children }: { children: ComponentChildren }) {
+export function Title({ children, quiet = false }: { children: ComponentChildren; quiet?: boolean }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
+  // (quiet: a title that says where things stand, above a screen whose own content leads, as the home's wallet does)
   return (
-    <h1 class="title" tabIndex={-1} ref={ref}>
+    <h1 class={quiet ? "title title-quiet" : "title"} tabIndex={-1} ref={ref}>
       {children}
     </h1>
   );

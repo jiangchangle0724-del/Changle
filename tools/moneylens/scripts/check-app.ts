@@ -179,6 +179,27 @@ try {
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++shots).padStart(2, "0")}-${name}.png`, fullPage: true });
   };
   const title = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
+  /**
+   * A place of an open vault's navigation (Nav.tsx): in the bar along a phone's bottom, or behind its "more"; on a
+   * screen with no navigation (the door), that screen's own button of the name.
+   */
+  const place = async (page: Page, name: string): Promise<void> => {
+    const button = page.getByRole("button", { name, exact: true });
+    if (!(await button.isVisible())) await page.getByRole("button", { name: /^(更多|More)$/ }).click();
+    await button.click();
+  };
+  /** Back from a screen: its own "返回", or, on a place the navigation reaches (which has none: Nav.tsx), the home in the bar. */
+  const back = async (page: Page): Promise<void> => {
+    const own = page.getByRole("button", { name: "返回", exact: true });
+    if (await own.isVisible()) return own.click();
+    await page.getByRole("button", { name: "首页", exact: true }).click();
+  };
+  /** An account's card in the home's wallet (Wallet.tsx), which is folded until it is opened. */
+  const account = async (page: Page, name: RegExp): Promise<void> => {
+    const toggle = page.locator(".wallet-toggle");
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    await page.getByRole("button", { name }).click();
+  };
 
   const page = await context.newPage();
   watch(page);
@@ -240,7 +261,7 @@ try {
   await until(page, `document.activeElement?.tagName === "H1"`, "the screen starts at its title");
   await screen(page, "new-vault");
   // (who is signed in can be seen from here too, before there is a vault: one device, this one, and no word of a vault there is not)
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   await page.locator("li.device").first().waitFor();
   assert.equal(await page.locator("li.device").count(), 1);
@@ -249,7 +270,7 @@ try {
   assert.equal(await page.getByRole("heading", { name: "口令或恢复码输错的记录" }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "让其他设备全部退出" }).count(), 0);
   await screen(page, "devices-no-vault");
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "先定一个口令").waitFor();
 
   // ---- a passphrase: what is too weak is said so, by its kind, and so is a second one that differs
@@ -387,7 +408,7 @@ try {
   await unreadable("open");
 
   // ---- locking: the key is gone here, and the server is told
-  await page.getByRole("button", { name: "锁上" }).click();
+  await place(page, "锁上");
   await title(page, "打开你的账").waitFor();
   await until(page, LOCKED, "the server is told that the vault was locked");
   // (the one thing to do here is to type the passphrase: the field is ready for it)
@@ -433,7 +454,7 @@ try {
   await phone.getByRole("alert").filter({ hasText: "口令不对。" }).waitFor();
   // (it looks at the list too, from its locked screen: itself, and the first device)
   const phoneStood = await phone.evaluate("navigation.currentEntry.index");
-  await phone.getByRole("button", { name: "设备和记录" }).click();
+  await place(phone, "设备和记录");
   await phone.locator("li.device").nth(1).waitFor();
   assert.ok((await phone.locator("li.device").filter({ hasText: "这台设备" }).innerText()).includes("iPhone 上的 Safari"));
 
@@ -443,12 +464,13 @@ try {
   const there = devices.filter({ hasText: "iPhone 上的 Safari" });
   const misses = panel("口令或恢复码输错的记录").locator("li");
   const unlocksBefore = times("vault/unlock");
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   // (the screen starts at its title, as every screen does; the phone's page was the last one looked at, so this one takes a moment longer to say so)
   await until(page, `document.activeElement?.tagName === "H1"`, "the list of devices starts at its title");
   // (a step of the browser's history, at the same address)
-  assert.deepEqual([page.url(), await page.evaluate("history.state")], [`${ORIGIN}/`, { moneylens: "devices" }]);
+  // (one laid step deep: the navigation's home goes back that many, Nav.tsx)
+  assert.deepEqual([page.url(), await page.evaluate("history.state")], [`${ORIGIN}/`, { moneylens: "devices", depth: 1 }]);
   await devices.nth(1).waitFor();
   assert.deepEqual([await devices.count(), await here.count(), await there.count()], [2, 1, 1]);
   // this device holds the vault open, and is not signed out from this list; the other holds nothing open, and can be
@@ -510,7 +532,7 @@ try {
   assert.deepEqual([(await standing(phone)).status, (await standing(page)).status], [401, 200]);
 
   // "Back", the page's own or the browser's, is the screen behind it as it was: the vault is still open, and was not asked for again.
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
   assert.deepEqual([await page.evaluate("history.state"), (await standing(page)).unlocked, times("vault/unlock")], [null, true, unlocksBefore]);
   await page.evaluate("history.forward()");
@@ -524,29 +546,29 @@ try {
   await phone.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await phone.getByRole("button", { name: "打开", exact: true }).click();
   await title(phone, "保险库打开了").waitFor();
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await devices.nth(1).waitFor();
   assert.ok((await there.innerText()).includes("保险库开着"));
   await page.getByText("打开过保险库的设备拿到过钥匙，它后来怎么说都一样。同一种设备算在一起，一次登录算一次。其中要是有你不认识的，说明口令或恢复码已经被别人知道了。").waitFor();
   // It says it has locked. The list no longer counts it as holding the vault open, and goes on saying that it opened it: that it had the key
   // is what the server knows, whatever the device says since.
-  await phone.getByRole("button", { name: "锁上" }).click();
+  await place(phone, "锁上");
   await title(phone, "打开你的账").waitFor();
   await until(phone, LOCKED, "the server is told that the phone locked");
   // (and signs out, signs in again, opens it and locks it: two sign-ins of one kind of device that opened the vault)
-  await phone.getByRole("button", { name: "退出登录" }).click();
+  await place(phone, "退出登录");
   await title(phone, "把账单变成一本看得懂的账").waitFor();
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
   await title(phone, "打开你的账").waitFor();
   await phone.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await phone.getByRole("button", { name: "打开", exact: true }).click();
   await title(phone, "保险库打开了").waitFor();
-  await phone.getByRole("button", { name: "锁上" }).click();
+  await place(phone, "锁上");
   await title(phone, "打开你的账").waitFor();
   await until(phone, LOCKED, "the server is told that the phone locked again");
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await devices.nth(1).waitFor();
   assert.ok((await there.innerText()).includes("打开过保险库，后来说是锁上了"), await there.innerText());
   assert.equal(await page.getByText("打开过保险库的设备拿到过钥匙").count(), 1);
@@ -588,12 +610,12 @@ try {
   assert.match(await openedPanel.locator("li").first().innerText(), /^iPhone 上的 Safari\s+2 次登录打开过/);
   assert.equal((await standing(phone)).status, 401);
   await phones.close();
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
 
   // The list cannot be read: said so, with a way to try again, and never half a list.
   await page.route("**/api/events", (route) => route.abort());
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await page.getByText("没连上服务器，设备和记录没读到。检查一下网络，再试一次。").waitFor();
   assert.equal(await devices.count(), 0);
   await screen(page, "devices-unread");
@@ -607,11 +629,11 @@ try {
   await title(page, "设备和记录").waitFor();
   await here.waitFor();
   assert.ok((await here.innerText()).includes("打开过保险库，后来说是锁上了"), await here.innerText());
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "打开你的账").waitFor();
   assert.equal(await page.evaluate("history.state"), null);
   // (from the locked screen too, and the browser's own "back" closes it)
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   await page.evaluate("history.back()");
   await title(page, "打开你的账").waitFor();
@@ -676,7 +698,7 @@ try {
   await timed.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await timed.getByRole("button", { name: "打开", exact: true }).click();
   await title(timed, "保险库打开了").waitFor();
-  await timed.getByRole("button", { name: "设备和记录" }).click();
+  await place(timed, "设备和记录");
   const timedHere = timed.locator("li.device").filter({ hasText: "这台设备" });
   await timedHere.filter({ hasText: "保险库开着" }).waitFor();
   // (the word that it locked is held up on its way: a list that did not wait for it would be told that the vault is still open)
@@ -688,7 +710,7 @@ try {
   await timedHere.filter({ hasText: "打开过保险库，后来说是锁上了" }).waitFor();
   // (and with a statement half read on the import screen: the fifteen minutes run on, and when the vault locks the
   // screen goes, and what it read with it; nothing of the file was kept)
-  await timed.getByRole("button", { name: "返回" }).click();
+  await back(timed);
   await title(timed, "打开你的账").waitFor();
   await timed.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await timed.getByRole("button", { name: "打开", exact: true }).click();
@@ -750,7 +772,7 @@ try {
   assert.ok(erasingAsked.erasing && erasingAsked.erasing.here && erasingAsked.erasing.due - erasingAsked.erasing.asked === 7 * 24 * 3_600_000, JSON.stringify(erasingAsked.erasing));
   await screen(page, "reset-asked");
   // back on the screen that asks for the passphrase, and on the list of devices, it is said: when, from where, and how to call it off
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "打开你的账").waitFor();
   await page.getByText(/^这个保险库会在 .+ 清空。/).waitFor();
   await page.getByText("用口令或恢复码打开保险库，清空就取消了。").waitFor();
@@ -769,7 +791,7 @@ try {
   for (let i = 0; i < 50 && times("vault") === readsBefore; i++) await page.waitForTimeout(100);
   assert.ok(times("vault") > readsBefore, "the notice was not asked again after a try");
   await screen(page, "locked-erasing-turned-away");
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   const erasingPanel = page.locator("section.panel").filter({ has: page.getByRole("heading", { level: 2, name: "保险库要被清空了", exact: true }) });
   assert.match(await erasingPanel.innerText(), /是这台设备在 .+ 要求的。/);
@@ -777,13 +799,13 @@ try {
   assert.deepEqual((await page.locator("section.panel h2").allInnerTexts())[0], "保险库要被清空了");
   await page.locator("li .list-main").filter({ hasText: "要求 7 天后清空保险库" }).first().waitFor();
   await screen(page, "devices-erasing");
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "打开你的账").waitFor();
 
   // the laptop, which had the vault open before it was asked, is told at its next screen, and calls it off with one press
-  await laptop.getByRole("button", { name: "设备和记录" }).click();
+  await place(laptop, "设备和记录");
   await title(laptop, "设备和记录").waitFor();
-  await laptop.getByRole("button", { name: "返回" }).click();
+  await back(laptop);
   await title(laptop, "保险库打开了").waitFor();
   await laptop.getByText(/^这个保险库会在 .+ 清空。是另一次登录在 .+ 要求的。$/).waitFor();
   await screen(laptop, "open-erasing");
@@ -796,7 +818,7 @@ try {
   await page.getByRole("button", { name: "口令和恢复码都忘了？" }).click();
   await page.getByRole("button", { name: "7 天后清空这个保险库" }).click();
   await page.getByText(/^这个保险库会在 .+ 清空。是这台设备在 .+ 要求的。$/).waitFor();
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "打开你的账").waitFor();
   await page.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await page.getByRole("button", { name: "打开", exact: true }).click();
@@ -809,9 +831,9 @@ try {
   // be gone when "don't erase it" is pressed (an answer made here), the page asks again where things stand
   const openId = (await standing(page)).vault as string;
   assert.equal(await page.evaluate(`fetch("/api/vault/erase-later", { method: "POST", headers: { "Content-Type": "application/json" }, body: ${JSON.stringify(JSON.stringify({ vault: openId }))} }).then((r) => r.status)`), 200);
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
   await page.getByText(/^这个保险库会在 .+ 清空。是这台设备在 .+ 要求的。$/).waitFor();
   await page.route("**/api/vault/erase-cancel", (route) => route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ ok: false, why: "no-vault" }) }));
@@ -834,7 +856,7 @@ try {
   }
 
   // ---- erased at once, with the vault open: only once the word is typed
-  await page.getByRole("button", { name: "清空保险库" }).click();
+  await place(page, "清空保险库");
   await title(page, "清空保险库").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "erase");
   const eraseNow = page.getByRole("button", { name: "现在清空" });
@@ -847,14 +869,14 @@ try {
   assert.ok(await eraseNow.isEnabled());
   await screen(page, "erase");
   // back is back to the vault, open as it was: nothing was erased
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
   assert.equal((await standing(page)).unlocked, true);
   assert.equal(((await page.evaluate(STORED)) as Stored).entries, 1, "this device kept its copy while the vault was open");
   // (with a sealed blob in it, as a vault with records has: both stores are to be emptied, not only the line)
   await page.evaluate(keepChunk);
   assert.equal(((await page.evaluate(STORED)) as Stored).entries, 2);
-  await page.getByRole("button", { name: "清空保险库" }).click();
+  await place(page, "清空保险库");
   await page.getByLabel("输入「清空」确认", { exact: true }).fill("清空");
   await page.getByRole("button", { name: "现在清空" }).click();
   // the screen for a new vault, which says what happened; the step that was the erasing is gone back off
@@ -866,17 +888,17 @@ try {
   await until(page, `${STORED}.then((stored) => stored.entries === 0)`, "this device's copy of the erased vault was emptied");
   await screen(page, "new-after-erase");
   // the list says so, and that another device once opened the vault that is gone
-  await page.getByRole("button", { name: "设备和记录" }).click();
+  await place(page, "设备和记录");
   await page.locator("li .list-main").filter({ hasText: "清空了保险库" }).first().waitFor();
   await page.getByRole("heading", { level: 2, name: "别的设备打开过保险库", exact: true }).waitFor();
   await screen(page, "devices-after-erase");
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   // the laptop still shows its open vault; at its next word with the server (here, coming back to the vault from its
   // list) it is told it holds nothing open, asks where things stand, and is shown that there is no vault
   await title(laptop, "保险库打开了").waitFor();
-  await laptop.getByRole("button", { name: "设备和记录" }).click();
+  await place(laptop, "设备和记录");
   await title(laptop, "设备和记录").waitFor();
-  await laptop.getByRole("button", { name: "返回" }).click();
+  await back(laptop);
   await title(laptop, "先定一个口令").waitFor();
   await laptop.getByText("这个保险库已经清空了：在别的设备上，或者要求的 7 天到了。现在可以建一个新的。").waitFor();
   await until(laptop, `${STORED}.then((stored) => stored.entries === 0)`, "the laptop's copy of the erased vault was emptied");
@@ -905,7 +927,7 @@ try {
   await title(page, "导入账单").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "import");
   // its own "back", and the phone's, each close it and leave no step of the browser's history behind
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
   assert.equal(await page.evaluate("history.state"), null);
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -968,7 +990,7 @@ try {
   await screen(page, "import-saved");
   await page.getByRole("button", { name: "好了" }).click();
   await title(page, "保险库打开了").waitFor();
-  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor({ state: "attached" });
   // the import screen gone, so is the readers' worker
   assert.equal(await Promise.race([readerEnds, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   // what the browser keeps of it: the vault's sealed lines, and none of the statement's words
@@ -994,7 +1016,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（2 笔）" }).click();
   await page.getByText("新加了 2 笔，跳过了 0 笔已经有的。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "5 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "5 笔交易" }).waitFor({ state: "attached" });
   // a table two readings fit: shown as the file has it, and read as the person says which column is which
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("other.csv", UNCLEAR_CSV));
@@ -1018,7 +1040,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "8 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "8 笔交易" }).waitFor({ state: "attached" });
   // a card's PDF: its text taken out by PDF.js, in a worker of the page's own (the policy lets nothing else start one)
   await page.getByRole("button", { name: "导入账单" }).click();
   const started = page.waitForEvent("worker", { predicate: (worker) => /\/pdf-worker-/.test(worker.url()) });
@@ -1040,7 +1062,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（5 笔）" }).click();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator(".list-item").filter({ hasText: "Maple 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Maple 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor({ state: "attached" });
   // the import screen gone, so is PDF.js's worker
   assert.equal(await Promise.race([ended, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   await screen(page, "open-accounts");
@@ -1067,7 +1089,7 @@ try {
   await page.getByRole("button", { name: "打开", exact: true }).click();
   await title(page, "保险库打开了").waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
-  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor({ state: "attached" });
   // a file with two accounts in it: which of them goes into the account chosen is asked, and only that one is saved
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
@@ -1084,7 +1106,7 @@ try {
   await page.getByRole("button", { name: "存进保险库（11 笔）" }).click();
   await page.getByText("已经送到服务器，你别的设备上也会有。").waitFor();
   await page.getByRole("button", { name: "好了" }).click();
-  await page.locator(".list-item").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Cedar 支票" }).filter({ hasText: "11 笔交易" }).waitFor({ state: "attached" });
   // a file whose account number is not the account's: the preview says so, and the person decides (here, not to)
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
@@ -1126,7 +1148,7 @@ try {
   // (the copy takes writes again by the time the screen goes, and a screen lets go of it only once what it holds is
   // written: so the statement is kept after all, and sent. Imported again, nothing of it would be saved twice.)
   await page.getByText("已经和服务器对过。").waitFor();
-  await page.locator(".list-item").filter({ hasText: "Cedar 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Cedar 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor({ state: "attached" });
 
   // The file's institution and last four now identify the saved bank account without asking which vault account.
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -1139,7 +1161,7 @@ try {
 
   // ---- the transactions: an account's lines, newest first, searched; a category chosen for one, a rule made from it,
   // shown first for what it would change, and taken back; a note. All of it sealed in the vault, and sent.
-  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "ledger");
   await page.getByText("11 笔", { exact: true }).waitFor();
@@ -1261,7 +1283,7 @@ try {
   await searchBox.fill("");
   await page.getByText("已经和服务器对过。").waitFor();
   // back: no step of the history left; every account's lines from the open vault
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
   assert.equal(await page.evaluate("history.state"), null);
   await page.getByRole("button", { name: "流水", exact: true }).click();
@@ -1277,18 +1299,18 @@ try {
     await route.continue().catch(() => undefined);
   };
   await page.route("**/api/sync/pull", slowPull);
-  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
   await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
   await lines.first().click();
   await page.getByRole("button", { name: "手续费和利息", exact: true }).click();
   await page.getByText("分到了「手续费和利息」。").waitFor();
   assert.equal(await page.getByText("已经和服务器对过。").count(), 0, "(the change was to be made while the screen was still getting in step)");
-  await page.getByRole("button", { name: "返回" }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
   await page.unroute("**/api/sync/pull", slowPull);
   await page.getByText("已经和服务器对过。").waitFor();
-  await page.getByRole("button", { name: /^Cedar 支票/ }).click();
+  await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
   await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
   await lines.first().filter({ hasText: "手续费和利息" }).filter({ hasText: "你分的" }).waitFor();
@@ -1333,7 +1355,7 @@ try {
   await desk.getByText("已经和服务器对过。").waitFor();
   await desks.close();
   // here: the copies are said, seen, taken away, put back, and taken away again
-  await page.getByRole("button", { name: /^Maple 支票/ }).click();
+  await account(page, /^Maple 支票/);
   await title(page, "流水").waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
   await page.getByText("16 笔", { exact: true }).waitFor();
@@ -1361,7 +1383,7 @@ try {
   await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
-  await page.locator(".list-item").filter({ hasText: "Maple 支票" }).filter({ hasText: "13 笔交易" }).waitFor();
+  await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "13 笔交易" }).waitFor({ state: "attached" });
   // November's invented lines: 4.50 + 98.00 + 6.75 + 6.75 + 23.10; none is income.
   // The two equal bakery purchases stay two; the second imported copy of the statement was removed.
   const dashboardLive = async (english = false): Promise<void> => {
@@ -1369,14 +1391,15 @@ try {
     assert.deepEqual(await page.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$0.00", "-$139.10"]);
     await page.locator(".dashboard-insights").getByText(english ? "This month, spending exceeded money in by $139.10." : "这个月花的比进的多 $139.10。", { exact: true }).waitFor();
     assert.ok(await page.locator(".dashboard-insights li").count() <= 4);
-    assert.equal(await page.locator(".chart-svg[role=img][aria-label]").count(), 3);
-    assert.equal(await page.locator(".chart-ring-total strong").innerText(), "$139.10");
-    const ring = page.locator(".chart-list .overview-share");
+    // (the wallet: the pace and the six months are pictures with words; where the money went is bars under their words)
+    assert.equal(await page.locator(".chart-svg[role=img][aria-label]").count(), 2);
+    const ring = page.locator(".spend-list .spend-row");
     assert.equal(await ring.count(), 1);
     assert.match(await ring.innerText(), english ? /Uncategorized\s+\$139\.10 · 100%/ : /未分类\s+\$139\.10 · 100%/);
-    const november = page.locator(".chart-bars ~ table tbody tr").filter({ hasText: english ? "November 2026" : "2026年11月" });
-    assert.deepEqual(await november.locator("td").allInnerTexts(), ["$0.00", "$139.10", "-$139.10"]);
-    assert.equal(await page.locator(".chart-bars ~ table tbody tr").count(), 6);
+    const november = page.locator(".chart-bars ~ details table tbody tr").filter({ hasText: english ? "November 2026" : "2026年11月" });
+    // (folded under its line, the table's words are there, not drawn: read as text)
+    assert.deepEqual(await november.locator("td").allTextContents(), ["$0.00", "$139.10", "-$139.10"]);
+    assert.equal(await page.locator(".chart-bars ~ details table tbody tr").count(), 6);
   };
   await dashboardLive();
   await screen(page, "home-dashboard");
@@ -1552,7 +1575,7 @@ try {
   assert.equal(await exportReminder.count(), 1);
   assert.equal(await exportReminder.getByRole("button", { name: "导出", exact: true }).count(), 1);
   assert.ok((await exportReminder.getByRole("button", { name: "导出", exact: true }).boundingBox())!.height >= 44);
-  assert.ok(await exportReminder.evaluate((el) => el.previousElementSibling?.classList.contains("dashboard-month") === true), "right under the month's panel");
+  assert.ok(await exportReminder.evaluate((el) => el.previousElementSibling?.classList.contains("wallet") === true), "right under the month's card");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await exportReminder.getByText("You have not exported yet. If the passphrase and the recovery code are both lost, nobody can open this vault: keep an export somewhere of your own.", { exact: true }).waitFor();
   await exportReminder.getByRole("button", { name: "Export", exact: true }).waitFor();
@@ -1570,7 +1593,7 @@ try {
   // then confirmed by hand above in Cedar 支票.
   // The other imports have no fees category or rules. Undo removed the offered TIM HORTONS rule and the manual line.
   const beforeOverview = times("sync/push");
-  await page.getByRole("button", { name: "看板", exact: true }).click();
+  await place(page, "看板");
   await title(page, "看板").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "overview");
   await page.getByText("已经和服务器对过。").waitFor();
@@ -1679,7 +1702,7 @@ try {
   // copies of TWICE_CSV (one now empty), and one each for the other three accounts. No manual
   // lines, rules or aliases remain from the earlier editing/undo steps.
   const beforePrivacy = times("sync/push");
-  await page.getByRole("button", { name: "隐私和数据", exact: true }).click();
+  await place(page, "隐私和数据");
   await title(page, "隐私和数据").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "privacy");
   await page.getByText("已经和服务器对过。").waitFor();
@@ -1751,9 +1774,9 @@ try {
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await screen(page, "privacy"); // axe, 390px overflow and screenshot, as for every screen
   // C30: both exports on Privacy put their lines on Devices and activity, in zh and en
-  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
-  await page.getByRole("button", { name: "设备和记录", exact: true }).click();
+  await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   await page.getByText("导出了交易（CSV）", { exact: true }).first().waitFor();
   await page.getByText("导出了分类、规则、预算和目标（JSON）", { exact: true }).first().waitFor();
@@ -1763,12 +1786,12 @@ try {
   await page.getByText("Exported the transactions (CSV)", { exact: true }).first().waitFor();
   await page.getByText("Exported categories, rules, budgets and goals (JSON)", { exact: true }).first().waitFor();
   await page.getByRole("button", { name: "中文", exact: true }).click();
-  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await back(page);
   await title(page, "保险库打开了").waitFor();
-  await page.getByRole("button", { name: "隐私和数据", exact: true }).click();
+  await place(page, "隐私和数据");
   await title(page, "隐私和数据").waitFor();
   // The existing erasing screen is reached from here; back returns here without erasing.
-  await page.getByRole("button", { name: "清空保险库", exact: true }).click();
+  await place(page, "清空保险库");
   assert.equal(await page.evaluate("history.state?.moneylens"), "erase");
   // C26: before the word is typed, the same two export buttons; each records its export (sent with the rest) and makes its file
   await title(page, "清空保险库").waitFor();
@@ -1797,7 +1820,7 @@ try {
   assert.equal(await page.locator(".export-reminder").count(), 0, "after an export the reminder is gone");
   assert.equal(await page.getByText("还没导出过。", { exact: false }).count(), 0);
   assert.equal(await page.evaluate("history.state"), null);
-  await page.getByRole("button", { name: "锁上" }).click();
+  await place(page, "锁上");
   await title(page, "打开你的账").waitFor();
 
   // ---- English, all the way in
@@ -1814,14 +1837,15 @@ try {
 
   // ---- signing out. When the server cannot be told, the page does not say it is done: the session is still there.
   await page.route("**/api/session/end", (route) => route.abort());
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await place(page, "Sign out");
   await page.getByRole("alert").filter({ hasText: "Couldn't reach the server, so you are still signed in. Try again." }).waitFor();
-  await title(page, "Your vault is open").waitFor();
+  // (on a phone, signing out is behind "more": still there, and the vault still open)
+  await title(page, "More").waitFor();
   assert.equal((await standing(page)).status, 200);
   await screen(page, "sign-out-failed-en");
   await page.unroute("**/api/session/end");
   // told, the session is over, here and on the server
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await place(page, "Sign out");
   await title(page, "Bank statements, turned into a ledger you can read").waitFor();
   await page.getByText("You're signed out.").waitFor();
   assert.equal((await standing(page)).status, 401);
@@ -1882,7 +1906,7 @@ try {
     await demo.goto(ORIGIN + "/demo");
     await title(demo, "保险库打开了").waitFor();
     await banner();
-    const homeAccounts = demo.locator("#demo-accounts + ul button");
+    const homeAccounts = demo.locator(".wallet-card-face");
     assert.equal(await homeAccounts.count(), 3);
     const initialAccounts = await homeAccounts.allTextContents();
     assert.ok(initialAccounts.every((s) => s.includes("CAD") && /\d+/.test(s)));
@@ -1894,14 +1918,15 @@ try {
       assert.deepEqual(await demo.locator(".dashboard-month .overview-totals dd").allInnerTexts(), ["$4,902.35", "+$2,680.52"]);
       await demo.locator(".dashboard-insights").getByText(english ? "This month, money in exceeded spending by $2,680.52." : "这个月进的比花的多 $2,680.52。", { exact: true }).waitFor();
       assert.ok(await demo.locator(".dashboard-insights li").count() <= 4);
-      assert.equal(await demo.locator(".chart-svg[role=img][aria-label]").count(), 3);
-      assert.equal(await demo.locator(".chart-ring-total strong").innerText(), "$2,221.83");
-      const ring = demo.locator(".chart-list .overview-share");
-      assert.equal(await ring.count(), 8);
+      assert.equal(await demo.locator(".chart-svg[role=img][aria-label]").count(), 2);
+      // (the home shows the six that took the most; the overview, every one)
+      const ring = demo.locator(".spend-list .spend-row");
+      assert.equal(await ring.count(), 6);
       assert.match(await ring.filter({ hasText: english ? "Housing" : "住房" }).innerText(), /\$1,750\.00 · 79%/);
       assert.match(await ring.filter({ hasText: english ? "Groceries" : "买菜" }).innerText(), /\$182\.60 · 8%/);
-      assert.match(await ring.filter({ hasText: english ? "Eating out" : "外食" }).innerText(), /\$18\.50 · (?:<1%|1%)/);
-      assert.equal(await demo.locator(".chart-bars ~ table tbody tr").count(), 6);
+      assert.match(await ring.filter({ hasText: english ? "Shopping" : "购物" }).innerText(), /\$37\.00 · 2%/);
+      assert.equal(await ring.filter({ hasText: english ? "Eating out" : "外食" }).count(), 0);
+      assert.equal(await demo.locator(".chart-bars ~ details table tbody tr").count(), 6);
       assert.equal(await demo.locator(".chart-current-words").innerText(), english ? "This month: $2,221.83" : "这个月：$2,221.83");
       await demo.getByText(english ? "See daily amounts" : "查看每日金额", { exact: true }).click();
       const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });
@@ -1931,6 +1956,14 @@ try {
     };
     await dashboardDemo();
     await screen(demo, "demo");
+    // the wallet fanned out: the rest of the home set aside (inert) and still within the contrast rules; Escape folds it
+    await demo.locator(".wallet-toggle").click();
+    await until(demo, 'document.querySelector(".dash-side")?.hasAttribute("inert") === true', "the rest of the home set aside");
+    await screen(demo, "demo-wallet-open");
+    await demo.keyboard.press("Escape");
+    await until(demo, 'document.querySelector(".wallet-toggle")?.getAttribute("aria-expanded") === "false"', "the wallet folds on Escape");
+    // (folded, only the stack's own cards are out of reach: the rest of the home is back)
+    assert.equal(await demo.locator(".dash-side[inert], .dash-main > [inert]").count(), 0);
     await demo.getByRole("button", { name: "English", exact: true }).click();
     await banner(true);
     await dashboardDemo(true);
@@ -1945,6 +1978,7 @@ try {
     await title(demo, "保险库打开了").waitFor();
     assert.equal(demo.url(), ORIGIN + "/demo");
     // An account opens the real ledger, and the phone's Back returns at the same address.
+    await demo.locator(".wallet-toggle").click();
     await homeAccounts.first().click();
     await title(demo, "流水").waitFor();
     await until(demo, 'document.querySelector("#ledger-account")?.value !== ""', "demo account selected");
@@ -1952,7 +1986,7 @@ try {
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
     assert.equal(demo.url(), ORIGIN + "/demo");
-    await demo.getByRole("button", { name: "看板", exact: true }).click();
+    await place(demo, "看板");
     await demo.getByLabel("月份", { exact: true }).waitFor();
     await until(demo, 'document.querySelector("#overview-month")?.value === "2026-11"', "demo month");
     await demo.getByText(/RUFFLECLOUD/i).waitFor();
@@ -1991,7 +2025,7 @@ try {
     await demo.getByLabel("备注", { exact: true }).fill("demo edit to forget");
     await demo.getByRole("button", { name: "存备注", exact: true }).click();
     await demo.goBack();
-    await demo.getByRole("button", { name: "隐私和数据", exact: true }).click();
+    await place(demo, "隐私和数据");
     const demoCount = (name: string) => demo.locator(".privacy-counts > div").filter({ has: demo.getByText(name, { exact: true }) }).locator("dd");
     await demoCount("交易").waitFor();
     const beforeSample = Number(await demoCount("交易").innerText());
@@ -2013,13 +2047,13 @@ try {
     await demo.getByText("已记在这个演示页面里，关掉或刷新就没了。", { exact: true }).waitFor();
     await banner();
     await demo.getByRole("button", { name: "好了", exact: true }).click();
-    await demo.getByRole("button", { name: "隐私和数据", exact: true }).click();
+    await place(demo, "隐私和数据");
     await demoCount("交易").getByText(String(beforeSample + 2), { exact: true }).waitFor();
     await demo.goBack();
     await demo.getByRole("button", { name: "English", exact: true }).click();
     await title(demo, "Your vault is open").waitFor();
     await banner(true);
-    await demo.getByRole("button", { name: "Overview", exact: true }).click();
+    await place(demo, "Overview");
     await demo.getByText(/Yearly ·/).waitFor();
     await banner(true);
     await demo.goBack();
@@ -2034,7 +2068,7 @@ try {
     assert.equal(await demo.locator(".line-head").count(), 0);
     await banner();
     await demo.goBack();
-    await demo.getByRole("button", { name: "隐私和数据", exact: true }).click();
+    await place(demo, "隐私和数据");
     await demoCount("交易").getByText(String(beforeSample + 1), { exact: true }).waitFor(); // the original copy is back
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");

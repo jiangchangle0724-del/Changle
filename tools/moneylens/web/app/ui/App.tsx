@@ -16,7 +16,10 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { CopyButton, IconLock, Note, SecretField, Title, TopBar, useLang } from "./common";
+import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, useLang } from "./common";
+import { More, Nav, type Place } from "./Nav";
+import { moveTo } from "./move";
+import type { Lifted } from "./Wallet";
 import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
 import { Import } from "./Import";
@@ -60,7 +63,7 @@ async function arrive(ask: Ask): Promise<View> {
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -68,6 +71,12 @@ const laidOf = (state: unknown): Laid | null => {
   return typeof said === "string" && Object.hasOwn(LAID, said) ? (said as Laid) : null;
 };
 const laysOver = (laid: Laid, at: string): boolean => (LAID[laid] as readonly string[]).includes(at);
+/** How many laid steps the browser stands on: none on the page's own step (the navigation's home goes back this many). */
+const depthOf = (state: unknown): number => {
+  if (!laidOf(state)) return 0;
+  const depth = (state as { depth?: unknown }).depth;
+  return typeof depth === "number" && Number.isInteger(depth) && depth > 0 ? depth : 1;
+};
 
 /** The one way this page asks the server anything. Made once: a new one at every drawing would start the page over each time. */
 const SERVER = askOver();
@@ -152,14 +161,32 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // which account the transactions screen shows first (none: all of them); not a step of its own, so a page loaded
   // again on that screen shows all of them
   const [ledgerAccount, setLedgerAccount] = useState<string | null>(null);
+  // (and the card it was opened from in the wallet, which its screen keeps at its head: Wallet.tsx)
+  const [ledgerCard, setLedgerCard] = useState<Lifted | null>(null);
   const lay = useCallback((what: Laid) => {
-    history.pushState({ moneylens: what }, "");
+    history.pushState({ moneylens: what, depth: depthOf(history.state) + 1 }, "");
     setLaid(what);
   }, []);
   const unlay = useCallback(() => {
     // (when the browser does not stand on that step, there is nothing to go back from, and going back would leave the page)
     if (laidOf(history.state)) history.back();
     else setLaid(null);
+  }, []);
+  /**
+   * A place chosen in the navigation: the home is every laid step gone back over at once; another place takes the
+   * place of the screen laid now, so that "back" from any of them is the home, whichever were visited on the way.
+   */
+  const go = useCallback((place: Place | "erase") => {
+    const depth = depthOf(history.state);
+    if (place === "home") {
+      if (depth > 0) history.go(-depth);
+      else setLaid(null);
+      return;
+    }
+    if (place === "ledger") (setLedgerAccount(null), setLedgerCard(null));
+    if (laidOf(history.state)) history.replaceState({ moneylens: place, depth }, "");
+    else history.pushState({ moneylens: place, depth: 1 }, "");
+    setLaid(place);
   }, []);
   useEffect(() => {
     // (back from that step closes it, and forward to it again opens it again)
@@ -192,19 +219,25 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
     return over;
   }, [ask]);
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
+  // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : (over as Place);
+  const locks = (): void => lockUp();
+  const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <div class="page">
+    <div class={at ? "page page-nav" : "page"} data-at={at ?? undefined}>
       <TopBar />
+      {at && <Nav at={at} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} />}
       <main class="main" key={over ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={askSettled} back={unlay} signedOut={() => signedOut()} />}
         {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} erase={() => go("erase")} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
         {!over && view.at === "starting" && <Starting />}
@@ -214,7 +247,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} importing={() => lay("import")} ledger={(account) => (setLedgerAccount(account), lay("ledger"))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} erase={() => lay("erase")} />}
+        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
@@ -500,7 +533,7 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOut, devices, importing, ledger, overview, privacy, budgets, goals, erase }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; signOut: () => Promise<boolean>; devices: () => void; importing: () => void; erase: () => void }) {
+function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
@@ -549,7 +582,10 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
   const sync = room?.sync;
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
-      <Title>{t("homeTitle")}</Title>
+      <Title quiet>
+        <IconOpen />
+        {t("homeTitle")}
+      </Title>
       {note && <Note tone="done">{t(note)}</Note>}
       <ErasingNotice ask={ask} vault={vault.id} open signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (
@@ -569,19 +605,6 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, signOu
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} />
-      <div class="row">
-        <button type="button" class="btn btn-quiet" onClick={lockNow}>
-          <IconLock />
-          {t("lockNow")}
-        </button>
-        <button type="button" class="btn btn-quiet" onClick={devices}>
-          {t("devices")}
-        </button>
-        <SignOut signOut={signOut} />
-      </div>
-      <button type="button" class="link-btn" onClick={erase}>
-        {t("eraseLink")}
-      </button>
     </section>
   );
 }

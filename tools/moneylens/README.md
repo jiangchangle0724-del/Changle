@@ -533,8 +533,15 @@ What ships is small on purpose: PDF.js (`pdfjs-dist`, Apache 2.0) in the stateme
 Preact (MIT) in the app's pages. The others (`esbuild`, `playwright-core`,
 `@axe-core/playwright`, `tsx`, `typescript`, `wrangler`) build and test.
 
-## Bright
+## Bright: the wallet
 
-Bright, unlike the rest of changle.ca (Steve's call on 2026-11-29: plain and bright), the way 跟一单 is: `web/app/styles.css`
-maps the site's tokens on `:root` to paper and ink, with greys mixed from the two; the tools' amber, success and danger
-in deeper mixes that read on paper; a colour per category from the site's gels, mixed toward ink.
+Bright, unlike the rest of changle.ca (Steve's call on 2026-11-29: plain and bright), the way 跟一单 is. Since Steve's
+redesign of 2026-11-29 the world is a wallet (`PRODUCT.md`; the direction in `.impeccable/surfaces/`): `web/app/styles.css`
+maps the site's tokens on `:root` to a cool grey ground with white sheets and near-black ink, one cobalt accent (focus,
+the current place, this month's line), each account a card in a deep colour of its own (`.acct-0` to `.acct-5`), and a
+colour per category from the site's gels, mixed toward ink, that appears only inside charts, swatches and the front
+card's strip. The home is the wallet (`web/app/ui/Wallet.tsx`): this month's card in front, the accounts stacked behind,
+fanned out on press while the rest steps back. An open vault has its navigation (`web/app/ui/Nav.tsx`): a bar along a
+phone's bottom, a rail down a computer's side (from 900px), and a "more" screen for the phone. Changes of screen and the
+fanning move with the View Transitions API where the browser has it (`web/app/ui/move.ts`), and never under reduced
+motion.

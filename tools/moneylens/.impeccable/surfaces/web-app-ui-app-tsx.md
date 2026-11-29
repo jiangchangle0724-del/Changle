@@ -1,0 +1,49 @@
+---
+version: 1
+slug: "web-app-ui-app-tsx"
+primary_target: "web/app/ui/App.tsx"
+related_targets: ["web/app/styles.css","web/app/ui/Dashboard.tsx"]
+---
+
+# Surface brief: the app (心里有数 · MoneyLens)
+
+Scope: every screen of the app at money.changle.ca, starting with the home dashboard. Visitor mode: Operate.
+Audience and job: PRODUCT.md. Steve's answers (2026-11-29): a complete redesign; the home, import, transactions,
+budgets, goals and the year report matter most; phone and computer equally; never flashy or game-like, never crowded.
+
+## Direction contract
+
+THESIS: The money lives in a wallet. Each account is a card, stacked; the front card is this month. The surface
+refuses the category's stack of same-grey boxes with the navigation at the bottom of a long scroll.
+
+OWN-WORLD: Bright cool ground (light wallet grey), white sheets, near-black ink. Account cards in deep saturated
+card colours with a soft diagonal sheen; categories in clear inks that appear only inside charts, swatches and the
+front card's strip; text stays ink. One hairline system. Figtree for Latin with tabular figures, the device's
+Chinese face; big tight numerals. Depth from offset, soft shadows; corners of a card.
+
+STORY: The visitor opens the app after importing, reads this month's total and where it went on the front card,
+fans the stack to see each account, lifts one card into that account's transactions, and imports more from the
+tab bar. Nothing they need sits below a long scroll.
+
+FIRST VIEWPORT: Phone: the bar the app has always had (back to changle.ca's tools, the name, the language; there is
+no month to switch, the home is always this month, and features stay as they were); a quiet line saying the vault is
+open; the wallet: the front card (this month's total, the change from the same day last month, money in and what is
+left, a strip of categories) with three account cards' edges behind it, named; below, where the money went as bars,
+one category to a row, in one white sheet; a bottom tab bar (home, transactions, import, budgets, more), locking and
+signing out under "more". Computer: a left rail with every place, locking and signing out at its foot; the wallet,
+where the money went and the pace in the main column; insights, budgets, goals and six months in a second column.
+
+FORM: card wallet, candidate 3 of 7 on the second hand; seed:6265eaf8d26bb795. Signature move: the wallet, which
+fans out on press and lifts the chosen card into its account's transactions; whatever is opened, the rest dims.
+Raised by the declined hand: pixel-crisp numerals (datamatics), one hairline system (high-density web), focus dims
+the rest (catalog wall), colour kept inside charts and swatches (lexicon plates), a module everything snaps to
+(Crouwel grid).
+
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+## Unresolved, after the first finish review (2026-11-29)
+
+- The in-page "返回" on screens the navigation also reaches is the incumbent behaviour (the browser check and the
+  phone's back both lean on it); kept for now, to be weighed against the tab bar in the next slice.
+- The fan is a list of full cards when open; a fixed overlap step (a real fan) is for the next slice.
+- The account cards could carry a figure of their own (this month's spending on that account).
