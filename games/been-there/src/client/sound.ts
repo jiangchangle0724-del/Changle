@@ -7,37 +7,110 @@ import { BASE } from "./base";
 
 let ctx: AudioContext | null = null;
 let muted = false;
+/** It says it runs and its clock stands still (an iPhone back from another app): the next tap starts
+ * it again. */
+let stale = false;
+
+/** A promise an iPhone may never settle (WebKit bug 281566): give it a moment, then go on. */
+function settle(p: Promise<void> | undefined, ms = 1500): Promise<void> {
+  return Promise.race([Promise.resolve(p).catch(() => {}), new Promise<void>((ok) => setTimeout(ok, ms))]);
+}
+
+/**
+ * Starts the sound again from wherever the phone left it: "suspended" (before the first tap, or parked
+ * here while the page was away), "interrupted" (iOS, once another app has been in front, a call, Siri),
+ * or running with a clock that stands still (WebKit bug 273511: stopped and started again). It used to
+ * start only a "suspended" one, so after a look at another app the game stayed silent until the next
+ * look away and back (Steve, 11-29). Refused without a tap, the next tap asks again.
+ */
+function restart(c: AudioContext): Promise<void> {
+  try {
+    if (c.state === "closed") return Promise.resolve();
+    if (c.state === "running") return settle(c.suspend()).then(() => settle(c.resume()));
+    return settle(c.resume());
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+/** Whether it plays: running, with a clock that moves; if not, and `again`, one more start. */
+function check(c: AudioContext, again = false) {
+  const t0 = c.currentTime;
+  setTimeout(() => {
+    if (ctx !== c) return;
+    stale = !(c.state === "running" && c.currentTime > t0);
+    if (stale && again) void restart(c).then(() => check(c));
+  }, 400);
+}
+
+/** One sample of silence, played inside a tap: it wakes Safari's output. */
+function prime(c: AudioContext) {
+  try {
+    const src = c.createBufferSource();
+    src.buffer = c.createBuffer(1, 1, 22050);
+    src.connect(c.destination);
+    src.start(0);
+  } catch {
+    // (fine: it's only a nudge)
+  }
+}
 
 export function unlockAudio() {
   try {
-    if (ctx) {
-      if (ctx.state === "suspended") void ctx.resume();
+    if (ctx && ctx.state !== "closed") {
+      if (ctx.state === "running" && !stale) return;
+      const c = ctx;
+      prime(c);
+      void restart(c).then(() => check(c));
       return;
     }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
-    const buf = ctx.createBuffer(1, 1, 22050);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.connect(ctx.destination);
-    src.start(0);
+    stale = false;
+    prime(ctx);
   } catch {
     ctx = null;
   }
 }
 
+/** Back in front (from another app, the lock screen, another tab): the sound comes back at once where
+ * the phone allows it without a tap, else with the next tap. */
+function wakeAudio() {
+  const c = ctx;
+  if (!c || c.state === "closed" || document.visibilityState === "hidden") return;
+  if (c.state === "running") return check(c, true);
+  void restart(c).then(() => check(c));
+}
+
+/** A phone's page goes away (another app, the lock screen): its sound stops here, so it comes back
+ * from a stop of the page's own rather than from whatever the phone made of it. */
+function parkAudio() {
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  if (!touch || !ctx || ctx.state !== "running") return;
+  try {
+    void settle(ctx.suspend());
+  } catch {
+    // (it stays on: the phone stops it anyway)
+  }
+}
+
 export function installAudioUnlock() {
-  for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, unlockAudio, { passive: true });
+  // (on the window and before anything else hears it, so a tap the page keeps to itself counts too)
+  for (const ev of ["pointerdown", "touchend", "click", "keydown"]) window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
   // iOS WeChat fires this when its bridge is ready; sound can start without a tap.
   document.addEventListener("WeixinJSBridgeReady", unlockAudio);
+  document.addEventListener("visibilitychange", () => (document.visibilityState === "hidden" ? parkAudio() : wakeAudio()));
+  window.addEventListener("pagehide", parkAudio);
+  window.addEventListener("pageshow", wakeAudio);
+  window.addEventListener("focus", wakeAudio);
 }
 
 export const setMuted = (m: boolean) => (muted = m);
 export const isMuted = () => muted;
 
 /** Whether sound can play now (a phone or TV needs a first tap before it may). */
-export const audioReady = () => !muted && !!ctx && ctx.state === "running";
+export const audioReady = () => !muted && !!ctx && ctx.state === "running" && !stale;
 
 /** Seconds on the audio clock now (to schedule music against). */
 export const audioNow = () => ctx?.currentTime ?? 0;
