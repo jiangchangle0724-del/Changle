@@ -43,8 +43,10 @@ export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", 
 
 /** The button of one place, as the bar, the rail and the "more" screen all draw it. */
 function PlaceButton({ place, at, go }: { place: Place; at: Place; go: (place: Place) => void }) {
+  // (on a phone's bar, "more" stands for the places it opens: while one of them is open, it is the current one there)
+  const current = at === place ? "page" : place === "more" && !TABS.has(at) ? "true" : undefined;
   return (
-    <button type="button" class={`nav-item nav-${place}`} aria-current={at === place ? "page" : undefined} onClick={() => go(place)}>
+    <button type="button" class={`nav-item nav-${place}`} aria-current={current} onClick={() => go(place)}>
       <span class="nav-icon">{icon(ICONS[place])}</span>
       <span class="nav-label">{t(LABEL[place])}</span>
     </button>

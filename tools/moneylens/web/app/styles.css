@@ -1181,10 +1181,10 @@ label.btn {
   border-radius: var(--r-pill);
   transition: background-color var(--dur-enter) var(--ease-out), color var(--dur-enter) var(--ease-out);
 }
-.nav .nav-item[aria-current="page"] {
+.nav .nav-item[aria-current] {
   color: var(--color-text);
 }
-.nav .nav-item[aria-current="page"]:not(.nav-import) .nav-icon {
+.nav .nav-item[aria-current]:not(.nav-import) .nav-icon {
   background: var(--color-raised);
 }
 /* importing is what the app is for: the one filled place */
@@ -1289,13 +1289,13 @@ label.btn {
   }
   .nav .nav-icon,
   .nav .nav-import .nav-icon,
-  .nav .nav-item[aria-current="page"] .nav-icon {
+  .nav .nav-item[aria-current] .nav-icon {
     width: auto;
     height: auto;
     background: none;
     color: inherit;
   }
-  .nav .nav-item[aria-current="page"] {
+  .nav .nav-item[aria-current] {
     background: var(--color-raised);
   }
   .nav-foot {

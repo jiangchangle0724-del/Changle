@@ -1585,6 +1585,9 @@ try {
   await exportReminder.getByRole("button", { name: "导出", exact: true }).click();
   await title(page, "隐私和数据").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "privacy");
+  // on a phone's bar, "more" is the current place while one of the places it opens is open (Nav.tsx)
+  assert.equal(await page.locator(".nav .nav-more").getAttribute("aria-current"), "true");
+  assert.equal(await page.locator(".nav [aria-current]").count(), 2, "more on the bar, privacy on the rail (each hidden in turn)");
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
 
