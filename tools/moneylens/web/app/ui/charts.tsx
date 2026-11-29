@@ -43,13 +43,43 @@ export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; t
   </div>;
 }
 
-export function Bars({ rows, currency }: { rows: Flow[]; currency: string }) {
+/**
+ * Where this month's money went, most first, as bars under their names and amounts: the home's short list, in one
+ * sheet (the overview has the ring and every category). A category whose refunds outweigh what went out is left to it.
+ */
+export function Spend({ rows, total, currency, categoryText, most = 6 }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; most?: number }) {
+  const shown = rows.filter((r) => r.amount > 0).slice(0, most);
+  const top = shown[0]?.amount ?? 0;
+  if (shown.length === 0) return <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>;
+  return <ul class="spend-list">{shown.map((r) => {
+    const pct = total > 0 ? r.amount / total * 100 : null;
+    const percent = pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
+    return <li class="spend-row" key={r.category ?? "unsorted"}>
+      <span class="chart-category"><span class={`chart-key ${categoryClass(r.category)}`} aria-hidden="true" />{categoryText(r.category)}</span>
+      <span class="spend-amount">{amountText(r.amount, currency)} · {percent}</span>
+      <svg class="spend-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <rect class="spend-track" x={0} y={0} width={100} height={6} />
+        <rect class={`spend-fill ${categoryClass(r.category)}`} x={0} y={0} width={top ? r.amount / top * 100 : 0} height={6} />
+      </svg>
+    </li>;
+  })}</ul>;
+}
+
+export function Bars({ rows, currency, folded = false }: { rows: Flow[]; currency: string; folded?: boolean }) {
   const min = Math.min(0, ...rows.flatMap((r) => [r.income, r.spending]));
   const max = Math.max(0, ...rows.flatMap((r) => [r.income, r.spending]));
   const range = max - min || 1;
   const y = (amount: number): number => 16 + (max - amount) / range * 144;
   const zero = y(0);
   const slot = 320 / Math.max(1, rows.length);
+  // (the numbers of every month, as a table: on the home, folded under its own line)
+  const table = (
+    <table class="overview-flow chart-table">
+      <caption class="sub">{t("overviewFlow")}</caption>
+      <thead><tr><th scope="col">{t("overviewMonth")}</th><th scope="col">{t("overviewIn")}</th><th scope="col">{t("overviewOut")}</th><th scope="col">{t("overviewNet")}</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.month}><th scope="row">{monthText(r.month)}</th><td>{amountText(r.income, currency)}</td><td>{amountText(r.spending, currency)}</td><td>{moneyText(r.net, currency)}</td></tr>)}</tbody>
+    </table>
+  );
   return <div class="chart-block">
     <svg class="chart-svg chart-bars" viewBox="0 0 360 200" role="img" aria-label={t("chartBars", { currency })}>
       <line class="chart-axis" x1={20} x2={340} y1={zero} y2={zero} />
@@ -65,11 +95,7 @@ export function Bars({ rows, currency }: { rows: Flow[]; currency: string }) {
     </svg>
     {/* which bar is which, in words beside the colours (review) */}
     <p class="chart-legend"><span class="chart-category"><span class="chart-key chart-income-key" aria-hidden="true" />{t("overviewIn")}</span><span class="chart-category"><span class="chart-key chart-spending-key" aria-hidden="true" />{t("overviewOut")}</span></p>
-    <table class="overview-flow chart-table">
-      <caption class="sub">{t("overviewFlow")}</caption>
-      <thead><tr><th scope="col">{t("overviewMonth")}</th><th scope="col">{t("overviewIn")}</th><th scope="col">{t("overviewOut")}</th><th scope="col">{t("overviewNet")}</th></tr></thead>
-      <tbody>{rows.map((r) => <tr key={r.month}><th scope="row">{monthText(r.month)}</th><td>{amountText(r.income, currency)}</td><td>{amountText(r.spending, currency)}</td><td>{moneyText(r.net, currency)}</td></tr>)}</tbody>
-    </table>
+    {folded ? <details class="chart-details"><summary>{t("chartMonths")}</summary>{table}</details> : table}
   </div>;
 }
 

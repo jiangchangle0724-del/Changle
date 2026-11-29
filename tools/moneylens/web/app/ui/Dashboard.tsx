@@ -9,11 +9,11 @@ import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
-import { amountText, dateText, moneyText, todayHere, useLang } from "./common";
-import { kindText } from "./Import";
+import { amountText, todayHere, useLang } from "./common";
 import { isDemo } from "./room";
 import { reminderOf } from "../../../src/app/exports";
-import { Bars, categoryClass, monthText, Pace, Ring } from "./charts";
+import { Bars, categoryClass, Pace, Spend } from "./charts";
+import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
 import { dayText } from "./Goals";
 
 /** What a goal's line under its bar says: how far is left, by its day or not, in the person's own numbers. */
@@ -40,13 +40,15 @@ function insightText(i: Insight, categoryText: (id: string | null) => string): s
   }
 }
 
-export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, accountsId = "accounts-title" }: {
-  store: Store | null; importing: () => void; ledger: (account: string | null) => void;
-  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; accountsId?: string;
+export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals }: {
+  store: Store | null; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
+  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void;
 }) {
   useLang();
   // more than five budgets: the rest are shown here, under the first five (the second model's review, finding 4)
   const [allBudgets, setAllBudgets] = useState(false);
+  // the wallet fanned out: the rest of the home is set aside (dimmed, and out of reach of the keyboard and the pointer)
+  const [fanned, setFanned] = useState(false);
   const today = todayHere();
   const month = monthOf(today), first = `${month}-01`;
   const held = store ? accounts(store).filter((a) => !a.closed) : [];
@@ -84,92 +86,88 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
   const done = store ? imports(store) : [];
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = store && lines.length > 0 && !isDemo() ? reminderOf(store) : null;
+  // this month in each currency, against the same day of last month (none when last month had nothing to set it against)
+  const cards: MonthCard[] = currencies.map((currency) => {
+    const now = pace(currency, first, today), then = pace(currency, addMonths(first, -1), addDays(first, -1));
+    const before = history[monthOf(addMonths(first, -1))]?.[currency]?.spending ?? 0;
+    const lastDay = then[Math.min(now.length, then.length) - 1];
+    const ahead = before > 0 && now.length > 0 && lastDay !== undefined ? (now.at(-1) ?? 0) - lastDay : null;
+    const count = lines.filter((l) => l.posted >= first && held.find((a) => a.id === l.account)?.currency === currency).length;
+    return { currency, spending: totals[currency]?.spending ?? 0, income: totals[currency]?.income ?? 0, net: totals[currency]?.net ?? 0, ahead, shares: shares(currency), lines: count };
+  });
+  const cardsOf: AccountCard[] = held.map((a) => {
+    const last = done.filter((i) => i.account === a.id).map((i) => i.at).sort().at(-1);
+    return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: store ? txns(store, a.id).length : 0, ...(last ? { last } : {}) };
+  });
   return <div class="dashboard">
-    {store && lines.length === 0 && <p class="hint">{t("dashEmpty")}</p>}
-    {currencies.map((currency) => {
-      const c = totals[currency];
-      return <section class="panel dashboard-month" key={currency} aria-label={`${t("dashMonth")} · ${currency}`}>
-        <h2 class="sub">{t("dashMonth")} · {monthText(month)}{many ? ` · ${currency}` : ""}</h2>
-        <p class="hint">{t("overviewOut")}</p>
-        <p class="dashboard-amount">{amountText(c?.spending ?? 0, currency)}</p>
-        <dl class="overview-totals">
-          <div><dt>{t("overviewIn")}</dt><dd>{amountText(c?.income ?? 0, currency)}</dd></div>
-          <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c?.net ?? 0, currency)}</dd></div>
-        </dl>
-        <Pace currency={currency} current={pace(currency, first, today)} previous={pace(currency, addMonths(first, -1), addDays(first, -1))} />
-      </section>;
-    })}
-    {reminder && <div class="export-reminder">
-      <p class="hint">{reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days })}</p>
-      <button type="button" class="btn btn-quiet" onClick={privacy}>{t("exportRemindButton")}</button>
+    {store && lines.length === 0 && <div class="dashboard-empty">
+      <p class="hint">{t("dashEmpty")}</p>
+      <button type="button" class="btn btn-primary" onClick={importing}>{t("importFirst")}</button>
     </div>}
-    {found.length > 0 && <section class="dashboard-insights" aria-labelledby="dashboard-insights">
-      <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
-      <ul class="list">{found.map((i, n) => <li class="panel" key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
-    </section>}
-    {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
-      <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
-      {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
-        const amount = (n: number): string => amountText(n, p.currency);
-        const words = p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) }) : p.state === "ahead" ? t("budgetsAhead", { left: amount(p.left), extra: amount(p.spent - p.expected) }) : t("budgetsWithin", { left: amount(p.left) });
-        const marker = p.expected / p.amount * 100;
-        return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
-          <div class="overview-share-words"><span class="chart-category"><span class={"chart-key " + categoryClass(p.category)} aria-hidden="true" />{categoryText(p.category)}</span>{budgetMany && <span class="hint">{p.currency}</span>}</div>
-          <p>{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
-          <svg class="budget-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <rect class="budget-track" x={0} y={2} width={100} height={8} />
-            <rect class="budget-used" x={0} y={2} width={Math.min(100, p.spent / p.amount * 100)} height={8} />
-            <line class="budget-expected" x1={marker} x2={marker} y1={0} y2={12} />
-          </svg>
-          <p class="hint">{words}</p>
-        </li>;
-      })}</ul>}
-      {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
-      <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
-    </section>}
-    {lines.length > 0 && goalHeld.length > 0 && <section class="panel dashboard-goals" aria-labelledby="dashboard-goals">
-      <h2 class="sub" id="dashboard-goals">{t("goalsTitle")}</h2>
-      {goalRows.length === 0 ? <p class="hint">{t("goalsEmpty")}</p> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
-        const amount = (n: number): string => amountText(n, p.currency);
-        const share = p.state === "none" ? 0 : Math.max(0, Math.min(100, p.saved / p.target * 100));
-        return <li class={"goal-progress-row goal-" + p.state} key={goal.id}>
-          <p class="goal-progress-name">{goal.name}</p>
-          {p.state !== "none" && <p>{t("goalsSaved", { saved: amount(p.saved), target: amount(p.target) })}</p>}
-          {p.state !== "none" && <svg class="budget-meter goal-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-            <rect class="budget-track" x={0} y={2} width={100} height={8} />
-            <rect class="goal-saved" x={0} y={2} width={share} height={8} />
-          </svg>}
-          {p.state !== "none" && <p class="hint">{t("goalsAsOf", { day: dayText(p.asOf, today) })}</p>}
-          <p class="hint">{goalWords(p, today)}</p>
-        </li>;
-      })}</ul>}
-      <button type="button" class="btn btn-quiet" onClick={goals}>{t(goalRows.length ? "goalsChange" : "goalsSet")}</button>
-    </section>}
-    {currencies.map((currency) => <section class="panel" key={currency}>
-      <h2 class="sub">{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>
-      <Ring rows={shares(currency)} total={totals[currency]?.spending ?? 0} currency={currency} categoryText={categoryText} />
-    </section>)}
-    {currencies.map((currency) => {
-      const rows: Flow[] = Object.entries(history).map(([month, values]) => ({ month, income: values[currency]?.income ?? 0, spending: values[currency]?.spending ?? 0, net: values[currency]?.net ?? 0 }));
-      return <section class="panel" key={currency}><h2 class="sub">{t("dashFlow")}{many ? ` · ${currency}` : ""}</h2><Bars rows={rows} currency={currency} /></section>;
-    })}
-    {held.length > 0 && <section class="panel" aria-labelledby={accountsId}>
-      <h2 class="sub" id={accountsId}>{t("homeAccounts")}</h2>
-      <ul class="list">{held.map((a) => {
-        const last = done.filter((i) => i.account === a.id).map((i) => i.at).sort().at(-1);
-        return <li key={a.id}><button type="button" class="list-item pick" onClick={() => ledger(a.id)}>
-          <span class="list-main">{a.name}</span>
-          <span class="list-sub facts"><span>{kindText(a.kind)} · {a.currency}</span><span>{t("homeAccountLines", { n: txns(store!, a.id).length })}</span>{last && <span>{t("homeAccountLast", { at: dateText(Date.parse(last)) })}</span>}</span>
-        </button></li>;
-      })}</ul>
-    </section>}
-    <button type="button" class="btn btn-primary btn-block" onClick={importing} disabled={!store}>{t("importLink")}</button>
-    {store && <>
-      <div class="row overview-links">
-        {held.length > 0 && <button type="button" class="btn btn-quiet" onClick={() => ledger(null)}>{t("ledgerLink")}</button>}
-        <button type="button" class="btn btn-quiet" onClick={overview}>{t("overviewLink")}</button>
-      </div>
-      <button type="button" class="btn btn-quiet btn-block" onClick={privacy}>{t("privacyLink")}</button>
-    </>}
+    <div class="dash-main">
+      {(cards.length > 0 || cardsOf.length > 0) && <Wallet month={month} cards={cards} accounts={cardsOf} ledger={(id, card) => ledger(id, card)} categoryText={categoryText} fanned={fanned} fan={setFanned} />}
+      {/* (VAULT-5, C26: the quiet reminder to keep an export sits right under the month's card) */}
+      {reminder && <div class="export-reminder" inert={fanned}>
+        <p class="hint">{reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days })}</p>
+        <button type="button" class="btn btn-quiet" onClick={privacy}>{t("exportRemindButton")}</button>
+      </div>}
+      {currencies.map((currency) => <section class="panel dashboard-spend" key={currency} aria-labelledby={`spend-${currency}`} inert={fanned}>
+        <h2 class="sub" id={`spend-${currency}`}>{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>
+        <Spend rows={shares(currency)} total={totals[currency]?.spending ?? 0} currency={currency} categoryText={categoryText} />
+        <button type="button" class="btn btn-quiet" onClick={overview}>{t("spendAll")}</button>
+      </section>)}
+      {currencies.map((currency) => <section class="panel dashboard-pace" key={currency} aria-labelledby={`pace-${currency}`} inert={fanned}>
+        <h2 class="sub" id={`pace-${currency}`}>{t("paceTitle")}{many ? ` · ${currency}` : ""}</h2>
+        <Pace currency={currency} current={pace(currency, first, today)} previous={pace(currency, addMonths(first, -1), addDays(first, -1))} />
+      </section>)}
+    </div>
+    <div class="dash-side" inert={fanned}>
+      {found.length > 0 && <section class="panel dashboard-insights" aria-labelledby="dashboard-insights">
+        <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
+        <ul class="insight-list">{found.map((i, n) => <li key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
+      </section>}
+      {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
+        <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
+        {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
+          const amount = (n: number): string => amountText(n, p.currency);
+          const words = p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) }) : p.state === "ahead" ? t("budgetsAhead", { left: amount(p.left), extra: amount(p.spent - p.expected) }) : t("budgetsWithin", { left: amount(p.left) });
+          const marker = p.expected / p.amount * 100;
+          return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
+            <div class="overview-share-words"><span class="chart-category"><span class={"chart-key " + categoryClass(p.category)} aria-hidden="true" />{categoryText(p.category)}</span>{budgetMany && <span class="hint">{p.currency}</span>}</div>
+            <p>{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
+            <svg class="budget-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <rect class="budget-track" x={0} y={2} width={100} height={8} />
+              <rect class="budget-used" x={0} y={2} width={Math.min(100, p.spent / p.amount * 100)} height={8} />
+              <line class="budget-expected" x1={marker} x2={marker} y1={0} y2={12} />
+            </svg>
+            <p class="hint">{words}</p>
+          </li>;
+        })}</ul>}
+        {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
+        <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
+      </section>}
+      {lines.length > 0 && goalHeld.length > 0 && <section class="panel dashboard-goals" aria-labelledby="dashboard-goals">
+        <h2 class="sub" id="dashboard-goals">{t("goalsTitle")}</h2>
+        {goalRows.length === 0 ? <p class="hint">{t("goalsEmpty")}</p> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
+          const amount = (n: number): string => amountText(n, p.currency);
+          const share = p.state === "none" ? 0 : Math.max(0, Math.min(100, p.saved / p.target * 100));
+          return <li class={"goal-progress-row goal-" + p.state} key={goal.id}>
+            <p class="goal-progress-name">{goal.name}</p>
+            {p.state !== "none" && <p>{t("goalsSaved", { saved: amount(p.saved), target: amount(p.target) })}</p>}
+            {p.state !== "none" && <svg class="budget-meter goal-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+              <rect class="budget-track" x={0} y={2} width={100} height={8} />
+              <rect class="goal-saved" x={0} y={2} width={share} height={8} />
+            </svg>}
+            {p.state !== "none" && <p class="hint">{t("goalsAsOf", { day: dayText(p.asOf, today) })}</p>}
+            <p class="hint">{goalWords(p, today)}</p>
+          </li>;
+        })}</ul>}
+        <button type="button" class="btn btn-quiet" onClick={goals}>{t(goalRows.length ? "goalsChange" : "goalsSet")}</button>
+      </section>}
+      {currencies.map((currency) => {
+        const rows: Flow[] = Object.entries(history).map(([month, values]) => ({ month, income: values[currency]?.income ?? 0, spending: values[currency]?.spending ?? 0, net: values[currency]?.net ?? 0 }));
+        return <section class="panel dashboard-flow" key={currency}><h2 class="sub">{t("dashFlow")}{many ? ` · ${currency}` : ""}</h2><Bars rows={rows} currency={currency} folded /></section>;
+      })}
+    </div>
   </div>;
 }

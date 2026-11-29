@@ -14,6 +14,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { CardHead, type Lifted } from "./Wallet";
 import { kindText } from "./Import";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -26,7 +27,7 @@ const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "s
 type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
-export function Ledger({ vault, account, back, locked, gone, signedOut }: { vault: OpenVault; account: string | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Ledger({ vault, account, card = null, back, locked, gone, signedOut }: { vault: OpenVault; account: string | null; card?: Lifted | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -95,15 +96,19 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
   // Hook stays before loading/error returns; a search changes neither the account nor the vault.
   const duplicates = useMemo(() => room && typeof room === "object" ? twice(room.store, filter || undefined) : [], [room, filter, version]);
 
+  // (opened from its card in the wallet: that card at the head, from the first moment, while the lines are read)
+  const head = card && filter === card.id ? <CardHead card={card} /> : null;
   if (room === "taken" || room === "broken")
     return (
       <Shell back={back}>
+        {head}
         <Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note>
       </Shell>
     );
   if (room === null)
     return (
       <Shell back={back}>
+        {head}
         <p class="hint" role="status">
           {t("working")}
         </p>
@@ -138,6 +143,7 @@ export function Ledger({ vault, account, back, locked, gone, signedOut }: { vaul
 
   return (
     <Shell back={back}>
+      {head}
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       <button type="button" class="btn btn-quiet" onClick={() => setEntering(!entering)}>{t("ledgerEnter")}</button>

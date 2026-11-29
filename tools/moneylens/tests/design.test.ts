@@ -38,10 +38,12 @@ test("corners, shadows and timings come from the tokens", () => {
   assert.deepEqual(times, [], "durations use --dur-*");
 });
 
-// C23 replaces the old amber-button/night presentation rule; the shared palette is unchanged.
-test("C23: the tool keeps amber for notices, with paper, ink and ink buttons", () => {
+// The wallet (Steve's redesign of 2026-11-29, after C23's paper and ink): bright, near-black ink on a cool ground of
+// white sheets, ink buttons, amber kept for notices; the shared palette is unchanged.
+test("the wallet: bright, ink on a cool ground with white sheets, ink buttons, amber for notices", () => {
   assert.match(styles, /--gel:\s*var\(--type-tool\)/);
-  for (const role of ["bg", "sheet"]) assert.ok(styles.includes(`--color-${role}: var(--color-paper)`));
+  assert.match(styles, /--color-bg:\s*color-mix\(in oklab, var\(--night\) [1-9]%, var\(--color-paper\)\)/);
+  assert.ok(styles.includes("--color-sheet: var(--color-paper)"));
   assert.ok(styles.includes("--color-text: var(--night)"));
   assert.ok(styles.includes("--font-display: var(--font-text)"));
   assert.match(styles, /color-scheme:\s*light/);
