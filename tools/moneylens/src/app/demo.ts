@@ -100,4 +100,6 @@ export function fillDemo(store: Store, today: Day): void {
     if (amount !== undefined) put("budget", BOOK, { id: id(), category, currency: "CAD", amount: Math.max(100, Math.round(amount * scale / 100) * 100), made: today + "T00:00:00.000Z" });
   }
   for (const account of [chequing, credit, savings]) put("txn", groupOf(account), { ...line(account, today, -425, "手记零用 · Entered sundry"), category: "other" });
+  // One goal on the savings account (C28): $20,000.00, above its balance, by June 30 of next year.
+  put("goal", BOOK, { id: id(), name: "应急备用金 · Emergency fund", target: 2000000, account: savings, by: `${Number(today.slice(0, 4)) + 1}-06-30`, made: today + "T00:00:00.000Z" });
 }
