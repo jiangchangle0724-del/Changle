@@ -682,6 +682,11 @@ textarea {
 .you b {
   color: var(--color-text);
 }
+.you-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
 .seg {
   display: grid;
   grid-template-columns: 1fr 1fr;

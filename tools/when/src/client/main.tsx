@@ -3,6 +3,7 @@
 import { render } from "preact";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/ids";
+import { takeMoveKey } from "./api";
 import { EventPage } from "./ui/Event";
 import { Home } from "./ui/Home";
 
@@ -11,4 +12,8 @@ import { Home } from "./ui/Home";
 document.documentElement.addEventListener("click", () => {});
 
 const path = location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, "");
-render(CODE_RE.test(path) ? <EventPage code={path} /> : <Home />, document.getElementById("app")!);
+// a key brought by someone's own "edit on another phone" link: off the address before anything else.
+// The link pasted into a tab already on the gathering only changes what follows "#": start again then.
+const moving = takeMoveKey();
+addEventListener("hashchange", () => location.hash.startsWith("#k=") && location.reload());
+render(CODE_RE.test(path) ? <EventPage code={path} moving={moving} /> : <Home />, document.getElementById("app")!);

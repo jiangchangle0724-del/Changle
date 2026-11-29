@@ -44,6 +44,25 @@ sends it with each request in `x-when-key`. The server keeps only the key's SHA-
   Five wrong codes in a row and that gathering takes none for an hour; one network may try 20 a
   day across all gatherings, and make 30 gatherings a day.
 
+### Another phone, the same row (换手机也能改)
+
+Someone who filled in on one phone, or in WeChat, carries on with the same row on another phone or
+in Safari (2026-11-29; the plan's "claim your row" of V2, the way Rallly's personal links and Crab
+Fit's name-and-password do it). Next to their name, "edit on another phone" shows a link and its
+QR code: the gathering's link with this phone's key after `#k=`. Nothing changes on the server: the
+key is what makes the row theirs.
+
+- What follows `#` never goes to a server, and the page takes it off the address the moment it
+  opens (`takeMoveKey`), so a link shared on from the address bar doesn't carry it. The sheet says
+  to send it only to yourself (WeChat's File Transfer): whoever has it edits the row, and a host's
+  runs the gathering too.
+- A phone with no key of its own for the gathering takes it and says whose row it edits now. One
+  that has its own looks at the gathering with the link's key first: nobody's row in it, nothing
+  changes; this phone runs the gathering and the link's key doesn't, it keeps its own; this phone
+  has no row, it takes the link's; both have a row, it asks (the other row stays, for the host to
+  remove). The link pasted into a tab already on the gathering starts the page again.
+- Both phones then edit the row, and each one's live line listens with that key.
+
 ### Keeping pages up to date
 
 Saving goes by ordinary requests (they work everywhere, WeChat included, and nothing typed is lost
