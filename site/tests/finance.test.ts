@@ -52,11 +52,27 @@ ok(!/location\.(href|search|hash|pathname)|URLSearchParams|document\.referrer|wi
 ok(/body: \{ aud: AUDIENCE, nonce \}/.test(page), "it asks for a code for MoneyLens, bound to the nonce it was opened with");
 ok(!/localStorage|sessionStorage|document\.cookie|console\./.test(page), "the code and the nonce are kept nowhere and written to no log");
 
-// 4. the page opened by itself (FinanceIntro.tsx): plain links to the demo and to MoneyLens, nothing of the door
+// 4. the page opened by itself (FinanceIntro.tsx): plain links to the demo and to MoneyLens, and nothing that runs
+// (Codex's review of the intro, finding 1: every anchor and every href is read, whatever its form, and the checks are
+// shown to fail on an extra link, a request and a handler)
+const passive = (source: string): string[] => {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const wrong: string[] = [];
+  const anchors = [...code.matchAll(/<a\b/g)].length;
+  const hrefs = [...code.matchAll(/\bhref\s*=\s*(\{`[^`]*`\}|"[^"]*"|'[^']*'|\{[^}]*\})/g)].map((m) => m[1]);
+  if (anchors !== 2 || JSON.stringify(hrefs) !== JSON.stringify(["{`${MONEY}/demo`}", "{`${MONEY}/`}"])) wrong.push(`links: ${anchors} anchors, ${hrefs.join(" ")}`);
+  const runs = /\bon[A-Z]\w*\s*=|\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.|\bwindow\b|\blocation\b|\bdocument\b|localStorage|sessionStorage|\buse[A-Z]\w*\s*\(|\bimport\s*\(|\bapi\s*\(|handoff|nonce|<(button|form|input|iframe|script|img)\b|\bsrc\s*=|\baction\s*=/.exec(code);
+  if (runs) wrong.push(`runs or reaches out: ${runs[0]}`);
+  return wrong;
+};
 const intro = readFileSync(new URL("../src/tools/FinanceIntro.tsx", import.meta.url), "utf8");
-const links = [...intro.matchAll(/href=\{`([^`]*)`\}/g)].map((m) => m[1]);
-ok(JSON.stringify(links) === JSON.stringify(["${MONEY}/demo", "${MONEY}/"]), `it links to the demo and to MoneyLens's front page, and nowhere else (${links.join(", ")})`);
-ok(!/window\.|location|URLSearchParams|document\.|localStorage|sessionStorage|api\(|handoff|nonce/.test(intro.replace(/\/\*[\s\S]*?\*\//g, "")), "it reads nothing of the address or the door, keeps nothing, and asks nothing of the server");
+ok(passive(intro).length === 0, `the intro links to the demo and to MoneyLens's front page and nowhere else, and runs nothing (${passive(intro).join("; ")})`);
+const close = intro.lastIndexOf("</div>");
+for (const [what, changed] of [
+  ["an extra link", intro.slice(0, close) + '<a href="https://elsewhere.example/">x</a>' + intro.slice(close)],
+  ["a request", intro.replace("export function FinanceIntro({ zh }: { zh: boolean }) {", 'export function FinanceIntro({ zh }: { zh: boolean }) {\n  void fetch("https://elsewhere.example/");')],
+  ["a handler", intro.replace('<a className="finance-open"', '<a onClick={() => undefined} className="finance-open"')],
+] as const) ok(changed !== intro && passive(changed).length > 0, `the check catches ${what}`);
 
 if (failed) {
   console.log(`\n${failed} failed`);

@@ -7,7 +7,7 @@ type Point = { icon: LucideIcon; zh: string; en: string };
 const DOES: readonly Point[] = [
   { icon: FileSpreadsheet, zh: "导入从银行网站下载的账单：CSV、OFX/QFX，部分 PDF 电子账单。", en: "Import the statements your bank's website gives you: CSV and OFX/QFX files, and some PDF e-statements." },
   { icon: Tags, zh: "给每笔分类；改一次就能变成规则，以后同样的自动分好。还能拆分、写备注、手记一笔。", en: "File each line under a category; turn a correction into a rule and the same lines file themselves from then on. Split a line, add a note, enter one by hand." },
-  { icon: ChartPie, zh: "看板：一个月的收支、钱花在哪，订阅和账单一年要多少。", en: "An overview: a month's money in and out, where it went, and what subscriptions and bills cost a year." },
+  { icon: ChartPie, zh: "看板：一个月的收支、钱花在哪，还有定期扣的订阅和账单，按通常的金额一年大约多少。", en: "An overview: a month's money in and out, where it went, and the subscriptions and bills that come back, with about what they cost a year at their usual amounts." },
   { icon: Download, zh: "随时导出成表格。", en: "Export to a spreadsheet at any time." },
 ];
 
