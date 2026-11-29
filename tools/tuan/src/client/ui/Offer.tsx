@@ -142,7 +142,14 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
     };
   }, [checkout]);
 
-  useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t("checkoutTitle") : `${page.offer.title} · ${page.shop.name}`);
+  useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t("checkoutTitle") : page.offer.kind === "store" ? page.shop.name : `${page.offer.title} · ${page.shop.name}`);
+  // come from one of the goods on the shop's page or on home (?item=): its details open, and the address loses the item
+  useEffect(() => {
+    const want = page && new URLSearchParams(location.search).get("item");
+    if (!want) return;
+    history.replaceState(history.state, "", location.pathname);
+    if (page.items.some((item) => item.id === want)) setLooking(want);
+  }, [page !== null]);
 
   const sections = useMemo(() => {
     const names: string[] = [];
@@ -303,6 +310,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   // the first picture of its goods across the top, the page's card sliding over it as it scrolls
   // (where none of its goods has one: the shop's own cover)
   const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover ?? null);
+  // a shop's own goods, to order any day: no closing time, no list of who's in, paused rather than closed
+  const store = page.offer.kind === "store";
   return (
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
       {cover && (
@@ -312,8 +321,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
       )}
       <TopBar />
       <div class={past ? "mini mini-on" : "mini"} aria-hidden="true">
-        <span class="mini-title">{changing ? t("changeTitle", { code: changing.order.code }) : page.offer.title}</span>
-        {open && <span class="mini-left">{t("closesIn", { left: leftText(page.offer.closesAt - now) })}</span>}
+        <span class="mini-title">{changing ? t("changeTitle", { code: changing.order.code }) : store ? page.shop.name : page.offer.title}</span>
+        {open && !store && <span class="mini-left">{t("closesIn", { left: leftText(page.offer.closesAt - now) })}</span>}
       </div>
 
       <section class="hero hero-offer">
@@ -322,7 +331,7 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
           {page.shop.name}
           <IconNext size={14} />
         </a>
-        <h1 ref={titleRef}>{changing ? t("changeTitle", { code: changing.order.code }) : page.offer.title}</h1>
+        <h1 ref={titleRef}>{changing ? t("changeTitle", { code: changing.order.code }) : store ? t("shopGoods") : page.offer.title}</h1>
         {changing && <p class="hint">{page.offer.title}</p>}
         {changing && (
           <a class="link-btn" href={`${BASE}/o/${changing.order.code}`}>
@@ -331,9 +340,9 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
         )}
         <p class={`state ${open ? "state-open" : "state-shut"}`}>
           <IconClock />
-          {page.offer.state === "paused" ? t("paused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : t("closed")}
+          {page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : t("closed")}
         </p>
-        {!open && <p class="hint">{page.offer.state === "paused" ? t("pausedLine") : t("closedLine")}</p>}
+        {!open && <p class="hint">{page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : t("closedLine")}</p>}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}
         {page.offer.roster !== "off" && page.orders > 0 && !changing && (
           <button type="button" class="link-btn joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>

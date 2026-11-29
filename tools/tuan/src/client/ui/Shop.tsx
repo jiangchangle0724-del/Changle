@@ -9,6 +9,7 @@ import type { ShopPage } from "../../api";
 import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { ApiFail, getShop, photoUrl } from "../api";
+import { Good } from "./Good";
 import { t, whenText } from "../i18n";
 import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, kindWord, Lines, Sheet, TopBar, useLang, useTitle } from "./common";
 
@@ -74,6 +75,19 @@ export function ShopView({ slug }: { slug: string }) {
   const reach = look.wechat || look.instagram || look.phone;
 
   const parts: Record<Part, () => JSX.Element | null> = {
+    // its own goods, while they're taking orders: a grid, each to its details on their page
+    goods: page.store?.goods.length
+      ? () => (
+          <section class="shop-part" key="goods">
+            <h2 class="shop-part-title">{t("shopGoods")}</h2>
+            <ul class="goods">
+              {page.store?.goods.map((good) => (
+                <Good key={good.id} good={good} offerId={page.store?.id ?? ""} />
+              ))}
+            </ul>
+          </section>
+        )
+      : () => null,
     // (only while some are taking orders: most shops sell without them)
     buys: open.length
       ? () => (

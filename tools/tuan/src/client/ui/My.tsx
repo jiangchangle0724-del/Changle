@@ -7,7 +7,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Application, MyHome, MyOffer, MyShop } from "../../api";
 import { BASE } from "../../base";
-import { ApiFail, getMy, session } from "../api";
+import { ApiFail, getMy, session, startStore } from "../api";
 import { t, whenText, type Key } from "../i18n";
 import { ApplyPanel, Asked } from "./Apply";
 import { IconNext, IconPlus, money, TopBar, useLang, useTitle } from "./common";
@@ -106,10 +106,10 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
               <li key={offer.id}>
                 <a href={`${BASE}/my/t/${offer.id}`}>
                   <span class="mine-what">
-                    <strong>{offer.title}</strong>
+                    <strong>{offer.kind === "store" ? t("shopGoods") : offer.title}</strong>
                     <span class="hint">
                       <span class={state === "open" ? "mine-dot mine-on" : "mine-dot"} />
-                      {stateWord(state)} · {t("closesAt", { when: whenText(offer.closesAt) })}
+                      {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : `${stateWord(state)} · ${t("closesAt", { when: whenText(offer.closesAt) })}`}
                     </span>
                     <span class="hint">
                       {t("offerRow", { n: offer.orders, m: money(offer.total) })}
@@ -123,6 +123,7 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
           })}
         </ul>
       )}
+      {!declined && !asked && shop.status !== "pending" && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
       {!declined && (
         <a class="btn btn-add btn-block" href={`${BASE}/my/new/${shop.slug}`}>
           <IconPlus size={18} />
@@ -145,6 +146,36 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
         </div>
       )}
     </section>
+  );
+}
+
+/** Listing a shop's own goods, to order any day: made empty on the server, then filled in the editor. */
+function StoreStart({ slug }: { slug: string }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function start() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const made = await startStore(slug);
+      location.assign(`${BASE}/my/t/${made.id}/edit`);
+    } catch (e) {
+      setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "editErrFailed"));
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => void start()}>
+        <IconPlus size={18} />
+        {t("storeStart")}
+      </button>
+      {problem && (
+        <p class="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
   );
 }
 

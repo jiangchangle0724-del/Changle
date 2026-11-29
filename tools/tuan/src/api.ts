@@ -6,6 +6,7 @@ import type { RefusalCode } from "./engine/order";
 import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
+import type { OfferKind } from "./engine/types";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
@@ -94,7 +95,7 @@ export interface RosterRow {
 
 export interface OfferPage {
   shop: ShopCard;
-  offer: { id: string; title: string; note: string; closesAt: number; state: OfferState; roster: Roster; arrived: Arrived | null };
+  offer: { id: string; kind: OfferKind; title: string; note: string; closesAt: number; state: OfferState; roster: Roster; arrived: Arrived | null };
   items: PublicItem[];
   points: PickupPoint[];
   rules: DeliveryRule[];
@@ -147,11 +148,27 @@ export interface HomeShop {
 export interface HomePage {
   offers: HomeOffer[];
   shops: HomeShop[];
+  /** goods from the shops' own (taking orders, shown on home), each with its shop and its group buy's id */
+  goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
   now: number;
+}
+
+/** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details. */
+export interface ShopGood {
+  id: string;
+  name: string;
+  /** cents, per unit */
+  price: number;
+  unit: Unit;
+  photo: string | null;
+  /** some left to order */
+  left: boolean;
 }
 
 export interface ShopPage {
   shop: ShopCard;
+  /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
+  store: { id: string; goods: ShopGood[] } | null;
   /** its group buys (no drafts); the ones taking orders with their first picture and the names of their first goods */
   offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
   now: number;
@@ -224,6 +241,7 @@ export interface Me {
 
 export interface MyOffer {
   id: string;
+  kind: OfferKind;
   title: string;
   status: OfferStatus;
   closesAt: number;
@@ -287,7 +305,7 @@ export interface MyOfferPage {
  */
 export interface MyOfferDoc {
   shop: Pick<Shop, "slug" | "name">;
-  offer: Pick<Offer, "id" | "status" | "title" | "note" | "closesAt" | "roster">;
+  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "roster">;
   items: (Item & { used: boolean })[];
   points: (PickupPoint & { used: boolean })[];
   rules: (DeliveryRule & { used: boolean })[];

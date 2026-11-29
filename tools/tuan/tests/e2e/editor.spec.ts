@@ -380,3 +380,48 @@ test("on a small phone, and in English: the editor fits, and everything to tap i
   await expect(page.getByText("Least per order, in lb")).toBeVisible();
   await fits(page, "an item sold by weight, in English");
 });
+
+test("a shop lists its own goods to order any day: started from its card, no name, closing time or list to give; buyers find them on its page and order", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto("/tuan/my");
+  const shop = page.locator(".panel", { hasText: name });
+  await shop.getByRole("button", { name: "上架商品，随时接单" }).click();
+  await expect(page).toHaveURL(/\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
+  await expect(page.locator(".hero h1")).toHaveText("店里的商品");
+  await expect(field(page, "title")).toHaveCount(0);
+  await expect(field(page, "closes")).toHaveCount(0);
+  await expect(field(page, "roster")).toHaveCount(0);
+  await page.getByRole("button", { name: "加商品" }).click();
+  await field(page, "item-name").fill("薰衣草手工皂");
+  await field(page, "item-price").fill("12");
+  await done(page).click();
+  await page.getByRole("button", { name: "加自提点" }).click();
+  await field(page, "point-name").fill("本拿比工作室");
+  await field(page, "point-hours").fill("周六 11am–3pm");
+  await done(page).click();
+  await page.getByRole("button", { name: "开始接单" }).click();
+  await expect(page).toHaveURL(ID);
+  await expect(page.locator(".hero h1")).toHaveText("店里的商品");
+  await expect(page.locator(".state")).toHaveText("随时下单");
+  // paused rather than closed, and nothing to start again from
+  await expect(page.getByRole("button", { name: "暂停接单" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "再开一团" })).toHaveCount(0);
+  // the button to list them is gone from the card, its row there first
+  await page.goto("/tuan/my");
+  await expect(shop.getByRole("button", { name: "上架商品，随时接单" })).toHaveCount(0);
+  await expect(shop.locator(".mine li").first()).toContainText("店里的商品");
+
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".shop-part-title").first()).toHaveText("店里的商品");
+  await buyer.locator(".goods .good", { hasText: "薰衣草手工皂" }).click();
+  // its details open on the goods' page, which says it takes orders any day
+  await expect(buyer.getByRole("dialog", { name: "薰衣草手工皂" })).toBeVisible();
+  await expect(buyer).toHaveURL(/\/tuan\/t\/[a-z0-9]{8}$/);
+  await buyer.getByRole("dialog").getByRole("button", { name: /^加入/ }).click();
+  await expect(buyer.locator(".hero h1")).toHaveText("店里的商品");
+  await expect(buyer.locator(".state")).toHaveText("随时下单");
+  await expect(buyer.locator(".dock-count")).toHaveText("1 件");
+  await fits(buyer, "a shop's own goods");
+});

@@ -9,6 +9,7 @@ import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
 import { JPEG_BASE64 } from "./photo";
 import { makeCode, SLUG_RE } from "../src/engine/ids";
+import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
@@ -470,7 +471,7 @@ describe("a shop's own page", () => {
     expect(said(draft)).toBe("ok");
     const shop = await get<ShopPage>(`/shops/${at.slug}`);
     expect(said(shop)).toBe("ok");
-    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } });
+    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } });
     expect(shop.data.offers.map((one) => [one.id, one.title, one.state])).toEqual([[later.data.id, "下周的团", "open"], [at.id, "本周大米团 · 周五到货", "closed"]]);
     // nothing about orders or buyers
     expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "photo", "state", "title"]);
@@ -504,10 +505,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -800,6 +801,43 @@ describe("changing a group buy", () => {
   });
 });
 
+describe("a shop's own goods (to order any day)", () => {
+  it("are one a shop, never close, list no one, show on its page and home, and take orders like a group buy", async () => {
+    const at = await start();
+    expect(said(await post(`/my/shops/${at.slug}/store`, {}, { session: SESSION.visitor }))).toBe("403 forbidden");
+    const made = await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader });
+    expect(said(made)).toBe("ok");
+    // one a shop: asked again, the same
+    expect((await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id).toBe(made.data.id);
+    const id = made.data.id;
+    const empty = (await get<MyOfferDoc>(`/my/offers/${id}/doc`, { session: SESSION.leader })).data;
+    expect(empty.offer).toMatchObject({ kind: "store", status: "draft", closesAt: STORE_CLOSES, roster: "off" });
+    // filled in and opened: whatever closing time or list it's sent with, it keeps its own
+    const doc = offerDoc(Date.now() + DAY);
+    const saved = await post<MyOfferDoc>(`/my/offers/${id}/doc`, { ...doc, title: empty.offer.title, closesAt: Date.now() + DAY, roster: "names", open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    expect(saved.data.offer).toMatchObject({ kind: "store", status: "open", closesAt: STORE_CLOSES, roster: "off" });
+    // its page and home show its goods, and not among the group buys
+    const shop = (await get<ShopPage>(`/shops/${at.slug}`)).data;
+    expect(shop.store?.id).toBe(id);
+    expect(shop.store?.goods.map((good) => good.name)).toEqual(doc.items.map((item) => item.name));
+    expect(shop.offers.map((offer) => offer.id)).toEqual([at.id]);
+    const home = (await get<HomePage>("/home")).data;
+    // (the other tests' shops are on home too)
+    expect(home.offers.filter((offer) => offer.shop.slug === at.slug).map((offer) => offer.id)).toEqual([at.id]);
+    // (home shows goods with a picture only: these have none)
+    expect(home.goods.filter((good) => good.shop.slug === at.slug)).toEqual([]);
+    // an order, as on any group buy
+    const store = { ...at, id, item: (name: string) => saved.data.items.find((item) => item.name.startsWith(name))?.id ?? "", point: (name: string) => saved.data.points.find((point) => point.name.startsWith(name))?.id ?? "" };
+    const placed = await place(store, [["五常大米", 1000]]);
+    expect(said(placed)).toBe("ok");
+    expect((await get<OfferPage>(`/offers/${id}`)).data.offer).toMatchObject({ kind: "store", state: "open", roster: "off" });
+    // paused, it leaves the shop's page
+    expect(said(await post(`/my/offers/${id}`, { do: "close" }, { session: SESSION.leader }))).toBe("ok");
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.store).toBe(null);
+  });
+});
+
 describe("who may do what", () => {
   it("shows a group buy's orders only to those who run its shop, and to the site's owner", async () => {
     const at = await start();
@@ -851,7 +889,7 @@ describe("who may do what", () => {
     expect(home.me).toEqual({ name: "团长", email: "leader@example.com", owner: false });
     const shop = home.shops.find((s) => s.slug === at.slug)!;
     expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live" });
-    expect(shop.offers).toEqual([{ id: at.id, title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), orders: 2, fresh: 2, total: 7600 + 1350 }]);
+    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), orders: 2, fresh: 2, total: 7600 + 1350 }]);
 
     // someone with an account and no shop here sees none of it
     expect((await get<MyHome>("/my", { session: SESSION.visitor })).data.shops.some((s) => s.slug === at.slug)).toBe(false);

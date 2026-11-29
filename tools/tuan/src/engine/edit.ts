@@ -63,9 +63,11 @@ function settle<T>(sent: unknown[], parts: T[], there: readonly { id: string }[]
 
 /** Check a change to a group buy against the group buy as it stands. */
 export function planEdit(book: OfferBook, used: Used, input: unknown, now: number): PlanEdit {
-  const raw = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+  const given = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : null;
+  // a shop's own goods keep their closing time (never) and show no list of who's in, whatever was sent
+  const raw = given && book.offer.kind === "store" ? { ...given, closesAt: book.offer.closesAt, roster: "off" } : (given ?? {});
   // a closing time left as it was is fine even when it has passed: the rest can still be put right
-  const read = readOffer(input, raw.closesAt === book.offer.closesAt ? book.offer.closesAt - 1 : now);
+  const read = readOffer(given ? raw : input, raw.closesAt === book.offer.closesAt ? book.offer.closesAt - 1 : now);
   if (!read.ok) return read;
   const { offer } = read;
 

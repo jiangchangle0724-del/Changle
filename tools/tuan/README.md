@@ -103,6 +103,18 @@ rebuilt in D1 without them). Home shows the kinds as tiles and each shop as a la
 its cover, logo and color, then the group buys open now; a group buy's page shows its shop's logo
 by the shop's name and, where none of its goods has a picture, the shop's cover.
 
+A shop's own goods, to order any day (`migrations/0010_store.sql`), are a group buy of the kind
+`store`, at most one a shop, so everything a group buy has (goods with pictures and stock, pickup
+points, delivery, orders, the merchant's sheets, new-order mail) they have the same way. It is
+started from the shop's card on the merchant's home (上架商品，随时接单: made empty, then filled in
+the editor, which asks for no name, closing time or list of who's in) and never closes of itself:
+its closing time is `STORE_CLOSES` (2100, a whole minute in Vancouver, so the editor's time field
+gives it back exactly), kept with its list off whatever a change sends. It pauses rather than
+closes. Its goods are the first part of the shop's page (a look saved before goods were a part
+shows them first: looks carry a version), as a grid of tiles that each open the goods' page with
+that item's details (`?item=`); home's finds are a grid of goods with pictures from the shops shown
+there, a few a shop. The goods' page says 随时下单 where a group buy says when it closes.
+
 The merchant's pages keep to the same look, quieter (they're for getting things done). A group
 buy's page has what can be done with it as tiles, an icon over a word or two, four to a row (three
 on a small phone): sending it on first (the link, the group-chat text, the poster, its page), then
