@@ -1,26 +1,34 @@
-import { Check } from "lucide-react";
+import { Check, Trophy } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
+import { DeckSettings, Hands, leadOf, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap } from "../../games/PromptCard";
 import { UI } from "../../i18n";
-import { haptic } from "../../lib/sfx";
+import { haptic, sfx } from "../../lib/sfx";
 import type { PromptsView } from "../../shared/protocol";
+import { asFingers } from "../../shared/prompts";
 import { usePenaltyText, useStore } from "../../store";
+import { Sheet } from "../../ui";
 import { NetFrame } from "../NetFrame";
 import { useCue, useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, HostRow, joinNames, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
-import { sfx } from "../../lib/sfx";
 import { Lineup, Moment } from "../../components/Figure";
 
 export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, offset } = useRoom();
-  const { ui, tr, lang } = useStore();
+  const { ui, lang } = useStore();
+  const zh = lang === "zh";
   const pen = usePenaltyText();
   // who answers: the players (someone just watching doesn't, and isn't counted)
   const players = usePlayers();
   const watching = useWatching();
   const reader = v.reader === me;
   const never = v.mode === "never";
+  // (a room from before 尺度 and 数手指 sends neither: mild, not counting)
+  const heat = v.heat ?? 1;
+  const fingers = asFingers(v.fingers);
+  const [recapOpen, setRecapOpen] = useState(false);
   useYourTurn(v.phase === "draw" && reader);
   // a new card asks everyone at once
   useCue(v.phase === "answer", () => {
@@ -28,20 +36,16 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     haptic(10);
   });
 
-  const lead = never ? (lang === "zh" ? "我曾经……" : "Never have I ever…") : lang === "zh" ? "在座谁最有可能……" : "Who's most likely to…";
-  const other = (c: { zh: string; en: string }) =>
-    never ? (lang === "zh" ? `Never have I ever ${c.en}` : `我曾经${c.zh}`) : lang === "zh" ? `Who's most likely to ${c.en}` : `在座谁最有可能${c.zh}`;
-
   const rules = (
     <p>
       {pen.line(
         {
-          zh: "我从来没有：念卡的人抽一张，每个人在自己手机上偷偷选做过还是没做过，最后一起亮出来，做过的都喝。谁最有可能：每个人在手机上投一个人，票最多的喝。三十秒没选完就直接亮。",
-          en: "Never Have I Ever: the reader draws a card; everyone secretly answers on their own phone, then all answers flip at once and everyone who has done it drinks. Most Likely To: everyone votes for someone on their phone; the most votes drinks. After thirty seconds the answers flip anyway.",
+          zh: "我从来没有：念卡的人抽一张，每个人在自己手机上偷偷选做过还是没做过，最后一起亮出来，做过的都喝；只有一个人做过，就请 TA 讲讲。谁最有可能：每个人在手机上投一个人，票最多的喝。三十秒没选完就直接亮。数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。尺度选辣，题目更大胆。",
+          en: "Never Have I Ever: the reader draws a card; everyone secretly answers on their own phone, then all answers flip at once and everyone who has done it drinks. If only one person has, they tell the story. Most Likely To: everyone votes for someone on their phone; the most votes drinks. After thirty seconds the answers flip anyway. Fingers: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. Spicy deals bolder cards.",
         },
         {
-          zh: "我从来没有：念卡的人抽一张，每个人在自己手机上偷偷选做过还是没做过，最后一起亮出来，做过的都受罚。谁最有可能：每个人在手机上投一个人，票最多的受罚。三十秒没选完就直接亮。",
-          en: "Never Have I Ever: the reader draws a card; everyone secretly answers on their own phone, then all answers flip at once and everyone who has done it takes the penalty. Most Likely To: everyone votes for someone on their phone; the most votes takes the penalty. After thirty seconds the answers flip anyway.",
+          zh: "我从来没有：念卡的人抽一张，每个人在自己手机上偷偷选做过还是没做过，最后一起亮出来，做过的都受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：每个人在手机上投一个人，票最多的受罚。三十秒没选完就直接亮。数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。尺度选辣，题目更大胆。",
+          en: "Never Have I Ever: the reader draws a card; everyone secretly answers on their own phone, then all answers flip at once and everyone who has done it takes the penalty. If only one person has, they tell the story. Most Likely To: everyone votes for someone on their phone; the most votes takes the penalty. After thirty seconds the answers flip anyway. Fingers: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. Spicy deals bolder cards.",
         },
       )}
     </p>
@@ -49,56 +53,68 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
 
   const result = v.result;
   const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
+  const people = players.map((s) => ({ id: s.id, name: s.name }));
   const counts = result && result.counts ? Object.entries(result.counts).sort((a, b) => b[1] - a[1]) : [];
+  const out = result?.out ?? [];
+  // who was caught this card: their finger count jumps
+  const caught = result ? (result.yes ?? result.top ?? []) : [];
+  const canDraw = reader || isHost;
+  const names = (ids: string[]) => joinNames(ids.map(nameOf), lang);
+
+  // 我从来没有's reveal, said in one line: nobody, everybody, the only one (story time), or who
+  const neverLine = () => {
+    const yes = result?.yes ?? [];
+    if (!yes.length) return { big: zh ? "全场清白" : "Clean sweep", small: pen.line({ zh: "没人做过，都不用喝", en: "Nobody has. Nobody drinks." }, { zh: "没人做过，都不用罚", en: "Nobody has. No penalty." }) };
+    if (result && "all" in result && result.all) return { big: zh ? "全员沦陷！" : "Everyone has!", small: zh ? "一起举杯" : "Raise your glasses" };
+    if (result && "only" in result && result.only)
+      return { big: zh ? `全场只有 ${nameOf(result.only)} 做过` : `Only ${nameOf(result.only)} has`, small: zh ? "请 TA 讲讲是怎么回事" : "Story time: tell us everything" };
+    return { big: zh ? `做过的：${names(yes)}` : `Done it: ${names(yes)}`, small: null };
+  };
 
   return (
     <NetFrame title={UI.gamePrompts} rules={rules} onLeave={onLeave}>
-      <div className="deck-stage">
+      <div className="deck-stage pd-stage">
         <div className="segmented-row" style={{ justifyContent: "center" }}>
           <div className="lang-tab heat-tab" role="group">
             <button aria-pressed={never} disabled={!isHost} onClick={() => g("mode", { mode: "never" })}>
-              {lang === "zh" ? "我从来没有" : "Never have I ever"}
+              {zh ? "我从来没有" : "Never have I ever"}
             </button>
             <button aria-pressed={!never} disabled={!isHost} onClick={() => g("mode", { mode: "likely" })}>
-              {lang === "zh" ? "谁最有可能" : "Most likely to"}
+              {zh ? "谁最有可能" : "Most likely to"}
             </button>
           </div>
         </div>
-        <p className="deck-lead">{lead}</p>
-        <div className="deck-stack">
-          <div className="porcelain deck-ghost deck-ghost-2" aria-hidden="true" />
-          <div className="porcelain deck-ghost" aria-hidden="true" />
+        {/* the host sets 尺度 and 数手指 between cards; everyone sees them in the deck's color and the fingers below */}
+        {isHost && v.phase === "draw" && <DeckSettings heat={heat} fingers={fingers} onHeat={(h) => g("heat", { heat: h })} onFingers={(f) => g("fingers", { n: f })} />}
+        <PromptDeck heat={heat} left={v.left}>
           <AnimatePresence mode="popLayout" initial={false}>
             {v.card ? (
-              <motion.div
-                key={v.card.zh}
-                className="porcelain deck-card"
-                initial={{ y: 60, rotate: 4, opacity: 0 }}
-                animate={{ y: 0, rotate: 0, opacity: 1 }}
-                exit={{ x: -260, rotate: -10, opacity: 0, transition: { duration: 0.3 } }}
-                transition={{ type: "spring", stiffness: 300, damping: 24 }}
-              >
-                <p className="deck-text">{tr(v.card)}</p>
-                <p className="hint-ink prompt-other">{other(v.card)}</p>
+              <motion.div key={v.card.zh} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ x: -300, rotate: -10, opacity: 0, transition: { duration: 0.3 } }}>
+                <PromptCard mode={v.mode} heat={heat} card={v.card} lang={lang} />
               </motion.div>
             ) : (
-              <motion.div key="empty" className="porcelain deck-card deck-empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <p className="hint-ink">{lang === "zh" ? "抽一张，念出来。" : "Draw a card and read it out."}</p>
+              <motion.div key={`down-${v.mode}-${heat}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <PromptBack
+                  mode={v.mode}
+                  heat={heat}
+                  hint={canDraw ? (zh ? "点一下抽一张，念出来" : "Tap to draw a card, then read it out") : leadOf(v.mode, lang)}
+                  onDraw={canDraw && v.phase === "draw" ? () => g("draw") : undefined}
+                />
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
+        </PromptDeck>
 
         <AnimatePresence mode="wait">
           {v.phase === "draw" && (
             <motion.div key="draw" className="stack" style={{ gap: 8 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <TurnLine pid={v.reader} lead={lang === "zh" ? "念卡" : "Reading"} />
-              {reader || isHost ? (
+              <TurnLine pid={v.reader} lead={zh ? "念卡" : "Reading"} />
+              {canDraw ? (
                 <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("draw")}>
-                  {lang === "zh" ? "抽一张" : "Draw a card"}
+                  {zh ? "抽一张" : "Draw a card"}
                 </button>
               ) : (
-                <Waiting>{lang === "zh" ? `等 ${nameOf(v.reader)} 抽卡` : `Waiting for ${nameOf(v.reader)} to draw`}</Waiting>
+                <Waiting>{zh ? `等 ${nameOf(v.reader)} 抽卡` : `Waiting for ${nameOf(v.reader)} to draw`}</Waiting>
               )}
               <p className="hint tabular" style={{ textAlign: "center" }}>
                 {ui("remaining", { n: v.left })}
@@ -115,23 +131,23 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               {watching ? null : never ? (
                 <>
                   <p className="hint" style={{ textAlign: "center" }}>
-                    {lang === "zh" ? "偷偷选，最后一起亮" : "Answer in secret. Everyone flips together."}
+                    {zh ? "偷偷选，最后一起亮" : "Answer in secret. Everyone flips together."}
                   </p>
                   <div className="row" style={{ gap: 10 }}>
                     <button type="button" className={`btn btn-lg btn-block ${v.mine === true ? "btn-penalty" : "btn-ghost"}`} aria-pressed={v.mine === true} onClick={() => g("ans", { yes: true })}>
                       {v.mine === true && <Check size={18} strokeWidth={3} />}
-                      {lang === "zh" ? "我做过" : "I have"}
+                      {zh ? "我做过" : "I have"}
                     </button>
                     <button type="button" className={`btn btn-lg btn-block ${v.mine === false ? "btn-porcelain" : "btn-ghost"}`} aria-pressed={v.mine === false} onClick={() => g("ans", { yes: false })}>
                       {v.mine === false && <Check size={18} strokeWidth={3} />}
-                      {lang === "zh" ? "没做过" : "Never"}
+                      {zh ? "没做过" : "Never"}
                     </button>
                   </div>
                 </>
               ) : (
                 <>
                   <p className="hint" style={{ textAlign: "center" }}>
-                    {lang === "zh" ? "投一个人，不能投自己" : "Vote for someone. Not yourself."}
+                    {zh ? "投一个人，不能投自己" : "Vote for someone. Not yourself."}
                   </p>
                   <SeatPicker exclude={[me]} selected={typeof v.mine === "string" ? [v.mine] : []} onPick={(pid) => g("vote", { target: pid })} />
                 </>
@@ -155,16 +171,20 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
                 )
               )}
               {never ? (
-                <p className="reveal-line">
-                  {result.yes && result.yes.length
-                    ? lang === "zh"
-                      ? `做过的：${joinNames(result.yes.map(nameOf), "zh")}`
-                      : `Done it: ${joinNames(result.yes.map(nameOf), "en")}`
-                    : pen.line({ zh: "没人做过，都不用喝", en: "Nobody has. Nobody drinks." }, { zh: "没人做过，都不用罚", en: "Nobody has. No penalty." })}
-                </p>
+                (() => {
+                  const line = neverLine();
+                  const nope = players.map((s) => s.id).filter((pid) => (result.yes ?? []).length > 0 && !(result.yes ?? []).includes(pid));
+                  return (
+                    <div className="pd-reveal">
+                      <p className="reveal-line">{line.big}</p>
+                      {line.small && <p className="hint">{line.small}</p>}
+                      {nope.length > 0 && !("all" in result && result.all) && <p className="hint">{zh ? `没做过：${names(nope)}` : `Never: ${names(nope)}`}</p>}
+                    </div>
+                  );
+                })()
               ) : (
                 <ul className="vote-list">
-                  {counts.length === 0 && <li className="hint">{lang === "zh" ? "没人投票" : "No votes"}</li>}
+                  {counts.length === 0 && <li className="hint">{zh ? "没人投票" : "No votes"}</li>}
                   {counts.map(([pid, n]) => (
                     <li key={pid} className={result.top?.includes(pid) ? "is-top" : ""}>
                       <span>{nameOf(pid)}</span>
@@ -174,9 +194,11 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
                   ))}
                 </ul>
               )}
-              {reader || isHost ? (
+              {/* someone folded their last finger: said here, where everyone is looking */}
+              {out.length > 0 && <OutLine names={out.map(nameOf)} fingers={fingers} lang={lang} />}
+              {canDraw ? (
                 <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
-                  {ui("next")}
+                  {out.length ? (zh ? "再来一局" : "Play again") : ui("next")}
                 </button>
               ) : (
                 <Waiting>{ui("waitingFor", { name: nameOf(v.reader) })}</Waiting>
@@ -185,8 +207,20 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
           )}
         </AnimatePresence>
 
+        {fingers > 0 && <Hands people={people} fingers={fingers} lost={v.lost ?? {}} lang={lang} hot={v.phase === "reveal" ? caught : []} />}
+
+        <div className="pd-more">
+          <button type="button" className="btn btn-quiet btn-sm" onClick={() => setRecapOpen(true)}>
+            <Trophy aria-hidden="true" />
+            {zh ? "这局小结" : "Recap"}
+          </button>
+        </div>
+
         <HostRow>{v.phase === "answer" && <HostButton onClick={() => g("force")}>{ui("goNow")}</HostButton>}</HostRow>
       </div>
+      <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
+        <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
+      </Sheet>
     </NetFrame>
   );
 }

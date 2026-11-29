@@ -29,6 +29,8 @@ import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
+import { DECKS as PROMPT_DECKS } from "../src/data/prompts";
+import { awardsOf, fold } from "../src/shared/prompts";
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
@@ -1490,6 +1492,86 @@ test("prompts: never + likely", () => {
   for (const id of t.ids) t.g(id, "vote", { target: id === "p3" ? "p2" : "p3" });
   const r2 = t.view<Extract<GameView, { id: "prompts" }>>("p1").result!;
   ok(r2.top?.[0] === "p3", "most voted is top");
+});
+
+test("prompts: 尺度, 数手指, story time, the titles, and a room from before them", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  // the cards: every deck has plenty, in both languages, reading on from its lead line, none twice
+  for (const m of ["never", "likely"] as const) {
+    const [mild, spicy] = [PROMPT_DECKS[m][1], PROMPT_DECKS[m][2]];
+    const all = [...mild, ...spicy];
+    ok(mild.length >= 70 && spicy.length >= 30, `${m}: ${mild.length} mild and ${spicy.length} spicy cards`);
+    ok(all.every((c) => c.zh.trim() && c.en.trim() && !/^(我曾经|在座)/.test(c.zh) && !/^[A-Z]/.test(c.en)), `${m}: every card in both languages, reading on from its lead line`);
+    ok(new Set(all.map((c) => c.zh)).size === all.length && new Set(all.map((c) => c.en)).size === all.length, `${m}: no card twice`);
+  }
+  // the titles at the end
+  const aw = awardsOf(["a", "b", "c"], { a: { y: 3, o: 1 }, b: { y: 1, v: 2 }, c: { y: 1, v: 2 } });
+  ok(aw.find((x) => x.key === "y")?.who.join() === "a", "最有故事的人: whoever had done the most");
+  ok(aw.find((x) => x.key === "clean")?.who.join() === "b,c" && aw.find((x) => x.key === "clean")?.n === 1, "最清白: the fewest, ties named together");
+  ok(aw.find((x) => x.key === "v")?.who.join() === "b,c" && !aw.some((x) => x.key === "x"), "众望所归 names a tie; nobody ran out of fingers, so no such title");
+  ok(awardsOf(["a", "b"], {}).length === 0, "nothing happened yet: no titles");
+  const f = fold({ a: 4 }, ["a", "b"], 5);
+  ok(f.out.join() === "a" && f.lost.b === 1 && fold({}, ["a"], 0).out.length === 0, "fold: the fifth finger is out; not counting, nobody is");
+
+  const t = setup(4);
+  const v = (pid = "p0") => t.view<PV>(pid);
+  t.act("p0", { a: "start", game: "prompts" });
+  ok(v().heat === 1 && v().fingers === 0, "starts mild, not counting fingers");
+  t.g("p1", "heat", { heat: 2 });
+  t.g("p1", "fingers", { n: 5 });
+  ok(v().heat === 1 && v().fingers === 0, "only the host sets 尺度 and 数手指");
+  t.g("p0", "heat", { heat: 2 });
+  t.g("p0", "fingers", { n: 5 });
+  ok(v().heat === 2 && v().fingers === 5, "the host sets 辣 and five fingers");
+  t.g("p0", "draw");
+  ok(PROMPT_DECKS.never[2].some((c) => c.zh === v().card?.zh) && v().left === PROMPT_DECKS.never[2].length - 1, "辣 deals from the spicy deck");
+  t.g("p0", "fingers", { n: 10 });
+  ok(v().fingers === 5 && v().phase === "answer", "the count can't change while a card is out");
+
+  // only one has: story time
+  const others = ["p1", "p2", "p3"];
+  t.g("p0", "ans", { yes: true });
+  for (const id of others) t.g(id, "ans", { yes: false });
+  let r = v().result!;
+  ok(r.yes?.join() === "p0" && "only" in r && r.only === "p0" && !("all" in r && r.all), "the only one who has: story time");
+  ok(v().lost?.p0 === 1 && v().tally?.p0?.y === 1 && v().tally?.p0?.o === 1, "who has folds a finger, and it counts for the titles");
+  // everyone has
+  t.g("p0", "next");
+  t.g(v().reader, "draw");
+  for (const id of t.ids) t.g(id, "ans", { yes: true });
+  r = v().result!;
+  ok("all" in r && r.all === true && !("only" in r && r.only), "everyone has");
+  // three more for p0 alone: the fifth finger
+  for (let i = 0; i < 3; i++) {
+    t.g("p0", "next");
+    t.g(v().reader, "draw");
+    t.g("p0", "ans", { yes: true });
+    for (const id of others) t.g(id, "ans", { yes: false });
+  }
+  ok(v().result?.out?.join() === "p0" && v().lost?.p0 === 5, "five fingers down: p0 is out");
+  t.advance(4000);
+  const last = t.pens().at(-1);
+  ok(last?.kind === "full" && last.who.join() === "p0", "and finishes their drink");
+  ok(v().tally?.p0?.x === 1, "running out counts for the titles");
+  t.g("p0", "next");
+  ok(Object.keys(v().lost ?? {}).length === 0 && v().fingers === 5, "the next card starts a new game: everyone's fingers back up");
+
+  // 谁最有可能 counts too: the table's pick folds a finger
+  t.g("p0", "mode", { mode: "likely" });
+  t.g(v().reader, "draw");
+  for (const id of t.ids) t.g(id, "vote", { target: id === "p2" ? "p3" : "p2" });
+  ok(v().result?.top?.join() === "p2" && v().lost?.p2 === 1 && v().tally?.p2?.v === 1, "谁最有可能: the table's pick folds a finger");
+
+  // a room kept from before 尺度 and 数手指
+  const st = t.eng.d.game!.s as Record<string, unknown>;
+  for (const k of ["heat", "fingers", "lost", "tally"]) delete st[k];
+  Object.assign(st, { decks: { never: [3, 2, 1], likely: [1] }, phase: "draw", card: null, result: null, mode: "never" });
+  const old = v();
+  ok(old.heat === 1 && old.fingers === 0 && Object.keys(old.lost ?? {}).length === 0 && Object.keys(old.tally ?? {}).length === 0, "a room from before: mild, not counting");
+  t.g(old.reader, "draw");
+  ok(PROMPT_DECKS.never[1].some((c) => c.zh === v().card?.zh), "it deals on from the mild deck");
+  for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
+  ok(v().result?.yes?.join() === "p1" && v().result?.out?.length === 0 && v().tally?.p1?.y === 1, "and plays as before");
 });
 
 test("dice + wheel", () => {
