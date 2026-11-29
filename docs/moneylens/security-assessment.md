@@ -951,8 +951,8 @@ made, which of the two files: 1.15), when, and
 in which session, with the label of that session's device (the server's few fixed words for a
 browser and a system, "Chrome on Windows": nothing about the person, and what the list of sessions
 already shows). No contents. Twelve months are kept, and at most 500 lines of each kind. An opening
-of the vault is one line for each session, at its latest opening: a session that opens it again
-replaces its line, so that no session, however often it shows the passphrase, pushes another's
+of the vault is one line for each session, at its latest opening, and so is an export of each file
+(1.15): a session that opens it again replaces its line, so that no session, however often it shows the passphrase, pushes another's
 opening out of sight (the second-model review of 1.11's finding 4). Openings are kept to a number
 of their own, eight sign-ins a day for the twelve months (2,928), so that the owner's own use does
 not push another's out before the year is up (the review of 1.11, finding 4). Each
@@ -1903,10 +1903,13 @@ server, without waiting and without holding the file back if it fails: `vault/ex
 session with the vault open, with which of the two files it was and nothing else (no name, no count,
 no amount). It is a line in that session's name, of a kind of its own for each file, held to its
 500 and shown apart, ten of each (1.8), so another sign-in's export stays in sight on the devices
-screen, by its device's name. A session without the vault open is refused, and anything else in
-the body. The line is the page's word: whoever has the vault open could make a file without this
-app's buttons and say nothing, so the record shows the exports made through the app, not every
-copy there is.
+screen, by its device's name. A session has one line of each file, at its latest export: telling the
+server again replaces it, so a session that tells it over and over moves only its own line (the
+second-model review). A session without the vault open is refused, and anything else in the body.
+The line is the page's word: whoever has the vault open could make a file without this app's
+buttons and say nothing, so the record shows the exports made through the app, not every copy
+there is; and a notice that does not reach the server (no connection, the page closed first, too
+many requests) is lost, for nothing tries it again.
 
 **Limits.** The year report (card C31) exports the year's table; the overview's month is not exported
 on its own ("reports" in PRIV-6).
@@ -2072,7 +2075,9 @@ same totals the dashboard shows; the words describe the person's own numbers and
   the 240 before thirty days (sign-ins are twelve an hour at most, and each is a line of its own).
 - A right proof is counted against nothing. Whoever holds the passphrase can have a line
   written at each request, three hundred a minute from one address (since the review of 1.11's
-  finding 4, the session's one line of openings, replaced). The lines kept stay within
+  finding 4, the session's one line of openings, replaced); so can whoever has the vault open, by
+  telling the server of an export over and over (1.15, its one line of each file, replaced). The
+  lines kept stay within
   their most (1.8), but each is a write, and writes count toward the plan's daily number that
   all of changle.ca shares (LIM-1). So can whoever holds a way in by making a vault and erasing
   it at once, over and over, or by asking for an erasing and calling it off: about a dozen rows

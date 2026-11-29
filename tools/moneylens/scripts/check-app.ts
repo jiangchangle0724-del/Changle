@@ -139,6 +139,14 @@ try {
   };
   /** How many times the page asked the server for `action` so far. */
   const times = (action: string): number => asked.filter((line) => line === `POST ${ORIGIN}/api/${action}`).length;
+  /** Waits until the pages have told the server of `n` more exports than `before` (C30), and that they have told it of no more. */
+  const toldOfExports = async (before: number, n: number, where: string): Promise<void> => {
+    for (let tries = 0; times("vault/exported") < before + n; tries++) {
+      assert.ok(tries < 100, `the server was not told of the export (${where})`);
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    assert.equal(times("vault/exported"), before + n, `the server was told more than once (${where})`);
+  };
   /** What the server says of this browser's session, asked from the page as the page asks. */
   const standing = (page: Page): Promise<{ status: number; vault?: string | null; unlocked?: boolean; erasing?: unknown }> =>
     page.evaluate(`fetch("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(async (r) => ({ status: r.status, ...(await r.json()) }))`) as Promise<{ status: number; vault?: string | null; unlocked?: boolean }>;
@@ -1618,8 +1626,7 @@ try {
   const toldBefore = times("vault/exported");
   await page.getByRole("button", { name: "导出这一年（CSV）", exact: true }).click();
   const reportDownload = await reportComing;
-  for (let i = 0; i < 50 && times("vault/exported") === toldBefore; i++) await page.waitForTimeout(100);
-  assert.equal(times("vault/exported"), toldBefore + 1, "the report's export was not told to the server");
+  await toldOfExports(toldBefore, 1, "the year report");
   assert.equal(reportDownload.suggestedFilename(), "moneylens-report-2026.csv");
   const { readFile: readReport } = await import("node:fs/promises");
   const { parseCsv: readReportCsv } = await import("../src/core/csv");
@@ -1673,8 +1680,10 @@ try {
   const { readFile: readDownload } = await import("node:fs/promises");
   const { parseCsv: readCsvDownload } = await import("../src/core/csv");
   const csvComing = page.waitForEvent("download");
+  const toldBeforePrivacy = times("vault/exported");
   await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
   const csvDownload = await csvComing;
+  await toldOfExports(toldBeforePrivacy, 1, "the Privacy page's CSV");
   assert.match(csvDownload.suggestedFilename(), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
   const csvPath = await csvDownload.path(); assert.ok(csvPath);
   const csvText = await readDownload(csvPath, "utf8");
@@ -1688,6 +1697,7 @@ try {
   const jsonComing = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出分类、规则、预算和目标（JSON）", exact: true }).click();
   const jsonDownload = await jsonComing;
+  await toldOfExports(toldBeforePrivacy, 2, "the Privacy page's JSON");
   assert.match(jsonDownload.suggestedFilename(), /^moneylens-settings-\d{4}-\d{2}-\d{2}\.json$/);
   const jsonPath = await jsonDownload.path(); assert.ok(jsonPath);
   const exportedSettings = JSON.parse(await readDownload(jsonPath, "utf8"));
@@ -1758,8 +1768,10 @@ try {
   await screen(page, "erase-export");
   const pushesBeforeEraseExport = times("sync/push");
   const eraseDownload = page.waitForEvent("download");
+  const toldBeforeErase = times("vault/exported");
   await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
   assert.match((await eraseDownload).suggestedFilename(), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  await toldOfExports(toldBeforeErase, 1, "the erase screen");
   for (let tries = 0; times("sync/push") === pushesBeforeEraseExport; tries++) {
     assert.ok(tries < 200, "never: the record of the export made on the erase screen was sent");
     await new Promise((done) => setTimeout(done, 50));

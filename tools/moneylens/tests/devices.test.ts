@@ -496,10 +496,19 @@ test("vault/exported: only a session with the vault open, with what was exported
   assert.ok(theirs && !theirs.here);
   assert.deepEqual(deviceOf(theirs, after.devices), { at: "gone", label: "Chrome on Windows" });
 
-  // each kind is held to its 500, and pushes no other out
+  // a session's exports of one file are one line, at its latest: told over and over, it moves its own line to the top
+  // of what is shown, which can push one line out of the newest fifty, and no more
+  const others = (listed: Awaited<ReturnType<typeof listing>>): string[] => (listed.ok ? listed.lines.filter((l) => !l.kind.startsWith("exported")).map((l) => `${l.kind} ${l.session} ${l.at}`) : []);
+  const before = others(await listing(owner.ask));
   for (let i = 0; i < 505; i++) assert.equal((await owner.ask("vault/exported", { what: "transactions" }))!.status, 200);
   assert.deepEqual(
     ["exported-transactions", "exported-settings"].map((kind) => (s.db.raw.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = ?").all(kind)[0] as { n: number }).n),
-    [500, 1],
+    [2, 1],
   );
+  const flooded = await listing(owner.ask);
+  const still = others(flooded);
+  const gone = before.filter((one) => !still.includes(one));
+  assert.ok(still.every((one) => before.includes(one)));
+  assert.ok(gone.length <= 1 && gone.every((one) => /^sign-(in|out) /.test(one)), JSON.stringify(gone));
+  assert.ok(flooded.ok && flooded.lines.some((l) => l.kind === "exported-transactions" && l.session === other.id));
 });

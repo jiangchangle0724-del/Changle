@@ -69,8 +69,12 @@ const OPENED_SHOWN = 8 * 30;
 const APART_SHOWN = 10;
 /** How many lines of a kind are kept: openings their own number, every other kind five hundred. */
 const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST : EVENTS_MOST);
-/** The kinds of which a session has one line, its latest (above). */
-const ONE_EACH: readonly EventKind[] = ["unlocked"];
+/**
+ * The kinds of which a session has one line, its latest (above): its openings, and its exports of each file, so that no
+ * session, however often it tells the server it exported, pushes other lines out of sight (the second-model review of
+ * C30).
+ */
+const ONE_EACH: readonly EventKind[] = ["unlocked", "exported-transactions", "exported-settings"];
 
 export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
