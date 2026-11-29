@@ -737,6 +737,29 @@ textarea {
   box-shadow: none;
   color: var(--on-gel);
 }
+/* 照别的聚会填 opens a sheet: a button with its picture, not a switch */
+.quick-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.copy-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.copy-list .btn {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  text-align: start;
+}
+.copy-list small {
+  color: var(--color-text-2);
+  font-weight: 500;
+}
 /* 只看几个人: the names to pick, and the way back to everyone */
 .only {
   display: flex;

@@ -2,6 +2,7 @@
 // shown, sent with every request), the name last used, and the gatherings it has opened.
 import { BASE } from "../base";
 import { sameName } from "../engine/invited";
+import type { Day, Grain } from "../engine/types";
 import type { HostAction } from "../room/event";
 import { KEY_HEADER, type ApiError, type Claimed, type CreateBody, type Created, type Hosted, type SaveBody, type Saved, type Snapshot, type Voted } from "../room/protocol";
 
@@ -57,7 +58,8 @@ export function takeMoveKey(): string | null {
 export const savedName = (): string => read("when.name") ?? "";
 export const saveName = (name: string): void => write("when.name", name);
 
-export type Recent = { code: string; title: string; mine: boolean; at: number };
+/** `days` and `grain` (since 2026-11-29): which of them could lend this phone's answers to another (照别的聚会填). */
+export type Recent = { code: string; title: string; mine: boolean; at: number; days?: Day[]; grain?: Grain };
 export function recents(): Recent[] {
   try {
     const list: unknown = JSON.parse(read("when.recent") ?? "[]");
