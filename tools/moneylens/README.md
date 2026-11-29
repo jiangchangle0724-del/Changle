@@ -144,15 +144,18 @@ has to put an erasing off with `holdErase`, or someone holding only the mailbox 
 have a vault erased that its owner could not save.
 
 The events log: every line is written by `note` (account.ts), which lets go of the lines too old
-and of its own kind's past the 500. A line written another way would hold its kind to nothing.
+and of its own kind's past the 500 (openings: one line for each session, at its latest, and eight
+sign-ins a day for a year), and keeps the label of the line's device. A line written another way would hold its kind to nothing.
 
 **A new table in a database that already exists.** An account's tables are made at its first
 sign-in (`signIn` in `account.ts`), and accounts exist. A table added after that is in none of
 their databases. So whatever reads or writes a new table makes sure of it first, with `CREATE
 TABLE IF NOT EXISTS` (`openedTable` in `ways.ts` is the pattern), and a test drops the table
 before each of the things that touch it (`tests/ways.test.ts`). A change to a table that exists
-(a column, a key) needs more than that, and has not been done yet: write the plan into the
-assessment first.
+(a column, a key) needs more than that: write the plan into the assessment first. It has been done
+once, the events log's `label` (assessment 1.8): a column that may be null, added by `eventShape`
+where SQLite says the table lacks it (`pragma_table_info`), and a test that drops it
+(`tests/openings.test.ts`).
 
 **Published since 2026-11-27.** Cloudflare builds the Worker `moneylens` from `main` whenever
 something under `tools/moneylens` changes (Workers Builds: root directory `/tools/moneylens`, no

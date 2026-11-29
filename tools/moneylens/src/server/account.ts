@@ -42,25 +42,42 @@ const DAY = 24 * HOUR;
  * Events are kept twelve months (SEC-17), and never more than this many of each kind. Each kind is counted apart, so
  * that no number of lines of one kind pushes a line of another out of what is kept: not sign-ins and sign-outs a wrong
  * proof (the review of the door, finding 2), and not a right proof shown over and over the erasing of a vault.
+ * An opening of the vault is one line for each session, at its latest opening: a session that opens the vault again
+ * replaces its line, so that no session, however often it shows the passphrase, pushes another's opening out of sight
+ * (the second-model review of finding 4 of the erasing's). Openings are kept to a number of their own, eight sign-ins
+ * a day for the twelve months, so that the owner's own use does not push another's out before the year is up (the
+ * review of the erasing, finding 4).
  *
  * What is shown is the newest lines of all kinds together and, however many lines came after them, the newest of the
  * kinds a person must not miss: wrong proofs, as many as can be made in a day (ways.ts); the vault opened by any other
- * session than the one asking (the review of the devices' screen, finding 3); and the vault made, asked to be erased,
- * kept from being erased, erased, and the account's email address changed. Whoever holds the mailbox can sign in and out
- * all afternoon, and the owner is still shown that the passphrase was guessed at, that another device opened the
- * vault, and that it was asked to be erased.
+ * session than the one asking, as many sessions as eight sign-ins a day for thirty days (the review of the devices'
+ * screen, finding 3; of the erasing, finding 4); and the vault made, asked to be erased, kept from being erased, erased, and the account's
+ * email address changed. Whoever holds the mailbox can sign in and out all afternoon, and the owner is still shown that
+ * the passphrase was guessed at, that another device opened the vault, and that it was asked to be erased; and two
+ * weeks of the owner's own sign-ins, opening the vault each time, leave another device's opening in sight.
+ *
+ * Each line keeps the label of the device it is about (request.ts, `labelOf`: a few fixed words, nothing about the
+ * person), so that a device is named after it has signed out: the owner tells another kind of device from his own.
  */
 const EVENTS_KEPT = 366 * DAY;
 const EVENTS_MOST = 500;
+const OPENINGS_MOST = 8 * 366;
 const EVENTS_SHOWN = 50;
 const WRONG_SHOWN = TRIES_PER_DAY;
+const OPENED_SHOWN = 8 * 30;
 const APART_SHOWN = 10;
+/** How many lines of a kind are kept: openings their own number, every other kind five hundred. */
+const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST : EVENTS_MOST);
+/** The kinds of which a session has one line, its latest (above). */
+const ONE_EACH: readonly EventKind[] = ["unlocked"];
 
 export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 /** The kinds shown apart, besides wrong proofs and the vault opened by other sessions. */
 const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed"];
-export type Event = { at: number; kind: EventKind; session: string | null };
+export type Event = { at: number; kind: EventKind; session: string | null; label: string | null };
+/** The session a line is about, as the line keeps it: its id, and the label of its device. */
+type Who = { id: string; label: string };
 
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 
@@ -73,44 +90,55 @@ function whose(db: Db): { id: string; owner: boolean } | null {
 }
 
 /**
- * Writes a line, and lets go of the lines that are too old and of those past the most that are kept of the line's kind:
- * a line of one kind pushes out only lines of its own (above). Every line is written here, so every kind is held to its
- * number. What each write reads is about as many index entries as a kind keeps (rows read count toward the plan's
- * daily number, LIM-1; the review of this slice, finding 5b): the lines too old are found by their time, and the kind's
- * oldest past its number by kind. A line of a kind this code does not know is kept for its twelve months, like any other.
+ * Writes a line about `who` (null: about the account as a whole), and lets go of the lines that are too old and of
+ * those past the most that are kept of the line's kind: a line of one kind pushes out only lines of its own (above).
+ * Every line is written here, so every kind is held to its number. What each write reads is about as many index entries
+ * as a kind keeps (rows read count toward the plan's daily number, LIM-1; the review of this slice, finding 5b): the
+ * lines too old are found by their time, and the kind's oldest past its number by kind. A line of a kind this code does
+ * not know is kept for its twelve months, like any other.
  */
-function note(db: Db, kind: EventKind, session: string | null, now: number): void {
-  db.sql.exec(`INSERT INTO events (at, kind, session) VALUES (?, ?, ?)`, now, kind, session);
-  eventIndex(db);
+function note(db: Db, kind: EventKind, who: Who | null, now: number): void {
+  eventShape(db);
+  // (a session's line of a kind it has one of replaces the one before, found through the index on the session; the
+  // kind's number is then as it was, and nothing past it is looked for)
+  const replaces = who !== null && ONE_EACH.includes(kind) && db.sql.exec(`SELECT n FROM events WHERE session = ? AND kind = ?`, who.id, kind).toArray().length > 0;
+  if (replaces) db.sql.exec(`DELETE FROM events WHERE session = ? AND kind = ?`, who.id, kind);
+  db.sql.exec(`INSERT INTO events (at, kind, session, label) VALUES (?, ?, ?, ?)`, now, kind, who?.id ?? null, who?.label ?? null);
   db.sql.exec(`DELETE FROM events WHERE at < ?`, now - EVENTS_KEPT);
-  db.sql.exec(`DELETE FROM events WHERE kind = ? AND n <= (SELECT n FROM events WHERE kind = ? ORDER BY n DESC LIMIT 1 OFFSET ?)`, kind, kind, EVENTS_MOST);
+  if (!replaces) db.sql.exec(`DELETE FROM events WHERE kind = ? AND n <= (SELECT n FROM events WHERE kind = ? ORDER BY n DESC LIMIT 1 OFFSET ?)`, kind, kind, mostOf(kind));
 }
 
 /**
- * The lines of each kind by number, so that a kind's newest lines are read without reading the others', and all lines by
- * their time, so that those too old are found without reading the rest (rows read count toward the plan's daily
- * number, LIM-1). The table is older than the indexes, so they are made where they are needed.
+ * The lines of each kind by number, so that a kind's newest lines are read without reading the others'; all lines by
+ * their time, so that those too old are found without reading the rest; and a session's lines by their kind, so that
+ * the one it replaces is found without reading the kind's (rows read count toward the plan's daily number, LIM-1). And
+ * the label each line keeps. The table is older than the indexes and the label, so they are made where they are needed:
+ * a line written before the label has none (null). Whether the table has the label is asked of SQLite by its name
+ * (`pragma_table_info`, which reads as many rows as the table has columns).
  */
-function eventIndex(db: Db): void {
+function eventShape(db: Db): void {
   db.sql.exec(`CREATE INDEX IF NOT EXISTS events_by_kind ON events (kind, n)`);
   db.sql.exec(`CREATE INDEX IF NOT EXISTS events_by_at ON events (at)`);
+  db.sql.exec(`CREATE INDEX IF NOT EXISTS events_by_session ON events (session, kind)`);
+  if (db.sql.exec(`SELECT name FROM pragma_table_info('events') WHERE name = 'label'`).toArray().length === 0) db.sql.exec(`ALTER TABLE events ADD COLUMN label TEXT`);
 }
 
 /**
  * The lines shown to `session`, newest first, each once: the newest of all, and the newest of each kind shown apart
  * however many lines came after them (above). One small query for each, put together here: Cloudflare's SQLite takes
- * few terms in one compound SELECT.
+ * few terms in one compound SELECT. Each reads about as many index entries as it gives lines, the openings by others
+ * one more at most: the asking session's own, which is one line.
  */
-function shownEvents(db: Db, session: string): { at: number; kind: string; session: unknown }[] {
-  eventIndex(db);
+function shownEvents(db: Db, session: string): { at: number; kind: string; session: unknown; label: unknown }[] {
+  eventShape(db);
   const sets = [
-    db.sql.exec(`SELECT n, at, kind, session FROM events ORDER BY n DESC LIMIT ?`, EVENTS_SHOWN),
-    db.sql.exec(`SELECT n, at, kind, session FROM events WHERE kind = 'unlock-failed' ORDER BY n DESC LIMIT ?`, WRONG_SHOWN),
-    db.sql.exec(`SELECT n, at, kind, session FROM events WHERE kind = 'unlocked' AND (session IS NULL OR session != ?) ORDER BY n DESC LIMIT ?`, session, APART_SHOWN),
-    ...SHOWN_APART.map((kind) => db.sql.exec(`SELECT n, at, kind, session FROM events WHERE kind = ? ORDER BY n DESC LIMIT ?`, kind, APART_SHOWN)),
+    db.sql.exec(`SELECT n, at, kind, session, label FROM events ORDER BY n DESC LIMIT ?`, EVENTS_SHOWN),
+    db.sql.exec(`SELECT n, at, kind, session, label FROM events WHERE kind = 'unlock-failed' ORDER BY n DESC LIMIT ?`, WRONG_SHOWN),
+    db.sql.exec(`SELECT n, at, kind, session, label FROM events WHERE kind = 'unlocked' AND (session IS NULL OR session != ?) ORDER BY n DESC LIMIT ?`, session, OPENED_SHOWN),
+    ...SHOWN_APART.map((kind) => db.sql.exec(`SELECT n, at, kind, session, label FROM events WHERE kind = ? ORDER BY n DESC LIMIT ?`, kind, APART_SHOWN)),
   ];
-  const lines = new Map<number, { at: number; kind: string; session: unknown }>();
-  for (const set of sets) for (const row of set.toArray()) lines.set(Number(row.n), { at: Number(row.at), kind: String(row.kind), session: row.session });
+  const lines = new Map<number, { at: number; kind: string; session: unknown; label: unknown }>();
+  for (const set of sets) for (const row of set.toArray()) lines.set(Number(row.n), { at: Number(row.at), kind: String(row.kind), session: row.session, label: row.label });
   return [...lines.entries()].sort(([a], [b]) => b - a).map(([, line]) => line);
 }
 
@@ -221,7 +249,7 @@ export function signIn(db: Db, made: SignIn, now: number, gate: Gate): "ok" | "n
     db.atomically(() => {
       if (first) {
         db.sql.exec(`CREATE TABLE account (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, owner INTEGER NOT NULL)`);
-        db.sql.exec(`CREATE TABLE events (n INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, session TEXT)`);
+        db.sql.exec(`CREATE TABLE events (n INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, session TEXT, label TEXT)`);
         sessionTables(db);
         chunkTables(db);
         wayTables(db);
@@ -232,7 +260,7 @@ export function signIn(db: Db, made: SignIn, now: number, gate: Gate): "ok" | "n
       if (!openSession(db, { id: made.session, hash: made.hash, label: made.label }, now)) throw REFUSED;
       // (whether it is the owner's is what the accounts service says now, not what it said last time)
       db.sql.exec(`UPDATE account SET owner = ? WHERE one = 1`, made.owner ? 1 : 0);
-      note(db, "sign-in", made.session, now);
+      note(db, "sign-in", { id: made.session, label: made.label }, now);
       // (and so is everyone kept from signing in while the count is full: until it frees, nothing is added to it)
       const full = signInsFullUntil(db, now);
       if (full !== null) holdErase(db, full);
@@ -335,7 +363,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
     case "session/end":
       endSession(db, session.id);
       lock(db, session.id);
-      note(db, "sign-out", session.id, now);
+      note(db, "sign-out", session, now);
       return { status: 200, json: { ok: true }, signedOut: true };
     case "sessions": {
       // What their owner is shown of each besides (the review of the door, obligations; of the devices' screen,
@@ -351,7 +379,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
         const ended = db.atomically(() => {
           const ended = endAllSessions(db, session.id);
           if (ended) {
-            note(db, "sessions-ended", session.id, now);
+            note(db, "sessions-ended", session, now);
             holdErase(db, now);
           }
           tidyUnlocked(db);
@@ -363,7 +391,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       const ended = db.atomically(() => {
         if (!endSession(db, body.id)) return false;
         lock(db, body.id as string);
-        note(db, "session-ended", session.id, now);
+        note(db, "session-ended", session, now);
         if (body.id !== session.id) holdErase(db, now);
         return true;
       });
@@ -395,7 +423,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
           // (a vault made after one was erased goes on from the day's writes of the one before: erase.ts)
           carrySpent(db);
           unlockMaker(db, session.id, now);
-          note(db, "vault-started", session.id, now);
+          note(db, "vault-started", session, now);
         });
       } catch (error) {
         if (error === REFUSED) return no(400, "bad-request");
@@ -415,18 +443,18 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       return db.atomically((): Answer => {
         const tried = tryUnlock(db, body.id, asked.proofs?.[0], session.id, now);
         if (tried.ok) {
-          note(db, "unlocked", session.id, now);
+          note(db, "unlocked", session, now);
           tidyUnlocked(db);
           // (whoever shows a way in calls off an erasing asked for: they could erase the vault at once, and could read it; erase.ts)
           const kept = cancelErase(db);
-          if (kept) note(db, "erase-cancelled", session.id, now);
+          if (kept) note(db, "erase-cancelled", session, now);
           return { status: 200, json: { ok: true, wrapper: tried.wrapper, ...(kept ? { erasing: "called-off" } : {}) } };
         }
         // (not a right proof: an erasing that is due is done now, as before any other request, and the vault is gone)
         if (isTime(now) && settleDue(db, now) === "erased") return no(404, "no-way");
         if (tried.why === "too-many") return { status: 429, json: { ok: false, why: "too-many", again: tried.again } };
         if (tried.why === "no-way") return no(404, "no-way");
-        note(db, "unlock-failed", session.id, now);
+        note(db, "unlock-failed", session, now);
         // (a wrong proof that fills the count keeps everyone out until it frees: an erasing asked for waits, erase.ts)
         if (tried.held > 0) holdErase(db, now + tried.held);
         return { status: 422, json: { ok: false, why: "wrong-secret", left: tried.left } };
@@ -448,7 +476,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       if (!isUnlocked(db, session.id)) return no(423, "locked");
       db.atomically(() => {
         eraseVault(db);
-        note(db, "vault-erased", session.id, now);
+        note(db, "vault-erased", session, now);
       });
       return { status: 200, json: { ok: true } };
     }
@@ -462,7 +490,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       const erasing = db.atomically((): Erasing => {
         const made = askErase(db, held, session.id, now);
         if (!made.made) return made.erasing;
-        note(db, "erase-asked", session.id, now);
+        note(db, "erase-asked", session, now);
         // (asked while proofs or sign-ins are being turned away: the seven days start once they are not, erase.ts)
         const out = Math.max(turnedAwayUntil(db, now) ?? 0, signInsFullUntil(db, now) ?? 0);
         if (out > now) holdErase(db, out);
@@ -480,7 +508,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       if (!isUnlocked(db, session.id)) return no(423, "locked");
       const cancelled = db.atomically(() => {
         if (!cancelErase(db)) return false;
-        note(db, "erase-cancelled", session.id, now);
+        note(db, "erase-cancelled", session, now);
         return true;
       });
       return cancelled ? { status: 200, json: { ok: true } } : no(404, "no-erase");
@@ -504,8 +532,9 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
         json: {
           ok: true,
           // (the newest lines, and the newest of the kinds shown apart wherever they stand among them: one list, newest
-          // first. `session` is the id of the session a line is about, for naming the device when it is still in the list.)
-          events: shownEvents(db, session.id).map((row) => ({ at: row.at, kind: row.kind, here: row.session === session.id, session: typeof row.session === "string" ? row.session : null })),
+          // first. `session` is the id of the session a line is about, for naming the device when it is still in the list;
+          // `label`, its device as the line keeps it, for naming it after it has signed out.)
+          events: shownEvents(db, session.id).map((row) => ({ at: row.at, kind: row.kind, here: row.session === session.id, session: typeof row.session === "string" ? row.session : null, label: typeof row.label === "string" ? row.label : null })),
           // (how many wrong proofs in the last day, of those that are kept)
           wrong: Number(db.sql.exec(`SELECT COUNT(*) AS n FROM events WHERE kind = 'unlock-failed' AND at > ?`, now - DAY).toArray()[0]?.n ?? 0),
         },

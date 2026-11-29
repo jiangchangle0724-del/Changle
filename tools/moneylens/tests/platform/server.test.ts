@@ -447,7 +447,8 @@ test("a second device opens the vault: the parameters, its proof, the wrapper, t
     assert.equal(await endDevice(askAs(tablet.jar), laptopId), "gone");
     const after = (await listing(askAs(tablet.jar))) as Extract<Listing, { ok: true }>;
     assert.deepEqual([after.devices.length, after.devices.some((one) => one.id === laptopId), after.wrong], [2, false, 1]);
-    assert.deepEqual(deviceOf(wrongOf(after.lines)[0]!, after.devices), { at: "gone" });
+    // (by the name its line kept, since the review of the erasing, finding 4: here, the label of a request that says nothing of itself)
+    assert.deepEqual(deviceOf(wrongOf(after.lines)[0]!, after.devices), { at: "gone", label: "Browser" });
     assert.deepEqual(await listing(askAs(new Map(laptop.jar))), { ok: false, why: "signed-out" });
     // and all the others at once: the phone goes, the tablet stays
     assert.deepEqual(await endOthers(askAs(tablet.jar)), { ok: true, ended: 1 });

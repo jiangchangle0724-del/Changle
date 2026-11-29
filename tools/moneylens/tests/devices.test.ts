@@ -8,7 +8,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { KINDS, deviceOf, endDevice, endOthers, listing, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Line, type Listing } from "../src/app/devices";
+import { KINDS, deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Line, type Listing } from "../src/app/devices";
 import type { Ask } from "../src/app/door";
 import { newId } from "../src/core/ids";
 import { act, proofsIn, signIn } from "../src/server/account";
@@ -52,7 +52,7 @@ const canned =
   };
 const ID = [newId(), newId(), newId()] as const;
 const device = (more: Partial<Record<keyof Device, unknown>> = {}): Record<string, unknown> => ({ id: ID[0], label: "Chrome on Windows", made: T0, seen: T0 + 5, here: true, unlocked: false, opened: false, ...more });
-const line = (more: Partial<Record<keyof Line, unknown>> = {}): Record<string, unknown> => ({ at: T0, kind: "sign-in", here: true, session: ID[0], ...more });
+const line = (more: Partial<Record<keyof Line, unknown>> = {}): Record<string, unknown> => ({ at: T0, kind: "sign-in", here: true, session: ID[0], label: null, ...more });
 const VAULT = newId();
 /** A server whose three answers are as they should be, but for what is named (named and undefined is "sent without it"). */
 const good = (over: { sessions?: unknown; events?: unknown; wrong?: unknown; vault?: unknown; erasing?: unknown } = {}): Ask =>
@@ -119,8 +119,8 @@ test("against the server's own code: who is signed in, who holds the vault open,
   const third = await listing(mine.ask);
   assert.ok(third.ok);
   assert.deepEqual(third.devices.map((one) => [one.id, one.here, one.unlocked, one.opened]), [[mine.id, true, true, true]]);
-  // its wrong try is still shown, now as a device that has since signed out
-  assert.deepEqual(deviceOf(wrongOf(third.lines)[0]!, third.devices), { at: "gone" });
+  // its wrong try is still shown, now as a device that has since signed out, by the name its line kept (the review of the erasing, finding 4)
+  assert.deepEqual(deviceOf(wrongOf(third.lines)[0]!, third.devices), { at: "gone", label: "Chrome on Windows" });
   assert.deepEqual(restOf(third.lines).slice(0, 3).map((one) => [one.kind, one.here]), [["session-ended", true], ["unlocked", true], ["vault-started", true]]);
 
   // all the others at once: none, and then two
@@ -234,10 +234,21 @@ test("a list this code only half understands is trouble, never a shorter list", 
     [line({ session: "someone" })],
     [line({ session: 7 })],
     [line(), "line"],
-    Array.from({ length: 201 }, () => line()),
+    // (a label is a few words, or null; the review of the erasing, finding 4)
+    [line({ label: 7 })],
+    [line({ label: "x".repeat(121) })],
+    Array.from({ length: 401 }, () => line()),
   ])
     assert.deepEqual(await listing(good({ events })), server, JSON.stringify(events)?.slice(0, 80));
-  assert.equal((await listing(good({ events: Array.from({ length: 200 }, () => line()) }))).ok, true);
+  // (four hundred are taken: more than the server ever sends, 240 openings by other sessions among them)
+  assert.equal((await listing(good({ events: Array.from({ length: 400 }, () => line()) }))).ok, true);
+  // a line keeps its device's label as it came, up to 120 characters; a server from before lines kept one sends none,
+  // and the line's device is not known
+  for (const [label, read] of [["Chrome on Windows", "Chrome on Windows"], ["x".repeat(120), "x".repeat(120)], ["", ""], [null, null], [undefined, null]] as const) {
+    const got = await listing(good({ events: [line({ here: false, session: ID[1], label })] }));
+    assert.ok(got.ok, JSON.stringify(label));
+    assert.deepEqual(got.lines.map((one) => one.label), [read]);
+  }
   // no lines at all is a list with nothing in it
   assert.deepEqual(await listing(good({ events: [] })), { ok: true, devices: [device()], lines: [], wrong: 0, vault: true, pending: null });
   // how many wrong tries there were
@@ -269,11 +280,11 @@ test("a line of a kind this version does not know is shown as something else, no
   const got = await listing(good({ sessions: [device(), device({ id: ID[1], here: false, label: "Firefox on Linux" })], events: [line({ kind: "passkey-added", here: false, session: ID[1] }), line({ kind: "email-changed", here: false, session: null }), line({ kind: "unlock-failed", here: false, session: ID[2] }), line()], wrong: 1 }));
   assert.ok(got.ok);
   assert.deepEqual(got.lines.map((one) => one.kind), ["other", "email-changed", "unlock-failed", "sign-in"]);
-  assert.deepEqual(got.lines.map((one) => deviceOf(one, got.devices)), [{ at: "listed", label: "Firefox on Linux" }, { at: "none" }, { at: "gone" }, { at: "here" }]);
+  assert.deepEqual(got.lines.map((one) => deviceOf(one, got.devices)), [{ at: "listed", label: "Firefox on Linux" }, { at: "none" }, { at: "gone", label: null }, { at: "here" }]);
   assert.deepEqual([wrongOf(got.lines).length, restOf(got.lines).length], [1, 3]);
   // ("this device" is what the server says of the line, whatever the list of devices looks like)
-  assert.deepEqual(deviceOf({ at: T0, kind: "sign-in", here: true, session: null }, []), { at: "here" });
-  assert.deepEqual(deviceOf({ at: T0, kind: "sign-in", here: false, session: ID[0] }, []), { at: "gone" });
+  assert.deepEqual(deviceOf({ at: T0, kind: "sign-in", here: true, session: null, label: null }, []), { at: "here" });
+  assert.deepEqual(deviceOf({ at: T0, kind: "sign-in", here: false, session: ID[0], label: null }, []), { at: "gone", label: null });
 });
 
 test("signing another device out, and all the others: what each answer means", async () => {
@@ -385,6 +396,39 @@ test("what is said after a device was asked to be signed out goes by the list re
   }
   assert.deepEqual(outcomeOf(ID[1], { ended: 0 }, list(ID[1])), { said: "nothing" });
   assert.deepEqual(outcomeOf(ID[1], { ended: 0 }, list()), { said: "one" });
+});
+
+test("the vault opened by other devices, one entry for each kind of device: the most recent first, each with its times; named by the list, or by the line, or not known (the review of the erasing, finding 4)", () => {
+  const listed: Device[] = [
+    { id: ID[0], label: "Safari on Mac", made: T0, seen: T0, here: true, unlocked: true, opened: true },
+    { id: ID[1], label: "Safari on iPhone", made: T0, seen: T0, here: false, unlocked: false, opened: true },
+  ];
+  const [gone1, gone2, gone3] = [newId(), newId(), newId()];
+  const opened = (at: number, session: string | null, label: string | null, here = false): Line => ({ at, kind: "unlocked", here, session, label });
+  const lines: Line[] = [
+    // (newest first, as the server sends them; this device's own and the other kinds are not openings by others)
+    opened(T0 + 90, ID[0], "Safari on Mac", true),
+    opened(T0 + 80, ID[1], null),
+    { at: T0 + 75, kind: "sign-in", here: false, session: gone1, label: "Chrome on Windows" },
+    opened(T0 + 70, gone1, "Safari on iPhone"),
+    opened(T0 + 60, gone2, "Chrome on Windows"),
+    opened(T0 + 50, gone3, null),
+    opened(T0 + 40, gone1, "Safari on iPhone"),
+    opened(T0 + 30, null, null),
+  ];
+  assert.deepEqual(openedBy(lines, listed), [
+    // the phone that is still listed is named by the list, though its line kept no label; with the phone's other sign-ins
+    { label: "Safari on iPhone", times: [T0 + 80, T0 + 70, T0 + 40] },
+    { label: "Chrome on Windows", times: [T0 + 60] },
+    // a device that signed out before lines kept their label, and a line about no session: not known
+    { label: null, times: [T0 + 50, T0 + 30] },
+  ]);
+  // two as recent: the unknown last, the rest by name, whichever came first
+  const tie = [opened(T0, gone1, "Safari on iPhone"), opened(T0, gone2, null), opened(T0, gone3, "Chrome on Windows")];
+  for (const order of [tie, [...tie].reverse(), [tie[1]!, tie[0]!, tie[2]!]]) assert.deepEqual(openedBy(order, listed).map((one) => one.label), ["Chrome on Windows", "Safari on iPhone", null]);
+  // times are said the most recent first, whatever order they came in
+  assert.deepEqual(openedBy([opened(T0 + 1, gone1, "Firefox on Linux"), opened(T0 + 3, gone2, "Firefox on Linux"), opened(T0 + 2, gone3, "Firefox on Linux")], listed), [{ label: "Firefox on Linux", times: [T0 + 3, T0 + 2, T0 + 1] }]);
+  assert.deepEqual(openedBy([], listed), []);
 });
 
 test("each line in its place: wrong tries, the vault opened by other devices, and the rest", () => {

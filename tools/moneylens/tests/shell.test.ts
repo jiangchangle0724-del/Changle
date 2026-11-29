@@ -376,20 +376,22 @@ test("sessions: the list, signing out here, there and everywhere else", async ()
   assert.deepEqual(ask(db, A, two.hash, "session/end", now, cfg), { status: 200, json: { ok: true }, signedOut: true });
   assert.deepEqual(why(ask(db, A, two.hash, "sessions", now, cfg)), [401, "signed-out"]);
 
-  // what happened, newest first, with nothing but the kind, the time, the session that did it and whether that is this one
+  // what happened, newest first, with nothing but the kind, the time, the session that did it, whether that is this
+  // one, and the label of its device (kept with the line since the review of the erasing, finding 4)
   const last = await enter(db, A, now + 1, cfg);
+  const label = "Chrome on Windows";
   assert.deepEqual(ask(db, A, last.hash, "events", now + 2, cfg).json, {
     ok: true,
     events: [
-      { at: now + 1, kind: "sign-in", here: true, session: last.session },
-      { at: now, kind: "sign-out", here: false, session: two.session },
-      { at: now, kind: "session-ended", here: false, session: four.session },
-      { at: now, kind: "sign-in", here: false, session: four.session },
-      { at: now, kind: "sessions-ended", here: false, session: two.session },
-      { at: now, kind: "session-ended", here: false, session: two.session },
-      { at: T0 + 2000, kind: "sign-in", here: false, session: three.session },
-      { at: T0 + 1000, kind: "sign-in", here: false, session: two.session },
-      { at: T0, kind: "sign-in", here: false, session: one.session },
+      { at: now + 1, kind: "sign-in", here: true, session: last.session, label },
+      { at: now, kind: "sign-out", here: false, session: two.session, label },
+      { at: now, kind: "session-ended", here: false, session: four.session, label },
+      { at: now, kind: "sign-in", here: false, session: four.session, label },
+      { at: now, kind: "sessions-ended", here: false, session: two.session, label },
+      { at: now, kind: "session-ended", here: false, session: two.session, label },
+      { at: T0 + 2000, kind: "sign-in", here: false, session: three.session, label },
+      { at: T0 + 1000, kind: "sign-in", here: false, session: two.session, label },
+      { at: T0, kind: "sign-in", here: false, session: one.session, label },
     ],
     wrong: 0,
   });

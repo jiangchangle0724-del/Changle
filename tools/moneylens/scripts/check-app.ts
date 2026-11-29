@@ -479,8 +479,8 @@ try {
   await page.getByText("那台设备已经退出。").waitFor();
   assert.equal(await devices.count(), 1);
   assert.equal(await page.getByRole("button", { name: "让其他设备全部退出" }).count(), 0);
-  // its wrong try is still shown, as that of a device that has since signed out
-  assert.ok((await misses.first().innerText()).includes("一台已经退出的设备"));
+  // its wrong try is still shown, as that of a device that has since signed out, by the name its line kept (the review of the erasing, finding 4)
+  assert.ok((await misses.first().innerText()).includes("iPhone 上的 Safari（已经退出）"), await misses.first().innerText());
   await screen(page, "devices-one-signed-out");
   // and that device can do nothing more: at its next press on its own list (it tries to sign the first device out) it is told that it is signed out, and the first device is not
   await phone.locator("li.device").filter({ hasText: mine }).getByRole("button", { name: "让它退出" }).click();
@@ -507,27 +507,65 @@ try {
   await page.getByRole("button", { name: "设备和记录" }).click();
   await devices.nth(1).waitFor();
   assert.ok((await there.innerText()).includes("保险库开着"));
-  await page.getByText("打开过保险库的设备拿到过钥匙，它后来怎么说都一样。其中要是有你不认识的，说明口令或恢复码已经被别人知道了。").waitFor();
+  await page.getByText("打开过保险库的设备拿到过钥匙，它后来怎么说都一样。同一种设备算在一起，一次登录算一次。其中要是有你不认识的，说明口令或恢复码已经被别人知道了。").waitFor();
   // It says it has locked. The list no longer counts it as holding the vault open, and goes on saying that it opened it: that it had the key
   // is what the server knows, whatever the device says since.
   await phone.getByRole("button", { name: "锁上" }).click();
   await title(phone, "打开你的账").waitFor();
   await until(phone, LOCKED, "the server is told that the phone locked");
+  // (and signs out, signs in again, opens it and locks it: two sign-ins of one kind of device that opened the vault)
+  await phone.getByRole("button", { name: "退出登录" }).click();
+  await title(phone, "把账单变成一本看得懂的账").waitFor();
+  await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
+  await title(phone, "打开你的账").waitFor();
+  await phone.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
+  await phone.getByRole("button", { name: "打开", exact: true }).click();
+  await title(phone, "保险库打开了").waitFor();
+  await phone.getByRole("button", { name: "锁上" }).click();
+  await title(phone, "打开你的账").waitFor();
+  await until(phone, LOCKED, "the server is told that the phone locked again");
   await page.getByRole("button", { name: "返回" }).click();
   await title(page, "保险库打开了").waitFor();
   await page.getByRole("button", { name: "设备和记录" }).click();
   await devices.nth(1).waitFor();
   assert.ok((await there.innerText()).includes("打开过保险库，后来说是锁上了"), await there.innerText());
   assert.equal(await page.getByText("打开过保险库的设备拿到过钥匙").count(), 1);
+  // the openings by other devices are one entry for each kind of device, however many sign-ins: how many sign-ins,
+  // the most recent opening, and each sign-in's time on request (the review of the erasing, finding 4)
+  const phoneOpened = panel("别的设备打开过保险库").locator("li.list-item");
+  assert.equal(await phoneOpened.count(), 1);
+  assert.match(await phoneOpened.innerText(), /^iPhone 上的 Safari\s+2 次登录打开过\s+最近一次 \S/);
   await screen(page, "devices-another-opened");
+  const eachTime = phoneOpened.getByRole("button", { name: "每次登录的时间" });
+  assert.equal(await eachTime.getAttribute("aria-expanded"), "false");
+  await eachTime.click();
+  const hideTimes = phoneOpened.getByRole("button", { name: "收起时间" });
+  assert.equal(await hideTimes.getAttribute("aria-expanded"), "true");
+  assert.equal(await page.locator(`#${await hideTimes.getAttribute("aria-controls")} time`).count(), 2);
+  await screen(page, "devices-opened-each");
+  await hideTimes.click();
+  await eachTime.waitFor();
+  assert.equal(await page.locator("#opened-0").count(), 0);
+  // in English too
+  await page.getByRole("button", { name: "English" }).click();
+  await title(page, "Devices and activity").waitFor();
+  const phoneOpenedEn = panel("Other devices opened the vault").locator("li.list-item");
+  assert.match(await phoneOpenedEn.innerText(), /^Safari on iPhone\s+Sign-ins that opened it: 2\s+Last \S/);
+  await phoneOpenedEn.getByRole("button", { name: "Each sign-in's time" }).click();
+  await phoneOpenedEn.getByRole("button", { name: "Hide the times" }).waitFor();
+  await page.getByText("Devices of the same kind are counted together, each sign-in once.", { exact: false }).waitFor();
+  await screen(page, "devices-opened-en");
+  await page.getByRole("button", { name: "中文" }).click();
+  await title(page, "设备和记录").waitFor();
   // All the others at once, with one press.
   await page.getByRole("button", { name: "让其他设备全部退出" }).click();
   await page.getByText("已经让其他设备退出，一共 1 台。").waitFor();
   assert.equal(await devices.count(), 1);
-  // that it opened the vault is still said, now of a device that has signed out since (the review of the devices' screen, finding 3)
+  // that it opened the vault is still said, now of a device that has signed out since, by the name its lines kept (the
+  // review of the devices' screen, finding 3; of the erasing, finding 4)
   const openedPanel = page.locator("section.panel").filter({ has: page.getByRole("heading", { level: 2, name: "别的设备打开过保险库", exact: true }) });
   assert.equal(await page.getByText("打开过保险库的设备拿到过钥匙").count(), 1);
-  assert.match(await openedPanel.locator("li").first().innerText(), /打开了保险库[\s\S]*一台已经退出的设备/);
+  assert.match(await openedPanel.locator("li").first().innerText(), /^iPhone 上的 Safari\s+2 次登录打开过/);
   assert.equal((await standing(phone)).status, 401);
   await phones.close();
   await page.getByRole("button", { name: "返回" }).click();
