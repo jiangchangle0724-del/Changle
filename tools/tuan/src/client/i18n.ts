@@ -196,6 +196,12 @@ const STRINGS = {
   // ---------- an order ----------
   orderTitle: { zh: "订单 {code}", en: "Order {code}" },
   placed: { zh: "下单成功", en: "Order placed" },
+  trackPlaced: { zh: "下单", en: "Placed" },
+  trackConfirmed: { zh: "确认", en: "Confirmed" },
+  trackPaid: { zh: "付款", en: "Paid" },
+  trackArrived: { zh: "到货", en: "Arrived" },
+  trackPicked: { zh: "取货", en: "Picked up" },
+  trackDelivered: { zh: "送达", en: "Delivered" },
   placedLine: { zh: "商家收到了。记下订单号，付款时写在备注里。", en: "The merchant has it. Keep the code, and put it in the payment note." },
   seq: { zh: "第 {n} 位", en: "No. {n}" },
   statusNew: { zh: "待商家确认", en: "Waiting for the merchant" },

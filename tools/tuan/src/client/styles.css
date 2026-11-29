@@ -29,6 +29,19 @@
   --gel-ink: color-mix(in oklab, var(--type-tool) 56%, var(--night));
   --success-ink: color-mix(in oklab, var(--gel-mint) 55%, var(--night));
   --danger-ink: color-mix(in oklab, var(--stop) 75%, var(--night));
+  /* depth on paper: a hairline at rest, soft offset shadows from ink when lifted */
+  --shadow-flat: 0 0 0 1px var(--line-soft);
+  --shadow-float: 0 1px 2px color-mix(in oklab, var(--night) 8%, transparent), 0 14px 32px -10px color-mix(in oklab, var(--night) 28%, transparent);
+  --shadow-sheet: 0 -10px 40px color-mix(in oklab, var(--night) 16%, transparent);
+}
+/* the browser's own surfaces in the page's colors */
+::selection {
+  background: color-mix(in oklab, var(--type-tool) 45%, var(--color-paper));
+  color: var(--night);
+}
+input,
+textarea {
+  caret-color: var(--gel-ink);
 }
 *,
 *::before,
@@ -662,9 +675,10 @@ a.shop-name {
   -webkit-line-clamp: 6;
   overflow: hidden;
 }
-/* how many have joined, the way down to the list (the words line up with the rest) */
+/* how many have joined, the way down to the list: quieter than the title (its words line up with
+   the rest, .hero .link-btn) */
 .joined {
-  margin-left: calc(var(--space-2) * -1);
+  color: var(--color-text-2);
 }
 .how-chip {
   display: flex;
@@ -1132,15 +1146,6 @@ a.shop-name {
   display: flex;
   justify-content: center;
 }
-.item-nophoto {
-  display: grid;
-  place-items: center;
-  background: color-mix(in oklab, var(--gel) 14%, var(--color-surface));
-  color: color-mix(in oklab, var(--gel) 70%, var(--color-text));
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-  font-weight: 700;
-}
 .item-what {
   position: relative;
   display: flex;
@@ -1382,17 +1387,16 @@ a.shop-name {
   font-size: var(--text-lg);
   font-weight: 800;
 }
-/* a number in the cart that has just changed (each is drawn anew then) ticks: it starts a little
-   larger, in the tool's light, and settles */
-.dock-count,
-.dock-total {
-  transform-origin: left center;
-  animation: tick var(--dur-enter) var(--ease-out);
+/* a changed character in a count or a total rolls in from below (common.tsx Roll) */
+.roll {
+  display: inline-block;
+  white-space: pre;
+  animation: roll-in var(--dur-emphasis) var(--ease-out);
 }
-@keyframes tick {
+@keyframes roll-in {
   from {
-    color: var(--gel-ink);
-    transform: scale(1.08);
+    opacity: 0;
+    transform: translateY(60%);
   }
 }
 .cart-lines {
@@ -1651,8 +1655,121 @@ a.shop-name {
   transform-origin: left center;
   animation: pop-in var(--dur-emphasis) var(--ease-pop);
 }
+/* the order went in: a ring that pops, then the tick drawn in it */
+.placed-tick {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+.placed-ring {
+  fill: var(--color-success);
+  transform-origin: center;
+  animation: pop-in var(--dur-emphasis) var(--ease-pop);
+}
+.placed-mark {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw var(--dur-emphasis) var(--ease-out) var(--dur-enter) forwards;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+/* a burst of paper when the order went in (confetti.ts): over everything, in the way of nothing */
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .code-new {
   animation: rise var(--dur-emphasis) var(--ease-out);
+}
+/* where an order is on its way: five steps on a line, the ones behind it in ink, the next one ringed */
+.track {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.track-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: center;
+}
+/* (the line from the step before, behind the dots) */
+.track-step + .track-step::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--color-line);
+}
+.track-done + .track-done::before {
+  background: var(--color-text);
+}
+.track-done,
+.track-next {
+  color: var(--color-text);
+}
+.track-dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-pill);
+  background: var(--color-bg);
+  box-shadow: inset 0 0 0 2px var(--color-line);
+}
+.track-dot svg {
+  width: 14px;
+  height: 14px;
+}
+.track-done .track-dot {
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
+}
+.track-next .track-dot {
+  box-shadow: inset 0 0 0 2px var(--color-text);
+}
+/* (the next step breathes, slowly) */
+.track-next .track-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 2px var(--color-text);
+  animation: breathe calc(var(--dur-emphasis) * 5) var(--ease-out) infinite;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
 }
 .code {
   font-family: var(--font-display);
@@ -2072,9 +2189,19 @@ a.shop-name {
   .hero p.placed {
     animation-name: fade;
   }
-  .dock-count,
-  .dock-total {
-    animation-name: tint;
+  .placed-ring {
+    animation-name: fade;
+  }
+  .placed-mark {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .track-next .track-dot::after {
+    animation: none;
+    opacity: 0;
+  }
+  .roll {
+    animation-name: fade;
   }
   .deal-ghost {
     animation: none;
@@ -2083,8 +2210,349 @@ a.shop-name {
     transition: none;
   }
 }
-@keyframes tint {
-  from {
-    color: var(--gel-ink);
+
+/* ---------- a group buy's page (Offer.tsx): its picture, its card, its menu ---------- */
+/* the first picture of its goods, across the top and up under the bar; as the page scrolls, it
+   drifts slower than the card sliding over it */
+.cover {
+  position: relative;
+  height: min(44vh, 340px);
+  margin: calc((var(--safe-top) + var(--space-2)) * -1) calc(var(--side) * -1) 0;
+  overflow: hidden;
+  background: var(--color-surface);
+}
+.cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: center top;
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .cover-img {
+      animation: cover-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 min(44vh, 340px);
+    }
   }
+}
+@keyframes cover-drift {
+  to {
+    transform: translateY(28%) scale(1.08);
+  }
+}
+/* over the picture, the bar's two buttons are paper pills */
+.page-cover .bar {
+  position: absolute;
+  top: calc(var(--safe-top) + var(--space-2));
+  left: var(--side);
+  right: var(--side);
+  z-index: 2;
+}
+.page-cover .bar-brand,
+.page-cover .bar-lang {
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-paper) 90%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+}
+/* the card: paper with round shoulders, over the picture's lower edge */
+.page-cover .hero-offer {
+  position: relative;
+  z-index: 1;
+  margin: calc(var(--space-8) * -1) calc(var(--side) * -1) 0;
+  padding: var(--space-6) var(--side) var(--space-2);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--color-bg);
+}
+.hero-offer h1 {
+  scroll-margin-top: var(--bar-h);
+}
+/* past the title: a slim bar along the top says which group buy this is */
+.mini {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--page-max);
+  height: calc(var(--safe-top) + var(--bar-h));
+  padding: var(--safe-top) var(--side) 0;
+  background: color-mix(in oklab, var(--color-bg) 92%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    opacity var(--dur-enter) var(--ease-out);
+}
+.mini-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.mini-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mini-left {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+/* the menu's sections: words in a row, a line under the one in view that slides along to the next */
+.tabs-line {
+  top: calc(var(--safe-top) + var(--bar-h));
+  gap: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--color-line-soft);
+  background: color-mix(in oklab, var(--color-bg) 92%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+}
+.tabs-line .tab,
+.tabs-line .tab[aria-current="true"] {
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.tabs-line .tab {
+  color: var(--color-text-2);
+}
+.tabs-line .tab[aria-current="true"] {
+  color: var(--color-text);
+}
+.tab-ink {
+  --ink-x: 0;
+  --ink-w: 0;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--ink-w);
+  height: var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  transform: translateX(var(--ink-x));
+  transition:
+    transform var(--dur-emphasis) var(--ease-out),
+    width var(--dur-emphasis) var(--ease-out);
+}
+.section-title {
+  padding-top: var(--space-4);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+/* the rows, as on a menu: words on the left, the picture on the right with the way into the cart
+   on its corner; a hairline between them, nothing boxed */
+.page-offer .items {
+  gap: 0;
+}
+.page-offer .item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.page-offer .items li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.page-offer .item-name {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.page-offer .item-price {
+  order: 0;
+  margin-top: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+.page-offer .item-price strong {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.page-offer .item-price span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.page-offer .item-detail {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: var(--space-1);
+}
+.item-side {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-self: center;
+}
+.item-pic .item-side {
+  align-self: start;
+}
+.page-offer .item-photo,
+.page-offer .item-photo-btn {
+  width: 112px;
+  height: 112px;
+  border-radius: var(--r-panel);
+}
+.page-offer .item-photo-btn {
+  overflow: hidden;
+  box-shadow: var(--shadow-flat);
+}
+/* on a picture: the add button is a paper circle on its corner; once it holds some, a pill of ink
+   along the picture's foot, opening out from where the circle was */
+.item-pic .add,
+.item-pic .stepper {
+  position: absolute;
+  right: calc(var(--space-2) * -1);
+  bottom: calc(var(--space-2) * -1);
+}
+.item-pic .add {
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+  color: var(--night);
+}
+.item-pic .add-has {
+  padding: 0 var(--space-3);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+  color: var(--on-press);
+}
+.item-pic .stepper {
+  left: calc(var(--space-2) * -1);
+  justify-content: space-between;
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+  color: var(--on-press);
+}
+.item-pic .step,
+.item-pic .step-more {
+  width: var(--tap);
+  height: var(--tap);
+  background: none;
+  color: var(--on-press);
+}
+.item-pic .step-more:disabled {
+  color: color-mix(in oklab, var(--on-press) 40%, transparent);
+}
+.item-pic .stepper-new {
+  animation: open-out var(--dur-emphasis) var(--ease-out);
+}
+@keyframes open-out {
+  from {
+    clip-path: inset(0 0 0 calc(100% - var(--tap)) round var(--r-pill));
+  }
+  to {
+    clip-path: inset(0 round var(--r-pill));
+  }
+}
+/* the cart: a bar of ink floating above the page's foot, its button paper (the checkout's own bar
+   stays a plain one under its one button) */
+.dock-ink {
+  bottom: var(--space-3);
+  width: calc(100% - var(--side) * 2);
+  max-width: calc(var(--page-max) - var(--side) * 2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  margin-bottom: var(--safe-bottom);
+  border-radius: var(--r-tile);
+  background: var(--press);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--shadow-float);
+  color: var(--on-press);
+}
+.dock-ink .btn-primary {
+  background: var(--color-paper);
+  color: var(--night);
+}
+.dock-count {
+  color: color-mix(in oklab, var(--on-press) 72%, transparent);
+  text-decoration: none;
+}
+.dock-total {
+  font-variant-numeric: tabular-nums;
+}
+/* what's added flies to the cart (fly.ts): a round copy of its picture, or a dot of ink */
+.fly {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+.fly-dot {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+}
+.fly-pic {
+  border: 2px solid var(--color-paper);
+  background-position: center;
+  background-size: cover;
+}
+/* an item's details: its picture from edge to edge, all of it, on a blur of itself (grown out of
+   its row where the browser can) */
+.look-frame {
+  --look-bg: none;
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  margin: calc(var(--space-2) * -1) calc(var(--space-4) * -1) 0;
+  background: var(--color-surface);
+}
+.look-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--look-bg) center / cover;
+  filter: var(--blur-glass);
+  opacity: 0.7;
+  transform: scale(1.2);
+}
+.look-frame .look-photo {
+  position: relative;
+  max-height: 52vh;
+  border-radius: 0;
+  background: none;
+}
+/* (opened from its picture: the sheet only fades in, holding still, and the picture flies into its
+   place on a copy over everything, fly.ts growInto) */
+.sheet-grown {
+  animation-name: fade;
+}
+/* (the small picture is a square from the middle of the large one: shown whole, it lands on the
+   same part of the large one, which fills in around it as the copy fades) */
+.grow-copy {
+  position: fixed;
+  z-index: 30;
+  overflow: hidden;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  pointer-events: none;
 }

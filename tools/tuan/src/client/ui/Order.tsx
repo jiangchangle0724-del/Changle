@@ -2,13 +2,14 @@
 // the payment note), and, while the group buy is open, changing or cancelling it. It opens with
 // the last four digits of the phone number it was placed with: this phone remembers them for its
 // own orders, anyone else is asked.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { ApiFail, cancelOrder, getOrder, rememberOrder, tailOf, takeHanded } from "../api";
-import { t, unitName, whenText } from "../i18n";
+import { t, unitName, whenText, type Key } from "../i18n";
+import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { ArrivedNote, Copyable, CopyButton, emailIn, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
@@ -23,6 +24,14 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   useTitle(t("orderTitle", { code }));
+  // just placed: once its tick is drawn, a burst of paper from it
+  const tick = useRef<SVGSVGElement>(null);
+  const cheered = useRef(false);
+  useEffect(() => {
+    if (!fresh || cheered.current || !tick.current) return;
+    cheered.current = true;
+    confetti(tick.current);
+  });
 
   async function open(withTail: string) {
     setBusy(true);
@@ -98,7 +107,12 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
       <section class={`hero${gone ? " receipt-gone" : ""}`}>
         {fresh && !gone && (
           <p class="placed">
-            <IconCheck /> {t("placed")}
+            {/* (a ring that pops, then the tick drawn in it) */}
+            <svg class="placed-tick" ref={tick} viewBox="0 0 48 48" aria-hidden="true">
+              <circle class="placed-ring" cx="24" cy="24" r="22" />
+              <path class="placed-mark" d="M14 24.5l7 7 13-14" pathLength={1} />
+            </svg>
+            {t("placed")}
           </p>
         )}
         {/* just placed: the code comes up with the tick (said once, see above) */}
@@ -115,6 +129,17 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
           {order.picked && <span class="chip chip-good">{t("pickedYes")}</span>}
         </p>
         {fresh && !gone && <p>{t("placedLine")}</p>}
+        {/* where the order is on its way, at a glance (the chips above say the same in words) */}
+        {!gone && (
+          <ol class="track" aria-hidden="true">
+            {track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup").map(([word, done], at, all) => (
+              <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"}>
+                <span class="track-dot">{done && <IconCheck />}</span>
+                {t(word)}
+              </li>
+            ))}
+          </ol>
+        )}
         {/* the goods are in: come for yours, or it's on its way (not once it's handed over) */}
         {offer.arrived && !gone && !order.picked && <ArrivedNote line={t(order.how === "pickup" ? "arrivedPickup" : "arrivedDelivery")} note={offer.arrived.note} />}
       </section>
@@ -297,4 +322,15 @@ function QrCode({ text, label }: { text: string; label: string }) {
       )}
     </div>
   );
+}
+
+/** An order's way, step by step, and which steps are behind it: placed, confirmed, paid, the goods in, handed over. */
+function track(confirmed: boolean, paid: boolean, arrived: boolean, picked: boolean, pickup: boolean): [Key, boolean][] {
+  return [
+    ["trackPlaced", true],
+    ["trackConfirmed", confirmed],
+    ["trackPaid", paid],
+    ["trackArrived", arrived || picked],
+    [pickup ? "trackPicked" : "trackDelivered", picked],
+  ];
 }
