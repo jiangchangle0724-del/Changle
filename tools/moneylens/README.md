@@ -436,7 +436,11 @@ statement itself stays where it is (SEC-12):
   and none whose balances would be one of the original's amounts or balances. The copy is then
   read back: unless it has the original's layout and its sums come out as the original's did,
   its balances are invented one by one, as before. So are those of a file the reader did not
-  settle, or that has no balances.
+  settle, or that has no balances, and, often, those of a file that writes its numbers without
+  cents (a copy's balance may need cents such a cell does not show). No balance of the copy is a
+  number of the original, nor holds one of six characters or more. An amount of the copy can
+  still be one of the original's by chance, as before (each is invented on its own): the
+  operator's look over the copy (IMP-9) is what catches that.
 - **The summary** (`summary.ts`): which reader took the file, the layout it worked out, how many
   lines it read, whether the sums agreed, and the shape of the first rows (9 for a digit, A for a
   letter). Nothing that was in the file.

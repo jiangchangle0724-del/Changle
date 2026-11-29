@@ -205,6 +205,28 @@ test("a balance that would come out as a number of the original is not used: the
   assert.ok(!balances.includes("11.10") && !balances.includes("1.11"), made);
 });
 
+test("a balance that would come out as one of the original's amounts is not used either", () => {
+  // Every digit as 5: the amounts come out 0.55, 5.55 and 55.55, and a first balance of 5.55 would make the second 11.10, the
+  // original's last amount; one of 5.56 would make it 11.11, its second balance. Neither is used.
+  const file = ["Date,Description,Amount,Balance", "2026-10-01,A,0.50,1.12", "2026-10-02,B,9.99,11.11", "2026-10-03,C,11.10,22.21"].join("\n");
+  assert.deepEqual(sums(readAnyCsv(file)), ["reconciled"]);
+  const made = inventCsv(file, () => 0.5).text;
+  const original = new Set([...cells(file, 2), ...cells(file, 3)]);
+  assert.deepEqual(cells(made, 3).filter((balance) => original.has(balance)), [], made);
+});
+
+test("a balance that holds a long number of the original inside it is not used", () => {
+  // Every digit as 1: the amounts come out 11,111.11, -1.11 and -1,111.11, and the first balance that keeps every balance as big as
+  // the original's is 12,223.34, which holds the original's last amount, 2,223.34, though it is not that number.
+  const file = ["Date,Description,Amount,Balance", '2026-10-01,PAY,"12,345.67","23,456.78"', '2026-10-02,CAFE,-4.50,"23,452.28"', '2026-10-03,RENT,"-2,223.34","21,228.94"'].join("\n");
+  assert.deepEqual(sums(readAnyCsv(file)), ["reconciled"]);
+  const made = inventCsv(file, () => 0.1).text;
+  const long = [...cells(file, 2), ...cells(file, 3)].map((cell) => cell.replace(/^-/, "")).filter((core) => core.length >= 6);
+  for (const balance of cells(made, 3)) assert.ok(!long.some((core) => balance.includes(core)), `${balance} in ${made}`);
+  // (and the copy still reads back with its balances, and reconciles)
+  assert.deepEqual(sums(readAnyCsv(made)), ["reconciled"]);
+});
+
 test("a balance that says CR or DR keeps its word, turned where the balance turns", () => {
   const marked = ["Date,Description,Amount,Balance", "2026-10-01,FEE,-14.95,85.05 CR", "2026-10-02,CAFE,-4.50,80.55 CR", "2026-10-05,RENT,-400.00,319.45 DR", "2026-10-09,DEPOSIT,600.00,280.55 CR"].join("\n");
   assert.deepEqual(sums(readAnyCsv(marked)), ["reconciled"]);
