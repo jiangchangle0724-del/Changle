@@ -117,6 +117,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const undoTimer = useRef<ReturnType<typeof setTimeout>>();
   // by the period: tapping a slot opens its time to the minute instead of going round
   const [minuteMode, setMinuteMode] = useState(false);
+  // 只看几个人 (as Timeful and Crab Fit let people look at some of the people): in "everyone", the
+  // grid counts only the people picked; null while nobody asked, empty while they're picking
+  const [only, setOnly] = useState<ReadonlySet<string> | null>(null);
   // the slot just tapped, while "set its time" is offered for it
   const [tapped, setTapped] = useState<SlotKey | null>(null);
   const tappedTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -366,6 +369,18 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const tallies = tally({ days: state.days, grain: state.grain, people, minPeople: state.minPeople });
   const top = best(tallies);
   const rankOf = (slot: SlotKey) => top.findIndex((x) => x.slot === slot) + 1;
+  // the people the grid of "everyone" counts: some picked ones (nobody marked as a must among them, no
+  // least number), or everyone; the best three always go by everyone
+  const picked = mode === "all" && only ? people.filter((p) => only.has(p.id)) : [];
+  const some = picked.length > 0 ? picked : null;
+  const someTallies = some ? tally({ days: state.days, grain: state.grain, people: some.map((p) => ({ ...p, must: false })), minPeople: 0 }) : null;
+  const toggleOnly = (id: string) =>
+    setOnly((was) => {
+      const next = new Set(was);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const parts = partsOf(state.grain);
   const everySlot = quickSlots({ kind: "all" }, state.days, state.grain);
   const weekendSlots = quickSlots({ kind: "weekends" }, state.days, state.grain);
@@ -702,7 +717,33 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
             {t("modeAll")}
           </button>
         </div>
-        <p class="hint">{t(mode === "all" ? "allHint" : minuteMode && state.grain === "periods" ? "minuteHint" : state.grain !== "day" ? "fillHintRows" : "fillHint")}</p>
+        <p class="hint">
+          {mode === "all" && only
+            ? some
+              ? t("onlySome", { n: some.length })
+              : t("onlyPick")
+            : t(mode === "all" ? "allHint" : minuteMode && state.grain === "periods" ? "minuteHint" : state.grain !== "day" ? "fillHintRows" : "fillHint")}
+        </p>
+        {mode === "all" &&
+          people.length >= 2 &&
+          (only ? (
+            <div class="only">
+              <div class="quick" role="group" aria-label={t("onlyLabel")}>
+                {people.map((p) => (
+                  <button type="button" key={p.id} aria-pressed={only.has(p.id)} onClick={() => toggleOnly(p.id)}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              <button type="button" class="link-btn" onClick={() => setOnly(null)}>
+                {t("onlyAll")}
+              </button>
+            </div>
+          ) : (
+            <button type="button" class="link-btn only-open" onClick={() => setOnly(new Set())}>
+              {t("onlyOpen")}
+            </button>
+          ))}
         {mode === "fill" && (
           <div class="quick" role="group" aria-label={t("quickLabel")}>
             <button type="button" aria-pressed={allFree(mine, everySlot)} onClick={() => fill({ kind: "all" })}>
@@ -772,17 +813,20 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
               {parts.map((part) => {
                 const slot = slotKey(day, part);
                 const tl = tallies.find((x) => x.slot === slot)!;
+                // what "everyone" shows here: the people picked, or everyone
+                const seen = someTallies?.find((x) => x.slot === slot) ?? tl;
+                const seenPeople = some ?? people;
                 const answer = mine[slot];
-                const rank = rankOf(slot);
+                const rank = some ? 0 : rankOf(slot);
                 const range = partRange(state.grain, part);
                 const given = mode === "fill" && answer !== undefined && range && myTimes[slot] ? mySpan(slot, range) : null;
-                const label = `${slotLabel(day, part, lang)}${given ? ` ${spanLabel(given)}` : ""}: ${mode === "fill" ? t(answer === 2 ? "legendFree" : answer === 1 ? "legendMaybe" : "legendNo") : reason(tl, people, lang)}`;
+                const label = `${slotLabel(day, part, lang)}${given ? ` ${spanLabel(given)}` : ""}: ${mode === "fill" ? t(answer === 2 ? "legendFree" : answer === 1 ? "legendMaybe" : "legendNo") : reason(seen, seenPeople, lang)}`;
                 return (
                   <button
                     type="button"
                     key={slot}
                     class="cell"
-                    data-heat={heat(tl.yes.length, people.length)}
+                    data-heat={heat(seen.yes.length, seenPeople.length)}
                     data-mine={answer === 2 ? "yes" : answer === 1 ? "maybe" : "no"}
                     data-set={slot === settledSlot ? "" : undefined}
                     aria-label={label}
@@ -799,8 +843,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                       </>
                     ) : (
                       <>
-                        {(tl.yes.length > 0 || tl.maybe.length > 0) && <b>{tl.yes.length}</b>}
-                        {tl.maybe.length > 0 && <small>+{tl.maybe.length}</small>}
+                        {(seen.yes.length > 0 || seen.maybe.length > 0) && <b>{seen.yes.length}</b>}
+                        {seen.maybe.length > 0 && <small>+{seen.maybe.length}</small>}
                         {rank > 0 && <i class="cell-rank">{rank}</i>}
                       </>
                     )}
