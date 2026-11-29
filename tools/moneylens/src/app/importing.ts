@@ -1,8 +1,8 @@
 /**
  * Bringing a statement file in (IMP-1 to IMP-6): what the import screen asks of the readers, and of the person.
  *
- * The screen asks first which account the file is for. Its kind and currency are what the readers need: a card's
- * file reads the other way round from a bank account's (README, "What a screen that imports a file has to do"). The
+ * The screen starts with the file. CSV evidence suggests its kind before its signs are settled; a known account's
+ * kind and kept layout can then be supplied for another reading. A card's file reads the other way round. The
  * file is read in this browser, a PDF's text by PDF.js in a worker (web/pdf.ts, web/pdfload.ts); nothing of it is sent
  * anywhere, and nothing of it is kept but what the person saves (ledger.ts), sealed in the vault.
  *
@@ -26,9 +26,10 @@ import { readStatementFile } from "../core/read";
 import { sniff } from "../core/sniff";
 import { decodeText } from "../core/text";
 import type { PdfError } from "../web/pdf";
+import { kindOfCsv } from "./whose";
 
-/** What the readers are told before they read: the account's kind and currency, today, and the layout kept with the account. */
-export type Hints = { kind: AccountKind; currency: string; today: Day; layout?: CsvLayout };
+/** A known kind when available (otherwise inferred from CSV evidence or PDF text), currency, today, and a kept layout. */
+export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?: CsvLayout };
 
 /** The table of a CSV file whose layout the reader could not settle, as the person is shown it: cut down, with numbers masked (anycsv.ts). */
 export type Table = { delimiter: CsvLayout["delimiter"]; width: number; names: string[] | null; rows: string[][] };
@@ -69,6 +70,13 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
   } catch {
     return { is: "refused", why: read.ok ? "malformed" : read.error };
   }
+  if (!hints.kind && read.ok) {
+    const table = csvPreview(text) ?? undefined;
+    const kinds = read.statements.map((statement) => kindOfCsv(statement, table));
+    // Re-infer the layout too: changing the kind can reverse signs and printed balances.
+    if (kinds.includes("credit")) return ofCsv(text, readStatementFile(bytes, hinted({ ...hints, kind: "credit" })));
+    return ofCsv(text, { ...read, statements: read.statements.map((statement, i) => ({ ...statement, account: { ...statement.account, kind: kinds[i]! } })) });
+  }
   return ofCsv(text, read);
 }
 
@@ -80,5 +88,10 @@ export function readPages(pages: readonly PdfPage[], hints: Hints): Reading {
 
 /** Reads a CSV file's text again with a layout: one the person corrected with an answer, or made by saying which column is which. */
 export function reread(text: string, layout: CsvLayout, hints: Hints): Reading {
-  return ofCsv(text, readCsvAs(text, layout, hinted({ ...hints, layout: undefined })));
+  const read = readCsvAs(text, layout, hinted({ ...hints, layout: undefined }));
+  if (hints.kind || !read.ok) return ofCsv(text, read);
+  const table = csvPreview(text) ?? undefined;
+  // The person explicitly picked the columns/signs. Keep those; infer only the missing account kind.
+  return ofCsv(text, { ...read, statements: read.statements.map((statement) => ({ ...statement,
+    account: { ...statement.account, kind: kindOfCsv(statement, table) } })) });
 }
