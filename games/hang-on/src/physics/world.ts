@@ -84,6 +84,8 @@ export interface Grip {
   /** 抓的是哪块地形 / 哪个玩家 / 哪根绳 / 哪个物件。 */
   rect?: Rect;
   player?: number;
+  /** v2 手拉手：锚在队友哪只手（0 左、1 右）；kind 仍为 player，快照和画面沿用玩家抓握。 */
+  hand?: number;
   rope?: number;
   prop?: number;
   /** 抓的是谁放的拉面（A9）：放面条的人的下标。 */
@@ -2055,7 +2057,7 @@ export class Sim {
         // 按着键就是自己在抓：自己抓住的那只手交回给按键（松开键就松手）
         if (p.grab[k]) arm.auto = false;
         if (p.grab[k] && !arm.grip && arm.slipCd <= 0) this.tryGrab(p, k);
-        else if (!p.grab[k] && arm.grip && !arm.auto) this.release(p, k);
+        else if (!p.grab[k] && arm.grip && !arm.auto) this.release(p, k, true);
         else if (p.assist && !p.grab[k] && !arm.grip && arm.slipCd <= 0 && this.catching(p)) {
           // 长辈小孩模式：掉的时候手碰到能抓的自己抓住
           this.tryGrab(p, k);
@@ -2304,6 +2306,16 @@ export class Sim {
           changed = true;
         }
       });
+      // v2 的手腕关节可以由上面的人抓下面的人：支点沿实际关节双向传递。
+      // 旧关仍按原来的抓握方向传播，保证回放逐步一致。
+      if (this.level.v2) {
+        for (const [, e] of this.grips) {
+          const other = e.g.player;
+          if (other === undefined || this.players[e.player]?.dead || this.players[other]?.dead) continue;
+          if (ok[e.player] && !ok[other]) { ok[other] = true; changed = true; }
+          if (ok[other] && !ok[e.player]) { ok[e.player] = true; changed = true; }
+        }
+      }
     }
     return this.players.map((p, i) => {
       if (ok[i] || p.dead) {
@@ -2345,7 +2357,8 @@ export class Sim {
     const aimed = p.aim.x !== 0 || p.aim.y !== 0;
     const gripping = p.arms.filter((a) => a.grip);
     // 失重区里没抓东西：阻尼大一点（慢慢停下来），摇杆往那边轻轻喷气，喷到 floatMax 就不再加
-    body.setLinearDamping(p.floating && !gripping.length ? CFG.floatDamp : gripping.length && !p.ground ? CFG.hangDamp : CFG.bodyDamp);
+    const hangingDamp = this.level.v2 && gripping.some((a) => a.grip?.kind === 'player') && this.chainSupported(this.chainMembers(p.id)) ? CFG.chainHangDamp : CFG.hangDamp;
+    body.setLinearDamping(p.floating && !gripping.length ? CFG.floatDamp : gripping.length && !p.ground ? hangingDamp : CFG.bodyDamp);
     if (p.floating && !gripping.length && aimed) {
       const v = body.linvel();
       const mag = Math.hypot(p.aim.x, p.aim.y) || 1;
@@ -2428,13 +2441,21 @@ export class Sim {
       const proj = col.projectPoint(h, true);
       if (!proj) return true;
       const d = proj.isInside ? 0 : dist(proj.point, h);
-      if (d <= reach && (!best || d < best.d)) best = { col, point: { x: proj.point.x, y: proj.point.y }, d, info };
+      const score = d - (this.level.v2 && info.kind === 'player' && info.part === 'hand' ? 0.01 : 0);
+      if (d <= reach && (!best || score < best.d)) best = { col, point: { x: proj.point.x, y: proj.point.y }, d: score, info };
       return true;
     });
     if (!best) return;
     const { col, point, info } = best as { col: Col; point: Pt; d: number; info: ColInfo };
     const target = col.parent();
     if (!target) return;
+    // 手掌与最后一节胳膊共用刚体，但手拉手的锚点必须落在手心，不能退回上臂或身体。
+    const hand = this.level.v2 && info.kind === 'player' && info.part === 'hand' ? info.arm : undefined;
+    if (hand !== undefined && info.kind === 'player') {
+      const palm = this.players[info.player]!.arms[hand]!.hand;
+      point.x = palm.x;
+      point.y = palm.y;
+    }
     const local = toLocal(target, point);
     const last = arm.segs[CFG.armSegs - 1] as RB;
     const joint = this.world.createImpulseJoint(
@@ -2459,6 +2480,7 @@ export class Sim {
     if (info.kind === 'terrain' || info.kind === 'spring') grip.rect = info.rect;
     if (info.kind === 'terrain' && info.rect.slip !== undefined) grip.max = info.rect.slip;
     if (info.kind === 'player') grip.player = info.player;
+    if (hand !== undefined) grip.hand = hand;
     if (info.kind === 'rope') grip.rope = info.rope;
     if (info.kind === 'noodle') grip.noodle = this.noodles.find((n) => n.id === info.noodle)?.owner;
     if (info.kind === 'prop') grip.prop = info.prop;
@@ -2481,12 +2503,25 @@ export class Sim {
     const rest = 1 / (hard ? CFG.staminaRestHard : CFG.staminaRestMedium);
     // 谁身上挂着几个人（直接抓着他的，一个人两只手都抓着也只算一个）
     const load = new Map<number, Set<number>>();
+    const addLoad = (on: number, who: number): void => {
+      let set = load.get(on);
+      if (!set) load.set(on, (set = new Set()));
+      set.add(who);
+    };
+    const supported = (id: number): boolean => {
+      const q = this.players[id]!;
+      return q.floating || q.done || q.itemOn === 'freeze' || this.chainSupported(new Set([id]));
+    };
     for (const [, e] of this.grips) {
       const on = e.g.player;
       if (on === undefined || on === e.player) continue;
-      let set = load.get(on);
-      if (!set) load.set(on, (set = new Set()));
-      set.add(e.player);
+      if (!this.level.v2) addLoad(on, e.player);
+      else {
+        // v2 的承重沿实际关节双向计算：上方抓住下方的空手也在挂人。
+        // 自己已经站稳或抓住环境的队友不算挂在别人身上的负载。
+        if (!supported(e.player)) addLoad(on, e.player);
+        if (!supported(on)) addLoad(e.player, on);
+      }
     }
     for (const p of this.players) {
       if (p.dead || p.done || p.itemOn === 'freeze') continue;
@@ -2500,8 +2535,15 @@ export class Sim {
         p.stamina = Math.min(1, p.stamina + (p.ground || p.floating ? rest : CFG.staminaAir) * dt);
         continue;
       }
-      const heavy = 1 + CFG.staminaLoad * (load.get(p.id)?.size ?? 0);
-      p.stamina = Math.max(0, p.stamina - (dt / (hands >= 2 ? two : one)) * heavy);
+      // v2 抓队友本身不耗力；混合抓握只计算抓环境的手，不让一只手抓墙一只手抓人冒充双锚点。
+      const workingHands = this.level.v2 ? p.arms.filter((a) => a.grip && a.grip.kind !== 'player').length : hands;
+      if (workingHands === 0) continue;
+      const twoStatic = this.level.v2 && p.arms.every((a) => {
+        const g = a.grip as GripInternal | null;
+        return g?.kind === 'terrain' && g.target.isFixed();
+      });
+      const heavy = 1 + (twoStatic ? CFG.staminaStaticLoad : CFG.staminaLoad) * (load.get(p.id)?.size ?? 0);
+      p.stamina = Math.max(0, p.stamina - (dt / (workingHands >= 2 ? two : one)) * heavy);
       if (p.stamina > 0) continue;
       p.arms.forEach((arm, k) => {
         if (!arm.grip) return;
@@ -2513,10 +2555,60 @@ export class Sim {
     }
   }
 
-  private release(p: Player, k: number): void {
+  /** 无向连通分量：别人抓自己的手也算，环和双手重复抓同一人都只数一次。 */
+  private chainMembers(id: number, excluding?: GripInternal): Set<number> {
+    const members = new Set([id]);
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const [, e] of this.grips) {
+        if (e.g === excluding) continue;
+        const other = e.g.player;
+        if (other === undefined || this.players[e.player]?.dead || this.players[other]?.dead) continue;
+        if (!members.has(e.player) && !members.has(other)) continue;
+        for (const i of [e.player, other]) if (!members.has(i)) { members.add(i); changed = true; }
+      }
+    }
+    return members;
+  }
+
+  /** 人链连到了环境支点（不能靠悬空互抓刷出冲量）。 */
+  private chainSupported(members: Set<number>, excluding?: GripInternal): boolean {
+    return [...members].some((i) => {
+      const q = this.players[i]!;
+      return q.ground || q.arms.some((a) => a.grip && a.grip !== excluding && a.grip.kind !== 'player' && (a.grip.kind !== 'prop' || this.propRests(a.grip.prop ?? -1)));
+    });
+  }
+
+  private whip(p: Player, g: GripInternal): void {
+    if (!this.level.v2 || p.dead || p.arms.filter((a) => a.grip).length !== 1) return;
+    // 互相抓同一只手或环上的一条边松开后可能仍被支点吊着，不能反复抓放刷甩力。
+    if (!p.ground && this.chainSupported(this.chainMembers(p.id, g), g)) return;
+    const members = this.chainMembers(p.id);
+    const links = !p.ground && this.chainSupported(members) ? members.size - 1 : 0;
+    const b = p.rb.translation();
+    const r = { x: b.x - g.x, y: b.y - g.y };
+    const len = Math.hypot(r.x, r.y);
+    if (len < 1) return;
+    const tangent = { x: -r.y / len, y: r.x / len };
+    const v = p.rb.linvel();
+    const along = v.x * tangent.x + v.y * tangent.y;
+    const boost = Math.abs(along) < 50 ? 0 : Math.sign(along) * CFG.chainWhipBoost * links;
+    const next = { x: v.x + tangent.x * boost, y: v.y + tangent.y * boost };
+    const limit = links === 0 ? CFG.soloReleaseSpeed : Math.min(CFG.maxChainBoost, CFG.chainReleaseSpeed + CFG.chainWhipBoost * links);
+    const scale = Math.min(1, limit / Math.hypot(next.x, next.y));
+    // 给胳膊同样的速度增量，避免下一步的关节求解立即吃掉身体的甩力。
+    const dv = { x: next.x * scale - v.x, y: next.y * scale - v.y };
+    for (const rb of [p.rb, ...p.arms.flatMap((a) => a.segs)]) {
+      const rv = rb.linvel();
+      rb.setLinvel({ x: rv.x + dv.x, y: rv.y + dv.y }, true);
+    }
+  }
+
+  private release(p: Player, k: number, voluntary = false): void {
     const arm = p.arms[k] as Arm;
     const g = arm.grip as GripInternal | null;
     if (!g) return;
+    if (voluntary) this.whip(p, g);
     this.world.removeImpulseJoint(g.joint, true);
     this.world.removeImpulseJoint(g.tether, true);
     this.grips.delete(g.joint);

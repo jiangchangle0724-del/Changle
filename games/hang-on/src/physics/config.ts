@@ -83,6 +83,13 @@ export const CFG = {
   swingBoost: 400,
   /** 抓着东西且脚不沾地时身体的线性阻尼（代替原型软体求解带来的内耗）；松手就回到 bodyDamp。 */
   hangDamp: 1.0,
+  /** 仅 v2：悬空人链阻尼；主动松开最后一只手时，每名队友增加的切向速度及最终速度上限。 */
+  chainHangDamp: 0.45,
+  chainWhipBoost: 180,
+  chainReleaseSpeed: 450,
+  /** v2 单人松手单独限速，避免贴着平台向上蓄力后越过 400 px。 */
+  soloReleaseSpeed: 340,
+  maxChainBoost: 1250,
   /**
    * 拽着悬空的队友、谁也没连到实在的地方时（world.ts 的 pullCounts）：往上快过这么多 px/s，或者离开实在的地方
    * 超过 airPullTime 秒，这个人的拉力就不算了，直到又站到、抓到实在的东西。不然两个人互相抓着推摇杆往上就一直往天上飞。
@@ -301,6 +308,8 @@ export const CFG = {
   staminaTwoHard: 11,
   staminaOneHard: 6,
   staminaLoad: 0.6,
+  /** 仅 v2：双手抓固定地形时，每名直接挂着的队友的负载。 */
+  staminaStaticLoad: 0.15,
   /** 站在东西上（或在失重区里飘着）多少秒回满；悬空又没抓东西时每秒回多少（满是 1）。 */
   staminaRestMedium: 3,
   staminaRestHard: 4,

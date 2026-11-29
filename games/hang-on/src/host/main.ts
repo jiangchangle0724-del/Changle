@@ -157,13 +157,16 @@ let customOn = !!custom && !dailyOn;
 if (customOn && mode !== 'race') mode = 'climb';
 let tier: Tier = dailyOn ? tierOfLevel(daily) : (cleanTier(Number(params.get('tier') ?? NaN)) ?? (askedLevel ? tierOfLevel(askedLevel) : 0));
 let holidayOn = false;
+/** 大厅人数；开局后保留这次选关的范围，中途掉线不换关。 */
+let lobbyPlayers = phoneMode ? 1 : 0;
 /** 现在这个玩法、这档难度的那一串关（每日一关只有那一关）。 */
-const listNow = (): Level[] => (dailyOn ? [daily] : customOn && custom ? [custom] : levelsFor(mode, holidayOn ? 'holiday' : tiered(mode) ? tier : undefined, side, fest));
+const listNow = (): Level[] => (dailyOn ? [daily] : customOn && custom ? [custom] : levelsFor(mode, holidayOn ? 'holiday' : tiered(mode) ? tier : undefined, side, fest, FEST_LEVELS, lobbyPlayers));
+const noLevel = (): { zh: string; en: string } => ({ zh: '这个人数暂无可玩的关卡', en: 'No levels for this player count' });
 /** 每种玩法、每档难度记着自己选到第几关，换回来还在那。 */
 const levelIndexOf = new Map<string, number>();
 const slot = (): string => `${dailyOn ? 'daily' : customOn ? 'custom' : mode}:${holidayOn ? 'holiday' : tiered(mode) ? tier : '-'}`;
 let levelIndex = Math.max(0, listNow().findIndex((l) => l.id === params.get('level')));
-let level: Level = listNow()[levelIndex] as Level;
+let level: Level = listNow()[levelIndex] ?? LEVELS[0]!;
 /** 画面上现在画的是哪一版关卡（按人数摆出来的那个对象）。 */
 let stageLevel: Level | null = null;
 let sim: Sim = await createSim(level, 0);
@@ -340,7 +343,7 @@ function relist(reset: boolean): void {
   const list = listNow();
   levelIndex = Math.max(0, Math.min(levelIndexOf.get(slot()) ?? 0, list.length - 1));
   const was = level;
-  level = list[levelIndex] as Level;
+  level = list[levelIndex] ?? level;
   renderModes();
   renderLevel();
   renderLobby();
@@ -355,17 +358,25 @@ function followCount(): void {
 }
 /** 这一边能选的玩法（大团队要有大关）。 */
 const modesNow = (): GameMode[] => SIDE_MODES[side].filter((m) => m !== 'team' || TEAM_LEVELS.length > 0);
+function nextTier(): Tier | undefined {
+  if (holidayOn || !tiered(mode)) return undefined;
+  for (const t of [1, 2] as const) {
+    if (t > tier && levelsFor(mode, t, side, fest, FEST_LEVELS, lobbyPlayers).length) return t;
+  }
+  return undefined;
+}
 /** 结算页有没有「下一关」：这一档还有，或者这一档打完了接着下一档。 */
-const hasNext = (): boolean => !dailyOn && !customOn && (mode === 'rain' || levelIndex < listNow().length - 1 || (!holidayOn && tiered(mode) && tier < 2));
+const hasNext = (): boolean => !dailyOn && !customOn && (mode === 'rain' || levelIndex < listNow().length - 1 || nextTier() !== undefined);
 /** 下一关：这一档的下一关；这一档打完了是下一档的第一关。 */
 function goNext(): void {
   if (levelIndex < listNow().length - 1) {
     pickLevel(levelIndex + 1);
     return;
   }
-  if (holidayOn || !tiered(mode) || tier >= 2) return;
+  const next = nextTier();
+  if (next === undefined) return;
   levelIndexOf.set(slot(), levelIndex);
-  tier = (tier + 1) as Tier;
+  tier = next;
   levelIndexOf.set(slot(), 0);
   relist(true);
 }
@@ -1440,6 +1451,7 @@ function showResults(): void {
 }
 
 $('startBtn').addEventListener('click', () => {
+  if (!canStart()) return;
   // 手机局、触屏开的电视局：这一下点击正好用来全屏、横过来、不让屏幕睡着（浏览器只在点击里给）
   if (phoneMode || touchHost) void phoneScreen();
   link?.act({ type: 'START' });
@@ -1550,6 +1562,7 @@ function renderButtons(): void {
 // ---------- 关卡 ----------
 function pickLevel(i: number): void {
   const list = listNow();
+  if (!list.length) return;
   levelIndex = Math.max(0, Math.min(list.length - 1, i));
   level = list[levelIndex] as Level;
   renderLevel();
@@ -1558,6 +1571,13 @@ function pickLevel(i: number): void {
 }
 function renderLevel(): void {
   const list = listNow();
+  if (!list.length) {
+    $('levelName').textContent = pickLang(noLevel());
+    $('levelTeach').textContent = '';
+    $<HTMLButtonElement>('levelPrev').disabled = true;
+    $<HTMLButtonElement>('levelNext').disabled = true;
+    return;
+  }
   if (phase === 'lobby') syncMusic();
   $('levelName').textContent = pickLang(titleNow());
   // 小目标的星（A9b）：这台主机上这一关拿到过几颗
@@ -1623,8 +1643,17 @@ function syncPlayers(): void {
   const changed = seats.length !== seatOrder.length || seats.some((id, i) => seatOrder[i] !== id);
   if (changed) seatOrder = seats;
   const n = playerCount();
+  if (phase === 'lobby' && lobbyPlayers !== n) {
+    lobbyPlayers = n;
+    const list = listNow();
+    const same = list.indexOf(level);
+    levelIndex = same >= 0 ? same : 0;
+    level = list[levelIndex] ?? level;
+    renderLevel();
+    menuDirty = true;
+  }
   // 大厅里人数变了：关卡按新人数重摆（有人数范围的关缝会变宽），玩的时候中途进来的不重摆
-  if (phase === 'lobby' && sim.layoutFor !== n && !resetting) {
+  if (phase === 'lobby' && (sim.layoutFor !== n || sim.level.id !== level.id) && !resetting) {
     void resetSim();
     return;
   }
@@ -1679,6 +1708,7 @@ async function resetSim(): Promise<void> {
   syncStageLevel();
   stage.reset();
   syncPlayers();
+  if (phase === 'lobby') renderLobby();
 }
 
 // ---------- 横幅 ----------
@@ -2057,7 +2087,7 @@ function renderLobby(): void {
     box.append(el);
   }
   const n = playerCount();
-  const notReady = notReadyText(n, side, mode);
+  const notReady = notReadyText(n, side, mode) ?? (!listNow().length ? noLevel() : null);
   $('lobbyLine').textContent = !n
     ? tr('等人进来……', 'Waiting for players…')
     : notReady
@@ -2399,7 +2429,7 @@ let cmdLockUntil = 0;
 
 function canStart(): boolean {
   const n = playerCount();
-  return n >= minPlayers(side, mode) && n <= maxPlayers(side) && !!link?.socketOpen;
+  return n >= minPlayers(side, mode) && n <= maxPlayers(side) && !resetting && sim.layoutFor === n && sim.level.id === level.id && listNow().includes(level) && !!link?.socketOpen;
 }
 
 function menuFor(): Menu {
@@ -2417,9 +2447,9 @@ function menuFor(): Menu {
       id: level.id,
       n: levelIndex + 1,
       of: list.length,
-      name: level.name ?? { zh: level.id, en: level.id },
-      title: titleNow(),
-      teach: withTiredNote(mode === 'climb' || mode === 'team' ? teachText(level) : modeHintText(mode, teamsOn), !!staminaNow()),
+      name: list.length ? level.name ?? { zh: level.id, en: level.id } : noLevel(),
+      title: list.length ? titleNow() : noLevel(),
+      teach: list.length ? withTiredNote(mode === 'climb' || mode === 'team' ? teachText(level) : modeHintText(mode, teamsOn), !!staminaNow()) : { zh: '', en: '' },
       // 小目标的星（A9b）：这台主机上这一关拿到过的（闯关、大团队）
       ...(mode === 'climb' || mode === 'team' ? { stars: starLine(starsOf(level.id), goalTargets(level, Math.max(1, playerCount())).map((g) => g.key)) } : {}),
     },

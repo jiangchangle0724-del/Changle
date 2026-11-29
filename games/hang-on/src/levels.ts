@@ -10,6 +10,7 @@ import { dailyIndex } from './daily';
 import { FEST_IDS, FESTS, type FestId } from './fest';
 import { pickLang } from './i18n';
 import { arenaLevels, goldArenas } from './physics/arenas';
+import { ARM_LEN, CFG } from './physics/config';
 import { boulderLevel, gadgetsLevel, gatesLevel, houseLevel, kitchenLevel, machinesLevel, sampleLevel, scrollLevel, showcaseLevel, snowLevel, spaceLevel, type Level } from './physics/level';
 import type { GameMode } from './physics/world';
 import type { Side, Tier } from './sides';
@@ -24,6 +25,22 @@ const order = (l: Level): number => Number(/(\d+)$/.exec(l.id)?.[1] ?? Infinity)
 const sorted = (list: Record<string, Level>): Level[] => Object.values(list).sort((a, b) => order(a) - order(b) || a.id.localeCompare(b.id));
 
 export const LEVELS: Level[] = [...sorted(files), showcaseLevel()];
+/** 隔得超过双臂可及距离、必须同时拉住的拉杆不能进单人池。 */
+export function soloLevel(level: Level): boolean {
+  if (level.v2 && level.players && !(level.players[0] <= 1 && level.players[1] >= 1)) return false;
+  const inSolo = (part: { players?: [number, number] }): boolean => !part.players || (part.players[0] <= 1 && part.players[1] >= 1);
+  const span = 2 * (ARM_LEN + CFG.shoulderDX + CFG.handR + CFG.grabPad);
+  return !level.gates?.some((gate) => {
+    if (!gate.all || !inSolo(gate)) return false;
+    const levers = level.levers?.filter((lever) => inSolo(lever) && lever.opens.split(/\s+/).includes(gate.id)) ?? [];
+    return levers.some((a, i) => levers.slice(i + 1).some((b) => Math.hypot(a.x - b.x, a.y - b.y) > span));
+  });
+}
+/** v2 的人数是整关的范围，和 Rect.players（按人数摆机关）分开。 */
+export function levelForPlayers(level: Level, players: number): boolean {
+  return !level.v2 || !level.players || (players >= level.players[0] && players <= level.players[1]);
+}
+export const SOLO_LEVELS: Level[] = LEVELS.filter(soloLevel);
 /** 大团队（4 到 6 个人）的大关：C9 做好放进 levels/team/ 就有，没有的时候大厅里不出这个玩法。 */
 export const TEAM_LEVELS: Level[] = sorted(teamFiles);
 /** 坐不住的场地。 */
@@ -41,7 +58,7 @@ export const FEST_LEVELS: Level[] = Object.values(festFiles).filter((l) => !!l.f
  * 每日一关（11-26）从哪些关里挑：闯关的简单、中等（不要彩蛋关「桌上杂技」，不要多人才能过的关和节日关），按关卡表的顺序。
  * 加了新关这一串会变，那天以后的每日一关跟着重排（同一天大家还是同一关）。
  */
-export const DAILY_LEVELS: Level[] = LEVELS.filter((l) => l.id !== 'bonus-01' && tierOfLevel(l) <= 1);
+export const DAILY_LEVELS: Level[] = SOLO_LEVELS.filter((l) => l.id !== 'bonus-01' && tierOfLevel(l) <= 1);
 /** 这一天（温哥华的日期，`vancouverDay`）的每日一关。 */
 export function dailyLevel(day: string): Level {
   return DAILY_LEVELS[dailyIndex(day, DAILY_LEVELS.length)] as Level;
@@ -53,7 +70,7 @@ export function festLevel(fest: FestId | null | undefined, list: readonly Level[
 
 /**
  * 闯关、比谁先的难度（11-13）：1 到 6 关简单（彩蛋关「桌上杂技」bonus-01 也是 1 号，排在简单最后），7 到 12 关中等，13 号往后（难关）困难。
- * 单人、多人现在是同一串；多人非配合不可的新关做好以后，多人有自己的几串。
+ * 单人只选一人可过的关；一起闯关有独立多人关池。
  */
 export function tierOfLevel(l: Level): Tier {
   if (l.tier !== undefined) return l.tier;
@@ -66,28 +83,27 @@ export function tierOfLevel(l: Level): Tier {
  * tier 为 holiday 时，闯关只选圣诞、春节、万圣节、中秋四关（单人多人相同）。
  * fest：现在是哪个节日（`festNow`），有这个节日的关就排在闯关、比谁先简单那一串最前面（单人多人都是）。
  */
-export function levelsFor(mode: GameMode, tier?: Tier | 'holiday', side: Side = 'solo', fest: FestId | null = null, fests: readonly Level[] = FEST_LEVELS): Level[] {
-  if (mode === 'team') return TEAM_LEVELS;
+export function levelsFor(mode: GameMode, tier?: Tier | 'holiday', side: Side = 'solo', fest: FestId | null = null, fests: readonly Level[] = FEST_LEVELS, players: number = side === 'solo' ? 1 : 2): Level[] {
+  const playable = (list: Level[]): Level[] => list.filter((l) => levelForPlayers(l, mode === 'race' || side === 'solo' ? 1 : players));
+  if (mode === 'team') return playable(TEAM_LEVELS);
   if (mode === 'last') return ARENAS;
   if (mode === 'gold' || mode === 'rain') return GOLD_ARENAS;
+  // 比谁先每个人各跑各的，也必须是一个人能过的关。
+  const singles = LEVELS.filter(soloLevel);
   // 节日限定全年可选，固定顺序；别的玩法仍用原来的关卡。
   if (tier === 'holiday') {
-    if (mode === 'climb') return (['xmas', 'cny', 'halloween', 'midautumn'] as const).flatMap((id) => {
+    if (mode === 'climb') return playable((['xmas', 'cny', 'halloween', 'midautumn'] as const).flatMap((id) => {
       const level = festLevel(id, fests);
-      return level ? [level] : [];
-    });
+      return level && (side !== 'solo' || soloLevel(level)) ? [level] : [];
+    }));
     tier = 0;
   }
-  if (tier === undefined) return LEVELS;
   const festive = tier === 0 && (mode === 'climb' || mode === 'race') ? festLevel(fest, fests) : undefined;
-  const list = (() => {
-    if (mode === 'climb' && side === 'multi') {
-      const multi = MULTI_LEVELS.filter((l) => tierOfLevel(l) === tier);
-      if (multi.length) return multi;
-    }
-    return LEVELS.filter((l) => tierOfLevel(l) === tier);
-  })();
-  return festive ? [festive, ...list] : list;
+  const multi = MULTI_LEVELS.filter((l) => tier === undefined || tierOfLevel(l) === tier);
+  // 先决定关池，再筛人数；人数不符不能退回单人关。
+  const source = mode === 'climb' && side === 'multi' && multi.length ? multi : singles;
+  const list = source.filter((l) => tier === undefined || tierOfLevel(l) === tier);
+  return playable(festive && ((side !== 'solo' && mode !== 'race') || soloLevel(festive)) ? [festive, ...list] : list);
 }
 
 /** 自制关（11-26，关卡编辑器）：手机局里收到房主发来的码、解开以后放在这里，快照按 id 找得到。 */
