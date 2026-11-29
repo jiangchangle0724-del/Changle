@@ -1887,6 +1887,15 @@ the sign-in door, unchanged), says what MoneyLens does today, that it is not ope
 the demo; the Tools tab has its card. Its test holds it to two fixed links and nothing that runs
 (reviewed by Codex and Sonnet 5.5, `reviews/intro-codex.md`).
 
+### 1.17 Import starts with the file (card C22)
+
+Written by Codex, reviewed by Claude (`reviews/import-first-claude.md`). The import page opens on the
+file. The account is found from it (an open account with the same institution and last four
+digits, or, for a CSV file with no number, the one account keeping the same columns), or made from
+it (kind, currency, institution and last four as the file gives them, a CSV's kind from its lines),
+and the preview says which and why, with one button to change it. The questions left are about the
+data (date order, sign). Saving is as before: the new account and its lines whole or not at all.
+
 ## 2. Limits (the reason for VAULT-6's wording)
 
 - **The code the site serves.** The browser runs what `money.changle.ca` sends. Whoever can change

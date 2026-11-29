@@ -1,5 +1,5 @@
-// Importing a statement (IMP-1 to IMP-6, ACC-2, ACC-3): laid over the open vault. Which account it is for first (the
-// readers need its kind and currency), then the file, read on this device; what the file leaves open is asked; then the
+// Importing a statement (IMP-1 to IMP-6, ACC-2, ACC-3): file first, with its account suggested from its contents.
+// What the file leaves open is asked about the data, then the
 // preview, which saves nothing; then saving, sealed, and sending it to the server. What each step asks of the readers is
 // src/app/importing.ts, and of the vault src/app/ledger.ts. The screen holds this device's copy of the vault while it is
 // shown, as the open vault's screen does (room.ts); when the vault locks, the screen goes, and whatever it read with it.
@@ -9,9 +9,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
 import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
+import { sameLayout, whose, type Whose } from "../../../src/app/whose";
 import { accounts, bookOf, preview, save, type Preview } from "../../../src/app/ledger";
 import { afterSaving } from "../../../src/app/saving";
 import type { Account, AccountKind, CsvLayout, ParsedStatement } from "../../../src/core/model";
+import type { PdfPage } from "../../../src/core/pdftext";
 import { MAX_FILE_BYTES } from "../../../src/core/sniff";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
@@ -29,20 +31,19 @@ const CURRENCIES = ["CAD", "USD"] as const;
 export const kindText = (kind: AccountKind): string => t(KIND_KEY[kind]);
 
 /** The account a file goes into: one the vault holds, or a new one to make. */
-type Target = { held: Account & { layout?: unknown } } | { fresh: { name: string; kind: AccountKind; currency: string } };
+type Target = ({ held: Account & { layout?: unknown } } | { fresh: Omit<Account, "id"> }) & { because?: Whose["because"] };
 const kindOf = (target: Target): AccountKind => ("held" in target ? target.held.kind : target.fresh.kind);
 const currencyOf = (target: Target): string => ("held" in target ? target.held.currency : target.fresh.currency);
 const nameOf = (target: Target): string => ("held" in target ? target.held.name : target.fresh.name);
 
 /** Where the screen is. Each step carries what the next needs; nothing of the file is kept anywhere else. */
 type Step =
-  | { at: "account" }
-  | { at: "file"; target: Target; why?: Refusal }
-  | { at: "reading"; target: Target; pdf: boolean }
-  | { at: "unclear"; target: Target; text: string; table: Table }
-  | { at: "which"; target: Target; read: Reading & { is: "read" } }
+  | { at: "file"; why?: Refusal }
+  | { at: "reading"; pdf: boolean }
+  | { at: "unclear"; text: string; table: Table }
+  | { at: "which"; target?: Target; read: Reading & { is: "read" } }
   | { at: "ask"; target: Target; text: string; layout: CsvLayout; statement: ParsedStatement; questions: Question[] }
-  | { at: "preview"; target: Target; statement: ParsedStatement; layout?: CsvLayout; shown: Preview; alsoNew: number[]; why?: string }
+  | { at: "preview"; target: Target; statement: ParsedStatement; layout?: CsvLayout; text?: string; shown: Preview; alsoNew: number[]; editing?: boolean; why?: string }
   | { at: "saving"; target: Target }
   | { at: "saved"; added: number; skipped: number; sent: Key; why?: string };
 
@@ -72,8 +73,9 @@ function today(): string {
 export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
-  const [step, setStep] = useState<Step>({ at: "account" });
+  const [step, setStep] = useState<Step>({ at: "file" });
   const alive = useRef(true);
+  const pdfSource = useRef<readonly PdfPage[] | null>(null);
   const ends = useRef({ locked, gone, signedOut });
   ends.current = { locked, gone, signedOut };
 
@@ -123,37 +125,71 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     );
   const store = room.store;
 
-  const hintsFor = (target: Target): Hints => ({
-    kind: kindOf(target),
-    currency: currencyOf(target),
+  const hintsFor = (target?: Target): Hints => ({
+    ...(target ? { kind: kindOf(target) } : {}),
+    currency: target ? currencyOf(target) : "CAD",
     today: today(),
-    ...("held" in target && target.held.layout ? { layout: target.held.layout as CsvLayout } : {}),
   });
 
-  /** A file read: what comes next. */
-  const went = (target: Target, reading: Reading): void => {
-    if (!alive.current) return;
-    if (reading.is === "refused") return setStep({ at: "file", target, why: reading.why });
-    if (reading.is === "unclear") return setStep({ at: "unclear", target, text: reading.text, table: reading.table });
-    if (reading.is === "pdf") return setStep({ at: "file", target, why: "malformed" });
-    if (reading.statements.length > 1) return setStep({ at: "which", target, read: reading });
-    took(target, reading, reading.statements[0]!);
+  const suggest = (statement: ParsedStatement, layout?: CsvLayout): Target => {
+    const found = whose(store, statement, layout);
+    if (found.to === "existing") return { held: found.account, because: found.because };
+    // Generate the default in this page's language, checking translated names for collisions too.
+    const account = found.account;
+    const label = account.institution && getLang() === "en" ? kindText(account.kind).toLowerCase() : kindText(account.kind);
+    const base = t("importAutoName", { institution: account.institution ? `${account.institution} ` : "", kind: label, number: account.last4 ? ` ·${account.last4}` : "" });
+    let n = account.institution || account.last4 ? 0 : 1;
+    let name = `${base}${n ? ` ${n}` : ""}`;
+    while (accounts(store).some((held) => held.name.toLocaleLowerCase() === name.toLocaleLowerCase())) name = `${base} ${++n}`;
+    return { fresh: { ...account, name }, because: found.because };
   };
 
-  /** One statement of a file: asked about, or shown. */
-  const took = (target: Target, reading: Reading & { is: "read" }, statement: ParsedStatement): void => {
+  /** A file read: what comes next. */
+  const went = (target: Target | undefined, reading: Reading): void => {
+    if (!alive.current) return;
+    if (reading.is === "refused") return setStep({ at: "file", why: reading.why });
+    if (reading.is === "unclear") {
+      // A known header can rescue even a table that the general reader could not settle.
+      const signature = { delimiter: reading.table.delimiter, width: reading.table.width, header: reading.table.names !== null, names: reading.table.names ?? undefined };
+      const matches = accounts(store).filter((account) => !account.closed && sameLayout((account as Account & { layout?: unknown }).layout, signature));
+      if (!target && matches.length === 1) {
+        const held = matches[0]! as Account & { layout: CsvLayout };
+        setStep({ at: "reading", pdf: false });
+        void choose(new File([reading.text], "statement.csv"), { held, because: "layout" }, held.layout);
+        return;
+      }
+      return setStep({ at: "unclear", text: reading.text, table: reading.table });
+    }
+    if (reading.is === "pdf") return setStep({ at: "file", why: "malformed" });
+    if (reading.statements.length > 1) return setStep({ at: "which", target, read: reading });
+    void took(reading, reading.statements[0]!, target);
+  };
+
+  /** Reuse a uniquely matched account's confirmed layout before asking any questions. */
+  const took = async (reading: Reading & { is: "read" }, statement: ParsedStatement, chosen?: Target): Promise<void> => {
+    const target = chosen ?? suggest(statement, reading.layout);
+    if (!chosen && reading.from === "csv" && reading.text !== undefined && "held" in target && target.held.layout) {
+      setStep({ at: "reading", pdf: false });
+      return choose(new File([reading.text], "statement.csv"), target, target.held.layout as CsvLayout, statement);
+    }
     const questions = questionsOf(statement);
     if (questions.length && reading.layout && reading.text !== undefined) return setStep({ at: "ask", target, text: reading.text, layout: reading.layout, statement, questions });
-    show(target, statement, reading.from === "csv" ? reading.layout : undefined);
+    show(target, statement, reading.from === "csv" ? reading.layout : undefined, reading.text);
   };
 
-  const show = (target: Target, statement: ParsedStatement, layout?: CsvLayout): void => {
+  const show = (target: Target, statement: ParsedStatement, layout?: CsvLayout, text?: string): void => {
+    const corrected = "fresh" in target ? { ...statement, account: { ...statement.account, currency: target.fresh.currency } } : statement;
     // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
-    const shown = preview(store, statement, "held" in target ? target.held.id : "");
-    setStep({ at: "preview", target, statement, ...(layout ? { layout } : {}), shown, alsoNew: [] });
+    const shown = preview(store, corrected, "held" in target ? target.held.id : "");
+    setStep({ at: "preview", target, statement: corrected, layout, text, shown, alsoNew: [] });
   };
 
-  const choose = async (target: Target, file: File): Promise<void> => {
+  const parsePdf = async (pages: readonly PdfPage[], hints: Hints, target?: Target): Promise<void> => {
+    went(target, await readIn({ op: "pages", pages, hints }));
+  };
+
+  const choose = async (file: File, target?: Target, layout?: CsvLayout, selected?: ParsedStatement): Promise<void> => {
+    pdfSource.current = null;
     // (a file past the readers' limit is refused before a byte of it is read: a video of a few gigabytes would end the page)
     if (file.size > MAX_FILE_BYTES) return went(target, { is: "refused", why: "too-big" });
     let bytes: Uint8Array;
@@ -163,12 +199,17 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
       return went(target, { is: "refused", why: "malformed" });
     }
     if (!alive.current) return;
-    const hints = hintsFor(target);
+    const hints = { ...hintsFor(target), ...(layout ? { layout } : {}) };
     // (read in the readers' worker, with a clock: a file made to be slow keeps no page from answering; readerload.ts)
     const first = await readIn({ op: "file", bytes, hints });
+    if (first.is === "read" && selected) {
+      if (!alive.current) return;
+      const same = first.statements.find((item) => item.account.last4 === selected.account.last4 && item.account.currency === selected.account.currency);
+      if (same) return void took(first, same, target);
+    }
     if (first.is !== "pdf") return went(target, first);
     if (!alive.current) return;
-    setStep({ at: "reading", target, pdf: true });
+    setStep({ at: "reading", pdf: true });
     let lib;
     try {
       lib = await pdfReader();
@@ -183,7 +224,19 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
       if (pages.error === "too-slow") endPdfReader();
       return went(target, { is: "refused", why: pages.error });
     }
-    went(target, await readIn({ op: "pages", pages: pages.pages, hints }));
+    pdfSource.current = pages.pages;
+    await parsePdf(pages.pages, hints, target);
+  };
+
+  const changeTarget = async (now: Step & { at: "preview" }, target: Target): Promise<void> => {
+    if (pdfSource.current && (kindOf(target) !== kindOf(now.target) || currencyOf(target) !== currencyOf(now.target))) {
+      setStep({ at: "reading", pdf: true });
+      await parsePdf(pdfSource.current, hintsFor(target), target);
+    } else if (now.text !== undefined && (kindOf(target) !== kindOf(now.target) || currencyOf(target) !== currencyOf(now.target))) {
+      // Changing the kind re-infers CSV signs and balances from its original text.
+      setStep({ at: "reading", pdf: false });
+      await choose(new File([now.text], "statement.csv"), target, kindOf(target) === kindOf(now.target) ? now.layout : undefined, now.statement);
+    } else show(target, now.statement, now.layout, now.text);
   };
 
   const keep = async (now: Step & { at: "preview" }): Promise<void> => {
@@ -222,43 +275,23 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
   const done = (sent: Key): void => (sent === "savedLocked" ? ends.current.locked() : sent === "savedGone" ? ends.current.gone() : back());
 
   switch (step.at) {
-    case "account":
-      return (
-        <Shell back={back}>
-          <AccountStep held={accounts(store).filter((a) => !a.closed)} next={(target) => setStep({ at: "file", target })} />
-        </Shell>
-      );
     case "file":
     case "reading":
       return (
         <Shell back={back}>
-          <p class="lead">{t("importInto", { name: nameOf(step.target) })}</p>
           {step.at === "file" && step.why && <Note tone="error">{t(REFUSED[step.why])}</Note>}
           {step.at === "reading" ? (
-            <p class="hint" role="status">
-              {t(step.pdf ? "importReadingPdf" : "importReading")}
-            </p>
+            <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
-            <FilePicker
-              again={step.why !== undefined}
-              chosen={(file) => {
-                const target = step.target;
-                setStep({ at: "reading", target, pdf: false });
-                void choose(target, file).catch(() => went(target, { is: "refused", why: "malformed" }));
-              }}
-            />
+            <FilePicker again={step.why !== undefined} chosen={(file) => {
+              setStep({ at: "reading", pdf: false });
+              void choose(file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
+            }} />
           )}
           {isDemo() && step.at === "file" && <button type="button" class="btn btn-quiet btn-block" onClick={() => {
-            const target = step.target;
-            setStep({ at: "reading", target, pdf: false });
-            void choose(target, sampleStatement()).catch(() => went(target, { is: "refused", why: "malformed" }));
+            setStep({ at: "reading", pdf: false });
+            void choose(sampleStatement()).catch(() => went(undefined, { is: "refused", why: "malformed" }));
           }}>{t("demoSample")}</button>}
-          {/* (not while a file is being read: a second reading would share its worker, and its clock; the review of the readers' worker, finding 1) */}
-          {step.at === "file" && (
-            <button type="button" class="link-btn" onClick={() => setStep({ at: "account" })}>
-              {t("importOtherAccount")}
-            </button>
-          )}
         </Shell>
       );
     case "unclear":
@@ -267,13 +300,13 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
           <Columns
             table={step.table}
             read={(layout) => {
-              const { target, text } = step;
-              setStep({ at: "reading", target, pdf: false });
-              void readIn({ op: "again", text, layout, hints: hintsFor(target) }).then((again) => {
+              const { text } = step;
+              setStep({ at: "reading", pdf: false });
+              void readIn({ op: "again", text, layout, hints: hintsFor() }).then((again) => {
                 if (!alive.current) return;
                 // (read as the person said: nothing is left to ask, and the layout they gave is the one kept)
-                if (again.is === "read" && again.statements.length === 1) return show(target, again.statements[0]!, layout);
-                went(target, again);
+                if (again.is === "read" && again.statements.length === 1) return show(suggest(again.statements[0]!, layout), again.statements[0]!, layout, text);
+                went(undefined, again);
               });
             }}
           />
@@ -283,11 +316,11 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
       return (
         <Shell back={back}>
           <h2 class="sub">{t("whichTitle")}</h2>
-          <p class="hint">{t("whichLead", { name: nameOf(step.target) })}</p>
+          <p class="hint">{t("whichLead")}</p>
           <ul class="list">
             {step.read.statements.map((statement, i) => (
               <li key={i}>
-                <button type="button" class="list-item pick" onClick={() => took(step.target, step.read, statement)}>
+                <button type="button" class="list-item pick" onClick={() => void took(step.read, statement, step.target)}>
                   <span class="list-main">{statementName(statement)}</span>
                   <span class="list-sub">{t("whichLines", { n: statement.lines.length, from: statement.from ?? statement.lines[0]?.posted ?? "", to: statement.to ?? statement.lines.at(-1)?.posted ?? "" })}</span>
                 </button>
@@ -305,14 +338,14 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
             answer={(layout) => {
               // (one question at a time: "as read" keeps the layout, an answer changes it and the file is read again with it)
               const rest = step.questions.slice(1);
-              if (!layout) return rest.length ? setStep({ ...step, questions: rest }) : show(step.target, step.statement, step.layout);
+              if (!layout) return rest.length ? setStep({ ...step, questions: rest }) : show(step.target, step.statement, step.layout, step.text);
               const now = step;
-              setStep({ at: "reading", target: now.target, pdf: false });
+              setStep({ at: "reading", pdf: false });
               void readIn({ op: "again", text: now.text, layout, hints: hintsFor(now.target) }).then((again) => {
                 if (!alive.current) return;
                 if (again.is !== "read" || again.statements.length !== 1) return went(now.target, again);
                 if (rest.length) return setStep({ ...now, layout, statement: again.statements[0]!, questions: rest });
-                show(now.target, again.statements[0]!, layout);
+                show(now.target, again.statements[0]!, layout, now.text);
               });
             }}
             layout={step.layout}
@@ -322,13 +355,19 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
     case "preview":
       return (
         <Shell back={back}>
-          <PreviewView
+          {step.editing ? <AccountStep
+            held={accounts(store).filter((account) => !account.closed && account.currency === step.statement.account.currency)}
+            target={step.target}
+            next={(target) => void changeTarget(step, target)}
+            cancel={() => setStep({ ...step, editing: false })}
+          /> : <PreviewView
             step={step}
+            change={() => setStep({ ...step, editing: true })}
             book={bookOf(store)}
             toggle={(i) => setStep({ ...step, alsoNew: step.alsoNew.includes(i) ? step.alsoNew.filter((n) => n !== i) : [...step.alsoNew, i] })}
             keep={() => void keep(step)}
             cancel={back}
-          />
+          />}
         </Shell>
       );
     case "saving":
@@ -370,20 +409,20 @@ function Shell({ back, children }: { back: () => void; children: ComponentChildr
 const statementName = (statement: ParsedStatement): string =>
   [statement.account.kind ? t(KIND_KEY[statement.account.kind]) : t("kindUnknown"), statement.account.currency, statement.account.last4 ? `····${statement.account.last4}` : ""].filter(Boolean).join(" · ");
 
-function AccountStep({ held, next }: { held: Account[]; next: (target: Target) => void }) {
-  const [picked, setPicked] = useState<string>(held[0]?.id ?? "new");
-  const [kind, setKind] = useState<AccountKind>("chequing");
-  const [currency, setCurrency] = useState<string>("CAD");
-  const [name, setName] = useState("");
+function AccountStep({ held, target, next, cancel }: { held: Account[]; target: Target; next: (target: Target) => void; cancel: () => void }) {
+  const [picked, setPicked] = useState<string>("held" in target ? target.held.id : "new");
+  const [kind, setKind] = useState<AccountKind>(kindOf(target));
+  const [currency, setCurrency] = useState<string>(currencyOf(target));
+  const [name, setName] = useState(nameOf(target));
   const fresh = picked === "new";
   const named = name.trim() || t(KIND_KEY[kind]);
   return (
     <form
-      class="panel"
+      class="panel import-account-editor"
       onSubmit={(e) => {
         e.preventDefault();
         const account = held.find((a) => a.id === picked);
-        next(account ? { held: account } : { fresh: { name: named.slice(0, 60), kind, currency } });
+        next(account ? { held: account } : { fresh: { ...("fresh" in target ? target.fresh : {}), name: named.slice(0, 60), kind, currency } });
       }}
     >
       <fieldset class="choices">
@@ -414,7 +453,7 @@ function AccountStep({ held, next }: { held: Account[]; next: (target: Target) =
           </fieldset>
           <fieldset class="choices">
             <legend class="field-label">{t("importCurrency")}</legend>
-            {CURRENCIES.map((c) => (
+            {Array.from(new Set([...CURRENCIES, currencyOf(target)])).map((c) => (
               <label class="check" key={c}>
                 <input type="radio" name="currency" checked={currency === c} onChange={() => setCurrency(c)} />
                 <span>{c}</span>
@@ -431,8 +470,9 @@ function AccountStep({ held, next }: { held: Account[]; next: (target: Target) =
         </>
       )}
       <button type="submit" class="btn btn-primary btn-block">
-        {t("importNext")}
+        {t("importApply")}
       </button>
+      <button type="button" class="link-btn" onClick={cancel}>{t("importKeepTarget")}</button>
     </form>
   );
 }
@@ -618,7 +658,7 @@ function Asking({ question, statement, layout, answer }: { question: Question; s
   );
 }
 
-function PreviewView({ step, book, toggle, keep, cancel }: { step: Step & { at: "preview" }; book: ReturnType<typeof bookOf>; toggle: (i: number) => void; keep: () => void; cancel: () => void }) {
+function PreviewView({ step, book, toggle, keep, cancel, change }: { change: () => void; step: Step & { at: "preview" }; book: ReturnType<typeof bookOf>; toggle: (i: number) => void; keep: () => void; cancel: () => void }) {
   const { shown, statement } = step;
   const currency = statement.account.currency;
   const taking = shown.counts.fresh + step.alsoNew.length;
@@ -629,9 +669,12 @@ function PreviewView({ step, book, toggle, keep, cancel }: { step: Step & { at: 
   };
   return (
     <div class="panel">
+      <div class="import-destination">
+        <p>{t("fresh" in step.target ? "importIntoNew" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto", { name: nameOf(step.target) })}</p>
+        <button type="button" class="link-btn" onClick={change}>{t("importOtherAccount")}</button>
+      </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       <p class="facts">
-        <span>{t("importInto", { name: nameOf(step.target) })}</span>
         {statement.from && statement.to && <span>{t("previewPeriod", { from: statement.from, to: statement.to })}</span>}
       </p>
       {"held" in step.target && step.target.held.last4 && statement.account.last4 && step.target.held.last4 !== statement.account.last4 && (
