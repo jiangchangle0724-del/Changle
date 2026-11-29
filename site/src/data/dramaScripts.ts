@@ -1580,6 +1580,943 @@ export const SCRIPTS: Record<string, SceneScript> = {
       t("比对签到表笔迹时，你装作毫不在意地歪着拿笔，顺势调侃身边人的签名。", "When everyone compares signatures, hold the pen at an odd angle and tease whoever's beside you."),
     ],
   },
+
+  "cn-family-chat-photo": {
+    roles: [
+      r(
+        t("举着手机像主持大会，每句话都以「我跟你们说」开头", "Hold your phone high like a chairperson, opening every line with “Let me tell you...”"),
+        s(t("我跟你们说，家族群我管了八年，昨晚谁发老照片还敢撤回！", "Let me tell you, eight years running this family chat and nobody's ever deleted a photo!"), t("表哥，奶奶的微信是你刚教会的，是不是你手滑发上去的？", "Cousin Wei, you just set up Grandma's app. Did your thumb slip in the chat?")),
+        s(t("我跟你们说，昨晚八点我在核对菜单……新手机是攒钱买的，绝没把三层蛋糕改两层！", "Let me tell you, at eight I was confirming the menu... my shiny new phone came from savings, didn't shrink Grandpa's cake!"), t("表哥，昨晚八点群里连发五个红包，奶奶一个没摸着怎么全进你兜了？", "Cousin Wei, five red packets dropped in the chat at eight. How come every cent landed in your account?")),
+        s(t("照片上居然不是奶奶？！我跟你们说，难怪看着像老电影女明星！", "That photo isn't even Grandma?! Let me tell you, she looks like a 1960s movie star!"), t("表哥，你成天翻家里老相册扫电子版，认得出这位是谁吗？", "Cousin Wei, you digitized half the family albums. Who is that woman?")),
+        s(t("祝爷爷八十福如东海！这个家多亏我精打细算张罗寿宴！", "Happy eightieth, Grandpa! Good thing I keep this whole banquet running on budget!"), t("刚才听说照片来自旧相册时，是谁心虚得直捂手机充电口的？", "Who flinched the second we mentioned flipping through the old photo album?")),
+      ),
+      r(
+        t("语速飞快装数码专家，谁一追问就低头猛划手机屏幕", "Talk fast like the family tech guru, scrolling furiously whenever questioned."),
+        s(t("按理说两分钟内撤回不留痕迹的……咳，我教奶奶的时候好像教得太细了！", "Deleted messages vanish in two minutes... guess I taught Grandma the app a little too well!"), t("大姑，你是群主权限最大，该不会是你发早安图选错相册了吧？", "Auntie Lin, you post good-morning flowers daily. Sure you didn't tap the wrong album?")),
+        s(t("昨晚八点我在测试群功能！（低头猛划屏幕）点开红包只是……帮奶奶验真伪，绝没私吞！", "At eight I was testing network speed! (scrolling fast) Tapping those red packets was... security testing for Grandma!"), t("大姑，寿宴订金单明明写着三层大寿桃蛋糕，怎么刚送来缩成两层了，你新手机哪来的钱？", "Auntie Lin, the receipt said three-tier cake, so why did two tiers arrive right with your brand-new phone?")),
+        s(t("不是奶奶？！完了完了，那配文写「猜猜是谁的初恋」岂不是把爷爷卖了！", "Not Grandma?! Uh-oh, then captioning it “Guess whose first love” puts Grandpa on thin ice!"), t("你们猜，会不会是爷爷当年文工团合影里裁下来的老同学？", "Wait, could that be someone cropped out of Grandpa's old factory choir photo?")),
+        s(t("祝爷爷松鹤延年，手速永远快过年轻人！我可最孝顺了！", "Happy eightieth, Grandpa, sharpest eyes in Richmond! Nobody's more devoted than me!"), t("说实话，昨晚到底是谁一边翻老相册准备寿宴游戏一边手抖点发送的？", "Own up: who was prepping a birthday guessing game and hit send a day early?")),
+      ),
+      r(
+        t("抱紧小作业本到处记笔记，两眼放光追着大人十万个为什么", "Clutch a school notebook, scribble nonstop, and ask wide-eyed questions."),
+        s(t("等一下，初恋大瓜！快讲清楚照片是谁发的，我要写进家族史作业！", "Hold on, a secret first love?! Tell me everything, this is gold for my family-history project!"), t("大姑，你每天第一个在群里打卡，昨晚八点真没看见是谁的头像？", "Auntie Lin, your eyes never leave that chat. Whose name popped up before it vanished?")),
+        s(t("昨晚八点我在写家族史作业！（捂紧本子）字字考证……绝没瞎编爷爷是武林高手！", "At eight I was writing my history project! (hugging notebook) Pure facts... definitely didn't invent Grandpa knowing kung fu!"), t("表哥，你说帮奶奶抢手气最佳，怎么你自己微信零钱刚提现了两百块？", "Cousin Wei, if you grab red packets for Grandma, why did your own wallet just go up fifty bucks?")),
+        s(t("哇，照片不是奶奶！难道是当年跟爷爷切磋武功的神秘女侠？！", "Not Grandma?! Maybe she was Grandpa's legendary martial-arts rival!"), t("大姑，你见多识广，快猜猜照片背面有没有写名字？", "Auntie Lin, look closely at her collar. Does she look like anyone from Grandpa's hometown?")),
+        s(t("祝爷爷八十大寿青春不老！我的满分家族作业全靠爷爷镇场子！", "Happy eightieth, Grandpa! Best hero in my whole grade-five presentation!"), t("别装了，刚才是谁嘴硬说手机整晚都在卧室充电的？", "Come clean: who swore up and down their phone was on the charger all evening?")),
+      ),
+    ],
+    culprit: [
+      t("拍着胸口一口咬定：「昨晚八点我手机一直在里屋充电，碰都没碰过！」", "Insist right away: “My phone was plugged in charging in the other room all evening!”"),
+      t("奶奶一说照片不是她，你脱口惊呼：「不可能，明明是从咱家旧相册翻出来的！」说完急忙捂嘴。", "When Grandma says it isn't her, blurt out: “Wait, it was right in our old album!” then clap a hand over your mouth."),
+    ],
+  },
+
+  "cn-singles-day-parcels": {
+    roles: [
+      r(
+        t("架着空气老花镜逐字念快递单，边念边拿小本记账，越念越吹胡子", "Peer over imaginary reading glasses, read labels aloud into a ledger, getting crosser."),
+        s(t("双十一足足十七个大纸箱，收件人全写妈妈，今天不查清谁也别吃饭！", "Seventeen Singles' Day parcels at the door, all addressed to Mom! Nobody eats till this balances!"), t("妈妈，账号绑的是你的名字，你真敢发誓一个都没买？", "Mom, every shipping label has your name on it. Swear you didn't order one?")),
+        s(t("这箱拆开是十盒面膜，老头子我脸皮厚用不着！阳台拖把后面……咳，那是旧竹竿，谁也别碰！", "Ten boxes of face masks, hardly mine! And behind the balcony mop is... an old broomstick, stay off the balcony!"), t("女儿，这盒游戏手柄收货电话尾号怎么跟你的校园卡一模一样？", "Daughter, why does this parcel's backup number match your university phone?")),
+        s(t("门外又来一个货到付款的巨型木箱？！我的私房账本里可没这笔预算！", "Another giant crate outside, cash on delivery?! Not one cent from my household budget!"), t("妈妈，快递员说这大箱子重八十斤，你脸色怎么突然变了？", "Mom, the courier says this crate weighs eighty pounds. Why'd you suddenly gasp?")),
+        s(t("我立字据：明年双十一谁再乱剁手，连钓鱼……连喝茶的零花钱一并停发！", "In ink: next Singles' Day I'm buying zero, not even fishing... uh, tea leaves!"), t("你们摸着良心说，刚才谁一边拆箱子一边嚷嚷凑满减是在帮家里省钱的？", "Hands on hearts: who claimed stacking coupons on fifteen boxes saved this family money?")),
+      ),
+      r(
+        t("头也不抬猛刷手机，一被点名就指着箱子赖「同学送的」", "Eyes glued to your phone, blaming “a gift from my classmate” whenever named."),
+        s(t("别看我呀，我刚放假回温哥华，这堆快递肯定是同学寄来的生日礼！", "Don't look at me, I just got home from campus! Probably early birthday gifts from friends!"), t("爸爸，你查账查得这么凶，昨天阳台上那个细长纸筒是谁签收的？", "Dad, Mr. Budget Police, what was that six-foot tube delivered to the balcony yesterday?")),
+        s(t("这箱拆出来是羊毛护膝，显然不是我的！至于妈妈账号里的半价记录……肯定是系统乱推的！", "Thermal knee warmers, definitely not my style! And any half-price console alert on Mom's app is... spam!"), t("爸爸，拖把后面露出一截碳纤维轮子，那根天价钓鱼竿花了多少私房钱？", "Dad, why is a shiny carbon-fibre fishing reel peeking out behind the mop?")),
+        s(t("货到付款要好几百块？！我一个穷大学生卡里就剩买奶茶的钱，谁买谁付！", "Cash on delivery?! I'm a broke student living on instant noodles, don't look at my wallet!"), t("妈妈，箱子侧面印着「豪华全身揉捏」，这该不会是你的神秘大奖吧？", "Mom, the side of the crate says Deluxe Shiatsu. Sure you didn't order a treat?")),
+        s(t("我对天发誓，明年双十一把购物软件全卸载，再买一件我就包揽全家洗碗！", "Cross my heart, next November I'm deleting every shopping app and touching grass!"), t("说真的，十七个箱子里凑满减凑得最疯的那十五单到底是谁下的？", "Seriously though, who went on a fifteen-parcel coupon rampage at two a.m.?")),
+      ),
+      r(
+        t("每拆一个箱子就长叹一口气，满脸委屈反复念叨「我连软件都不会用」", "Let out a dramatic sigh at every box, insisting “I barely know where the buy button is!”"),
+        s(t("冤枉啊！（长叹一口气）我连购物车在哪都摸不清，这十七个箱子我一个都没买！", "Total frame-up! (heavy sigh) I barely know how to use that app, I bought zero parcels!"), t("女儿，上礼拜就你拿我手机说帮我清缓存，是不是你顺手绑了快捷支付？", "Daughter, didn't you borrow my phone last week to “clear storage” for twenty minutes?")),
+        s(t("拆开是三瓶宠物香波，咱家连狗都没有！就算待会儿来个大件……那也肯定是商场抽奖白送的！", "Dog shampoo, and we don't even own a dog! Even if one big box shows up... maybe I won a store raffle!"), t("女儿，我账号订单回收站里那台半价游戏机，也是你同学送的？", "Daughter, how did a half-price game console end up in my deleted orders folder?")),
+        s(t("货到付款？！（倒吸一口凉气）不对呀，抽奖中……咳，骗子快递肯定送错门牌号了，拒收！", "Cash on delivery?! (sharp gasp) Wait, raffle prizes... uh, scam couriers must have the wrong house!"), t("爸爸，你不是藏了买装备的小金库吗，要不你先垫上把快递打发走？", "Dad, want to dip into your secret balcony tackle fund to pay the courier?")),
+        s(t("我发誓明年双十一绝不碰手机一下，连免费抽奖转盘我都不点！", "Next year I swear I won't tap a single sale banner, not even a free lucky spin!"), t("把那一个大件刨出去，剩下十五个日用品凑单包到底是谁的杰作？", "Set the big crate aside: who stacked fifteen random household deals on my account?")),
+      ),
+      r(
+        t("围着快递堆转圈偷瞄，手痒想拆又不敢拆，眼神到处乱飘", "Circle the boxes curiously, itching to peek inside while dodging eye contact."),
+        s(t("哎呀堆得跟小山似的……左上角那个亮晶晶的扁鞋盒是谁买的呀？", "My goodness, a mountain of cardboard... whose is that shiny shoebox on top?"), t("爸爸，你把老花镜擦亮瞧瞧，别把好心办年货的人冤枉了！", "Dad, check the labels twice before you scold the whole living room!")),
+        s(t("这箱是厨房洗碗布，挺实用嘛！我这把老骨头省吃俭用……绝没用儿媳妇账号买亮片舞鞋！", "Kitchen sponges, very sensible! At my age I save every loonie... definitely didn't order sparkly dance shoes!"), t("妈妈，客厅角落你昨天特意腾出一大块空地，是不是早盼着什么大件进门？", "Mom, why did you measure an armchair-sized space by the TV with a tape measure yesterday?")),
+        s(t("货到付款的大箱子？那肯定不是装鞋的小盒……咳，谁点的谁赶紧去门口刷卡！", "A giant cash-on-delivery crate? Good thing shoes come in tiny boxes... uh, somebody pay the man!"), t("女儿，你平时最懂网购退货规矩，当场拒收扣不扣运费呀？", "Daughter, you know all the online tricks. Can we send it back without paying shipping?")),
+        s(t("奶奶跟你们一块儿保证，明年绝不跟孙女学网购，一分钱都不花！", "Grandma promises too: next year zero online shopping, I'll stick to window-shopping!"), t("来，刚才谁小声嘀咕「买得越多省得越多」的，站出来认领这十五个箱子！", "Now then, who just muttered “the more you buy, the more you save”? Step right up!")),
+      ),
+    ],
+    culprit: [
+      t("振振有词地拍着纸箱算账：「凑满三百减五十，这明明是在帮全家省大钱！」", "Pat the stack self-righteously: “Stacking those coupons saved this family a fortune, thank whoever did it!”"),
+      t("货到付款的箱子一到，赶紧摇头撇清：「我的单全免运费付清了，这箱绝不是我的！」", "When the cash-on-delivery box arrives, blurt out: “Not mine, my orders all had free prepaid shipping!”"),
+    ],
+  },
+
+  "cn-square-dance-speaker": {
+    roles: [
+      r(
+        t("腰板笔直大嗓门，右手不停在空中打「五六七八」的拍子", "Stand ramrod straight with a booming voice, clapping out “Five, six, seven, eight!”"),
+        s(t("五、六、七、八，停！苦练三个月的参赛曲，怎么放出来变成《两只老虎》了！", "Five, six, seven, eight, freeze! Three months of rehearsal and my speaker blasts Old MacDonald?!"), t("楼上的小伙子，就你天天嫌咱们音乐响，刚才是不是你溜过来换了U盘？", "Young guy upstairs, you complain about our music nightly. Did you mess with my speaker?")),
+        s(t("十分钟前我在树后压腿！（捂紧运动包）包里那条红绸带是……擦汗巾，绝不是隔壁小区队服！", "Ten minutes ago I was stretching! (clutching bag) That extra red sash in my bag is... a towel, not the rival team's uniform!"), t("退休的数学老师，你平时踩点一秒不差，今天怎么一直低头盯着自己鞋带瞧？", "Maths teacher, you have the sharpest rhythm here, so why are you staring nervously at your shoelaces?")),
+        s(t("怎么又自动切成情歌了？！五六七八别停，队形跟上，边跳边把内鬼揪出来！", "Now it switched to a love ballad?! Five, six, seven, eight, keep dancing while we talk!"), t("物业经理，比赛横幅都歪了你还傻乐，刚才在音响桌边鬼鬼祟祟干嘛呢？", "Building manager, stop grinning like a notice board! Were you fiddling with the audio table?")),
+        s(t("我带队十年没输过，就算跳儿歌我也要拿第一，怎会毁自己的招牌！", "Ten years undefeated on this plaza! I want that trophy more than anyone alive!"), t("刚才谁脱口说「蓝牙音箱谁都能连」替自己打掩护的，站出来！", "Who jumped in way too fast saying “anyone's Bluetooth could connect”? Step forward!")),
+      ),
+      r(
+        t("慢条斯理推着空气眼镜，每句话都要报出精确步数和角度", "Calm and exact, calculating steps, distances, and angles in every single sentence."),
+        s(t("我站第三排右数第二个点，距离音箱整整十二步半，物理上绝无接触可能。", "From row three to that speaker is twelve point five paces. Mathematically impossible for me!"), t("物业经理，开场前十分钟就你在设备桌三米半径内转悠，碰没碰开关？", "Building manager, you stood within a two-metre radius of that speaker. Explain!")),
+        s(t("刚才十分钟我在原地默算队形夹角……右腿微曲纯属热身，膝盖好得很，绝不会半路系鞋带！", "I was calculating formation angles... flexing my knee is warm-up science, zero plans to fake a loose shoelace!"), t("领队张阿姨，我刚算参赛表人数，隔壁小区报名单上怎么有个重名的张队长？", "Auntie Zhang, statistically speaking, why is your exact name on the next plaza's roster too?")),
+        s(t("（踩着四拍慢摇）这首情歌每分钟七十六拍，比原曲慢百分之二十，不过下蹲动作倒省力了！", "(swaying on beat) Seventy-six beats per minute. Twenty percent slower, much gentler on the joints!"), t("楼上的小伙子，你嘴上说下来扔垃圾，两手空空连垃圾袋都没带？", "Young guy upstairs, if you came down to toss trash, where's the garbage bag?")),
+        s(t("为了算出这套最优对称队形我画了八张坐标图，我比谁都盼着夺冠！", "I drafted eight geometry charts for this formation. Nobody wants first place more than me!"), t("按蓝牙有效距离十米推算，刚才掏手机点错歌的人就在咱们中间，是谁？", "Bluetooth range is ten metres max. Whose phone paired with that speaker by mistake?")),
+      ),
+      r(
+        t("满脸堆着标准假笑频频看表，张口闭口像宣读物业通知", "Beam stiffly, check your watch nonstop, and speak like a printed building notice."),
+        s(t("各位尊敬的业主请注意，比赛秩序井然，儿歌纯属赛前暖场小插曲！", "Attention valued residents, stay harmonious! Consider the nursery rhyme a cheerful warm-up!"), t("领队张阿姨，音箱归您私人保管，是不是昨晚在家里让小孙子拷错歌了？", "Auntie Zhang, it's your personal speaker. Did a grandkid load cartoons onto it at home?")),
+        s(t("刚才十分钟我在主席台核对流程！至于免一年停车费的彩头……咳，内部激励口号，别找财务核实！", "I was confirming the schedule! And that rumour about a year of free parking for winners... unofficial pep talk, don't ask head office!"), t("楼上的小伙子，上个月二十号监控拍到有人半夜摸音箱旋钮，背影怎么那么像你？", "Young guy upstairs, last month someone snuck over and turned the volume knob down. Look familiar?")),
+        s(t("（僵硬跟着扭两步）各位业主请继续微笑起舞！放情歌更显咱们和谐社区邻里情嘛！", "(doing stiff dance steps) Keep smiling and swaying, residents! Love songs build community spirit!"), t("退休的数学老师，一跳到高难度大下蹲你怎么立马弯腰摸鞋带去了？", "Maths teacher, right on the big squat beat, why did you suddenly duck down to tie your shoe?")),
+        s(t("本场大赛关系我年底物业评优奖杯，谁砸场子就是砸我的年终奖！", "My annual property-management bonus rides on a smooth show. I need a clean win!"), t("大家看手机蓝牙列表，刚才谁悄悄把「已连接广场音箱」断开的？", "Check your phone screens: who just frantically clicked disconnect on Plaza Speaker?")),
+      ),
+      r(
+        t("困得连连打哈欠，语气有点冲，一被盯着看就心虚缩脖子", "Yawn nonstop with a grumpy edge, shrinking back guiltily whenever people stare."),
+        s(t("（打个大哈欠）我刚下夜班下来扔个快递盒，放儿歌关我什么事，都盯我干嘛！", "(huge yawn) I just came downstairs for fresh air! Why does everyone stare at me first?!"), t("退休的数学老师，刚才我在单元门就见你围着音箱绕圈数步子，干啥呢？", "Maths teacher, from the lobby door I saw you pacing circles around that speaker. Why?")),
+        s(t("十分钟前我在便利店买冰美式！音箱背面音量键在哪我都不知道……呃，我怎么知道在背面！", "I was grabbing iced coffee! I don't even know the volume knob is on the back... wait, lucky guess!"), t("物业经理，我刚听前排大妈议论冠军免一年车位费，物业章你盖得下来吗？", "Building manager, people say you promised the panel free resident parking. Since when can you sign that?")),
+        s(t("（打着哈欠被迫晃肩膀）放慢情歌不挺好嘛，起码震得我家窗户玻璃不嗡嗡响了！", "(swaying sleepily) Honestly, this quiet slow ballad is the best thing that speaker's played all summer!"), t("领队张阿姨，隔壁小区的领队刚才冲你比了个胜利手势，你们俩串通好了？", "Auntie Zhang, why did the rival plaza captain just wink and flash you a thumbs-up?")),
+        s(t("你们赶紧顺顺利利比完拿冠军收摊，我今晚能睡个整觉比中彩票都强！", "Nobody wants you winning faster than me so this plaza goes quiet by nine!"), t("老实招了吧，刚才是谁偷连音箱想练舞，结果手滑点进儿歌文件夹的？", "Spill it: who connected their phone to practise and fat-fingered a kids' track?")),
+      ),
+      r(
+        t("眼睛死盯外卖接单屏幕，两条腿却不受控制地精准踩着舞步", "Stare at your delivery app while both feet unconsciously nail every dance beat."),
+        s(t("各位阿姨别看我，我在这儿等奶茶单呢……哎这拍子不对，第三拍该往左迈！", "Just waiting on a bubble tea pickup, folks... wait, beat three steps left, not right!"), t("楼上的小伙子，刚才我停电动车时见你站在音箱两步远发呆，干嘛呢？", "Young guy upstairs, when I parked my e-bike you were two feet from that speaker!")),
+        s(t("十分钟前我在取餐口等麻辣烫！（脚尖精准点地）腿自己动是因为天冷跺脚，我可不会跳整支舞！", "I was waiting on spicy noodles! (feet tapping crisp rhythm) Just stamping my feet to stay warm, I don't know your routine!"), t("领队张阿姨，我刚送单去隔壁小区广场，宣传板主力队员照片怎么也是你？", "Auntie Zhang, I just delivered to the next block's plaza. Why is your photo on their team banner too?")),
+        s(t("（熟练跟上转身动作）情歌也能跳！左手画圈右手推掌，这套云手接得丝滑吧！", "(spinning smoothly on beat) Hey, this love song works! Wave left, push right, fits our choreography!"), t("退休的数学老师，这拍该深蹲了，你鞋带系了三遍还没系好啊？", "Maths teacher, third time tying that spotless shoelace right on the squat beat?")),
+        s(t("我天天站树底下偷师三个月，你们队要是不拿第一我都替大家不服气！", "After watching every night for three months, I'm practically your unofficial sixth dancer!"), t("刚才情歌一响，是谁吓得手忙脚乱往兜里塞手机的？", "Right when that love song started, who shoved their phone deep into their pocket?")),
+      ),
+      r(
+        t("端着打分板正襟危坐，下笔极重，每次开口先清嗓子端架子", "Sit stiffly pressing hard on your clipboard, clearing your throat with grand authority."),
+        s(t("（重重画勾）本裁判只看整齐度与艺术表现力！不过开场放儿歌……着实罕见呐！", "(pressing pen hard) I score technique, not drama! Though opening with a nursery rhyme is... bold!"), t("领队张阿姨，赛前三天你还放话稳拿第一，今天是准备改走童趣路线了？", "Auntie Zhang, after bragging all month, is toddler pop your secret new choreography?")),
+        s(t("前十分钟本裁判一直在席位校对评分细则！（压住嘴角）老对手出岔子我心痛还来不及，绝没幸灾乐祸！", "I stayed seated reviewing score sheets! (hiding a grin) Seeing an old rival stumble pains me deeply, zero glee here!"), t("外卖小哥，你说你不懂跳舞，怎么连张阿姨队里最难的十字步都踩得比她准？", "Delivery rider, for someone just waiting on orders, how'd you nail the spin cleaner than row one?")),
+        s(t("（板着脸脚尖打拍子）临危不乱跟着情歌变队形，倒有几分当年区汇演的风范！", "(tapping foot sternly) Adapting mid-song without breaking lines. Not bad, I'll give you half a point!"), t("物业经理，你刚才凑我耳边承诺冠军免一年停车费，物业公章批了吗？", "Building manager, that free-parking prize you whispered to me earlier: did your boss actually approve it?")),
+        s(t("只有你们跳出最高水平堂堂正正分高下，本裁判这张满分票才给得服气！", "A judge wants a fierce contest won fair and square, not decided by a rogue speaker!"), t("音乐停了，刚才谁用手机误连蓝牙闹了乌龙，自己主动举手扣一分！", "Music's off: whoever paired their phone by mistake, raise your hand right now!")),
+      ),
+    ],
+    culprit: [
+      t("摊手把责任往蓝牙上推：「广场音箱蓝牙又不设密码，路过谁手机连不上啊！」", "Wave it off right away: “That speaker has open Bluetooth. Literally anyone's phone could pair!”"),
+      t("情歌突然自己响起时，下意识低头猛按口袋里的手机音量键想关掉。", "When the love song comes on by itself, reflexively mash your pocket trying to mute your phone."),
+    ],
+  },
+
+  "ca-cottage-canoe": {
+    roles: [
+      r(
+        t("语速缓慢满脸伤感，不管说什么每句话都得提一次「我爷爷」", "Slow and sentimental, working “my grandfather” into every single sentence."),
+        s(t("码头上只剩半截断绳！这条红独木舟，我爷爷传了整整四十年啊！", "Nothing on the dock but half a rope! My grandfather paddled that red canoe for forty years!"), t("女婿，昨晚睡前就你自告奋勇说去码头检查缆绳，你系死结了吗？", "Son-in-law, didn't you volunteer to check the dock lines last night like a big outdoorsman?")),
+        s(t("早上六点我在露台擦栏杆！我爷爷最爱干净，对岸人家的烧烤架我昨晚绝没偷借烤糊！", "At six I was sweeping the deck! My grandfather loved tidy porches, definitely didn't borrow or scorch any grill across the bay!"), t("十几岁的女儿，你说小木屋没网睡大觉，今早码头尽头怎么落着你的粉色发圈？", "Daughter, if you slept till nine, how did your pink scrunchie end up at the far tip of the dock?")),
+        s(t("独木舟漂在湖心还坐着只大浣熊？！我爷爷要是看见，非心疼坏了不可！", "Floating mid-lake with a raccoon aboard?! My grandfather's canoe is being captained by wildlife!"), t("女婿，你刚才不是吹牛说泳技一流吗，游两百米拖回来交给你了！", "Son-in-law, since you bragged about varsity swimming, want to dive in and tow it back?")),
+        s(t("这间小木屋是我爷爷留下的根，下个长周末当然还得我烤汉堡招待全家人！", "It's my grandfather's cottage, and somebody has to host Victoria Day burgers next month!"), t("老实交代，刚才是谁一口咬定昨晚刮大风把船吹跑的？昨晚湖面平得像镜子！", "Wait a second: who blamed “crazy wind last night” when the lake was dead calm?!")),
+      ),
+      r(
+        t("嘴上抢着喊「包在我身上」，脚底下只要一靠近水边就往后退两步", "Volunteer eagerly saying “Leave it to me!” while backing two steps away from the water."),
+        s(t("爸您别急，找船这事包在我身上！我水里来浪里去……站在岸上望得更远！", "Don't worry, Dad, leave it to me! I'm practically part otter... though visibility's better up here!"), t("十几岁的女儿，半夜十二点我听见纱门响了一声，是不是你摸黑出去了？", "Teenager, I heard the screen door creak at midnight. Sneaking down to the water?")),
+        s(t("早上六点我在屋里做俯卧撑热身！不往码头走纯属……怕露水滑鞋，我自由泳快得像飞鱼！", "At six I was doing push-ups indoors! Staying off the dock is just... slippery-plank safety, I swim like a torpedo!"), t("爸爸，您手指头上怎么全是黑木炭灰，对岸人家借您的烧烤架昨晚着火了吧？", "Dad, why are your knuckles covered in soot? Did you torch that borrowed barbecue last night?")),
+        s(t("游过去抓浣熊？包在我身上……哎呀我突然小腿抽筋，下水太危险，拿长树枝勾吧！", "Swim out past a raccoon? Leave it to me... ouch, sudden calf cramp, doctor says no cold lakes!"), t("十几岁的女儿，你暑假不是刚考完救生员章吗，要不你下水露一手？", "Daughter, didn't you pass bronze medallion at Kits Pool? Hop right in!")),
+        s(t("下个长周末我负责劈柴洗碗包揽全部陆地体力活，绝对是模范好女婿！", "Invite me back Labour Day and I'll chop every log on dry land, guaranteed!"), t("你们看清楚，刚才谁起得比太阳还早、鞋底还沾着清晨湿泥巴的？", "Check everyone's sneakers: whose soles are soaked with dawn dock dew?")),
+      ),
+      r(
+        t("翻着大白眼把手机高高举过头顶找信号，一被问就拉长音说「我在睡觉」", "Roll your eyes, hold your phone high for signal, and drawl “I was literally asleep.”"),
+        s(t("（翻白眼举高手机）我在睡觉好吗！这荒山野岭一格网都没有，谁稀罕碰破木船！", "(rolling eyes, holding phone up) I was literally asleep! Zero Wi-Fi out here, why would I touch a canoe?!"), t("爸爸，这条船平时除了您谁都不许碰，不会是您自己忘了拴绳子吧？", "Dad, nobody's allowed near that boat without a lecture. Sure you tied it up?")),
+        s(t("六点钟我当然蒙头大睡！昨晚去码头尽头只是……吹风看星星，绝对没偷连一格信号跟男朋友视频！", "Dead asleep at six! Going to the tip of the dock at midnight was... stargazing, definitely not video-calling my boyfriend!"), t("女婿，你说你游泳像飞鱼，昨天水深才到膝盖你怎么死活要穿两件救生衣？", "Brother-in-law, if you swim like a pro, why did you wear a life vest in ankle-deep water yesterday?")),
+        s(t("让我游去跟野生浣熊抢船？！（猛翻白眼）湖水冰得刺骨，我头发刚吹好绝不下水！", "Swim out to wrestle a lake bandit?! (massive eye-roll) That water's freezing and I just washed my hair!"), t("爸爸，那是您爷爷传下来的宝贝船，当家主的您怎么不亲自游过去救驾？", "Dad, it's your beloved family heirloom. Aren't you diving right in?")),
+        s(t("下个长周末必须带我来，全家就我知道码头哪块木板能搜出一格热点信号！", "You need me next long weekend: I'm the only one who found where one bar of LTE lives!"), t("说真的，今早五点天没亮谁偷偷划船出去看日出没栓紧绳子的？", "For real though, who paddled out for a sunrise selfie and tied a granny knot?")),
+      ),
+      r(
+        t("笑得格外热情爽朗，一边寒暄套近乎一边老往湖中心瞟", "Smile warmly like the friendliest cottager alive while your eyes keep drifting to the lake."),
+        s(t("早啊老邻居！听说传家红独木舟漂没了？真可惜，万一找不着我那收购价还算数！", "Morning, folks! Heard the classic red canoe vanished. Shame, though my cash offer still stands!"), t("爸爸，昨晚十一点你家露台冒了好大一股黑烟，是在练夜间信号火吗？", "Dad, what was that giant cloud of black smoke billowing off your deck at eleven last night?")),
+        s(t("早上六点我在自家码头喂狗呢！（往身后挡了挡）你们码头少件橙色救生衣？我家金毛绝没游过来叼走！", "At six I was pouring coffee on my porch! (stepping sideways) Missing a life jacket? My golden retriever definitely didn't swipe it!"), t("十几岁的女儿，昨晚半夜十二点半码头尽头亮着手机光甜笑叫宝贝的，是你吧？", "Teenager, whose giggling voice echoed clear across the lake from the dock at twelve-thirty?")),
+        s(t("哈哈哈浣熊替你们试航呢！湖水才十度，我这老腰游不动，借你们一副望远镜慢慢看！", "Ha, raccoon captain at the helm! Water's ten degrees, count me out of the swim relay!"), t("女婿，全湖岸就你穿了一身专业速干泳裤，怎么往树林里头躲呀？", "Son-in-law, you're wearing pro swim trunks right now. Why are you backing into the pines?")),
+        s(t("下个长周末来我家甲板吃烤鱼，只要别用我那个被烤黑一块的炉子就行！", "Come over next long weekend for blueberry pancakes, provided Dad stays ten feet from my grill!"), t("大伙儿想想，今早日出时分湖面上那道桨声，到底是谁划出去的？", "Think about it: who was awake at sunrise with a paddle in their hands?")),
+      ),
+    ],
+    culprit: [
+      t("指着树梢一脸笃定地甩锅：「昨晚湖上妖风那么大，肯定是风把绳扣吹松刮跑的！」", "Blame the weather right away: “The wind was howling off the lake last night, it blew right loose!”"),
+      t("一商量谁下水救船就拼命推脱：「早上湖面太冷了，再说浣熊凶得很，谁去谁倒霉！」", "Scramble out of swimming first: “Dawn lake water is way too freezing, and raccoons bite!”"),
+    ],
+  },
+
+  "ca-hockey-pool": {
+    roles: [
+      r(
+        t("满脸职业笑容心里直发毛，不停拍桌子喊「咱们是一个团队」", "Beam nervously, patting the table nonstop while repeating “We're one big team here!”"),
+        s(t("咱们是一个团队！季后赛每人二十块的竞猜表，怎么一夜之间有人全猜中了！", "We're one big team here! Twenty bucks each in the playoff pool, and suddenly someone's sheet is perfect?!"), t("实习生，上礼拜你还问冰球有几个加时赛，今天怎么连比分都全中？", "Intern, Friday you asked how many innings hockey has. How is your bracket flawless?!")),
+        s(t("我选温哥华加人队纯靠三十年老球迷直觉！（按紧抽屉）奖金信封锁得好好的，绝没先借二十买拿铁！", "I picked the Canucks on thirty years of fan instinct! (guarding drawer) And the cash pot is untouched, zero coffee loans!"), t("实习生，你押埃德蒙顿七场全胜，那你说说他们队长穿几号球衣？", "Intern, you picked Edmonton in seven. Name literally one player on their roster!")),
+        s(t("（拉开抽屉脸色煞白）信封怎么彻底空了？！咱们是一个团队……里头本来应该还剩好几百呢！", "(opening drawer, going pale) The pot envelope is completely empty?! Wait, most of the twenties were still in there!"), t("实习生，昨天下午我出去开会那半小时，就你在我办公室门口晃悠吧？", "Intern, when I stepped out for yesterday's meeting, weren't you lingering right by my desk?")),
+        s(t("下次竞猜咱们改用电子转账锁进公用账户，我人格担保绝不经手现金！", "Next playoffs we use a locked e-Transfer account, nobody touches physical twenties!"), t("先别管信封，昨晚球赛刚吹终场哨，是谁半夜偷偷登录把预测表改了的？", "Cash aside, who logged into the shared sheet at midnight right after the buzzer?")),
+      ),
+      r(
+        t("一脸天真地问最基础的常识，回答时却自信得像冰球解说员", "Ask totally clueless hockey questions while answering every challenge with supreme confidence."),
+        s(t("冰球就是拿弯棍子在冰上追小黑饼那个对吧？全猜中难道不是基本操作吗！", "Hockey's the one where they chase the little rubber biscuit on ice, right? Easy game!"), t("经理，表格链接是您群发的，该不会是您自己改完想独吞奖金池吧？", "Manager, you emailed out the pool link. Sure you didn't rig your own bracket?")),
+        s(t("球员数据全在我脑子里！选蓝色那队纯看战术阵型……绝不是哪件队服好看选哪队！", "Player stats are all in my head! Picking the blue team was... pure analytics, definitely not choosing the cutest jerseys!"), t("经理，今早您请全组喝手冲咖啡付的那张皱巴巴二十块加币，怎么看着那么眼熟？", "Manager, that crumpled twenty-dollar bill you paid the barista with this morning: look familiar?")),
+        s(t("奖金信封空了？！天哪，我交的那张崭新二十块连冰球长啥样都没捂热呢！", "The cash envelope is empty?! Hey, I put a crisp green twenty in there on Tuesday!"), t("经理，刚才拉开抽屉前您干嘛先心虚说「里头本来还剩好几百」？少过钱啊？", "Manager, what did you mean just now by “most of the twenties were still in there”?! ")),
+        s(t("下次竞猜归前台玻璃罐保管，贴上封条大家天天盯着最公平！", "Next year put the cash in a taped mason jar at reception where everyone can see it!"), t("你们两个懂球帝老实说，刚才是谁嘴硬喊「我从第一天就是这么猜的」？", "Between the hockey fans here: who swore they picked every upset from day one?")),
+      ),
+      r(
+        t("语速极快满口服务器术语，只要有人提问就先推一下眼镜", "Rattle off tech jargon at top speed, pushing up your glasses whenever questioned."),
+        s(t("（推眼镜）从云端并发同步角度看，昨晚零点十四分确实有一条异常写入记录！", "(pushing up glasses) Speaking strictly from cloud-sync telemetry, someone edited cells at 12:14 a.m.!"), t("经理，您是文档创建者拥有最高读写权限，昨晚熬夜看加时赛了吧？", "Manager, you have owner permissions on that workbook. Up late watching overtime?")),
+        s(t("我选球队全靠正态分布模型！（猛推眼镜）表格底下藏的那页工作表只是……宏测试，绝没记谁上班看直播！", "My picks run on regression math! (pushing glasses) That hidden tab at the bottom is... macro cache, not a log of who streams games at work!"), t("实习生，你连越位和打架罚几分钟都分不清，怎么可能算准加时赛绝杀？", "Intern, you thought icing meant cake frosting! How'd you nail three overtime winners?")),
+        s(t("物理存储层信封竟然清零了？！（推眼镜）我只管数字表格，实体抽屉可没装传感器！", "A physical cash-layer breach?! (pushing glasses) Hey, I build spreadsheets, I don't touch desk drawers!"), t("经理，您工位垃圾桶里扔着四张咖啡店小票，加起来正好十九块八毛五吧？", "Manager, four Tim Hortons receipts on your desk add up to nineteen-eighty. Coincidence?")),
+        s(t("下次奖金池直接上链智能合约自动发奖，技术部只出算法绝不碰钱！", "Next season I'm automating payouts by script so human hands never touch the pot!"), t("别扯远了，刚才谁一边吹自己最懂球一边提醒大家「表格谁都能远程改」的？", "Focus, people: who bragged about knowing hockey while reminding us anyone can edit remotely?")),
+      ),
+    ],
+    culprit: [
+      t("拍着胸脯自信吹牛：「我从第一天就是这么填的，懂球的人看一眼阵容就稳赢！」", "Puff out your chest right away: “Those were my picks from day one, I know playoff hockey!”"),
+      t("顺嘴补上一句把水搅浑：「再说了，那个共享表格没设锁定，谁在家都能远程改！」", "Muddy the waters casually: “Besides, that shared sheet wasn't locked. Anyone could edit it from home!”"),
+    ],
+  },
+
+  "ca-snow-day-driveway": {
+    roles: [
+      r(
+        t("提起自家铲雪机就满脸自豪，可一问到昨晚去向就支支吾吾", "Beam with pride over your snowblower, going vague the instant last night comes up."),
+        s(t("瞧这整齐的抛雪弧度，绝对是大马力铲雪机干的！谁把老夫妻车道堵成雪山了！", "Look at that high snow arc, classic twin-stage snowblower work! Who buried the corner driveway?!"), t("新搬来的爸爸，昨晚我见你在窗边盯着雪地比划半天，起大早练手了？", "New dad, your living-room light was glowing till midnight. Out testing winter gear at dawn?")),
+        s(t("早上七点我拿铁锹铲自家台阶呢！至于我那台宝贝机器昨晚在哪……肯定在车库冬眠，别问借给谁了！", "At seven I was hand-shovelling my steps! And my snowblower spent all night... tucked in my garage, nobody borrowed it!"), t("业主协会主席，市里明文禁止把私家雪往马路中间推，你家门口怎么干干净净全堆路心了？", "Association chair, why is all your driveway snow pushed illegally into the middle of Maple Street?")),
+        s(t("一整盘刚出炉的枫糖黄油挞？！邻里互助义不容辞，我这就回家推机器……不，拿大铲子挖！", "A whole tray of fresh homemade butter tarts?! Out of my way, neighbours, hand me a wide shovel!"), t("送快递的司机，大家都铲车道呢，你蹲在旁边雪堆里刨狗洞找什么呢？", "Delivery driver, the driveway's over here. Why are you digging frantic holes in the snowbank?")),
+        s(t("张奶奶您放心，整条枫叶街十年冬天都是我义务开路，绝不会坑老邻居！", "Ma'am, ten winters I've cleared half this block for free. You know I've got your back!"), t("说实话，今早天没亮谁戴着降噪耳机推机器瞎喷一通的？", "Own up: who ran a machine before sunrise with earbuds blasting and didn't watch the chute?")),
+      ),
+      r(
+        t("裹得像只大棕熊只露两只眼，客气得过分，句句请教加拿大过冬规矩", "Bundled in five layers, endlessly polite, asking about Canadian winter rules every turn."),
+        s(t("各位邻居早安！请问在加拿大过冬，把雪喷到别人家车顶是某种传统欢迎礼吗？", "Good morning, neighbours! Forgive me, it's my first Canadian winter: is burying cars normal?!"), t("有铲雪机的邻居，整条街就数您家那台红色大机器最威风，今早发动过吗？", "Snowblower neighbour, isn't yours the only heavy-duty machine on our whole block?")),
+        s(t("七点钟我在厨房给宝宝热牛奶！手机历史记录里……绝对没有连看十集「铲雪机新手教程」！", "At seven I was warming baby bottles! My YouTube history has... zero midnight “how to steer a snowblower” tutorials!"), t("有铲雪机的邻居，昨晚十点我倒垃圾见有人从您车库推走一台红机器，您不说在车库吗？", "Snowblower neighbour, if your machine stayed parked all night, why did wheel tracks leave your garage at ten?")),
+        s(t("黄油挞？听说那是加拿大国宝级甜点！（卖力挥铲子）算我一份，我力气大铲最快！", "Warm butter tarts?! Folks told me those are a Canadian treasure! (shovelling fast) Put me on tart duty!"), t("业主协会主席，您边拿手机拍照边只铲一寸雪，也想分黄油挞吗？", "Association chair, does taking rules photos count as shovelling toward the butter-tart prize?")),
+        s(t("老太太您好，我是六号刚搬来的新住户，以后下雪您喊一嗓子我随叫随到！", "Hello up there, ma'am! New dad from number six, happy to salt your steps all winter!"), t("刚才谁一边大喘气一边坚称自己一早上只摸过手动雪铲的？", "Wait: who insisted way too fast that they've only used a hand shovel all morning?")),
+      ),
+      r(
+        t("火急火燎隔两秒看一次手表，说话时眼珠子直往路边厚雪堆里钻", "Check your watch every two seconds in a panic, scanning every snowbank as you talk."),
+        s(t("赶时间赶时间，后面还有八十个件要派！我七点整拐进街口时这雪墙已经立在这儿了！", "Clock's ticking, eighty stops left today! That wall of snow was already piled high when I pulled in at seven!"), t("业主协会主席，您每天六点半就出来巡街，没瞅见是谁喷的雪吗？", "Association chair, you patrol this sidewalk at dawn. Didn't you see who blew that pile?")),
+        s(t("七点我刚停稳货车！（伸脚踢踢雪堆）我可没把昨天哪个小包裹顺手搁雪堆顶上找不着了！", "At seven I was sorting boxes in my van! (poking snowbank) Definitely not hunting for a parcel I left on a drift yesterday!"), t("新搬来的爸爸，你手套掌心怎么印着两条橡胶握把的黑油印子？", "New dad, how'd your brand-new mittens get black engine-handle grease on the palms?")),
+        s(t("（眼睛一亮抄起雪锹）帮老太太铲通车道顺便还能把雪堆翻个底朝天……为了黄油挞拼了！", "(grabbing a shovel eagerly) Clearing every inch of this snowpile sounds fantastic... for the butter tarts, obviously!"), t("有铲雪机的邻居，您家机器出雪口卡扣是不是松的，转歪了都不带响？", "Snowblower neighbour, doesn't the chute on your model swing sideways if you don't lock the pin?")),
+        s(t("老太太您慢点走，以后您的包裹我都亲手递进门廊，绝不往雪地边乱放！", "Safe trip to the doctor, ma'am! Your parcels go straight inside your storm door from now on!"), t("趁车道快通了，刚才是谁把黑锅往市政铲雪车头上推的？", "Hold on: city plows only block the curb, so who blamed the plow for burying a whole car?!")),
+      ),
+      r(
+        t("举着手机咔嚓拍照取证，官腔十足，开口必背「按本街冬季管理条例」", "Snap evidence photos nonstop, starting every point with “Under Maple Street Winter Guidelines...”"),
+        s(t("按本街冬季管理条例，私排积雪堵塞医疗出行属严重违规，我已三角度拍照留档！", "Under Maple Street Winter Guidelines, burying a neighbour's car is a violation. Photos taken!"), t("送快递的司机，今早全街最早的轮胎印就是你的货车，你看见可疑人员没？", "Delivery driver, your van tracks were first on the street. Who was out before seven?")),
+        s(t("早上七点我在自家门前合规作业！马路中间那堆雪是……天上偏着下的，绝不是我推出去等公家车铲的！", "At seven I was clearing my walk by the book! That snow mound in the street... fell sideways from the sky, I never pushed it out!"), t("送快递的司机，五号院门牌底下埋着个湿透的棕色纸盒角，是不是你昨天扔丢的件？", "Delivery driver, is that soggy cardboard corner sticking out of snowbank five one of yours?")),
+        s(t("按本街冬季管理条例，邻里甜点奖励应按铲雪立方米分配！（收起手机抢铲子）这块归我铲！", "Under street guidelines, butter tarts should be divided by cubic snow volume! (grabbing shovel) Out of my lane!"), t("新搬来的爸爸，你铲雪动作怎么跟网上教学视频一板一眼全对得上？", "New dad, why are you muttering step-by-step tutorial instructions while you scoop?")),
+        s(t("老太太，本主席已将您家列为全街重点护航车道，包您准点看上医生！", "Ma'am, as street chair I declare your driveway top priority every snowfall this season!"), t("大家听听，刚才谁心虚提醒我们「市政铲雪车也会把雪推进车道」的？", "Think back: who tried pinning three metres of blown snow on the city plow?")),
+      ),
+      r(
+        t("兴奋得原地蹦蹦跳跳，逢人就拽袖子让大家看路边那排雪人", "Bounce up and down with glee, tugging sleeves to show off your row of snowmen."),
+        s(t("哇塞好高的雪滑梯！你们看我堆的一排雪人了吗，最高那个叫铲雪大队长！", "Whoa, giant snow mountain! Did everybody see my snowmen? The tall one's Captain Blizzard!"), t("有铲雪机的邻居，今天早上怎么没听见你家红机器突突突响呀？", "Snowblower neighbour, how come I didn't see you riding your loud red snow machine at eight?")),
+        s(t("七点钟我在人行道滚雪球呢！大雪人肚子里的雪……是从路边刮的，绝不是从老爷爷车道挖的！", "At seven I was rolling snowballs! Captain Blizzard's belly came from... the curb, definitely not their driveway!"), t("业主协会主席，我亲眼看见你左右张望完把三铲子大雪推进马路中间！", "Association chair, I saw you look both ways and shove your snow straight into the road!")),
+        s(t("老奶奶烤的黄油挞！我要带葡萄干的那块！（拿小塑料铲飞快刨雪）我刨得比大人还快！", "Homemade butter tarts?! Dibs on the gooey middle ones! (digging furiously with plastic shovel) Watch my speed!"), t("送快递的司机，我堆雪人时摸到一个方方正正的硬盒子，是不是你在找的？", "Delivery driver, Captain Blizzard's hat feels awfully like a square parcel box. Yours?")),
+        s(t("老奶奶，我让铲雪大队长天天站您家门口站岗，再也没人敢乱喷雪啦！", "Don't worry, ma'am, Captain Blizzard will guard your driveway till April!"), t("大人们别赖皮，刚才谁耳朵里还塞着一只无线耳机没摘下来的？", "Hey grown-ups, check your ears: who still has one white earbud tucked under their toque?")),
+      ),
+      r(
+        t("困得眼皮直打架，端着空气保温杯打哈欠，满嘴「这不归市政管」", "Yawn over an imaginary travel mug, dodging every complaint with “Not city jurisdiction.”"),
+        s(t("（打长哈欠）先声明啊，市政大铲车只推柏油马路，这屋顶高的雪堆不归市政管！", "(long yawn) Let's be clear: city plows clear asphalt. Driveways piled to the roof aren't my department!"), t("业主协会主席，刚才是谁把自家积雪往路心推，害我铲刀差点颠飞的？", "Association chair, which culprit on this block shoved private snow out into my plow lane?")),
+        s(t("七点整我正开着黄铲车……全神贯注巡线，前头榆树街漏铲半截纯属路面结冰，绝没打瞌睡十分钟！", "At seven I was alert behind the wheel... skipping half of Elm Street was icy traction, definitely not a ten-minute cab nap!"), t("拉雪橇的小孩，你那个巨无霸雪人底座就在老夫妻车道口，雪从哪儿运过去的？", "Sled kid, your giant snowman is sitting two feet from their buried car. Where'd its snow come from?")),
+        s(t("（瞬间精神抖擞）热乎的黄油挞？！早说呀，这铲子给我，市政标兵三分钟清见底！", "(instantly wide awake) Fresh butter tarts?! Step aside, folks, watch municipal muscle clear a lane!"), t("有铲雪机的邻居，地面这道窄轮胎花纹，不就是你家那台手推铲雪机印出来的吗？", "Snowblower neighbour, don't those tire treads in the frost match your driveway machine?")),
+        s(t("老太太您安心出门，往后经过您家路口我把铲刀往外偏半尺，绝不堵门！", "Safe drive to the clinic, ma'am! Next pass I'll angle my blade clear of your curb!"), t("行了雪清干净了，谁天没亮听着歌把出雪口喷反了方向，出来认个错吧！", "Driveway's clear! Now who blasted snow blind before dawn with music in their ears?")),
+      ),
+    ],
+    culprit: [
+      t("双手握着空气铁锹大喊冤枉：「看清楚了，我从大清早到现在一直用的都是手动铁锹！」", "Hold up an imaginary hand shovel: “Look at these blisters, I've used a plain shovel all morning!”"),
+      t("顺手指着大马路甩锅：「大家都知道，市政大铲雪车一过，最爱把雪全推进路边车道里！」", "Point toward the street: “Everybody knows the city plow shoves giant walls of snow into driveways!”"),
+    ],
+  },
+
+  "sa-diwali-sweets-box": {
+    roles: [
+      r(
+        t("脸上焊死灿烂迎客笑，嘴唇不动压低嗓子训自家人", "Keep a dazzling host smile frozen in place while hissing at your family through your teeth."),
+        s(t("（保持微笑压低声）都给我笑！夏尔马家门铃都按响了，谁把人家上周送咱的甜点盒拎来了！", "(beaming, hissing) Keep smiling! We just rang the Sharmas' bell holding the exact mithai box they gave us!"), t("儿子，出门前我让你去餐桌拿礼盒，你连里面夹的贺卡都不看一眼吗？", "Son, I told you to grab the gift box by the door. Didn't you check the tag?!")),
+        s(t("（微笑咬牙）我下午明明去萨里甜品店买过新盒的……路上绝没嘴馋偷吃三块开心果糕没脸拿出来！", "(smiling through teeth) I bought a fresh box in Surrey earlier... I definitely didn't eat three pistachio pieces in the car!"), t("儿子，让你去买排灯节烟花的八十块钱呢，你后备箱怎么一串响声都没有？", "Son, where are the Diwali sparklers I gave you eighty bucks for? Why is your pocket full of ticket stubs?")),
+        s(t("（笑容僵住又绽放）夏尔马太太好！哎呀巧了，您手里这盒印着我们卡普尔家名字的甜点看着真亲切！", "(beaming wider) Happy Diwali, Mrs. Sharma! What a lovely box... wait, I recognize that gold ribbon anywhere!"), t("儿子，快双手接过阿姨的礼盒夸两句，千万别让丝带松开露馅！", "Son, take Mrs. Sharma's box with both hands and compliment her lamps right now!")),
+        s(t("祝夏尔马一家排灯节灯火辉煌甜甜蜜蜜！咱们两家情谊就像这盒甜点，有来有往！", "Shubh Diwali to the whole family! May joy keep circling safely between our homes all year!"), t("趁主人转身端奶茶，刚才在门廊谁心虚问「是谁把旧盒放最上面」的？", "Quick whisper while she pours chai: who blamed “whoever left that box on top of the pile”?")),
+      ),
+      r(
+        t("低头飞快刷手机屏幕，一被质问就生硬扯别的话题打岔", "Scroll your phone rapidly, changing the subject fast whenever anyone corners you."),
+        s(t("哎呀排灯节图个喜庆，开心果腰果糕长得都一样，谁吃之前还翻贺卡呀！", "Relax, mithai is mithai! Cashew fudge tastes amazing either way, nobody reads cards!"), t("妈妈，家里所有节礼进出全归您登记，这盒怎么没贴免转送标签？", "Mom, you run festival gifting like a general. How did an unlabelled box slip past you?")),
+        s(t("我刚从宿舍赶回来连门厅桌子都没靠边！（猛按手机）烟花店今天……卖断货了，绝不是拿去买了演唱会票！", "I just got home from campus! (hiding phone) And fireworks were... sold out everywhere, definitely didn't buy concert tickets!"), t("妈妈，车座扶手箱里怎么粘着三张新甜点店的糖纸，您嘴角那点绿渣是开心果吧？", "Mom, if you bought a fresh box today, why are three empty sweet wrappers in the cupholder?")),
+        s(t("哇夏尔马阿姨排灯节快乐！您家门口点的油灯太漂亮了，快进屋看板球……看灯去！", "Happy Diwali, Auntie! Gorgeous clay lamps on the steps, let's head straight inside!"), t("妈妈，两盒原封不动的甜点胜利会师了，您还不赶紧把贺卡悄悄抽出来？", "Mom, both regifted boxes just crossed paths. Slip our old card into your purse, quick!")),
+        s(t("祝两家人排灯节快乐，财运像烟花一样炸满天！明年礼物我亲自跑腿去买！", "Happy Diwali, everyone! Bright lights, sweet mithai, and zero receipt checks!"), t("说真的，出门前餐桌堆了五盒点心，到底是谁闭着眼抓起最上面这盒就走的？", "Real talk on the doorstep: who grabbed the top box off the dining table without looking?")),
+      ),
+      r(
+        t("慢悠悠眯起眼睛端详礼盒，家里十年送礼旧账门儿清却只说半截", "Squint slowly at the box, remembering ten years of family gifts while only telling half."),
+        s(t("（眯眼细瞧）这金丝带我认得……上礼拜从夏尔马家来，上个月还是从古普塔家转过来的呢。", "(squinting closely) Ah, that gold ribbon... Sharmas last week, and before them it came from the Guptas!"), t("妈妈，你不是说今早专门去老字号挑了热乎的新鲜甜点吗，新盒子呢？", "Mom, didn't you boast at breakfast about buying fresh barfi straight from the sweet shop?")),
+        s(t("我走路慢最后一个出门，手都没碰礼盒桌！去年夏尔马家送那条羊毛披肩……在衣柜最底下呢，绝没转送老姐妹！", "I walked out last with my cane! And that paisley shawl the Sharmas gave me last year is... deep in my closet, never regifted!"), t("儿子，刚才你掏手机时掉出两张下周温哥华体育馆前排票，烟花钱变门票啦？", "Grandson, did our festival firework money magically turn into Rogers Arena concert seats?")),
+        s(t("（慈祥合十微笑）排灯节吉祥呀夏尔马太太！好甜点在好邻居手里转一圈，福气翻倍！", "(warmly folding hands) Happy Diwali, Mrs. Sharma! Good sweets travelling between old friends bring double blessings!"), t("妈妈，你看夏尔马太太递盒子时眼神也躲闪，要不要干脆两家笑着换回来？", "Mom, look how fast Mrs. Sharma hid the side label. Shall we trade boxes with a straight face?")),
+        s(t("奶奶祝两家人岁岁平安灯火长明！甜点吃进肚子里才算真正落袋为安！", "Dadi wishes everyone health, light, and sweets we actually open and eat tonight!"), t("门关上前老实交代，刚才是谁嘴硬说「这盒是我今早刚从店里买的」？", "Before we step inside: who lied straight-faced that they bought this box fresh this morning?")),
+      ),
+    ],
+    culprit: [
+      t("压低声音嘴硬到底：「胡说，这盒明明是我今早专门排队去店里现买的！」", "Whisper fiercely on the porch: “Impossible, I bought this box fresh from the shop this morning!”"),
+      t("顺势倒打一耙：「再说了，是谁把人家送来的旧礼盒摆在餐桌最上面的？」", "Flip the blame in a hiss: “Besides, who left last week's gift sitting right on top of the stack?!”"),
+    ],
+  },
+
+  "sa-sangeet-song": {
+    roles: [
+      r(
+        t("急得啪啪拍手数拍子，逢人就重复「我们整整练了一个月」", "Clap the eight-count frantically, repeating “We practised for a whole month!”"),
+        s(t("五六七八停！桑吉特斗舞之夜，怎么放成新娘家的歌了，我们整整练了一个月！", "Five, six, seven, eight, cut the track! It's sangeet night and we practised for a whole month!"), t("婚礼 DJ，全套伴奏昨天就发你邮箱了，你怎么把对手家的舞曲推出来了？", "DJ, I sent you our final track yesterday! How did the bride's side's song come on?!")),
+        s(t("开场前我在侧幕帮伴郎团顺动作！音轨总长多出一分钟……纯属队形走位需要，绝不是给自己加独舞！", "Right before showtime I was lining up cousins! That extra minute in the mix is... spacing, not a longer solo for me!"), t("新娘的表哥，你攥着话筒手心全是汗，主持词反面怎么密密麻麻写着新娘五岁尿床的糗事？", "Bride's cousin, you promised zero embarrassing stories, so what are those three childhood tales on your cue card?")),
+        s(t("奶奶五十年前结婚跳的老歌？！那还争什么，我们练了一个月的舞步正好融进去两家一块跳！", "Grandma's wedding song from fifty years ago?! Forget the rivalry, everybody on the floor together!"), t("新郎的叔叔，两家握言和共舞了，你刚才跟对门偷偷击掌打的什么赌？", "Uncle, now that both sides are dancing together, what happens to that secret bet you made?")),
+        s(t("（双手高举转圈抖肩）祝新人百年好合甜如蜜糖，今晚舞台C位永远属于你们！", "(spinning with Bhangra shoulders) May your marriage sparkle brighter than tonight's dance floor!"), t("跳完谢幕了，刚才谁在台下嘴硬说「我整晚都在跳舞哪有空碰电脑」的？", "Big finish! Now who claimed they never stopped dancing long enough to touch the laptop?")),
+      ),
+      r(
+        t("手握话筒干什么都像晚会报幕，一紧张就硬讲冷笑话救场", "Narrate everything into your mic like a game-show host, cracking corny jokes when nervous."),
+        s(t("女士们先生们，欢迎来到桑吉特惊喜盲盒环节！新郎团站在台上全傻眼啦！", "Ladies and gentlemen, welcome to tonight's sangeet plot twist! Look at those frozen faces!"), t("新郎的叔叔，刚才音乐响前三分钟我看你在DJ台旁边蹦跶，碰着键盘没？", "Groom's uncle, you were warming up two feet from the booth. Did your elbow hit spacebar?")),
+        s(t("上台前我在背串词呢！（把稿纸折一半）这三段童年往事……是备用煽情稿，绝没打算爆新娘黑料！", "I was rehearsing intros! (folding notes fast) Those childhood anecdotes are... heartwarming tributes, I kept my promise!"), t("婚礼 DJ，宴会六点开席你七点才狂奔进门，播放列表是不是在红绿灯路口瞎排的？", "DJ, you sprinted in an hour late carrying cables. Did you build tonight's playlist in traffic?")),
+        s(t("（对着话筒深情播报）半个世纪的金婚金曲！请新郎新娘两大家族手拉手共舞一曲！", "(warm MC voice) Fifty years of family love in one track! Bride's side, groom's side, centre floor!"), t("新郎的姐姐，合跳归合跳，你怎么还抢在最前排把独舞动作全跳完了？", "Groom's sister, even in a group number, how'd you still squeeze in a sixty-second solo?!")),
+        s(t("（边耍宝扭胯边举麦）祝新郎新娘笑口常开，五十年后桑吉特还请我当金牌司仪！", "(two-step shimmy with the mic) To fifty years of laughter, love, and zero technical glitches!"), t("话筒递出去，刚才谁拿自己手机插过DJ电脑放歌、拔线时点错列表的？", "Mic check: who plugged their phone into the DJ's laptop earlier and clicked the wrong list?")),
+      ),
+      r(
+        t("单边挂着大耳机装酷，手指在空气电脑上乱点，回话惜字如金", "Keep one headphone on your ear looking cool, clicking an invisible laptop with clipped answers."),
+        s(t("看我干嘛。设备正常，声卡稳定。刚才有人动过我电脑鼠标。", "Don't look at the booth. Gear's fine. Somebody clicked my trackpad while I checked speakers."), t("新郎的姐姐，开场前你来催了三次音轨，是不是你自己点串文件夹了？", "Groom's sister, you leaned over my booth three times checking volume. Tap the wrong file?")),
+        s(t("开场前我在调低音炮！（扶正耳机）四号高速堵车那不叫迟到，歌单顺序……绝对不是在停车场用手机排的！", "I was balancing subwoofers! (adjusting headphones) Highway 99 traffic happens, my playlist was... totally prepped before the parking lot!"), t("新郎的叔叔，你刚才塞给新娘舅舅一张字条写「输的洗一个月车」，所以你盼着谁赢？", "Groom's uncle, what's this bet about washing the bride's family's cars for a whole month?")),
+        s(t("（酷酷点头推混音杆）老歌采样音质不错，鼓点我给奶奶现场加点宝莱坞混响，走起！", "(nodding on beat) Classic fifty-year groove. Dropping a warm dhol beat underneath for Grandma, let's go!"), t("新娘的表哥，全屋都感动鼓掌呢，你偷偷把写满糗事的第三页稿子撕了干嘛？", "MC cousin, while everyone's misty-eyed, did you just rip your speech notes in half?")),
+        s(t("（双手比个打碟手势再滑步）祝二位新人生活永远踩在完美节拍上，永不切错歌！", "(turntable spin into a two-step) Wishing the newlyweds non-stop bangers for the next fifty years!"), t("后台日志清清楚楚，十分钟前谁借我电脑播手机音频来着？", "Browser history doesn't lie: who borrowed my laptop ten minutes ago to test a phone track?")),
+      ),
+      r(
+        t("两条腿一刻不停在原地蹦迪，边跳边大喘气说话", "Keep bouncing in a nonstop dance groove, talking enthusiastically between breaths."),
+        s(t("（边跳边喘）嗨起来别停呀……不对，这旋律怎么是对面新娘表亲练的那首！", "(bouncing, breathless) Hey, great beat, keep moving... wait a minute, why are the bride's cousins doing their routine?!"), t("新娘的表哥，话筒和节目单都在你手上，是不是你们新娘家故意抢先声夺人？", "Bride's cousin, you're running the stage order! Did your side hijack our opening slot?")),
+        s(t("音乐响前我在饮水机旁拉筋！（喘气摆手）跟亲家打赌输了洗一个月车……纯属玩笑话，我稳赢怕啥！", "I was stretching by the samosas! (catching breath) Betting a month of car washes on our dance... friendly banter, we can't lose!"), t("新郎的姐姐，说好全家齐舞三分钟，你给我的伴奏怎么偷偷多剪进一分钟你的个人秀？", "Groom's sister, why did our three-minute family track magically grow a whole extra minute for your solo?")),
+        s(t("（大喊叫好拉人入场）老太太当年的定情神曲！两家算平手不用洗车了，全员上台跳！", "(cheering, waving arms) Grandma's wedding classic! Call all bets a tie and pack this dance floor!"), t("婚礼 DJ，别光顾着耍酷戴耳机，快把灯光调成金黄色配这首老歌！", "DJ, turn up the warm gold lights, Grandma's out-dancing every twenty-year-old here!")),
+        s(t("（双臂高举大跨步连跳两下）祝侄儿和侄媳妇日子红红火火，天天像今晚一样热闹跳舞！", "(two big Punjabi hops) May your home be loud, joyful, and full of music every single weekend!"), t("喘口气问一句，刚才是谁心虚得连奶茶杯都放歪在音响箱上的？", "Catching my breath here: whose half-empty cup was left sitting right beside the DJ's laptop?")),
+      ),
+      r(
+        t("端着印度奶茶优雅微笑，语速柔缓，眼神却悄悄往旁边飘", "Sip imaginary chai with graceful poise, speaking slowly while your eyes dart away."),
+        s(t("哎呀放哪首不是跳呢，两家本来就是一家人，这首曲子听着多喜庆呀。", "Oh my, music is music! Both families look wonderful up there, why stop the party?"), t("婚礼 DJ，我下午发给你的音频文件收到了吧……咳，我是说设备还好用吧？", "DJ, everything arrived smoothly in your messages earlier... I mean, sound system working well?")),
+        s(t("刚才我一直在门口迎客！（抿口奶茶）发给DJ的只是试音文件，绝没嫌你们歌长偷偷剪短！", "I was welcoming aunties at the door! (sipping chai) That file I sent the DJ was... a soundcheck test, didn't trim your song!"), t("新娘的表哥，我女儿千叮咛万嘱咐不许提她小时候掉门牙的事，你手卡第一行写的啥？", "Nephew, my daughter made you swear off childhood stories, so what's underlined in red on your card?")),
+        s(t("（眼眶微湿优雅鼓掌）原来是妈五十年前出嫁的曲子，真是天意撮合两家人同台！", "(clapping gracefully) Mom's wedding song from fifty years ago! Even fate wanted one big family dance!"), t("新郎的姐姐，快来领着前排一块跳，两家合跳一个动作都不能少！", "Groom's sister, lead the front row with us! Show everyone those month-long moves!")),
+        s(t("（双手优雅旋腕行礼）祝两个孩子相敬如宾白首同心，妈妈看着你们就欢喜！", "(graceful wrist turns) Blessings on you both, may every year feel like tonight's celebration!"), t("好了说句实话，刚才开场前到底是谁凑在DJ台偷放自己手机歌的？", "Now tell Mom honestly: who snuck up to the laptop before the set to play their own phone?")),
+      ),
+      r(
+        t("双手死死端着空气相机对准别人猛拍，绝不让任何人凑过来看取景屏", "Keep your camera aimed squarely at everyone else, guarding the blank screen with your life."),
+        s(t("别停别停，表情抓拍绝了！新郎家满脸问号、新娘家原地起舞，全在我镜头里！", "Hold those expressions, pure cinema! Groom's side stunned, bride's side cheering, got every angle!"), t("新娘的妈妈，刚才开演前两分钟我镜头扫过DJ台，您在旁边嘱咐什么呢？", "Bride's mother, two minutes ago through my viewfinder, weren't you whispering by the DJ booth?")),
+        s(t("音乐响前我在换长焦镜头！（侧身挡住相机背屏）红灯根本没闪，电量……满格得很，这半小时全录上了！", "I was swapping lenses! (shielding camera screen) Battery died thirty minutes ago?! Nonsense, I got... practically everything!"), t("婚礼 DJ，我七点在停车场还见你坐在车里狂点手机排歌单呢，怪谁动你电脑？", "DJ, didn't I pass you in the lot twenty minutes ago frantically dragging tracks on your phone?")),
+        s(t("（半蹲仰拍转身）奶奶这段回忆杀太感人了！大家动作慢半拍定格，当成视频也拍了哈！", "(crouching for dramatic angles) Grandma taking the mic is golden! Everybody hold a slow pose... great for stills!"), t("新郎的叔叔，快站到奶奶左手边跳，别光顾着喘气把脸挡住了！", "Groom's uncle, step into the light beside Grandma and give me your biggest smile!")),
+        s(t("（单手举相机跟着音乐晃两步）祝新人每一帧都甜美发光……底片明天我用心修！", "(two lively side-steps with camera) May every memory of your marriage stay crystal clear forever!"), t("趁大家谢幕定格，谁把DJ播放列表点串行促成这段佳话的，出来领功吧！", "Group photo time! Who clicked the wrong playlist and accidentally made wedding magic?")),
+      ),
+    ],
+    culprit: [
+      t("一边比划舞步一边矢口否认：「开玩笑，我一晚上都在舞池里蹦跶，哪有空碰什么电脑！」", "Keep grooving and deny everything: “Please, I've been tearing up the floor all night, never went near a laptop!”"),
+      t("一听奶奶说这首歌有五十年纪念意义，赶紧顺坡下驴：「看吧，换得好，这叫天意安排！」", "After Grandma's reveal, beam way too proudly: “See? Best mix-up ever, clearly meant to be!”"),
+    ],
+  },
+
+  "sa-cricket-final-password": {
+    roles: [
+      r(
+        t("激动得拿着遥控器像挥球板，每句话都像体育解说员喊决赛", "Wave the TV remote like a cricket bat, narrating every line like a Cup commentator."),
+        s(t("世界杯决赛最后三个球！谁把共享账号密码改了，全屋直接黑屏出局！", "Three balls left in the Cricket World Cup final and somebody changed the password?!"), t("女儿，全屋就你坐沙发角抱着手机戳个不停，是不是你踢掉了电视登录？", "Daughter, you've been tapping behind that chip bowl all match. Did you reset my login?")),
+        s(t("过去十分钟我两手攥着遥控器喊加油！至于异地登录提醒……我大学室友绝没借我密码看球！", "Both hands were on this remote! And any outside login alerts... definitely aren't three old college pals using my account!"), t("叔叔，你从萨里开一路车过来，刚才接了个同事电话怎么吓得直摸头顶？", "Uncle, right after your coworker texted from Surrey, why did you grab your hair like a doomed man?")),
+        s(t("楼上都在砸地板欢呼了，比赛打完了！到底是咱们赢了还是输了，急死我了！", "Upstairs is stomping and roaring! Match is over and we don't even know who lifted the Cup!"), t("女儿，你手机网速最快，快刷新闻比分……先别管密码了！", "Daughter, check live scores on your phone before my heart gives out!")),
+        s(t("新密码我盲猜是「印度队必胜八个八」，谁改成别的谁付下个月会员费！", "My wild guess for the new password: “SixerKing9999”! Whoever changed it pays next month's bill!"), t("刚才谁一边说手机在充电，一边怪外人偷登账号转移视线的？", "Hold up: who claimed their phone was charging while blaming outside freeloaders?")),
+      ),
+      r(
+        t("淡定地怀抱大包薯片咔嚓嚼，谁一问手机就立刻藏到背后", "Munch snacks with total calm, whipping your phone behind your back whenever asked."),
+        s(t("别冲我吼呀，我连板球打几局都搞不懂，纯粹是来客厅蹭咖喱角吃的！", "Don't yell at me, I don't even know what a wicket is! I'm strictly here for samosas!"), t("叔叔，刚才最紧张那球就你手忙脚乱点手机通知，点错设置了吧？", "Uncle, two minutes ago your thumb was mashing pop-ups in a panic. Hit reset?")),
+        s(t("前十分钟我手机黑屏搁垫子底下呢！（往身后藏）继续观看列表里那部五季爱情剧……肯定是系统乱推的！", "My screen was off! (hiding phone) And if Continue Watching shows season five of a cheesy romance... algorithm glitch!"), t("爸爸，账号管理后台怎么挂着温哥华、多伦多、卡尔加里三台陌生电视同时在线？", "Dad, if this account is family-only, why are three random TVs across Canada logged in right now?")),
+        s(t("楼上嗓门震天响！看把大家急的，万一输球屋里有人今晚连洗发水都省了吧！", "Listen to upstairs cheering! Careful, if our side lost, somebody here won't need shampoo tomorrow!"), t("叔叔，听见终场欢呼你怎么脸都绿了，跟公司同事到底赌了什么狠的？", "Uncle, you look ready to faint. What exactly did you bet your office buddy?")),
+        s(t("我猜新密码是「再也不借老同学白嫖123」，保证黑客猜一百年都破不了！", "My password guess: “NoMoreFreebieFriends123”! Bet that locks out half of Dad's contacts!"), t("你们看清楚，刚才谁输新密码试了三次全错、自己把新密码也忘干净的？", "Look closely: who panicked at a login alert and immediately forgot their own new password?")),
+      ),
+      r(
+        t("紧张得双手不停往头顶摸头发，嗓门大得像要把屋顶掀翻", "Keep clutching your hair in sheer panic, shouting every sentence at top volume."),
+        s(t("快快快把密码找回来！最后三个球看不到结局，我今晚觉都睡不着了！", "Hurry, hurry, type the password! Three balls left, my entire dignity rides on this over!"), t("爸爸，账号绑定的是你的邮箱，验证码短信肯定发你手机上了吧？", "Dad, it's your email on the account! Check your texts for the reset code!")),
+        s(t("十分钟前我手机揣裤兜里动都没动！（猛摸头发）我这浓密发型好得很……绝对没跟同事打赌输球剃光头！", "My phone stayed in my pocket! (patting hair) Just admiring my thick hair... zero bets about shaving my head if we lose!"), t("女儿，你说不碰这个流媒体号，为什么推荐首页全是第五季霸总剧？", "Niece, for someone who never uses this app, how come every thumbnail is season-five teen drama?")),
+        s(t("楼上喊成那样到底是赢了还是输了？！（抱住脑袋）快告诉我我的头发保住了没有！", "Did we win or lose?! (clutching head) Somebody knock on the ceiling and ask before I buy a hat!"), t("爸爸，快打电话问问你那帮蹭账号的老同学，他们屏幕能看回放不？", "Dad, ring one of those college buddies mooching your login and ask the final score!")),
+        s(t("我猜新密码是「保住叔叔一头秀发2026」！谁改的密码罚他替我上班！", "My guess for the password: “SaveUnclesHairline2026”! Type it in, quick!"), t("老实招了吧，刚才是谁看见「账号异常提醒」手抖点了修改密码的？", "Confess right now: who panicked at a suspicious-login pop-up and tapped change password?")),
+      ),
+      r(
+        t("双手放膝盖坐得倍儿乖巧，只要有人提「扣费买片」脸就刷地红透", "Sit angelically straight on the rug, blushing bright red whenever paid movies come up."),
+        s(t("各位大人别看我，我连遥控器都没摸过，就坐在地毯边乖乖看球呢！", "Don't look at me, Mr. Kapoor, I didn't touch a thing! Just sitting quietly on the rug!"), t("女儿姐姐，刚才广告时间我看你背着大家飞快输了一串字母，干嘛呢？", "Big sister, during the commercial break weren't you typing super fast with the brightness turned down?")),
+        s(t("刚才十分钟我手机早就没电关机啦！（脸颊通红）账单要是多出十九块九……绝对不是昨天谁点错了付费大片！", "My phone battery died an hour ago! (blushing crimson) And if the bill's up twenty bucks... nobody rented an action movie yesterday!"), t("叔叔，你刚才趁大家找密码偷偷搜「萨里哪家假发店便宜」干嘛呀？", "Uncle, why did I just see “Surrey wig shops near me” open on your browser?")),
+        s(t("楼上叔叔阿姨全跳起来了！要不我跑上楼敲门问问比分，顺便借他们电视看颁奖？", "Upstairs is celebrating like crazy! Want me to sprint up and ask who won the trophy?"), t("爸爸叔叔，要是你那三位老同学同时挤进直播间，系统会不会自动锁号呀？", "Mr. Kapoor, if four houses stream one final at once, doesn't the app kick everybody out?")),
+        s(t("我猜新密码是「千万别查本月信用卡账单888」，听着就特别安全！", "My wild password guess: “DontCheckTheCreditCardBill88”! Super secure!"), t("快看插座那边，嘴上说手机一直在充电的人，充电线插头怎么都没插进墙里？", "Wait a second: whoever said their phone was charging, that cord isn't even plugged into the wall!")),
+      ),
+    ],
+    culprit: [
+      t("指着墙角插座一口咬定：「我手机从开赛起就插在那边充电，肯定是外人盗号！」", "Point at the wall outlet right away: “My phone's been charging all match! Blame whoever's mooching outside!”"),
+      t("让大家试密码时眼神心虚乱飘：「新密码……谁改得那么复杂，估计他自己都忘光了！」", "Look shifty during password attempts: “Whoever typed a panicked new password probably forgot it themselves!”"),
+    ],
+  },
+
+  "ph-noche-buena-flan": {
+    roles: [
+      r(
+        t("又气又心疼地摩挲着空托盘，说话一顿一顿像审案子", "Stroke the empty tray in heartbreak and fury, speaking in dramatic little bursts."),
+        s(t("离平安夜大餐只剩十分钟！我做了四十年的焦糖布丁，怎么剩个空盘子了！", "Ten minutes till Noche Buena! Forty years making leche flan and somebody licked the tray clean!"), t("表弟，你一晚上钻在厨房说帮外婆打下手，盘子怎么在你眼皮底下空的？", "Cousin JR, you've been “helping” in my kitchen since nine. Where did my flan go?!")),
+        s(t("这一小时我在餐厅摆银叉！（护住盘子）这盘百分百祖传手艺……绝没用超市布丁粉！", "I was setting the good forks! (hugging tray) Pure forty-year family recipe... definitely zero store-bought flan mix in the bin!"), t("姨妈，你从马尼拉带回来的大牌手提包，拉链牌怎么把英文字母拼反了？", "Tita Baby, on that fancy designer purse from Manila, why is the logo spelled with two Qs?")),
+        s(t("（端出第二盘冷笑）第一盘我特意放了朝天椒抓小偷！都别动，看谁现在辣得脑门冒汗！", "(holding out tray two) Surprise: tray one was loaded with bird's-eye chili! Let's see who's sweating!"), t("表弟，你平时吃微辣都吐舌头，这会儿怎么端着冰水猛灌？", "Cousin JR, why are you gripping a pitcher of ice water like your life depends on it?")),
+        s(t("五、四、三、二、一，圣诞快乐！外婆祝全家平平安安，明年布丁我锁保险箱！", "Three, two, one, Maligayang Pasko! Health, love, and a padlock on the fridge next year!"), t("吃真布丁前老实招，刚才谁嘴角沾着焦糖还硬说自己在看火腿的？", "Before I slice the real flan: who swore they were guarding the ham with caramel on their chin?")),
+      ),
+      r(
+        t("大晚上在屋里也架着大墨镜，嗓门洪亮，三句话不离马尼拉", "Keep sunglasses perched on your nose indoors, booming loudly about Manila every turn."),
+        s(t("天哪，在马尼拉谁敢在十二点前偷吃平安夜布丁，是要被罚洗全族盘子的！", "Susmaryosep, in Manila if you touch the Noche Buena flan before midnight, exile!"), t("外婆，您进进出出厨房十趟了，确定第一盘真放进冰箱了吗？", "Lola, you've marched in and out of that kitchen ten times. Sure you actually chilled it?")),
+        s(t("这一个钟头我在客厅分伴手礼！（按住礼品袋）这包可是正宗专柜货……马尼拉机场免税店绝不卖高仿！", "I was handing out presents! (clutching gift bag) Genuine luxury leather... definitely not a twenty-dollar airport bargain!"), t("表弟，圣诞烤火腿怎么矮了一大截，你拿菠萝片摆得跟空心桥似的哄谁呢？", "Cousin JR, why is the Christmas ham hollowed out underneath like a pineapple cave?")),
+        s(t("放了辣椒？！（推推墨镜扇风）屋里暖气开得跟马尼拉夏天一样足，谁冒汗都很正常嘛！", "Spiked with chili?! (fanning face in sunglasses) Well, Canadian heaters blast like Manila in May, anyone'd sweat!"), t("外婆，橱柜缝里怎么塞着个印满速溶配料表的黄色纸盒？", "Lola, what's that yellow box of instant custard powder tucked behind the toaster?")),
+        s(t("圣诞快乐亲爱的家人们！从马尼拉飞十几个小时回来，团圆比什么布丁都甜！", "Merry Christmas, family! Ten thousand miles from Manila and nothing beats this table!"), t("倒数完了快看，刚才是谁辣得嘶哈吸气还死撑着不敢喝水的？", "Midnight's here: whose lips are bright red while pretending they don't need milk?")),
+      ),
+      r(
+        t("腮帮子一直鼓鼓囊囊像在嚼东西，双手背在身后说话含糊", "Chew guiltily with your hands behind your back, mumbling every excuse."),
+        s(t("（含糊吞咽）看我干嘛呀！我在厨房辛辛苦苦守夜，连布丁长圆的扁的都没顾上看！", "(swallowing fast) Why look at me?! I've been slaving away on kitchen patrol all evening!"), t("姨妈，刚才十一点半就你拎着大包去冰箱拿冰块，没顺手挖两勺？", "Tita Baby, at eleven-thirty you opened the fridge for ice. Didn't grab a spoon?")),
+        s(t("这一小时我在案板前专心雕火腿花！（手背身后）那只大火腿圆满得很……绝对没被我偷啃掉半边！", "I was glazing the Christmas ham! (hands behind back) Looks totally whole from the front... nobody turn the platter around!"), t("外婆，往年做布丁要敲十二个鸡蛋壳，今晚垃圾袋里怎么一片蛋壳都没有？", "Lola, forty-year leche flan takes twelve egg yolks, so why are there zero eggshells in the compost?")),
+        s(t("辣椒布丁？！（使劲咽口水）难怪……难怪厨房切洋葱呛得我嗓子冒烟，绝不是辣的！", "Chili in the flan?! (gulping hard) Must be... onions in the air making my eyes water like crazy!"), t("姨妈，您墨镜镜片上全都起白雾了，真不是辣出热汗来的？", "Tita Baby, your sunglasses literally just fogged up indoors. Feeling spicy over there?")),
+        s(t("平安夜快乐！祝外婆身体倍儿棒，祝今晚所有空盘子都变成明年的好福气！", "Merry Christmas, everybody! Bring on Noche Buena and pass the rice!"), t("说实话吧，到底是谁本来只想尝一小勺结果没刹住车刮光的？", "Fess up: who went in for “one tiny taste” and scraped the tin clean?")),
+      ),
+      r(
+        t("撑得腰都直不起来直揉肚皮，谁递吃的都摆手说「尝一小口就行」", "Slouch patting an overstuffed belly, waving off food with “Oh, tiny sliver for me!”"),
+        s(t("（摸着圆肚子打饱嗝）各位平安夜吉祥！我刚进门送祝福，可一勺布丁都塞不下了！", "(patting belly) Merry Christmas Eve, folks! Just popped over to say hello, couldn't eat a crumb!"), t("表弟，我刚敲厨房纱窗打招呼时，你手里攥着把银勺子往哪儿藏呢？", "JR, when I waved through the kitchen window earlier, why'd you hide a dessert spoon?")),
+        s(t("过去一小时我在自家……喝清汤垫肚子，坐不直纯属穿多了毛衣，绝不是吃撑了硬来串门！", "Last hour I was home having... light tea! Sitting stiffly is just thick sweaters, definitely didn't eat a massive roast already!"), t("姨妈，您送那只名牌皮包怎么一股温哥华机场纪念品店的塑料膜味儿？", "Tita Baby, isn't that price tag stuck under your designer bag in duty-free pesos?")),
+        s(t("哈哈辣椒捉贼妙计！你看我呼吸平稳面色红润，撑……咳，清白的人半滴汗都不流！", "Ha, chili trap genius! Look at me, cool as a cucumber and way too full to touch sweets!"), t("表弟，那只圣诞火腿背面怎么塌下去一大块，用菠萝牙签硬撑着呢？", "JR, if I step two inches left, why is the entire back half of that ham missing?")),
+        s(t("十二点啦圣诞快乐！有你们这屋热热闹闹的笑声，不吃夜宵心里也暖洋洋！", "Merry Christmas at midnight! Best block in town, save me a tiny bite for tomorrow!"), t("你们瞧，刚才是谁趁大家倒数偷偷拿餐巾纸猛擦嘴角糖浆的？", "Look fast: who just wiped sticky caramel off the corner of their mouth during the countdown?")),
+      ),
+    ],
+    culprit: [
+      t("一边偷偷拿手背蹭嘴角，一边赌咒发誓：「我整晚都在旁边盯着烤火腿，没碰甜点！」", "Subtly wipe the corner of your mouth and insist: “I was watching the ham the whole time, never touched it!”"),
+      t("外婆一说第一盘放了辣椒，立刻憋红了脸拼命拿手扇风，嘴硬说屋里暖气太足。", "Once Lola reveals the chili trap, fan your flushed face furiously and blame the living-room heat."),
+    ],
+  },
+
+  "ph-balikbayan-box": {
+    roles: [
+      r(
+        t("捏着长长的装箱清单逐行打勾，越念越心虚地拿眼角瞟箱底", "Read items off a long packing list, getting shiftier whenever anyone eyes the bottom."),
+        s(t("超重整整十公斤？！我列清单算过克数的，每样都轻飘飘，怎么可能超重！", "Ten kilos over the limit?! I wrote the master packing list myself, everything on it was feather-light!"), t("儿子，刚才封底前最后五分钟就你在往角落使劲按，你塞哑铃进去了？", "Son, you were leaning both knees on the flaps earlier. Did you pack dumbbells in there?!")),
+        s(t("我只放了三盒维生素和两块香皂！（用脚挡住箱底）最底下垫的只是……防潮旧报纸，谁也别把箱子倒过来翻！", "Just vitamins and bath soap from me! (guarding bottom seam) Down at the very bottom is... bubble wrap, nobody unpack the base!"), t("儿子，你说送老家表弟全新潮牌卫衣，怎么领口洗得起球还印着你高中的校徽？", "Son, if those hoodies are “gifts for the cousins,” why do they say Grade Ten Track Team?")),
+        s(t("一公斤加收二十块加币，十公斤就是两百块！这钱都够再寄半个箱子了！", "Twenty bucks a kilo means two hundred dollars?! That costs more than the gifts inside!"), t("儿子，要不把你塞进去那三大捆旧衣服掏出来减轻五公斤？", "Son, pull out your bundle of hand-me-downs and save us a hundred bucks right now!")),
+        s(t("老家的妹妹打开箱子看见最底下……看见巧克力一定开心，替我问候马尼拉的阳光！", "When Auntie opens this back home... tell her I miss the warm breeze every single day!"), t("老实说，刚才是谁嘴硬说自己只塞了几包巧克力、把锅全甩给罐头的？", "Wait a minute: who swore they only packed light chocolates and blamed heavy cans?")),
+      ),
+      r(
+        t("摊着双手一脸无辜讲物理常识，反复强调「布料哪有重量」", "Spread your hands in pure innocence, lecturing everyone that “fabric weighs zero.”"),
+        s(t("十公斤？！一袋大米那么沉！我就放了几件薄T恤，布料能有几克重啊！", "Ten whole kilos?! That's a sack of rice! I put in soft cotton shirts, shirts weigh nothing!"), t("妈妈，箱子打底第一层是您关着房门一个人铺的，底下藏了什么金砖？", "Mom, you packed the bottom layer with the bedroom door shut. Hide gold bars down there?")),
+        s(t("真的就三两件九成新外套……送表弟们穿多帅气，绝对不是趁机清空我衣柜里的旧衣服！", "Barely three gently-loved jackets... practically vintage fashion for my cousins, not closet cleaning!"), t("妈妈，刚才箱角裂开一道小缝，里头露出一只厚信封写着「妹妹亲启勿告姐夫」，写的啥？", "Mom, why is a thick envelope marked “For Sister's Eyes Only” taped to the bottom flap?")),
+        s(t("两百块超重费？！别看我零花钱啊，要掏东西也该先掏里面硬邦邦的铁疙瘩！", "Two hundred bucks extra?! Don't look at my allowance, pull out whatever's clunking at the bottom!"), t("妈妈，快递员说重心全沉在箱子最底下正中央，咱们要不要开箱验货？", "Mom, the courier says all ten extra kilos sit dead-centre at the bottom. Open it up?")),
+        s(t("祝老家表弟们穿上加拿大卫衣帅翻全场，记得上网给我点赞就行！", "Tell the cousins in Cebu those hoodies are peak Vancouver streetwear!"), t("趁胶带还没割开，谁往箱底偷塞了厨房大家电自己赶紧认账！", "Before we slice the tape: who snuck a whole kitchen appliance into this box?")),
+      ),
+      r(
+        t("手里紧紧攥着大卷封箱胶带，谁想开箱就扑过去缠两圈", "Brandish a giant roll of packing tape, desperate to keep the box sealed shut."),
+        s(t("哎呀别拆别拆，我缠了整整三卷强力胶带才封严实，打开可就合不上了！", "Whoa, nobody cut the tape! That took three full rolls and twenty minutes of muscle!"), t("妈妈，清单上写着每人限重五公斤，你的化妆品瓶瓶罐罐加起来不止吧？", "Mom, your lotion bottles alone felt like bowling pins when I lifted the corner!")),
+        s(t("我就塞了两双棉袜子垫边角！（拿胶带挡住侧面）哐当响那是纸板回音……绝不是六大罐牛肉罐头！", "I barely tucked two pairs of socks in! (taping corner) Any metallic clinking is... acoustics, definitely not six cans of corned beef!"), t("儿子，我封口时摸见上面鼓起十几个袖子，你把五年不穿的旧球衣全塞进去了吧？", "Son, how come I counted fourteen sleeves stuffed on top when you said “a few shirts”?")),
+        s(t("每公斤二十块是吧？行行行别开箱翻腾了，我掏私房钱刷卡还不行吗！", "Twenty bucks a kilo? Fine, keep the knife away from my tape job, hand me the terminal!"), t("妈妈，一听说我不让开箱检查，你怎么比我还痛快地点头赞成？", "Mom, why did you look so relieved the second I offered to keep the box sealed?")),
+        s(t("告诉老家亲友们，箱子里每寸缝隙塞的都是咱们满满当当的实在心意！", "Tell everyone back home every single kilo in that box is packed with love!"), t("快递车开走了说真话，除了那几听罐头，到底是谁往最底下塞了个旧电饭煲的？", "Courier's gone, level with me: cans don't weigh ten kilos, so who hid an old rice cooker?! ")),
+      ),
+    ],
+    culprit: [
+      t("竖起三根手指赌咒发誓：「我对天发誓我就塞了几包轻飘飘的巧克力，肯定是罐头压秤！」", "Hold up three fingers earnestly: “Swear to heaven I only put in light bags of chocolate, blame the cans!”"),
+      t("一商量开箱拿东西出来减重，立刻护住箱子：「包得这么整齐，拆乱了路上全磕坏了！」", "The moment anyone suggests unpacking, guard the box: “Unpack it now and everything breaks in transit!”"),
+    ],
+  },
+
+  "ph-debut-eighteen-roses": {
+    roles: [
+      r(
+        t("提着华丽长裙拼命保持淑女微笑，语气却随着名单越问越慌", "Hold your debut gown gracefully with a princess smile while getting more and more flustered."),
+        s(t("今天是我十八岁成人礼，第十八朵压轴玫瑰怎么念出个全家族都不认识的陌生名字！", "It's my eighteenth birthday debut, and nobody in this hall knows who Rose Number Eighteen is!"), t("主持的表哥，话筒和名单都在你手里，你是不是把名字拼错念成别人了？", "Emcee cousin, you're holding the card! Did you misread somebody's uncle's name?!")),
+        s(t("十八朵玫瑰名单我昨晚交出去就没碰过！至于旁边那份「十八根蜡烛」名单……少了个表姐纯属打印漏行！", "I never touched the Roses sheet after Tuesday! And if my 18 Candles list is missing one annoying cousin... printer margin cut-off!"), t("姨妈，派对总预算少了一半连鲜花拱门都缩水了，您身上这件满钻高定礼服多少钱买的？", "Tita Gina, why did my flower arch shrink in half while your sequined gown blinds the front row?")),
+        s(t("（提裙优雅行礼）这位陌生的先生竟然真捧着玫瑰进门了！那我边跳最后一支舞边套他话！", "(graceful curtsy) He actually showed up with a rose! Smile everyone, let's interview him mid-waltz!"), t("爸爸，您不是说第一支和最后一支舞都归您压阵吗，认识这位先生吗？", "Dad, you're supposed to know every man on my list. Ever seen this guy before?")),
+        s(t("谢谢大家陪我满十八岁，不管多出哪朵玫瑰，今晚都是我最完美的成人礼！", "Eighteen at last! Mystery rose and all, thank you for making tonight unforgettable!"), t("音乐停了说实话，刚才是谁装得比我还好奇、一个劲把锅推给主持人的？", "Waltz is over: who acted way too curious while blaming the emcee for the final list?")),
+      ),
+      r(
+        t("手里攥着对讲机满场指挥若定，天塌下来先喊「一切尽在掌控」", "Bark orders into a walkie-talkie, insisting “Everything is part of my master plan!”"),
+        s(t("灯光别停，一切尽在掌控！这叫神秘嘉宾悬念……慢着，谁乱改我审过的终版流程单！", "Spotlights steady, all part of the programme! ...Quietly though, who edited my master rose list?!"), t("过生日的女孩，昨晚就你进我书房改过座位卡，是不是你偷偷塞了个暗恋对象？", "Birthday girl, you were at my laptop last night editing tables. Sneak a secret crush onto line eighteen?")),
+        s(t("名单印出来我就锁文件夹了！（抚平华丽裙摆）这身亮片礼服是……旧衣改造，派对经费每一分都花在刀刃上！", "My clipboard was locked! (smoothing sparkly gown) This couture dress was... deep clearance, every party dollar went to catering!"), t("主持的表哥，彩排三次你一次没来，刚才前面五个叔叔的名字你全靠瞎蒙硬念的吧？", "Emcee cousin, you skipped rehearsal and butchered four aunties' names tonight. Did you even read the sheet?!")),
+        s(t("（举对讲机小声急喊）摄影跟上追光！这位先生西装挺精神，请他边跳边自报家门！", "(into walkie-talkie) Spotlight on door two! Look natural everybody, ask the gentleman which department he's from!"), t("爸爸，你站在舞池边脚底下偷偷踩华尔兹方步踩一晚上了，跟谁学的？", "Brother-in-law, your feet have been rehearsing box-steps under the table all night. Taking secret lessons?")),
+        s(t("祝我们家小公主十八岁光芒万丈，姨妈这场世纪派对办得值回票价！", "Happy eighteenth to our shining star! Nobody throws a debut like Tita Gina!"), t("趁宾客鼓掌，谁发现名单只有十七个人就临时把新同事填上去凑数的？", "Confess behind the cake: who panicked at seventeen names and pencilled in a coworker?")),
+      ),
+      r(
+        t("双手握麦嬉皮笑脸打哈哈，每次念卡壳就爽朗大笑混过去", "Hold the mic with a breezy grin, laughing loudly whenever you mangle a pronunciation."),
+        s(t("哈哈哈现场气氛太热烈了！第十八位这位……先生，是我念劈叉了还是真有其人啊？", "Hahaha, give it up folks! Now seriously, did I mispronounce that or who on earth is number eighteen?!"), t("姨妈，整场派对连餐巾纸颜色都是您拍板，名单最后一格不是您填的？", "Tita Gina, nothing touches a clipboard without your signature. Didn't you type line eighteen?")),
+        s(t("我上台前五分钟才接过打印纸！（干笑两声）绝不是没提前备稿现场硬念，是字体印得太艺术了！", "I got handed this sheet five minutes before doors! (laughing it off) Totally read it beforehand, the cursive font's just wild!"), t("过生日的女孩，怎么「十八根蜡烛」名单上表姐的名字被涂黑了一大块？", "Cousin, on my other sheet for 18 Candles, why is Auntie's daughter crossed out in thick black marker?")),
+        s(t("（举麦圆场）掌声有请神秘第十八朵玫瑰入场！先生贵姓，在温哥华哪家高就呀？", "(smooth MC voice) Warm welcome to Rose Eighteen! Step right in sir, how do you know our family?"), t("姨妈，您看这位先生跟您点头的姿势，怎么像极了写字楼开早会的同事？", "Tita Gina, notice how politely he just nodded toward the head table?")),
+        s(t("祝小表妹十八岁成年快乐，以后人生每一场盛典哥都免费给你当主持！", "Happy eighteenth, little cuz! Free MC services for life, typos included!"), t("话筒交出来前问一句，刚才谁甩锅说「名单最后归主持人定」的？我连笔都没带！", "Wait: who claimed the emcee finalized the list when I didn't even bring a pen?!")),
+      ),
+      r(
+        t("又骄傲又紧张地不停拽领带，站在原地两只脚偷偷踩着舞步", "Adjust your tie proudly and nervously while your shoes secretly practise waltz steps."),
+        s(t("慢着！我女儿成人礼的十八朵玫瑰，每一个名字我都得查清底细！这位是谁！", "Hold the music! Every rose handed to my daughter goes through Dad first. Who is number eighteen?!"), t("主持的表哥，最后一支舞明明写着老爸的名字，谁把我的压轴位挤掉了？", "Emcee nephew, the eighteenth dance belongs to her father! Who bumped me up a line?!")),
+        s(t("我整晚都在门口迎宾没碰过纸笔！（低头收脚）脚尖点地纯属皮鞋磨脚……绝对没找女儿的舞蹈老师偷练一个月！", "I was greeting guests at the door! (freezing feet) Just breaking in stiff dress shoes... definitely didn't take lessons from her dance teacher!"), t("姨妈，账单上「舞台布置费」那三千块，刷卡商户名字怎么是一家高级晚礼服定制店？", "Tita Gina, why does the three-thousand-dollar “floral arch” receipt say Bridal & Couture Boutique?")),
+        s(t("（挺起胸膛清嗓子）既然客人捧着花来了，先礼后兵！小伙子刚搬来加拿大在哪个单位上班啊？", "(puffing chest out) Well, a guest with a rose gets three minutes of waltzing, while Dad asks twenty questions!"), t("过生日的女孩，他递玫瑰时挺紧张有礼貌的，确定不是你们学校同学？", "Sweetheart, he looks terrified and super polite. Sure he's not from your campus?")),
+        s(t("爸爸祝宝贝女儿十八岁平安顺遂，不管跳第几支舞，老爸永远做你的护花使者！", "Happy eighteenth, sweetheart! First rose or last rose, Dad's always in your corner!"), t("大家回想一下，刚才是谁心软怕新同事一个人过周末才偷偷加名字的？", "Think about it: who here just welcomed a brand-new coworker to Canada this week?")),
+      ),
+      r(
+        t("围着寿星不停帮忙整理蓬蓬裙摆，眼神却每隔三秒往寿星哥哥那边飘", "Fuss constantly over the birthday girl's skirt while sneaking dreamy glances toward her brother."),
+        s(t("深呼吸别慌，你今晚美得像童话公主！至于第十八朵玫瑰是谁，我真的一点风声没听见！", "Deep breath, bestie, you look stunning! And I swear I have zero clue who number eighteen is!"), t("爸爸叔叔，您刚才看名单时嘴里念叨一二三、二二三，是在核对舞伴顺序吗？", "Mr. Santos, weren't you peeking at the podium earlier counting one-two-three, two-two-three?")),
+        s(t("我一直在化妆间帮你别头纱！（脸红收回眼神）往伴郎桌那边看只是……找发卡，跟寿星哥哥半点关系没有！", "I stayed in the bridal suite pinning your tiara! (looking away fast) Glancing at the head table was... checking candles, not your brother!"), t("过生日的女孩，你昨晚让我替你保密别提表姐没进蜡烛名单的事，玫瑰单你也改了？", "Bestie, since you already cut one cousin off the Candles list, sure you didn't edit Roses too?")),
+        s(t("哇这位先生还挺绅士的！快让他跳完这一曲，顺便问问是谁发给他的宴会地址！", "Aw, look how nervously he's holding that rose! Ask him right now who texted him the hall address!"), t("主持的表哥，人家自我介绍说刚搬来温哥华头一个礼拜，你们谁办公室最近招新人了？", "Emcee cousin, he just said he moved to Canada on Monday. Whose office hired a newcomer?")),
+        s(t("祝我从小一起长大的好姐妹十八岁快乐，以后咱们说不定亲上加亲永远不分家！", "Happy eighteenth to my lifelong best friend! May we practically be real family someday!"), t("刚才这位先生一进门，是谁在旁边偷偷松了口气替他指舞台台阶的？", "Did anyone see who quietly pointed him toward the stage steps when he walked in?")),
+      ),
+      r(
+        t("双手拄着拐杖慢吞吞开口，逮着任何空当都想掏稿子开始长篇致辞", "Lean on your cane speaking slowly, trying to launch into a grand speech every chance."),
+        s(t("（笃笃敲两下拐杖）安静，听外公说两句……想当年一九七二年马尼拉的成人礼……慢着，十八号是谁？", "(tapping cane) Quiet down, let Lolo say a few words... back in seventy-two... wait, who's number eighteen?"), t("姨妈，整场庆典都是你一手操办的，这第十八个名字怎么连外公都没听说过？", "Tita Gina, you planned every detail tonight. How is number eighteen a total stranger to Lolo?")),
+        s(t("外公一直端坐第一排主位！（把厚厚一沓纸往怀里塞）答应只讲两分钟就两分钟……西装里绝没揣二十页演讲稿！", "Lolo hasn't left the front row! (tucking thick sheaf of paper away) I promised a short toast... definitely not twenty pages in my jacket!"), t("最好的朋友，小丫头，我坐第一排可瞧见你跟外孙子在柱子后头偷偷拉手了！", "Best friend, Lolo's eyes still work fine: wasn't that you holding my grandson's hand by the curtain?")),
+        s(t("远来即是客，小伙子舞步虽然生疏倒也规矩！跳完正好坐下听外公讲讲家族奋斗史！", "Any polite young man bearing a rose is welcome! Right after this dance, time for Lolo's remarks!"), t("爸爸，你脚底下这套华尔兹转身，怎么跟外孙女上周在客厅练的一模一样？", "Son-in-law, isn't that exact spin the signature move of your daughter's dance instructor?")),
+        s(t("外公只说简短一句：祝我的掌上明珠十八岁前程似锦……第一篇章先讲到这儿！", "One brief wish for my granddaughter's eighteenth: shine bright forever... end of chapter one!"), t("说实话吧，你们哪个好心肠的见名单少一人，把刚来加拿大的孤单同事写上去了？", "Own up warmly: who saw seventeen lines and invited a lonely new colleague to the party?")),
+      ),
+    ],
+    culprit: [
+      t("摊开双手把责任推得一干二净：「名单最后定稿一直在主持人手里，问我哪知道！」", "Shrug innocently right away: “The emcee finalized the printed list, how would the rest of us know?!”"),
+      t("陌生先生一进门，你跟着大伙一块儿伸脖子装好奇：「咦，这位先生看着好面生呀！」", "When the mystery man arrives, crane your neck acting just as baffled: “Huh, never seen him in my life!”"),
+    ],
+  },
+
+  "kr-chuseok-jeon": {
+    roles: [
+      r(
+        t("嘴里小声默数着数字，语速威严缓慢，眼神像尺子一样扫过供桌", "Count softly under your breath, speaking in a slow, commanding matriarch voice."),
+        s(t("五十二、五十一……怎么只剩三十八个了！中秋祭祖的煎饼，谁在供桌前偷嘴了！", "Fifty, forty-nine... down to thirty-eight! Who's been sneaking Chuseok jeon before the ancestral bow?!"), t("刚退伍的孙子，你一早上像哨兵似的在厨房门口晃了八趟，进嘴几个了？", "Grandson, you've orbited that kitchen doorway eight times since dawn. How many did you eat?")),
+        s(t("这半小时我在祠堂擦香炉！（挡购物袋）盘底圆得像机器压的……纯属刀工稳，绝非超市货！", "I was polishing brass bowls! (hiding bag) If the bottom layer looks machine-round... steady hands, zero store-bought jeon!"), t("大儿媳，油锅滋啦响了半天，厨房垃圾桶最底下怎么埋着一整盘黑炭似的糊煎饼？", "Daughter-in-law, why is an entire batch of pitch-black charred pancakes buried under paper towels in the bin?")),
+        s(t("从现在起按个数清点，少一块偷吃的人今晚包洗全家三十只油碗！（凑近闻手）伸手出来闻闻！", "New rule: one piece missing and the culprit washes every greasy dish tonight! Hands out, let me sniff!"), t("刚退伍的孙子，你敬礼那只右手食指怎么油光锃亮的？", "Grandson, why are your saluting fingers glistening with sesame oil right now?")),
+        s(t("老祖宗保佑全家秋夕安康五谷丰登，明年煎饼我亲自守着锅数！", "Ancestors bless this house with health and full plates, and zero missing pancakes next Chuseok!"), t("拜完供桌说实话，刚才谁嘴边还亮着蛋液油花就喊自己在看守供桌的？", "Bows are done: who swore they were guarding the ancestral table with egg batter on their lip?")),
+      ),
+      r(
+        t("手里时刻举着空气锅铲，一脸疲惫委屈，逢人就诉苦五点起床", "Hold an imaginary spatula wearily, reminding everyone you've been up since five."),
+        s(t("冤枉啊妈！我天没亮五点就坐小板凳煎鱼饼西葫芦，油星子熏饱了连半口都没尝过！", "Have mercy, Halmeoni! I've been crouched by the skillet since five a.m. without tasting a single bite!"), t("奶奶，刚才我转身切豆腐那两分钟，就您一个人在大盘子旁边摆造型吧？", "Halmeoni, when I turned around to slice zucchini, weren't you rearranging the platter alone?")),
+        s(t("这半小时我全神贯注盯火候！（踢开垃圾桶）架着手机只是看计时，绝没追剧煎糊锅！", "Eyes glued to the pan all half-hour! (nudging bin back) My phone was up for timers, definitely didn't burn a batch watching dramas!"), t("刚退伍的孙子，奶奶早上明明给你塞过一封秋夕红包了，你怎么又绕着奶奶搓手讨零花钱？", "Nephew, Grandma already slipped you holiday cash after breakfast, so why are you lining up with two hands again?")),
+        s(t("洗全家的碗？！我煎了三小时腰都快断了！（举起双手）你们闻，我满手都是生面粉味，可没偷吃！", "Wash thirty pans too?! My back is broken! (holding hands out) Smell my sleeves, raw flour, not mouth grease!"), t("奶奶，盘子最底下那排煎饼连脆边花纹都一模一样，怎么闻着像超市冷冻柜味儿？", "Halmeoni, how come the bottom row of jeon has factory barcode ridges on the zucchini?")),
+        s(t("祝列祖列宗保佑全家和睦，明年中秋谁再偷吃供品谁替我五点起来摊煎饼！", "May our ancestors grant us peace, health, and helpers who fry instead of snacking!"), t("大家仔细瞧，刚才是谁每次路过厨房门口顺手拈一块、连吃十几个不眨眼的？", "Look around the kitchen: who casually grazed a dozen pancakes one trip at a time?")),
+      ),
+      r(
+        t("双脚并拢站得笔直像军姿报告，腮帮子却还在一鼓一鼓偷偷咽东西", "Snap to military attention shouting “Reporting!” while suspiciously finishing a chew."),
+        s(t("报告奶奶！孙儿一直在厨房门岗执行警戒任务，煎饼失踪案与本哨兵无关！", "Reporting, Halmeoni! Guarding the kitchen perimeter since 0600, saw zero pancake infiltrators!"), t("大儿媳，锅铲一直在伯母手里，会不会是你自己边煎边试咸淡吃掉十几个？", "Auntie, you're right next to the frying pan! Didn't you “quality-test” twelve pieces yourself?")),
+        s(t("报告！过去半小时我在客厅帮奶奶捶背表孝心……绝对不是铺垫气氛想再讨第二份过节零花钱！", "Reporting! Last half hour I was fluffing Halmeoni's cushions... pure devotion, definitely not fishing for a second holiday envelope!"), t("大儿媳，刚才油烟机警报器滴滴响了两声，你手忙脚乱往黑色垃圾袋里倒了什么黑乎乎的？", "Auntie, why did the smoke detector chirp right before you shoved paper towels deep in the bin?")),
+        s(t("（立正伸出双手）报告！手背清清爽爽……至于虎口那点香油味，是刚帮大家擦桌角蹭的！", "(hands out stiffly) Reporting! Any sesame-oil scent on my thumb came strictly from wiping the counter!"), t("奶奶，要说油味，您袖口里怎么掉出一张高贵林韩国超市熟食部的小票？", "Halmeoni, didn't a Coquitlam H-Mart hot-deli receipt just flutter out of your apron?")),
+        s(t("向祖宗保证：明年秋夕孙儿自带口粮站岗，绝不让盘子里少半块西葫芦饼！", "On my honour, ancestors: next Chuseok not a single pancake vanishes on my watch!"), t("解散前抓现行，刚才谁一听见缺一个洗全家的碗就慌忙拿袖子擦嘴唇的？", "At ease, everyone: who wiped shiny pancake grease off their lips the second dish duty came up?")),
+      ),
+      r(
+        t("脖子扭着死盯手机棒球直播比分，被叫名字要慢三秒才懒洋洋回头", "Stay glued to live baseball scores on your phone, turning around three seconds late."),
+        s(t("（盯屏幕三秒才回头）啊？煎饼少了吗？九局下半满垒呢……咳，我是来厨房帮忙端盘子的！", "(eyes on baseball, turning slowly) Huh? Missing jeon? Bottom of the ninth, bases loaded... I mean, tragic!"), t("刚退伍的孙子，刚才打出全垒打那会儿我看你嘴里塞得鼓鼓的，嚼啥呢？", "Army kid, top of the eighth I saw your cheeks puffed out like a chipmunk. Chewing what?!")),
+        s(t("这半小时我在阳台上……核对棒球队赛程表，退机票退款短信什么的我媳妇可千万别瞄见！", "Last half hour I was on the balcony... checking sports stats, definitely not hiding flight-cancellation emails from my wife!"), t("奶奶，供桌讲究诚心亲手煎，回收桶里那个印着「中秋名家什锦煎饼盒」的塑料盖是谁扔的？", "Mom, since nothing hits the table without your approval, whose plastic supermarket jeon tray is in recycling?")),
+        s(t("洗碗我可干不了！（慢吞吞亮出手掌）你们闻，我两手只有手机壳味儿，清清白白！", "Count me out of dishwashing! (holding up clean hands) Sniff away, nothing on these thumbs but glass screen!"), t("大儿媳，大嫂你左手拿锅铲右手刷电视剧，刚才糊掉那一锅少说也有十来块吧？", "Sister-in-law, didn't twelve pancakes go up in smoke during episode four's cliffhanger?")),
+        s(t("祝祖宗保佑今年我支持的球队拿总冠军，明年中秋我一定真挽袖子下厨！", "Ancestors bless our family, and next holiday I promise to put my phone down and flip pancakes!"), t("说真的，一早上借口路过厨房顺走十几个热煎饼的大胃王到底是谁？", "Seriously, who casually snagged one hot pancake every lap past the stove up to a dozen?")),
+      ),
+    ],
+    culprit: [
+      t("偷偷抿一下嘴唇上的油光，一本正经说：「我一早上都守在供桌边摆果盘，哪动过煎饼！」", "Lick the grease off your lip fast and insist: “I was guarding the ancestral table the whole time!”"),
+      t("奶奶一宣布要闻手上的油味，赶紧把手指在围裙或裤兜边使劲蹭两下。", "When Grandma announces the hand-sniffing test, rub your fingers furiously against your pants."),
+    ],
+  },
+
+  "kr-hoesik-card": {
+    roles: [
+      r(
+        t("急得不停弯腰鞠躬赔笑脸，翻遍全身口袋，语速越说越像机关枪", "Bow and smile anxiously at everyone, patting pockets while talking faster and faster."),
+        s(t("（鞠躬赔笑）各位先停筷子别动！放在桌角的黑色公司法人卡怎么眨眼没影了！", "(bowing anxiously) Nobody move a chopstick! The black company card was right by the grill and now it's gone!"), t("科长，第一轮五花肉结账单刚才就搁在您手边，您看见卡递给谁了吗？", "Section chief, the receipt tray landed right beside your elbow after round one. Where'd the card go?")),
+        s(t("结完第一轮我就去门口接电话了！上个月财务单那笔周日家庭烤肉……纯属客户团建，账目绝没问题！", "After round one I stepped out to take a call! And last month's Sunday barbecue charge was... client relations, totally valid!"), t("科长，全首尔……全温哥华八百家烤肉店，您怎么偏偏非订这家偏僻新店不可？", "Section chief, out of twenty Korean grill spots on North Road, why did you insist we book this exact place?")),
+        s(t("（冷汗直流九十度鞠躬）部长大人欢迎光临！卡……卡正让财务远程升级额度呢，大家快装作正常吃肉！", "(sweating, deep bow) Welcome, Department Head! Everything's totally normal, nobody mention missing plastic!"), t("新来的职员，你还愣着干嘛，快给部长满上麦茶挡住空账单夹！", "New hire, pour the boss a tall barley tea right over that empty bill folder, quick!")),
+        s(t("（双手举杯）敬咱们营业三组业绩长虹，丢头都不丢团队精神，干杯！", "(two-handed toast) To Team Three! May our targets soar and our expense reports balance!"), t("趁部长去洗手间，刚才谁说自己满手烤肉油没碰卡、还赖服务员收桌子的？", "Quick while the boss steps away: who blamed greasy tongs and the server clearing plates?")),
+      ),
+      r(
+        t("拘谨得像新兵蛋子，双手捧壶不停给大家添水，谁一问话刷地弹起来立正", "Refill water glasses nervously with both hands, shooting bolt upright whenever addressed."),
+        s(t("（刷地站直）组长！我、我第一次参加部门聚餐，整晚光顾着双手倒水，半步没敢碰卡！", "(springing upright) Team Leader! It's my first hoesik, I've only touched the water pitcher all night!"), t("组长，刚才第一轮买单回来，是不是您自己顺手塞进西装内袋忘拿出来了？", "Sir, after round one got settled, are you sure nobody tucked the card into their own wallet?")),
+        s(t("（立正倒水）第一轮结完我去前台拿薄荷糖了！包里那份下个月入职别家的合同……呃，那是租房协议！", "(pouring water fast) After round one I grabbed toothpicks! Any offer letter in my bag is... a gym membership, I'm staying forever!"), t("组长，财务姐姐昨天还找您核对上个月一笔儿童乐园旁边的公司卡消费呢，谁家客户带娃吃烤肉？", "Team Leader, why was Accounting asking you yesterday about a Sunday family-set charge on that card?")),
+        s(t("（吓得连鞠三躬）部长晚上好！五花肉刚翻面滋滋冒油，您请坐最里面主位！", "(three rapid bows) Good evening, Department Head! Fresh pork belly sizzling right on cue, have the head seat!"), t("科长，部长一说今晚公司买单要加点韩牛拼盘，您怎么急着拿菜单挡价格？", "Section chief, why are you subtly steering the boss toward the pricey beef platter?! ")),
+        s(t("（双手捧杯侧身一饮而尽）敬各位前辈多多关照，新人祝部门顺风顺水不丢卡！", "(polite two-handed toast, turning sideways) To the best mentors a rookie could ask for, cheers!"), t("说实话，刚才结完第一轮账顺手把公司卡揣进自己钱包忘拿出来的是哪位前辈？", "Whisper honestly: who paid round one, slipped the card in their own wallet, and froze up?")),
+      ),
+      r(
+        t("稳如泰山慢悠悠拿夹子翻烤肉，开口就像传授二十年职场人生哲学", "Flip pork belly calmly like a Zen master, turning every answer into a twenty-year life lesson."),
+        s(t("年轻人，职场风浪大得很，丢张塑料卡片慌什么，先把这块焦香五花肉包生菜吃了。", "Deep breaths, everyone. Twenty years in corporate life teaches you: eat the pork belly before panicking."), t("新来的职员，刚才服务员端走空盘子时就你站桌边，真没看见卡夹在哪儿？", "New hire, you stood right at the corner when plates cleared. Did the black card slide under a side dish?")),
+        s(t("结完第一轮老夫一直在剪泡菜！挑这家店纯属炭火正宗……绝非照顾我小舅子生意！", "I've been snipping kimchi nonstop! Picked this spot purely for... charcoal quality, not my brother-in-law's shop!"), t("新来的职员，你手机刚亮屏弹出一封「欢迎下月入职新东家」，怎么吓得拿生菜叶盖住了？", "New hire, why did an email saying “Welcome aboard next month” just pop up next to your dipping sauce?")),
+        s(t("（从容起身握手）部长来得正好，添双筷子的事！先吃肉，结账那是散场才操心的哲学问题！", "(rising smoothly) Perfect timing, Chief! Sit, eat, round two's on the grill and the night is young!"), t("组长，你在桌子底下拿脚狂踢大家鞋子干嘛，翻着自己钱包夹层没？", "Team Leader, stop kicking everyone's shins under the table and check your jacket lining!")),
+        s(t("（稳稳举起烧酒杯）二十年老科长敬大家：烤肉要吃透，账单要平顺，干杯！", "(raising glass calmly) Twenty years at this firm, and Team Three still grills the best meat in town!"), t("都摸摸自己皮夹第二格，谁刚才替大家刷完第一轮不好意思往外掏的？", "Everyone pat your own wallet right now: whose leather billfold feels one corporate card thicker?")),
+      ),
+      r(
+        t("挂着职业假笑四处竖耳朵打听八卦，逮着谁都想套人事变动口风", "Wear a nosy, overly friendly smile, fishing shamelessly for promotion gossip."),
+        s(t("哎呀我就路过进来打个招呼，赶上丢公司卡这么大事，不会耽误年底评优升职吧？", "Oh dear, I only popped by to say hi, and already a missing company card! Bad timing before promotions, huh?"), t("组长，我听说人事部这周正考察下任副部长人选呢，卡丢了怎么交差呀？", "Team Leader, with management reviews next week, isn't losing the corporate card a tiny crisis?")),
+        s(t("第一轮买单后我在过道打电话问候老同事……绝对不是专程坐这儿刺探你们组长升不升职！", "After round one I was just chatting by the coat rack... definitely not scouting whether your boss gets promoted!"), t("科长，我刚去洗手间瞅见墙上营业执照，法人名字怎么跟您小舅子一字不差？", "Section chief, funny thing by the washroom: why does the business licence have your brother-in-law's name on it?")),
+        s(t("哟，连大部长都亲自驾到了！（满脸堆笑鼓掌）看来今晚这顿谁买单可有好戏看喽！", "Whoa, the Department Head himself! (clapping gleefully) Hope somebody finds that card before dessert!"), t("新来的职员，别光给部长鞠躬倒水，你看谁刚才偷偷往裤兜里摸钱包了？", "New hire, you've got eagle eyes at the end of the table. Who just patted their back pocket?")),
+        s(t("（举杯笑眯眯）外部门友人祝贵组化险为夷，升职加薪好消息记得第一时间透给我！", "(raising glass brightly) Cheers from the team next door! Keep me posted on how the bill turns out!"), t("别瞒着啦，刚才谁双手举着油乎乎的烤肉夹死不承认自己去前台刷过第一轮的？", "Come on, spill: who held up greasy tongs swearing they never walked to the register?")),
+      ),
+      r(
+        t("端着空气肉盘满面春风不停加菜，谁一提核对账单就立刻热情打岔", "Bustle around piling imaginary side dishes on the table, dodging any talk of the bill."),
+        s(t("来来来泡菜萝卜免费续！公司金卡肯定就掉在哪个椅子缝里，先把生菜包肉趁热吃了！", "Free pickled radish on the house, folks! Cards turn up, eat while the brisket's sizzling!"), t("科长，姐夫……咳，老熟客您带队来捧场，刚才是谁拿卡来收银台刷第一轮的？", "Section chief, valued regular, remind me which one of your staff tapped the card for round one?")),
+        s(t("刚才我在后厨切牛舌呢！（按住打印小票）账单明细清清楚楚……绝没趁乱多记两盘五花肉！", "I was slicing beef tongue in the kitchen! (covering printout) This tab is crystal clear... zero extra meat plates padded on!"), t("隔壁部门的人，你坐下四十分钟一口肉没夹光拿手机记笔记，打听谁的小道消息呢？", "Guest at the end, forty minutes here and zero bites of pork. Taking gossip notes on your phone?")),
+        s(t("大领导驾到蓬荜生辉！再上两盘特级雪花牛小排，反正今晚贵公司大卡买单嘛！", "Big boss in the house! Two prime short-rib platters coming right up on the company tab!"), t("组长，我收银机底单印着第一轮刷卡成功，签字笔迹您认认是谁划的？", "Team Leader, round one cleared fine on my terminal. Recognize the scribble on the merchant slip?")),
+        s(t("（豪爽举杯）祝贵部门天天爆单常来聚餐，小店烤炉永远为各位留着！", "(hearty toast) To our favourite corporate regulars, may your budgets never run dry!"), t("说句公道话，刚才刷完第一轮顺手把黑卡塞进自己卡包那位客人，趁早拿出来吧！", "Between us, whoever tucked the card into their own wallet at my counter: pull it out under a napkin!")),
+      ),
+    ],
+    culprit: [
+      t("举起两只手展示油光：「我从开火到现在一直握着夹子烤肉，满手是油哪碰过卡！」", "Hold up both hands defensively: “I've been working the grill tongs with greasy hands all night!”"),
+      t("往桌布边努努嘴甩锅：「刚才换烤盘收空碟子那么乱，八成是被收桌时顺手带走了！」", "Nod toward the empty dishes: “Plates were stacked everywhere when they cleared round one!”"),
+    ],
+  },
+
+  "kr-drama-finale-spoiler": {
+    roles: [
+      r(
+        t("板着包公脸啪啪敲桌面审案，句句重申「追剧铁律不许偷跑」", "Tap the table sternly like a courtroom judge, enforcing the sacred no-peeking pact."),
+        s(t("（重重敲桌）周五集体看大结局是铁律！刚才谁在群里发暴哭表情包写「我就知道是他」！", "(tapping table hard) We swore a sacred Friday pact! Who posted a sobbing emoji and “I KNEW it was him”?!"), t("嘴最快的朋友，全群就你平时一天发八百条消息，是不是你没忍住剧透了？", "Loudest chatter, you spoil movie trailers in thirty seconds flat. Did you cave last night?!")),
+        s(t("昨晚十一点我就敷面膜睡了！平板停在第一分钟只是胳膊压到了，绝没偷看开头！", "I was asleep in a sheet mask by eleven! If my iPad paused at minute one... my elbow bumped play, zero peeking!"), t("嘴最快的朋友，既然你追了十五集，那你说说女主角家的狗叫什么名字？", "Big fan, if you watched every single episode with us, what's the name of the heroine's dog?")),
+        s(t("电视台拍了悲喜双结局让观众投票？！我不管，全团必须统一投财阀男主圆满结婚版！", "Two different endings up for a viewer vote?! Everybody vote happy wedding ending right now!"), t("嘴最快的朋友，一听说有两个结局你怎么松了口气，刚才发「是他」到底指哪个他？", "Chatterbox, which “him” were you crying over if Friday's ending isn't even picked yet?!")),
+        s(t("我预言周五最终回男主肯定在初雪天撑着黄雨伞表白，纯靠第六感盲猜！", "My pure unspoiled prediction: first snowfall, yellow umbrella, dramatic airport hug!"), t("摘下眼镜互相看清楚，今天早上谁顶着一对核桃大的哭肿眼泡出来的？", "Everybody lean into the light: whose eyelids are puffed up from ugly-crying till three a.m.?")),
+      ),
+      r(
+        t("嘴巴像开了倍速停不下来，每说半句就惊恐地双手死死捂住自己嘴", "Talk a mile a minute, clapping both hands over your own mouth mid-sentence."),
+        s(t("不是我真不是我！要是知道凶手还是真爱是他我早就……（死死捂嘴）我什么都不知道！", "Not me, I swear! If I knew what happened to him in the rain I'd... (clapping hands over mouth) I know nothing!"), t("追剧团团长，「不许偷看」是你立的规矩，往往立规矩的人自己半夜最心痒吧？", "Organizer, people who invent strict no-peeking rules are always the first ones peeking at midnight!")),
+        s(t("昨晚我在刷猫咪视频呢！（捂嘴）前十五集我都全看完了……绝没靠三分钟解说混过来！", "Last night I watched cat videos! (covering mouth) I watched every full episode... definitely didn't survive on recap clips!"), t("追剧团团长，我刚瞄见你平板页面停在第十六集一分零二秒，片头曲有男主特写吗？", "Organizer, why is episode sixteen paused at one minute and two seconds on your iPad?!")),
+        s(t("投票选结局？！投反转刺激的那个！要按短视频套路……（猛捂嘴）我是说艺术感最重要！", "Viewers vote on the ending?! Vote maximum plot twist! Recap channels love... (muffling mouth) pure cinema!"), t("追剧团团长，你看谁刚才听说有第二版结局时惊讶得下巴都掉地上了？", "Organizer, notice who looked genuinely shocked that another ending exists?!")),
+        s(t("我大胆预测大结局最后一秒肯定停在男女主对视微笑，所有韩剧都这么拍！", "My finale prediction: slow-motion eye contact under cherry blossoms, roll credits!"), t("别扯别的剧打掩护了，刚才是谁嘴硬说群里那句大哭是在聊国产老剧的？", "Cut the act: who claimed that sobbing text was about a totally different show?!")),
+      ),
+      r(
+        t("双臂抱胸摆出高冷不屑脸，可一听见男主角三个字眼睛瞬间放光", "Keep your arms crossed acting way too cool for K-dramas, lighting up if the lead actor's named."),
+        s(t("（高冷抱臂）你们为了部言情韩剧大惊小怪至于吗……等一下，「是他」指车银优演的男一还是男二？！", "(arms crossed, aloof) Imagine losing sleep over cheesy K-dramas... wait, “him” meaning our gorgeous lead actor?!"), t("追剧团团长，昨晚半夜两点客厅无线网流量飙升，谁在偷拉高清进度条？", "Organizer, router lights were blinking like crazy at two in the morning. Streaming 4K in bed?")),
+        s(t("昨晚我在书房看纪录片，我对韩剧零兴趣！（把应援扇往垫子下塞）手机壳后面绝没夹男主角官方后援会金卡！", "Last night I read history articles, K-dramas bore me! (hiding photo card) Definitely not a VIP member of the lead actor's fan club!"), t("嘴最快的朋友，第十集根本没有下雨戏，你刚张口说淋雨是不是解说号看串剧了？", "Loud friend, episode ten took place in a desert, where'd you get a rain scene? Watching TikTok recaps?!")),
+        s(t("（瞬间放下胳膊激动拍桌）必须投男主角幸福活下来的结局！哥哥流一滴眼泪我都不同意……咳，随便投投！", "(slamming table passionately) Vote happy ending where our prince smiles forever! ...Uh, objectively speaking, whatever!"), t("你们两个看看茶几纸巾盒，昨晚还满满一盒抽纸，今早怎么空见底了？", "Both of you look at the coffee table: how did a brand-new tissue box vanish overnight?")),
+        s(t("我随便猜一句：男主角穿黑色高领毛衣帅气出场三分钟，别的剧情我才不关心。", "Random guess from a non-viewer: he wears a black turtleneck and saves the day effortlessly."), t("老实招了吧，昨晚失眠一口气刷完大结局哭到天亮的人，墨镜摘下来瞧瞧？", "Confess already: who binged the leaked finale at midnight and blamed allergies for swollen eyes?")),
+      ),
+    ],
+    culprit: [
+      t("揉着发红的眼眶强行狡辩：「那条消息我是发错群了，说的是另一部悬疑剧！」", "Rub your puffy eyes and bluff fast: “Wrong chat! That message was about a totally different crime show!”"),
+      t("有人盯你的肿眼泡看，赶紧打喷嚏掩饰：「温哥华换季花粉过敏，才不是哭肿的！」", "When anyone points at your swollen eyes, fake a sneeze: “Spring pollen allergies, definitely not crying!”"),
+    ],
+  },
+
+  "jp-hanami-bento": {
+    roles: [
+      r(
+        t("满脸倦容不停九十度鞠躬道歉，声音越说越小声", "Exhausted, bowing ninety degrees every sentence while your voice gets quieter and quieter."),
+        s(t("（深深鞠躬）万分抱歉！我早上五点就来铺蓝色野餐垫了，真不知道部长便当怎么空了！", "(deep bow) So sorry, everyone! I spread this blue tarp at five a.m., I swear I didn't touch the boss's bento!"), t("前辈，您十一点半第一个拎着包走到樱花树下，来的时候盒子盖着吗？", "Senior coworker, you arrived twenty minutes before noon. Was the lid still tied when you sat down?")),
+        s(t("一上午我都死守阵地……绝对没裹着外套打瞌睡两小时差点让别的公司把树底抢走！", "I guarded our sakura spot nonstop... definitely didn't doze off for two hours while another team eyed our tree!"), t("课长，部长这份特上怀石便当盒子底下，怎么贴着街角便利店五百日元的打折标？", "Section manager, why does our “luxury kaiseki bento” have a corner-store barcode sticker underneath?")),
+        s(t("（吓得连连鞠躬）里面还有部长夫人亲笔情书？！完了完了，该不会被人连酸梅核一块吞了吧！", "(frantic bowing) A love letter from the boss's wife was inside?! Please tell me nobody ate the paper too!"), t("派遣员工，刚才风吹过来一张粉红信纸落在你皮包边，是不是夫人那封信？", "Temp coworker, a folded pink note blew toward your briefcase earlier. Did you scoop it up?")),
+        s(t("（对着樱花树合十）樱花树神作证，待会儿部长到了我就负荆请罪说是春风刮跑了！", "(facing cherry blossoms) Oh sakura blossoms, tell the department head I guarded his tarp with my life!"), t("部长还有五分钟进公园，刚才谁一口咬定是公园大乌鸦把便当吃得一粒米不剩的？", "Five minutes till the boss gets here: since when do crows untie chopsticks and stack the lid neatly?!")),
+      ),
+      r(
+        t("慌得隔五秒看一次手表，每一句话都像在向高层做危机简报", "Check your watch in a sweat every five seconds, phrasing everything like a crisis briefing."),
+        s(t("各位同仁严阵以待！部长三十分钟后抵达，写着他大名的特等便当盒竟然被舔得干干净净！", "Team, status critical! The department head arrives in thirty minutes and his named bento is licked clean!"), t("新员工，整张垫子上午只有你一个人留守，你眼睛往哪儿看了？", "New hire, you had sole custody of this tarp since dawn! How did a whole lunch vanish?!")),
+        s(t("我上午在公司跟总务核对预算！（挡住塑料袋）这绝对是百年老铺订制便当……便利店购物袋只是拿来装垃圾的！", "I was at the office confirming budgets! (hiding plastic bag) One hundred percent gourmet catering... ignore the 7-Eleven bag!"), t("前辈，公司明明管全员赏樱大餐，你怎么自己偷偷揣了一大盒紫菜饭团来？", "Senior coworker, if the company provided lunch, why did you pack homemade rice balls from home?")),
+        s(t("（擦汗看表）夫人的信必须在二十分钟内找到，否则全课今年考评集体完蛋！", "(wiping brow, checking watch) Locate Mrs. Tanaka's letter in twenty minutes or our quarterly review is toast!"), t("新员工，快翻翻垫子折角底下，刚才有没有谁吃完顺手把信纸压底下了？", "New hire, lift every corner of the tarp right now! Anything pink tucked underneath?")),
+        s(t("（对着樱花鞠躬演练）报告部长，春光太美令人食欲大振……不行，这词儿得重编！", "(rehearsing bow to tree) Sir, the cherry blossoms inspired unexpected minimalist dining... no, we're doomed!"), t("老实交代，是谁以为这是公用分食盒、吃光最后一口才看见盖子上写着部长大名的？", "Confess to the team: who mistook it for a sharing platter and only read the lid after burping?")),
+      ),
+      r(
+        t("慢条斯理啃着自带饭团稳坐钓鱼台，一副看破红尘职场老油条样", "Munch a homemade rice ball with unbothered calm, sounding quietly all-knowing."),
+        s(t("（淡定嚼一口饭团）赏樱会惨案我见得多了。先声明，我吃的是自家捏的鲑鱼饭团。", "(calm bite of rice ball) Classic hanami crisis. For the record, I brought my own salted-salmon onigiri."), t("课长，便当是你亲自提过来的，路上真没饿急眼先替部长试毒了？", "Section manager, you carried the bags from the station. Sure you didn't sample the boss's box?")),
+        s(t("我十一点四十分慢悠悠散步到的！带自家饭团纯属……怀念手艺，绝不是早猜到课长会拿便利店便当糊弄！", "I strolled in at eleven-forty! Packing rice balls is just... tradition, definitely not guessing we'd get convenience-store boxes!"), t("派遣员工，我坐下时见你给樱花树下每拨西装客人都双手递名片，夹带简历呢？", "Temp, I watched you hand business cards to three rival managers by the pond. Job-hunting mid-picnic?")),
+        s(t("（慢悠悠喝茶）按经验，不识字的乌鸦可不会把筷子套叠好，那封爱妻信八成还在偷吃鬼兜里。", "(sipping green tea) Take it from a veteran: crows shred wrappers, humans fold napkins. Check pockets for that letter!"), t("课长，要是实在找不着，敢不敢给部长夫人打电话求她重发一条电子版？", "Section manager, brave enough to call the boss's wife and ask what the note said?")),
+        s(t("（朝樱花举举茶杯）花开花落年年有，部长问起来我就说在专心品鉴这颗梅干饭团。", "(lifting tea cup to blossoms) Blossoms fall, bosses forgive. My rice-ball alibi is airtight!"), t("你们瞧，刚才是谁嘴边粘着一粒炸鸡脆衣还赖给树上乌鸦的？", "Look closely, team: who has karaage crumbs on their lapel while blaming park crows?")),
+      ),
+      r(
+        t("逢人就双手恭敬递上空气名片，客气周到，眼神却四处闪躲找下家", "Offer imaginary business cards with two hands to everyone, polite yet shifty-eyed."),
+        s(t("（双手递名片）各位前辈幸会，请多指教！部长的空便当盒？我刚到时就已经空空如也了！", "(offering card with both hands) Lovely weather, here's my card! And that bento box was empty when I sat down!"), t("新员工，我十点路过公园喷泉时，怎么看见你躺在垫子正中间呼呼大睡？", "New hire, when I walked past the pond at ten, weren't you snoring flat on your back on this tarp?")),
+        s(t("上午我去打印店印赏樱歌单了！（捂紧西装内袋）信封里鼓鼓的是……歌词纸，绝不是二十份求职简历！", "This morning I printed picnic song sheets! (clutching inner pocket) Those crisp white pages in my jacket are... lyrics, not résumés!"), t("前辈，课长刚夸今年订了豪华怀石料理，你在后头偷偷冷笑掏饭团是怎么回事？", "Senior coworker, why did you smirk at the “gourmet” announcement like you already knew the menu?")),
+        s(t("部长夫人的亲笔信？！（急忙翻自己公文包）可千万别混进我刚发出去的那沓资料夹里啊！", "A handwritten note from his wife?! (checking folder fast) Pray nobody mistook it for a cover letter!"), t("课长，要是便当本来就是便利店买的，会不会结账时店员往袋子里塞错小票了？", "Section manager, sure that “letter” wasn't just a convenience-store coupon slip?")),
+        s(t("（对着樱花九十度鞠躬）就算下个月合同到期，今天我也是守护部门名誉的一员！", "(polite bow to the tree) Even if my contract wraps next month, I'd never eat the boss's lunch!"), t("大家回想一下，刚才是谁脱口而出「我来的时候盒子就是空的」背得比台词还熟？", "Think back: who blurted out “it was already empty when I got here” half a second too fast?")),
+      ),
+      r(
+        t("脸上挂着极其礼貌的商业微笑，脚底下却一寸一寸把自家垫子往这边挪", "Smile with impeccable corporate politeness while inching your tarp onto their space."),
+        s(t("（礼貌微笑蹭一步）贵公司赏樱真热闹呀！打扰问一句，我们垫子往樱花树根借两寸不介意吧？", "(polite bow, nudging foot over) Happy hanami, neighbours! Terrible news about your boss's lunch... mind if we scoot two inches over?"), t("新员工，上午十点半我们部门差点以为这块垫子没人要呢，你睡得挺香啊？", "New hire, around ten-thirty you slept so hard a pigeon stood on your shoe. Notice anyone eating?")),
+        s(t("一上午我们都在本分团建！（脚尖悄悄再挪半尺）边界线本来就弯……我们团队绝没趁乱往这边多占一米！", "We stayed strictly on our side all morning! (nudging edge again) Park lines curve naturally... zero one-metre turf grabs here!"), t("派遣员工，刚才你趁你们课长转身，塞给我们人事部长那份厚牛皮纸袋是简历吧？", "Temp neighbour, wasn't that your full résumé packet you just slipped our HR director?")),
+        s(t("哎呀连爱妻便当信都弄丢了？要是你们组今天原地解散，这块绝佳树荫位让给我们坐呗！", "Lost the wife's love note too?! Well, if your department forfeits the picnic, dibs on your shade spot!"), t("前辈，你在旁边稳坐如山看半天戏了，看见是谁趁午休前掀开那个盒盖的吗？", "Senior neighbour, you've watched every move over that rice ball. Who untied the bento cloth?")),
+        s(t("（朝樱花礼貌颔首）祝贵司部长大人大量，也祝两家公司边界分明和平共赏樱花！", "(polite nod to blossoms) Wishing your boss a forgiving mood, and spacious seating for us all!"), t("树顶连半只鸟毛都没见着，刚才在你们垫子上硬赖乌鸦偷吃的人是谁呀？", "Funny how somebody blamed crows when there isn't a single crow in this whole park!")),
+      ),
+      r(
+        t("端着木托盘热情高喊卖三色团子，一被问便当内情就立刻塞团子打岔", "Push sweet dango skewers enthusiastically, changing the subject with snacks whenever pressed."),
+        s(t("热乎软糯的花见三色团子来一串吗！空便当盒哪家垫子没有，先买盒甜团子压压惊！", "Sweet three-colour hanami dango, freshly skewered! Empty bento? Buy two boxes of dango to replace it!"), t("课长，与其对着空盒子发愁，不如买我五盒招牌团子摆满孝敬你们部长？", "Manager sir, five boxes of premium dango will make your department head forget all about lunch!")),
+        s(t("我一上午都在樱花树下支摊！（踢开纸盒）垫子边那盒团子是风吹去的，绝非卖剩硬塞！", "I've been vending under these branches! (nudging box) That extra dango box on your tarp... blew over, not unsold stock!"), t("隔壁公司的人，我在这儿瞧得真真的，你们五个壮汉刚喊着一二三把垫子往这边拽了一大截！", "Company next door, from my cart I watched your crew yank your tarp a full metre onto their spot!")),
+        s(t("便当里藏着太太写的信？来串红豆团子开开脑筋，说不定信纸被当成垫盒油纸扔袋子里了！", "A wife's letter inside the lid?! Try a red-bean skewer for brainpower and check the wrapper bag!"), t("新员工，你早上揉着眼睛醒来那会儿，嘴角旁边是不是粘着半片腌黄萝卜？", "Sleepy kid, when you woke up at eleven, who was sitting cross-legged right by the cooler bag?")),
+        s(t("（对着樱花吆喝一声）樱花配团子天经地义，部长怪罪下来就拿本店甜团子堵他的嘴！", "(cheerful vendor bow to blossoms) Blossoms fade, sweet dango saves careers! Two skewers for five dollars!"), t("收摊前给你们透个底，刚才是谁把整盒饭菜当公用点心风卷残云吃光的？", "Vendor's tip before your boss arrives: who polished off that box thinking it was snacks for the group?")),
+      ),
+    ],
+    culprit: [
+      t("双手连摆装得比谁都无辜：「我到树底下的时候那个盒子就已经是空的了！」", "Wave both hands innocently: “That box was already sitting there empty when I arrived!”"),
+      t("抬头指着樱花树梢甩锅：「公园里的乌鸦精得很，每年春天专门飞下来偷拆便当吃！」", "Point straight up into the branches: “Park crows are notorious here, they swoop down and steal bentos!”"),
+    ],
+  },
+
+  "jp-omiyage-box": {
+    roles: [
+      r(
+        t("客客气气不停介绍点心来历，越解释嘴越快越容易说漏嘴", "Over-explain the regional sweets with extreme politeness, nearly slipping up every line."),
+        s(t("各位辛苦了，伴手礼按人头算好一人一个的，怎么三点钟就见底空盒了！", "Everyone, I counted one omiyage sweet per desk, how is the box empty at three o'clock?!"), t("爱吃甜食的经理，茶水间离您办公室最近，上午您进去泡过三次茶吧？", "Manager, your desk faces the break room and you walked in three times before lunch!")),
+        s(t("我十点拿了自己那块抹茶味！老字号买的……袋子印着车站名纯属袋子通用，绝没多玩一天！", "I took my matcha piece at ten! Bought at the historic shop... that station logo on the bag is generic, zero extra day off!"), t("爱吃甜食的经理，您嘴上说戒糖半年，拉开抽屉怎么全是巧克力包装纸？", "Manager, for someone who quit sugar, why does your top drawer rattle with candy wrappers?")),
+        s(t("（从公文包掏出第二盒呆住）这盒是专门留给部长的……谁把封条撕开先抠走一块了！", "(pulling box two from bag, freezing) Wait, this box was sealed for the department head... who opened it already?!"), t("实习生，我公文包一直搁在复印机旁边，刚才就你在那儿鼓捣半天吧？", "Intern, my bag sat right beside the copier while you printed reports! Explain!")),
+        s(t("下次出差回来我改发独立包装写上全名，亲手递到各位办公桌上！", "Next business trip I'm labelling every single cookie with permanent marker!"), t("大家摸着良心说，刚才是谁怀疑厂家少装了一个、替自己多吃找借口的？", "Hands on hearts: who tried blaming factory packaging for being one sweet short?")),
+      ),
+      r(
+        t("嘴上反复发誓自己彻底戒糖了，眼珠子却像磁铁一样粘在点心盒上", "Insist loudly that you quit sugar months ago while staring longingly at the sweet box."),
+        s(t("你们都清楚我早戒糖控碳水了！不过少了一个……那点心外皮酥不酥呀？", "Everyone knows I quit sugar cold turkey! Still, tragic... were they the flaky custard ones?"), t("实习生，新人头一回见办公室伴手礼，该不会当成免费下午茶抓了一把吧？", "Intern, rookies miss office omiyage rules all the time. Did you grab a handful?")),
+        s(t("我中午十二点路过只闻了闻香气，一块都没拿！（死死抵住抽屉）抽屉里锁的是……订书钉，绝不是私藏甜食！", "At noon I merely admired the wrapper! (blocking desk drawer) My locked drawer is full of... staples, zero emergency snacks!"), t("出差回来的同事，你说去京都出差三天，盒子背面生产厂址怎么印着东京车站？", "Traveller, if you were in meetings all week, why does the receipt say Friday afternoon station kiosk?")),
+        s(t("连孝敬部长的专供礼盒都被人撬开了？！（咽口水）里面红豆栗子馅看着确实诱人啊！", "Somebody raided the boss's private box too?! (swallowing hard) Look at that glossy chestnut glaze though!"), t("出差回来的同事，包一直在你脚边放着，不会是你自己在车上没忍住先拆了吧？", "Traveller, that bag rode home on your lap. Sure you didn't sneak one on the train?")),
+        s(t("下次分伴手礼建议锁进经理室保险柜，我替大家严格执行控糖监督！", "Next time lock the sweets in my office so I can... supervise distribution strictly!"), t("老实招来，刚才是谁一口吞太快没尝出味儿、顺手又摸了第二个的？", "Own up right now: who inhaled piece one so fast they went back for an instant replay?")),
+      ),
+      r(
+        t("瞪大无辜双眼语速飞快，不管谁说话先鞠躬连喊三声对不起", "Wide-eyed and fast-talking, bowing and blurting “So sorry!” before every sentence."),
+        s(t("对不起对不起对不起！我真不知道伴手礼只能拿一个……但我今天发誓没多拿！", "So sorry, terribly sorry! Nobody told me omiyage is strictly one each... though I swear I only took one!"), t("出差回来的同事，一盒整整齐齐十二格，会不会你记错部门人数少算了一位？", "Coworker, are you positive you counted every desk right before setting the box out?")),
+        s(t("我下午一点半拿了块草莓味的！（心虚缩手）就像上周洗全组咖啡杯……杯子花纹我绝对没给大家配混！", "I took one strawberry piece at one-thirty! (fidgeting) Just like washing everyone's mugs last week... nobody's mug got swapped!"), t("爱吃甜食的经理，既然您一口没碰，您键盘空格键缝里那点金黄色酥皮渣是哪来的？", "Manager, if you didn't take even one, why are golden pastry crumbs wedged in your keyboard?")),
+        s(t("对不起！部长那盒真不是我拆的，我连部长长什么样都只见过照片！", "So sorry! I didn't touch the boss's box, I'm terrified of even walking past his door!"), t("爱吃甜食的经理，刚才一拿出第二盒，您怎么连里面是栗子馅都一眼叫出来了？", "Manager, how'd you know the boss's box was chestnut-filled before the lid even came all the way off?!")),
+        s(t("下次伴手礼放张签到打勾表，拿一个签一个名，新人绝对守规矩！", "Next time tape a sign-out sheet beside the box so nobody gets blamed twice!"), t("你们看清楚，刚才谁嘴硬说「我只拿了一个」的时候眼神直往垃圾桶瞟？", "Check the bin: who crumpled two foil wrappers into one ball so nobody would count?")),
+      ),
+      r(
+        t("双手扶着扫把笑眯眯慢声细语，工作服两边大口袋鼓得圆滚滚", "Lean warmly on your broom speaking slowly, both apron pockets suspiciously bulging."),
+        s(t("哎呀大家下午好，我三点整才推清洁车进来，桌上的纸盒我可没留神。", "Good afternoon, dears. I only wheeled my broom in at three sharp, never noticed the box."), t("爱吃甜食的经理，两点五十我倒走廊废纸篓时，怎么见您从茶水间擦着嘴出来？", "Manager sir, at ten to three didn't you breeze out of the break room brushing your tie?")),
+        s(t("两点半我还在楼下擦电梯！（捂鼓口袋）兜里全是抹布，茶水间仙贝可没顺手给孙子带！", "At two-thirty I was mopping reception! (patting pockets) Just spare dusters in my apron, not break-room crackers for my grandson!"), t("实习生，茶水间架子上王前辈的柴犬杯怎么盖着李科长的杯盖，上周你洗串了吧？", "Intern dear, how come three people in this office have been drinking from each other's mugs all week?")),
+        s(t("哟，包里这盒也少了一角？看来咱们楼里藏着个专挑好点心下手的小馋猫呀。", "Oh my, a corner missing from the boss's box too? Somebody here really knows good pastry!"), t("出差回来的同事，你多歇那天去车站临时买礼盒时，封口胶带贴紧了没？", "Traveller dear, when you grabbed those boxes at the station counter, were both seals tight?")),
+        s(t("依阿姨看，下次买大袋散装米果最省心，抓多抓少大家和和气气！", "Next trip bring a giant tub of rice crackers, plenty for everyone and zero counting!"), t("打扫卫生最看细节，刚才谁怀疑盒子本来只装了十一个来糊弄大家的？", "A cleaner notices everything: who tried claiming a twelve-pack came with eleven from the factory?")),
+      ),
+    ],
+    culprit: [
+      t("竖起一根手指赌咒：「天地良心，我就规规矩矩拿了一个，连渣都没掉！」", "Hold up one finger earnestly: “Cross my heart, I took strictly one piece and not a crumb more!”"),
+      t("捧起空纸盒装模作样研究：「你们说会不会外包装印着十二个，厂家机器少装了一个？」", "Peer closely at the empty box: “Wait, what if the box says twelve, and the factory only packed eleven?”"),
+    ],
+  },
+
+  "jp-otoshidama-envelopes": {
+    roles: [
+      r(
+        t("一提钱字就肉疼地直拍口袋，说话精打细算透着股小气劲儿", "Wince and pat your wallet pocket whenever money comes up, counting every single bill."),
+        s(t("怎么可能有个压岁钱信封是空的！我今年头一回发红包，装进去前数了足足三遍！", "An empty otoshidama envelope?! Impossible, it's my first year giving them and I counted three times!"), t("姐姐，昨晚茶几上那一排花纹一模一样的信封，最后可是你拢在一块封口的！", "Big sis, every identical crane envelope went into one pile right in front of you!")),
+        s(t("装信封时我在旁边认认真真折崭新钞票！（捂紧钱包）今年公司年终奖……丰厚得很，我绝不心疼这点小钱！", "While stuffing envelopes I was smoothing crisp bills! (clutching wallet) My year-end bonus was... huge, zero stinginess here!"), t("姐姐，大家都统一装五千日元标准档，你怎么偷偷往自家娃那个信封里多塞了一张？", "Sister, we agreed on the exact same amount per kid, so why did your kid's envelope look twice as thick?")),
+        s(t("坏了坏了，小孩拍照发上网标题写《我家大人送的新年礼物》！全亲戚群都要看见了！", "He posted the empty envelope online captioned “What my family gave me”?! Delete it before relatives see!"), t("姐姐，快拿好吃的年糕哄孩子删帖，不然大伙以为咱们家破产了！", "Sis, bribe him with mochi right now so he takes that post down!")),
+        s(t("新年快乐大吉大利！舅舅再给你单补一个大红包……找零就不必了！", "Happy New Year, kiddo! Here's a crisp extra bill from Uncle... spend it wisely!"), t("删帖前先破案，刚才是谁推脱说「我只负责写名字、信封长一样谁分得清」的？", "Wait a second: who claimed they “only wrote names” when none of these envelopes even have names?!")),
+      ),
+      r(
+        t("干练麻利语速极快，不管说到哪儿都要护着自家孩子", "Brisk and fast-talking, jumping to defend your own kid at every turn."),
+        s(t("别胡思乱想，我干活向来滴水不漏！一个双倍一个空袋，肯定是有人边看红白歌会边装串了！", "Nobody panic, I run holiday prep like clockwork! One double and one empty means someone got distracted!"), t("舅舅，你昨晚往信封里塞钱时手抖得跟筛糠似的，不会最后一刻又抽回去了吧？", "Little brother, your hand trembled parting with every twenty. Sure your fingers let go of the bill?!")),
+        s(t("装信封那会儿我在核对孩子们排队的顺序！我们家宝贝那个信封我只是……多捏了一下封口，绝没开小灶多塞钱！", "I was organizing the kids by age! Double-checking my own kid's envelope was just... checking the glue, zero extra cash slipped in!"), t("舅舅，你说奖金没缩水，怎么连买新年橘子都要跟超市店员讲价十分钟？", "Brother, if your bonus wasn't cut this year, why did you use coupons on New Year tangerines?")),
+        s(t("发到网上去了？！哎呀这孩子太有幽默感了，快删掉快删掉，姨妈给你买新游戏卡！", "Already viral online?! Ha, what a creative kid, take that photo down this instant, sweetie!"), t("舅舅，你是家里的年轻长辈最懂社交软件，快教孩子点哪个键撤回动态！", "Brother, help him find the delete button before twenty cousins comment on it!")),
+        s(t("祝宝贝新年学业进步个子猛蹿，这点压岁钱拿去买文具，别再发朋友圈啦！", "Happy New Year, sweetheart! Extra pocket money for books, and keep family business offline!"), t("你们两个老实说，昨晚到底是谁盯着电视笑得前仰后合把两份钱塞进一个袋里的？", "Confess between us: who was glued to New Year's Eve TV while stuffing two shares into one envelope?")),
+      ),
+      r(
+        t("笑眯眯一脸慈祥老寿星样，只要一提钱数立刻捂耳朵装耳背", "Beam sweetly like an angel, cupping your ear and going conveniently deaf whenever cash comes up."),
+        s(t("哎呀过新年真喜庆呀！空信封？什么风？奶奶今年耳朵可背啦，听不清！", "Oh, Happy New Year, everyone! Empty what? Drafty window? Grandma's hearing isn't what it used to be!"), t("舅舅，你头一回当发红包的大人，昨晚数钞票数得眉头皱成疙瘩了吧？", "Son, first New Year handing out otoshidama and you looked ready to cry counting bills!")),
+        s(t("装信封时奶奶在厨房煮年糕汤呢！（捂住手提包）压岁钱预算一分没少……里头绝没夹演歌偶像巡演的前排门票！", "I was simmering New Year soup! (hugging handbag) Every cent went to the grandkids... definitely zero front-row idol concert tickets in my purse!"), t("姐姐，我老眼昏花可都瞧见了，你往自家孩子信封里偷偷多塞了一张粉票子吧？", "Daughter, my ears may fade, yet these eyes saw you slip extra bills into your own boy's envelope!")),
+        s(t("拍照片发上网啦？哎呀我们乖孙拍得真精神……等等，拍空信封丢大人的脸？快删了奶奶给你包双份！", "Posted a photo?! How clever... wait, showing the whole internet an empty envelope?! Delete it for Grandma!"), t("姐姐，还不快把多装双倍的那个信封匀一半出来，让孩子重拍一张鼓鼓的？", "Daughter, split that double-stuffed envelope in half so we all look generous!")),
+        s(t("奶奶祝乖孙新年平平安安健康长大，来，奶奶私房钱再给你添一张！", "Happy New Year, my darling! Here's a little extra treat straight from Grandma's sleeve!"), t("帖子删干净了，昨晚边看跨年晚会边把一个信封装两次的糊涂虫是谁呀？", "Post deleted! Now which scatterbrain stuffed one envelope twice in front of the TV?")),
+      ),
+    ],
+    culprit: [
+      t("急忙撇清自己的分工：「昨晚装钱我可没插手，我顶多在旁边负责递信封写名字！」", "Dodge envelope duty right away: “Don't look at me, I only helped pass the stack and sort names!”"),
+      t("指着一桌同款红包袋抱怨：「谁让今年买的信封花纹一模一样，装重了谁分得清！」", "Gesture at the pile defensively: “Every single envelope has the exact same print, anyone could mix them up!”"),
+    ],
+  },
+
+  "ir-nowruz-haft-sin": {
+    roles: [
+      r(
+        t("急得团团转不停调整桌布摆件，越摆弄整张桌子越乱套", "Fuss frantically with every bowl on the table, making the arrangement messier and messier."),
+        s(t("一、二、三……只剩六样！诺鲁孜节七喜桌最重要的绿麦苗去哪儿了！", "One, two, three... only six! It's Nowruz morning and the sabzeh sprouts vanished off my haft-sin table!"), t("爸爸，昨晚十一点就你一个人在客厅绕着桌子转悠，你把麦苗端哪儿去了？", "Baba, you were the last one pacing the living room at eleven last night. Where is my sabzeh?!")),
+        s(t("睡前我给麦苗喷了点清水！（挡花店标）这盘我亲手种了两周……绝不是烂了去花店买的！", "Before bed I misted the sprouts! (hiding tag) Grew every blade myself for two weeks... didn't buy a backup pot at the florist!"), t("爸爸，给亲戚准备新年礼金的信封怎么瘪了，电视柜底下那套崭新低音炮音响哪来的？", "Baba, where did the relatives' New Year gift budget go, and why is there a giant new soundbar under the TV?")),
+        s(t("门铃响了，舅舅一家提前来拜年了！七喜桌少一样会被念叨一整年的，快拿盆绿植顶上！", "Doorbell! My brother's family is here early and they'll inspect the haft-sin first thing! Grab anything green!"), t("女儿，快让你男朋友帮着把厨房那把新鲜香菜扎成一束摆上去救急！", "Daughter, tell your Farsi-speaking boyfriend to grab parsley from the kitchen before I open the door!")),
+        s(t("诺鲁孜节快乐！愿全家人新的一年像桌上的红苹果一样甜美圆满！", "Nowruz Mobarak! May our year ahead be as sweet and bright as the red apples on this table!"), t("亲戚进屋前小声说，咱家连猫毛都没养过一根，刚才是谁瞎编说被猫叼走的？", "Quick whisper before they walk in: who blamed the cat when we don't even own a cat?!")),
+      ),
+      r(
+        t("满口答应「我现在就去买新的」，脚底下却磨磨蹭蹭一步不出门", "Volunteer eagerly to run out and buy another dish while never actually reaching the door."),
+        s(t("Maman别慌，不就是少盘绿麦苗嘛，我现在就拿车钥匙去波斯超市再买一盘！", "Don't panic, Maman, I'll drive to North Van and grab fresh sabzeh right now... keys, where are my keys?"), t("女儿，昨晚你和你男朋友在客厅聊到半夜，没看见桌上少了个白瓷盘？", "Sweetheart, you and your boyfriend sat on that sofa till midnight. Was the dish still there?")),
+        s(t("昨晚睡前我在客厅调……调电视新闻音量，新音响是商场白送的赠品，亲戚礼物的钱一分没动！", "Before bed I was testing... TV volume! That new surround-sound system was practically free, the gift fund's fine!"), t("妈妈，你说麦苗是自己泡豆子种了半个月，花盆底下怎么粘着朗斯代尔花店的条形码？", "Maman, if you grew those sprouts from scratch for two weeks, why was a Lonsdale florist tag on the pot?")),
+        s(t("舅舅一家到门口了？！现在出门撞个正着，来不及买了，快把桌上的蒜头和醋瓶摆大点占地方！", "Uncle's on the porch already?! Scratch the store run, spread the sumac and garlic wider to fill the gap!"), t("女儿，待会儿舅舅用波斯语考你男朋友，你确定他接得住话别露馅吗？", "Daughter, your uncle loves long Farsi chats. Ready for your boyfriend to dazzle him?")),
+        s(t("新年快乐！愿咱们家今年的日子像七喜桌上的银币一样财源滚滚！", "Eid-eh Shoma Mobarak! May good fortune multiply like the coins on our haft-sin!"), t("说实话，昨晚半夜听见客厅啪啦一声脆响、睡过头没补上的到底是谁？", "Level with Baba: who knocked that dish over at two a.m. and overslept the replacement run?")),
+      ),
+      r(
+        t("站在空气男友旁边疯狂抢话当翻译，翻出来的意思越编越离谱", "Jump in to “translate” wildly elaborate answers for your imaginary boyfriend."),
+        s(t("他刚用波斯语说「诺鲁孜节万岁，天地作证昨晚我一根麦苗都没碰过」！", "He says... uh, he says in fluent Farsi, “Happy Nowruz, and neither of us touched the sabzeh!”"), t("妈妈，七喜桌每半小时您都要去扶正一次，昨晚真不是您端回厨房浇水忘拿出来了？", "Maman, you rearranged that table six times last night. Sure you didn't leave the sprouts by the sink?")),
+        s(t("睡前我在教他背波斯古诗呢！他只会说你好和谢谢？怎么可能，他刚那句明明是高深谚语！", "Before bed we were discussing Persian poetry! Who says he only knows salaam and mersi?! He's just shy!"), t("爸爸，刚才新低音炮一开机震得七喜桌都在晃，买亲戚礼物的五百块全变喇叭了吧？", "Baba, when that giant new speaker boomed last night, didn't the whole haft-sin table rattle?")),
+        s(t("舅舅按门铃了！他说……他说伊朗古礼流行极简主义六喜桌，快把镜子歪一歪挡住空位！", "Doorbell! Okay, he says... modern minimalist haft-sin is super trendy, tilt the mirror over the gap!"), t("妈妈，厨房窗台上那盆薄荷叶绿油油的，剪一圈系上红丝带能不能蒙混过关？", "Maman, tie a red ribbon around your kitchen mint pot, nobody will look twice!")),
+        s(t("祝全家人春分焕新，像七喜桌上的风信子一样香飘满屋！", "Happy Nowruz! May spring bloom as sweet and fresh as the hyacinths on our table!"), t("趁还没开门，刚才谁一慌张脱口赖给野猫、忘了咱家住十楼根本没猫的？", "Hold the doorknob: who panicked and blamed a cat on the tenth floor of a pet-free condo?!")),
+      ),
+      r(
+        t("神色淡定慢悠悠讲六十年前过年老故事，眼神时不时往金鱼缸瞟", "Tell calm childhood Nowruz stories from decades ago while sneaking looks at the goldfish bowl."),
+        s(t("我十岁那年在设拉子过年，麦苗也不见了，你们猜怎么着……先别急着掀桌布呀。", "When I was a girl in Shiraz, the sabzeh vanished one spring too... calm down before you tip the table!"), t("爸爸，女婿，你刚才往玄关走三步又退回来，车里藏着什么大包装盒不敢开门？", "Son-in-law, why do you keep offering to go to the shops without opening the front hall closet?")),
+        s(t("昨晚九点外婆就回房歇着了！（侧身挡住玻璃缸）今年这条小红金鱼游得多欢……跟前天那条绝对是同一条！", "Grandma was tucked in bed by nine! (blocking fishbowl) Look how lively our little goldfish is... definitely the exact same fish from Monday!"), t("女儿，外婆刚用波斯语问你男朋友要不要喝茶，他怎么微笑着回了一句「谢谢再见」？", "Granddaughter, I just asked your young man in Farsi if he'd like tea, and he answered “Hello thank you”!")),
+        s(t("舅舅一家最守老礼数，快抓一把开心果撒在空盘子上，就说麦苗已经带着晦气送去河边了！", "Your uncle's a stickler for tradition! Fill a dish with green pistachios and stand tall!"), t("妈妈，别乱挪金鱼缸了，把蜡烛往中间聚一聚看着就满当了！", "Daughter, hands off the goldfish bowl, just centre the mirror and light the candles!")),
+        s(t("外婆祝孩子们岁岁平安，像桌上的金鱼一样活蹦乱跳年年有余！", "Nowruz blessings, my darlings, lively and bright as the goldfish swimming on our table!"), t("开门迎客前自己招了吧，昨晚半夜谁把麦苗盘碰翻在地板上扫进簸箕的？", "Before we unlatch the door: whose bedroom slippers have damp potting soil on the soles?")),
+      ),
+    ],
+    culprit: [
+      t("睁着眼睛乱指窗外甩锅：「半夜我听见喵呜一声，百分之百是家里的猫跳上桌碰翻的！」", "Blurt out the worst excuse imaginable: “The cat jumped on the table last night and knocked it off!”"),
+      t("门铃一响赶紧拿别的盘子往空位推：「六样七样心诚则灵，谁进门还挨个数啊！」", "Once the doorbell rings, shove bowls over the empty spot: “Nobody counts all seven at the door!”"),
+    ],
+  },
+
+  "ir-yalda-watermelon": {
+    roles: [
+      r(
+        t("满脸慈祥却眯着眼什么都看不清，两只手一直在沙发缝里摸眼镜", "Squint kindly at blurs across the room, patting cushions nonstop for your missing glasses."),
+        s(t("（眯眼凑近摸瓜皮）这大西瓜我挑了足足一个钟头，怎么底下破了个圆洞轻了一半！", "(squinting hard, patting melon) I spent an hour picking this Yalda watermelon, and somebody scooped out the bottom!"), t("小儿子，今晚就你一个劲催我早点睡别熬到半夜，是不是怕切开露馅？", "Youngest son, you've urged everyone to go to bed early three times tonight. Hiding a hollow melon?")),
+        s(t("八点后我在客厅备果盘！（摸茶几）哈菲兹诗集我随时能读……老花镜绝没弄丢！", "Since eight I've arranged nuts! (patting pockets) Ready to read Hafez anytime... my glasses are right here, not lost!"), t("小儿子，你说戒甜食减肥，推开阳台门怎么藏着满满一整盒红宝石石榴籽？", "Son, for a man on a strict diet, why is a giant tub of ruby pomegranates hidden on the balcony?")),
+        s(t("（捧起诗集眯眼胡乱念）翻到这首诗写着……「月黑风高夜，看不清小字心慌慌，甜瓜早进贪吃肚」！", "(holding book upside down, squinting) My poem says... “Though the print blurs like fog, sweet crimson secrets never hide till dawn”!"), t("小儿子，轮到你翻诗集念心事了，手抖什么呀？", "Youngest son, open the book and read your verse out loud without blushing!")),
+        s(t("三、二、一，雅尔达长夜平安！外婆许愿明年眼神倍儿亮，谁偷挖瓜一眼抓着！", "Midnight at last, Shab-e Yalda blessings! May light conquer the longest night of winter!"), t("许完愿说实话，刚才谁睁眼说瞎话讲「这瓜从超市买回来底下就有洞」的？", "Wishes made: who seriously tried claiming supermarkets sell pre-hollowed watermelons?!")),
+      ),
+      r(
+        t("拍着肚皮反复发誓自己在严格减肥，浑身上下却飘着浓郁石榴甜香", "Pat your stomach insisting you're on a strict diet while smelling strongly of pomegranate."),
+        s(t("先别看我啊，我这礼拜严格断糖减肥，连西瓜皮我都多看一眼算输！", "Don't look at me, I'm on zero-sugar keto this week! Watermelon isn't even in my vocabulary!"), t("外婆，大西瓜一直搁在厨房矮凳上，八点半我还见您拿大勺子往厨房走呢？", "Maman-bozorg, that melon sat in your kitchen all evening and you walked in holding a big spoon!")),
+        s(t("八点后我在阳台练深蹲！（捂兜）身上甜味是沐浴露，阳台绝没藏一盒石榴吃独食！", "Since eight I did lunges on the balcony! (hiding cuffs) That fruity smell is cologne, zero secret pomegranate stash outside!"), t("外婆，您说挑瓜挑得仔细，刚才我把茶叶罐递给您，您怎么当成糖罐往盘子里倒？", "Grandma, how come you're squinting at the fruit bowl from two inches away? Did you lose your reading glasses?!")),
+        s(t("（翻诗集念）诗上写……「世人笑我控热量，寒夜窗外宝石凉」……咳，古人写冬景呢！", "(clearing throat over book) Hafez writes... “A man counts calories indoors while rubies chill in night air”... classic winter verse!"), t("外婆，刚才您念诗的时候诗集都拿倒了，您真是看着字念的吗？", "Grandma, beautiful poem just now, except why was the book upside down in your hands?!")),
+        s(t("雅尔达快乐！我许愿明天体重秤掉五斤，最长的一夜过去全是好日子！", "Happy Yalda night! Wishing everyone health, warmth, and willpower around midnight snacks!"), t("你们仔细瞧，刚才是谁把瓜肚朝下翻过来摆、以为熬到十二点前没人翻面的？", "Look closely: who carefully balanced that melon hole-side down on a doily?")),
+      ),
+      r(
+        t("不停拽着两只黏糊糊的毛衣袖口，三句话就要提一次多伦多", "Tug constantly at your sticky sweater cuffs, bringing up Toronto in every answer."),
+        s(t("（扯扯黏袖子）在多伦多过雅尔达夜大家都是切好了端盘子，从瓜底掏地道太有创意了！", "(pulling sticky cuff) Back in Toronto we slice watermelon on platters! Digging a tunnel underneath is wild!"), t("小儿子，表弟，全屋就你嘴上喊减肥肚子咕咕叫得比水壶还响吧？", "Little cousin, your stomach has been growling louder than the kettle since nine o'clock!")),
+        s(t("八点后我在客房收箱子！（扯袖口）袖子黏是护手霜，带的枫糖浆绝没洒满行李箱！", "Since eight I was unpacking! (tugging cuff) Sticky sleeves are hand cream, the Toronto maple syrup didn't spill in my bag!"), t("小儿子，我刚去阳台透风踢到一个满当当的保鲜盒，谁把甜石榴藏花盆后头吃独食？", "Cousin, when I stepped onto the balcony for air, whose secret tub of pomegranates did I nearly trip over?")),
+        s(t("（捧诗集念）这页写……「远客衣袖甜如蜜，金浆暗洒无人知」……哈菲兹真懂写秋景！", "(reading dramatically) Listen... “A traveller's cuffs smell sweet as amber, golden drops unseen”... pure autumn poetry!"), t("你们听刚才谁念心事诗的时候，句句都在心虚撇清厨房那把长柄勺？", "Did everyone hear whose “ancient poem” mysteriously rhymed with kitchen spoon?!")),
+        s(t("倒数零点啦！祝全家新的一年像枫糖和石榴一样甜甜蜜蜜！", "Midnight, Shab-e Yalda Mobarak! Wishing this family the sweetest winter from Vancouver to Toronto!"), t("快去厨房水槽看看，谁挖完西瓜心虚，把沾着红瓤的汤勺藏碗底下了？", "Check the sink before tea: who rinsed pink watermelon juice off a soup spoon at nine-thirty?")),
+      ),
+    ],
+    culprit: [
+      t("指着瓜皮上的纹路一脸严肃：「这瓜绝对是超市买回来就这样，现在水果店套路深着呢！」", "Tap the rind with a straight face: “That's 100% how it came from the store, hollow melons happen!”"),
+      t("一翻开诗集念心事，眼神乱飘赶紧编两句打油诗：「瓜甜不甜不知道，反正今夜月光好！」", "When reading your poem aloud, dodge eye contact and improvise fast: “Innocent hearts fear no melon rind!”"),
+    ],
+  },
+
+  "ir-khastegari-tea": {
+    roles: [
+      r(
+        t("双手稳稳端着雕花茶盘笑得温婉得体，眼睛却不动声色打量全场", "Hold the ornate tea tray with a poised smile while quietly sizing up every guest."),
+        s(t("阿姨，这杯红茶味道不对吗？您脸色都变了，我……我这就去厨房重泡一壶！", "Mrs. Rahimi, is the tea not to your liking? You look pale... let me brew a fresh pot right away!"), t("男方，刚才我端果盘出来时见你站在厨房门边擦汗，你进去找水喝了？", "Groom-to-be, five minutes ago you were standing right outside the kitchen mopping your brow. Go inside?")),
+        s(t("茶是我泡的，可糖罐我没掀盖！至于亲事嘛……我是认真考虑，绝非先挑你们家毛病！", "I brewed the tea, never opened the sugar lid! And tonight I'm... sincerely honoured, not secretly sizing up your family!"), t("男方的妈妈，您头一回登门，怎么连我家三楼阁楼漏过水这种邻居才知道的旧事都顺嘴提出来了？", "Ma'am, for your first visit to our street, how did you know about our roof repair from three summers ago?")),
+        s(t("（惊讶捂嘴又保持微笑）阿姨居然把这杯咸茶递给您儿子尝？！快看他敢不敢一口闷下去！", "(graceful gasp) She just handed the salty cup straight to her son! Let's see how brave he really is!"), t("男方，你要是真有诚意，这杯咸茶喝下去眉头都不许皱一下哦？", "Well, suitor, if your intentions are sweet, surely one sip of salty tea won't scare you?")),
+        s(t("看在大家这么热闹坦诚的份上，我觉得两家人还挺投缘，可以先处处看！", "Honestly, any family that survives salty khastegari tea with a laugh gets a yes from me!"), t("说实话，刚才是谁一口咬定自己整天没离开过客厅沙发半步的？", "Before dessert comes out: who swore they never left the sofa while knowing our kitchen jars by heart?")),
+      ),
+      r(
+        t("紧张得手帕擦汗停不下来，腰杆绷得像标枪，问啥都连喊三个「是的」", "Dab sweat off your forehead nonstop, sitting bolt upright and answering “Yes, absolutely!”"),
+        s(t("是的叔叔，是的阿姨，是的非常好！妈，茶太烫了吗，我替您吹吹！", "Yes sir, yes ma'am, absolutely wonderful! Mom, is the tea too hot? Want me to fan it?!"), t("女方的爸爸，叔叔您看我这诚心，糖罐里怎么会混进盐粒呢？", "Sir, on such an auspicious afternoon, how on earth did salt sneak into the sugar bowl?")),
+        s(t("是的！我一直坐地毯边没动！升职主管绝对稳了……下个月那不叫面试叫走流程！", "Yes, sir! Haven't budged off this cushion! My promotion is... practically official, next month's panel is a formality!"), t("女方的爸爸，叔叔您从我进门就叹了三口气提您老战友的儿子，是不是看我不顺眼？", "Sir, you've mentioned your old friend's doctor son four times in twenty minutes. Testing my nerves?")),
+        s(t("（双手颤抖接过咸茶一饮而尽）好茶！咸中回甘，提神醒脑，是的好喝极了！", "(gulping the salty tea without blinking) Delicious! Bold mineral notes, invigorating, best cup of my life!"), t("男方的妈妈，妈您看我都喝干见底了，您就别板着脸吓唬人家姑娘了吧？", "Mom, I drank every drop with a smile, can we please go back to normal small talk now?!")),
+        s(t("我百分百支持这门亲事，哪怕天天喝盐水泡红茶我也心甘情愿！", "One thousand percent in favour of this match, salty tea and all!"), t("咳出一口咸气问一句，刚才谁顺嘴说「厨房那两个玻璃罐长得一模一样」露馅的？", "Quick glass of water please: how did someone sitting here know the two kitchen jars match?!")),
+      ),
+      r(
+        t("威严端坐客厅主位慢条斯理开口，专门挑让人冒汗的刁钻问题发问", "Sit grandly in the head armchair speaking slowly, lobbing impossible dad questions."),
+        s(t("（慢悠悠放下茶碟）年轻人，先别急着谈工作，咱们先聊聊这罐糖怎么变成海盐了。", "(setting saucer down slowly) Before we discuss career five-year plans, let's discuss why our guest is drinking brine."), t("男方的妈妈，亲家母刚才借口看庭院玫瑰路过厨房门口，进去参观过了？", "Madam, when you admired our hallway paintings earlier, did your tour include the pantry?")),
+        s(t("老夫今天一直在主位泡藏红花，半步没进后厨！提我老朋友家那个医学博士儿子……纯属闲聊，绝无内定偏心！", "I've sat right here guarding the saffron! Mentioning my old friend's surgeon son was... casual chat, zero secret preference!"), t("男方，你说上礼拜已经升任经理，怎么刚才手机日历弹出一条「下月十号晋升初试」？", "Young man, if you were promoted last Friday, why did your lock screen flash “First-Round Interview Prep”?")),
+        s(t("（捋胡子微微点头）明知是盐水还面不改色一口闷，这小伙子倒有几分担当定力！", "(nodding slowly) Drinking pure salt tea without flinching to save face. Not bad, kid, not bad at all!"), t("女方，女儿呀，看他咸得嘴角直抽还硬夸好茶，你心里给打几分？", "Sweetheart, watching him smile through two tablespoons of salt: what's your verdict?")),
+        s(t("茶虽咸了点，礼数没乱，老夫松个口：准你们年轻人再约着喝几回甜茶！", "Salt happens, character counts: this father approves a second cup of tea next week!"), t("亲事归亲事，刚才进厨房端甜点顺手把盐罐糖罐摆反的糊涂虫是谁？", "Now then, who popped into the kitchen to grab pastries and swapped our matching jars?")),
+      ),
+      r(
+        t("全程保持无懈可击的优雅贵妇微笑，一双眼睛像扫描仪把屋里角落看透", "Maintain an impeccably polite smile while your eyes inspect every moulding and rug."),
+        s(t("（优雅放下茶杯微笑）真是令人难忘的待客之道……请问贵府平时喝红茶都配精盐吗？", "(setting teacup down with a frozen smile) Truly memorable hospitality... does your family always salt the Earl Grey?"), t("女方，好孩子，茶盘是你亲手端出来的，莫非是对我们家有什么委婉暗示？", "My dear bride-to-be, custom says salty tea sends a suitor packing. Trying to tell us something?")),
+        s(t("我进门手就没离过手袋！来前找街坊聊两句只是问车位，绝没打听你们全家老底！", "My gloves haven't left my lap! Chatting with your neighbour outside was... parking directions, not a background check!"), t("女方，姑娘眼神从刚才起就像面试考官似的给我们全家打分，你还没拿定主意吧？", "My dear, you've been studying our manners like an exam board all hour. Still undecided?")),
+        s(t("（微笑递茶杯给儿子）既然亲家说是失误，来儿子，把妈妈这杯福气茶喝完表个诚意。", "(handing cup sweetly to her son) Let's test true devotion then: drink up, darling, every drop!"), t("女方的爸爸，亲家公您瞧见了吧，我家儿子为了令爱连海水都当蜜糖喝！", "Sir, name one doctor's son who'd gulp salted tea that politely without blinking!")),
+        s(t("两家知根知底连咸茶关都过了，我这当妈的双手赞成早点定下好日子！", "Any household with rugs this clean and nerves this strong has a mother's blessing!"), t("大家仔细品品，刚才是谁心虚不敢承认今天进过厨房一步的？", "Between families now: who turned pale the moment we asked who brought out the sweets tray?")),
+      ),
+      r(
+        t("屁股像长钉子一样坐不住到处插嘴，手在裤兜里把钞票搓得哗啦响", "Fidget nonstop butting into grown-up talk, itching to count the twenty in your pocket."),
+        s(t("哇塞咸奶茶！我就知道今天提亲肯定比看喜剧片还刺激！", "Whoa, salty tea prank! Best khastegari afternoon ever, way better than cartoons!"), t("男方，未来姐夫你别光顾着擦汗呀，咱俩门口说好的事你还算数吧？", "Future brother-in-law, wipe your forehead! Our deal from the porch still stands, right?!")),
+        s(t("我下午都在院里踢球没进厨房！（捂裤兜）兜里响的是糖纸，绝没收二十块替他吹好话！", "I was kicking a soccer ball outside! (clutching pocket) Just candy wrappers... definitely not twenty bucks to hype up the groom!"), t("女方，老姐你昨晚还在房间列优缺点对比表说今天先考察考察，怎么装得这么温柔？", "Big sis, last night you made a pro-and-con chart about his family. Did salty tea make the list?")),
+        s(t("哈哈哈哈他真的全喝下去了！冲这一口咸茶，二十块……不，一百分我直接给满分！", "Hahaha, he chugged the whole cup! Worth way more than twenty... uh, ten out of ten courage!"), t("男方的妈妈，阿姨您看哥哥眼泪都咸出来了还在冲我姐傻笑呢！", "Ma'am, look at his face right now, he's smiling like he just drank mango juice!")),
+        s(t("我举双手双脚赞成这门亲事，以后姐夫每次上门我都亲自端真糖罐！", "Two thumbs way up for this wedding, I call dibs on ring-bearer!"), t("大人们别装深沉了，刚才谁去厨房帮忙拿巴克拉瓦果仁蜜饼时把两个罐子换位置的？", "Grown-ups, confess: who carried out the baklava platter and put the jars back backwards?")),
+      ),
+      r(
+        t("全程半眯着眼像算命大师一样相面，开口神神叨叨故弄玄虚", "Squint mysteriously like a fortune-teller, delivering ominous little prophecies."),
+        s(t("（神神叨叨摇头）我今早跨进门槛看茶叶浮沫就知道，这桩姻缘今日必起波澜。", "(nodding sagely) The moment I stepped over the threshold, the tea leaves whispered trouble was brewing!"), t("女方的爸爸，我看您印堂紧锁心有所属，心里是不是另藏着别人家的女婿人选？", "Her father, my intuition reads every face: aren't you secretly wishing another suitor rang the bell?")),
+        s(t("本姑姑一直坐角落参悟气场，厨房门朝哪开都没看！（摸手镯）跟老姐妹打赌亲事黄不黄……纯属命理学术探讨！", "I haven't left this velvet chair! (twisting bracelet) Any little wager I placed on whether this match implodes is... pure astrology research!"), t("女方的弟弟，小家伙你每夸我侄子一句就摸一下口袋里的二十块加币，收买路钱啦？", "Little brother, why do you pat a crisp green twenty in your pocket every time you praise my nephew?")),
+        s(t("（倒吸一口气）哎呀这傻小子居然真把整杯盐水灌下去了……我的赌注悬了呀！", "(sharp intake of breath) Heavens, the boy actually drank the whole salty cup... there goes my prediction!"), t("男方的妈妈，嫂子你这一招试探连自己亲儿子都坑，不心疼啊？", "Sister-in-law, testing the bride by pickling your own son, ruthless move!")),
+        s(t("咸去甜来乃是天意，就算输顿饭钱本姑姑也认了，这门亲事能成！", "Fate has spoken through the salt shaker: I bless this union, bet or no bet!"), t("天机不可泄露，但刚才发现放反罐子却吓得一直憋着不敢吭声的是哪位？", "My third eye sees all: who noticed they swapped the jars ten minutes ago and stayed quiet?")),
+      ),
+    ],
+    culprit: [
+      t("端端正正拍着沙发扶手发誓：「我从进屋起就一直坐在客厅聊天，厨房门都没迈进去过！」", "Pat the sofa arm innocently: “I've been sitting right here in the living room all day, never entered the kitchen!”"),
+      t("顺嘴替自己圆一句露了底：「再说谁都知道，厨房台面上那两个水晶罐长得一模一样！」", "Slip up defending yourself: “Besides, everybody knows those two glass jars on the counter look identical!”"),
+    ],
+  },
+
+  "eu-christmas-market-cashbox": {
+    roles: [
+      r(
+        t("疲惫地不停搓冻僵的双手哈白气，说话慢吞吞，眼睛死盯铁钱箱", "Rub freezing hands together wearily, speaking slowly with eyes locked on the cash box."),
+        s(t("（啪地合上铁盒）整整三十年圣诞市集，我的钱箱头一回少了一百欧元！", "(snapping cash box shut) Thirty winters running this Christmas stall, and for the first time we're a hundred euros short!"), t("隔壁摊的木雕师傅，你一晚上掀帘子进来换了五回零钱，数清楚没有？", "Woodcarver, you leaned behind my counter five times tonight asking to break twenties!")),
+        s(t("我整晚只开箱收大钞！（挡木牌）一直按原价卖……少找五毛是天黑看花眼，绝没偷偷涨价！", "I only opened the box for big notes! (blocking sign) Same honest prices... any missing fifty cents was dim lighting, zero price hike!"), t("来帮忙的侄女，你那帮大学同学围在摊前喝了十几杯奶油热巧，钱箱怎么没听见响？", "Niece, twelve of your friends stood here sipping whipped-cream mugs all night. Did a single euro hit the box?")),
+        s(t("雪地里全是硬币？！（冲出摊位弯腰猛捡）别踩别踩，冻进冰碴子里也是我的血汗钱！", "Coins scattered all over the snow?! (scrambling out to scoop) Nobody step on that drift, grab a flashlight!"), t("隔壁摊的木雕师傅，你靴子底踩着两枚两欧硬币呢，快抬脚！", "Woodcarver, lift your boot, you're standing right on four euros in change!")),
+        s(t("祝大家圣诞平安温暖！明年钱箱我拴根铁链挂脖子上亲自管！", "Merry Christmas, everyone! Next December this cash box gets chained straight to my belt!"), t("硬币凑齐了说实话，刚才是谁拿一百欧去换零钱、换完顺手揣进自己大衣兜的？", "Coins counted: who broke a hundred-euro note next door and absentmindedly pocketed the change?")),
+      ),
+      r(
+        t("活泼得像只小麻雀，每隔两句就朝摊位外路过的熟人挥手嗨一声", "Bubbly and bright, waving enthusiastically at imaginary friends strolling past the stall."),
+        s(t("（朝外挥手）嗨圣诞快乐！姑父别愁啦，我一晚上光顾着拿长勺舀热巧克力，可没数大钞！", "(waving brightly) Hi, Merry Christmas! Don't look at me, I've been ladling hot chocolate nonstop!"), t("摊主，今天客人给十欧您找钱的数怎么跟木牌子写的对不上，是不是您算迷糊了？", "Uncle, every time someone handed you a ten tonight, your mental math sounded super creative!")),
+        s(t("我就开过两次箱子找硬币！（挥手）递给老同学的是温开水涮杯子，绝没免费送热巧！", "I touched the latch twice tops! (waving brightly) My friends were just holding warm water cups, definitely zero free hot chocolate!"), t("隔壁摊的木雕师傅，您说借五欧零钱马上还，一晚上借了六趟加起来都有三十欧了吧？", "Woodcarver neighbour, you “borrowed five euros for two minutes” six separate times tonight!")),
+        s(t("哇雪地里亮晶晶全是硬币！（蹲下飞快捡进围裙）肯定是谁口袋破了个大洞漏一路！", "Ooh, shiny euros in the snow! (scooping coins fast) Somebody's coat pocket must have a hole in the lining!"), t("摊主，您看这堆零钱加起来正好几十欧，是谁换完零钱全漏雪堆里了？", "Uncle, look at all these one- and two-euro coins: somebody clearly broke a hundred-euro bill!")),
+        s(t("圣诞快乐！明年钱箱改用扫码收款机吧，我继续负责微笑倒热巧克力！", "Frohe Weihnachten! Next year go cashless and put me in charge of marshmallows!"), t("大家摸摸自己棉袄外兜，刚才谁一边喊「肯定给客人找错钱了」一边口袋叮当响的？", "Check your coat linings: who blamed a customer's change while leaking coins in the snow?")),
+      ),
+      r(
+        t("嗓门洪亮豪爽拍胸脯，只要有人提「还零钱」立马哈哈大笑岔开话", "Booming and hearty, laughing loudly to change the subject whenever borrowed change comes up."),
+        s(t("哈哈老街坊别上火！圣诞市集人挤人，一百欧指不定夹在姜饼包装纸底下呢！", "Ha, thirty years side by side at this market, don't stress! Check under the gingerbread trays!"), t("来帮忙的侄女，小姑娘一晚上挥手招呼了半条街的朋友，收钱找零忙晕头了吧？", "Niece, you were chatting with ten friends at once by the counter. Lose track of a big bill?")),
+        s(t("我手粗连你们钱箱扣都没碰过，都是站外头等你们递！（爽朗大笑）借那点散碎零钱？哈哈老邻居谁记那些小账！", "Never touched your box myself! (booming laugh) Thirty euros in borrowed change?! Ha, between stall neighbours who keeps score!"), t("摊主，老伙计你牌子上热巧克力写三欧五，刚才我听你收游客四欧，偷摸涨价啦？", "Stall owner, your painted board says three-fifty a mug, so why'd you charge tourists four all night?")),
+        s(t("（大步跨进雪地帮着捡）好家伙，一地一欧两欧的硬币，比我雕的胡桃夹子还闪亮！", "(tromping through snow) Look at this trail of two-euro coins leading straight between our two stalls!"), t("来帮忙的侄女，这条硬币印子怎么顺着烤杏仁摊那边一路洒过来的？", "Niece, follow these footprints in the frost: who walked next door to break a hundred?")),
+        s(t("圣诞快乐老伙计！明年管钱箱还得靠你这双鹰眼，我先祝大家生意兴隆！", "Merry Christmas, friends! Keep the stall owner on the till next year, plus I'll bring my own coins!"), t("别装傻了，刚才谁举着搅巧克力的木勺赌咒自己一步没离开锅边的？", "Own up warmly: who swore they stirred chocolate all night when they ran next door for change?")),
+      ),
+      r(
+        t("每句话开头先乐呵呵喊三声「呵呵呵」，眼睛却隔三秒偷瞄手腕上的表", "Boom a jolly “Ho ho ho!” before every line while anxiously checking your wristwatch."),
+        s(t("呵呵呵！圣诞老人最爱诚实的好孩子……你们快查，圣诞老人赶时间先告辞一步！", "Ho ho ho! Santa sees everything... except where your hundred euros went, and Santa really has to run!"), t("摊主，八点半我抱小孩合影时，见有人捏着张绿花花的一百欧大钞往隔壁跑呢？", "Stall owner, around eight-thirty didn't someone dash out from your counter waving a green hundred-euro note?")),
+        s(t("呵呵呵！我戴厚手套零次碰钱箱！（偷看表）九点隔壁镇绝没第二场等我赶场！", "Ho ho ho! Zero touches in thick mittens! (checking watch) And I definitely didn't double-book another market across town at nine!"), t("来帮忙的侄女，小姑娘你给穿红羽绒服那群同学连送六杯热巧加双倍奶油，我胡子底下全看见喽！", "Niece, Ho ho ho, Santa saw six free hot chocolates with extra cream go straight to your classmates!")),
+        s(t("呵呵呵！小朋友真乖捡回这么多硬币！（急着看表帮捡两把）这下账平了圣诞老人能下班了吧！", "Ho ho ho, bless that sharp-eyed kid! (tossing coins in fast, checking watch) Mystery solved, sleigh's double-parked!"), t("隔壁摊的木雕师傅，人家漏硬币是无心之失，你今晚借走那三十欧零钱是不是也该结一下？", "Woodcarver, while everyone's settling accounts in the snow, how about the thirty euros you borrowed?!")),
+        s(t("呵呵呵祝全镇圣诞快乐！明年钱箱交给不赶场的精灵管，圣诞老人真得飞奔啦！", "Ho ho ho, Merry Christmas! Put an elf on cash-box duty next year, gotta dash!"), t("临走送你们一句真话，谁把换回来的整兜硬币塞进破洞口袋里忘还回去的？", "One parting Santa clue: whose heavy coat pocket has a hundred euros' worth of loose change?")),
+      ),
+    ],
+    culprit: [
+      t("双手握着空气长木勺喊冤：「我一晚上都在大锅边搅热巧克力，手都没离开过勺把！」", "Mime stirring a giant pot nonstop: “Both hands stayed on the hot-chocolate ladle all evening!”"),
+      t("硬币一捡回来，赶紧打马虎眼：「想起来了，肯定是刚才忙中出错给哪个客人找错钱掉地上的！」", "Try covering fast: “Must've been that rushed customer who dropped their change in the snow earlier!”"),
+    ],
+  },
+
+  "eu-eurovision-scores": {
+    roles: [
+      r(
+        t("挥舞着空气小彩旗亢奋得像现场主持，句句播音腔控场", "Wave a tiny imaginary flag in peak TV-host mode, announcing every line dramatically."),
+        s(t("欢迎来到年度客厅欧视总决赛！等等，昨晚跑调最惨那首神曲怎么在评分表上拿了满分十二分！", "Welcome to our living-room Eurovision final! Hold everything: who doctored a sheet to give the worst song douze points?!"), t("算分的朋友，所有评分表都收在你茶几前汇总，是不是你加错行了？", "Scorekeeper, every sheet landed in front of your calculator! Did your pen slip?!")),
+        s(t("我只给这首大白嗓神曲打了两分同情分！（把手机往垫子下塞）群聊里绝对没有跟谁打赌押它爆冷赢一顿大餐！", "I gave that off-key yodel two pity points! (hiding phone) Definitely didn't bet dinner that it would pull a shock upset!"), t("从意大利来的同事，你评分表怎么除了意大利十二分，剩下二十五个国家全填的一二三循环？", "Italian colleague, why does your sheet give Italy twelve points and random ones and twos to everybody else?")),
+        s(t("电视官方结果出来了，今年真冠军居然真是这首最难听的歌？！我的大餐……咳，欧洲观众太有品位了！", "Wait, the real TV broadcast just crowned that exact terrible song champion?! Dinner's on... uh, iconic Avant-Garde art!"), t("带零食来的邻居，既然都成真冠军了，快夸夸那段跑调高音有多震撼灵魂！", "Snack neighbour, now that Europe crowned it winner, tell us how deeply those flat notes moved you!")),
+        s(t("（举着摇旗高声唱）啦啦啦今晚客厅总冠军属于勇敢开麦的每一个人！", "(belting melodically) Twelve points from Vancouver go to... glittering chaos and key changes!"), t("唱完抓内鬼，刚才是谁嘴硬说评分表没离过手、还栽赃算分员中途离开过的？", "Encore's over: who swore their sheet never left their lap while blaming the scorekeeper's bathroom break?")),
+      ),
+      r(
+        t("手里捧着空气计算器啪啪猛按，表情无比严肃可每次算出来总数都不一样", "Punch an imaginary calculator with dead seriousness, getting a different total every time."),
+        s(t("（狂按计算器）按加权总分是八十四……不对九十一！反正这张涂改成十二分满分的表绝对有问题！", "(mashing calculator) Total score eighty-four... wait, ninety-one! Either way, somebody scribbled full marks over a zero!"), t("派对主人，发空白评分表的时候就你多留了两张备用纸，是不是你偷换的？", "Host, you printed the scoresheets and kept spares by the dip bowl. Swap one out?")),
+        s(t("我给那首破锣嗓打了零蛋！（遮住计算器屏幕）前三轮总分我算得……分毫不差，绝不是心算不好全靠目测估分！", "I gave that screeching ballad zero! (tilting calculator away) Every round's math is... rock solid, definitely not eyeballed estimates!"), t("带零食来的邻居，你端着那个完美翻糖蛋糕切一晚上了，盘子底下怎么粘着连锁超市的塑料底托？", "Neighbour, if you baked that berry torte from scratch, why is a supermarket bakery tray underneath it?")),
+        s(t("（震惊得计算器差点脱手）全欧洲观众居然真把它投成总冠军了？！这首神曲简直超越人类乐理极限！", "(dropping jaw) Europe actually voted it number one?! Clearly those off-key shrieks were genius polyrhythms!"), t("派对主人，电视刚宣布它夺冠，你怎么高兴得差点跳上沙发喊有人请客？", "Host, why did you pump your fist yelling “free steak dinner” when that awful song won?!")),
+        s(t("（按着计算器打拍子唱）一二三四算不清，今年我的冠军颁给精准的数学之神！", "(singing earnestly) Numbers never lie, my twelve points go to Sweden's synth-pop!"), t("老实招了吧，趁我刚才去厨房拿薯片那两分钟，是谁溜过来拿水笔改分数的？", "Confess right now: whose best friend secretly wrote that terrible song and needed one pity win?")),
+      ),
+      r(
+        t("手势极其丰富热情洋溢，不管聊什么都要跟「在我们意大利老家」比一比", "Gesture passionately with both hands, comparing everything to “back home in Italy.”"),
+        s(t("天哪，在我们意大利圣雷莫音乐节，唱成这样早被观众轰下台了，谁敢给满分十二分！", "Mamma mia, back home at Sanremo a song like that wouldn't survive thirty seconds, never mind full marks!"), t("带零食来的邻居，刚才广告投票那会儿我看你趴在茶几边拿圆珠笔涂涂画画，干嘛呢？", "Snack neighbour, during the interval act weren't you leaning right over the scoresheet pile with a pen?")),
+        s(t("我给它打了一分！每首歌我都严密打分……意大利十二分靠实力，绝非别的国家瞎填！", "I gave it one point! Every country got rigorous grading... Italy earned twelve on pure talent, I didn't guess the rest!"), t("算分的朋友，十二加八明明等于二十，你草稿纸上怎么堂而皇之写着二十七？", "Scorekeeper, twelve plus eight is twenty in every country, so why does your tally sheet say twenty-seven?!")),
+        s(t("（双手抱头夸张惊叹）居然赢了全欧洲？！好吧，仔细听听那段电音驴叫确实充满了后现代生命力！", "(throwing hands to sky) It won Eurovision?! Magnifico, raw existential scream-pop at its finest, bellissimo!"), t("算分的朋友，按你那个神奇计算器重算一遍，它现在在咱们客厅是不是双料冠军了？", "Scorekeeper, crunch those creative numbers again: did our culprit actually predict history?!")),
+        s(t("（美声咏叹调起范儿唱）唯有意大利的深情情歌——永远是我心中的唯一冠军！", "(operatic vibrato) Volare, oh-oh, my personal champion is Roma forever!"), t("唱完了快看笔迹，把阿拉伯数字1添两笔改成12的人就在这屋里，是谁？", "Bravo! Now look at the ink: who turned a lonely 1 into a 12 while nobody watched?")),
+      ),
+      r(
+        t("端着大蛋糕盘满屋给人硬塞切块，谁低头细看糖花就立刻转盘子挡住", "Carry a cake platter around pushing slices on everyone, spinning it if anyone inspects the frosting."),
+        s(t("来吃块我亲手烤的蛋糕消消气！那首歌吵得像装修电钻，怎么可能有人打满分嘛！", "Have a slice of my homemade cake, everyone! That song sounded like a blender full of forks!"), t("从意大利来的同事，你刚才一边喝酒一边拿红笔在纸上画大圈，改错别人的表了吧？", "Italian colleague, you were waving a pen around passionately during song twelve. Mark the wrong sheet?")),
+        s(t("我只打了三分鼓励分！一晚上我都待在厨房守烤箱……蛋糕边上印着机器压花纯属我裱花手艺稳，绝不是买的！", "I gave it a generous three! Spent all evening baking from scratch... factory-neat piping is pure skill, not store-bought!"), t("派对主人，我在厨房倒气泡水时瞄见你手机备忘录写着「押十八号烂歌赢赌一顿晚饭」，真的假的？", "Host, when I grabbed napkins by your phone, didn't your screen show a dinner bet on that exact terrible song?")),
+        s(t("（端着盘子目瞪口呆）真拿欧洲总冠军了？！我就说嘛，越听越像前卫歌剧，再来块蛋糕庆祝一下！", "(jaw dropping over cake plate) Actual champion of Europe?! Pure misunderstood genius, I heard the brilliance on note four!"), t("从意大利来的同事，连你们国家实力唱将都输给它了，快夸两句风度！", "Italian friend, your ballad lost to screaming kazoo techno. Give the champ a compliment!")),
+        s(t("（端着盘子轻快哼唱）甜蜜奶油配高音，我的客厅冠军颁给今晚最美舞美灯光！", "(singing brightly) Sweet frosting and glitter cannons, my champion is track number nine!"), t("吃人嘴软说实话，到底是谁为了替写歌的好朋友挽尊偷偷改成满分的？", "Forks down, truth out: who rigged our living-room vote so that songwriter had one fan tonight?")),
+      ),
+      r(
+        t("一身BlingBling亮片演出服造型，电视一响就跟着手舞足蹈停不下来", "Strike sparkly Eurovision poses nonstop, singing and shimmying to every commercial jingle."),
+        s(t("（一甩亮片披风）你们凡人根本不懂先锋舞台！不过那张涂改的满分表可不是我干的！", "(dramatic cape flick) You casual viewers don't appreciate camp art! Still, I didn't doctor anybody's sheet!"), t("派对主人，每年办派对都是你最后收齐打分纸，是不是你暗箱操作制造节目效果？", "Host, you run this party like an executive producer. Engineer a little scoreboard scandal?")),
+        s(t("我堂堂正正打了八分！（捂发烫手机）话费正常得很，绝没给官方投票热线狂打二十次！", "I gave it an honest eight! (hiding hot phone) My phone bill is fine... definitely didn't dial international televoting twenty times!"), t("算分的朋友，你连个位数加法都按了四遍计算器，前面五轮排名不会全是你瞎估的吧？", "Scorekeeper, I watched you add five plus seven on a calculator and get fifteen! Estimating all night?")),
+        s(t("（激动跳起来尖叫）我就说它是旷世神作吧！全欧洲亿万观众跟我审美一模一样，艺术万岁！", "(leaping up cheering) Vindication! Europe agrees, greatest three minutes in music history, bow down!"), t("带零食来的邻居，街角西点房同款草莓蛋糕盒子还在你环保袋里露着角呢，也跟着嗨起来！", "Snack neighbour, even your store-bought cake tastes better celebrating a shock landslide!")),
+        s(t("（飙高音劈叉造型唱）闪耀吧欧洲之夜——我的永恒冠军属于去年的传奇舞台！", "(belting a high note in full pose) Shine on, Europe, my twelve points crown tonight's glitter king!"), t("欢呼完了查清楚，刚才谁悄悄把算分员支开、偷偷给倒数第一名改满分的？", "Glitter settled: who waited till the scorekeeper stood up and pencilled in full marks?")),
+      ),
+      r(
+        t("满脸迷茫逢人就问「前头我错过了啥」，一聊具体分数就支支吾吾", "Look perpetually lost asking “Wait, what did I miss?” and go vague on your own scores."),
+        s(t("等一下我错过了啥，哪首歌是最难听的那首啊？我晚到了半场连曲风都没听全呢！", "Hold on, what did I miss?! Which country was the terrible one? I walked in at song fourteen!"), t("超级粉丝，全客厅就你从头到尾替怪歌摇旗呐喊，满分不会是你偷偷添上的吧？", "Superfan, you're wearing last year's sequin cape and cheered every weird note! Did you fix the sheet?")),
+        s(t("那首歌我随大流打了四分吧……至于我前半场没看怎么填满整张表的，纯属音乐心灵感应，绝没偷抄旁边人的！", "I gave that song a solid... four-ish! Filling in songs one through twelve despite arriving late was... intuition, zero copying!"), t("超级粉丝，刚才阳台打电话听你连报二十遍同一个歌曲编号，跨国投票话费不要钱啊？", "Superfan, on my way up the stairs I heard you speed-dialling the televote line twenty times in a row!")),
+        s(t("（跟着鼓掌找节奏）我错过了啥，这就夺冠了？！早知道这么神，前半场我打车也赶过来听！", "(clapping half a beat late) Wait, the awful song won the whole thing?! Clearly a timeless masterpiece!"), t("派对主人，既然最难听的歌真赢了，到底是谁押中了这匹世纪大黑马？", "Host, out of everybody in this room, who actually wanted that disaster to win?")),
+        s(t("（清嗓子跑调唱一句）虽然迟到半场戏——我的冠军送给最好吃的免费零食桌！", "(singing cheerfully off-key) Missed half the show, still giving twelve points to the snack table!"), t("说句老实话，你们谁跟那首歌的词曲作者认识，特意在客厅送他一个冠军的？", "Real talk before midnight: does somebody here actually know the person who wrote that song?")),
+      ),
+    ],
+    culprit: [
+      t("双手紧紧捏着自己的纸张自证清白：「看清楚，我的评分表整晚攥在手里没离身！」", "Hold up your own paper defensively: “My scoresheet never left my hands once all evening!”"),
+      t("下巴朝茶几方向一扬甩锅：「倒是算分的人刚才中途离开过好几分钟，谁知道谁碰过汇总叠！」", "Point toward the coffee table: “Remember, the scorekeeper stepped away earlier and left the stack unguarded!”"),
+    ],
+  },
+
+  "eu-nonna-sauce": {
+    roles: [
+      r(
+        t("无比骄傲地拿空气木勺画圈搅锅，说话时两只手用意大利手势上下翻飞", "Stir an imaginary pot with fierce pride, gesturing grandly with both hands on every word."),
+        s(t("（双手比划大喊）这锅番茄肉酱我小火慢熬了整整四个钟头！谁往回收桶塞超市空玻璃罐栽赃我！", "(gesturing wildly) Four hours I simmered this Sunday ragù! Who planted an empty supermarket sauce jar in recycling?!"), t("女婿，上午就你一个人在厨房餐边柜搬盘子叮当响，那只空瓶是不是你扔的？", "Brother-in-law, you were rattling around the kitchen cupboards all morning. Did you toss that jar?!")),
+        s(t("我从七点守着炉灶寸步未离！严守祖传老方子……蒜香浓是今年蒜头辣，绝没加倍放蒜！", "I guarded the stove from seven a.m. by the book! If it smells garlicky, blame strong local bulbs, I never doubled the garlic!"), t("女婿，餐桌上怎么摆的是普通白瓷盘，老太太最宝贝那只手绘柠檬大圆盘被你藏哪儿去了？", "Son-in-law, why did you set plain white bowls today? Where is the family's favourite painted ceramic platter?!")),
+        s(t("（木勺差点惊掉）老人家尝一口居然说跟外婆当年做的一模一样？！那、那外婆当年到底放了什么秘料！", "(nearly dropping wooden spoon) Wait, it tastes just like Great-Nonna's sauce?! How did Great-Nonna really make hers?!"), t("女婿，别光顾着埋头卷意面吃，快问问老一辈当年是不是也有什么厨房小捷径？", "Son-in-law, stop twirling spaghetti and help me figure out our family culinary history!")),
+        s(t("（高举红酒杯）敬咱们家百年不倒的周日餐桌，不管几头蒜全是满满的爱！", "(raising wine glass high) Salute to Nonna and our Sunday table, where love simmers all morning!"), t("干杯前抓现行，刚才谁脸不红心不跳说那个空酱汁瓶是上礼拜剩在桶里的？瓶底酱汁还是湿的！", "Hold your glasses: who claimed that jar sat in recycling since last week when the rim's still warm?!")),
+      ),
+      r(
+        t("对做菜一窍不通只管猛夸好吃，一有人审问就低头拼命摆弄餐盘刀叉", "Clueless about cooking, praising every bite while frantically straightening forks when pressed."),
+        s(t("先声明这酱汁拌面绝了！我连开罐器往哪拧都分不清，只负责把餐巾叠成天鹅摆桌子！", "First off, ten-out-of-ten pasta! Second, I can't boil water, I'm strictly on napkin-and-plate duty!"), t("今天掌勺的姑姑，大清早厨房飘出一股焦糊味，紧接着谁披着外套跑出去二十分钟？", "Zia Lucia, around nine a.m. I smelled burnt tomatoes, and somebody dashed out the side door!")),
+        s(t("我早上只进厨房五分钟拿碗筷！（抵住柜门）柜子深处绝没有摔碎的花盘子碎片！", "I spent five minutes grabbing forks! (blocking cupboard) Every dish is intact... zero shattered platter pieces hidden in back!"), t("今天掌勺的姑姑，老方子向来清甜柔和，今天这锅蒜味冲得隔两条街都能闻见，您加了双倍大蒜吧？", "Zia Lucia, traditional sauce is gentle, so why does today's batch have enough garlic to ward off vampires?")),
+        s(t("居然跟太岳母当年的味道分毫不差？！难道超市这家牌子买的正是咱们家族流落民间的古方！", "Identical to Great-Nonna's legendary sauce?! Wait, did Great-Nonna secretly invent jarred marinara?!"), t("今天掌勺的姑姑，既然老太爷老太太辈都夸正宗，这空瓶子算不算立大功了？", "Zia Lucia, if the elders call this museum-grade authentic, maybe the jar deserves a medal!")),
+        s(t("（双手恭敬举杯）敬老太太福寿安康，每周日能坐在这张桌上蹭饭是我最大的福气！", "(raising glass warmly) Cent'anni to Nonna! Best Sunday lunches in the whole city!"), t("大家摸摸良心，刚才谁熬糊了头一锅酱、偷偷买瓶现成的切两片罗勒叶混过去的？", "Between family: who scorched pot number one this morning and dressed up a jar with fresh basil?")),
+      ),
+      r(
+        t("安稳坐着慢条斯理卷意面吃，笑而不语，一开口就是一针见血的金句", "Twirl pasta slowly in serene silence, smiling knowingly before dropping one devastating line."),
+        s(t("（慢悠悠咽下一口面）嗯……味道不错。就是奶奶当年熬酱，可没往锅里扔超市条形码。", "(twirling fork calmly) Mm... tasty. Though when Nonna made sauce, it didn't come with a barcode."), t("今天掌勺的姑姑，露西娅，你说小火慢炖四个钟头，锅沿怎么一点熬干的红印子都没有？", "Lucia, my dear, four hours simmering on the stove leaves a ring round the pot. Why's yours spotless?")),
+        s(t("奶奶一早连厨房门都没掀！至于隔壁罗西太太也会熬这味……我可没把秘方抄给她！", "Nonna stayed in her armchair all morning! If Mrs. Rossi next door makes similar sauce... coincidence, I never gave her my recipe!"), t("女婿，好孩子，你摆桌子摆得满头大汗，怎么一有人往餐边柜走你就拿后背堵着柜门？", "Son-in-law, why do you guard that china cupboard like a goalkeeper every time someone wants a bowl?")),
+        s(t("（放下叉子一笑）我妈妈当年带六个娃忙不过来，最拿手往现成番茄罐头里掐把新鲜罗勒。", "(setting fork down with a twinkle) Tell you a secret: in 1955 my mother raised six kids, and fresh basil in canned sauce saved every Sunday!"), t("你们两个说说看，今天到底是谁无意间把外曾祖母的独门绝技给复刻出来了？", "So tell Nonna honestly: which one of you accidentally revived my mother's greatest kitchen shortcut?")),
+        s(t("（端起小酒杯微笑）只要一家人整整齐齐坐满一桌，罐头也好慢熬也罢，都是奶奶最爱的味道。", "(lifting glass gently) Jarred or simmered since dawn, a full noisy table is the only secret ingredient Nonna cares about."), t("干杯吧孩子们，刚才嘴硬说自己一早上没进过厨房的那位，记得去把回收桶刷干净！", "Salute, darlings! Whoever snuck to the supermarket at nine a.m. does the dishes with extra basil!")),
+      ),
+    ],
+    culprit: [
+      t("摊开双手离厨房远远的：「看我干嘛，我今天一整个上午压根就没进过厨房！」", "Hold both hands up wide: “Don't look at me, I stayed completely out of the kitchen all morning!”"),
+      t("指着回收桶一脸淡定地瞎编：「那个空玻璃瓶上礼拜大扫除就在桶底了，谁还没倒垃圾！」", "Wave casually at the bin: “That empty sauce jar has been sitting in the recycling since last Tuesday!”"),
+    ],
+  },
 };
 
 /**
