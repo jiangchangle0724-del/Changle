@@ -12,8 +12,8 @@ import type { AccountKind } from "../../../src/core/model";
 
 /** This month in one currency: what went out, against the same day of last month, and by category. */
 export type MonthCard = { currency: string; spending: number; income: number; net: number; ahead: number | null; shares: Share[]; lines: number };
-/** An account as its card shows it. */
-export type AccountCard = { id: string; name: string; kind: AccountKind; currency: string; lines: number; last?: string };
+/** An account as its card shows it. `spent`: this month's spending on it, in its own currency, counted as the month's card counts it. */
+export type AccountCard = { id: string; name: string; kind: AccountKind; currency: string; lines: number; last?: string; spent: number };
 /** A card lifted out of the wallet: what the account's transactions show at their head while they are read. */
 export type Lifted = { id: string; name: string; kind: AccountKind; currency: string; index: number };
 
@@ -108,7 +108,16 @@ export function Wallet({ month, cards, accounts, ledger, categoryText, fanned, f
               {accounts.map((a, i) => (
                 <li key={a.id} class={`wallet-card ${cardClass(i)}`}>
                   <button type="button" class="wallet-card-face" onClick={() => ledger(a.id, { id: a.id, name: a.name, kind: a.kind, currency: a.currency, index: i })}>
-                    <span class="wallet-card-name">{a.name}</span>
+                    {/* (fanned out, each card shows this much of itself, and the last one all of it) */}
+                    <span class="wallet-card-top">
+                      <span class="wallet-card-name">{a.name}</span>
+                      {a.spent > 0 && (
+                        <span class="wallet-card-spent">
+                          <span class="wallet-card-spent-label">{t("walletCardSpent")}</span>
+                          <span class="wallet-card-spent-amount">{amountText(a.spent, a.currency)}</span>
+                        </span>
+                      )}
+                    </span>
                     <span class="wallet-card-facts">
                       <span>
                         {kindText(a.kind)} · {a.currency}
@@ -140,7 +149,9 @@ export function CardHead({ card }: { card: Lifted }) {
   return (
     <div class={`wallet-card ledger-card ${cardClass(card.index)}`}>
       <div class="wallet-card-face">
-        <span class="wallet-card-name">{card.name}</span>
+        <span class="wallet-card-top">
+          <span class="wallet-card-name">{card.name}</span>
+        </span>
         <span class="wallet-card-facts">
           <span>
             {kindText(card.kind)} · {card.currency}

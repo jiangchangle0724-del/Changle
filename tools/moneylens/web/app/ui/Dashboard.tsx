@@ -97,9 +97,17 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     const count = lines.filter((l) => l.posted >= first && held.find((a) => a.id === l.account)?.currency === currency).length;
     return { currency, spending: totals[currency]?.spending ?? 0, income: totals[currency]?.income ?? 0, net: totals[currency]?.net ?? 0, ahead, shares: shares(currency), lines: count };
   });
+  // this month's spending on one account, in its currency, counted as the month's card counts it (moves between accounts left out, refunds taken off)
+  const spentOn = (a: (typeof held)[number]): number => {
+    if (!store) return 0;
+    const source = txns(store, a.id).filter((l) => l.posted >= first && l.posted <= today).map((txn) => ({ txn, currency: a.currency }));
+    if (source.length === 0) return 0;
+    const own = overviewData(store, { from: first, to: today, asOf: today }, source);
+    return summarize(own.entries, own.kindOf, { from: first, to: today })[a.currency]?.spending ?? 0;
+  };
   const cardsOf: AccountCard[] = held.map((a) => {
     const last = done.filter((i) => i.account === a.id).map((i) => i.at).sort().at(-1);
-    return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: store ? txns(store, a.id).length : 0, ...(last ? { last } : {}) };
+    return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: store ? txns(store, a.id).length : 0, ...(last ? { last } : {}), spent: spentOn(a) };
   });
   return <div class="dashboard">
     {store && lines.length === 0 && <div class="dashboard-empty">

@@ -429,6 +429,7 @@ const STRINGS = {
   navMore: { zh: "更多", en: "More" },
   walletOpen: { zh: "展开 {n} 个账户", en: "Show the {n} accounts" },
   walletClose: { zh: "收起账户", en: "Fold the accounts" },
+  walletCardSpent: { zh: "本月花了", en: "Spent this month" },
   walletCounts: { zh: "{n} 个账户 · {m} 笔", en: "{n} accounts · {m} transactions" },
   walletAhead: { zh: "比上个月这时候多花 {amount}", en: "{amount} more than by this day last month" },
   walletBehind: { zh: "比上个月这时候少花 {amount}", en: "{amount} less than by this day last month" },

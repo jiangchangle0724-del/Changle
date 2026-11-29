@@ -47,5 +47,6 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   heading on a phone (second slice); budgets and goals stay whole on the home.
 
 - The in-page "返回" is gone from the places the navigation reaches (流水, 导入账单, 预算, 更多); the others keep it.
-- The fan is a list of full cards when open; a fixed overlap step (a real fan) is for the next slice.
-- The account cards could carry a figure of their own (this month's spending on that account).
+- The fan (third slice): opened, the cards overlap by a fixed step (`--fan-step` of `--card-h`), each showing its name
+  and this month's spending on that account, the last one whole with its facts; a covered card's facts are hidden so no
+  slice of them shows; a card pointed at or focused comes a little way out of its slot (none with reduced motion).
