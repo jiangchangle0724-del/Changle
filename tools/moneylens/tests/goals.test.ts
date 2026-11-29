@@ -52,6 +52,14 @@ test("a goal counts only with a name of 1 to 60 characters, a whole target above
   assert.deepEqual([...new Set(counted.map((g) => `${g.account}:${g.currency}`))].sort(), [`${C}:CAD`, `${J}:JPY`, `${S}:CAD`].sort(), "a goal's currency is its account's");
 });
 
+test("a goal's name is tidied as it is read: spaces run together, control and direction marks out", async () => {
+  const { store, record } = await fixture();
+  record({ name: "  旅行\t\t基金\u2066 2027 \u0000" });
+  assert.equal(goalsOf(store)[0]!.name, "旅行 基金 2027");
+  record({ name: " \u200b\u2066 " });
+  assert.equal(goalsOf(store).length, 1, "nothing left of a name: not a goal");
+});
+
 test("goals are in the order they were made; at the same time, by id", async () => {
   const { store, record } = await fixture();
   const [x, y] = [idOf(700), idOf(701)].sort();
@@ -169,6 +177,7 @@ test("a day on or before the statement's end, or gone by today, is passed; the d
   assert.equal(at("2026-11-21", "2026-11-21").state, "plan");
   assert.equal(at("2026-11-27").state, "past", "after the statement but before today");
   assert.equal(at("2026-11-28").state, "plan", "today itself is still to come");
+  assert.equal(at("2026-11-18", "2026-11-15").state, "past", "on or before the statement's end, even with today before it");
 });
 
 test("currencies: a goal is in its account's, with its account's places", async () => {

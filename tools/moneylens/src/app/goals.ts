@@ -8,6 +8,7 @@ import { addDays, addMonths, isDay, monthOf, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
 import type { Account } from "../core/model";
 import { isMinor } from "../core/money";
+import { tidy } from "../core/text";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, imports } from "./ledger";
@@ -41,10 +42,13 @@ function timeOf(made: unknown): number {
   return Date.parse(made);
 }
 
-/** A name that fits: text that is 1 to 60 characters (not UTF-16 units) once trimmed. The trimmed name, or null. */
+/**
+ * A name that fits: text that is 1 to 60 characters (not UTF-16 units) once tidied (spaces trimmed and run together,
+ * control and direction marks out, as a merchant's name is). The tidied name, or null.
+ */
 export function nameOf(name: unknown): string | null {
   if (typeof name !== "string") return null;
-  const trimmed = name.trim();
+  const trimmed = tidy(name, Infinity);
   const length = Array.from(trimmed).length;
   return length >= 1 && length <= NAME_MAX ? trimmed : null;
 }
