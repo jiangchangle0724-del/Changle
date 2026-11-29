@@ -1617,7 +1617,7 @@ try {
   const eraseExport = page.locator("#erase-export");
   await eraseExport.getByText("清空之前，先导出一份？", { exact: true }).waitFor();
   await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).waitFor();
-  assert.ok((await page.getByRole("button", { name: "导出分类、规则和预算（JSON）", exact: true }).boundingBox())!.height >= 48);
+  assert.ok((await page.getByRole("button", { name: "导出分类、规则、预算和目标（JSON）", exact: true }).boundingBox())!.height >= 48);
   assert.equal(await page.getByRole("button", { name: "现在清空" }).isDisabled(), true, "erasing still waits for the word, not for an export");
   await screen(page, "erase-export");
   const pushesBeforeEraseExport = times("sync/push");

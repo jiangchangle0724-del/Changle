@@ -90,6 +90,17 @@ test("an export dated after now (a clock set back) counts as made today", async 
   const store = await fresh();
   record(store, { made: new Date(NOW + 5 * DAY).toISOString() });
   assert.equal(reminderOf(store, NOW), null);
+  record(store, { made: new Date(NOW + 45 * DAY).toISOString() });
+  assert.equal(reminderOf(store, NOW), null, "however far ahead");
+});
+
+test("a record whose time is not a time is never the last export, even the first one read", async () => {
+  const store = await fresh();
+  record(store, { what: "settings", made: "yesterday" });
+  assert.equal(lastExport(store), undefined);
+  assert.deepEqual(reminderOf(store, NOW), { kind: "none" });
+  record(store, { what: "settings", made: at(2) });
+  assert.equal(lastExport(store)!.made, at(2));
 });
 
 test("an old export is the reminder only until a new one is made", async () => {
