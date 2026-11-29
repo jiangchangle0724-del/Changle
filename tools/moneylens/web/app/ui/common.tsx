@@ -2,6 +2,7 @@
 // copies, a line that says what went wrong.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { Opened } from "../../../src/app/door";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../i18n";
 
@@ -297,4 +298,33 @@ export function Shell({ back, children, heading = "ledgerTitle" }: { back: () =>
       {children}
     </section>
   );
+}
+
+/** What to say when a vault did not open. Never that the vault is lost, and a wrapper that does not fit is never a wrong passphrase. */
+export function sayOf(result: Exclude<Opened, { ok: true }>, byCode: boolean): { key: Key; values?: Record<string, number>; more?: { key: Key; values?: Record<string, number> } } {
+  switch (result.why) {
+    case "wrong-secret": {
+      const key: Key = byCode ? "wrongCode" : "wrongPassphrase";
+      if (result.left === null || result.left > 3) return { key };
+      return { key, more: result.left === 0 ? { key: "triesNone" } : { key: "triesLeft", values: { n: result.left } } };
+    }
+    case "too-many": {
+      const minutes = Math.ceil(result.again / 60_000);
+      return minutes > 90 ? { key: "tooManyHours", values: { n: Math.ceil(minutes / 60) } } : { key: "tooManyMinutes", values: { n: Math.max(1, minutes) } };
+    }
+    case "no-secret":
+      return { key: "codeTypo" };
+    case "no-way":
+      return { key: "noWay" };
+    case "unsupported":
+      return { key: "unsupported" };
+    case "changed":
+      return { key: "changed" };
+    case "busy":
+      return { key: "busy" };
+    case "offline":
+      return { key: "offlineBody" };
+    default:
+      return { key: "serverBody" };
+  }
 }

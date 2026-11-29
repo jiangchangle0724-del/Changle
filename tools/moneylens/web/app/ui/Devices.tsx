@@ -25,6 +25,8 @@ const HAPPENED: Record<Kind, Key> = {
   "vault-erased": "evVaultErased",
   "exported-transactions": "evExportedTransactions",
   "exported-settings": "evExportedSettings",
+  "passphrase-changed": "evPassphraseChanged",
+  "recovery-changed": "evRecoveryChanged",
   other: "evOther",
 };
 /** The list could not be read; and: what was asked for was not done. */
@@ -250,7 +252,7 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
       )}
 
       {/* (said where another device has opened the vault, listed or signed out since: whether it is the person's own is theirs to know) */}
-      {(opened.length > 0 || (vault && state.devices.some((device) => !device.here && device.opened))) && (
+      {(opened.length > 0 || (vault && state.devices.some((device) => !device.here && (device.opened || device.before)))) && (
         <section class="panel" aria-labelledby="opened-title">
           <h2 class="sub" id="opened-title">
             {t("otherOpenedTitle")}
@@ -277,7 +279,7 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
                 {device.here && <span class="badge">{t("deviceHere")}</span>}
               </span>
               {/* (what the server knows of it and the vault: "locked" is never said, for that is only the device's word) */}
-              {vault && <span class="list-sub">{t(device.unlocked ? "deviceOpen" : device.opened ? "deviceOpened" : "deviceNotOpened")}</span>}
+              {vault && <span class="list-sub">{t(device.unlocked ? "deviceOpen" : device.opened ? "deviceOpened" : device.before ? "deviceBefore" : "deviceNotOpened")}</span>}
               <span class="list-sub facts">
                 <span>
                   {t("deviceMade")} <When at={device.made} />

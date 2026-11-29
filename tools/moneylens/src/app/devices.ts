@@ -18,11 +18,13 @@ import { pendingOf, type Pending } from "./erase";
  * A device that is signed in, as its owner sees it. `here`: the one asking. `unlocked`: the server counts it as
  * holding the vault open, which is the device's own word (it stops when any page of that browser says it locked).
  * `opened`: it has opened the vault since it signed in, which the server knows whatever the device says since.
+ * `before`: it had opened the vault before the passphrase or the recovery code was last changed, and has not since: it
+ * had the key, and it was not changed for it (account.ts, `vault/replace`).
  */
-export type Device = { id: string; label: string; made: number; seen: number; here: boolean; unlocked: boolean; opened: boolean };
+export type Device = { id: string; label: string; made: number; seen: number; here: boolean; unlocked: boolean; opened: boolean; before: boolean };
 
 /** The kinds of line the events log has (account.ts, `EventKind`). A kind this version does not know is "other": it is shown, not dropped. */
-export const KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings"] as const;
+export const KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed"] as const;
 export type Kind = (typeof KINDS)[number] | "other";
 /**
  * One line of what happened. `session`: the session it is about, when it is about one. `label`: that session's device,
@@ -37,7 +39,7 @@ export type Listing = { ok: true; devices: Device[]; lines: Line[]; wrong: numbe
 
 /**
  * More than the server ever sends of either (eight sessions; fifty lines, thirty wrong proofs, 240 openings by other
- * sessions and ten of each of seven kinds). Past it, the answer is not one. A label is as long as a device's may be.
+ * sessions and ten of each of nine kinds). Past it, the answer is not one. A label is as long as a device's may be.
  */
 const DEVICES_MOST = 16;
 const LINES_MOST = 500;
@@ -60,9 +62,13 @@ function readDevices(sent: unknown): Device[] | null {
   for (const one of sent) {
     if (!isRecord(one) || !isId(one.id) || typeof one.label !== "string" || one.label.length > LABEL_MOST || !isTime(one.made) || !isTime(one.seen)) return null;
     if (typeof one.here !== "boolean" || typeof one.unlocked !== "boolean" || typeof one.opened !== "boolean") return null;
-    // (a device that holds the vault open has opened it: an answer that says otherwise is not one)
-    if (one.unlocked && !one.opened) return null;
-    devices.push({ id: one.id, label: one.label, made: one.made, seen: one.seen, here: one.here, unlocked: one.unlocked, opened: one.opened });
+    // (a server from before ways in could be replaced says nothing of it: nothing was replaced)
+    const before = one.before === undefined ? false : one.before;
+    if (typeof before !== "boolean") return null;
+    // (a device that holds the vault open has opened it; and one that has opened it since a change is not one that
+    // opened it only before: an answer that says otherwise is not one)
+    if ((one.unlocked && !one.opened) || (before && one.opened)) return null;
+    devices.push({ id: one.id, label: one.label, made: one.made, seen: one.seen, here: one.here, unlocked: one.unlocked, opened: one.opened, before });
   }
   // (the session that asks is in its own list, once, so a list with nobody in it is none; and no device is in it twice)
   if (devices.filter((device) => device.here).length !== 1 || new Set(devices.map((device) => device.id)).size !== devices.length) return null;
