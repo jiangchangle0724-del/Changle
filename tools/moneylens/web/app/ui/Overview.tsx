@@ -1,6 +1,7 @@
 // A read-only view. Vault lifetime and sync follow Ledger; no figures or merchant words leave the device.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
+import { shownName } from "../../../src/app/names";
 import { overviewOf, type Share } from "../../../src/app/overview";
 import type { Rhythm } from "../../../src/core/recurring";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -66,7 +67,9 @@ export function Overview({ vault, back, locked, gone, signedOut }: { vault: Open
   const view = useMemo(() => room && typeof room === "object" ? overviewOf(room.store, { month, today }) : null, [room, version, month, today]);
   if (room === "taken" || room === "broken") return <Shell back={back} heading="overviewTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
   if (room === null || view === null) return <Shell back={back} heading="overviewTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
-  const categories = bookOf(room.store).categories;
+  const book = bookOf(room.store);
+  const categories = book.categories;
+  const own = new Set(book.aliases.map((a) => a.name));
   const categoryText = (id: string | null): string => {
     const c = categories.find((c) => c.id === id);
     return c ? (getLang() === "zh" ? c.zh : c.en) : t("overviewUnsorted");
@@ -97,7 +100,7 @@ export function Overview({ vault, back, locked, gone, signedOut }: { vault: Open
           <h2 class="sub">{t("overviewRecurring")}</h2>
           <p class="hint">{t("overviewPattern")}</p>
           {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => <li class="list-item" key={`${r.merchant}-${r.first}-${r.typical}`}>
-            <span class="list-main">{r.merchant}</span>
+            <span class="list-main">{shownName(r.merchant, getLang(), own)}</span>
             <span class="list-sub">{t(RHYTHM[r.rhythm])} · {r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span>
             <span class="list-sub">{t("overviewNext", { day: r.next })}</span>
             <span class="list-sub">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span>

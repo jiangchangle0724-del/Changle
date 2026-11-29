@@ -17,6 +17,8 @@ import { isDay, type Day } from "../core/dates";
 import { isMinor, total } from "../core/money";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
+import { DICTIONARY } from "./dictionary";
+import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, groupOf, imports, madeAt, txns } from "./ledger";
 
@@ -42,6 +44,17 @@ function holds(txn: Txn, words: readonly string[], name = ""): boolean {
 /** Every search word in the description, memo or note, case and accents aside; no classification. */
 export const matchesSearch = (txn: Txn, search: string): boolean => holds(txn, wordsOf(search));
 
+/**
+ * For a search, the dictionary's merchants whose names (English, and Chinese, C29) hold one of its words, as a finder
+ * of the one that names a line: only these few are looked for in each line's words, not the whole dictionary.
+ */
+function dictionaryFinder(words: readonly string[]): ((t: Txn) => { name: string } | undefined) | undefined {
+  if (!words.length) return undefined;
+  const named = DICTIONARY.map((e, i) => ({ id: String(i), phrase: e.phrase, name: `${e.name} ${ZH_NAMES[e.name] ?? ""}` }))
+    .filter((e) => { const names = searchable(e.name); return words.some((w) => names.includes(w)); });
+  return named.length ? aliasFinder(named) : undefined;
+}
+
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
@@ -54,9 +67,10 @@ export function listed(store: Store, o: { account?: string; search?: string; mos
   const kept = new Map(accounts(store).filter((a) => !a.closed || a.id === o.account).map((a) => [a.id, a] as const));
   const words = wordsOf(o.search ?? "");
   const nameFor = words.length && book.aliases.length ? aliasFinder(book.aliases) : undefined;
+  const dictionaryFor = dictionaryFinder(words);
   const found = txns(store, o.account)
     .filter((t) => kept.has(t.account))
-    .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)))
+    .filter((t) => holds(t, words) || (nameFor !== undefined && holds(t, words, nameFor(t)?.name)) || (dictionaryFor !== undefined && holds(t, words, dictionaryFor(t)?.name)))
     .sort(newestFirst);
   const most = Math.max(0, Math.floor(o.most ?? 200));
   return { rows: found.slice(0, most).map((txn) => ({ txn, account: kept.get(txn.account)!, classified: classify(txn, book) })), total: found.length };
