@@ -33,8 +33,9 @@ import { ReactBubbles, ReactButton } from "./Reactions";
 import { WorldBanner, WorldCard } from "./World";
 
 type Panel = "mine" | "trade" | "log";
-/** The parts of the play window, in the order they stack (see `asks` in Game). */
+/** The parts of the play window, top to bottom: what there is to answer always first (Game). */
 type Part = "arrival" | "card" | "decision" | "news" | "world" | "trivia";
+const PARTS: Part[] = ["decision", "arrival", "card", "world", "news", "trivia"];
 
 /**
  * A player's screen. The board is always there; what the team has to do comes up over it in a
@@ -94,10 +95,13 @@ export function Game({ v }: { v: RoomView }) {
   const toggle = (x: Panel) => setPanel((cur) => (cur === x ? null : x));
   // (Mine and the trades rise over the bottom of a phone only, the board above them: ui/common.tsx Sheet)
   const halfUp = !wide && (panel === "mine" || panel === "trade");
-  // What this phone has to answer comes first in the window, above the arrival card and the turn's
-  // card: on a phone the window is short, and a buy button under a poster is one nobody finds. Each
-  // part is keyed, so it keeps its state (a half-made bid, a chosen option) as it moves. (The quiz here
-  // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
+  // What this phone has to answer is always first in the window, above the arrival card, the turn's
+  // card and the news: on a phone the window is short (held sideways, very), and a buy button under a
+  // poster is one nobody finds. The order never changes: it used to put the question first only when it
+  // was this team's, and moving it up as one came, Preact now and then left it under the news (11-28,
+  // 「旅行快讯应该在摇骰子的下面」). Each part is keyed, so it keeps its state (a half-made bid, a chosen
+  // option). (The quiz here is only the card for a phone it isn't for, to read: the one to answer pops
+  // up, QuizPop.)
   const parts: Record<Part, preact.JSX.Element> = {
     arrival: <Arrival key="arrival" v={v} after={arriveAt} />,
     card: <TurnCard key="card" v={v} wait={riding && !urgent} />,
@@ -106,7 +110,6 @@ export function Game({ v }: { v: RoomView }) {
     world: <WorldBanner key="world" v={v} />,
     trivia: <TriviaCard key="trivia" v={v} />,
   };
-  const asks: Part[] = myMove ? ["decision", "arrival", "card", "world", "news", "trivia"] : ["arrival", "card", "decision", "world", "news", "trivia"];
   // A new question goes back to the top of the window, where it is (the player may have scrolled
   // down to read the arrival card during the last one).
   const playBody = useRef<HTMLDivElement>(null);
@@ -176,7 +179,7 @@ export function Game({ v }: { v: RoomView }) {
           </header>
         )}
         <div class="playwin-body" ref={playBody}>
-          {asks.map((k) => parts[k])}
+          {PARTS.map((k) => parts[k])}
           {mySeat === undefined && <Bets v={v} />}
         </div>
       </section>
@@ -234,7 +237,7 @@ export function Game({ v }: { v: RoomView }) {
       <MoneyFx v={v} phone after={Math.max(holdUntil, playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0)} />
       <SpeedMeter />
       <TurnCall myMove={myMove} />
-      <Touchdown v={v} after={rideEnd(ride)} />
+      <Touchdown v={v} after={rideEnd(ride)} busy={dancingHere} />
       <LocalSong v={v} />
       <QuizPop v={v} />
       {/* (over the play window too: on its own turn a team would miss it) */}
