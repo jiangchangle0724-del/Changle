@@ -3091,6 +3091,19 @@ button.trivia-opt:active {
   width: min(62vw, calc(100dvh - 40px));
   max-width: none;
 }
+/* On a move the big screen's camera pushes in and the board runs past its square: its edges go soft
+   into the night there rather than ending at a cut (only the outermost few percent: a token or the dice
+   in a corner stay clear of it). */
+.tv-board .boardwrap.on-ride {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
+    linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 4%, #000 96%, transparent),
+    linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
+  mask-composite: intersect;
+}
 /* Nobody scrolls a TV: the side never grows past the screen. The standings always show; the log
    takes what's left and fades out at the bottom. (A named container: the side's width decides its
    columns, below, even for the log, whose nearest container is the table itself.) */
@@ -4127,7 +4140,7 @@ h2.departures {
   width: 100%;
   height: 100%;
   transform-style: preserve-3d;
-  animation: die-throw 0.95s cubic-bezier(0.3, 0.6, 0.4, 1) var(--delay, 0ms) both;
+  animation: die-throw 0.95s linear var(--delay, 0ms) both;
 }
 /* Its shadow on the table: small and faint while the die is up, dark under it once it's down. */
 .die3d .die-shadow {
@@ -4143,7 +4156,7 @@ h2.departures {
     color-mix(in oklab, var(--night-shade) 22%, transparent) 60%,
     transparent
   );
-  animation: die-shadow 0.95s cubic-bezier(0.3, 0.6, 0.4, 1) var(--delay, 0ms) both;
+  animation: die-shadow 0.95s linear var(--delay, 0ms) both;
 }
 .die3d .cube {
   position: relative;
@@ -4152,7 +4165,7 @@ h2.departures {
   height: 100%;
   transform-style: preserve-3d;
   transform: rotateX(var(--vx)) rotateY(var(--vy)) rotateZ(var(--ez)) rotateX(var(--ex)) rotateY(var(--ey));
-  animation: die-spin 0.95s cubic-bezier(0.15, 0.6, 0.25, 1) var(--delay, 0ms) both;
+  animation: die-spin 0.95s linear var(--delay, 0ms) both;
 }
 .die3d .face {
   position: absolute;
@@ -4181,58 +4194,103 @@ h2.departures {
 .die3d .f4 i {
   background: var(--die-red);
 }
+/* A thrown die spins freely in the air and loses its spin each time it hits the table: three hits,
+   each lower, then it rocks past its face a hair and settles (the turns left: 28% at the first, 7% at
+   the second). Timed with die-throw and die-shadow. */
 @keyframes die-spin {
-  from {
+  0% {
     transform: rotateX(var(--vx)) rotateY(var(--vy)) rotateZ(calc(var(--ez) + var(--sz))) rotateX(calc(var(--ex) + var(--sx))) rotateY(calc(var(--ey) + var(--sy)));
+    animation-timing-function: linear;
+  }
+  50% {
+    transform: rotateX(var(--vx)) rotateY(var(--vy)) rotateZ(calc(var(--ez) + var(--sz) * 0.28)) rotateX(calc(var(--ex) + var(--sx) * 0.28)) rotateY(calc(var(--ey) + var(--sy) * 0.28));
+    animation-timing-function: linear;
+  }
+  73% {
+    transform: rotateX(var(--vx)) rotateY(var(--vy)) rotateZ(calc(var(--ez) + var(--sz) * 0.07)) rotateX(calc(var(--ex) + var(--sx) * 0.07)) rotateY(calc(var(--ey) + var(--sy) * 0.07));
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  87% {
+    transform: rotateX(var(--vx)) rotateY(var(--vy)) rotateZ(calc(var(--ez) - var(--sz) * 0.006)) rotateX(calc(var(--ex) - var(--sx) * 0.008)) rotateY(calc(var(--ey) - var(--sy) * 0.008));
+    animation-timing-function: ease-in-out;
   }
   to {
     transform: rotateX(var(--vx)) rotateY(var(--vy)) rotateZ(var(--ez)) rotateX(var(--ex)) rotateY(var(--ey));
   }
 }
-/* (in step with die-throw: up, it's small and faint; down, under the die; a little smaller on the bounce) */
+/* (in step with die-throw: up, it's small and faint; down, under the die; smaller on each bounce) */
 @keyframes die-shadow {
   0% {
     opacity: 0;
     transform: scale(0.45);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  12% {
-    opacity: 0.3;
+  10% {
+    opacity: 0.25;
   }
-  55% {
-    opacity: 0.32;
-    transform: scale(0.55);
+  26% {
+    opacity: 0.25;
+    transform: scale(0.5);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
   }
-  78% {
+  50% {
     opacity: 1;
     transform: scale(1);
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.45, 1);
   }
-  88% {
-    opacity: 0.8;
-    transform: scale(0.88);
+  62% {
+    opacity: 0.6;
+    transform: scale(0.8);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
   }
+  73% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.45, 1);
+  }
+  80% {
+    opacity: 0.85;
+    transform: scale(0.93);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
+  }
+  87%,
   100% {
     opacity: 1;
     transform: scale(1);
   }
 }
-/* Thrown from the player's side of the table: up, over, and a little bounce. */
+/* Thrown from the player's side of the table: up and over, then three hits on the table, each lower,
+   rising like a ball does (fast off the table, slow at the top) and falling the same way. */
 @keyframes die-throw {
   0% {
-    transform: translateY(160%) scale(0.7);
+    transform: translateY(170%) scale(0.72);
     opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
-  12% {
+  10% {
     opacity: 1;
   }
-  55% {
-    transform: translateY(-35%) scale(1.05);
+  26% {
+    transform: translateY(-48%) scale(1.06);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
   }
-  78% {
+  50% {
     transform: translateY(0) scale(1);
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.45, 1);
   }
-  88% {
-    transform: translateY(-8%);
+  62% {
+    transform: translateY(-17%);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
   }
+  73% {
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.1, 0.5, 0.45, 1);
+  }
+  80% {
+    transform: translateY(-5%);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
+  }
+  87%,
   100% {
     transform: translateY(0);
   }

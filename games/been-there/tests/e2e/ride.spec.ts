@@ -51,19 +51,25 @@ async function probe(p: Phone) {
     w.wider = 0;
     w.feedback = [];
     w.marks = {};
+    // (and the departures board as it was then: the move may be put away before the test reads it)
+    const landed = () => {
+      w.marks.land = Date.now();
+      w.marks.passed = document.querySelectorAll(".stage .ride .ride-board .row.pass").length;
+      w.marks.lit = document.querySelectorAll(".stage .ride .ride-board .row.pass.on").length;
+    };
     const look = () => {
       const view = document.querySelector<HTMLElement>(".stage .board-view");
       const m = view?.style.transform.match(/rotateX\(([\d.]+)deg\)/);
       if (m) w.lean = Math.max(w.lean, Number(m[1]));
       w.wider = Math.max(w.wider, document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      if (document.querySelector(".stage .ride-land.on") && !w.marks.land) w.marks.land = Date.now();
+      if (document.querySelector(".stage .ride-land.on") && !w.marks.land) landed();
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
     // The stamp, the moment it comes down: a page too busy to draw (GitHub's WebKit run) may not draw
     // another frame before the test reads it, or before the move is put away.
     new MutationObserver(() => {
-      if (!w.marks.land && document.querySelector(".stage .ride-land.on")) w.marks.land = Date.now();
+      if (!w.marks.land && document.querySelector(".stage .ride-land.on")) landed();
     }).observe(document.body, { subtree: true, childList: true, attributeFilter: ["class"] });
     const moving = () => document.querySelector(".stage .throw-dice, .stage .ride");
     document.addEventListener(
@@ -113,9 +119,11 @@ test("我们掷骰：骰子当场就转，镜头推进、跟走、出发牌逐�
   await expect(p.page.locator(".playwin")).toHaveAttribute("data-open", "0");
   await expect(ride.locator(".ride-land")).toHaveClass(/\bon\b/, { timeout: 8_000 });
   await expect(ride.locator(".ride-land b")).toHaveText("墨西哥城");
-  // The departures board flipped up the three cities on the way, each as the token got there.
-  await expect(ride.locator(".ride-board .row.pass")).toHaveCount(3);
-  await expect(ride.locator(".ride-board .row.pass.on")).toHaveCount(3);
+  // The departures board flipped up the three cities on the way, each as the token got there (as it
+  // was when the stamp came down: on a busy page the move can be put away before the test looks).
+  const atLand = await read<Record<string, number>>(p, "marks");
+  expect(atLand.passed, "a row for each city on the way").toBe(3);
+  expect(atLand.lit, "each flipped up by the landing").toBe(3);
   // The question comes back with the stamp: Mexico City asks which pair of faces to ban.
   await expect(p.page.locator(".playwin")).toHaveAttribute("data-open", "1", { timeout: 4_000 });
   await expect(p.page.locator('.decide[data-kind="ban"]')).toBeVisible();

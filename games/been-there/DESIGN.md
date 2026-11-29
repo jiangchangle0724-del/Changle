@@ -493,6 +493,17 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   token, leaning as its board rests, with its own departures board beside the board
   (`ui/Departures.tsx`). Every other phone walks the token on its board as it rests, in step, and
   stamps the landing with the thrower's.
+* **The board stays sharp under the camera.** The far side of an "fp" ride fades into the night by a
+  mask on the board's flat frame (`.board-pan`, `FOG` in `ui/Ride.tsx`), the far part of the view
+  going into the haze, never on the leaning board itself: a mask on a picture in perspective makes
+  Chromium paint it at one pixel to each of its own whatever the zoom, and the camera's 2.4× push-in
+  blew the names, icons and lines up soft and stepped (11-29). On the big screen the board runs past
+  its square as the camera pushes in, and its outermost 4% goes soft into the night there instead of
+  ending at a cut; the dice parked in its corner stay clear of its rounded corner.
+* **Dice are thrown like dice** (`die-throw`, `die-spin`, `die-shadow` in `styles.css`): up from the
+  thrower's side, then three hits on the table, each lower, the spin dropping at each (28% of the
+  turns left at the first, 7% at the second), and a last rock a hair past the face before it settles.
+  CSS only, the same 0.95 s (0.53 s on a ride), the same faces on every screen.
 * **A token walking** on a board at rest hops a space at a time (`HOP` in `art/RoundBoard.tsx`): up
   22 board units, stretched a little in the air while its shadow stays on the board and shrinks
   under it, a quick push off each space on the way and a squash onto its feet as it lands. Its own

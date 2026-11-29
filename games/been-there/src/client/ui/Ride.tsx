@@ -32,6 +32,9 @@ const N = BOARD.length;
  * leaning board is drawn than its box, so its near edge reaches the bottom. The token stands at
  * 9 o'clock, so the way ahead runs up the screen. */
 export const CAM = { z: 1.9, ax: 40, ay: 250, tilt: 52, lens: 1.6, grow: 1.25 };
+/** Where the far side of a first-person ride's board goes into the haze, down the board's frame on the
+ * screen (%): gone above `from`, all there below `to`. */
+const FOG = { from: 24, to: 46 };
 /** The big screen only pushes in this far, flat, and pans this much of the way to the token. */
 const TV = { z: 1.4, pan: 0.55 };
 /** The camera turns 60 degrees a second at most, and eases in and out of it. */
@@ -243,16 +246,20 @@ export function viewBoard(svg: HTMLElement | SVGElement, c: Cam, drawn: number, 
     svg.style.transform = tf;
   }
   // The far side of the board leaning back on a ride fades into the sky instead of ending at an edge
-  // (at rest the whole board shows, the far side too).
-  const mask = p < 0.005 ? "" : `linear-gradient(to bottom, transparent ${(4 * p).toFixed(1)}%, #000 ${(34 * p).toFixed(1)}%)`;
-  if (svg.dataset.mask !== mask) {
-    svg.dataset.mask = mask;
+  // (at rest the whole board shows, the far side too). The fade lies over the board's frame on the
+  // screen, the far part of the view going into the haze, not on the leaning board itself: a mask on a
+  // board in perspective makes the browser paint the board at one pixel to each of its own, whatever
+  // the zoom, so on a ride the names, icons and lines came out soft and stepped (11-29).
+  const fog = svg.parentElement?.classList.contains("board-pan") ? svg.parentElement : svg;
+  const mask = p < 0.005 ? "" : `linear-gradient(to bottom, transparent ${(FOG.from * p).toFixed(1)}%, #000 ${(FOG.to * p).toFixed(1)}%)`;
+  if (fog.dataset.mask !== mask) {
+    fog.dataset.mask = mask;
     if (mask) {
-      svg.style.setProperty("mask-image", mask);
-      svg.style.setProperty("-webkit-mask-image", mask);
+      fog.style.setProperty("mask-image", mask);
+      fog.style.setProperty("-webkit-mask-image", mask);
     } else {
-      svg.style.removeProperty("mask-image");
-      svg.style.removeProperty("-webkit-mask-image");
+      fog.style.removeProperty("mask-image");
+      fog.style.removeProperty("-webkit-mask-image");
     }
   }
 }
@@ -562,8 +569,9 @@ export function Ride({
         const W = box.w;
         const H = box.h;
         const corner = cam === "fp" || (cam === "tv" && plan.legs[0].steps) ? ease(clamp((t - T.dice) / Math.max(1, T.walk - T.dice), 0, 1)) : 0;
-        const x = lerp(W / 2, W - 52, corner);
-        const y = lerp(H / 2, H - 58, corner);
+        // (clear of the board's rounded corner: the big screen's dice are bigger, and were cut off by it)
+        const x = lerp(W / 2, W - (cam === "tv" ? 84 : 52), corner);
+        const y = lerp(H / 2, H - (cam === "tv" ? 88 : 58), corner);
         diceBox.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${lerp(1, 0.6, corner).toFixed(3)})`;
         diceBox.style.opacity = t < T.land ? "1" : String(Math.max(0, 1 - (t - T.land) / 200));
       }
