@@ -23,6 +23,7 @@
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
+//   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
 //   POST /tuan/api/my/shops/<slug>            change it: name, kind, a line under its name, about, contact, how to pay, permit, how its page is dressed, whether home shows it (not its address, who runs it, or whether it's live)
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
@@ -87,7 +88,11 @@ import {
   sawOwner,
   setArrived,
   setOfferStatus,
+  goodsOf,
+  homeStores,
+  insertStore,
   offerFaces,
+  storeOf,
   knownPhotos,
   setShopListed,
   shopBySlug,
@@ -101,6 +106,11 @@ import { tokenOf, whoIs, type Who } from "./who";
 
 /** The most an order's body may be, and a whole group buy's. */
 const ORDER_BODY_MAX = 16_000;
+/** A shop's own goods on its page, and on home: how many at most, of how many shops, a few a shop. */
+const STORE_GOODS_MAX = 48;
+const HOME_STORES_MAX = 12;
+const HOME_GOODS_EACH = 4;
+const HOME_GOODS_MAX = 12;
 const OFFER_BODY_MAX = 200_000;
 /** What one network may do in a day: orders sent, wrong tries at orders, sessions that are nobody's. */
 const ORDERS_PER_NETWORK = 300;
@@ -199,12 +209,32 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
   const open = listed.filter((offer) => stateOf({ shop, offer }, now) === "open").map((offer) => offer.id);
   const faces = await offerFaces(db, open);
   const offers = listed.map((offer) => ({ id: offer.id, title: offer.title, closesAt: offer.closesAt, state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
-  return json({ shop: cardOf(shop), offers, now } satisfies ShopPage);
+  // its own goods, while they're taking orders
+  const own = await storeOf(db, shop.id);
+  const store = own && own.status === "open" ? { id: own.id, goods: (await goodsOf(db, [own.id], STORE_GOODS_MAX)).map(({ offerId: _offer, ...good }) => good) } : null;
+  return json({ shop: cardOf(shop), store, offers, now } satisfies ShopPage);
 }
 
 /** The tool's home: what's open now, at the shops that are shown there. */
 async function seeHome(db: D1Database, now: number): Promise<Response> {
-  return json({ ...(await homeBook(db, now)), now } satisfies HomePage);
+  // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
+  const stores = await homeStores(db, HOME_STORES_MAX);
+  const shopOfStore = new Map(stores.map((store) => [store.id, { slug: store.slug, name: store.name }]));
+  const each = new Map<string, number>();
+  const goods = (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX))
+    .filter((good) => good.photo && good.left && (each.set(good.offerId, (each.get(good.offerId) ?? 0) + 1).get(good.offerId) ?? 0) <= HOME_GOODS_EACH)
+    .slice(0, HOME_GOODS_MAX)
+    .map((good) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
+  return json({ ...(await homeBook(db, now)), goods, now } satisfies HomePage);
+}
+
+/** A shop's own goods: the ones there are, or a new, empty one (not taking orders yet) for it to fill. */
+async function myStore(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  if (shop.status === "pending") return refuse("forbidden");
+  return json({ id: await insertStore(db, shop.id, makeCode(rand, OFFER_LENGTH, true), now) } satisfies Made);
 }
 
 async function seeOffer(db: D1Database, offerId: string, now: number): Promise<Response> {
@@ -366,7 +396,7 @@ function docOf(book: OfferBook, used: Used, now: number): MyOfferDoc {
   const { shop, offer } = book;
   return {
     shop: { slug: shop.slug, name: shop.name },
-    offer: { id: offer.id, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, roster: offer.roster },
+    offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, roster: offer.roster },
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
     points: book.points.map((point) => ({ ...point, used: used.points.has(point.id) })),
     rules: book.rules.map((rule) => ({ ...rule, used: used.rules.has(rule.id) })),
@@ -683,7 +713,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       console.error("tuan page", url.pathname, e);
       return shell(env, url, null, 200);
     }
-    return head ? shell(env, url, `${head.title} · ${head.shop}`, 200, false, head) : shell(env, url, null, 404);
+    // (a shop's own goods: the shop's name is its title)
+    return head ? shell(env, url, head.store ? head.shop : `${head.title} · ${head.shop}`, 200, false, head) : shell(env, url, null, 404);
   }
   return shell(env, url, null, 404);
 }
@@ -739,6 +770,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "offers" && post) return startOffer(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "photos" && post) return takePhoto(req, env, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "store" && post) return myStore(db, who, c, now);
     if (n === 3 && b === "offers" && OFFER_RE.test(c ?? "")) {
       if (get) return myOffer(db, who, c, now);
       if (post) return moveOffer(req, db, who, c, now);

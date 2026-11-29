@@ -593,7 +593,7 @@ describe("who is shown what", () => {
   it("shows the public the goods, what's left and who's in, never a phone number", () => {
     b.items[0].sold = 38_000;
     const page = offerPage(b, [{ seq: 7, name: "王阿姨", pieces: 2 }], NOW);
-    expect(page.offer).toEqual({ id: "aaaa2222", title: "本周大米团 · 周五到货", note: "", closesAt: NOW + 86_400_000, state: "open", roster: "names", arrived: null });
+    expect(page.offer).toEqual({ id: "aaaa2222", kind: "group", title: "本周大米团 · 周五到货", note: "", closesAt: NOW + 86_400_000, state: "open", roster: "names", arrived: null });
     expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "" });
     expect(page.items[1].left).toBeNull();
     expect(page.roster).toEqual([{ seq: 7, name: "王阿姨", pieces: 2 }]);
@@ -642,7 +642,9 @@ describe("who is shown what", () => {
 describe("a shop's look (src/engine/look.ts)", () => {
   it("reads a row leniently: what doesn't fit is the default, the rest kept", () => {
     expect(lookOf("not json")).toEqual(LOOK);
-    expect(lookOf('{"theme":"neon","color":"jade","parts":["hours"],"gallery":"x"}')).toEqual({ ...LOOK, color: "jade", parts: ["hours"] });
+    expect(lookOf('{"theme":"neon","color":"jade","parts":["hours"],"gallery":"x","v":2}')).toEqual({ ...LOOK, color: "jade", parts: ["hours"] });
+    // saved before the shop's own goods were a part: they show, first
+    expect(lookOf('{"parts":["about"]}').parts).toEqual(["goods", "about"]);
   });
   it("reads what a shop sends strictly, and names its pictures once", () => {
     const cover = "a".repeat(32);

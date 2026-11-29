@@ -186,6 +186,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
   const shared = state !== "draft" && page.shop.status !== "pending";
+  // a shop's own goods (to order any day): paused rather than closed, and nothing arrives all at once
+  const store = offer.kind === "store";
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   return (
@@ -202,10 +204,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       <section class="hero hero-offer">
         <p class="shop-name">{page.shop.name}</p>
-        <h1>{offer.title}</h1>
+        <h1>{store ? t("shopGoods") : offer.title}</h1>
         <p class={`state ${state === "open" ? "state-open" : "state-shut"}`}>
           <IconClock />
-          {stateWord(state)} · {t("closesAt", { when: whenText(offer.closesAt) })}
+          {store ? (state === "open" ? t("storeOpen") : stateWord(state)) : `${stateWord(state)} · ${t("closesAt", { when: whenText(offer.closesAt) })}`}
         </p>
         {/* a shop still waiting for the owner: its group buys aren't there for buyers yet, so there's no link to give */}
         {page.shop.status === "pending" && <p class="hint">{t("applyPendingOffer")}</p>}
@@ -240,7 +242,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t("pickButton")}</span>
             </button>
           )}
-          {shared && !offer.arrived && (
+          {shared && !offer.arrived && !store && (
             <button type="button" class="act" onClick={() => setArriving(true)}>
               <IconBox />
               <span>{t("arrivedButton")}</span>
@@ -249,17 +251,19 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {state === "open" && (
             <button type="button" class="act" onClick={() => setClosing(true)}>
               <IconLock />
-              <span>{t("closeNow")}</span>
+              <span>{t(store ? "storePause" : "closeNow")}</span>
             </button>
           )}
           <a class="act" href={`${BASE}/my/t/${offer.id}/edit`}>
             <IconEdit />
             <span>{t("editChange")}</span>
           </a>
-          <a class="act" href={`${BASE}/my/new/${page.shop.slug}?from=${offer.id}`}>
-            <IconAgain />
-            <span>{t("editAgain")}</span>
-          </a>
+          {!store && (
+            <a class="act" href={`${BASE}/my/new/${page.shop.slug}?from=${offer.id}`}>
+              <IconAgain />
+              <span>{t("editAgain")}</span>
+            </a>
+          )}
           <button type="button" class="act" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
             <IconDownload />
             <span>{t("csvButton")}</span>
@@ -496,7 +500,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {closing && (
         <Sheet
-          title={t("closeAsk")}
+          title={t(store ? "storePauseAsk" : "closeAsk")}
           onClose={() => setClosing(false)}
           footer={
             <div class="row">
@@ -504,12 +508,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 {t("closeNo")}
               </button>
               <button type="button" class="btn btn-danger" disabled={busy !== null} onClick={() => void turn("close")}>
-                {t("closeYes")}
+                {t(store ? "storePause" : "closeYes")}
               </button>
             </div>
           }
         >
-          <p>{t("closeBody")}</p>
+          <p>{t(store ? "storePauseBody" : "closeBody")}</p>
         </Sheet>
       )}
       {poster && <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />}

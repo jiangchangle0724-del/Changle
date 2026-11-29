@@ -23,7 +23,7 @@ const wordsOf = ({ slug: _slug, look: _look, ...words }: ShopCard): Words => wor
 const THEME_WORDS: Record<ShopLook["theme"], Key> = { clean: "themeClean", warm: "themeWarm", bold: "themeBold" };
 const COLOR_WORDS: Record<Color, Key> = { amber: "colorAmber", coral: "colorCoral", rose: "colorRose", jade: "colorJade", sky: "colorSky", violet: "colorViolet", ink: "colorInk" };
 const FONT_WORDS: Record<ShopLook["font"], Key> = { sans: "fontSans", serif: "fontSerif" };
-const PART_WORDS: Record<Part, Key> = { buys: "shopBuys", about: "shopAbout", gallery: "shopGallery", hours: "shopHours", contact: "shopReach" };
+const PART_WORDS: Record<Part, Key> = { goods: "shopGoods", buys: "shopBuys", about: "shopAbout", gallery: "shopGallery", hours: "shopHours", contact: "shopReach" };
 
 export function ShopEdit({ slug }: { slug: string }) {
   useLang();

@@ -191,6 +191,8 @@ export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => a
 
 export const getMy = (): Promise<MyHome> => ask("/my", { signedIn: true });
 /** What a shop says about itself, for its own people to change; and changing it. */
+/** A shop's own goods, to order any day: the id of the ones there are, or of new empty ones. */
+export const startStore = (slug: string): Promise<Made> => ask(`/my/shops/${slug}/store`, { method: "POST", body: {}, signedIn: true });
 export const getMyShop = (slug: string): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { signedIn: true });
 export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look">, look: ShopLook, listed: boolean): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed }, signedIn: true });
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { signedIn: true });

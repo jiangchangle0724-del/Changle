@@ -13,6 +13,12 @@ export const ITEMS_MAX = 200;
 export const PLACES_MAX = 12;
 /** A group buy closes within this long of being made. */
 export const OPEN_FOR_MAX_MS = 90 * 86_400_000;
+/**
+ * A shop's own goods (a group buy of the kind "store") never close of themselves: their closing time
+ * is this, far ahead, a whole minute in Vancouver, so the editor's time field gives it back as it was.
+ */
+export const STORE_CLOSES = Date.UTC(2100, 0, 1, 8, 0);
+export const STORE_TITLE = "店里的商品 · Our goods";
 /** $10,000.00: the most one unit, a minimum or a delivery fee may be. */
 export const MONEY_MAX = 1_000_000;
 /** The most of one thing a group buy may list: 100,000 units. */

@@ -14,9 +14,11 @@ export const THEMES = ["clean", "warm", "bold"] as const;
 export const COLORS = ["amber", "coral", "rose", "jade", "sky", "violet", "ink"] as const;
 /** sans: the phone's own type; serif: its book type, for the shop's name and headings. */
 export const FONTS = ["sans", "serif"] as const;
-/** The parts of a shop's page below its name, in the order a new shop gets them. */
-export const PARTS = ["buys", "about", "gallery", "hours", "contact"] as const;
+/** The parts of a shop's page below its name, in the order a new shop gets them (its own goods first: they're what it sells any day). */
+export const PARTS = ["goods", "buys", "about", "gallery", "hours", "contact"] as const;
 export const GALLERY_MAX = 9;
+/** Kept with a look when it's saved (src/server/store.ts saveShopLook): one saved before the shop's own goods were a part shows them, first. */
+export const LOOK_VERSION = 2;
 export const HOURS_MAX = 300;
 const WECHAT_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const INSTAGRAM_RE = /^[A-Za-z0-9._]{1,30}$/;
@@ -65,7 +67,10 @@ export function lookOf(stored: string): ShopLook {
     // (nothing kept, or not JSON: the default look)
   }
   const read = readLook(raw, true);
-  return read.ok ? read.look : { ...LOOK, parts: [...LOOK.parts] };
+  const look = read.ok ? read.look : { ...LOOK, parts: [...LOOK.parts] };
+  // (saved before the shop's own goods were one of the parts: it never chose to leave them out)
+  if (raw.v !== LOOK_VERSION && !look.parts.includes("goods")) look.parts = ["goods", ...look.parts];
+  return look;
 }
 
 /**

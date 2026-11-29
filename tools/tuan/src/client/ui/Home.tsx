@@ -11,6 +11,7 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { getHome, myOrders, photoUrl } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, kindWord, money, TopBar, useLang, useTitle } from "./common";
+import { Good } from "./Good";
 
 /** Each kind's picture on its tile (the phone's own emoji: in color everywhere, nothing to download). */
 const KIND_ICONS: Record<ShopKind, string> = { kitchen: "🍲", bakery: "🥐", handmade: "💍", care: "🧼", farm: "🌱", leader: "🧺", other: "✨" };
@@ -43,7 +44,12 @@ export function Home() {
   const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
   // (a kind is offered only where there's something of it)
   const kinds = SHOP_KINDS.filter((each) => page?.shops.some((shop) => shop.kind === each));
-  const nothing = page !== null && !shops.length && !offers.length;
+  // goods from the shops' own, found the same way (by their shop's kind, by their name or their shop's)
+  const goods = useMemo(() => {
+    const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
+    return (page?.goods ?? []).filter((good) => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || has(q, good.name, good.shop.name)));
+  }, [page, kind, q]);
+  const nothing = page !== null && !shops.length && !offers.length && !goods.length;
   // (nothing open and no shop: nothing to search)
   const bare = page !== null && !page.offers.length && !page.shops.length;
 
@@ -115,7 +121,21 @@ export function Home() {
 
       <Mine />
 
-      {/* the shops first: they are what this place is for */}
+      {/* goods first, a grid of pictures: the shops' own, to order any day */}
+      {goods.length > 0 && (
+        <section class="home-block" aria-labelledby="home-goods">
+          <h2 class="home-title" id="home-goods">
+            {t("homeGoods")}
+          </h2>
+          <ul class="goods">
+            {goods.map((good) => (
+              <Good key={`${good.offerId}:${good.id}`} good={good} offerId={good.offerId} shop={good.shop.name} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* then the shops: they are what this place is for */}
       {(!page || shops.length > 0) && (
         <section class="home-block" aria-labelledby="home-shops">
           <h2 class="home-title" id="home-shops">

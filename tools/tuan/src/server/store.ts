@@ -9,8 +9,8 @@ import type { Application, ApplicationState, HomeOffer, HomeShop, MyOffer, MySho
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
-import { lookOf, type ShopLook } from "../engine/look";
-import type { NewOffer } from "../engine/offer";
+import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
+import { STORE_CLOSES, STORE_TITLE, type NewOffer } from "../engine/offer";
 import type { Before, Taken } from "../engine/order";
 import type { NewShop, ShopWords } from "../engine/shop";
 import { legacyKind, weighed, type Arrived, type DeliveryRule, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type PickupPoint, type Roster, type Shop, type ShopKind, type Unit } from "../engine/types";
@@ -69,7 +69,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -79,7 +79,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const row = offers.results[0];
   if (!row) return null;
   const shop = shopOf(row);
-  const offer: Offer = { id: text(row.offer_id), shopId: shop.id, title: text(row.title), note: text(row.note), status: row.offer_status as Offer["status"], closesAt: num(row.closes_at), roster: row.roster as Offer["roster"], arrived: arrivedOf(row) };
+  const offer: Offer = { id: text(row.offer_id), shopId: shop.id, kind: row.offer_kind === "store" ? "store" : "group", title: text(row.title), note: text(row.note), status: row.offer_status as Offer["status"], closesAt: num(row.closes_at), roster: row.roster as Offer["roster"], arrived: arrivedOf(row) };
   return {
     shop,
     offer,
@@ -91,12 +91,12 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
 
 /** A group buy's name and its shop's, for its page's title; null when there's none the public may see. */
 /** A group buy's title and its shop's name, for its page's title: not a draft, and its shop let in. */
-export async function offerHead(db: D1Database, offerId: string): Promise<{ title: string; shop: string; goods: string[]; photo: string | null } | null> {
-  const row = await db.prepare("SELECT f.title, s.name FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ? AND f.status != 'draft' AND s.status != 'pending'").bind(offerId).first<Row>();
+export async function offerHead(db: D1Database, offerId: string): Promise<{ title: string; shop: string; store: boolean; goods: string[]; photo: string | null } | null> {
+  const row = await db.prepare("SELECT f.title, f.kind, s.name FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ? AND f.status != 'draft' AND s.status != 'pending'").bind(offerId).first<Row>();
   if (!row) return null;
   // (for the card a shared link becomes: the first few goods, and the first picture)
   const { results } = await db.prepare("SELECT name, photo FROM items WHERE offer_id = ? ORDER BY pos LIMIT 7").bind(offerId).all<Row>();
-  return { title: text(row.title), shop: text(row.name), goods: results.map((item) => text(item.name)), photo: results.map((item) => item.photo).find((photo): photo is string => typeof photo === "string" && PHOTO_RE.test(photo)) ?? null };
+  return { title: text(row.title), shop: text(row.name), store: row.kind === "store", goods: results.map((item) => text(item.name)), photo: results.map((item) => item.photo).find((photo): photo is string => typeof photo === "string" && PHOTO_RE.test(photo)) ?? null };
 }
 
 // ---------- orders ----------
@@ -359,7 +359,7 @@ export async function saveShopWords(db: D1Database, shopId: string, words: ShopW
 
 /** Change how a shop's page is dressed (src/engine/look.ts, readLook). */
 export async function saveShopLook(db: D1Database, shopId: string, look: ShopLook): Promise<void> {
-  await db.prepare("UPDATE shops SET look = ? WHERE id = ?").bind(JSON.stringify(look), shopId).run();
+  await db.prepare("UPDATE shops SET look = ? WHERE id = ?").bind(JSON.stringify({ ...look, v: LOOK_VERSION }), shopId).run();
 }
 
 /**
@@ -389,7 +389,7 @@ export async function setShopListed(db: D1Database, shopId: string, listed: bool
  * Only what the group buys' and shops' own pages show already.
  */
 export async function homeBook(db: D1Database, now: number): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
-  const rows = (await db.prepare(`SELECT f.id, f.title, f.closes_at, f.roster, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.closes_at > ? AND s.status = 'live' AND s.listed = 1 ORDER BY f.closes_at LIMIT 40`).bind(now).all<Row>()).results;
+  const rows = (await db.prepare(`SELECT f.id, f.title, f.closes_at, f.roster, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ? AND s.status = 'live' AND s.listed = 1 ORDER BY f.closes_at LIMIT 40`).bind(now).all<Row>()).results;
   const shopRows = (await db.prepare(`SELECT slug, name, ${KIND}, about, tagline, look FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
   const open = new Map<string, number>();
   for (const row of rows) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
@@ -433,8 +433,45 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
 
 /** A shop's group buys as anyone may see them (no drafts), the one that closes last first. */
 export async function shopOffers(db: D1Database, shopId: string): Promise<Offer[]> {
-  const rows = (await db.prepare("SELECT id, shop_id, title, note, status, closes_at, roster, arrived_at, arrived_note FROM offers WHERE shop_id = ? AND status != 'draft' ORDER BY closes_at DESC LIMIT 30").bind(shopId).all<Row>()).results;
-  return rows.map((row) => ({ id: text(row.id), shopId: text(row.shop_id), title: text(row.title), note: text(row.note), status: row.status as OfferStatus, closesAt: num(row.closes_at), roster: row.roster as Roster, arrived: arrivedOf(row) }));
+  const rows = (await db.prepare("SELECT id, shop_id, kind, title, note, status, closes_at, roster, arrived_at, arrived_note FROM offers WHERE shop_id = ? AND status != 'draft' AND kind = 'group' ORDER BY closes_at DESC LIMIT 30").bind(shopId).all<Row>()).results;
+  return rows.map((row) => ({ id: text(row.id), shopId: text(row.shop_id), kind: "group" as const, title: text(row.title), note: text(row.note), status: row.status as OfferStatus, closesAt: num(row.closes_at), roster: row.roster as Roster, arrived: arrivedOf(row) }));
+}
+
+/** A shop's own goods (its group buy of the kind "store"), if it has them: their id and whether they're taking orders. */
+export async function storeOf(db: D1Database, shopId: string): Promise<{ id: string; status: OfferStatus } | null> {
+  const row = await db.prepare("SELECT id, status FROM offers WHERE shop_id = ? AND kind = 'store'").bind(shopId).first<Row>();
+  return row ? { id: text(row.id), status: row.status as OfferStatus } : null;
+}
+
+/** Start a shop's own goods: empty, not taking orders yet, closing never (src/engine/offer.ts STORE_CLOSES), no list of who's in. Its id, the new one or the one there was. */
+export async function insertStore(db: D1Database, shopId: string, id: string, now: number): Promise<string> {
+  await db.prepare("INSERT OR IGNORE INTO offers (id, shop_id, kind, title, note, status, closes_at, roster, created_at) VALUES (?, ?, 'store', ?, '', 'draft', ?, 'off', ?)").bind(id, shopId, STORE_TITLE, STORE_CLOSES, now).run();
+  return (await storeOf(db, shopId))?.id ?? id;
+}
+
+/** The goods of these group buys (a shop's own: its page and home show them as a grid), each with its picture, price and unit, in their order. */
+export async function goodsOf(db: D1Database, offerIds: string[], limit: number): Promise<{ offerId: string; id: string; name: string; price: number; unit: Unit; photo: string | null; left: boolean }[]> {
+  if (!offerIds.length) return [];
+  const { results } = await db
+    .prepare(`SELECT offer_id, id, name, price, unit, photo, stock, sold, least FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
+    .bind(...offerIds, limit)
+    .all<Row>();
+  return results.map((row) => ({
+    offerId: text(row.offer_id),
+    id: text(row.id),
+    name: text(row.name),
+    price: num(row.price),
+    unit: row.unit as Unit,
+    photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
+    // (sold out: what's left is less than one may take)
+    left: row.stock === null || row.stock === undefined || num(row.stock) - num(row.sold) >= num(row.least),
+  }));
+}
+
+/** The shops' own goods taking orders at the live shops shown on home: their ids, the newest shops first, and each shop's slug and name. */
+export async function homeStores(db: D1Database, limit: number): Promise<{ id: string; slug: string; name: string }[]> {
+  const { results } = await db.prepare("SELECT f.id, s.slug, s.name FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1 ORDER BY s.created_at DESC LIMIT ?").bind(limit).all<Row>();
+  return results.map((row) => ({ id: text(row.id), slug: text(row.slug), name: text(row.name) }));
 }
 
 /** Each of these group buys' first picture and the names of its first goods (its card on the shop's page). */
@@ -482,11 +519,11 @@ export async function shopsOf(db: D1Database, email: string, all: boolean): Prom
     shops.map((shop) =>
       db
         .prepare(
-          `SELECT f.id, f.title, f.status, f.closes_at,
+          `SELECT f.id, f.kind, f.title, f.status, f.closes_at,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS orders,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status = 'new') AS fresh,
              (SELECT COALESCE(SUM(o.goods + o.fee), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total
-           FROM offers f WHERE f.shop_id = ? ORDER BY f.created_at DESC LIMIT 30`,
+           FROM offers f WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),
     ),
@@ -496,7 +533,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean): Prom
     name: text(shop.name),
     kind: shop.kind as MyShop["kind"],
     status: shop.status as MyShop["status"],
-    offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), total: num(r.total) })),
+    offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), total: num(r.total) })),
     // (once let in, the asking is history: nothing more to show)
     ...(shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),
   }));

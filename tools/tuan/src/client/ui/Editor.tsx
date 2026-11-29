@@ -440,6 +440,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [status, setStatus] = useState<OfferStatus | null>(null);
   /** changing one: when it closed as it was read */
   const [closedAt, setClosedAt] = useState<number | null>(null);
+  /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
+  const [store, setStore] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
@@ -458,12 +460,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         setShop(doc.shop);
         setStatus(doc.offer.status);
         setClosedAt(doc.offer.closesAt);
+        setStore(doc.offer.kind === "store");
         setDraft(draftFrom(doc, false));
       } else {
         const mine = (await getMy()).shops.find((one) => one.slug === slug);
         if (!mine) return setNoShop(true);
         setShop({ slug: mine.slug, name: mine.name });
-        setLast(mine.offers[0] ? { id: mine.offers[0].id, title: mine.offers[0].title } : null);
+        // (the latest group buy: not the shop's own goods)
+        const latest = mine.offers.find((offer) => offer.kind === "group");
+        setLast(latest ? { id: latest.id, title: latest.title } : null);
         const before = from ? null : kept(mine.slug);
         setPicked(before !== null);
         setDraft(from ? draftFrom(await getMyDoc(from), true) : (before ?? blank(Date.now())));
@@ -565,7 +570,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       </header>
       <section class="hero">
         {shop && <p class="shop-name">{shop.name}</p>}
-        <h1>{t(fresh ? "editNew" : "editChange")}</h1>
+        <h1>{store ? t("shopGoods") : t(fresh ? "editNew" : "editChange")}</h1>
       </section>
 
       {trouble ? (
@@ -602,10 +607,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
           <section class="panel">
             <div class="stack">
-              <h2 class="panel-title">{t("editStep1")}</h2>
+              <h2 class="panel-title">{t(store ? "storeStep1" : "editStep1")}</h2>
+              {!store && (
               <Field label={t("editTitle")}>
                 <input type="text" name="title" maxLength={TITLE_MAX} autocomplete="off" placeholder={t("editTitleHint")} value={draft.title} onInput={(event) => setDraft({ ...draft, title: event.currentTarget.value })} />
               </Field>
+              )}
               <Field label={t("editNote")} hint={t("editNoteHint")}>
                 <textarea name="note" rows={3} maxLength={OFFER_NOTE_MAX} value={draft.note} onInput={(event) => setDraft({ ...draft, note: event.currentTarget.value })} />
               </Field>
@@ -630,10 +637,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
           <section class="panel">
             <div class="stack">
-              <h2 class="panel-title">{t("editStep3")}</h2>
-              <Field label={t("ownerCloses")}>
-                <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
-              </Field>
+              <h2 class="panel-title">{t(store ? "storeStep3" : "editStep3")}</h2>
+              {!store && (
+                <Field label={t("ownerCloses")}>
+                  <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
+                </Field>
+              )}
               <h3 class="field-label">{t("editPoints")}</h3>
               <Rows
                 list={draft.points}
@@ -654,13 +663,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 full={draft.rules.length >= PLACES_MAX}
                 onOpen={(at) => setSheet({ kind: "rule", at })}
               />
-              <Field label={t("roster")} hint={t("editRosterHint")}>
-                <select name="roster" value={draft.roster} onChange={(event) => setDraft({ ...draft, roster: event.currentTarget.value as Roster })}>
-                  <option value="names">{t("editRosterNames")}</option>
-                  <option value="anon">{t("editRosterAnon")}</option>
-                  <option value="off">{t("editRosterOff")}</option>
-                </select>
-              </Field>
+              {!store && (
+                <Field label={t("roster")} hint={t("editRosterHint")}>
+                  <select name="roster" value={draft.roster} onChange={(event) => setDraft({ ...draft, roster: event.currentTarget.value as Roster })}>
+                    <option value="names">{t("editRosterNames")}</option>
+                    <option value="anon">{t("editRosterAnon")}</option>
+                    <option value="off">{t("editRosterOff")}</option>
+                  </select>
+                </Field>
+              )}
             </div>
           </section>
 

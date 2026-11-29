@@ -38,9 +38,13 @@ export type OfferStatus = "draft" | "open" | "closed";
 /** The public list of who's in: with names, numbered only, or not shown. */
 export type Roster = "names" | "anon" | "off";
 
+/** group: a group buy, closing at its time; store: a shop's own goods, to order any day (at most one a shop). */
+export type OfferKind = "group" | "store";
+
 export interface Offer {
   id: string;
   shopId: string;
+  kind: OfferKind;
   title: string;
   note: string;
   status: OfferStatus;
