@@ -324,6 +324,16 @@ export const CFG = {
    */
   handStuckDepth: 5,
   handStuckT: 1,
+  /**
+   * 胳膊绕住（C24）：空手绕过台子边、手在台子另一面拉不回来（world.ts hooked：手离摇杆要去的地方还有 reach × handHookFar 以上）。
+   * 按着这只手的键却没抓住东西 handHookGrabT 秒，或者摇杆推到 handHookFirm 以上、手停在 handHookSlide px 以内 handHookT 秒，就摆回来。
+   * 录好的回放里最长 0.28 秒、1.75 秒，门槛比它们长，回放不变。
+   */
+  handHookFar: 0.6,
+  handHookGrabT: 1,
+  handHookFirm: 0.95,
+  handHookSlide: 40,
+  handHookT: 2,
 
   // ---- 新机关（A12，Steve 11-18「机关太温和」）----
   /** 会塌的台子塌了多少秒长回来（关里没写 regrow 时）。 */

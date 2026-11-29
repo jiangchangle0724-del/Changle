@@ -7,6 +7,7 @@
     "en": "Skewer Narrows"
   },
   "teaches": "spike",
+  "solo": false,
   "w": 3000,
   "h": 720,
   "spawn": {

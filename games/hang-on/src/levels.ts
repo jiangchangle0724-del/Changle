@@ -27,6 +27,7 @@ const sorted = (list: Record<string, Level>): Level[] => Object.values(list).sor
 export const LEVELS: Level[] = [...sorted(files), showcaseLevel()];
 /** 隔得超过双臂可及距离、必须同时拉住的拉杆不能进单人池。 */
 export function soloLevel(level: Level): boolean {
+  if (level.solo === false) return false;
   if (level.v2 && level.players && !(level.players[0] <= 1 && level.players[1] >= 1)) return false;
   const inSolo = (part: { players?: [number, number] }): boolean => !part.players || (part.players[0] <= 1 && part.players[1] >= 1);
   const span = 2 * (ARM_LEN + CFG.shoulderDX + CFG.handR + CFG.grabPad);

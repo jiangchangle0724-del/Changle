@@ -6,6 +6,7 @@
     "en": "Dumpling Chain"
   },
   "teaches": "chain",
+  "solo": false,
   "w": 2560,
   "h": 720,
   "spawn": {

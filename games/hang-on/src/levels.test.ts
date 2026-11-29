@@ -5,9 +5,9 @@ import type { Level } from './physics/level';
 const fixture = (id: string, players: [number, number]): Level => ({ ...LEVELS[0]!, id, tier: 2, v2: true, players });
 
 describe('v2 按人数选关', () => {
-  test('单人池剔除必须同时拉远处双拉杆的两关，其余旧关保留', () => {
-    expect(LEVELS.filter((l) => !soloLevel(l)).map((l) => l.id)).toEqual(['space-47', 'space-48']);
-    expect(SOLO_LEVELS).toHaveLength(LEVELS.length - 2);
+  test('单人池剔除必须同时拉远处双拉杆的两关、一个人在出生的地方挪不动的三关（C24，solo: false），其余旧关保留', () => {
+    expect(LEVELS.filter((l) => !soloLevel(l)).map((l) => l.id).sort()).toEqual(['space-47', 'space-48', 'table-06', 'table-13', 'van-10']);
+    expect(SOLO_LEVELS).toHaveLength(LEVELS.length - 5);
     expect(levelsFor('climb')).toEqual(SOLO_LEVELS);
     for (const id of ['space-47', 'space-48']) expect(levelsFor('race', 2, 'multi').some((l) => l.id === id)).toBe(false);
     expect(DAILY_LEVELS.every(soloLevel)).toBe(true);
