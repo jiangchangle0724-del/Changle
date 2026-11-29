@@ -2,91 +2,375 @@
   "id": "house-41",
   "world": "house",
   "name": {
-    "zh": "回风双塔",
-    "en": "Drafts Between Twin Towers"
+    "zh": "绣球镇影塔",
+    "en": "Embroidered Stone Tower"
   },
   "tier": 2,
   "long": true,
-  "teaches": "pendulum",
-  "w": 3600,
-  "h": 2160,
+  "teaches": "boulder",
+  "w": 2500,
+  "h": 4320,
   "spawn": {
-    "x": 150,
-    "y": 2026
+    "x": 300,
+    "y": 3776
   },
   "goal": {
-    "x": 3340,
-    "y": 460,
-    "w": 240,
-    "h": 200
+    "x": 2180,
+    "y": 150,
+    "w": 300,
+    "h": 220
   },
   "checkpoints": [
     {
-      "x": 1600,
-      "y": 2026
+      "x": 2220,
+      "y": 3676
     },
     {
-      "x": 2900,
-      "y": 1346
+      "x": 400,
+      "y": 3076
     },
     {
-      "x": 1600,
-      "y": 1346
+      "x": 2100,
+      "y": 2476
     },
     {
       "x": 600,
-      "y": 616
+      "y": 1876
     },
     {
-      "x": 1900,
-      "y": 616
+      "x": 400,
+      "y": 1276
+    },
+    {
+      "x": 1800,
+      "y": 676
     }
   ],
   "envelopes": [
     {
-      "x": 3218,
-      "y": 1861
+      "x": 2344,
+      "y": 3101
     },
     {
-      "x": 3163,
-      "y": 1135
+      "x": 2457,
+      "y": 1617
     },
     {
-      "x": 252,
-      "y": 350
+      "x": 73,
+      "y": 529
     }
   ],
   "rects": [
     {
-      "x": 0,
-      "y": 2070,
-      "w": 3600,
-      "h": 90,
-      "kind": "ground",
-      "material": "wood"
-    },
-    {
-      "x": 0,
-      "y": 1390,
-      "w": 3160,
+      "x": 24,
+      "y": 3820,
+      "w": 536,
       "h": 30,
       "kind": "ground",
       "material": "wood"
     },
     {
-      "x": 300,
-      "y": 660,
-      "w": 3300,
+      "x": 600,
+      "y": 3820,
+      "w": 560,
       "h": 30,
       "kind": "ground",
       "material": "wood"
     },
     {
-      "x": 3160,
-      "y": 120,
-      "w": 28,
-      "h": 240,
+      "x": 1200,
+      "y": 3820,
+      "w": 250,
+      "h": 30,
       "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1230,
+      "y": 3760,
+      "w": 30,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1676,
+      "y": 3720,
+      "w": 658,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1450,
+      "y": 3844,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 250,
+      "y": 3120,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 850,
+      "y": 3120,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1450,
+      "y": 3120,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2050,
+      "y": 3120,
+      "w": 284,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2334,
+      "y": 3744,
+      "w": 142,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 250,
+      "y": 2520,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 850,
+      "y": 2520,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1450,
+      "y": 2520,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2050,
+      "y": 2520,
+      "w": 200,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 24,
+      "y": 3144,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 250,
+      "y": 1920,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 850,
+      "y": 1920,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1450,
+      "y": 1920,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2050,
+      "y": 1920,
+      "w": 200,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2250,
+      "y": 2544,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 250,
+      "y": 1320,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 850,
+      "y": 1320,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1450,
+      "y": 1320,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2050,
+      "y": 1320,
+      "w": 200,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 24,
+      "y": 1944,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 250,
+      "y": 720,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 850,
+      "y": 720,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1450,
+      "y": 720,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2050,
+      "y": 720,
+      "w": 200,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 24,
+      "y": 1344,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 810,
+      "y": 720,
+      "w": 40,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1410,
+      "y": 720,
+      "w": 40,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2010,
+      "y": 720,
+      "w": 40,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1950,
+      "y": 370,
+      "w": 300,
+      "h": 50,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2250,
+      "y": 744,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 4320,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 2476,
+      "y": 800,
+      "w": 24,
+      "h": 3520,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 1676,
+      "y": 3800,
+      "w": 24,
+      "h": 520,
+      "kind": "wall",
       "material": "wood"
     }
   ],
@@ -97,178 +381,262 @@
   "springs": [],
   "hazards": [
     {
-      "x": 850,
-      "y": 1845,
+      "x": 1950,
+      "y": 3900,
       "w": 50,
       "h": 18,
       "kind": "spike"
     },
     {
-      "x": 2050,
-      "y": 1165,
+      "x": 1950,
+      "y": 3550,
       "w": 50,
       "h": 18,
       "kind": "hot"
     },
     {
-      "x": 1150,
-      "y": 435,
+      "x": 850,
+      "y": 2950,
       "w": 50,
       "h": 18,
       "kind": "zap"
     },
     {
-      "x": 2750,
-      "y": 435,
+      "x": 1450,
+      "y": 2350,
+      "w": 50,
+      "h": 18,
+      "kind": "spike"
+    },
+    {
+      "x": 850,
+      "y": 1750,
       "w": 50,
       "h": 18,
       "kind": "hot"
+    },
+    {
+      "x": 500,
+      "y": 1150,
+      "w": 50,
+      "h": 18,
+      "kind": "zap"
+    },
+    {
+      "x": 850,
+      "y": 550,
+      "w": 50,
+      "h": 18,
+      "kind": "spike"
     }
   ],
   "movers": [
     {
-      "x": 3160,
-      "y": 2010,
-      "w": 300,
+      "x": 1450,
+      "y": 3820,
+      "w": 226,
       "h": 24,
       "path": [
         {
-          "x": 3160,
-          "y": 1190
+          "x": 1450,
+          "y": 3675
         }
       ],
-      "speed": 220,
-      "wait": 6,
+      "speed": 150,
+      "wait": 3,
+      "phase": 4,
       "material": "metal"
     },
     {
-      "x": 0,
-      "y": 1330,
-      "w": 300,
+      "x": 2334,
+      "y": 3720,
+      "w": 142,
       "h": 24,
       "path": [
         {
-          "x": 0,
-          "y": 460
+          "x": 2334,
+          "y": 3075
         }
       ],
-      "speed": 220,
+      "speed": 40,
+      "wait": 4,
+      "phase": 12.25,
+      "material": "metal"
+    },
+    {
+      "x": 24,
+      "y": 3120,
+      "w": 226,
+      "h": 24,
+      "path": [
+        {
+          "x": 24,
+          "y": 2475
+        }
+      ],
+      "speed": 120,
+      "wait": 4,
+      "phase": 4.25,
+      "material": "metal"
+    },
+    {
+      "x": 2250,
+      "y": 2520,
+      "w": 226,
+      "h": 24,
+      "path": [
+        {
+          "x": 2250,
+          "y": 1875
+        }
+      ],
+      "speed": 50,
+      "wait": 4,
+      "phase": 17.39999999999999,
+      "material": "metal"
+    },
+    {
+      "x": 24,
+      "y": 1920,
+      "w": 226,
+      "h": 24,
+      "path": [
+        {
+          "x": 24,
+          "y": 1275
+        }
+      ],
+      "speed": 70,
+      "wait": 4,
+      "phase": 24.14285714285714,
+      "material": "metal"
+    },
+    {
+      "x": 24,
+      "y": 1320,
+      "w": 226,
+      "h": 24,
+      "path": [
+        {
+          "x": 24,
+          "y": 675
+        }
+      ],
+      "speed": 60,
+      "wait": 4,
+      "phase": 17.5,
+      "material": "metal"
+    },
+    {
+      "x": 2250,
+      "y": 720,
+      "w": 226,
+      "h": 24,
+      "path": [
+        {
+          "x": 2250,
+          "y": 325
+        }
+      ],
+      "speed": 50,
       "wait": 6,
+      "phase": 0,
       "material": "metal"
     }
   ],
   "spinners": [],
-  "deathY": 2340,
+  "deathY": 4540,
   "par": {
-    "seconds": 290,
-    "deathsPerPlayer": 6
+    "seconds": 300,
+    "deathsPerPlayer": 10
   },
   "replay": "replays/house-41.json",
   "stamina": true,
-  "pendulums": [
+  "scroll": {
+    "dir": "up",
+    "speed": 25,
+    "delay": 10,
+    "view": {
+      "w": 1800,
+      "h": 1100
+    }
+  },
+  "boulders": [
     {
-      "pivot": {
-        "x": 1050,
-        "y": 1890
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 2.2,
-      "r": 24
-    },
-    {
-      "pivot": {
-        "x": 2350,
-        "y": 1210
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 2,
-      "r": 24
-    },
-    {
-      "pivot": {
-        "x": 1000,
-        "y": 480
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 3,
-      "r": 24
-    },
-    {
-      "pivot": {
-        "x": 2750,
-        "y": 480
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 2.8,
-      "r": 24
+      "x": 800,
+      "y": 3740,
+      "r": 80
     }
   ],
-  "winds": [
+  "plates": [
     {
-      "x": 650,
-      "y": 1850,
-      "w": 360,
-      "h": 220,
-      "dir": "right",
-      "force": 0.5,
-      "on": 1.2,
-      "off": 3.4
-    },
-    {
-      "x": 2680,
-      "y": 410,
-      "w": 320,
-      "h": 250,
-      "dir": "right",
-      "force": 0.5,
-      "on": 1.2,
-      "off": 3.4
-    }
-  ],
-  "keys": [
-    {
-      "x": 2700,
-      "y": 653,
-      "opens": "towers"
+      "x": 970,
+      "y": 3810,
+      "w": 170,
+      "h": 10,
+      "opens": "stone"
     }
   ],
   "gates": [
     {
-      "id": "towers",
-      "x": 3160,
-      "y": 360,
+      "id": "stone",
+      "x": 1300,
+      "y": 3720,
+      "w": 28,
+      "h": 100,
+      "move": {
+        "x": 0,
+        "y": -120
+      },
+      "hold": 2,
+      "material": "wood"
+    },
+    {
+      "id": "attic",
+      "x": 2130,
+      "y": 420,
       "w": 28,
       "h": 300,
       "move": {
         "x": 0,
-        "y": -310
+        "y": -320
       },
       "material": "wood"
     }
   ],
   "dark": [
     {
-      "x": 2050,
-      "y": 340,
-      "w": 1500,
-      "h": 350
+      "x": 250,
+      "y": 470,
+      "w": 2250,
+      "h": 300
     }
   ],
   "lamps": [
     {
-      "x": 2400,
-      "y": 610,
-      "r": 250,
+      "x": 1650,
+      "y": 670,
+      "r": 280,
       "off": true
-    },
+    }
+  ],
+  "keys": [
     {
-      "x": 3320,
-      "y": 590,
-      "r": 220
+      "x": 2070,
+      "y": 713,
+      "opens": "attic"
+    }
+  ],
+  "winds": [
+    {
+      "x": 700,
+      "y": 3560,
+      "w": 600,
+      "h": 260,
+      "dir": "right",
+      "force": 0.5,
+      "on": 4,
+      "off": 0.8
     }
   ]
 }

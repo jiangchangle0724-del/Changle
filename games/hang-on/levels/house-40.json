@@ -2,83 +2,231 @@
   "id": "house-40",
   "world": "house",
   "name": {
-    "zh": "穿堂寻灯",
-    "en": "Lightwell Lantern Circuit"
+    "zh": "穿堂逐影",
+    "en": "Courtyards Ahead of the Shadow"
   },
   "tier": 1,
   "long": true,
-  "teaches": "wind",
-  "w": 3400,
-  "h": 2160,
+  "teaches": "scroll",
+  "w": 6400,
+  "h": 720,
   "spawn": {
-    "x": 150,
-    "y": 1936
+    "x": 200,
+    "y": 576
   },
   "goal": {
-    "x": 3140,
-    "y": 100,
-    "w": 240,
-    "h": 200
+    "x": 6300,
+    "y": 220,
+    "w": 100,
+    "h": 220
   },
   "checkpoints": [
     {
-      "x": 1400,
-      "y": 1936
+      "x": 1230,
+      "y": 576
     },
     {
-      "x": 2680,
-      "y": 1106
+      "x": 2380,
+      "y": 496
     },
     {
-      "x": 1450,
-      "y": 1106
+      "x": 3350,
+      "y": 536
     },
     {
-      "x": 600,
-      "y": 256
+      "x": 3980,
+      "y": 456
     },
     {
-      "x": 1750,
-      "y": 256
+      "x": 4950,
+      "y": 516
+    },
+    {
+      "x": 6120,
+      "y": 516
     }
   ],
   "envelopes": [
     {
-      "x": 3000,
-      "y": 973
+      "x": 1756,
+      "y": 159
     },
     {
-      "x": 338,
-      "y": 42
+      "x": 4972,
+      "y": 280
     },
     {
-      "x": 350,
-      "y": 409
+      "x": 6352,
+      "y": 517
     }
   ],
   "rects": [
     {
       "x": 0,
-      "y": 1980,
-      "w": 3400,
-      "h": 220,
-      "kind": "ground",
-      "material": "wood"
-    },
-    {
-      "x": 0,
-      "y": 1150,
-      "w": 3000,
+      "y": 620,
+      "w": 500,
       "h": 30,
       "kind": "ground",
       "material": "wood"
     },
     {
-      "x": 350,
-      "y": 300,
-      "w": 3050,
+      "x": 500,
+      "y": 620,
+      "w": 500,
       "h": 30,
       "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1000,
+      "y": 620,
+      "w": 500,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1500,
+      "y": 620,
+      "w": 100,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1600,
+      "y": 580,
+      "w": 100,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 1700,
+      "y": 540,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2100,
+      "y": 540,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2500,
+      "y": 540,
+      "w": 200,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 2700,
+      "y": 580,
+      "w": 500,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 3200,
+      "y": 580,
+      "w": 500,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 3700,
+      "y": 580,
+      "w": 100,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 3800,
+      "y": 540,
+      "w": 100,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 3900,
+      "y": 500,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 4300,
+      "y": 500,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 4700,
+      "y": 500,
+      "w": 200,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 4900,
+      "y": 560,
+      "w": 500,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 5400,
+      "y": 560,
+      "w": 850,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 6250,
+      "y": 500,
+      "w": 75,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 6325,
+      "y": 440,
+      "w": 51,
+      "h": 30,
+      "kind": "ground",
+      "material": "wood"
+    },
+    {
+      "x": 5750,
+      "y": 0,
+      "w": 626,
+      "h": 260,
+      "kind": "wall",
+      "material": "wood"
+    },
+    {
+      "x": 6376,
+      "y": 0,
+      "w": 24,
+      "h": 720,
+      "kind": "wall",
       "material": "wood"
     }
   ],
@@ -88,145 +236,108 @@
   "fading": [],
   "springs": [],
   "hazards": [],
-  "movers": [
-    {
-      "x": 3000,
-      "y": 1920,
-      "w": 300,
-      "h": 24,
-      "path": [
-        {
-          "x": 3000,
-          "y": 950
-        }
-      ],
-      "speed": 230,
-      "wait": 2,
-      "material": "metal"
-    },
-    {
-      "x": 50,
-      "y": 1090,
-      "w": 300,
-      "h": 24,
-      "path": [
-        {
-          "x": 50,
-          "y": 100
-        }
-      ],
-      "speed": 230,
-      "wait": 2,
-      "material": "metal"
-    }
-  ],
+  "movers": [],
   "spinners": [],
-  "deathY": 2380,
+  "deathY": 940,
   "par": {
-    "seconds": 280,
-    "deathsPerPlayer": 6
+    "seconds": 300,
+    "deathsPerPlayer": 8
   },
   "replay": "replays/house-40.json",
   "stamina": true,
-  "pendulums": [
-    {
-      "pivot": {
-        "x": 1150,
-        "y": 1800
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 4.5,
-      "r": 24
-    },
-    {
-      "pivot": {
-        "x": 1900,
-        "y": 970
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 3.5,
-      "r": 24
-    },
-    {
-      "pivot": {
-        "x": 2450,
-        "y": 970
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 3,
-      "r": 24
+  "scroll": {
+    "dir": "right",
+    "speed": 25,
+    "delay": 10,
+    "view": {
+      "w": 1600,
+      "h": 900
     }
-  ],
-  "winds": [
-    {
-      "x": 650,
-      "y": 1760,
-      "w": 360,
-      "h": 220,
-      "dir": "right",
-      "force": 0.5,
-      "on": 1.2,
-      "off": 3.4
-    },
-    {
-      "x": 2480,
-      "y": 50,
-      "w": 320,
-      "h": 250,
-      "dir": "right",
-      "force": 0.5,
-      "on": 1.2,
-      "off": 3.4
-    }
-  ],
+  },
   "keys": [
     {
-      "x": 2530,
-      "y": 293,
-      "opens": "lightwell"
+      "x": 5950,
+      "y": 553,
+      "opens": "moonpass"
     }
   ],
   "gates": [
     {
-      "id": "lightwell",
-      "x": 2900,
-      "y": 0,
+      "id": "moonpass",
+      "x": 6090,
+      "y": 260,
       "w": 28,
       "h": 300,
       "move": {
         "x": 0,
-        "y": 310
+        "y": -240
       },
       "material": "wood"
     }
   ],
   "dark": [
     {
-      "x": 2100,
-      "y": 40,
-      "w": 1200,
-      "h": 290
+      "x": 5400,
+      "y": 260,
+      "w": 1000,
+      "h": 300
     }
   ],
   "lamps": [
     {
-      "x": 2400,
-      "y": 250,
-      "r": 240,
+      "x": 5970,
+      "y": 510,
+      "r": 260,
       "off": true
     },
     {
-      "x": 3130,
-      "y": 240,
-      "r": 220
+      "x": 6300,
+      "y": 400,
+      "r": 200
     }
   ],
-  "tide": {
-    "speed": 5,
-    "delay": 40,
-    "top": 340
-  }
+  "pendulums": [
+    {
+      "pivot": {
+        "x": 900,
+        "y": 440
+      },
+      "len": 100,
+      "amp": 0.2,
+      "period": 4,
+      "r": 24
+    },
+    {
+      "pivot": {
+        "x": 3000,
+        "y": 400
+      },
+      "len": 100,
+      "amp": 0.2,
+      "period": 4,
+      "r": 24
+    },
+    {
+      "pivot": {
+        "x": 4800,
+        "y": 360
+      },
+      "len": 100,
+      "amp": 0.2,
+      "period": 4,
+      "r": 24
+    }
+  ],
+  "winds": [
+    {
+      "x": 350,
+      "y": 360,
+      "w": 550,
+      "h": 260,
+      "dir": "left",
+      "force": 0.5,
+      "on": 4,
+      "off": 0.8
+    }
+  ]
 }

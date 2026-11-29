@@ -2,83 +2,299 @@
   "id": "kitchen-28",
   "world": "kitchen",
   "name": {
-    "zh": "蒸汽盘山线",
-    "en": "Steam Switchback Service"
+    "zh": "蒸汽上菜井",
+    "en": "Steam Service Shaft"
   },
   "tier": 1,
   "long": true,
-  "teaches": "wind",
-  "w": 3200,
-  "h": 2000,
+  "teaches": "scroll",
+  "w": 3600,
+  "h": 4320,
   "spawn": {
-    "x": 150,
-    "y": 1786
+    "x": 250,
+    "y": 4116
   },
   "goal": {
-    "x": 2940,
-    "y": 290,
-    "w": 240,
-    "h": 200
+    "x": 3400,
+    "y": 340,
+    "w": 180,
+    "h": 220
   },
   "checkpoints": [
     {
-      "x": 1400,
-      "y": 1786
+      "x": 1100,
+      "y": 3716
     },
     {
-      "x": 2580,
-      "y": 1146
+      "x": 600,
+      "y": 3116
     },
     {
-      "x": 1400,
-      "y": 1146
+      "x": 1100,
+      "y": 2516
     },
     {
-      "x": 650,
-      "y": 446
+      "x": 350,
+      "y": 1916
     },
     {
-      "x": 1800,
-      "y": 446
+      "x": 1100,
+      "y": 1316
+    },
+    {
+      "x": 1540,
+      "y": 666
+    },
+    {
+      "x": 2630,
+      "y": 516
     }
   ],
   "envelopes": [
     {
-      "x": 2847,
-      "y": 946
+      "x": 813,
+      "y": 3136
     },
     {
-      "x": 338,
-      "y": 269
+      "x": 848,
+      "y": 2541
     },
     {
-      "x": 313,
-      "y": 666
+      "x": 1659,
+      "y": 267
     }
   ],
   "rects": [
     {
       "x": 0,
-      "y": 1830,
-      "w": 3200,
-      "h": 170,
+      "y": 4160,
+      "w": 560,
+      "h": 30,
       "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 600,
+      "y": 4160,
+      "w": 50,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 900,
+      "y": 3760,
+      "w": 350,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 650,
+      "y": 4264,
+      "w": 250,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 250,
+      "y": 3160,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 850,
+      "y": 3160,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 1250,
+      "y": 3784,
+      "w": 250,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 250,
+      "y": 2560,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 850,
+      "y": 2560,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 24,
+      "y": 3184,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 250,
+      "y": 1960,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 850,
+      "y": 1960,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 1250,
+      "y": 2584,
+      "w": 250,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 250,
+      "y": 1360,
+      "w": 560,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 850,
+      "y": 1360,
+      "w": 400,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 24,
+      "y": 1984,
+      "w": 226,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 250,
+      "y": 710,
+      "w": 560,
+      "h": 80,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 850,
+      "y": 710,
+      "w": 400,
+      "h": 80,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 1250,
+      "y": 1384,
+      "w": 250,
+      "h": 30,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 1500,
+      "y": 710,
+      "w": 200,
+      "h": 80,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 1700,
+      "y": 660,
+      "w": 600,
+      "h": 80,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 2300,
+      "y": 610,
+      "w": 300,
+      "h": 80,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 2600,
+      "y": 560,
+      "w": 1000,
+      "h": 80,
+      "kind": "ground",
+      "material": "metal"
+    },
+    {
+      "x": 1700,
+      "y": 0,
+      "w": 600,
+      "h": 550,
+      "kind": "wall",
+      "material": "metal"
+    },
+    {
+      "x": 2300,
+      "y": 0,
+      "w": 300,
+      "h": 500,
+      "kind": "wall",
+      "material": "metal"
+    },
+    {
+      "x": 2600,
+      "y": 0,
+      "w": 1000,
+      "h": 450,
+      "kind": "wall",
+      "material": "metal"
+    },
+    {
+      "x": 900,
+      "y": 3800,
+      "w": 24,
+      "h": 520,
+      "kind": "wall",
       "material": "metal"
     },
     {
       "x": 0,
-      "y": 1190,
-      "w": 2840,
-      "h": 30,
-      "kind": "ground",
+      "y": 0,
+      "w": 24,
+      "h": 4160,
+      "kind": "wall",
       "material": "metal"
     },
     {
-      "x": 360,
-      "y": 490,
-      "w": 2840,
-      "h": 30,
-      "kind": "ground",
+      "x": 1500,
+      "y": 800,
+      "w": 20,
+      "h": 3520,
+      "kind": "wall",
       "material": "metal"
     }
   ],
@@ -90,114 +306,147 @@
   "hazards": [],
   "movers": [
     {
-      "x": 2840,
-      "y": 1770,
-      "w": 300,
+      "x": 650,
+      "y": 4240,
+      "w": 250,
       "h": 24,
       "path": [
         {
-          "x": 2840,
-          "y": 990
+          "x": 650,
+          "y": 3715
         }
       ],
-      "speed": 180,
-      "wait": 2,
+      "speed": 85,
+      "wait": 8,
+      "phase": 20.352941176470587,
       "material": "metal"
     },
     {
-      "x": 60,
-      "y": 1130,
-      "w": 300,
+      "x": 1250,
+      "y": 3760,
+      "w": 250,
       "h": 24,
       "path": [
         {
-          "x": 60,
-          "y": 290
+          "x": 1250,
+          "y": 3115
         }
       ],
-      "speed": 180,
-      "wait": 2,
+      "speed": 60,
+      "wait": 4,
+      "phase": 4,
+      "material": "metal"
+    },
+    {
+      "x": 24,
+      "y": 3160,
+      "w": 226,
+      "h": 24,
+      "path": [
+        {
+          "x": 24,
+          "y": 2515
+        }
+      ],
+      "speed": 60,
+      "wait": 4,
+      "phase": 5,
+      "material": "metal"
+    },
+    {
+      "x": 1250,
+      "y": 2560,
+      "w": 250,
+      "h": 24,
+      "path": [
+        {
+          "x": 1250,
+          "y": 1915
+        }
+      ],
+      "speed": 60,
+      "wait": 4,
+      "phase": 12.5,
+      "material": "metal"
+    },
+    {
+      "x": 24,
+      "y": 1960,
+      "w": 226,
+      "h": 24,
+      "path": [
+        {
+          "x": 24,
+          "y": 1315
+        }
+      ],
+      "speed": 60,
+      "wait": 4,
+      "phase": 19,
+      "material": "metal"
+    },
+    {
+      "x": 1250,
+      "y": 1360,
+      "w": 250,
+      "h": 24,
+      "path": [
+        {
+          "x": 1250,
+          "y": 665
+        }
+      ],
+      "speed": 60,
+      "wait": 8,
+      "phase": 30.666666666666686,
       "material": "metal"
     }
   ],
   "spinners": [],
-  "deathY": 2180,
+  "deathY": 4540,
   "par": {
-    "seconds": 280,
-    "deathsPerPlayer": 6
+    "seconds": 300,
+    "deathsPerPlayer": 8
   },
   "replay": "replays/kitchen-28.json",
   "stamina": true,
-  "pendulums": [
-    {
-      "pivot": {
-        "x": 1150,
-        "y": 1650
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 4.5,
-      "r": 24
-    },
-    {
-      "pivot": {
-        "x": 1900,
-        "y": 1010
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 3.5,
-      "r": 24
-    },
-    {
-      "pivot": {
-        "x": 2500,
-        "y": 310
-      },
-      "len": 100,
-      "amp": 0.45,
-      "period": 3,
-      "r": 24
+  "scroll": {
+    "dir": "up",
+    "speed": 25,
+    "delay": 10,
+    "view": {
+      "w": 1600,
+      "h": 1100
     }
-  ],
-  "winds": [
+  },
+  "vents": [
     {
       "x": 650,
-      "y": 1610,
-      "w": 360,
-      "h": 220,
-      "dir": "right",
-      "force": 0.5,
-      "on": 1.2,
-      "off": 3.4
-    },
-    {
-      "x": 2280,
-      "y": 240,
-      "w": 320,
-      "h": 250,
-      "dir": "right",
-      "force": 0.5,
-      "on": 1.2,
-      "off": 3.4
+      "y": 3120,
+      "w": 120,
+      "h": 40,
+      "reach": 180,
+      "on": 3,
+      "off": 1,
+      "material": "bamboo"
     }
   ],
   "tray": [
     {
-      "x": 2540,
-      "y": 485
+      "x": 3350,
+      "y": 555
     }
   ],
-  "vents": [
+  "winds": [
     {
-      "x": 2160,
-      "y": 466,
-      "w": 180,
-      "h": 24,
-      "reach": 180,
-      "on": 2,
-      "off": 2,
-      "phase": 1
+      "x": 500,
+      "y": 3900,
+      "w": 500,
+      "h": 260,
+      "dir": "left",
+      "force": 0.5,
+      "on": 4,
+      "off": 0.8
     }
   ]
 }
