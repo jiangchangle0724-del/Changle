@@ -351,11 +351,23 @@ try {
   assert.equal((await page.locator(".code span").allInnerTexts()).join("-"), code);
   await page.unroute("**/api/vault/start");
   assert.deepEqual((await standing(page)).vault, null);
+  // the vault is made, and the answer is lost on its way back: the screen does not say it was not made, and the next
+  // press uses it as it is
+  await page.route("**/api/vault/start", async (route) => {
+    // (sent on to the server as the browser would have sent it: Node, unlike the browser, is not told where
+    // money.changle.test is, so it goes to the same server by its address)
+    await route.fetch({ url: route.request().url().replace(ORIGIN, server.base) });
+    await route.abort();
+  });
+  await create.click();
+  await page.getByRole("alert").filter({ hasText: "没连上，不知道保险库建好了没有。检查一下网络，再点一次：已经建好的就直接用。恢复码不变。" }).waitFor();
+  await page.unroute("**/api/vault/start");
+  assert.equal(typeof (await standing(page)).vault, "string");
   await create.click();
   await title(page, "保险库打开了").waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
-  // (asked twice: the first never reached the server)
-  assert.equal(times("vault/start"), 2);
+  // (asked three times: the first never reached the server, the second's answer never came back)
+  assert.equal(times("vault/start"), 3);
   const made = await standing(page);
   assert.deepEqual([made.status, typeof made.vault, made.unlocked], [200, "string", true]);
   // C23: a first import brings the charts; an empty vault shows just the account actions and this line.
