@@ -63,7 +63,7 @@ test("the page's policy: workers from the page's own origin and nothing else, an
   // what falls back to `default-src 'none'`: no object, no media, no manifest, no frames of its own
   for (const name of ["object-src", "media-src", "frame-src", "child-src", "manifest-src", "prefetch-src"]) assert.equal(policy.has(name), false, name);
   assert.deepEqual(policy.get("default-src"), ["'none'"]);
-  assert.equal(page.headers.get("Cache-Control"), "no-store");
+  assert.equal(page.headers.get("Cache-Control"), "no-store, no-transform");
 });
 
 test("PDF.js's two scripts are served under the names the build gives them, with the policy of an answer that loads nothing: the worker can fetch, import and evaluate nothing", async () => {

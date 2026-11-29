@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.34, 29 November 2026. It records the choices the requirements leave to this document
+Version 0.35, 29 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -78,7 +78,8 @@ transactions screen (1.13), and fixes the two things the review of 0.25 found (1
 0.27 adds a line split, a line entered by hand and the same line twice to it (1.13). Version 0.28
 adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
 Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds the demo (1.16).
-Version 0.31 adds budgets (1.19). Version 0.34 adds a new passphrase and a new recovery code (1.20).
+Version 0.31 adds budgets (1.19). Version 0.34 adds a new passphrase and a new recovery code (1.20). Version 0.35: answers are not to be
+rewritten on the way (1.8).
 
 ## 1. The vault
 
@@ -825,7 +826,9 @@ and in CI (`npm run test:server`), with a stand-in for the accounts service.
   that names an account, a session or a vault in its body has those used as what they are: a
   session id is looked up among this account's own, and a vault id is compared with the one
   this database holds.
-- Every answer carries `Cache-Control: no-store`, HSTS, `nosniff`, `Referrer-Policy:
+- Every answer carries `Cache-Control: no-store, no-transform` (`no-transform` since 29 November 2026: Cloudflare's
+  visitor statistics, switched on for changle.ca, were adding their script to the app's page; the page's policy kept
+  it from loading, but OBS-2 wants none on this origin, and a proxy may rewrite nothing here), HSTS, `nosniff`, `Referrer-Policy:
   no-referrer`, `frame-ancestors 'none'` and a policy that loads nothing (SEC-1). An answer that
   there is no session, or that the account is not let in, clears the cookie. A database that
   cannot be read, or a row in it that holds nonsense (a count that is not a count: `chunks.ts`

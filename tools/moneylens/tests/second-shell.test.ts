@@ -430,7 +430,7 @@ test("C9: nonce mismatch/replay and failed registry issue no session; response p
     assert.equal(h.cookieOf(unavailable), "");
     assert.equal(h.counts().vaultCalls, 0);
     for (const response of [failed, unavailable, await h.send("/no-such-route")]) {
-      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      assert.equal(response.headers.get("Cache-Control"), "no-store, no-transform");
       assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
       assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
       assert.match(response.headers.get("Content-Security-Policy")!, /frame-ancestors 'none'/);

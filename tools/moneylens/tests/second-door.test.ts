@@ -378,7 +378,7 @@ test("the page: what is asked of the file store, and what goes out", async () =>
   assert.equal(page.headers.get("Set-Cookie"), null);
   assert.equal(page.headers.get("Access-Control-Allow-Origin"), null);
   assert.match(page.headers.get("Content-Security-Policy")!, /^default-src 'none'; script-src 'self'; /);
-  assert.equal(page.headers.get("Cache-Control"), "no-store");
+  assert.equal(page.headers.get("Cache-Control"), "no-store, no-transform");
   const asset = await get("/assets/app-ABCD1234.js");
   assert.equal(asset.headers.get("Content-Security-Policy"), "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   assert.equal(asset.headers.get("Cache-Control"), "public, max-age=31536000, immutable");

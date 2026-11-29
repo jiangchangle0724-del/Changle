@@ -36,7 +36,8 @@
  *   for the trading of codes, `ASKS` for everything else; `ratelimits` in wrangler.jsonc). With
  *   the gate open and no limiter bound, nothing is answered.
  *
- * No answer may be kept by anything in between (`no-store`), framed by anyone, or read as
+ * No answer may be kept by anything in between (`no-store`) or rewritten on the way (`no-transform`: Cloudflare's
+ * visitor statistics, on for changle.ca, would add their script to the page; OBS-2), framed by anyone, or read as
  * anything but what it says it is (SEC-1). No `Access-Control-*` header is ever sent.
  *
  * `Internal` is the other way in, for the accounts service alone, over a service binding: an
@@ -118,7 +119,7 @@ const BYTES_TYPE = "application/octet-stream";
 
 /** On every answer (SEC-1). The policy is that of an answer with nothing to load: the app's page has its own (`PAGE_POLICY`). */
 const HEADERS: Readonly<Record<string, string>> = {
-  "Cache-Control": "no-store",
+  "Cache-Control": "no-store, no-transform",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   "Cross-Origin-Resource-Policy": "same-origin",
   "Referrer-Policy": "no-referrer",
