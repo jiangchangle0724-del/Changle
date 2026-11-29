@@ -1181,7 +1181,8 @@ one did is in the events log, for as long as its lines are among those shown (se
 through for its indexes, finds whether the table has it and, where it has
 no `label` (asked of SQLite by name, `pragma_table_info`), adds it: `ALTER TABLE events ADD COLUMN
 label TEXT`. With it comes an index on a line's session and kind, through which a session's opening
-is found to be replaced. SQLite adds a column that may be
+is found to be replaced; on a database made before, it is built once over the lines there are (a few
+thousand at most: a one-time write, the first time the log is touched after the deployment). SQLite adds a column that may be
 null by changing the table's text alone, without writing its rows again, and inside the
 transaction it is in (a sign-in's, an unlocking's): checked on Cloudflare's own runtime (`wrangler
 dev`) as well as on Node. A database made since has the column from its first sign-in. Lines written
