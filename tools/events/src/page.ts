@@ -246,14 +246,32 @@ const PARTS: { label: Pair; has: (e: PublicEvent) => boolean }[] = [
 const LIBRARY = /^(vpl|rpl|bpl):/;
 const OUT_FOR = new Set(["shows", "festivals", "nightlife", "food", "arts"]);
 
+/** The kinds that make a season's big draws (the lights, the markets) before shows and art. */
+const DRAW: Record<string, number> = { festivals: 0, shows: 1, arts: 2, food: 3, outdoors: 3, family: 4, social: 5, nightlife: 5 };
+/** A season pass, a subscription or a course of classes: on for months, but not something to go to. */
+const PASS = /\b(pass(es)?|season|subscriptions?|memberships?|series|course|classes|workshops?)\b/i;
+
+/** A row of cards: a picture each (its own), the name, and when and where in one line. */
+function cardRow(cls: string, title: string, picks: PublicEvent[], day: string, lang: Lang): string {
+  const zh = lang === "zh";
+  const card = (e: PublicEvent) => {
+    const name = zh && e.titleZh ? e.titleZh : e.title;
+    const src = webUrl(e.imageUrl!.replace(/^http:\/\//i, "https://"))!;
+    const where = e.venue ?? (e.area ? (zh ? AREA_LABEL[e.area][0] : AREA_LABEL[e.area][1]) : "");
+    // on for days: until when, not the hour it opened weeks ago
+    const when = dayOf(e.start) < day ? until(dayOf(e.end ?? e.start), lang) : clock(e.start, lang);
+    return `<li><a class="hlc" href="${esc(webUrl(e.url)!)}" target="_blank" rel="noopener noreferrer"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="t"${langAttr(name, lang)}>${esc(name)}</span><span class="w">${esc([when, where].filter(Boolean).join(" · "))}</span></a></li>`;
+  };
+  return `<section class="hl ${cls}" aria-label="${esc(title)}"><h3>${esc(title)}</h3><ul>${picks.map(card).join("")}</ul></section>`;
+}
+
 /**
  * A few of the day's events to look at first, with their own pictures: the ones Steve marked, then
  * those that aren't a library's program, then shows, festivals, nights out, food and art; by time.
  * Only on a day with plenty on (otherwise it's the list again), and at least three of them.
  */
-function highlights(list: PublicEvent[], shared: Set<string>, lang: Lang): string {
+function highlights(list: PublicEvent[], shared: Set<string>, day: string, lang: Lang): string {
   if (list.length < 12) return "";
-  const zh = lang === "zh";
   const score = (e: PublicEvent) => (e.featured ? 4 : 0) + (LIBRARY.test(e.id) ? 0 : 2) + (e.category && OUT_FOR.has(e.category) ? 1 : 0);
   const pictures = new Set<string>();
   const picks = list
@@ -262,14 +280,25 @@ function highlights(list: PublicEvent[], shared: Set<string>, lang: Lang): strin
     .filter((e) => !pictures.has(e.imageUrl!) && !!pictures.add(e.imageUrl!))
     .slice(0, 5)
     .sort((a, b) => cmp(a.start, b.start));
-  if (picks.length < 3) return "";
-  const card = (e: PublicEvent) => {
-    const name = zh && e.titleZh ? e.titleZh : e.title;
-    const src = webUrl(e.imageUrl!.replace(/^http:\/\//i, "https://"))!;
-    const where = e.venue ?? (e.area ? (zh ? AREA_LABEL[e.area][0] : AREA_LABEL[e.area][1]) : "");
-    return `<li><a class="hlc" href="${esc(webUrl(e.url)!)}" target="_blank" rel="noopener noreferrer"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="t"${langAttr(name, lang)}>${esc(name)}</span><span class="w">${esc([clock(e.start, lang), where].filter(Boolean).join(" · "))}</span></a></li>`;
-  };
-  return `<section class="hl" aria-label="${zh ? "看点" : "Highlights"}"><h3>${zh ? "看点" : "Highlights"}</h3><ul>${picks.map(card).join("")}</ul></section>`;
+  return picks.length < 3 ? "" : cardRow("today", lang === "zh" ? "看点" : "Highlights", picks, day, lang);
+}
+
+/**
+ * What has been on for a week or more and still is, with its own picture: Astra Lumina in Stanley
+ * Park, the Christmas Market, the lights at VanDusen. Those sit folded under the day's list, where
+ * Steve looked for Astra Lumina on 29 November and didn't find it: a row of them, the season's big
+ * draws first (festivals, then shows, then art), the soonest to close first. Not a library's
+ * program, nor a pass or a course.
+ */
+function ongoingRow(running: PublicEvent[], shared: Set<string>, day: string, lang: Lang): string {
+  const days = (e: PublicEvent) => (Date.parse(`${dayOf(e.end ?? e.start)}T00:00:00Z`) - Date.parse(`${dayOf(e.start)}T00:00:00Z`)) / 86_400_000;
+  const pictures = new Set<string>();
+  const picks = running
+    .filter((e) => e.imageUrl && !shared.has(e.imageUrl) && webUrl(e.url) && !LIBRARY.test(e.id) && days(e) >= 7 && !PASS.test(e.title))
+    .sort((a, b) => (DRAW[a.category ?? ""] ?? 6) - (DRAW[b.category ?? ""] ?? 6) || cmp(dayOf(a.end ?? a.start), dayOf(b.end ?? b.start)) || cmp(a.title, b.title))
+    .filter((e) => !pictures.has(e.imageUrl!) && !!pictures.add(e.imageUrl!))
+    .slice(0, 8);
+  return picks.length < 2 ? "" : cardRow("ongoing", lang === "zh" ? "这几周一直在办" : "On for weeks", picks, day, lang);
 }
 
 /** The days to pick from: each published day from the first shown, with how many events it has. */
@@ -525,7 +554,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     .map((part) => `<section class="part"><h3>${esc(part.label)}<span class="n">${part.events.length}${hidden(unit)}</span></h3><ol class="events">${part.events.map(item).join("")}</ol></section>`)
     .join("");
   const body = list.length
-    ? `${highlights(starting, shared, lang)}${byPart}${folded}${done}`
+    ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
   const sources = [...new Set(pub.events.map((e) => sourceName(e.sourceName, lang)))];

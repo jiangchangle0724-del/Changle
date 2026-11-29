@@ -345,8 +345,29 @@ describe("the page's look (29 November 2026)", () => {
     const html = render("", "zh", { ...pub, events: many, count: many.length });
     const cards = [...html.matchAll(/<a class="hlc" href="([^"]+)"/g)].map((m) => m[1]);
     expect(cards).toEqual(["https://example.com/7", "https://example.com/8", "https://example.com/9", "https://example.com/10", "https://example.com/11"]);
-    expect(html).toContain('<section class="hl" aria-label="看点"><h3>看点</h3>');
+    expect(html).toContain('<section class="hl today" aria-label="看点"><h3>看点</h3>');
     // a short day: no highlights, the list is short enough
-    expect(render("", "zh", { ...pub, events: many.slice(0, 11), count: 11 })).not.toContain('class="hl"');
+    expect(render("", "zh", { ...pub, events: many.slice(0, 11), count: 11 })).not.toContain('class="hl today"');
+  });
+
+  it("what has been on for weeks gets a row of its own, the season's draws first, so Astra Lumina isn't only folded away", () => {
+    const on = (id: string, title: string, category: PublicEvent["category"], start: string, end: string) =>
+      ev({ id, title, category, start, end, venue: "Stanley Park", area: "vancouver", imageUrl: `https://img.example/${id}.jpg`, url: `https://example.com/${id}` });
+    const list = [
+      on("showpass-season:1", "Astra Lumina at Stanley Park", "shows", "2026-11-08T17:45:00-07:00", "2026-12-31T22:00:00-07:00"),
+      on("showpass-season:2", "Vancouver Christmas Market 2026", "festivals", "2026-11-12T11:00:00-07:00", "2026-12-24T21:00:00-07:00"),
+      on("showpass-season:3", "Ballet Vancouver's 2026/27 Season", "shows", "2026-10-01T19:00:00-07:00", "2027-05-10T21:00:00-07:00"),
+      on("vpl:4", "Art in the Library", "arts", "2026-11-01T10:00:00-07:00", "2026-12-20T17:00:00-07:00"),
+      on("showpass:5", "Late Show", "nightlife", "2026-11-13T22:00:00-07:00", "2026-11-14T03:00:00-07:00"),
+    ];
+    const html = render("", "zh", { ...pub, events: list, count: list.length });
+    expect(html).toContain('<section class="hl ongoing" aria-label="这几周一直在办"><h3>这几周一直在办</h3>');
+    // the market (a festival) before the light walk (a show); "until", not the hour it opened; no pass, no library, nothing of a night
+    expect([...html.matchAll(/<a class="hlc" href="([^"]+)"[^>]*>.*?<span class="w">(.*?)<\/span>/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["https://example.com/showpass-season:2", "至 12/24 · Stanley Park"],
+      ["https://example.com/showpass-season:1", "至 12/31 · Stanley Park"],
+    ]);
+    // one alone isn't a row
+    expect(render("", "zh", { ...pub, events: list.slice(0, 1), count: 1 })).not.toContain('class="hl ongoing"');
   });
 });

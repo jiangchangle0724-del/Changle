@@ -231,7 +231,9 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
   by part of the day (上午, 下午, 晚上, 全天, 时间待定) with counts, a day with 12 or more starts with up to five
   "看点" with their own pictures (Steve's featured, then not a library's program, then shows, festivals,
-  nights out, food, art), a picture three or more different events share (a library's banner) isn't
+  nights out, food, art), then a row "这几周一直在办" of what has been on a week or more and still is
+  (festivals first, then shows, then art; the soonest to close first; no library program, pass or
+  course; up to 8), a picture three or more different events share (a library's banner) isn't
   shown, and a place named by its street is said once, as the map's link. Free is a tag of its own
   (`--color-success`, night text), the start time stands out. From 720 wide (docs/DESIGN.md's two
   columns): the days and every filter's choices, always shown, in a side column that stays in view
