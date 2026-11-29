@@ -132,7 +132,7 @@ Steve 11 月 25 日说学校里大众能去的活动也收。每天早上读这�
 
 ### Eventbrite 的钥匙（Steve 设一次）
 
-Eventbrite 2019 年起关掉了公开搜索，它的网页也不让程序读。玩什么用它允许的办法：用 Steve 自己的免费钥匙，读一批「关注」的主办方（organization）的公开活动。关注谁：`src/follows.ts` 里列了几场活动做起点，每场活动属于哪个主办方，网站第一次读的时候问 Eventbrite；以后网友投稿、Steve 同意的 Eventbrite 活动，它的主办方也会加进来。
+Eventbrite 2019 年起关掉了公开搜索，它的网页也不让程序读。玩什么用它允许的办法：用 Steve 自己的免费钥匙，读一批「关注」的主办方（organization）的公开活动。关注谁：`src/follows.ts` 里列了几场活动做起点（11 月 29 日起 10 个主办方：Rickshaw Theatre、The Invisible Orange、华埠团结、华埠基金会的讲故事中心、中山古典园林，和五个常办喜剧的），每场活动属于哪个主办方，网站第一次读的时候问 Eventbrite；以后网友投稿、Steve 同意的 Eventbrite 活动，它的主办方也会加进来。
 
 1. 打开 https://www.eventbrite.com/platform/api-keys ，用自己的邮箱注册或登录（免费）。
 2. 点 Create API Key：名字填「changle.ca 玩什么」，网址填 https://changle.ca/go，勾选同意条款，点 Create Key。Eventbrite 可能先发邮件批准。

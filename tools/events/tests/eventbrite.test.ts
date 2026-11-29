@@ -81,6 +81,12 @@ describe("Eventbrite: an organization's events", () => {
 });
 
 describe("the organizations followed (src/follows.ts)", () => {
+  it("the seeds: ten at most (a morning learns ten), each an event's id", () => {
+    expect(EVENTBRITE_SEEDS.length).toBeLessThanOrEqual(10);
+    expect(new Set(EVENTBRITE_SEEDS.map((s) => s.event)).size).toBe(EVENTBRITE_SEEDS.length);
+    for (const s of EVENTBRITE_SEEDS) expect(s.event).toMatch(/^\d{9,15}$/);
+  });
+
   it("learns each seed's organization once; one Eventbrite doesn't know is set aside", async () => {
     eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", [EVENTBRITE_SEEDS[1].event]: 404 });
     expect(await followedOrganizations(withToken, true)).toEqual(["111"]);
@@ -104,7 +110,7 @@ describe("the organizations followed (src/follows.ts)", () => {
     eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", "2000000000001": "222", "2000000000002": "222" });
     // (oldest first: the submissions came before the seeds were put in)
     expect(await followedOrganizations(withToken, true)).toEqual(["222", "111"]);
-    expect((await env.DB.prepare("SELECT count(*) AS n FROM eventbrite_follows").first<{ n: number }>())?.n).toBe(4);
+    expect((await env.DB.prepare("SELECT count(*) AS n FROM eventbrite_follows").first<{ n: number }>())?.n).toBe(2 + EVENTBRITE_SEEDS.length);
   });
 });
 
@@ -121,6 +127,14 @@ describe("the morning's Eventbrite steps", () => {
     expect(calls.filter((c) => c.startsWith("/v3/organizations/"))).toEqual(["/v3/organizations/222/events/", "/v3/organizations/111/events/"]);
     const src = await env.DB.prepare("SELECT last_ok_run FROM sources WHERE id = 'eventbrite'").first<{ last_ok_run: string }>();
     expect(src?.last_ok_run).toBe(RUN);
+  });
+
+  it("a token Eventbrite turns down is the step's error, not a morning with nothing followed", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response('{"status_code":401,"error":"INVALID_AUTH"}', { status: 401 }));
+    const r = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
+    expect(r.next).toBeNull();
+    expect(r.log).toMatchObject({ found: 0, error: "Eventbrite refused the token (HTTP 401)" });
+    expect((await env.DB.prepare("SELECT last_ok_run FROM sources WHERE id = 'eventbrite'").first<{ last_ok_run: string | null }>())?.last_ok_run).toBeNull();
   });
 
   it("nothing followed yet: nothing asked, and the source is done for the day", async () => {

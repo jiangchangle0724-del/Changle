@@ -86,6 +86,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-11-29 What's On: Eventbrite follows ten organizers from the start: Chinatown's, the Chinese garden, comedy most nights
 - 2026-11-28 What's On: Meetup, the groups followed, each one's own calendar; one list that fails doesn't stop the ones after it
 - 2026-11-26 What's On: a name kept in English may be long; the log says why answers were turned down
 - 2026-11-26 What's On: the answers turned down get their tries again; a team's season package isn't an event
@@ -195,3 +196,4 @@
 - 2026-11-26 20:05 UTC：问了 10 个，写成 3 个（Ask a Career Counsellor 有了：「咨询职业顾问」），796 个里 788 个有中文。剩下 8 个（两场 UBC 女排、Spruce Kings、Richmond Sockeyes v. Ridge Meadows、K-1 踢拳、Father Funk、LIGHTNING TEMPLE WIZARDS、Don't Tell）多半是名字太长：保留英文的队名、艺人名本身就长，「Coquitlam Express 对阵 Prince George Spruce Kings」45 个字符，过了 40 的上限。改成整个名字不超过 70、其中汉字不超过 24（提示词要求 20 个字以内）。拒掉的原因以后写进日志的 note（「3 not usable (long name 2, praise 1)」），不用再猜。迁移 0009 再清零一次次数。
 - 2026-11-26 21:05 UTC（#833 后）：问了剩下的 7 个，7 个都写成了（都是名字长的），796 个全有中文。今天 AI 的事到此为止：Gemma 4 每小时补写，被拒的原因写在日志的 note 里；每天的检查管着「一整天一个也没写成」。
 - 2026-11-28 Steve 22:56 问「eventbrite的怎么弄，meetup能不能加，还有什么平台我可以加的」。Eventbrite：`/go/api/status` 的 `keys.EVENTBRITE_TOKEN` 还是 false，钥匙不在 Worker 里（25 日晚上加的多半是「文本」类型，被部署冲掉了），请他按 README 的四步、类型选 Secret 再加一次。Meetup：每个群组有一份公开 iCal（`/events/ical/`），一份最多 10 场，没有 LOCATION；时间按 2026 年 3 月以前的太平洋时区规则写（它的 VTIMEZONE 11 月起是 PST），12 月晚上 6 点的活动写成 17:00，所以把时区改名，让 ical.js 用文件自带的 VTIMEZONE，读出来是对的时刻（Spanglishers「6pm sharp」读成 18:00-07:00）。用 7 个群组 28 日的日历试：留下 39 场，线上的（Board Game Arena、virtual）去掉，场馆认对的有 Library Square Pub、Metrotown Food Court、Anvil Centre、Numbers Cabaret、Craving for a Game（素里，从描述第一行认的）。顺手修了一个老问题：按「关注」读的来源（Eventbrite、Meetup）一步失败，整个来源当天就停了，后面的主办方、群组都不读；现在只记下这一个，接着读下一个。早上那一轮多 11 步：28 日那轮 64 步用了 3 次触发（每次最多 30 步，一早 6 次），加上是 75 步，还是 3 次；每步约 2 秒，对 Meetup 一秒不到一次。图书馆：我跟 Steve 说过北温、西温、高贵林、菲沙河谷的图书馆「跟温哥华图书馆是同一个系统」，查了不是：它们在 BiblioCommons 上的活动是 0（西温 404），要各接各的，今晚没做。
+- 2026-11-29 00:12 Steve 把 Eventbrite 的钥匙加好了（他先发了一张带 token 明文的截图，已请他新建一把、删掉旧的；状态页 `keys.EVENTBRITE_TOKEN` true）。起点只有 Rickshaw、The Invisible Orange 两个主办方，读到的会很少，所以从搜索结果里的活动地址（不读 Eventbrite 的网页）又加了 8 个：华埠团结（Chinatown Together，麻将下午、手作工作坊，中英文）、温哥华华埠基金会（讲故事中心的放映和活动）、中山古典园林、Blind Tiger Comedy、see lai comedy（每月一次的亚裔脱口秀）、Jokes Please!（每周五 Cambrian Hall）、Jokers Canada（大温各地的喜剧夜）、Underground Comedy Club（每周五市中心）。一早学 10 个，正好学完；一步读一个主办方，早上那一轮多 10 步，3 次触发还够。没找到 Comedy After Dark（每周几十场）的活动编号，以后从投稿加。
