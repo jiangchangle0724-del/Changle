@@ -905,6 +905,30 @@ button.grid-date b {
 .cell:active {
   transform: scale(0.96);
 }
+/* a tap answered: its sign comes in small and settles, the way Rallly's vote icons grow in */
+.grid-fill .cell svg {
+  animation: pop var(--dur-emphasis) var(--ease-pop);
+}
+/* a count that changed while the page was open rolls in from the way it went: up when it grew,
+   down when it fell (Rallly's scores); with less motion it only fades in */
+.cell b[data-roll="up"] {
+  animation: roll-up var(--dur-enter) var(--ease-out);
+}
+.cell b[data-roll="down"] {
+  animation: roll-down var(--dur-enter) var(--ease-out);
+}
+@keyframes roll-up {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-shift) / 2));
+  }
+}
+@keyframes roll-down {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-shift) / -2));
+  }
+}
 .cell svg {
   align-self: center;
 }
@@ -1187,6 +1211,10 @@ button.grid-date b {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+/* someone who joined while the page was open: their name rises in (Timeful's list moves) */
+.people li[data-new] {
+  animation: rise var(--dur-enter) var(--ease-out);
 }
 .person {
   display: inline-flex;
@@ -1482,8 +1510,9 @@ html.has-sheet body {
   .cell:active {
     transform: none;
   }
-  /* the tick of 填好了 just appears */
-  .here-done svg {
+  /* the tick of 填好了 and a tapped slot's sign just appear */
+  .here-done svg,
+  .grid-fill .cell svg {
     animation: none;
   }
 }

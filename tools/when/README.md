@@ -101,6 +101,12 @@ always one line, so nothing below it moves when people come and go.
 - When the best three change order, they slide to their new places and one new to them rises in
   (`src/client/ui/Moving.tsx`, the site's timings). With the phone set to reduce motion, they just
   change places, and the tick just appears.
+- Borrowed from Rallly and Timeful (2026-11-29): a tapped slot's tick or wave pops in, as Rallly's
+  vote icons grow in; a count on "everyone" that changes while the page is open rolls in from the
+  way it went, up when it grew and down when it fell, as Rallly's scores do (the counts there when
+  the page opened stand still: `shownCounts` in `Event.tsx`); someone who joins rises into "who's
+  in", as Timeful's list moves. With less motion, the sign just appears and a count only fades in
+  (`--motion-shift` is 0).
 
 ### Weather (天气)
 
