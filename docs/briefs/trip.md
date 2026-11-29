@@ -133,6 +133,11 @@
   - 点了不会白点：手机锁屏回来、换了网络，连接常常还说自己开着其实已经断了，点「结束回合」「掷骰子」发出去就没了，要等 40 秒才发现。现在点了 3 秒没回音、或者点的时候连接断着，马上换一条新连接，房间还在等这一题就再发一次（只再发一次；房间已经往下走了就不发，免得弹「太晚了」）；锁屏回来先 ping 一下，3 秒没回音也马上换。单机试玩不走网络，不受影响。
   - 新测试 `tests/e2e/decide.spec.ts`（横着拿、竖着拿各玩一局，开着快讯，每个问题都在第一个、掷骰子和结束回合点得到；换回旧的顺序它就挂）、`tests/net.test.ts`（假的连接和时钟，5 种情况）。
 - 切到别的 app 再回来，声音马上回来（11-29，Steve：「这个网站我只要点进别的程序后再回来就没有声音，出去再回来一下就又有了」）：iPhone 把网页的声音停成「interrupted」（被打断），以前点一下只会重开「suspended」（暂停）的，所以一直没声，要再出去回来一次 iPhone 自己才接上。现在（`client/sound.ts`）：手机离开页面时游戏自己先把声音停好；回来马上重开；手机要点一下才肯开的，下一次点按就开（点按在窗口最先听到，页面自己留着的点按也算）；iPhone 还有说着在放、时钟却不走的毛病，回来时看一眼时钟，不走就关了重开。`tests/sound.test.ts`（假的声音引擎，6 种情况；旧的写法 6 个都挂）。
+- 画面升级（11-29，Steve：「看看 graphics visual 还有没有什么可改进的地方」「看看 github 或者网上有没有已经类似的开源内容，借鉴一下他们的思路……design，graphics，animation，visual 上也要深度升级」）：
+  - 第一视角走棋时棋盘发糊发锯齿（城市名、图标、线条），原因是「远处淡进夜空」的遮罩加在了倾斜的棋盘上：Chromium 遇到带透视的遮罩只按棋盘自己的像素画一遍，镜头一推近 2.4 倍就糊了。遮罩挪到棋盘外面那层平的框上（`.board-pan`，`ui/Ride.tsx` 的 `FOG`），远处照样淡进夜空，棋盘清清楚楚。WebKit 里看过不变差；用 `scripts/ride-perf.mjs` 量过帧没变慢。
+  - 骰子按真骰子的样子扔（借鉴开源 3D 骰子 dice-box / Teall 骰子「先算物理，再落在定好的点数上」的思路，但只用 CSS，不加三维引擎）：抛起、在桌上弹三下一下比一下低、每碰一下转速掉一截、最后在那一面上晃一下才停。还是 0.95 秒，每块屏幕点数一样。
+  - 大屏镜头推近时棋盘超出方框的边，原来是一刀切，现在最外面 4% 淡进夜色；停在角上的骰子往里挪，不再被圆角切掉、也不再压到「点一下屏幕打开声音」。
+  - 看过的开源项目：boardgame.io（回合制游戏引擎）、dice-box-threejs / threejs-dice（物理骰子）、game juice / 12 条动画原则的文章；它们大多数做法这个游戏已经有了（日志、电脑队、跳格的挤压拉伸），这回借的是骰子和镜头清晰度。
 ## 现在
 
 2026-11-04 晚上 Steve 合并了 #146、#156、#154、#160（弹题改版、手机版、当地热歌和到达卡、卫星地图），都上线了：线上 changle.ca/trip 的 87 个文件和 main 构建出来的逐个对过，一样（两个网页只多了 Cloudflare 自己加的一段脚本）。main 上类型检查、单元测试、浏览器测试（Chromium 32 个）、从桌子进游戏再回桌（`site/scripts/party_test.py trip`）都过。
@@ -226,6 +231,7 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-11-29 到此一游: a ride's board stays sharp under the camera (the far-side fade moved off the leaning board), dice bounce three times and settle, the big screen's board edges go soft as it pushes in
 - 2026-11-29 到此一游: the sound comes back after a look at another app (iOS leaves it "interrupted", or running with a clock that stands still)
 - 2026-11-28 到此一游: what a team has to answer is always first in the play window and never covered (the quiz over the board when held sideways, the landing scene beside the window); a tap is never lost to a dead connection
 - 2026-11-18 到此一游: waiting phones say what the other team is asked; a city tapped in Mine or a trade lights up on the board above a half-height sheet; no spaces round names in Chinese
@@ -322,3 +328,4 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 - 2026-11-20 #699：Steve 说「还有什么没做的继续做」，他不在家，电脑开着让我用（这回都在云端做完，没用上）。清单上不用手机就能做的：真手机的出错报告（`npm run reports`，只有两份，都是 11-13 我用模拟 iPhone 测线上时报的，真手机没报过）；CI 上偶尔挂的测试：飞行测试是真毛病（飞机按画出来那一刻的时钟算起飞，落地章按走棋开始那一刻的时钟算，中间来了更快的一次对时，在 GitHub 的 WebKit 上飞机早了 278 毫秒），现在按这一页记下的落地时间起飞（`noteStamp`），本机测出正好晚 250 毫秒；地图大小测试等棋盘不动再量；手机逐屏测试一台手机自己回合的画面查过才掷（本机挂过一次）；大屏的快讯等 150 秒。CI 装浏览器的系统包存进缓存（一半的运行里有一路要下 4 到 9 分钟）。分支 `claude/trip-ci-steady`。
 - 2026-11-28 #925：Steve 横着拿 iPhone 玩，说点「结束回合」「掷骰子」有时没反应、旅行快讯压在掷骰子上面，让需要的话去叫别的 AI（这回没用上：三处毛病都在本机找到、复现、修好）。找到四个原因：行动窗口的顺序会变，Preact 挪的时候把问题留在快讯下面（开着快讯玩，25 个画面 8 个）；横着拿时抢答弹窗横在顶上，盖住右边的行动窗口（点掷骰子点在弹窗上）；第一次到一座城的落地画面盖满全屏 3 秒多，点一下只是关掉它；手机锁屏回来连接假死，点的发出去就没了，40 秒后才发现。修：顺序固定、问题永远第一；横着拿时抢答和号外落在棋盘那边；落地画面在行动窗口旁边播、里约跳舞时让路；点了 3 秒没回音就换新连接、房间还在等就再发一次。新测试 `tests/e2e/decide.spec.ts`、`tests/net.test.ts`。分支 `claude/trip-decide-first`。
 - 2026-11-29：Steve 说切到别的程序再回来就没声音，再出去回来一次又有了。原因：iPhone 把声音停成「interrupted」，游戏只会重开「suspended」的。修好见「定过的事」。同一条消息里他还要看看画面、动画还能怎么改，接着做。
+- 2026-11-29：画面升级第一批（同一晚，他还让上网找开源的类似项目借思路）。找到最显眼的毛病是第一视角走棋时棋盘发糊（远处淡出的遮罩加在了透视的棋盘上），挪了遮罩就清楚了；骰子改成弹三下、转速逐次变慢；大屏推镜头时边缘淡出、骰子不被切。`tests/e2e/ride.spec.ts` 改成在盖章那一刻记下出发牌亮了几格（页面忙时走棋可能在测试看之前就收起了）。
