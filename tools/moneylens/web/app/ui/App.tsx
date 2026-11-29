@@ -203,7 +203,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
+        {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
         {!over && view.at === "starting" && <Starting />}
         {!over && view.at === "signed-out" && <SignedOut note={view.note} />}

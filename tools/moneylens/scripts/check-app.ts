@@ -782,6 +782,7 @@ try {
   const eraseNow = page.getByRole("button", { name: "现在清空" });
   const word = page.getByLabel("输入「清空」确认", { exact: true });
   assert.ok(await eraseNow.isDisabled());
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).waitFor(); // (C26: offered here too; used in the step further down)
   await word.fill("清");
   assert.ok(await eraseNow.isDisabled());
   await word.fill(" 清空 ");
@@ -1486,6 +1487,26 @@ try {
   await page.getByRole("button", { name: "English", exact: true }).click();
   await goalWordsOn(true);
   await page.getByRole("button", { name: "中文", exact: true }).click();
+  // ---- C26: nothing exported yet, with lines in the vault: one quiet line under the month's panel, and a button to the
+  // Privacy page; in English too
+  const exportReminder = page.locator(".export-reminder");
+  await exportReminder.getByText("还没导出过。口令和恢复码都忘了，谁也打不开这个保险库；导出一份放在自己的地方。", { exact: true }).waitFor();
+  assert.equal(await exportReminder.count(), 1);
+  assert.equal(await exportReminder.getByRole("button", { name: "导出", exact: true }).count(), 1);
+  assert.ok((await exportReminder.getByRole("button", { name: "导出", exact: true }).boundingBox())!.height >= 44);
+  assert.ok(await exportReminder.evaluate((el) => el.previousElementSibling?.classList.contains("dashboard-month") === true), "right under the month's panel");
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await exportReminder.getByText("You have not exported yet. If the passphrase and the recovery code are both lost, nobody can open this vault: keep an export somewhere of your own.", { exact: true }).waitFor();
+  await exportReminder.getByRole("button", { name: "Export", exact: true }).waitFor();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await screen(page, "home-export-reminder");
+  // the button goes to the Privacy page
+  await exportReminder.getByRole("button", { name: "导出", exact: true }).click();
+  await title(page, "隐私和数据").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "privacy");
+  await page.goBack();
+  await title(page, "保险库打开了").waitFor();
+
   // ---- C18: the overview reads the same vault without changing it. November is the latest month (LATER_CSV and
   // TWICE_CSV); October's fees are the one MONTHLY FEE of -$4.00 in bankV1(), initially dictionary-filed,
   // then confirmed by hand above in Cedar 支票.
@@ -1524,6 +1545,8 @@ try {
   await title(page, "隐私和数据").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "privacy");
   await page.getByText("已经和服务器对过。").waitFor();
+  const settledPushes = times("sync/push");
+  assert.equal(settledPushes, beforePrivacy, "viewing the Privacy page must not change the vault");
   const privacyCount = (name: string) => page.locator(".privacy-counts > div").filter({ has: page.getByText(name, { exact: true }) }).locator("dd");
   for (const [name, n] of [["账户", 4], ["交易", 34], ["其中你手记的", 0], ["导入记录", 9], ["规则", 0], ["商户名", 0]] as const) {
     assert.equal(await privacyCount(name).innerText(), String(n));
@@ -1558,7 +1581,11 @@ try {
   assert.deepEqual(exportedSettings.accounts.map((a: { name: string }) => a.name).sort(), ["Maple 支票", "Maple 信用卡", "Cedar 支票", "Cedar 信用卡"].sort());
   assert.ok(exportedSettings.categories.some((c: { id: string }) => c.id === "fees"));
   assert.deepEqual(exportedSettings.rules, []); assert.deepEqual(exportedSettings.aliases, []);
-  assert.equal(times("sync/push"), beforePrivacy, "viewing and exporting must not change the vault");
+  // each export is a record of the vault now (C26): it is sent with the rest, and the files are still made as before
+  for (let tries = 0; times("sync/push") === settledPushes; tries++) {
+    assert.ok(tries < 200, "never: the records of the exports were sent");
+    await new Promise((done) => setTimeout(done, 50));
+  }
   const cedarImport = page.locator(".privacy-import").filter({ has: page.getByText("Cedar 支票", { exact: true }) });
   await cedarImport.getByText("11 笔交易", { exact: true }).waitFor();
   await cedarImport.getByRole("button", { name: "删掉这次导入的交易", exact: true }).click();
@@ -1585,10 +1612,30 @@ try {
   // The existing erasing screen is reached from here; back returns here without erasing.
   await page.getByRole("button", { name: "清空保险库", exact: true }).click();
   assert.equal(await page.evaluate("history.state?.moneylens"), "erase");
+  // C26: before the word is typed, the same two export buttons; each records its export (sent with the rest) and makes its file
+  await title(page, "清空保险库").waitFor();
+  const eraseExport = page.locator("#erase-export");
+  await eraseExport.getByText("清空之前，先导出一份？", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).waitFor();
+  assert.ok((await page.getByRole("button", { name: "导出分类、规则、预算和目标（JSON）", exact: true }).boundingBox())!.height >= 48);
+  assert.equal(await page.getByRole("button", { name: "现在清空" }).isDisabled(), true, "erasing still waits for the word, not for an export");
+  await screen(page, "erase-export");
+  const pushesBeforeEraseExport = times("sync/push");
+  const eraseDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  assert.match((await eraseDownload).suggestedFilename(), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  for (let tries = 0; times("sync/push") === pushesBeforeEraseExport; tries++) {
+    assert.ok(tries < 200, "never: the record of the export made on the erase screen was sent");
+    await new Promise((done) => setTimeout(done, 50));
+  }
   await page.goBack();
   await title(page, "隐私和数据").waitFor();
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
+  // exported, so the line is gone from the dashboard
+  await page.getByText("已经和服务器对过。").waitFor();
+  assert.equal(await page.locator(".export-reminder").count(), 0, "after an export the reminder is gone");
+  assert.equal(await page.getByText("还没导出过。", { exact: false }).count(), 0);
   assert.equal(await page.evaluate("history.state"), null);
   await page.getByRole("button", { name: "锁上" }).click();
   await title(page, "打开你的账").waitFor();
