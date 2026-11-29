@@ -420,6 +420,27 @@ statement itself stays where it is (SEC-12):
   what stands in the column the reader takes the account from. One card in is one card out, and
   two are two, because a reader tells the accounts in a file apart by that number. Every digit of
   such a number is drawn again, the zeros and what looks like a year too (`renamed`).
+- **Balances that follow** (`csv.ts`, `followed`). When `readAnyCsv` understood a CSV file and
+  found a column of balances, the copy's balances follow from its invented amounts, so the copy
+  can test reconciliation (ACC-2). The first balance is invented; each next one is the one
+  before plus that line's amount, in the order the reader read the lines (oldest first or newest
+  first) and with the sign it read them with (one amount column, money out and money in apart, a
+  card's balance owed). Which row became which line, with which amount, is the reader's own
+  answer: each row is tagged with a word of its own and read again with the layout. A row that
+  only states a balance gets one too. An original that does not reconcile gives a copy off by
+  the same sum, at the same step. Each balance is written as the original's cell wrote its own:
+  the same decimal mark and cents, grouping, minus or parentheses, currency sign and its place,
+  "CR" or "DR" (turned where the balance turns) and quotes. The amounts are invented as before,
+  digit for digit. Of a few invented first balances the one that keeps the balances on the same
+  side of zero is taken (a card that turned from owing to credit would read the other way round),
+  and none whose balances would be one of the original's amounts or balances. The copy is then
+  read back: unless it has the original's layout and its sums come out as the original's did,
+  its balances are invented one by one, as before. So are those of a file the reader did not
+  settle, or that has no balances, and, often, those of a file that writes its numbers without
+  cents (a copy's balance may need cents such a cell does not show). No balance of the copy is a
+  number of the original, nor holds one of six characters or more. An amount of the copy can
+  still be one of the original's by chance, as before (each is invented on its own): the
+  operator's look over the copy (IMP-9) is what catches that.
 - **The summary** (`summary.ts`): which reader took the file, the layout it worked out, how many
   lines it read, whether the sums agreed, and the shape of the first rows (9 for a digit, A for a
   letter). Nothing that was in the file.
@@ -427,10 +448,9 @@ statement itself stays where it is (SEC-12):
 The operator looks both over before sharing (IMP-9); the page shows the one line it kept as it was,
 the row of column names, by itself.
 
-Not yet: the numbers in an invented copy are invented one by one, so its balances no longer follow
-from its amounts (the reader leaves such a balance out). A copy whose sums still add up needs the
-reader's understanding of the layout and is the tool's next step. The layouts of PDF statements
-collected this way are what the PDF reader is built from (next section).
+Not yet: a PDF's layout is still invented one number at a time, so its balances don't follow
+from its amounts. The layouts of PDF statements collected this way are what the PDF reader is
+built from (next section).
 
 ## A statement in PDF
 
