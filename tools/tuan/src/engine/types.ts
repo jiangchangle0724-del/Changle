@@ -64,6 +64,8 @@ export interface Item {
   id: string;
   section: string;
   name: string;
+  /** one of the good's options ("45cm", "薰衣草"), or "": goods of one name with options are one good with a choice (fullName) */
+  variant: string;
   detail: string;
   photo: string | null;
   /** cents for one unit */
@@ -155,3 +157,6 @@ export interface Order {
   updatedAt: number;
   lines: OrderLine[];
 }
+
+/** What an item is called where it's ordered, listed or counted: its name, and its option where it has one ("淡水珍珠项链 · 45cm"). */
+export const fullName = (item: { name: string; variant: string }): string => (item.variant ? `${item.name} · ${item.variant}` : item.name);

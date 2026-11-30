@@ -10,6 +10,8 @@ export const OFFER_NOTE_MAX = 2000;
 /** The merchant's line on when and where the goods that are in can be had. */
 export const ARRIVED_NOTE_MAX = 200;
 export const ITEMS_MAX = 200;
+/** an option's name: "45cm", "薰衣草" */
+export const VARIANT_MAX = 20;
 export const PLACES_MAX = 12;
 /** A group buy closes within this long of being made. */
 export const OPEN_FOR_MAX_MS = 90 * 86_400_000;
@@ -81,6 +83,7 @@ function readItem(input: unknown): NewItem | null {
   return {
     section: cleanLine(raw.section, 30) ?? "",
     name,
+    variant: cleanLine(raw.variant, VARIANT_MAX) ?? "",
     detail: cleanLines(raw.detail, 300),
     // a picture the merchant's phone sent (POST /tuan/api/my/shops/<slug>/photos), by its name
     photo: typeof raw.photo === "string" ? raw.photo : null,

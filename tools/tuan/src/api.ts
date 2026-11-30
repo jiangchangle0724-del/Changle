@@ -69,6 +69,8 @@ export interface PublicItem {
   id: string;
   section: string;
   name: string;
+  /** one of the good's options, or "" (src/engine/types.ts fullName) */
+  variant: string;
   detail: string;
   photo: string | null;
   price: number;
@@ -157,6 +159,8 @@ export interface HomePage {
 export interface ShopGood {
   id: string;
   name: string;
+  /** one of the good's options, or "": a shop's page and home show a good's options as one tile */
+  variant: string;
   /** cents, per unit */
   price: number;
   unit: Unit;

@@ -23,6 +23,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       id: item.id,
       section: item.section,
       name: item.name,
+      variant: item.variant,
       detail: item.detail,
       photo: item.photo,
       price: item.price,

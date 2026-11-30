@@ -47,6 +47,7 @@ const itemOf = (r: Row): Item => ({
   id: text(r.id),
   section: text(r.section),
   name: text(r.name),
+  variant: text(r.variant),
   detail: text(r.detail),
   photo: textOrNull(r.photo),
   price: num(r.price),
@@ -73,7 +74,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
         `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
-    db.prepare("SELECT id, section, name, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
+    db.prepare("SELECT id, section, name, variant, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
     db.prepare("SELECT id, name, address, hours FROM pickup_points WHERE offer_id = ? ORDER BY pos").bind(offerId),
     db.prepare("SELECT id, label, min_total, fee, free_from, hours FROM delivery_rules WHERE offer_id = ? ORDER BY pos").bind(offerId),
   ]);
@@ -95,9 +96,9 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
 export async function offerHead(db: D1Database, offerId: string): Promise<{ title: string; shop: string; store: boolean; goods: string[]; photo: string | null } | null> {
   const row = await db.prepare("SELECT f.title, f.kind, s.name FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ? AND f.status != 'draft' AND s.status != 'pending'").bind(offerId).first<Row>();
   if (!row) return null;
-  // (for the card a shared link becomes: the first few goods, and the first picture)
-  const { results } = await db.prepare("SELECT name, photo FROM items WHERE offer_id = ? ORDER BY pos LIMIT 7").bind(offerId).all<Row>();
-  return { title: text(row.title), shop: text(row.name), store: row.kind === "store", goods: results.map((item) => text(item.name)), photo: results.map((item) => item.photo).find((photo): photo is string => typeof photo === "string" && PHOTO_RE.test(photo)) ?? null };
+  // (for the card a shared link becomes: the first few goods, each good once whatever its options, and the first picture)
+  const { results } = await db.prepare("SELECT name, photo FROM items WHERE offer_id = ? ORDER BY pos LIMIT 40").bind(offerId).all<Row>();
+  return { title: text(row.title), shop: text(row.name), store: row.kind === "store", goods: [...new Set(results.map((item) => text(item.name)))].slice(0, 7), photo: results.map((item) => item.photo).find((photo): photo is string => typeof photo === "string" && PHOTO_RE.test(photo)) ?? null };
 }
 
 // ---------- orders ----------
@@ -421,7 +422,8 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
       shop: { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind },
       orders: row.roster === "off" ? null : num(of(orders.results, id, (count) => count.n)[0] ?? 0),
       photo: goods.find((item) => item.photo)?.photo ?? null,
-      goods: goods.slice(0, 12).map((item) => item.name),
+      // (each good once, whatever its options)
+      goods: [...new Set(goods.map((item) => item.name))].slice(0, 12),
       items: goods.length,
       weighed: goods.some((item) => weighed(item.unit)),
       pickups: num(of(points.results, id, (count) => count.n)[0] ?? 0),
@@ -454,7 +456,7 @@ export async function insertStore(db: D1Database, shopId: string, id: string, no
 export async function goodsOf(db: D1Database, offerIds: string[], limit: number): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
   const { results } = await db
-    .prepare(`SELECT offer_id, id, name, price, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
+    .prepare(`SELECT offer_id, id, name, variant, price, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
     .bind(...offerIds, limit)
     .all<Row>();
   return results.map((row) => {
@@ -467,6 +469,7 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number)
       offerId: text(row.offer_id),
       id: text(row.id),
       name: text(row.name),
+      variant: text(row.variant),
       price: num(row.price),
       unit: row.unit as Unit,
       photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
@@ -493,7 +496,8 @@ export async function offerFaces(db: D1Database, ids: string[]): Promise<Map<str
   for (const row of results) {
     const face = faces.get(text(row.offer_id));
     if (!face) continue;
-    if (face.goods.length < 6) face.goods.push(text(row.name));
+    // (each good once, whatever its options)
+    if (face.goods.length < 6 && !face.goods.includes(text(row.name))) face.goods.push(text(row.name));
     if (!face.photo && typeof row.photo === "string" && PHOTO_RE.test(row.photo)) face.photo = row.photo;
   }
   return faces;
@@ -661,8 +665,8 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
       db.prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, roster, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, offer.roster, now),
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, allergens)
-           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.detail'), json_extract(j.value, '$.photo'),
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, allergens)
+           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'), json_extract(j.value, '$.photo'),
              json_extract(j.value, '$.price'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens')
            FROM json_each(?2) AS j`,
         )
@@ -713,11 +717,11 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
       // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's. A picture stays as it is: the document has none.)
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, allergens)
-           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.detail'),
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, allergens)
+           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'),
              json_extract(j.value, '$.photo'), json_extract(j.value, '$.price'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens')
            FROM json_each(?2) AS j WHERE true
-           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, detail = excluded.detail, photo = excluded.photo, price = excluded.price, unit = excluded.unit,
+           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, variant = excluded.variant, detail = excluded.detail, photo = excluded.photo, price = excluded.price, unit = excluded.unit,
              step = excluded.step, least = excluded.least, stock = excluded.stock, per_buyer = excluded.per_buyer, case_qty = excluded.case_qty, allergens = excluded.allergens
            WHERE items.offer_id = ?1`,
         )

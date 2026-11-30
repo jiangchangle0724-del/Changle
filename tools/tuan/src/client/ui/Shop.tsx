@@ -13,7 +13,7 @@ import { lineAmount, MILLI } from "../../engine/money";
 import { weighed } from "../../engine/types";
 import { ApiFail, getShop, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
-import { Good } from "./Good";
+import { Good, tilesOf } from "./Good";
 import { t, whenText } from "../i18n";
 import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
@@ -127,8 +127,8 @@ export function ShopView({ slug }: { slug: string }) {
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
             <ul class="goods">
-              {store.goods.map((good) => (
-                <Good key={good.id} good={good} offerId={store.id} qty={cart[good.id] ?? 0} onMore={(from) => more(good, from)} onLess={() => less(good)} />
+              {tilesOf(store.goods).map(({ good, options }) => (
+                <Good key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
               ))}
             </ul>
           </section>

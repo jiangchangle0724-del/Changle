@@ -1,33 +1,56 @@
 // One of a shop's own goods as a tile (a shop's page, Shop.tsx; home, Home.tsx): its picture, its name
-// and price, and its shop on home; the tile opens its details on its shop's goods page. On the shop's
-// page it also goes into the cart from its picture's corner, as on the goods' page: a paper +, then a
-// pill of ink with − and + (goods sold by weight: the + opens their details, where the weight is chosen).
+// and price, and its shop on home; the tile opens its details on its shop's goods page. A good with
+// options is one tile (tilesOf): its lowest price, "起" where they differ. On the shop's page it also
+// goes into the cart from its picture's corner, as on the goods' page: a paper +, then a pill of ink
+// with − and + (goods sold by weight, and goods with options: the + opens their details, where the
+// weight or the option is chosen).
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { weighed } from "../../engine/types";
 import { photoUrl } from "../api";
-import { t } from "../i18n";
-import { IconPlus, priceText, qtyText, Stepper, useDrawn } from "./common";
+import { t, unitName } from "../i18n";
+import { IconPlus, money, priceText, qtyText, Stepper, useDrawn } from "./common";
 
-export function Good({ good, offerId, shop, qty = 0, onMore, onLess }: { good: ShopGood; offerId: string; shop?: string; qty?: number; onMore?: (from: Element | null) => void; onLess?: () => void }) {
+/** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
+export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
+  const tiles: { good: T; options: T[] | null }[] = [];
+  const named = new Map<string, T[]>();
+  for (const good of goods) {
+    const options = good.variant ? named.get(key(good)) : undefined;
+    if (options) options.push(good);
+    else {
+      const fresh = good.variant ? [good] : null;
+      tiles.push({ good, options: fresh });
+      if (fresh) named.set(key(good), fresh);
+    }
+  }
+  // (a good with options shows the first of them that can be had)
+  return tiles.map((tile) => (tile.options ? { good: tile.options.find((one) => one.left) ?? tile.good, options: tile.options } : tile));
+}
+
+export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; onMore?: (from: Element | null) => void; onLess?: () => void }) {
   const drawn = useDrawn();
   const details = `${BASE}/t/${offerId}?item=${good.id}`;
   const canMore = Math.max(good.least, qty + good.step) <= good.most;
+  const all = options ?? [good];
+  const low = Math.min(...all.map((one) => one.price));
+  const photo = all.find((one) => one.photo)?.photo ?? null;
+  const left = all.some((one) => one.left);
   return (
     <li class="good-cell">
-      <a class={good.left ? "good" : "good good-out"} href={details}>
+      <a class={left ? "good" : "good good-out"} href={details}>
         <span class="good-pic">
-          {good.photo ? <img src={photoUrl(good.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
-          {!good.left && <span class="good-tag">{t("goodSoldOut")}</span>}
+          {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
+          {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
         </span>
         <span class="good-name">{good.name}</span>
-        <span class="good-price">{priceText(good.price, good.unit)}</span>
+        <span class="good-price">{all.some((one) => one.price !== low) ? t("priceFrom", { m: money(low), unit: unitName(good.unit) }) : priceText(low, good.unit)}</span>
         {shop && <span class="good-shop">{shop}</span>}
       </a>
-      {onMore && onLess && good.left && good.most >= good.least && (
+      {onMore && onLess && left && good.most >= good.least && (
         <div class="good-buy">
-          {weighed(good.unit) ? (
-            <a class={qty ? "add add-has" : "add"} href={details} aria-label={t("choose", { name: good.name })}>
+          {options || weighed(good.unit) ? (
+            <a class={qty ? "add add-has" : "add"} href={details} aria-label={t(options ? "optsLabel" : "choose", { name: good.name })}>
               {qty ? qtyText(good.unit, qty) : <IconPlus />}
             </a>
           ) : qty ? (

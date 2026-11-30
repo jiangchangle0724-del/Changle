@@ -14,7 +14,7 @@ import { readShop } from "../src/engine/shop";
 import { dueOf, summarize } from "../src/engine/summary";
 import { cleanLine, cleanLines } from "../src/engine/text";
 import { vancouverClock, vancouverDay, vancouverTime } from "../src/engine/time";
-import type { OfferBook, Order } from "../src/engine/types";
+import { fullName, type OfferBook, type Order } from "../src/engine/types";
 import { buyerOrder, offerPage, orderPage, stateOf } from "../src/engine/view";
 import { offerDoc, sampleBook } from "./sample";
 
@@ -157,6 +157,13 @@ describe("taking an order", () => {
     ]);
   });
 
+  it("names an option by its good and itself, on the order and in the group's text", () => {
+    const b = book();
+    b.items = b.items.map((item) => (item.id === "eggs" ? { ...item, name: "土鸡蛋", variant: "30 枚" } : item));
+    expect(taken(sent({ lines: [{ itemId: "eggs", qty: 1000 }] }), b).lines).toEqual([{ itemId: "eggs", name: "土鸡蛋 · 30 枚", unit: "box", price: 1350, qty: 1000 }]);
+    expect(chainText(b, b.shop.name, [], "https://changle.ca/tuan/t/aaaa2222", { closes: "", link: (to) => to, joined: (n) => String(n), none: "", least: (n) => n, perBuyer: (n) => n, caseSize: (n) => n, caseShort: (n) => n, and: "、", unit: { bag: "袋", pack: "包", box: "盒", each: "个", portion: "份", lb: "磅" } })).toContain("· 土鸡蛋 · 30 枚 $13.50/盒");
+  });
+
   it("adds up the same thing sent twice", () => {
     expect(taken(sent({ lines: [{ itemId: "rice", qty: 1000 }, { itemId: "rice", qty: 2000 }] })).lines).toEqual([{ itemId: "rice", name: "五常大米 10kg", unit: "bag", price: 3800, qty: 3000 }]);
   });
@@ -281,11 +288,19 @@ describe("starting a group buy", () => {
     if (!got.ok) throw new Error(got.error);
     expect(got.offer).toMatchObject({ title: "本周大米团 · 周五到货", roster: "names", open: true, closesAt: NOW + 86_400_000 });
     expect(got.offer.items).toHaveLength(5);
-    expect(got.offer.items[0]).toEqual({ section: "米面", name: "五常大米 10kg", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null, case: null, allergens: "" });
+    expect(got.offer.items[0]).toEqual({ section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null, case: null, allergens: "" });
     // weight comes by the half pound unless the merchant says otherwise; this merchant sells no less than a pound
     expect(got.offer.items[4]).toMatchObject({ unit: "lb", step: 500, least: 1000, stock: null });
     expect(got.offer.points.map((p) => p.name)).toEqual(["温哥华西区", "大学区", "本拿比"]);
     expect(got.offer.rules.map((r) => [r.label, r.min, r.fee, r.freeFrom])).toEqual([["温哥华（Downtown 除外）", 9800, 0, null], ["本拿比", 9800, 0, null], ["列治文", 0, 500, 6800]]);
+  });
+
+  it("keeps a good's option, one line, no longer than allowed", () => {
+    const items = [{ name: "淡水珍珠项链", variant: "  45cm\n", price: 6200, unit: "each" }, { name: "淡水珍珠项链", variant: "长".repeat(30), price: 5800, unit: "each" }, { name: "薰衣草皂", price: 1200, unit: "each" }];
+    const got = readOffer({ ...doc(), items }, NOW);
+    if (!got.ok) throw new Error(got.error);
+    expect(got.offer.items.map((item) => item.variant)).toEqual(["45cm", "长".repeat(20), ""]);
+    expect(got.offer.items.map(fullName)).toEqual(["淡水珍珠项链 · 45cm", `淡水珍珠项链 · ${"长".repeat(20)}`, "薰衣草皂"]);
   });
 
   it("takes what a case holds, for what comes only by the case: whole steps, more than one", () => {
@@ -594,7 +609,7 @@ describe("who is shown what", () => {
     b.items[0].sold = 38_000;
     const page = offerPage(b, [{ seq: 7, name: "王阿姨", pieces: 2 }], NOW);
     expect(page.offer).toEqual({ id: "aaaa2222", kind: "group", title: "本周大米团 · 周五到货", note: "", closesAt: NOW + 86_400_000, state: "open", roster: "names", arrived: null });
-    expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "" });
+    expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "" });
     expect(page.items[1].left).toBeNull();
     expect(page.roster).toEqual([{ seq: 7, name: "王阿姨", pieces: 2 }]);
     expect(page.orders).toBe(1);
