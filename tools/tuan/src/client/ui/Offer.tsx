@@ -8,6 +8,7 @@ import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
 import { phoneDigits } from "../../engine/phone";
+import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type DeliveryRule, type How } from "../../engine/types";
 import { ApiFail, changeOrder, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
@@ -50,10 +51,18 @@ function rowsOf(items: PublicItem[]): PublicItem[][] {
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
 
-const ruleText = (rule: DeliveryRule): string =>
-  [rule.min > 0 ? t("minLine", { m: money(rule.min) }) : "", rule.fee > 0 ? t("feeLine", { m: money(rule.fee) }) : t("freeLine"), rule.fee > 0 && rule.freeFrom !== null ? t("freeFromLine", { m: money(rule.freeFrom) }) : "", rule.hours]
+/** A delivery rule's terms in a line (by post in its own words: 邮费, 包邮). */
+const ruleText = (rule: DeliveryRule): string => {
+  const post = rule.kind === "post";
+  return [
+    rule.min > 0 ? t("minLine", { m: money(rule.min) }) : "",
+    rule.fee > 0 ? t(post ? "postFeeLine" : "feeLine", { m: money(rule.fee) }) : t(post ? "postFreeLine" : "freeLine"),
+    rule.fee > 0 && rule.freeFrom !== null ? t(post ? "postFreeFromLine" : "freeFromLine", { m: money(rule.freeFrom) }) : "",
+    rule.hours,
+  ]
     .filter(Boolean)
     .join(" · ");
+};
 
 export function OfferView({ offerId, changeCode }: { offerId: string; changeCode: string | null }) {
   const lang = useLang();
@@ -280,6 +289,9 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
   const estimate = lines.some((line) => weighed(line.item.unit));
   const heldOf = (item: PublicItem) => held.get(item.id) ?? 0;
+  // delivery to the door, and by post
+  const areas = page.rules.filter((rule) => rule.kind !== "post");
+  const posts = page.rules.filter((rule) => rule.kind === "post");
 
   const setQty = (item: PublicItem, qty: number) => {
     const next = { ...cart };
@@ -384,7 +396,7 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
         {page.offer.note && !changing && <Note text={page.offer.note} />}
         <button type="button" class="how-chip" onClick={() => setHowOpen(true)}>
           <IconPin />
-          <span>{[page.points.length ? t("pickupCount", { n: page.points.length }) : "", page.rules.length ? t("deliveryCount", { n: page.rules.length }) : ""].filter(Boolean).join(" · ")}</span>
+          <span>{[page.points.length ? t("pickupCount", { n: page.points.length }) : "", areas.length ? t("deliveryCount", { n: areas.length }) : "", posts.length ? t("postCount") : ""].filter(Boolean).join(" · ")}</span>
           <IconNext size={16} />
         </button>
       </section>
@@ -581,18 +593,22 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
               </ul>
             </div>
           )}
-          {page.rules.length > 0 && (
-            <div class="fact">
-              <h3>{t("delivery")}</h3>
-              <ul class="places">
-                {page.rules.map((rule) => (
-                  <li key={rule.id}>
-                    <strong>{rule.label}</strong>
-                    <span class="hint">{ruleText(rule)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {/* delivery to the door, then by post */}
+          {[areas, posts].map(
+            (rules, at) =>
+              rules.length > 0 && (
+                <div class="fact" key={at}>
+                  <h3>{t(at ? "post" : "delivery")}</h3>
+                  <ul class="places">
+                    {rules.map((rule) => (
+                      <li key={rule.id}>
+                        <strong>{rule.label}</strong>
+                        <span class="hint">{ruleText(rule)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ),
           )}
         </Sheet>
       )}
@@ -911,8 +927,11 @@ function Roster({ page }: { page: OfferPage }) {
 type Problems = Partial<Record<"name" | "phone" | "where" | "address" | "form", string>>;
 
 /** What a buyer fills in at checkout. */
+/** How the goods come, as the buyer chooses: picked up, delivered to an area, or by post (sent as a delivery). */
+type Way = How | "post";
+
 interface Typed {
-  how: How;
+  how: Way;
   pickupId: string;
   ruleId: string;
   address: string;
@@ -950,15 +969,19 @@ function Checkout({
 }) {
   const me = useMemo(savedMe, []);
   const was = changing?.order;
-  const ways: How[] = [...(page.points.length ? (["pickup"] as const) : []), ...(page.rules.length ? (["delivery"] as const) : [])];
+  const rulesOf = (way: Way) => page.rules.filter((rule) => (rule.kind === "post") === (way === "post"));
+  const ways: Way[] = [...(page.points.length ? (["pickup"] as const) : []), ...(rulesOf("delivery").length ? (["delivery"] as const) : []), ...(rulesOf("post").length ? (["post"] as const) : [])];
+  // (a delivery that's by post is chosen as post)
+  const wasWay: Way | undefined = was ? (was.how === "delivery" && changing?.rule?.kind === "post" ? "post" : was.how) : undefined;
+  const firstWay: Way = wasWay ?? (me.how && ways.includes(me.how) ? me.how : ways[0]);
   // It starts as it was left a moment ago; else as the order being changed has it; else as this
   // phone last ordered. A place is chosen already only where there's just one to choose.
   const [form, setForm] = useState<Typed>(
     () =>
       typed ?? {
-        how: was?.how ?? (me.how && ways.includes(me.how) ? me.how : ways[0]),
+        how: firstWay,
         pickupId: changing?.point?.id ?? (page.points.length === 1 ? page.points[0].id : ""),
-        ruleId: changing?.rule?.id ?? (page.rules.length === 1 ? page.rules[0].id : ""),
+        ruleId: changing?.rule?.id ?? (rulesOf(firstWay).length === 1 ? rulesOf(firstWay)[0].id : ""),
         address: was?.address || me.address,
         name: was?.name ?? me.name,
         phone: was ? "" : me.phone,
@@ -997,7 +1020,8 @@ function Checkout({
     (field ?? sheet.current?.querySelector(".problem"))?.scrollIntoView({ block: "center" });
   }, [tries]);
 
-  const rule = how === "delivery" ? (page.rules.find((r) => r.id === ruleId) ?? null) : null;
+  // (delivery and post are both delivered: the rule chosen, of the way chosen)
+  const rule = how === "pickup" ? null : (rulesOf(how).find((r) => r.id === ruleId) ?? null);
   const short = rule && goods < rule.min ? rule.min - goods : 0;
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
@@ -1011,16 +1035,17 @@ function Checkout({
     const digits = was ? "" : phoneDigits(phone);
     if (!was && !digits) found.phone = t("needPhone");
     if (how === "pickup" && !page.points.some((point) => point.id === pickupId)) found.where = t("needWhere");
-    if (how === "delivery" && !rule) found.where = t("needArea");
-    if (how === "delivery" && rule && short > 0) found.where = t("short", { m: money(short) });
-    if (how === "delivery" && !address.trim()) found.address = t("needAddress");
+    if (how !== "pickup" && !rule) found.where = t(how === "post" ? "needPost" : "needArea");
+    if (how !== "pickup" && rule && short > 0) found.where = t("short", { m: money(short) });
+    if (how !== "pickup" && !address.trim()) found.address = t("needAddress");
+    else if (how === "post" && !POSTCODE_RE.test(address)) found.address = t("needPostcode");
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how, ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty })) };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty })) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
-    if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how === "delivery" ? address.trim() : me.address });
+    if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address });
     try {
       onDone(was ? await changeOrder(was.code, tailOf(was.code) ?? was.tail, order) : await placeOrder(page.offer.id, order));
     } catch (e) {
@@ -1035,12 +1060,12 @@ function Checkout({
           ? { name: t("needName") }
           : code === "phone"
             ? { phone: t("needPhone") }
-            : code === "address"
-              ? { address: t("needAddress") }
+            : code === "address" || code === "postcode"
+              ? { address: t(code === "postcode" ? "needPostcode" : "needAddress") }
               : code === "min"
                 ? { where: t("short", { m: money((detail.min ?? goods) - goods) }) }
                 : code === "how"
-                  ? { where: t(how === "pickup" ? "needWhere" : "needArea") }
+                  ? { where: t(how === "pickup" ? "needWhere" : how === "post" ? "needPost" : "needArea") }
                   : { form: t(code === "many" ? "errMany" : code === "full" ? "errFull" : code === "paid" ? "errPaid" : code === "cancelled" ? "errCancelled" : code === "busy" ? "errBusy" : code === "limit" ? "limit" : code === "network" ? "netDown" : "failed") };
       turnBack(words);
     }
@@ -1061,7 +1086,7 @@ function Checkout({
         {ways.length > 1 && (
           <div class="seg" role="group" aria-label={t("howLabel")}>
             {ways.map((way) => (
-              <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => set({ how: way })}>
+              <button type="button" key={way} class="seg-btn" aria-pressed={how === way} onClick={() => set({ how: way, ...(rulesOf(way).some((r) => r.id === ruleId) ? {} : { ruleId: rulesOf(way).length === 1 ? rulesOf(way)[0].id : "" }) })}>
                 {t(way)}
               </button>
             ))}
@@ -1084,8 +1109,8 @@ function Checkout({
         ) : (
           <>
             <fieldset class="choices">
-              <legend class="field-label">{t("areaLabel")}</legend>
-              {page.rules.map((r) => (
+              <legend class="field-label">{t(how === "post" ? "postLabel" : "areaLabel")}</legend>
+              {rulesOf(how).map((r) => (
                 <label key={r.id} class="choice">
                   <input type="radio" name="area" checked={ruleId === r.id} onChange={() => set({ ruleId: r.id })} />
                   <span class="choice-what">
@@ -1095,10 +1120,10 @@ function Checkout({
                 </label>
               ))}
             </fieldset>
-            {rule && short <= 0 && toFree > 0 && <p class="hint">{t("toFree", { m: money(toFree) })}</p>}
+            {rule && short <= 0 && toFree > 0 && <p class="hint">{t(how === "post" ? "postToFree" : "toFree", { m: money(toFree) })}</p>}
             <label class="field">
-              <span class="field-label">{t("addressLabel")}</span>
-              <textarea name="address" rows={2} maxLength={200} autocomplete="street-address" placeholder={t("addressPlaceholder")} value={address} aria-invalid={problems.address ? "true" : undefined} onInput={(event) => set({ address: event.currentTarget.value })} />
+              <span class="field-label">{t(how === "post" ? "postAddressLabel" : "addressLabel")}</span>
+              <textarea name="address" rows={how === "post" ? 3 : 2} maxLength={200} autocomplete="street-address" placeholder={t(how === "post" ? "postAddressPlaceholder" : "addressPlaceholder")} value={address} aria-invalid={problems.address ? "true" : undefined} onInput={(event) => set({ address: event.currentTarget.value })} />
               {problems.address && <span class="problem">{problems.address}</span>}
             </label>
           </>
@@ -1108,7 +1133,7 @@ function Checkout({
             {problems.where}
           </p>
         )}
-        {how === "delivery" && rule && short > 0 && !problems.where && <p class="problem">{t("short", { m: money(short) })}</p>}
+        {how !== "pickup" && rule && short > 0 && !problems.where && <p class="problem">{t("short", { m: money(short) })}</p>}
       </section>
 
       <section class="panel">
@@ -1150,9 +1175,9 @@ function Checkout({
             <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
             <dd>{money(goods)}</dd>
           </div>
-          {how === "delivery" && rule && (
+          {how !== "pickup" && rule && (
             <div>
-              <dt>{t("fee")}</dt>
+              <dt>{t(how === "post" ? "postFee" : "fee")}</dt>
               <dd>{fee ? money(fee) : t("free")}</dd>
             </div>
           )}

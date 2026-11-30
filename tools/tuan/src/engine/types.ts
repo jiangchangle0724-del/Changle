@@ -93,8 +93,12 @@ export interface PickupPoint {
   hours: string;
 }
 
+/** How a delivery goes: brought to the door in an area, or mailed (a whole address, with its postal code). */
+export type RuleKind = "area" | "post";
+
 export interface DeliveryRule {
   id: string;
+  kind: RuleKind;
   /** where it applies, as the merchant wrote it */
   label: string;
   /** cents of goods before delivery is offered */

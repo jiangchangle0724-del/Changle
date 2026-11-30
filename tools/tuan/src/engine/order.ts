@@ -61,7 +61,11 @@ export type RefusalCode =
   | "many" // this phone number already has as many orders here as one number may
   | "how" // a pickup point or a delivery area this group buy doesn't have
   | "address" // delivery with nowhere to deliver to
+  | "postcode" // by post, to an address with no postal code
   | "min"; // goods under the delivery area's minimum (min: that minimum)
+
+/** A Canadian postal code, in any case, with or without its space: what a mailing address can't do without. */
+export const POSTCODE_RE = /(^|[^A-Za-z0-9])[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d($|[^A-Za-z0-9])/;
 
 export interface Refused {
   ok: false;
@@ -157,6 +161,8 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     if (!rule) return refuse("how");
     const address = cleanLines(raw.address, ADDRESS_MAX);
     if (!address) return refuse("address");
+    // (what's mailed needs the whole address: a postal code at least)
+    if (rule.kind === "post" && !POSTCODE_RE.test(address)) return refuse("postcode");
     if (goods < rule.min) return refuse("min", { min: rule.min });
     const fee = deliveryFee(rule, goods);
     return { ...taken, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee };

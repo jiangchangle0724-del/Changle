@@ -14,7 +14,7 @@ import { BASE } from "../../base";
 import { amountText, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { fromField, toField } from "../../engine/time";
-import { fullName, UNITS, weighed, type OfferStatus, type Roster, type Unit } from "../../engine/types";
+import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
 import { t, unitName, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
@@ -53,6 +53,8 @@ interface PointDraft {
 interface RuleDraft {
   id?: string;
   used?: boolean;
+  /** brought to the door in an area, or by post (none: an area) */
+  kind?: RuleKind;
   label: string;
   min: number;
   fee: number;
@@ -364,7 +366,9 @@ function PointSheet({ point, onSave, onRemove, onClose }: { point: PointDraft | 
   );
 }
 
-function RuleSheet({ rule, onSave, onRemove, onClose }: { rule: RuleDraft | null; onSave: (rule: RuleDraft) => void; onRemove: () => void; onClose: () => void }) {
+/** A delivery area, or a way of sending by post (`post`, for a new one): the same parts, in their own words. */
+function RuleSheet({ rule, post, onSave, onRemove, onClose }: { rule: RuleDraft | null; post: boolean; onSave: (rule: RuleDraft) => void; onRemove: () => void; onClose: () => void }) {
+  const kind: RuleKind = rule?.kind ?? (post ? "post" : "area");
   const [typed, setTyped] = useState({ label: rule?.label ?? "", min: rule?.min ? centsText(rule.min) : "", fee: rule?.fee ? centsText(rule.fee) : "", freeFrom: rule?.freeFrom ? centsText(rule.freeFrom) : "", hours: rule?.hours ?? "" });
   const [tried, setTried] = useState(false);
   const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
@@ -376,12 +380,13 @@ function RuleSheet({ rule, onSave, onRemove, onClose }: { rule: RuleDraft | null
   const badFree = typed.freeFrom.trim() !== "" && (freeFrom === null || freeFrom === 0);
   function done() {
     if (noLabel || min === null || fee === null || badFree) return setTried(true);
-    onSave({ ...(rule?.id ? { id: rule.id, used: rule.used } : {}), label: typed.label.trim(), min, fee, freeFrom: fee > 0 ? freeFrom : null, hours: typed.hours.trim() });
+    onSave({ ...(rule?.id ? { id: rule.id, used: rule.used } : {}), kind, label: typed.label.trim(), min, fee, freeFrom: fee > 0 ? freeFrom : null, hours: typed.hours.trim() });
   }
   return (
-    <Sheet title={t(rule ? "editRule" : "editAddRule")} onClose={onClose} footer={<SheetFoot canRemove={rule !== null && !rule.used} onRemove={onRemove} onDone={done} />}>
+    <Sheet title={t(kind === "post" ? (rule ? "editPost" : "editAddPost") : rule ? "editRule" : "editAddRule")} onClose={onClose} footer={<SheetFoot canRemove={rule !== null && !rule.used} onRemove={onRemove} onDone={done} />}>
       {rule?.used && <p class="hint">{t("editUsedPlace")}</p>}
-      <Field label={t("editArea")} problem={noLabel && tried ? t("editErrName") : null} hint={t("editAreaHint")}>
+      {kind === "post" && <p class="hint">{t("editPostAbout")}</p>}
+      <Field label={t(kind === "post" ? "editPostWhere" : "editArea")} problem={noLabel && tried ? t("editErrName") : null} hint={t(kind === "post" ? "editPostHint" : "editAreaHint")}>
         <input type="text" name="rule-label" maxLength={60} autocomplete="off" data-autofocus={rule ? undefined : ""} value={typed.label} aria-invalid={noLabel && tried ? "true" : undefined} onInput={(event) => set({ label: event.currentTarget.value })} />
       </Field>
       <Field label={t("editMin")} problem={min === null ? t("editErrPrice") : null} hint={t("editMinHint")}>
@@ -395,7 +400,7 @@ function RuleSheet({ rule, onSave, onRemove, onClose }: { rule: RuleDraft | null
           <input type="text" name="rule-free" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.freeFrom} aria-invalid={badFree ? "true" : undefined} onInput={(event) => set({ freeFrom: event.currentTarget.value })} />
         </Field>
       )}
-      <Field label={t("editHours")} hint={t("editHoursHint")}>
+      <Field label={t(kind === "post" ? "editPostHours" : "editHours")} hint={t(kind === "post" ? "editPostHoursHint" : "editHoursHint")}>
         <input type="text" name="rule-hours" maxLength={120} autocomplete="off" value={typed.hours} onInput={(event) => set({ hours: event.currentTarget.value })} />
       </Field>
     </Sheet>
@@ -480,7 +485,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** starting one: this account runs no shop at that address */
   const [noShop, setNoShop] = useState(false);
   // (`after`, `from`: a new item written from another, its next option, goes right after it)
-  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule"; at: number | null; after?: number; from?: ItemDraft } | null>(null);
+  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const loaded = useRef(false);
@@ -704,13 +709,18 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               <h3 class="field-label">{t("editRules")}</h3>
               <Rows
                 list={draft.rules}
-                what={(rule) => rule.label}
+                what={(rule) => (rule.kind === "post" ? `${t("post")} · ${rule.label}` : rule.label)}
                 more={(rule) => [rule.min ? t("editRowMin", { m: money(rule.min) }) : "", rule.fee ? t("editRowFee", { m: money(rule.fee) }) : t("editRowNoFee"), rule.freeFrom ? t("editRowFree", { m: money(rule.freeFrom) }) : "", rule.hours].filter(Boolean).join(" · ")}
                 empty={t("editNoRules")}
                 add={t("editAddRule")}
                 full={draft.rules.length >= PLACES_MAX}
                 onOpen={(at) => setSheet({ kind: "rule", at })}
               />
+              {/* (mailed rather than brought: to a whole address, anywhere the merchant says) */}
+              <button type="button" class="btn btn-quiet btn-block" disabled={draft.rules.length >= PLACES_MAX} onClick={() => setSheet({ kind: "rule", at: null, post: true })}>
+                <IconPlus size={18} />
+                {t("editAddPost")}
+              </button>
               {!store && (
                 <Field label={t("roster")} hint={t("editRosterHint")}>
                   <select name="roster" value={draft.roster} onChange={(event) => setDraft({ ...draft, roster: event.currentTarget.value as Roster })}>
@@ -765,7 +775,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             />
           )}
           {sheet?.kind === "point" && <PointSheet point={sheet.at === null ? null : draft.points[sheet.at]} onSave={(point) => put("points", point)} onRemove={() => put("points", null)} onClose={() => setSheet(null)} />}
-          {sheet?.kind === "rule" && <RuleSheet rule={sheet.at === null ? null : draft.rules[sheet.at]} onSave={(rule) => put("rules", rule)} onRemove={() => put("rules", null)} onClose={() => setSheet(null)} />}
+          {sheet?.kind === "rule" && <RuleSheet rule={sheet.at === null ? null : draft.rules[sheet.at]} post={sheet.post === true} onSave={(rule) => put("rules", rule)} onRemove={() => put("rules", null)} onClose={() => setSheet(null)} />}
         </>
       )}
     </div>

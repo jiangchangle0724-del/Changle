@@ -10,7 +10,7 @@ const NOW = vancouverTime("2026-11-13", 15, 26);
 const words: CsvWords = {
   headers: ["No.", "Code", "Status", "Name", "Phone", "WeChat", "How", "Place", "Address", "Note", "Item", "Unit", "Price", "Amount", "Weighed", "Comes to", "Delivery", "To collect", "Paid", "Handed over", "Ordered"],
   status: { new: "新订单", confirmed: "已确认", cancelled: "已取消" },
-  how: { pickup: "自提", delivery: "送货" },
+  how: { pickup: "自提", delivery: "送货", post: "邮寄" },
   unit: { each: "个", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅" },
   yes: "是",
 };

@@ -132,7 +132,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
         {/* where the order is on its way, at a glance (the chips above say the same in words) */}
         {!gone && (
           <ol class="track" aria-hidden="true">
-            {track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup").map(([word, done], at, all) => (
+            {track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered").map(([word, done], at, all) => (
               <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"}>
                 <span class="track-dot">{done && <IconCheck />}</span>
                 {t(word)}
@@ -197,7 +197,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
         ) : (
           <div class="fact">
             <h3>
-              {t("delivery")} · {rule?.label ?? ""}
+              {t(rule?.kind === "post" ? "post" : "delivery")} · {rule?.label ?? ""}
             </h3>
             <Lines text={order.address} />
             {rule?.hours && <p class="hint">{rule.hours}</p>}
@@ -325,12 +325,12 @@ function QrCode({ text, label }: { text: string; label: string }) {
 }
 
 /** An order's way, step by step, and which steps are behind it: placed, confirmed, paid, the goods in, handed over. */
-function track(confirmed: boolean, paid: boolean, arrived: boolean, picked: boolean, pickup: boolean): [Key, boolean][] {
+function track(confirmed: boolean, paid: boolean, arrived: boolean, picked: boolean, last: Key): [Key, boolean][] {
   return [
     ["trackPlaced", true],
     ["trackConfirmed", confirmed],
     ["trackPaid", paid],
     ["trackArrived", arrived || picked],
-    [pickup ? "trackPicked" : "trackDelivered", picked],
+    [last, picked],
   ];
 }

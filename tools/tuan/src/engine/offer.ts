@@ -114,7 +114,7 @@ function readRule(input: unknown): NewRule | null {
   // free delivery from so much: only means something where there is a fee
   const freeFrom = raw.freeFrom ?? null;
   if (freeFrom !== null && !whole(freeFrom, 1, MONEY_MAX)) return null;
-  return { label, min, fee, freeFrom: fee > 0 ? freeFrom : null, hours: cleanLine(raw.hours, 120) ?? "" };
+  return { kind: raw.kind === "post" ? "post" : "area", label, min, fee, freeFrom: fee > 0 ? freeFrom : null, hours: cleanLine(raw.hours, 120) ?? "" };
 }
 
 /** Check a group buy as a merchant sent it. */

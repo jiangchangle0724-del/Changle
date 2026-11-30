@@ -220,6 +220,16 @@ A delivery area has a minimum (`min`: under it, no delivery), a fee, and optiona
 which delivery is free (`freeFrom`). The fee is settled on the goods as ordered, when the order is
 placed or changed; weighing doesn't move it.
 
+Since 2026-11-29 (Steve: makers mail their goods across Canada) a delivery rule is of one of two
+kinds (`migrations/0012_post.sql`): an area (`area`), brought to the door, or a way of sending by
+post (`post`, 邮寄: "全加拿大", "BC 省内"), mailed to a whole address, one with a Canadian postal
+code (`POSTCODE_RE` in `src/engine/order.ts`; refused `postcode` without one). Everything else is
+the same (minimum, fee, free from so much, a word on when), and so is the order, a delivery
+(`how: "delivery"`) to that rule. Pages say which: checkout has a third way, 邮寄, with its own list,
+address field and 邮费; the goods page's summary says 可邮寄; the order, the merchant's card and
+sheets, the spreadsheet and the new-order mail say 邮寄; a merchant marks one 已寄出 where a pickup
+is 已取货. The editor adds one with 加邮寄方式, beside the delivery areas.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

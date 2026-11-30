@@ -22,7 +22,7 @@ import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
 import { offerState, onReturn, shutOut, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
-import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText } from "./sheets";
+import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "cancelled";
@@ -172,6 +172,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       key={order.code}
       order={order}
       place={placeName(order)}
+      post={wayOf(page, order.how, order.ruleId) === "post"}
       busy={busy !== null}
       onConfirm={() => void act(order, { do: "confirm" })}
       onPaid={() => void act(order, { do: "paid", on: order.paidAt === null })}
@@ -354,7 +355,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 <option value="">{t("placeAll")}</option>
                 {summary.places.map((one) => (
                   <option key={`${one.how}:${one.id}`} value={`${one.how}:${one.id}`}>
-                    {t(one.how)} · {one.name} ({one.orders})
+                    {t(wayOf(page, one.how, one.id))} · {one.name} ({one.orders})
                   </option>
                 ))}
               </select>
@@ -432,7 +433,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <section class="panel" key={`${one.how}:${one.id}`}>
                 <div class="row-between">
                   <h2 class="panel-title">
-                    {t(one.how)} · {one.name}
+                    {t(wayOf(page, one.how, one.id))} · {one.name}
                   </h2>
                   <span class="hint">
                     {t("placeOrders", { n: one.orders })} · {money(dueAll(ordersAt(sheet, one.how, one.id)))}
@@ -644,7 +645,7 @@ function pendingOf(page: MyOfferPage): MyOfferPage {
 const csvWords = (): CsvWords => ({
   headers: t("csvHeaders").split(","),
   status: { new: t("statFresh"), confirmed: t("doneConfirm"), cancelled: t("statusCancelled") },
-  how: { pickup: t("pickup"), delivery: t("delivery") },
+  how: { pickup: t("pickup"), delivery: t("delivery"), post: t("post") },
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,
   yes: t("csvYes"),
 });
@@ -665,6 +666,7 @@ function download(page: MyOfferPage) {
 function OrderCard({
   order,
   place,
+  post,
   busy,
   onConfirm,
   onPaid,
@@ -674,6 +676,8 @@ function OrderCard({
 }: {
   order: Order;
   place: string;
+  /** sent by post: handed over is sent */
+  post: boolean;
   busy: boolean;
   onConfirm: () => void;
   onPaid: () => void;
@@ -706,7 +710,7 @@ function OrderCard({
 
       <div class="fact">
         <h3>
-          {t(order.how)} · {place}
+          {t(post ? "post" : order.how)} · {place}
         </h3>
         {order.how === "delivery" && <Copyable text={order.address} label={t("copyAddress")} />}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
@@ -752,7 +756,7 @@ function OrderCard({
           </button>
           <button type="button" class="btn btn-quiet btn-sm" aria-pressed={order.pickedAt !== null} disabled={busy} onClick={onPicked}>
             {order.pickedAt !== null && <IconCheck size={18} />}
-            {t("statPicked")}
+            {t(post ? "statSent" : "statPicked")}
           </button>
           {byWeight && (
             <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>

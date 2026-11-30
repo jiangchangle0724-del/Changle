@@ -133,7 +133,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
     { section: "蛋肉", name: "手切羊肉片", variant: "", detail: "", photo: null, price: 1699, unit: "lb", step: 500, least: 1000, left: null, perBuyer: null, case: 30_000, held: 0, allergens: "" },
   ]);
   expect(made.points.map(({ id: _id, ...point }) => point)).toEqual([{ name: "温哥华西区", address: "下单后发具体门牌", hours: "周五 4–7pm" }]);
-  expect(made.rules.map(({ id: _id, ...rule }) => rule)).toEqual([{ label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" }]);
+  expect(made.rules.map(({ id: _id, ...rule }) => rule)).toEqual([{ kind: "area", label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" }]);
   await page.goto(`/tuan/t/${id}`);
   await expect(page.locator(".item")).toHaveCount(2);
   await expect(page.locator(".tab")).toHaveText(["米面", "蛋肉"]);
@@ -531,4 +531,58 @@ test("a good in a few kinds: the merchant writes one option, then the next from 
   await fits(buyer, "a good's kinds");
   await buyer.locator(".dock-cart").click();
   await expect(buyer.locator(".cart-name")).toHaveText(["淡水珍珠项链 · 45cm"]);
+});
+
+test("sending by post: the merchant adds a way of posting; a buyer picks it and gives a whole address; the order goes by post", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await field(page, "title").fill("手作项链 · 可邮寄");
+  await page.getByRole("button", { name: "加商品" }).click();
+  await field(page, "item-name").fill("淡水珍珠项链");
+  await field(page, "item-price").fill("58");
+  await done(page).click();
+  await page.getByRole("button", { name: "加自提点" }).click();
+  await field(page, "point-name").fill("本拿比工作室");
+  await done(page).click();
+  // a way of posting: its own words, the same parts as an area
+  await page.getByRole("button", { name: "加邮寄方式" }).click();
+  await expect(page.locator(".sheet h2")).toHaveText("加邮寄方式");
+  await field(page, "rule-label").fill("全加拿大");
+  await field(page, "rule-fee").fill("15");
+  await field(page, "rule-hours").fill("下单后 3 天内寄出");
+  await done(page).click();
+  await expect(row(page, "邮寄 · 全加拿大")).toContainText("$15.00");
+  await page.getByRole("button", { name: "开始接单" }).click();
+  await expect(page).toHaveURL(ID);
+  const id = ID.exec(page.url())?.[1] ?? "";
+
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/t/${id}`);
+  await expect(buyer.locator(".how-chip")).toHaveText("自提 1 处 · 可邮寄");
+  await buyer.getByRole("button", { name: "加一份 淡水珍珠项链" }).click();
+  await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
+  await buyer.getByRole("button", { name: "邮寄" }).click();
+  // the only way of posting is chosen already; a mailing address needs its postal code
+  await expect(buyer.locator(".choice input")).toBeChecked();
+  await expect(buyer.locator(".sums div")).toHaveText(["商品$58.00", "邮费$15.00", "合计$73.00"]);
+  await buyer.fill('input[name="name"]', "Amy");
+  await buyer.fill('input[name="phone"]', "403-555-0123");
+  await buyer.fill('textarea[name="address"]', "1200 Main St, Calgary AB");
+  await buyer.locator('form.page button[type="submit"]').click();
+  await expect(buyer.locator(".problem")).toHaveText(["请把邮编写上，比如 V5K 0A1"]);
+  await buyer.fill('textarea[name="address"]', "1200 Main St, Calgary AB T2P 1J9");
+  await buyer.getByRole("button", { name: "提交订单 · $73.00" }).click();
+  await expect(buyer).toHaveURL(/\/tuan\/o\/[2-9A-HJKMNP-Z]{6}$/);
+  await expect(buyer.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
+  await fits(buyer, "an order sent by post");
+
+  // the merchant: an order sent by post, handed over as sent
+  await page.goto(`/tuan/my/t/${id}`);
+  const card = page.locator(".orders > li").first();
+  await expect(card.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
+  await card.getByRole("button", { name: "已寄出" }).click();
+  await expect(card.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "分拣单" }).click();
+  await expect(page.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
 });
