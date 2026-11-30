@@ -35,6 +35,8 @@ const STRINGS = {
   budgetsFewer: { zh: "只看前 5 个", en: "Show the first 5 only" },
   budgetsSpent: { zh: "花了 {spent}，预算 {amount}", en: "{spent} of {amount}" },
   budgetsWithin: { zh: "还剩 {left}", en: "{left} left" },
+  budgetsMonth: { zh: "这个月，有预算的分类", en: "This month, in the budgeted categories" },
+  budgetsOverCount: { zh: "超了预算的分类：{n} 个", en: "Categories over budget: {n}" },
   budgetsAhead: { zh: "还剩 {left}，比按日子算的多花了 {extra}", en: "{left} left, {extra} more than the days so far" },
   budgetsOver: { zh: "超出 {amount}", en: "{amount} over" },
   goalsTitle: { zh: "目标", en: "Goals" },

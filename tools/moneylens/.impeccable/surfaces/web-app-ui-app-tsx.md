@@ -50,3 +50,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 - The fan (third slice): opened, the cards overlap by a fixed step (`--fan-step` of `--card-h`), each showing its name
   and this month's spending on that account, the last one whole with its facts; a covered card's facts are hidden so no
   slice of them shows; a card pointed at or focused comes a little way out of its slot (none with reduced motion).
+- Fourth slice: the budgets and goals pages show where each stands, not only what was set: the month across the
+  budgeted categories as a ring with its words, each set budget's bar and words under its row (the home's, from
+  `meters.tsx`), and each goal as a ring (how much is saved) beside its name, saved of target, account and day.
+  Rings fill once from empty (none with reduced motion). Next: the import's first screen, the report's year at a glance.

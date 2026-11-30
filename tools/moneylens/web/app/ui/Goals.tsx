@@ -1,6 +1,6 @@
 // Savings goals, each edited under its row, as budgets are. Vault lifetime follows Budgets and Ledger.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { goalAccounts, goalsOf, nameOf, NAME_MAX, removeGoal, setGoal, type Goal } from "../../../src/app/goals";
+import { goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, removeGoal, setGoal, type Goal } from "../../../src/app/goals";
 import { isDay, type Day } from "../../../src/core/dates";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -8,15 +8,10 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import type { Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { dayText, goalShare, goalWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 /** A day in the page's language: "2027 年 6 月 30 日", "June 30, 2027"; without the year when it is `today`'s. */
-export function dayText(day: Day, today: Day): string {
-  const [y, m, d] = [Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10))];
-  const year = day.slice(0, 4) !== today.slice(0, 4);
-  if (getLang() === "zh") return `${year ? `${y} 年 ` : ""}${m} 月 ${d} 日`;
-  return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
-}
 
 /** The editor's fields as typed. `id`: the goal changed, or none for a new one. */
 type Draft = { id: string | null; name: string; amount: string; account: string; by: string };
@@ -179,11 +174,18 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
       {goals.length === 0 && <p class="hint">{t("goalsEmpty")}</p>}
       <ul class="list goal-rows">{goals.map((g) => {
         const open = editing === g.id;
+        // (how far it has come, from the account's latest statement: a ring, and the same in words)
+        const p = progressOf(g, store, today);
+        const tone = p.state === "reached" ? "done" : p.state === "past" ? "warn" : "goal";
         return <li key={g.id}>
           <button type="button" class="list-item pick goal-row" ref={remember(g.id)} aria-expanded={open} aria-controls={open ? "goal-" + g.id : undefined} onClick={() => start(g)}>
-            <span class="list-main">{g.name}</span>
-            <span class="goal-row-amount">{amountText(g.target, g.currency)}</span>
-            <span class="list-sub goal-row-account">{g.by ? t("goalsRowBy", { account: accountName(g.account), day: dayText(g.by, today) }) : accountName(g.account)}</span>
+            <Ring share={goalShare(p)} tone={tone} label={p.state === "none" ? "" : percent(p.saved, p.target)} />
+            <span class="goal-row-main">
+              <span class="list-main">{g.name}</span>
+              <span class="goal-row-amount">{p.state === "none" ? amountText(g.target, g.currency) : t("goalsSaved", { saved: amountText(p.saved, p.currency), target: amountText(p.target, p.currency) })}</span>
+              <span class="list-sub goal-row-account">{g.by ? t("goalsRowBy", { account: accountName(g.account), day: dayText(g.by, today) }) : accountName(g.account)}</span>
+              <span class="list-sub goal-row-words">{goalWords(p, today)}</span>
+            </span>
           </button>
           {open && editor(g.id)}
         </li>;

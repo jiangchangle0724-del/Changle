@@ -1517,7 +1517,9 @@ try {
   await screen(page, "goal-edit");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   const tripRow = page.locator(".goal-row").filter({ hasText: "旅行基金" });
-  await tripRow.getByText("$3,000.00", { exact: true }).waitFor();
+  // (how much is saved, from the account's latest statement, before the amount to reach; the ring says the same: Goals.tsx)
+  await tripRow.getByText(/^(存了 .+，目标 )?\$3,000\.00$/).waitFor();
+  await tripRow.locator(".ring").waitFor();
   await tripRow.getByText("Cedar 支票 · 到 2027 年 3 月 31 日", { exact: true }).waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
   // changed: the amount; the closed editor gives the focus back to its row
@@ -1527,7 +1529,7 @@ try {
   assert.equal(await goalAmount.inputValue(), "3000.00");
   await goalAmount.fill("2000");
   await page.getByRole("button", { name: "保存", exact: true }).click();
-  await tripRow.getByText("$2,000.00", { exact: true }).waitFor();
+  await tripRow.getByText(/^(存了 .+，目标 )?\$2,000\.00$/).waitFor();
   assert.equal(await tripRow.getAttribute("aria-expanded"), "false");
   await until(page, `document.activeElement?.classList.contains("goal-row") && document.activeElement.textContent.includes("旅行基金")`, "the focus back on the goal's row");
   await page.getByText("已经和服务器对过。").waitFor();
@@ -1537,7 +1539,7 @@ try {
   await goalAmount.fill("800");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   const laptopRow = page.locator(".goal-row").filter({ hasText: "换电脑" });
-  await laptopRow.getByText("$800.00", { exact: true }).waitFor();
+  await laptopRow.getByText(/^(存了 .+，目标 )?\$800\.00$/).waitFor();
   assert.equal(await page.locator(".goal-row").count(), 2);
   await laptopRow.click();
   await page.getByRole("button", { name: "删掉这个目标", exact: true }).click();
@@ -2045,7 +2047,8 @@ try {
     // C28: the demo's goals screen, a layer of its own that the phone's Back closes
     await demo.locator(".dashboard-goals").getByRole("button", { name: "改目标", exact: true }).click();
     await title(demo, "目标").waitFor();
-    await demo.locator(".goal-row").filter({ hasText: "应急备用金" }).getByText("$20,000.00", { exact: true }).waitFor();
+    await demo.locator(".goal-row").filter({ hasText: "应急备用金" }).getByText("存了 $14,113.05，目标 $20,000.00", { exact: true }).waitFor();
+    await screen(demo, "demo-goals");
     await banner();
     await demo.goBack();
     await title(demo, "保险库打开了").waitFor();
