@@ -164,6 +164,20 @@ describe("taking an order", () => {
     expect(chainText(b, b.shop.name, [], "https://changle.ca/tuan/t/aaaa2222", { closes: "", link: (to) => to, joined: (n) => String(n), none: "", least: (n) => n, perBuyer: (n) => n, caseSize: (n) => n, caseShort: (n) => n, and: "、", unit: { bag: "袋", pack: "包", box: "盒", each: "个", portion: "份", lb: "磅" } })).toContain("· 土鸡蛋 · 30 枚 $13.50/盒");
   });
 
+  it("sends by post only to a whole address: one with a postal code", () => {
+    const b = book();
+    b.rules = [...b.rules, { id: "post", kind: "post", label: "全加拿大", min: 0, fee: 1500, freeFrom: null, hours: "" }];
+    const by = (address: string) => refusal(sent({ how: "delivery", ruleId: "post", address }), b);
+    expect(by("1200 Main St, Calgary")).toBe("postcode");
+    expect(by("1200 Main St, Calgary AB T2P 1J9")).toBe("taken");
+    expect(by("1200 Main St\nCalgary AB\nt2p1j9")).toBe("taken");
+    // (a code run into a word isn't one)
+    expect(by("Unit A1B2C3D, Calgary")).toBe("postcode");
+    // an area takes any address
+    expect(refusal(sent({ how: "delivery", ruleId: "rmd", address: "1200 Main St", lines: [{ itemId: "rice", qty: 2000 }] }), b)).toBe("taken");
+    expect(taken(sent({ how: "delivery", ruleId: "post", address: "1200 Main St, Calgary AB T2P 1J9" }), b)).toMatchObject({ how: "delivery", ruleId: "post", fee: 1500 });
+  });
+
   it("adds up the same thing sent twice", () => {
     expect(taken(sent({ lines: [{ itemId: "rice", qty: 1000 }, { itemId: "rice", qty: 2000 }] })).lines).toEqual([{ itemId: "rice", name: "五常大米 10kg", unit: "bag", price: 3800, qty: 3000 }]);
   });
@@ -337,7 +351,12 @@ describe("starting a group buy", () => {
     expect(error(doc({ rules: [{ label: "列治文", fee: 500, freeFrom: 0 }] }))).toBe("place 3");
     // free delivery from so much means nothing where delivery is free anyway
     const free = readOffer(doc({ rules: [{ label: "列治文", freeFrom: 6800 }] }), NOW);
-    expect(free.ok && free.offer.rules[0]).toEqual({ label: "列治文", min: 0, fee: 0, freeFrom: null, hours: "" });
+    expect(free.ok && free.offer.rules[0]).toEqual({ kind: "area", label: "列治文", min: 0, fee: 0, freeFrom: null, hours: "" });
+  });
+
+  it("keeps a way of sending by post as such, and anything else as an area", () => {
+    const got = readOffer(doc({ rules: [{ kind: "post", label: "全加拿大", fee: 1500, freeFrom: 10_000, hours: "下单后 3 天内寄出" }, { kind: "drone", label: "列治文" }] }), NOW);
+    expect(got.ok && got.offer.rules.map((rule) => [rule.kind, rule.label])).toEqual([["post", "全加拿大"], ["area", "列治文"]]);
   });
 
   it("refuses goods that can't be sold as written", () => {

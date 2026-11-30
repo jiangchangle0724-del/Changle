@@ -142,7 +142,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
-  bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, min: 400,
+  bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400,
   title: 400, closes: 400, items: 400, places: 400, place: 400, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,

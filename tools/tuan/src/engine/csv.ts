@@ -8,7 +8,8 @@ export interface CsvWords {
   /** The 21 column names, in the order of the exported fields. */
   headers: readonly string[];
   status: Record<OrderStatus, string>;
-  how: Record<How, string>;
+  /** pickup, delivery to an area, or by post */
+  how: Record<How | "post", string>;
   unit: Record<Unit, string>;
   /** What a ticked box says: "是", "yes". */
   yes: string;
@@ -41,7 +42,7 @@ export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvW
     order.lines.forEach((line, at) => {
       rows.push([
         String(order.seq), order.code, words.status[order.status], text(order.name),
-        ...(at === 0 ? [phone(order.phone), text(order.wechat), words.how[order.how], text(place), text(order.how === "delivery" ? order.address : ""), text(order.note)] : Array<string>(6).fill("")),
+        ...(at === 0 ? [phone(order.phone), text(order.wechat), words.how[order.how === "delivery" && book.rules.find((rule) => rule.id === order.ruleId)?.kind === "post" ? "post" : order.how], text(place), text(order.how === "delivery" ? order.address : ""), text(order.note)] : Array<string>(6).fill("")),
         text(line.name), words.unit[line.unit], money(line.price), amountText(line.qty),
         line.actual === null ? "" : amountText(line.actual), money(lineAmount(line.price, line.actual ?? line.qty)),
         ...(at === 0 ? [money(order.fee), money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", vancouverClock(order.createdAt)] : Array<string>(5).fill("")),

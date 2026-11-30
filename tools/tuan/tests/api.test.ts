@@ -683,7 +683,7 @@ describe("changing a group buy", () => {
     expect(now.items[0].id).toBe(at.item("手切羊肉片"));
     expect(now.items[1].id).toBe(at.item("五常大米"));
     expect(now.points.map((p) => [p.id === at.point("温哥华西区"), p.name, p.hours])).toEqual([[true, "温哥华西区", "周六 4–7pm"], [false, "列治文", "周六 2–4pm"]]);
-    expect(now.rules).toEqual([{ id: at.rule("列治文"), label: "列治文", min: 0, fee: 600, freeFrom: 8800, hours: "每天 6–9pm" }]);
+    expect(now.rules).toEqual([{ id: at.rule("列治文"), kind: "area", label: "列治文", min: 0, fee: 600, freeFrom: 8800, hours: "每天 6–9pm" }]);
     expect(now.roster).toEqual([{ seq: 1, name: null, pieces: 3 }]);
     // the order keeps what it was placed at; the new price is for what comes next
     const mine = (await get<OrderPage>(`/orders/${first.code}`, { tail: "0134" })).data;

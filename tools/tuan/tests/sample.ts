@@ -48,9 +48,9 @@ export function sampleBook(now: number): OfferBook {
       { id: "burnaby", name: "本拿比", address: "", hours: "周六 11am–1pm" },
     ],
     rules: [
-      { id: "van", label: "温哥华（Downtown 除外）", min: 9800, fee: 0, freeFrom: null, hours: "周五 6–9pm" },
-      { id: "bby", label: "本拿比", min: 9800, fee: 0, freeFrom: null, hours: "周五 6–9pm" },
-      { id: "rmd", label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" },
+      { id: "van", kind: "area", label: "温哥华（Downtown 除外）", min: 9800, fee: 0, freeFrom: null, hours: "周五 6–9pm" },
+      { id: "bby", kind: "area", label: "本拿比", min: 9800, fee: 0, freeFrom: null, hours: "周五 6–9pm" },
+      { id: "rmd", kind: "area", label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" },
     ],
   };
 }

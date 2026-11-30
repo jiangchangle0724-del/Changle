@@ -76,7 +76,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
     db.prepare("SELECT id, name, address, hours FROM pickup_points WHERE offer_id = ? ORDER BY pos").bind(offerId),
-    db.prepare("SELECT id, label, min_total, fee, free_from, hours FROM delivery_rules WHERE offer_id = ? ORDER BY pos").bind(offerId),
+    db.prepare("SELECT id, kind, label, min_total, fee, free_from, hours FROM delivery_rules WHERE offer_id = ? ORDER BY pos").bind(offerId),
   ]);
   const row = offers.results[0];
   if (!row) return null;
@@ -87,7 +87,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
     offer,
     items: items.results.map(itemOf),
     points: points.results.map((r): PickupPoint => ({ id: text(r.id), name: text(r.name), address: text(r.address), hours: text(r.hours) })),
-    rules: rules.results.map((r): DeliveryRule => ({ id: text(r.id), label: text(r.label), min: num(r.min_total), fee: num(r.fee), freeFrom: numOrNull(r.free_from), hours: text(r.hours) })),
+    rules: rules.results.map((r): DeliveryRule => ({ id: text(r.id), kind: r.kind === "post" ? "post" : "area", label: text(r.label), min: num(r.min_total), fee: num(r.fee), freeFrom: numOrNull(r.free_from), hours: text(r.hours) })),
   };
 }
 
@@ -681,7 +681,7 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
         .bind(id, withIds(offer.points)),
       db
         .prepare(
-          "INSERT INTO delivery_rules (id, offer_id, pos, label, min_total, fee, free_from, hours) SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.label'), json_extract(j.value, '$.min'), json_extract(j.value, '$.fee'), json_extract(j.value, '$.freeFrom'), json_extract(j.value, '$.hours') FROM json_each(?2) AS j",
+          "INSERT INTO delivery_rules (id, offer_id, pos, kind, label, min_total, fee, free_from, hours) SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.kind'), json_extract(j.value, '$.label'), json_extract(j.value, '$.min'), json_extract(j.value, '$.fee'), json_extract(j.value, '$.freeFrom'), json_extract(j.value, '$.hours') FROM json_each(?2) AS j",
         )
         .bind(id, withIds(offer.rules)),
     ]);
@@ -740,9 +740,9 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
         .bind(offerId, withIds(edit.points)),
       db
         .prepare(
-          `INSERT INTO delivery_rules (id, offer_id, pos, label, min_total, fee, free_from, hours)
-           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.label'), json_extract(j.value, '$.min'), json_extract(j.value, '$.fee'), json_extract(j.value, '$.freeFrom'), json_extract(j.value, '$.hours') FROM json_each(?2) AS j WHERE true
-           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, label = excluded.label, min_total = excluded.min_total, fee = excluded.fee, free_from = excluded.free_from, hours = excluded.hours WHERE delivery_rules.offer_id = ?1`,
+          `INSERT INTO delivery_rules (id, offer_id, pos, kind, label, min_total, fee, free_from, hours)
+           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.kind'), json_extract(j.value, '$.label'), json_extract(j.value, '$.min'), json_extract(j.value, '$.fee'), json_extract(j.value, '$.freeFrom'), json_extract(j.value, '$.hours') FROM json_each(?2) AS j WHERE true
+           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, kind = excluded.kind, label = excluded.label, min_total = excluded.min_total, fee = excluded.fee, free_from = excluded.free_from, hours = excluded.hours WHERE delivery_rules.offer_id = ?1`,
         )
         .bind(offerId, withIds(edit.rules)),
     ]);

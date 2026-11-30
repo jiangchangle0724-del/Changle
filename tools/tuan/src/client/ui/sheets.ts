@@ -38,6 +38,9 @@ const orderLine = (line: OrderLine): string => `${line.name} × ${amountOf(line.
 /** What a set of orders comes to: each at its weighed amount once it has one, else as ordered. */
 export const dueAll = (orders: readonly Order[]): number => orders.reduce((sum, order) => sum + dueOf(order), 0);
 
+/** How a place's goods go: picked up, delivered to an area, or by post (a delivery whose rule is a way of posting). */
+export const wayOf = (page: MyOfferPage, how: Order["how"], id: string | null): "pickup" | "delivery" | "post" => (how === "delivery" && page.rules.find((rule) => rule.id === id)?.kind === "post" ? "post" : how);
+
 /** The orders that stand at one pickup point or in one delivery area, in the order they came. */
 export const ordersAt = (page: MyOfferPage, how: Order["how"], id: string): Order[] => page.orders.filter((order) => order.status !== "cancelled" && order.how === how && (how === "pickup" ? order.pickupId : order.ruleId) === id);
 
@@ -61,7 +64,7 @@ export function goodsText(page: MyOfferPage): string {
 export function placesText(page: MyOfferPage): string {
   const out: string[] = headOf(page, "tabPlaces");
   for (const place of page.summary.places) {
-    out.push("", `【${t(place.how)} · ${place.name}】${t("placeOrders", { n: place.orders })}`, ...place.items.map(totalLine), "");
+    out.push("", `【${t(wayOf(page, place.how, place.id))} · ${place.name}】${t("placeOrders", { n: place.orders })}`, ...place.items.map(totalLine), "");
     for (const order of ordersAt(page, place.how, place.id)) {
       out.push(`${order.seq}. ${order.name} ${place.how === "pickup" ? tailOf(order.phone) : phoneText(order.phone)}：${order.lines.map(orderLine).join("、")}`);
       if (place.how === "delivery") out.push(`   ${t("sheetAddress")}：${order.address.replace(/\s*\n\s*/g, " ")}`);

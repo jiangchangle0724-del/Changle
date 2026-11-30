@@ -24,11 +24,12 @@ function orderText(book: OfferBook, order: Order, zh: boolean): string {
   const more = order.lines.length - 3;
   const items = more > 0 ? (zh ? `${shown} 等 ${order.lines.length} 样` : `${shown} and ${more} more`) : shown;
   const amount = dollars(order.final ?? order.goods + order.fee);
-  const place = order.how === "pickup" ? (book.points.find((p) => p.id === order.pickupId)?.name ?? "") : (book.rules.find((r) => r.id === order.ruleId)?.label ?? "");
+  const rule = order.how === "delivery" ? book.rules.find((r) => r.id === order.ruleId) : undefined;
+  const place = order.how === "pickup" ? (book.points.find((p) => p.id === order.pickupId)?.name ?? "") : (rule?.label ?? "");
   const head = zh ? `第 ${order.seq} 位 ${order.name}：` : `No. ${order.seq} ${order.name}: `;
   const tail = zh
-    ? `，${order.final === null ? "预估 " : ""}${amount}，${order.how === "pickup" ? "自提" : "送货"} ${place}`
-    : `, ${order.final === null ? "about " : ""}${amount}, ${order.how === "pickup" ? "pickup at" : "delivery to"} ${place}`;
+    ? `，${order.final === null ? "预估 " : ""}${amount}，${order.how === "pickup" ? "自提" : rule?.kind === "post" ? "邮寄" : "送货"} ${place}`
+    : `, ${order.final === null ? "about " : ""}${amount}, ${order.how === "pickup" ? "pickup at" : rule?.kind === "post" ? "by post to" : "delivery to"} ${place}`;
   return `${head}${clip(items, Math.max(20, 200 - Array.from(head).length - Array.from(tail).length))}${tail}`;
 }
 

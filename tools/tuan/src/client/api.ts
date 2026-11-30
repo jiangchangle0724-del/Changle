@@ -43,7 +43,8 @@ export interface Me {
   name: string;
   phone: string;
   wechat: string;
-  how: How | "";
+  /** the way last chosen: pickup, delivery, or by post */
+  how: How | "post" | "";
   address: string;
 }
 export const savedMe = (): Me => ({ name: "", phone: "", wechat: "", how: "", address: "", ...readJson<Partial<Me>>("tuan.me", {}) });
