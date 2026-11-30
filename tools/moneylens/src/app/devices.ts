@@ -24,7 +24,7 @@ import { pendingOf, type Pending } from "./erase";
 export type Device = { id: string; label: string; made: number; seen: number; here: boolean; unlocked: boolean; opened: boolean; before: boolean };
 
 /** The kinds of line the events log has (account.ts, `EventKind`). A kind this version does not know is "other": it is shown, not dropped. */
-export const KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed"] as const;
+export const KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given"] as const;
 export type Kind = (typeof KINDS)[number] | "other";
 /**
  * One line of what happened. `session`: the session it is about, when it is about one. `label`: that session's device,
@@ -39,7 +39,7 @@ export type Listing = { ok: true; devices: Device[]; lines: Line[]; wrong: numbe
 
 /**
  * More than the server ever sends of either (eight sessions; fifty lines, thirty wrong proofs, 240 openings by other
- * sessions and ten of each of eleven kinds). Past it, the answer is not one. A label is as long as a device's may be.
+ * sessions and ten of each of twelve kinds). Past it, the answer is not one. A label is as long as a device's may be.
  */
 const DEVICES_MOST = 16;
 const LINES_MOST = 500;

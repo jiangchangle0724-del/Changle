@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.36, 29 November 2026. It records the choices the requirements leave to this document
+Version 0.37, 29 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -79,7 +79,9 @@ transactions screen (1.13), and fixes the two things the review of 0.25 found (1
 adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
 Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds the demo (1.16).
 Version 0.31 adds budgets (1.19). Version 0.34 adds a new passphrase and a new recovery code (1.20). Version 0.35: answers are not to be
-rewritten on the way (1.8). Version 0.36 adds passkeys (1.21).
+rewritten on the way (1.8). Version 0.36 adds passkeys (1.21). Version 0.37 adds agreeing before
+use (1.22), and corrects what 0.36 still said of the accounts service's binding: it has been live
+since 27 November, and deleting an account waits seven days since 29 November (#1017).
 
 ## 1. The vault
 
@@ -1594,7 +1596,12 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   anyone but the owner is let in (section 3).
 - Deleting the changle.ca account needs only a main-site session, and once its notice reaches
   MoneyLens (`MONEY`, `accountGone`) the vault goes at once: no seven days, no notice, no
-  calling it off (the second look at 1.11, finding 7). Not live: the binding is not added. To
+  calling it off (the second look at 1.11, finding 7). The binding was added on 27 November 2026,
+  a day before the owner chose that it wait for deleting to wait seven days (`accounts-requests.md`,
+  item 4); found on 29 November and the owner told, and settled that night (#1017): deleting an
+  account that has used MoneyLens now waits seven days, shown on every signed-in phone and
+  cancellable there or by a link mailed to the account's address, and MoneyLens is told only when
+  the account is deleted at the end. To
   settle before it is (section 3).
 - Whoever holds the mailbox can put an erasing off for as long as they keep someone out, a
   reset included. The owner who has lost both secrets takes the mailbox back first (a new
@@ -1724,8 +1731,8 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
 
 - Real statements may go in now only as the owner's own. Before the accounts service's notices
   reach MoneyLens (`MONEY`), deleting the account must wait seven days as erasing does (the
-  owner's choice, 28 November 2026: section 3); until then the binding is not added, and a
-  deletion's notice waits in the accounts service's queue.
+  owner's choice, 28 November 2026: section 3). The binding was added on 27 November, before that
+  choice; the accounts service has made deleting wait since 29 November (#1017).
 - What the main site does to keep an account out is not seen here (1.11): to settle before
   anyone but the owner is let in.
 - The columns a person can name are a date, a description, one signed amount or two columns
@@ -1819,7 +1826,13 @@ findings that blocked the merge and no others. Both are fixed:
    screen opens what the last one wrote (tested in the browser, with the server's answers slowed).
    This holds for the import screen too: a statement the copy refused, said "may not be saved",
    is written then if the copy takes writes again by the time the screen goes, and sent at the
-   next opening.
+   next opening. Since 0.37 a screen that goes while it is still taking the copy is waited for
+   too: the next screen asked for the copy while the first still held it, and said "another
+   tab" (`tests/cache-turns.test.ts`; found as a step of the browser check that timed out now and
+   then, going back from the erase screen to the home through Privacy and data). It waits at most
+   ten seconds: a screen that never lets go makes the next see the copy taken, as before, rather
+   than wait without a word (the review of 1.22, finding 5). So would a screen whose last writing
+   took longer than that, until the page is opened again.
 
 The second look (`reviews/ledger-codex.md`, at `a2cdf973`) approved: both fixes hold, with Codex's
 own tests of each (the second runs the real `openRoom`, `holdCache` and store with stand-ins for
@@ -2210,6 +2223,88 @@ tested.
 passkey does the opening; a count of tries kept apart for passkeys, or for each device (all
 section 3).
 
+### 1.22 Agreeing before use (CON-1 to CON-6, DOC-3, DOC-5, SEC-17, D4)
+
+Before a vault is made, the person agrees to five things, each with a box of its own, none ticked
+(CON-1): the MoneyLens Terms, the Privacy Notice and the processing it describes, the Financial
+and AI Disclaimer, whose accounts may be imported (CON-6: their own, or ones they are authorized to
+manage; a joint account named), and who may use it (CON-5, D4: lives in British Columbia, 19 or
+older). The screen says what matters first, in four plain sentences (CON-3), and each document is a
+tap away (`web/app/ui/Consent.tsx`). Someone who is not in British Columbia or is under 19 is told
+it is not for them yet, and can sign out. There are no optional consents yet (CON-2, CON-7): no AI
+and no email are offered. Whose accounts is said again on the import screen (CON-3). The documents
+are listed, with when each was agreed to and in which version, on Privacy and data (DOC-5).
+
+**The texts** are in `tools/moneylens/legal/`, one file for each item and language, drafts for
+counsel that say so, English the authoritative text with a Chinese translation that says that too
+(DOC-3). The operator's name and contacts are placeholders until D3: until counsel's review and D3,
+only the owner is let in (SEC-10), so only the owner agrees to these drafts. The app takes the
+files in whole (`web/app/legal.ts`): what is shown is the file, byte for byte (`legal/.gitattributes`
+keeps their line endings, and the test refuses a carriage return or a byte-order mark). Each
+version's SHA-256, for each language, is in `src/core/consent.ts`, which the server shares;
+`tests/consent.test.ts` checks the hashes against the files, so a text changed without a decision
+about its version fails it. A change that matters raises the item's version and the version
+required with it (CON-4: everyone is asked again); one that does not (a typo) adds a hash to its
+version. Hashes are only ever added, so every hash recorded stays one the file names (the review,
+finding 4); a review keeps to that, since no test can see a hash taken away. (Version 1's drafts
+changed with this review, before they were first deployed: nobody had agreed to them, and their
+earlier hashes were replaced.) Old versions are in the repository's history. The words of the boxes for the three
+documents ("I agree to the MoneyLens Terms") are the app's and are not versioned: what is agreed to
+is the document, whose hash is recorded; the two items that are one sentence each are their box's
+own words, hashed.
+
+**The record** (CON-4), in the account's own database, in a table of its own (`consents`,
+`src/server/consent.ts`), not in the vault: the account, the item, its version, the hash of the text
+as shown, the UTC time, the choice, the language, and the app's version (the commit it was built
+from). The server takes only a text the app shows (an item, a version and a hash it knows, in a
+language it knows) and all of a request or none of it; the same text agreed to again writes nothing,
+so a session can make at most one line for each version of each item in each language. Something
+new agreed to is a line of the log, shown apart (SEC-17: "consent changes"). Erasing the vault
+leaves the record; deleting the account (`Internal.accountGone`) takes it with everything else in
+the account's object, which does not yet keep it for the period ARCH-10 and the retention schedule
+ask (section 3).
+
+**What the server refuses.** Unless `CONSENT` says "off" in those words (a setting left out or
+mistyped asks: the review, finding 1; wrangler.jsonc says "required"), `vault/start` answers 428 until the account has agreed to every item at the version
+required, and `vault` says which items are still to agree to. A vault that is there already is
+opened as before: the screen asks first, but whoever has a vault may say "later" and open it,
+since refusing a changed text must not keep anyone from their own records (they can export and
+erase them); they are asked again the next time. A vault made before this, by someone who has
+agreed to nothing, gets the first-time screen, with what matters said first. Boxes ticked stay
+ticked while a document is read, and are emptied once the screen is left. Whether a change that matters should stop the
+use of the vault, past an export, is for counsel (section 3). The local servers of the tests make
+vaults without the screens and set it "off"; the browser check runs with it.
+
+**What it is not.** Eligibility is what the person says: nothing checks an age or a province, and
+the invitation and the gate (SEC-10) are what keep others out. Agreeing proves nothing about who
+the person is.
+
+**What the texts say of the vault.** As VAULT-6 words it: stored encrypted, with a key that stays
+on the person's devices, which the operator does not hold. And, in a sentence of its own, why that
+is not "cannot" (section 2, "The code the site serves"): the app is code the site serves, and the
+key is only as safe as that code (the review, finding 2). The Privacy Notice lists what is kept
+outside the vault as the data inventory does, the technical records of the vault included
+(finding 3).
+
+**Reviewed** by a second model, Claude Sonnet 5.5 (`reviews/consent-sonnet.md`): what it found is
+done, above and in the cache's turn-taking (1.13): a screen waits at most ten seconds for the one
+before it, then is told the copy is taken as before, and letting go cleans up whatever closing does.
+
+**Tested.** The texts against their hashes, and what they must and must not say (drafts, the
+English text authoritative, joint accounts named, none of PRIV-15's claims, in the app's own words
+too). On Node's SQLite
+through the account object, with the device's own calls: a vault refused before agreeing and made
+after; two items in one language and three in the other; each line's fields; one line of the log
+for each time something new was agreed to; the same again writing nothing, however often; every
+malformed request refused whole; erasing leaving the record; a server without the setting asking
+for nothing. In Chrome against the local runtime (`scripts/check-app.ts`): five boxes, none ticked;
+a document read and back; "not for me" and back; the button only once all five are ticked; then
+the vault; and the line in the record.
+
+**Not in this.** Keeping consent records after the account is deleted; the separate Retention and
+Deletion Policy (a section of the Privacy Notice for now); counsel's review of every text; the
+operator's name (D3); stopping a vault's use after a change that matters is refused (section 3).
+
 ## 2. Limits (the reason for VAULT-6's wording)
 
 - **The code the site serves.** The browser runs what `money.changle.ca` sends. Whoever can change
@@ -2272,6 +2367,10 @@ section 3).
   proofs should be counted apart from the passphrase's (the opening screen offers a turned-away
   passkey once); and whether a new passphrase should take the passkeys away (it tells the owner
   how many there are instead).
+- Consent (1.22): where consent records are kept once the account is deleted (the account's object
+  is emptied with everything in it), and for how long; whether a change to a text that matters, if
+  refused, should stop the use of a vault already made (today the person may say "later"); and
+  counsel's review of every text, the consent screen and Appendix C (Phase 3).
 - Whether iOS applies smart punctuation and automatic capitals in a passphrase field once "show"
   turns it into a text field. The field asks for none of it (no capitals, no correction, no
   spelling), and the screens now exist (1.10); it is still to be checked on a real phone.
@@ -2313,8 +2412,9 @@ section 3).
   limits; the second look's finding 7), against VAULT-7's seven days, while ARCH-10 asks that
   deleting the account delete everything. Settled by the owner on 28 November 2026: the
   accounts service makes deleting an account that has used MoneyLens wait seven days,
-  cancellable from any signed-in device, and the binding is added only once it does (asked of
-  the accounts chat). And what the main site does to keep an account out (codes refused, phones signed
+  cancellable from any signed-in device, and the binding was to be added only once it does (asked
+  of the accounts chat). It was added on 27 November, a day before that was settled, and the
+  deleting that waits followed on 29 November (#1017). And what the main site does to keep an account out (codes refused, phones signed
   out) is not seen by MoneyLens: the reviewer suggests that the accounts service tell
   MoneyLens, through `MONEY`, whenever it refuses or signs out an account, so that an erasing
   waits for that too.

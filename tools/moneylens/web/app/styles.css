@@ -601,6 +601,40 @@ ul {
 .list-item .btn-small {
   margin-top: var(--space-1);
 }
+/* before first use (CON-3): what matters, said first, then a box for each thing agreed to */
+.consent-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-6);
+  line-height: var(--leading);
+}
+.consent-boxes {
+  gap: var(--space-1);
+}
+.consent-item + .consent-item {
+  border-top: 1px solid var(--color-line-soft);
+  padding-top: var(--space-1);
+}
+.consent-read {
+  /* (under the box's words: past the box, 24px as .check's, and the gap) */
+  margin-left: calc(var(--space-6) + var(--space-3));
+}
+/* a document to read: a long text, at a reading measure */
+.legal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  line-height: var(--leading);
+}
+.legal h3 {
+  margin-top: var(--space-3);
+  font-size: var(--text-md);
+}
+.legal-point {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-line);
+}
 /* "or", between opening with a passkey and typing the passphrase */
 .or-line {
   display: flex;

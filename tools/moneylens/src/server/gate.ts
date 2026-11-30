@@ -20,7 +20,7 @@ import { isAccount } from "./request";
 export type Gate = { mode: "closed" } | { mode: "owner" | "list"; accounts: ReadonlySet<string> };
 
 /** The Worker's settings, as Cloudflare hands them over: text, or a number where one was written without quotes. */
-export type Settings = { ORIGIN?: unknown; MAIN_SITE?: unknown; GATE?: unknown; ALLOWED_ACCOUNTS?: unknown; QUOTA_VAULT_BYTES?: unknown; QUOTA_WRITES_PER_DAY?: unknown };
+export type Settings = { ORIGIN?: unknown; MAIN_SITE?: unknown; GATE?: unknown; ALLOWED_ACCOUNTS?: unknown; QUOTA_VAULT_BYTES?: unknown; QUOTA_WRITES_PER_DAY?: unknown; CONSENT?: unknown };
 
 export type Config = {
   /** The one origin requests may come from (SEC-4). It is a setting, never read off a request. */
@@ -29,6 +29,12 @@ export type Config = {
   home: string;
   gate: Gate;
   limits: Limits;
+  /**
+   * Whether agreeing to what MoneyLens asks comes before a vault is made (CON-1; assessment 1.22). Always, unless
+   * `CONSENT` says "off" in those words (the tests that make vaults without the screens): a setting left out or
+   * mistyped asks, rather than letting a vault be made without it (the review of 1.22, finding 1).
+   */
+  consent: boolean;
 };
 
 /** More accounts than a list holds: the first release is for 25 people (D4). */
@@ -57,6 +63,7 @@ export function configOf(settings: Settings): Config | null {
     home: isOrigin(settings.MAIN_SITE) ? settings.MAIN_SITE : "https://changle.ca",
     gate: gateOf(settings),
     limits: { ...LIMITS, vaultBytes: within(settings.QUOTA_VAULT_BYTES, QUOTA_BOUNDS.vaultBytes, LIMITS.vaultBytes), writesPerDay: within(settings.QUOTA_WRITES_PER_DAY, QUOTA_BOUNDS.writesPerDay, LIMITS.writesPerDay) },
+    consent: settings.CONSENT !== "off",
   };
 }
 

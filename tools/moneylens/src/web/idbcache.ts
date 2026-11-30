@@ -111,8 +111,18 @@ export async function openCache(name: string): Promise<Cache & { close(): void }
  */
 export type Held = { cache: Cache; release(after?: Promise<unknown>): void };
 
-/** This page's copy being let go of by a screen that went: taken again here only once that is done. */
+/**
+ * This page's copy, held or being taken by a screen, until that screen lets it go: the next to take it waits for that.
+ * A screen that goes while it is still taking the copy lets it go once it has it, so the next waits for that too;
+ * otherwise a quick step from one screen to the next found the copy held by the first and called it "another tab".
+ */
 let letting: Promise<void> = Promise.resolve();
+/**
+ * How long a screen waits for the one before it to let go of the copy, before asking for it anyway: a screen that never
+ * lets go then makes the next one see the copy taken, as before, rather than wait without a word (the review of 1.22,
+ * finding 5).
+ */
+export const TURN_WAIT_MS = 10_000;
 
 /**
  * Empties this device's copy when the account holds no vault (it was erased, here or elsewhere): what a vault left
@@ -139,10 +149,16 @@ export async function forgetCache(name = "moneylens"): Promise<boolean> {
  * can hold alone (a private window, storage switched off, a very old browser); the app can run
  * on a cache in memory and say that nothing is kept on this device.
  */
-export async function holdCache(name = "moneylens"): Promise<Held | "taken" | "unavailable"> {
+export async function holdCache(name = "moneylens", wait = TURN_WAIT_MS): Promise<Held | "taken" | "unavailable"> {
   if (typeof navigator === "undefined" || !navigator.locks || typeof indexedDB === "undefined") return "unavailable";
-  // (a screen of this page that went is done with the copy first: what it was writing is written, then let go of)
-  await letting;
+  // (a screen of this page that went, or is going, is done with the copy first: what it was writing is written, then
+  // let go of; and the next screen to ask waits for this one in the same way)
+  let settle!: () => void;
+  const settled = new Promise<void>((resolve) => (settle = resolve));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = Promise.race([letting, new Promise<void>((resolve) => (timer = setTimeout(resolve, wait)))]).finally(() => clearTimeout(timer));
+  letting = waited.then(() => settled);
+  await waited;
   let release!: () => void;
   const until = new Promise<void>((resolve) => (release = resolve));
   // Three answers, kept apart: the lock was given; another page has it; or the browser would not say (a policy that
@@ -160,23 +176,33 @@ export async function holdCache(name = "moneylens"): Promise<Held | "taken" | "u
       resolve("unavailable");
     }
   });
-  if (got !== "held") return got;
+  if (got !== "held") {
+    settle();
+    return got;
+  }
   try {
     const cache = await openCache(name);
+    let gone = false;
     return {
       cache,
       release(after) {
-        const done = Promise.resolve(after)
+        if (gone) return;
+        gone = true;
+        void Promise.resolve(after)
           .catch(() => undefined)
           .then(() => {
-            cache.close();
-            release();
+            try {
+              cache.close();
+            } finally {
+              release();
+              settle();
+            }
           });
-        letting = letting.then(() => done);
       },
     };
   } catch {
     release();
+    settle();
     return "unavailable";
   }
 }

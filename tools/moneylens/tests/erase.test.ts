@@ -23,7 +23,7 @@ const T0 = Date.UTC(2026, 10, 27, 23, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_WRITES_PER_DAY: "10" })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_WRITES_PER_DAY: "10" })!;
 
 type Db = ReturnType<typeof sqlite>;
 const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });
@@ -616,7 +616,7 @@ test("the object's alarm is set once for an erasing, not at every read of the va
       alarm = at;
     },
   };
-  const object = new VaultDO({ storage }, { ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A });
+  const object = new VaultDO({ storage }, { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A });
   const enter = async (): Promise<string> => {
     const hash = (await hashOf(newToken()))!;
     assert.equal(signIn(db, { account: A, session: newId(), hash, label: "Chrome on Windows", owner: false }, Date.now(), cfg.gate), "ok");
@@ -670,8 +670,8 @@ test("the object's alarm is set once for an erasing, not at every read of the va
 
 test("the alarm while the gate keeps the account out (shut, or the account not on the list, or no setting to read): nothing is erased, the erasing is put off and looked at within the hour; let in again, it falls due seven days after it was last kept out, less an hour at most", async () => {
   const { db, other, vault } = await withVault();
-  const shut = configOf({ ORIGIN: "https://money.changle.test", GATE: "closed" })!.gate;
-  const without = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: "ubbbbbb2" })!.gate;
+  const shut = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "closed" })!.gate;
+  const without = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: "ubbbbbb2" })!.gate;
   // nothing asked for: nothing to wake for, whatever the gate
   assert.deepEqual([wakeErase(db, T0 + 3, shut), wakeErase(db, T0 + 3, cfg.gate)], [null, null]);
   assert.equal((await other.ask("vault/erase-later", T0 + 4, { vault })).status, 200);

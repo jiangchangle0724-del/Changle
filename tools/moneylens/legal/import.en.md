@@ -1,0 +1,1 @@
+I will import statements only for accounts that are mine, or that I am authorized to manage. A joint account's statements include the other holder's information, and statements name other people too; I will use them only for my own records.

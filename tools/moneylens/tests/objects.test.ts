@@ -51,7 +51,7 @@ async function world() {
       return read;
     },
   };
-  const env = { ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, REGISTRY: { idFromName: (name: string) => name, get: (name: string) => (assert.equal(name, "registry"), registry) } };
+  const env = { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, REGISTRY: { idFromName: (name: string) => name, get: (name: string) => (assert.equal(name, "registry"), registry) } };
   const vault = new VaultDO({ storage }, env);
   const hash = (await hashOf(newToken()))!;
   const made = (): SignIn & { stamp: string } => ({ account: A, session: newId(), hash, label: "Chrome on Windows", owner: false, stamp });

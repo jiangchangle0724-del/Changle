@@ -29,6 +29,7 @@ const HAPPENED: Record<Kind, Key> = {
   "recovery-changed": "evRecoveryChanged",
   "passkey-added": "evPasskeyAdded",
   "passkey-removed": "evPasskeyRemoved",
+  "consent-given": "evConsentGiven",
   other: "evOther",
 };
 /** The list could not be read; and: what was asked for was not done. */

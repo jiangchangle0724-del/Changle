@@ -16,7 +16,7 @@ import { sqlite } from "./sqlremote";
 
 const A = "uaaaaaa2";
 const T0 = Date.UTC(2026, 10, 30, 4, 0, 0);
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 const PASSPHRASE = "seven tidal marmots in a canoe";
 const prfOf = (seed: number): Uint8Array => Uint8Array.from({ length: 32 }, (_, i) => (i * 13 + seed) & 255);
 

@@ -27,6 +27,7 @@
  */
 import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
+import { consentNeeded, consentsGiven, recordConsent } from "./consent";
 import { askErase, cancelErase, carrySpent, eraseVault, holdErase, pendingErase, settleErase, type Erasing } from "./erase";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
@@ -53,7 +54,7 @@ const DAY = 24 * HOUR;
  * session than the one asking, as many sessions as eight sign-ins a day for thirty days (the review of the devices'
  * screen, finding 3; of the erasing, finding 4); the two files exported (SEC-17, card C30); the passphrase or the
  * recovery code replaced (VAULT-7; the review of the devices' screen, obligations); a passkey added or taken away
- * (SEC-17: "device and passkey changes"; assessment 1.21); and the vault made, asked
+ * (SEC-17: "device and passkey changes"; assessment 1.21); consent given (SEC-17, CON-4; 1.22); and the vault made, asked
  * to be erased, kept from being erased, erased, and the account's
  * email address changed. Whoever holds the mailbox can sign in and out all afternoon, and the owner is still shown that
  * the passphrase was guessed at, that another device opened the vault, and that it was asked to be erased; and two
@@ -78,10 +79,10 @@ const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST
  */
 const ONE_EACH: readonly EventKind[] = ["unlocked", "exported-transactions", "exported-settings"];
 
-export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed"] as const;
+export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 /** The kinds shown apart, besides wrong proofs and the vault opened by other sessions. */
-const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed"];
+const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given"];
 export type Event = { at: number; kind: EventKind; session: string | null; label: string | null };
 /** The session a line is about, as the line keeps it: its id, and the label of its device. */
 type Who = { id: string; label: string };
@@ -309,7 +310,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove", "consent", "consents", "sync/pull", "sync/push", "events"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -420,7 +421,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       const erasing = pendingErase(db);
       return {
         status: 200,
-        json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id) },
+        json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id), consent: config.consent ? consentNeeded(db) : [] },
         ...(erasing ? { wake: nextWake(erasing.due, now) } : {}),
       };
     }
@@ -429,6 +430,8 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       if (!body || typeof body.vault !== "string" || !Array.isArray(body.ways)) return no(400, "bad-request");
       const vault = body.vault;
       const before = vaultHeld(db);
+      // (nobody starts using MoneyLens before agreeing to what it asks: CON-1, CON-5; assessment 1.22)
+      if (before === null && config.consent && consentNeeded(db).length > 0) return no(428, "consent");
       // The same vault again is the same answer, and nothing more: its ways in stay as they are, and the session that
       // asks is not unlocked by asking. Another vault is a reset, which is not done here (VAULT-5, VAULT-7).
       if (before !== null) return before === vault ? { status: 200, json: { ok: true, vault } } : no(409, "another-vault");
@@ -591,6 +594,19 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
         return done.why === "taken" || done.why === "full" ? no(409, done.why) : no(400, done.why);
       });
     }
+    case "consent": {
+      // What a person agreed to (CON-4; consent.ts): all of it or nothing, a line of the log when anything new was.
+      const body = said(asked.body);
+      if (!body) return no(400, "bad-request");
+      return db.atomically((): Answer => {
+        const written = recordConsent(db, asked.account, body.items, body.lang, body.app, now);
+        if (written === null) return no(400, "bad-consent");
+        if (written > 0) note(db, "consent-given", session, now);
+        return { status: 200, json: { ok: true, consent: config.consent ? consentNeeded(db) : [] } };
+      });
+    }
+    case "consents":
+      return { status: 200, json: { ok: true, given: consentsGiven(db), consent: config.consent ? consentNeeded(db) : [] } };
     case "vault/exported": {
       // (an export made on a device with the vault open, as the page tells it: what was exported, and nothing else of it.
       // A kind of line of its own for each of the two files, so that each is held to its number and shown apart; SEC-17)

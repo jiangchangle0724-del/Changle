@@ -31,7 +31,7 @@ const T0 = Date.UTC(2026, 10, 28, 10, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_WRITES_PER_DAY: "10" })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_WRITES_PER_DAY: "10" })!;
 const PASSPHRASE = "twelve slow badgers sort the lanterns";
 
 type Store = ReturnType<typeof sqlite>;
@@ -271,7 +271,7 @@ async function object() {
       current = at;
     },
   };
-  const vaultObject = new VaultDO({ storage }, { ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A });
+  const vaultObject = new VaultDO({ storage }, { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A });
   const send = (hash: string, action: string, body: unknown = {}) => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));
     return vaultObject.fetch(new Request(`https://vault.internal/${action}`, { method: "POST", headers: { "x-ml-account": A, "x-ml-hash": hash, "Content-Length": String(bytes.length) }, body: bytes }));
@@ -586,7 +586,7 @@ test("finding 3 (resolved at 4f2c54fb): a device that had the vault open, after 
   const tried = await open(laptop.tab(clock), made.draft.vault.id, { kind: "passphrase", passphrase: PASSPHRASE });
   assert.deepEqual(tried, { ok: false, why: "no-way" });
   // (where the screen then asks where things stand)
-  assert.deepEqual(await standing(laptop.tab(clock)), { at: "no-vault" });
+  assert.deepEqual(await standing(laptop.tab(clock)), { at: "no-vault", consent: [] });
 
   // (The first look's second case, "Don't erase it" pressed a second after the seven days, cannot come about now: a
   // session is unlocked only by a right proof shown in its twelve hours, and while an erasing is asked for that proof

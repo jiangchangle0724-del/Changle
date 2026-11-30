@@ -149,6 +149,8 @@ function harness(settings: Settings = {}) {
   }
   const env = {
     ORIGIN,
+    // (vaults are made here through the API, without the screens)
+    CONSENT: "off",
     GATE: "list",
     ALLOWED_ACCOUNTS: `${A},${B}`,
     ...settings,
@@ -511,7 +513,7 @@ for (const notice of ["accountChanged", "accountGone"] as const) {
 test("C9 previous finding 2 (resolved): failed sign-in logging preserves all existing sessions", async () => {
   const store = sqlite();
   const now = Date.now();
-  const cfg = configOf({ ORIGIN, GATE: "list", ALLOWED_ACCOUNTS: A })!;
+  const cfg = configOf({ CONSENT: "off", ORIGIN, GATE: "list", ALLOWED_ACCOUNTS: A })!;
   try {
     for (let i = 0; i < 8; i++) {
       const hash = (await hashOf(newToken()))!;

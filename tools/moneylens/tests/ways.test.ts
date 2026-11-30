@@ -22,7 +22,7 @@ import { sqlite } from "./sqlremote";
 const A = "uaaaaaa1";
 const T0 = Date.UTC(2026, 10, 26, 20, 0, 0);
 const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
-const cfg: Config = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg: Config = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 const json = (value: unknown): Uint8Array => new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value));
 const why = (answer: Answer): [number, unknown] => [answer.status, answer.json?.why];
 
@@ -143,7 +143,7 @@ test("a proof's parameters are for any session that asks; the wrapper is for the
   const fresh = newId();
   for (const ways of [[], [way(fresh, "passphrase")], [way(fresh, "passphrase"), way(newId(), "recovery")], [way(fresh, "passphrase"), { ...way(fresh, "recovery"), proof: "short" }]]) {
     assert.deepEqual(why(await ask(blank, first.hash, "vault/start", T0, { vault: fresh, ways })), [400, "bad-request"], JSON.stringify(ways));
-    assert.deepEqual((await ask(blank, first.hash, "vault", T0)).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: cfg.limits.vaultBytes, writesPerDay: cfg.limits.writesPerDay } });
+    assert.deepEqual((await ask(blank, first.hash, "vault", T0)).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: cfg.limits.vaultBytes, writesPerDay: cfg.limits.writesPerDay }, consent: [] });
     assert.deepEqual(await kinds(blank, first.hash, T0), ["sign-in"]);
   }
   assert.equal((await ask(blank, first.hash, "vault/start", T0, { vault: fresh, ways: pair(fresh) })).status, 200);

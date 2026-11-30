@@ -71,7 +71,7 @@ function today(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Import({ ask, vault, read, back, locked, gone, signedOut }: { ask: Ask; vault: OpenVault; read?: (document: "terms") => void; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [step, setStep] = useState<Step>({ at: "file" });
@@ -284,10 +284,26 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
           {step.at === "reading" ? (
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
+            <>
+            {/* (whose accounts may be imported, said again where it is done: CON-3, CON-6) */}
+            {step.at === "file" && !isDemo() && (
+              <p class="hint import-whose">
+                {t("importWhose")}
+                {read && (
+                  <>
+                    {" "}
+                    <button type="button" class="link-btn" onClick={() => read("terms")}>
+                      {t("importWhoseTerms")}
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
             <FilePicker again={step.why !== undefined} chosen={(file) => {
               setStep({ at: "reading", pdf: false });
               void choose(file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
             }} />
+            </>
           )}
           {isDemo() && step.at === "file" && <button type="button" class="btn btn-quiet btn-block" onClick={() => {
             setStep({ at: "reading", pdf: false });

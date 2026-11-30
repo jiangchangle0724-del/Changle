@@ -23,7 +23,7 @@ const OWNER = "uinventedowner2";
 const OTHER = "uinventedother2";
 const T0 = Date.UTC(2026, 10, 28, 9, 0, 0);
 const MINUTE = 60_000;
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: `${OWNER},${OTHER}` })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: `${OWNER},${OTHER}` })!;
 const PASSPHRASE = "nine patient otters weigh lanterns";
 
 /** One account's database. `browser()` signs a browser in; `tab()` of a browser is another page with the same cookie. */

@@ -18,6 +18,7 @@
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
 import * as esbuild from "esbuild";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
@@ -57,9 +58,22 @@ const readerCode = (await plain("web/app/reader.ts")).outputFiles[0].text;
 const readerName = watch ? "reader.js" : hashed("reader", readerCode);
 await writeFile(`${out}/assets/${readerName}`, readerCode);
 
+// The app's version, kept with each consent (CON-4): the commit Cloudflare's build or GitHub's CI builds, or this
+// checkout's, or "dev".
+const commit = () => {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "";
+  }
+};
+const appVersion = (process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA || commit() || "dev").replace(/[^A-Za-z0-9]/g, "").slice(0, 12) || "dev";
+
 const options = {
   entryPoints: { app: "web/app/main.tsx", demo: "web/demo/main.tsx" },
-  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`) },
+  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), APP_VERSION: JSON.stringify(appVersion) },
+  // (the documents a person agrees to, legal/*.md, taken in as their text: web/app/legal.ts)
+  loader: { ".md": "text" },
   outdir: `${out}/assets`,
   format: "iife",
   bundle: true,

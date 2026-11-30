@@ -21,7 +21,7 @@ const [A, B] = ["uaaaaaa1", "ubbbbbb2"];
 const T0 = Date.UTC(2026, 10, 25, 20, 0, 0);
 const MINUTE = 60_000;
 /** Open to the owner unless said otherwise, with both of these tests' accounts written down: which of them is the owner's is the accounts service's word at sign-in. */
-const config = (settings: Settings = {}): Config => configOf({ ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: `${A},${B}`, ...settings })!;
+const config = (settings: Settings = {}): Config => configOf({ CONSENT: "off", ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: `${A},${B}`, ...settings })!;
 const tables = (db: Db & { raw: { prepare(sql: string): { all(): unknown[] } } }): number => db.raw.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all().length;
 const json = (text: string): Uint8Array => new TextEncoder().encode(text);
 const blob = (fill: number, length = 64): Uint8Array => new Uint8Array(length).fill(fill);
@@ -78,7 +78,9 @@ test("the gate: closed unless it is set open, and to whom", () => {
 test("the settings: an origin or nothing, and quotas within bounds", () => {
   for (const bad of [undefined, "", "http://money.changle.test", "https://money.changle.test/", "https://money.changle.test/app", "https://MONEY.changle.test", "money.changle.test", "https://a b", 5]) assert.equal(configOf({ ORIGIN: bad, GATE: "owner" }), null);
   const plain = configOf({ ORIGIN })!;
-  assert.deepEqual(plain, { origin: ORIGIN, home: "https://changle.ca", gate: { mode: "closed" }, limits: LIMITS });
+  assert.deepEqual(plain, { origin: ORIGIN, home: "https://changle.ca", gate: { mode: "closed" }, limits: LIMITS, consent: true });
+  // (agreeing first is asked for unless the setting says "off" in those words: left out or mistyped, it asks)
+  for (const [said, asked] of [["off", false], ["required", true], ["Off", true], ["of", true], [false, true], ["", true], [undefined, true]] as const) assert.equal(configOf({ ORIGIN, CONSENT: said })!.consent, asked);
   assert.equal(configOf({ ORIGIN: "https://127.0.0.1:8795" })!.origin, "https://127.0.0.1:8795");
   assert.equal(configOf({ ORIGIN, MAIN_SITE: "https://main.changle.test" })!.home, "https://main.changle.test");
   assert.equal(configOf({ ORIGIN, MAIN_SITE: "http://main.changle.test" })!.home, "https://changle.ca");
@@ -495,7 +497,7 @@ test("the vault and its chunks: started once, and synced through the frames", as
   const me = await enter(db, A, T0, cfg);
   const now = T0 + 1000;
   const [vault, other] = [newId(), newId()];
-  assert.deepEqual(ask(db, A, me.hash, "vault", now, cfg).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: LIMITS.vaultBytes, writesPerDay: 10 } });
+  assert.deepEqual(ask(db, A, me.hash, "vault", now, cfg).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: LIMITS.vaultBytes, writesPerDay: 10 }, consent: [] });
   const made = waysFor(vault);
   const start = (id: unknown, ways: unknown = made.ways): Promise<Answer> => asking(db, A, me.hash, "vault/start", now, cfg, json(JSON.stringify({ vault: id, ways })));
   for (const body of ["", "{}", "[]", `{"vault":5}`, `{"vault":"short"}`, JSON.stringify({ vault })]) assert.deepEqual(why(await asking(db, A, me.hash, "vault/start", now, cfg, json(body))), [400, "bad-request"], body);
