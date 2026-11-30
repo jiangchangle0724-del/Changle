@@ -951,6 +951,21 @@ describe("who may do what", () => {
 });
 
 describe("a merchant's marks", () => {
+  it("writes a delivery's tracking number, one line no longer than allowed, which its buyer sees; and takes it off", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 2000]], { how: "delivery", ruleId: at.rule("列治文"), address: "8888 No. 3 Rd, Richmond" })).data.order.code;
+    const written = await move(code, { do: "track", track: "  加拿大邮政\n7012 3456 7890 1234 " });
+    expect(said(written)).toBe("ok");
+    expect(written.data.order.track).toBe("加拿大邮政 7012 3456 7890 1234");
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0134" })).data.order.track).toBe("加拿大邮政 7012 3456 7890 1234");
+    expect((await move(code, { do: "track", track: "x".repeat(80) })).data.order.track).toBe("x".repeat(60));
+    expect((await move(code, { do: "track", track: "" })).data.order.track).toBe("");
+    // a pickup has no tracking number; someone else's order isn't there
+    const pickup = (await place(at, [["五常大米", 1000]], { phone: "604-555-0188" })).data.order.code;
+    expect(said(await move(pickup, { do: "track", track: "7012" }))).toBe("400 bad");
+    expect(said(await move(code, { do: "track", track: "7012" }, SESSION.visitor))).toBe("404 notfound");
+  });
+
   it("confirms, marks paid and handed over, and takes each back", async () => {
     const at = await start();
     const code = (await place(at, [["五常大米", 1000]])).data.order.code;

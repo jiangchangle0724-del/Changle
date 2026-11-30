@@ -58,6 +58,7 @@ export function buyerOrder(order: Order): BuyerOrder {
     status: order.status,
     paid: order.paidAt !== null,
     picked: order.pickedAt !== null,
+    track: order.track,
     goods: order.goods,
     fee: order.fee,
     final: order.final,

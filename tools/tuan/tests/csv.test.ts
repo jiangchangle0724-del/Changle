@@ -26,7 +26,7 @@ function order(book: OfferBook, seq: number, lines = [line(book)], more: Partial
   return {
     code: `ABC${seq}22`, offerId: book.offer.id, seq, name: "王阿姨", phone: "6045550188", wechat: "rice-buyer",
     how: "pickup", pickupId: "west", ruleId: null, address: "", note: "门口见", status: "new",
-    paidAt: null, pickedAt: null, goods: goodsOf(lines), fee, final: final === null ? null : final + fee,
+    paidAt: null, pickedAt: null, track: "", goods: goodsOf(lines), fee, final: final === null ? null : final + fee,
     pieces: piecesOf(lines), rev: 0, createdAt: NOW, updatedAt: NOW, lines, ...more,
   };
 }

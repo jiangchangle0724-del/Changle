@@ -11,7 +11,7 @@ import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
-import { leftOf } from "../../engine/order";
+import { leftOf, TRACK_MAX } from "../../engine/order";
 import { dueOf, summarize } from "../../engine/summary";
 import { vancouverClock } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
@@ -40,6 +40,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   /** the order being changed right now (its code), or "offer" */
   const [busy, setBusy] = useState<string | null>(null);
   const [weighing, setWeighing] = useState<string | null>(null);
+  // a delivery's tracking number being written (its order's code)
+  const [tracking, setTracking] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
   /** in WeChat, which can't save a file: where to export it instead */
@@ -173,6 +175,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       order={order}
       place={placeName(order)}
       post={wayOf(page, order.how, order.ruleId) === "post"}
+      notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
+      onTrack={() => setTracking(order.code)}
       busy={busy !== null}
       onConfirm={() => void act(order, { do: "confirm" })}
       onPaid={() => void act(order, { do: "paid", on: order.paidAt === null })}
@@ -191,6 +195,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const listed = page.orders.filter(passes);
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
+  const trackingOrder = page.orders.find((order) => order.code === tracking) ?? null;
   const shared = state !== "draft" && page.shop.status !== "pending";
   // a shop's own goods (to order any day): paused rather than closed, and nothing arrives all at once;
   // their sheets count the orders still to hand over, not every one there has ever been
@@ -481,6 +486,20 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         />
       )}
 
+      {trackingOrder && (
+        <Track
+          order={trackingOrder}
+          busy={busy !== null}
+          onClose={() => setTracking(null)}
+          onSave={async (track) => {
+            // (a tracking number written means it's on its way: sent, if it wasn't marked so)
+            if (!(await act(trackingOrder, { do: "track", track }))) return;
+            if (track && trackingOrder.pickedAt === null) await act(trackingOrder, { do: "picked", on: true });
+            setTracking(null);
+          }}
+        />
+      )}
+
       {cancellingOrder && (
         <Sheet
           title={t("cancelOrderAsk", { name: cancellingOrder.name })}
@@ -667,6 +686,8 @@ function OrderCard({
   order,
   place,
   post,
+  notice,
+  onTrack,
   busy,
   onConfirm,
   onPaid,
@@ -678,6 +699,9 @@ function OrderCard({
   place: string;
   /** sent by post: handed over is sent */
   post: boolean;
+  /** a delivery with its tracking number: the words to send its buyer, or null */
+  notice: string | null;
+  onTrack: () => void;
   busy: boolean;
   onConfirm: () => void;
   onPaid: () => void;
@@ -713,6 +737,7 @@ function OrderCard({
           {t(post ? "post" : order.how)} · {place}
         </h3>
         {order.how === "delivery" && <Copyable text={order.address} label={t("copyAddress")} />}
+        {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
       </div>
 
@@ -733,7 +758,7 @@ function OrderCard({
       <dl class="sums">
         {order.fee > 0 && (
           <div>
-            <dt>{t("fee")}</dt>
+            <dt>{t(post ? "postFee" : "fee")}</dt>
             <dd>{money(order.fee)}</dd>
           </div>
         )}
@@ -758,6 +783,12 @@ function OrderCard({
             {order.pickedAt !== null && <IconCheck size={18} />}
             {t(post ? "statSent" : "statPicked")}
           </button>
+          {order.how === "delivery" && (
+            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onTrack}>
+              {t(order.track ? "trackButton" : "trackAdd")}
+            </button>
+          )}
+          {notice && <CopyButton text={notice} label={t("trackCopyNote")} />}
           {byWeight && (
             <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onWeigh}>
               {t("weigh")}
@@ -773,6 +804,35 @@ function OrderCard({
 }
 
 /** What the scale said, for each thing in the order sold by weight. Empty means not weighed yet. */
+/** A delivery's tracking number and carrier, written once it's sent (or taken off). */
+function Track({ order, busy, onSave, onClose }: { order: Order; busy: boolean; onSave: (track: string) => void; onClose: () => void }) {
+  const [typed, setTyped] = useState(order.track);
+  return (
+    <Sheet
+      title={t("trackTitle", { name: order.name })}
+      onClose={onClose}
+      footer={
+        <div class="row">
+          {order.track && (
+            <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => onSave("")}>
+              {t("trackClear")}
+            </button>
+          )}
+          <button type="button" class="btn btn-primary grow" disabled={busy || !typed.trim()} onClick={() => onSave(typed.trim())}>
+            {t("trackSave")}
+          </button>
+        </div>
+      }
+    >
+      <label class="field">
+        <span class="field-label">{t("trackField")}</span>
+        <input type="text" name="track" maxLength={TRACK_MAX} autocomplete="off" autocapitalize="characters" data-autofocus="" value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
+        <span class="hint">{t("trackHint")}</span>
+      </label>
+    </Sheet>
+  );
+}
+
 function Weigh({ order, busy, onSave, onClose }: { order: Order; busy: boolean; onSave: (lines: { itemId: string; actual: number | null }[]) => void; onClose: () => void }) {
   const lines = order.lines.filter((line) => weighed(line.unit));
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((line) => [line.itemId, line.actual === null ? "" : String(line.actual / MILLI)])));

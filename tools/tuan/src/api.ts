@@ -219,6 +219,8 @@ export interface BuyerOrder {
   status: OrderStatus;
   paid: boolean;
   picked: boolean;
+  /** its tracking number (and carrier) once it's sent, or "" */
+  track: string;
   goods: number;
   fee: number;
   final: number | null;
@@ -325,6 +327,8 @@ export type OrderMove =
   | { do: "confirm" }
   | { do: "paid"; on: boolean }
   | { do: "picked"; on: boolean }
+  /** its tracking number (and carrier), or "" to take it off: a delivery's only */
+  | { do: "track"; track: string }
   | { do: "cancel" }
   /** what the scale said, for the weighed things in it (null: not weighed after all) */
   | { do: "weigh"; lines: { itemId: string; actual: number | null }[] };
