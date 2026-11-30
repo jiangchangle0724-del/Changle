@@ -129,8 +129,8 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   expect(made.offer).toMatchObject({ title: "本周大米团 · 周五到货", note: "周三晚上截单，周五送货或自提。", state: "open", roster: "anon" });
   expect(vancouverClock(made.offer.closesAt).replace(" ", "T")).toBe(closes);
   expect(made.items.map(({ id: _id, ...item }) => item)).toEqual([
-    { section: "米面", name: "五常大米 10kg", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, left: 40_000, perBuyer: 3000, case: null, held: null, allergens: "无" },
-    { section: "蛋肉", name: "手切羊肉片", detail: "", photo: null, price: 1699, unit: "lb", step: 500, least: 1000, left: null, perBuyer: null, case: 30_000, held: 0, allergens: "" },
+    { section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, left: 40_000, perBuyer: 3000, case: null, held: null, allergens: "无" },
+    { section: "蛋肉", name: "手切羊肉片", variant: "", detail: "", photo: null, price: 1699, unit: "lb", step: 500, least: 1000, left: null, perBuyer: null, case: 30_000, held: 0, allergens: "" },
   ]);
   expect(made.points.map(({ id: _id, ...point }) => point)).toEqual([{ name: "温哥华西区", address: "下单后发具体门牌", hours: "周五 4–7pm" }]);
   expect(made.rules.map(({ id: _id, ...rule }) => rule)).toEqual([{ label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" }]);
@@ -483,4 +483,52 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await merchant.reload();
   await merchant.getByRole("button", { name: "备货单" }).click();
   await expect(merchant.getByText("订单都交出去了，没有要备的货。")).toBeVisible();
+});
+
+test("a good in a few kinds: the merchant writes one option, then the next from it; buyers see one good, choose and add", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await field(page, "title").fill("手作项链");
+  await page.getByRole("button", { name: "加商品" }).click();
+  await field(page, "item-name").fill("淡水珍珠项链");
+  await field(page, "item-price").fill("58");
+  // the next kind needs this one to have an option first
+  await page.getByRole("button", { name: "再加一种规格" }).click();
+  await expect(page.locator(".sheet .problem")).toHaveText("先给这一种写个规格，比如 40cm。");
+  await field(page, "item-variant").fill("40cm");
+  await page.getByRole("button", { name: "再加一种规格" }).click();
+  // the next one is written from it, all but its option
+  await expect(field(page, "item-variant")).toHaveValue("");
+  await expect(field(page, "item-variant")).toBeFocused();
+  await expect(field(page, "item-name")).toHaveValue("淡水珍珠项链");
+  await expect(field(page, "item-price")).toHaveValue("58");
+  await field(page, "item-variant").fill("45cm");
+  await field(page, "item-price").fill("62");
+  await done(page).click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+  await expect(page.locator(".row-btn")).toHaveCount(2);
+  await expect(row(page, "淡水珍珠项链 · 40cm")).toContainText("$58.00");
+  await expect(row(page, "淡水珍珠项链 · 45cm")).toContainText("$62.00");
+  await page.getByRole("button", { name: "加自提点" }).click();
+  await field(page, "point-name").fill("本拿比工作室");
+  await done(page).click();
+  await page.getByRole("button", { name: "开始接单" }).click();
+  await expect(page).toHaveURL(ID);
+  const id = ID.exec(page.url())?.[1] ?? "";
+
+  // a buyer: one good, its kinds to choose from, the cart naming the one chosen
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/t/${id}`);
+  const good = buyer.locator(".item", { hasText: "淡水珍珠项链" });
+  await expect(good).toHaveCount(1);
+  await expect(good.getByRole("radio")).toHaveText(["40cm", "45cm"]);
+  await expect(good.getByRole("radio", { name: "40cm" })).toHaveAttribute("aria-checked", "true");
+  await good.getByRole("radio", { name: "45cm" }).click();
+  await expect(good.locator(".item-price strong")).toHaveText("$62.00");
+  await good.getByRole("button", { name: "加一份 淡水珍珠项链 · 45cm" }).click();
+  await expect(good.getByRole("radio", { name: "45cm 1" })).toBeVisible();
+  await fits(buyer, "a good's kinds");
+  await buyer.locator(".dock-cart").click();
+  await expect(buyer.locator(".cart-name")).toHaveText(["淡水珍珠项链 · 45cm"]);
 });

@@ -11,7 +11,7 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { getHome, myOrders, photoUrl } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, kindWord, money, TopBar, useLang, useTitle } from "./common";
-import { Good } from "./Good";
+import { Good, tilesOf } from "./Good";
 
 /** Each kind's picture on its tile (the phone's own emoji: in color everywhere, nothing to download). */
 const KIND_ICONS: Record<ShopKind, string> = { kitchen: "🍲", bakery: "🥐", handmade: "💍", care: "🧼", farm: "🌱", leader: "🧺", other: "✨" };
@@ -128,8 +128,8 @@ export function Home() {
             {t("homeGoods")}
           </h2>
           <ul class="goods">
-            {goods.map((good) => (
-              <Good key={`${good.offerId}:${good.id}`} good={good} offerId={good.offerId} shop={good.shop.name} />
+            {tilesOf(goods, (good) => `${good.offerId}\n${good.name}`).map(({ good, options }) => (
+              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.shop.name} />
             ))}
           </ul>
         </section>

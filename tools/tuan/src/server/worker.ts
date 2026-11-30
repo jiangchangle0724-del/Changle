@@ -220,9 +220,19 @@ async function seeHome(db: D1Database, now: number): Promise<Response> {
   // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
   const stores = await homeStores(db, HOME_STORES_MAX);
   const shopOfStore = new Map(stores.map((store) => [store.id, { slug: store.slug, name: store.name }]));
-  const each = new Map<string, number>();
+  // (a good's options count as one good: home shows them as one tile)
+  const named = new Map<string, Set<string>>();
   const goods = (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX))
-    .filter((good) => good.photo && good.left && (each.set(good.offerId, (each.get(good.offerId) ?? 0) + 1).get(good.offerId) ?? 0) <= HOME_GOODS_EACH)
+    .filter((good) => {
+      if (!good.photo || !good.left) return false;
+      const names = named.get(good.offerId) ?? new Set<string>();
+      named.set(good.offerId, names);
+      const one = good.variant ? good.name : `#${good.id}`;
+      if (names.has(one)) return true;
+      if (names.size >= HOME_GOODS_EACH) return false;
+      names.add(one);
+      return true;
+    })
     .slice(0, HOME_GOODS_MAX)
     .map((good) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
   return json({ ...(await homeBook(db, now)), goods, now } satisfies HomePage);

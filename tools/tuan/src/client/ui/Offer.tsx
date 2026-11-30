@@ -8,7 +8,7 @@ import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
 import { phoneDigits } from "../../engine/phone";
-import { weighed, type DeliveryRule, type How } from "../../engine/types";
+import { fullName, weighed, type DeliveryRule, type How } from "../../engine/types";
 import { ApiFail, changeOrder, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
@@ -33,6 +33,23 @@ function settle(item: PublicItem, qty: number, held: number): number {
   return fit < item.least ? 0 : fit;
 }
 
+/** A section's goods as rows: an item alone, or every item of one name that is one of its options, where the first of them stands. */
+function rowsOf(items: PublicItem[]): PublicItem[][] {
+  const rows: PublicItem[][] = [];
+  const named = new Map<string, PublicItem[]>();
+  for (const item of items) {
+    const row = item.variant ? named.get(item.name) : undefined;
+    if (row) row.push(item);
+    else {
+      rows.push([item]);
+      if (item.variant) named.set(item.name, rows[rows.length - 1]);
+    }
+  }
+  return rows;
+}
+/** A good with options, wherever its options are: its section and its name. */
+const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
+
 const ruleText = (rule: DeliveryRule): string =>
   [rule.min > 0 ? t("minLine", { m: money(rule.min) }) : "", rule.fee > 0 ? t("feeLine", { m: money(rule.fee) }) : t("freeLine"), rule.fee > 0 && rule.freeFrom !== null ? t("freeFromLine", { m: money(rule.freeFrom) }) : "", rule.hours]
     .filter(Boolean)
@@ -47,6 +64,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   const [changing, setChanging] = useState<OrderPage | null>(null);
   const [picking, setPicking] = useState<string | null>(null);
   const [looking, setLooking] = useState<string | null>(null);
+  // a good with options: the one on show (its item's id), by good
+  const [chosen, setChosen] = useState<Record<string, string>>({});
   // where an item's picture was tapped: it grows from there into its details
   const growFrom = useRef<DOMRect | null>(null);
   // past the title, a slim bar at the top says which group buy this is
@@ -153,7 +172,11 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
     const go = asked.get("go");
     if (!want && !go) return;
     history.replaceState(history.state, "", location.pathname);
-    if (want && page.items.some((item) => item.id === want)) setLooking(want);
+    const wanted = want ? page.items.find((item) => item.id === want) : undefined;
+    if (wanted) {
+      setLooking(wanted.id);
+      if (wanted.variant) setChosen((was) => ({ ...was, [goodOf(wanted)]: wanted.id }));
+    }
     else if (go === "checkout" && page.offer.state === "open" && page.items.some((item) => (cart[item.id] ?? 0) > 0)) setCheckout(true);
   }, [page !== null]);
 
@@ -270,6 +293,9 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   const canMore = (item: PublicItem) => Math.max(item.least, (cart[item.id] ?? 0) + item.step) <= most(item, heldOf(item));
   const pickingItem = page.items.find((item) => item.id === picking) ?? null;
   const lookingItem = page.items.find((item) => item.id === looking) ?? null;
+  /** A good's options (an item with one: all of its good's), or null. */
+  const optionsOf = (item: PublicItem): PublicItem[] | null => (item.variant ? page.items.filter((one) => one.variant && goodOf(one) === goodOf(item)) : null);
+  const choose = (item: PublicItem) => setChosen({ ...chosen, [goodOf(item)]: item.id });
 
   /** The server said some things can't be had in these amounts: take what's left, and show the goods again. */
   const adjust = async (items: { id: string; left: number }[], text: string) => {
@@ -384,11 +410,14 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
         <section key={name} id={`sec-${at}`} class="section">
           {sections.length > 1 && <h2 class="section-title">{name || t("all")}</h2>}
           <ul class="items">
-            {page.items
-              .filter((item) => item.section === name)
-              .map((item) => (
-                <ItemRow key={item.id} item={item} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={(from) => look(item, from)} />
-              ))}
+            {rowsOf(page.items.filter((item) => item.section === name)).map((row) => {
+              // (a good with options shows the one chosen, else the first that can be had)
+              const options = row[0].variant ? row : null;
+              const item = options?.find((one) => one.id === chosen[goodOf(one)]) ?? row.find((one) => most(one, heldOf(one)) >= one.least) ?? row[0];
+              return (
+                <ItemRow key={row[0].id} item={item} options={options} qtyOf={(one) => cart[one.id] ?? 0} onChoose={choose} qty={cart[item.id] ?? 0} before={heldOf(item)} room={most(item, heldOf(item))} open={open} canMore={canMore(item)} onLess={() => less(item)} onMore={() => more(item)} onPick={() => setPicking(item.id)} onLook={(from) => look(item, from)} />
+              );
+            })}
           </ul>
         </section>
       ))}
@@ -470,6 +499,12 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
             setLooking(null);
             setPicking(lookingItem.id);
           }}
+          options={optionsOf(lookingItem)}
+          qtyOf={(one) => cart[one.id] ?? 0}
+          onChoose={(one) => {
+            choose(one);
+            setLooking(one.id);
+          }}
           onClose={() => setLooking(null)}
         />
       )}
@@ -505,10 +540,10 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
                 {lines.map(({ item, qty, amount }) => (
                   <li key={item.id} class="cart-line">
                     <div class="cart-what">
-                      <span class="cart-name">{item.name}</span>
+                      <span class="cart-name">{fullName(item)}</span>
                       <span class="hint">{priceText(item.price, item.unit)}</span>
                     </div>
-                    <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: item.name })} moreLabel={t("more", { name: item.name })} onLess={() => less(item)} onMore={() => more(item)} canMore={canMore(item)} />
+                    <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={() => less(item)} onMore={() => more(item)} canMore={canMore(item)} />
                     <span class="cart-amount">{money(amount)}</span>
                   </li>
                 ))}
@@ -626,11 +661,11 @@ function Thumb({ item, onLook, onGone }: { item: PublicItem; onLook: (from: HTML
   const [broken, setBroken] = useState(false);
   if (!item.photo || broken) return null;
   return (
-    <button type="button" class="item-photo-btn" aria-label={t("look", { name: item.name })} onPointerDown={() => item.photo && fetchLarge(item.photo)} onClick={(event) => onLook(event.currentTarget.querySelector("img"))}>
+    <button type="button" class="item-photo-btn" aria-label={t("look", { name: fullName(item) })} onPointerDown={() => item.photo && fetchLarge(item.photo)} onClick={(event) => onLook(event.currentTarget.querySelector("img"))}>
       <Photo
         id={item.photo}
         small
-        name={item.name}
+        name={fullName(item)}
         onError={() => {
           setBroken(true);
           onGone();
@@ -671,7 +706,24 @@ function CaseBar({ item, qty, before }: { item: PublicItem; qty: number; before:
   );
 }
 
-function ItemRow({ item, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
+/** A good's options as chips, the one on show in ink, each with what's in the cart of it. */
+function Options({ item, options, qtyOf, onChoose }: { item: PublicItem; options: PublicItem[]; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void }) {
+  return (
+    <div class="opts" role="radiogroup" aria-label={t("optsLabel", { name: item.name })}>
+      {options.map((one) => {
+        const n = qtyOf(one);
+        return (
+          <button type="button" key={one.id} role="radio" aria-checked={one.id === item.id ? "true" : "false"} class={one.left !== null && one.left < one.least ? "opt opt-gone" : "opt"} onClick={() => onChoose(one)}>
+            {one.variant}
+            {n > 0 && <span class="opt-n">{qtyText(one.unit, n)}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ItemRow({ item, options, qtyOf, onChoose, qty, before, room, open, canMore, onLess, onMore, onPick, onLook }: { item: PublicItem; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; room: number; open: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onLook: (from: HTMLElement | null) => void }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
   const gone = room < item.least;
@@ -694,6 +746,7 @@ function ItemRow({ item, qty, before, room, open, canMore, onLess, onMore, onPic
           {item.perBuyer !== null && <span class="item-tag">{t("perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
           {gone ? <span class="item-tag item-tag-warn">{t("soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
         </p>
+        {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}
         {item.detail && <p class="item-detail">{item.detail}</p>}
         {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
         {!gone && <CaseBar item={item} qty={qty} before={before} />}
@@ -703,13 +756,13 @@ function ItemRow({ item, qty, before, room, open, canMore, onLess, onMore, onPic
         {open &&
           !gone &&
           (byWeight ? (
-            <button type="button" class={`add${qty ? " add-has" : ""}`} aria-label={t("choose", { name: item.name })} onClick={onPick}>
+            <button type="button" class={`add${qty ? " add-has" : ""}`} aria-label={t("choose", { name: fullName(item) })} onClick={onPick}>
               {qty ? qtyText(item.unit, qty) : <IconPlus />}
             </button>
           ) : qty ? (
-            <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: item.name })} moreLabel={t("more", { name: item.name })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
+            <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
           ) : (
-            <button type="button" class="add" aria-label={t("add", { name: item.name })} onClick={add}>
+            <button type="button" class="add" aria-label={t("add", { name: fullName(item) })} onClick={add}>
               <IconPlus />
             </button>
           ))}
@@ -719,7 +772,7 @@ function ItemRow({ item, qty, before, room, open, canMore, onLess, onMore, onPic
 }
 
 /** An item's picture, large, with what it is and the same way into the cart as its row. */
-function Look({ from, item, qty, before, open, gone, canMore, onLess, onMore, onPick, onClose }: { from: DOMRect | null; item: PublicItem; qty: number; before: number; open: boolean; gone: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onClose: () => void }) {
+function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, canMore, onLess, onMore, onPick, onClose }: { from: DOMRect | null; item: PublicItem; options: PublicItem[] | null; qtyOf: (item: PublicItem) => number; onChoose: (item: PublicItem) => void; qty: number; before: number; open: boolean; gone: boolean; canMore: boolean; onLess: () => void; onMore: () => void; onPick: () => void; onClose: () => void }) {
   const drawn = useDrawn();
   const byWeight = weighed(item.unit);
   // (opened from its picture: the picture grows into its place, once the sheet is on the page)
@@ -741,7 +794,7 @@ function Look({ from, item, qty, before, open, gone, canMore, onLess, onMore, on
             </button>
           ) : qty ? (
             <div class="look-step">
-              <Stepper large text={qtyText(item.unit, qty)} lessLabel={t("less", { name: item.name })} moreLabel={t("more", { name: item.name })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
+              <Stepper large text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={onLess} onMore={onMore} canMore={canMore} arrives={drawn.current} />
             </div>
           ) : (
             <button type="button" class="btn btn-primary btn-block" onClick={onMore}>
@@ -754,7 +807,7 @@ function Look({ from, item, qty, before, open, gone, canMore, onLess, onMore, on
       {/* all of the picture, edge to edge, on a blur of itself */}
       {item.photo && (
         <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
-          <Photo id={item.photo} small={false} name={item.name} />
+          <Photo id={item.photo} small={false} name={fullName(item)} />
         </div>
       )}
       {item.detail && <Lines class="look-detail" text={item.detail} />}
@@ -764,6 +817,7 @@ function Look({ from, item, qty, before, open, gone, canMore, onLess, onMore, on
         <span> / {unitName(item.unit)}</span>
         {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
       </p>
+      {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}
       {item.case !== null && !gone && (
         <>
           <CaseBar item={item} qty={qty} before={before} />
@@ -781,7 +835,7 @@ function Picker({ item, qty, max, onSet, onClose }: { item: PublicItem; qty: num
   const picks = [1000, 1500, 2000, 3000, 5000].filter((value) => value >= item.least && value <= max && value % item.step === 0);
   return (
     <Sheet
-      title={item.name}
+      title={fullName(item)}
       onClose={onClose}
       footer={
         <div class="row">
@@ -810,12 +864,12 @@ function Picker({ item, qty, max, onSet, onClose }: { item: PublicItem; qty: num
         </div>
       }
     >
-      {item.photo && <Photo id={item.photo} small={false} name={item.name} low />}
+      {item.photo && <Photo id={item.photo} small={false} name={fullName(item)} low />}
       <p class="hint">
         {priceText(item.price, item.unit)} · {t("byWeight")}
       </p>
       <div class="picker">
-        <Stepper large text={qtyText(item.unit, amount)} lessLabel={t("less", { name: item.name })} moreLabel={t("more", { name: item.name })} onLess={() => setAmount(fit(amount - item.step))} onMore={() => setAmount(fit(amount + item.step))} canMore={amount + item.step <= max} />
+        <Stepper large text={qtyText(item.unit, amount)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={() => setAmount(fit(amount - item.step))} onMore={() => setAmount(fit(amount + item.step))} canMore={amount + item.step <= max} />
       </div>
       {picks.length > 1 && (
         <div class="picks">
@@ -1085,7 +1139,7 @@ function Checkout({
           {lines.map(({ item, qty, amount }) => (
             <li key={item.id}>
               <span>
-                {item.name} <span class="hint">× {qtyText(item.unit, qty)}</span>
+                {fullName(item)} <span class="hint">× {qtyText(item.unit, qty)}</span>
               </span>
               <span>{money(amount)}</span>
             </li>

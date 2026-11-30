@@ -1,7 +1,7 @@
 import { caseFill } from "./cases";
 import { amountText, dollars } from "./money";
 import { leftOf } from "./order";
-import { weighed, type OfferBook, type Order, type Unit } from "./types";
+import { fullName, weighed, type OfferBook, type Order, type Unit } from "./types";
 
 /** The words the text is written in (the page gives them in the merchant's language, filled in). */
 export interface ChainWords {
@@ -53,7 +53,7 @@ export function chainText(book: Pick<OfferBook, "offer" | "items">, shop: string
       const withUnit = (amount: number) => `${amountText(amount)} ${words.unit[item.unit]}`;
       const casing = !fill ? "" : fill.full === 0 && fill.part === 0 ? words.caseSize(withUnit(fill.size)) : fill.short > 0 ? words.caseShort(withUnit(fill.short)) : "";
       const terms = [item.least > item.step ? words.least(qty(item.unit, item.least)) : "", item.perBuyer !== null ? words.perBuyer(qty(item.unit, item.perBuyer)) : "", casing].filter(Boolean);
-      out.push(`· ${flat(item.name)} ${dollars(item.price)}/${words.unit[item.unit]}${terms.length ? `（${terms.join(words.and)}）` : ""}`);
+      out.push(`· ${flat(fullName(item))} ${dollars(item.price)}/${words.unit[item.unit]}${terms.length ? `（${terms.join(words.and)}）` : ""}`);
     }
   }
 

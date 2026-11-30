@@ -3,7 +3,7 @@
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { phoneDigits, phoneKey } from "./phone";
 import { cleanLine, cleanLines } from "./text";
-import type { DeliveryRule, How, Item, OfferBook, Order, Unit } from "./types";
+import { fullName, type DeliveryRule, type How, type Item, type OfferBook, type Order, type Unit } from "./types";
 
 export const NAME_MAX = 30;
 export const WECHAT_MAX = 40;
@@ -140,7 +140,8 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   if (over.length) return refuse("perbuyer", { items: over.map((item) => ({ id: item.id, left: Math.max(0, item.perBuyer! - got(item)) })) });
 
   // listed in the group buy's own order, whatever order the phone sent them in
-  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: item.name, unit: item.unit, price: item.price, qty: want(item) }));
+  // (an option is ordered by its whole name: the merchant's sheets and the buyer's order say which)
+  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: item.price, qty: want(item) }));
   const goods = goodsOf(lines);
   const weighedGoods = finalGoods(lines.map((line) => ({ ...line, actual: null })));
 

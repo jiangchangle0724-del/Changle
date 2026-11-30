@@ -12,9 +12,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyOfferDoc } from "../../api";
 import { BASE } from "../../base";
 import { amountText, MILLI, QTY_MAX } from "../../engine/money";
-import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PLACES_MAX, STOCK_MAX, TITLE_MAX, WEIGHED_STEPS } from "../../engine/offer";
+import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { fromField, toField } from "../../engine/time";
-import { UNITS, weighed, type OfferStatus, type Roster, type Unit } from "../../engine/types";
+import { fullName, UNITS, weighed, type OfferStatus, type Roster, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
 import { t, unitName, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
@@ -29,6 +29,8 @@ interface ItemDraft {
   sold?: number;
   section: string;
   name: string;
+  /** one of the good's options ("45cm"), or "": goods of one name with options are one good with a choice for buyers */
+  variant?: string;
   detail: string;
   /** a picture sent from this phone (src/client/ui/photos.ts), by its name */
   photo?: string | null;
@@ -195,22 +197,30 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
   );
 }
 
-function ItemSheet({ slug, item, sections, canUp, canDown, onSave, onRemove, onMove, onClose }: { slug: string; item: ItemDraft | null; sections: string[]; canUp: boolean; canDown: boolean; onSave: (item: ItemDraft) => void; onRemove: () => void; onMove: (by: -1 | 1) => void; onClose: () => void }) {
+/**
+ * One item. `from`: a new one written from another (its next option): everything but the option and
+ * what its orders hold. `onAgain`: keep this one, and write the next option of the same good.
+ */
+function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain, onRemove, onMove, onClose }: { slug: string; item: ItemDraft | null; from?: ItemDraft; sections: string[]; canUp: boolean; canDown: boolean; onSave: (item: ItemDraft) => void; onAgain: (item: ItemDraft) => void; onRemove: () => void; onMove: (by: -1 | 1) => void; onClose: () => void }) {
+  const was = item ?? from ?? null;
   // (the picture comes back after the typing may have moved on: kept apart, so neither undoes the other)
-  const [photo, setPhoto] = useState<string | null>(item?.photo ?? null);
+  const [photo, setPhoto] = useState<string | null>(was?.photo ?? null);
   const [typed, setTyped] = useState(() => ({
-    name: item?.name ?? "",
-    section: item?.section ?? sections[sections.length - 1] ?? "",
-    detail: item?.detail ?? "",
-    price: item ? centsText(item.price) : "",
-    unit: item?.unit ?? ("each" as Unit),
-    step: item && weighed(item.unit) ? item.step : 500,
-    least: item && weighed(item.unit) && item.least !== item.step ? amountText(item.least) : "",
-    stock: item?.stock == null ? "" : amountText(item.stock),
-    perBuyer: item?.perBuyer == null ? "" : amountText(item.perBuyer),
-    case: item?.case == null ? "" : amountText(item.case),
-    allergens: item?.allergens ?? "",
+    variant: item?.variant ?? "",
+    name: was?.name ?? "",
+    section: was?.section ?? sections[sections.length - 1] ?? "",
+    detail: was?.detail ?? "",
+    price: was ? centsText(was.price) : "",
+    unit: was?.unit ?? ("each" as Unit),
+    step: was && weighed(was.unit) ? was.step : 500,
+    least: was && weighed(was.unit) && was.least !== was.step ? amountText(was.least) : "",
+    stock: was?.stock == null ? "" : amountText(was.stock),
+    perBuyer: was?.perBuyer == null ? "" : amountText(was.perBuyer),
+    case: was?.case == null ? "" : amountText(was.case),
+    allergens: was?.allergens ?? "",
   }));
+  // asked for the next option while this one has none: it needs one first
+  const [noOption, setNoOption] = useState(false);
   const [tried, setTried] = useState(false);
   const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
 
@@ -234,9 +244,23 @@ function ItemSheet({ slug, item, sections, canUp, canDown, onSave, onRemove, onM
   };
   const good = Object.values(wrong).every((one) => one === null);
 
+  /** What's written, as an item; null (and what's wrong shown) when it can't be kept. */
+  function kept(): ItemDraft | null {
+    if (!good || price === null || least === null) {
+      setTried(true);
+      return null;
+    }
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, price, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
+  }
   function done() {
-    if (!good || price === null || least === null) return setTried(true);
-    onSave({ ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), detail: typed.detail.trim(), photo, price, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() });
+    const one = kept();
+    if (one) onSave(one);
+  }
+  function again() {
+    const one = kept();
+    if (!one) return;
+    if (!one.variant) return setNoOption(true);
+    onAgain(one);
   }
 
   return (
@@ -244,7 +268,11 @@ function ItemSheet({ slug, item, sections, canUp, canDown, onSave, onRemove, onM
       {item?.used && <p class="hint">{t("editUsedItem", { sold: amountText(sold) })}</p>}
       <PhotoField slug={slug} photo={photo} onChange={setPhoto} />
       <Field label={t("editName")} problem={wrong.name}>
-        <input type="text" name="item-name" maxLength={60} autocomplete="off" data-autofocus={item ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
+        <input type="text" name="item-name" maxLength={60} autocomplete="off" data-autofocus={item || from ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
+      </Field>
+      {/* its option: goods of one name with options are one good with a choice for buyers */}
+      <Field label={t("editVariant")} problem={noOption && !typed.variant.trim() ? t("editErrVariant") : null} hint={t("editVariantHint")}>
+        <input type="text" name="item-variant" maxLength={VARIANT_MAX} autocomplete="off" data-autofocus={from ? "" : undefined} value={typed.variant} aria-invalid={noOption && !typed.variant.trim() ? "true" : undefined} onInput={(event) => set({ variant: event.currentTarget.value })} />
       </Field>
       <Field label={t("editPrice")} problem={wrong.price}>
         <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
@@ -297,6 +325,10 @@ function ItemSheet({ slug, item, sections, canUp, canDown, onSave, onRemove, onM
       <Field label={t("editAllergens")} hint={t("editAllergensHint")}>
         <input type="text" name="item-allergens" maxLength={120} autocomplete="off" value={typed.allergens} onInput={(event) => set({ allergens: event.currentTarget.value })} />
       </Field>
+      <button type="button" class="btn btn-quiet btn-block" onClick={again}>
+        <IconPlus />
+        {t("editAgainOption")}
+      </button>
       {item && (canUp || canDown) && (
         <div class="row">
           <button type="button" class="btn btn-quiet btn-sm" disabled={!canUp} onClick={() => onMove(-1)}>
@@ -447,7 +479,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   /** starting one: this account runs no shop at that address */
   const [noShop, setNoShop] = useState(false);
-  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule"; at: number | null } | null>(null);
+  // (`after`, `from`: a new item written from another, its next option, goes right after it)
+  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule"; at: number | null; after?: number; from?: ItemDraft } | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const loaded = useRef(false);
@@ -551,12 +584,27 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       setSheet({ ...sheet, at: at + by });
     } else {
       if (one === null) now.splice(at ?? now.length, 1);
-      else if (at === null) now.push(one);
+      else if (at === null) now.splice(sheet.after === undefined ? now.length : sheet.after + 1, 0, one);
       else now[at] = one;
       setSheet(null);
     }
     setDraft({ ...draft, [list]: now });
     setSaid(null);
+  }
+
+  /** Keep an item (where its sheet's item was, or as a new one), then open a new one written from it: the same good's next option. */
+  function keepAndAgain(one: ItemDraft) {
+    if (!draft || !sheet) return;
+    const now = [...draft.items];
+    let at = sheet.at;
+    if (at === null) {
+      at = sheet.after === undefined ? now.length : sheet.after + 1;
+      now.splice(at, 0, one);
+    } else now[at] = one;
+    setDraft({ ...draft, items: now });
+    setSaid(null);
+    const { id: _id, used: _used, sold: _sold, variant: _variant, ...rest } = one;
+    setSheet({ kind: "item", at: null, after: at, from: rest });
   }
 
   const sections = draft ? [...new Set(draft.items.map((item) => item.section).filter(Boolean))] : [];
@@ -624,7 +672,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               <h2 class="panel-title">{t("editStep2")}</h2>
               <Rows
                 list={draft.items}
-                what={(item) => item.name}
+                what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
                 more={(item) => [priceText(item.price, item.unit), item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
                 photo={(item) => item.photo}
                 empty={t("editNoItems")}
@@ -703,11 +751,14 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           {sheet?.kind === "item" && shop && (
             <ItemSheet
               slug={shop.slug}
+              key={`${sheet.at}:${sheet.after}`}
               item={sheet.at === null ? null : draft.items[sheet.at]}
+              from={sheet.from}
               sections={sections}
               canUp={sheet.at !== null && sheet.at > 0}
               canDown={sheet.at !== null && sheet.at < draft.items.length - 1}
               onSave={(item) => put("items", item)}
+              onAgain={(item) => keepAndAgain(item)}
               onRemove={() => put("items", null)}
               onMove={(by) => put("items", null, by)}
               onClose={() => setSheet(null)}

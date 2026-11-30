@@ -109,6 +109,8 @@ const STRINGS = {
   less: { zh: "减少 {name}", en: "Less {name}" },
   more: { zh: "增加 {name}", en: "More {name}" },
   choose: { zh: "选重量：{name}", en: "Choose a weight: {name}" },
+  optsLabel: { zh: "选规格：{name}", en: "Choose an option: {name}" },
+  priceFrom: { zh: "{m} 起 / {unit}", en: "From {m} / {unit}" },
   byWeight: { zh: "按磅称重，下单是预估，称重后多退少补。", en: "Sold by weight. The order is an estimate; you pay what the scale says." },
   estimate: { zh: "预估", en: "about" },
   addToCart: { zh: "加入 · {m}", en: "Add · {m}" },

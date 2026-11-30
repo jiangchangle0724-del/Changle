@@ -801,6 +801,30 @@ describe("changing a group buy", () => {
   });
 });
 
+describe("a good's options", () => {
+  it("are kept with the goods, shown to buyers, ordered and counted by their whole name", async () => {
+    const at = await start();
+    const doc = offerDoc(Date.now() + DAY);
+    const items = [{ name: "淡水珍珠项链", variant: "40cm", price: 5800, unit: "each" }, { name: "淡水珍珠项链", variant: "45cm", price: 6200, unit: "each" }, ...doc.items];
+    const made = await post<Made>(`/my/shops/${at.slug}/offers`, { ...doc, items }, { session: SESSION.leader });
+    expect(said(made)).toBe("ok");
+    const id = made.data.id;
+    // the merchant's document has them, to change
+    expect((await get<MyOfferDoc>(`/my/offers/${id}/doc`, { session: SESSION.leader })).data.items.slice(0, 3).map((item) => [item.name, item.variant])).toEqual([["淡水珍珠项链", "40cm"], ["淡水珍珠项链", "45cm"], ["五常大米 10kg", ""]]);
+    // buyers see each with its option
+    const shown = (await get<OfferPage>(`/offers/${id}`)).data;
+    expect(shown.items.slice(0, 2).map((item) => [item.variant, item.price])).toEqual([["40cm", 5800], ["45cm", 6200]]);
+    // ordered by its whole name, and so on the merchant's sheets
+    const placed = await post<OrderPage>(`/offers/${id}/orders`, { key: key(), name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: shown.points[0].id, lines: [{ itemId: shown.items[1].id, qty: 2000 }] });
+    expect(said(placed)).toBe("ok");
+    expect(placed.data.order.lines.map((line) => [line.name, line.qty])).toEqual([["淡水珍珠项链 · 45cm", 2000]]);
+    expect((await get<MyOfferPage>(`/my/offers/${id}`, { session: SESSION.leader })).data.summary.items.map((item) => [item.name, item.qty])).toEqual([["淡水珍珠项链 · 45cm", 2000]]);
+    // a link to it lists the good once
+    const card = await (await worker.fetch(new Request(`https://changle.ca/tuan/t/${id}`, { headers: { "cf-connecting-ip": network } }), env)).text();
+    expect(/<meta property="og:description" content="([^"]*)"/.exec(card)?.[1]).toMatch(/^淡水珍珠项链、五常大米 10kg、/);
+  });
+});
+
 describe("a shop's own goods (to order any day)", () => {
   it("are one a shop, never close, list no one, show on its page and home, and take orders like a group buy", async () => {
     const at = await start();

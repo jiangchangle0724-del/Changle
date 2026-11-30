@@ -103,6 +103,17 @@ rebuilt in D1 without them). Home shows the kinds as tiles and each shop as a la
 its cover, logo and color, then the group buys open now; a group buy's page shows its shop's logo
 by the shop's name and, where none of its goods has a picture, the shop's cover.
 
+A good can come in a few kinds (`migrations/0011_variant.sql`: a necklace's lengths, a soap's
+scents, a dish's sizes). Each kind is an item of its own, with its price, stock and orders, under the
+good's name with its option (`variant`), so everything that counts items counts each kind, and an
+order, the sheets, the spreadsheet and the group-chat text name it in full ("淡水珍珠项链 · 45cm",
+`fullName` in `src/engine/types.ts`). Buyers see the goods of one name with options as one row, its
+kinds as chips (a sold-out one struck through, each with what the cart holds of it), in the row and
+in its details; a shop's page, home and a shop's poster show it as one tile at its lowest price
+("起" where they differ), and links and cards name it once. In the editor, a good's sheet has its
+option, and 再加一种规格 keeps it and writes the next kind right after it, everything but the option
+copied.
+
 A shop's own goods, to order any day (`migrations/0010_store.sql`), are a group buy of the kind
 `store`, at most one a shop, so everything a group buy has (goods with pictures and stock, pickup
 points, delivery, orders, the merchant's sheets, new-order mail) they have the same way. It is

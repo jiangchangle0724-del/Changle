@@ -14,7 +14,7 @@ import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { leftOf } from "../../engine/order";
 import { dueOf, summarize } from "../../engine/summary";
 import { vancouverClock } from "../../engine/time";
-import { UNITS, weighed, type Order, type Unit } from "../../engine/types";
+import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
 import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
 import { inWeChat, t, unitName, whenText } from "../i18n";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
@@ -624,7 +624,7 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
           shop: page.shop.name,
           title: page.offer.title,
           closes: t("posterCloses", { when: whenText(page.offer.closesAt) }),
-          items: open.map((item) => ({ name: item.name, price: `${money(item.price)} / ${unitName(item.unit)}`, photo: item.photo })),
+          items: open.map((item) => ({ name: fullName(item), price: `${money(item.price)} / ${unitName(item.unit)}`, photo: item.photo })),
           more: (n) => t("posterMore", { n }),
           link,
           scan: t("posterScan"),
