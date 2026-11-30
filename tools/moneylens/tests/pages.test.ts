@@ -34,14 +34,14 @@ async function served(answer: (path: string) => Response | Promise<Response>, va
 }
 const file = (body: string, type: string, more: Record<string, string> = {}) => new Response(body, { status: 200, headers: { "Content-Type": type, ...more } });
 const said = async (answer: Response): Promise<unknown[]> => [answer.status, await answer.text(), answer.headers.get("Cache-Control"), answer.headers.get("Content-Security-Policy")];
-const REFUSED = [404, '{"ok":false,"why":"no-such-thing"}', "no-store", NOTHING_POLICY];
+const REFUSED = [404, '{"ok":false,"why":"no-such-thing"}', "no-store, no-transform", NOTHING_POLICY];
 
 test("the files are asked for by their path alone: nothing of the request goes with it", async () => {
   const { asked, get } = await served((path) => file(`<${path}>`, path === "/" ? "text/html; charset=utf-8" : "text/javascript"));
   const sent = { Cookie: `__Host-ml=uaaaaaa1.${"x".repeat(43)}; __Host-ml-n=${"n".repeat(43)}`, Authorization: "Bearer made-up", Range: "bytes=0-3", "If-None-Match": '"abc"', "If-Modified-Since": "Fri, 01 Jan 2100 00:00:00 GMT", "X-Forwarded-For": "203.0.113.9", Origin: "https://elsewhere.example" };
-  assert.deepEqual(await said(await get("/?next=https://elsewhere.example#h=x", { headers: sent })), [200, "</>", "no-store", PAGE_POLICY]);
+  assert.deepEqual(await said(await get("/?next=https://elsewhere.example#h=x", { headers: sent })), [200, "</>", "no-store, no-transform", PAGE_POLICY]);
   assert.deepEqual(await said(await get("/assets/app-AB12CD34.js", { headers: sent })), [200, "</assets/app-AB12CD34.js>", "public, max-age=31536000, immutable", NOTHING_POLICY]);
-  assert.deepEqual(await said(await get("/licences.txt", { headers: sent })), [200, "</licences.txt>", "no-store", NOTHING_POLICY]);
+  assert.deepEqual(await said(await get("/licences.txt", { headers: sent })), [200, "</licences.txt>", "no-store, no-transform", NOTHING_POLICY]);
   const head = await get("/", { method: "HEAD", headers: sent });
   assert.equal(head.status, 200);
   assert.deepEqual(asked, [
@@ -64,14 +64,14 @@ test("the file, whole, or nothing: a redirect, a part, \"not changed\" or an err
   }
   // a store that cannot be asked at all is this server's failure, said as any other
   const { get } = await served(() => Promise.reject(new Error("the store is down")));
-  assert.deepEqual(await said(await get("/")), [500, '{"ok":false,"why":"unavailable"}', "no-store", NOTHING_POLICY]);
+  assert.deepEqual(await said(await get("/")), [500, '{"ok":false,"why":"unavailable"}', "no-store, no-transform", NOTHING_POLICY]);
 });
 
 test("of what the file store says, only the file and its kind go out", async () => {
   const more = { ETag: '"abc"', "Last-Modified": "Fri, 20 Nov 2026 00:00:00 GMT", "Cache-Control": "public, max-age=60", "Access-Control-Allow-Origin": "*", "Set-Cookie": "a=b", "Content-Security-Policy": "default-src *", "X-Frame-Options": "ALLOWALL", "X-Something": "else" };
   const { get } = await served((path) => file("the file", path.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8", more));
   for (const [path, kept, policy, type] of [
-    ["/", "no-store", PAGE_POLICY, "text/html; charset=utf-8"],
+    ["/", "no-store, no-transform", PAGE_POLICY, "text/html; charset=utf-8"],
     ["/assets/app-AB12CD34.css", "public, max-age=31536000, immutable", NOTHING_POLICY, "text/css; charset=utf-8"],
   ] as const) {
     const answer = await get(path);
@@ -129,7 +129,7 @@ test("only to be read; and with the gate shut, or nothing set up, the file store
     const shut = await served(() => file("x", "text/plain"), vars);
     const front = await shut.get("/");
     assert.equal(front.status, 403, JSON.stringify(vars));
-    assert.deepEqual([front.headers.get("Content-Type"), front.headers.get("Cache-Control"), front.headers.get("Content-Security-Policy")], ["text/html; charset=utf-8", "no-store", NOTHING_POLICY]);
+    assert.deepEqual([front.headers.get("Content-Type"), front.headers.get("Cache-Control"), front.headers.get("Content-Security-Policy")], ["text/html; charset=utf-8", "no-store, no-transform", NOTHING_POLICY]);
     const words = await front.text();
     assert.ok(words.includes("心里有数还没有开放。") && words.includes("MoneyLens is not open yet.") && !/<script|<link|href=|src=/.test(words));
     for (const path of ["/assets/icon.svg", "/assets/app-AB12CD34.js", "/licences.txt"]) assert.deepEqual(await said(await shut.get(path)), REFUSED, path);
@@ -138,7 +138,7 @@ test("only to be read; and with the gate shut, or nothing set up, the file store
   // every way the gate can be open hands out the same page: the page holds nobody's data, and who gets in is decided at sign-in
   for (const vars of [{ GATE: "owner" }, { GATE: "list", ALLOWED_ACCOUNTS: "uaaaaaa1" }, { GATE: "list", ALLOWED_ACCOUNTS: "" }] as Record<string, string>[]) {
     const let_in = await served(() => file("the page", "text/html; charset=utf-8"), vars);
-    assert.deepEqual(await said(await let_in.get("/")), [200, "the page", "no-store", PAGE_POLICY], JSON.stringify(vars));
+    assert.deepEqual(await said(await let_in.get("/")), [200, "the page", "no-store, no-transform", PAGE_POLICY], JSON.stringify(vars));
   }
   // with no origin set, nothing is answered
   const { default: entry } = await worker;

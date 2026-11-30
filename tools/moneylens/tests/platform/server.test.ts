@@ -44,7 +44,7 @@ type Jar = Map<string, string>;
 
 /** What every answer carries (SEC-1), and what none does. */
 function checked(answer: Response): Response {
-  assert.equal(answer.headers.get("Cache-Control"), "no-store");
+  assert.equal(answer.headers.get("Cache-Control"), "no-store, no-transform");
   assert.equal(answer.headers.get("X-Content-Type-Options"), "nosniff");
   assert.equal(answer.headers.get("Referrer-Policy"), "no-referrer");
   assert.equal(answer.headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
@@ -671,7 +671,7 @@ const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
 test("the app's page: one page that may load its own files and talk to its own /api, and nothing else (SEC-2, T-8)", async () => {
   const page = await got(server, "/");
-  assert.deepEqual([page.status, page.type, page.kept, page.policy], [200, "text/html; charset=utf-8", "no-store", PAGE_POLICY]);
+  assert.deepEqual([page.status, page.type, page.kept, page.policy], [200, "text/html; charset=utf-8", "no-store, no-transform", PAGE_POLICY]);
   const html = text(page.body);
   assert.equal(html, readFileSync("dist/app/index.html", "utf8"));
   // nothing written into the page to run or to style, and nothing from anywhere else
@@ -697,7 +697,7 @@ test("the app's page: one page that may load its own files and talk to its own /
   }
   // the licences of the fonts and the code in it: a page of text, not kept
   const licences = await got(server, "/licences.txt");
-  assert.deepEqual([licences.status, licences.kept, licences.policy], [200, "no-store", NOTHING_POLICY]);
+  assert.deepEqual([licences.status, licences.kept, licences.policy], [200, "no-store, no-transform", NOTHING_POLICY]);
   assert.match(licences.type ?? "", /^text\/plain\b/);
   assert.match(text(licences.body), /SIL Open Font License[\s\S]*MIT License/);
 
@@ -725,7 +725,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
     // No session cookie: the demo, like the front page, is public while the operator's gate is open.
     const demo = await got(owners, "/demo");
     const html = text(demo.body);
-    assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy], [200, "text/html; charset=utf-8", "no-store", PAGE_POLICY]);
+    assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy], [200, "text/html; charset=utf-8", "no-store, no-transform", PAGE_POLICY]);
     assert.equal(html, readFileSync("dist/app/demo.html", "utf8"));
     assert.notEqual(html, readFileSync("dist/app/index.html", "utf8"));
     assert.match(html, /src="\/assets\/demo-[0-9A-Z]{8}\.js"/);
@@ -755,7 +755,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
   const shut = await start(8804, { GATE: "closed" });
   try {
     const demo = await got(shut, "/demo"), home = await got(shut, "/");
-    assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy, text(demo.body)], [403, home.type, "no-store", NOTHING_POLICY, text(home.body)]);
+    assert.deepEqual([demo.status, demo.type, demo.kept, demo.policy, text(demo.body)], [403, home.type, "no-store, no-transform", NOTHING_POLICY, text(home.body)]);
     assert.ok(!/<script|<link|<img|<style|href=|src=/i.test(text(demo.body)));
     for (const path of [...demoLoads, "/demo/", "/demo.html"]) assert.equal((await got(shut, path)).status, 404, path);
   } finally {
@@ -778,10 +778,10 @@ test("the gate shut: to everyone, on every route (SEC-10)", async () => {
     assert.ok(!/<script|<link|<img|<style|href=|src=/i.test(page));
     // the app's own address says the same, and hands out nothing: no script, no styles, no licences
     const front = await got(shut, "/");
-    assert.deepEqual([front.status, front.type, front.kept, front.policy, text(front.body)], [403, "text/html; charset=utf-8", "no-store", NOTHING_POLICY, page]);
+    assert.deepEqual([front.status, front.type, front.kept, front.policy, text(front.body)], [403, "text/html; charset=utf-8", "no-store, no-transform", NOTHING_POLICY, page]);
     for (const path of [...[...readFileSync("dist/app/index.html", "utf8").matchAll(/(?:src|href)="([^"]+)"/g)].map((m) => m[1]!), "/assets/fonts/figtree.woff2", "/licences.txt"]) {
       const file = await got(shut, path);
-      assert.deepEqual([file.status, file.kept, text(file.body)], [404, "no-store", '{"ok":false,"why":"no-such-thing"}'], path);
+      assert.deepEqual([file.status, file.kept, text(file.body)], [404, "no-store, no-transform", '{"ok":false,"why":"no-such-thing"}'], path);
     }
     for (const path of ["session", "session/end", "sessions", "sessions/end", "vault", "vault/start", "sync/pull", "events", "nothing"]) assert.deepEqual(await said(await send(shut, `/api/${path}`, "{}", new Map([["__Host-ml", `${A}.${"x".repeat(43)}`], ["__Host-ml-n", newId() + newId()]]))), [403, "closed"], path);
     // the Origin is asked before the gate says anything
