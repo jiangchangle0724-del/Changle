@@ -445,8 +445,9 @@ export const SOURCES: SourceDef[] = [
   },
   {
     // Eventbrite, with Steve's own token (src/follows.ts): each venue followed, one a part, its
-    // public events still to come (50 a page: the soonest). Not each organization's list: Eventbrite
-    // gives that only to the organization's own members (HTTP 403, 29 November 2026).
+    // public events still to come (one page, the soonest first: a venue's list takes no page_size,
+    // HTTP 400 on 30 November). Not each organization's list: Eventbrite gives that only to the
+    // organization's own members (HTTP 403, 29 November 2026).
     id: "eventbrite",
     name: "Eventbrite",
     kind: "json",
@@ -458,7 +459,7 @@ export const SOURCES: SourceDef[] = [
     keys: (env, part) => followedVenues(env, part === 0),
     noKeys: "nothing followed yet",
     request(_part, env, _w, key) {
-      return `${this.url}${encodeURIComponent(key ?? "")}/events/?status=live&only_public=true&order_by=start_asc&page_size=50&expand=venue,ticket_availability,organizer&token=${encodeURIComponent(env.EVENTBRITE_TOKEN ?? "")}`;
+      return `${this.url}${encodeURIComponent(key ?? "")}/events/?status=live&only_public=true&order_by=start_asc&expand=venue,ticket_availability,organizer&token=${encodeURIComponent(env.EVENTBRITE_TOKEN ?? "")}`;
     },
     parse(raw) {
       const page = JSON.parse(raw) as unknown;
