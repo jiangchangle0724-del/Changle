@@ -35,7 +35,7 @@ const A = "ureviewfixes1";
 const T0 = Date.UTC(2026, 10, 28, 14, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 const src = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 // ---------------------------------------------------------------------------------------------
@@ -155,7 +155,7 @@ async function object() {
   let current: number | null = null;
   const alarms: number[] = [];
   const storage: Storage = { sql: db.sql, transactionSync: (work) => db.atomically(work), deleteAll: async () => undefined, getAlarm: async () => current, setAlarm: async (at) => void (alarms.push(at), (current = at)) };
-  const env: Record<string, string> = { ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A };
+  const env: Record<string, string> = { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A };
   const vaultObject = new VaultDO({ storage }, env);
   const send = (hash: string, action: string, body: unknown = {}) => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));

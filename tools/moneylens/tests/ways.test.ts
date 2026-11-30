@@ -22,7 +22,7 @@ import { sqlite } from "./sqlremote";
 const A = "uaaaaaa1";
 const T0 = Date.UTC(2026, 10, 26, 20, 0, 0);
 const [MINUTE, HOUR, DAY] = [60_000, 3_600_000, 86_400_000];
-const cfg: Config = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg: Config = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 const json = (value: unknown): Uint8Array => new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value));
 const why = (answer: Answer): [number, unknown] => [answer.status, answer.json?.why];
 

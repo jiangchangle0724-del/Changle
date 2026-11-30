@@ -46,13 +46,18 @@ function server(cfg = asked) {
 test("each text the app shows is the one whose hash the server knows, in both languages, at the version shown now", () => {
   for (const item of CONSENT_ITEMS)
     for (const lang of CONSENT_LANGS) {
-      const hash = createHash("sha256").update(readFileSync(`legal/${item}.${lang}.md`)).digest("hex");
-      assert.equal(HASHES[`${item}/${CURRENT[item]}/${lang}`], hash, `${item}.${lang}.md changed: a change that matters raises its version (and REQUIRED), one that does not changes only the hash`);
+      const bytes = readFileSync(`legal/${item}.${lang}.md`);
+      const hash = createHash("sha256").update(bytes).digest("hex");
+      assert.equal(HASHES[`${item}/${CURRENT[item]}/${lang}`]?.at(-1), hash, `${item}.${lang}.md changed: a change that matters raises its version (and REQUIRED), one that does not adds its hash to the version's`);
+      // (the bytes are what is hashed: no byte-order mark, no carriage returns, as legal/.gitattributes keeps them)
+      assert.ok(!bytes.includes(0x0d) && !(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf), `${item}.${lang}.md`);
     }
-  // (every hash kept is of an item, a version there has been, and a language)
-  for (const key of Object.keys(HASHES)) {
+  // every version there has been has a hash in each language, and every hash kept is of an item, a version and a language
+  for (const item of CONSENT_ITEMS) for (let version = 1; version <= CURRENT[item]; version++) for (const lang of CONSENT_LANGS) assert.ok((HASHES[`${item}/${version}/${lang}`] ?? []).length > 0, `${item}/${version}/${lang}`);
+  for (const [key, hashes] of Object.entries(HASHES)) {
     const [item, version, lang] = key.split("/");
     assert.ok(CONSENT_ITEMS.includes(item as ConsentItem) && Number(version) >= 1 && Number(version) <= CURRENT[item as ConsentItem] && CONSENT_LANGS.includes(lang as ConsentLang), key);
+    assert.ok(hashes.length > 0 && hashes.every((hash) => /^[0-9a-f]{64}$/.test(hash)), key);
   }
   for (const item of CONSENT_ITEMS) assert.ok(REQUIRED[item] >= 1 && REQUIRED[item] <= CURRENT[item]);
 });
@@ -74,6 +79,11 @@ test("what the documents say of themselves: drafts, English the authoritative te
   assert.match(text("import", "zh"), /联名账户/);
   assert.match(text("eligibility", "en"), /British Columbia.*19 or older/);
   assert.match(text("eligibility", "zh"), /不列颠哥伦比亚省.*19 岁/);
+});
+
+test("none of PRIV-15's claims in the app's own words either", () => {
+  const words = readFileSync("web/app/i18n.ts", "utf8");
+  for (const claim of [/\bcompliant\b/i, /\bcertified\b/i, /bank-level/i, /100% secure/i, /guaranteed accurate/i, /lawyer-approved/i, /zero.knowledge/i, /银行级/, /百分之百安全/, /零知识/, /保证准确/, /律师批准/]) assert.doesNotMatch(words, claim, String(claim));
 });
 
 test("the deployed server asks for agreement first: wrangler.jsonc says so", () => {
@@ -146,10 +156,10 @@ test("the same agreement again writes nothing; another language is a line of its
 test("only a text the app shows is taken, all of a request or none of it", async () => {
   const s = server();
   const phone = await s.device();
-  const good = { item: "terms", version: 1, hash: HASHES["terms/1/en"] };
+  const good = { item: "terms", version: 1, hash: HASHES["terms/1/en"]![0] };
   for (const body of [
     { items: [{ ...good, hash: "0".repeat(64) }], lang: "en", app: "v1" },
-    { items: [{ ...good, hash: HASHES["terms/1/zh"] }], lang: "en", app: "v1" },
+    { items: [{ ...good, hash: HASHES["terms/1/zh"]![0] }], lang: "en", app: "v1" },
     { items: [{ ...good, version: 2 }], lang: "en", app: "v1" },
     { items: [{ ...good, version: 0 }], lang: "en", app: "v1" },
     { items: [{ ...good, item: "cookies" }], lang: "en", app: "v1" },
@@ -159,7 +169,7 @@ test("only a text the app shows is taken, all of a request or none of it", async
     { items: [good], lang: "en", app: "x".repeat(41) },
     { items: [good], lang: "en" },
     { items: [], lang: "en", app: "v1" },
-    { items: [...CONSENT_ITEMS.map((item) => ({ item, version: 1, hash: HASHES[`${item}/1/en`] })), good], lang: "en", app: "v1" },
+    { items: [...CONSENT_ITEMS.map((item) => ({ item, version: 1, hash: HASHES[`${item}/1/en`]![0] })), good], lang: "en", app: "v1" },
     { items: [good, { item: "privacy", version: 1, hash: "nope" }], lang: "en", app: "v1" },
     { items: "terms", lang: "en", app: "v1" },
   ]) {
@@ -172,7 +182,7 @@ test("only a text the app shows is taken, all of a request or none of it", async
   assert.ok(ACTIONS.includes("consent") && ACTIONS.includes("consents"));
 });
 
-test("erasing the vault leaves what was agreed to; a server not set to ask asks for nothing", async () => {
+test("erasing the vault leaves what was agreed to; a server set not to ask asks for nothing", async () => {
   const s = server();
   const phone = await s.device();
   assert.ok((await agree(phone, all("en"), "en", "v1")).ok);
@@ -181,8 +191,8 @@ test("erasing the vault leaves what was agreed to; a server not set to ask asks 
   assert.equal((await phone("vault/erase", { vault: made.draft.vault.id, confirm: "erase" }))?.status, 200);
   assert.deepEqual(await standing(phone), { at: "no-vault", consent: [] });
   assert.equal(s.rows().length, 5);
-  // without CONSENT set, nothing is asked and a vault is made at once; what is agreed to is still recorded
-  const plain = server(configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!);
+  // with CONSENT "off", nothing is asked and a vault is made at once; what is agreed to is still recorded
+  const plain = server(configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, CONSENT: "off" })!);
   const laptop = await plain.device();
   assert.deepEqual(await standing(laptop), { at: "no-vault", consent: [] });
   const other = await draft("seven tidal marmots in a canoe");

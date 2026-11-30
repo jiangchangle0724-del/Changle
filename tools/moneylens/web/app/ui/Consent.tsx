@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { agree } from "../../../src/app/consent";
 import type { Ask } from "../../../src/app/door";
-import { CURRENT, type ConsentItem } from "../../../src/core/consent";
+import { CONSENT_ITEMS, CURRENT, type ConsentItem } from "../../../src/core/consent";
 import { getLang, t, type Key } from "../i18n";
 import { TEXTS, appVersion, partsOf, type Document } from "../legal";
 import { Note, Shell, Title, useLang } from "./common";
@@ -16,9 +16,14 @@ import { Note, Shell, Title, useLang } from "./common";
 const LABEL: Record<Document, Key> = { terms: "consentTerms", privacy: "consentPrivacy", disclaimers: "consentDisclaimers" };
 const isDocument = (item: ConsentItem): item is Document => item === "terms" || item === "privacy" || item === "disclaimers";
 
-export function Consent({ ask, needed, opening, done, later, signedOut, signOut, read }: { ask: Ask; needed: ConsentItem[]; opening: boolean; done: () => void; later?: () => void; signedOut: () => void; signOut: () => Promise<boolean>; read: (document: Document) => void }) {
+/**
+ * `ticked`: the boxes ticked so far, kept by the page, so that reading a document laid over this screen and coming back
+ * leaves them as they were (the review of 1.22, finding 9); the page empties them when this screen is left.
+ */
+export function Consent({ ask, needed, opening, done, later, signedOut, signOut, read, ticked, setTicked }: { ask: Ask; needed: ConsentItem[]; opening: boolean; done: () => void; later?: () => void; signedOut: () => void; signOut: () => Promise<boolean>; read: (document: Document) => void; ticked: ConsentItem[]; setTicked: (change: (was: ConsentItem[]) => ConsentItem[]) => void }) {
   const lang = useLang();
-  const [ticked, setTicked] = useState<ConsentItem[]>([]);
+  // (nothing agreed to yet, a vault or not: the first time, with what matters said first; otherwise what changed)
+  const first = needed.length === CONSENT_ITEMS.length;
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Key | null>(null);
   const [notFor, setNotFor] = useState(false);
@@ -57,9 +62,9 @@ export function Consent({ ask, needed, opening, done, later, signedOut, signOut,
   const toggle = (item: ConsentItem, on: boolean): void => setTicked((was) => (on ? [...was.filter((one) => one !== item), item] : was.filter((one) => one !== item)));
   return (
     <form class="hero" onSubmit={submit} noValidate>
-      <Title>{t(opening ? "consentTitleAgain" : "consentTitle")}</Title>
-      <p class="lead">{t(opening ? "consentLeadAgain" : "consentLead")}</p>
-      {!opening && (
+      <Title>{t(first ? "consentTitle" : "consentTitleAgain")}</Title>
+      <p class="lead">{t(first ? "consentLead" : "consentLeadAgain")}</p>
+      {first && (
         <ul class="consent-points">
           <li>{t("consentPointPrivate")}</li>
           <li>{t("consentPointLost")}</li>

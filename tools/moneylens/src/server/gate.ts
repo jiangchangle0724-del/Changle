@@ -30,9 +30,9 @@ export type Config = {
   gate: Gate;
   limits: Limits;
   /**
-   * Whether agreeing to what MoneyLens asks comes before a vault is made (CON-1; assessment 1.22): `CONSENT` set to
-   * "required". wrangler.jsonc sets it, and tests/consent.test.ts checks that it does; a server without it asks for
-   * nothing (the tests that make vaults without the screens).
+   * Whether agreeing to what MoneyLens asks comes before a vault is made (CON-1; assessment 1.22). Always, unless
+   * `CONSENT` says "off" in those words (the tests that make vaults without the screens): a setting left out or
+   * mistyped asks, rather than letting a vault be made without it (the review of 1.22, finding 1).
    */
   consent: boolean;
 };
@@ -63,7 +63,7 @@ export function configOf(settings: Settings): Config | null {
     home: isOrigin(settings.MAIN_SITE) ? settings.MAIN_SITE : "https://changle.ca",
     gate: gateOf(settings),
     limits: { ...LIMITS, vaultBytes: within(settings.QUOTA_VAULT_BYTES, QUOTA_BOUNDS.vaultBytes, LIMITS.vaultBytes), writesPerDay: within(settings.QUOTA_WRITES_PER_DAY, QUOTA_BOUNDS.writesPerDay, LIMITS.writesPerDay) },
-    consent: settings.CONSENT === "required",
+    consent: settings.CONSENT !== "off",
   };
 }
 

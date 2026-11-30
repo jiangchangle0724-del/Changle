@@ -52,8 +52,8 @@ export async function start(port: number, vars: Record<string, string | undefine
   settings.assets.directory = resolve(settings.assets.directory);
   settings.vars = { ...settings.vars, ORIGIN, MAIN_SITE: MAIN };
   // (these servers make vaults through the API, without the screens: agreeing first is asked for only where a caller
-  // asks for it, as the browser check does with CONSENT "required"; tests/consent.test.ts checks the deployed setting)
-  delete settings.vars.CONSENT;
+  // asks for it, as the browser check does with CONSENT "required")
+  settings.vars.CONSENT = "off";
   for (const [name, value] of Object.entries(vars)) {
     if (value === undefined) delete settings.vars[name];
     else settings.vars[name] = value;

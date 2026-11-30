@@ -22,12 +22,25 @@ function consentTable(db: Db): void {
   db.sql.exec(`CREATE INDEX IF NOT EXISTS consents_by_item ON consents (item, version)`);
 }
 
-/** The newest version of each item agreed to, when, and in which language. */
+/** Is the table there? Reading makes nothing: a database nobody has agreed in has none, and is read as empty. */
+const hasTable = (db: Db): boolean => db.sql.exec(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'consents'`).toArray().length === 1;
+
+/**
+ * The newest version of each item agreed to, when, and in which language: one read of the table, which holds at most a
+ * line for each version of each item in each language (rows read count toward the plan's daily number, LIM-1).
+ */
 export function consentsGiven(db: Db): { item: ConsentItem; version: number; at: number; lang: ConsentLang }[] {
-  consentTable(db);
+  if (!hasTable(db)) return [];
+  const newest = new Map<ConsentItem, { item: ConsentItem; version: number; at: number; lang: ConsentLang; n: number }>();
+  for (const row of db.sql.exec(`SELECT n, item, version, at, lang FROM consents WHERE choice = 'agreed'`).toArray()) {
+    if (!isConsentItem(row.item) || !isConsentLang(row.lang)) continue;
+    const one = { item: row.item, version: Number(row.version), at: Number(row.at), lang: row.lang, n: Number(row.n) };
+    const was = newest.get(one.item);
+    if (!was || one.version > was.version || (one.version === was.version && one.n > was.n)) newest.set(one.item, one);
+  }
   return CONSENT_ITEMS.flatMap((item) => {
-    const row = db.sql.exec(`SELECT version, at, lang FROM consents WHERE item = ? AND choice = 'agreed' ORDER BY version DESC, n DESC LIMIT 1`, item).toArray()[0];
-    return row && isConsentLang(row.lang) ? [{ item, version: Number(row.version), at: Number(row.at), lang: row.lang }] : [];
+    const one = newest.get(item);
+    return one ? [{ item, version: one.version, at: one.at, lang: one.lang }] : [];
   });
 }
 

@@ -34,7 +34,7 @@ const T0 = Date.UTC(2026, 10, 28, 16, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 const src = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 // ---------------------------------------------------------------------------------------------
@@ -154,7 +154,7 @@ async function object(db: Db = sqlite()) {
       state.alarm = at;
     },
   };
-  const env = { ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A };
+  const env = { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A };
   const thing = new VaultDO({ storage }, env);
   const send = (hash: string, action: string, body: unknown = {}) => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));

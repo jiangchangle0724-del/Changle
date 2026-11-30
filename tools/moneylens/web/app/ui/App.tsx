@@ -92,6 +92,8 @@ const SERVER = askOver();
 export function App({ ask = SERVER }: { ask?: Ask }) {
   useLang();
   const [view, setView] = useState<View>({ at: "starting" });
+  /** The consent screen's boxes, kept here so that a document read over it leaves them ticked (Consent.tsx). */
+  const [consentTicks, setConsentTicks] = useState<ConsentItem[]>([]);
   const start = useCallback(() => {
     setView({ at: "starting" });
     void arrive(ask).then(setView);
@@ -247,7 +249,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
       <main class="main" key={over ? "devices" : view.at}>
         {/* (asked again when the screen behind it changes: a vault that locked itself meanwhile is not shown as open) */}
         {over === "devices" && <Devices key={view.at} ask={askSettled} back={unlay} signedOut={() => signedOut()} />}
-        {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "import" && view.at === "open" && <Import ask={ask} vault={view.vault} read={(document) => lay(`doc-${document}`)} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "ledger" && view.at === "open" && <Ledger vault={view.vault} account={ledgerAccount} card={ledgerCard} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
@@ -263,7 +265,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "starting" && <Starting />}
         {!over && view.at === "signed-out" && <SignedOut note={view.note} />}
         {!over && view.at === "trouble" && <Trouble why={view.why} again={start} />}
-        {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at === "locked"} done={() => setView(view.then)} later={view.then.at === "locked" ? () => setView(view.then) : undefined} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} />}
+        {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at === "locked"} done={() => (setConsentTicks([]), setView(view.then))} later={view.then.at === "locked" ? () => (setConsentTicks([]), setView(view.then)) : undefined} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} ticked={consentTicks} setTicked={setConsentTicks} />}
         {!over && view.at === "new" && <NewVault note={view.note} made={(made) => setView({ at: "code", draft: made })} signOut={signOut} devices={() => lay("devices")} />}
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} passkeys={view.passkeys} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}

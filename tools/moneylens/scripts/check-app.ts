@@ -263,12 +263,15 @@ try {
   for (const box of await boxes.all()) assert.equal(await box.isChecked(), false, "no box is ticked for the person");
   assert.ok(await page.getByRole("button", { name: "同意，继续", exact: true }).isDisabled());
   await screen(page, "consent");
+  // (a box ticked, then a document read: back, the box is still ticked)
+  await boxes.first().check();
   await page.getByRole("button", { name: "看全文：心里有数使用条款", exact: true }).click();
   await title(page, "条款和说明").waitFor();
   await page.getByText("本中文译文仅供参考，以英文版为准。", { exact: false }).first().waitFor();
   await screen(page, "legal-terms");
   await back(page);
   await title(page, "开始之前").waitFor();
+  assert.equal(await boxes.first().isChecked(), true, "reading a document leaves the boxes as they were");
   await page.getByRole("button", { name: "我不住在 BC，或者还不到 19 岁", exact: true }).click();
   await title(page, "暂时还不能用").waitFor();
   await page.getByRole("button", { name: "回到上一步", exact: true }).click();

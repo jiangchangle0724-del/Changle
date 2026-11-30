@@ -1827,7 +1827,9 @@ findings that blocked the merge and no others. Both are fixed:
    next opening. Since 0.37 a screen that goes while it is still taking the copy is waited for
    too: the next screen asked for the copy while the first still held it, and said "another
    tab" (`tests/cache-turns.test.ts`; found as a step of the browser check that timed out now and
-   then, going back from the erase screen to the home through Privacy and data).
+   then, going back from the erase screen to the home through Privacy and data). It waits at most
+   ten seconds: a screen that never lets go makes the next see the copy taken, as before, rather
+   than wait without a word (the review of 1.22, finding 5).
 
 The second look (`reviews/ledger-codex.md`, at `a2cdf973`) approved: both fixes hold, with Codex's
 own tests of each (the second runs the real `openRoom`, `holdCache` and store with stand-ins for
@@ -2232,13 +2234,19 @@ are listed, with when each was agreed to and in which version, on Privacy and da
 
 **The texts** are in `tools/moneylens/legal/`, one file for each item and language, drafts for
 counsel that say so, English the authoritative text with a Chinese translation that says that too
-(DOC-3). The operator's name and contacts are placeholders until D3. The app takes the files in
-whole (`web/app/legal.ts`): what is shown is the file, byte for byte. Each version's SHA-256, for
-each language, is in `src/core/consent.ts`, which the server shares; `tests/consent.test.ts` checks
-the hashes against the files, so a text changed without a decision about its version fails it. A
-change that matters raises the item's version and the version required with it (CON-4: everyone is
-asked again); one that does not (a typo) changes only the hash. Old versions are in the
-repository's history, and their hashes stay.
+(DOC-3). The operator's name and contacts are placeholders until D3: until counsel's review and D3,
+only the owner is let in (SEC-10), so only the owner agrees to these drafts. The app takes the
+files in whole (`web/app/legal.ts`): what is shown is the file, byte for byte (`legal/.gitattributes`
+keeps their line endings, and the test refuses a carriage return or a byte-order mark). Each
+version's SHA-256, for each language, is in `src/core/consent.ts`, which the server shares;
+`tests/consent.test.ts` checks the hashes against the files, so a text changed without a decision
+about its version fails it. A change that matters raises the item's version and the version
+required with it (CON-4: everyone is asked again); one that does not (a typo) adds a hash to its
+version. Hashes are only ever added, so every hash recorded stays one the file names (the review,
+finding 4). Old versions are in the repository's history. The words of the boxes for the three
+documents ("I agree to the MoneyLens Terms") are the app's and are not versioned: what is agreed to
+is the document, whose hash is recorded; the two items that are one sentence each are their box's
+own words, hashed.
 
 **The record** (CON-4), in the account's own database, in a table of its own (`consents`,
 `src/server/consent.ts`), not in the vault: the account, the item, its version, the hash of the text
@@ -2251,21 +2259,35 @@ leaves the record; deleting the account (`Internal.accountGone`) takes it with e
 the account's object, which does not yet keep it for the period ARCH-10 and the retention schedule
 ask (section 3).
 
-**What the server refuses.** With `CONSENT` set to "required" (wrangler.jsonc; the test above checks
-that it is), `vault/start` answers 428 until the account has agreed to every item at the version
+**What the server refuses.** Unless `CONSENT` says "off" in those words (a setting left out or
+mistyped asks: the review, finding 1; wrangler.jsonc says "required"), `vault/start` answers 428 until the account has agreed to every item at the version
 required, and `vault` says which items are still to agree to. A vault that is there already is
 opened as before: the screen asks first, but whoever has a vault may say "later" and open it,
 since refusing a changed text must not keep anyone from their own records (they can export and
-erase them); they are asked again the next time. Whether a change that matters should stop the
+erase them); they are asked again the next time. A vault made before this, by someone who has
+agreed to nothing, gets the first-time screen, with what matters said first. Boxes ticked stay
+ticked while a document is read, and are emptied once the screen is left. Whether a change that matters should stop the
 use of the vault, past an export, is for counsel (section 3). The local servers of the tests make
-vaults without the screens and run without the setting; the browser check runs with it.
+vaults without the screens and set it "off"; the browser check runs with it.
 
 **What it is not.** Eligibility is what the person says: nothing checks an age or a province, and
 the invitation and the gate (SEC-10) are what keep others out. Agreeing proves nothing about who
 the person is.
 
+**What the texts say of the vault.** As VAULT-6 words it: stored encrypted, with a key that stays
+on the person's devices, which the operator does not hold. And, in a sentence of its own, why that
+is not "cannot" (section 2, "The code the site serves"): the app is code the site serves, and the
+key is only as safe as that code (the review, finding 2). The Privacy Notice lists what is kept
+outside the vault as the data inventory does, the technical records of the vault included
+(finding 3).
+
+**Reviewed** by a second model, Claude Sonnet 5.5 (`reviews/consent-sonnet.md`): what it found is
+done, above and in the cache's turn-taking (1.13): a screen waits at most ten seconds for the one
+before it, then is told the copy is taken as before, and letting go cleans up whatever closing does.
+
 **Tested.** The texts against their hashes, and what they must and must not say (drafts, the
-English text authoritative, joint accounts named, none of PRIV-15's claims). On Node's SQLite
+English text authoritative, joint accounts named, none of PRIV-15's claims, in the app's own words
+too). On Node's SQLite
 through the account object, with the device's own calls: a vault refused before agreeing and made
 after; two items in one language and three in the other; each line's fields; one line of the log
 for each time something new was agreed to; the same again writing nothing, however often; every

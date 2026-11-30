@@ -29,7 +29,7 @@ const T0 = Date.UTC(2026, 10, 28, 10, 0, 0);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 
 type Store = ReturnType<typeof sqlite>;
 const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });
@@ -82,7 +82,7 @@ async function object() {
   const db = sqlite();
   let current: number | null = null;
   const storage: Storage = { sql: db.sql, transactionSync: (work) => db.atomically(work), deleteAll: async () => undefined, getAlarm: async () => current, setAlarm: async (at) => void (current = at) };
-  const env: Record<string, string> = { ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A };
+  const env: Record<string, string> = { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A };
   const vaultObject = new VaultDO({ storage }, env);
   const send = (hash: string, action: string, body: unknown = {}) => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));

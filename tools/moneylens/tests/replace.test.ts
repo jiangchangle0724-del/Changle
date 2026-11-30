@@ -15,7 +15,7 @@ import { sqlite } from "./sqlremote";
 
 const A = "uinventedrepl1";
 const T0 = Date.UTC(2026, 10, 29, 9, 0, 0);
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 type Store = ReturnType<typeof sqlite>;
 type Way = ReturnType<typeof way>;
 const way = (vault: string, kind: string) => ({ wrapper: { v: 1, id: newId(), vault, kind, salt: "c2FsdA", wrapped: "d3JhcHBlZA" }, params: { v: 1, kind, salt: "cHJvb2Y" }, proof: newToken() });

@@ -19,7 +19,7 @@ import { sqlite } from "./sqlremote";
 
 const A = "uaaaaaa1";
 const T0 = Date.UTC(2026, 10, 27, 22, 0, 0);
-const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
 
 /** One person's database, and devices that ask it the way a browser does: through JSON, with the proofs hashed first. */
 function server() {

@@ -62,6 +62,8 @@ async function world(vars: Record<string, string> = {}) {
   const keys: string[] = [];
   const limiter = { limit: async ({ key }: { key: string }) => (keys.push(key), { success: true }) };
   const env: Record<string, unknown> = {
+    // (vaults are made here through the API, without the screens)
+    CONSENT: "off",
     ORIGIN,
     GATE: "owner",
     ALLOWED_ACCOUNTS: OWNER,
@@ -401,7 +403,7 @@ test("finding 1 (fixed at c601285d): one machine's IPv6 addresses share one coun
 
 test("finding 2 (resolved at C11, 8c4988d1): after thirty wrong proofs and an afternoon of signing in and out, the owner is still shown that wrong proofs were made", async () => {
   const db = sqlite();
-  const cfg = configOf({ ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: OWNER })!;
+  const cfg = configOf({ CONSENT: "off", ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: OWNER })!;
   const T0 = Date.UTC(2026, 10, 27, 9, 0, 0);
   const minute = 60_000;
   let now = T0;
@@ -496,7 +498,7 @@ test("second look: /enter begins a sign-in only from this origin's own page, or 
 
 test("second look, restated at C12 and after the erasing's review (finding 4): each kind of line keeps its own number, and no kind pushes another out", async () => {
   const db = sqlite();
-  const cfg = configOf({ ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: OWNER })!;
+  const cfg = configOf({ CONSENT: "off", ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: OWNER })!;
   let now = Date.UTC(2026, 10, 27, 9, 0, 0);
   const minute = 60_000;
   const session = async () => {

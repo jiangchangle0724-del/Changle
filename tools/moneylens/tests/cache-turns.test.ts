@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { holdCache } from "../src/web/idbcache";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
 import { openRoom } from "../web/app/ui/room";
@@ -76,6 +77,65 @@ test("a screen that goes while still taking the copy: the next one waits for it,
     assert.equal(locks.size, 0);
   } finally {
     opening.mock.restore();
+    for (const [index, name] of ["navigator", "indexedDB"].entries()) {
+      const descriptor = before[index];
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
+});
+
+test("a screen that never lets go: the next waits a while, then finds the copy taken, as before; letting go twice is letting go once", async () => {
+  const locks = new Set<string>();
+  let closes = 0;
+  const before = [Object.getOwnPropertyDescriptor(globalThis, "navigator"), Object.getOwnPropertyDescriptor(globalThis, "indexedDB")];
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      locks: {
+        async request(name: string, _options: { ifAvailable: boolean }, callback: (lock: object | null) => unknown) {
+          if (locks.has(name)) return callback(null);
+          locks.add(name);
+          try {
+            return await callback({ name });
+          } finally {
+            locks.delete(name);
+          }
+        },
+      },
+    },
+  });
+  Object.defineProperty(globalThis, "indexedDB", {
+    configurable: true,
+    value: {
+      open() {
+        const request = { result: { close: () => void closes++ }, onsuccess: null as null | (() => void) };
+        queueMicrotask(() => request.onsuccess?.());
+        return request;
+      },
+    },
+  });
+  try {
+    const first = await holdCache("turns", 30);
+    assert.equal(typeof first, "object");
+    // never let go of: the next asks after the wait, and is told the copy is taken
+    const started = Date.now();
+    assert.equal(await holdCache("turns", 30), "taken");
+    assert.ok(Date.now() - started >= 25, "it waited first");
+    if (typeof first !== "object") return;
+    first.release();
+    first.release();
+    await turn();
+    await turn();
+    assert.deepEqual([closes, locks.size], [1, 0]);
+    // let go of: the next has it
+    const third = await holdCache("turns", 30);
+    assert.equal(typeof third, "object");
+    if (typeof third === "object") third.release();
+    await turn();
+    await turn();
+    assert.equal(locks.size, 0);
+  } finally {
     for (const [index, name] of ["navigator", "indexedDB"].entries()) {
       const descriptor = before[index];
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);

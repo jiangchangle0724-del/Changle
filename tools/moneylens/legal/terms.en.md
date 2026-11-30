@@ -12,7 +12,7 @@ During the invitation beta, people who live in British Columbia and are 19 or ol
 
 ## 3. Your vault, and what nobody can recover
 
-Your records are encrypted on your device. The key that opens them is protected by your passphrase, your recovery code and any passkey you add, and none of these is ever sent to us. We cannot open your vault, see your records or reset your passphrase. If you lose the passphrase, the recovery code and every passkey, your records cannot be recovered by anyone; you can erase the vault and import your statements again. Keep the recovery code somewhere safe.
+Your records are stored encrypted, with a key that stays on your devices. The key is protected by your passphrase, your recovery code and any passkey you add, and none of these is sent to us. We do not hold the key, so we cannot reset your passphrase or open what is stored. The app is code we serve to your browser each time you open it, and the key is only as safe as that code (the Privacy Notice says more). If you lose the passphrase, the recovery code and every passkey, your records cannot be recovered by anyone; you can erase the vault and import your statements again. Keep the recovery code somewhere safe.
 
 ## 4. What you may import
 
