@@ -725,7 +725,7 @@ function OrderCard({
       </div>
 
       <div class="row">
-        <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: order.name })}>
+        <a class="btn btn-quiet btn-sm" href={phoneLink(order.phone)} aria-label={t("callPhone", { name: order.name, phone: phoneText(order.phone) })}>
           <IconPhone />
           {phoneText(order.phone)}
         </a>

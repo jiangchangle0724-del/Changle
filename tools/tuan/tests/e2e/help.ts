@@ -81,14 +81,8 @@ export const catchCopies = (page: Page) =>
   });
 export const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied);
 
-/**
- * Every button, link and field in sight is at least 44 by 44 (a choice's whole row counts for its
- * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
- * its own strip: the section chips, this phone's orders on home, and home's finds once there are more
- * than a few).
- */
-export async function fits(page: Page, where: string): Promise<void> {
-  // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
+/** Once nothing on the page is still moving (cards rising in, a stepper popping): two seconds at most. */
+export async function still(page: Page): Promise<void> {
   await page.evaluate(() =>
     Promise.race([
       Promise.all(
@@ -100,6 +94,17 @@ export async function fits(page: Page, where: string): Promise<void> {
       new Promise((done) => setTimeout(done, 2000)),
     ]),
   );
+}
+
+/**
+ * Every button, link and field in sight is at least 44 by 44 (a choice's whole row counts for its
+ * radio or its tick box), and nothing reaches past the screen's edges (but what scrolls sideways inside
+ * its own strip: the section chips, this phone's orders on home, and home's finds once there are more
+ * than a few).
+ */
+export async function fits(page: Page, where: string): Promise<void> {
+  // (sizes are measured when nothing is still moving: a stepper popping in is smaller for a moment)
+  await still(page);
   const found = await page.evaluate(() => {
     const name = (el: Element) => `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} "${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 20)}"`;
     const small: string[] = [];
