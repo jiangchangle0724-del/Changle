@@ -1,0 +1,82 @@
+// What a budget or a savings goal has come to, drawn the same way wherever it is shown: the home, the budgets page, the
+// goals page. Every figure is also said in words beside its picture, so the pictures themselves are hidden from screen
+// readers.
+import type { Progress } from "../../../src/app/budgets";
+import type { GoalProgress } from "../../../src/app/goals";
+import type { Day } from "../../../src/core/dates";
+import { getLang, t } from "../i18n";
+import { amountText } from "./common";
+import { goalShare } from "./shares";
+
+export { goalShare, percent } from "./shares";
+
+/** A day as the person's language writes it, with its year only when it is not this year's. */
+export function dayText(day: Day, today: Day): string {
+  const [y, m, d] = [Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10))];
+  const year = day.slice(0, 4) !== today.slice(0, 4);
+  if (getLang() === "zh") return `${year ? `${y} 年 ` : ""}${m} 月 ${d} 日`;
+  return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** What a budget's line under its bar says: what is left, or how far over, in the person's own numbers. */
+export function budgetWords(p: Progress): string {
+  const amount = (n: number): string => amountText(n, p.currency);
+  return p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) })
+    : p.state === "ahead" ? t("budgetsAhead", { left: amount(p.left), extra: amount(p.spent - p.expected) })
+    : t("budgetsWithin", { left: amount(p.left) });
+}
+
+/** A budget's bar: spent so far, and a mark where the days gone would put it. */
+export function BudgetMeter({ p }: { p: Progress }) {
+  const marker = p.expected / p.amount * 100;
+  return (
+    <svg class="budget-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <rect class="budget-track" x={0} y={2} width={100} height={8} />
+      <rect class="budget-used" x={0} y={2} width={Math.min(100, p.spent / p.amount * 100)} height={8} />
+      <line class="budget-expected" x1={marker} x2={marker} y1={0} y2={12} />
+    </svg>
+  );
+}
+
+/** What a goal's line under its bar says: how far is left, by its day or not, in the person's own numbers. */
+export function goalWords(p: GoalProgress, today: Day): string {
+  const amount = (n: number): string => amountText(n, p.currency);
+  switch (p.state) {
+    case "none": return t("goalsNoBalance");
+    case "reached": return t("goalsReached");
+    case "open": return t("goalsLeft", { left: amount(p.left) });
+    case "past": return t("goalsPast", { day: dayText(p.by, today), left: amount(p.left) });
+    case "plan": return t("goalsPlan", { day: dayText(p.by, today), left: amount(p.left), perMonth: amount(p.perMonth) });
+  }
+}
+
+/** A goal's bar, for the home's list. */
+export function GoalMeter({ p }: { p: GoalProgress }) {
+  return (
+    <svg class="budget-meter goal-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <rect class="budget-track" x={0} y={2} width={100} height={8} />
+      <rect class="goal-saved" x={0} y={2} width={goalShare(p)} height={8} />
+    </svg>
+  );
+}
+
+/** The circle's length for a radius of 15.9155: 100, so that a share is its own dash. */
+const R = 15.9155;
+
+/**
+ * A ring that fills as far as `share` (0 to 100) goes round, with the share in figures at its centre. `tone`: the colour
+ * of what is filled (a budget's state, or a goal's). It fills from empty when it is first drawn, except with reduced
+ * motion (styles.css).
+ */
+export function Ring({ share, tone, label }: { share: number; tone: string; label: string }) {
+  const filled = Math.max(0, Math.min(100, share));
+  return (
+    <svg class={`ring ring-${tone}`} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <circle class="ring-track" cx={20} cy={20} r={R} />
+      {filled > 0 && <circle class="ring-fill" cx={20} cy={20} r={R} pathLength={100} stroke-dasharray={`${filled} ${100 - filled}`} stroke-dashoffset={25} />}
+      <text class="ring-text" x={20} y={20} text-anchor="middle" dominant-baseline="central">
+        {label}
+      </text>
+    </svg>
+  );
+}

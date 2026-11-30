@@ -1,6 +1,9 @@
 // Monthly amounts, edited under their category row. Vault lifetime follows Ledger.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { budgetsOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
+import { budgetsOf, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
+import { overviewData } from "../../../src/app/overview";
+import { summarize } from "../../../src/core/analytics";
+import { monthOf, type Day } from "../../../src/core/dates";
 import { accounts, bookOf } from "../../../src/app/ledger";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -9,6 +12,7 @@ import type { Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { categoryClass } from "./charts";
+import { BudgetMeter, budgetWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
@@ -90,6 +94,13 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
   const today = todayHere();
   const store = room && typeof room === "object" ? room.store : null;
   const usual = useMemo(() => store ? usualOf(store, today) : [], [store, version, today]);
+  // this month's spending by category, as the home counts it, for where each budget stands
+  const totals = useMemo(() => {
+    if (!store) return {};
+    const first = `${monthOf(today)}-01` as Day;
+    const data = overviewData(store, { from: first, to: today, asOf: today });
+    return summarize(data.entries, data.kindOf, { from: first, to: today });
+  }, [store, version, today]);
   if (!store) return <Shell back={back} heading="budgetsTitle">
     {room === "taken" || room === "broken" ? <Note tone="error">{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note> : <p class="hint" role="status">{t("working")}</p>}
   </Shell>;
@@ -98,6 +109,10 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
   const budgets = budgetsOf(store).filter((b) => b.currency === currency);
   const averages = new Map(usual.filter((u) => u.currency === currency).map((u) => [u.category, u.amount]));
   const amounts = new Map(budgets.map((b) => [b.category, b.amount]));
+  const standing = progressOf(budgetsOf(store), totals, today).filter((p) => p.currency === currency);
+  const where = new Map(standing.map((p) => [p.category, p]));
+  const [budgeted, spentAll] = standing.reduce(([a, s], p) => [a + p.amount, s + p.spent], [0, 0]);
+  const overCount = standing.filter((p) => p.state === "over").length;
   const name = (c: { zh: string; en: string }): string => getLang() === "zh" ? c.zh : c.en;
   const rows = bookOf(store).categories.filter((c) => c.kind === "expense").sort((a, b) => {
     const group = (id: string): number => amounts.has(id) ? 0 : averages.has(id) ? 1 : 2;
@@ -114,16 +129,26 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
     <p>{t("budgetsIntro")}</p>
     {currencies.length > 1 && <div class="row budget-currencies" role="group" aria-label={t("budgetsCurrency")}>{currencies.map((code) =>
       <button type="button" class="btn btn-quiet" key={code} aria-pressed={code === currency} onClick={() => { setSelected(code); setOpen(null); setOther(false); }}>{code}</button>)}</div>}
+    {standing.length > 0 && <section class="panel budget-summary" aria-labelledby="budget-month">
+      <Ring share={spentAll / budgeted * 100} tone={overCount > 0 || spentAll > budgeted ? "over" : standing.some((p) => p.state === "ahead") ? "warn" : "goal"} label={percent(spentAll, budgeted)} />
+      <div class="budget-summary-words">
+        <h2 class="sub" id="budget-month">{t("budgetsMonth")}</h2>
+        <p>{t("budgetsSpent", { spent: amountText(spentAll, currency), amount: amountText(budgeted, currency) })}</p>
+        <p class="hint">{overCount > 0 ? t("budgetsOverCount", { n: overCount }) : spentAll <= budgeted ? t("budgetsWithin", { left: amountText(budgeted - spentAll, currency) }) : t("budgetsOver", { amount: amountText(spentAll - budgeted, currency) })}</p>
+      </div>
+    </section>}
     <ul class="list budget-rows">{rows.filter((c) => other || amounts.has(c.id) || averages.has(c.id)).map((c) => {
-      const amount = amounts.get(c.id), average = averages.get(c.id);
+      const amount = amounts.get(c.id), average = averages.get(c.id), p = where.get(c.id);
       const editing = open === c.id, panel = "budget-" + c.id;
       return <li key={c.id}>
-        <button type="button" class="list-item pick budget-row" ref={(el) => { if (el) rowButtons.current.set(c.id, el); else rowButtons.current.delete(c.id); }} aria-expanded={editing} aria-controls={editing ? panel : undefined} onClick={() => {
+        <button type="button" class={p ? `list-item pick budget-row budget-${p.state}` : "list-item pick budget-row"} ref={(el) => { if (el) rowButtons.current.set(c.id, el); else rowButtons.current.delete(c.id); }} aria-expanded={editing} aria-controls={editing ? panel : undefined} onClick={() => {
           setOpen(editing ? null : c.id); setValue(amount === undefined ? "" : toDecimalString(amount, currency)); setInvalid(false); setFailed(false);
         }}>
           <span class="list-main chart-category"><span class={"chart-key " + categoryClass(c.id)} aria-hidden="true" />{name(c)}</span>
           <span class={amount === undefined ? "budget-row-amount list-sub" : "budget-row-amount"}>{amount === undefined ? t("budgetsUnset") : t("budgetsMonthly", { amount: amountText(amount, currency) })}</span>
           {average !== undefined && <span class="list-sub budget-row-usual">{t("budgetsUsual", { amount: amountText(average, currency) })}</span>}
+          {p && <BudgetMeter p={p} />}
+          {p && <span class="list-sub budget-row-words">{budgetWords(p)}</span>}
         </button>
         {editing && <form class="panel budget-editor" id={panel} onSubmit={(e) => {
           e.preventDefault();

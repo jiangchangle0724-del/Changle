@@ -14,19 +14,8 @@ import { isDemo } from "./room";
 import { reminderOf } from "../../../src/app/exports";
 import { Bars, categoryClass, Pace, Spend } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
-import { dayText } from "./Goals";
+import { BudgetMeter, budgetWords, GoalMeter, goalWords, dayText } from "./meters";
 
-/** What a goal's line under its bar says: how far is left, by its day or not, in the person's own numbers. */
-function goalWords(p: GoalProgress, today: Day): string {
-  const amount = (n: number): string => amountText(n, p.currency);
-  switch (p.state) {
-    case "none": return t("goalsNoBalance");
-    case "reached": return t("goalsReached");
-    case "open": return t("goalsLeft", { left: amount(p.left) });
-    case "past": return t("goalsPast", { day: dayText(p.by, today), left: amount(p.left) });
-    case "plan": return t("goalsPlan", { day: dayText(p.by, today), left: amount(p.left), perMonth: amount(p.perMonth) });
-  }
-}
 
 function insightText(i: Insight, categoryText: (id: string | null) => string): string {
   const amount = (n: number): string => amountText(n, i.currency);
@@ -144,17 +133,11 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
         {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
           const amount = (n: number): string => amountText(n, p.currency);
-          const words = p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) }) : p.state === "ahead" ? t("budgetsAhead", { left: amount(p.left), extra: amount(p.spent - p.expected) }) : t("budgetsWithin", { left: amount(p.left) });
-          const marker = p.expected / p.amount * 100;
           return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
             <div class="overview-share-words"><span class="chart-category"><span class={"chart-key " + categoryClass(p.category)} aria-hidden="true" />{categoryText(p.category)}</span>{budgetMany && <span class="hint">{p.currency}</span>}</div>
             <p>{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
-            <svg class="budget-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-              <rect class="budget-track" x={0} y={2} width={100} height={8} />
-              <rect class="budget-used" x={0} y={2} width={Math.min(100, p.spent / p.amount * 100)} height={8} />
-              <line class="budget-expected" x1={marker} x2={marker} y1={0} y2={12} />
-            </svg>
-            <p class="hint">{words}</p>
+            <BudgetMeter p={p} />
+            <p class="hint">{budgetWords(p)}</p>
           </li>;
         })}</ul>}
         {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
@@ -164,14 +147,10 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <h2 class="sub" id="dashboard-goals">{t("goalsTitle")}</h2>
         {goalRows.length === 0 ? <p class="hint">{t("goalsEmpty")}</p> : <ul class="list goal-progress">{goalRows.map(({ goal, p }) => {
           const amount = (n: number): string => amountText(n, p.currency);
-          const share = p.state === "none" ? 0 : Math.max(0, Math.min(100, p.saved / p.target * 100));
           return <li class={"goal-progress-row goal-" + p.state} key={goal.id}>
             <p class="goal-progress-name">{goal.name}</p>
             {p.state !== "none" && <p>{t("goalsSaved", { saved: amount(p.saved), target: amount(p.target) })}</p>}
-            {p.state !== "none" && <svg class="budget-meter goal-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-              <rect class="budget-track" x={0} y={2} width={100} height={8} />
-              <rect class="goal-saved" x={0} y={2} width={share} height={8} />
-            </svg>}
+            {p.state !== "none" && <GoalMeter p={p} />}
             {p.state !== "none" && <p class="hint">{t("goalsAsOf", { day: dayText(p.asOf, today) })}</p>}
             <p class="hint">{goalWords(p, today)}</p>
           </li>;
