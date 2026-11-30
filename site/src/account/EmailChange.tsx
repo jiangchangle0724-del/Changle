@@ -122,12 +122,15 @@ export function EmailChange({ me, onChanged }: { me: SelfUser; onChanged(u: Self
 
   const confirm = (c: string, o: string) =>
     once(async () => {
-      const r = await api<{ user: SelfUser }>("/me/email/confirm", { method: "POST", body: lost ? { code: c, lost: true, lang: zh ? "zh" : "en" } : { code: c, oldCode: o, lang: zh ? "zh" : "en" } });
+      const r = await api<{ user: SelfUser; deleteCancelled?: boolean }>("/me/email/confirm", { method: "POST", body: lost ? { code: c, lost: true, lang: zh ? "zh" : "en" } : { code: c, oldCode: o, lang: zh ? "zh" : "en" } });
       onChanged(r.user);
       if (r.user.emailPending) setStep("show");
       else {
         setStep("done");
-        toast(zh ? "换好了，别的手机已经退出登录" : "Done. Your other phones are signed out", { tone: "success" });
+        // (a deletion waiting its 7 days, asked from one of the phones now signed out, went with it)
+        if (r.deleteCancelled)
+          toast(zh ? "换好了，别的手机已经退出登录。等着的删号是从退出的手机上发起的，也取消了。" : "Done. Your other phones are signed out, and the waiting deletion, asked from one of them, is cancelled too.", { duration: 10000 });
+        else toast(zh ? "换好了，别的手机已经退出登录" : "Done. Your other phones are signed out", { tone: "success" });
       }
     });
 

@@ -7,11 +7,15 @@
  *
  * - every phone signed in to it sees when, on /me (they're told: event "me"), and can cancel it
  * - the account's address is mailed at once with a link that cancels it, no sign-in needed (the
- *   hub's `/delete/cancel`, open while paused or on a banned phone); only the link's hash is kept
+ *   hub's `/delete/cancel`, open while paused or on a banned phone); only the link's hash is kept.
+ *   So is any address the account had in the last 30 days (emailChange.ts's `recentOld`): whoever
+ *   moved it to a mailbox of their own can't delete it unseen
+ * - a phone signed out while it asks (a kick, 退出其他手机) asks nothing
  * - a 退出其他手机 that signs out the phone that asked cancels it, as does an admin's kick or ban
  * - asking again while it waits changes nothing (no new day, no new mail)
- * - on the day it's made (the hub's deleteUser), and the apps are told as ever (goneNotices.ts);
- *   while the site is paused nothing is made, and once open again it waits at least a day more
+ * - on the day it's made (the hub's deleteUser), and the apps are told as ever (goneNotices.ts); one
+ *   that fails waits an hour, the others go on; while the site is paused nothing is made, and once
+ *   open again it waits at least a day more
  *
  * Any other account is deleted at once, as before. `tests/delete-wait.test.ts` holds it to this;
  * `tests/hub.test.ts` the hub's part.
@@ -24,34 +28,26 @@ const one = (sql: Sql, q: string, ...args: (string | number)[]) => sql.exec(q, .
 
 export function deleteTables(sql: Sql) {
   // `session`: the asking phone's (if it's signed out by 退出其他手机, the deletion goes with it)
-  sql.exec(
-    `CREATE TABLE IF NOT EXISTS delete_pending (user_id TEXT PRIMARY KEY, due_at INTEGER NOT NULL, cancel_hash TEXT NOT NULL, session TEXT NOT NULL, ip TEXT NOT NULL, device TEXT NOT NULL, made_at INTEGER NOT NULL)`,
-  );
+  sql.exec(`CREATE TABLE IF NOT EXISTS delete_pending (user_id TEXT PRIMARY KEY, due_at INTEGER NOT NULL, cancel_hash TEXT NOT NULL, session TEXT NOT NULL, made_at INTEGER NOT NULL)`);
   sql.exec(`CREATE INDEX IF NOT EXISTS delete_pending_link ON delete_pending (cancel_hash)`);
 }
 
 /**
- * Ask for the account to be deleted in 7 days. Gives the day, and the link's key for the mail
- * (null when a deletion already waits: nothing changes, no new mail).
+ * Ask for the account to be deleted in 7 days, from the phone whose session hash is `session`.
+ * Gives the day and the link's key for the mail (key null when a deletion already waits: nothing
+ * changes, no new mail), or null when that phone was signed out meanwhile (asks nothing).
  */
-export async function askDelete(sql: Sql, id: string, x: { session: string; ip: string; device: string; now?: number }): Promise<{ due: number; token: string | null }> {
+export async function askDelete(sql: Sql, id: string, x: { session: string; now?: number }): Promise<{ due: number; token: string | null } | null> {
   const now = x.now ?? Date.now();
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const hash = await sha256(token);
-  // (after the wait: one asked meanwhile stands)
+  // (after the wait, checked again: the phone may have been signed out, or the account deleted, and
+  // one asked meanwhile stands)
+  if (!one(sql, `SELECT 1 AS x FROM sessions WHERE hash = ? AND user_id = ?`, x.session, id)) return null;
   const was = one(sql, `SELECT due_at FROM delete_pending WHERE user_id = ?`, id);
   if (was) return { due: Number(was.due_at), token: null };
   const due = now + DELETE_WAIT;
-  sql.exec(
-    `INSERT INTO delete_pending (user_id, due_at, cancel_hash, session, ip, device, made_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    id,
-    due,
-    hash,
-    x.session,
-    x.ip,
-    x.device,
-    now,
-  );
+  sql.exec(`INSERT INTO delete_pending (user_id, due_at, cancel_hash, session, made_at) VALUES (?, ?, ?, ?, ?)`, id, due, hash, x.session, now);
   return { due, token };
 }
 
@@ -85,11 +81,17 @@ export function cancelDeleteOfGoneSession(sql: Sql, id: string): boolean {
   return had && !one(sql, `SELECT 1 AS x FROM delete_pending WHERE user_id = ?`, id);
 }
 
-/** the deletions whose 7 days are up, taken off the list (the hub makes them) */
-export function takeDueDeletes(sql: Sql, now: number): string[] {
-  const rows = sql.exec(`SELECT user_id FROM delete_pending WHERE due_at <= ? ORDER BY due_at LIMIT 25`, now).toArray();
-  for (const r of rows) sql.exec(`DELETE FROM delete_pending WHERE user_id = ?`, String(r.user_id));
-  return rows.map((r) => String(r.user_id));
+/** the accounts whose 7 days are up (the hub deletes each, which ends its row; one that fails is put off) */
+export function dueDeletes(sql: Sql, now: number): string[] {
+  return sql
+    .exec(`SELECT user_id FROM delete_pending WHERE due_at <= ? ORDER BY due_at LIMIT 25`, now)
+    .toArray()
+    .map((r) => String(r.user_id));
+}
+
+/** a deletion that failed on its day: tried again in an hour */
+export function putOffDelete(sql: Sql, id: string, now: number) {
+  sql.exec(`UPDATE delete_pending SET due_at = ? WHERE user_id = ?`, now + HOUR, id);
 }
 
 /** when the next waiting deletion is due (null: none) */

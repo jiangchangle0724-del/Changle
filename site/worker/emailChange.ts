@@ -77,6 +77,16 @@ export function dropEmail(sql: Sql, id: string, hash?: string) {
 }
 
 /**
+ * The addresses the account moved off within `since` (newest first, not the one it has now): told
+ * too when a deletion is asked (deleteWait.ts), so whoever moved it to a mailbox of their own can't
+ * delete it unseen.
+ */
+export function recentOld(sql: Sql, id: string, now: string, since: number): string[] {
+  const rows = sql.exec(`SELECT old FROM email_history WHERE user_id = ? AND at >= ? ORDER BY at DESC`, id, since).toArray();
+  return [...new Set(rows.map((r) => String(r.old)))].filter((e) => e !== now);
+}
+
+/**
  * A deleted account: its waiting codes, a waiting change and its history go. Its codes given stay
  * counted for their addresses until the hour is up, no longer tied to it (or a throwaway account,
  * deleted, would clear an address's spacing and limit).

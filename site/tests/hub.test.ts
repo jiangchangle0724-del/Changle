@@ -1049,6 +1049,71 @@ function fakeStripe(live: boolean) {
   assert.deepEqual(heard, [ann.id], "MoneyLens told once it's made");
   assert.deepEqual([goneRows(s), waiting()], [[], 0]);
   ok("删号: on the day it's made, and MoneyLens told (tried until it hears)");
+
+  /** a new account that has used MoneyLens, signed in on its own phone */
+  const moneyUser = async (name: string) => {
+    const u = await join(hub, `${name}@example.test`, `${name}-phone-0001`);
+    await hub.redeemHandoff(String((await codeFor(hub, u.token, `${name}-phone-0001`)).json.code), "moneylens");
+    return { ...u, device: `${name}-phone-0001` };
+  };
+  const to = (a: string) => mails.find((x) => JSON.stringify(x.to) === JSON.stringify([a]));
+  const keyIn = (m?: Row) => (m ? String(m.text).match(/delete-cancel#([A-Za-z0-9_-]{43})/)?.[1] : undefined);
+
+  // moved to another address lately (say, by someone holding the mailbox): the old address hears too
+  const eve = await moneyUser("eve");
+  const ch = await req(hub, "POST", "/me/email", { email: "eve-new@example.test", lang: "zh" }, eve.token, eve.device);
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: ch.json.dev, oldCode: ch.json.devNow }, eve.token, eve.device)).status, 200);
+  await s.settled();
+  mails.length = 0;
+  await req(hub, "DELETE", "/me", {}, eve.token, eve.device);
+  await s.settled();
+  assert.ok(to("eve-new@example.test") && to("eve@example.test"), "the address it has now, and the one it moved off");
+  assert.ok(keyIn(to("eve@example.test")) && keyIn(to("eve@example.test")) === keyIn(to("eve-new@example.test")), "with the same link");
+  assert.match(String(to("eve@example.test")!.text), /换走/);
+  assert.match(String(to("eve@example.test")!.text), /reply to this email/);
+  assert.doesNotMatch(String(to("eve-new@example.test")!.text), /换走/);
+  ok("删号: an address the account moved off in the last 30 days hears too, with the same link");
+
+  // only a link that matches nothing counts toward the limit (20 an hour from one IP)
+  const link3 = keyIn(to("eve@example.test"))!;
+  const junk = () => req(hub, "POST", "/delete/cancel", { token: "y".repeat(43) }, "", "cafe-wifi-0001");
+  for (let i = 0; i < 19; i++) assert.equal((await junk()).status, 400);
+  assert.deepEqual((await req(hub, "POST", "/delete/cancel", { token: link3 }, "", "cafe-wifi-0001")).json, { cancelled: true }, "a real link still works, and isn't counted");
+  assert.equal((await junk()).status, 400, "the 20th miss");
+  assert.deepEqual([(await junk()).status, (await junk()).json], [429, { error: "slow-down" }]);
+  ok("删号: only links that match nothing count toward the cancel limit");
+
+  // one that fails on its day waits an hour; the others are made
+  const gus = await moneyUser("gus");
+  const hal = await moneyUser("hal");
+  await req(hub, "DELETE", "/me", {}, gus.token, gus.device);
+  await req(hub, "DELETE", "/me", {}, hal.token, hal.device);
+  const own = hub as unknown as { deleteUser(id: string): void };
+  const real = own.deleteUser;
+  own.deleteUser = function (this: Hub, id: string) {
+    if (id === gus.id) throw new Error("the disk is full");
+    return real.call(this, id);
+  };
+  const quiet = console.error;
+  console.error = () => {};
+  await sevenDays(hub, s);
+  console.error = quiet;
+  assert.deepEqual([userCount(s, gus.id), userCount(s, hal.id)], [1, 0], "Hal deleted, Gus not");
+  assert.ok(Number((s.db.prepare("SELECT due_at FROM delete_pending WHERE user_id = ?").get(gus.id) as Row).due_at) > Date.now() + 3500_000, "Gus's waits an hour");
+  delete (own as Partial<typeof own>).deleteUser;
+  await sevenDays(hub, s);
+  assert.equal(userCount(s, gus.id), 0, "and is made then");
+  ok("删号: one that fails on its day is tried again in an hour; the others are made");
+
+  // an email change from another phone signs out the one that asked: the reply says the deletion went
+  const ida = await moneyUser("ida");
+  const ida2 = await signIn("ida@example.test", "ida-tablet-0002");
+  await req(hub, "DELETE", "/me", {}, ida.token, ida.device);
+  const c2 = await req(hub, "POST", "/me/email", { email: "ida-new@example.test", lang: "zh" }, ida2, "ida-tablet-0002");
+  const made = await req(hub, "POST", "/me/email/confirm", { code: c2.json.dev, oldCode: c2.json.devNow }, ida2, "ida-tablet-0002");
+  assert.deepEqual([made.status, made.json.deleteCancelled, (made.json.user as Row).deletePending], [200, true, null]);
+  ok("删号: an email change that signs out the phone that asked ends the deletion, and says so");
+  await s.settled(); // (the mail still on its way goes to the stand-in, not out)
   globalThis.fetch = realFetch;
 }
 

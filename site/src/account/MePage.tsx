@@ -324,9 +324,14 @@ function Profile({ onBack }: { onBack: () => void }) {
             className="btn btn-penalty btn-block"
             onClick={async () => {
               const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch(() => null);
+              // (nothing deleted or asked: the phone stays signed in, and says so)
+              if (!r) {
+                toast(zh ? "没删成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
+                return;
+              }
               setDeleting(false);
               // (an account that has used MoneyLens waits 7 days, still signed in: the top of /me says when)
-              if (r?.waiting && r.user) {
+              if (r.waiting && r.user) {
                 setMe(r.user);
                 toast(zh ? "7 天后删除。这期间随时可以取消。" : "It'll be deleted in 7 days. You can cancel any time before then.", { tone: "success" });
                 return;

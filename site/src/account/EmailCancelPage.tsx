@@ -12,9 +12,10 @@ const WORDS = {
     path: "/email/cancel",
     icon: MailX,
     title: ["取消换邮箱", "Cancel the email change"],
+    // (the day is in the mail: the page can't say how long is left)
     ask: [
-      "有人要把你的 changle 账号的登录邮箱换掉，3 天后生效。不是你本人的话，点下面取消。",
-      "Someone asked to move your changle account to another email, and it happens in 3 days. If it wasn't you, cancel it here.",
+      "有人要把你的 changle 账号的登录邮箱换掉。不是你本人的话，点下面取消。",
+      "Someone asked to move your changle account to another email. If it wasn't you, cancel it here.",
     ],
     button: ["取消这次换邮箱", "Cancel this change"],
     done: ["取消了，账号的邮箱没变", "Cancelled. The account's email stays as it is"],
@@ -25,8 +26,8 @@ const WORDS = {
     icon: UserX,
     title: ["取消删号", "Cancel the deletion"],
     ask: [
-      "有人要删除你的 changle 账号，7 天后生效，心里有数里的记录也会一起清空。不是你本人的话，点下面取消。",
-      "Someone asked to delete your changle account, with its MoneyLens records, and it happens in 7 days. If it wasn't you, cancel it here.",
+      "有人要删除你的 changle 账号，心里有数里的记录也会一起清空。不是你本人的话，点下面取消。",
+      "Someone asked to delete your changle account and its MoneyLens records. If it wasn't you, cancel it here.",
     ],
     button: ["取消删除", "Cancel the deletion"],
     done: ["取消了，账号还在", "Cancelled. The account stays"],
@@ -47,7 +48,7 @@ export function EmailCancelPage({ onBack, what = "email" }: { onBack(): void; wh
   const w = WORDS[what];
   const say = (t: readonly [string, string]) => t[zh ? 0 : 1];
   const [token] = useState(() => window.location.hash.slice(1));
-  const [state, setState] = useState<"ask" | "done" | "bad" | "failed">(token ? "ask" : "bad");
+  const [state, setState] = useState<"ask" | "done" | "bad" | "failed" | "slow">(token ? "ask" : "bad");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (window.location.hash) window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -59,7 +60,7 @@ export function EmailCancelPage({ onBack, what = "email" }: { onBack(): void; wh
       await api(w.path, { method: "POST", body: { token } });
       setState("done");
     } catch (e) {
-      setState(e instanceof ApiError && e.code === "link" ? "bad" : "failed");
+      setState(e instanceof ApiError && e.code === "link" ? "bad" : e instanceof ApiError && e.code === "slow-down" ? "slow" : "failed");
     } finally {
       setBusy(false);
     }
@@ -87,6 +88,14 @@ export function EmailCancelPage({ onBack, what = "email" }: { onBack(): void; wh
         />
       )}
       {state === "bad" && <EmptyState tone="error" title={zh ? "这个链接用不了" : "This link doesn't work"} body={say(w.bad)} />}
+      {state === "slow" && (
+        <EmptyState
+          tone="error"
+          title={zh ? "这个网络试得太多了" : "Too many tries from this network"}
+          body={zh ? "过一个小时再点一次，或者换个网络（比如关掉 Wi-Fi 用手机流量）。" : "Try again in an hour, or from another network (say, mobile data instead of Wi-Fi)."}
+          action={{ label: zh ? "再试一次" : "Try again", onClick: () => void cancel() }}
+        />
+      )}
       {state === "failed" && (
         <EmptyState tone="error" title={zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => void cancel() }} />
       )}
