@@ -651,7 +651,7 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
  */
-async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null }): Promise<Response> {
+async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string }): Promise<Response> {
   const file = await env.ASSETS.fetch(new URL(`${BASE}/`, url));
   if (!file.ok) return plain("not found", 404);
   const headers = new Headers(file.headers);
@@ -664,8 +664,9 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   // sees to the quotes; the rest is done here, so the card says exactly what was typed.)
   const attribute = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const inAttribute = attribute(named);
-  // a group buy's card also says what's in it, and shows its first picture (where the app shows a card's picture)
-  const goods = card?.goods.length ? attribute(card.goods.slice(0, 6).join("、") + (card.goods.length > 6 ? "…" : "")) : null;
+  // a group buy's card also says what's in it, and shows its first picture (where the app shows a card's picture);
+  // a shop's, its line and its cover
+  const goods = card?.line ? attribute(card.line) : card?.goods.length ? attribute(card.goods.slice(0, 6).join("、") + (card.goods.length > 6 ? "…" : "")) : null;
   const picture = card?.photo ? `${url.origin}${BASE}/img/${card.photo}` : null;
   return new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(named) })
@@ -701,7 +702,10 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       console.error("tuan page", url.pathname, e);
       return shell(env, url, null, 200);
     }
-    return shop && shop.status !== "pending" ? shell(env, url, shop.name, 200) : shell(env, url, null, 404);
+    if (!shop || shop.status === "pending") return shell(env, url, null, 404);
+    // (sent on, its link's card has its line, or its about's first line, and its cover, or its logo)
+    const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
+    return shell(env, url, shop.name, 200, false, { goods: [], photo: shop.look.cover ?? shop.look.logo, line });
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
     let head: Awaited<ReturnType<typeof offerHead>>;

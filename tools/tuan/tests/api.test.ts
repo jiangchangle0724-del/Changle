@@ -1553,6 +1553,11 @@ describe("pictures of the goods", () => {
     // buyers see it, and the home's card has its cover, logo and color
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.look.theme).toBe("warm");
     expect((await get<HomePage>("/home")).data.shops[0]).toMatchObject({ kind: "bakery", tagline: "每周现做", cover, logo: null, color: "jade" });
+    // and its page's link card, where it's sent on, says its line and shows its cover
+    const card = async () => (await worker.fetch(new Request(`https://changle.ca/tuan/s/${at.slug}`, { headers: { "cf-connecting-ip": network } }), env)).text();
+    const lineOf = (html: string) => /<meta property="og:description" content="([^"]*)"/.exec(html)?.[1];
+    expect(lineOf(await card())).toBe("每周现做");
+    expect(/<meta property="og:image" content="([^"]*)"/.exec(await card())?.[1]).toBe(`https://changle.ca/tuan/img/${cover}`);
     // what can't be is refused, and nothing changes
     for (const bad of [{ theme: "neon" }, { color: "#ff0000" }, { parts: ["about", "about"] }, { gallery: Array.from({ length: 10 }, () => cover) }, { wechat: "有 空格" }, { phone: "123" }, { cover: "not-a-photo" }]) {
       expect(said(await post(`/my/shops/${at.slug}`, { ...words, look: { ...look, ...bad } }, { session: SESSION.leader }))).toBe("400 bad");
@@ -1563,6 +1568,9 @@ describe("pictures of the goods", () => {
     // the words alone leave the look as it was
     expect(said(await post(`/my/shops/${at.slug}`, words, { session: SESSION.leader }))).toBe("ok");
     expect((await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data.shop.look).toMatchObject({ theme: "warm", color: "jade" });
+    // with no line of its own, its card says the first thing it says about itself
+    expect(said(await post(`/my/shops/${at.slug}`, { ...words, tagline: "", about: "\n周五到货。\n每周一团" }, { session: SESSION.leader }))).toBe("ok");
+    expect(lineOf(await card())).toBe("周五到货。");
   });
 
   it("are taken from the shop's own people, two copies of a JPEG or WebP no bigger than allowed, and kept once", async () => {
