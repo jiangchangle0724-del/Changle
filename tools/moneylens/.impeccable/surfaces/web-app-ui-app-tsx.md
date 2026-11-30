@@ -54,3 +54,6 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   budgeted categories as a ring with its words, each set budget's bar and words under its row (the home's, from
   `meters.tsx`), and each goal as a ring (how much is saved) beside its name, saved of target, account and day.
   Rings fill once from empty (none with reduced motion). Next: the import's first screen, the report's year at a glance.
+- Fifth slice: the import's first screen is a place to drop the statement (dashed, inside its sheet) with an icon, the
+  kinds it reads as chips, the button, and the words that the file stays on the device; a file dropped elsewhere on
+  the page is not opened by the browser. Next: the report's year at a glance.

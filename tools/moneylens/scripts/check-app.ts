@@ -946,7 +946,13 @@ try {
   await screen(page, "import-file");
   // what is no statement is refused, and another file can be chosen; it was read in the readers' worker, of the page's own
   const readerStarts = page.waitForEvent("worker");
-  await page.setInputFiles("#statement-file", { name: "photo.png", mimeType: "image/png", buffer: Buffer.from("\x89PNG\r\n\x1a\nxxxxxxxx", "latin1") });
+  // (dropped on the picker, as from a computer's own file window: the same way in as choosing it)
+  const droppedPhoto = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78])], "photo.png", { type: "image/png" }));
+    return data;
+  });
+  await page.locator(".drop").dispatchEvent("drop", { dataTransfer: droppedPhoto });
   const readers = await readerStarts;
   assert.match(new URL(readers.url()).pathname, /^\/assets\/reader-[A-Za-z0-9]+\.js$/);
   const readerEnds = new Promise<"ended">((resolve) => readers.once("close", () => resolve("ended")));
