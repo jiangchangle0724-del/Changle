@@ -42,6 +42,8 @@
   --rail-w: 232px;
   /* an account's card, and how much of it shows when the wallet is fanned out (its name and this month's spending) */
   --card-h: 118px;
+  /* a chart grows with its column up to this, so its words stay near the size of the rest on a wide screen */
+  --chart-max-h: 280px;
   --fan-step: 66px;
   --app-max: 1120px;
   --read-max: 760px;
@@ -452,7 +454,7 @@ noscript {
   justify-content: center;
   gap: var(--space-2);
   min-height: 50px;
-  padding: 0 22px;
+  padding: 0 var(--space-6);
   border-radius: var(--r-pill);
   font-size: var(--text-md);
   font-weight: 700;
@@ -691,7 +693,7 @@ ul {
   appearance: none;
   width: 100%;
   min-height: 50px;
-  padding: 0 calc(var(--space-4) * 2 + 8px) 0 var(--space-4);
+  padding: 0 calc(var(--space-4) * 2 + var(--space-2)) 0 var(--space-4);
   border: 0;
   border-radius: var(--r-field);
   background: var(--color-sheet);
@@ -778,10 +780,18 @@ label.btn {
   color: inherit;
   text-align: left;
 }
-.line-head > .line-key { grid-column: 1; grid-row: 1; align-self: center; }
-.line-head > .list-main { grid-column: 2; grid-row: 1; min-width: 0; }
-.line-head > .line-amount { grid-column: 3; grid-row: 1; font-weight: 700; text-align: end; }
-.line-head > .list-sub { grid-column: 2 / -1; }
+/* the import's preview: its lines read as the transactions do */
+.preview-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+:is(.line-head, .preview-line) > .line-key { grid-column: 1; grid-row: 1; align-self: center; }
+:is(.line-head, .preview-line) > .list-main { grid-column: 2; grid-row: 1; min-width: 0; }
+:is(.line-head, .preview-line) > .line-amount { grid-column: 3; grid-row: 1; font-weight: 700; text-align: end; }
+:is(.line-head, .preview-line) > :is(.list-sub, .check) { grid-column: 2 / -1; }
 .line-amount.is-in { color: var(--success-ink); }
 /* a month's lines: its name, and how many */
 .month-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
@@ -992,7 +1002,7 @@ label.btn {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.chart-svg { display: block; width: 100%; overflow: visible; }
+.chart-svg { display: block; width: 100%; max-height: var(--chart-max-h); overflow: visible; }
 .chart-ring-shell { display: grid; place-items: center; min-width: 0; width: 100%; max-width: calc(var(--tap) * 6); justify-self: center; }
 .chart-ring-shell > .chart-ring, .chart-ring-shell > .chart-ring-total { grid-area: 1 / 1; }
 .chart-ring { max-width: calc(var(--tap) * 6); }
@@ -1070,6 +1080,9 @@ label.btn {
 .budget-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); min-height: var(--tap-crowded); }
 .budget-row-amount { grid-column: 2; grid-row: 1 / span 2; text-align: end; font-variant-numeric: tabular-nums; }
 .budget-row-usual { grid-column: 1; }
+/* a category with no budget: pressing the row sets one, and its end says so */
+.budget-row-amount.is-unset { justify-self: end; padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); font-size: var(--text-sm); font-weight: 600; }
+.budget-tick-hint { margin: 0; }
 /* a budget set: where it stands this month, under the row, as on the home */
 .budget-row > .budget-meter, .budget-row > .budget-row-words { grid-column: 1 / -1; }
 .budget-row > .budget-meter { margin-top: var(--space-2); }
@@ -1118,7 +1131,9 @@ label.btn {
   transition: transform var(--dur-enter) var(--ease-out);
 }
 .drop-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.drop.is-over .drop-icon { transform: translateY(calc(var(--space-1) * -1)); }
+@media (prefers-reduced-motion: no-preference) {
+  .drop.is-over .drop-icon { transform: translateY(calc(var(--space-1) * -1)); }
+}
 .drop-title { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); }
 .drop-or { margin: 0; color: var(--color-text-2); }
 /* (no file can be dragged on a phone: only the button is offered there) */
@@ -1149,6 +1164,10 @@ label.btn {
 .overview-hero { gap: var(--space-1); }
 .overview-hero-amount { margin: 0; font-size: var(--text-3xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
 .overview-hero .overview-totals { margin-top: var(--space-3); }
+
+/* the overview's months: in a sheet under their heading; the table under the chart keeps its caption for screen
+   readers, which the heading already says on the screen */
+.overview-flow-panel .chart-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- savings goals ---------- */
 .goal-rows, .goal-editor, .goal-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
@@ -1275,7 +1294,7 @@ label.btn {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: var(--space-1);
   width: 100%;
   min-height: calc(var(--tabs-h) - var(--space-2));
   color: var(--color-text-2);
@@ -1611,15 +1630,17 @@ label.btn {
 .wallet[data-open] .wallet-card-face {
   transition: transform var(--dur-enter) var(--ease-out), box-shadow var(--dur-enter) var(--ease-out);
 }
-/* a card pointed at or reached with the keyboard comes a little way out of its slot */
-@media (hover: hover) {
+/* a card pointed at or reached with the keyboard comes a little way out of its slot (not with reduced motion) */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .wallet[data-open] .wallet-card:not(:last-child) .wallet-card-face:hover {
     transform: translateY(calc(var(--space-2) * -1));
     box-shadow: var(--shadow-lift);
   }
 }
-.wallet[data-open] .wallet-card:not(:last-child) .wallet-card-face:focus-visible {
-  transform: translateY(calc(var(--space-2) * -1));
+@media (prefers-reduced-motion: no-preference) {
+  .wallet[data-open] .wallet-card:not(:last-child) .wallet-card-face:focus-visible {
+    transform: translateY(calc(var(--space-2) * -1));
+  }
 }
 .wallet[data-open] .wallet-card-face:active {
   box-shadow: var(--shadow-lift);

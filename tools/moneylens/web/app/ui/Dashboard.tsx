@@ -140,6 +140,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
             <p class="hint">{budgetWords(p)}</p>
           </li>;
         })}</ul>}
+        {progress.length > 0 && <p class="hint budget-tick-hint">{t("budgetsTick")}</p>}
         {progress.length > 5 && <button type="button" class="btn btn-quiet" aria-expanded={allBudgets} onClick={() => setAllBudgets((all) => !all)}>{t(allBudgets ? "budgetsFewer" : "budgetsAll", { n: progress.length })}</button>}
         <button type="button" class="btn btn-quiet" onClick={budgets}>{t(progress.length ? "budgetsChange" : "budgetsSet")}</button>
       </section>}

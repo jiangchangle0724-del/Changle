@@ -177,10 +177,13 @@ export function Report({ vault, back, locked, gone, signedOut }: { vault: OpenVa
         const earned = c.incomeRows.map((r) => ({ label: categoryText(r.category), row: r as Row }));
         if (c.unsortedIn.months.some((n) => n !== 0)) earned.push({ label: t("overviewUnsorted"), row: c.unsortedIn });
         if (c.unsortedOut.months.some((n) => n !== 0)) spent.push({ label: t("overviewUnsorted"), row: c.unsortedOut });
-        return <section class="panel report-currency" key={c.currency}>
+        return <section class="panel report-currency" key={`${view.year}-${c.currency}`}>
           <Glance c={c} categoryText={categoryText} />
           {/* (the widest table scrolls inside its panel, and the keyboard can scroll it too) */}
-          <div class="report-wrap" tabIndex={0} role="region" aria-labelledby={id}>
+          <div class="report-wrap" tabIndex={0} role="region" aria-labelledby={id} ref={(el) => {
+            // (opened on its last months and the year's total, where a year that started late has its lines; once)
+            if (el && el.dataset.shown !== "end") { el.scrollLeft = el.scrollWidth; el.dataset.shown = "end"; }
+          }}>
             <table class="report-table">
               <caption class="sub" id={id}>{t("reportCaption", { year: view.year!, currency: c.currency })}</caption>
               <thead><tr><th scope="col">{t("reportCategory")}</th>{MONTHS.map((i) => <th scope="col" key={i}>{monthName(i)}</th>)}<th scope="col">{t("reportTotal")}</th></tr></thead>

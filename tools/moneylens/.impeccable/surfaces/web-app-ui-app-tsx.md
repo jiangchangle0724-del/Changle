@@ -66,3 +66,8 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   amount at the end of the first line (money in in green), the bank's words and the facts under them; each month is
   headed by its name and how many lines it has.
 - Ninth slice: on Privacy and data, what the vault holds is a set of tiles, each number large over what it counts.
+- Finish review after the nine slices (impeccable finish reviewer, 2026-11-29): done in one pass. The bar's own short
+  word for importing ("Import"); the overview's shares of what went the usual way only (no 116%, no negative share);
+  its months in a sheet under their heading; the import's preview rows read as the transactions do; the year's table
+  opens on its last months; one line says what the mark on a budget's bar is; a category with no budget ends in a
+  "定预算" pill; charts stop growing at --chart-max-h; no lift with reduced motion; the last raw spacings are tokens.

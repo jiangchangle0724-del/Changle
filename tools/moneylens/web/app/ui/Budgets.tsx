@@ -145,7 +145,7 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
           setOpen(editing ? null : c.id); setValue(amount === undefined ? "" : toDecimalString(amount, currency)); setInvalid(false); setFailed(false);
         }}>
           <span class="list-main chart-category"><span class={"chart-key " + categoryClass(c.id)} aria-hidden="true" />{name(c)}</span>
-          <span class={amount === undefined ? "budget-row-amount list-sub" : "budget-row-amount"}>{amount === undefined ? t("budgetsUnset") : t("budgetsMonthly", { amount: amountText(amount, currency) })}</span>
+          <span class={amount === undefined ? "budget-row-amount is-unset" : "budget-row-amount"}>{amount === undefined ? t("budgetsSetOne") : t("budgetsMonthly", { amount: amountText(amount, currency) })}</span>
           {average !== undefined && <span class="list-sub budget-row-usual">{t("budgetsUsual", { amount: amountText(average, currency) })}</span>}
           {p && <BudgetMeter p={p} />}
           {p && <span class="list-sub budget-row-words">{budgetWords(p)}</span>}
@@ -173,6 +173,7 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
         </form>}
       </li>;
     })}</ul>
+    {standing.length > 0 && <p class="hint budget-tick-hint">{t("budgetsTick")}</p>}
     {!other && rows.some((c) => !amounts.has(c.id) && !averages.has(c.id)) && <button type="button" class="btn btn-quiet" onClick={() => setOther(true)}>{t("budgetsOther")}</button>}
   </Shell>;
 }
