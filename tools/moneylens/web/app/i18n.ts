@@ -465,6 +465,8 @@ const STRINGS = {
   secretsCodeVoid: { zh: "刚才显示的新恢复码没有生效，抄下的那个可以划掉。", en: "The new recovery code shown here did not take effect: you can cross out the one you wrote down." },
   secretsOpenAgain: { zh: "重新打开", en: "Open it again" },
   secretsFinish: { zh: "好了", en: "Done" },
+  openPassphraseChanged: { zh: "口令在 {at} 换过。如果你输的是换之前的口令，请用新口令；「设备和记录」里能看到是哪台设备换的。", en: "The passphrase was changed on {at}. If you typed the one from before, use the new one; Devices and activity shows which device changed it." },
+  openCodeChanged: { zh: "恢复码在 {at} 换过，换之前的恢复码打不开保险库了；「设备和记录」里能看到是哪台设备换的。", en: "The recovery code was changed on {at}, and the one from before no longer opens the vault; Devices and activity shows which device changed it." },
   privacySecrets: { zh: "口令和恢复码", en: "Passphrase and recovery code" },
   privacySecretsCopy: { zh: "换了以后，别的设备都会锁上，要用新的重新打开。", en: "After a change, every other device is locked and has to open the vault again." },
   paceTitle: { zh: "这个月的节奏", en: "This month's pace" },

@@ -1885,6 +1885,9 @@ try {
   await page.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await page.getByRole("button", { name: "打开", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "口令不对。" }).waitFor();
+  // the old passphrase: the screen says when the passphrase was changed, and where to see by which device
+  await page.getByText(/^口令在 .+ 换过。如果你输的是换之前的口令，请用新口令/).waitFor();
+  await screen(page, "open-passphrase-changed");
   await page.getByRole("button", { name: "忘了口令？用恢复码" }).click();
   // (the old code's turn is in door-replace.test.ts: a wrong try more here would crowd the hour's count)
   await page.getByLabel("恢复码", { exact: true }).fill(freshCode);
