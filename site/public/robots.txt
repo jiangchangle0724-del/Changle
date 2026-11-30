@@ -40,3 +40,5 @@ User-agent: img2dataset
 Disallow: /
 
 Sitemap: https://changle.ca/sitemap.xml
+# Van Finds (tools/tuan): the shops shown on its home, listed by its Worker as they change
+Sitemap: https://changle.ca/tuan/sitemap.xml

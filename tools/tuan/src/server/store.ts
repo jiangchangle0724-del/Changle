@@ -375,6 +375,11 @@ export async function knownPhotos(db: D1Database, ids: string[]): Promise<boolea
   return num(row?.n) === ids.length;
 }
 
+/** The shops shown on the tool's home and taking orders, the newest first: their addresses (slugs, SLUG_RE). */
+export async function listedShops(db: D1Database, limit: number): Promise<string[]> {
+  return (await db.prepare("SELECT slug FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT ?").bind(limit).all<Row>()).results.map((row) => text(row.slug));
+}
+
 /** Whether a shop is shown on the tool's home: its own people choose (shown unless they say not). */
 export async function shopListed(db: D1Database, shopId: string): Promise<boolean> {
   const row = await db.prepare("SELECT listed FROM shops WHERE id = ?").bind(shopId).first<Row>();
