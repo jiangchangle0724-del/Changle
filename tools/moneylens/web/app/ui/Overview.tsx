@@ -122,7 +122,10 @@ export function Overview({ vault, back, report, locked, gone, signedOut }: { vau
         </section>
         <Shares heading="overviewIncome" rows={c.income} total={c.totals.income} currency={c.currency} categoryText={categoryText} />
         {(c.totals.movedOut !== 0 || c.totals.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.totals.movedOut, c.currency), in: amountText(c.totals.movedIn, c.currency) })}</p>}
-        <Bars rows={c.flow} currency={c.currency} />
+        <section class="panel overview-flow-panel" aria-labelledby={`flow-${c.currency}`}>
+          <h2 class="sub" id={`flow-${c.currency}`}>{t("overviewFlow")}</h2>
+          <Bars rows={c.flow} currency={c.currency} />
+        </section>
         <section class="panel">
           <h2 class="sub">{t("overviewRecurring")}</h2>
           <p class="hint">{t("overviewPattern")}</p>
@@ -139,15 +142,18 @@ export function Overview({ vault, back, report, locked, gone, signedOut }: { vau
   </Shell>;
 }
 
-function Shares({ heading, rows, total, currency, categoryText }: { heading: Key; rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string }) {
+function Shares({ heading, rows, currency, categoryText }: { heading: Key; rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string }) {
+  // (a share is of what went the usual way, so that the shares add up to a whole; a category where more went back than
+  // came, a refund of income say, is shown with its amount only: no share and no bar)
   const largest = Math.max(0, ...rows.map((r) => r.amount));
+  const total = rows.reduce((sum, r) => sum + Math.max(0, r.amount), 0);
   return <section class="panel">
     <h2 class="sub">{t(heading)}</h2>
     {rows.length === 0 ? <p class="hint">{t("overviewNoShares")}</p> : <ul class="list">{rows.map((r) => {
-      const pct = total > 0 ? r.amount / total * 100 : null;
+      const pct = total > 0 && r.amount > 0 ? r.amount / total * 100 : null;
       const percent = pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
       return <li class="overview-share" key={r.category ?? "unsorted"}>
-        <div class="overview-share-words"><span>{categoryText(r.category)}</span><span>{amountText(r.amount, currency)} · {percent}</span></div>
+        <div class="overview-share-words"><span>{categoryText(r.category)}</span><span>{r.amount > 0 ? `${amountText(r.amount, currency)} · ${percent}` : moneyText(r.amount, currency)}</span></div>
         {r.amount > 0 && <svg class="overview-bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width={r.amount / largest * 100} height={1} /></svg>}
       </li>;
     })}</ul>}

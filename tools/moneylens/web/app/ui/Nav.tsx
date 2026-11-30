@@ -27,7 +27,7 @@ const ICONS: Record<Place, ComponentChildren> = {
 const LABEL: Record<Place, Key> = {
   home: "navHome",
   ledger: "ledgerLink",
-  import: "importLink",
+  import: "navImport",
   budgets: "budgetsTitle",
   goals: "goalsTitle",
   overview: "overviewLink",

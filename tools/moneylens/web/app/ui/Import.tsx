@@ -22,6 +22,7 @@ import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
 import { IconBack, moneyText, Note, Title, useLang } from "./common";
+import { categoryClass } from "./charts";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
@@ -743,11 +744,12 @@ function PreviewView({ step, book, toggle, keep, cancel, change }: { change: () 
       <p class="hint">{t("previewCounts", { fresh: shown.counts.fresh, exact: shown.counts.exact, likely: shown.counts.likely })}</p>
       <ul class="list lines">
         {shown.rows.map((row, i) => (
-          <li class={`list-item line line-${row.status}`} key={i}>
+          <li class={`list-item line preview-line line-${row.status}`} key={i}>
+            <span class={"chart-key line-key " + categoryClass(row.status === "fresh" ? row.classified.category : null)} aria-hidden="true" />
             <span class="list-main">
-              <span class="amount">{moneyText(row.line.amount, currency)}</span>
-              {row.line.description}
+              <span>{row.line.description}</span>
             </span>
+            <span class={row.line.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(row.line.amount, currency)}</span>
             <span class="list-sub facts">
               <span>{row.line.posted}</span>
               <span>{row.status === "fresh" ? category(row.classified.category) : t(row.status === "exact" ? "rowExact" : "rowLikely")}</span>

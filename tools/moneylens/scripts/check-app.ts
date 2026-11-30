@@ -975,7 +975,7 @@ try {
   await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
   // (money out, as the person said, and the date as it was read)
   const shownLines = await page.locator("ul.lines").innerText();
-  assert.match(shownLines, /-\$4\.50\nCAFE MAPLE/);
+  assert.match(shownLines, /CAFE MAPLE\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /2026-10-01/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
   await page.getByRole("button", { name: "English", exact: true }).click();
@@ -1426,7 +1426,7 @@ try {
   // October's one fee ($4.00, filed by hand above) over the three whole months before November: $1.33 a month.
   const feesRow = page.locator(".budget-row").filter({ hasText: "手续费和利息" });
   await feesRow.getByText("近三个月平均 $1.33", { exact: true }).waitFor();
-  await feesRow.getByText("未定", { exact: true }).waitFor();
+  await feesRow.getByText("定预算", { exact: true }).waitFor();
   await feesRow.click();
   assert.equal(await feesRow.getAttribute("aria-expanded"), "true");
   await page.getByRole("button", { name: "用平均值 $1.33", exact: true }).click();
@@ -1467,7 +1467,7 @@ try {
   await diningRow.getByText("每月 $300.00", { exact: true }).waitFor();
   await feesRow.click();
   await page.getByRole("button", { name: "删掉这个预算", exact: true }).click();
-  await feesRow.getByText("未定", { exact: true }).waitFor();
+  await feesRow.getByText("定预算", { exact: true }).waitFor();
   await page.getByText("已经和服务器对过。").waitFor();
   await screen(page, "budgets");
   await page.getByRole("button", { name: "English", exact: true }).click();
@@ -1830,7 +1830,10 @@ try {
   const eraseDownload = page.waitForEvent("download");
   const toldBeforeErase = times("vault/exported");
   await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
-  assert.match((await eraseDownload).suggestedFilename(), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  const eraseFile = await eraseDownload;
+  assert.match(eraseFile.suggestedFilename(), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  // (the file is all there before the page goes back: a download still under way can take the back step for itself)
+  assert.ok(await eraseFile.path());
   await toldOfExports(toldBeforeErase, 1, "the erase screen");
   for (let tries = 0; times("sync/push") === pushesBeforeEraseExport; tries++) {
     assert.ok(tries < 200, "never: the record of the export made on the erase screen was sent");
