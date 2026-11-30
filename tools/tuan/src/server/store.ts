@@ -103,7 +103,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 
 // ---------- orders ----------
 
-const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, goods, fee, final, pieces, rev, created_at, updated_at";
+const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, pieces, rev, created_at, updated_at";
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual";
 
 const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual) });
@@ -122,6 +122,7 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   status: r.status as Order["status"],
   paidAt: numOrNull(r.paid_at),
   pickedAt: numOrNull(r.picked_at),
+  track: text(r.track),
   goods: num(r.goods),
   fee: num(r.fee),
   final: numOrNull(r.final),
@@ -261,10 +262,10 @@ export async function cancelOrder(db: D1Database, order: Order, now: number): Pr
 }
 
 /** A merchant's mark on an order that stands. False when the order changed in the meantime. */
-export async function markOrder(db: D1Database, order: Order, mark: { status?: "confirmed"; paidAt?: number | null; pickedAt?: number | null }, now: number): Promise<boolean> {
+export async function markOrder(db: D1Database, order: Order, mark: { status?: "confirmed"; paidAt?: number | null; pickedAt?: number | null; track?: string }, now: number): Promise<boolean> {
   const done = await db
-    .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
-    .bind(order.code, order.rev, mark.status ?? order.status, mark.paidAt === undefined ? order.paidAt : mark.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now)
+    .prepare("UPDATE orders SET status = ?3, paid_at = ?4, picked_at = ?5, track = ?7, rev = rev + 1, updated_at = ?6 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'")
+    .bind(order.code, order.rev, mark.status ?? order.status, mark.paidAt === undefined ? order.paidAt : mark.paidAt, mark.pickedAt === undefined ? order.pickedAt : mark.pickedAt, now, mark.track ?? order.track)
     .run();
   return done.meta.changes === 1;
 }

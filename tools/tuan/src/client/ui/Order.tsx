@@ -126,7 +126,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
           <span class={`chip${gone ? " chip-bad" : order.status === "confirmed" ? " chip-good" : ""}`}>{t(gone ? "statusCancelled" : order.status === "confirmed" ? "statusConfirmed" : "statusNew")}</span>
           {!gone && <span class="chip">{t("seq", { n: order.seq })}</span>}
           {!gone && <span class={`chip${order.paid ? " chip-good" : ""}`}>{t(order.paid ? "paidYes" : "paidNo")}</span>}
-          {order.picked && <span class="chip chip-good">{t("pickedYes")}</span>}
+          {order.picked && <span class="chip chip-good">{t(rule?.kind === "post" ? "sentYes" : "pickedYes")}</span>}
         </p>
         {fresh && !gone && <p>{t("placedLine")}</p>}
         {/* where the order is on its way, at a glance (the chips above say the same in words) */}
@@ -185,7 +185,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
       )}
 
       <section class="panel">
-        <h2 class="panel-title">{t("whereTitle")}</h2>
+        <h2 class="panel-title">{t(rule?.kind === "post" ? "postTitle" : "whereTitle")}</h2>
         {order.how === "pickup" ? (
           <div class="fact">
             <h3>
@@ -201,6 +201,12 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
             </h3>
             <Lines text={order.address} />
             {rule?.hours && <p class="hint">{rule.hours}</p>}
+            {order.track && (
+              <div class="fact">
+                <h3>{t("trackLabel")}</h3>
+                <Copyable text={order.track} label={t("trackCopy")} />
+              </div>
+            )}
           </div>
         )}
         <p class="hint">

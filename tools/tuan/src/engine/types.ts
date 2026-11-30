@@ -148,6 +148,8 @@ export interface Order {
   status: OrderStatus;
   paidAt: number | null;
   pickedAt: number | null;
+  /** what the merchant wrote once it was sent: its tracking number (and carrier), or "" */
+  track: string;
   /** cents: the goods as ordered (an estimate for anything weighed) */
   goods: number;
   fee: number;

@@ -230,6 +230,12 @@ address field and 邮费; the goods page's summary says 可邮寄; the order, th
 sheets, the spreadsheet and the new-order mail say 邮寄; a merchant marks one 已寄出 where a pickup
 is 已取货. The editor adds one with 加邮寄方式, beside the delivery areas.
 
+A delivery's merchant can write its tracking number and carrier on its card (填快递单号: a sheet, one
+line of 60 at most, `orders.track`, `migrations/0013_track.sql`; the order move `track`, "" to take it
+off; a pickup has none). Written, it marks the order sent if it wasn't, the card offers the words to
+send its buyer (复制寄出通知: the shop, the order's code, the number, its page), and the buyer's order
+page shows it with a button that copies it.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

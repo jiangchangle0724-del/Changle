@@ -533,8 +533,8 @@ test("a good in a few kinds: the merchant writes one option, then the next from 
   await expect(buyer.locator(".cart-name")).toHaveText(["淡水珍珠项链 · 45cm"]);
 });
 
-test("sending by post: the merchant adds a way of posting; a buyer picks it and gives a whole address; the order goes by post", async ({ browser, request }) => {
-  const { slug } = await shopOnly(request);
+test("sending by post: the merchant adds a way of posting; a buyer picks it and gives a whole address; the order goes by post, and its tracking number reaches the buyer", async ({ browser, request, baseURL }) => {
+  const { slug, name } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto(`/tuan/my/new/${slug}`);
   await field(page, "title").fill("手作项链 · 可邮寄");
@@ -577,12 +577,30 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
   await expect(buyer.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
   await fits(buyer, "an order sent by post");
 
-  // the merchant: an order sent by post, handed over as sent
+  // the merchant: an order sent by post; its tracking number written marks it sent
+  await catchCopies(page);
   await page.goto(`/tuan/my/t/${id}`);
   const card = page.locator(".orders > li").first();
   await expect(card.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
-  await card.getByRole("button", { name: "已寄出" }).click();
+  await expect(card.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "false");
+  await card.getByRole("button", { name: "填快递单号" }).click();
+  await expect(page.getByRole("dialog", { name: "Amy 的快递单号" })).toBeVisible();
+  await page.fill('input[name="track"]', "加拿大邮政 7012 3456 7890 1234");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+  await expect(card.getByText("快递单号：加拿大邮政 7012 3456 7890 1234")).toBeVisible();
   await expect(card.getByRole("button", { name: "已寄出" })).toHaveAttribute("aria-pressed", "true");
+  // a note to send its buyer
+  await card.getByRole("button", { name: "复制寄出通知" }).click();
+  const code = /\/tuan\/o\/([2-9A-HJKMNP-Z]{6})$/.exec(buyer.url())?.[1] ?? "";
+  expect(await copied(page)).toBe(`【${name}】你的订单 ${code} 已寄出，快递单号：加拿大邮政 7012 3456 7890 1234\n订单页：${baseURL}/tuan/o/${code}`);
+  await fits(page, "an order with its tracking number");
   await page.getByRole("button", { name: "分拣单" }).click();
   await expect(page.getByRole("heading", { name: "邮寄 · 全加拿大" })).toBeVisible();
+
+  // the buyer sees it on their order's page, to copy
+  await buyer.reload();
+  await expect(buyer.getByRole("heading", { name: "快递单号" })).toBeVisible();
+  await expect(buyer.getByText("加拿大邮政 7012 3456 7890 1234")).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "复制单号" })).toBeVisible();
 });

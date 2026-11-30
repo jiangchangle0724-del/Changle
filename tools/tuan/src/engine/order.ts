@@ -64,6 +64,9 @@ export type RefusalCode =
   | "postcode" // by post, to an address with no postal code
   | "min"; // goods under the delivery area's minimum (min: that minimum)
 
+/** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
+export const TRACK_MAX = 60;
+
 /** A Canadian postal code, in any case, with or without its space: what a mailing address can't do without. */
 export const POSTCODE_RE = /(^|[^A-Za-z0-9])[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d($|[^A-Za-z0-9])/;
 

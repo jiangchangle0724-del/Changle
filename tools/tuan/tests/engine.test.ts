@@ -50,6 +50,7 @@ function kept(t: Taken, seq: number, more: Partial<Order> = {}): Order {
     status: "new",
     paidAt: null,
     pickedAt: null,
+    track: "",
     goods: t.goods,
     fee: t.fee,
     final: t.final,

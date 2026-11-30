@@ -44,12 +44,12 @@ import { planEdit, type Used } from "../engine/edit";
 import { makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
-import { isOpen, KEY_RE, LINES_MAX, ORDERS_MAX, takeOrder, without, type Refused } from "../engine/order";
+import { isOpen, KEY_RE, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { photosOf, readLook } from "../engine/look";
 import { readShop, readShopWords } from "../engine/shop";
 import { summarize } from "../engine/summary";
-import { cleanLines } from "../engine/text";
+import { cleanLine, cleanLines } from "../engine/text";
 import { weighed, type OfferBook, type Order, type Shop } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { bump, networkOf, used } from "./gate";
@@ -521,6 +521,12 @@ async function moveOrder(req: Request, db: D1Database, who: Who, codeText: strin
     } else if (input.do === "picked" && typeof input.on === "boolean") {
       if ((order.pickedAt !== null) === input.on) return done();
       ok = await markOrder(db, order, { pickedAt: input.on ? now : null }, now);
+    } else if (input.do === "track" && typeof input.track === "string") {
+      // a delivery's tracking number (and carrier): one line, no longer than allowed; "" takes it off
+      const track = cleanLine(input.track, TRACK_MAX) ?? "";
+      if (order.how !== "delivery") return refuse("bad");
+      if (track === order.track) return done();
+      ok = await markOrder(db, order, { track }, now);
     } else if (input.do === "weigh") {
       const weights = readWeights(input.lines, order);
       if (!weights) return refuse("bad");
