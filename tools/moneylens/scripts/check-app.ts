@@ -1658,6 +1658,12 @@ try {
   assert.deepEqual([yearIn[11], yearOut[11]], ["$0.00", "$0.00"]); // (nothing in December yet)
   for (const row of [yearIn, yearOut]) assert.equal(dollars(row[12]!), row.slice(0, 12).reduce((sum, cell) => sum + dollars(cell), 0), "the year is the sum of its months");
   assert.equal((await reportRow("手续费和利息").allInnerTexts())[9], "$4.00");
+  // the year at a glance above the table: the same totals, and the month most was spent in is the table's
+  const glance = page.locator(".report-currency .glance").first();
+  assert.deepEqual((await glance.locator(".glance-totals dd").allInnerTexts()).slice(0, 2), [yearIn[12], yearOut[12]]);
+  const mostMonth = yearOut.slice(0, 12).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
+  await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1}月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
+  await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
   await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).waitFor(); // words that describe, and no advice
   // the table is wider than the phone: it scrolls in its panel (screen() checks the page does not)
   assert.ok(await page.locator(".report-wrap").first().evaluate((el) => el.scrollWidth > el.clientWidth), "the table scrolls inside its panel");

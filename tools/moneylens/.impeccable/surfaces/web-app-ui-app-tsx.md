@@ -57,3 +57,6 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 - Fifth slice: the import's first screen is a place to drop the statement (dashed, inside its sheet) with an icon, the
   kinds it reads as chips, the button, and the words that the file stays on the device; a file dropped elsewhere on
   the page is not opened by the browser. Next: the report's year at a glance.
+- Sixth slice: the year's report opens each currency with the year at a glance: money in, out and left over, each
+  month's spending as a bar with the biggest marked, and in words the months most and least was spent in and the
+  biggest category (or what has none, when that is more). The table stays under it. Next: the overview's month.

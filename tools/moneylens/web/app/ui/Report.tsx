@@ -4,15 +4,71 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { askOver } from "../../../src/app/door";
 import { recordExport } from "../../../src/app/exports";
 import { bookOf } from "../../../src/app/ledger";
-import { reportCsv, reportName, reportOf, type Row } from "../../../src/app/report";
+import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "../../../src/app/report";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, downloadText, moneyText, Note, Shell, SyncLine, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
+import { percent } from "./shares";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1)));
+
+/**
+ * The year at a glance, above its table: money in, out and left over; each month's spending as a bar, the biggest one
+ * marked; and in words the month most and least was spent in (of the months with any line) and the biggest category.
+ * The bars only repeat the table under them, so they are hidden from screen readers; the words are not.
+ */
+function Glance({ c, categoryText }: { c: ReportCurrency; categoryText: (id: string | null) => string }) {
+  const months = MONTHS.filter((i) => c.income.months[i] !== 0 || c.spending.months[i] !== 0);
+  if (months.length === 0) return null;
+  const amount = (n: number): string => amountText(n, c.currency);
+  const peak = Math.max(...c.spending.months, 0);
+  const most = months.reduce((best, i) => (c.spending.months[i]! > c.spending.months[best]! ? i : best), months[0]!);
+  const least = months.reduce((best, i) => (c.spending.months[i]! < c.spending.months[best]! ? i : best), months[0]!);
+  // (the biggest category, or what has none when that is more)
+  const first = c.spendingRows[0];
+  const top = first && first.total >= c.unsortedOut.total ? { name: categoryText(first.category), total: first.total } : c.unsortedOut.total > 0 ? { name: categoryText(null), total: c.unsortedOut.total } : null;
+  return (
+    <div class="glance">
+      <dl class="glance-totals">
+        <div>
+          <dt>{t("overviewIn")}</dt>
+          <dd>{amount(c.income.total)}</dd>
+        </div>
+        <div>
+          <dt>{t("overviewOut")}</dt>
+          <dd>{amount(c.spending.total)}</dd>
+        </div>
+        <div class="glance-net">
+          <dt>{t("overviewNet")}</dt>
+          <dd>{moneyText(c.net.total, c.currency)}</dd>
+        </div>
+      </dl>
+      {peak > 0 && (
+        <div class="glance-chart" aria-hidden="true">
+          <svg class="glance-bars" viewBox="0 0 120 36" preserveAspectRatio="none" focusable="false">
+            {MONTHS.map((i) => {
+              const h = (c.spending.months[i]! / peak) * 34;
+              return <rect key={i} class={i === most ? "glance-bar is-most" : "glance-bar"} x={i * 10 + 1.5} y={36 - Math.max(h, c.spending.months[i]! > 0 ? 1 : 0)} width={7} height={Math.max(h, c.spending.months[i]! > 0 ? 1 : 0)} />;
+            })}
+          </svg>
+          <ol class="glance-months">
+            {MONTHS.map((i) => (
+              <li key={i}>{i + 1}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <ul class="glance-facts">
+        {peak > 0 && <li>{t("reportMost", { month: monthName(most), amount: amount(c.spending.months[most]!) })}</li>}
+        {peak > 0 && months.length > 1 && least !== most && <li>{t("reportLeast", { month: monthName(least), amount: amount(c.spending.months[least]!) })}</li>}
+        {top && c.spending.total > 0 && <li>{t("reportTop", { category: top.name, amount: amount(top.total), share: percent(top.total, c.spending.total) })}</li>}
+      </ul>
+    </div>
+  );
+}
 
 /**
  * Makes the year's file, notes that an export was made, and tells the server, which keeps a line of it in the account's
@@ -122,6 +178,7 @@ export function Report({ vault, back, locked, gone, signedOut }: { vault: OpenVa
         if (c.unsortedIn.months.some((n) => n !== 0)) earned.push({ label: t("overviewUnsorted"), row: c.unsortedIn });
         if (c.unsortedOut.months.some((n) => n !== 0)) spent.push({ label: t("overviewUnsorted"), row: c.unsortedOut });
         return <section class="panel report-currency" key={c.currency}>
+          <Glance c={c} categoryText={categoryText} />
           {/* (the widest table scrolls inside its panel, and the keyboard can scroll it too) */}
           <div class="report-wrap" tabIndex={0} role="region" aria-labelledby={id}>
             <table class="report-table">
