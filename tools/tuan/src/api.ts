@@ -153,7 +153,7 @@ export interface HomePage {
   now: number;
 }
 
-/** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details. */
+/** One of a shop's own goods, as its page and home show it: a tile with its picture and price, the way to its details (and on its page, into the cart). */
 export interface ShopGood {
   id: string;
   name: string;
@@ -163,6 +163,10 @@ export interface ShopGood {
   photo: string | null;
   /** some left to order */
   left: boolean;
+  /** thousandths of its unit: what one tap adds, the least an order takes, and the most one buyer can take now (what's left, the limit for each, 99) */
+  step: number;
+  least: number;
+  most: number;
 }
 
 export interface ShopPage {

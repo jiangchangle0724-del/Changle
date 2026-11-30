@@ -2,7 +2,7 @@
 // owner's panel and a merchant's own pages do), the merchant's own view of it, a phone of its own
 // (a browser context: its own storage), and catching what a page copies.
 import { expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import type { Made, MyOfferPage, OfferPage, OrderPage } from "../../src/api";
+import type { Made, MyOfferDoc, MyOfferPage, OfferPage, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { offerDoc } from "../sample.ts";
 
@@ -35,6 +35,17 @@ export async function shopOnly(request: APIRequestContext): Promise<{ slug: stri
 
 /** Everything the merchant sees of a group buy. */
 export const sheets = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json()) as MyOfferPage;
+
+/** A shop's own goods, to order any day, started and opened with the sample's goods: their group buy's id. */
+export async function storeOf(request: APIRequestContext, slug: string): Promise<string> {
+  const made = await request.post(`/tuan/api/my/shops/${slug}/store`, { headers: as(SESSION.leader), data: {} });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { id } = (await made.json()) as Made;
+  const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), title: doc.offer.title, open: true } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  return id;
+}
 
 /** The group buy as anyone sees it. */
 export const offerOf = async (request: APIRequestContext, id: string) => (await (await request.get(`/tuan/api/offers/${id}`)).json()) as OfferPage;

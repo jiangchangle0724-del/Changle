@@ -19,6 +19,7 @@ import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
 import { inWeChat, t, unitName, whenText } from "../i18n";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
+import { ShopPoster } from "./ShopPoster";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
 import { offerState, onReturn, shutOut, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
 import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText } from "./sheets";
@@ -57,7 +58,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [toast, setToast] = useState<string | null>(null);
   const skew = useRef(0);
   const shown = useRef(false);
-  useTitle(page ? `${page.offer.title} · ${t("myTitle")}` : t("myTitle"));
+  useTitle(page ? `${page.offer.kind === "store" ? t("shopGoods") : page.offer.title} · ${t("myTitle")}` : t("myTitle"));
 
   async function load() {
     if (!session()) {
@@ -68,6 +69,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     try {
       const got = await getMyOffer(offerId);
       skew.current = got.now - Date.now();
+      // a shop's own goods never close: its orders open on the ones still to hand over
+      if (!shown.current && got.offer.kind === "store") setFilter("unpicked");
       shown.current = true;
       setPage(got);
       setTrouble(null);
@@ -188,8 +191,10 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
   const shared = state !== "draft" && page.shop.status !== "pending";
-  // a shop's own goods (to order any day): paused rather than closed, and nothing arrives all at once
+  // a shop's own goods (to order any day): paused rather than closed, and nothing arrives all at once;
+  // their sheets count the orders still to hand over, not every one there has ever been
   const store = offer.kind === "store";
+  const sheet = store ? pendingOf(page) : page;
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   return (
@@ -225,7 +230,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             owner: there's no link to give), then running it */}
         <div class="acts">
           {shared && <CopyButton text={link} label={t("copyLink")} icon={<IconLink />} />}
-          {shared && <CopyButton text={chainOf(page, link)} label={t("chainButton")} icon={<IconChat />} />}
+          {shared && <CopyButton text={chainOf(page, link)} label={t(store ? "storeChain" : "chainButton")} icon={<IconChat />} />}
           {shared && (
             <button type="button" class="act" onClick={() => setPoster(true)}>
               <IconPoster />
@@ -235,7 +240,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {shared && (
             <a class="act" href={`${BASE}/t/${offer.id}`}>
               <IconEye />
-              <span>{t("viewPublic")}</span>
+              <span>{t(store ? "storeView" : "viewPublic")}</span>
             </a>
           )}
           {standing.length > 0 && (
@@ -258,7 +263,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           )}
           <a class="act" href={`${BASE}/my/t/${offer.id}/edit`}>
             <IconEdit />
-            <span>{t("editChange")}</span>
+            <span>{t(store ? "storeEdit" : "editChange")}</span>
           </a>
           {!store && (
             <a class="act" href={`${BASE}/my/new/${page.shop.slug}?from=${offer.id}`}>
@@ -368,10 +373,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       )}
 
       {tab === "goods" &&
-        (summary.orders === 0 ? (
-          <p class="hint center">{t("sheetEmpty")}</p>
+        (sheet.summary.orders === 0 ? (
+          <p class="hint center">{t(store && summary.orders > 0 ? "sheetAllDone" : "sheetEmpty")}</p>
         ) : (
           <section class="panel">
+            {store && <p class="hint">{t("sheetPending", { n: sheet.summary.orders })}</p>}
             <table class="sheet-table">
               <thead>
                 <tr>
@@ -382,7 +388,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {summary.items.map((item) => (
+                {sheet.summary.items.map((item) => (
                   <tr key={item.itemId}>
                     <th scope="row">{item.name}</th>
                     <td>
@@ -399,36 +405,37 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             <dl class="sums">
               <div>
                 <dt>{t("goodsAsOrdered")}</dt>
-                <dd>{money(summary.goods)}</dd>
+                <dd>{money(sheet.summary.goods)}</dd>
               </div>
-              {summary.fee > 0 && (
+              {sheet.summary.fee > 0 && (
                 <div>
                   <dt>{t("sheetFees")}</dt>
-                  <dd>{money(summary.fee)}</dd>
+                  <dd>{money(sheet.summary.fee)}</dd>
                 </div>
               )}
               <div class="sums-total">
-                <dt>{t(summary.unweighed ? "dueEstimate" : "due")}</dt>
-                <dd>{money(dueAll(standing))}</dd>
+                <dt>{t(sheet.summary.unweighed ? "dueEstimate" : "due")}</dt>
+                <dd>{money(dueAll(sheet.orders.filter((order) => order.status !== "cancelled")))}</dd>
               </div>
             </dl>
-            <CopyButton text={goodsText(page)} label={t("copySheet")} />
+            <CopyButton text={goodsText(sheet)} label={t("copySheet")} />
           </section>
         ))}
 
       {tab === "places" &&
-        (summary.orders === 0 ? (
-          <p class="hint center">{t("sheetEmpty")}</p>
+        (sheet.summary.orders === 0 ? (
+          <p class="hint center">{t(store && summary.orders > 0 ? "sheetAllDone" : "sheetEmpty")}</p>
         ) : (
           <>
-            {summary.places.map((one) => (
+            {store && <p class="hint">{t("sheetPending", { n: sheet.summary.orders })}</p>}
+            {sheet.summary.places.map((one) => (
               <section class="panel" key={`${one.how}:${one.id}`}>
                 <div class="row-between">
                   <h2 class="panel-title">
                     {t(one.how)} · {one.name}
                   </h2>
                   <span class="hint">
-                    {t("placeOrders", { n: one.orders })} · {money(dueAll(ordersAt(page, one.how, one.id)))}
+                    {t("placeOrders", { n: one.orders })} · {money(dueAll(ordersAt(sheet, one.how, one.id)))}
                   </span>
                 </div>
                 <ul class="sum-lines">
@@ -440,7 +447,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                   ))}
                 </ul>
                 <ol class="who">
-                  {ordersAt(page, one.how, one.id).map((order) => (
+                  {ordersAt(sheet, one.how, one.id).map((order) => (
                     <li key={order.code}>
                       <span class="roster-n">{order.seq}</span>
                       <div class="who-what">
@@ -456,7 +463,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 </ol>
               </section>
             ))}
-            <CopyButton text={placesText(page)} label={t("copySheet")} />
+            <CopyButton text={placesText(sheet)} label={t("copySheet")} />
           </>
         ))}
 
@@ -518,7 +525,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           <p>{t(store ? "storePauseBody" : "closeBody")}</p>
         </Sheet>
       )}
-      {poster && <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />}
+      {/* (a shop's own goods: the shop's poster, its goods on it and a code to its page) */}
+      {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
       {picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
       {arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {elsewhere && (
@@ -533,7 +541,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
 /** The words of the spreadsheet, in the reader's language. */
 const chainWords = (page: MyOfferPage): ChainWords => ({
-  closes: t("chainCloses", { when: whenText(page.offer.closesAt) }),
+  closes: page.offer.kind === "store" ? t("storeOpen") : t("chainCloses", { when: whenText(page.offer.closesAt) }),
   link: (link) => t("chainLink", { link }),
   joined: (n) => t("chainJoined", { n }),
   none: t("chainNone"),
@@ -596,7 +604,8 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
 }
 
 /** The text for a group chat (src/engine/chain.ts), in the merchant's language. */
-const chainOf = (page: MyOfferPage, link: string): string => chainText(page, page.shop.name, page.orders, link, chainWords(page));
+// (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
+const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page));
 
 /**
  * A picture of the group buy to send on (src/client/ui/poster.ts, fetched when first asked for):
@@ -624,6 +633,12 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
       }}
     />
   );
+}
+
+/** A shop's own goods as their sheets count them: the orders still to hand over, and their sums. */
+function pendingOf(page: MyOfferPage): MyOfferPage {
+  const orders = page.orders.filter((order) => order.pickedAt === null);
+  return { ...page, orders, summary: summarize(page, orders) };
 }
 
 const csvWords = (): CsvWords => ({

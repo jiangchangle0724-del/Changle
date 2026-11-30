@@ -821,6 +821,9 @@ describe("a shop's own goods (to order any day)", () => {
     const shop = (await get<ShopPage>(`/shops/${at.slug}`)).data;
     expect(shop.store?.id).toBe(id);
     expect(shop.store?.goods.map((good) => good.name)).toEqual(doc.items.map((item) => item.name));
+    // each with what a tap adds, the least an order takes and the most one buyer can take now
+    expect(shop.store?.goods.find((good) => good.name.startsWith("五常大米"))).toMatchObject({ step: 1000, least: 1000, most: 40_000 });
+    expect(shop.store?.goods.find((good) => good.name.startsWith("黄小米"))).toMatchObject({ step: 1000, least: 1000, most: 2000 });
     expect(shop.offers.map((offer) => offer.id)).toEqual([at.id]);
     const home = (await get<HomePage>("/home")).data;
     // (the other tests' shops are on home too)

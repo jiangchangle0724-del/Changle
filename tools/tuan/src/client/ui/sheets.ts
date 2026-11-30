@@ -41,11 +41,14 @@ export const dueAll = (orders: readonly Order[]): number => orders.reduce((sum, 
 /** The orders that stand at one pickup point or in one delivery area, in the order they came. */
 export const ordersAt = (page: MyOfferPage, how: Order["how"], id: string): Order[] => page.orders.filter((order) => order.status !== "cancelled" && order.how === how && (how === "pickup" ? order.pickupId : order.ruleId) === id);
 
+/** The sheets' first two lines: what it is, which sheet and how many orders (a shop's own goods: the ones still to hand over). */
+const headOf = (page: MyOfferPage, sheet: "tabGoods" | "tabPlaces"): string[] =>
+  page.offer.kind === "store" ? [t("shopGoods"), `${t(sheet)} · ${t("sheetPending", { n: page.summary.orders })}`] : [page.offer.title, `${t(sheet)} · ${t("placeOrders", { n: page.summary.orders })}`];
+
 export function goodsText(page: MyOfferPage): string {
   const { summary } = page;
   return [
-    page.offer.title,
-    `${t("tabGoods")} · ${t("placeOrders", { n: summary.orders })}`,
+    ...headOf(page, "tabGoods"),
     "",
     ...summary.items.map(totalLine),
     "",
@@ -56,7 +59,7 @@ export function goodsText(page: MyOfferPage): string {
 }
 
 export function placesText(page: MyOfferPage): string {
-  const out: string[] = [page.offer.title, `${t("tabPlaces")} · ${t("placeOrders", { n: page.summary.orders })}`];
+  const out: string[] = headOf(page, "tabPlaces");
   for (const place of page.summary.places) {
     out.push("", `【${t(place.how)} · ${place.name}】${t("placeOrders", { n: place.orders })}`, ...place.items.map(totalLine), "");
     for (const order of ordersAt(page, place.how, place.id)) {

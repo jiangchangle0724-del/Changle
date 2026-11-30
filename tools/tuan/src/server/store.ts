@@ -5,12 +5,13 @@
 // that it never passes `stock`: an order that would take more than is left fails as a whole.
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
-import type { Application, ApplicationState, HomeOffer, HomeShop, MyOffer, MyShop } from "../api";
+import type { Application, ApplicationState, HomeOffer, HomeShop, MyOffer, MyShop, ShopGood } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { STORE_CLOSES, STORE_TITLE, type NewOffer } from "../engine/offer";
+import { QTY_MAX } from "../engine/money";
 import type { Before, Taken } from "../engine/order";
 import type { NewShop, ShopWords } from "../engine/shop";
 import { legacyKind, weighed, type Arrived, type DeliveryRule, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type PickupPoint, type Roster, type Shop, type ShopKind, type Unit } from "../engine/types";
@@ -450,22 +451,32 @@ export async function insertStore(db: D1Database, shopId: string, id: string, no
 }
 
 /** The goods of these group buys (a shop's own: its page and home show them as a grid), each with its picture, price and unit, in their order. */
-export async function goodsOf(db: D1Database, offerIds: string[], limit: number): Promise<{ offerId: string; id: string; name: string; price: number; unit: Unit; photo: string | null; left: boolean }[]> {
+export async function goodsOf(db: D1Database, offerIds: string[], limit: number): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
   const { results } = await db
-    .prepare(`SELECT offer_id, id, name, price, unit, photo, stock, sold, least FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
+    .prepare(`SELECT offer_id, id, name, price, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
     .bind(...offerIds, limit)
     .all<Row>();
-  return results.map((row) => ({
-    offerId: text(row.offer_id),
-    id: text(row.id),
-    name: text(row.name),
-    price: num(row.price),
-    unit: row.unit as Unit,
-    photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
-    // (sold out: what's left is less than one may take)
-    left: row.stock === null || row.stock === undefined || num(row.stock) - num(row.sold) >= num(row.least),
-  }));
+  return results.map((row) => {
+    const step = Math.max(1, num(row.step));
+    // the most one buyer can take now, in whole steps (as the goods' page works it out)
+    let most = QTY_MAX;
+    if (row.stock !== null && row.stock !== undefined) most = Math.min(most, num(row.stock) - num(row.sold));
+    if (row.per_buyer !== null && row.per_buyer !== undefined) most = Math.min(most, num(row.per_buyer));
+    return {
+      offerId: text(row.offer_id),
+      id: text(row.id),
+      name: text(row.name),
+      price: num(row.price),
+      unit: row.unit as Unit,
+      photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
+      // (sold out: what's left is less than one may take)
+      left: row.stock === null || row.stock === undefined || num(row.stock) - num(row.sold) >= num(row.least),
+      step,
+      least: num(row.least),
+      most: Math.max(0, Math.floor(most / step) * step),
+    };
+  });
 }
 
 /** The shops' own goods taking orders at the live shops shown on home: their ids, the newest shops first, and each shop's slug and name. */

@@ -3286,6 +3286,57 @@ a.shop-name {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* on the shop's page, into the cart from the picture's corner, as on the goods' page: a paper circle,
+   then a pill of ink along the picture's foot, opening out from where the circle was */
+.good-cell {
+  position: relative;
+}
+.good-buy {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  aspect-ratio: 1;
+  padding: var(--space-2);
+  pointer-events: none;
+}
+.good-buy > * {
+  pointer-events: auto;
+}
+.good-buy .add {
+  min-width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+  color: var(--night);
+}
+.good-buy .add-has {
+  padding: 0 var(--space-3);
+  background: var(--press);
+  color: var(--on-press);
+}
+.good-buy .stepper {
+  width: 100%;
+  justify-content: space-between;
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+  color: var(--on-press);
+}
+.good-buy .step,
+.good-buy .step-more {
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  background: none;
+  color: var(--on-press);
+}
+.good-buy .step-more:disabled {
+  color: color-mix(in oklab, var(--on-press) 40%, transparent);
+}
+.good-buy .stepper-new {
+  animation: open-out var(--dur-emphasis) var(--ease-out);
+}
 /* sold out: greyed, with a word on its picture */
 .good-out .good-pic img {
   opacity: 0.45;
