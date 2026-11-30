@@ -81,7 +81,7 @@ describe("Eventbrite: an organization's events", () => {
   it("asks for a venue's public live events, the soonest first, with the token (never logged)", () => {
     const src = SOURCE_BY_ID.eventbrite;
     expect(src.request(0, { EVENTBRITE_TOKEN: "abc" }, { runId: RUN, fromMs: 0, toMs: 0 }, "71504829")).toBe(
-      "https://www.eventbriteapi.com/v3/venues/71504829/events/?status=live&only_public=true&order_by=start_asc&page_size=50&expand=venue,ticket_availability,organizer&token=abc",
+      "https://www.eventbriteapi.com/v3/venues/71504829/events/?status=live&only_public=true&order_by=start_asc&expand=venue,ticket_availability,organizer&token=abc",
     );
     expect(() => src.parse('{"status_code":401,"error":"INVALID_AUTH"}', 0, { runId: RUN, fromMs: 0, toMs: 0 })).toThrow("not an Eventbrite events page");
   });
