@@ -401,6 +401,11 @@ export const MY_STRINGS = {
   posterCloses: { zh: "截单 {when}", en: "Closes {when}" },
   posterFile: { zh: "海报", en: "poster" },
   shopPoster: { zh: "店铺海报", en: "Shop poster" },
+  firstTitle: { zh: "开店三步 · 做好了 {n} 步", en: "Three steps to open · {n} done" },
+  firstDress: { zh: "装修店铺：放上封面或 logo", en: "Dress your shop: a cover or a logo" },
+  firstSell: { zh: "上架商品，或者开一个团", en: "Put your goods up, or start a group buy" },
+  firstOrder: { zh: "把店分享出去，接到第一单", en: "Send your shop on, and take a first order" },
+  firstDone: { zh: "（做好了）", en: "(done)" },
   posterScanShop: { zh: "长按识别二维码，逛逛我的小店", en: "Scan the code to visit the shop" },
 } as const;
 

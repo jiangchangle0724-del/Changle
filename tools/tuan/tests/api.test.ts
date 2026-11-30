@@ -1613,8 +1613,12 @@ describe("pictures of the goods", () => {
     const cover = (await send(at.slug, copies(new Uint8Array([...jpeg, 0])))).data.id;
     const words = { name: "大米团", kind: "bakery", about: "", contact: "", pay: "", permit: "", tagline: "每周现做" };
     const look = { theme: "warm", color: "jade", font: "serif", cover, logo: null, parts: ["about", "buys"], gallery: [cover], hours: "周五 11–6", wechat: "rice_shop", instagram: "@rice.shop", phone: "604-555-0199" };
+    const dressed = async () => (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((shop) => shop.slug === at.slug)?.dressed;
+    expect(await dressed()).toBe(false);
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, { ...words, look }, { session: SESSION.leader });
     expect(saved.data.shop).toMatchObject({ kind: "bakery", tagline: "每周现做" });
+    // its first step done: its page has a cover
+    expect(await dressed()).toBe(true);
     expect(saved.data.shop.look).toEqual({ ...look, instagram: "rice.shop", phone: "6045550199" });
     // buyers see it, and the home's card has its cover, logo and color
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.look.theme).toBe("warm");

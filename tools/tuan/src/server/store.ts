@@ -554,6 +554,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean): Prom
     name: text(shop.name),
     kind: shop.kind as MyShop["kind"],
     status: shop.status as MyShop["status"],
+    dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
     offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), total: num(r.total) })),
     // (once let in, the asking is history: nothing more to show)
     ...(shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),

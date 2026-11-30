@@ -267,6 +267,8 @@ export interface MyShop {
   name: string;
   kind: ShopKind;
   status: ShopStatus;
+  /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
+  dressed: boolean;
   offers: MyOffer[];
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;

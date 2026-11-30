@@ -386,6 +386,9 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto("/tuan/my");
   const shop = page.locator(".panel", { hasText: name });
+  // a new shop's first steps: none done yet, dressing it a link to where it's done
+  await expect(shop.locator(".firsts .field-label")).toHaveText("开店三步 · 做好了 0 步");
+  await expect(shop.locator(".first a")).toHaveAttribute("href", `/tuan/my/s/${slug}`);
   await shop.getByRole("button", { name: "上架商品，随时接单" }).click();
   await expect(page).toHaveURL(/\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
   await expect(page.locator(".hero h1")).toHaveText("店里的商品");
@@ -407,9 +410,11 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   // paused rather than closed, and nothing to start again from
   await expect(page.getByRole("button", { name: "暂停接单" })).toBeVisible();
   await expect(page.getByRole("link", { name: "再开一团" })).toHaveCount(0);
-  // the button to list them is gone from the card, its row there first
+  // the button to list them is gone from the card, its row there first; one step done
   await page.goto("/tuan/my");
   await expect(shop.getByRole("button", { name: "上架商品，随时接单" })).toHaveCount(0);
+  await expect(shop.locator(".firsts .field-label")).toHaveText("开店三步 · 做好了 1 步");
+  await expect(shop.locator(".first-done")).toHaveText("上架商品，或者开一个团（做好了）");
   await expect(shop.locator(".mine li").first()).toContainText("店里的商品");
 
   const buyer = await phone(browser);

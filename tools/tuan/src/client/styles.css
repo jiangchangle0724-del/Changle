@@ -2692,6 +2692,64 @@ a.shop-name {
 .btn-add:active {
   background: var(--color-surface);
 }
+/* a new shop's first steps (My.tsx FirstSteps): three lines in a quiet box, each with a round that
+   fills with ink once it's done (and says so to a screen reader) */
+.firsts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.firsts ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.first {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.first a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.first-dot {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 2px var(--color-line);
+}
+.first-done {
+  color: var(--color-text-3);
+}
+.first-done .first-dot {
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
+}
+.first-said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 /* (open: a green dot by the word; closed or a draft: grey) */
 .mine-dot {
   display: inline-block;
@@ -3291,6 +3349,25 @@ a.shop-name {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4) var(--space-3);
+}
+/* home's finds, past a few: a row that scrolls sideways, edge to edge, two and a bit tiles in sight */
+.goods-row {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - var(--space-3) * 2) / 2.3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+  margin: 0 calc(var(--side) * -1);
+  padding: 0 var(--side) var(--space-1);
+}
+.goods-row::-webkit-scrollbar {
+  display: none;
+}
+.goods-row > li {
+  scroll-snap-align: start;
 }
 .good {
   display: flex;

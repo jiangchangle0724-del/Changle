@@ -579,7 +579,7 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto("/tuan/my");
   const shop = page.locator(".panel", { hasText: "大米团（测试）" }).first();
-  await shop.getByRole("link", { name: "装修店铺" }).click();
+  await shop.getByRole("link", { name: "装修店铺", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/my/s/${slug}$`));
   await expect(page.locator('[name="shopname"]')).toHaveValue("大米团（测试）");
   await expect(page.locator('[name="contact"]')).toHaveValue("微信 rice-test");

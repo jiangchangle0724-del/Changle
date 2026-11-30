@@ -131,7 +131,7 @@ that item's details (`?item=`) and go into the cart from their picture's corner,
 a pill of ink with − and + (goods sold by weight: the + opens their details, where the weight is
 chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page goes
 to that page or straight to its checkout (`?go=checkout`), and back from either finds the cart as it
-was. Home's finds are a grid of goods with pictures from the shops shown there, a few a shop. The
+was. Home's finds are goods with pictures from the shops shown there, a few a shop: a grid, or past four a row that scrolls sideways so the shops and group buys stay near. The
 goods' page says 随时下单 where a group buy says when it closes. For the merchant, its orders open on
 the ones still to hand over and its two sheets count only those (a group buy's count every order);
 its group-chat text says 随时下单 where a group buy's says when it closes, and its poster is its
@@ -144,7 +144,9 @@ running it; while it isn't taking orders, the one button to start is above them.
 one card, with a thin bar under paid and picked up, and each order has a strip down its side in
 its color (new amber, confirmed green, cancelled grey). On the merchant's home, starting a group
 buy is a dashed empty slot in each shop's card, each group buy has a dot by its state (green when
-taking orders), and the card ends in four tiles of its own: dress the shop, see its page, copy its
+taking orders), a new shop's card starts with its first three steps, ticked off as they're done and
+gone once all are (its page dressed with a cover or a logo, `dressed` on the shop; goods up or a
+group buy open; a first order), and the card ends in four tiles of its own: dress the shop, see its page, copy its
 link, and its poster (only the first while the owner hasn't let the shop in yet). A shop's poster is
 the same drawing in the shop's own color: its cover across the top with its logo over the edge, its
 kind, name and line (or the first sentence it says about itself), then its own goods as pictures up
