@@ -10,7 +10,7 @@ import { BASE } from "../../base";
 import { ApiFail, getMy, session, startStore } from "../api";
 import { t, whenText, type Key } from "../i18n";
 import { ApplyPanel, Asked } from "./Apply";
-import { CopyButton, IconNext, IconPlus, money, TopBar, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconNext, IconPlus, money, TopBar, useLang, useTitle } from "./common";
 import { IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { OwnerPanel } from "./Owner";
@@ -88,6 +88,36 @@ function chipOf(shop: MyShop, asked: Application | undefined): Key | null {
 }
 
 /** One shop on the merchant's home: where its asking stands, if it asked; its group buys; starting one; what it says. */
+/**
+ * A new shop's first steps, ticked off as they're done: its page dressed (a cover or a logo), goods
+ * up or a group buy open, a first order. The things to do them with are in its card, under them;
+ * once all three are done, the steps go.
+ */
+function FirstSteps({ shop }: { shop: MyShop }) {
+  const steps: { key: "firstDress" | "firstSell" | "firstOrder"; done: boolean }[] = [
+    { key: "firstDress", done: shop.dressed },
+    { key: "firstSell", done: shop.offers.some((offer) => offer.status === "open") },
+    { key: "firstOrder", done: shop.offers.some((offer) => offer.orders > 0) },
+  ];
+  if (steps.every((step) => step.done)) return null;
+  return (
+    <div class="firsts">
+      <p class="field-label">{t("firstTitle", { n: steps.filter((step) => step.done).length })}</p>
+      <ol>
+        {steps.map(({ key, done }) => (
+          <li key={key} class={done ? "first first-done" : "first"}>
+            <span class="first-dot" aria-hidden="true">
+              {done && <IconCheck size={14} />}
+            </span>
+            {key === "firstDress" && !done ? <a href={`${BASE}/my/s/${shop.slug}`}>{t(key)}</a> : <span>{t(key)}</span>}
+            {done && <span class="first-said">{t("firstDone")}</span>}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked: Application | undefined; email: string; now: number; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
   const chip = chipOf(shop, asked);
@@ -99,6 +129,7 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
         {chip && <span class="chip chip-bad">{t(chip)}</span>}
       </div>
       {asked && <Asked application={asked} email={email} onSent={onChange} />}
+      {shop.status === "live" && <FirstSteps shop={shop} />}
       {declined ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (

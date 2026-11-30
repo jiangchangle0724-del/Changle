@@ -49,6 +49,8 @@ export function Home() {
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
     return (page?.goods ?? []).filter((good) => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || has(q, good.name, good.shop.name)));
   }, [page, kind, q]);
+  // (a good's options are one tile)
+  const finds = tilesOf(goods, (good) => `${good.offerId}\n${good.name}`);
   const nothing = page !== null && !shops.length && !offers.length && !goods.length;
   // (nothing open and no shop: nothing to search)
   const bare = page !== null && !page.offers.length && !page.shops.length;
@@ -121,14 +123,15 @@ export function Home() {
 
       <Mine />
 
-      {/* goods first, a grid of pictures: the shops' own, to order any day */}
-      {goods.length > 0 && (
+      {/* goods first, pictures: the shops' own, to order any day; more than a few, a row that scrolls
+          sideways, so the shops and the group buys stay near */}
+      {finds.length > 0 && (
         <section class="home-block" aria-labelledby="home-goods">
           <h2 class="home-title" id="home-goods">
             {t("homeGoods")}
           </h2>
-          <ul class="goods">
-            {tilesOf(goods, (good) => `${good.offerId}\n${good.name}`).map(({ good, options }) => (
+          <ul class={finds.length > 4 ? "goods goods-row" : "goods"}>
+            {finds.map(({ good, options }) => (
               <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.shop.name} />
             ))}
           </ul>
