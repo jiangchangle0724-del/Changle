@@ -2064,8 +2064,15 @@ the same change, and sends that one again), a new code (shown, the button
 waiting for the box), both lines in the record, then locking, the old passphrase refused and the
 new code and the new passphrase opening the vault.
 
+**After a wrong secret.** The opening screen asks for the record, as the devices' screen does for
+any signed-in device, and when the way in of that kind was replaced it says when, and that the
+devices' screen shows which device did it: an old passphrase is not tried again and again for
+want of knowing (the review's smaller step, before a fingerprint). It is one more request after a
+wrong try, not a try.
+
 **Not in this.** Removing a way in, passkeys, a fingerprint of the ways in kept on the device (the
-marks in the list of devices are what is shown instead), and the mail.
+marks in the list of devices, and the opening screen's word after a wrong secret, are what is
+shown instead), and the mail.
 
 ## 2. Limits (the reason for VAULT-6's wording)
 

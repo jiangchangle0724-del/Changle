@@ -6,6 +6,7 @@
 // (Import.tsx, Erase.tsx); and starting over, from the screen that asks for the passphrase.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered } from "../../../src/app/door";
+import { listing } from "../../../src/app/devices";
 import { browserClock, watchIdle } from "../../../src/app/idle";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { weakness } from "../../../src/vault/passphrase";
@@ -16,7 +17,7 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK, sayOf, useLang } from "./common";
+import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK, dateText, sayOf, useLang } from "./common";
 import { More, Nav, type Place } from "./Nav";
 import { Secrets } from "./Secrets";
 import { moveTo } from "./move";
@@ -429,9 +430,12 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
   const [problem, setProblem] = useState<ReturnType<typeof sayOf> | null>(null);
   /** Tries so far, for the notice of an erasing to be asked again (it can be put off meanwhile); and whether the last was turned away. */
   const [tries, setTries] = useState({ n: 0, turnedAway: false });
+  /** After a wrong secret: when that way in was last replaced, if it was (the record says so to any signed-in device). */
+  const [changed, setChanged] = useState<{ at: number; byCode: boolean; n: number } | null>(null);
   const submit = async (event: Event): Promise<void> => {
     event.preventDefault();
     if (busy || !typed) return;
+    setChanged(null);
     if (byCode) {
       // (what is not a code at all is said here, without asking the server anything)
       const read = readRecovery(typed);
@@ -450,11 +454,21 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
     setBusy(false);
     setTries((was) => ({ n: was.n + 1, turnedAway: result.why === "too-many" }));
     setProblem(sayOf(result, byCode));
+    // A wrong secret where that way in was replaced (from another device, perhaps): when, and where to see by which device,
+    // so that an old passphrase is not tried again and again (the review of the new passphrase; assessment 1.20).
+    if (result.why === "wrong-secret") {
+      const kind = byCode ? "recovery-changed" : "passphrase-changed", n = tries.n + 1, asked = byCode;
+      void listing(ask).then((said) => {
+        const at = said.ok ? said.lines.filter((line) => line.kind === kind).reduce((newest, line) => Math.max(newest, line.at), 0) : 0;
+        if (at > 0) setChanged((was) => (was === null || was.n < n ? { at, byCode: asked, n } : was));
+      });
+    }
   };
   const swap = (): void => {
     setByCode(!byCode);
     setTyped("");
     setProblem(null);
+    setChanged(null);
   };
   return (
     <form class="hero" onSubmit={submit} noValidate>
@@ -470,6 +484,7 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
             {problem.more && ` ${t(problem.more.key, problem.more.values)}`}
           </Note>
         )}
+        {problem && changed && changed.byCode === byCode && <Note>{t(byCode ? "openCodeChanged" : "openPassphraseChanged", { at: dateText(changed.at) })}</Note>}
       </div>
       <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !typed}>
         {t(busy ? "opening" : "openDo")}
