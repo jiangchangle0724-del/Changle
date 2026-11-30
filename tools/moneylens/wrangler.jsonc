@@ -42,6 +42,9 @@
     // The one origin requests may come from (SEC-4), and where signing in starts.
     "ORIGIN": "https://money.changle.ca",
     "MAIN_SITE": "https://changle.ca",
+    // Agreeing to the terms, the privacy notice, the disclaimer, whose accounts and who may use it comes before a
+    // vault is made (CON-1; assessment 1.22). tests/consent.test.ts checks that this says "required".
+    "CONSENT": "required",
     // The gate (SEC-10): "closed", "owner" or "list". Open either way, ALLOWED_ACCOUNTS (ids apart
     // by commas) is who may be let in, and an id that is not on it never reaches an object.
     // "list": everyone on it. "owner": the one on it that the accounts service calls the

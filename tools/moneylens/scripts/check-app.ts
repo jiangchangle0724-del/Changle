@@ -57,7 +57,8 @@ const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 execFileSync("node", ["scripts/build-app.mjs"], { stdio: "ignore" });
-const server = await start(PORT, { GATE: "list", ALLOWED_ACCOUNTS: ACCOUNT }, undefined, true);
+// (agreeing first is asked for, as where the app is deployed: wrangler.jsonc)
+const server = await start(PORT, { GATE: "list", ALLOWED_ACCOUNTS: ACCOUNT, CONSENT: "required" }, undefined, true);
 const browser = await chromium.launch({
   channel: "chrome",
   headless: true,
@@ -254,6 +255,28 @@ try {
 
   // ---- signing in: to the main site with a nonce, back with a code, and the code is traded and gone from the address
   await page.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
+  // ---- before first use (CON-1 to CON-6; assessment 1.22): what matters said first, a box for each thing agreed to,
+  // none ticked, each document a tap away; someone it is not for is told so; nothing is made before all are ticked
+  await title(page, "开始之前").waitFor();
+  const boxes = page.getByRole("checkbox");
+  assert.equal(await boxes.count(), 5);
+  for (const box of await boxes.all()) assert.equal(await box.isChecked(), false, "no box is ticked for the person");
+  assert.ok(await page.getByRole("button", { name: "同意，继续", exact: true }).isDisabled());
+  await screen(page, "consent");
+  await page.getByRole("button", { name: "看全文：心里有数使用条款", exact: true }).click();
+  await title(page, "条款和说明").waitFor();
+  await page.getByText("本中文译文仅供参考，以英文版为准。", { exact: false }).first().waitFor();
+  await screen(page, "legal-terms");
+  await back(page);
+  await title(page, "开始之前").waitFor();
+  await page.getByRole("button", { name: "我不住在 BC，或者还不到 19 岁", exact: true }).click();
+  await title(page, "暂时还不能用").waitFor();
+  await page.getByRole("button", { name: "回到上一步", exact: true }).click();
+  await title(page, "开始之前").waitFor();
+  for (const box of (await boxes.all()).slice(0, 4)) await box.check();
+  assert.ok(await page.getByRole("button", { name: "同意，继续", exact: true }).isDisabled(), "not before every box is ticked");
+  await boxes.last().check();
+  await page.getByRole("button", { name: "同意，继续", exact: true }).click();
   await title(page, "先定一个口令").waitFor();
   assert.equal(page.url(), `${ORIGIN}/`, "the code is still in the address");
   assert.deepEqual(asked.filter((line) => line.startsWith(`GET ${MAIN}`)).length, 1);
@@ -495,9 +518,9 @@ try {
     ],
   );
   // everything else, newest first
-  assert.deepEqual(await panel("最近的记录").locator("li .list-main").allInnerTexts(), ["登录", "打开了保险库", "建了保险库", "登录"]);
+  assert.deepEqual(await panel("最近的记录").locator("li .list-main").allInnerTexts(), ["登录", "打开了保险库", "建了保险库", "同意了条款", "登录"]);
   // (every time is said as a time, for whoever does not read it off the screen)
-  assert.ok(await page.locator("time").evaluateAll((all) => all.length === 10 && all.every((one) => !Number.isNaN(Date.parse(one.getAttribute("datetime") ?? "")))));
+  assert.ok(await page.locator("time").evaluateAll((all) => all.length === 11 && all.every((one) => !Number.isNaN(Date.parse(one.getAttribute("datetime") ?? "")))));
   await screen(page, "devices");
   // in English too
   await page.getByRole("button", { name: "English" }).click();

@@ -143,7 +143,7 @@ test("the sample CSV goes through the real reader with no unresolved questions; 
   assert.equal(result.statements.length, 1);
   assert.deepEqual(result.statements[0]!.lines.map((l) => l.amount), [-1250, 200]);
   assert.deepEqual(questionsOf(result.statements[0]!), []);
-  const bundled = await build({ entryPoints: ["web/app/main.tsx", "web/demo/main.tsx"], outdir: "dist/demo-test-unused", write: false, bundle: true, metafile: true, jsx: "automatic", jsxImportSource: "preact", define: { PDF_SCRIPT: '"/assets/pdf.js"', PDF_WORKER: '"/assets/pdf-worker.js"', READER_WORKER: '"/assets/reader.js"' } });
+  const bundled = await build({ entryPoints: ["web/app/main.tsx", "web/demo/main.tsx"], outdir: "dist/demo-test-unused", write: false, bundle: true, metafile: true, jsx: "automatic", jsxImportSource: "preact", loader: { ".md": "text" }, define: { PDF_SCRIPT: '"/assets/pdf.js"', PDF_WORKER: '"/assets/pdf-worker.js"', READER_WORKER: '"/assets/reader.js"', APP_VERSION: '"test"' } });
   const outputs = Object.entries(bundled.metafile!.outputs);
   const app = outputs.find(([, o]) => o.entryPoint === "web/app/main.tsx")![1];
   const demo = outputs.find(([, o]) => o.entryPoint === "web/demo/main.tsx")![1];

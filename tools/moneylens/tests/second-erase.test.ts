@@ -586,7 +586,7 @@ test("finding 3 (resolved at 4f2c54fb): a device that had the vault open, after 
   const tried = await open(laptop.tab(clock), made.draft.vault.id, { kind: "passphrase", passphrase: PASSPHRASE });
   assert.deepEqual(tried, { ok: false, why: "no-way" });
   // (where the screen then asks where things stand)
-  assert.deepEqual(await standing(laptop.tab(clock)), { at: "no-vault" });
+  assert.deepEqual(await standing(laptop.tab(clock)), { at: "no-vault", consent: [] });
 
   // (The first look's second case, "Don't erase it" pressed a second after the seven days, cannot come about now: a
   // session is unlocked only by a right proof shown in its twelve hours, and while an erasing is asked for that proof

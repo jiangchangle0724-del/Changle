@@ -21,6 +21,7 @@ import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
+import { TEXTS } from "../legal";
 import { IconBack, moneyText, Note, Title, useLang } from "./common";
 import { categoryClass } from "./charts";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
@@ -284,10 +285,14 @@ export function Import({ ask, vault, back, locked, gone, signedOut }: { ask: Ask
           {step.at === "reading" ? (
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
+            <>
+            {/* (whose accounts may be imported, said again where it is done: CON-3, CON-6) */}
+            {step.at === "file" && !isDemo() && <p class="hint import-whose">{TEXTS.import[getLang()]}</p>}
             <FilePicker again={step.why !== undefined} chosen={(file) => {
               setStep({ at: "reading", pdf: false });
               void choose(file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
             }} />
+            </>
           )}
           {isDemo() && step.at === "file" && <button type="button" class="btn btn-quiet btn-block" onClick={() => {
             setStep({ at: "reading", pdf: false });

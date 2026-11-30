@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { askOver } from "../../../src/app/door";
+import { consents, type Given } from "../../../src/app/consent";
+import { askOver, type Ask } from "../../../src/app/door";
 import { exportName, settingsJson, transactionsCsv } from "../../../src/app/export";
 import { recordExport, type ExportKind } from "../../../src/app/exports";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
@@ -8,6 +9,7 @@ import type { ImportRecord, Txn } from "../../../src/core/model";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
+import { DOCUMENTS, TEXTS, partsOf, type Document } from "../legal";
 import { dateText, downloadText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -40,8 +42,16 @@ export function ExportButtons({ onExport }: { onExport: (kind: ExportKind) => vo
   </>;
 }
 
-export function Privacy({ vault, back, erase, secrets, locked, gone, signedOut }: { vault: OpenVault; back: () => void; erase: () => void; secrets?: (what: "passphrase" | "recovery" | "passkeys") => void; locked: () => void; gone: () => void; signedOut: () => void }) {
-  useLang();
+export function Privacy({ vault, ask, read, back, erase, secrets, locked, gone, signedOut }: { vault: OpenVault; ask?: Ask; read?: (document: Document) => void; back: () => void; erase: () => void; secrets?: (what: "passphrase" | "recovery" | "passkeys") => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+  const lang = useLang();
+  /** What the account agreed to, and when (CON-4): read once, for the terms and notices (DOC-5). */
+  const [given, setGiven] = useState<Given[]>([]);
+  useEffect(() => {
+    if (!ask || isDemo()) return;
+    let over = false;
+    void consents(ask).then((said) => !over && said.ok && setGiven(said.given));
+    return () => void (over = true);
+  }, [ask]);
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [, setVersion] = useState(0);
   const [sync, setSync] = useState<Sync>("working");
@@ -170,6 +180,20 @@ export function Privacy({ vault, back, erase, secrets, locked, gone, signedOut }
         <button type="button" class="btn btn-quiet" onClick={() => secrets("recovery")}>{t("secretsCodeTitle")}</button>
         <button type="button" class="btn btn-quiet" onClick={() => secrets("passkeys")}>{t("passkeysTitle")}</button>
       </div>
+    </section>}
+    {read && <section class="panel privacy-section" aria-labelledby="privacy-legal">
+      <h2 class="sub" id="privacy-legal">{t("privacyLegal")}</h2>
+      <p>{t("privacyLegalCopy")}</p>
+      <ul class="list">
+        {DOCUMENTS.map((document) => {
+          const agreed = given.find((one) => one.item === document);
+          return <li class="list-item" key={document}>
+            <span class="list-main">{partsOf(TEXTS[document][lang]).title}</span>
+            {agreed && <span class="list-sub">{t("privacyAgreed", { date: dateText(agreed.at), v: agreed.version })}</span>}
+            <button type="button" class="btn btn-quiet btn-small" onClick={() => read(document)}>{t("privacyRead")}</button>
+          </li>;
+        })}
+      </ul>
     </section>}
     {!isDemo() && <section class="panel privacy-section" aria-labelledby="privacy-erase">
       <h2 class="sub" id="privacy-erase">{t("privacyErase")}</h2>

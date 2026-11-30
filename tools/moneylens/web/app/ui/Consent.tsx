@@ -1,0 +1,128 @@
+// Before MoneyLens is used (CON-1 to CON-6; assessment 1.22): what matters said first, in plain words (CON-3), then a
+// box of its own for each thing agreed to, none of them ticked (CON-1): the Terms, the Privacy Notice, the Financial
+// and AI Disclaimer, whose accounts may be imported (CON-6), and who may use it (CON-5). Each document is a tap away.
+// Someone who does not live in British Columbia, or is under 19, is told it is not for them yet. Only the items the
+// account has still to agree to are asked: all five the first time, the changed ones after a change that matters. A
+// vault that is there already can be opened without agreeing again ("later"), and is asked again next time.
+// What is recorded is each text's version and the hash of what was shown (src/app/consent.ts).
+import { useEffect, useRef, useState } from "preact/hooks";
+import { agree } from "../../../src/app/consent";
+import type { Ask } from "../../../src/app/door";
+import { CURRENT, type ConsentItem } from "../../../src/core/consent";
+import { getLang, t, type Key } from "../i18n";
+import { TEXTS, appVersion, partsOf, type Document } from "../legal";
+import { Note, Shell, Title, useLang } from "./common";
+
+const LABEL: Record<Document, Key> = { terms: "consentTerms", privacy: "consentPrivacy", disclaimers: "consentDisclaimers" };
+const isDocument = (item: ConsentItem): item is Document => item === "terms" || item === "privacy" || item === "disclaimers";
+
+export function Consent({ ask, needed, opening, done, later, signedOut, signOut, read }: { ask: Ask; needed: ConsentItem[]; opening: boolean; done: () => void; later?: () => void; signedOut: () => void; signOut: () => Promise<boolean>; read: (document: Document) => void }) {
+  const lang = useLang();
+  const [ticked, setTicked] = useState<ConsentItem[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<Key | null>(null);
+  const [notFor, setNotFor] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+  const all = needed.every((item) => ticked.includes(item));
+
+  const submit = async (event: Event): Promise<void> => {
+    event.preventDefault();
+    if (busy || !all) return;
+    setBusy(true);
+    setSaid(null);
+    const shown = getLang();
+    const result = await agree(ask, needed.map((item) => ({ item, version: CURRENT[item], text: TEXTS[item][shown] })), shown, appVersion());
+    if (!alive.current) return;
+    setBusy(false);
+    if (result.ok) return result.needed.length === 0 ? done() : setSaid("consentNewer");
+    if (result.why === "signed-out") return signedOut();
+    setSaid(result.why === "refused" ? "consentNewer" : result.why === "busy" ? "busy" : result.why === "offline" ? "offlineBody" : "serverBody");
+  };
+
+  if (notFor)
+    return (
+      <section class="hero">
+        <Title>{t("consentNotForTitle")}</Title>
+        <p class="lead">{t("consentNotFor")}</p>
+        <button type="button" class="btn btn-quiet btn-block" onClick={() => setNotFor(false)}>
+          {t("consentBack")}
+        </button>
+        <button type="button" class="btn btn-primary btn-block" onClick={() => void signOut()}>
+          {t("signOut")}
+        </button>
+      </section>
+    );
+
+  const toggle = (item: ConsentItem, on: boolean): void => setTicked((was) => (on ? [...was.filter((one) => one !== item), item] : was.filter((one) => one !== item)));
+  return (
+    <form class="hero" onSubmit={submit} noValidate>
+      <Title>{t(opening ? "consentTitleAgain" : "consentTitle")}</Title>
+      <p class="lead">{t(opening ? "consentLeadAgain" : "consentLead")}</p>
+      {!opening && (
+        <ul class="consent-points">
+          <li>{t("consentPointPrivate")}</li>
+          <li>{t("consentPointLost")}</li>
+          <li>{t("consentPointAdvice")}</li>
+          <li>{t("consentPointOwn")}</li>
+        </ul>
+      )}
+      <div class="panel consent-boxes">
+        {needed.map((item) => (
+          <div class="consent-item" key={item}>
+            <label class="check">
+              <input type="checkbox" checked={ticked.includes(item)} onChange={(event) => toggle(item, event.currentTarget.checked)} disabled={busy} />
+              <span>{isDocument(item) ? t(LABEL[item]) : TEXTS[item][lang]}</span>
+            </label>
+            {isDocument(item) && (
+              <button type="button" class="link-btn consent-read" onClick={() => read(item)} disabled={busy}>
+                {t("consentRead", { title: partsOf(TEXTS[item][lang]).title })}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {lang === "zh" && <p class="hint">{t("consentEnglish")}</p>}
+      {said && <Note tone="error">{t(said)}</Note>}
+      <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !all}>
+        {t(busy ? "consentWorking" : "consentDo")}
+      </button>
+      <div class="ways-out">
+        {needed.includes("eligibility") && (
+          <button type="button" class="link-btn" onClick={() => setNotFor(true)} disabled={busy}>
+            {t("consentNotForLink")}
+          </button>
+        )}
+        {later && (
+          <button type="button" class="link-btn" onClick={later} disabled={busy}>
+            {t("consentLater")}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** One of the documents, to read: laid over the screen it was opened from, in the page's language. */
+export function LegalDoc({ document, back }: { document: Document; back: () => void }) {
+  const lang = useLang();
+  const { title, parts } = partsOf(TEXTS[document][lang]);
+  return (
+    <Shell back={back} heading="legalTitle">
+      <article class="legal" lang={lang === "zh" ? "zh-CN" : "en"}>
+        <h2 class="sub">{title}</h2>
+        {parts.map((part, at) =>
+          part.kind === "heading" ? (
+            <h3 key={at}>{part.text}</h3>
+          ) : part.kind === "point" ? (
+            <p key={at} class="legal-point">
+              {part.text}
+            </p>
+          ) : (
+            <p key={at}>{part.text}</p>
+          ),
+        )}
+      </article>
+    </Shell>
+  );
+}

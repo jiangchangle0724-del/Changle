@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered, type Passkey } from "../../../src/app/door";
 import { askPasskey } from "../../../src/app/passkey";
+import type { ConsentItem } from "../../../src/core/consent";
+import { Consent, LegalDoc } from "./Consent";
 import { listing } from "../../../src/app/devices";
 import { browserClock, watchIdle } from "../../../src/app/idle";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -46,7 +48,9 @@ type View =
   | { at: "new"; note?: Key }
   | { at: "code"; draft: Draft }
   | { at: "locked"; vault: string; note?: Key; passkeys?: Passkey[] }
-  | { at: "open"; vault: OpenVault; note?: Key };
+  | { at: "open"; vault: OpenVault; note?: Key }
+  /** What the account has still to agree to (CON-1, 1.22), before making a vault or, for one already made, opening it. */
+  | { at: "consent"; needed: ConsentItem[]; then: { at: "new" } | { at: "locked"; vault: string; passkeys: Passkey[] } };
 
 const ENTERED: Partial<Record<Entered, Key>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
 
@@ -62,11 +66,12 @@ async function arrive(ask: Ask): Promise<View> {
   const stands = await standing(ask);
   if (stands.at === "trouble") return stands;
   if (stands.at === "signed-out") return { at: "signed-out", note: stands.why === "not-admitted" ? "outNotAdmitted" : stands.why === "closed" ? "outClosed" : undefined };
-  return stands.at === "no-vault" ? { at: "new" } : { at: "locked", vault: stands.vault, passkeys: stands.passkeys };
+  const then = stands.at === "no-vault" ? ({ at: "new" } as const) : ({ at: "locked", vault: stands.vault, passkeys: stands.passkeys } as const);
+  return stands.consent.length > 0 ? { at: "consent", needed: stands.consent, then } : then;
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], passphrase: ["open"], recovery: ["open"], passkeys: ["open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], passphrase: ["open"], recovery: ["open"], passkeys: ["open"], erase: ["open"], reset: ["locked"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -232,7 +237,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   }, [ask]);
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
-  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over === "passphrase" || over === "recovery" || over === "passkeys" ? "privacy" : (over as Place);
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over === "passphrase" || over === "recovery" || over === "passkeys" || over.startsWith("doc-") ? "privacy" : (over as Place);
   const locks = (): void => lockUp();
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
@@ -248,15 +253,17 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} secrets={(what) => lay(what)} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} secrets={(what) => lay(what)} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} erase={() => go("erase")} />}
         {(over === "passphrase" || over === "recovery") && view.at === "open" && <Secrets key={over} what={over} ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} passkeys={() => relay("passkeys")} />}
         {over === "passkeys" && view.at === "open" && <Passkeys ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
+        {(over === "doc-terms" || over === "doc-privacy" || over === "doc-disclaimers") && <LegalDoc key={over} document={over === "doc-terms" ? "terms" : over === "doc-privacy" ? "privacy" : "disclaimers"} back={unlay} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
         {!over && view.at === "starting" && <Starting />}
         {!over && view.at === "signed-out" && <SignedOut note={view.note} />}
         {!over && view.at === "trouble" && <Trouble why={view.why} again={start} />}
+        {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at === "locked"} done={() => setView(view.then)} later={view.then.at === "locked" ? () => setView(view.then) : undefined} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} />}
         {!over && view.at === "new" && <NewVault note={view.note} made={(made) => setView({ at: "code", draft: made })} signOut={signOut} devices={() => lay("devices")} />}
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} passkeys={view.passkeys} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
@@ -398,6 +405,8 @@ function RecoveryCode({ ask, draft: made, done, another, signedOut }: { ask: Ask
     setBusy(false);
     if (said === "ok") done();
     else if (said === "signed-out") signedOut();
+    // (agreeing comes before a vault: asked again, from the start; the draft is dropped, as when another vault is there)
+    else if (said === "consent") another();
     else setProblem(said === "offline" ? "keepOffline" : said === "another" ? "keepAnother" : said === "busy" ? "keepBusy" : "keepServer");
   };
   return (

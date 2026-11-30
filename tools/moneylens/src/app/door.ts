@@ -20,6 +20,7 @@
 import { createVault, isWrapper, rewrap, unlock, type OpenVault, type Secret, type Wrapper } from "../vault/crypto";
 import { weakness, type Weak } from "../vault/passphrase";
 import { isProofParams, newProof, proofOf, type ProofParams } from "../vault/proof";
+import { CONSENT_ITEMS, type ConsentItem } from "../core/consent";
 
 /**
  * One request to the server's /api: what came back, or null when nothing did (no network, no answer in time, an
@@ -85,8 +86,8 @@ export async function enter(ask: Ask, code: string): Promise<Entered> {
 
 export type Standing =
   | { at: "signed-out"; why: "no-session" | "not-admitted" | "closed" }
-  | { at: "no-vault" }
-  | { at: "vault"; vault: string; kinds: string[]; passkeys: Passkey[]; unlocked: boolean }
+  | { at: "no-vault"; consent: ConsentItem[] }
+  | { at: "vault"; vault: string; kinds: string[]; passkeys: Passkey[]; unlocked: boolean; consent: ConsentItem[] }
   | { at: "trouble"; why: "offline" | "server" | "busy" };
 
 /** A passkey of the vault, as any signed-in device is told of it: its way in's id, its credential's id, its label, when it was added. */
@@ -111,10 +112,12 @@ export async function standing(ask: Ask): Promise<Standing> {
   if (answer.status === 429) return { at: "trouble", why: "busy" };
   if (answer.status !== 200 || answer.json.ok !== true) return { at: "trouble", why: "server" };
   const { vault, ways, unlocked } = answer.json;
-  if (vault === null) return { at: "no-vault" };
+  // (what the account has still to agree to: CON-1, 1.22; a server that does not say is taken as asking for nothing)
+  const consent = Array.isArray(answer.json.consent) ? CONSENT_ITEMS.filter((item) => (answer.json.consent as unknown[]).includes(item)) : [];
+  if (vault === null) return { at: "no-vault", consent };
   if (typeof vault !== "string" || !Array.isArray(ways)) return { at: "trouble", why: "server" };
   const kinds = ways.map((way: unknown) => (isRecord(way) && typeof way.kind === "string" ? way.kind : "")).filter(Boolean);
-  return { at: "vault", vault, kinds, passkeys: passkeysIn(ways), unlocked: unlocked === true };
+  return { at: "vault", vault, kinds, passkeys: passkeysIn(ways), unlocked: unlocked === true, consent };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -154,11 +157,13 @@ export async function draft(passphrase: string): Promise<{ ok: true; draft: Draf
  * holds as it answered the first time. "another": this account already has another vault (made on another device
  * since this page was opened): this draft is to be dropped, and that vault opened.
  */
-export async function keep(ask: Ask, made: Draft): Promise<"ok" | "another" | "signed-out" | "busy" | "offline" | "server"> {
+export async function keep(ask: Ask, made: Draft): Promise<"ok" | "another" | "consent" | "signed-out" | "busy" | "offline" | "server"> {
   const answer = await ask("vault/start", { vault: made.vault.id, ways: made.ways });
   if (!answer) return "offline";
   if (answer.status === 200 && answer.json.ok === true && answer.json.vault === made.vault.id) return "ok";
   if (answer.status === 409) return "another";
+  // (the account has not agreed to what MoneyLens asks, or to a newer version of it: asked first, then made again)
+  if (answer.status === 428) return "consent";
   if (answer.status === 401 || answer.status === 403) return "signed-out";
   // (too many requests from this address in a minute: nothing was kept, and nothing is wrong with the server)
   if (answer.status === 429) return "busy";
