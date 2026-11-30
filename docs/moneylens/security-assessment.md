@@ -80,7 +80,8 @@ adds the overview (1.14) and takes the transactions screen's slowness for large 
 Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds the demo (1.16).
 Version 0.31 adds budgets (1.19). Version 0.34 adds a new passphrase and a new recovery code (1.20). Version 0.35: answers are not to be
 rewritten on the way (1.8). Version 0.36 adds passkeys (1.21). Version 0.37 adds agreeing before
-use (1.22), and corrects what 0.36 still said of the accounts service's binding: it is live.
+use (1.22), and corrects what 0.36 still said of the accounts service's binding: it has been live
+since 27 November, and deleting an account waits seven days since 29 November (#1017).
 
 ## 1. The vault
 
@@ -1595,10 +1596,12 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   anyone but the owner is let in (section 3).
 - Deleting the changle.ca account needs only a main-site session, and once its notice reaches
   MoneyLens (`MONEY`, `accountGone`) the vault goes at once: no seven days, no notice, no
-  calling it off (the second look at 1.11, finding 7). Live since 27 November 2026: the accounts
-  service added the binding that day, before the owner's choice of 28 November that it wait for
-  deleting to wait seven days (`accounts-requests.md`, item 4), which is not done yet. Found on
-  29 November, and the owner told. To
+  calling it off (the second look at 1.11, finding 7). The binding was added on 27 November 2026,
+  a day before the owner chose that it wait for deleting to wait seven days (`accounts-requests.md`,
+  item 4); found on 29 November and the owner told, and settled that night (#1017): deleting an
+  account that has used MoneyLens now waits seven days, shown on every signed-in phone and
+  cancellable there or by a link mailed to the account's address, and MoneyLens is told only when
+  the account is deleted at the end. To
   settle before it is (section 3).
 - Whoever holds the mailbox can put an erasing off for as long as they keep someone out, a
   reset included. The owner who has lost both secrets takes the mailbox back first (a new
@@ -1729,8 +1732,7 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
 - Real statements may go in now only as the owner's own. Before the accounts service's notices
   reach MoneyLens (`MONEY`), deleting the account must wait seven days as erasing does (the
   owner's choice, 28 November 2026: section 3). The binding was added on 27 November, before that
-  choice; until the accounts service makes deleting wait, deleting the account erases the vault at
-  once (section 2).
+  choice; the accounts service has made deleting wait since 29 November (#1017).
 - What the main site does to keep an account out is not seen here (1.11): to settle before
   anyone but the owner is let in.
 - The columns a person can name are a date, a description, one signed amount or two columns
@@ -2408,9 +2410,8 @@ operator's name (D3); stopping a vault's use after a change that matters is refu
   deleting the account delete everything. Settled by the owner on 28 November 2026: the
   accounts service makes deleting an account that has used MoneyLens wait seven days,
   cancellable from any signed-in device, and the binding was to be added only once it does (asked
-  of the accounts chat). It was added on 27 November, a day before that was settled; the deleting
-  that waits is still to be built there (found 29 November; the owner asked to have it done
-  first). And what the main site does to keep an account out (codes refused, phones signed
+  of the accounts chat). It was added on 27 November, a day before that was settled, and the
+  deleting that waits followed on 29 November (#1017). And what the main site does to keep an account out (codes refused, phones signed
   out) is not seen by MoneyLens: the reviewer suggests that the accounts service tell
   MoneyLens, through `MONEY`, whenever it refuses or signs out an account, so that an erasing
   waits for that too.
