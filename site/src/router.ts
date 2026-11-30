@@ -9,7 +9,8 @@
  *                     (?handoff=<nonce>, tools/Finance.tsx)
  *   /t/<CODE>         an online table       /tv, /tv/<CODE>    the big screen (?g=<slug>)
  *   /me, /me/friends, /admin, /u/<id>, /chat/<id>             accounts (/me/figure: the 3D figure's prototype;
- *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱)
+ *                                                             /me/email-cancel#<link>: cancels a waiting 换邮箱;
+ *                                                             /me/delete-cancel#<link>: a waiting deletion)
  *   /dj               the DJ booth's speaker (a big screen)    /dj/test           its sound check
  *   /split, /split/<id>   两清: the ledgers on this phone, and one of them (its card is on the Tools tab)
  *   /member           membership: what members get, the prices, your free uses left (docs/membership.md)
@@ -38,6 +39,7 @@ export type Route =
   | { kind: "me"; tab?: "friends" }
   | { kind: "figure" }
   | { kind: "emailCancel" }
+  | { kind: "deleteCancel" }
   | { kind: "admin" }
   /** `paid`: the Checkout session Stripe sent the buyer back with (worker/stripe.ts) */
   | { kind: "member"; paid?: string }
@@ -103,6 +105,7 @@ export function parse(pathname: string, search = ""): Route {
   if (p === "/me/friends") return { kind: "me", tab: "friends" };
   if (p === "/me/figure") return { kind: "figure" };
   if (p === "/me/email-cancel") return { kind: "emailCancel" };
+  if (p === "/me/delete-cancel") return { kind: "deleteCancel" };
   if (p === "/admin") return { kind: "admin" };
   if (p === "/member") {
     const paid = new URLSearchParams(search).get("paid");
@@ -142,6 +145,8 @@ export function pathOf(r: Route): string {
       return "/me/figure";
     case "emailCancel":
       return "/me/email-cancel";
+    case "deleteCancel":
+      return "/me/delete-cancel";
     case "admin":
       return "/admin";
     case "member":
@@ -224,6 +229,8 @@ export function titleOf(r: Route, lang: Lang): string {
       return named("3D 小人", "3D figure");
     case "emailCancel":
       return named("取消换邮箱", "Cancel email change");
+    case "deleteCancel":
+      return named("取消删号", "Cancel account deletion");
     case "user":
       return named("主页", "Profile");
     case "chat":

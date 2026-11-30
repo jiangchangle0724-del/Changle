@@ -13,6 +13,7 @@ import { figureBody } from "./avatar/pics";
 import { Face } from "./avatar/Face";
 import { FriendsPanel, useFriends } from "./Friends";
 import { FavoriteGame, HistoryList, type HistoryRow } from "./History";
+import { DeletePending } from "./DeletePending";
 import { EmailChange, EmailPending } from "./EmailChange";
 import { ProfileForm } from "./ProfileForm";
 import { MemberMark } from "./MemberMark";
@@ -44,7 +45,7 @@ function Profile({ onBack }: { onBack: () => void }) {
   const signOutOthers = async () => {
     try {
       const waiting = !!me?.emailPending;
-      const r = await api<{ out: number; left: number; cancelled: boolean; user: SelfUser }>("/me/sessions/others", { method: "POST", body: {} });
+      const r = await api<{ out: number; left: number; cancelled: boolean; deleteCancelled?: boolean; user: SelfUser }>("/me/sessions/others", { method: "POST", body: {} });
       setMe(r.user);
       const said = r.out ? (zh ? `别的 ${r.out} 部手机已经退出登录。` : `Signed out on ${r.out} other phone${r.out === 1 ? "" : "s"}.`) : zh ? "没有更早登录的手机。" : "No phone signed in before this one.";
       // (only phones signed in before this one go: one signed in later stays, so a stolen session can't
@@ -60,7 +61,8 @@ function Profile({ onBack }: { onBack: () => void }) {
             ? ` 还有 ${r.left} 部是在这部之后登录的，退不掉。能收到 ${me?.email} 的信的话：在这部手机上退出，重新登录，再点一次。`
             : ` ${r.left} signed in after this phone and stay. If you still get mail at ${me?.email}: sign out here, sign in again, then tap this once more.`;
       const gone = r.cancelled ? (zh ? " 等着的换邮箱是从退出的手机上发起的，也取消了。" : " The waiting email change was asked from a phone that's now signed out, so it's cancelled too.") : "";
-      toast(said + newer + gone, r.left || r.cancelled ? { duration: 10000 } : { tone: "success" });
+      const kept = r.deleteCancelled ? (zh ? " 等着的删号是从退出的手机上发起的，也取消了。" : " The waiting deletion was asked from a phone that's now signed out, so it's cancelled too.") : "";
+      toast(said + newer + gone + kept, r.left || r.cancelled || r.deleteCancelled ? { duration: 10000 } : { tone: "success" });
     } catch {
       toast(zh ? "没退出成，再试一次" : "That didn't go through. Try again", { tone: "danger" });
     }
@@ -194,6 +196,8 @@ function Profile({ onBack }: { onBack: () => void }) {
       {me.bio && <p className="me-bio">{me.bio}</p>}
       {/* a 换邮箱 waiting its three days, where whoever has this phone sees it (a change they didn't ask for, too) */}
       <EmailPending me={me} onChanged={setMe} />
+      {/* a deletion waiting its 7 days, on every phone signed in to the account */}
+      <DeletePending me={me} onChanged={setMe} />
       {/* your membership, or the free uses you have left (docs/membership.md) */}
       <MemberRow me={me} lang={lang} />
       {/* the 3D figure, for the owner while it's a prototype: up here, where it's seen (Steve, Nov 18) */}
@@ -273,9 +277,11 @@ function Profile({ onBack }: { onBack: () => void }) {
           <Smartphone size={15} />
           {zh ? "退出其他手机" : "Sign out other phones"}
         </button>
-        <button type="button" className="link-btn danger" onClick={() => setDeleting(true)}>
-          <Trash2 size={14} /> {zh ? "删除账号" : "Delete account"}
-        </button>
+        {!me.deletePending && (
+          <button type="button" className="link-btn danger" onClick={() => setDeleting(true)}>
+            <Trash2 size={14} /> {zh ? "删除账号" : "Delete account"}
+          </button>
+        )}
       </div>
 
       <Sheet open={editing} onClose={() => setEditing(false)} title={zh ? "编辑主页" : "Edit profile"} gel="#ff9cc5">
@@ -300,7 +306,15 @@ function Profile({ onBack }: { onBack: () => void }) {
       </Sheet>
 
       <Sheet open={deleting} onClose={() => setDeleting(false)} title={zh ? "删除账号" : "Delete account"}>
-        <p style={{ marginBottom: 16 }}>{zh ? "主页、头像、游戏记录、好友和聊天都会删掉，找不回来。" : "Your profile, photo, game history, friends and chats are deleted for good."}</p>
+        <p style={{ marginBottom: 16 }}>
+          {me.deleteWaits
+            ? zh
+              ? "这个账号用过心里有数，删除要等 7 天：这期间每部登录着的手机都看得到、能取消，你的邮箱也会收到一封可以取消的信。7 天后主页、头像、游戏记录、好友、聊天和心里有数里的记录都会删掉，找不回来。"
+              : "This account has used MoneyLens, so deleting it waits 7 days: every phone you're signed in on shows it and can cancel it, and your email gets a mail that can cancel it too. After that, your profile, photo, game history, friends, chats and MoneyLens records are deleted for good."
+            : zh
+              ? "主页、头像、游戏记录、好友和聊天都会删掉，找不回来。"
+              : "Your profile, photo, game history, friends and chats are deleted for good."}
+        </p>
         <div className="row" style={{ gap: 10 }}>
           <button type="button" className="btn btn-ghost btn-block" onClick={() => setDeleting(false)}>
             {zh ? "算了" : "Keep it"}
@@ -309,12 +323,18 @@ function Profile({ onBack }: { onBack: () => void }) {
             type="button"
             className="btn btn-penalty btn-block"
             onClick={async () => {
-              await api("/me", { method: "DELETE" }).catch(() => {});
+              const r = await api<{ waiting?: boolean; user?: SelfUser }>("/me", { method: "DELETE" }).catch(() => null);
               setDeleting(false);
+              // (an account that has used MoneyLens waits 7 days, still signed in: the top of /me says when)
+              if (r?.waiting && r.user) {
+                setMe(r.user);
+                toast(zh ? "7 天后删除。这期间随时可以取消。" : "It'll be deleted in 7 days. You can cancel any time before then.", { tone: "success" });
+                return;
+              }
               await signOut();
             }}
           >
-            {zh ? "删除" : "Delete"}
+            {me.deleteWaits ? (zh ? "7 天后删除" : "Delete in 7 days") : zh ? "删除" : "Delete"}
           </button>
         </div>
       </Sheet>

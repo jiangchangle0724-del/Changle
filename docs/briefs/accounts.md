@@ -15,6 +15,7 @@
 - 小人长什么样（`Look`，几十个数字）：`site/src/shared/figureLook.ts`（滑杆、颜色、发型的表，`checkLook` 检查，页面和服务器共用）；手机上存 `look.ts`（localStorage `figure.look`），账号上存 `useLookSync.ts` 和 hub 的 `looks` 表
 - 做模型：`site/scripts/figure/`（自己的 package.json；`human.mjs` 把 MakeHuman 的人做成我们的小人，`build.mjs` 做出所有文件，`look.py`、`play.py` 看效果；要下载的两样素材和怎么用见那里的 README）
 - 服务器：`site/worker/hub.ts` 里的账号、好友、聊天、记录、后台部分（3D 小人的样子：`looks` 表和 `GET`、`PUT /api/me/look`）；画头像 `site/worker/draw.ts`；代发信的入口 `site/worker/mail.ts`（具名入口 `Mail`）和它的规矩 `site/worker/notice.ts`
+- 删号等 7 天：`site/worker/deleteWait.ts`，画面 `site/src/account/DeletePending.tsx`（/me 上的红框）和 `EmailCancelPage.tsx`（`what="delete"`，路由 `deleteCancel`）
 - 本地替身：`site/scripts/fake_mail.mjs`（假的 Resend）、`site/scripts/mail_door/`（绑着 Mail 入口的替身 Worker，只给检查用）
 - Cloudflare 里的钥匙（只写名字）：`RESEND_API_KEY`（登录邮件和代发的信）、`GEMINI_API_KEY`（头像）
 - 共用文件里我们的几行：`site/worker/index.ts` 的 `export { Mail }`；`.github/workflows/site.yml` 的 `tests/mail.test.ts`、`tests/figure.test.ts` 两行；`HANDOFF.md` 房间服务器那一行和 Settings 表里的 `DEV_MAIL_URL`；`site/src/router.ts` 和 `App.tsx` 里 `/me/figure`（`kind: "figure"`）的几行
@@ -28,6 +29,7 @@
 ## 测试
 
 - `npx tsx tests/mail.test.ts`：代发信的规矩（CI 里也跑）
+- `npx tsx tests/delete-wait.test.ts`：删号等 7 天的规矩；hub 里的那部分在 `tests/hub.test.ts`（都在 CI 里跑）
 - `npx tsx tests/figure.test.ts`：3D 小人的每个动作在男女两个身体上现解一遍，手和胳膊进身体最多 2.5 厘米（CI 里也跑）
 - `npx tsx tests/draw.test.ts`、`npx tsx tests/cutout.test.ts`：头像的提示词和抠图
 - 手机尺寸的浏览器（要房间服务器和网站都在跑，`site/README.md`「自己跑起来」）：`python3 scripts/account_check.py`（登录、资料、好友、聊天、一桌人的头像、屏蔽后的角标；加 `--solo` 连单机战绩一起，多等一分钟）、`python3 scripts/admin_check.py`（后台：踢人、拉黑、暂停、每月头像、保持登录）、`python3 scripts/perk_check.py`（许愿的奖励）、`python3 scripts/stage_check.py`（头像上猜歌名的台）
@@ -104,6 +106,13 @@
     - 用过 MoneyLens 的账号会通知它（`accountChanged`，走同一条重试路）。
     - 管理员没有这个按钮，服务器也拒绝，因为后台权限跟着设置里的邮箱走。
   - 写在 `worker/handoffCodes.ts`、`goneNotices.ts`、`emailChange.ts`、`mailOut.ts`，页面在 `src/account/EmailChange.tsx`。
+- 2026-11-29，MoneyLens 的第 4 件：删号等 7 天（Steve 11-28 定的；MoneyLens 对话催的：`MONEY` 已经接上，不做的话删号会马上清空保险库）。
+  - 用过 MoneyLens 的账号（兑换过交接码，`appsUsed` 里有 `money`）点删除：先不删，等 7 天（`worker/deleteWait.ts`，`delete_pending` 表）。其他账号照旧马上删、退出登录。
+  - 这 7 天：每部登录着的手机在 /me 最上面看到红框「这个账号会在 哪天 删除」和「取消删除」（`DeletePending.tsx`），首页头像上一个红色「!」；发起的那部手机不退出。账号的邮箱马上收到中英文的信，带取消链接 `/me/delete-cancel#<钥匙>`（只存钥匙的 sha256，用一次），取消页和换邮箱的共用 `EmailCancelPage.tsx`，不用登录。
+  - 再点一次删除不改日子、不再发信；/me 底下的「删除账号」在等着的时候不显示。
+  - 会取消它的：任何一部手机点取消、信里的链接、发起它的那部手机被「退出其他手机」或被换邮箱退出（和等着的换邮箱一样）、被踢或被封。
+  - 7 天到了（闹钟）才真删 `deleteUser`，再照第 2 条通知 MoneyLens 重试到成功；暂停时不删，每次往后推一小时，重新开放后至少再等一天；取消的接口暂停时照常能用。
+  - 首页第一次下载因为新路由和头像上的记号多了 0.1 KB，预算 124 改 125（`scripts/budget.ts` 里写了原因）。
 - 代发信：本地从替身 Worker 经 Service Binding 调过，61 封里 60 封到了假 Resend，第 61 封回 full；拒绝的、被拉黑的、Resend 报错的都对；验证码邮件改走 `deliver()` 以后也发了一遍。线上还没有谁调过它。
 
 ## 还剩什么
@@ -131,6 +140,8 @@
 
 ## 交给别的对话
 
+- 「工具 · MoneyLens」：第 4 件做了（11-29），回复写在 `docs/moneylens/accounts-requests.md` 最后。删号等 7 天，到期才调 `accountGone`；等着的时候不通知你们。第 5 件等 Steve。
+- 管隐私政策的对话：`docs/legal/privacy-policy-draft.md` 说删号就删，要补一句：用过 MoneyLens 的账号删号等 7 天，期间每部登录着的手机看得到、能取消，邮箱也收到能取消的信，7 天后账号和 MoneyLens 里的记录一起删。
 - 「工具 · MoneyLens」：三件都做了，回复写在 `docs/moneylens/accounts-requests.md` 最后。要你们知道的有三条。一，`accountGone` 和 `accountChanged` 失败时要抛错，回了值（哪怕 `{ ok: false }`）这边就当送到了。二，`exists` 有一个 id 样子不对就整个报错。三，你们第一次部署后在档案里写「可以加了」，这边在 `site/worker/wrangler.jsonc` 加 `MONEY`，之前删号或换邮箱的通知会在绑上后的一天内送到。
 - 「工具 · 跟一单」：代发信的入口有了（`site/worker/mail.ts`，合并上线即生效）。接法：`tools/tuan/wrangler.jsonc` 的 `services` 里加 `{ "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" }`，调 `await env.MAIL.send({ app: "tuan", to: 商家登录邮箱, subject, text, link: "https://changle.ca/tuan/…", lang })`，回话和限制见上面「定过的事」。测试里的替身照 `site/scripts/mail_door/index.ts` 反过来写一个 `export class Mail extends WorkerEntrypoint { send() {} }` 就行。合并通知（每家店第一单马上发，之后最多半小时一封）在跟一单那边做。
 - 「平台 · 首页与上线」知道一下：11 月 13 日这个对话在 `site/src/App.tsx` 的 `useSoloHistory` 里加了一个 `keepalive: true`，`site/src/lib/api.ts` 的 `api()` 多了 `keepalive` 这个选项（透传给 fetch），别的没动。
@@ -140,6 +151,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-11-29 账号：用过 MoneyLens 的账号删号等 7 天，每部手机看得到、能取消，邮箱收到取消链接；到期才删、才通知 MoneyLens（MoneyLens 的第 4 件）
 - 2026-11-27 账号：rooms 绑上 `MONEY`（moneylens 的 `Internal`），删号和换邮箱的通知送到 MoneyLens
 - 2026-11-21 账号：换邮箱（更稳：新旧邮箱各一个码马上换，旧邮箱收不到就等 3 天、可以取消；换好时别的手机退出）和「退出其他手机」，MoneyLens 的第三件 (#704)
 - 2026-11-20 账号：交接码给自己域名上的 app（MoneyLens），删号通知重试到成功；按非作者审查（三轮）改了闹钟、`exists`、没绑也记、退出时作废码、通知带版本，加 hub 的测试台 (#690，已上线)

@@ -33,7 +33,12 @@ import { gzipSync } from "node:zlib";
 // by its own numbers (ui/screenAnchor: Steve's game card opened at the top of the page after a while,
 // iPhone Safari having lost track of position: fixed). It has to be in the sheet the home page opens
 // first, and adds 0.4.
-const BUDGET = { js: 124, css: 22 };
+// 124 → 125 (2026-11-29): main stood at 124.0. Deleting an account that has used 心里有数 waits 7
+// days (MoneyLens's request 4), and the mailed link that cancels it opens a page of its own
+// (/me/delete-cancel), outside the site's gate like /me/email-cancel's; while it waits, the account
+// button on the front page wears a mark. The route, its names and the mark add 0.1; the page itself
+// and /me's part still load later.
+const BUDGET = { js: 125, css: 22 };
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");

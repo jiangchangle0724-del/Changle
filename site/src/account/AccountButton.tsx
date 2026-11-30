@@ -17,12 +17,16 @@ export function AccountButton() {
       </button>
     );
   const waiting = unread + requests;
-  const label = zh ? `我的主页${waiting ? `，${waiting} 条新消息` : ""}` : `My profile${waiting ? `, ${waiting} new` : ""}`;
+  // (a deletion waiting its 7 days, worker/deleteWait.ts: marked here too, on every phone signed in to the account)
+  const leaving = !!me.deletePending;
+  const label = zh
+    ? `我的主页${leaving ? "，账号要删除了" : ""}${waiting ? `，${waiting} 条新消息` : ""}`
+    : `My profile${leaving ? ", account being deleted" : ""}${waiting ? `, ${waiting} new` : ""}`;
   return (
     <a className="acct-btn acct-me" href="/me" aria-label={label}>
       <Avatar uid={me.id} name={me.name} av={me.av} ac={me.ac} size={36} frame={me.frame} />
       {me.member && <MemberMark lang={lang} />}
-      {waiting > 0 && <span className="badge acct-badge tabular">{waiting > 99 ? "99+" : waiting}</span>}
+      {leaving ? <span className="badge acct-badge">!</span> : waiting > 0 && <span className="badge acct-badge tabular">{waiting > 99 ? "99+" : waiting}</span>}
     </a>
   );
 }
