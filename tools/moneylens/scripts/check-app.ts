@@ -1916,8 +1916,67 @@ try {
   await page.getByLabel("恢复码", { exact: true }).fill(freshCode);
   await page.getByRole("button", { name: "打开", exact: true }).click();
   await title(page, "保险库打开了").waitFor();
+
+  // ---- passkeys (ARCH-7; assessment 1.21): one added with the passphrase, the vault opened with it, then taken away.
+  // A virtual authenticator in this Chrome stands in for Face ID: it keeps the passkey, checks the person, gives its PRF.
+  const authenticator = await page.context().newCDPSession(page);
+  await authenticator.send("WebAuthn.enable");
+  const { authenticatorId } = await authenticator.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
+  });
+  await place(page, "隐私和数据");
+  await title(page, "隐私和数据").waitFor();
+  await page.getByRole("button", { name: "通行密钥", exact: true }).click();
+  await title(page, "通行密钥").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "passkeys");
+  await page.getByText("还没有通行密钥。", { exact: true }).waitFor();
+  await screen(page, "passkeys-none");
+  await page.getByRole("button", { name: "加一个通行密钥", exact: true }).click();
+  await title(page, "加一个通行密钥").waitFor();
+  // first the passphrase, even with the vault open (a wrong one is a wrong try: tests/passkeys.test.ts)
+  await page.getByLabel("现在的口令", { exact: true }).fill(NEXT_PASSPHRASE);
+  await page.getByRole("button", { name: "继续", exact: true }).click();
+  await page.getByRole("button", { name: "加上通行密钥", exact: true }).waitFor();
+  await screen(page, "passkey-make");
+  await page.getByRole("button", { name: "加上通行密钥", exact: true }).click();
+  await page.getByText("加上了。下次打开保险库，点「用通行密钥打开」就行。", { exact: true }).waitFor();
+  assert.equal((await authenticator.send("WebAuthn.getCredentials", { authenticatorId })).credentials.length, 1, "the passkey is kept by the authenticator");
+  await page.locator(".passkey-list .list-item").filter({ hasText: "加的" }).waitFor();
+  await screen(page, "passkeys-one");
+  await back(page);
+  await title(page, "隐私和数据").waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
+  await place(page, "设备和记录");
+  await page.getByText("加了一个通行密钥", { exact: true }).first().waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
+  // locked: the passkey comes first, and opens the vault without the passphrase
   await place(page, "锁上");
   await title(page, "打开你的账").waitFor();
+  await page.getByText("用通行密钥打开，或者输入口令。", { exact: true }).waitFor();
+  await screen(page, "open-passkey");
+  await page.getByRole("button", { name: "用通行密钥打开", exact: true }).click();
+  await title(page, "保险库打开了").waitFor();
+  // taken away, with the passphrase: the authenticator is told to forget it where the browser can, and it opens nothing
+  await place(page, "隐私和数据");
+  await page.getByRole("button", { name: "通行密钥", exact: true }).click();
+  await title(page, "通行密钥").waitFor();
+  await page.getByRole("button", { name: "删掉", exact: true }).click();
+  await title(page, "删掉通行密钥").waitFor();
+  await page.getByLabel("现在的口令", { exact: true }).fill(NEXT_PASSPHRASE);
+  await page.getByRole("button", { name: "删掉这个通行密钥", exact: true }).click();
+  await page.getByText("删掉了。别的设备要重新打开保险库。", { exact: true }).waitFor();
+  await page.getByText("还没有通行密钥。", { exact: true }).waitFor();
+  await back(page);
+  await title(page, "隐私和数据").waitFor();
+  await back(page);
+  await title(page, "保险库打开了").waitFor();
+  await place(page, "锁上");
+  await title(page, "打开你的账").waitFor();
+  assert.equal(await page.getByRole("button", { name: "用通行密钥打开", exact: true }).count(), 0, "a vault without passkeys asks for the passphrase alone");
+  await authenticator.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+  await authenticator.detach();
 
   // ---- English, all the way in
   await page.getByRole("button", { name: "English" }).click();

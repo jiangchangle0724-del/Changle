@@ -5,7 +5,8 @@
 // from every such screen; importing a statement and erasing the vault at once, from the open vault
 // (Import.tsx, Erase.tsx); and starting over, from the screen that asks for the passphrase.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered } from "../../../src/app/door";
+import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type Ask, type Draft, type Entered, type Passkey } from "../../../src/app/door";
+import { askPasskey } from "../../../src/app/passkey";
 import { listing } from "../../../src/app/devices";
 import { browserClock, watchIdle } from "../../../src/app/idle";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -19,6 +20,7 @@ import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
 import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK, dateText, sayOf, useLang } from "./common";
 import { More, Nav, type Place } from "./Nav";
+import { Passkeys } from "./Passkeys";
 import { Secrets } from "./Secrets";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
@@ -43,7 +45,7 @@ type View =
   | { at: "trouble"; why: "offline" | "server" | "busy" }
   | { at: "new"; note?: Key }
   | { at: "code"; draft: Draft }
-  | { at: "locked"; vault: string; note?: Key }
+  | { at: "locked"; vault: string; note?: Key; passkeys?: Passkey[] }
   | { at: "open"; vault: OpenVault; note?: Key };
 
 const ENTERED: Partial<Record<Entered, Key>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
@@ -60,11 +62,11 @@ async function arrive(ask: Ask): Promise<View> {
   const stands = await standing(ask);
   if (stands.at === "trouble") return stands;
   if (stands.at === "signed-out") return { at: "signed-out", note: stands.why === "not-admitted" ? "outNotAdmitted" : stands.why === "closed" ? "outClosed" : undefined };
-  return stands.at === "no-vault" ? { at: "new" } : { at: "locked", vault: stands.vault };
+  return stands.at === "no-vault" ? { at: "new" } : { at: "locked", vault: stands.vault, passkeys: stands.passkeys };
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], passphrase: ["open"], recovery: ["open"], erase: ["open"], reset: ["locked"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], passphrase: ["open"], recovery: ["open"], passkeys: ["open"], erase: ["open"], reset: ["locked"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -221,7 +223,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   }, [ask]);
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
-  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over === "passphrase" || over === "recovery" ? "privacy" : (over as Place);
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over === "passphrase" || over === "recovery" || over === "passkeys" ? "privacy" : (over as Place);
   const locks = (): void => lockUp();
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
@@ -240,6 +242,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} secrets={(what) => lay(what)} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} erase={() => go("erase")} />}
         {(over === "passphrase" || over === "recovery") && view.at === "open" && <Secrets key={over} what={over} ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "passkeys" && view.at === "open" && <Passkeys ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
         {!over && view.at === "starting" && <Starting />}
@@ -247,7 +250,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "trouble" && <Trouble why={view.why} again={start} />}
         {!over && view.at === "new" && <NewVault note={view.note} made={(made) => setView({ at: "code", draft: made })} signOut={signOut} devices={() => lay("devices")} />}
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
-        {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
+        {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} passkeys={view.passkeys} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
         {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} />}
       </main>
@@ -423,8 +426,18 @@ function RecoveryCode({ ask, draft: made, done, another, signedOut }: { ask: Ask
   );
 }
 
-function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, reset }: { ask: Ask; vault: string; note?: Key; opened: (vault: OpenVault, calledOff: boolean) => void; gone: () => void; signedOut: () => void; signOut: () => Promise<boolean>; devices: () => void; reset: () => void }) {
+function Unlock({ ask, vault, note, passkeys, opened, gone, signedOut, signOut, devices, reset }: { ask: Ask; vault: string; note?: Key; passkeys?: Passkey[]; opened: (vault: OpenVault, calledOff: boolean) => void; gone: () => void; signedOut: () => void; signOut: () => Promise<boolean>; devices: () => void; reset: () => void }) {
   const [byCode, setByCode] = useState(false);
+  /** The vault's passkeys: told with where things stand, or asked for here when this screen comes after a lock. */
+  const [keys, setKeys] = useState<Passkey[] | null>(passkeys ?? null);
+  useEffect(() => {
+    if (passkeys) return;
+    let over = false;
+    void standing(ask).then((now) => !over && now.at === "vault" && now.vault === vault && setKeys(now.passkeys));
+    return () => void (over = true);
+  }, []);
+  // (opening with a passkey comes first, where the vault has one and the browser can ask for it: ARCH-7)
+  const canAsk = keys !== null && keys.length > 0 && typeof PublicKeyCredential !== "undefined" && !!navigator.credentials;
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ReturnType<typeof sayOf> | null>(null);
@@ -464,6 +477,36 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
       });
     }
   };
+  /** Opens with one of the vault's passkeys: the browser asks the person, and its PRF's answer is the secret (passkey.ts). */
+  const withPasskey = async (): Promise<void> => {
+    if (busy || !keys || keys.length === 0) return;
+    setChanged(null);
+    setProblem(null);
+    setBusy(true);
+    const got = await askPasskey(navigator.credentials, { vault, rpId: location.hostname, ids: keys.map((one) => one.credential) });
+    if (!got.ok) {
+      setBusy(false);
+      // (the person said no, or let it pass: nothing to say, the passphrase is right there)
+      if (got.why !== "cancelled") setProblem({ key: got.why === "no-prf" ? "passkeyOpenNoPrf" : "passkeyOpenFailed" });
+      return;
+    }
+    const way = keys.find((one) => one.credential === got.credential)!;
+    const result = await open(ask, vault, { kind: "passkey", prf: got.prf }, way.id);
+    got.prf.fill(0);
+    if (result.ok) return opened(result.vault, result.calledOff === true);
+    if (result.why === "signed-out") return signedOut();
+    if (result.why === "no-way") {
+      const now = await standing(ask);
+      if (now.at === "no-vault" || (now.at === "vault" && now.vault !== vault)) return gone();
+      if (now.at === "vault") setKeys(now.passkeys);
+      setBusy(false);
+      return setProblem({ key: "passkeyOpenGone" });
+    }
+    setBusy(false);
+    setTries((was) => ({ n: was.n + 1, turnedAway: result.why === "too-many" }));
+    const said = sayOf(result, false);
+    setProblem(result.why === "wrong-secret" ? { key: "passkeyOpenWrong", ...(said.more ? { more: said.more } : {}) } : said);
+  };
   const swap = (): void => {
     setByCode(!byCode);
     setTyped("");
@@ -473,11 +516,19 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
   return (
     <form class="hero" onSubmit={submit} noValidate>
       <Title>{t("openTitle")}</Title>
-      <p class="lead">{t(byCode ? "openLeadCode" : "openLead")}</p>
+      <p class="lead">{t(byCode ? "openLeadCode" : canAsk ? "openLeadPasskey" : "openLead")}</p>
       <ErasingNotice ask={ask} vault={vault} open={false} signedOut={signedOut} startOver={gone} stamp={tries.n} turnedAway={tries.turnedAway} />
       {note && !problem && <Note>{t(note)}</Note>}
+      {canAsk && (
+        <>
+          <button type="button" class="btn btn-primary btn-lg btn-block" onClick={() => void withPasskey()} disabled={busy}>
+            {t(busy ? "opening" : "openPasskey")}
+          </button>
+          <p class="or-line">{t("openOr")}</p>
+        </>
+      )}
       <div class="panel">
-        <SecretField key={byCode ? "code" : "passphrase"} id="secret" label={byCode ? "codeLabel" : "passphrase"} value={typed} onInput={setTyped} autoComplete={byCode ? "off" : "current-password"} plain={byCode} invalid={problem !== null} focus disabled={busy} />
+        <SecretField key={byCode ? "code" : "passphrase"} id="secret" label={byCode ? "codeLabel" : "passphrase"} value={typed} onInput={setTyped} autoComplete={byCode ? "off" : "current-password"} plain={byCode} invalid={problem !== null} focus={!canAsk} disabled={busy} />
         {problem && (
           <Note tone="error">
             {t(problem.key, problem.values)}
@@ -486,8 +537,8 @@ function Unlock({ ask, vault, note, opened, gone, signedOut, signOut, devices, r
         )}
         {problem && changed && changed.byCode === byCode && <Note>{t(byCode ? "openCodeChanged" : "openPassphraseChanged", { at: dateText(changed.at) })}</Note>}
       </div>
-      <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !typed}>
-        {t(busy ? "opening" : "openDo")}
+      <button type="submit" class={`btn ${canAsk ? "btn-quiet" : "btn-primary"} btn-lg btn-block`} disabled={busy || !typed}>
+        {t(busy && !canAsk ? "opening" : "openDo")}
       </button>
       <button type="button" class="link-btn" onClick={swap} disabled={busy}>
         {t(byCode ? "usePassphrase" : "useCode")}

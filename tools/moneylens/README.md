@@ -119,6 +119,13 @@ const opened = await unlock(answer.wrapper, { kind: "passphrase", passphrase }, 
 - Making a vault: `createVault(passphrase)`, a `newProof` for each of its two wrappers with that
   wrapper's secret, then `vault/start` with `{ vault, ways: [{ wrapper, params, proof }, …] }`.
   The session that made it is unlocked.
+- Passkeys (assessment 1.21): `vault` lists each one with its `credential` and `label`. To open
+  with one, ask the browser for any of them (`askPasskey` in `src/app/passkey.ts`, PRF input
+  `prfInput(vault)`), then `vault/way` with `{ id }` (a passkey is never asked for by kind) and the
+  four steps above with `{ kind: "passkey", prf }`. `vault/add` and `vault/remove` take the proof
+  of the passphrase or of the recovery code, never a passkey's (`proveFor`, `passkeyWay`, `add`
+  and `removePasskey` in `src/app/door.ts`). The server does not check WebAuthn's signature:
+  nothing rests on it.
 - 422 with `left` is a wrong passphrase: say how many tries are left when it is three or fewer.
   429 with `again` (milliseconds) means wait; say until when. A wrapper that came back and does
   not open is not a wrong passphrase: the stored ways in were changed (`unlock` says why).
@@ -207,6 +214,7 @@ is back in the app's script (the browser check looks).
 | `web/app/ui/App.tsx` | The screens: signed out, a new vault, the recovery code, opening, the open vault and its accounts |
 | `web/app/ui/Devices.tsx` | The devices that are signed in, wrong tries at the passphrase apart from everything else, and what has happened; signing another device out |
 | `web/app/ui/Erase.tsx` | Erasing the vault at once (with it open), starting over (without it: erased in seven days), and the notice every signed-in screen shows meanwhile |
+| `web/app/ui/Passkeys.tsx` | Passkeys, from Privacy and data with the vault open: the list, adding one (the passphrase or the code first, then the passkey on a second tap) and taking one away; opening with one is on the opening screen (`App.tsx`). `src/app/passkey.ts` is what the browser is asked; `addWay` and `removeWay` in `src/server/ways.ts` (assessment 1.21) |
 | `web/app/ui/Secrets.tsx` | A new passphrase or a new recovery code, from Privacy and data with the vault open: either secret typed again stands for the other; a new code is shown before it is sent (`prepareReplace` and `replace` in `src/app/door.ts`, `replaceWay` in `src/server/ways.ts`; assessment 1.20) |
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`) |
 | `web/app/ui/Import.tsx` | Importing a statement: the account, the file, what it leaves open, the columns of a table two readings fit, the preview, saving and sending |

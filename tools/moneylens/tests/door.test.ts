@@ -103,7 +103,7 @@ test("where things stand: signed out, no vault yet, a vault and whether this ses
     [{ status: 200, json: { ok: true, vault: 5, ways: [] } }, { at: "trouble", why: "server" }],
     [{ status: 200, json: { ok: true, vault: "v", ways: "none" } }, { at: "trouble", why: "server" }],
     [{ status: 200, json: { ok: true, vault: null } }, { at: "no-vault" }],
-    [{ status: 200, json: { ok: true, vault: "v", ways: [{ id: "i", kind: "passphrase" }, { kind: 7 }, null, { id: "j", kind: "recovery" }], unlocked: "yes" } }, { at: "vault", vault: "v", kinds: ["passphrase", "recovery"], unlocked: false }],
+    [{ status: 200, json: { ok: true, vault: "v", ways: [{ id: "i", kind: "passphrase" }, { kind: 7 }, null, { id: "j", kind: "recovery" }], unlocked: "yes" } }, { at: "vault", vault: "v", kinds: ["passphrase", "recovery"], passkeys: [], unlocked: false }],
     [null, { at: "trouble", why: "offline" }],
   ] as const)
     assert.deepEqual(await standing(canned({ vault: answer })), stands, JSON.stringify(answer));
@@ -137,7 +137,7 @@ test("a vault is made on the device, kept by the server with its two ways in, an
   assert.equal(await keep(phone, made.draft), "ok");
   // sent again (the answer was lost): the same answer
   assert.equal(await keep(phone, made.draft), "ok");
-  assert.deepEqual(await standing(phone), { at: "vault", vault: made.draft.vault.id, kinds: ["passphrase", "recovery"], unlocked: true });
+  assert.deepEqual(await standing(phone), { at: "vault", vault: made.draft.vault.id, kinds: ["passphrase", "recovery"], passkeys: [], unlocked: true });
   // something sealed on the phone, for the others to open
   const chunk = { id: newId(), type: "book" };
   const sealed = await sealJson(made.draft.vault, chunk, { note: "kept on the phone" });
@@ -145,7 +145,7 @@ test("a vault is made on the device, kept by the server with its two ways in, an
   // a laptop: signed in, and the vault is there and shut
   const laptop = await s.device();
   const stands = await standing(laptop);
-  assert.deepEqual(stands, { at: "vault", vault: made.draft.vault.id, kinds: ["passphrase", "recovery"], unlocked: false });
+  assert.deepEqual(stands, { at: "vault", vault: made.draft.vault.id, kinds: ["passphrase", "recovery"], passkeys: [], unlocked: false });
   const vault = made.draft.vault.id;
   // the wrong passphrase: the server says so, and says how many more
   assert.deepEqual(await open(laptop, vault, { kind: "passphrase", passphrase: "seven tidal marmots in a kayak" }), { ok: false, why: "wrong-secret", left: 9 });
@@ -158,7 +158,7 @@ test("a vault is made on the device, kept by the server with its two ways in, an
   assert.deepEqual(await openJson(opened.vault, chunk, sealed), { value: { note: "kept on the phone" } });
   // the key that comes out cannot be exported, as on the device that made it (VAULT-3)
   assert.equal(opened.vault.key.extractable, false);
-  assert.deepEqual(await standing(laptop), { at: "vault", vault, kinds: ["passphrase", "recovery"], unlocked: true });
+  assert.deepEqual(await standing(laptop), { at: "vault", vault, kinds: ["passphrase", "recovery"], passkeys: [], unlocked: true });
 
   // a tablet, with the recovery code and nothing else
   const tablet = await s.device();
@@ -173,7 +173,7 @@ test("a vault is made on the device, kept by the server with its two ways in, an
   assert.ok(byCode.ok && byCode.calledOff === true);
   assert.equal((await tablet("vault"))?.json.erasing, null);
   assert.deepEqual(await openJson(byCode.vault, chunk, sealed), { value: { note: "kept on the phone" } });
-  // a passkey is not a way in yet
+  // a passkey's secret, without the id of its way in, opens nothing and asks nothing
   assert.deepEqual(await open(tablet, vault, { kind: "passkey", prf: new Uint8Array(32) }), { ok: false, why: "no-way" });
 
   // locking: the server no longer counts the session as unlocked
