@@ -10,6 +10,10 @@ import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { Bars, monthText, Ring } from "./charts";
+import { addMonths, type Day } from "../../../src/core/dates";
+
+/** The month before `month` (YYYY-MM). */
+const monthBefore = (month: string): string => addMonths(`${month}-01` as Day, -1).slice(0, 7);
 
 const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
 
@@ -74,22 +78,44 @@ export function Overview({ vault, back, report, locked, gone, signedOut }: { vau
     const c = categories.find((c) => c.id === id);
     return c ? (getLang() === "zh" ? c.zh : c.en) : t("overviewUnsorted");
   };
+  const inOrder = [...view.months].sort();
+  const at = view.month === null ? -1 : inOrder.indexOf(view.month);
+  const earlier = at > 0 ? inOrder[at - 1] : undefined;
+  const later = at >= 0 && at < inOrder.length - 1 ? inOrder[at + 1] : undefined;
   return <Shell back={back} heading="overviewTitle">
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {view.month === null ? <p class="lead">{t("overviewEmpty")}</p> : <>
       <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
-      <div class="field">
-        <label class="field-label" for="overview-month">{t("overviewMonth")}</label>
-        <select id="overview-month" value={view.month} onChange={(e) => setMonth(e.currentTarget.value)}>{view.months.map((m) => <option key={m} value={m}>{monthText(m)}</option>)}</select>
+      {/* (the month, chosen from the list or stepped through one at a time, in the order of time whatever the list's) */}
+      <div class="overview-pick">
+        <button type="button" class="btn btn-quiet overview-step" aria-label={t("overviewMonthBefore")} disabled={earlier === undefined} onClick={() => setMonth(earlier)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6 8.5 12l6 6" /></svg>
+        </button>
+        <div class="field">
+          <label class="field-label" for="overview-month">{t("overviewMonth")}</label>
+          <select id="overview-month" value={view.month} onChange={(e) => setMonth(e.currentTarget.value)}>{view.months.map((m) => <option key={m} value={m}>{monthText(m)}</option>)}</select>
+        </div>
+        <button type="button" class="btn btn-quiet overview-step" aria-label={t("overviewMonthAfter")} disabled={later === undefined} onClick={() => setMonth(later)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6" /></svg>
+        </button>
       </div>
       {view.currencies.map((c) => <section class="overview-currency" key={c.currency} aria-label={c.currency}>
         {view.currencies.length > 1 && <h2 class="sub">{c.currency}</h2>}
-        <dl class="overview-totals panel">
-          <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
-          <div><dt>{t("overviewOut")}</dt><dd>{amountText(c.totals.spending, c.currency)}</dd></div>
-          <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>
-        </dl>
+        {/* the month's spending first, against the month before when there was one; then money in and left over */}
+        {(() => {
+          const before = c.flow.find((f) => f.month === monthBefore(view.month!));
+          const diff = before ? c.totals.spending - before.spending : null;
+          return <div class="panel overview-hero">
+            <p class="wallet-label">{t("overviewOut")}</p>
+            <p class="overview-hero-amount">{amountText(c.totals.spending, c.currency)}</p>
+            {diff !== null && <p class={diff > 0 ? "wallet-ahead is-up" : "wallet-ahead"}>{diff === 0 ? t("overviewVsSame") : t(diff > 0 ? "overviewVsMore" : "overviewVsLess", { amount: amountText(Math.abs(diff), c.currency) })}</p>}
+            <dl class="overview-totals">
+              <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
+              <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>
+            </dl>
+          </div>;
+        })()}
         <section class="panel">
           <h2 class="sub">{t("overviewSpending")}</h2>
           <Ring rows={c.spending} total={c.totals.spending} currency={c.currency} categoryText={categoryText} />

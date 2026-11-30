@@ -1114,6 +1114,14 @@ label.btn {
 .glance-bar.is-most { fill: var(--cobalt); }
 .glance-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
 .glance-facts { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+/* ---------- the overview's month (Overview.tsx): stepped through, and its spending first ---------- */
+.overview-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: var(--space-2); }
+.overview-pick .field { min-width: 0; }
+.overview-step { display: grid; place-items: center; align-self: end; width: var(--tap); min-height: var(--tap); padding: 0; border-radius: var(--r-pill); }
+.overview-step svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.overview-hero { gap: var(--space-1); }
+.overview-hero-amount { margin: 0; font-size: var(--text-3xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
+.overview-hero .overview-totals { margin-top: var(--space-3); }
 
 /* ---------- savings goals ---------- */
 .goal-rows, .goal-editor, .goal-progress-row { display: grid; gap: var(--space-3); min-width: 0; }

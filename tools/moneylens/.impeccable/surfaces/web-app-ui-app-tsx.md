@@ -60,3 +60,5 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 - Sixth slice: the year's report opens each currency with the year at a glance: money in, out and left over, each
   month's spending as a bar with the biggest marked, and in words the months most and least was spent in and the
   biggest category (or what has none, when that is more). The table stays under it. Next: the overview's month.
+- Seventh slice: the overview leads with the month's spending, large, against the month before, then money in and
+  left over; the month can be stepped through with a button on each side of its list.
