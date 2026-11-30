@@ -15,6 +15,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { CardHead, type Lifted } from "./Wallet";
+import { categoryClass, monthText } from "./charts";
 import { kindText } from "./Import";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -204,8 +205,9 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={setUndo} /></ul>}
       {months.map(({ month, rows }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
-          <h2 class="sub" id={`month-${month}`}>
-            {month}
+          <h2 class="sub month-head" id={`month-${month}`}>
+            <span>{monthText(month)}</span>
+            <span class="month-count">{t("ledgerMonthLines", { n: rows.length })}</span>
           </h2>
           <ul class="list lines">
             {rows.map((row) => (
@@ -266,8 +268,9 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
   return (
     <li class="list-item line">
       <button type="button" class="pick line-head" aria-expanded={open} aria-controls={panel} onClick={toggle}>
+        {/* (its category's colour, beside what it is; the amount at the end of the first line, money in in green) */}
+        <span class={"chart-key line-key " + categoryClass(txn.splits?.length ? null : current)} aria-hidden="true" />
         <span class="list-main">
-          <span class="amount">{moneyText(txn.amount, account.currency)}</span>
           <span>{classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : txn.description}</span>
         </span>
         {classified.merchant !== undefined && <span class="list-sub line-words">{txn.description}</span>}
@@ -279,6 +282,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
           {all && <span>{account.name}</span>}
         </span>
         {txn.note && <span class="list-sub">{txn.note}</span>}
+        <span class={txn.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(txn.amount, account.currency)}</span>
       </button>
       {open && (
         <div class="editor" id={panel}>

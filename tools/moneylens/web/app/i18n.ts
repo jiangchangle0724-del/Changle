@@ -36,6 +36,7 @@ const STRINGS = {
   budgetsSpent: { zh: "花了 {spent}，预算 {amount}", en: "{spent} of {amount}" },
   budgetsWithin: { zh: "还剩 {left}", en: "{left} left" },
   budgetsMonth: { zh: "这个月，有预算的分类", en: "This month, in the budgeted categories" },
+  ledgerMonthLines: { zh: "这个月 {n} 笔", en: "{n} this month" },
   reportMost: { zh: "花得最多：{month}，{amount}", en: "Most spent: {month}, {amount}" },
   reportLeast: { zh: "花得最少：{month}，{amount}", en: "Least spent: {month}, {amount}" },
   reportTop: { zh: "最大的一类：{category}，{amount}，占支出的 {share}", en: "Biggest category: {category}, {amount}, {share} of spending" },

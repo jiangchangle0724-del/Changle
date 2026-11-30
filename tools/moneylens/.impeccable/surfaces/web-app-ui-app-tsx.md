@@ -62,3 +62,6 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   biggest category (or what has none, when that is more). The table stays under it. Next: the overview's month.
 - Seventh slice: the overview leads with the month's spending, large, against the month before, then money in and
   left over; the month can be stepped through with a button on each side of its list.
+- Eighth slice: the transactions read as a bank app's do: each line its category's dot, what it is in bold and its
+  amount at the end of the first line (money in in green), the bank's words and the facts under them; each month is
+  headed by its name and how many lines it has.
