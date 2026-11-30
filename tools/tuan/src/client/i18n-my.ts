@@ -118,7 +118,7 @@ export const MY_STRINGS = {
   cancelOrderAsk: { zh: "取消 {name} 的订单？", en: "Cancel {name}'s order?" },
   cancelOrderBody: { zh: "取消后东西会放回去，买家的订单页会显示已取消。", en: "What it holds goes back on the shelf, and the buyer's page will say cancelled." },
   orderNote: { zh: "备注：{note}", en: "Note: {note}" },
-  callPhone: { zh: "打电话给 {name}", en: "Call {name}" },
+  callPhone: { zh: "打电话给 {name}，{phone}", en: "Call {name}, {phone}" },
   copyWechat: { zh: "微信 {id}", en: "WeChat {id}" },
   copyAddress: { zh: "复制地址", en: "Copy the address" },
   copySheet: { zh: "复制这张表", en: "Copy this sheet" },

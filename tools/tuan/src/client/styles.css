@@ -27,7 +27,7 @@
   --on-press: var(--color-paper);
   /* the tools' amber and the signal colors, deep enough to read on paper */
   --gel-ink: color-mix(in oklab, var(--type-tool) 56%, var(--night));
-  --success-ink: color-mix(in oklab, var(--gel-mint) 55%, var(--night));
+  --success-ink: color-mix(in oklab, var(--gel-mint) 42%, var(--night));
   --danger-ink: color-mix(in oklab, var(--stop) 75%, var(--night));
   /* a shop's book type, where it chooses one (src/engine/look.ts): the phone's own, nothing to download */
   --font-serif: "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif;
@@ -1169,7 +1169,7 @@ a.shop-name {
   color: var(--on-press);
 }
 .opt-gone {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
   text-decoration: line-through;
 }
 .opt-n {
@@ -2735,7 +2735,7 @@ a.shop-name {
   box-shadow: inset 0 0 0 2px var(--color-line);
 }
 .first-done {
-  color: var(--color-text-3);
+  color: var(--color-text-2);
 }
 .first-done .first-dot {
   background: var(--press);
