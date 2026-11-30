@@ -119,6 +119,8 @@ export const MY_STRINGS = {
   sheetFees: { zh: "运费合计", en: "Delivery fees" },
   sheetAddress: { zh: "地址", en: "Address" },
   sheetEmpty: { zh: "还没有订单，表是空的。", en: "No orders yet: nothing to list." },
+  sheetPending: { zh: "还没交出去的 {n} 单", en: "{n} order(s) still to hand over" },
+  sheetAllDone: { zh: "订单都交出去了，没有要备的货。", en: "Every order has been handed over: nothing to get ready." },
 
   // ---------- starting a group buy, and changing one ----------
   editNew: { zh: "开一个团", en: "Start a group buy" },
@@ -352,6 +354,9 @@ export const MY_STRINGS = {
 
   // ---------- sending it on: the 接龙 text and the poster ----------
   chainButton: { zh: "复制接龙文案", en: "Copy the group-chat text" },
+  storeChain: { zh: "复制商品文案", en: "Copy the goods text" },
+  storeView: { zh: "看商品页", en: "See the goods' page" },
+  storeEdit: { zh: "改商品", en: "Change the goods" },
   chainCloses: { zh: "截单：{when}", en: "Closes: {when}" },
   chainLink: { zh: "下单：{link}", en: "Order here: {link}" },
   chainJoined: { zh: "接龙（{n} 单）", en: "Orders so far ({n})" },

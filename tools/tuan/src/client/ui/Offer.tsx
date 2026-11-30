@@ -143,12 +143,18 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   }, [checkout]);
 
   useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t("checkoutTitle") : page.offer.kind === "store" ? page.shop.name : `${page.offer.title} · ${page.shop.name}`);
-  // come from one of the goods on the shop's page or on home (?item=): its details open, and the address loses the item
+  // come from one of the goods on the shop's page or on home (?item=): its details open; from the cart
+  // on the shop's page (?go=checkout): checkout, when the cart has something and orders are taken; the
+  // address loses either
   useEffect(() => {
-    const want = page && new URLSearchParams(location.search).get("item");
-    if (!want) return;
+    if (!page) return;
+    const asked = new URLSearchParams(location.search);
+    const want = asked.get("item");
+    const go = asked.get("go");
+    if (!want && !go) return;
     history.replaceState(history.state, "", location.pathname);
-    if (page.items.some((item) => item.id === want)) setLooking(want);
+    if (want && page.items.some((item) => item.id === want)) setLooking(want);
+    else if (go === "checkout" && page.offer.state === "open" && page.items.some((item) => (cart[item.id] ?? 0) > 0)) setCheckout(true);
   }, [page !== null]);
 
   const sections = useMemo(() => {

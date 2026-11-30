@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { toField, vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
-import { DAY, fits, offerOf, order, phone, putAway, sheets, shopOnly, start } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, sheets, shopOnly, start, storeOf } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
@@ -424,4 +424,63 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   await expect(buyer.locator(".state")).toHaveText("随时下单");
   await expect(buyer.locator(".dock-count")).toHaveText("1 件");
   await fits(buyer, "a shop's own goods");
+});
+
+test("on a shop's page its goods go into the cart from their tiles and the cart goes to checkout; its merchant's sheets count what's still to hand over", async ({ browser, request, baseURL }) => {
+  const { slug, name } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${slug}`);
+  const rice = buyer.locator(".good-cell", { hasText: "五常大米 10kg" });
+  await rice.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await expect(rice.locator(".step-n")).toHaveText("1");
+  await rice.getByRole("button", { name: "增加 五常大米 10kg" }).click();
+  await expect(rice.locator(".step-n")).toHaveText("2");
+  await expect(buyer.locator(".dock-count")).toHaveText("2 件");
+  await expect(buyer.locator(".dock-total")).toHaveText("$76.00");
+  // sold by weight: its + opens its details on their page, where the weight is chosen
+  await expect(buyer.locator(".good-cell", { hasText: "手切羊肉片" }).getByRole("link", { name: "选重量：手切羊肉片" })).toHaveAttribute("href", `/tuan/t/${id}?item=${(await offerOf(request, id)).items.find((item) => item.name === "手切羊肉片")?.id}`);
+  await fits(buyer, "a shop's page with a cart");
+  // the cart is the goods' page's own: checkout opens there; back is the goods, then the shop, the cart as it was
+  await buyer.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  await expect(buyer.locator(".bar-brand")).toHaveText("确认订单");
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${id}$`));
+  await buyer.goBack();
+  await expect(buyer.locator(".hero h1")).toHaveText("店里的商品");
+  await expect(buyer.locator(".dock-count")).toHaveText("2 件");
+  await buyer.goBack();
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
+  await expect(buyer.locator(".dock-count")).toHaveText("2 件");
+  // taken out again, the cart bar goes
+  await rice.getByRole("button", { name: "减少 五常大米 10kg" }).click();
+  await rice.getByRole("button", { name: "减少 五常大米 10kg" }).click();
+  await expect(rice.getByRole("button", { name: "加一份 五常大米 10kg" })).toBeVisible();
+  await expect(buyer.locator(".dock")).toHaveCount(0);
+
+  // the merchant: two orders, one handed over; the orders open on the one still to hand over, and the sheets count only it
+  const first = (await order(request, id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 2000]])).order.code;
+  await order(request, id, { name: "李先生", phone: "604 555 0102" }, [["土鸡蛋 30 枚", 1000]]);
+  expect((await request.post(`/tuan/api/my/orders/${first}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await catchCopies(merchant);
+  await merchant.goto(`/tuan/my/t/${id}`);
+  await expect(merchant.locator(".filters .tab[aria-pressed=true]")).toHaveText("未取货 1");
+  await expect(merchant.locator(".orders > li")).toHaveCount(1);
+  await merchant.getByRole("button", { name: "备货单" }).click();
+  await expect(merchant.getByText("还没交出去的 1 单")).toBeVisible();
+  await expect(merchant.locator(".sheet-table tbody tr")).toHaveCount(1);
+  await expect(merchant.locator(".sheet-table tbody tr")).toContainText("土鸡蛋 30 枚");
+  // its group-chat text: by its name, any day, no closing time
+  await merchant.getByRole("button", { name: "复制商品文案" }).click();
+  expect(((await copied(merchant)) ?? "").split("\n").slice(0, 3)).toEqual([`【${name}】店里的商品`, "随时下单", `下单：${baseURL}/tuan/t/${id}`]);
+  // its poster is its shop's
+  await merchant.getByRole("button", { name: "生成海报" }).click();
+  await expect(merchant.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
+  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.png`);
+  await merchant.keyboard.press("Escape");
+  // everything handed over: nothing to get ready
+  await request.post(`/tuan/api/my/orders/${(await sheets(request, id)).orders.find((one) => one.pickedAt === null)?.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } });
+  await merchant.reload();
+  await merchant.getByRole("button", { name: "备货单" }).click();
+  await expect(merchant.getByText("订单都交出去了，没有要备的货。")).toBeVisible();
 });

@@ -1,17 +1,21 @@
 // A shop's own page (/tuan/s/<shop>), for buyers, dressed as the shop chose (src/engine/look.ts,
 // Steve 2026-11-29: each of 温村好物's shops decorates its own): its cover across the top (or its
 // color), its logo on the cover's edge, its name, its line and buttons to reach it; then the parts it
-// shows, in its order (its group buys taking orders, about it, its photos, its hours, how to reach and
-// pay it); then its earlier group buys.
+// shows, in its order (its own goods, its group buys taking orders, about it, its photos, its hours,
+// how to reach and pay it); then its earlier group buys. Its own goods go into the cart right here,
+// the same cart as on their page (kept on this phone), and the cart bar takes the buyer to checkout.
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import type { ShopPage } from "../../api";
+import type { ShopGood, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
-import { ApiFail, getShop, photoUrl } from "../api";
+import { lineAmount, MILLI } from "../../engine/money";
+import { weighed } from "../../engine/types";
+import { ApiFail, getShop, photoUrl, saveCart, savedCart, type Cart } from "../api";
+import { flyToCart } from "./fly";
 import { Good } from "./Good";
 import { t, whenText } from "../i18n";
-import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, kindWord, Lines, Sheet, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
 
@@ -21,6 +25,23 @@ export function ShopView({ slug }: { slug: string }) {
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // a photo of its album, large
   const [seeing, setSeeing] = useState<number | null>(null);
+  // the cart of its own goods: the one their page keeps on this phone
+  const [cart, setCart] = useState<Cart>({});
+  const storeId = page?.store?.id ?? null;
+  useEffect(() => {
+    if (!storeId) return;
+    setCart(savedCart(storeId));
+    // (back from their page, or back to this tab: the cart as it was left there)
+    const again = () => setCart(savedCart(storeId));
+    const shown = (event: PageTransitionEvent) => event.persisted && again();
+    const seen = () => document.visibilityState === "visible" && again();
+    window.addEventListener("pageshow", shown);
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      window.removeEventListener("pageshow", shown);
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, [storeId]);
   useTitle(problem === "gone" ? t("shopGoneTitle") : page ? page.shop.name : null);
 
   async function load() {
@@ -73,16 +94,41 @@ export function ShopView({ slug }: { slug: string }) {
   const past = page.offers.filter((offer) => offer.state !== "open");
   const payee = emailIn(shop.pay);
   const reach = look.wechat || look.instagram || look.phone;
+  const store = page.store;
+  /** A good's amount in the cart: kept at once, where their page will find it. */
+  const put = (good: ShopGood, qty: number) => {
+    if (!store) return;
+    const next = { ...cart };
+    if (qty > 0) next[good.id] = qty;
+    else delete next[good.id];
+    setCart(next);
+    saveCart(store.id, next);
+  };
+  const more = (good: ShopGood, from: Element | null) => {
+    const qty = Math.max(good.least, (cart[good.id] ?? 0) + good.step);
+    if (qty > good.most) return;
+    put(good, qty);
+    // (the first one flies into the cart)
+    if (from) flyToCart(from, good.photo ? photoUrl(good.photo, true) : null);
+  };
+  const less = (good: ShopGood) => {
+    const qty = (cart[good.id] ?? 0) - good.step;
+    put(good, qty < good.least ? 0 : qty);
+  };
+  const inCart = (store?.goods ?? []).filter((good) => (cart[good.id] ?? 0) > 0);
+  const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0);
+  const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
+  const estimate = inCart.some((good) => weighed(good.unit));
 
   const parts: Record<Part, () => JSX.Element | null> = {
-    // its own goods, while they're taking orders: a grid, each to its details on their page
-    goods: page.store?.goods.length
+    // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart from its corner
+    goods: store?.goods.length
       ? () => (
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
             <ul class="goods">
-              {page.store?.goods.map((good) => (
-                <Good key={good.id} good={good} offerId={page.store?.id ?? ""} />
+              {store.goods.map((good) => (
+                <Good key={good.id} good={good} offerId={store.id} qty={cart[good.id] ?? 0} onMore={(from) => more(good, from)} onLess={() => less(good)} />
               ))}
             </ul>
           </section>
@@ -160,7 +206,7 @@ export function ShopView({ slug }: { slug: string }) {
   const shown = look.parts.map((part) => parts[part]()).filter((part): part is JSX.Element => part !== null);
 
   return (
-    <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}`} style={brandStyle(look.color)}>
+    <div class={`page page-cover shop-page ${look.theme === "warm" ? "theme-warm" : look.theme === "bold" ? "theme-bold" : "theme-clean"}${look.font === "serif" ? " font-serif" : ""}${inCart.length ? " page-with-dock" : ""}`} style={brandStyle(look.color)}>
       {/* its cover across the top, or its color where it has none */}
       <div class="cover" aria-hidden="true">
         {look.cover ? <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" /> : <span class="store-blank" />}
@@ -225,6 +271,23 @@ export function ShopView({ slug }: { slug: string }) {
       <a class="link-btn foot-link" href={`${BASE}/my`}>
         {t("footOpen")}
       </a>
+
+      {/* the cart, as on their page: to it, or straight to checkout */}
+      {store && inCart.length > 0 && (
+        <div class="dock dock-ink">
+          <a class="dock-cart" href={`${BASE}/t/${store.id}`} aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`}>
+            <span class="dock-count">
+              <Roll text={t("cartCount", { n: pieces })} />
+            </span>
+            <span class="dock-total">
+              <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(cartTotal)}`} />
+            </span>
+          </a>
+          <a class="btn btn-primary" href={`${BASE}/t/${store.id}?go=checkout`}>
+            {t("checkout")}
+          </a>
+        </div>
+      )}
 
       {seeing !== null && look.gallery[seeing] && (
         <Sheet title={t("shopPhotoOf", { shop: shop.name, n: seeing + 1 })} onClose={() => setSeeing(null)}>

@@ -112,8 +112,15 @@ its closing time is `STORE_CLOSES` (2100, a whole minute in Vancouver, so the ed
 gives it back exactly), kept with its list off whatever a change sends. It pauses rather than
 closes. Its goods are the first part of the shop's page (a look saved before goods were a part
 shows them first: looks carry a version), as a grid of tiles that each open the goods' page with
-that item's details (`?item=`); home's finds are a grid of goods with pictures from the shops shown
-there, a few a shop. The goods' page says 随时下单 where a group buy says when it closes.
+that item's details (`?item=`) and go into the cart from their picture's corner, a paper + and then
+a pill of ink with − and + (goods sold by weight: the + opens their details, where the weight is
+chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page goes
+to that page or straight to its checkout (`?go=checkout`), and back from either finds the cart as it
+was. Home's finds are a grid of goods with pictures from the shops shown there, a few a shop. The
+goods' page says 随时下单 where a group buy says when it closes. For the merchant, its orders open on
+the ones still to hand over and its two sheets count only those (a group buy's count every order);
+its group-chat text says 随时下单 where a group buy's says when it closes, and its poster is its
+shop's.
 
 The merchant's pages keep to the same look, quieter (they're for getting things done). A group
 buy's page has what can be done with it as tiles, an icon over a word or two, four to a row (three
