@@ -1050,7 +1050,7 @@ describe("the pages", () => {
   const titleOf = (html: string) => /<title>([^<]*)<\/title>/.exec(html)?.[1];
   const cardOf = (html: string) => /<meta property="og:title" content="([^"]*)"/.exec(html)?.[1];
 
-  it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home", async () => {
+  it("is one file for home, a group buy, an order and a shop: never kept, nothing foreign runs on it, no search engine lists any but home and a shop that's shown", async () => {
     const at = await start();
     for (const path of ["/tuan/", `/tuan/t/${at.id}`, "/tuan/o/K7M2PQ", "/tuan/o/k7m2pq", `/tuan/s/${at.slug}`, "/tuan/my", "/tuan/my/", `/tuan/my/t/${at.id}`, `/tuan/my/s/${at.slug}`]) {
       const res = await open(path);
@@ -1061,7 +1061,7 @@ describe("the pages", () => {
       expect(res.html).toMatch(/<link rel="modulepreload" href="\/tuan\/assets\/chunk-[A-Z0-9]+\.js" \/>/);
       expect(res.html).toMatch(/<link rel="stylesheet" href="\/tuan\/assets\/app-[A-Z0-9]+\.css" \/>/);
       expect(res.headers.get("cache-control")).toBe("no-store");
-      expect([path, res.headers.get("x-robots-tag")]).toEqual([path, path === "/tuan/" ? null : "noindex, nofollow"]);
+      expect([path, res.headers.get("x-robots-tag")]).toEqual([path, path === "/tuan/" || path === `/tuan/s/${at.slug}` ? null : "noindex, nofollow"]);
       expect(res.headers.get("referrer-policy")).toBe("same-origin");
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
       const csp = res.headers.get("content-security-policy") ?? "";
@@ -1077,6 +1077,30 @@ describe("the pages", () => {
     // a page is only ever read
     expect((await open("/tuan/", "POST")).status).toBe(405);
     expect((await open(`/tuan/t/${at.id}`, "DELETE")).status).toBe(405);
+  });
+
+  it("lets search engines find a shop that's shown: its line, its one address and what it is; not one that isn't", async () => {
+    const at = await start();
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    const words = { ...mine.shop, kind: "bakery", tagline: "每周现做 <b>&</b>", look: { ...mine.shop.look, phone: "604-555-0199", instagram: "rice.shop" } };
+    expect(said(await post(`/my/shops/${at.slug}`, words, { session: SESSION.leader }))).toBe("ok");
+    const shop = await open(`/tuan/s/${at.slug}`);
+    expect(shop.headers.get("x-robots-tag")).toBeNull();
+    expect(/<meta name="description" content="([^"]*)"/.exec(shop.html)?.[1]).toBe("每周现做 &lt;b&gt;&amp;&lt;/b&gt;");
+    expect(/<link rel="canonical" href="([^"]*)"/.exec(shop.html)?.[1]).toBe(`https://changle.ca/tuan/s/${at.slug}`);
+    // what it is, as data: written so that no "<" can end the script it's in
+    const data = /<script type="application\/ld\+json">([^<]*)<\/script>/.exec(shop.html)?.[1] ?? "";
+    expect(JSON.parse(data)).toEqual({ "@context": "https://schema.org", "@type": "Bakery", name: "大米团（测试）", description: "每周现做 <b>&</b>", url: `https://changle.ca/tuan/s/${at.slug}`, telephone: "+16045550199", sameAs: ["https://instagram.com/rice.shop"], areaServed: "Greater Vancouver" });
+    // and on the list search engines read
+    const map = async () => (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text();
+    expect(await map()).toContain(`<loc>https://changle.ca/tuan/s/${at.slug}</loc>`);
+    // taken off home, it's taken out of search too
+    expect(said(await post(`/my/shops/${at.slug}`, { ...words, listed: false }, { session: SESSION.leader }))).toBe("ok");
+    const hidden = await open(`/tuan/s/${at.slug}`);
+    expect(hidden.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(hidden.html).not.toContain('rel="canonical"');
+    expect(hidden.html).not.toContain("application/ld+json");
+    expect(await map()).not.toContain(at.slug);
   });
 
   it("names a group buy's page for the group buy and its shop, as text", async () => {

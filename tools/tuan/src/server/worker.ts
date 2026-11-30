@@ -1,10 +1,12 @@
 // 温村好物 · Van Finds (it was 跟一单 · Count Me In until 2026-11-29): the server. One Worker at changle.ca/tuan, with its own D1 database.
 //
 // The pages (one file for all of them, src/client; what each shows is decided on the phone):
-//   /tuan/                                    home, the one page search engines may list (/tuan and
+//   /tuan/                                    home, which search engines may list (/tuan and
 //                                             /tuan/preview, where it was before it was on the site's Tools tab, lead here)
 //   /tuan/t/<id>                              a group buy, with its name in the page's title
-//   /tuan/s/<shop>                            a shop: who they are, and their group buys
+//   /tuan/s/<shop>                            a shop: who they are, their goods and group buys (search engines may list
+//                                             one that's shown on home)
+//   /tuan/sitemap.xml                         the shops search engines may list (the site's robots.txt points here)
 //   /tuan/o/<code>                            an order
 //   /tuan/my, /tuan/my/t/<id>                 a merchant's home (where an account without a shop asks for one, and the
 //                                             site's owner answers), and one group buy's orders and sheets
@@ -96,6 +98,7 @@ import {
   knownPhotos,
   setShopListed,
   shopBySlug,
+  listedShops,
   shopListed,
   shopOffers,
   shopsOf,
@@ -661,7 +664,7 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
  */
-async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string }): Promise<Response> {
+async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string }, found?: { canonical: string; data: Record<string, unknown> }): Promise<Response> {
   const file = await env.ASSETS.fetch(new URL(`${BASE}/`, url));
   if (!file.ok) return plain("not found", 404);
   const headers = new Headers(file.headers);
@@ -678,12 +681,45 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
   // a shop's, its line and its cover
   const goods = card?.line ? attribute(card.line) : card?.goods.length ? attribute(card.goods.slice(0, 6).join("、") + (card.goods.length > 6 ? "…" : "")) : null;
   const picture = card?.photo ? `${url.origin}${BASE}/img/${card.photo}` : null;
+  // a page search engines may list (a shop that's shown): its line as its description, its one
+  // address, and what it is as data (written as text: "<" can't end the script it's in)
+  const head = [
+    picture ? `<meta property="og:image" content="${picture}" />` : "",
+    found ? `<link rel="canonical" href="${found.canonical}" />` : "",
+    found ? `<script type="application/ld+json">${JSON.stringify(found.data).replace(/</g, "\\u003c")}</script>` : "",
+  ].join("");
   return new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(named) })
     .on('meta[property="og:title"]', { element: (el) => void el.setAttribute("content", inAttribute) })
     .on('meta[property="og:description"]', { element: (el) => void (goods && el.setAttribute("content", goods)) })
-    .on("head", { element: (el) => void (picture && el.append(`<meta property="og:image" content="${picture}" />`, { html: true })) })
+    .on('meta[name="description"]', { element: (el) => void (found && card?.line && el.setAttribute("content", attribute(card.line))) })
+    .on("head", { element: (el) => void (head && el.append(head, { html: true })) })
     .transform(res);
+}
+
+/** A shop as search engines read it (schema.org): what kind of place, its name, line, address, picture, and how to reach it where it says. */
+function storeData(shop: Shop, url: string, line: string, image: string | null): Record<string, unknown> {
+  const type = shop.kind === "bakery" ? "Bakery" : shop.kind === "kitchen" ? "FoodEstablishment" : "Store";
+  const phone = shop.look.phone.length === 10 ? `+1${shop.look.phone}` : shop.look.phone ? `+${shop.look.phone}` : undefined;
+  return {
+    "@context": "https://schema.org",
+    "@type": type,
+    name: shop.name,
+    description: line || undefined,
+    url,
+    image: image ?? undefined,
+    telephone: phone,
+    sameAs: shop.look.instagram ? [`https://instagram.com/${shop.look.instagram}`] : undefined,
+    areaServed: "Greater Vancouver",
+  };
+}
+
+/** The shops search engines may find (shown on home, taking orders): their pages, for robots.txt to point at. */
+async function sitemap(env: Env, url: URL): Promise<Response> {
+  await ensureSchema(env.DB);
+  const slugs = await listedShops(env.DB, 1000);
+  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slugs.map((slug) => `  <url><loc>${url.origin}${BASE}/s/${slug}</loc></url>`).join("\n")}\n</urlset>\n`;
+  return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
 
 /** Which page an address is. The page for an order is the same whether or not there is such an order. */
@@ -696,6 +732,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   // home is at /tuan/; /tuan, and the preview it was until it went on the site's Tools tab, lead there
   if ((n === 0 && url.pathname === BASE) || (n === 1 && a === "preview")) return Response.redirect(new URL(`${BASE}/`, url).toString(), 301);
   if (n === 0) return shell(env, url, null, 200, true);
+  if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
@@ -715,7 +752,18 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     if (!shop || shop.status === "pending") return shell(env, url, null, 404);
     // (sent on, its link's card has its line, or its about's first line, and its cover, or its logo)
     const line = shop.tagline || (shop.about.split("\n").find((one) => one.trim()) ?? "");
-    return shell(env, url, shop.name, 200, false, { goods: [], photo: shop.look.cover ?? shop.look.logo, line });
+    const photo = shop.look.cover ?? shop.look.logo;
+    // a shop that's taking orders and shown on home may be found by search engines (Steve 2026-11-29),
+    // its phone and Instagram with it; one that isn't, isn't
+    let listed = false;
+    try {
+      listed = shop.status === "live" && (await shopListed(env.DB, shop.id));
+    } catch (e) {
+      console.error("tuan page", url.pathname, e);
+    }
+    const canonical = `${url.origin}${BASE}/s/${shop.slug}`;
+    const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null) } : undefined;
+    return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found);
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
     let head: Awaited<ReturnType<typeof offerHead>>;

@@ -20,9 +20,13 @@ has begun**: a merchant starts a group buy and changes one on their phone, from 
 their last one, and says who the shop is (its own page, with its group buys). Since 2026-11-18 a
 merchant asks for a shop themselves, on their home, and the site's owner answers there (the owner
 can still set one up by hand, from a panel on the same page). Since 2026-11-14 the tool has
-a card on the site's Tools tab (`site/src/tools/Tuan.tsx`), which opens home, `/tuan/`: the one page
-search engines may list (it's in the site's sitemap). Every other page stays out of them: a group
-buy is for the people its link was sent to.
+a card on the site's Tools tab (`site/src/tools/Tuan.tsx`), which opens home, `/tuan/`, which search
+engines may list (it's in the site's sitemap). Since 2026-11-29 (Steve's call) so may the page of a
+shop that's taking orders and shown on home: it carries its line as its description, its one
+address (`canonical`), and what it is as schema.org data (a store, a bakery or a kitchen; its
+picture, phone and Instagram where it gave them), and `/tuan/sitemap.xml` lists those shops (the
+site's `robots.txt` points at it). A shop taken off home is taken out of search. Every other page
+stays out of them: a group buy is for the people its link was sent to.
 
 | Address | What |
 | --- | --- |
