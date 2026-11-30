@@ -19,7 +19,8 @@ test("a buyer's screens: home, a shop, a group buy, a good's details and kinds, 
   const scan = async (where: string) => expect(await serious(buyer), where).toEqual([]);
 
   await buyer.goto("/tuan/");
-  await expect(buyer.locator(".home-hero")).toBeVisible();
+  // (the cards come once the page's data does, and rise in: the scan waits for both)
+  await expect(buyer.locator("ul.deck > li").first()).toBeVisible();
   await scan("home");
   await buyer.goto(`/tuan/s/${at.slug}`);
   await expect(buyer.locator(".shop-head")).toBeVisible();
