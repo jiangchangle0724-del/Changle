@@ -1831,7 +1831,8 @@ findings that blocked the merge and no others. Both are fixed:
    tab" (`tests/cache-turns.test.ts`; found as a step of the browser check that timed out now and
    then, going back from the erase screen to the home through Privacy and data). It waits at most
    ten seconds: a screen that never lets go makes the next see the copy taken, as before, rather
-   than wait without a word (the review of 1.22, finding 5).
+   than wait without a word (the review of 1.22, finding 5). So would a screen whose last writing
+   took longer than that, until the page is opened again.
 
 The second look (`reviews/ledger-codex.md`, at `a2cdf973`) approved: both fixes hold, with Codex's
 own tests of each (the second runs the real `openRoom`, `holdCache` and store with stand-ins for
@@ -2245,7 +2246,9 @@ version's SHA-256, for each language, is in `src/core/consent.ts`, which the ser
 about its version fails it. A change that matters raises the item's version and the version
 required with it (CON-4: everyone is asked again); one that does not (a typo) adds a hash to its
 version. Hashes are only ever added, so every hash recorded stays one the file names (the review,
-finding 4). Old versions are in the repository's history. The words of the boxes for the three
+finding 4); a review keeps to that, since no test can see a hash taken away. (Version 1's drafts
+changed with this review, before they were first deployed: nobody had agreed to them, and their
+earlier hashes were replaced.) Old versions are in the repository's history. The words of the boxes for the three
 documents ("I agree to the MoneyLens Terms") are the app's and are not versioned: what is agreed to
 is the document, whose hash is recorded; the two items that are one sentence each are their box's
 own words, hashed.

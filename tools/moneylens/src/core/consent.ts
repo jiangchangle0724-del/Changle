@@ -31,8 +31,8 @@ export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 1, priva
 export const HASHES: Readonly<Record<string, readonly string[]>> = {
   "terms/1/en": ["96fb2349edb79430d9cfcbed2da95eaaf86ac5f351685eb213450ff853ffeed7"],
   "terms/1/zh": ["f0937d659bc3278cd569975bd7946ff18c3496f987f24d118f15dc57584a2fa9"],
-  "privacy/1/en": ["32fea4bb4afbbc23405941ffd9fa470355796082494a284c52dd26d64e4ca1c3"],
-  "privacy/1/zh": ["7709fd0be9fcfbf282bb8b6b1adbbc6c2cf9d5cb2d58a7359716e239321f2811"],
+  "privacy/1/en": ["2c693ef7f6f95bfb6d8f36fd44f6ef8f196fcc46b5b70df0ec2b093ea95404f8"],
+  "privacy/1/zh": ["0f95fc2f2818a8798fb8021d9234ad8916ea47667f8772e2f787c70d6bcffc5e"],
   "disclaimers/1/en": ["c197c76609bbea3f89b66d54aea1f2b8dfeba24801c7652fd08eb4020be1b2d9"],
   "disclaimers/1/zh": ["8d94db2b3a7980a530d91fd517ed37fb8607f162a7da8795a1194532e518c54d"],
   "import/1/en": ["0edabe2875ce1399f95932ca253aadb90adf41eade66f71b022a546943503062"],

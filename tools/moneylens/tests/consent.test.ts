@@ -89,6 +89,7 @@ test("none of PRIV-15's claims in the app's own words either", () => {
 test("the deployed server asks for agreement first: wrangler.jsonc says so", () => {
   const settings = readFileSync("wrangler.jsonc", "utf8");
   assert.match(settings, /^\s*"CONSENT": "required",$/m);
+  assert.doesNotMatch(settings, /"CONSENT":\s*"off"/);
 });
 
 test("a vault is not made before everything is agreed to; then it is, and the record says what, which version, in which language", async () => {

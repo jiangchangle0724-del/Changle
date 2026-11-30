@@ -92,8 +92,14 @@ const SERVER = askOver();
 export function App({ ask = SERVER }: { ask?: Ask }) {
   useLang();
   const [view, setView] = useState<View>({ at: "starting" });
-  /** The consent screen's boxes, kept here so that a document read over it leaves them ticked (Consent.tsx). */
+  /**
+   * The consent screen's boxes, kept here so that a document read over it leaves them ticked (Consent.tsx), and emptied
+   * whenever the page stands anywhere else: signed out, the next account meets them unticked (CON-1).
+   */
   const [consentTicks, setConsentTicks] = useState<ConsentItem[]>([]);
+  useEffect(() => {
+    if (view.at !== "consent") setConsentTicks([]);
+  }, [view.at]);
   const start = useCallback(() => {
     setView({ at: "starting" });
     void arrive(ask).then(setView);

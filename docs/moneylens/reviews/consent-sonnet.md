@@ -124,3 +124,12 @@ The author's answers, finding by finding (the commit after the first, on the sam
 12. **The read path.** One query; a missing table is read as empty, and nothing is made by reading.
 13. **The record proves.** As the reviewer says; already in 1.22.
 14. **Tests.** The app's own words are now checked for PRIV-15's claims too. The Worker's routing of `consent` and the gate is exercised by the browser check (CONSENT "required"), which agrees on the screen and then makes the vault through the Worker; the recorded hash of the shown text is checked on Node, against the file, through the device's own `agree`.
+
+## Follow-up on 7d0877dd (the same reviewer)
+
+**Approve.** Findings 1, 2, 4, 5, 8 to 12 resolved; 3 mostly (two kinds of security line were missing from the list); 6, 7 and 13 accepted; 14 partly (the Worker's routing of the gate is covered by the browser check only). Three new low points, done in the commit after:
+
+- The ticks were emptied only by "agree" and "later": now whenever the page stands anywhere but the consent screen, so that whoever signs in next meets them unticked.
+- The Privacy Notice now names the last two kinds of security line: the account's email address changed, and an erasing called off.
+- The wrangler test also refuses "off". And the ten seconds' wait is written into 1.13: a screen whose last writing took longer would make the next see the copy taken, until the page is opened again.
+
