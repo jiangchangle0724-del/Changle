@@ -477,11 +477,63 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
   );
 }
 
+/** The kinds of file read, as the picker names them. */
+const KINDS_READ = ["CSV", "OFX", "QFX", "PDF"] as const;
+
+/**
+ * The file: chosen, or dropped on the picker from a computer's own file window (the same way in). While it is shown, a
+ * file dropped anywhere else on the page is not opened by the browser in its place, which would leave the app.
+ */
 function FilePicker({ chosen, again }: { chosen: (file: File) => void; again: boolean }) {
   const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const keep = (event: DragEvent): void => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", keep);
+    window.addEventListener("drop", keep);
+    return () => {
+      window.removeEventListener("dragover", keep);
+      window.removeEventListener("drop", keep);
+    };
+  }, []);
   return (
-    <div class="panel">
-      <p class="hint">{t("importFileHint")}</p>
+    <div
+      class={over ? "panel drop is-over" : "panel drop"}
+      onDragEnter={(event) => {
+        if (!event.dataTransfer?.types.includes("Files")) return;
+        event.preventDefault();
+        setOver(true);
+      }}
+      onDragOver={(event) => {
+        if (!event.dataTransfer?.types.includes("Files")) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setOver(false);
+        const file = event.dataTransfer?.files?.[0];
+        if (file) chosen(file);
+      }}
+    >
+      <span class="drop-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M7 3.5h7l4.5 4.5v12.5H7z" />
+          <path d="M14 3.5V8h4.5M12.75 11v6M10 14.5l2.75 2.75 2.75-2.75" />
+        </svg>
+      </span>
+      <p class="drop-title">{t(again ? "importDropAgain" : "importDropTitle")}</p>
+      <p class="drop-or">{t("importDropOr")}</p>
+      <ul class="drop-kinds" aria-label={t("importDropKinds")}>
+        {KINDS_READ.map((kind) => (
+          <li key={kind}>{kind}</li>
+        ))}
+      </ul>
       <input
         ref={input}
         id="statement-file"
@@ -498,6 +550,7 @@ function FilePicker({ chosen, again }: { chosen: (file: File) => void; again: bo
       <label class="btn btn-primary btn-block" for="statement-file">
         {t(again ? "importAnother" : "importChooseFile")}
       </label>
+      <p class="hint drop-private">{t("importFileHint")}</p>
     </div>
   );
 }

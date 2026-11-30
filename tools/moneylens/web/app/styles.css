@@ -1066,6 +1066,41 @@ label.btn {
 .budget-over .budget-used { fill: var(--danger-ink); }
 .budget-expected { stroke: var(--color-text); stroke-width: 2; vector-effect: non-scaling-stroke; }
 
+/* ---------- the import's file (Import.tsx, FilePicker): a place to drop it, or a button to choose it ---------- */
+.drop {
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  outline: 2px dashed color-mix(in oklab, var(--cobalt) 30%, var(--color-sheet));
+  outline-offset: calc(var(--space-2) * -1);
+  transition: outline-color var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out);
+}
+.drop.is-over {
+  outline-color: var(--cobalt);
+  background: color-mix(in oklab, var(--cobalt) 6%, var(--color-sheet));
+}
+.drop-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--cobalt) 12%, var(--color-sheet));
+  color: var(--cobalt);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.drop-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.drop.is-over .drop-icon { transform: translateY(calc(var(--space-1) * -1)); }
+.drop-title { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); }
+.drop-or { margin: 0; color: var(--color-text-2); }
+/* (no file can be dragged on a phone: only the button is offered there) */
+@media (hover: none) { .drop-or { display: none; } }
+.drop-kinds { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.drop-kinds li { padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); font-size: var(--text-xs); font-weight: 700; }
+.drop > .btn { align-self: stretch; }
+.drop-private { margin: 0; text-align: left; }
+
 /* ---------- savings goals ---------- */
 .goal-rows, .goal-editor, .goal-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
 /* a row: how far it has come as a ring; beside it the name, how much of how much, the account and day, and the words */
@@ -1723,6 +1758,8 @@ label.btn {
     animation: none;
   }
   .nav-icon,
+  .drop,
+  .drop-icon,
   .wallet[data-open] .wallet-card-face,
   .dash-main > :not(.wallet),
   .dash-side,
