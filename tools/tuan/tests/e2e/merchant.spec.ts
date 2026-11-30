@@ -221,7 +221,7 @@ test("the link to share, closing a group buy and opening it again, and a draft",
   await page.goto(`/tuan/my/t/${id}`);
   await expect(page.locator(".state")).toContainText("接单中");
   await expect(page.getByText("还没有订单。把开团链接发到群里。")).toBeVisible();
-  await page.getByRole("button", { name: "复制开团链接" }).click();
+  await page.getByRole("button", { name: "复制链接" }).click();
   expect(await copied(page)).toBe(`${baseURL}/tuan/t/${id}`);
 
   await page.getByRole("button", { name: "现在截单" }).click();
@@ -243,7 +243,7 @@ test("the link to share, closing a group buy and opening it again, and a draft",
   const draft = await start(request, { open: false });
   await page.goto(`/tuan/my/t/${draft.id}`);
   await expect(page.locator(".state")).toContainText("草稿");
-  await expect(page.getByRole("button", { name: "复制开团链接" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "复制链接" })).toHaveCount(0);
   expect((await request.get(`/tuan/api/offers/${draft.id}`)).status()).toBe(404);
   await page.getByRole("button", { name: "开始接单" }).click();
   await expect(page.locator(".state")).toContainText("接单中");
@@ -413,6 +413,31 @@ test("sending a group buy on: the 接龙 text for a group chat, and a poster wit
   await wechat.getByRole("button", { name: "生成海报" }).click();
   await expect(wechat.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
   await expect(wechat.getByRole("link", { name: "保存图片" })).toHaveCount(0);
+});
+
+test("sending a shop on: its card's tiles dress it, show it, copy its link and make its poster", async ({ browser, request, baseURL }) => {
+  const { slug } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await catchCopies(page);
+  await page.goto("/tuan/my");
+  const shop = page.locator(".panel", { has: page.locator(`a[href$="/s/${slug}"]`) });
+  await expect(shop.locator(".acts > *")).toHaveCount(4);
+  await expect(shop.getByRole("link", { name: "看店铺主页" })).toHaveAttribute("href", `/tuan/s/${slug}`);
+  await fits(page, "a shop's tiles");
+  await shop.getByRole("button", { name: "复制链接" }).click();
+  expect(await copied(page)).toBe(`${baseURL}/tuan/s/${slug}`);
+  await expect(shop.getByRole("button", { name: "复制好了" })).toBeVisible();
+
+  // the poster: drawn on the phone, the shop's name on its file
+  await shop.getByRole("button", { name: "店铺海报" }).click();
+  const sheet = page.getByRole("dialog", { name: "分享海报" });
+  const poster = sheet.locator("img.poster-img");
+  await expect(poster).toBeVisible({ timeout: 15_000 });
+  expect(await poster.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1080, 1440]);
+  await expect(sheet.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", "大米团（测试） 海报.png");
+  await fits(page, "the shop's poster");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sheet")).toHaveCount(0);
 });
 
 test("the owner sets a shop up and starts a group buy by hand", async ({ browser }) => {

@@ -1,0 +1,24 @@
+// The merchant's pages' icons, for their tiles (MyOffer.tsx, My.tsx): line drawings on the shared 24
+// grid. Only the merchant's pages load this.
+import { svg } from "./common";
+
+export const IconLink = () => svg(22, <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />, 2);
+export const IconChat = () => svg(22, <path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5v-7A2.5 2.5 0 0 1 6.5 4zM8 8.5h8M8 12h5" />, 2);
+export const IconPoster = () => svg(22, <path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 15.5l-4.5-4.5L6 20M9.5 8.5v0" />, 2);
+export const IconEye = () => svg(22, <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" />, 2);
+export const IconScan = () => svg(22, <path d="M4 8.5v-2A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2M7.5 12h9" />, 2);
+export const IconBox = () => svg(22, <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />, 2);
+export const IconLock = () => svg(22, <path d="M7.5 11h9a2.5 2.5 0 0 1 2.5 2.5v4.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18v-4.5A2.5 2.5 0 0 1 7.5 11zM8 11V8a4 4 0 0 1 8 0v3" />, 2);
+export const IconEdit = () => svg(22, <path d="M15 5l4 4L8.5 19.5h-4v-4zM13 7l4 4" />, 2);
+export const IconAgain = () => svg(22, <path d="M11 8.5h6.5A2.5 2.5 0 0 1 20 11v6.5a2.5 2.5 0 0 1-2.5 2.5H11a2.5 2.5 0 0 1-2.5-2.5V11A2.5 2.5 0 0 1 11 8.5zM5.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5M14.25 11.75v5M11.75 14.25h5" />, 2);
+export const IconDownload = () => svg(22, <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" />, 2);
+export const IconOpen = () => svg(20, <path d="M8 5.5v13l10-6.5z" />, 2.4);
+export const IconPhone = () => svg(16, <path d="M6.5 3.5h2.5l1.5 4-2 1.5a10.5 10.5 0 0 0 6.5 6.5l1.5-2 4 1.5v2.5a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" />, 2);
+/** dressing a shop: a painter's palette */
+export const IconPalette = () =>
+  svg(
+    22,
+    <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.5-.7 1.5-1.5s-.6-1.3-.6-2.1c0-.9.7-1.5 1.6-1.5H16a4.5 4.5 0 0 0 4.5-4.5C20.5 6.6 16.7 3.5 12 3.5zM7.5 11v0M10.5 7.5v0M15 8v0" />,
+    2,
+  );
+

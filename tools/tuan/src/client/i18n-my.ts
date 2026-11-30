@@ -46,7 +46,7 @@ export const MY_STRINGS = {
   offerFresh: { zh: "{n} 单待确认", en: "{n} to confirm" },
   refresh: { zh: "刷新", en: "Refresh" },
   viewPublic: { zh: "看开团页", en: "See its page" },
-  copyLink: { zh: "复制开团链接", en: "Copy the link" },
+  copyLink: { zh: "复制链接", en: "Copy link" },
   closeNow: { zh: "现在截单", en: "Close it now" },
   closeAsk: { zh: "现在截单？", en: "Close it now?" },
   closeBody: { zh: "截单后买家不能再下单、改单。截单时间没到之前还可以重新接单。", en: "Buyers can no longer order or change their orders. Until its closing time you can open it again." },
@@ -373,6 +373,8 @@ export const MY_STRINGS = {
   posterBrand: { zh: "温村好物", en: "Van Finds" },
   posterCloses: { zh: "截单 {when}", en: "Closes {when}" },
   posterFile: { zh: "海报", en: "poster" },
+  shopPoster: { zh: "店铺海报", en: "Shop poster" },
+  posterScanShop: { zh: "长按识别二维码，逛逛我的小店", en: "Scan the code to visit the shop" },
 } as const;
 
 addStrings(MY_STRINGS);

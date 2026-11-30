@@ -14,8 +14,8 @@ const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kin
 export const kindWord = (kind: ShopKind): string => t(KIND_WORDS[kind] ?? "kindOther");
 
 /** A shop's color (src/engine/look.ts) as the site's token it's lit with, and the ink that reads on it (paper on ink, night on every light). */
-const BRAND: Record<Color, string> = { amber: "var(--type-tool)", coral: "var(--gel-coral)", rose: "var(--gel-rose)", jade: "var(--gel-jade)", sky: "var(--gel-cyan)", violet: "var(--gel-violet)", ink: "var(--night)" };
-export const brandStyle = (color: Color): Record<string, string> => ({ "--brand": BRAND[color] ?? BRAND.amber, "--on-brand": color === "ink" ? "var(--color-paper)" : "var(--night)" });
+export const BRAND_TOKENS: Record<Color, string> = { amber: "--type-tool", coral: "--gel-coral", rose: "--gel-rose", jade: "--gel-jade", sky: "--gel-cyan", violet: "--gel-violet", ink: "--night" };
+export const brandStyle = (color: Color): Record<string, string> => ({ "--brand": `var(${BRAND_TOKENS[color] ?? BRAND_TOKENS.amber})`, "--on-brand": color === "ink" ? "var(--color-paper)" : "var(--night)" });
 
 /** Re-render when the language changes. */
 export function useLang() {

@@ -310,11 +310,16 @@ export const unitName = (unit: Unit): string => UNITS[unit][lang];
 
 const WEEKDAYS = { zh: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** A moment as Vancouver's clock shows it (UTC-7 all year, src/engine/time.ts): "11月18日 周三 20:00", "Wed, Nov 18, 20:00". */
+/** A day as Vancouver's clock shows it (UTC-7 all year, src/engine/time.ts): "11月18日 周三", "Wed, Nov 18". */
+export function dayText(ms: number): string {
+  const d = new Date(ms - 7 * 3_600_000);
+  return lang === "zh" ? `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${WEEKDAYS.zh[d.getUTCDay()]}` : `${WEEKDAYS.en[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+}
+/** A moment, the same way: "11月18日 周三 20:00", "Wed, Nov 18, 20:00". */
 export function whenText(ms: number): string {
   const d = new Date(ms - 7 * 3_600_000);
   const time = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-  return lang === "zh" ? `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${WEEKDAYS.zh[d.getUTCDay()]} ${time}` : `${WEEKDAYS.en[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${time}`;
+  return lang === "zh" ? `${dayText(ms)} ${time}` : `${dayText(ms)}, ${time}`;
 }
 /** How long is left: "2 天 3 小时", "45 分钟". */
 export function leftText(ms: number): string {

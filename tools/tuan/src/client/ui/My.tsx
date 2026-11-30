@@ -7,10 +7,12 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Application, MyHome, MyOffer, MyShop } from "../../api";
 import { BASE } from "../../base";
-import { ApiFail, getMy, session, startStore } from "../api";
-import { t, whenText, type Key } from "../i18n";
+import { ApiFail, getMy, getShop, session, startStore } from "../api";
+import { dayText, t, whenText, type Key } from "../i18n";
 import { ApplyPanel, Asked } from "./Apply";
-import { IconNext, IconPlus, money, TopBar, useLang, useTitle } from "./common";
+import { BRAND_TOKENS, CopyButton, IconNext, IconPlus, kindWord, money, priceText, TopBar, useLang, useTitle } from "./common";
+import { IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
+import { PosterView } from "./PosterView";
 import { OwnerPanel } from "./Owner";
 import { Review } from "./Review";
 import { SignInForm } from "./SignIn";
@@ -87,6 +89,7 @@ function chipOf(shop: MyShop, asked: Application | undefined): Key | null {
 
 /** One shop on the merchant's home: where its asking stands, if it asked; its group buys; starting one; what it says. */
 function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked: Application | undefined; email: string; now: number; onChange: () => void }) {
+  const [poster, setPoster] = useState(false);
   const chip = chipOf(shop, asked);
   const declined = asked?.state === "declined";
   return (
@@ -132,20 +135,72 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
       )}
       {/* (a shop still asking has no page yet, and what it says is changed in the asking itself) */}
       {!asked && (
-        <div class="shop-links">
-          <a class="shop-link" href={`${BASE}/my/s/${shop.slug}`}>
-            {t("shopEditTitle")}
-            <IconNext size={16} />
+        // dressing it, and sending it on: its page, its link, a poster with a code to scan
+        <div class="acts">
+          <a class="act" href={`${BASE}/my/s/${shop.slug}`}>
+            <IconPalette />
+            <span>{t("shopEditTitle")}</span>
           </a>
           {shop.status !== "pending" && (
-            <a class="shop-link" href={`${BASE}/s/${shop.slug}`}>
-              {t("shopViewPublic")}
-              <IconNext size={16} />
+            <a class="act" href={`${BASE}/s/${shop.slug}`}>
+              <IconEye />
+              <span>{t("shopViewPublic")}</span>
             </a>
+          )}
+          {shop.status !== "pending" && <CopyButton text={shopLink(shop.slug)} label={t("copyLink")} icon={<IconLink />} />}
+          {shop.status !== "pending" && (
+            <button type="button" class="act" onClick={() => setPoster(true)}>
+              <IconPoster />
+              <span>{t("shopPoster")}</span>
+            </button>
           )}
         </div>
       )}
+      {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
     </section>
+  );
+}
+
+/** A shop's address to send on. */
+const shopLink = (slug: string) => `${location.origin}${BASE}/s/${slug}`;
+
+/** A shop as a poster to send on, in its own colour: its cover and logo, its kind, name and line, a
+    few of its own goods (the ones with a picture first) or else its group buys taking orders, and a
+    code to scan to its page. */
+function ShopPoster({ slug, name, onClose }: { slug: string; name: string; onClose: () => void }) {
+  return (
+    <PosterView
+      name={name}
+      onClose={onClose}
+      draw={async () => {
+        const [{ drawPoster }, page] = await Promise.all([import("./poster"), getShop(slug)]);
+        const { shop } = page;
+        const accent = getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[shop.look.color] ?? BRAND_TOKENS.amber).trim();
+        const goods = (page.store?.goods ?? []).filter((good) => good.left).sort((a, b) => Number(b.photo !== null) - Number(a.photo !== null));
+        const buys = page.offers.filter((offer) => offer.state === "open");
+        const items = goods.length
+          ? goods.map((good) => ({ name: good.name, price: priceText(good.price, good.unit), photo: good.photo }))
+          : buys.map((offer) => ({ name: offer.title, price: t("posterCloses", { when: dayText(offer.closesAt) }), photo: offer.photo }));
+        // its line; or the first thing it says about itself, to the end of a sentence (and the rest, where there's room)
+        const about = shop.about.trim();
+        const first = shop.tagline ? "" : (/^[^。！？!?\n]*[。！？!?]?/.exec(about)?.[0] ?? "").trim();
+        return drawPoster({
+          shop: kindWord(shop.kind),
+          title: shop.name,
+          closes: shop.tagline || first || (page.store ? t("storeOpen") : ""),
+          story: about.slice(first.length).trim(),
+          items,
+          more: (n) => t("posterMore", { n }),
+          link: shopLink(slug),
+          scan: t("posterScanShop"),
+          brand: t("posterBrand"),
+          cover: shop.look.cover,
+          logo: shop.look.logo,
+          accent,
+          tiles: true,
+        });
+      }}
+    />
   );
 }
 
