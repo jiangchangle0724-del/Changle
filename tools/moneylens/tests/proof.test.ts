@@ -55,6 +55,35 @@ test("a recovery code's proof is HKDF over its bytes, named for its use and its 
   assert.equal(written, "og4tpdCz5wyLJ95QbkOE14qJtB6SG8CwnLqZkvCgxBY");
 });
 
+test("a passkey's proof is HKDF over the 32 bytes its PRF gives, named for its use and its vault: not the code's, nor its own wrapping key (1.21)", async () => {
+  const byPasskey = (salt = SALT): ProofParams => ({ v: 1, kind: "passkey", kdf: "hkdf-sha256", salt });
+  const prf = Uint8Array.from({ length: 32 }, (_, i) => (i * 11 + 3) & 255);
+  const info = Buffer.from(`moneylens/v1/proof/passkey/${VAULT}`);
+  const proof = await proofOf(VAULT, byPasskey(), { kind: "passkey", prf });
+  assert.equal(proof, base64url(new Uint8Array(hkdfSync("sha256", prf, fromBase64url(SALT)!, info, 32))));
+  assert.equal(proof, "RnwKuoOiDKht4sejmAP71h69fafPrk0lMxMJFGs7KL8");
+  // the secret is left as it was given (what is zeroed is a copy)
+  assert.ok(prf.some((byte) => byte !== 0));
+  // the same 32 bytes as a recovery code's would be another proof; so would another vault, another salt, another PRF
+  const asCode = base64url(new Uint8Array(hkdfSync("sha256", prf, fromBase64url(SALT)!, Buffer.from(`moneylens/v1/proof/recovery/${VAULT}`), 32)));
+  assert.notEqual(proof, asCode);
+  assert.notEqual(await proofOf(newId(), byPasskey(), { kind: "passkey", prf }), proof);
+  assert.notEqual(await proofOf(VAULT, byPasskey(base64url(new Uint8Array(32))), { kind: "passkey", prf }), proof);
+  assert.notEqual(await proofOf(VAULT, byPasskey(), { kind: "passkey", prf: prf.map((byte) => byte ^ 1) }), proof);
+  // and the wrapping key made from the same bytes and salt is not it
+  const wrapping = base64url(new Uint8Array(await crypto.subtle.deriveBits(hkdfParams(VAULT, fromBase64url(SALT)!, "passkey"), await crypto.subtle.importKey("raw", prf as BufferSource, "HKDF", false, ["deriveBits"]), 256)));
+  assert.notEqual(proof, wrapping);
+  // a PRF of the wrong length, or a secret of another kind, makes none
+  assert.equal(await proofOf(VAULT, byPasskey(), { kind: "passkey", prf: prf.slice(1) }), null);
+  assert.equal(await proofOf(VAULT, byPasskey(), { kind: "recovery", code: newRecovery().code }), null);
+  // parameters for a passkey are checked like the others: HKDF, no count, a 32-byte salt
+  assert.ok(isProofParams(byPasskey()));
+  for (const bad of [{ ...byPasskey(), kdf: "pbkdf2-sha256" }, { ...byPasskey(), iterations: PBKDF2_FLOOR }, { ...byPasskey(), salt: "c2FsdA" }, { ...byPasskey(), kind: "passkeys" }]) assert.equal(isProofParams(bad), false);
+  const made = await newProof(VAULT, { kind: "passkey", prf });
+  assert.ok(made && made.params.kind === "passkey" && made.params.kdf === "hkdf-sha256");
+  assert.equal(await proofOf(VAULT, made!.params, { kind: "passkey", prf }), made!.proof);
+});
+
 test("a proof says nothing about the wrapping key made from the same secret and the same random bytes", async () => {
   const salt = fromBase64url(SALT)!;
   const bits = async (algorithm: "PBKDF2" | "HKDF", params: Pbkdf2Params | HkdfParams, secret: Uint8Array): Promise<string> =>
@@ -125,7 +154,7 @@ test("no proof from a secret of another kind, a code that is not one, or a vault
   assert.equal(await proofOf(VAULT, byRecovery(), { kind: "recovery", code: "" }), null);
   assert.equal(await proofOf(VAULT, byRecovery(), { kind: "passkey", prf: new Uint8Array(32) }), null);
   for (const vault of ["", "short", `${VAULT}x`, "AAECAwQFBgcICQoLDA0OD/"]) assert.equal(await proofOf(vault, byPassphrase(), { kind: "passphrase", passphrase: PASSPHRASE }), null);
-  assert.equal(await newProof(VAULT, { kind: "passkey", prf: new Uint8Array(32) }), null);
+  assert.equal(await newProof(VAULT, { kind: "passkey", prf: new Uint8Array(31) }), null);
   assert.equal(await newProof("short", { kind: "passphrase", passphrase: PASSPHRASE }), null);
 });
 

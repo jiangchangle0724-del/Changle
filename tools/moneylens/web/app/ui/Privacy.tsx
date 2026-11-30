@@ -40,7 +40,7 @@ export function ExportButtons({ onExport }: { onExport: (kind: ExportKind) => vo
   </>;
 }
 
-export function Privacy({ vault, back, erase, secrets, locked, gone, signedOut }: { vault: OpenVault; back: () => void; erase: () => void; secrets?: (what: "passphrase" | "recovery") => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Privacy({ vault, back, erase, secrets, locked, gone, signedOut }: { vault: OpenVault; back: () => void; erase: () => void; secrets?: (what: "passphrase" | "recovery" | "passkeys") => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [, setVersion] = useState(0);
@@ -168,6 +168,7 @@ export function Privacy({ vault, back, erase, secrets, locked, gone, signedOut }
       <div class="row">
         <button type="button" class="btn btn-quiet" onClick={() => secrets("passphrase")}>{t("secretsPassphraseTitle")}</button>
         <button type="button" class="btn btn-quiet" onClick={() => secrets("recovery")}>{t("secretsCodeTitle")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => secrets("passkeys")}>{t("passkeysTitle")}</button>
       </div>
     </section>}
     {!isDemo() && <section class="panel privacy-section" aria-labelledby="privacy-erase">

@@ -5,11 +5,11 @@
 // is reachable from every screen a signed-in person has (with a vault or without, open or locked),
 // and wrong tries at the passphrase stand on it apart from everything else, at the top.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
+import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import type { Pending } from "../../../src/app/erase";
 import { t, type Key } from "../i18n";
-import { IconBack, Note, Title, dateText, sentences, useLang } from "./common";
+import { IconBack, Note, Title, dateText, named, sentences, useLang } from "./common";
 
 const HAPPENED: Record<Kind, Key> = {
   "sign-in": "evSignIn",
@@ -27,6 +27,8 @@ const HAPPENED: Record<Kind, Key> = {
   "exported-settings": "evExportedSettings",
   "passphrase-changed": "evPassphraseChanged",
   "recovery-changed": "evRecoveryChanged",
+  "passkey-added": "evPasskeyAdded",
+  "passkey-removed": "evPasskeyRemoved",
   other: "evOther",
 };
 /** The list could not be read; and: what was asked for was not done. */
@@ -36,14 +38,6 @@ const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", 
 /** A moment, said as a time too, for whoever does not read it off the screen. */
 function When({ at }: { at: number }) {
   return <time dateTime={new Date(at).toISOString()}>{dateText(at)}</time>;
-}
-
-/** A device's name in the page's language. The server sends a few fixed words ("Chrome on Windows"); anything else is shown as it came, as text. */
-function named(label: string): string {
-  const parts = partsOf(label);
-  if (!parts) return label;
-  if (parts.browser && parts.system) return t("deviceOn", { browser: parts.browser, system: parts.system });
-  return parts.browser ?? parts.system ?? t("deviceBrowser");
 }
 
 /** Which device a line is about, in words: one that has signed out by the name the line kept, when it kept one. */

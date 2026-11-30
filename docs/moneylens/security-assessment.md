@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.35, 29 November 2026. It records the choices the requirements leave to this document
+Version 0.36, 29 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -79,7 +79,7 @@ transactions screen (1.13), and fixes the two things the review of 0.25 found (1
 adds the overview (1.14) and takes the transactions screen's slowness for large vaults away (1.13).
 Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds the demo (1.16).
 Version 0.31 adds budgets (1.19). Version 0.34 adds a new passphrase and a new recovery code (1.20). Version 0.35: answers are not to be
-rewritten on the way (1.8).
+rewritten on the way (1.8). Version 0.36 adds passkeys (1.21).
 
 ## 1. The vault
 
@@ -1224,7 +1224,7 @@ passphrase and by recovery code, with a wrong passphrase in between, and sync th
 of 75 checks in this code taken out in turn fails a test.
 
 **Not in this.** Removing a way in and passkeys (VAULT-7's lifecycle: each is "show the proof
-again, then replace the way in"; a new passphrase and a new recovery code are 1.20). The screens.
+again, then replace the way in"; a new passphrase and a new recovery code are 1.20, passkeys 1.21). The screens.
 A fingerprint of the ways in kept on the device, so that it can tell when they were replaced
 behind its back (1.20 says what is shown instead).
 
@@ -2073,9 +2073,142 @@ devices' screen shows which device did it: an old passphrase is not tried again 
 want of knowing (the review's smaller step, before a fingerprint). It is one more request after a
 wrong try, not a try.
 
-**Not in this.** Removing a way in, passkeys, a fingerprint of the ways in kept on the device (the
-marks in the list of devices, and the opening screen's word after a wrong secret, are what is
-shown instead), and the mail.
+A new passphrase or code leaves the passkeys as they were; the screen after it says how many there
+are, and leads to them (1.21).
+
+**Not in this.** Passkeys, and taking one away (1.21); a fingerprint of the ways in kept on the
+device (the marks in the list of devices, and the opening screen's word after a wrong secret, are
+what is shown instead); and the mail.
+
+### 1.21 Passkeys (ARCH-7, VAULT-2, VAULT-7, T-25)
+
+On Privacy and data, with the vault open: "Passkeys" (`web/app/ui/Passkeys.tsx`) lists the vault's
+passkeys, adds one and takes one away. On the opening screen, "Open with a passkey" comes first
+when the vault has one and the browser can ask for it (ARCH-7: the primary unlock, the passphrase
+the fallback). A passkey is a third kind of way in, beside the two a vault starts with, and a vault
+may have up to ten (`PASSKEYS_MOST`, ways.ts). Its wrapper's format was written down in 1.1 before
+any passkey existed and is unchanged; what this adds is how its secret is asked for, its proof, and
+who may add or take away one. Reviewed by a second model, Claude Sonnet 5.5
+(`reviews/passkeys-sonnet.md`); what it found is done, below.
+
+**The secret.** The 32 bytes a passkey's PRF extension returns (WebAuthn's `prf`, CTAP's
+hmac-secret) for one input: the bytes of `moneylens/v1/prf/<vault>` (`prfInput`, crypto.ts). The
+same input for every passkey of a vault, so that one request can ask whichever of them the browser
+has; each passkey's own key makes its answer its own. The browser hashes the input with words of
+its own first ("WebAuthn PRF" and a zero byte), and a passkey is for one site only, so the answer
+is of no use to another site or to another use of the same passkey. The person is checked
+(`userVerification: "required"`). For a security key, CTAP's hmac-secret gives another answer with
+checking than without, so an answer given without checking is not the secret. For the passkeys most
+people have (iCloud Keychain, Google Password Manager, Windows Hello) it is the system that insists
+on the check, and the device's own passcode passes it as a face or a finger does.
+
+This settles the open point of section 3 on the input. It is fixed for a vault rather than drawn at
+random and kept on the server: a random one would cost a request to the server for each passkey
+before the browser could be asked, and buys nothing, since the PRF's answer cannot be guessed
+either way and the wrapper's salt (1.1) and the proof's (below) make the keys made from it unrelated.
+
+**The proof.** As the recovery code's (1.9): HKDF-SHA-256 over the 32 bytes, with a 32-byte random
+salt and `info` `moneylens/v1/proof/passkey/<vault>`. Its parameters are
+`{ v: 1, kind: "passkey", kdf: "hkdf-sha256", salt }`, checked like the others' (`isProofParams`).
+A known answer against Node's own HKDF is in `tests/proof.test.ts`. The server keeps the SHA-256 of
+the proof, as for the others, and a wrong one is a wrong try, counted against the account's ten an
+hour and thirty a day like any other. A passkey's proof cannot be guessed, but counting it keeps one
+rule for every proof; and a wrong proof that was not counted would be a line in the log that anyone
+signed in could write without end. One count has a cost: a passkey that answers otherwise than when
+it was added spends the account's tries, which the passphrase shares, one tap at a time. So the
+opening screen offers a passkey until its proof is turned away once, and then asks for the
+passphrase (the review, finding 2; a count of its own is section 3).
+
+**WebAuthn's signature is not checked**, and need not be: nothing the server decides rests on it.
+What it needs is a proof that the PRF's answer is known, and only the passkey can give that answer,
+after checking the person. So the server keeps no public key, reads no attestation and hands out no
+challenge; the challenge is 32 random bytes made on the device. The browser's own checks still
+hold: the passkey is made for this site's name (`rp.id`, the page's host), and the browser gives it
+to this origin alone. The page's host is the app's own origin wherever a passkey can be added: the
+server refuses every request whose origin is not the one it is configured with (1.8). What goes
+without the signature is freshness: a proof is the same each time, as the passphrase's is, so
+whoever captured one, and holds a session, could show it again and be given the wrapper, which they
+cannot open without the PRF's answer.
+
+**Adding one** is two taps on the device (`proveFor`, `passkeyWay` and `add` in `src/app/door.ts`;
+`makePasskey` in `src/app/passkey.ts`). First the passphrase or the recovery code is proved, as an
+opening is (1.9), and its wrapper held for the next step. Then the browser makes the passkey and is
+asked for its PRF at once (one look at the face or the finger where it answers then, a second where
+it does not), and the vault key is wrapped under the passkey's secret from the held wrapper
+(`rewrap`, 1.3), proven before it is sent. Browsers make a passkey only straight after a tap, Safari
+above all, which is why the proof is the first tap and the passkey the second. Between the two taps
+(the browser waits up to two minutes for the person) the page holds the secret typed and the
+wrapper, the secret as a string it cannot clear (section 2, "Memory"); and asks for the list again,
+so that a passkey added meanwhile from another device is not made again. The server's side is
+`vault/add` (`addWay`, ways.ts): for a session that holds the vault open (423 otherwise), for the
+vault the account holds (404, 409), with the proof of the passphrase or of the recovery code in the
+same request, never a passkey's. Someone at a device left open, who knows neither secret, cannot add
+a passkey of their own (on a phone of theirs, or any authenticator the browser offers) and come back
+with it later. A passkey stands for no change at all, its own removal included. Before the proof is
+looked at, so that a refusal costs no try: the new way is a passkey's, for this vault, not long
+(2,048 characters, its credential's id at most 1,400 of them), with an id no way in has and a
+credential no passkey of the vault has ("taken"), and the vault has fewer than ten ("full"). Added,
+it is a line of the log of its own kind, shown apart (SEC-17: "device and passkey changes").
+Nothing else changes: the other sessions keep what they hold, since nothing they proved with has
+changed. The browser is asked not to make again a passkey the vault has (`excludeCredentials`), so
+one synced from another device is found there, and said so. The user's handle is the vault's id,
+which names nobody: a passkey made again for the same vault where passkeys are kept replaces the one
+before.
+
+**Opening with one.** The list of ways in, which any signed-in session is given (`vault`), names
+each passkey's credential's id and label (a few fixed words for the device that added it,
+`src/core/label.ts`), and when it was added. The server reads those two out of the wrapper it keeps,
+and nothing else of it, and checks them as a device does (`isWrapper`). So a session that has not
+opened the vault learns which passkeys it has, the words for their devices and their dates; a
+credential's id is not a secret in WebAuthn. The browser is asked for any of the vault's passkeys (`askPasskey`); the person picks one and is
+checked; its PRF's answer is the secret. Then the proof as for any way in: `vault/way` by the way's
+id (a passkey is never asked for by its kind), `vault/unlock`, the wrapper, opened on the device. A
+browser that answers without the PRF (one that does not pass it on, or a phone used through another
+device by scanning a code, which some pairs of systems do not support) is told so on the screen,
+and nothing is shown to the server. A passkey that answers otherwise than when it was added (a
+platform's fault, section 2) is a wrong try, and the screen says to use the passphrase.
+
+**Taking one away.** `vault/remove` (`removeWay`): as for adding, a session that holds the vault
+open, with the proof of the passphrase or the code. Only a passkey is taken away; the two a vault
+starts with are replaced (1.20), never removed. With it, as with a replacement, every other
+session's unlocking ends, the one on a lost phone included, and the sessions that had opened the
+vault are noted as having done so before the change. A line shown apart. The device then tells the
+browser the passkey is gone, where it can (WebAuthn's `signalUnknownCredential`), so that where
+passkeys are kept it can be dropped; a browser that cannot keeps it, and it opens nothing.
+
+**Answers lost.** As for a replacement (1.20): an addition is settled by whether the list names its
+way (sent again, its id is taken; or the way proved with was replaced meanwhile), a removal by
+whether the list no longer does; sending either again is safe. A passkey made and then not added
+(the vault locked meanwhile, the count full, the way proved with replaced from elsewhere, the screen
+left) is one the browser is told to forget; not one the vault has already ("taken"), and not one
+whose addition is not known, since it may be in.
+
+**After a new passphrase or code.** The passkeys stay as they were. Whoever learned the old
+passphrase, with a session, could have added a passkey of their own (a line of the record says
+so). The screen that confirms a new passphrase or code says how many passkeys the vault has and
+leads to them, so that one the owner does not know is taken away (the review, finding 1). Taking
+them all away with every change was weighed: it would take the owner's own too, every time.
+
+**Tested.** On Node's SQLite, through the account object as a browser asks it
+(`tests/passkeys.test.ts`): who may add and take away; that a passkey stands for neither; a wrong
+proof counted and noted, a right one not; what does not fit refused before the proof, at no cost
+(a label or a credential the device would not take among it); taken and full, at ten; that taking one away locks the other sessions and notes them, and adding does not;
+the requests' proofs hashed first; that `vault/start` and `vault/replace` never make a passkey; a
+right proof calling an erasing off, and erasing taking the passkeys with it. With real keys
+(`tests/door-passkey.test.ts`): one added with the passphrase and one with the code, opening the
+vault on another device; another passkey's answer a wrong try; answers lost found done; an altered
+wrapper, or one of another vault, never making a passkey; every answer read for what it says. What
+the browser is asked, and what its answers come to (`tests/passkey.test.ts`). In Chrome against the
+local runtime (`scripts/check-app.ts`), with a virtual authenticator standing in for Face ID: one
+added with the passphrase and kept by the authenticator, a new recovery code made with it there (the
+screen saying so, and leading to the list), a line of the record, the vault locked and opened with
+it, taken away, and the opening screen without it after. Mutants of the guards, in a scratch copy:
+the author's eighteen and the reviewer's thirty-one, all caught once the gaps the review found were
+tested.
+
+**Not in this.** A passkey standing for a change; asking for the passphrase now and then once a
+passkey does the opening; a count of tries kept apart for passkeys, or for each device (all
+section 3).
 
 ## 2. Limits (the reason for VAULT-6's wording)
 
@@ -2121,11 +2254,24 @@ shown instead), and the mail.
   opinion, was fixed in #727); a passphrase held as a string by the page cannot be.
 - **The device.** Malware, an extension with access to the page, or someone at the unlocked screen
   is outside what the vault defends.
+- **Passkeys.** A passkey's answer is only as steady as the system that gives it. A few pairs of
+  systems have given another answer through a phone used by scanning a code than on the phone
+  itself (Safari before iOS 18.4), and some give none that way. Such a passkey opens nothing, and a
+  wrong answer is a wrong try; the passphrase and the code are untouched by it. A passkey is kept
+  where the person's passkeys are (iCloud Keychain, Google Password Manager, Windows Hello) and is as
+  safe as that and the device's lock: whoever can unlock the phone and pass its check, a face, a
+  finger or the phone's passcode, with a signed-in session, opens the vault. Once a passkey does the
+  opening, the passphrase is typed less often and may be forgotten; the recovery code is then the
+  way in (VAULT-5). A session that has not opened the vault is told which passkeys there are.
 
 ## 3. Open points
 
-- Passkeys: the PRF extension's salt, which browsers support it, and what a user without it is
-  offered (ARCH-7). Not built.
+- Passkeys (1.21, built): whether a passkey should stand for replacing the passphrase (it does not:
+  whoever forgets the passphrase has the recovery code); whether to ask for the passphrase now and
+  then once a passkey does the opening, so that it is not forgotten; whether a passkey's wrong
+  proofs should be counted apart from the passphrase's (the opening screen offers a turned-away
+  passkey once); and whether a new passphrase should take the passkeys away (it tells the owner
+  how many there are instead).
 - Whether iOS applies smart punctuation and automatic capitals in a passphrase field once "show"
   turns it into a text field. The field asks for none of it (no capitals, no correction, no
   spelling), and the screens now exist (1.10); it is still to be checked on a real phone.

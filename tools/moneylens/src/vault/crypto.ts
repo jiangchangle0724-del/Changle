@@ -132,6 +132,14 @@ export function pbkdf2Params(vault: string, salt: Uint8Array, iterations: number
 /** The parameters of the derivation for a secret that is already random. Its use and its vault are named, so the same secret gives unrelated keys for another use or another vault. */
 export const hkdfParams = (vault: string, salt: Uint8Array, kind: "recovery" | "passkey"): HkdfParams => ({ name: "HKDF", hash: "SHA-256", salt: salt as BufferSource, info: utf8(`${CONTEXT}/${kind}/${vault}`) as BufferSource });
 
+/**
+ * What a passkey's PRF extension is asked to evaluate, for this vault: the bytes of `moneylens/v1/prf/<vault>`. Its 32
+ * bytes out are the passkey's secret (`Secret`). The same for every passkey of the vault, so that one request can ask
+ * any of them; each passkey's own key makes its answer its own, and the browser hashes this with words of its own
+ * first (WebAuthn's "WebAuthn PRF"), so it is never what another use of the same passkey is given.
+ */
+export const prfInput = (vault: string): Uint8Array => utf8(`${CONTEXT}/prf/${vault}`);
+
 const WRAPPING: AesKeyGenParams = { name: "AES-KW", length: 256 };
 const GCM: AesKeyAlgorithm = { name: "AES-GCM", length: 256 };
 

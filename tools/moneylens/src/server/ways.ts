@@ -1,9 +1,12 @@
 /**
  * The ways into a vault, as the server keeps them (VAULT-1: "wrapped keys"; VAULT-7; threat 1).
  *
- * A way in is a wrapper (the vault key under a passphrase, or under the recovery code:
- * vault/crypto.ts) with what guards it: the public parameters of a proof (vault/proof.ts) and the
- * hash of the proof itself. The server understands none of it. It keeps the wrapper as the text
+ * A way in is a wrapper (the vault key under a passphrase, under the recovery code, or under a
+ * passkey: vault/crypto.ts) with what guards it: the public parameters of a proof (vault/proof.ts)
+ * and the hash of the proof itself. A vault starts with the first two, one of each, and may have
+ * up to ten passkeys besides, added and taken away by a session that shows one of the two
+ * (assessment 1.21). The server understands none of it, but for a passkey's credential id and
+ * label, which it reads to tell passkeys apart and list them. It keeps the wrapper as the text
  * it was given, and gives it back to a session that shows the proof, and to no other: whoever
  * can sign in to the account (which takes the mailbox and nothing else) gets the parameters, and
  * has to put every guess at the passphrase to this code.
@@ -31,7 +34,7 @@
  * Plain synchronous functions on a `Db`, like chunks.ts. The proof arrives here already hashed
  * (`hashOf`, sessions.ts): hashing waits, and nothing here does.
  */
-import { isId } from "../core/ids";
+import { fromBase64url, isId } from "../core/ids";
 import type { Db } from "./chunks";
 
 /** Wrong proofs an account may show in an hour, and in a day. */
@@ -39,17 +42,25 @@ export const TRIES_PER_HOUR = 10;
 export const TRIES_PER_DAY = 30;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-/** A wrapper, and a proof's parameters, as text. */
+/** A wrapper, and a proof's parameters, as text. A passkey's wrapper carries its credential's id, which may be long. */
 export const WRAPPER_MOST = 1024;
+export const PASSKEY_WRAPPER_MOST = 2048;
 export const PARAMS_MOST = 256;
 /** The kinds of way in a vault is started with: one of each, no more and no fewer. */
 export const KINDS = ["passphrase", "recovery"] as const;
 export type Kind = (typeof KINDS)[number];
+/** Passkeys a vault may have besides (ARCH-7): added and removed one at a time, each by a session that shows one of the two above. */
+export const PASSKEYS_MOST = 10;
+/** A credential's id is at most 1,023 bytes (WebAuthn), 1,364 characters of base64url; a label, a few words: as a device checks them (crypto.ts, `isWrapper`). */
+const CREDENTIAL_MOST = 1400;
+const LABEL_MOST = 60;
 
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 const isHash = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{43}$/.test(x);
 const isKind = (x: unknown): x is Kind => typeof x === "string" && (KINDS as readonly string[]).includes(x);
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null;
+const isCredential = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= CREDENTIAL_MOST && /^[A-Za-z0-9_-]+$/.test(x) && fromBase64url(x) !== null;
+const isLabel = (x: unknown): x is string => typeof x === "string" && x.length <= LABEL_MOST * 2 && [...x].length <= LABEL_MOST;
 
 export function wayTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS ways (id TEXT PRIMARY KEY, kind TEXT NOT NULL, wrapper TEXT NOT NULL, params TEXT NOT NULL, verifier TEXT NOT NULL, made INTEGER NOT NULL)`);
@@ -91,13 +102,35 @@ function same(a: string, b: string): boolean {
 /** A way in as a device hands it over: the wrapper and the proof's parameters as it made them, and the hash of the proof. */
 export type NewWay = { wrapper: unknown; params: unknown; verifier: unknown };
 
-/** What the server checks of a way in, which is only what it goes by: whose it is, of which kind, and that it is not long. */
-function fits(vault: string, way: NewWay): { id: string; kind: Kind; wrapper: string; params: string; verifier: string } | null {
+/**
+ * What the server checks of a way in, which is only what it goes by: whose it is, of which kind, and that it is not long.
+ * A passkey's (only where one is asked for) has its credential's id too, which the server reads to tell one passkey from
+ * another (`listWays`, `addWay`), and may have a label; nothing else of it is looked at.
+ */
+function fits(vault: string, way: NewWay, as: "start" | "passkey" = "start"): { id: string; kind: Kind | "passkey"; wrapper: string; params: string; verifier: string; credential?: string } | null {
   if (!way || !isRecord(way.wrapper) || !isRecord(way.params) || !isHash(way.verifier)) return null;
   const { id, kind } = way.wrapper;
-  if (!isId(id) || !isKind(kind) || way.wrapper.vault !== vault || way.params.kind !== kind) return null;
+  if (!isId(id) || way.wrapper.vault !== vault || way.params.kind !== kind) return null;
+  if (as === "start" ? !isKind(kind) : kind !== "passkey") return null;
+  const { credential, label } = way.wrapper;
+  if (as === "passkey" && (!isCredential(credential) || (label !== undefined && !isLabel(label)))) return null;
   const [wrapper, params] = [JSON.stringify(way.wrapper), JSON.stringify(way.params)];
-  return wrapper.length <= WRAPPER_MOST && params.length <= PARAMS_MOST ? { id, kind, wrapper, params, verifier: way.verifier } : null;
+  if (wrapper.length > (as === "passkey" ? PASSKEY_WRAPPER_MOST : WRAPPER_MOST) || params.length > PARAMS_MOST) return null;
+  return { id, kind: kind as Kind | "passkey", wrapper, params, verifier: way.verifier, ...(as === "passkey" ? { credential: credential as string } : {}) };
+}
+
+/** A passkey way in as anyone signed in may see it: its credential's id (for the browser to ask that passkey) and its label. */
+export type Passkey = { id: string; made: number; credential: string; label: string | null };
+
+/** The passkeys the vault has, from what was kept of each (`fits` checked it then). */
+function passkeysOf(db: Db): Passkey[] {
+  return db.sql
+    .exec(`SELECT id, wrapper, made FROM ways WHERE kind = 'passkey' ORDER BY made, id`)
+    .toArray()
+    .flatMap((row) => {
+      const kept = JSON.parse(String(row.wrapper)) as { credential?: unknown; label?: unknown };
+      return isCredential(kept.credential) ? [{ id: String(row.id), made: Number(row.made), credential: kept.credential, label: typeof kept.label === "string" ? kept.label : null }] : [];
+    });
 }
 
 /**
@@ -116,12 +149,19 @@ export function startWays(db: Db, vault: string, ways: unknown, now: number): bo
   return true;
 }
 
-/** The ways in there are, as any signed-in session may see them: which, of what kind, since when. Nothing to open anything with. */
-export function listWays(db: Db): { id: string; kind: string; made: number }[] {
+/**
+ * The ways in there are, as any signed-in session may see them: which, of what kind, since when, and for a passkey its
+ * credential's id and label. Nothing to open anything with.
+ */
+export function listWays(db: Db): ({ id: string; kind: string; made: number } | (Passkey & { kind: "passkey" }))[] {
+  const passkeys = new Map(passkeysOf(db).map((one) => [one.id, one]));
   return db.sql
     .exec(`SELECT id, kind, made FROM ways ORDER BY made, kind, id`)
     .toArray()
-    .map((row) => ({ id: String(row.id), kind: String(row.kind), made: Number(row.made) }));
+    .map((row) => {
+      const passkey = passkeys.get(String(row.id));
+      return passkey ? { ...passkey, kind: "passkey" as const } : { id: String(row.id), kind: String(row.kind), made: Number(row.made) };
+    });
 }
 
 /** The parameters of one way in's proof, by its id or, for the two kinds a vault has one of, by its kind. Null when there is none. */
@@ -231,14 +271,24 @@ export type Replaced = { ok: true; kind: Kind } | { ok: false; why: "no-way" | "
  */
 export function replaceWay(db: Db, vault: string, shownId: unknown, verifier: unknown, way: NewWay, session: string, now: number): Replaced {
   if (!isTime(now) || !isId(session) || !isId(vault)) throw new Error("replace");
-  const shown = isId(shownId) ? db.sql.exec(`SELECT kind, verifier FROM ways WHERE id = ?`, shownId).toArray()[0] : undefined;
-  if (!shown || !isKind(shown.kind) || !isHash(shown.verifier)) return { ok: false, why: "no-way" };
+  const shown = shownFor(db, shownId);
+  if (!shown) return { ok: false, why: "no-way" };
   const next = fits(vault, way);
-  if (!next || db.sql.exec(`SELECT id FROM ways WHERE id = ?`, next.id).toArray().length > 0) return { ok: false, why: "bad-way" };
+  if (!next || !isKind(next.kind) || db.sql.exec(`SELECT id FROM ways WHERE id = ?`, next.id).toArray().length > 0) return { ok: false, why: "bad-way" };
   const proved = prove(db, shown.verifier, verifier, now);
   if (!proved.ok) return proved;
   db.sql.exec(`DELETE FROM ways WHERE kind = ?`, next.kind);
   db.sql.exec(`INSERT INTO ways (id, kind, wrapper, params, verifier, made) VALUES (?, ?, ?, ?, ?, ?)`, next.id, next.kind, next.wrapper, next.params, next.verifier, now);
+  relockOthers(db, session, now);
+  return { ok: true, kind: next.kind };
+}
+
+/**
+ * After a way in was replaced or taken away: every session but `session` has to show a proof again, and those that had
+ * opened the vault are noted as having done so before the change (`opened_before`); `session` holds the vault open, as
+ * after any right proof.
+ */
+function relockOthers(db: Db, session: string, now: number): void {
   openedTable(db);
   beforeTable(db);
   // (a session unlocked before `opened` was there has opened the vault too: `openedSessions`)
@@ -247,7 +297,63 @@ export function replaceWay(db: Db, vault: string, shownId: unknown, verifier: un
   db.sql.exec(`DELETE FROM opened WHERE session != ?`, session);
   db.sql.exec(`DELETE FROM unlocked WHERE session != ?`, session);
   unlockSession(db, session, now);
-  return { ok: true, kind: next.kind };
+}
+
+/** The way in a change to the ways in is proved with: the passphrase or the recovery code, never a passkey (assessment 1.21). */
+function shownFor(db: Db, shownId: unknown): { verifier: string } | null {
+  const shown = isId(shownId) ? db.sql.exec(`SELECT kind, verifier FROM ways WHERE id = ?`, shownId).toArray()[0] : undefined;
+  return shown && isKind(shown.kind) && isHash(shown.verifier) ? { verifier: shown.verifier } : null;
+}
+
+export type Added = { ok: true } | { ok: false; why: "no-way" | "bad-way" | "taken" | "full" } | Extract<Unlock, { why: "wrong-secret" | "too-many" }>;
+
+/**
+ * Adds a passkey (ARCH-7, VAULT-7), for a session that holds the vault open (the caller checks) and shows, in the same
+ * request, the proof of the passphrase or of the recovery code: someone at a device left open, who knows neither, cannot
+ * add a passkey of their own and come back with it. A passkey does not stand for this, or for any other change.
+ *
+ * The new way is checked before the proof is, so a way that would be refused costs no try: for this vault, a passkey,
+ * not long, with an id no way in has, and a credential no passkey of the vault has ("taken": that passkey is there
+ * already); and not past the number a vault may have ("full"). The proof is counted as an unlocking's is. Nothing else
+ * changes: the other sessions keep what they hold, since nothing they proved with has changed. All of it in the
+ * caller's transaction.
+ */
+export function addWay(db: Db, vault: string, shownId: unknown, verifier: unknown, way: NewWay, session: string, now: number): Added {
+  if (!isTime(now) || !isId(session) || !isId(vault)) throw new Error("add");
+  const shown = shownFor(db, shownId);
+  if (!shown) return { ok: false, why: "no-way" };
+  const next = fits(vault, way, "passkey");
+  if (!next || db.sql.exec(`SELECT id FROM ways WHERE id = ?`, next.id).toArray().length > 0) return { ok: false, why: "bad-way" };
+  const passkeys = passkeysOf(db);
+  if (passkeys.some((one) => one.credential === next.credential)) return { ok: false, why: "taken" };
+  if (passkeys.length >= PASSKEYS_MOST) return { ok: false, why: "full" };
+  const proved = prove(db, shown.verifier, verifier, now);
+  if (!proved.ok) return proved;
+  db.sql.exec(`INSERT INTO ways (id, kind, wrapper, params, verifier, made) VALUES (?, ?, ?, ?, ?, ?)`, next.id, "passkey", next.wrapper, next.params, next.verifier, now);
+  unlockSession(db, session, now);
+  return { ok: true };
+}
+
+export type Removed = { ok: true } | { ok: false; why: "no-way" | "no-passkey" } | Extract<Unlock, { why: "wrong-secret" | "too-many" }>;
+
+/**
+ * Takes a passkey away (VAULT-7: "removing a lost device or passkey"), for a session that holds the vault open (the caller
+ * checks) and shows, in the same request, the proof of the passphrase or of the recovery code, as adding one asks. Only
+ * a passkey is taken away: the two a vault is started with are replaced, never removed. With it, as when a way in is
+ * replaced, every other session's unlocking ends, the one on a lost phone included, and the sessions that had opened
+ * the vault are noted as having done so before the change. All of it in the caller's transaction.
+ */
+export function removeWay(db: Db, vault: string, shownId: unknown, verifier: unknown, removeId: unknown, session: string, now: number): Removed {
+  if (!isTime(now) || !isId(session) || !isId(vault)) throw new Error("remove");
+  const shown = shownFor(db, shownId);
+  if (!shown) return { ok: false, why: "no-way" };
+  const gone = isId(removeId) ? db.sql.exec(`SELECT id FROM ways WHERE id = ? AND kind = 'passkey'`, removeId).toArray()[0] : undefined;
+  if (!gone) return { ok: false, why: "no-passkey" };
+  const proved = prove(db, shown.verifier, verifier, now);
+  if (!proved.ok) return proved;
+  db.sql.exec(`DELETE FROM ways WHERE id = ?`, String(gone.id));
+  relockOthers(db, session, now);
+  return { ok: true };
 }
 
 /** Has this session shown a proof, and not locked since? */

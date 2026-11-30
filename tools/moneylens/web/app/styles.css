@@ -601,6 +601,20 @@ ul {
 .list-item .btn-small {
   margin-top: var(--space-1);
 }
+/* "or", between opening with a passkey and typing the passphrase */
+.or-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.or-line::before,
+.or-line::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--color-line);
+}
 /* the two quiet ways out of a screen, side by side: the devices, and signing out */
 .ways-out {
   display: flex;
