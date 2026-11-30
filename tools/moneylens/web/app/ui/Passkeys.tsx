@@ -41,13 +41,15 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
   useEffect(() => () => void (alive.current = false), []);
   const rpId = location.hostname;
 
-  const load = async (): Promise<void> => {
+  /** The vault's passkeys, asked of the server. False when they could not be read (and what to do about it is done). */
+  const load = async (): Promise<boolean> => {
     const now = await standing(ask);
-    if (!alive.current) return;
-    if (now.at === "signed-out") return signedOut();
-    if (now.at === "no-vault" || (now.at === "vault" && now.vault !== vault.id)) return gone();
-    if (now.at === "trouble") return setSaid({ key: now.why === "busy" ? "busy" : now.why === "offline" ? "offlineBody" : "serverBody" });
+    if (!alive.current) return false;
+    if (now.at === "signed-out") return signedOut(), false;
+    if (now.at === "no-vault" || (now.at === "vault" && now.vault !== vault.id)) return gone(), false;
+    if (now.at === "trouble") return setSaid({ key: now.why === "busy" ? "busy" : now.why === "offline" ? "offlineBody" : "serverBody" }), false;
     setKeys(now.passkeys);
+    return true;
   };
   useEffect(() => {
     void load();
@@ -99,9 +101,9 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
     setBusy(false);
     if (!result.ok) return result.why === "signed-out" ? signedOut() : setSaid(sayOf(result, byCode));
     setTyped("");
-    // (the list again, so that the browser is asked not to make a passkey the vault has just had added elsewhere)
-    await load();
-    if (!alive.current) return;
+    // (the list again, so that the browser is asked not to make a passkey the vault has just had added elsewhere; not
+    // read, and nothing is made: what was said of it stands, and the proof can be shown again)
+    if (!(await load())) return;
     setStep({ at: "make", proved: result.proved });
   };
 

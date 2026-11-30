@@ -35,8 +35,11 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut, passk
   const [kept, setKept] = useState(false);
   const [lockedOut, setLockedOut] = useState(false);
   const [done, setDone] = useState<{ calledOff: boolean } | null>(null);
-  /** The vault's passkeys after a change: a change of the passphrase or the code leaves them as they were (assessment 1.21). */
-  const [keysKept, setKeysKept] = useState(0);
+  /**
+   * The vault's passkeys after a change, which a change of the passphrase or the code leaves as they were (assessment
+   * 1.21): how many, or null when the server did not say, and then it is said in general.
+   */
+  const [keysKept, setKeysKept] = useState<number | null>(0);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
 
@@ -58,7 +61,7 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut, passk
       setDone({ calledOff: result.calledOff === true });
       // (whoever knew the old secret may have added a passkey of their own: the owner is told the passkeys are still there)
       const now = await standing(ask);
-      if (alive.current && now.at === "vault") setKeysKept(now.passkeys.length);
+      if (alive.current) setKeysKept(now.at === "vault" ? now.passkeys.length : null);
       return;
     }
     if (result.why === "signed-out") return signedOut();
@@ -128,16 +131,12 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut, passk
       <Shell back={back} heading={what === "passphrase" ? "secretsPassphraseTitle" : "secretsCodeTitle"}>
         <Note tone="done">{t(what === "passphrase" ? "secretsPassphraseDone" : "secretsCodeDone")}</Note>
         {done.calledOff && <Note>{t("secretsCalledOff")}</Note>}
-        {keysKept > 0 && (
-          <Note tone="warn">
-            {t("secretsPasskeysKept", { n: keysKept })}
-          </Note>
-        )}
+        {keysKept !== 0 && <Note tone="warn">{keysKept === null ? t("secretsPasskeysMaybe") : t("secretsPasskeysKept", { n: keysKept })}</Note>}
         <div class="row">
           <button type="button" class="btn btn-primary" onClick={back}>
             {t("secretsFinish")}
           </button>
-          {keysKept > 0 && passkeys && (
+          {keysKept !== 0 && passkeys && (
             <button type="button" class="btn btn-quiet" onClick={passkeys}>
               {t("secretsSeePasskeys")}
             </button>

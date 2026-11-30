@@ -94,3 +94,10 @@ The author's answers, finding by finding (commit after the first, on the same pu
 8. **Wording.** 1.21 now says that the PRF differs with and without checking for a security key, while for platform passkeys the system insists on the check and the phone's passcode passes it; Limits names the passcode; the missing freshness of a proof (a bearer value, as the passphrase's) is written down.
 9. **RP ID.** Not pinned in code: the server refuses every request whose origin is not its configured one (1.8), so a passkey can only be added on the app's own origin. Written into 1.21.
 10. **Metadata in the list.** Written into 1.21 and Limits: a session that has not opened the vault is told which passkeys there are, their devices' words and their dates.
+
+## Follow-up on 94c7f33d (the same reviewer)
+
+**Approve.** Findings 1, 3 to 8 and 10 resolved; 2 partly (a passkey that answers wrongly still spends one try for each opening screen it is offered on; a count of its own is in section 3, accepted); 9 accepted. Its seven mutants of the fixes, rerun in a scratch copy, each fail a test. Two new low points, both done in the commit after:
+
+- (a) After a new passphrase or code, when the server does not say how many passkeys there are, the warning was skipped. Now it is said in general ("changing the passphrase or the recovery code doesn't touch the passkeys"), with the button to them.
+- (b) On the passkeys screen, the list asked for again after the proof could fail (signed out, the vault gone, no answer) and the screen still went on to make a passkey. Now it stops there.
