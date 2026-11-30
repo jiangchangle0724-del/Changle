@@ -9,7 +9,7 @@ export type Gender = "female" | "male" | "nonbinary" | "private";
 /** `frame`: a reward frame round their face ("gold": a game they wished for went live). `member`: a running membership (docs/membership.md). */
 export type PublicUser = { id: string; name: string; city: string; gender: Gender; bio: string; av: number; ac: number; handle: string; since: number; figure?: boolean; frame?: string; member?: boolean };
 /** `hasFigure`: you have a drawn figure (kept while a photo shows); `choices`: what you picked for it. `master`: the site's owner. */
-export type SelfUser = PublicUser & { email: string; phone: string; admin: boolean; master?: boolean; hasFigure?: boolean; choices?: Choices | null; cut?: boolean; perks?: string[]; /** a running membership, or null (src/shared/member.ts) */ member?: Membership | null; /** a 换邮箱 waiting its three days: the new address and when */ emailPending?: { email: string; at: number } | null };
+export type SelfUser = PublicUser & { email: string; phone: string; admin: boolean; master?: boolean; hasFigure?: boolean; choices?: Choices | null; cut?: boolean; perks?: string[]; /** a running membership, or null (src/shared/member.ts) */ member?: Membership | null; /** a 换邮箱 waiting its three days: the new address and when */ emailPending?: { email: string; at: number } | null; /** a deletion waiting its 7 days (an account that has used MoneyLens): when */ deletePending?: { at: number } | null; /** deleting this account waits 7 days (it has used MoneyLens) */ deleteWaits?: boolean };
 export type ChatMsg = { id: number; from: string; body: string; at: number; read: boolean };
 
 export type LiveEvent =

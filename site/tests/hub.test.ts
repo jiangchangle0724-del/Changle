@@ -91,6 +91,13 @@ const codeFor = async (hub: Hub, token: string, device?: string) => req(hub, "PO
 /** how many 换邮箱 changes wait */
 const pendingOf = (s: { db: DatabaseSync }) => Number((s.db.prepare("SELECT COUNT(*) AS n FROM email_pending").get() as Row).n);
 const goneRows = (s: { db: DatabaseSync }) => (s.db.prepare("SELECT user_id, app, tries FROM gone_notices ORDER BY app").all() as Row[]).map((r) => ({ ...r }));
+/** a deletion waiting its 7 days (an account that has used MoneyLens, deleteWait.ts): the days passed, and the alarm gone off */
+async function sevenDays(hub: Hub, s: { db: DatabaseSync; settled(): Promise<void> }) {
+  s.db.prepare("UPDATE delete_pending SET due_at = ?").run(Date.now() - 1);
+  await hub.alarm();
+  await s.settled();
+}
+const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare("SELECT COUNT(*) AS n FROM users WHERE id = ?").get(id) as Row).n);
 
 // ---- who gets a code ----
 {
@@ -140,16 +147,20 @@ const goneRows = (s: { db: DatabaseSync }) => (s.db.prepare("SELECT user_id, app
   const ann = await join(hub, "ann@example.test");
   const ben = await join(hub, "ben@example.test", "ben-phone-0001");
   await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
-  assert.equal((await req(hub, "DELETE", "/me", {}, ann.token)).status, 200);
-  assert.deepEqual(goneRows(s), [{ user_id: ann.id, app: "money", tries: 0 }]);
-  assert.ok(s.alarm() != null, "the alarm is set at once");
-  await s.settled();
-  assert.equal(goneRows(s)[0]?.tries, 1, "tried (no way to reach it yet), kept for later");
-  assert.ok(s.alarm()! > Date.now() + 23 * 3600_000, "next try in a day");
+  const asked = await req(hub, "DELETE", "/me", {}, ann.token);
+  assert.deepEqual([asked.status, asked.json.waiting], [200, true], "an account that has used MoneyLens waits 7 days");
+  assert.deepEqual(goneRows(s), [], "nobody told while it waits");
+  await sevenDays(hub, s);
+  assert.equal(userCount(s, ann.id), 0, "deleted on the day");
+  assert.deepEqual(goneRows(s), [{ user_id: ann.id, app: "money", tries: 1 }], "tried (no way to reach it yet), kept for later");
+  assert.ok(Number((s.db.prepare("SELECT next_at FROM gone_notices").get() as Row).next_at) > Date.now() + 23 * 3600_000, "next try in a day");
+  assert.ok(s.alarm() != null, "the alarm is set");
   ok("deleted before MoneyLens is bound: kept, and tried again daily until it is");
-  assert.equal((await req(hub, "DELETE", "/me", {}, ben.token, "ben-phone-0001")).status, 200);
+  assert.equal(((await req(hub, "GET", "/me", undefined, ben.token, "ben-phone-0001")).json.user as Row).deleteWaits, false);
+  assert.deepEqual((await req(hub, "DELETE", "/me", {}, ben.token, "ben-phone-0001")).json, { ok: true });
+  assert.equal(userCount(s, ben.id), 0, "deleted at once");
   assert.equal(goneRows(s).length, 1);
-  ok("an account that never used MoneyLens: nothing for it");
+  ok("an account that never used MoneyLens: deleted at once, nothing for it");
   for (const t of ["handoffs", "handoffs_given", "handoff_apps"]) assert.equal((s.db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE user_id = ?`).get(ann.id) as Row).n, 0, t);
   ok("nothing of a deleted account's handoffs left");
 }
@@ -161,9 +172,11 @@ const goneRows = (s: { db: DatabaseSync }) => (s.db.prepare("SELECT user_id, app
   await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
   await req(hub, "DELETE", "/me", {}, ann.token);
   await s.settled();
+  assert.deepEqual(heard, [], "not while it waits");
+  await sevenDays(hub, s);
   assert.deepEqual(heard, [ann.id]);
   assert.deepEqual(goneRows(s), []);
-  ok("deleted with MoneyLens bound: told at once, nothing left waiting");
+  ok("deleted with MoneyLens bound: told on the day it's made, nothing left waiting");
 }
 {
   // the hub stops in the middle of a try: the next one to start sets the alarm again
@@ -172,7 +185,11 @@ const goneRows = (s: { db: DatabaseSync }) => (s.db.prepare("SELECT user_id, app
   const ann = await join(first.hub, "ann@example.test");
   await first.hub.redeemHandoff(String((await codeFor(first.hub, ann.token)).json.code), "moneylens");
   await req(first.hub, "DELETE", "/me", {}, ann.token);
-  await new Promise((r) => setTimeout(r, 20)); // (the try is on its way, and hangs)
+  s.db.prepare("DELETE FROM mail_out").run(); // (the mail about it, out of the way: no mail is set up here)
+  s.db.prepare("UPDATE delete_pending SET due_at = ?").run(Date.now() - 1); // (7 days pass)
+  void first.hub.alarm();
+  await new Promise((r) => setTimeout(r, 20)); // (deleted; the try is on its way, and hangs)
+  assert.equal(userCount(s, ann.id), 0);
   s.clearAlarm(); // (as if lost with the hub)
   const heard: string[] = [];
   const again = await hubOn({ MONEY: { accountGone: async (id: string) => void heard.push(id) } }, state(s.db));
@@ -435,7 +452,8 @@ const goneRows = (s: { db: DatabaseSync }) => (s.db.prepare("SELECT user_id, app
   later();
   assert.equal((await req(hub, "POST", "/me/email", { email: "later@example.test" }, ann.token)).status, 200);
   await req(hub, "DELETE", "/me", {}, ann.token);
-  for (const t of ["email_changes", "email_history", "email_pending"]) assert.equal((s.db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE user_id = ?`).get(ann.id) as Row).n, 0, t);
+  await sevenDays(hub, s); // (Ann has used MoneyLens: it waits 7 days)
+  for (const t of ["email_changes", "email_history", "email_pending", "delete_pending"]) assert.equal((s.db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE user_id = ?`).get(ann.id) as Row).n, 0, t);
   ok("换邮箱: a deleted account's waiting codes and email history go with it");
   console.error = quiet;
   globalThis.fetch = realFetch;
@@ -912,6 +930,191 @@ function fakeStripe(live: boolean) {
     assert.deepEqual(await hub.stripeWebhook(forged.raw, forged.sig), { status: 400, body: "bad signature" });
     ok("付款: the other mode's webhook is answered and ignored; an unknown signature is still refused");
   }
+}
+
+// ---- 删号等 7 天: an account that has used MoneyLens (worker/deleteWait.ts, MoneyLens's request 4) ----
+{
+  const mails: Row[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+    mails.push(JSON.parse(String(init?.body ?? "{}")));
+    return new Response(JSON.stringify({ id: "fake" }), { status: 200 });
+  }) as typeof fetch;
+  const heard: string[] = [];
+  const { hub, s } = await hubOn({ DEV_MAIL_URL: "http://mail.test/emails", MONEY: { accountGone: async (id: string) => void heard.push(id), accountChanged: async () => {} } });
+  const signIn = async (email: string, device: string) => {
+    const code = (await req(hub, "POST", "/auth/code", { email, lang: "zh" }, "", device)).json.dev;
+    return String((await req(hub, "POST", "/auth/verify", { email, code }, "", device)).json.token);
+  };
+  const me = (token: string, device: string) => req(hub, "GET", "/me", undefined, token, device);
+  const waiting = () => Number((s.db.prepare("SELECT COUNT(*) AS n FROM delete_pending").get() as Row).n);
+  const linkIn = () => {
+    const m = mails.find((x) => JSON.stringify(x.to) === JSON.stringify(["ann@example.test"]));
+    return m && String(m.text).match(/https:\/\/changle\.ca\/me\/delete-cancel#([A-Za-z0-9_-]{43})/)?.[1];
+  };
+  const boss = await join(hub, "boss@example.test", "boss-phone-0001");
+  const ann = await join(hub, "ann@example.test");
+  await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
+  await new Promise((r) => setTimeout(r, 5)); // (signed in later than the first phone)
+  const ann2 = await signIn("ann@example.test", "ann-tablet-0002");
+  assert.equal(((await me(ann.token, "test-phone-0001")).json.user as Row).deleteWaits, true, "the page knows deleting it waits");
+
+  mails.length = 0;
+  const asked = await req(hub, "DELETE", "/me", {}, ann.token);
+  assert.deepEqual([asked.status, asked.json.waiting], [200, true]);
+  const at = Number(((asked.json.user as Row).deletePending as Row).at);
+  assert.ok(Math.abs(at - (Date.now() + 7 * 86_400_000)) < 5000, "in 7 days");
+  await s.settled();
+  assert.equal((await me(ann.token, "test-phone-0001")).status, 200, "the phone that asked stays signed in");
+  assert.deepEqual(((await me(ann2, "ann-tablet-0002")).json.user as Row).deletePending, { at }, "every phone signed in to it sees when");
+  assert.equal(userCount(s, ann.id), 1, "nothing deleted yet");
+  assert.deepEqual([heard, goneRows(s)], [[], []], "nobody told yet");
+  const note = mails.find((x) => JSON.stringify(x.to) === JSON.stringify(["ann@example.test"]));
+  assert.ok(note, "the account's address hears at once");
+  assert.match(String(note.subject), /7 天/);
+  assert.match(String(note.text), /心里有数/);
+  assert.match(String(note.text), /MoneyLens/, "in both languages");
+  const link = linkIn();
+  assert.ok(link, "with a link that cancels it");
+  assert.ok(!JSON.stringify(s.db.prepare("SELECT * FROM delete_pending").all()).includes(link!), "only the link's hash is kept");
+  assert.ok(s.alarm() != null && s.alarm()! <= at, "the alarm is set by the day");
+  ok("删号, an account that has used MoneyLens: it waits 7 days; every phone sees when, the address gets a cancel link at once");
+
+  mails.length = 0;
+  const again = await req(hub, "DELETE", "/me", {}, ann2, "ann-tablet-0002");
+  assert.deepEqual(((again.json.user as Row).deletePending as Row).at, at);
+  await s.settled();
+  assert.deepEqual([mails.length, waiting()], [0, 1]);
+  ok("删号 asked again while it waits: the same day, no new mail");
+
+  assert.deepEqual((await req(hub, "POST", "/delete/cancel", { token: link }, "", "someone-else-0009")).json, { cancelled: true });
+  assert.equal(((await me(ann.token, "test-phone-0001")).json.user as Row).deletePending, null);
+  assert.deepEqual((await req(hub, "POST", "/delete/cancel", { token: link }, "", "someone-else-0009")).json, { error: "link" }, "the link works once");
+  assert.deepEqual((await req(hub, "POST", "/delete/cancel", { token: "x".repeat(43) }, "", "someone-else-0009")).json, { error: "link" });
+  ok("删号: the mailed link cancels it, signed in or not, once");
+
+  await req(hub, "DELETE", "/me", {}, ann.token);
+  assert.equal(waiting(), 1, "asked again after a cancel: a new 7 days");
+  assert.equal(((await req(hub, "POST", "/me/delete/cancel", {}, ann2, "ann-tablet-0002")).json.user as Row).deletePending, null);
+  assert.equal(waiting(), 0);
+  ok("删号: any of the account's phones can cancel it");
+
+  // a stolen older session asks; the owner, on a phone signed in since, signs it out
+  await req(hub, "DELETE", "/me", {}, ann.token);
+  const out = await req(hub, "POST", "/me/sessions/others", {}, ann2, "ann-tablet-0002");
+  assert.deepEqual([out.json.out, out.json.deleteCancelled, (out.json.user as Row).deletePending], [1, true, null]);
+  assert.equal((await me(ann.token, "test-phone-0001")).status, 401);
+  assert.equal(waiting(), 0);
+  ok("退出其他手机: a waiting deletion asked from a phone now signed out is cancelled with it");
+
+  // paused: cancelling stays open; nothing is made on the day (another hour); open again, a day more
+  const pause = (on: boolean) => req(hub, "POST", "/admin/pause", { on }, boss.token, "boss-phone-0001");
+  mails.length = 0;
+  await req(hub, "DELETE", "/me", {}, ann2, "ann-tablet-0002");
+  await s.settled();
+  const link2 = linkIn();
+  await pause(true);
+  assert.equal((await me(ann2, "ann-tablet-0002")).status, 503, "the site is paused");
+  assert.deepEqual((await req(hub, "POST", "/delete/cancel", { token: link2 }, "", "someone-else-0009")).json, { cancelled: true }, "the link works while paused");
+  await pause(false);
+  await req(hub, "DELETE", "/me", {}, ann2, "ann-tablet-0002");
+  await pause(true);
+  assert.equal((await req(hub, "POST", "/me/delete/cancel", {}, ann2, "ann-tablet-0002")).status, 200, "and so does a phone");
+  assert.equal(waiting(), 0);
+  await pause(false);
+  await req(hub, "DELETE", "/me", {}, ann2, "ann-tablet-0002");
+  await pause(true);
+  await sevenDays(hub, s);
+  assert.equal(userCount(s, ann.id), 1, "not made while paused");
+  const dueNow = () => Number((s.db.prepare("SELECT due_at FROM delete_pending").get() as Row).due_at);
+  assert.ok(dueNow() > Date.now() + 3500_000, "it waits another hour");
+  s.db.prepare("UPDATE delete_pending SET due_at = ?").run(Date.now() - 1);
+  await pause(false);
+  assert.ok(dueNow() > Date.now() + 23 * 3600_000, "open again: a day more, for cancelling");
+  ok("删号: paused, cancelling still works and nothing is made (another hour); open again, a day more");
+
+  // a kick or a ban ends a waiting deletion too
+  const dan = await join(hub, "dan@example.test", "dan-phone-0001");
+  await hub.redeemHandoff(String((await codeFor(hub, dan.token, "dan-phone-0001")).json.code), "moneylens");
+  await req(hub, "DELETE", "/me", {}, dan.token, "dan-phone-0001");
+  assert.equal(waiting(), 2);
+  assert.equal((await req(hub, "POST", "/admin/kick", { uid: dan.id }, boss.token, "boss-phone-0001")).status, 200);
+  assert.equal(waiting(), 1, "Dan's is gone, Ann's stays");
+  ok("删号: a kick ends a waiting deletion (the phone that asked may not be the owner's)");
+
+  // the day: deleted, and MoneyLens told
+  await sevenDays(hub, s);
+  assert.equal(userCount(s, ann.id), 0, "deleted on its day");
+  assert.equal((await me(ann2, "ann-tablet-0002")).status, 401);
+  assert.deepEqual(heard, [ann.id], "MoneyLens told once it's made");
+  assert.deepEqual([goneRows(s), waiting()], [[], 0]);
+  ok("删号: on the day it's made, and MoneyLens told (tried until it hears)");
+
+  /** a new account that has used MoneyLens, signed in on its own phone */
+  const moneyUser = async (name: string) => {
+    const u = await join(hub, `${name}@example.test`, `${name}-phone-0001`);
+    await hub.redeemHandoff(String((await codeFor(hub, u.token, `${name}-phone-0001`)).json.code), "moneylens");
+    return { ...u, device: `${name}-phone-0001` };
+  };
+  const to = (a: string) => mails.find((x) => JSON.stringify(x.to) === JSON.stringify([a]));
+  const keyIn = (m?: Row) => (m ? String(m.text).match(/delete-cancel#([A-Za-z0-9_-]{43})/)?.[1] : undefined);
+
+  // moved to another address lately (say, by someone holding the mailbox): the old address hears too
+  const eve = await moneyUser("eve");
+  const ch = await req(hub, "POST", "/me/email", { email: "eve-new@example.test", lang: "zh" }, eve.token, eve.device);
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: ch.json.dev, oldCode: ch.json.devNow }, eve.token, eve.device)).status, 200);
+  await s.settled();
+  mails.length = 0;
+  await req(hub, "DELETE", "/me", {}, eve.token, eve.device);
+  await s.settled();
+  assert.ok(to("eve-new@example.test") && to("eve@example.test"), "the address it has now, and the one it moved off");
+  assert.ok(keyIn(to("eve@example.test")) && keyIn(to("eve@example.test")) === keyIn(to("eve-new@example.test")), "with the same link");
+  assert.match(String(to("eve@example.test")!.text), /换走/);
+  assert.match(String(to("eve@example.test")!.text), /reply to this email/);
+  assert.doesNotMatch(String(to("eve-new@example.test")!.text), /换走/);
+  ok("删号: an address the account moved off in the last 30 days hears too, with the same link");
+
+  // only a link that matches nothing counts toward the limit (20 an hour from one IP)
+  const link3 = keyIn(to("eve@example.test"))!;
+  const junk = () => req(hub, "POST", "/delete/cancel", { token: "y".repeat(43) }, "", "cafe-wifi-0001");
+  for (let i = 0; i < 19; i++) assert.equal((await junk()).status, 400);
+  assert.deepEqual((await req(hub, "POST", "/delete/cancel", { token: link3 }, "", "cafe-wifi-0001")).json, { cancelled: true }, "a real link still works, and isn't counted");
+  assert.equal((await junk()).status, 400, "the 20th miss");
+  assert.deepEqual([(await junk()).status, (await junk()).json], [429, { error: "slow-down" }]);
+  ok("删号: only links that match nothing count toward the cancel limit");
+
+  // one that fails on its day waits an hour; the others are made
+  const gus = await moneyUser("gus");
+  const hal = await moneyUser("hal");
+  await req(hub, "DELETE", "/me", {}, gus.token, gus.device);
+  await req(hub, "DELETE", "/me", {}, hal.token, hal.device);
+  const own = hub as unknown as { deleteUser(id: string): void };
+  const real = own.deleteUser;
+  own.deleteUser = function (this: Hub, id: string) {
+    if (id === gus.id) throw new Error("the disk is full");
+    return real.call(this, id);
+  };
+  const quiet = console.error;
+  console.error = () => {};
+  await sevenDays(hub, s);
+  console.error = quiet;
+  assert.deepEqual([userCount(s, gus.id), userCount(s, hal.id)], [1, 0], "Hal deleted, Gus not");
+  assert.ok(Number((s.db.prepare("SELECT due_at FROM delete_pending WHERE user_id = ?").get(gus.id) as Row).due_at) > Date.now() + 3500_000, "Gus's waits an hour");
+  delete (own as Partial<typeof own>).deleteUser;
+  await sevenDays(hub, s);
+  assert.equal(userCount(s, gus.id), 0, "and is made then");
+  ok("删号: one that fails on its day is tried again in an hour; the others are made");
+
+  // an email change from another phone signs out the one that asked: the reply says the deletion went
+  const ida = await moneyUser("ida");
+  const ida2 = await signIn("ida@example.test", "ida-tablet-0002");
+  await req(hub, "DELETE", "/me", {}, ida.token, ida.device);
+  const c2 = await req(hub, "POST", "/me/email", { email: "ida-new@example.test", lang: "zh" }, ida2, "ida-tablet-0002");
+  const made = await req(hub, "POST", "/me/email/confirm", { code: c2.json.dev, oldCode: c2.json.devNow }, ida2, "ida-tablet-0002");
+  assert.deepEqual([made.status, made.json.deleteCancelled, (made.json.user as Row).deletePending], [200, true, null]);
+  ok("删号: an email change that signs out the phone that asked ends the deletion, and says so");
+  await s.settled(); // (the mail still on its way goes to the stand-in, not out)
+  globalThis.fetch = realFetch;
 }
 
 // ---- an email change drops waiting handoff codes, even with no other phone signed in ----

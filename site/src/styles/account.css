@@ -144,6 +144,29 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* a deletion waiting its 7 days, at the top of /me (DeletePending.tsx) */
+.delete-pending {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--r-field);
+  color: var(--color-danger);
+}
+.delete-pending p {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.delete-pending > .ui-button {
+  grid-column: 2;
+  justify-self: start;
+}
+
 /* 换邮箱, at the top of the edit-profile sheet */
 .email-change {
   margin-bottom: var(--space-4);

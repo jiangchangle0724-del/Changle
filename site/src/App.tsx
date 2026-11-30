@@ -180,6 +180,7 @@ function Shell() {
   else if (route.kind === "member") screen = <MemberPage onBack={back} paid={route.paid} />;
   else if (route.kind === "figure") screen = <FigurePage onBack={back} />;
   else if (route.kind === "emailCancel") screen = <EmailCancelPage onBack={back} />;
+  else if (route.kind === "deleteCancel") screen = <EmailCancelPage onBack={back} what="delete" />;
   else if (route.kind === "user") screen = <UserPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "chat") screen = <ChatPage key={route.id} id={route.id} onBack={back} />;
   else if (route.kind === "split") screen = <SplitApp id={route.id} onBack={back} />;
@@ -259,7 +260,7 @@ function Shell() {
         ? `room-${route.code}`
         : route.kind === "game"
           ? `${route.id}.${restarts}`
-          : route.kind === "me" || route.kind === "admin" || route.kind === "member" || route.kind === "figure" || route.kind === "emailCancel" || route.kind === "tv" || route.kind === "dev" || route.kind === "djtest" || route.kind === "finance"
+          : route.kind === "me" || route.kind === "admin" || route.kind === "member" || route.kind === "figure" || route.kind === "emailCancel" || route.kind === "deleteCancel" || route.kind === "tv" || route.kind === "dev" || route.kind === "djtest" || route.kind === "finance"
             ? route.kind
             : `${route.kind}-${route.id}`;
   if (route.kind === "tv")
@@ -278,9 +279,9 @@ function Shell() {
         </Suspense>
       </SiteGate>
     );
-  // cancelling a waiting 换邮箱 from the mailed link works whatever the site's state: a pause or a
-  // banned phone mustn't keep an owner from it (the hub keeps its route open too)
-  if (route.kind === "emailCancel")
+  // cancelling a waiting 换邮箱 or deletion from the mailed link works whatever the site's state: a
+  // pause or a banned phone mustn't keep an owner from it (the hub keeps its routes open too)
+  if (route.kind === "emailCancel" || route.kind === "deleteCancel")
     return (
       <>
         <div className="room-light" aria-hidden="true" />

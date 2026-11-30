@@ -12,7 +12,8 @@ import { checkLook } from "../src/shared/figureLook";
 import { COPY_LIMIT, COPY_MAX, emptyCopy, type CopyEdit, type CopyMap } from "../src/shared/copy";
 import { goneTables, nextDue, noteGone, sendGone } from "./goneNotices";
 import { accountsThere, appsUsed, forgetHandoffs, giveHandoff, handoffTables, redeemHandoff } from "./handoffCodes";
-import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL_RE, emailTables, forgetEmail, makeEmail, nextPending, pendingOf, postponeDue, startEmail, takeDue } from "./emailChange";
+import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL_RE, emailTables, forgetEmail, makeEmail, nextPending, pendingOf, postponeDue, recentOld, startEmail, takeDue } from "./emailChange";
+import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
 import { sfAdmin, sfPublic, sfSchema } from "./straightface";
@@ -196,6 +197,7 @@ export class Hub extends DurableObject<HubEnv> {
     handoffTables(this.sql);
     goneTables(this.sql);
     emailTables(this.sql);
+    deleteTables(this.sql);
     mailTables(this.sql);
     // AI drawings counted per day (k: e:<email>, ip:<address>, all)
     q(`CREATE TABLE IF NOT EXISTS draws (k TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -267,6 +269,12 @@ export class Hub extends DurableObject<HubEnv> {
   }
 
   /** a small fixed-window limiter: n actions per window per key */
+  /** whether `key` has used up its allowance (`allow`'s), without counting this one */
+  private spent(key: string, max: number) {
+    const l = this.limits.get(key);
+    return !!l && l.until >= Date.now() && l.n >= max;
+  }
+
   private allow(key: string, max: number, windowMs: number) {
     const now = Date.now();
     const l = this.limits.get(key);
@@ -301,10 +309,10 @@ export class Hub extends DurableObject<HubEnv> {
     const b = (c.body ?? {}) as Record<string, unknown>;
     const me = c.token ? await this.session(c.token) : null;
     const master = !!me && this.isMaster(me);
-    // signing in, the pictures of people's faces, and cancelling a waiting email change (so a pause
-    // or a banned phone can't keep an owner from it) stay open; the rest is shut to a banned phone,
-    // and to everyone but the owner while the site is paused
-    const open = path.startsWith("/auth/") || path === "/email/cancel" || path === "/me/email/cancel" || /^\/(avatar|figure)\/u[a-z0-9]{6,20}(\/cut)?$/.test(path);
+    // signing in, the pictures of people's faces, and cancelling a waiting email change or deletion
+    // (so a pause or a banned phone can't keep an owner from it) stay open; the rest is shut to a
+    // banned phone, and to everyone but the owner while the site is paused
+    const open = path.startsWith("/auth/") || ["/email/cancel", "/me/email/cancel", "/delete/cancel", "/me/delete/cancel"].includes(path) || /^\/(avatar|figure)\/u[a-z0-9]{6,20}(\/cut)?$/.test(path);
     if (!master && !open) {
       if (c.device && this.isBanned(`d:${c.device}`)) return err(403, "banned");
       if (this.paused) return err(503, "paused");
@@ -344,11 +352,17 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/auth/code" && m === "POST") return this.sendCode(String(b.email ?? ""), c.ip, b.lang === "en" ? "en" : "zh");
     if (path === "/auth/verify" && m === "POST") return this.verify(String(b.email ?? ""), String(b.code ?? ""), c.ip);
     if (path === "/auth/signup" && m === "POST") return this.signup(String(b.ticket ?? ""), b);
-    // a change waiting its three days, cancelled by the link mailed to the address the account has now
-    if (path === "/email/cancel" && m === "POST") {
-      if (!this.allow(`cancel:${c.ip}`, 20, 3600_000)) return err(429, "slow-down");
-      const who = await cancelByLink(this.sql, b.token);
-      if (!who) return err(400, "link");
+    // a deletion waiting its 7 days, cancelled by the link mailed to the account's address, and a
+    // change waiting its three days, by the one mailed to the address the account has now (only a
+    // link that matches nothing counts toward the limit: 20 an hour from one IP)
+    if ((path === "/delete/cancel" || path === "/email/cancel") && m === "POST") {
+      const key = `cancel:${c.ip}`;
+      if (this.spent(key, 20)) return err(429, "slow-down");
+      const who = path === "/delete/cancel" ? await cancelDeleteByLink(this.sql, b.token) : await cancelByLink(this.sql, b.token);
+      if (!who) {
+        this.allow(key, 20, 3600_000);
+        return err(400, "link");
+      }
       this.push(who, { t: "me" });
       return ok({ cancelled: true });
     }
@@ -423,6 +437,11 @@ export class Hub extends DurableObject<HubEnv> {
     // 换邮箱: a code to the new address; typed back, the account's email changes and the old address is told
     if (path === "/me/email" && m === "POST") return this.emailStart(me, String(b.email ?? ""), c.ip, b.lang === "en" ? "en" : "zh");
     if (path === "/me/email/confirm" && m === "POST") return this.emailConfirm(me, b, b.lang === "en" ? "en" : "zh", c);
+    // a deletion waiting its 7 days, cancelled from one of the account's phones
+    if (path === "/me/delete/cancel" && m === "POST") {
+      if (cancelDelete(this.sql, me.id)) this.push(me.id, { t: "me" });
+      return ok({ user: this.selfView(me) });
+    }
     // a change waiting its three days, cancelled from one of the account's phones
     if (path === "/me/email/cancel" && m === "POST") {
       if (cancelPending(this.sql, me.id)) this.push(me.id, { t: "me" });
@@ -434,6 +453,21 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ ...r, user: this.selfView(me) });
     }
     if (path === "/me" && m === "DELETE") {
+      // an account that has used MoneyLens waits 7 days (deleteWait.ts): its address hears at once,
+      // with a link that cancels it, and every phone signed in to it shows it; any other goes now
+      if (appsUsed(this.sql, me.id).includes("money")) {
+        const r = await askDelete(this.sql, me.id, { session: await sha(c.token) });
+        if (!r) return err(401, "signin");
+        if (r.token) {
+          queueMail(this.sql, this.deleteNote(me.email, r.due, r.token, false));
+          // (and any address the account moved off in the last 30 days, with the same link: whoever
+          // moved it to a mailbox of their own can't delete it unseen)
+          for (const old of recentOld(this.sql, me.id, me.email, Date.now() - 30 * 86_400_000)) queueMail(this.sql, this.deleteNote(old, r.due, r.token, true));
+          this.kickNotices();
+        }
+        this.push(me.id, { t: "me" });
+        return ok({ waiting: true, user: this.selfView(me) });
+      }
       this.deleteUser(me.id);
       return ok({ ok: true });
     }
@@ -752,7 +786,7 @@ export class Hub extends DurableObject<HubEnv> {
 
   private selfView(u: U) {
     const f = this.figure(u.id);
-    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), master: this.isMaster(u), figure: f.shown, hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id) };
+    return { ...this.publicView(u), email: u.email, phone: u.phone, admin: this.isAdmin(u), master: this.isMaster(u), figure: f.shown, hasFigure: f.has, choices: f.choices, cut: f.cut, perks: u.perks, member: memberOf(this.sql, u.id, Date.now()), emailPending: pendingOf(this.sql, u.id), deletePending: deletePendingOf(this.sql, u.id), deleteWaits: appsUsed(this.sql, u.id).includes("money") };
   }
 
   /**
@@ -1057,14 +1091,16 @@ export class Hub extends DurableObject<HubEnv> {
       lang,
     });
     if ("status" in r) return r;
+    let deleteCancelled = false;
     if ("waiting" in r) {
       // the address the account has now hears at once, with the link that cancels it; the account's
       // other phones show it too
       queueMail(this.sql, this.waitingNote(me.email, r.waiting.email, r.waiting.due, r.waiting.token));
       this.push(me.id, { t: "me" });
       this.kickNotices();
-    } else this.emailMade(me.id, r.made, lang, session, true);
-    return ok({ user: this.selfView(this.userById(me.id)!) });
+    } else deleteCancelled = this.emailMade(me.id, r.made, lang, session, true);
+    // (`deleteCancelled`: a waiting deletion asked from one of the phones now signed out went with it)
+    return ok({ user: this.selfView(this.userById(me.id)!), deleteCancelled });
   }
 
   /**
@@ -1074,12 +1110,15 @@ export class Hub extends DurableObject<HubEnv> {
    */
   private emailMade(id: string, made: { old: string; email: string }, lang: "zh" | "en", keep: string, kick: boolean) {
     this.signOutOthers(id, keep);
+    // (a deletion waiting its 7 days, asked from a phone now signed out, goes with it, as with 退出其他手机)
+    const deleteCancelled = cancelDeleteOfGoneSession(this.sql, id);
     // (waiting handoff codes go even with no other phone to sign out: one asked for just before the change can't be traded after it)
     forgetHandoffs(this.sql, id, false);
     this.push(id, { t: "me" });
     queueMail(this.sql, this.changedNote(made.old, made.email));
     if (appsUsed(this.sql, id).includes("money")) noteGone(this.sql, id, ["money-changed"]);
     if (kick) this.kickNotices();
+    return deleteCancelled;
   }
 
   /**
@@ -1097,8 +1136,9 @@ export class Hub extends DurableObject<HubEnv> {
    * 退出其他手机: the account's phones signed in BEFORE this one, signed out. A fresh sign-in needs
    * the mailbox, so the owner signing in again always wins over an older session someone else
    * holds; a stolen session can't sign out the newer ones. A waiting 换邮箱 whose phone is now
-   * signed out (or already was) is cancelled with it; one asked from a phone still signed in stays.
-   * Gives how many went, how many newer ones are left, and whether a waiting change was cancelled.
+   * signed out (or already was) is cancelled with it; one asked from a phone still signed in stays;
+   * the same for a deletion waiting its 7 days (deleteWait.ts). Gives how many went, how many newer
+   * ones are left, and whether a waiting change or deletion was cancelled.
    */
   private signOutOlder(id: string, keep: string) {
     const mine = Number(this.one(`SELECT created_at FROM sessions WHERE hash = ?`, keep)?.created_at ?? 0);
@@ -1107,9 +1147,11 @@ export class Hub extends DurableObject<HubEnv> {
     const had = !!this.one(`SELECT 1 AS x FROM email_pending WHERE user_id = ?`, id);
     this.sql.exec(`DELETE FROM email_pending WHERE user_id = ? AND session NOT IN (SELECT hash FROM sessions WHERE user_id = ?)`, id, id);
     const cancelled = had && !this.one(`SELECT 1 AS x FROM email_pending WHERE user_id = ?`, id);
-    if (cancelled) this.push(id, { t: "me" });
+    // (a deletion waiting its 7 days, asked from a phone now signed out, goes the same way)
+    const deleteCancelled = cancelDeleteOfGoneSession(this.sql, id);
+    if (cancelled || deleteCancelled) this.push(id, { t: "me" });
     const left = Number(this.one(`SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND hash != ?`, id, keep)?.n ?? 0);
-    return { out: gone.length, left, cancelled };
+    return { out: gone.length, left, cancelled, deleteCancelled };
   }
 
   /** these sessions of the account gone: their live sockets closed (4006: the app signs out), handoff codes dropped */
@@ -1137,6 +1179,23 @@ export class Hub extends DurableObject<HubEnv> {
         .then(() => this.tellGone())
         .catch((e) => console.error("hub: notices", e)),
     );
+  }
+
+  /** the deletions whose 7 days are up, made (on the alarm); paused, they wait another hour */
+  private makeDueDeletes() {
+    const now = Date.now();
+    if (this.paused) return postponeDeletes(this.sql, now);
+    for (const id of dueDeletes(this.sql, now)) {
+      // (an account already gone leaves nothing to do; deleting one ends its row; one that fails waits an hour)
+      if (!this.userById(id)) cancelDelete(this.sql, id);
+      else
+        try {
+          this.deleteUser(id);
+        } catch (e) {
+          console.error("hub: a waiting deletion wasn't made", e);
+          putOffDelete(this.sql, id, now);
+        }
+    }
   }
 
   /** the waiting changes whose three days are up: checked again and made (on the alarm) */
@@ -1189,6 +1248,25 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   }
 
   /**
+   * To the account's address when its deletion waits 7 days (it has used MoneyLens): when, and the
+   * link that cancels it. In both languages: whoever asked chose the page's, and it might not be
+   * the owner's. `before`: to an address the account moved off lately, which can't sign in any
+   * more, so it's told why it hears and to reply (the site's contact can step in).
+   */
+  private deleteNote(to: string, due: number, token: string, before: boolean): Mail {
+    const href = `https://changle.ca/me/delete-cancel#${token}`;
+    const subject = `你的 changle 账号 7 天后删除 · Your changle account will be deleted in 7 days`;
+    const zh = before
+      ? `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号最近把登录邮箱从这个邮箱换走了，所以也告诉你。这个账号用过心里有数，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再回复这封邮件告诉我们。`
+      : `有人要删除你的 changle 账号，${when(due, "zh")}生效。这个账号用过心里有数，所以删除要等 7 天，删掉以后心里有数里的记录也一起清空。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消，再到「我的」里点「退出其他手机」。`;
+    const en = before
+      ? `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account moved off this address lately, so you're told too. It has used MoneyLens, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then reply to this email to tell us.`
+      : `Someone asked to delete your changle account, and it happens ${when(due, "en")} unless it's cancelled. The account has used MoneyLens, so deleting waits 7 days, and its MoneyLens records go with it. If it was you, there's nothing to do. If not, cancel it now with the button below, then tap "Sign out other phones" on your account page.`;
+    const label = "取消删除 · Cancel the deletion";
+    return { to, subject, html: this.frame([zh, en], "", { href, label }), text: `${zh}\n\n${en}\n\n${label}: ${href}`, ...this.replyTo() };
+  }
+
+  /**
    * To the address the account has now, when the change waits its three days: when, and the link
    * that cancels it. In both languages, as above.
    */
@@ -1196,7 +1274,8 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     const href = `https://changle.ca/me/email-cancel#${token}`;
     const subject = `你的 changle 账号 3 天后换邮箱 · Your changle account's email changes in 3 days`;
     const zh = `有人要把你的 changle 账号的登录邮箱换成 ${masked(now)}，${when(due, "zh")}生效。对方说这个邮箱收不到信了，所以要等 3 天。是你本人的话，不用做什么；不是你的话，马上点下面的按钮取消。`;
-    const en = `Someone asked to move your changle account to ${masked(now)}. It happens ${when(due, "en")}. They said this address no longer gets mail, so it waits 3 days. If it was you, there's nothing to do. If not, cancel it now with the button below.`;
+    // (the time ends in "p.m.": mid-sentence, so no ".." after it)
+    const en = `Someone asked to move your changle account to ${masked(now)}, and it happens ${when(due, "en")} unless it's cancelled. They said this address no longer gets mail, so it waits 3 days. If it was you, there's nothing to do. If not, cancel it now with the button below.`;
     const label = "取消这次换邮箱 · Cancel this change";
     return { to: old, subject, html: this.frame([zh, en], "", { href, label }), text: `${zh}\n\n${en}\n\n${label}: ${href}`, ...this.replyTo() };
   }
@@ -1394,9 +1473,10 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     // the apps that keep their own for an account (两清's receipt photos and ledgers; MoneyLens's
     // records and keys, for an account that has used it, its binding in place yet or not): told
     // now, and again on the alarm until each has heard (goneNotices.ts)
-    // (a waiting 换邮箱 code and the account's email history go; MoneyLens's "email changed" notice
-    // gives way to "gone")
+    // (a waiting 换邮箱 code, a waiting deletion and the account's email history go; MoneyLens's
+    // "email changed" notice gives way to "gone")
     forgetEmail(this.sql, id);
+    cancelDelete(this.sql, id);
     this.sql.exec(`DELETE FROM gone_notices WHERE user_id = ? AND app = 'money-changed'`, id);
     const apps = [this.env.SPLIT ? "split" : "", ...forgetHandoffs(this.sql, id, true)].filter(Boolean);
     if (apps.length) {
@@ -1418,7 +1498,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
 
   /** when the alarm should go off next: the earliest notice, mail or waiting email change (null: nothing waits) */
   private dueAt() {
-    const at = [nextDue(this.sql), nextMail(this.sql), nextPending(this.sql)].filter((x): x is number => x != null);
+    const at = [nextDue(this.sql), nextMail(this.sql), nextPending(this.sql), nextDelete(this.sql)].filter((x): x is number => x != null);
     return at.length ? Math.min(...at) : null;
   }
 
@@ -1427,8 +1507,10 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
    * out (mailOut.ts); the alarm set for whichever is next, before the sends and after.
    */
   private async tellGone() {
-    // (an email change whose three days are up is made first: what it says to send goes out in this pass)
+    // (an email change whose three days are up, and a deletion whose seven are, are made first: what
+    // they say to send goes out in this pass)
     this.makeDueEmails();
+    this.makeDueDeletes();
     const wake = async () => {
       const at = this.dueAt();
       if (at != null) await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 1000));
@@ -1678,6 +1760,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     forgetHandoffs(this.sql, u.id, false);
     dropEmail(this.sql, u.id);
     cancelPending(this.sql, u.id);
+    cancelDelete(this.sql, u.id);
     const msg = JSON.stringify({ t: ban ? "banned" : "kicked" });
     for (const ws of this.ctx.getWebSockets(u.id)) {
       try {
@@ -1879,7 +1962,10 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (path === "/admin/pause" && m === "POST") {
       const on = b.on === true;
       // (open again: a 换邮箱 waiting through the pause gets at least a day more, for cancelling it)
-      if (this.paused && !on) afterPause(this.sql, Date.now());
+      if (this.paused && !on) {
+        afterPause(this.sql, Date.now());
+        deletesAfterPause(this.sql, Date.now());
+      }
       this.paused = on;
       this.sql.exec(`INSERT INTO meta (k, v) VALUES ('paused', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, on ? "1" : "0");
       const msg = JSON.stringify({ t: "paused", on });
