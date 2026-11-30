@@ -767,13 +767,25 @@ label.btn {
   flex-direction: column;
   gap: var(--space-2);
 }
-/* a line that opens: the whole line is the button */
+/* a line that opens: the whole line is the button. Its category's dot, what it is, and its amount at the end of the
+   first line; under them the bank's own words, the facts and the note */
 .line-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
   color: inherit;
+  text-align: left;
 }
+.line-head > .line-key { grid-column: 1; grid-row: 1; align-self: center; }
+.line-head > .list-main { grid-column: 2; grid-row: 1; min-width: 0; }
+.line-head > .line-amount { grid-column: 3; grid-row: 1; font-weight: 700; text-align: end; }
+.line-head > .list-sub { grid-column: 2 / -1; }
+.line-amount.is-in { color: var(--success-ink); }
+/* a month's lines: its name, and how many */
+.month-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.month-count { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
 /* what can be done with a line, under it */
 .editor {
   display: flex;
