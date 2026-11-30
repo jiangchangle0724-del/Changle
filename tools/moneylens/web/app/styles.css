@@ -924,19 +924,34 @@ label.btn {
   min-height: var(--tap-crowded);
   white-space: normal;
 }
+/* what the vault holds, as tiles: the number large over what it counts (the page keeps term before number) */
 .privacy-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
   margin: 0;
 }
 .privacy-counts > div {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-raised);
 }
 .privacy-counts dt {
   color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
 }
 .privacy-counts dd {
   margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
 }
 .privacy-import {
