@@ -1615,6 +1615,12 @@ try {
   assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026年11月");
   await overviewMonth.selectOption("2026-10");
   assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026年10月");
+  // the month's spending leads, against the month before; the months can be stepped through one at a time
+  await page.locator(".overview-hero").getByText(/^比上个月(多|少)花 \$[\d,]+\.\d\d$/).waitFor();
+  await page.getByRole("button", { name: "上个月", exact: true }).click();
+  assert.equal(await overviewMonth.inputValue(), "2026-09");
+  await page.getByRole("button", { name: "下个月", exact: true }).click();
+  assert.equal(await overviewMonth.inputValue(), "2026-10");
   const feeShare = page.locator(".overview-share").filter({ hasText: "手续费和利息" });
   assert.match(await feeShare.innerText(), /(^|[^+\-$])\$4\.00 · /); // how much, with no plus sign
   const flow = page.getByRole("table", { name: "这几个月", exact: true });
