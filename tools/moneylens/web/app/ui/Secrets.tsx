@@ -5,7 +5,7 @@
 // opens nothing. An answer that did not come is said as it is, and the same replacement can be sent again: done once,
 // it is not done twice.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { prepareReplace, replace, type Ask, type Replacement, type ReplaceResult } from "../../../src/app/door";
+import { prepareReplace, replace, standing, type Ask, type Replacement, type ReplaceResult } from "../../../src/app/door";
 import type { OpenVault, Secret } from "../../../src/vault/crypto";
 import { weakness } from "../../../src/vault/passphrase";
 import { readRecovery } from "../../../src/vault/recovery";
@@ -22,7 +22,7 @@ const AGAIN: Partial<Record<Failed["why"], Key>> = { offline: "secretsOffline", 
  * One of the two screens. `what`: the passphrase or the recovery code. `locked`: the vault is to be opened again (this
  * session no longer holds it open); `gone`: it is gone, or another is there now; `signedOut`: the session is over.
  */
-export function Secrets({ what, ask, vault, back, locked, gone, signedOut }: { what: "passphrase" | "recovery"; ask: Ask; vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Secrets({ what, ask, vault, back, locked, gone, signedOut, passkeys }: { what: "passphrase" | "recovery"; ask: Ask; vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; passkeys?: () => void }) {
   useLang();
   const [byCode, setByCode] = useState(false);
   const [typed, setTyped] = useState("");
@@ -35,6 +35,8 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut }: { w
   const [kept, setKept] = useState(false);
   const [lockedOut, setLockedOut] = useState(false);
   const [done, setDone] = useState<{ calledOff: boolean } | null>(null);
+  /** The vault's passkeys after a change: a change of the passphrase or the code leaves them as they were (assessment 1.21). */
+  const [keysKept, setKeysKept] = useState(0);
   const alive = useRef(true);
   useEffect(() => () => void (alive.current = false), []);
 
@@ -53,7 +55,11 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut }: { w
     if (result.ok) {
       forget();
       setMade(null);
-      return setDone({ calledOff: result.calledOff === true });
+      setDone({ calledOff: result.calledOff === true });
+      // (whoever knew the old secret may have added a passkey of their own: the owner is told the passkeys are still there)
+      const now = await standing(ask);
+      if (alive.current && now.at === "vault") setKeysKept(now.passkeys.length);
+      return;
     }
     if (result.why === "signed-out") return signedOut();
     if (result.why === "gone" || result.why === "another") return gone();
@@ -122,9 +128,21 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut }: { w
       <Shell back={back} heading={what === "passphrase" ? "secretsPassphraseTitle" : "secretsCodeTitle"}>
         <Note tone="done">{t(what === "passphrase" ? "secretsPassphraseDone" : "secretsCodeDone")}</Note>
         {done.calledOff && <Note>{t("secretsCalledOff")}</Note>}
-        <button type="button" class="btn btn-primary" onClick={back}>
-          {t("secretsFinish")}
-        </button>
+        {keysKept > 0 && (
+          <Note tone="warn">
+            {t("secretsPasskeysKept", { n: keysKept })}
+          </Note>
+        )}
+        <div class="row">
+          <button type="button" class="btn btn-primary" onClick={back}>
+            {t("secretsFinish")}
+          </button>
+          {keysKept > 0 && passkeys && (
+            <button type="button" class="btn btn-quiet" onClick={passkeys}>
+              {t("secretsSeePasskeys")}
+            </button>
+          )}
+        </div>
       </Shell>
     );
 

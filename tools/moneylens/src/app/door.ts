@@ -399,16 +399,17 @@ function sharedAnswer(answer: { status: number; json: Record<string, unknown> })
 
 /**
  * Has the server add the passkey made here. An answer may hide this same addition done before, by a send whose answer
- * was lost: the new way's id or its credential is taken then. For those, and for no answer, it asks whether the vault
- * lists the new way: it does, and it is done. Sending the same addition again is safe.
+ * was lost: the new way's id is taken then, or the way proved with was replaced since. For those, and for no answer, it
+ * asks whether the vault lists the new way: it does, and it is done. Sending the same addition again is safe.
  */
 export async function add(ask: Ask, made: Addition): Promise<PasskeyResult> {
   const answer = await ask("vault/add", { vault: made.vault, id: made.shown.id, proof: made.shown.proof, way: made.way });
   const shared = answer && sharedAnswer(answer);
   if (shared && shared.ok) return shared;
-  if (shared && shared.why !== "locked") return shared;
+  // (locked, or the way proved with gone: by a change elsewhere, or after this addition was done and its answer lost)
+  if (shared && shared.why !== "locked" && shared.why !== "changed") return shared;
   if (answer && answer.status === 409 && answer.json.why === "full") return { ok: false, why: "full" };
-  // (locked, taken, refused, or no answer: done before, its answer lost, or not done)
+  // (locked, changed, taken, refused, or no answer: done before, its answer lost, or not done)
   const there = await listed(ask, made.way.wrapper.id);
   if (there === true) return { ok: true };
   if (there === null) return { ok: false, why: "unknown" };

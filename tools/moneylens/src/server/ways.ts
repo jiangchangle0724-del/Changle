@@ -34,7 +34,7 @@
  * Plain synchronous functions on a `Db`, like chunks.ts. The proof arrives here already hashed
  * (`hashOf`, sessions.ts): hashing waits, and nothing here does.
  */
-import { isId } from "../core/ids";
+import { fromBase64url, isId } from "../core/ids";
 import type { Db } from "./chunks";
 
 /** Wrong proofs an account may show in an hour, and in a day. */
@@ -51,15 +51,16 @@ export const KINDS = ["passphrase", "recovery"] as const;
 export type Kind = (typeof KINDS)[number];
 /** Passkeys a vault may have besides (ARCH-7): added and removed one at a time, each by a session that shows one of the two above. */
 export const PASSKEYS_MOST = 10;
-/** A credential's id is at most 1,023 bytes (WebAuthn), 1,364 characters of base64url; a label, a few words (crypto.ts). */
+/** A credential's id is at most 1,023 bytes (WebAuthn), 1,364 characters of base64url; a label, a few words: as a device checks them (crypto.ts, `isWrapper`). */
 const CREDENTIAL_MOST = 1400;
-const LABEL_MOST = 120;
+const LABEL_MOST = 60;
 
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 const isHash = (x: unknown): x is string => typeof x === "string" && /^[A-Za-z0-9_-]{43}$/.test(x);
 const isKind = (x: unknown): x is Kind => typeof x === "string" && (KINDS as readonly string[]).includes(x);
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null;
-const isCredential = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= CREDENTIAL_MOST && /^[A-Za-z0-9_-]+$/.test(x);
+const isCredential = (x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= CREDENTIAL_MOST && /^[A-Za-z0-9_-]+$/.test(x) && fromBase64url(x) !== null;
+const isLabel = (x: unknown): x is string => typeof x === "string" && x.length <= LABEL_MOST * 2 && [...x].length <= LABEL_MOST;
 
 export function wayTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS ways (id TEXT PRIMARY KEY, kind TEXT NOT NULL, wrapper TEXT NOT NULL, params TEXT NOT NULL, verifier TEXT NOT NULL, made INTEGER NOT NULL)`);
@@ -112,7 +113,7 @@ function fits(vault: string, way: NewWay, as: "start" | "passkey" = "start"): { 
   if (!isId(id) || way.wrapper.vault !== vault || way.params.kind !== kind) return null;
   if (as === "start" ? !isKind(kind) : kind !== "passkey") return null;
   const { credential, label } = way.wrapper;
-  if (as === "passkey" && (!isCredential(credential) || (label !== undefined && (typeof label !== "string" || label.length > LABEL_MOST)))) return null;
+  if (as === "passkey" && (!isCredential(credential) || (label !== undefined && !isLabel(label)))) return null;
   const [wrapper, params] = [JSON.stringify(way.wrapper), JSON.stringify(way.params)];
   if (wrapper.length > (as === "passkey" ? PASSKEY_WRAPPER_MOST : WRAPPER_MOST) || params.length > PARAMS_MOST) return null;
   return { id, kind: kind as Kind | "passkey", wrapper, params, verifier: way.verifier, ...(as === "passkey" ? { credential: credential as string } : {}) };

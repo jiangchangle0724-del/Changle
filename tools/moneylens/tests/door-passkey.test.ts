@@ -145,7 +145,14 @@ test("what the server sends back is checked: a wrapper of another vault, or a wr
   let asked = 0;
   const counting: Ask = async (action, body) => (asked++, phone(action, body));
   assert.deepEqual(await proveFor(counting, vault, { kind: "passkey", prf: prfOf(5) }), { ok: false, why: "no-way" });
+  assert.deepEqual(await removePasskey(counting, vault, { kind: "passkey", prf: prfOf(5) }, newId()), { ok: false, why: "no-secret" });
   assert.equal(asked, 0);
+  // a server that answers for another way in than the passkey asked for is not believed
+  const elsewhere: Ask = async (action, body) => {
+    const answer = await phone(action, body);
+    return answer && action === "vault/way" && answer.status === 200 ? { ...answer, json: { ...answer.json, id: newId() } } : answer;
+  };
+  assert.deepEqual(await open(elsewhere, vault, { kind: "passkey", prf: prfOf(5) }, proved.proved.shown.id), { ok: false, why: "server" });
   // the wrapper altered where it is kept: wrapped under another key
   const altered = { ...proved.proved, wrapper: { ...proved.proved.wrapper, wrapped: proved.proved.wrapper.wrapped.replace(/^./, (c) => (c === "A" ? "B" : "A")) } };
   assert.deepEqual(await passkeyWay(altered, { prf: prfOf(5), credential: "Y3JlZA" }), { ok: false, why: "changed" });
@@ -180,7 +187,9 @@ test("the answers to adding and taking away, each read for what it says", async 
     [{ status: 409, json: { ok: false, why: "another-vault" } }, null, { ok: false, why: "another" }],
     [{ status: 409, json: { ok: false, why: "full" } }, null, { ok: false, why: "full" }],
     [{ status: 404, json: { ok: false, why: "no-vault" } }, null, { ok: false, why: "gone" }],
-    [{ status: 404, json: { ok: false, why: "no-way" } }, null, { ok: false, why: "changed" }],
+    // the way proved with is gone: replaced elsewhere, or after this addition was done and its answer lost; the list settles it
+    [{ status: 404, json: { ok: false, why: "no-way" } }, listing([]), { ok: false, why: "changed" }],
+    [{ status: 404, json: { ok: false, why: "no-way" } }, listing([mine]), { ok: true }],
     // locked here: by a change elsewhere, or after this addition was done and its answer lost; the list settles it
     [{ status: 423, json: { ok: false, why: "locked" } }, listing([mine]), { ok: true }],
     [{ status: 423, json: { ok: false, why: "locked" } }, listing([]), { ok: false, why: "locked" }],

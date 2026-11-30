@@ -170,6 +170,15 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1 }, "");
     setLaid(what);
   }, []);
+  /** A laid screen in place of the one laid now, on the same step: "back" from it goes where that one went back to. */
+  const relay = useCallback(
+    (what: Laid) => {
+      if (!laidOf(history.state)) return lay(what);
+      history.replaceState({ moneylens: what, depth: depthOf(history.state) }, "");
+      setLaid(what);
+    },
+    [lay],
+  );
   const unlay = useCallback(() => {
     // (when the browser does not stand on that step, there is nothing to go back from, and going back would leave the page)
     if (laidOf(history.state)) history.back();
@@ -241,7 +250,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} back={unlay} erase={() => lay("erase")} secrets={(what) => lay(what)} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} erase={() => go("erase")} />}
-        {(over === "passphrase" || over === "recovery") && view.at === "open" && <Secrets key={over} what={over} ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {(over === "passphrase" || over === "recovery") && view.at === "open" && <Secrets key={over} what={over} ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} passkeys={() => relay("passkeys")} />}
         {over === "passkeys" && view.at === "open" && <Passkeys ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={() => setView({ at: "new", note: "newErased" })} elsewhere={startOver} signedOut={() => signedOut()} />}
         {over === "reset" && view.at === "locked" && <ResetVault ask={ask} vault={view.vault} back={unlay} elsewhere={startOver} signedOut={() => signedOut()} />}
@@ -436,8 +445,13 @@ function Unlock({ ask, vault, note, passkeys, opened, gone, signedOut, signOut, 
     void standing(ask).then((now) => !over && now.at === "vault" && now.vault === vault && setKeys(now.passkeys));
     return () => void (over = true);
   }, []);
+  /**
+   * A passkey's proof turned away here: it is not offered again on this screen. A passkey that answers otherwise than
+   * when it was added would otherwise spend the account's wrong tries, which the passphrase shares, one tap at a time.
+   */
+  const [keyTurnedAway, setKeyTurnedAway] = useState(false);
   // (opening with a passkey comes first, where the vault has one and the browser can ask for it: ARCH-7)
-  const canAsk = keys !== null && keys.length > 0 && typeof PublicKeyCredential !== "undefined" && !!navigator.credentials;
+  const canAsk = !keyTurnedAway && keys !== null && keys.length > 0 && typeof PublicKeyCredential !== "undefined" && !!navigator.credentials;
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ReturnType<typeof sayOf> | null>(null);
@@ -491,8 +505,15 @@ function Unlock({ ask, vault, note, passkeys, opened, gone, signedOut, signOut, 
       return;
     }
     const way = keys.find((one) => one.credential === got.credential)!;
-    const result = await open(ask, vault, { kind: "passkey", prf: got.prf }, way.id);
-    got.prf.fill(0);
+    let result: Awaited<ReturnType<typeof open>>;
+    try {
+      result = await open(ask, vault, { kind: "passkey", prf: got.prf }, way.id);
+    } catch {
+      setBusy(false);
+      return setProblem({ key: "passkeyOpenFailed" });
+    } finally {
+      got.prf.fill(0);
+    }
     if (result.ok) return opened(result.vault, result.calledOff === true);
     if (result.why === "signed-out") return signedOut();
     if (result.why === "no-way") {
@@ -505,6 +526,7 @@ function Unlock({ ask, vault, note, passkeys, opened, gone, signedOut, signOut, 
     setBusy(false);
     setTries((was) => ({ n: was.n + 1, turnedAway: result.why === "too-many" }));
     const said = sayOf(result, false);
+    if (result.why === "wrong-secret") setKeyTurnedAway(true);
     setProblem(result.why === "wrong-secret" ? { key: "passkeyOpenWrong", ...(said.more ? { more: said.more } : {}) } : said);
   };
   const swap = (): void => {

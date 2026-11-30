@@ -72,8 +72,9 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
     if (result.why === "gone" || result.why === "another") return gone();
     const again = AGAIN[result.why];
     if (again) return setSaid({ key: again });
-    // (not done, and not to be sent again: the passkey made here opens nothing, so the browser is told to forget it)
-    if (made) void forgetPasskey(rpId, made);
+    // (not done, and not to be sent again: the passkey made here opens nothing, so the browser is told to forget it;
+    // but "taken" is the vault's own passkey, which opens it)
+    if (made && result.why !== "taken") void forgetPasskey(rpId, made);
     if (result.why === "locked") {
       setLockedOut(true);
       return setSaid({ key: "passkeyLocked" });
@@ -98,6 +99,9 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
     setBusy(false);
     if (!result.ok) return result.why === "signed-out" ? signedOut() : setSaid(sayOf(result, byCode));
     setTyped("");
+    // (the list again, so that the browser is asked not to make a passkey the vault has just had added elsewhere)
+    await load();
+    if (!alive.current) return;
     setStep({ at: "make", proved: result.proved });
   };
 
@@ -117,35 +121,40 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
     if (busy || !keys) return;
     setBusy(true);
     setSaid(null);
-    const made = await makePasskey(navigator.credentials, { vault: vault.id, rpId, existing: keys.map((one) => one.credential), name: t("passkeyName") });
-    if (!alive.current) return;
-    if (!made.ok) {
-      setBusy(false);
-      if (made.credential) void forgetPasskey(rpId, made.credential);
-      return setSaid({ key: made.why === "cancelled" ? "passkeyCancelled" : made.why === "exists" ? "passkeyExists" : made.why === "no-prf" ? "passkeyNoPrf" : "passkeyFailed" });
-    }
-    // (a browser that made the passkey without its PRF's answer is asked for it once: one more look at the face or finger)
-    let prf = made.prf;
-    if (!prf) {
-      const asked = await askPasskey(navigator.credentials, { vault: vault.id, rpId, ids: [made.credential] });
+    /** The passkey made here, until it is sent: forgotten if this goes no further (the screen left, a step that fails). */
+    let made: string | null = null;
+    let prf: Uint8Array | null = null;
+    try {
+      const making = await makePasskey(navigator.credentials, { vault: vault.id, rpId, existing: keys.map((one) => one.credential), name: t("passkeyName") });
+      if (!making.ok) {
+        if (making.credential) made = making.credential;
+        if (alive.current) setSaid({ key: making.why === "cancelled" ? "passkeyCancelled" : making.why === "exists" ? "passkeyExists" : making.why === "no-prf" ? "passkeyNoPrf" : "passkeyFailed" });
+        return;
+      }
+      made = making.credential;
+      prf = making.prf;
+      // (a browser that made the passkey without its PRF's answer is asked for it once: one more look at the face or finger)
+      if (!prf && alive.current) {
+        const asked = await askPasskey(navigator.credentials, { vault: vault.id, rpId, ids: [made] });
+        prf = asked.ok ? asked.prf : null;
+      }
       if (!alive.current) return;
-      prf = asked.ok ? asked.prf : null;
+      if (!prf) return setSaid({ key: "passkeyNoPrf" });
+      const way = await passkeyWay(proved, { prf, credential: made, label: labelHere(navigator.userAgent) });
+      if (!alive.current) return;
+      if (!way.ok) return setSaid({ key: way.why === "changed" ? "changed" : way.why === "unsupported" ? "unsupported" : "serverBody" });
+      const sent = made;
+      // (from here it may be added: it is no longer this function's to forget)
+      made = null;
+      setStep({ at: "send", addition: way.addition, credential: sent });
+      await send(way.addition, sent);
+    } catch {
+      if (alive.current) setSaid({ key: "passkeyFailed" });
+    } finally {
+      prf?.fill(0);
+      if (made) void forgetPasskey(rpId, made);
+      if (alive.current) setBusy(false);
     }
-    if (!prf) {
-      setBusy(false);
-      void forgetPasskey(rpId, made.credential);
-      return setSaid({ key: "passkeyNoPrf" });
-    }
-    const way = await passkeyWay(proved, { prf, credential: made.credential, label: labelHere(navigator.userAgent) });
-    prf.fill(0);
-    if (!alive.current) return;
-    if (!way.ok) {
-      setBusy(false);
-      void forgetPasskey(rpId, made.credential);
-      return setSaid({ key: way.why === "changed" ? "changed" : way.why === "unsupported" ? "unsupported" : "serverBody" });
-    }
-    setStep({ at: "send", addition: way.addition, credential: made.credential });
-    await send(way.addition, made.credential);
   };
 
   const remove = async (event: Event, passkey: Passkey): Promise<void> => {

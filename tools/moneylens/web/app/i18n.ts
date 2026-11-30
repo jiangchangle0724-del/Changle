@@ -481,6 +481,8 @@ const STRINGS = {
   secretsAgain: { zh: "再试一次", en: "Try again" },
   loading: { zh: "正在读取", en: "Loading" },
   passkeysTitle: { zh: "通行密钥", en: "Passkeys" },
+  secretsPasskeysKept: { zh: "保险库还有 {n} 个通行密钥，换口令和恢复码不会动它们。有你不认识的，就去删掉。", en: "The vault still has {n} passkeys, and changing the passphrase or the recovery code doesn't touch them. Remove any you don't recognise." },
+  secretsSeePasskeys: { zh: "看看通行密钥", en: "See the passkeys" },
   passkeysLead: { zh: "有了通行密钥，打开保险库只要看一眼或按一下指纹（面容 ID、触控 ID、Windows Hello），不用每次输口令。", en: "With a passkey, you open the vault with your face or fingerprint (Face ID, Touch ID, Windows Hello) instead of typing the passphrase." },
   passkeysNone: { zh: "还没有通行密钥。", en: "No passkeys yet." },
   passkeysCannot: { zh: "这个浏览器加不了通行密钥。用新版的 Safari、Chrome 或 Edge 试试。", en: "This browser can't add a passkey. Try a recent Safari, Chrome or Edge." },

@@ -1839,8 +1839,17 @@ try {
     assert.ok(tries < 200, "never: the record of the export made on the erase screen was sent");
     await new Promise((done) => setTimeout(done, 50));
   }
+  // (the page settled first: a frame painted after the download, so that the back step is not taken while the browser
+  // still winds the download's navigation up; this step has timed out now and then with the back step not taken. If
+  // it does again, what the page stood on is said, so that the next look starts from it.)
+  await page.evaluate("new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))");
   await page.goBack();
-  await title(page, "隐私和数据").waitFor();
+  await title(page, "隐私和数据")
+    .waitFor()
+    .catch(async (error: unknown) => {
+      console.error("after going back from the erase screen:", await page.evaluate("JSON.stringify({ steps: history.length, state: history.state, heading: document.querySelector('h1')?.textContent })"));
+      throw error;
+    });
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   // exported, so the line is gone from the dashboard
@@ -1943,6 +1952,23 @@ try {
   assert.equal((await authenticator.send("WebAuthn.getCredentials", { authenticatorId })).credentials.length, 1, "the passkey is kept by the authenticator");
   await page.locator(".passkey-list .list-item").filter({ hasText: "加的" }).waitFor();
   await screen(page, "passkeys-one");
+  await back(page);
+  await title(page, "隐私和数据").waitFor();
+  // a new recovery code leaves the passkeys as they were: the screen says so, with the way to them (whoever knew the old
+  // secret may have added one of their own; the review of this slice, finding 1)
+  await page.getByRole("button", { name: "换一个恢复码", exact: true }).click();
+  await title(page, "换一个恢复码").waitFor();
+  await page.getByLabel("现在的口令", { exact: true }).fill(NEXT_PASSPHRASE);
+  await page.getByRole("button", { name: "做一个新恢复码", exact: true }).click();
+  await title(page, "把恢复码抄下来").waitFor();
+  await page.getByLabel("我已经把恢复码抄下来，放在安全的地方了", { exact: true }).check();
+  await page.getByRole("button", { name: "换成这个恢复码", exact: true }).click();
+  await page.getByText("保险库还有 1 个通行密钥，换口令和恢复码不会动它们。有你不认识的，就去删掉。", { exact: true }).waitFor();
+  await screen(page, "secrets-passkeys-kept");
+  await page.getByRole("button", { name: "看看通行密钥", exact: true }).click();
+  await title(page, "通行密钥").waitFor();
+  await page.locator(".passkey-list .list-item").first().waitFor();
+  // (in the place of the screen it came from: back is Privacy and data)
   await back(page);
   await title(page, "隐私和数据").waitFor();
   await back(page);

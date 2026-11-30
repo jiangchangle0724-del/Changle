@@ -114,7 +114,14 @@ test("a way that does not fit is refused before the proof is looked at, and cost
     way(vault, "passkey"),
     passkey(vault, "not base64url!"),
     passkey(vault, long(1401)),
-    passkey(vault, undefined, "x".repeat(121)),
+    passkey(vault, undefined, "x".repeat(61)),
+    passkey(vault, undefined, "🔑".repeat(61)),
+    way(vault, "passkey", { credential: newToken(), label: 12345 }),
+    way(vault, "passkey", { credential: newToken(), label: ["Safari on iPhone"] }),
+    // (not base64url that decodes: five characters are no whole bytes)
+    passkey(vault, "AAAAA"),
+    // (too long as a whole, its credential and label within bounds)
+    way(vault, "passkey", { credential: newToken(), padding: "p".repeat(2048) }),
     passkey(newId()),
     { ...passkey(vault), wrapper: { ...passkey(vault).wrapper, id: passphrase.wrapper.id } },
     { ...passkey(vault), params: { v: 1, kind: "recovery", salt: "cHJvb2Y" } },
@@ -124,11 +131,14 @@ test("a way that does not fit is refused before the proof is looked at, and cost
     assert.deepEqual([answer.status, answer.json!.why], [400, "bad-way"], `way ${i}`);
   }
   assert.equal(tries(db), 0);
-  // a long credential that a passkey may have fits
+  // a long credential that a passkey may have fits, and so does a label of sixty characters of any script
   assert.equal((await adding(owner, vault, recovery, passkey(vault, long(1400)), T0 + 20)).status, 200);
+  assert.equal((await adding(owner, vault, recovery, passkey(vault, undefined, "钥".repeat(60)), T0 + 21)).status, 200);
 });
 
 test("the same credential again is refused as taken, and past ten passkeys as full, both before the proof", async () => {
+  // (ten, as the screens say)
+  assert.equal(PASSKEYS_MOST, 10);
   const db = sqlite();
   const { owner, vault, passphrase } = await withVault(db);
   const key = passkey(vault, "c2FtZS1jcmVkZW50aWFs");
