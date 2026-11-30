@@ -65,3 +65,4 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 - Eighth slice: the transactions read as a bank app's do: each line its category's dot, what it is in bold and its
   amount at the end of the first line (money in in green), the bank's words and the facts under them; each month is
   headed by its name and how many lines it has.
+- Ninth slice: on Privacy and data, what the vault holds is a set of tiles, each number large over what it counts.
