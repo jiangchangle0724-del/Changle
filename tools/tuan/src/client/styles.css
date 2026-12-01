@@ -2773,10 +2773,12 @@ a.shop-name {
   margin: 0;
 }
 .pulse-num strong {
-  font-size: var(--text-2xl);
+  /* (a step under a page title: $9,999.99 still fits half of a small phone's panel) */
+  font-size: var(--text-xl);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
+  overflow-wrap: anywhere;
 }
 .pulse-bars {
   display: grid;
