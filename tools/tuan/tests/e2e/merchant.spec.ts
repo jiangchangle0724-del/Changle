@@ -783,6 +783,11 @@ test("the merchant's home opens each shop on how it's doing: today and the last 
   for (const move of [{ do: "confirm" }, { do: "paid", on: true }]) expect((await request.post(`/tuan/api/my/orders/${first}`, { headers: as(SESSION.leader), data: move })).ok()).toBe(true);
   await page.reload();
   await expect(pulse.locator(".pulse-todo .chip")).toHaveText(["待确认 1", "未收款 1", "未交货 2"]);
+  // goods running low: three or fewer left
+  await expect(pulse.locator(".pulse-low")).toHaveCount(0);
+  await order(request, at.id, { name: "张阿姨", phone: "778 555 0103" }, [["土鸡蛋 30 枚", 7000]]);
+  await page.reload();
+  await expect(pulse.locator(".pulse-low li")).toHaveText([/^土鸡蛋 30 枚\s*还剩 2 盒$/]);
   await fits(page, "the merchant's home with a shop's pulse");
 });
 

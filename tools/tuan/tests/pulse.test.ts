@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PULSE_BEST, pulseOf, pulseSince, type PulseOrder } from "../src/engine/pulse";
+import { lowOf, PULSE_BEST, PULSE_LOW, pulseOf, pulseSince, type PulseOrder, type StockedGood } from "../src/engine/pulse";
 import { vancouverTime } from "../src/engine/time";
 
 const NOW = vancouverTime("2026-11-30", 20, 31);
@@ -49,5 +49,28 @@ describe("a shop's pulse", () => {
     expect(pulseSince(NOW)).toBe(vancouverTime("2026-11-01", 0));
     // (a month's turn and a year's)
     expect(pulseSince(vancouverTime("2027-01-05", 1))).toBe(vancouverTime("2026-12-07", 0));
+  });
+
+  it(`lists goods running low, sold out first, then the fewest steps left, ${PULSE_LOW} at most`, () => {
+    const good = (name: string, stock: number, sold: number, more: Partial<StockedGood> = {}): StockedGood => ({ name, variant: "", unit: "each", stock, sold, least: 1000, step: 1000, ...more });
+    expect(
+      lowOf([
+        good("三块", 10_000, 7000),
+        good("卖完", 5000, 5000),
+        good("还多", 10_000, 6000),
+        // (by weight, in half pounds: a pound and a half is three steps)
+        good("羊肉", 5000, 3500, { unit: "lb", step: 500, least: 1000 }),
+        // (less left than an order takes: sold out)
+        good("半磅", 5000, 4500, { unit: "lb", step: 500, least: 1000 }),
+        good("项链", 3000, 2000, { variant: "45cm" }),
+      ]),
+    ).toEqual([
+      { name: "卖完", unit: "each", left: 0, out: true },
+      { name: "半磅", unit: "lb", left: 500, out: true },
+      { name: "项链 · 45cm", unit: "each", left: 1000, out: false },
+      { name: "三块", unit: "each", left: 3000, out: false },
+      { name: "羊肉", unit: "lb", left: 1500, out: false },
+    ]);
+    expect(lowOf(Array.from({ length: 8 }, (_, n) => good(`g${n}`, 1000, 1000)))).toHaveLength(PULSE_LOW);
   });
 });

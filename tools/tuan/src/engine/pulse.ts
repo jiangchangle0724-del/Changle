@@ -4,12 +4,27 @@
 // the server reads the orders (src/server/store.ts shopsOf).
 import { dueOf } from "./summary";
 import { vancouverDay, vancouverTime } from "./time";
+import { fullName, type Unit } from "./types";
 
 /** The bars: the last seven days, today the last. */
 export const PULSE_DAYS = 7;
 /** How far back what's waiting and what sells best look, in days (today among them). */
 export const PULSE_WINDOW = 30;
 export const PULSE_BEST = 3;
+/** Goods running low, at most; and what counts as low: three steps or fewer left (three things, a pound and a half). */
+export const PULSE_LOW = 5;
+export const LOW_STEPS = 3;
+
+/** A good with a limit, on a list taking orders. */
+export interface StockedGood {
+  name: string;
+  variant: string;
+  unit: Unit;
+  stock: number;
+  sold: number;
+  least: number;
+  step: number;
+}
 
 /** What an order brings to the pulse. */
 export interface PulseOrder {
@@ -31,6 +46,18 @@ export interface Pulse {
   todo: { confirm: number; pay: number; hand: number };
   /** the goods in the most of the window's orders that stand, as they were ordered */
   best: { name: string; orders: number }[];
+  /** goods taking orders that are running low, the fewest left first: what's left in thousandths of its unit (sold out: less than an order takes) */
+  low: { name: string; unit: Unit; left: number; out: boolean }[];
+}
+
+/** Goods running low among these: sold out (less left than an order takes), or LOW_STEPS steps or fewer left; the fewest left first. */
+export function lowOf(goods: readonly StockedGood[]): Pulse["low"] {
+  return goods
+    .map((good) => ({ name: fullName(good), unit: good.unit, left: Math.max(0, good.stock - good.sold), out: good.stock - good.sold < good.least, step: good.step }))
+    .filter((good) => good.out || good.left <= LOW_STEPS * good.step)
+    .sort((a, b) => Number(b.out) - Number(a.out) || a.left / a.step - b.left / b.step)
+    .slice(0, PULSE_LOW)
+    .map(({ step: _step, ...good }) => good);
 }
 
 /** The day `by` days from `day` ("2026-11-30", -6 → "2026-11-24"). */
@@ -43,7 +70,7 @@ function dayFrom(day: string, by: number): string {
 export const pulseSince = (now: number): number => vancouverTime(dayFrom(vancouverDay(now), -(PULSE_WINDOW - 1)), 0);
 
 /** The pulse of a shop from its orders since pulseSince(now) and its goods counted by orders (most first). */
-export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: string; orders: number }[], now: number): Pulse {
+export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: string; orders: number }[], now: number, stocked: readonly StockedGood[] = []): Pulse {
   const today = vancouverDay(now);
   const days = Array.from({ length: PULSE_DAYS }, (_, at) => ({ day: dayFrom(today, at - (PULSE_DAYS - 1)), sales: 0, orders: 0 }));
   const todo = { confirm: 0, pay: 0, hand: 0 };
@@ -59,5 +86,5 @@ export function pulseOf(orders: readonly PulseOrder[], best: readonly { name: st
     if (order.pickedAt === null) todo.hand += 1;
   }
   const week = days.reduce((sum, day) => ({ sales: sum.sales + day.sales, orders: sum.orders + day.orders }), { sales: 0, orders: 0 });
-  return { days, week, todo, best: best.filter((good) => good.orders > 0).slice(0, PULSE_BEST) };
+  return { days, week, todo, best: best.filter((good) => good.orders > 0).slice(0, PULSE_BEST), low: lowOf(stocked) };
 }
