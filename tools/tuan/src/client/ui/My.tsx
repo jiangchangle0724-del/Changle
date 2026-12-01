@@ -3,9 +3,12 @@
 // storage). Not signed in: a button to the site's sign-in, and the page looks again on return.
 // An account that runs no shop asks for one here (Apply.tsx); a shop it asked for says where the
 // asking stands. The site's owner answers the applications at the top (Review.tsx), and also gets
-// the panel that sets shops up and starts group buys by hand (Owner.tsx).
+// the panel that sets shops up and starts group buys by hand (Owner.tsx). Each shop's panel opens
+// on how it's doing, as a shop admin's home does (Shopify): today, the last seven days, what's
+// waiting, what sells best (src/engine/pulse.ts).
 import { useEffect, useState } from "preact/hooks";
 import type { Application, MyHome, MyOffer, MyShop } from "../../api";
+import type { Pulse } from "../../engine/pulse";
 import { BASE } from "../../base";
 import { ApiFail, getMy, session, startStore } from "../api";
 import { t, whenText, type Key } from "../i18n";
@@ -118,6 +121,65 @@ function FirstSteps({ shop }: { shop: MyShop }) {
   );
 }
 
+/** How the shop is doing: today and the last seven days (what came in, how many orders, a bar a day, today's in ink), what's waiting, what sells best. Nothing in the last 30 days: nothing to show. */
+function PulseCard({ pulse }: { pulse: Pulse }) {
+  if (!pulse.days.some((day) => day.orders > 0) && !pulse.best.length && !pulse.todo.hand) return null;
+  const today = pulse.days[pulse.days.length - 1];
+  const top = Math.max(1, ...pulse.days.map((day) => day.sales));
+  const letters = t("pulseDays").split(",");
+  const waiting = ([["pulseConfirm", pulse.todo.confirm], ["pulsePay", pulse.todo.pay], ["pulseHand", pulse.todo.hand]] as const).filter(([, n]) => n > 0);
+  return (
+    <div class="pulse">
+      <div class="pulse-nums">
+        <p class="pulse-num">
+          <span class="field-label">{t("pulseToday")}</span>
+          <strong>{money(today.sales)}</strong>
+          <span class="hint">{t("pulseOrders", { n: today.orders })}</span>
+        </p>
+        <p class="pulse-num">
+          <span class="field-label">{t("pulseWeek")}</span>
+          <strong>{money(pulse.week.sales)}</strong>
+          <span class="hint">
+            {t("pulseOrders", { n: pulse.week.orders })}
+            {pulse.week.orders > 0 && ` · ${t("pulseAvg", { m: money(Math.round(pulse.week.sales / pulse.week.orders)) })}`}
+          </span>
+        </p>
+      </div>
+      {/* (the numbers above say it; the bars show its shape) */}
+      <ol class="pulse-bars" aria-hidden="true">
+        {pulse.days.map((day, at) => (
+          <li key={day.day} class={at === pulse.days.length - 1 ? "pulse-bar pulse-today" : "pulse-bar"} style={{ "--h": day.sales / top }}>
+            <span class="pulse-fill" />
+            <span class="pulse-day">{letters[new Date(`${day.day}T12:00:00Z`).getUTCDay()]}</span>
+          </li>
+        ))}
+      </ol>
+      {waiting.length > 0 && (
+        <p class="pulse-todo">
+          {waiting.map(([key, n]) => (
+            <span key={key} class="chip">
+              {t(key, { n })}
+            </span>
+          ))}
+        </p>
+      )}
+      {pulse.best.length > 0 && (
+        <div class="pulse-best">
+          <span class="field-label">{t("pulseBest")}</span>
+          <ol>
+            {pulse.best.map((good) => (
+              <li key={good.name}>
+                <span class="pulse-good">{good.name}</span>
+                <span class="hint">{t("pulseOrders", { n: good.orders })}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked: Application | undefined; email: string; now: number; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
   const chip = chipOf(shop, asked);
@@ -130,6 +192,7 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
       </div>
       {asked && <Asked application={asked} email={email} onSent={onChange} />}
       {shop.status === "live" && <FirstSteps shop={shop} />}
+      {shop.status !== "pending" && <PulseCard pulse={shop.pulse} />}
       {declined ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>
       ) : (

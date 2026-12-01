@@ -13,7 +13,7 @@ import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, start, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, start, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -763,6 +763,27 @@ test("an account without a shop asks for one; the owner sends it back with a wor
   await expect(asker.locator(".shop-head h1")).toHaveText(name);
   await expect(asker.getByText("Vancouver Coastal Health FP-1234")).toBeVisible();
   await expect(asker.getByRole("link", { name: "想开一家自己的小店？温村好物不抽成" })).toHaveAttribute("href", "/tuan/my");
+});
+
+test("the merchant's home opens each shop on how it's doing: today and the last seven days, a bar a day, what's waiting, what sells best", async ({ browser, request }) => {
+  const at = await start(request);
+  const first = (await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000], ["土鸡蛋 30 枚", 1000]])).order.code;
+  await order(request, at.id, { name: "李先生", phone: "604 555 0102" }, [["五常大米 10kg", 2000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto("/tuan/my");
+  // (every test's shop has the same name: this one is the panel with this group buy in it)
+  const pulse = page.locator(".panel", { has: page.locator(`a[href="/tuan/my/t/${at.id}"]`) }).locator(".pulse");
+  await expect(pulse.locator(".pulse-num strong")).toHaveText(["$127.50", "$127.50"]);
+  await expect(pulse.locator(".pulse-num .hint")).toHaveText(["2 单", "2 单 · 平均一单 $63.75"]);
+  await expect(pulse.locator(".pulse-bar")).toHaveCount(7);
+  await expect(pulse.locator(".pulse-bar").last()).toHaveClass(/pulse-today/);
+  await expect(pulse.locator(".pulse-todo .chip")).toHaveText(["待确认 2", "未收款 2", "未交货 2"]);
+  await expect(pulse.locator(".pulse-best li")).toHaveText([/^五常大米 10kg\s*2 单$/, /^土鸡蛋 30 枚\s*1 单$/]);
+  // confirmed and paid: no longer waiting for that
+  for (const move of [{ do: "confirm" }, { do: "paid", on: true }]) expect((await request.post(`/tuan/api/my/orders/${first}`, { headers: as(SESSION.leader), data: move })).ok()).toBe(true);
+  await page.reload();
+  await expect(pulse.locator(".pulse-todo .chip")).toHaveText(["待确认 1", "未收款 1", "未交货 2"]);
+  await fits(page, "the merchant's home with a shop's pulse");
 });
 
 test("the orders download as a spreadsheet; in WeChat, which can't save files, the page says where to do it", async ({ browser, request }) => {

@@ -2219,6 +2219,9 @@ a.shop-name {
   .case-fill {
     transition: none;
   }
+  .pulse-fill {
+    animation-name: fade;
+  }
   .keep,
   .keep:active,
   .keep-beat svg {
@@ -2702,6 +2705,113 @@ a.shop-name {
 }
 /* a new shop's first steps (My.tsx FirstSteps): three lines in a quiet box, each with a round that
    fills with ink once it's done (and says so to a screen reader) */
+/* how a shop is doing (My.tsx), as a shop admin's home opens: two numbers side by side, a bar a
+   day (today's in ink), what's waiting, what sells best */
+.pulse {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.pulse-nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.pulse-num {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+}
+.pulse-num strong {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.pulse-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+  align-items: end;
+  height: calc(var(--tap) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pulse-bar {
+  --h: 0; /* its day's share of the best day: My.tsx sets it */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: var(--space-1);
+  height: 100%;
+}
+.pulse-fill {
+  height: max(var(--space-1), calc(var(--h) * (100% - var(--text-sm) - var(--space-1))));
+  border-radius: var(--r-small) var(--r-small) 0 0;
+  background: color-mix(in oklab, var(--color-text) 18%, var(--color-surface));
+  transform-origin: bottom;
+  animation: grow var(--dur-emphasis) var(--ease-out) both;
+}
+.pulse-today .pulse-fill {
+  background: var(--color-text);
+}
+.pulse-day {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+.pulse-today .pulse-day {
+  color: var(--color-text);
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.pulse-todo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+}
+.pulse-best ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: best;
+}
+.pulse-best li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  counter-increment: best;
+}
+.pulse-best li::before {
+  content: counter(best);
+  color: var(--color-text-2);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pulse-good {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .firsts {
   display: flex;
   flex-direction: column;
