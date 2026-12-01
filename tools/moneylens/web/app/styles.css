@@ -2666,6 +2666,57 @@ html.moving-opening::view-transition-group(*) {
   from { opacity: 0; transform: translateY(42%) rotate(0deg); }
 }
 
+/* ---------- a statement saved (Import.tsx): a tick that draws itself, and what came in, by category ---------- */
+.saved-mark {
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-12) + var(--space-4));
+  height: calc(var(--space-12) + var(--space-4));
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--success-ink) 12%, var(--color-paper));
+}
+.saved-mark svg {
+  width: var(--space-12);
+  height: var(--space-12);
+  fill: none;
+  stroke: var(--success-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.saved-ring {
+  stroke-width: 2.5;
+  stroke-dasharray: 1;
+  animation: arrive-draw var(--dur-card) var(--ease-out) both;
+}
+.saved-tick {
+  stroke-width: 3.5;
+  stroke-dasharray: 1;
+  animation: arrive-draw var(--dur-emphasis) var(--ease-out) calc(var(--dur-card) * 0.7) both;
+}
+.saved-parts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.saved-part {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "key name amount" "key lines amount";
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-block: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+.saved-part + .saved-part {
+  border-top: 1px solid var(--color-line-soft);
+}
+.saved-part > .swatch { grid-area: key; }
+.saved-part-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+.saved-part-lines { grid-area: lines; color: var(--color-text-2); font-size: var(--text-sm); }
+.saved-part-amount { grid-area: amount; font-weight: 700; }
+.saved-part-amount.is-in { color: var(--success-ink); }
+
 @media (prefers-reduced-motion: reduce) {
   .main {
     animation: none;
@@ -2688,10 +2739,14 @@ html.moving-opening::view-transition-group(*) {
     animation: none;
   }
   .dash-arrive .month-line-now,
-  .door-line-now {
+  .door-line-now,
+  .saved-ring,
+  .saved-tick {
     stroke-dasharray: none;
   }
   .goal-level,
+  .saved-ring,
+  .saved-tick,
   .door-card,
   .door-card-2,
   .door-card-3,
