@@ -693,6 +693,10 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
   useLayoutEffect(() => {
     if (grown && from && item.photo && frame.current) growInto(frame.current, from, photoUrl(item.photo, true));
   }, []);
+  // its pictures, the first first: more than one, a row to swipe through, as a shop's goods open on
+  // Taobao, which one of how many on its corner
+  const pictures = item.photo ? [item.photo, ...item.photos] : [];
+  const [seen, setSeen] = useState(0);
   return (
     <Sheet
       grown={grown}
@@ -717,10 +721,25 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       }
     >
       {/* all of the picture, edge to edge, on a blur of itself */}
-      {item.photo && (
-        <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
-          <Photo id={item.photo} small={false} name={fullName(item)} />
+      {pictures.length > 1 ? (
+        <div class="gallery">
+          <div class="gallery-track" onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
+            {pictures.map((id, at) => (
+              <div key={id} class="look-frame gallery-slide" ref={at === 0 ? frame : undefined} style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
+                <Photo id={id} small={false} name={t("pictureOf", { name: fullName(item), n: at + 1, of: pictures.length })} />
+              </div>
+            ))}
+          </div>
+          <span class="gallery-count" aria-hidden="true">
+            {Math.min(seen, pictures.length - 1) + 1}/{pictures.length}
+          </span>
         </div>
+      ) : (
+        item.photo && (
+          <div class="look-frame" ref={frame} style={{ "--look-bg": `url("${photoUrl(item.photo, true)}")` }}>
+            <Photo id={item.photo} small={false} name={fullName(item)} />
+          </div>
+        )
       )}
       {item.detail && <Lines class="look-detail" text={item.detail} />}
       {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}

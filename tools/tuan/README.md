@@ -244,6 +244,12 @@ has risen past goes). Buyers see it struck through after the price, said as 原�
 with what they save as a tag on the goods' page (`Was` in `ui/common.tsx`); a tile shows it where a
 good's options cost the same.
 
+A good can have more pictures after its first (`items.more_photos`, a JSON array of picture names,
+`migrations/0015_photos.sql`; `photos`, four at most, `PHOTOS_MORE`): the item sheet adds them under
+its first (更多照片, the same row as a shop's album, `PhotoAlbum` in `ui/Editor.tsx`), and its
+details swipe through them all, one at a time, which one of how many on the corner (2/3). Its tile
+and its row show the first, as before.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

@@ -2566,6 +2566,45 @@ a.shop-name {
   border-radius: 0;
   background: none;
 }
+/* a good with more pictures: a row to swipe through, one at a time, edge to edge as one picture is,
+   which one of how many on its corner */
+.gallery {
+  position: relative;
+  flex-shrink: 0;
+  margin: calc(var(--space-2) * -1) calc(var(--space-4) * -1) 0;
+}
+.gallery-track {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.gallery-track::-webkit-scrollbar {
+  display: none;
+}
+.gallery .gallery-slide {
+  display: grid;
+  place-items: center;
+  flex: 0 0 100%;
+  margin: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+.gallery-count {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 55%, transparent);
+  color: var(--color-paper);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 /* (opened from its picture: the sheet only fades in, holding still, and the picture flies into its
    place on a copy over everything, fly.ts growInto) */
 .sheet-grown {

@@ -129,8 +129,8 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   expect(made.offer).toMatchObject({ title: "本周大米团 · 周五到货", note: "周三晚上截单，周五送货或自提。", state: "open", roster: "anon" });
   expect(vancouverClock(made.offer.closesAt).replace(" ", "T")).toBe(closes);
   expect(made.items.map(({ id: _id, ...item }) => item)).toEqual([
-    { section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, compareAt: null, unit: "bag", step: 1000, least: 1000, left: 40_000, perBuyer: 3000, case: null, held: null, allergens: "无" },
-    { section: "蛋肉", name: "手切羊肉片", variant: "", detail: "", photo: null, price: 1699, compareAt: null, unit: "lb", step: 500, least: 1000, left: null, perBuyer: null, case: 30_000, held: 0, allergens: "" },
+    { section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, photos: [], price: 3800, compareAt: null, unit: "bag", step: 1000, least: 1000, left: 40_000, perBuyer: 3000, case: null, held: null, allergens: "无" },
+    { section: "蛋肉", name: "手切羊肉片", variant: "", detail: "", photo: null, photos: [], price: 1699, compareAt: null, unit: "lb", step: 500, least: 1000, left: null, perBuyer: null, case: 30_000, held: 0, allergens: "" },
   ]);
   expect(made.points.map(({ id: _id, ...point }) => point)).toEqual([{ name: "温哥华西区", address: "下单后发具体门牌", hours: "周五 4–7pm" }]);
   expect(made.rules.map(({ id: _id, ...rule }) => rule)).toEqual([{ kind: "area", label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" }]);
@@ -581,6 +581,49 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await buyer.goto(`/tuan/s/${slug}`);
   await expect(buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).locator(".was")).toHaveText("原价 $45.00");
   await fits(buyer, "a shop's page with a price before");
+});
+
+test("a good's pictures: the merchant adds more after its first; buyers swipe through them in its details, which one of how many on the corner", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader });
+  // (three pictures, each its own: a color drawn on the phone)
+  const picture = async (color: string) =>
+    Buffer.from(
+      await page.evaluate((fill) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 600;
+        canvas.height = 400;
+        const pen = canvas.getContext("2d")!;
+        pen.fillStyle = fill;
+        pen.fillRect(0, 0, 600, 400);
+        return canvas.toDataURL("image/png").split(",")[1];
+      }, color),
+      "base64",
+    );
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await row(page, "五常大米 10kg").click();
+  await expect(field(page, "item-more-photo"), "more pictures come after a first").toHaveCount(0);
+  await field(page, "item-photo").setInputFiles({ name: "red.png", mimeType: "image/png", buffer: await picture("#d33") });
+  await expect(page.locator(".sheet .photo-preview")).toHaveAttribute("src", /\/tuan\/img\//);
+  await field(page, "item-more-photo").setInputFiles({ name: "green.png", mimeType: "image/png", buffer: await picture("#3a3") });
+  await expect(page.locator(".sheet .album-pic")).toHaveCount(1);
+  await field(page, "item-more-photo").setInputFiles({ name: "blue.png", mimeType: "image/png", buffer: await picture("#33d") });
+  await expect(page.locator(".sheet .album-pic")).toHaveCount(2);
+  await done(page).click();
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  // buyers: its details swipe through all three
+  const rice = (await offerOf(request, id)).items.find((item) => item.name === "五常大米 10kg")!;
+  expect(rice.photos).toHaveLength(2);
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/t/${id}?item=${rice.id}`);
+  await expect(buyer.locator(".sheet .gallery-slide")).toHaveCount(3);
+  await expect(buyer.locator(".sheet .gallery-count")).toHaveText("1/3");
+  await expect(buyer.locator(".sheet .gallery-slide img").nth(1)).toHaveAttribute("alt", "五常大米 10kg，第 2 张，共 3 张");
+  await buyer.locator(".sheet .gallery-track").evaluate((track) => track.scrollTo({ left: track.clientWidth, behavior: "instant" }));
+  await expect(buyer.locator(".sheet .gallery-count")).toHaveText("2/3");
+  await fits(buyer, "a good's details with three pictures");
 });
 
 test("a good in a few kinds: the merchant writes one option, then the next from it; buyers see one good, choose and add", async ({ browser, request }) => {

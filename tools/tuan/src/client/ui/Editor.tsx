@@ -12,13 +12,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyOfferDoc } from "../../api";
 import { BASE } from "../../base";
 import { amountText, MILLI, QTY_MAX } from "../../engine/money";
-import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
+import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { fromField, toField } from "../../engine/time";
 import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
 import { t, unitName, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
-import { IconBack, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
+import { IconBack, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
 import { sendPhoto } from "./photos";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
@@ -34,6 +34,8 @@ interface ItemDraft {
   detail: string;
   /** a picture sent from this phone (src/client/ui/photos.ts), by its name */
   photo?: string | null;
+  /** its other pictures, after the first */
+  photos?: string[];
   price: number;
   /** its price before, struck through for buyers (above the price), or none */
   compareAt?: number | null;
@@ -144,6 +146,68 @@ function SheetFoot({ canRemove, onRemove, onDone }: { canRemove: boolean; onRemo
  * A picture: what it is now, and choosing another from the phone, sent at once (an item's picture,
  * and a shop's cover and logo, ShopEdit.tsx: `label`, the field's `name`, and `wide` for a cover).
  */
+/** What went wrong sending a picture, in words. */
+function photoProblem(e: unknown): string {
+  const code = e instanceof ApiFail ? e.code : e instanceof Error && e.message === "big" ? "big" : "failed";
+  return t(code === "limit" ? "editPhotoLimit" : code === "network" ? "netDown" : code === "big" ? "editPhotoBig" : code === "signin" || code === "down" ? "signInStale" : "editPhotoErr");
+}
+
+/** Pictures in a row (a shop's album, ShopEdit.tsx; a good's other pictures): each to take out, and one more from the phone, sent at once. */
+export function PhotoAlbum({ slug, photos, max, name, onChange }: { slug: string; photos: string[]; max: number; name: string; onChange: (photos: string[]) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function add(file: File | undefined) {
+    if (!file) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const id = await sendPhoto(slug, file);
+      if (!photos.includes(id)) onChange([...photos, id].slice(0, max));
+    } catch (e) {
+      setProblem(photoProblem(e));
+    }
+    setBusy(false);
+  }
+  return (
+    <>
+      <ul class="album">
+        {photos.map((photo, at) => (
+          <li key={photo} class="album-pic">
+            <img src={photoUrl(photo, true)} alt="" />
+            <button type="button" class="icon-btn album-out" aria-label={t("lookGalleryRemove", { n: at + 1 })} onClick={() => onChange(photos.filter((one) => one !== photo))}>
+              <IconClose size={18} />
+            </button>
+          </li>
+        ))}
+        {photos.length < max && (
+          <li>
+            <label class="album-add" aria-busy={busy ? "true" : undefined}>
+              <input
+                type="file"
+                accept="image/*"
+                name={name}
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  void add(file);
+                }}
+              />
+              <IconPlus />
+              {t(busy ? "editPhotoBusy" : "lookGalleryAdd")}
+            </label>
+          </li>
+        )}
+      </ul>
+      {problem && (
+        <p class="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = "item-photo", wide = false }: { slug: string; photo: string | null; onChange: (photo: string | null) => void; label?: Key; name?: string; wide?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -154,8 +218,7 @@ export function PhotoField({ slug, photo, onChange, label = "editPhoto", name = 
     try {
       onChange(await sendPhoto(slug, file));
     } catch (e) {
-      const code = e instanceof ApiFail ? e.code : e instanceof Error && e.message === "big" ? "big" : "failed";
-      setProblem(t(code === "limit" ? "editPhotoLimit" : code === "network" ? "netDown" : code === "big" ? "editPhotoBig" : code === "signin" || code === "down" ? "signInStale" : "editPhotoErr"));
+      setProblem(photoProblem(e));
     }
     setBusy(false);
   }
@@ -209,6 +272,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const was = item ?? from ?? null;
   // (the picture comes back after the typing may have moved on: kept apart, so neither undoes the other)
   const [photo, setPhoto] = useState<string | null>(was?.photo ?? null);
+  const [more, setMore] = useState<string[]>(was?.photos ?? []);
   const [typed, setTyped] = useState(() => ({
     variant: item?.variant ?? "",
     name: was?.name ?? "",
@@ -257,7 +321,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       setTried(true);
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, price, compareAt, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
   }
   function done() {
     const one = kept();
@@ -274,6 +338,13 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     <Sheet title={t(item ? "editItem" : "editAddItem")} onClose={onClose} footer={<SheetFoot canRemove={item !== null && !item.used} onRemove={onRemove} onDone={done} />}>
       {item?.used && <p class="hint">{t("editUsedItem", { sold: amountText(sold) })}</p>}
       <PhotoField slug={slug} photo={photo} onChange={setPhoto} />
+      {/* its other pictures: buyers swipe through them all in its details */}
+      {photo && (
+        <div class="field">
+          <span class="field-label">{t("editMorePhotos", { n: PHOTOS_MORE })}</span>
+          <PhotoAlbum slug={slug} photos={more} max={PHOTOS_MORE} name="item-more-photo" onChange={setMore} />
+        </div>
+      )}
       <Field label={t("editName")} problem={wrong.name}>
         <input type="text" name="item-name" maxLength={60} autocomplete="off" data-autofocus={item || from ? undefined : ""} value={typed.name} aria-invalid={wrong.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
       </Field>

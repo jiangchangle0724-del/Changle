@@ -74,6 +74,8 @@ export interface PublicItem {
   variant: string;
   detail: string;
   photo: string | null;
+  /** its other pictures, after `photo`: its details swipe through them all */
+  photos: string[];
   price: number;
   /** its price before, struck through beside it (above the price), or null */
   compareAt: number | null;

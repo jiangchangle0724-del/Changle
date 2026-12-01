@@ -26,6 +26,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       variant: item.variant,
       detail: item.detail,
       photo: item.photo,
+      photos: item.photos,
       price: item.price,
       compareAt: item.compareAt,
       unit: item.unit,
