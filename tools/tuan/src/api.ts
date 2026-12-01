@@ -202,6 +202,28 @@ export interface ShopPage {
   now: number;
 }
 
+/** One of this phone's orders as its 我的 page shows it (POST /tuan/api/orders/mine, each with its phone's last four): where it stands. */
+export interface MineCard {
+  code: string;
+  offerId: string;
+  /** its group buy's title ("" for a shop's own goods) and its shop */
+  title: string;
+  store: boolean;
+  shop: { slug: string; name: string };
+  status: OrderStatus;
+  picked: boolean;
+  how: How | "post";
+  /** what it comes to now */
+  due: number;
+  pieces: number;
+  createdAt: number;
+  /** its review's stars, or null; whether its buyer may write one now */
+  stars: number | null;
+  mayReview: boolean;
+  /** its group buy still takes orders */
+  open: boolean;
+}
+
 /** A review as anyone sees it, on its shop's page (src/engine/review.ts): no order code, the name kept short. */
 export interface PublicReview {
   stars: number;

@@ -1,10 +1,11 @@
 // Talking to the server, and what this phone remembers: what's in the cart of each group buy, the
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
-import type { ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import type { Color, ShopLook } from "../engine/look";
+import { TAIL_HEADER, type ApiError, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
-import type { How } from "../engine/types";
+import { OFFER_RE } from "../engine/ids";
+import type { How, ShopKind } from "../engine/types";
 
 const memory = new Map<string, string>();
 const read = (name: string): string | null => {
@@ -34,17 +35,43 @@ function readJson<T>(name: string, fallback: T): T {
 // ---------- what this phone remembers ----------
 
 /** The shops kept on this phone (收藏), the last kept first: their addresses. */
-export const keptShops = (): string[] => readJson<unknown[]>("tuan.kept", []).filter((slug): slug is string => typeof slug === "string").slice(0, 30);
-/** Keep a shop, or let it go: what's kept now. */
-export function keepShop(slug: string, keep: boolean): string[] {
-  const kept = [...(keep ? [slug] : []), ...keptShops().filter((one) => one !== slug)].slice(0, 30);
+export const keptShops = (): string[] => keptCards().map((card) => card.slug);
+/** A kept shop as its card on the 我的 page shows it: what was known of it when it was kept (only its address, for the first ones kept). */
+export interface KeptShop {
+  slug: string;
+  name?: string;
+  kind?: ShopKind;
+  logo?: string | null;
+  color?: Color;
+}
+export const keptCards = (): KeptShop[] =>
+  readJson<unknown[]>("tuan.kept", [])
+    .map((one): KeptShop | null => (typeof one === "string" ? { slug: one } : one && typeof one === "object" && typeof (one as KeptShop).slug === "string" ? (one as KeptShop) : null))
+    .filter((one): one is KeptShop => one !== null)
+    .slice(0, 30);
+/** Keep a shop (with what its card shows), or let it go: what's kept now. */
+export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug"> = {}): string[] {
+  const kept = [...(keep ? [{ ...card, slug }] : []), ...keptCards().filter((one) => one.slug !== slug)].slice(0, 30);
   write("tuan.kept", JSON.stringify(kept));
-  return kept;
+  return kept.map((one) => one.slug);
 }
 
 /** A cart: how much of each item, in thousandths of its unit. */
 export type Cart = Record<string, number>;
 export const savedCart = (offerId: string): Cart => readJson<Cart>(`tuan.cart.${offerId}`, {});
+/** Every cart on this phone with something in it (a group buy's, a shop's own goods'): its group buy's id, and the cart. */
+export function allCarts(): { offerId: string; cart: Cart }[] {
+  const names = new Set(memory.keys());
+  try {
+    for (let at = 0; at < localStorage.length; at++) names.add(localStorage.key(at) ?? "");
+  } catch {
+    // (a phone that keeps nothing: this visit's carts alone)
+  }
+  return [...names]
+    .filter((name) => name.startsWith("tuan.cart."))
+    .map((name) => ({ offerId: name.slice("tuan.cart.".length), cart: readJson<Cart>(name, {}) }))
+    .filter(({ offerId, cart }) => OFFER_RE.test(offerId) && Object.values(cart).some((qty) => typeof qty === "number" && qty > 0));
+}
 export const saveCart = (offerId: string, cart: Cart): void => write(`tuan.cart.${offerId}`, JSON.stringify(cart));
 
 /** What was last typed at checkout, to save typing it again. */
@@ -200,6 +227,8 @@ export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => a
 export const reviewOrder = (code: string, tail: string, review: { stars: number; words: string }): Promise<OrderPage> => ask(`/orders/${code}/review`, { method: "POST", body: review, tail });
 /** More of a shop's reviews, older than the last one shown. */
 export const getShopReviews = (slug: string, before: number): Promise<ReviewsPage> => ask(`/shops/${slug}/reviews?before=${before}`);
+/** This phone's orders, where each stands (the 我的 page): each with its last four. */
+export const lookMine = (orders: { code: string; tail: string }[]): Promise<{ orders: MineCard[] }> => ask("/orders/mine", { method: "POST", body: { orders } });
 
 // ---------- a merchant, signed in with their changle.ca account ----------
 

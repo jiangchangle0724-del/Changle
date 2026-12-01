@@ -74,6 +74,14 @@ test("a buyer's screens: home, a shop, a group buy, a good's details and kinds, 
   await buyer.goto(`/tuan/s/${at.slug}`);
   await expect(buyer.locator("#reviews .review")).toHaveCount(1);
   await scan("a shop's page with a review");
+  // the app's other two places: 我的, the carts
+  await buyer.goto("/tuan/me");
+  await expect(buyer.locator(".me-order").first()).toBeVisible();
+  await scan("我的");
+  await buyer.goto("/tuan/cart");
+  await expect(buyer.locator(".me-cart, .me-none").first()).toBeVisible();
+  await expect(buyer.locator(".deal-ghost")).toHaveCount(0);
+  await scan("the carts");
 });
 
 test("a merchant's screens: their home, a group buy's orders and sheets, the editor, dressing a shop", async ({ browser, request }) => {

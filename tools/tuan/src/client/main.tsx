@@ -3,6 +3,7 @@
 //   /tuan/t/<group buy>          a group buy: pick, check out (…?change=<order> changes that order)
 //   /tuan/o/<order code>         an order
 //   /tuan/s/<shop>               a shop: who they are, and their group buys
+//   /tuan/cart, /tuan/me         the carts on this phone; 我的: its orders, kept shops, reviews (with home, the tabs along the bottom)
 // and a merchant's (/tuan/my…) in one of their own, src/client/my.tsx, loaded only for them.
 import { render } from "preact";
 import { BASE } from "../base";
@@ -12,6 +13,7 @@ import { Home, NotFound } from "./ui/Home";
 import { OfferView } from "./ui/Offer";
 import { OrderView } from "./ui/Order";
 import { ShopView } from "./ui/Shop";
+import { Carts, Me } from "./ui/Me";
 
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.
@@ -37,6 +39,8 @@ if (history.state?.sheet || history.state?.checkout) history.replaceState(null, 
 function Page() {
   const [a, b] = parts;
   if (parts.length === 0) return <Home />;
+  if (parts.length === 1 && a === "cart") return <Carts />;
+  if (parts.length === 1 && a === "me") return <Me />;
   if (parts.length === 2 && a === "t" && OFFER_RE.test(b)) {
     const change = tidyOrderCode(query.get("change") ?? "");
     return <OfferView offerId={b} changeCode={ORDER_RE.test(change) ? change : null} />;

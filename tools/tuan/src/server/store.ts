@@ -5,7 +5,7 @@
 // that it never passes `stock`: an order that would take more than is left fails as a whole.
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
-import type { Application, ApplicationState, HomeOffer, HomeShop, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
+import type { Application, ApplicationState, HomeOffer, HomeShop, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -13,10 +13,10 @@ import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { STORE_CLOSES, STORE_TITLE, type NewOffer } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type PulseOrder, type StockedGood } from "../engine/pulse";
-import { reviewGoods, shortName, starsOf, type NewReview } from "../engine/review";
+import { reviewGoods, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
 import type { Before, Taken } from "../engine/order";
 import type { NewShop, ShopWords } from "../engine/shop";
-import { legacyKind, weighed, type Arrived, type DeliveryRule, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type PickupPoint, type Roster, type Shop, type ShopKind, type Unit } from "../engine/types";
+import { legacyKind, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type Shop, type ShopKind, type Unit } from "../engine/types";
 import type { RosterEntry } from "../engine/view";
 
 type Row = Record<string, unknown>;
@@ -119,6 +119,43 @@ export async function repeatsOf(db: D1Database, offerId: string): Promise<Record
     .bind(offerId)
     .all<Row>();
   return Object.fromEntries(results.filter((row) => num(row.before) > 0).map((row) => [text(row.code), num(row.before)]));
+}
+
+/** These orders as their buyer's 我的 page shows them, with their phone number to check the last four against (src/api.ts MineCard). */
+export async function mineCards(db: D1Database, codes: string[], now: number): Promise<(MineCard & { phone: string })[]> {
+  if (!codes.length) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.how, o.goods, o.fee, o.final, o.pieces, o.created_at,
+         f.title, f.kind, f.status AS offer_status, f.closes_at, s.slug, s.name, s.status AS shop_status, r.kind AS rule_kind, v.stars
+       FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
+       LEFT JOIN delivery_rules r ON r.id = o.rule_id LEFT JOIN reviews v ON v.order_code = o.code
+       WHERE o.code IN (${codes.map(() => "?").join(", ")})`,
+    )
+    .bind(...codes)
+    .all<Row>();
+  return results.map((r) => {
+    const status = r.status as OrderStatus;
+    const picked = r.picked_at !== null && r.picked_at !== undefined;
+    const stars = numOrNull(r.stars);
+    return {
+      code: text(r.code),
+      offerId: text(r.offer_id),
+      phone: text(r.phone),
+      title: r.kind === "store" ? "" : text(r.title),
+      store: r.kind === "store",
+      shop: { slug: text(r.slug), name: text(r.name) },
+      status,
+      picked,
+      how: r.how === "delivery" && r.rule_kind === "post" ? "post" : (r.how as How),
+      due: numOrNull(r.final) ?? num(r.goods) + num(r.fee),
+      pieces: num(r.pieces),
+      createdAt: num(r.created_at),
+      stars,
+      mayReview: stars === null && reviewShut({ status, pickedAt: picked ? 1 : null }) === null,
+      open: r.offer_status === "open" && num(r.closes_at) > now && r.shop_status === "live",
+    };
+  });
 }
 
 /** A shop's own goods' ways to the buyer (its pickup points and delivery areas), and the orders that stand with each of its goods in them (src/engine/hot.ts), in one trip. */
