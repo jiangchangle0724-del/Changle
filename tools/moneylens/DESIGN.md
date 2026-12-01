@@ -304,6 +304,7 @@ Pills, plain and firm.
 
 ### Category swatches (`glyphs.tsx`)
 - Every category has a sign drawn for the app on a 24 grid, stroke 1.8, round caps and joins: a house, a bolt, a basket, a bowl and chopsticks, a bus, a bag, a cross, a ticket, turning arrows, a suitcase, a cap, two people, a gift, a shield, a percent, columns, four tiles, a banknote, a heart, a rising line, a plus, crossing arrows, a card, a pie; a category of the person's own has a tag, what is not sorted a tray. Shown in the category's ink on a round swatch of the same ink at 13% into paper: 36px beside a row, 24 and 48 where needed. Signs for no category (the scales, the sprout, the turning arrows) sit on quiet grey in ink.
+- The devices and records page draws its own signs the same way (`MARK`): a phone, a tablet, a computer or only a browser for each device (from what it says of itself), and for each record what happened: in, out, a padlock opened, a vault made, a bin, a tick, a download, a key, an envelope, a signed page. A wrong passphrase or recovery code is a warning triangle in danger ink on faint danger; nothing else on the page is coloured.
 
 ### Spend bars
 - Where the money went, in one sheet: a row per category with its swatch beside two lines, the name (600) and the amount (700, tabular) and share on the first, and under them an 8px pill bar (quiet-grey track, category-ink fill, scaled to the largest category). Rows split by soft hairlines.

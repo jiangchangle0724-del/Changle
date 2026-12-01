@@ -5,11 +5,12 @@
 // is reachable from every screen a signed-in person has (with a vault or without, open or locked),
 // and wrong tries at the passphrase stand on it apart from everything else, at the top.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
+import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import type { Pending } from "../../../src/app/erase";
 import { t, type Key } from "../i18n";
 import { IconBack, Note, Title, dateText, named, sentences, useLang } from "./common";
+import { MARK, Sign } from "./glyphs";
 
 const HAPPENED: Record<Kind, Key> = {
   "sign-in": "evSignIn",
@@ -32,6 +33,34 @@ const HAPPENED: Record<Kind, Key> = {
   "consent-given": "evConsentGiven",
   other: "evOther",
 };
+/** Each kind of record's sign, beside its words; a wrong passphrase or recovery code in danger ink. */
+const MARKED: Record<Kind, string> = {
+  "sign-in": MARK.in,
+  "sign-out": MARK.out,
+  "session-ended": MARK.out,
+  "sessions-ended": MARK.out,
+  "vault-started": MARK.made,
+  "email-changed": MARK.mail,
+  unlocked: MARK.open,
+  "unlock-failed": MARK.wrong,
+  "erase-asked": MARK.erase,
+  "erase-cancelled": MARK.kept,
+  "vault-erased": MARK.erase,
+  "exported-transactions": MARK.export,
+  "exported-settings": MARK.export,
+  "passphrase-changed": MARK.key,
+  "recovery-changed": MARK.key,
+  "passkey-added": MARK.key,
+  "passkey-removed": MARK.key,
+  "consent-given": MARK.agreed,
+  other: MARK.dot,
+};
+/** A device's sign, from what it says of itself: a phone, a tablet, a computer, or only a browser. */
+function deviceMark(label: string | null): string {
+  const system = label === null ? null : (partsOf(label)?.system ?? null);
+  return system === "iPhone" || system === "Android" ? MARK.phone : system === "iPad" ? MARK.tablet : system ? MARK.computer : MARK.browser;
+}
+
 /** The list could not be read; and: what was asked for was not done. */
 const UNREAD: Record<Failed, Key> = { offline: "listOffline", busy: "busy", server: "listServer" };
 const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", server: "endServer" };
@@ -54,7 +83,8 @@ function Lines({ lines, devices }: { lines: readonly Line[]; devices: readonly D
       {lines.map((line, at) => {
         const on = where(line, devices);
         return (
-          <li key={at} class="list-item">
+          <li key={at} class="list-item has-sign">
+            <Sign d={MARKED[line.kind]} class={line.kind === "unlock-failed" ? "is-danger" : ""} />
             {/* (a vault erased in no session's name was erased by its seven days) */}
             <span class="list-main">{t(line.kind === "vault-erased" && line.session === null ? "evVaultErasedLater" : HAPPENED[line.kind])}</span>
             <span class="list-sub facts">
@@ -82,7 +112,8 @@ function OpenedList({ opened }: { opened: readonly Opened[] }) {
         const shown = each === key;
         const panel = `opened-${at}`;
         return (
-          <li key={key} class="list-item">
+          <li key={key} class="list-item has-sign">
+            <Sign d={deviceMark(one.label)} />
             <span class="list-main">{one.label === null ? t("openedGone") : named(one.label)}</span>
             <span class="list-sub facts">
               <span>{t("openedTimes", { n: one.times.length })}</span>
@@ -268,7 +299,8 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
         )}
         <ul class="list">
           {state.devices.map((device) => (
-            <li key={device.id} class="list-item device">
+            <li key={device.id} class="list-item device has-sign">
+              <Sign d={deviceMark(device.label)} />
               <span class="list-main">
                 {named(device.label)}
                 {device.here && <span class="badge">{t("deviceHere")}</span>}
