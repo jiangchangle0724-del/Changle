@@ -9,7 +9,7 @@
  */
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { noteGone, goneTables, sendGone, waitAfter } from "../worker/goneNotices";
+import { heldUntil, noteGone, noteHeld, goneTables, sendGone, waitAfter } from "../worker/goneNotices";
 import { accountsThere, appsUsed, CODE_TTL, forgetHandoffs, giveHandoff, handoffTables, PER_DAY, PER_MINUTE, redeemHandoff, type Sql } from "../worker/handoffCodes";
 
 /** Node's SQLite, shaped like a Durable Object's `ctx.storage.sql` */
@@ -93,7 +93,8 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   const over = await giveHandoff(sql, { id: "uaaaaaaaaaaaa" }, { aud: "moneylens", nonce: NONCE }, T0 + 10_000);
   assert.equal(over.status, 429);
   assert.deepEqual(over.json, { error: "slow-down" });
-  ok(`${PER_MINUTE} a minute, then 429`);
+  assert.equal(over.until, T0 + 60_000, "it may ask again once the first of that minute's codes is a minute old");
+  ok(`${PER_MINUTE} a minute, then 429, saying when it may ask again`);
   await codeFor(sql, "ubbbbbbbbbbbb", T0 + 10_000);
   ok("someone else's limit is their own");
   await codeFor(sql, "uaaaaaaaaaaaa", T0 + 61_000);
@@ -103,7 +104,8 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   for (let i = 0; i < PER_DAY; i++) await codeFor(day, "ucccccccccccc", T0 + i * 13 * 60_000);
   const busy = await giveHandoff(day, { id: "ucccccccccccc" }, { aud: "moneylens", nonce: NONCE }, T0 + (PER_DAY - 1) * 13 * 60_000 + 60_001);
   assert.equal(busy.status, 429);
-  ok(`${PER_DAY} a day, then 429`);
+  assert.equal(busy.until, T0 + 86_400_000, "a day after the first");
+  ok(`${PER_DAY} a day, then 429, saying when it may ask again`);
   assert.equal((await giveHandoff(day, { id: "ucccccccccccc" }, { aud: "moneylens", nonce: NONCE }, T0 + 86_400_000 + 60_000)).status, 200);
   ok("a day after the first, codes again");
 }
@@ -306,6 +308,51 @@ const ok = (msg: string) => console.log(`ok   ${++n}. ${msg}`);
   assert.equal(next, T0, "the rest are due now: woken again at once");
   assert.equal(sql.exec(`SELECT COUNT(*) AS n FROM gone_notices`).toArray()[0].n, 5);
   ok("a long list goes out 25 at a time, the rest on the next wake");
+}
+
+// ---- kept out here: MoneyLens is told (its request 5, noteHeld) ----
+{
+  const sql = fresh();
+  const A = "uaaaaaaaaaaaa";
+  const rows = () => sql.exec(`SELECT app, tries, next_at, ver FROM gone_notices WHERE user_id = ?`, A).toArray().map((r) => ({ ...r }));
+  assert.equal(heldUntil(sql, A), 0);
+  assert.equal(noteHeld(sql, A, T0 + 3600_000, T0), true);
+  assert.equal(heldUntil(sql, A), T0 + 3600_000);
+  assert.deepEqual(rows(), [{ app: "money-held", tries: 0, next_at: T0, ver: 0 }], "due at once");
+  // the same window refused again, or a shorter hold: nothing new to tell
+  assert.equal(noteHeld(sql, A, T0 + 3600_000, T0 + 5000), false);
+  assert.equal(noteHeld(sql, A, T0 + 60_000, T0 + 5000), false);
+  assert.deepEqual(rows(), [{ app: "money-held", tries: 0, next_at: T0, ver: 0 }]);
+  ok("kept out: one notice, due at once; the same hold again (a code refused twice in one window) adds nothing");
+
+  const told: [string, number][] = [];
+  const tell = { "money-held": async (id: string) => void told.push([id, heldUntil(sql, id)]) };
+  await sendGone(sql, tell, () => {}, () => T0 + 6000);
+  assert.deepEqual(told, [[A, T0 + 3600_000]]);
+  assert.deepEqual(rows(), [], "told: the row goes");
+  assert.equal(noteHeld(sql, A, T0 + 3600_000, T0 + 7000), false, "what was told is kept, so it isn't told twice");
+  assert.equal(noteHeld(sql, A, T0 + 2 * 3600_000, T0 + 8000), true, "a later hold is");
+  await sendGone(sql, tell, () => {}, () => T0 + 9000);
+  assert.deepEqual(told[1], [A, T0 + 2 * 3600_000]);
+  ok("told with the latest until; once told, only a later hold is told again");
+
+  // a later hold noted while one is on its way: sent again, with the later until
+  noteHeld(sql, A, T0 + 3 * 3600_000, T0 + 10_000);
+  let release!: () => void;
+  const slow = { "money-held": (id: string) => new Promise<void>((done) => ((release = done), told.push([id, heldUntil(sql, id)]))) };
+  const pass = sendGone(sql, slow, () => {}, () => T0 + 11_000);
+  await new Promise((r) => setTimeout(r, 5));
+  noteHeld(sql, A, T0 + 4 * 3600_000, T0 + 12_000);
+  release();
+  await pass;
+  assert.equal(rows().length, 1, "the later one still to tell");
+  await sendGone(sql, tell, () => {}, () => T0 + 13_000);
+  assert.deepEqual(told.slice(-2), [
+    [A, T0 + 3 * 3600_000],
+    [A, T0 + 4 * 3600_000],
+  ]);
+  assert.deepEqual(rows(), []);
+  ok("a later hold noted while one is on its way is told after it");
 }
 
 console.log(`\nall ${n} passed`);

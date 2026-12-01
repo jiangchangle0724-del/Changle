@@ -10,7 +10,7 @@ import { cleanChoices, type Choices } from "../src/shared/draw";
 import { cleanScene } from "../src/shared/dramaScene";
 import { checkLook } from "../src/shared/figureLook";
 import { COPY_LIMIT, COPY_MAX, emptyCopy, type CopyEdit, type CopyMap } from "../src/shared/copy";
-import { goneTables, nextDue, noteGone, sendGone } from "./goneNotices";
+import { goneTables, heldUntil, nextDue, noteGone, noteHeld, sendGone } from "./goneNotices";
 import { accountsThere, appsUsed, forgetHandoffs, giveHandoff, handoffTables, redeemHandoff } from "./handoffCodes";
 import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL_RE, emailTables, forgetEmail, makeEmail, nextPending, pendingOf, postponeDue, recentOld, startEmail, takeDue } from "./emailChange";
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
@@ -41,7 +41,7 @@ export type HubEnv = {
   /** 两清 (tools/split), its Internal entrypoint: told when an account is deleted, it lets go of that account's receipt photos and ledgers */
   SPLIT?: { accountGone(account: string): Promise<unknown> };
   /** MoneyLens (tools/moneylens), its Internal entrypoint, once it's bound (after its first deploy): told the same, it deletes that account's records and keys */
-  MONEY?: { accountGone(account: string): Promise<unknown>; accountChanged(account: string): Promise<unknown> };
+  MONEY?: { accountGone(account: string): Promise<unknown>; accountChanged(account: string): Promise<unknown>; accountHeld(account: string, until: number): Promise<unknown> };
   /** Stripe's secret key (a secret in Cloudflare): sk_ or rk_, test or live. Without it nothing can be bought (worker/stripe.ts) */
   STRIPE_SECRET_KEY?: string;
   /** local runs only: the signing secret `stripe listen` prints (the deployed hub makes and keeps its own) */
@@ -413,6 +413,8 @@ export class Hub extends DurableObject<HubEnv> {
     // ---- a code that takes this account to an app on its own domain (MoneyLens) ----
     if (path === "/handoff" && m === "POST") {
       const r = await giveHandoff(this.sql, me, b);
+      // (refused for its limits: kept out of MoneyLens till it may ask again)
+      if (me && r.until) this.held(me.id, r.until);
       return { status: r.status, json: r.json };
     }
 
@@ -1025,7 +1027,12 @@ export class Hub extends DurableObject<HubEnv> {
     const now = Date.now();
     const prev = this.one(`SELECT sent_at FROM codes WHERE email = ?`, email);
     if (prev && now - Number(prev.sent_at) < 45_000) return err(429, "wait");
-    if (!this.allow(`code:${email}`, 6, 3600_000) || !this.allow(`codeip:${ip}`, 20, 3600_000)) return err(429, "slow-down");
+    if (!this.allow(`code:${email}`, 6, 3600_000)) {
+      // (an address out of codes for the hour: its account, if it has used MoneyLens, is kept out till then)
+      this.heldByEmail(email, this.limits.get(`code:${email}`)?.until ?? now + 3600_000);
+      return err(429, "slow-down");
+    }
+    if (!this.allow(`codeip:${ip}`, 20, 3600_000)) return err(429, "slow-down");
     const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
     const hash = await sha(`${this.pepper}|${email}|${code}`);
     this.sql.exec(
@@ -1110,6 +1117,8 @@ export class Hub extends DurableObject<HubEnv> {
    */
   private emailMade(id: string, made: { old: string; email: string }, lang: "zh" | "en", keep: string, kick: boolean) {
     this.signOutOthers(id, keep);
+    // (the old address can't sign in any more, and the other phones are out: kept out of MoneyLens, if that's the owner)
+    this.held(id, Date.now());
     // (a deletion waiting its 7 days, asked from a phone now signed out, goes with it, as with 退出其他手机)
     const deleteCancelled = cancelDeleteOfGoneSession(this.sql, id);
     // (waiting handoff codes go even with no other phone to sign out: one asked for just before the change can't be traded after it)
@@ -1144,6 +1153,8 @@ export class Hub extends DurableObject<HubEnv> {
     const mine = Number(this.one(`SELECT created_at FROM sessions WHERE hash = ?`, keep)?.created_at ?? 0);
     const gone = this.sql.exec(`SELECT hash FROM sessions WHERE user_id = ? AND hash != ? AND created_at <= ?`, id, keep, mine).toArray().map((r) => String(r.hash));
     this.endSessions(id, gone);
+    // (phones signed out by another: if that wasn't the owner, the owner is kept out of MoneyLens)
+    if (gone.length) this.held(id, Date.now());
     const had = !!this.one(`SELECT 1 AS x FROM email_pending WHERE user_id = ?`, id);
     this.sql.exec(`DELETE FROM email_pending WHERE user_id = ? AND session NOT IN (SELECT hash FROM sessions WHERE user_id = ?)`, id, id);
     const cancelled = had && !this.one(`SELECT 1 AS x FROM email_pending WHERE user_id = ?`, id);
@@ -1170,6 +1181,29 @@ export class Hub extends DurableObject<HubEnv> {
           /* gone */
         }
     }
+  }
+
+  /**
+   * MoneyLens's request 5: an account kept out here until `until` (a code refused it for its limits,
+   * its phones signed out by another, its email changed, a kick or a ban). If it has used MoneyLens,
+   * MoneyLens is told (`accountHeld`, retried like the other notices) and holds a vault's emptying
+   * 7 days past it, as it does for its own lock-outs: whoever holds the mailbox can't keep the owner
+   * out here while the vault empties. A hold no later than one already told isn't told again.
+   */
+  private held(id: string, until: number) {
+    try {
+      if (!appsUsed(this.sql, id).includes("money")) return;
+      if (noteHeld(this.sql, id, until)) this.kickNotices();
+    } catch (e) {
+      // (telling MoneyLens never changes the answer the request gets)
+      console.error("hub: a hold wasn't noted", e);
+    }
+  }
+
+  /** `held`, for the account an address signs in to (none: nothing) */
+  private heldByEmail(email: string, until: number) {
+    const owner = this.one(`SELECT id FROM users WHERE email = ?`, email);
+    if (owner) this.held(String(owner.id), until);
   }
 
   /** the notices and mail just queued: sent now, the alarm set in case they don't go */
@@ -1386,8 +1420,16 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (Number(row.expires) < Date.now()) return err(400, "expired");
     if (Number(row.attempts) >= 5) return err(429, "too-many");
     const hash = await sha(`${this.pepper}|${email}|${code.replace(/\D/g, "")}`);
-    if (hash !== row.hash) {
+    // (read again after the wait: tries made alongside count, so no more than five are ever checked,
+    // and a code sent meanwhile is the one checked)
+    const fresh = this.one(`SELECT hash, expires, attempts FROM codes WHERE email = ?`, email);
+    if (!fresh) return err(400, "no-code");
+    if (Number(fresh.expires) < Date.now()) return err(400, "expired");
+    if (Number(fresh.attempts) >= 5) return err(429, "too-many");
+    if (hash !== fresh.hash) {
       this.sql.exec(`UPDATE codes SET attempts = attempts + 1 WHERE email = ?`, email);
+      // (the fifth wrong try kills the code: whoever waited for it was kept out)
+      if (Number(fresh.attempts) + 1 === 5) this.heldByEmail(email, Date.now());
       return err(400, "wrong");
     }
     this.sql.exec(`DELETE FROM codes WHERE email = ?`, email);
@@ -1477,7 +1519,8 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     // "email changed" notice gives way to "gone")
     forgetEmail(this.sql, id);
     cancelDelete(this.sql, id);
-    this.sql.exec(`DELETE FROM gone_notices WHERE user_id = ? AND app = 'money-changed'`, id);
+    this.sql.exec(`DELETE FROM gone_notices WHERE user_id = ? AND app IN ('money-changed', 'money-held')`, id);
+    this.sql.exec(`DELETE FROM money_held WHERE user_id = ?`, id);
     const apps = [this.env.SPLIT ? "split" : "", ...forgetHandoffs(this.sql, id, true)].filter(Boolean);
     if (apps.length) {
       noteGone(this.sql, id, apps);
@@ -1524,6 +1567,14 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
           money: money && ((id) => money.accountGone(id)),
           // (not gone: its email changed, so MoneyLens ends its sessions there)
           "money-changed": money && ((id) => money.accountChanged(id)),
+          // (not gone: kept out here, so MoneyLens holds a vault's emptying 7 days past `until`)
+          "money-held":
+            money &&
+            ((id) => {
+              const until = heldUntil(this.sql, id);
+              // (none noted any more: the account was deleted meanwhile, and "gone" says it all)
+              return until ? money.accountHeld(id, until) : Promise.resolve();
+            }),
         },
         wake,
       ),
@@ -1761,6 +1812,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     dropEmail(this.sql, u.id);
     cancelPending(this.sql, u.id);
     cancelDelete(this.sql, u.id);
+    this.held(u.id, Date.now());
     const msg = JSON.stringify({ t: ban ? "banned" : "kicked" });
     for (const ws of this.ctx.getWebSockets(u.id)) {
       try {

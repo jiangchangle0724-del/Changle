@@ -6,7 +6,9 @@
  * that fails waits and tries again (a minute, then longer, a day at most) on the hub's alarm, until
  * the app answers. The apps' own `accountGone` is safe to call twice, and throws when it fails.
  * An email changed (换邮箱, emailChange.ts) rides the same rows as app "money-changed": MoneyLens's
- * `accountChanged`, for an account that has used it.
+ * `accountChanged`, for an account that has used it. So does an account kept out here (MoneyLens's
+ * request 5), as app "money-held": MoneyLens's `accountHeld(id, until)`, with the latest `until`
+ * noted (`noteHeld`, table `money_held`).
  *
  * Plain functions on the hub's SQL (tests/handoff.test.ts runs them on Node's SQLite).
  */
@@ -22,9 +24,30 @@ export function goneTables(sql: Sql) {
   sql.exec(`CREATE TABLE IF NOT EXISTS gone_notices (user_id TEXT NOT NULL, app TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, ver INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user_id, app))`);
   const cols = sql.exec(`PRAGMA table_info(gone_notices)`).toArray().map((r) => String(r.name));
   if (!cols.includes("ver")) sql.exec(`ALTER TABLE gone_notices ADD COLUMN ver INTEGER NOT NULL DEFAULT 0`);
+  // the latest `until` noted for an account kept out here (kept after it's told, so the same hold
+  // isn't told again: a refused code's window doesn't move however often it's refused)
+  sql.exec(`CREATE TABLE IF NOT EXISTS money_held (user_id TEXT PRIMARY KEY, until_at INTEGER NOT NULL)`);
 }
 
-/** an account just deleted (or, for "money-changed", its email changed): a row for each of these apps, due now */
+/**
+ * An account that has used MoneyLens, kept out here until `until` (a code refused it, its phones
+ * were signed out by another, its email changed, a kick or a ban): MoneyLens is told, so a vault's
+ * emptying waits 7 days past it. Only a later `until` than the one noted already is told (true).
+ */
+export function noteHeld(sql: Sql, id: string, until: number, now = Date.now()): boolean {
+  const had = sql.exec(`SELECT until_at FROM money_held WHERE user_id = ?`, id).toArray()[0];
+  if (had && Number(had.until_at) >= until) return false;
+  sql.exec(`INSERT INTO money_held (user_id, until_at) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET until_at = excluded.until_at`, id, until);
+  noteGone(sql, id, ["money-held"], now);
+  return true;
+}
+
+/** the `until` to tell MoneyLens for an account kept out here (0: none noted) */
+export function heldUntil(sql: Sql, id: string): number {
+  return Number(sql.exec(`SELECT until_at FROM money_held WHERE user_id = ?`, id).toArray()[0]?.until_at ?? 0);
+}
+
+/** an account just deleted (or, for "money-changed", its email changed; "money-held", kept out): a row for each of these apps, due now */
 export function noteGone(sql: Sql, id: string, apps: string[], now = Date.now()) {
   for (const app of apps)
     sql.exec(
