@@ -50,6 +50,7 @@ export const SOURCE_ZH: Record<string, string> = {
   "The Dance Centre": "舞蹈中心 The Dance Centre",
   "Evergreen Cultural Centre": "Evergreen 文化中心",
   "City of Coquitlam": "高贵林市政府",
+  "Vancouver's North Shore Tourism": "北岸旅游局",
   "UBC Thunderbirds": "UBC 雷鸟队",
   "SFU Red Leafs": "SFU 红叶队",
   "Capilano University": "卡普兰诺大学",
