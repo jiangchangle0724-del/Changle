@@ -12,28 +12,44 @@ const shortMonth = (month: string): string => new Intl.DateTimeFormat(getLang() 
 
 export { categoryClass };
 
+/**
+ * The month's spending as a ring of its categories, and every category's figures in a list under it. Pointing at or
+ * pressing a part of the ring, or a line of the list, brings that category forward and says its figures in the ring's
+ * middle, where the whole month's total otherwise stands (the list says the same, so it is a picture with words).
+ */
 export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string }) {
+  // the category brought forward ("" for what is not sorted), or none
+  const [at, setAt] = useState<string | null>(null);
   // A signed part cannot be represented as an arc of a whole. Show its exact net in the list instead.
   const drawable = total > 0 && rows.every((r) => r.amount >= 0);
+  const parts = rows.filter((r) => r.amount > 0);
+  const percentOf = (amount: number): string => {
+    const pct = total > 0 ? amount / total * 100 : null;
+    return pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
+  };
+  const forward = at === null ? undefined : rows.find((r) => (r.category ?? "") === at);
   let offset = 0;
   return <div class="chart-block">
-    {drawable ? <div class="chart-ring-shell">
-      <svg class="chart-svg chart-ring" viewBox="0 0 240 240" role="img" aria-label={t("chartRing", { amount: amountText(total, currency) })}>
+    {drawable ? <div class={`chart-ring-shell${forward ? " is-at" : ""}`}>
+      <svg class="chart-svg chart-ring" viewBox="0 0 240 240" role="img" aria-label={t("chartRing", { amount: amountText(total, currency) })} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
         <circle class="chart-track" cx={120} cy={120} r={94} fill="none" stroke-width={24} />
-        {rows.filter((r) => r.amount > 0).map((r) => {
+        {parts.map((r) => {
           const share = r.amount / total * 100;
           const start = offset;
           offset += share;
-          return <circle key={r.category ?? "unsorted"} class={`chart-segment ${categoryClass(r.category)}`} cx={120} cy={120} r={94} fill="none" stroke-width={24} pathLength={100} stroke-dasharray={`${share} ${100 - share}`} stroke-dashoffset={-start} transform="rotate(-90 120 120)" />;
+          const key = r.category ?? "";
+          // (a little paper between one category and the next, when there is more than one)
+          const drawn = parts.length > 1 ? Math.max(0.25, share - 0.7) : share;
+          return <circle key={key} class={`chart-segment ${categoryClass(r.category)}${at === null ? "" : at === key ? " is-at" : " is-dim"}`} cx={120} cy={120} r={94} fill="none" stroke-width={24} pathLength={100} stroke-dasharray={`${drawn} ${100 - drawn}`} stroke-dashoffset={-start} transform="rotate(-90 120 120)" onPointerEnter={() => setAt(key)} onPointerDown={() => setAt(at === key ? null : key)} />;
         })}
       </svg>
-      <div class="chart-ring-total"><span class="hint">{t("overviewOut")}</span><strong>{amountText(total, currency)}</strong></div>
+      {forward ? <div class="chart-ring-total"><span class="hint">{categoryText(forward.category)}</span><strong>{amountText(forward.amount, currency)}</strong><span class="hint">{percentOf(forward.amount)}</span></div>
+        : <div class="chart-ring-total"><span class="hint">{t("overviewOut")}</span><strong>{amountText(total, currency)}</strong></div>}
     </div> : <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>}
     {rows.length > 0 && <ul class="list chart-list">{rows.map((r) => {
-      const pct = total > 0 ? r.amount / total * 100 : null;
-      const percent = pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
-      return <li class="overview-share" key={r.category ?? "unsorted"}>
-        <div class="overview-share-words"><span class="chart-category"><span class={`chart-key ${categoryClass(r.category)}`} aria-hidden="true" />{categoryText(r.category)}</span><span>{amountText(r.amount, currency)} · {percent}</span></div>
+      const key = r.category ?? "";
+      return <li class={`overview-share${at === key ? " is-at" : ""}`} key={key} onPointerEnter={(e) => { if (e.pointerType === "mouse" && drawable && r.amount > 0) setAt(key); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
+        <div class="overview-share-words"><span class="chart-category"><Swatch category={r.category} />{categoryText(r.category)}</span><span>{amountText(r.amount, currency)} · {percentOf(r.amount)}</span></div>
       </li>;
     })}</ul>}
   </div>;

@@ -56,12 +56,18 @@ export const SIGN = {
   kept: "M12 20.5V12M12 12C12 8.2 9.2 6 4.5 6c0 4 2.8 6 7.5 6ZM12 14.5c0-3.6 2.6-5.7 7.5-5.7 0 3.6-2.6 5.7-7.5 5.7Z",
   /** charges that come round again */
   recurring: SIGNS.subscriptions!,
+  /** a line the account holds already */
+  held: "M5 12.5l4.5 4.5L19 7.5",
+  /** a line that may be one the account holds: two alike */
+  maybe: `${box(8.5, 8.5, 11, 11, 2)}M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2`,
+  /** a line split into parts */
+  split: "M3.5 12H9l5-5h6.5M9 12l5 5h6.5M17.5 4l3 3-3 3M17.5 14l3 3-3 3",
 } as const;
 
 /** A sign that is no category's, in ink on a quiet swatch. */
-export function Sign({ d }: { d: string }) {
+export function Sign({ d, class: name = "" }: { d: string; class?: string }) {
   return (
-    <span class="swatch swatch-md swatch-plain" aria-hidden="true">
+    <span class={`swatch swatch-md swatch-plain${name ? ` ${name}` : ""}`} aria-hidden="true">
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d={d} />
       </svg>
@@ -79,9 +85,9 @@ export function Glyph({ category }: { category: string | null }) {
 }
 
 /** A category's key: its sign in its ink, on a round swatch of the same ink, faint. */
-export function Swatch({ category, size = "md" }: { category: string | null; size?: "sm" | "md" | "lg" }) {
+export function Swatch({ category, size = "md", class: name = "" }: { category: string | null; size?: "sm" | "md" | "lg"; class?: string }) {
   return (
-    <span class={`swatch swatch-${size} ${categoryClass(category)}`} aria-hidden="true">
+    <span class={`swatch swatch-${size} ${categoryClass(category)}${name ? ` ${name}` : ""}`} aria-hidden="true">
       <Glyph category={category} />
     </span>
   );

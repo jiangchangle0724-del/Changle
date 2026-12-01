@@ -13,9 +13,12 @@ import { ownNames, shownName } from "../../../src/app/names";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { Glyph, Sign, SIGN, Swatch } from "./glyphs";
+import { categoryClass } from "./category";
+import { dayText } from "./meters";
 import { CardHead, type Lifted } from "./Wallet";
-import { categoryClass, monthText } from "./charts";
+import { monthText } from "./charts";
 import { kindText } from "./Import";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -134,23 +137,38 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
     return outcome.ok;
   };
 
-  // the lines, by month
-  const months: { month: string; rows: Shown[] }[] = [];
+  // the lines, by month, and in each month by day
+  const months: { month: string; days: { day: string; rows: Shown[] }[]; count: number }[] = [];
   for (const row of shown.rows) {
     const month = row.txn.posted.slice(0, 7);
-    if (months.at(-1)?.month !== month) months.push({ month, rows: [] });
-    months.at(-1)!.rows.push(row);
+    if (months.at(-1)?.month !== month) months.push({ month, days: [], count: 0 });
+    const at = months.at(-1)!;
+    if (at.days.at(-1)?.day !== row.txn.posted) at.days.push({ day: row.txn.posted, rows: [] });
+    at.days.at(-1)!.rows.push(row);
+    at.count++;
   }
+  const kindOf = new Map(book.categories.map((c) => [c.id, c.kind]));
+  // what went out on a day: its lines that took money out, moves between the person's own accounts left out, when they are all in one currency
+  const outOn = (rows: Shown[]): string | null => {
+    const currencies = new Set(rows.map((r) => r.account.currency));
+    if (currencies.size !== 1) return null;
+    const out = rows.filter((r) => r.txn.amount < 0 && kindOf.get(r.classified.category ?? "") !== "transfer").reduce((sum, r) => sum - r.txn.amount, 0);
+    return out > 0 ? t("ledgerDayOut", { amount: amountText(out, [...currencies][0]!) }) : null;
+  };
 
   return (
     <Shell back={back}>
       {head}
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
-      <button type="button" class="btn btn-quiet" onClick={() => setEntering(!entering)}>{t("ledgerEnter")}</button>
+      <button type="button" class="btn btn-quiet btn-with-sign" onClick={() => setEntering(!entering)}>
+        <svg class="btn-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+        {t("ledgerEnter")}
+      </button>
       {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
         setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
+      <div class="ledger-filters">
       <div class="field">
         <label class="field-label" for="ledger-account">
           {t("ledgerAccount")}
@@ -169,7 +187,11 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
         <label class="field-label" for="ledger-search">
           {t("ledgerSearch")}
         </label>
-        <input id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" onInput={(e) => (setSearch((e.currentTarget as HTMLInputElement).value), setMost(PAGE))} aria-describedby="ledger-count" />
+        <span class="search-box">
+          <svg class="search-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 20 20" /></svg>
+          <input id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" onInput={(e) => (setSearch((e.currentTarget as HTMLInputElement).value), setMost(PAGE))} aria-describedby="ledger-count" />
+        </span>
+      </div>
       </div>
       <p class="hint" id="ledger-count" role="status">
         {shown.total === 0 ? t(search ? "ledgerNoMatch" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
@@ -203,29 +225,41 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
         }}>{t("ledgerRemoveTwice")}</button>
       </div>}
       {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={setUndo} /></ul>}
-      {months.map(({ month, rows }) => (
+      {months.map(({ month, days, count }) => (
         <section class="month" key={month} aria-labelledby={`month-${month}`}>
           <h2 class="sub month-head" id={`month-${month}`}>
             <span>{monthText(month)}</span>
-            <span class="month-count">{t("ledgerMonthLines", { n: rows.length })}</span>
+            <span class="month-count">{t("ledgerMonthLines", { n: count })}</span>
           </h2>
-          <ul class="list lines">
-            {rows.map((row) => (
-              <Line
-                key={row.txn.id}
-                row={row}
-                all={!filter}
-                open={open === row.txn.id}
-                toggle={() => setOpen(open === row.txn.id ? null : row.txn.id)}
-                categoryText={categoryText}
-                categories={book.categories.filter((c) => !c.hidden)}
-                store={store}
-                own={own}
-                did={did}
-                made={setUndo}
-              />
-            ))}
-          </ul>
+          {days.map(({ day, rows }) => {
+            const out = outOn(rows);
+            return (
+              <div class="day" key={day}>
+                {/* (the day once, over its lines, and what went out on it) */}
+                <h3 class="day-head">
+                  <span>{dayName(day)}</span>
+                  {out && <span class="day-out">{out}</span>}
+                </h3>
+                <ul class="list lines">
+                  {rows.map((row) => (
+                    <Line
+                      key={row.txn.id}
+                      row={row}
+                      all={!filter}
+                      open={open === row.txn.id}
+                      toggle={() => setOpen(open === row.txn.id ? null : row.txn.id)}
+                      categoryText={categoryText}
+                      categories={book.categories.filter((c) => !c.hidden)}
+                      store={store}
+                      own={own}
+                      did={did}
+                      made={setUndo}
+                    />
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </section>
       ))}
       {shown.total > shown.rows.length && (
@@ -235,6 +269,14 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       )}
     </Shell>
   );
+}
+
+/** A day as the heading over its lines, with its day of the week: "11 月 28 日 周六", "Saturday, November 28". */
+function dayName(day: string): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  const zh = getLang() === "zh";
+  const weekday = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { weekday: zh ? "short" : "long", timeZone: "UTC" }).format(date);
+  return zh ? `${dayText(day, todayHere())} ${weekday}` : `${weekday}, ${dayText(day, todayHere())}`;
 }
 
 /** One transaction: a line that opens to what can be done with it. */
@@ -268,14 +310,13 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
   return (
     <li class="list-item line">
       <button type="button" class="pick line-head" aria-expanded={open} aria-controls={panel} onClick={toggle}>
-        {/* (its category's colour, beside what it is; the amount at the end of the first line, money in in green) */}
-        <span class={"chart-key line-key " + categoryClass(txn.splits?.length ? null : current)} aria-hidden="true" />
+        {/* (its category's sign, beside what it is; the amount at the end of the first line, money in in green) */}
+        {txn.splits?.length ? <Sign d={SIGN.split} class="line-key" /> : <Swatch category={current} class="line-key" />}
         <span class="list-main">
           <span>{classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : txn.description}</span>
         </span>
         {classified.merchant !== undefined && <span class="list-sub line-words">{txn.description}</span>}
         <span class="list-sub facts">
-          <span>{txn.posted}</span>
           {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span>{categoryText(current)}</span>}
           {txn.splits?.length ? <span>{t("sourceSplit")}</span> : classified.source !== "none" && <span>{t(SOURCE[classified.source])}</span>}
           {txn.importId === undefined && <span>{t("sourceEntered")}</span>}
@@ -293,8 +334,9 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
             <legend class="field-label">{t("ledgerCategory")}</legend>
             <div class="chips">
               {categories.map((c) => (
-                <button type="button" class="btn btn-small chip" aria-pressed={c.id === current && classified.source === "user"} key={c.id} onClick={() => pick(c.id)}>
-                  {getLang() === "zh" ? c.zh : c.en}
+                <button type="button" class="btn btn-small chip chip-category" aria-pressed={c.id === current && classified.source === "user"} key={c.id} onClick={() => pick(c.id)}>
+                  <span class={`chip-sign ${categoryClass(c.id)}`} aria-hidden="true"><Glyph category={c.id} /></span>
+                  <span>{getLang() === "zh" ? c.zh : c.en}</span>
                 </button>
               ))}
             </div>

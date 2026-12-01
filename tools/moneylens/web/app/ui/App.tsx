@@ -9,6 +9,7 @@ import { askOver, codeIn, draft, enter, keep, leave, lock, open, standing, type 
 import { askPasskey } from "../../../src/app/passkey";
 import type { ConsentItem } from "../../../src/core/consent";
 import { Consent, LegalDoc } from "./Consent";
+import { WalletArt } from "./art";
 import { listing } from "../../../src/app/devices";
 import { browserClock, watchIdle } from "../../../src/app/idle";
 import type { OpenVault } from "../../../src/vault/crypto";
@@ -334,6 +335,7 @@ function Starting() {
 function SignedOut({ note }: { note?: Key }) {
   return (
     <section class="hero">
+      <WalletArt />
       <Title>{t("outTitle")}</Title>
       <p class="lead">{t("outLead")}</p>
       {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
@@ -554,6 +556,7 @@ function Unlock({ ask, vault, note, passkeys, opened, gone, signedOut, signOut, 
   };
   return (
     <form class="hero" onSubmit={submit} noValidate>
+      <WalletArt locked small />
       <Title>{t("openTitle")}</Title>
       <p class="lead">{t(byCode ? "openLeadCode" : canAsk ? "openLeadPasskey" : "openLead")}</p>
       <ErasingNotice ask={ask} vault={vault} open={false} signedOut={signedOut} startOver={gone} stamp={tries.n} turnedAway={tries.turnedAway} />

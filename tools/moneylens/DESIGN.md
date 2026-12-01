@@ -315,6 +315,20 @@ Pills, plain and firm.
 ### The month's rhythm (`pace.tsx`, `Rhythm`)
 - The month as a calendar (Monday first in Chinese, Sunday first in English), 40-unit days with 10-unit corners, at most 396px wide: each day that has come in one of five depths of cobalt by which quarter of the month's spending days it falls in (none: quiet grey), its number in ink, or paper on the two deepest; today ringed in ink, the days to come only outlined. A "less … more" key under it, and every day's running totals in a table folded under "see daily amounts". One picture with a spoken summary.
 
+### The transactions (`Ledger.tsx`)
+- A month's lines under its heading, and within it each day once, as a heading that stays in sight while its lines scroll by (14px Ink 2 at 700 on the ground at 88% with the glass blur): the day with its day of the week on the left ("11 月 28 日 周六", "Saturday, November 28"), what went out that day on the right (its lines that took money out, moves between the person's own accounts left out, when they are all in one currency). Each day's lines are one sheet.
+- A line: the category's swatch (a split line: the split sign on quiet grey) beside its first two lines, the name at 600 and the amount at 700 on the first (money in in success ink), the bank's words, the facts and the note under it. The date is the day's heading, not the line's.
+- The account and the search sit side by side from 640px; the search has its sign inside the field. A category to choose is a chip with its sign in its ink before its name (the name stays ink; chosen, the chip is ink and the sign paper).
+
+### The wallet as a picture (`art.tsx`)
+- Before a vault is open (signed out; opening it), the wallet stands as a picture: three account cards fanned behind a white front card that carries the name, a month's line, its categories' light and strip, and no figures. Opening the vault, it is smaller (so the field stays above a phone's keyboard) and a frosted pane lies over the front card with a lock on it. Drawn, its cards fan out from behind the front one and its line draws itself; with reduced motion it is simply there.
+
+### The overview's ring
+- Pointing at or pressing a part of the ring, or a line of the list, brings that category forward: its part thicker, the others at 28%, its line on quiet grey, and its name, amount and share in the ring's middle where the month's total otherwise stands.
+
+### Goals (`Goals.tsx`)
+- A goal's row fills from the bottom to how far it has come, its top a gentle wave, in success ink at 9% into paper, rising into place when drawn; its ring and words over it.
+
 ### What the records show (insight cards)
 - Each insight a white sheet of its own, 20px corners: its sign (or the category's swatch), its figure large (`--text-xl`, 800; danger ink up, success ink down), and for the ones that set two amounts against each other, both as named bars; the sentence under them. Side by side and snapping under the finger on a phone, the row scrollable from the keyboard; two to a row beside the wallet on a wide screen.
 
