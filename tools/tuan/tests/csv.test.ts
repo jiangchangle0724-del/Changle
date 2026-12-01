@@ -8,7 +8,7 @@ import { sampleBook } from "./sample";
 
 const NOW = vancouverTime("2026-11-13", 15, 26);
 const words: CsvWords = {
-  headers: ["No.", "Code", "Status", "Name", "Phone", "WeChat", "How", "Place", "Address", "Note", "Item", "Unit", "Price", "Amount", "Weighed", "Comes to", "Delivery", "To collect", "Paid", "Handed over", "Ordered"],
+  headers: ["No.", "Code", "Status", "Name", "Phone", "WeChat", "How", "Place", "Address", "Note", "Item", "Unit", "Price", "Amount", "Weighed", "Comes to", "Delivery", "To collect", "Paid", "Handed over", "Tracking", "Ordered"],
   status: { new: "新订单", confirmed: "已确认", cancelled: "已取消" },
   how: { pickup: "自提", delivery: "送货", post: "邮寄" },
   unit: { each: "个", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅" },
@@ -56,7 +56,7 @@ function readCsv(csv: string): string[][] {
   expect(quoted).toBe(false);
   expect(row).toEqual([]);
   expect(value).toBe("");
-  for (const record of rows) expect(record).toHaveLength(21);
+  for (const record of rows) expect(record).toHaveLength(22);
   expect(csv.endsWith("\r\n")).toBe(true);
   return rows;
 }
@@ -80,15 +80,26 @@ describe("orders CSV", () => {
     const rows = readCsv(ordersCsv(book, [o], words)).slice(1);
     expect(rows[0]).toEqual([
       "1", "ABC122", "新订单", "王阿姨", "604-555-0188", "rice-buyer", "自提", "温哥华西区", "", "门口见",
-      "土鸡蛋 30 枚", "盒", "13.50", "1", "", "13.50", "0.00", "98.30", "是", "是", "2026-11-13 15:26",
+      "土鸡蛋 30 枚", "盒", "13.50", "1", "", "13.50", "0.00", "98.30", "是", "是", "", "2026-11-13 15:26",
     ]);
     expect(rows.map((row) => row[10])).toEqual(["土鸡蛋 30 枚", "五常大米 10kg", "黄小米 2lb"]);
     expect(rows[1].slice(12, 16)).toEqual(["38.00", "2", "", "76.00"]);
     for (const row of rows.slice(1)) {
       expect(row.slice(0, 4)).toEqual(rows[0].slice(0, 4));
       expect(row.slice(4, 10)).toEqual(Array(6).fill(""));
-      expect(row.slice(16)).toEqual(Array(5).fill(""));
+      expect(row.slice(16)).toEqual(Array(6).fill(""));
     }
+  });
+
+  it("writes a posted order's tracking number beside its sent mark, on its first line only", () => {
+    const book = sampleBook(NOW);
+    book.rules.push({ id: "ca", kind: "post", label: "全加拿大", min: 0, fee: 1500, freeFrom: null, hours: "两天内寄出" });
+    const sent = order(book, 1, [line(book), line(book, "eggs")], { how: "delivery", pickupId: null, ruleId: "ca", address: "1 Test Road, Halifax NS B3H 1A1", fee: 1500, pickedAt: NOW, track: "加拿大邮政 7001 2345 6789" });
+    const waiting = order(book, 2, undefined, { how: "delivery", pickupId: null, ruleId: "ca", address: "2 Test Road, Calgary AB T2P 1J9", fee: 1500 });
+    const rows = readCsv(ordersCsv(book, [sent, waiting], words)).slice(1);
+    expect(rows.map((row) => [row[6], row[7], row[19], row[20]])).toEqual([
+      ["邮寄", "全加拿大", "是", "加拿大邮政 7001 2345 6789"], ["", "", "", ""], ["邮寄", "全加拿大", "", ""],
+    ]);
   });
 
   it.each([
@@ -132,7 +143,7 @@ describe("orders CSV", () => {
     const csv = ordersCsv(book, [o], words);
     const expected = [
       "1", "ABC122", "新订单", `"'=HYPERLINK(""http://x"",""y"")"`, "604-555-0188", "'@abc", "送货", "'+Area", "'-123 Test Street",
-      '"Leave, ""please""\nby the door"', "'\tItem", "袋", "38.00", "1", "", "38.00", "0.00", "38.00", "", "", "2026-11-13 15:26",
+      '"Leave, ""please""\nby the door"', "'\tItem", "袋", "38.00", "1", "", "38.00", "0.00", "38.00", "", "", "", "2026-11-13 15:26",
     ].join(",");
     expect(csv).toBe("\uFEFF" + words.headers.join(",") + "\r\n" + expected + "\r\n");
     expect(readCsv(csv)[1].slice(3, 11)).toEqual([
@@ -144,10 +155,10 @@ describe("orders CSV", () => {
     const book = sampleBook(NOW);
     book.points[0].name = value;
     book.rules[2].label = value;
-    const pickup = order(book, 1, [{ ...line(book), name: value }], { name: value, wechat: value, note: value });
+    const pickup = order(book, 1, [{ ...line(book), name: value }], { name: value, wechat: value, note: value, track: value });
     const delivery = { ...pickup, seq: 2, how: "delivery" as const, pickupId: null, ruleId: "rmd", address: value };
     const rows = readCsv(ordersCsv(book, [pickup, delivery], words)).slice(1);
-    for (const row of rows) for (const col of [3, 5, 7, 9, 10]) expect(row[col]).toBe(`'${value}`);
+    for (const row of rows) for (const col of [3, 5, 7, 9, 10, 20]) expect(row[col]).toBe(`'${value}`);
     expect(rows[1][8]).toBe(`'${value}`);
   });
 

@@ -368,7 +368,7 @@ export const MY_STRINGS = {
 
   // ---------- the orders as a spreadsheet ----------
   csvButton: { zh: "导出表格", en: "Export to a spreadsheet" },
-  csvHeaders: { zh: "序号,订单号,状态,称呼,电话,微信,取货方式,自提点或送货区,地址,备注,商品,单位,单价,数量,实际重量,金额,运费,应收,已收款,已取货,下单时间", en: "No.,Code,Status,Name,Phone,WeChat,How,Place,Address,Note,Item,Unit,Price,Amount,Weighed,Comes to,Delivery,To collect,Paid,Handed over,Ordered" },
+  csvHeaders: { zh: "序号,订单号,状态,称呼,电话,微信,取货方式,自提点或送货区,地址,备注,商品,单位,单价,数量,实际重量,金额,运费,应收,已收款,已取货或寄出,快递单号,下单时间", en: "No.,Code,Status,Name,Phone,WeChat,How,Place,Address,Note,Item,Unit,Price,Amount,Weighed,Comes to,Delivery,To collect,Paid,Handed over,Tracking,Ordered" },
   csvYes: { zh: "是", en: "yes" },
   csvFile: { zh: "订单", en: "orders" },
   csvWeChatTitle: { zh: "到浏览器里导出", en: "Export it in a browser" },
