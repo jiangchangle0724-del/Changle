@@ -70,6 +70,31 @@ export const IconPin = ({ size = 16 }: IconProps) =>
     </>,
     2,
   );
+/** A heart: filled, a shop that's kept. */
+export const IconHeart = ({ size = 22, filled = false }: IconProps & { filled?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" stroke-width={2.2} stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <path d="M12 20.5s-7.5-4.4-7.5-10A4.300 4.300 0 0 1 12 7.600 4.300 4.300 0 0 1 19.5 10.500c0 5.600-7.500 10-7.500 10z" />
+  </svg>
+);
+/** Keeping a shop on this phone (收藏), as a delivery app's heart: filled once kept, with a small beat. */
+export function Keep({ name, kept, onKeep, class: more = "" }: { name: string; kept: boolean; onKeep: (keep: boolean) => void; class?: string }) {
+  // (the beat when it's kept here, not every time a kept one is drawn)
+  const [beat, setBeat] = useState(false);
+  return (
+    <button
+      type="button"
+      class={`keep ${kept ? "keep-on " : ""}${kept && beat ? "keep-beat " : ""}${more}`}
+      aria-pressed={kept}
+      aria-label={t("keepShop", { name })}
+      onClick={() => {
+        setBeat(!kept);
+        onKeep(!kept);
+      }}
+    >
+      <IconHeart filled={kept} />
+    </button>
+  );
+}
 export const IconPhoto = ({ size = 22 }: IconProps) =>
   svg(
     size,

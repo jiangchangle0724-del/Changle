@@ -419,8 +419,25 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
   for (const row of rows) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
   const shops = shopRows.map((row): HomeShop => {
     const look = lookOf(text(row.look));
-    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0 };
+    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0, ways: null };
   });
+  // how each shop's own goods get to the buyer, while they take orders
+  const stores = (await db.prepare("SELECT f.id, s.slug FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1").all<Row>()).results;
+  if (stores.length) {
+    const storeIds = stores.map((row) => text(row.id));
+    const at = storeIds.map(() => "?").join(", ");
+    const [storePoints, storeRules] = await db.batch<Row>([
+      db.prepare(`SELECT offer_id, COUNT(*) AS n FROM pickup_points WHERE offer_id IN (${at}) GROUP BY offer_id`).bind(...storeIds),
+      db.prepare(`SELECT offer_id, kind, label FROM delivery_rules WHERE offer_id IN (${at}) ORDER BY offer_id, pos`).bind(...storeIds),
+    ]);
+    const storeOf = new Map(stores.map((row) => [text(row.slug), text(row.id)]));
+    for (const shop of shops) {
+      const id = storeOf.get(shop.slug);
+      if (!id) continue;
+      const rules = storeRules.results.filter((rule) => rule.offer_id === id);
+      shop.ways = { pickups: num(storePoints.results.find((count) => count.offer_id === id)?.n ?? 0), areas: rules.filter((rule) => rule.kind !== "post").map((rule) => text(rule.label)), post: rules.some((rule) => rule.kind === "post") };
+    }
+  }
   if (!rows.length) return { offers: [], shops };
 
   const ids = rows.map((row) => text(row.id));
