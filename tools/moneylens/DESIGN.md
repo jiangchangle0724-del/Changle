@@ -158,14 +158,16 @@ components:
 
 **Creative North Star: "The Card Wallet"**
 
-The money lives in a wallet. The home opens on a white front card that carries this month: what went out, the change from the same day last month, money in and what is left, and a thin strip of the month's categories. Behind it the person's accounts stand as cards, each in a deep saturated colour of its own, their named edges peeping out under the front one. Pressed, the stack fans out; pressing an account's card lifts that same card to the head of its transactions. Whatever is opened has the attention, and the rest of the screen steps back.
+The money lives in a wallet. The home opens on a white front card that carries this month: what went out, the change from the same day last month, the month's line against last month's (run along it with a finger and the card's figure follows, day by day), money in and what is left, and a thin strip of the month's categories. The card takes the colour of where the money went: each of the month's largest categories shines on it as a soft light of its own colour, as large as its share. Behind it the person's accounts stand as cards, each in a deep saturated colour of its own, their named edges peeping out under the front one. Pressed, the stack fans out; pressing an account's card lifts that same card to the head of its transactions. Whatever is opened has the attention, and the rest of the screen steps back.
 
 Everything around the wallet is quiet and bright: a cool wallet-grey ground, white sheets lying on it, near-black ink, one hairline system, and a single cobalt accent for focus, the current place and this month's line. Colour carries meaning only where meaning is data: inside charts, swatches, the front card's strip and the account cards. The density is roomy: one idea per block, one column on a phone, nothing important below a long scroll.
 
 MoneyLens is the bright exception to changle.ca's night palette (`docs/DESIGN.md` at the repository root governs the rest of the site, not this app). It keeps changle.ca's tokens and re-mixes them: `web/app/tokens.css` is a frozen copy that is never edited, and the palette block at the top of `web/app/styles.css` derives every role from it.
 
 **Key Characteristics:**
-- A wallet, not a dashboard of same-grey boxes: the front card is this month, the accounts are cards behind it.
+- A wallet, not a dashboard of same-grey boxes: the front card is this month, lit by its own categories, the accounts are cards behind it.
+- Every chart can be touched: the month's line runs under a finger, the pointer or the arrow keys; the six months say a month's figures when it is pressed.
+- Each category has its own sign, drawn for the app in one stroke and weight, on a faint swatch of its colour.
 - Bright cool ground, white sheets, near-black ink; one hairline system.
 - Colour lives inside data (charts, swatches, the strip, account cards); words stay ink.
 - Big, tight, tabular numerals in Figtree; Chinese in the device's own face.
@@ -201,7 +203,7 @@ Deep enough for white words (all above 7.7:1): **Card Blue** (gel-blue 52% into 
 Seventeen clear inks, each a site gel 70% into night (coral, violet, lime, aqua, amber, mint, pink, tangerine, lemon, jade, cyan, blue, periwinkle, orchid, rose, vermilion, honey); unsorted spending is Ink 2. They are set as `color` and drawn with `currentColor` in rings, bars, the strip and the round chart keys.
 
 ### Named Rules
-**The Colour-Is-Data Rule.** Category inks appear only inside charts, swatches (the round key beside a category's name) and the front card's strip. Text stays ink; no category colour on a heading, a button or a row's background.
+**The Colour-Is-Data Rule.** Category inks appear only inside charts, swatches (the round key beside a category's name: its sign in the ink on the ink at 13% into paper), the front card's strip and the front card's light (each of the month's four largest categories as a blurred circle of its own bright gel, sized by its share, the whole at 42%). Text stays ink; no category colour on a heading, a button or a row's background.
 
 **The One Accent Rule.** Cobalt is the only accent. Buttons are ink or quiet grey, not cobalt; the filled place in the tab bar (import) is ink.
 
@@ -216,7 +218,7 @@ Seventeen clear inks, each a site gel 70% into night (coral, violet, lime, aqua,
 **Character:** One humanist sans does everything; hierarchy comes from size, weight 800 and tight negative tracking on numerals and titles. `--font-display` is set to the text face, so changle.ca's Unbounded never appears here.
 
 ### Hierarchy
-- **Display** (800, `--text-3xl` 40 to 48px, line-height 1.1, -0.04em on the wallet, tabular figures): this month's amount on the front card.
+- **Display** (800, `--text-3xl` 40 to 48px, line-height 1.1, -0.04em on the wallet, tabular figures): this month's amount on the front card; its cents (from the decimal point) at `--text-xl`, on the same baseline, so the whole amount is read first.
 - **Headline** (800, `--text-2xl` 28 to 34px, 1.1, -0.03em, balanced wrap): a screen's title.
 - **Title** (700, `--text-lg` 18px, 1.1, -0.02em): a sheet's heading (`.sub`) and the home's quiet status line ("the vault is open", with a success tick). `--text-xl` (22 to 26px) is the round chart's centre figure.
 - **Body** (400, `--text-md` 16px, `--leading`: 1.65 in Chinese, 1.5 in English): running text, fields, buttons (700). Lead lines step up to `--text-lg` at most 30em wide.
@@ -249,7 +251,7 @@ A hybrid: hairlines at rest, then three soft offset shadows mixed from night int
 - **Rings** (inset 1 to 2px of a token): focus inside a field (2px cobalt), invalid fields and error notes (2px danger ink), done and warning notes (1px tinted ring), a pressed currency choice (2px ink).
 
 ### Named Rules
-**The Lie, Stand, Lift Rule.** Sheets lie, cards stand, a held card lifts. Nothing else gets a shadow; there is no glow (`--glow` and `--shadow-float` are not used).
+**The Lie, Stand, Lift Rule.** Sheets lie, cards stand, a held card lifts. Nothing else gets a shadow; there is no glow around anything (`--glow` and `--shadow-float` are not used). The front card's light is inside the card, made of data, not a halo.
 
 **The Focus Dims The Rest Rule.** When the wallet fans out, everything else on the home goes to 50% opacity and 40% saturation and becomes inert until it folds.
 
@@ -294,22 +296,37 @@ Pills, plain and firm.
 - **Computer (from 900px):** a white rail down the left with a hairline right edge; every place as a 44px row (14px text, 14px corners); the current place on quiet grey; import loses its fill. Locking and signing out sit at its foot above a hairline.
 
 ### The Wallet (signature)
-- **Front card:** white, 24px corners, Card shadow, at least 220px tall, padded 16 / 16 / 16 / 24px, a 145° wash to periwinkle 9% at the bottom-right and a soft rotated sheen. It carries the month and counts (14px, Ink 2), the label "spent", the Display amount, the change from the same day last month (danger ink at 600 when up), money in and what is left (14px), and the category strip: an 8px pill split into the month's categories in their inks.
-- **The stack (folded):** up to three account cards' bottom edges show under the front card (overlap 98px), scaled 100%, 95% and 90%, each named at 12px; a fourth and beyond are hidden. Pressing the stack or the toggle under it ("see all n accounts") fans it out.
+- **Front card:** white, 24px corners, Card shadow, at least 220px tall, padded 16 / 16 / 16 / 24px, lit from inside by the month's categories (the light, above). It carries the month and counts (14px, Ink 2), the label "spent" (cobalt at 700 while the line is run along, naming the day), the Display amount with its cents smaller, the change from the same day last month as a chip (a sign and the words: danger ink on danger 10% when up, success ink on success 11% when down, Ink 2 on quiet grey when level), the month's line and its key, money in and what is left (14px), and the category strip: an 8px pill split into the month's categories in their inks.
+- **The stack (folded):** up to three account cards' bottom edges show under the front card (overlap 98px), scaled 100%, 95% and 90%, each named at 12px with what went out on it this month at its right; a fourth and beyond are hidden. Pressing the stack or the toggle under it ("see all n accounts") fans it out.
 - **The stack (fanned):** full account cards 8px apart, each name at 16px and its facts (kind, currency, line count, last date); a card takes the Lift shadow when pressed and opens its account's transactions. Escape or a press outside folds it.
 - **Account card:** 24px corners, 118px tall, its `--card` gradient, white words.
 - **The lifted card:** the same account card at the head of its transactions, 96px tall, Lift shadow, moving there under the same transition name.
 
+### Category swatches (`glyphs.tsx`)
+- Every category has a sign drawn for the app on a 24 grid, stroke 1.8, round caps and joins: a house, a bolt, a basket, a bowl and chopsticks, a bus, a bag, a cross, a ticket, turning arrows, a suitcase, a cap, two people, a gift, a shield, a percent, columns, four tiles, a banknote, a heart, a rising line, a plus, crossing arrows, a card, a pie; a category of the person's own has a tag, what is not sorted a tray. Shown in the category's ink on a round swatch of the same ink at 13% into paper: 36px beside a row, 24 and 48 where needed. Signs for no category (the scales, the sprout, the turning arrows) sit on quiet grey in ink.
+
 ### Spend bars
-- Where the money went, in one sheet: a row per category with the name and its round key, the amount (700, tabular) and share on one line, and under them an 8px pill bar (quiet-grey track, category-ink fill, scaled to the largest category). Rows split by soft hairlines.
+- Where the money went, in one sheet: a row per category with its swatch beside two lines, the name (600) and the amount (700, tabular) and share on the first, and under them an 8px pill bar (quiet-grey track, category-ink fill, scaled to the largest category). Rows split by soft hairlines.
+
+### The month's line (`pace.tsx`, `MonthLine`)
+- Inside the front card, edge to edge, 104px tall, drawn at its own size so its dots stay round: what went out by the end of each day so far as a 2.5px cobalt monotone curve (it never overshoots a day) over a cobalt fill fading from 22% to nothing, last month as a 1.5px dashed Ink 2 line, today a 4.5px cobalt dot with a paper ring in a cobalt halo; the 1st and the month's last day in 12px Ink 2 under it, and a key under the card's line.
+- A slider over the days so far (`role="slider"`, its value saying both months' figures by that day). A finger running sideways, the pointer or the arrow keys (Home, End, Page Up and Down by a week) move it: a hairline and the dot follow, a ring marks last month's same day, and the card's label becomes "到 11 月 14 日", its figure that day's running total and its chip the change by then. Letting go, Escape or leaving it brings today back. Up and down, a finger still scrolls the page (`touch-action: pan-y`).
+
+### The month's rhythm (`pace.tsx`, `Rhythm`)
+- The month as a calendar (Monday first in Chinese, Sunday first in English), 40-unit days with 10-unit corners, at most 396px wide: each day that has come in one of five depths of cobalt by which quarter of the month's spending days it falls in (none: quiet grey), its number in ink, or paper on the two deepest; today ringed in ink, the days to come only outlined. A "less … more" key under it, and every day's running totals in a table folded under "see daily amounts". One picture with a spoken summary.
+
+### What the records show (insight cards)
+- Each insight a white sheet of its own, 20px corners: its sign (or the category's swatch), its figure large (`--text-xl`, 800; danger ink up, success ink down), and for the ones that set two amounts against each other, both as named bars; the sentence under them. Side by side and snapping under the finger on a phone, the row scrollable from the keyboard; two to a row beside the wallet on a wide screen.
 
 ### Charts
-- The six-month bars pair income (success ink) and spending (cobalt); the pace chart draws this month as a 3px cobalt line and last month as a 2px dashed Ink 2 line; the round chart is 20px category segments on a quiet-grey track with the total in its centre; budget and goal meters are 12px bars with an ink tick for where the month should be. Every chart is an `role="img"` SVG with a spoken label, and the words beside it say what the colour says.
+- The six-month bars pair income (success ink) and spending (cobalt), their far ends rounded, this month's at full strength and the months before at 72%; pointing at or pressing a month lays a quiet band behind it and says its figures on the line under the chart, which otherwise says this month's; the pace chart draws this month as a 3px cobalt line and last month as a 2px dashed Ink 2 line; the round chart is 20px category segments on a quiet-grey track with the total in its centre; budget and goal meters are 8px pills with an ink tick reaching past them for where the month should be; over budget, the bar runs to what was spent, the budget's length in danger ink and the rest at 42% beyond a paper notch; a goal's bar has a paper notch at each quarter, and its share large beside its name. Every chart is an `role="img"` SVG with a spoken label, and the words beside it say what the colour says.
 
 ### Motion
 - Durations are tokens: enter 200ms, exit 150ms, emphasis 400ms, and a card's move `--dur-card` (0.85 of emphasis, 340ms), all on `--ease-out` (`cubic-bezier(0.16, 1, 0.3, 1)`). A screen arrives with a 200ms fade and a 12px rise (`--motion-shift`).
 - The wallet moves through the View Transitions API (`move.ts`): the front card moves as `wallet-front`, the first eight account cards as `wc-0` to `wc-7`, the navigation as `nav`; the page itself cross-fades over 200ms. Where the browser cannot, or the person asks for less motion, the change is made at once.
-- The stylesheet ends with a `prefers-reduced-motion: reduce` block that stops every rule that animates or transitions (the arrival, the nav pill, the home's stepping back, the view transitions, the button press).
+- **The one authored moment:** the first time the home is drawn after the page opens, the wallet comes together (`.dash-arrive`, taken away after 1.6s): the front card rises, the account cards come down behind it one after another, the figure's characters rise in turn, the month's line draws itself and its fill, last month and today's dot follow, the light comes up and the bars of where the money went grow. After that the home is simply there.
+- **Figures** (`figure.tsx`): a character that comes in place of another rises into it (drops, when the figure went down), with a little blur, over 400ms; the rest stay still. Read aloud, the figure is its plain text once.
+- The stylesheet ends with a `prefers-reduced-motion: reduce` block that stops every rule that animates or transitions (the arrival, the figures, the nav pill, the home's stepping back, the view transitions, the button press).
 
 ## Do's and Don'ts
 

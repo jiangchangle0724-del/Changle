@@ -26,15 +26,27 @@ export function budgetWords(p: Progress): string {
     : t("budgetsWithin", { left: amount(p.left) });
 }
 
-/** A budget's bar: spent so far, and a mark where the days gone would put it. */
+/**
+ * A budget's bar: spent so far, and a mark where the days gone would put it. Over budget, the bar runs to what was
+ * spent: the budget's own length in the state's ink, what went past it lighter beyond a notch where the budget ended.
+ */
 export function BudgetMeter({ p }: { p: Progress }) {
-  const marker = p.expected / p.amount * 100;
+  const scale = Math.max(p.amount, p.spent, 1);
+  const budget = (p.amount / scale) * 100;
+  const used = (Math.min(p.spent, p.amount) / scale) * 100;
+  const marker = Math.min(100, (p.expected / scale) * 100);
+  const past = p.spent > p.amount;
   return (
-    <svg class="budget-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <rect class="budget-track" x={0} y={2} width={100} height={8} />
-      <rect class="budget-used" x={0} y={2} width={Math.min(100, p.spent / p.amount * 100)} height={8} />
-      <line class="budget-expected" x1={marker} x2={marker} y1={0} y2={12} />
-    </svg>
+    <span class="budget-meter" aria-hidden="true">
+      <svg class="budget-bar" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
+        <rect class="budget-used" x={0} y={0} width={used} height={8} />
+        {past && <rect class="budget-past" x={budget} y={0} width={100 - budget} height={8} />}
+      </svg>
+      <svg class="budget-mark" viewBox="0 0 100 16" preserveAspectRatio="none" focusable="false">
+        {past && <line class="budget-edge" x1={budget} x2={budget} y1={4} y2={12} />}
+        <line class="budget-expected" x1={marker} x2={marker} y1={1} y2={15} />
+      </svg>
+    </span>
   );
 }
 
@@ -50,13 +62,15 @@ export function goalWords(p: GoalProgress, today: Day): string {
   }
 }
 
-/** A goal's bar, for the home's list. */
+/** A goal's bar, for the home's list: how much is saved, with a quiet notch at each quarter of the way. */
 export function GoalMeter({ p }: { p: GoalProgress }) {
   return (
-    <svg class="budget-meter goal-meter" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <rect class="budget-track" x={0} y={2} width={100} height={8} />
-      <rect class="goal-saved" x={0} y={2} width={goalShare(p)} height={8} />
-    </svg>
+    <span class="budget-meter goal-meter" aria-hidden="true">
+      <svg class="budget-bar" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
+        <rect class="goal-saved" x={0} y={0} width={goalShare(p)} height={8} />
+        {[25, 50, 75].map((at) => <line key={at} class="goal-step" x1={at} x2={at} y1={0} y2={8} />)}
+      </svg>
+    </span>
   );
 }
 

@@ -109,7 +109,7 @@ export function Overview({ vault, back, report, locked, gone, signedOut }: { vau
           return <div class="panel overview-hero">
             <p class="wallet-label">{t("overviewOut")}</p>
             <p class="overview-hero-amount">{amountText(c.totals.spending, c.currency)}</p>
-            {diff !== null && <p class={diff > 0 ? "wallet-ahead is-up" : "wallet-ahead"}>{diff === 0 ? t("overviewVsSame") : t(diff > 0 ? "overviewVsMore" : "overviewVsLess", { amount: amountText(Math.abs(diff), c.currency) })}</p>}
+            {diff !== null && <p class={`wallet-ahead ${diff === 0 ? "is-even" : diff > 0 ? "is-up" : "is-down"}`}>{diff === 0 ? t("overviewVsSame") : t(diff > 0 ? "overviewVsMore" : "overviewVsLess", { amount: amountText(Math.abs(diff), c.currency) })}</p>}
             <dl class="overview-totals">
               <div><dt>{t("overviewIn")}</dt><dd>{amountText(c.totals.income, c.currency)}</dd></div>
               <div><dt>{t("overviewNet")}</dt><dd>{moneyText(c.totals.net, c.currency)}</dd></div>

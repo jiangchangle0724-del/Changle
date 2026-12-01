@@ -1,20 +1,16 @@
 // SVG geometry uses numbers; every colour and type size comes from the stylesheet's tokens.
 // Tables and lists retain all the figures, including refunds and negative totals.
-import { CATEGORIES } from "../../../src/core/classify";
 import type { Flow, Share } from "../../../src/app/overview";
 import { getLang, t } from "../i18n";
+import { useState } from "preact/hooks";
 import { amountText, moneyText } from "./common";
+import { categoryClass } from "./category";
+import { Swatch } from "./glyphs";
 
 export const monthText = (month: string): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 const shortMonth = (month: string): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 
-// A category keeps its colour as its amount and position in the list change.
-export function categoryClass(category: string | null): string {
-  if (category === null) return "category-unsorted";
-  const builtIn = CATEGORIES.findIndex((c) => c.id === category);
-  const index = builtIn < 0 ? [...category].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 0) : builtIn;
-  return `category-${index % 17}`;
-}
+export { categoryClass };
 
 export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string }) {
   // A signed part cannot be represented as an arc of a whole. Show its exact net in the list instead.
@@ -44,8 +40,9 @@ export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; t
 }
 
 /**
- * Where this month's money went, most first, as bars under their names and amounts: the home's short list, in one
- * sheet (the overview has the ring and every category). A category whose refunds outweigh what went out is left to it.
+ * Where this month's money went, most first: each category's key, its name, its amount and share, and a bar under
+ * them as long as its part beside the largest: the home's short list, in one sheet (the overview has the ring and
+ * every category). A category whose refunds outweigh what went out is left to it.
  */
 export function Spend({ rows, total, currency, categoryText, most = 6 }: { rows: Share[]; total: number; currency: string; categoryText: (id: string | null) => string; most?: number }) {
   const shown = rows.filter((r) => r.amount > 0).slice(0, most);
@@ -55,23 +52,41 @@ export function Spend({ rows, total, currency, categoryText, most = 6 }: { rows:
     const pct = total > 0 ? r.amount / total * 100 : null;
     const percent = pct === null ? t("overviewNoPercent") : pct > 0 && pct < 1 ? t("overviewTinyPercent") : t("overviewPercent", { n: Math.round(pct) });
     return <li class="spend-row" key={r.category ?? "unsorted"}>
-      <span class="chart-category"><span class={`chart-key ${categoryClass(r.category)}`} aria-hidden="true" />{categoryText(r.category)}</span>
+      <Swatch category={r.category} />
+      <span class="spend-name">{categoryText(r.category)}</span>
       <span class="spend-amount">{amountText(r.amount, currency)} · {percent}</span>
       <svg class="spend-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true" focusable="false">
         <rect class="spend-track" x={0} y={0} width={100} height={6} />
-        <rect class={`spend-fill ${categoryClass(r.category)}`} x={0} y={0} width={top ? r.amount / top * 100 : 0} height={6} />
+        <rect class={`spend-fill ${categoryClass(r.category)}`} x={0} y={0} width={top ? Math.max(1.5, r.amount / top * 100) : 0} height={6} />
       </svg>
     </li>;
   })}</ul>;
 }
 
+/** A bar from `from` (the line of nothing) to `to`, its far end rounded: up for an amount, down for one below zero. */
+function bar(x: number, width: number, from: number, to: number): string {
+  const height = Math.abs(to - from);
+  if (height < 0.5) return "";
+  const r = Math.min(5, width / 2, height);
+  const end = to < from ? 1 : -1;
+  // (up: the top corners are round; down: the bottom ones)
+  return `M${x},${from}V${to + end * r}Q${x},${to} ${x + r},${to}H${x + width - r}Q${x + width},${to} ${x + width},${to + end * r}V${from}Z`;
+}
+
+/**
+ * Money in and out for each of a few months, as pairs of bars, this month's strongest. Pointing at or pressing a month
+ * says its figures on the line under the chart, which otherwise says this month's; every month's figures are in the
+ * table under it too.
+ */
 export function Bars({ rows, currency, folded = false }: { rows: Flow[]; currency: string; folded?: boolean }) {
+  const [at, setAt] = useState<number | null>(null);
   const min = Math.min(0, ...rows.flatMap((r) => [r.income, r.spending]));
   const max = Math.max(0, ...rows.flatMap((r) => [r.income, r.spending]));
   const range = max - min || 1;
-  const y = (amount: number): number => 16 + (max - amount) / range * 144;
+  const y = (amount: number): number => 14 + (max - amount) / range * 150;
   const zero = y(0);
-  const slot = 320 / Math.max(1, rows.length);
+  const slot = 336 / Math.max(1, rows.length);
+  const said = rows[at ?? rows.length - 1];
   // (the numbers of every month, as a table: on the home, folded under its own line)
   const table = (
     <table class="overview-flow chart-table">
@@ -81,49 +96,22 @@ export function Bars({ rows, currency, folded = false }: { rows: Flow[]; currenc
     </table>
   );
   return <div class="chart-block">
-    <svg class="chart-svg chart-bars" viewBox="0 0 360 200" role="img" aria-label={t("chartBars", { currency })}>
-      <line class="chart-axis" x1={20} x2={340} y1={zero} y2={zero} />
+    <svg class="chart-svg chart-bars" viewBox="0 0 360 200" role="img" aria-label={t("chartBars", { currency })} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
+      <line class="chart-axis" x1={12} x2={348} y1={zero} y2={zero} />
       {rows.map((r, i) => {
-        const x = 20 + slot * (i + 0.5);
-        const width = Math.min(16, slot / 3);
-        return <g key={r.month}>
-          <rect class="chart-income" x={x - width - 2} y={Math.min(zero, y(r.income))} width={width} height={Math.abs(zero - y(r.income))} />
-          <rect class="chart-spending" x={x + 2} y={Math.min(zero, y(r.spending))} width={width} height={Math.abs(zero - y(r.spending))} />
+        const x = 12 + slot * (i + 0.5);
+        const width = Math.min(18, slot / 3.2);
+        return <g key={r.month} class={`chart-bar-month${i === rows.length - 1 ? " is-now" : ""}${at === i ? " is-at" : ""}`}>
+          <rect class="chart-bar-slot" x={12 + slot * i + 2} y={4} width={slot - 4} height={192} rx={12} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)} />
+          <path class="chart-income" d={bar(x - width - 2, width, zero, y(r.income))} />
+          <path class="chart-spending" d={bar(x + 2, width, zero, y(r.spending))} />
           <text class="chart-month" x={x} y={188} text-anchor="middle">{shortMonth(r.month)}</text>
         </g>;
       })}
     </svg>
-    {/* which bar is which, in words beside the colours (review) */}
+    {/* which bar is which, in words beside the colours (review); and the figures of the month pointed at, or this one */}
     <p class="chart-legend"><span class="chart-category"><span class="chart-key chart-income-key" aria-hidden="true" />{t("overviewIn")}</span><span class="chart-category"><span class="chart-key chart-spending-key" aria-hidden="true" />{t("overviewOut")}</span></p>
+    {said && <p class="chart-readout">{t("chartMonthSaid", { month: monthText(said.month), in: amountText(said.income, currency), out: amountText(said.spending, currency) })}</p>}
     {folded ? <details class="chart-details"><summary>{t("chartMonths")}</summary>{table}</details> : table}
-  </div>;
-}
-
-export function Pace({ current, previous, currency }: { current: number[]; previous: number[]; currency: string }) {
-  const days = Math.max(1, current.length, previous.length);
-  const min = Math.min(0, ...current, ...previous);
-  const max = Math.max(0, ...current, ...previous);
-  const range = max - min || 1;
-  const x = (i: number): number => 16 + (i + 1) / days * 328;
-  const y = (amount: number): number => 16 + (max - amount) / range * 144;
-  const points = (values: number[]): string => [`16,${y(0)}`, ...values.map((amount, i) => `${x(i)},${y(amount)}`)].join(" ");
-  return <div class="chart-block">
-    <div class="chart-legend">
-      <p class="chart-current-words">{t("chartThisMonth", { amount: amountText(current.at(-1) ?? 0, currency) })}</p>
-      <p class="chart-previous-words">{t("chartLastMonth", { amount: amountText(previous.at(-1) ?? 0, currency) })}</p>
-    </div>
-    <svg class="chart-svg chart-pace" viewBox="0 0 360 188" role="img" aria-label={t("chartPace", { currency })}>
-      <line class="chart-axis" x1={16} x2={344} y1={y(0)} y2={y(0)} />
-      <polyline class="chart-previous" points={points(previous)} fill="none" />
-      <polyline class="chart-current" points={points(current)} fill="none" />
-      <text class="chart-month" x={x(0)} y={182} text-anchor="middle">{1}</text>
-      <text class="chart-month" x={x(days - 1)} y={182} text-anchor="end">{days}</text>
-    </svg>
-    <details class="chart-details"><summary>{t("chartDaily")}</summary>
-      <table class="overview-flow chart-table">
-        <thead><tr><th scope="col">{t("chartDay")}</th><th scope="col">{t("chartCurrent")}</th><th scope="col">{t("chartPrevious")}</th></tr></thead>
-        <tbody>{Array.from({ length: days }, (_, i) => <tr key={i}><th scope="row">{i + 1}</th><td>{current[i] === undefined ? t("chartMissing") : amountText(current[i]!, currency)}</td><td>{previous[i] === undefined ? t("chartMissing") : amountText(previous[i]!, currency)}</td></tr>)}</tbody>
-      </table>
-    </details>
   </div>;
 }

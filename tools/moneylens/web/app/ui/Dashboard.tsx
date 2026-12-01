@@ -1,5 +1,5 @@
 // The same read-only home for the open vault and the invented demo. Figures stay on this device.
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { budgetsOf, progressOf } from "../../../src/app/budgets";
 import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress } from "../../../src/app/goals";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
@@ -9,12 +9,22 @@ import { summarize } from "../../../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
-import { amountText, todayHere, useLang } from "./common";
+import { amountText, moneyText, todayHere, useLang } from "./common";
 import { isDemo } from "./room";
 import { reminderOf } from "../../../src/app/exports";
-import { Bars, categoryClass, Pace, Spend } from "./charts";
+import { Bars, Spend } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
-import { BudgetMeter, budgetWords, GoalMeter, goalWords, dayText } from "./meters";
+import { BudgetMeter, budgetWords, GoalMeter, goalWords, dayText, percent } from "./meters";
+import { Rhythm } from "./pace";
+import { Sign, SIGN, Swatch } from "./glyphs";
+
+/**
+ * Whether the home has been drawn since the page was opened: the first time, the wallet comes together (its cards
+ * rise into place, the line draws itself, the figure's digits turn up), and after that the home is simply there.
+ */
+let arrived = false;
+/** How long the coming together takes, all of it (styles.css: `.dash-arrive`), after which it is taken away. */
+const ARRIVAL = 1600;
 
 
 function insightText(i: Insight, categoryText: (id: string | null) => string): string {
@@ -29,11 +39,61 @@ function insightText(i: Insight, categoryText: (id: string | null) => string): s
   }
 }
 
+/** Two amounts side by side as bars, each named: what an insight sets against what. */
+function Pair({ a, b, aName, bName, tone }: { a: number; b: number; aName: string; bName: string; tone: string }) {
+  const top = Math.max(a, b, 1);
+  return (
+    <div class="insight-pair" aria-hidden="true">
+      {[[aName, a, "is-a"], [bName, b, "is-b"]].map(([name, amount, which]) => (
+        <span key={which as string} class={`insight-pair-row ${which} ${tone}`}>
+          <span>{name}</span>
+          <svg viewBox="0 0 100 6" preserveAspectRatio="none" focusable="false">
+            <rect class="insight-pair-track" x={0} y={0} width={100} height={6} />
+            <rect class="insight-pair-fill" x={0} y={0} width={Math.max(2, ((amount as number) / top) * 100)} height={6} />
+          </svg>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * What one insight looks like at a glance, above the words that say it: its sign, its figure large, and for the ones
+ * that set two amounts against each other, the two as bars. All of it is the words again, so it is hidden from screen
+ * readers.
+ */
+function InsightLook({ i, card }: { i: Insight; card: MonthCard | undefined }) {
+  const amount = (n: number): string => amountText(n, i.currency);
+  switch (i.kind) {
+    case "over": case "under": return <>
+      <div class="insight-top"><Sign d={SIGN.balance} /><strong class={`insight-figure ${i.kind === "over" ? "is-up" : "is-down"}`} aria-hidden="true">{moneyText(i.kind === "over" ? -i.by : i.by, i.currency)}</strong></div>
+      {card && <Pair a={card.income} b={card.spending} aName={t("overviewIn")} bName={t("overviewOut")} tone="is-balance" />}
+    </>;
+    case "rise": case "fall": {
+      const n = i.usual === 0 ? 0 : Math.round(Math.abs(i.now - i.usual) / i.usual * 100);
+      return <>
+        <div class="insight-top"><Swatch category={i.category} /><strong class={`insight-figure ${i.kind === "rise" ? "is-up" : "is-down"}`} aria-hidden="true">{i.kind === "rise" ? "+" : "−"}{t("overviewPercent", { n })}</strong></div>
+        <Pair a={i.now} b={i.usual} aName={t("chartCurrent")} bName={t("insightUsual")} tone={`is-${i.kind}`} />
+      </>;
+    }
+    case "kept": return <div class="insight-top"><Sign d={SIGN.kept} /><strong class="insight-figure is-down" aria-hidden="true">{t("overviewPercent", { n: Math.round(i.share) })}</strong></div>;
+    case "recurring": return <div class="insight-top"><Sign d={SIGN.recurring} /><strong class="insight-figure" aria-hidden="true">{amount(i.yearly)}</strong></div>;
+  }
+}
+
 export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals }: {
   store: Store | null; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: () => void; privacy: () => void; budgets: () => void; goals: () => void;
 }) {
   useLang();
+  // the first time the home is drawn since the page was opened, the wallet comes together; then that is taken away
+  const [arriving, setArriving] = useState(() => !arrived);
+  useEffect(() => {
+    arrived = true;
+    if (!arriving) return;
+    const done = setTimeout(() => setArriving(false), ARRIVAL);
+    return () => clearTimeout(done);
+  }, []);
   // more than five budgets: the rest are shown here, under the first five (the second model's review, finding 4)
   const [allBudgets, setAllBudgets] = useState(false);
   // the wallet fanned out: the rest of the home is set aside (dimmed, and out of reach of the keyboard and the pointer)
@@ -77,14 +137,14 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
   const done = store ? imports(store) : [];
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = store && lines.length > 0 && !isDemo() ? reminderOf(store) : null;
-  // this month in each currency, against the same day of last month (none when last month had nothing to set it against)
+  // this month in each currency, day by day against last month (set against it only when last month had spending)
   const cards: MonthCard[] = currencies.map((currency) => {
-    const now = pace(currency, first, today), then = pace(currency, addMonths(first, -1), addDays(first, -1));
     const before = history[monthOf(addMonths(first, -1))]?.[currency]?.spending ?? 0;
-    const lastDay = then[Math.min(now.length, then.length) - 1];
-    const ahead = before > 0 && now.length > 0 && lastDay !== undefined ? (now.at(-1) ?? 0) - lastDay : null;
     const count = lines.filter((l) => l.posted >= first && held.find((a) => a.id === l.account)?.currency === currency).length;
-    return { currency, spending: totals[currency]?.spending ?? 0, income: totals[currency]?.income ?? 0, net: totals[currency]?.net ?? 0, ahead, shares: shares(currency), lines: count };
+    return {
+      currency, spending: totals[currency]?.spending ?? 0, income: totals[currency]?.income ?? 0, net: totals[currency]?.net ?? 0, compare: before > 0,
+      current: pace(currency, first, today), previous: pace(currency, addMonths(first, -1), addDays(first, -1)), shares: shares(currency), lines: count,
+    };
   });
   // this month's spending on one account, in its currency, counted as the month's card counts it (moves between accounts left out, refunds taken off)
   const spentOn = (a: (typeof held)[number]): number => {
@@ -98,7 +158,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     const last = done.filter((i) => i.account === a.id).map((i) => i.at).sort().at(-1);
     return { id: a.id, name: a.name, kind: a.kind, currency: a.currency, lines: store ? txns(store, a.id).length : 0, ...(last ? { last } : {}), spent: spentOn(a) };
   });
-  return <div class="dashboard">
+  return <div class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {store && lines.length === 0 && <div class="dashboard-empty">
       <p class="hint">{t("dashEmpty")}</p>
       <button type="button" class="btn btn-primary" onClick={importing}>{t("importFirst")}</button>
@@ -115,29 +175,32 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <Spend rows={shares(currency)} total={totals[currency]?.spending ?? 0} currency={currency} categoryText={categoryText} />
         <button type="button" class="btn btn-quiet" onClick={overview}>{t("spendAll")}</button>
       </section>)}
-      {currencies.map((currency) => <section class="panel dashboard-pace" key={currency} aria-labelledby={`pace-${currency}`} inert={fanned}>
-        <h2 class="sub" id={`pace-${currency}`}>{t("paceTitle")}{many ? ` · ${currency}` : ""}</h2>
-        <Pace currency={currency} current={pace(currency, first, today)} previous={pace(currency, addMonths(first, -1), addDays(first, -1))} />
+      {cards.map((card) => <section class="panel dashboard-pace" key={card.currency} aria-labelledby={`pace-${card.currency}`} inert={fanned}>
+        <h2 class="sub" id={`pace-${card.currency}`}>{t("paceTitle")}{many ? ` · ${card.currency}` : ""}</h2>
+        <Rhythm current={card.current} previous={card.previous} month={month} currency={card.currency} />
       </section>)}
     </div>
     <div class="dash-side" inert={fanned}>
-      {found.length > 0 && <section class="panel dashboard-insights" aria-labelledby="dashboard-insights">
+      {found.length > 0 && <section class="dashboard-insights" aria-labelledby="dashboard-insights">
         <h2 class="sub" id="dashboard-insights">{t("dashInsights")}</h2>
-        {/* (the first in sight; the rest folded under a line that says how many, so the home stays short on a phone) */}
-        <ul class="insight-list">{found.slice(0, 1).map((i, n) => <li key={`${i.currency}-${i.kind}-${n}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
-        {found.length > 1 && <details class="chart-details insight-more"><summary>{t("insightsMore", { n: found.length - 1 })}</summary>
-          <ul class="insight-list">{found.slice(1).map((i, n) => <li key={`${i.currency}-${i.kind}-${n + 1}`}><p>{insightText(i, categoryText)}</p>{many && <p class="hint">{i.currency}</p>}</li>)}</ul>
-        </details>}
+        {/* (each a card of its own: side by side under the finger on a phone, one under another beside the wallet) */}
+        {/* (and so the row of cards can be scrolled from the keyboard too: it takes the focus, named by its heading) */}
+        <ul class="insight-list insight-cards" tabIndex={0} aria-labelledby="dashboard-insights">{found.map((i, n) => <li class={`insight insight-${i.kind}`} key={`${i.currency}-${i.kind}-${n}`}>
+          <InsightLook i={i} card={cards.find((c) => c.currency === i.currency)} />
+          <p>{insightText(i, categoryText)}</p>
+          {many && <p class="hint">{i.currency}</p>}
+        </li>)}</ul>
       </section>}
       {lines.length > 0 && <section class="panel dashboard-budgets" aria-labelledby="dashboard-budgets">
         <h2 class="sub" id="dashboard-budgets">{t("budgetsTitle")}</h2>
         {progress.length === 0 ? <p class="hint">{t("budgetsEmpty")}</p> : <ul class="list budget-progress">{progress.slice(0, allBudgets ? progress.length : 5).map((p) => {
           const amount = (n: number): string => amountText(n, p.currency);
           return <li class={"budget-progress-row budget-" + p.state} key={p.category + p.currency}>
-            <div class="overview-share-words"><span class="chart-category"><span class={"chart-key " + categoryClass(p.category)} aria-hidden="true" />{categoryText(p.category)}</span>{budgetMany && <span class="hint">{p.currency}</span>}</div>
-            <p>{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
+            <Swatch category={p.category} />
+            <div class="overview-share-words"><span class="chart-category">{categoryText(p.category)}</span>{budgetMany && <span class="hint">{p.currency}</span>}</div>
+            <p class="budget-spent">{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
             <BudgetMeter p={p} />
-            <p class="hint">{budgetWords(p)}</p>
+            <p class="budget-words">{budgetWords(p)}</p>
           </li>;
         })}</ul>}
         {progress.length > 0 && <p class="hint budget-tick-hint">{t("budgetsTick")}</p>}
@@ -150,7 +213,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
           const amount = (n: number): string => amountText(n, p.currency);
           return <li class={"goal-progress-row goal-" + p.state} key={goal.id}>
             <p class="goal-progress-name">{goal.name}</p>
-            {p.state !== "none" && <p>{t("goalsSaved", { saved: amount(p.saved), target: amount(p.target) })}</p>}
+            {p.state !== "none" && <strong class="goal-progress-share" aria-hidden="true">{percent(p.saved, p.target)}</strong>}
+            {p.state !== "none" && <p class="goal-progress-saved">{t("goalsSaved", { saved: amount(p.saved), target: amount(p.target) })}</p>}
             {p.state !== "none" && <GoalMeter p={p} />}
             {p.state !== "none" && <p class="hint">{t("goalsAsOf", { day: dayText(p.asOf, today) })}</p>}
             <p class="hint">{goalWords(p, today)}</p>
