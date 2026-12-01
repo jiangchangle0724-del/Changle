@@ -831,7 +831,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       return refuse("notfound");
     }
     if (n === 1 && get) {
-      const home: MyHome = { me: { name: who.name, email: who.email, owner: who.owner }, shops: await shopsOf(db, who.email, who.owner), now };
+      const home: MyHome = { me: { name: who.name, email: who.email, owner: who.owner }, shops: await shopsOf(db, who.email, who.owner, now), now };
       if (who.owner) {
         // (where the mail about a new application goes)
         await sawOwner(db, who.email, now);

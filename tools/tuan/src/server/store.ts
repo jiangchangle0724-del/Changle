@@ -12,6 +12,7 @@ import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { STORE_CLOSES, STORE_TITLE, type NewOffer } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
+import { PULSE_BEST, pulseOf, pulseSince, type PulseOrder } from "../engine/pulse";
 import type { Before, Taken } from "../engine/order";
 import type { NewShop, ShopWords } from "../engine/shop";
 import { legacyKind, weighed, type Arrived, type DeliveryRule, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type PickupPoint, type Roster, type Shop, type ShopKind, type Unit } from "../engine/types";
@@ -562,7 +563,7 @@ const applicationOf = (r: Row): Application => ({
   sentAt: num(r.a_sent_at),
 });
 
-export async function shopsOf(db: D1Database, email: string, all: boolean): Promise<MyShop[]> {
+export async function shopsOf(db: D1Database, email: string, all: boolean, now: number): Promise<MyShop[]> {
   const shops = (
     await (all
       ? db.prepare(`${SHOP_APPLIED} ORDER BY s.created_at DESC LIMIT 50`)
@@ -570,8 +571,10 @@ export async function shopsOf(db: D1Database, email: string, all: boolean): Prom
     ).all<Row>()
   ).results;
   if (!shops.length) return [];
-  const offers = await db.batch<Row>(
-    shops.map((shop) =>
+  // for each shop: its group buys with what's come in; and for its pulse, the window's orders and its goods by orders (src/engine/pulse.ts)
+  const since = pulseSince(now);
+  const read = await db.batch<Row>(
+    shops.flatMap((shop) => [
       db
         .prepare(
           `SELECT f.id, f.kind, f.title, f.status, f.closes_at,
@@ -581,6 +584,16 @@ export async function shopsOf(db: D1Database, email: string, all: boolean): Prom
            FROM offers f WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),
+      db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(text(shop.id), since),
+      db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(text(shop.id), since),
+    ]),
+  );
+  const offers = shops.map((_, at) => read[at * 3]);
+  const pulses = shops.map((_, at) =>
+    pulseOf(
+      read[at * 3 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
+      read[at * 3 + 2].results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
+      now,
     ),
   );
   return shops.map((shop, at) => ({
@@ -590,6 +603,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean): Prom
     status: shop.status as MyShop["status"],
     dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
     offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), total: num(r.total) })),
+    pulse: pulses[at],
     // (once let in, the asking is history: nothing more to show)
     ...(shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),
   }));

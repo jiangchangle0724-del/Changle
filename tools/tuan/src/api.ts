@@ -7,6 +7,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { Pulse } from "./engine/pulse";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
@@ -276,6 +277,8 @@ export interface MyShop {
   /** its page has a cover or a logo: the first of a new shop's steps (My.tsx) */
   dressed: boolean;
   offers: MyOffer[];
+  /** how it's doing: today, the last seven days, what's waiting, what sells best (src/engine/pulse.ts) */
+  pulse: Pulse;
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
 }
