@@ -42,7 +42,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type ApiErrorCode, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type ApiErrorCode, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -111,6 +111,7 @@ import {
   orderReview,
   reviewSums,
   goodTalk,
+  findGoods,
   listedGoods,
   sumsOf,
   shopReviews,
@@ -260,6 +261,21 @@ async function seeReviews(db: D1Database, slug: string, url: URL): Promise<Respo
   const before = Number(url.searchParams.get("before"));
   const reviews = await shopReviews(db, shop.id, REVIEWS_PAGE + 1, Number.isSafeInteger(before) && before > 0 ? before : undefined);
   return json({ reviews: reviews.slice(0, REVIEWS_PAGE), more: reviews.length > REVIEWS_PAGE } satisfies ReviewsPage);
+}
+
+/** Goods a search lists; the most of what's typed it reads, and of its words. */
+const SEARCH_MAX = 40;
+const SEARCH_CHARS = 40;
+const SEARCH_WORDS = 4;
+
+/** Goods found by what's typed on home: taking orders now at the shops shown there (case and width set aside, as a buyer types). */
+async function seeSearch(db: D1Database, url: URL, now: number): Promise<Response> {
+  const typed = (url.searchParams.get("q") ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  const whole = Array.from(typed).slice(0, SEARCH_CHARS).join("").trim();
+  const words = [...new Set(whole.split(" ").filter(Boolean))].slice(0, SEARCH_WORDS);
+  if (!words.length) return refuse("bad");
+  const found = await findGoods(db, words, whole, now, SEARCH_MAX + 1);
+  return json({ goods: found.slice(0, SEARCH_MAX), more: found.length > SEARCH_MAX } satisfies SearchPage);
 }
 
 /** The tool's home: what's open now, at the shops that are shown there. */
@@ -995,6 +1011,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   const n = parts.length;
 
   if (n === 1 && a === "home" && get) return seeHome(db, now);
+  if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
   if (a === "offers" && OFFER_RE.test(b ?? "")) {

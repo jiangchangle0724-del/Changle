@@ -4106,3 +4106,27 @@ a.shop-name {
 .detail-media .detail-initial {
   aspect-ratio: 16 / 9;
 }
+/* ---------- home's search ---------- */
+/* the box open and empty: this phone's last searches, to tap again */
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.recent-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.recent-word {
+  min-height: var(--tap-crowded);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* what was typed, in a found good's name */
+.good-mark {
+  background: none;
+  color: var(--danger-ink);
+}

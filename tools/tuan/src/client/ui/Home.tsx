@@ -3,13 +3,16 @@
 // first picture; the shops, each saying how its goods get to the buyer and kept on this phone with
 // its heart (收藏, as on a delivery app; the kept ones in a row near the top); this phone's own orders;
 // the way in for merchants and for anyone with an order code. A buyer mostly arrives by a merchant's link; this is where the site's Tools tab
-// leads, and where someone looks for what else is on.
+// leads, and where someone looks for what else is on. What's typed in the search finds the group buys
+// and the shops here at once, and asks the server for goods (any good taking orders at a shop shown
+// here, picture or not, a group buy's too: GET /tuan/api/search); it stays in the address (?q=), so
+// back from a good finds the same, and this phone keeps its last few searches to tap again.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { HomeOffer, HomePage, HomeShop } from "../../api";
+import type { HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
 import { BASE } from "../../base";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { getHome, keepShop, keptShops, myOrders, photoUrl } from "../api";
+import { forgetSearches, getHome, keepShop, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { Good, tilesOf } from "./Good";
@@ -19,6 +22,9 @@ import { Rating } from "./Reviews";
 const KIND_ICONS: Record<ShopKind, string> = { kitchen: "🍲", bakery: "🥐", handmade: "💍", care: "🧼", farm: "🌱", leader: "🧺", other: "✨" };
 const DAY = 24 * 60 * 60 * 1000;
 
+/** How long typing rests before the server is asked for goods. */
+const SEARCH_WAIT = 250;
+
 /** Whether what's typed is in any of these words (case and width set aside, as a buyer types). */
 const has = (query: string, ...words: string[]) => words.some((word) => word.normalize("NFKC").toLowerCase().includes(query));
 
@@ -26,7 +32,12 @@ export function Home() {
   useLang();
   const [page, setPage] = useState<HomePage | null>(null);
   const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState("");
+  // (what was being searched for comes back with the address: back from a good, a reload)
+  const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
+  const [found, setFound] = useState<{ q: string; page: SearchPage } | null>(null);
+  const asked = useRef("");
+  const [recent, setRecent] = useState(recentSearches);
+  const [focused, setFocused] = useState(false);
   const [kind, setKind] = useState<ShopKind | null>(null);
   // finding an order by its code: a link until it's wanted
   const [finding, setFinding] = useState(false);
@@ -45,15 +56,37 @@ export function Home() {
   }, []);
 
   const q = query.normalize("NFKC").trim().toLowerCase();
+  // the goods: asked of the server once typing rests (only the latest answer counts)
+  useEffect(() => {
+    asked.current = q;
+    if (!q) return setFound(null);
+    const timer = setTimeout(() => {
+      searchGoods(q).then(
+        (got) => asked.current === q && setFound({ q, page: got }),
+        () => undefined,
+      );
+    }, SEARCH_WAIT);
+    return () => clearTimeout(timer);
+  }, [q]);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (query.trim()) url.searchParams.set("q", query.trim());
+    else url.searchParams.delete("q");
+    history.replaceState(history.state, "", url.pathname + url.search);
+  }, [query]);
+  const remember = () => query.trim() && setRecent(rememberSearch(query.trim()));
   const offers = useMemo(() => (page?.offers ?? []).filter((offer) => (!kind || offer.shop.kind === kind) && (!q || has(q, offer.title, offer.shop.name, ...offer.goods))), [page, kind, q]);
   const shops = useMemo(() => (page?.shops ?? []).filter((shop) => (!kind || shop.kind === kind) && (!q || has(q, shop.name, shop.tagline, shop.about))), [page, kind, q]);
   // (a kind is offered only where there's something of it)
   const kinds = SHOP_KINDS.filter((each) => page?.shops.some((shop) => shop.kind === each));
-  // goods from the shops' own, found the same way (by their shop's kind, by their name or their shop's)
+  // goods: searching, the server's (until it answers, home's own found the same way); else home's own,
+  // from the shops' own goods (by their shop's kind)
   const goods = useMemo(() => {
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
-    return (page?.goods ?? []).filter((good) => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || has(q, good.name, good.shop.name)));
-  }, [page, kind, q]);
+    const all: SearchPage["goods"] = q && found?.q === q ? found.page.goods : (page?.goods ?? []).map((good) => ({ ...good, store: true }));
+    return all.filter((good) => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || found?.q === q || has(q, good.name, good.shop.name)));
+  }, [page, kind, q, found]);
+  const words = q.split(" ").filter(Boolean);
   // (a good's options are one tile)
   const finds = tilesOf(goods, (good) => `${good.offerId}\n${good.name}`);
   const nothing = page !== null && !shops.length && !offers.length && !goods.length;
@@ -61,7 +94,8 @@ export function Home() {
   const bare = page !== null && !page.offers.length && !page.shops.length;
 
   return (
-    <div class="page page-home page-tabs">
+    // (a tap on what was found keeps the search on this phone)
+    <div class="page page-home page-tabs" onClick={(event) => q && event.target instanceof Element && event.target.closest(".goods a, .stores a, .deck a") && remember()}>
       <TopBar />
       <section class="hero home-hero" ref={hero}>
         <h1>{t("homeTitle")}</h1>
@@ -84,10 +118,42 @@ export function Home() {
                 toFound();
                 setQuery(event.currentTarget.value);
               }}
-              // (the keyboard's search key puts the keyboard away: what's found is already there)
-              onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              // (the keyboard's search key puts the keyboard away: what's found is already there, and the phone keeps the search)
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                remember();
+                event.currentTarget.blur();
+              }}
             />
           </label>
+          {/* the box open and empty: this phone's last searches, to tap again */}
+          {focused && !query && recent.length > 0 && (
+            <div class="recent">
+              <div class="row-between">
+                <span class="field-label">{t("searchRecent")}</span>
+                <button
+                  type="button"
+                  class="link-btn"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    forgetSearches();
+                    setRecent([]);
+                  }}
+                >
+                  {t("searchClear")}
+                </button>
+              </div>
+              <div class="recent-words">
+                {recent.map((word) => (
+                  <button key={word} type="button" class="chip recent-word" onPointerDown={(event) => event.preventDefault()} onClick={() => setQuery(word)}>
+                    {word}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {kinds.length > 1 && (
             <div class="tabs home-kinds" role="group" aria-label={t("homeKinds")}>
               <button
@@ -134,13 +200,16 @@ export function Home() {
       {finds.length > 0 && (
         <section class="home-block" aria-labelledby="home-goods">
           <h2 class="home-title" id="home-goods">
-            {t("homeGoods")}
+            {t(q ? "searchGoods" : "homeGoods")}
+            {q && <span class="home-count">{finds.length}</span>}
           </h2>
-          <ul class={finds.length > 4 ? "goods goods-row" : "goods"}>
+          {/* (searching: what's found, as a grid to look through, each with its shop, a group buy's said so, and what was typed marked) */}
+          <ul class={!q && finds.length > 4 ? "goods goods-row" : "goods"}>
             {finds.map(({ good, options }) => (
-              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.shop.name} />
+              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} />
             ))}
           </ul>
+          {q && found?.q === q && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
         </section>
       )}
 

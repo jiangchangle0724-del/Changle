@@ -509,6 +509,50 @@ test("home: the group buys open now, found by a word or a kind of shop, each car
   await expect(page.locator(".hero h1")).toHaveText(`菜园的团 ${w}`);
 });
 
+test("home's search finds goods too, any taking orders at a shop shown there, a picture or not, a group buy's too; it stays in the address, and the phone keeps it", async ({ browser, request }) => {
+  const w = word();
+  await start(request, { title: `搜商品的团 ${w}`, items: [...offerDoc(0).items, { section: "米面", name: `搜得到的挂面 ${w}`, price: 699, unit: "pack" }] });
+  // a shop's own goods, none with a picture (home's finds show only those with one)
+  const shop = await start(request);
+  const made = await request.post(`/tuan/api/my/shops/${shop.slug}/store`, { headers: as(SESSION.leader), data: {} });
+  const store = ((await made.json()) as { id: string }).id;
+  const doc = (await (await request.get(`/tuan/api/my/offers/${store}/doc`, { headers: as(SESSION.leader) })).json()) as { offer: { title: string } };
+  const saved = await request.post(`/tuan/api/my/offers/${store}/doc`, { headers: as(SESSION.leader), data: { ...offerDoc(Date.now() + DAY), items: [{ section: "护肤", name: `手工唇膏 ${w}`, price: 800, unit: "each" }], title: doc.offer.title, open: true } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const balm = ((await (await request.get(`/tuan/api/offers/${store}`)).json()) as OfferPage).items[0];
+
+  const page = await phone(browser);
+  await page.goto("/tuan/");
+  const search = page.getByRole("searchbox", { name: "搜店、商品或者团购" });
+  await search.fill(w);
+  const found = page.locator("section[aria-labelledby='home-goods']");
+  await expect(found.locator("h2")).toHaveText("找到的商品2");
+  // each with its shop (a group buy's said so), what was typed marked
+  await expect(found.locator(".good-cell", { hasText: "搜得到的挂面" }).locator(".good-shop")).toHaveText("大米团（测试） · 团购");
+  const tile = found.locator(".good-cell", { hasText: "手工唇膏" });
+  await expect(tile.locator(".good-shop")).toHaveText("大米团（测试）");
+  await expect(tile.locator(".good-mark")).toHaveText(w);
+  await expect(page).toHaveURL(new RegExp(`/tuan/\\?q=${w}$`));
+  await fits(page, "home, searching");
+  // a found good opens its page; back, the same search
+  await tile.getByRole("link").click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/t/${store}/${balm.id}$`));
+  await page.goBack();
+  await expect(search).toHaveValue(w);
+  await expect(found.locator(".good-cell")).toHaveCount(2);
+  // the phone kept it: the box open and empty, it's there to tap again; and to clear
+  await search.fill("");
+  await search.focus();
+  const again = page.locator(".recent-word", { hasText: w });
+  await expect(again).toBeVisible();
+  await again.click();
+  await expect(search).toHaveValue(w);
+  await search.fill("");
+  await search.focus();
+  await page.locator(".recent").getByRole("button", { name: "清除" }).click();
+  await expect(page.locator(".recent")).toHaveCount(0);
+});
+
 test("by the case: buyers see what the case still wants, their cart counted; the merchant sees what's short", async ({ browser, request }) => {
   const { id, url } = await start(request, { items: offerDoc(0).items.map((item) => (item.unit === "lb" ? { ...item, case: 10_000 } : item)) });
   await order(request, id, { name: "小林", phone: "604-555-0188" }, [["手切羊肉片", 6000]]);

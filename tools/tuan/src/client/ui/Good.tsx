@@ -29,7 +29,22 @@ export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string
   return tiles.map((tile) => (tile.options ? { good: tile.options.find((one) => one.left) ?? tile.good, options: tile.options } : tile));
 }
 
-export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; onMore?: (from: Element | null) => void; onLess?: () => void }) {
+/** A name with what was searched for marked, where it is in it (the longest of its words that is; `words` as typed, set in lower case). */
+function marked(name: string, words: string[]) {
+  const lower = name.toLowerCase();
+  const word = [...words].sort((a, b) => b.length - a.length).find((one) => one && lower.includes(one));
+  if (!word) return name;
+  const at = lower.indexOf(word);
+  return (
+    <>
+      {name.slice(0, at)}
+      <mark class="good-mark">{name.slice(at, at + word.length)}</mark>
+      {name.slice(at + word.length)}
+    </>
+  );
+}
+
+export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [] }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; onMore?: (from: Element | null) => void; onLess?: () => void }) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -45,7 +60,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
           {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
           {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
         </span>
-        <span class="good-name">{good.name}</span>
+        <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
         <span class="good-price">
           {all.some((one) => one.price !== low) ? t("priceFrom", { m: money(low), unit: unitName(good.unit) }) : priceText(low, good.unit)}
           {/* (its price before, where its options cost the same) */}
