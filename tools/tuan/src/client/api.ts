@@ -2,7 +2,7 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import type { How } from "../engine/types";
 
@@ -196,6 +196,10 @@ export function takeHanded(code: string): OrderPage | null {
 export const getOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}`, { tail });
 export const changeOrder = (code: string, tail: string, order: OrderInput): Promise<OrderPage> => ask(`/orders/${code}`, { method: "POST", body: order, tail });
 export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}/cancel`, { method: "POST", body: {}, tail });
+/** The buyer reviews their order, once it's in their hands (src/engine/review.ts): their order's page, with the review. */
+export const reviewOrder = (code: string, tail: string, review: { stars: number; words: string }): Promise<OrderPage> => ask(`/orders/${code}/review`, { method: "POST", body: review, tail });
+/** More of a shop's reviews, older than the last one shown. */
+export const getShopReviews = (slug: string, before: number): Promise<ReviewsPage> => ask(`/shops/${slug}/reviews?before=${before}`);
 
 // ---------- a merchant, signed in with their changle.ca account ----------
 
@@ -203,6 +207,9 @@ export const getMy = (): Promise<MyHome> => ask("/my", { signedIn: true });
 /** What a shop says about itself, for its own people to change; and changing it. */
 /** A shop's own goods, to order any day: the id of the ones there are, or of new empty ones. */
 export const startStore = (slug: string): Promise<Made> => ask(`/my/shops/${slug}/store`, { method: "POST", body: {}, signedIn: true });
+/** All of a shop's reviews, to answer them; answering one ({ reply }), or taking it down ({ hidden }, the site's owner). */
+export const getMyReviews = (slug: string): Promise<{ reviews: MyReview[] }> => ask(`/my/shops/${slug}/reviews`, { signedIn: true });
+export const answerReview = (code: string, move: { reply?: string; hidden?: boolean }): Promise<MyReview> => ask(`/my/reviews/${code}`, { method: "POST", body: move, signedIn: true });
 export const getMyShop = (slug: string): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { signedIn: true });
 export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look">, look: ShopLook, listed: boolean): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed }, signedIn: true });
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { signedIn: true });

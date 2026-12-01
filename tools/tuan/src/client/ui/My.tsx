@@ -7,14 +7,16 @@
 // on how it's doing, as a shop admin's home does (Shopify): today, the last seven days, what's
 // waiting, what sells best (src/engine/pulse.ts).
 import { useEffect, useState } from "preact/hooks";
-import type { Application, MyHome, MyOffer, MyShop } from "../../api";
+import type { Application, MyHome, MyOffer, MyReview, MyShop } from "../../api";
+import { REPLY_MAX } from "../../engine/review";
 import type { Pulse } from "../../engine/pulse";
 import { weighed } from "../../engine/types";
 import { BASE } from "../../base";
-import { ApiFail, getMy, session, startStore } from "../api";
+import { answerReview, ApiFail, getMy, getMyReviews, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyPanel, Asked } from "./Apply";
-import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, TopBar, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, TopBar, useLang, useTitle } from "./common";
+import { IconStar, Rating, ReviewItem } from "./Reviews";
 import { IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { OwnerPanel } from "./Owner";
@@ -195,8 +197,89 @@ function PulseCard({ pulse }: { pulse: Pulse }) {
   );
 }
 
-function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked: Application | undefined; email: string; now: number; onChange: () => void }) {
+/** A shop's reviews for its people, the newest first: each with the way to answer it; the site's owner also takes one down. */
+function ReviewsDesk({ slug, name, owner, onClose, onChange }: { slug: string; name: string; owner: boolean; onClose: () => void; onChange: () => void }) {
+  const [reviews, setReviews] = useState<MyReview[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    getMyReviews(slug).then(
+      (got) => setReviews(got.reviews),
+      () => setFailed(true),
+    );
+  }, []);
+  return (
+    <Sheet title={t("deskReviews", { shop: name })} onClose={onClose}>
+      {failed ? (
+        <p class="problem" role="alert">
+          {t("failed")}
+        </p>
+      ) : reviews === null ? (
+        <p class="loading">{t("loading")}</p>
+      ) : reviews.length === 0 ? (
+        <p class="hint">{t("reviewsNone")}</p>
+      ) : (
+        <ul class="reviews">
+          {reviews.map((review) => (
+            <DeskReview
+              key={review.code}
+              review={review}
+              owner={owner}
+              onDone={(one) => {
+                setReviews((all) => all?.map((each) => (each.code === one.code ? one : each)) ?? null);
+                onChange();
+              }}
+            />
+          ))}
+        </ul>
+      )}
+    </Sheet>
+  );
+}
+
+/** One review on its shop's desk: its answer to write or change; taken down or put back by the site's owner. */
+function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolean; onDone: (review: MyReview) => void }) {
+  const [reply, setReply] = useState(review.reply);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function send(move: { reply?: string; hidden?: boolean }) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      onDone(await answerReview(review.code, move));
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  }
+  return (
+    <ReviewItem review={review}>
+      {review.hidden && <span class="chip chip-bad review-hidden">{t("reviewHidden")}</span>}
+      <label class="field">
+        <span class="field-label">{t("replyField")}</span>
+        <textarea name="reply" rows={2} maxLength={REPLY_MAX} value={reply} onInput={(event) => setReply(event.currentTarget.value)} />
+      </label>
+      <div class="row">
+        <button type="button" class="btn btn-quiet btn-sm" disabled={busy || reply.trim() === review.reply} onClick={() => void send({ reply })}>
+          {t(review.reply ? "replyChange" : "replySend")}
+        </button>
+        {owner && (
+          <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={() => void send({ hidden: !review.hidden })}>
+            {t(review.hidden ? "reviewShow" : "reviewHide")}
+          </button>
+        )}
+      </div>
+      {failed && (
+        <p class="problem" role="alert">
+          {t("failed")}
+        </p>
+      )}
+    </ReviewItem>
+  );
+}
+
+function ShopPanel({ shop, asked, email, owner, now, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
+  const [desk, setDesk] = useState(false);
   const chip = chipOf(shop, asked);
   const declined = asked?.state === "declined";
   return (
@@ -265,7 +348,17 @@ function ShopPanel({ shop, asked, email, now, onChange }: { shop: MyShop; asked:
           )}
         </div>
       )}
+      {/* what buyers say: its stars, how many wait for an answer; the way to answer them */}
+      {!asked && shop.status !== "pending" && (
+        <button type="button" class="how-chip desk-chip" onClick={() => setDesk(true)}>
+          <IconStar filled={false} />
+          <span>{shop.reviews.waiting ? t("deskTileWaiting", { n: shop.reviews.waiting }) : t("deskTile")}</span>
+          <Rating stars={shop.reviews.stars} count={shop.reviews.count} />
+          <IconNext size={16} />
+        </button>
+      )}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
+      {desk && <ReviewsDesk slug={shop.slug} name={shop.name} owner={owner} onClose={() => setDesk(false)} onChange={onChange} />}
     </section>
   );
 }
@@ -340,7 +433,7 @@ export function My() {
       {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyPanel onSent={() => void load()} />)}
       {home?.shops.map((shop) => (
         // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
-        <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} now={home.now} onChange={() => void load()} />
+        <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} onChange={() => void load()} />
       ))}
 
       {home?.me.owner && <OwnerPanel home={home} onChange={() => void load()} />}

@@ -817,6 +817,54 @@ test("the merchant finds an order by a name, a phone's digits or its code, and s
   await expect(page.locator(".orders > li")).toHaveCount(4);
 });
 
+test("what buyers say: a buyer reviews an order in their hands from its page; the shop's page shows it; the merchant answers from their home, and the buyer sees the answer", async ({ browser, request }) => {
+  const at = await start(request);
+  const code = (await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]])).order.code;
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/o/${code}`);
+  await buyer.fill('input[name="tail"]', "0101");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  await expect(buyer.locator(".track")).toBeVisible();
+  // not in their hands yet: nothing to review
+  await expect(buyer.getByRole("heading", { name: "这一单怎么样？" })).toHaveCount(0);
+  expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  await buyer.reload();
+  await expect(buyer.getByRole("heading", { name: "这一单怎么样？" })).toBeVisible();
+  await buyer.getByRole("button", { name: "发表评价" }).click();
+  await expect(buyer.getByText("先选几颗星")).toBeVisible();
+  await buyer.getByRole("radio", { name: "4 星" }).check();
+  await buyer.locator('textarea[name="words"]').fill("米很香，下次还买");
+  await buyer.getByRole("button", { name: "发表评价" }).click();
+  await expect(buyer.getByText("谢谢你的评价！")).toBeVisible();
+  await expect(buyer.getByRole("heading", { name: "你的评价" })).toBeVisible();
+  await expect(buyer.locator(".review .stars")).toHaveAttribute("aria-label", "4 星");
+  await expect(buyer.locator(".review-words")).toHaveText("米很香，下次还买");
+  await fits(buyer, "an order's page with its review");
+  // the shop's page: under its name, then the review, its buyer's name kept short
+  await buyer.goto(`/tuan/s/${at.slug}`);
+  await expect(buyer.locator(".shop-head .how-chip").first()).toHaveText("1 条评价");
+  await expect(buyer.locator("#reviews .review")).toHaveCount(1);
+  await expect(buyer.locator("#reviews .review-name")).toHaveText("王*美");
+  await expect(buyer.locator("#reviews .review")).toContainText("买了：五常大米 10kg");
+  // the merchant answers from their home
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  const panel = merchant.locator(".panel", { has: merchant.locator(`a[href="/tuan/my/t/${at.id}"]`) });
+  await expect(panel.locator(".desk-chip")).toHaveText(/^评价 · 1 条待回复\s*1 条评价$/);
+  await panel.locator(".desk-chip").click();
+  await expect(merchant.locator(".sheet .review-words")).toHaveText("米很香，下次还买");
+  await merchant.locator('.sheet textarea[name="reply"]').fill("谢谢！下周还有新米");
+  await merchant.locator(".sheet").getByRole("button", { name: "回复", exact: true }).click();
+  await expect(merchant.locator(".sheet .review-reply")).toContainText("谢谢！下周还有新米");
+  await expect(merchant.locator(".sheet").getByRole("button", { name: "改回复" })).toBeVisible();
+  // (a merchant can't take a review down: only the site's owner)
+  await expect(merchant.locator(".sheet").getByRole("button", { name: "隐藏" })).toHaveCount(0);
+  await merchant.keyboard.press("Escape");
+  await expect(panel.locator(".desk-chip")).toHaveText(/^评价\s*1 条评价$/);
+  await buyer.reload();
+  await expect(buyer.locator("#reviews .review-reply")).toContainText("谢谢！下周还有新米");
+});
+
 test("the orders download as a spreadsheet; in WeChat, which can't save files, the page says where to do it", async ({ browser, request }) => {
   const { id } = await start(request);
   await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["五常大米", 2000], ["手切羊肉片", 1500]]);

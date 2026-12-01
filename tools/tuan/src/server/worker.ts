@@ -21,11 +21,15 @@
 //   GET  /tuan/api/orders/<code>              the buyer's own order (the phone number's last four digits in the x-tail header)
 //   POST /tuan/api/orders/<code>              the buyer changes it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
+//   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
+//   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms>
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
 //   POST /tuan/api/my/shops/<slug>/photos     a picture of the goods, its two copies as a form (src/server/photos.ts)
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
+//   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
+//   POST /tuan/api/my/reviews/<code>          answer a review ({ reply }); the site's owner also takes one down ({ hidden })
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
 //   POST /tuan/api/my/shops/<slug>            change it: name, kind, a line under its name, about, contact, how to pay, permit, how its page is dressed, whether home shows it (not its address, who runs it, or whether it's live)
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
@@ -37,7 +41,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type ApiErrorCode, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyShopPage, type OfferPage, type OrderPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type ApiErrorCode, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -48,6 +52,7 @@ import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { photosOf, readLook } from "../engine/look";
+import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, starsOf } from "../engine/review";
 import { readShop, readShopWords } from "../engine/shop";
 import { summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
@@ -98,6 +103,13 @@ import {
   storeOf,
   storeWays,
   repeatsOf,
+  addReview,
+  allReviews,
+  answerReview,
+  hideReview,
+  orderReview,
+  reviewSums,
+  shopReviews,
   knownPhotos,
   setShopListed,
   shopBySlug,
@@ -112,6 +124,8 @@ import { tokenOf, whoIs, type Who } from "./who";
 
 /** The most an order's body may be, and a whole group buy's. */
 const ORDER_BODY_MAX = 16_000;
+// (a review or an answer: a few hundred characters)
+const REVIEW_BODY_MAX = 4_000;
 /** A shop's own goods on its page, and on home: how many at most, of how many shops, a few a shop. */
 const STORE_GOODS_MAX = 48;
 const HOME_STORES_MAX = 12;
@@ -151,7 +165,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   forbidden: 403,
   notfound: 404,
   // fine as a request, but not as things stand
-  closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, photo: 400,
+  closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
   down: 503,
@@ -224,7 +238,20 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
     const hot = hotRanks(goods, ways.orders);
     store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules };
   }
-  return json({ shop: cardOf(shop), store, offers, now } satisfies ShopPage);
+  // what buyers say: the stars, how many, the latest
+  const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
+  const sum = said.get(shop.id);
+  const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, latest };
+  return json({ shop: cardOf(shop), store, offers, reviews, now } satisfies ShopPage);
+}
+
+/** More of a shop's reviews: the next page, older than the last one shown. */
+async function seeReviews(db: D1Database, slug: string, url: URL): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop || shop.status === "pending") return refuse("notfound");
+  const before = Number(url.searchParams.get("before"));
+  const reviews = await shopReviews(db, shop.id, REVIEWS_PAGE + 1, Number.isSafeInteger(before) && before > 0 ? before : undefined);
+  return json({ reviews: reviews.slice(0, REVIEWS_PAGE), more: reviews.length > REVIEWS_PAGE } satisfies ReviewsPage);
 }
 
 /** The tool's home: what's open now, at the shops that are shown there. */
@@ -333,7 +360,54 @@ async function reread(db: D1Database, order: Order): Promise<{ book: OfferBook; 
 
 async function seeOrder(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
   const found = await findMine(req, db, code, now);
-  return found instanceof Response ? found : json(orderPage(found.book, found.order, now) satisfies OrderPage);
+  return found instanceof Response ? found : json((await withReview(db, found.book, found.order, now)) satisfies OrderPage);
+}
+
+/** A buyer's own order with their review of it, and whether they may write one now. */
+async function withReview(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
+  const review = await orderReview(db, order.code);
+  return { ...orderPage(book, order, now), review: review && { stars: review.stars, words: review.words, reply: review.reply, at: review.at }, mayReview: !review && reviewShut(order) === null };
+}
+
+/** The buyer reviews their order, once it's in their hands; once. */
+async function reviewMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
+  const input = await body(req, REVIEW_BODY_MAX);
+  const read = readReview(input);
+  if (!read.ok) return refuse(read.error);
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const why = reviewShut(found.order);
+  if (why) return refuse(why);
+  if (!(await addReview(db, found.order, found.book.shop.id, read.review, now))) return refuse("reviewed");
+  return json((await withReview(db, found.book, found.order, now)) satisfies OrderPage, 201);
+}
+
+/** All of a shop's reviews, for its people to answer. */
+async function myReviews(db: D1Database, who: Who, slug: string): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  return json({ reviews: await allReviews(db, shop.id) });
+}
+
+/** Answer a review (its shop's people, the site's owner); take one down (the site's owner). */
+async function answerOne(req: Request, db: D1Database, who: Who, code: string, now: number): Promise<Response> {
+  const input = await body(req, REVIEW_BODY_MAX);
+  if (!input) return refuse("bad");
+  const review = ORDER_RE.test(code) ? await orderReview(db, code) : null;
+  // (a review that isn't theirs and no review at all are answered alike)
+  if (!review || !(await runs(db, who, review.shopId))) return refuse("notfound");
+  if ("hidden" in input) {
+    if (!who.owner) return refuse("forbidden");
+    if (typeof input.hidden !== "boolean") return refuse("bad");
+    await hideReview(db, code, input.hidden);
+  }
+  if ("reply" in input) {
+    if (typeof input.reply !== "string") return refuse("bad");
+    await answerReview(db, code, cleanLines(input.reply, REPLY_MAX), now);
+  }
+  const fresh = await orderReview(db, code);
+  return fresh ? json(((({ shopId: _shop, ...one }) => one)(fresh)) satisfies MyReview) : refuse("notfound");
 }
 
 async function changeOrder(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
@@ -813,6 +887,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
 
   if (n === 1 && a === "home" && get) return seeHome(db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
+  if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
   if (a === "offers" && OFFER_RE.test(b ?? "")) {
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
@@ -821,6 +896,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && get) return seeOrder(req, db, b, now);
     if (n === 2 && post) return changeOrder(req, db, b, now);
     if (n === 3 && c === "cancel" && post) return cancelMine(req, db, b, now);
+    if (n === 3 && c === "review" && post) return reviewMine(req, db, b, now);
   }
   if (a === "my" || a === "admin") {
     const who = await signedIn(req, env, ctx, now);
@@ -848,6 +924,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "offers" && post) return startOffer(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "photos" && post) return takePhoto(req, env, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "store" && post) return myStore(db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "reviews" && get) return myReviews(db, who, c);
+    if (n === 3 && b === "reviews" && post) return answerOne(req, db, who, c, now);
     if (n === 3 && b === "offers" && OFFER_RE.test(c ?? "")) {
       if (get) return myOffer(db, who, c, now);
       if (post) return moveOffer(req, db, who, c, now);

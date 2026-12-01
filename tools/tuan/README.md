@@ -250,6 +250,19 @@ its first (更多照片, the same row as a shop's album, `PhotoAlbum` in `ui/Edi
 details swipe through them all, one at a time, which one of how many on the corner (2/3). Its tile
 and its row show the first, as before.
 
+### What buyers say
+
+Reviews (`src/engine/review.ts`, the table `reviews`, `migrations/0016_reviews.sql`; Steve
+2026-11-30). A buyer reviews an order from its page once it's in their hands (handed over or sent),
+once: stars from one to five, a few words if they like (`POST /tuan/api/orders/<code>/review`, with
+the phone's last four as for anything else about the order). A review keeps its buyer's name short
+(王*美) and what the order held; nothing public names the order. A shop's stars are added up once it
+has three reviews (★ 4.8 (12) on its card on home and under its name on its page; before that, how
+many reviews); its page lists the latest three and all of them in a sheet, twenty at a time. Its
+people answer each from their home (the tile 评价, which says how many wait for an answer), and may
+change the answer; only the site's owner takes a review down (`hidden`), which leaves it out of the
+sums and the lists but not out of the shop's own. The pieces are in `ui/Reviews.tsx`.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

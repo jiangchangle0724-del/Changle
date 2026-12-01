@@ -19,6 +19,7 @@ import { flyToCart } from "./fly";
 import { Good, tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet } from "./Ways";
+import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
@@ -50,6 +51,8 @@ export function ShopView({ slug }: { slug: string }) {
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>({});
   const [howOpen, setHowOpen] = useState(false);
+  // all of its reviews, a page at a time
+  const [reviewing, setReviewing] = useState(false);
   // kept on this phone (收藏): home has it near the top
   const [kept, setKept] = useState(() => keptShops().includes(slug));
   // past its name, a slim bar at the top says which shop this is
@@ -277,6 +280,15 @@ export function ShopView({ slug }: { slug: string }) {
             {t("permit")} · {shop.permit}
           </p>
         )}
+        {/* what buyers say, the way to their reviews */}
+        {page.reviews.count > 0 && (
+          <button type="button" class="how-chip" onClick={() => document.getElementById("reviews")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+            <span>
+              <Rating stars={page.reviews.stars} count={page.reviews.count} />
+            </span>
+            <IconNext size={16} />
+          </button>
+        )}
         {/* how its own goods get to the buyer, before the goods */}
         {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}
         {reach && (
@@ -297,6 +309,23 @@ export function ShopView({ slug }: { slug: string }) {
       </section>
 
       {shown.length ? shown : <p class="hint center">{t("shopNoParts")}</p>}
+
+      {/* what buyers say: the latest, and the way to the rest */}
+      {page.reviews.count > 0 && (
+        <section class="shop-part" id="reviews">
+          <h2 class="shop-part-title">{t("reviewsTitle")}</h2>
+          <ul class="reviews">
+            {page.reviews.latest.map((review) => (
+              <ReviewItem key={`${review.at}:${review.name}`} review={review} />
+            ))}
+          </ul>
+          {page.reviews.count > page.reviews.latest.length && (
+            <button type="button" class="btn btn-quiet btn-block" onClick={() => setReviewing(true)}>
+              {t("reviewsAll", { n: page.reviews.count })}
+            </button>
+          )}
+        </section>
+      )}
 
       {past.length > 0 && (
         <section class="shop-part">
@@ -340,6 +369,7 @@ export function ShopView({ slug }: { slug: string }) {
       )}
 
       {howOpen && store && <HowSheet points={store.points} rules={store.rules} onClose={() => setHowOpen(false)} />}
+      {reviewing && <ReviewsSheet slug={slug} shop={shop.name} first={page.reviews.latest} count={page.reviews.count} onClose={() => setReviewing(false)} />}
 
       {seeing !== null && look.gallery[seeing] && (
         <Sheet title={t("shopPhotoOf", { shop: shop.name, n: seeing + 1 })} onClose={() => setSeeing(null)}>

@@ -13,6 +13,7 @@ import { getHome, keepShop, keptShops, myOrders, photoUrl } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, kindWord, money, TopBar, useLang, useTitle } from "./common";
 import { Good, tilesOf } from "./Good";
+import { Rating } from "./Reviews";
 
 /** Each kind's picture on its tile (the phone's own emoji: in color everywhere, nothing to download). */
 const KIND_ICONS: Record<ShopKind, string> = { kitchen: "🍲", bakery: "🥐", handmade: "💍", care: "🧼", farm: "🌱", leader: "🧺", other: "✨" };
@@ -278,6 +279,7 @@ function Store({ shop, at, kept, onKeep }: { shop: HomeShop; at: number; kept: b
           <strong class="store-name">{shop.name}</strong>
           {line && <span class="store-line">{line}</span>}
           <span class="store-meta">
+            <Rating stars={shop.stars} count={shop.reviews} />
             <span class="store-kind">{kindWord(shop.kind)}</span>
             {shop.open > 0 && <span class="store-open">{t("homeShopOpen", { n: shop.open })}</span>}
           </span>

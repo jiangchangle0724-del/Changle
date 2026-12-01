@@ -33,6 +33,8 @@ export type ApiErrorCode =
   | "applied" // this account runs a shop already, or has asked for one before
   | "reply" // sending an application back needs a word on what to change
   | "decided" // the application was answered already
+  | "notyet" // a review waits until the order is in its buyer's hands (handed over or sent)
+  | "reviewed" // this order has its review already
   | "photo" // not a picture this keeps: a JPEG or WebP, its two copies no bigger than allowed (src/server/photos.ts)
   | "down" // the accounts can't be reached just now
   | "failed"; // something went wrong on the server
@@ -149,6 +151,9 @@ export interface HomeShop {
   logo: string | null;
   color: Color;
   open: number;
+  /** its stars added up (from STARS_FROM reviews, src/engine/review.ts), or null; and how many reviews it has */
+  stars: number | null;
+  reviews: number;
   /** while its own goods take orders, how they get to the buyer (its card says it, as a delivery app's says its fee): pickup points, the areas it delivers to, by post or not */
   ways: { pickups: number; areas: string[]; post: boolean } | null;
 }
@@ -192,7 +197,35 @@ export interface ShopPage {
   store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[] } | null;
   /** its group buys (no drafts); the ones taking orders with their first picture and the names of their first goods */
   offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
+  /** what buyers say: its stars added up (or null, too few yet), how many reviews, the latest */
+  reviews: { stars: number | null; count: number; latest: PublicReview[] };
   now: number;
+}
+
+/** A review as anyone sees it, on its shop's page (src/engine/review.ts): no order code, the name kept short. */
+export interface PublicReview {
+  stars: number;
+  words: string;
+  /** its buyer's name as it shows (王*美) */
+  name: string;
+  /** what the order held, as it named it */
+  goods: string;
+  /** the merchant's answer, or "" */
+  reply: string;
+  at: number;
+}
+
+/** More of a shop's reviews, older than the last shown. */
+export interface ReviewsPage {
+  reviews: PublicReview[];
+  more: boolean;
+}
+
+/** A review as its shop's people see it, to answer it; the site's owner also takes one down. */
+export interface MyReview extends PublicReview {
+  /** its order's code */
+  code: string;
+  hidden: boolean;
 }
 
 /** A shop as its own people see it to change what it says about itself. */
@@ -250,6 +283,9 @@ export interface OrderPage {
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */
   mayChange: boolean;
+  /** (on the buyer's own page) their review of it, or null; and whether they may write one now: it's in their hands and has none */
+  review?: { stars: number; words: string; reply: string; at: number } | null;
+  mayReview?: boolean;
   now: number;
 }
 
@@ -285,6 +321,8 @@ export interface MyShop {
   offers: MyOffer[];
   /** how it's doing: today, the last seven days, what's waiting, what sells best (src/engine/pulse.ts) */
   pulse: Pulse;
+  /** what buyers say: its stars added up (or null), how many reviews, how many still unanswered */
+  reviews: { stars: number | null; count: number; waiting: number };
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
 }
