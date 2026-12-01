@@ -2134,7 +2134,10 @@ try {
       assert.match(await ring.filter({ hasText: english ? "Shopping" : "购物" }).innerText(), /\$37\.00 · 2%/);
       assert.equal(await ring.filter({ hasText: english ? "Eating out" : "外食" }).count(), 0);
       assert.equal(await demo.locator(".chart-bars ~ details table tbody tr").count(), 6);
-      assert.equal(await demo.locator(".chart-current-words").innerText(), english ? "This month: $2,221.83" : "这个月：$2,221.83");
+      // the front card's line is a slider over the days so far: its value says both months' figures by the day it stands on
+      const line = demo.locator(".wallet-front .month-line");
+      assert.equal(await line.getAttribute("role"), "slider");
+      assert.equal(await line.getAttribute("aria-valuetext"), english ? "November 28: $2,221.83 so far this month; $2,060.87 by the same day last month" : "11 月 28 日：这个月累计 $2,221.83，上个月同一天 $2,060.87");
       await demo.getByText(english ? "See daily amounts" : "查看每日金额", { exact: true }).click();
       const daily = demo.locator(".chart-details tbody tr").filter({ has: demo.getByRole("rowheader", { name: "28", exact: true }) });
       assert.deepEqual(await daily.locator("td").allInnerTexts(), ["$2,221.83", "$2,060.87"]);
@@ -2162,6 +2165,21 @@ try {
       ]]);
     };
     await dashboardDemo();
+    // run along the line with the keys: the card says the day and what had gone out by it, against last month; Escape
+    // and leaving it bring today back
+    const running = demo.locator(".wallet-front .month-line");
+    await running.focus();
+    await demo.keyboard.press("Home");
+    assert.equal(await running.getAttribute("aria-valuenow"), "1");
+    assert.equal(await demo.locator(".wallet-front .wallet-label").innerText(), "到 11 月 1 日");
+    assert.equal(await demo.locator(".dashboard-amount").innerText(), "$1,964.98");
+    assert.equal(await demo.locator(".wallet-front .wallet-ahead").innerText(), "比上个月这时候多花 $127.00");
+    await demo.keyboard.press("ArrowRight");
+    assert.equal(await running.getAttribute("aria-valuenow"), "2");
+    await demo.keyboard.press("Escape");
+    assert.equal(await demo.locator(".dashboard-amount").innerText(), "$2,221.83");
+    assert.equal(await demo.locator(".wallet-front .wallet-label").innerText(), "支出");
+    await running.blur();
     await screen(demo, "demo");
     // the wallet fanned out: the rest of the home set aside (inert) and still within the contrast rules; Escape folds it
     await demo.locator(".wallet-toggle").click();
