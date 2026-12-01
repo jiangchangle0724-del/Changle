@@ -283,7 +283,7 @@ export function ShopView({ slug }: { slug: string }) {
         </span>
         <div class="shop-title">
           <h1 ref={nameRef}>{shop.name}</h1>
-          <Keep name={shop.name} kept={kept} onKeep={(on) => setKept(keepShop(slug, on).includes(slug))} />
+          <Keep name={shop.name} kept={kept} onKeep={(on) => setKept(keepShop(slug, on, { name: shop.name, kind: shop.kind, logo: look.logo, color: look.color }).includes(slug))} />
         </div>
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">

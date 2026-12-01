@@ -23,6 +23,7 @@
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms>
+//   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
@@ -41,7 +42,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type ApiErrorCode, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type ApiErrorCode, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -110,6 +111,7 @@ import {
   orderReview,
   reviewSums,
   shopReviews,
+  mineCards,
   knownPhotos,
   setShopListed,
   shopBySlug,
@@ -124,6 +126,8 @@ import { tokenOf, whoIs, type Who } from "./who";
 
 /** The most an order's body may be, and a whole group buy's. */
 const ORDER_BODY_MAX = 16_000;
+// (this phone's orders at most, for its 我的 page)
+const MINE_MAX = 30;
 // (a review or an answer: a few hundred characters)
 const REVIEW_BODY_MAX = 4_000;
 /** A shop's own goods on its page, and on home: how many at most, of how many shops, a few a shop. */
@@ -367,6 +371,32 @@ async function seeOrder(req: Request, db: D1Database, code: string, now: number)
 async function withReview(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
   const review = await orderReview(db, order.code);
   return { ...orderPage(book, order, now), review: review && { stars: review.stars, words: review.words, reply: review.reply, at: review.at }, mayReview: !review && reviewShut(order) === null };
+}
+
+/**
+ * This phone's orders, each with its phone's last four, as its 我的 page shows them: where each
+ * stands. Thirty at most; one whose code or last four is wrong is left out and counted, as a wrong
+ * try at it would be.
+ */
+async function seeMine(req: Request, db: D1Database, now: number): Promise<Response> {
+  const input = await body(req, REVIEW_BODY_MAX);
+  const asked = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
+  if (!asked || asked.length > MINE_MAX) return refuse("bad");
+  const network = `find:${await networkOf(req)}`;
+  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  const wanted = new Map<string, string>();
+  for (const one of asked) {
+    const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
+    const code = tidyOrderCode(typeof raw.code === "string" ? raw.code : "");
+    if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
+  }
+  const cards = await mineCards(db, [...wanted.keys()], now);
+  const mine: MineCard[] = [];
+  for (const { phone, ...card } of cards) {
+    if (wanted.get(card.code) === tailOf(phone)) mine.push(card);
+    else await bump(db, network, now);
+  }
+  return json({ orders: mine.sort((a, b) => b.createdAt - a.createdAt) });
 }
 
 /** The buyer reviews their order, once it's in their hands; once. */
@@ -822,6 +852,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   if ((n === 0 && url.pathname === BASE) || (n === 1 && a === "preview")) return Response.redirect(new URL(`${BASE}/`, url).toString(), 301);
   if (n === 0) return shell(env, url, null, 200, true);
   if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
+  // the carts and 我的: what this phone remembers, so nothing to find in a search
+  if (n === 1 && (a === "cart" || a === "me")) return shell(env, url, null, 200);
   if (n === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return shell(env, url, null, 200);
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
@@ -892,6 +924,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
   }
+  if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
   if (a === "orders" && b) {
     if (n === 2 && get) return seeOrder(req, db, b, now);
     if (n === 2 && post) return changeOrder(req, db, b, now);

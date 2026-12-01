@@ -11,7 +11,7 @@ import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { getHome, keepShop, keptShops, myOrders, photoUrl } from "../api";
 import { leftText, t, whenText } from "../i18n";
-import { brandStyle, IconSearch, Keep, kindWord, money, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, IconSearch, Keep, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { Good, tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 
@@ -32,7 +32,7 @@ export function Home() {
   const [finding, setFinding] = useState(false);
   // the shops kept on this phone
   const [kept, setKept] = useState(keptShops);
-  const keep = (slug: string, on: boolean) => setKept(keepShop(slug, on));
+  const keep = (shop: HomeShop, on: boolean) => setKept(keepShop(shop.slug, on, { name: shop.name, kind: shop.kind, logo: shop.logo, color: shop.color }));
   const hero = useRef<HTMLElement>(null);
   /** Searching from further down: back up to where what's found begins, under the search. */
   const toFound = () => {
@@ -61,7 +61,7 @@ export function Home() {
   const bare = page !== null && !page.offers.length && !page.shops.length;
 
   return (
-    <div class="page page-home">
+    <div class="page page-home page-tabs">
       <TopBar />
       <section class="hero home-hero" ref={hero}>
         <h1>{t("homeTitle")}</h1>
@@ -164,7 +164,7 @@ export function Home() {
           ) : (
             <ul class="stores">
               {shops.map((shop, at) => (
-                <Store key={shop.slug} shop={shop} at={at} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop.slug, on)} />
+                <Store key={shop.slug} shop={shop} at={at} kept={kept.includes(shop.slug)} onKeep={(on) => keep(shop, on)} />
               ))}
             </ul>
           )}
@@ -208,6 +208,7 @@ export function Home() {
       )}
 
       <p class="foot">{t("footMoney")}</p>
+      <TabBar at="home" />
     </div>
   );
 }

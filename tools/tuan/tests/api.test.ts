@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -822,6 +822,25 @@ describe("a good's options", () => {
     // a link to it lists the good once
     const card = await (await worker.fetch(new Request(`https://changle.ca/tuan/t/${id}`, { headers: { "cf-connecting-ip": network } }), env)).text();
     expect(/<meta property="og:description" content="([^"]*)"/.exec(card)?.[1]).toMatch(/^淡水珍珠项链、五常大米 10kg、/);
+  });
+});
+
+describe("this phone's orders on its 我的 page", () => {
+  it("say where each stands, each opened with its last four; a wrong one is left out", async () => {
+    const at = await start();
+    const first = (await place(at, [["五常大米", 1000]], { phone: "604-555-0101" })).data.order.code;
+    const second = (await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0102" })).data.order.code;
+    const third = (await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0103" })).data.order.code;
+    expect(said(await move(second, { do: "picked", on: true }))).toBe("ok");
+    const mine = async () => (await post<{ orders: MineCard[] }>("/orders/mine", { orders: [{ code: first, tail: "0101" }, { code: second.toLowerCase(), tail: "0102" }, { code: third, tail: "1234" }, { code: "ZZZZZZ", tail: "0000" }] })).data.orders;
+    const got = await mine();
+    // the newest first; the one with the wrong last four isn't there
+    expect(got.map((one) => [one.code, one.picked, one.mayReview, one.stars])).toEqual([[second, true, true, null], [first, false, false, null]]);
+    expect(got[1]).toEqual({ code: first, offerId: at.id, title: "本周大米团 · 周五到货", store: false, shop: { slug: at.slug, name: "大米团（测试）" }, status: "new", picked: false, how: "pickup", due: 3800, pieces: 1, createdAt: expect.any(Number), stars: null, mayReview: false, open: true });
+    expect(said(await post(`/orders/${second}/review`, { stars: 5 }, { tail: "0102" }))).toBe("ok");
+    expect((await mine())[0]).toMatchObject({ code: second, stars: 5, mayReview: false });
+    expect(said(await post("/orders/mine", { orders: "everything" }))).toBe("400 bad");
+    expect(said(await post("/orders/mine", { orders: Array.from({ length: 31 }, () => ({ code: first, tail: "0101" })) }))).toBe("400 bad");
   });
 });
 

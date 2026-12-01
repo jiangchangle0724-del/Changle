@@ -1,0 +1,265 @@
+// 我的 (/tuan/me) and the carts (/tuan/cart): two of the app's three places along the bottom (TabBar,
+// common.tsx), as a phone app has them (Steve 2026-11-30). Nothing here is an account: what this phone
+// remembers (src/client/api.ts), and where its orders stand now, asked with each one's last four.
+// 我的: the orders, filtered as a shop app does (all, under way, to review), each with where it
+// stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
+// something in it, what it holds and comes to, the way to checkout, and to empty it.
+import { useEffect, useState } from "preact/hooks";
+import type { MineCard, OfferPage } from "../../api";
+import { BASE } from "../../base";
+import { lineAmount, MILLI } from "../../engine/money";
+import { fullName, weighed } from "../../engine/types";
+import { allCarts, getOffer, keptCards, lookMine, myOrders, photoUrl, saveCart, type Cart } from "../api";
+import { dayText, t } from "../i18n";
+import { brandStyle, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
+import { Stars } from "./Reviews";
+
+type Stage = "cancelled" | "going" | "review" | "done";
+const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : !card.picked ? "going" : card.mayReview ? "review" : "done");
+/** Where an order stands, in a word, as its buyer would put it. */
+function standing(card: MineCard): string {
+  const stage = stageOf(card);
+  if (stage === "cancelled") return t("statusCancelled");
+  if (stage === "review") return t("stateReview");
+  if (stage === "done") return t("stateDone");
+  if (card.status === "new") return t("stateNew");
+  return t(card.how === "post" ? "statePost" : card.how === "delivery" ? "stateDelivery" : "statePickup");
+}
+
+export function Me() {
+  useLang();
+  useTitle(t("tabMe"));
+  const mine = myOrders();
+  const [cards, setCards] = useState<MineCard[] | null>(mine.length ? null : []);
+  const [failed, setFailed] = useState(false);
+  const [filter, setFilter] = useState<"all" | "going" | "review">("all");
+  const kept = keptCards();
+  useEffect(() => {
+    if (!mine.length) return;
+    lookMine(mine.map(({ code, tail }) => ({ code, tail }))).then(
+      (got) => setCards(got.orders),
+      () => setFailed(true),
+    );
+  }, []);
+  const count = (stage: "going" | "review") => (cards ?? []).filter((card) => stageOf(card) === stage).length;
+  const shown = (cards ?? []).filter((card) => filter === "all" || stageOf(card) === filter);
+  const reviewed = (cards ?? []).filter((card) => card.stars !== null);
+
+  return (
+    <div class="page page-home page-tabs">
+      <TopBar />
+      <section class="me-head">
+        <h1>{t("tabMe")}</h1>
+        <p class="hint">{t("meHint")}</p>
+      </section>
+
+      <section class="home-block" aria-labelledby="me-orders">
+        <h2 class="home-title" id="me-orders">
+          {t("myOrders")}
+        </h2>
+        {failed ? (
+          // (what's remembered here, without where it stands)
+          <>
+            <p class="hint">{t("meLookFailed")}</p>
+            <ul class="me-orders">
+              {mine.map((order) => (
+                <li key={order.code}>
+                  <a class="me-order" href={`${BASE}/o/${order.code}`}>
+                    <strong>{order.shop}</strong>
+                    <span>{order.title}</span>
+                    <span class="hint">{dayText(order.at)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : cards === null ? (
+          <p class="loading">{t("loading")}</p>
+        ) : cards.length === 0 ? (
+          <div class="me-none">
+            <p class="hint">{t("meNone")}</p>
+            <a class="btn btn-quiet" href={`${BASE}/`}>
+              {t("toLook")}
+            </a>
+          </div>
+        ) : (
+          <>
+            <div class="tabs" role="group" aria-label={t("myOrders")}>
+              {(["all", "going", "review"] as const).map((one) => (
+                <button key={one} type="button" class="tab" aria-pressed={filter === one} onClick={() => setFilter(one)}>
+                  {one === "all" ? t("meAll", { n: cards.length }) : t(one === "going" ? "meGoing" : "meToReview", { n: count(one) })}
+                </button>
+              ))}
+            </div>
+            <ul class="me-orders">
+              {shown.map((card) => (
+                <li key={card.code}>
+                  <a class="me-order" href={`${BASE}/o/${card.code}`}>
+                    <span class="me-order-top">
+                      <strong>{card.shop.name}</strong>
+                      <span class={`chip${stageOf(card) === "review" ? " chip-new" : stageOf(card) === "cancelled" ? " chip-bad" : stageOf(card) === "done" ? " chip-good" : ""}`}>{standing(card)}</span>
+                    </span>
+                    <span>{card.store ? t("shopGoods") : card.title}</span>
+                    <span class="hint">
+                      {t("cartCount", { n: card.pieces })} · {money(card.due)} · {dayText(card.createdAt)} · {card.code}
+                    </span>
+                  </a>
+                  {card.mayReview && (
+                    <a class="btn btn-primary btn-sm me-review" href={`${BASE}/o/${card.code}`}>
+                      {t("meReviewIt")}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {kept.length > 0 && (
+        <section class="home-block" aria-labelledby="me-kept">
+          <h2 class="home-title" id="me-kept">
+            {t("homeKept")}
+          </h2>
+          <ul class="again">
+            {kept.map((shop) => (
+              <li key={shop.slug}>
+                <a class="kept-card" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color ?? "amber")}>
+                  <span class="store-logo kept-logo" aria-hidden="true">
+                    {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...(shop.name ?? shop.slug).trim()][0] ?? "")}
+                  </span>
+                  <strong class="kept-name">{shop.name ?? shop.slug}</strong>
+                  {shop.kind && <span class="hint">{kindWord(shop.kind)}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {reviewed.length > 0 && (
+        <section class="home-block" aria-labelledby="me-reviews">
+          <h2 class="home-title" id="me-reviews">
+            {t("meReviews")}
+          </h2>
+          <ul class="me-orders">
+            {reviewed.map((card) => (
+              <li key={card.code}>
+                <a class="me-order" href={`${BASE}/o/${card.code}`}>
+                  <span class="me-order-top">
+                    <strong>{card.shop.name}</strong>
+                    <Stars n={card.stars ?? 0} />
+                  </span>
+                  <span class="hint">
+                    {card.store ? t("shopGoods") : card.title} · {dayText(card.createdAt)}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <TabBar at="me" />
+    </div>
+  );
+}
+
+/** One cart as its card shows it: from its group buy's page, what it holds and comes to. */
+function CartCard({ offerId, cart, page, onEmpty }: { offerId: string; cart: Cart; page: OfferPage | "gone" | undefined; onEmpty: () => void }) {
+  if (page === undefined) return <li class="deal-ghost" aria-hidden="true" />;
+  if (page === "gone") {
+    return (
+      <li class="me-cart">
+        <strong>{t("cartsGone")}</strong>
+        <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>
+          {t("cartsEmpty")}
+        </button>
+      </li>
+    );
+  }
+  const lines = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
+  const open = page.offer.state === "open";
+  return (
+    <li class="me-cart">
+      <a class="me-order" href={`${BASE}/t/${offerId}`}>
+        <span class="me-order-top">
+          <strong>{page.shop.name}</strong>
+          <span class="hint">{t("cartCount", { n: pieces })}</span>
+        </span>
+        <span>{page.offer.kind === "store" ? t("shopGoods") : page.offer.title}</span>
+        <span class="hint">
+          {lines
+            .slice(0, 3)
+            .map(({ item, qty }) => `${fullName(item)} × ${qtyText(item.unit, qty)}`)
+            .join(t("homeAnd"))}
+          {lines.length > 3 && ` ${t("cartsMore", { n: lines.length - 3 })}`}
+        </span>
+      </a>
+      <div class="row-between">
+        <strong>{money(total)}</strong>
+        <div class="row">
+          <button type="button" class="btn btn-quiet btn-sm" onClick={onEmpty}>
+            {t("cartsEmpty")}
+          </button>
+          {open ? (
+            <a class="btn btn-primary btn-sm" href={`${BASE}/t/${offerId}?go=checkout`}>
+              {t("checkout")}
+            </a>
+          ) : (
+            <span class="hint">{t("cartsClosed")}</span>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export function Carts() {
+  useLang();
+  useTitle(t("tabCart"));
+  const [carts, setCarts] = useState(allCarts);
+  const [pages, setPages] = useState<Record<string, OfferPage | "gone">>({});
+  useEffect(() => {
+    for (const { offerId } of carts) {
+      getOffer(offerId).then(
+        (page) => setPages((all) => ({ ...all, [offerId]: page })),
+        () => setPages((all) => ({ ...all, [offerId]: "gone" })),
+      );
+    }
+  }, []);
+  return (
+    <div class="page page-home page-tabs">
+      <TopBar />
+      <section class="me-head">
+        <h1>{t("tabCart")}</h1>
+      </section>
+      {carts.length === 0 ? (
+        <div class="me-none">
+          <p class="hint">{t("cartsNone")}</p>
+          <a class="btn btn-quiet" href={`${BASE}/`}>
+            {t("toLook")}
+          </a>
+        </div>
+      ) : (
+        <ul class="me-orders">
+          {carts.map(({ offerId, cart }) => (
+            <CartCard
+              key={offerId}
+              offerId={offerId}
+              cart={cart}
+              page={pages[offerId]}
+              onEmpty={() => {
+                saveCart(offerId, {});
+                setCarts(allCarts());
+              }}
+            />
+          ))}
+        </ul>
+      )}
+      <TabBar at="cart" />
+    </div>
+  );
+}

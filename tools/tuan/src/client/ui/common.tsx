@@ -6,7 +6,7 @@ import { BASE } from "../../base";
 import { amountText, dollars, MILLI } from "../../engine/money";
 import type { Color } from "../../engine/look";
 import { weighed, type ShopKind, type Unit } from "../../engine/types";
-import { copyText } from "../api";
+import { allCarts, copyText } from "../api";
 import { getLang, onLang, setLang, t, unitName, type Key } from "../i18n";
 
 const KIND_WORDS: Record<ShopKind, Key> = { kitchen: "kindKitchen", bakery: "kindBakery", handmade: "kindHandmade", care: "kindCare", farm: "kindFarm", leader: "kindLeader", other: "kindOther" };
@@ -81,6 +81,64 @@ export function Was({ price, compareAt, tag = false }: { price: number; compareA
       </s>
       {tag && <span class="item-tag item-tag-deal">{t("saveLine", { m: dollars(compareAt - price) })}</span>}
     </>
+  );
+}
+const IconHome = () =>
+  svg(
+    22,
+    <>
+      <path d="M4 10.5L12 4l8 6.5V19a1.500 1.500 0 0 1-1.500 1.500H5.500A1.500 1.500 0 0 1 4 19z" />
+      <path d="M9.500 20.500V14h5v6.500" />
+    </>,
+    2,
+  );
+const IconBag = () =>
+  svg(
+    22,
+    <>
+      <path d="M5 8h14l-1 12H6z" />
+      <path d="M9 8V6.500a3 3 0 0 1 6 0V8" />
+    </>,
+    2,
+  );
+const IconMe = () =>
+  svg(
+    22,
+    <>
+      <circle cx="12" cy="8.500" r="3.500" />
+      <path d="M5 20c.800-3.500 3.600-5.500 7-5.500s6.200 2 7 5.500" />
+    </>,
+    2,
+  );
+/**
+ * The app's three places along the bottom, as a phone app has them: home, the carts, 我的. On
+ * those three pages only: a shop's, a group buy's and an order's page have their own way back, and
+ * the cart bar at the bottom.
+ */
+export function TabBar({ at }: { at: "home" | "cart" | "me" }) {
+  const carts = allCarts().length;
+  const tabs = [
+    { key: "home", href: `${BASE}/`, label: t("tabHome"), icon: <IconHome /> },
+    { key: "cart", href: `${BASE}/cart`, label: t("tabCart"), icon: <IconBag /> },
+    { key: "me", href: `${BASE}/me`, label: t("tabMe"), icon: <IconMe /> },
+  ] as const;
+  return (
+    <nav class="tabbar" aria-label={t("tabsLabel")}>
+      {tabs.map((tab) => (
+        <a key={tab.key} class="tabbar-tab" href={tab.href} aria-current={at === tab.key ? "page" : undefined}>
+          <span class="tabbar-icon">
+            {tab.icon}
+            {tab.key === "cart" && carts > 0 && (
+              <span class="tabbar-badge" aria-hidden="true">
+                {carts}
+              </span>
+            )}
+          </span>
+          <span>{tab.label}</span>
+          {tab.key === "cart" && carts > 0 && <span class="hidden-words">{t("cartsN", { n: carts })}</span>}
+        </a>
+      ))}
+    </nav>
   );
 }
 /** A magnifying glass, in a search field (home's, the merchant's orders). */

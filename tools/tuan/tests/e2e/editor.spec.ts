@@ -682,6 +682,62 @@ test("prices and stock together: the merchant changes them in one list, what's w
   expect(items[0].left).toBe(28_000);
 });
 
+test("the app's three places along the bottom: home, the carts on this phone, and 我的 with its orders, kept shops and reviews", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const buyer = await phone(browser);
+  // something in the cart, the shop kept
+  await buyer.goto(`/tuan/s/${slug}`);
+  await buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).first().getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await buyer.locator(".shop-title").getByRole("button", { name: `收藏 ${name}` }).click();
+  // (a shop's page has its cart bar at the bottom, not the tabs)
+  await expect(buyer.locator(".tabbar")).toHaveCount(0);
+  await buyer.goto("/tuan/");
+  const tabs = buyer.locator(".tabbar");
+  await expect(tabs.getByRole("link")).toHaveText(["首页", /购物车/, "我的"]);
+  await expect(tabs.getByRole("link", { name: "首页" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.locator(".tabbar-badge")).toHaveText("1");
+  await fits(buyer, "home with its tabs");
+
+  // the carts: what each holds and comes to, the way to checkout, and to empty it
+  await tabs.getByRole("link", { name: /^购物车/ }).click();
+  await expect(buyer).toHaveURL(/\/tuan\/cart$/);
+  await expect(buyer.locator(".me-cart")).toHaveCount(1);
+  await expect(buyer.locator(".me-cart")).toContainText(name);
+  await expect(buyer.locator(".me-cart")).toContainText("五常大米 10kg × 1");
+  await expect(buyer.locator(".me-cart")).toContainText("$38.00");
+  await fits(buyer, "the carts");
+  await buyer.locator(".me-cart").getByRole("link", { name: "去结算" }).click();
+  await expect(buyer.locator(".bar-brand")).toHaveText("确认订单");
+  await buyer.goto("/tuan/cart");
+  await buyer.locator(".me-cart").getByRole("button", { name: "清空" }).click();
+  await expect(buyer.getByText("购物车是空的。")).toBeVisible();
+  await expect(buyer.locator(".tabbar-badge")).toHaveCount(0);
+
+  // 我的: an order remembered on this phone, where it stands; in hands, to review; then the review
+  const code = (await order(request, id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]])).order.code;
+  // (as its page remembers it once opened with its last four)
+  await buyer.evaluate((mine) => localStorage.setItem("tuan.orders", JSON.stringify([mine])), { code, tail: "0101", offerId: id, title: "店里的商品", shop: name, at: Date.now() });
+  await buyer.goto("/tuan/me");
+  await expect(buyer.locator(".me-order", { hasText: code })).toContainText("待确认");
+  expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  await buyer.reload();
+  await expect(buyer.locator(".tabs .tab")).toHaveText(["全部 1", "进行中 0", "待评价 1"]);
+  await buyer.locator(".tabs").getByRole("button", { name: "待评价 1" }).click();
+  await expect(buyer.locator(".me-orders > li")).toHaveCount(1);
+  await expect(buyer.locator(".me-order", { hasText: code })).toContainText("待评价");
+  await expect(buyer.locator(".kept-name")).toHaveText([name]);
+  await fits(buyer, "我的");
+  await buyer.getByRole("link", { name: "去评价" }).click();
+  await buyer.getByRole("radio", { name: "5 星" }).check();
+  await buyer.getByRole("button", { name: "发表评价" }).click();
+  await expect(buyer.getByText("谢谢你的评价！")).toBeVisible();
+  await buyer.goto("/tuan/me");
+  await expect(buyer.locator(".me-order", { hasText: code }).first()).toContainText("已完成");
+  await expect(buyer.locator("#me-reviews")).toBeVisible();
+  await expect(buyer.locator(".me-orders").last().locator(".stars")).toHaveAttribute("aria-label", "5 星");
+});
+
 test("a good in a few kinds: the merchant writes one option, then the next from it; buyers see one good, choose and add", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
