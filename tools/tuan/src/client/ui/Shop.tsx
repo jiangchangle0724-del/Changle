@@ -21,10 +21,12 @@ import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
-import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
+/** Goods a shop's page needs before it offers its own search. */
+const SEARCH_FROM = 5;
 
 /** Its goods as shelves: by the parts of its list, in its order; first its best sellers (src/engine/hot.ts) once there are a few to choose from, two or four so the rows are full. */
 function shelvesOf(tiles: Tile[]): { key: string; name: string; tiles: Tile[] }[] {
@@ -51,6 +53,8 @@ export function ShopView({ slug }: { slug: string }) {
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>({});
   const [howOpen, setHowOpen] = useState(false);
+  // what's typed in its own search: a name, an option, a part of its list
+  const [find, setFind] = useState("");
   // all of its reviews, a page at a time
   const [reviewing, setReviewing] = useState(false);
   // kept on this phone (收藏): home has it near the top
@@ -157,7 +161,11 @@ export function ShopView({ slug }: { slug: string }) {
   const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0);
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
-  const shelves = store ? shelvesOf(tilesOf(store.goods)) : [];
+  const tiles = store ? tilesOf(store.goods) : [];
+  // searching: what's found, on one shelf
+  const words = find.normalize("NFKC").trim().toLowerCase();
+  const found = words ? tiles.filter(({ good, options }) => (options ?? [good]).some((one) => `${one.name} ${one.variant} ${one.section}`.normalize("NFKC").toLowerCase().includes(words))) : null;
+  const shelves = found ? [{ key: "found", name: "", tiles: found }] : shelvesOf(tiles);
 
   const parts: Record<Part, () => JSX.Element | null> = {
     // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart from its corner
@@ -165,6 +173,14 @@ export function ShopView({ slug }: { slug: string }) {
       ? () => (
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
+            {/* its own search, once there are a few to look through */}
+            {tiles.length >= SEARCH_FROM && (
+              <label class="search">
+                <IconSearch />
+                <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("shopFind")} placeholder={t("shopFind")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
+              </label>
+            )}
+            {found && <p class="hint">{found.length ? t("shopFound", { n: found.length }) : t("shopNoneFound")}</p>}
             {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
             {shelves.map((shelf) => (
               <section key={shelf.key} id={`shelf-${shelf.key}`} class="shelf">

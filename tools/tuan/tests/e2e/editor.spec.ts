@@ -525,6 +525,19 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   await buyer.locator(".shelf").first().getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
   await expect(buyer.locator(".shelf").nth(2).locator(".good-cell", { hasText: "土鸡蛋 30 枚" }).locator(".step-n")).toHaveText("1");
   await expect(buyer.locator(".dock-count")).toHaveText("1 件");
+  // its own search: by a name or a part of its list, on one shelf; nothing found says so
+  const find = buyer.getByRole("searchbox", { name: "在店里搜商品" });
+  await find.fill("米");
+  await expect(buyer.locator(".shelf")).toHaveCount(1);
+  await expect(buyer.locator(".shelf .good-name")).toHaveText(["五常大米 10kg", "东北珍珠米 15lb", "黄小米 2lb"]);
+  await expect(buyer.getByText("搜到 3 样")).toBeVisible();
+  await expect(buyer.locator(".tabs-line")).toHaveCount(0);
+  await find.fill("蛋肉");
+  await expect(buyer.locator(".shelf .good-name")).toHaveText(["土鸡蛋 30 枚", "手切羊肉片"]);
+  await find.fill("榴莲");
+  await expect(buyer.getByText("没找到，换个词试试")).toBeVisible();
+  await find.fill("");
+  await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉"]);
 });
 
 test("keeping a shop: a heart on its card on home and on its page, the kept ones in a row near the top of home; its card says how its goods reach you", async ({ browser, request }) => {
