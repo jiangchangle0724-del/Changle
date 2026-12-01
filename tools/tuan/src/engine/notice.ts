@@ -63,3 +63,25 @@ export function ordersNotice(book: OfferBook, fresh: readonly Order[], n: number
     if (text.length <= TEXT_MAX || listed === 0) return { subject, text: text.slice(0, TEXT_MAX) };
   }
 }
+
+/** Reviews written out one by one in their notice; any more are only counted. */
+export const REVIEWS_NOTICE_MAX = 5;
+
+/** A review on one line: its stars, who (kept short), its words cut short, what they bought. */
+function reviewText(review: { stars: number; name: string; words: string; goods: string }, zh: boolean): string {
+  const stars = "★".repeat(review.stars) + "☆".repeat(5 - review.stars);
+  const words = review.words ? clip(review.words.replace(/\s+/g, " "), 80) : zh ? "（没写字）" : "(no words)";
+  const goods = review.goods ? (zh ? `（买了：${clip(review.goods, 40)}）` : ` (bought: ${clip(review.goods, 40)})`) : "";
+  return zh ? `${stars} ${review.name}：${words}${goods}` : `${stars} ${review.name}: ${words}${goods}`;
+}
+
+/** The notice of a shop's new reviews: `fresh`, the first of those it hasn't been told of, oldest first; `n`, how many in all. */
+export function reviewsNotice(shop: string, fresh: readonly { stars: number; name: string; words: string; goods: string }[], n: number): { subject: string; text: string } {
+  const subject = clip(`温村好物 新评价 ${n} 条 · ${n} new review${n === 1 ? "" : "s"} · ${shop}`, SUBJECT_MAX);
+  const listed = Math.min(fresh.length, REVIEWS_NOTICE_MAX);
+  const rest = n - listed;
+  const zh = [`「${shop}」有 ${n} 条新评价。`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, true)), ...(rest > 0 ? [`还有 ${rest} 条没列出来。`] : []), "", "到「我的团」看全部评价，每条都能回复。"];
+  const en = [`${n} new review${n === 1 ? "" : "s"} of ${shop}.`, "", ...fresh.slice(0, listed).map((review) => reviewText(review, false)), ...(rest > 0 ? [`${rest} more not listed here.`] : []), "", "See them all, and answer each, under My group buys."];
+  return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
+}
+

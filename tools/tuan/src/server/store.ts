@@ -933,6 +933,33 @@ export async function answerReview(db: D1Database, code: string, reply: string, 
   await db.prepare("UPDATE reviews SET reply = ?, replied_at = ? WHERE order_code = ?").bind(reply, reply ? now : null, code).run();
 }
 
+/**
+ * A shop's reviews it hasn't been told of (up, not taken down): how many, the first `max` of them
+ * (oldest first), when the newest was written, and the shop's name.
+ */
+export async function unnoticedReviews(db: D1Database, shopId: string, max: number): Promise<{ shop: string; count: number; last: number; reviews: PublicReview[] }> {
+  const [rows, counted] = await db.batch<Row>([
+    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? AND noticed = 0 AND hidden = 0 ORDER BY created_at LIMIT ?`).bind(shopId, max),
+    db.prepare("SELECT s.name, COUNT(r.order_code) AS n, MAX(r.created_at) AS last FROM shops s LEFT JOIN reviews r ON r.shop_id = s.id AND r.noticed = 0 AND r.hidden = 0 WHERE s.id = ? GROUP BY s.id").bind(shopId),
+  ]);
+  const head = counted.results[0];
+  return { shop: text(head?.name), count: num(head?.n ?? 0), last: num(head?.last ?? 0), reviews: rows.results.map((row) => publicReview(myReviewOf(row))) };
+}
+
+/** A shop's reviews written up to `upTo` count as told of (a mail went out, or its people opened them). */
+export async function markReviewsNoticed(db: D1Database, shopId: string, upTo: number): Promise<void> {
+  await db.prepare("UPDATE reviews SET noticed = 1 WHERE shop_id = ? AND noticed = 0 AND created_at <= ?").bind(shopId, upTo).run();
+}
+
+/** Shops with reviews they haven't been told of and no review mail yet on `day` (the gate `reviewmail:<shop>`), for the timer. */
+export async function shopsWithNewReviews(db: D1Database, day: string, max: number): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT DISTINCT r.shop_id FROM reviews r WHERE r.noticed = 0 AND r.hidden = 0 AND NOT EXISTS (SELECT 1 FROM gates g WHERE g.key = 'reviewmail:' || r.shop_id AND g.day = ?) LIMIT ?")
+    .bind(day, max)
+    .all<Row>();
+  return results.map((row) => text(row.shop_id));
+}
+
 /** The site's owner takes a review down, or puts it back. */
 export async function hideReview(db: D1Database, code: string, hidden: boolean): Promise<void> {
   await db.prepare("UPDATE reviews SET hidden = ? WHERE order_code = ?").bind(hidden ? 1 : 0, code).run();
