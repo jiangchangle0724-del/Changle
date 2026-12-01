@@ -527,6 +527,35 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   await expect(buyer.locator(".dock-count")).toHaveText("1 件");
 });
 
+test("keeping a shop: a heart on its card on home and on its page, the kept ones in a row near the top of home; its card says how its goods reach you", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  await storeOf(request, slug);
+  const buyer = await phone(browser);
+  await buyer.goto("/tuan/");
+  const card = buyer.locator(".store-cell", { has: buyer.locator(".store-name", { hasText: name }) });
+  await expect(card.locator(".item-tag")).toHaveText(["3 个自提点", "送到 温哥华（Downtown 除外）、本拿比、列治文"]);
+  await expect(buyer.locator("#home-kept")).toHaveCount(0);
+  const heart = card.getByRole("button", { name: `收藏 ${name}` });
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await expect(buyer.locator(".kept-card .kept-name")).toHaveText([name]);
+  await expect(buyer.locator(".kept-card")).toHaveAttribute("href", `/tuan/s/${slug}`);
+  await fits(buyer, "home with a kept shop");
+  // kept on this phone: still there when it comes back, and on the shop's own page
+  await buyer.reload();
+  await expect(buyer.locator(".kept-card .kept-name")).toHaveText([name]);
+  await buyer.locator(".kept-card").click();
+  const own = buyer.locator(".shop-title").getByRole("button", { name: `收藏 ${name}` });
+  await expect(own).toHaveAttribute("aria-pressed", "true");
+  // let go there, it leaves home's row
+  await own.click();
+  await expect(own).toHaveAttribute("aria-pressed", "false");
+  await buyer.goto("/tuan/");
+  await expect(buyer.locator(".store-name", { hasText: name })).toBeVisible();
+  await expect(buyer.locator("#home-kept")).toHaveCount(0);
+});
+
 test("a good in a few kinds: the merchant writes one option, then the next from it; buyers see one good, choose and add", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });

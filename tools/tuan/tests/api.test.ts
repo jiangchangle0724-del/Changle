@@ -558,7 +558,7 @@ describe("the tool's home", () => {
       freeFrom: 6800,
     });
     expect(shown.offers[0].orders).toBe(0);
-    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2 }]);
+    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, ways: null }]);
     expect(shown.now).toBeTypeOf("number");
   });
 
@@ -854,6 +854,8 @@ describe("a shop's own goods (to order any day)", () => {
     expect(home.offers.filter((offer) => offer.shop.slug === at.slug).map((offer) => offer.id)).toEqual([at.id]);
     // (home shows goods with a picture only: these have none)
     expect(home.goods.filter((good) => good.shop.slug === at.slug)).toEqual([]);
+    // its card says how its goods get to the buyer
+    expect(home.shops.find((one) => one.slug === at.slug)?.ways).toEqual({ pickups: 3, areas: ["温哥华（Downtown 除外）", "本拿比", "列治文"], post: false });
     // an order, as on any group buy
     const store = { ...at, id, item: (name: string) => saved.data.items.find((item) => item.name.startsWith(name))?.id ?? "", point: (name: string) => saved.data.points.find((point) => point.name.startsWith(name))?.id ?? "" };
     const placed = await place(store, [["五常大米", 1000]]);

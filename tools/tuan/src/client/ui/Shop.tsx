@@ -14,13 +14,13 @@ import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { weighed } from "../../engine/types";
-import { ApiFail, getShop, photoUrl, saveCart, savedCart, type Cart } from "../api";
+import { ApiFail, getShop, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { Good, tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet } from "./Ways";
 import { t, whenText } from "../i18n";
-import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
@@ -50,6 +50,8 @@ export function ShopView({ slug }: { slug: string }) {
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>({});
   const [howOpen, setHowOpen] = useState(false);
+  // kept on this phone (收藏): home has it near the top
+  const [kept, setKept] = useState(() => keptShops().includes(slug));
   // past its name, a slim bar at the top says which shop this is
   const [pastName, setPastName] = useState(false);
   const nameRef = useRef<HTMLHeadingElement>(null);
@@ -260,7 +262,10 @@ export function ShopView({ slug }: { slug: string }) {
         <span class="shop-logo" aria-hidden="true">
           {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>
-        <h1 ref={nameRef}>{shop.name}</h1>
+        <div class="shop-title">
+          <h1 ref={nameRef}>{shop.name}</h1>
+          <Keep name={shop.name} kept={kept} onKeep={(on) => setKept(keepShop(slug, on).includes(slug))} />
+        </div>
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">
           <span class="shop-kind-chip">{kindWord(shop.kind)}</span>

@@ -33,6 +33,15 @@ function readJson<T>(name: string, fallback: T): T {
 
 // ---------- what this phone remembers ----------
 
+/** The shops kept on this phone (收藏), the last kept first: their addresses. */
+export const keptShops = (): string[] => readJson<unknown[]>("tuan.kept", []).filter((slug): slug is string => typeof slug === "string").slice(0, 30);
+/** Keep a shop, or let it go: what's kept now. */
+export function keepShop(slug: string, keep: boolean): string[] {
+  const kept = [...(keep ? [slug] : []), ...keptShops().filter((one) => one !== slug)].slice(0, 30);
+  write("tuan.kept", JSON.stringify(kept));
+  return kept;
+}
+
 /** A cart: how much of each item, in thousandths of its unit. */
 export type Cart = Record<string, number>;
 export const savedCart = (offerId: string): Cart => readJson<Cart>(`tuan.cart.${offerId}`, {});
