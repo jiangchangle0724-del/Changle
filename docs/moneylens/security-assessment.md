@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.37, 29 November 2026. It records the choices the requirements leave to this document
+Version 0.38, 30 November 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -81,7 +81,9 @@ Version 0.29 adds export and the Privacy and Data page (1.15). Version 0.30 adds
 Version 0.31 adds budgets (1.19). Version 0.34 adds a new passphrase and a new recovery code (1.20). Version 0.35: answers are not to be
 rewritten on the way (1.8). Version 0.36 adds passkeys (1.21). Version 0.37 adds agreeing before
 use (1.22), and corrects what 0.36 still said of the accounts service's binding: it has been live
-since 27 November, and deleting an account waits seven days since 29 November (#1017).
+since 27 November, and deleting an account waits seven days since 29 November (#1017). Version
+0.38: what the main site does to keep an account out reaches MoneyLens (`accountHeld`,
+`accounts-requests.md` item 5), and puts an erasing off as what is done here does (1.11).
 
 ## 1. The vault
 
@@ -1586,14 +1588,42 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   vault (an alarm lost, or the gate shut). Any other request, a wrong proof included, finds a
   due vault erased, as before. An erasing pending costs an alarm an hour (168 for its seven
   days), and a small write each of those hours the gate keeps the account out.
-- MoneyLens sees only what is done inside it. Whatever keeps the owner from reaching it at all,
-  such as the main site's own limits (six sign-in codes an hour, a hundred handoff codes a day),
-  the phones signed out at changle.ca, or the object kept too busy to answer from many addresses
-  at once, is not seen here, and the seven days run. An address change, once the accounts
-  service's notices reach MoneyLens (`MONEY`), ends every session, and since 0.24 puts an
-  erasing off as a sign-out does (the third look, finding 2). The mail planned for when an
-  erasing is asked for would tell the owner; it would not stop the clock. To settle before
-  anyone but the owner is let in (section 3).
+- What the main site does to keep the owner out reaches MoneyLens since 0.38. The accounts
+  service calls `Internal.accountHeld(account, until)` for an account that has used MoneyLens
+  when its sign-in codes for the hour are used up (until they come back), a code is voided after
+  five wrong tries, its handoff codes for the minute or the day are used up (until they come
+  back, a day at most), a phone is signed out by another, its address changes, or it is kicked
+  or shut out (each at that moment). Each puts an erasing asked for off until seven days after
+  `until`, as a hold here does (`account.ts`, `heldElsewhere`); nothing else changes, nothing is
+  written, and an account never set up here is left as it is. A time further off than two days
+  (`HELD_MOST`; the main site's longest hold is a day) is taken as two days from now, so that no
+  mistake there can put an erasing off for longer, or leave a due time that cannot be read back.
+  The notices go by the accounts service's retrying road (sent at once, then a minute to a day
+  apart until one is answered), so one may come late or twice: a hold only ever puts an erasing
+  off, and the due time it would write must read back as one (`holdErase` throws otherwise, the
+  row untouched; the review, finding 1). But one that comes after the erasing was done is too
+  late: the protection is as quick as the notice, which is why the accounts service sends it at
+  once (the review, finding 2). An id or a time that is not one is thrown back, for the accounts
+  service to see. Tested on Node and on the
+  platform (`tests/erase.test.ts`, `tests/second-erase.test.ts`, `tests/platform/server.test.ts`).
+  Still not seen here: the object kept too busy to answer from many addresses at once, and the
+  main site down. The mail planned for when an erasing is asked for would tell the owner; it would
+  not stop the clock.
+- The price of the holds from the main site (the accounts service's non-author review named it,
+  and it comes with item 5 itself): its sign-in codes are counted by address, so whoever knows
+  only the address can use up an hour's codes, or void codes with wrong tries, every hour, and so
+  put off for as long as they keep at it an erasing that someone without a way in asked for: a
+  reset. The owner who can open the vault is not held: erasing with the vault open is done at once
+  (above). A reset is asked for by someone who has lost both secrets, whom nothing here can tell
+  from whoever holds the mailbox; so the vault is kept rather than the reset's day, which is the
+  choice 1.11 made for every other hold (settled here on 30 November 2026, as the accounts chat
+  left it to MoneyLens). The one who asked sees the day move on every device, without being told
+  why (to be said in the app). What would end it is at the main site: codes that a stranger cannot
+  use up for the address's owner. Considered and left for later (the review): a ceiling on how
+  far the main site's holds alone may put an erasing off, which would let an intruder who keeps
+  the owner out for that long erase the vault; acceptable only once the account's addresses are
+  mailed when an erasing is asked for (`accounts-requests.md`, item 6), so that the owner learns of
+  it within hours.
 - Deleting the changle.ca account needs only a main-site session, and once its notice reaches
   MoneyLens (`MONEY`, `accountGone`) the vault goes at once: no seven days, no notice, no
   calling it off (the second look at 1.11, finding 7). The binding was added on 27 November 2026,
@@ -1733,8 +1763,8 @@ for them; the last it sees by the line Chrome names when it refuses the blob.
   reach MoneyLens (`MONEY`), deleting the account must wait seven days as erasing does (the
   owner's choice, 28 November 2026: section 3). The binding was added on 27 November, before that
   choice; the accounts service has made deleting wait since 29 November (#1017).
-- What the main site does to keep an account out is not seen here (1.11): to settle before
-  anyone but the owner is let in.
+- What the main site does to keep an account out reaches MoneyLens since 0.38 (1.11), and puts an
+  erasing off.
 - The columns a person can name are a date, a description, one signed amount or two columns
   of money, and a balance. A file whose money is marked by a word the reader does not know is
   refused, as before.
@@ -2399,14 +2429,14 @@ operator's name (D3); stopping a vault's use after a change that matters is refu
 - The list of devices names a browser from a few fixed words (1.8). A browser that says little
   of itself is "Browser", and one built on another's engine may be named as that other. The
   times beside it are what tell two such devices apart.
-- An erasing asked for is shown only in MoneyLens (1.11, limits), and what keeps the owner
-  from reaching MoneyLens at all through the main site (its limits on sign-in codes and
-  handoffs, its signing devices out) is not seen there, so the seven days run. **Accepted by the
-  owner on 28 November 2026, for as long as he is the only one let in** (his own statements, which
-  he can import again from the bank). Before anyone else is: the accounts service tells MoneyLens
-  when it keeps an account out (`accounts-requests.md`, item 5), whether it mails the account's
-  address when an erasing is asked for, and the operator's part in restoring a vault erased that
-  way (BAK-3 confirmed). The erasing path has had a look by another model (the third look, Claude
+- An erasing asked for is shown only in MoneyLens (1.11, limits). What keeps the owner from
+  reaching MoneyLens through the main site (its limits on sign-in codes and handoffs, its signing
+  devices out) reaches it since 0.38 and puts the erasing off (`accounts-requests.md`, item 5;
+  1.11, limits, with its price: a reset can be put off by whoever knows the address). **Accepted by
+  the owner on 28 November 2026, for as long as he is the only one let in** (his own statements,
+  which he can import again from the bank). Before anyone else is: whether the accounts service
+  mails the account's address when an erasing is asked for, and the operator's part in restoring a
+  vault erased that way (BAK-3 confirmed). The erasing path has had a look by another model (the third look, Claude
   Sonnet 5.5); a person's review is still owed (SEC-15).
 - Deleting the changle.ca account would erase the vault at once once `MONEY` is bound (1.11,
   limits; the second look's finding 7), against VAULT-7's seven days, while ARCH-10 asks that
@@ -2414,10 +2444,9 @@ operator's name (D3); stopping a vault's use after a change that matters is refu
   accounts service makes deleting an account that has used MoneyLens wait seven days,
   cancellable from any signed-in device, and the binding was to be added only once it does (asked
   of the accounts chat). It was added on 27 November, a day before that was settled, and the
-  deleting that waits followed on 29 November (#1017). And what the main site does to keep an account out (codes refused, phones signed
-  out) is not seen by MoneyLens: the reviewer suggests that the accounts service tell
-  MoneyLens, through `MONEY`, whenever it refuses or signs out an account, so that an erasing
-  waits for that too.
+  deleting that waits followed on 29 November (#1017). What the main site does to keep an account
+  out (codes refused, phones signed out) reaches MoneyLens since 30 November (`accountHeld`, as
+  the reviewer suggested), so an erasing waits for that too.
 - The wrong-proof count belongs to the account (1.9): whoever holds the mailbox can fill it and
   keep the owner out, which since 1.11 puts an erasing off and destroys nothing, but still keeps
   the owner from his vault for as long as they keep at it. A count kept apart for devices that

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newId } from "../src/core/ids";
-import { act, dueErase, proofsIn, signIn, wakeErase, type Answer } from "../src/server/account";
+import { act, dueErase, HELD_MOST, heldElsewhere, isSetUp, proofsIn, signIn, wakeErase, type Answer } from "../src/server/account";
 import { listing } from "../src/app/devices";
 import { eraseLater, eraseNow, erasing, keepVault, pendingOf } from "../src/app/erase";
 import type { Ask } from "../src/app/door";
@@ -698,3 +698,54 @@ test("the alarm while the gate keeps the account out (shut, or the account not o
   assert.equal(wakeErase(db, Number.NaN, shut), null);
 });
 
+
+test("the main site kept the account out (accounts-requests.md, item 5): an erasing asked for falls due seven days after it; a time past still counts, a hold never brings one on, writes nothing else, and an account never set up here is left as it is", async () => {
+  // never set up: nothing is made, not even a table
+  const empty = sqlite();
+  assert.equal(heldElsewhere(empty, T0, T0), false);
+  assert.equal(isSetUp(empty), false);
+  assert.deepEqual(empty.raw.prepare("SELECT name FROM sqlite_master").all(), []);
+  // set up, with nothing asked: nothing to put off
+  const { db, other, vault } = await withVault();
+  assert.equal(heldElsewhere(db, T0 + HOUR, T0 + 3), false);
+  assert.equal(pendingErase(db), null);
+  // asked, then kept out for an hour: due seven days after that hour
+  assert.equal((await other.ask("vault/erase-later", T0 + 4, { vault })).status, 200);
+  const events = count(db, "events");
+  assert.equal(heldElsewhere(db, T0 + 4 + HOUR, T0 + 5), true);
+  assert.equal(pendingErase(db)!.due, T0 + 4 + HOUR + ERASE_DELAY);
+  // the same hold again, one that ended sooner, or one long past (a notice that came late): never brought on
+  for (const until of [T0 + 4 + HOUR, T0 + 4, T0 - 30 * DAY]) assert.equal(heldElsewhere(db, until, T0 + 6), false);
+  assert.equal(pendingErase(db)!.due, T0 + 4 + HOUR + ERASE_DELAY);
+  // a phone signed out a day later, told at that moment: seven days from then
+  assert.equal(heldElsewhere(db, T0 + DAY, T0 + DAY), true);
+  assert.equal(pendingErase(db)!.due, T0 + DAY + ERASE_DELAY);
+  // a time further off than the main site ever holds anyone is taken as two days from now
+  assert.equal(heldElsewhere(db, Number.MAX_SAFE_INTEGER, T0 + DAY), true);
+  assert.equal(pendingErase(db)!.due, T0 + DAY + HELD_MOST + ERASE_DELAY);
+  assert.equal(HELD_MOST, 2 * DAY);
+  // nothing else changes: no line written, both sessions still signed in, the vault as it was
+  assert.equal(count(db, "events"), events);
+  assert.equal(count(db, "sessions"), 2);
+  assert.equal(left(db).vault, 1);
+  // a time that is not one is thrown back, and changes nothing
+  for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 2, "1" as unknown as number]) assert.throws(() => heldElsewhere(db, bad, T0 + DAY));
+  assert.throws(() => heldElsewhere(db, T0, -1));
+  // nor a clock so far on that the due time could not be read back: thrown back, the row as it was (the review, finding 1)
+  assert.throws(() => heldElsewhere(db, Number.MAX_SAFE_INTEGER - DAY, Number.MAX_SAFE_INTEGER - DAY));
+  assert.equal(pendingErase(db)!.due, T0 + DAY + HELD_MOST + ERASE_DELAY);
+  // the bound itself: a time two days off is taken at its word, a millisecond more is two days
+  const edge = T0 + 2 * DAY;
+  assert.equal(heldElsewhere(db, edge + HELD_MOST, edge), true);
+  assert.equal(pendingErase(db)!.due, edge + HELD_MOST + ERASE_DELAY);
+  assert.equal(heldElsewhere(db, edge + HELD_MOST + 1, edge), false);
+  assert.equal(pendingErase(db)!.due, edge + HELD_MOST + ERASE_DELAY);
+  // when it is due at last, it is erased then, and not a millisecond before
+  const due = edge + HELD_MOST + ERASE_DELAY;
+  const reader = await later(db, due - 10 * MINUTE);
+  assert.equal((await reader.ask("vault", due - 1)).json!.vault, vault);
+  assert.deepEqual(said(await reader.ask("sync/pull", due, { vault, since: 0 })), [423, "locked"]);
+  assert.equal(left(db).vault, 0);
+  // a hold that comes after the erasing was done is too late, and does nothing: the protection is as quick as the notice
+  assert.equal(heldElsewhere(db, due + 1, due + 1), false);
+});

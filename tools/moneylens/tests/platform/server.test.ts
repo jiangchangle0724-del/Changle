@@ -557,6 +557,39 @@ test("the accounts service says an email changed, or an account is gone (ARCH-9,
   }
 });
 
+test("the accounts service says the main site kept an account out: an erasing asked for falls due seven days after it (accounts-requests.md, item 5)", async () => {
+  const account = "utestheld7";
+  const open = await start(8805, { GATE: "list", ALLOWED_ACCOUNTS: account });
+  try {
+    const held = async (id: string, until: string): Promise<number> => (await fetch(`${open.base}/test/held?id=${encodeURIComponent(id)}&until=${encodeURIComponent(until)}`)).status;
+    const dueOf = async (jar: Jar): Promise<number> => ((await (await send(open, "/api/vault", "{}", jar)).json()) as { erasing: { due: number } }).erasing.due;
+    const [phone, laptop] = [await signInAs(open, account), await signInAs(open, account)];
+    const vault = newId();
+    assert.equal((await beginVault(open, phone.jar, vault)).status, 200);
+    // the laptop, which has not opened the vault, asks for it to be erased: due in seven days
+    const asked = await send(open, "/api/vault/erase-later", JSON.stringify({ vault }), laptop.jar);
+    assert.equal(asked.status, 200);
+    const due = ((await asked.json()) as { erasing: { due: number } }).erasing.due;
+    // kept out at the main site for an hour (its sign-in codes used up): due seven days after that hour
+    const until = Date.now() + 3_600_000;
+    assert.equal(await held(account, String(until)), 200);
+    assert.equal(await dueOf(laptop.jar), until + 7 * 24 * 3_600_000);
+    assert.ok(until + 7 * 24 * 3_600_000 > due);
+    // told again, or of a time long past: no change
+    assert.equal(await held(account, String(until)), 200);
+    assert.equal(await held(account, "0"), 200);
+    assert.equal(await dueOf(phone.jar), until + 7 * 24 * 3_600_000);
+    // an account never here: done without complaint; what is no account or no time: thrown back, for the caller to try again
+    assert.equal(await held("utestnever8", String(until)), 200);
+    assert.deepEqual([await held("not an account", String(until)), await held(account, "-1"), await held(account, "soon")], [500, 500, 500]);
+    // nobody was signed out by it
+    for (const jar of [phone.jar, laptop.jar]) assert.equal((await send(open, "/api/sessions", "{}", jar)).status, 200);
+  } finally {
+    await open.stop();
+    rmSync(open.kept, { recursive: true, force: true });
+  }
+});
+
 test("a notice that comes while a code is being traded turns the sign-in away, and nothing is opened (the review of #814, finding 1)", async () => {
   const [account, late] = ["utestrace7", "utestlate8"];
   const open = await start(8794, { GATE: "list", ALLOWED_ACCOUNTS: `${account},${late},${A}` });

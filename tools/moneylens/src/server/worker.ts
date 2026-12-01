@@ -47,7 +47,7 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { newId } from "../core/ids";
 import { LIMITS } from "../vault/protocol";
-import { ACTIONS, act, proofsIn, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
+import { ACTIONS, act, heldElsewhere, proofsIn, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
 import { configOf, listed, type Config, type Settings } from "./gate";
@@ -302,6 +302,14 @@ export class VaultDO extends DurableObject<Env> {
     signEveryoneOut(dbOf(this.ctx.storage), Date.now());
   }
 
+  /**
+   * From `Internal`: the main site kept the account out until `until`, so an erasing asked for is put off (account.ts,
+   * `heldElsewhere`). No notice for a sign-in to wait on: a hold opens and ends no session.
+   */
+  hold(until: number): void {
+    heldElsewhere(dbOf(this.ctx.storage), until, Date.now());
+  }
+
   /** From `Internal`: the account is gone, and so is everything here. */
   async erase(): Promise<void> {
     this.noticed++;
@@ -389,9 +397,9 @@ export class Registry extends DurableObject<Env> {
 }
 
 /**
- * For the accounts service alone (a service binding to this entrypoint; no address leads here). Both throw when the
- * work could not be done, so that the caller tries again, and both do nothing, without complaint, for an account
- * that was never here. Doing either twice is doing it once.
+ * For the accounts service alone (a service binding to this entrypoint; no address leads here). Each notice throws
+ * when the work could not be done, so that the caller tries again, and does nothing, without complaint, for an
+ * account that was never here. Doing any of them twice is doing it once.
  */
 export class Internal extends WorkerEntrypoint<Env> {
   /** The changle.ca account was deleted: everything MoneyLens holds of it goes (ARCH-10). */
@@ -404,6 +412,17 @@ export class Internal extends WorkerEntrypoint<Env> {
   async accountChanged(id: string): Promise<void> {
     if (!isAccount(id)) throw new Error("not an account");
     await accountChanged(doorsOf(this.env), id);
+  }
+
+  /**
+   * The main site kept the account out until `until` (milliseconds; it may be past): an erasing asked for falls due no
+   * sooner than seven days after it (accounts-requests.md, item 5). A hold only ever puts an erasing off, so one that
+   * comes late or twice does no harm. An id or a time that is not one is thrown back, as the other notices do.
+   */
+  async accountHeld(id: string, until: number): Promise<void> {
+    if (!isAccount(id)) throw new Error("not an account");
+    if (typeof until !== "number" || !Number.isSafeInteger(until) || until < 0) throw new Error("not a time");
+    await this.env.VAULTS.get(this.env.VAULTS.idFromName(id)).hold(until);
   }
 
   /** How many accounts have signed in to MoneyLens and are still noted: a number, and nothing about any of them (ADM-1). */

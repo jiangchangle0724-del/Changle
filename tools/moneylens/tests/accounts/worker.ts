@@ -11,7 +11,8 @@
 // It is also the door the tests come in by. Requests to it are passed on to MoneyLens untouched,
 // as if they had come to money.changle.test, and two more addresses of its own do what the real
 // accounts service does over its binding to MoneyLens's `Internal`: say that an account is gone,
-// or that its email address changed. A test can also have a code made that brings such a notice
+// or that its email address changed; a third says that the main site kept an account out until a
+// time (`/test/held`). A test can also have a code made that brings such a notice
 // with it (`during`): the notice is sent, and heard, after the code is traded and before the
 // trade is answered, which is the one moment a test cannot otherwise hit (src/server/flows.ts).
 //
@@ -26,7 +27,7 @@ import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 type Notice = { what: "gone" | "changed"; id: string };
 type Env = {
   APP: Fetcher;
-  MONEY: { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void>; count(): Promise<number> };
+  MONEY: { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void>; accountHeld(id: string, until: number): Promise<void>; count(): Promise<number> };
   PROBE: DurableObjectNamespace<Probe>;
 };
 
@@ -88,6 +89,16 @@ export default {
     }
     if (url.pathname === "/test/nested") return Response.json(await env.PROBE.get(env.PROBE.idFromName("probe")).nested());
     if (url.pathname === "/test/count") return Response.json({ accounts: await env.MONEY.count() });
+    if (url.pathname === "/test/held") {
+      // (the time as the test wrote it: a number, or anything else, which MoneyLens is to throw back)
+      const until = url.searchParams.get("until") ?? "";
+      try {
+        await env.MONEY.accountHeld(id, /^\d+$/.test(until) ? Number(until) : (until as unknown as number));
+        return new Response("done");
+      } catch {
+        return new Response("threw", { status: 500 });
+      }
+    }
     if (url.pathname === "/test/gone" || url.pathname === "/test/changed") {
       try {
         await tell(env, { what: url.pathname === "/test/gone" ? "gone" : "changed", id });

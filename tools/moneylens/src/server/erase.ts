@@ -74,7 +74,8 @@ export function askErase(db: Db, vault: string, session: string, now: number): {
  * proof or from staying signed in until then (above). Never brings one on. True: it was put off.
  */
 export function holdErase(db: Db, until: number): boolean {
-  if (!isTime(until)) throw new Error("hold");
+  // (the due time it would write must read back as one: a hold that cannot be written is thrown back, the row untouched)
+  if (!isTime(until) || !isTime(until + ERASE_DELAY)) throw new Error("hold");
   const erasing = pendingErase(db);
   if (erasing === null || until + ERASE_DELAY <= erasing.due) return false;
   db.sql.exec(`UPDATE erasing SET due = ?`, until + ERASE_DELAY);

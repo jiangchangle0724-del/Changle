@@ -344,7 +344,7 @@ test("C9: shell ignores forged routing headers/body accounts and isolates every 
     assert.equal((await h.send("/api/session/end", a, "{}", forged)).status, 200);
     assert.equal((await h.send("/api/sessions", a)).status, 401);
     assert.equal((await h.send("/api/sessions", b)).status, 200);
-    for (const path of ["/Internal/accountGone", "/api/accountGone", "/api/registry", "/api/signIn", "/api/stampNow", "/api/erase"]) assert.equal((await h.send(path, b)).status, 404);
+    for (const path of ["/Internal/accountGone", "/api/accountGone", "/Internal/accountHeld", "/api/accountHeld", "/api/hold", "/api/registry", "/api/signIn", "/api/stampNow", "/api/erase"]) assert.equal((await h.send(path, b)).status, 404);
   } finally {
     h.close();
   }
