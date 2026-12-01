@@ -1191,8 +1191,13 @@ export class Hub extends DurableObject<HubEnv> {
    * out here while the vault empties. A hold no later than one already told isn't told again.
    */
   private held(id: string, until: number) {
-    if (!appsUsed(this.sql, id).includes("money")) return;
-    if (noteHeld(this.sql, id, until)) this.kickNotices();
+    try {
+      if (!appsUsed(this.sql, id).includes("money")) return;
+      if (noteHeld(this.sql, id, until)) this.kickNotices();
+    } catch (e) {
+      // (telling MoneyLens never changes the answer the request gets)
+      console.error("hub: a hold wasn't noted", e);
+    }
   }
 
   /** `held`, for the account an address signs in to (none: nothing) */
@@ -1415,10 +1420,16 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (Number(row.expires) < Date.now()) return err(400, "expired");
     if (Number(row.attempts) >= 5) return err(429, "too-many");
     const hash = await sha(`${this.pepper}|${email}|${code.replace(/\D/g, "")}`);
-    if (hash !== row.hash) {
+    // (read again after the wait: tries made alongside count, so no more than five are ever checked,
+    // and a code sent meanwhile is the one checked)
+    const fresh = this.one(`SELECT hash, expires, attempts FROM codes WHERE email = ?`, email);
+    if (!fresh) return err(400, "no-code");
+    if (Number(fresh.expires) < Date.now()) return err(400, "expired");
+    if (Number(fresh.attempts) >= 5) return err(429, "too-many");
+    if (hash !== fresh.hash) {
       this.sql.exec(`UPDATE codes SET attempts = attempts + 1 WHERE email = ?`, email);
       // (the fifth wrong try kills the code: whoever waited for it was kept out)
-      if (Number(row.attempts) + 1 >= 5) this.heldByEmail(email, Date.now());
+      if (Number(fresh.attempts) + 1 === 5) this.heldByEmail(email, Date.now());
       return err(400, "wrong");
     }
     this.sql.exec(`DELETE FROM codes WHERE email = ?`, email);
@@ -1557,7 +1568,13 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
           // (not gone: its email changed, so MoneyLens ends its sessions there)
           "money-changed": money && ((id) => money.accountChanged(id)),
           // (not gone: kept out here, so MoneyLens holds a vault's emptying 7 days past `until`)
-          "money-held": money && ((id) => money.accountHeld(id, heldUntil(this.sql, id))),
+          "money-held":
+            money &&
+            ((id) => {
+              const until = heldUntil(this.sql, id);
+              // (none noted any more: the account was deleted meanwhile, and "gone" says it all)
+              return until ? money.accountHeld(id, until) : Promise.resolve();
+            }),
         },
         wake,
       ),

@@ -1188,6 +1188,17 @@ function fakeStripe(live: boolean) {
   assert.deepEqual((await req(hub, "POST", "/auth/verify", { email: "cat@example.test", code: real }, "", "cat-laptop-0002")).json, { error: "too-many" });
   ok("kept out: a sign-in code killed by wrong tries tells MoneyLens");
 
+  // wrong tries sent all at once: still no more than five are checked against the code
+  roomy();
+  const real2 = String((await askCode("cat@example.test", "cat-laptop-0002")).json.dev);
+  const wrong2 = real2 === "333333" ? "444444" : "333333";
+  const tries = await Promise.all(Array.from({ length: 9 }, (_, i) => req(hub, "POST", "/auth/verify", { email: "cat@example.test", code: wrong2 }, "", `guess-${i}-0006`)));
+  const said = tries.map((r) => String(r.json.error));
+  assert.equal(said.filter((e) => e === "wrong").length, 5, `five checked, the rest refused: ${said.join(" ")}`);
+  assert.equal(said.filter((e) => e === "too-many").length, 4);
+  assert.deepEqual((await req(hub, "POST", "/auth/verify", { email: "cat@example.test", code: real2 }, "", "cat-laptop-0002")).json, { error: "too-many" });
+  ok("sign-in: wrong tries sent all at once still get five checks, no more");
+
   // phones signed out by another: 退出其他手机 from a newer phone
   await new Promise((r) => setTimeout(r, 5));
   const code = (await askCode("bob@example.test", "bob-tablet-0002")).json.dev;

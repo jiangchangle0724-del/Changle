@@ -124,6 +124,7 @@
   - 用过 MoneyLens 的账号被挡时，经 `MONEY.accountHeld(id, until)` 告诉它（走 `gone_notices` 的重试，app 叫 `money-held`）：邮箱一小时 6 个验证码用完（until 是窗口结束）、验证码被输错 5 次作废、交接码一分钟 5 个或一天 100 个用完（`giveHandoff` 的 429 带 until）、「退出其他手机」真退掉了手机、换邮箱做成、被踢或被封（都是那一刻）。不算：手机自己退出、Steve 暂停整站。
   - `money_held` 记已经送过的最晚 until，只有更晚的才再送：同一小时里验证码被拒一百次也只送一次，不会把 MoneyLens 打爆。删号时一起删。
   - MoneyLens 那边要加 `Internal.accountHeld`（调它的 `holdErase`）才算接通；在那之前每次送都失败、每天重试，什么都不丢。
+  - 非作者审查（Sonnet，11-30）：只是通知，不改谁能登录；不能被拿来打爆 MoneyLens 或把表撑大；看不出邮箱有没有账号。按它改了：记 hold 出错也不影响回话；账号删了就不再送 hold。顺手修了一个老毛病：同时发很多个错码，以前每个都会拿去对（不止 5 次），现在等完哈希再读一次，最多对 5 次（有测试）。代价：只知道邮箱的人可以一直把清空往后推，写进了给 MoneyLens 的回复。
 - 代发信：本地从替身 Worker 经 Service Binding 调过，61 封里 60 封到了假 Resend，第 61 封回 full；拒绝的、被拉黑的、Resend 报错的都对；验证码邮件改走 `deliver()` 以后也发了一遍。线上还没有谁调过它。
 
 ## 还剩什么
