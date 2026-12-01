@@ -2,7 +2,7 @@
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { OfferPage, OrderInput, OrderPage, PublicItem } from "../../api";
+import type { GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { caseFill } from "../../engine/cases";
@@ -10,9 +10,10 @@ import { deliveryFee } from "../../engine/order";
 import { phoneDigits } from "../../engine/phone";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
-import { ApiFail, changeOrder, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
+import { ApiFail, changeOrder, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
+import { GoodGone, GoodPage } from "./GoodPage";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
 import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
@@ -53,9 +54,16 @@ function rowsOf(items: PublicItem[]): PublicItem[][] {
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
 
-export function OfferView({ offerId, changeCode }: { offerId: string; changeCode: string | null }) {
+/**
+ * A group buy's page (or a shop's goods'): its goods, the cart, checkout. With `goodId`, one of its
+ * goods on a page of its own (GoodPage.tsx), with the same cart and checkout.
+ */
+export function OfferView({ offerId, changeCode, goodId = null }: { offerId: string; changeCode: string | null; goodId?: string | null }) {
   useLang();
   const [page, setPage] = useState<OfferPage | null>(null);
+  // a good's own page: the good on show (an option chosen there takes its place), what buyers who had it say
+  const [shown, setShown] = useState<string | null>(goodId);
+  const [talk, setTalk] = useState<GoodTalk | null>(null);
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   const [cart, setCartState] = useState<Cart>(() => (changeCode ? {} : savedCart(offerId)));
   /** the order being changed, when this page was opened to change one */
@@ -116,6 +124,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
       }
     })();
     const timer = setInterval(() => setTick((n) => n + 1), 30_000);
+    // (what's said of a good is a page's extra: without it, the page is still the good's)
+    if (goodId) getGood(offerId, goodId).then(setTalk, () => undefined);
     return () => clearInterval(timer);
   }, []);
 
@@ -156,7 +166,8 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
     };
   }, [checkout]);
 
-  useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t("checkoutTitle") : page.offer.kind === "store" ? page.shop.name : `${page.offer.title} · ${page.shop.name}`);
+  const shownItem = (shown && page?.items.find((item) => item.id === shown)) || null;
+  useTitle(problem === "gone" ? t("goneTitle") : !page ? null : changing ? t("changeTitle", { code: changing.order.code }) : checkout ? t("checkoutTitle") : shownItem ? `${fullName(shownItem)} · ${page.shop.name}` : shown ? t("goodGoneTitle") : page.offer.kind === "store" ? page.shop.name : `${page.offer.title} · ${page.shop.name}`);
   // come from one of the goods on the shop's page or on home (?item=): its details open; from the cart
   // on the shop's page (?go=checkout): checkout, when the cart has something and orders are taken; the
   // address loses either
@@ -299,6 +310,163 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
     );
   }
 
+  // the sheets and the toast: the list's, and a good's own page's
+  const sheets = (
+    <>
+    {lookingItem && (
+      <Look
+        from={growFrom.current}
+        item={lookingItem}
+        qty={cart[lookingItem.id] ?? 0}
+        before={heldOf(lookingItem)}
+        open={open}
+        gone={most(lookingItem, heldOf(lookingItem)) < lookingItem.least}
+        canMore={canMore(lookingItem)}
+        onLess={() => less(lookingItem)}
+        onMore={() => more(lookingItem)}
+        onPick={() => {
+          setLooking(null);
+          setPicking(lookingItem.id);
+        }}
+        options={optionsOf(lookingItem)}
+        qtyOf={(one) => cart[one.id] ?? 0}
+        onChoose={(one) => {
+          choose(one);
+          setLooking(one.id);
+        }}
+        onClose={() => setLooking(null)}
+      />
+    )}
+    {pickingItem && <Picker item={pickingItem} qty={cart[pickingItem.id] ?? 0} max={most(pickingItem, heldOf(pickingItem))} onSet={(qty) => setQty(pickingItem, qty)} onClose={() => setPicking(null)} />}
+
+    {cartOpen && (
+      <Sheet
+        title={t("cart")}
+        onClose={() => setCartOpen(false)}
+        footer={
+          lines.length > 0 && (
+            <button
+              type="button"
+              class="btn btn-primary btn-block btn-lg"
+              onClick={() => {
+                // the cart's step in the history becomes checkout's: back from checkout shows the goods
+                history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
+                setCartOpen(false);
+                setCheckout(true);
+              }}
+            >
+              {t("checkout")} · {estimate ? `${t("estimate")} ` : ""}
+              {money(goods)}
+            </button>
+          )
+        }
+      >
+        {lines.length === 0 ? (
+          <p class="hint">{t("cartEmpty")}</p>
+        ) : (
+          <>
+            <ul class="cart-lines">
+              {lines.map(({ item, qty, amount }) => (
+                <li key={item.id} class="cart-line">
+                  <div class="cart-what">
+                    <span class="cart-name">{fullName(item)}</span>
+                    <span class="hint">{priceText(item.price, item.unit)}</span>
+                  </div>
+                  <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={() => less(item)} onMore={() => more(item)} canMore={canMore(item)} />
+                  <span class="cart-amount">{money(amount)}</span>
+                </li>
+              ))}
+            </ul>
+            {estimate && <p class="hint">{t("weighNote")}</p>}
+            <button
+              type="button"
+              class="link-btn danger"
+              onClick={() => {
+                setToast({ text: t("cleared"), undo: cart });
+                setCart({});
+                setCartOpen(false);
+              }}
+            >
+              {t("clear")}
+            </button>
+          </>
+        )}
+      </Sheet>
+    )}
+
+    {howOpen && <HowSheet points={page.points} rules={page.rules} onClose={() => setHowOpen(false)} />}
+
+    <Toast
+      text={toast?.text ?? null}
+      action={toast?.undo ? t("undo") : undefined}
+      onAction={() => {
+        if (toast?.undo) setCart(toast.undo);
+        setToast(null);
+      }}
+    />
+    </>
+  );
+
+  if (shown) {
+    if (!shownItem) return <GoodGone page={page} />;
+    const item = shownItem;
+    const gone = most(item, heldOf(item)) < item.least;
+    const options = optionsOf(item);
+    const store = page.offer.kind === "store";
+    // the rest of the group buy's goods, as tiles take them
+    const others: ShopGood[] = page.items
+      .filter((one) => goodOf(one) !== goodOf(item))
+      .map((one) => ({ id: one.id, name: one.name, variant: one.variant, section: one.section, price: one.price, compareAt: one.compareAt, unit: one.unit, photo: one.photo, left: most(one, heldOf(one)) >= one.least, step: one.step, least: one.least, most: most(one, heldOf(one)) }));
+    return (
+      <GoodPage
+        page={page}
+        item={item}
+        talk={talk}
+        open={open}
+        gone={gone}
+        qty={cart[item.id] ?? 0}
+        canMore={canMore(item)}
+        stateLine={page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : t("closed")}
+        shutLine={page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : t("closedLine")}
+        options={
+          options && (
+            <Options
+              item={item}
+              options={options}
+              qtyOf={(one) => cart[one.id] ?? 0}
+              onChoose={(one) => {
+                // (the address follows the option chosen, so a link sent on shows it)
+                setShown(one.id);
+                history.replaceState(history.state, "", `${BASE}/t/${offerId}/${one.id}`);
+              }}
+            />
+          )
+        }
+        caseBar={
+          item.case !== null &&
+          !gone && (
+            <section class="panel">
+              <CaseBar item={item} qty={cart[item.id] ?? 0} before={heldOf(item)} />
+              <p class="hint">{t("caseAbout", { size: amountWith(item, item.case) })}</p>
+            </section>
+          )
+        }
+        pieces={pieces}
+        total={goods}
+        estimate={estimate}
+        more={others}
+        onAdd={() => more(item)}
+        onLess={() => less(item)}
+        onPick={() => setPicking(item.id)}
+        onCart={() => setCartOpen(true)}
+        onCheckout={() => setCheckout(true)}
+        onHow={() => setHowOpen(true)}
+      >
+        {sheets}
+      </GoodPage>
+    );
+  }
+
   // the first picture of its goods across the top, the page's card sliding over it as it scrolls
   // (where none of its goods has one: the shop's own cover)
   const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover ?? null);
@@ -425,97 +593,7 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
         </div>
       )}
 
-      {lookingItem && (
-        <Look
-          from={growFrom.current}
-          item={lookingItem}
-          qty={cart[lookingItem.id] ?? 0}
-          before={heldOf(lookingItem)}
-          open={open}
-          gone={most(lookingItem, heldOf(lookingItem)) < lookingItem.least}
-          canMore={canMore(lookingItem)}
-          onLess={() => less(lookingItem)}
-          onMore={() => more(lookingItem)}
-          onPick={() => {
-            setLooking(null);
-            setPicking(lookingItem.id);
-          }}
-          options={optionsOf(lookingItem)}
-          qtyOf={(one) => cart[one.id] ?? 0}
-          onChoose={(one) => {
-            choose(one);
-            setLooking(one.id);
-          }}
-          onClose={() => setLooking(null)}
-        />
-      )}
-      {pickingItem && <Picker item={pickingItem} qty={cart[pickingItem.id] ?? 0} max={most(pickingItem, heldOf(pickingItem))} onSet={(qty) => setQty(pickingItem, qty)} onClose={() => setPicking(null)} />}
-
-      {cartOpen && (
-        <Sheet
-          title={t("cart")}
-          onClose={() => setCartOpen(false)}
-          footer={
-            lines.length > 0 && (
-              <button
-                type="button"
-                class="btn btn-primary btn-block btn-lg"
-                onClick={() => {
-                  // the cart's step in the history becomes checkout's: back from checkout shows the goods
-                  history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
-                  setCartOpen(false);
-                  setCheckout(true);
-                }}
-              >
-                {t("checkout")} · {estimate ? `${t("estimate")} ` : ""}
-                {money(goods)}
-              </button>
-            )
-          }
-        >
-          {lines.length === 0 ? (
-            <p class="hint">{t("cartEmpty")}</p>
-          ) : (
-            <>
-              <ul class="cart-lines">
-                {lines.map(({ item, qty, amount }) => (
-                  <li key={item.id} class="cart-line">
-                    <div class="cart-what">
-                      <span class="cart-name">{fullName(item)}</span>
-                      <span class="hint">{priceText(item.price, item.unit)}</span>
-                    </div>
-                    <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={() => less(item)} onMore={() => more(item)} canMore={canMore(item)} />
-                    <span class="cart-amount">{money(amount)}</span>
-                  </li>
-                ))}
-              </ul>
-              {estimate && <p class="hint">{t("weighNote")}</p>}
-              <button
-                type="button"
-                class="link-btn danger"
-                onClick={() => {
-                  setToast({ text: t("cleared"), undo: cart });
-                  setCart({});
-                  setCartOpen(false);
-                }}
-              >
-                {t("clear")}
-              </button>
-            </>
-          )}
-        </Sheet>
-      )}
-
-      {howOpen && <HowSheet points={page.points} rules={page.rules} onClose={() => setHowOpen(false)} />}
-
-      <Toast
-        text={toast?.text ?? null}
-        action={toast?.undo ? t("undo") : undefined}
-        onAction={() => {
-          if (toast?.undo) setCart(toast.undo);
-          setToast(null);
-        }}
-      />
+      {sheets}
     </div>
   );
 }

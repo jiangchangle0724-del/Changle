@@ -960,6 +960,35 @@ export async function shopsWithNewReviews(db: D1Database, day: string, max: numb
   return results.map((row) => text(row.shop_id));
 }
 
+/**
+ * What a shop's buyers made of one of its goods, known by its name (every option of it, in every
+ * group buy of the shop): the latest reviews of orders that had it, and how many orders had it,
+ * cancelled ones aside. (An order's line keeps the good's name, with its option after " · ".)
+ */
+export async function goodTalk(db: D1Database, shopId: string, name: string, limit: number): Promise<{ reviews: PublicReview[]; sold: number }> {
+  const like = `${name.replace(/[\\%_]/g, (char) => `\\${char}`)} · %`;
+  const had = "(l.name = ?2 OR l.name LIKE ?3 ESCAPE '\\')";
+  const [said, sold] = await db.batch<Row>([
+    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE r.shop_id = ?1 AND r.hidden = 0 AND EXISTS (SELECT 1 FROM order_items l WHERE l.order_code = r.order_code AND ${had}) ORDER BY r.created_at DESC LIMIT ?4`).bind(shopId, name, like, limit),
+    db.prepare(`SELECT COUNT(DISTINCT o.code) AS n FROM orders o JOIN offers f ON f.id = o.offer_id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND ${had}`).bind(shopId, name, like),
+  ]);
+  return { reviews: said.results.map((row) => publicReview(myReviewOf(row))), sold: num(sold.results[0]?.n ?? 0) };
+}
+
+/** A shown shop's own goods (its shop's goods, not a group buy's), each good once (its first option): their pages, for the sitemap. */
+export async function listedGoods(db: D1Database, limit: number): Promise<{ offerId: string; itemId: string }[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT i.offer_id, i.id FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+       WHERE s.status = 'live' AND s.listed = 1 AND f.kind = 'store' AND f.status != 'draft'
+         AND i.id = (SELECT j.id FROM items j WHERE j.offer_id = i.offer_id AND j.section = i.section AND j.name = i.name ORDER BY j.pos LIMIT 1)
+       ORDER BY s.created_at DESC, i.pos LIMIT ?`,
+    )
+    .bind(limit)
+    .all<Row>();
+  return results.map((row) => ({ offerId: text(row.offer_id), itemId: text(row.id) }));
+}
+
 /** The site's owner takes a review down, or puts it back. */
 export async function hideReview(db: D1Database, code: string, hidden: boolean): Promise<void> {
   await db.prepare("UPDATE reviews SET hidden = ? WHERE order_code = ?").bind(hidden ? 1 : 0, code).run();
