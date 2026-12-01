@@ -51,21 +51,20 @@ export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", 
 
 /**
  * The button of one place, as the bar, the rail and the "more" screen all draw it. `about`: on the "more" screen, with
- * what it is for under its name (a description: its name stays its name alone) and a sign that it leads on.
+ * what it is for under its name and a sign that it leads on. That line is the button's description, kept out of its
+ * name (hidden from the name's reading, pointed to as the description): its name stays the place's name alone.
  */
 function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place; go: (place: Place) => void; about?: boolean }) {
   // (on a phone's bar, "more" stands for the places it opens: while one of them is open, it is the current one there)
   const current = at === place ? "page" : place === "more" && !TABS.has(at) ? "true" : undefined;
   const said = about ? ABOUT[place] : undefined;
   return (
-    <button type="button" class={`nav-item nav-${place}`} aria-current={current} onClick={() => go(place)} aria-labelledby={said && `place-${place}`} aria-describedby={said && `place-${place}-about`}>
+    <button type="button" class={`nav-item nav-${place}`} aria-current={current} onClick={() => go(place)} aria-describedby={said && `place-${place}-about`}>
       <span class="nav-icon">{icon(ICONS[place])}</span>
       {said ? (
         <span class="nav-text">
-          <span class="nav-label" id={`place-${place}`}>
-            {t(LABEL[place])}
-          </span>
-          <span class="nav-about" id={`place-${place}-about`}>
+          <span class="nav-label">{t(LABEL[place])}</span>
+          <span class="nav-about" id={`place-${place}-about`} aria-hidden="true">
             {t(said)}
           </span>
         </span>
