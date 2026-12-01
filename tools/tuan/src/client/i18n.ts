@@ -153,6 +153,7 @@ const STRINGS = {
   shopGoods: { zh: "店里的商品", en: "Our goods" },
   shopHot: { zh: "热卖", en: "Popular" },
   wasLabel: { zh: "原价", en: "was" },
+  pictureOf: { zh: "{name}，第 {n} 张，共 {of} 张", en: "{name}, picture {n} of {of}" },
   saveLine: { zh: "省 {m}", en: "Save {m}" },
   shopOther: { zh: "其他", en: "More" },
   keepShop: { zh: "收藏 {name}", en: "Save {name}" },

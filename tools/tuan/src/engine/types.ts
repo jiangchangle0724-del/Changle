@@ -68,6 +68,8 @@ export interface Item {
   variant: string;
   detail: string;
   photo: string | null;
+  /** its other pictures, after `photo` (src/engine/offer.ts PHOTOS_MORE at most): its details swipe through them all */
+  photos: string[];
   /** cents for one unit */
   price: number;
   /** its price before (a compare-at price, 划线价), struck through beside the price for buyers: cents, above the price, or null */

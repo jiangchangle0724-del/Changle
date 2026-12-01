@@ -44,6 +44,15 @@ const shopOf = (r: Row): Shop => ({
 });
 /** The merchant's word that the goods are in, as a group buy's row keeps it. */
 const arrivedOf = (r: Row): Arrived | null => (r.arrived_at === null || r.arrived_at === undefined ? null : { at: num(r.arrived_at), note: text(r.arrived_note) });
+/** A good's other pictures as its row keeps them (a JSON array of names): only names of pictures. */
+function photosIn(v: unknown): string[] {
+  try {
+    const list: unknown = JSON.parse(typeof v === "string" ? v : "[]");
+    return Array.isArray(list) ? list.filter((one): one is string => typeof one === "string" && PHOTO_RE.test(one)) : [];
+  } catch {
+    return [];
+  }
+}
 const itemOf = (r: Row): Item => ({
   id: text(r.id),
   section: text(r.section),
@@ -51,6 +60,7 @@ const itemOf = (r: Row): Item => ({
   variant: text(r.variant),
   detail: text(r.detail),
   photo: textOrNull(r.photo),
+  photos: photosIn(r.more_photos),
   price: num(r.price),
   compareAt: numOrNull(r.compare_at),
   unit: r.unit as Item["unit"],
@@ -76,7 +86,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
         `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
-    db.prepare("SELECT id, section, name, variant, detail, photo, price, compare_at, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
+    db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
     db.prepare(POINTS_SQL).bind(offerId),
     db.prepare(RULES_SQL).bind(offerId),
   ]);
@@ -734,8 +744,8 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
       db.prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, roster, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, offer.roster, now),
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, price, compare_at, unit, step, least, stock, per_buyer, case_qty, allergens)
-           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'), json_extract(j.value, '$.photo'),
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, unit, step, least, stock, per_buyer, case_qty, allergens)
+           SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'), json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'),
              json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens')
            FROM json_each(?2) AS j`,
         )
@@ -786,11 +796,11 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
       // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's. A picture stays as it is: the document has none.)
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, price, compare_at, unit, step, least, stock, per_buyer, case_qty, allergens)
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, unit, step, least, stock, per_buyer, case_qty, allergens)
            SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'),
-             json_extract(j.value, '$.photo'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens')
+             json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens')
            FROM json_each(?2) AS j WHERE true
-           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, variant = excluded.variant, detail = excluded.detail, photo = excluded.photo, price = excluded.price, compare_at = excluded.compare_at, unit = excluded.unit,
+           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, variant = excluded.variant, detail = excluded.detail, photo = excluded.photo, more_photos = excluded.more_photos, price = excluded.price, compare_at = excluded.compare_at, unit = excluded.unit,
              step = excluded.step, least = excluded.least, stock = excluded.stock, per_buyer = excluded.per_buyer, case_qty = excluded.case_qty, allergens = excluded.allergens
            WHERE items.offer_id = ?1`,
         )

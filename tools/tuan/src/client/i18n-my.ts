@@ -45,6 +45,7 @@ export const MY_STRINGS = {
   offerRow: { zh: "{n} 单 · {m}", en: "{n} order(s) · {m}" },
   offerFresh: { zh: "{n} 单待确认", en: "{n} to confirm" },
   findOrders: { zh: "搜名字、电话或订单号", en: "Search names, phones or codes" },
+  editMorePhotos: { zh: "更多照片（最多 {n} 张，买家在详情里左右滑着看）", en: "More photos (up to {n}: buyers swipe through them in its details)" },
   editCompareAt: { zh: "原价（选填）", en: "Price before (optional)" },
   editCompareAtHint: { zh: "写一个比现价高的原价，买家会看到划掉的原价和省了多少", en: "Above today's price: buyers see it struck through, and what they save" },
   editErrCompareAt: { zh: "原价要比现价高", en: "It should be above the price" },

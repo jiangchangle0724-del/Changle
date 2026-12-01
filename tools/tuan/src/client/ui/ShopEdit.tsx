@@ -12,10 +12,9 @@ import { COLORS, FONTS, GALLERY_MAX, HOURS_MAX, LOOK, PARTS, THEMES, type Color,
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { ApiFail, getMyShop, photoUrl, saveMyShop, session } from "../api";
 import { t, type Key } from "../i18n";
-import { brandStyle, IconBack, IconCheck, IconClose, IconPlus, kindWord, svg, useLang, useTitle } from "./common";
-import { PhotoField } from "./Editor";
+import { brandStyle, IconBack, IconCheck, kindWord, svg, useLang, useTitle } from "./common";
+import { PhotoAlbum, PhotoField } from "./Editor";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
-import { sendPhoto } from "./photos";
 
 type Words = Omit<ShopCard, "slug" | "look">;
 const wordsOf = ({ slug: _slug, look: _look, ...words }: ShopCard): Words => words;
@@ -317,58 +316,10 @@ export function ShopEdit({ slug }: { slug: string }) {
 
 /** The shop's album: its photos (up to nine), each to take out, and one more from the phone, sent at once. */
 function Gallery({ slug, photos, onChange }: { slug: string; photos: string[]; onChange: (photos: string[]) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  async function add(file: File | undefined) {
-    if (!file) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      const id = await sendPhoto(slug, file);
-      if (!photos.includes(id)) onChange([...photos, id].slice(0, GALLERY_MAX));
-    } catch (e) {
-      const code = e instanceof ApiFail ? e.code : e instanceof Error && e.message === "big" ? "big" : "failed";
-      setProblem(t(code === "limit" ? "editPhotoLimit" : code === "network" ? "netDown" : code === "big" ? "editPhotoBig" : code === "signin" || code === "down" ? "signInStale" : "editPhotoErr"));
-    }
-    setBusy(false);
-  }
   return (
     <section class="panel">
       <h2 class="panel-title">{t("lookGallery", { n: GALLERY_MAX })}</h2>
-      <ul class="album">
-        {photos.map((photo, at) => (
-          <li key={photo} class="album-pic">
-            <img src={photoUrl(photo, true)} alt="" />
-            <button type="button" class="icon-btn album-out" aria-label={t("lookGalleryRemove", { n: at + 1 })} onClick={() => onChange(photos.filter((one) => one !== photo))}>
-              <IconClose size={18} />
-            </button>
-          </li>
-        ))}
-        {photos.length < GALLERY_MAX && (
-          <li>
-            <label class="album-add" aria-busy={busy ? "true" : undefined}>
-              <input
-                type="file"
-                accept="image/*"
-                name="gallery-photo"
-                disabled={busy}
-                onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = "";
-                  void add(file);
-                }}
-              />
-              <IconPlus />
-              {t(busy ? "editPhotoBusy" : "lookGalleryAdd")}
-            </label>
-          </li>
-        )}
-      </ul>
-      {problem && (
-        <p class="problem" role="alert">
-          {problem}
-        </p>
-      )}
+      <PhotoAlbum slug={slug} photos={photos} max={GALLERY_MAX} name="gallery-photo" onChange={onChange} />
     </section>
   );
 }

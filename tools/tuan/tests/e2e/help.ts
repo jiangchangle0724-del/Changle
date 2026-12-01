@@ -122,7 +122,7 @@ export async function fits(page: Page, where: string): Promise<void> {
     }
     const wide: string[] = [];
     for (const el of document.querySelectorAll("#app *")) {
-      if (el.closest(".tabs, .again, .goods-row") && !el.matches(".tabs, .again, .goods-row")) continue;
+      if (el.closest(".tabs, .again, .goods-row, .gallery-track") && !el.matches(".tabs, .again, .goods-row, .gallery-track")) continue;
       const box = el.getBoundingClientRect();
       if (box.left < -0.5 || box.right > window.innerWidth + 0.5) wide.push(`${name(el)} ${Math.round(box.left)}…${Math.round(box.right)}`);
     }

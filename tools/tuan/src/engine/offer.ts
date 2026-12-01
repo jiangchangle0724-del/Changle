@@ -12,6 +12,8 @@ export const ARRIVED_NOTE_MAX = 200;
 export const ITEMS_MAX = 200;
 /** an option's name: "45cm", "薰衣草" */
 export const VARIANT_MAX = 20;
+/** A good's pictures after its first, at most. */
+export const PHOTOS_MORE = 4;
 export const PLACES_MAX = 12;
 /** A group buy closes within this long of being made. */
 export const OPEN_FOR_MAX_MS = 90 * 86_400_000;
@@ -80,6 +82,11 @@ function readItem(input: unknown): NewItem | null {
   const size = raw.case ?? null;
   if (size !== null && (!whole(size, step + 1, STOCK_MAX) || size % step !== 0)) return null;
   if (raw.photo != null && !(typeof raw.photo === "string" && PHOTO_RE.test(raw.photo))) return null;
+  // its other pictures: names of pictures, none twice, not its first; with no first, the first of them is
+  const more = raw.photos ?? [];
+  if (!Array.isArray(more) || !more.every((one): one is string => typeof one === "string" && PHOTO_RE.test(one))) return null;
+  const pictures = [...new Set([...(typeof raw.photo === "string" ? [raw.photo] : []), ...more])];
+  if (pictures.length > 1 + PHOTOS_MORE) return null;
   // its price before: kept only above the price (one the price has risen past goes)
   const compareAt = raw.compareAt ?? null;
   if (compareAt !== null && !whole(compareAt, 1, MONEY_MAX)) return null;
@@ -89,7 +96,8 @@ function readItem(input: unknown): NewItem | null {
     variant: cleanLine(raw.variant, VARIANT_MAX) ?? "",
     detail: cleanLines(raw.detail, 300),
     // a picture the merchant's phone sent (POST /tuan/api/my/shops/<slug>/photos), by its name
-    photo: typeof raw.photo === "string" ? raw.photo : null,
+    photo: pictures[0] ?? null,
+    photos: pictures.slice(1),
     price: raw.price,
     compareAt: compareAt !== null && compareAt > raw.price ? compareAt : null,
     unit,

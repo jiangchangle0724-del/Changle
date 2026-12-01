@@ -842,6 +842,21 @@ describe("a good's price before (划线价)", () => {
   });
 });
 
+describe("a good's pictures", () => {
+  it("keep their order after its first, and its page gives them all", async () => {
+    const at = await start();
+    const doc = offerDoc(Date.now() + DAY);
+    const p = (n: number) => String(n).repeat(32).slice(0, 32);
+    const items = doc.items.map((item, n) => (n === 0 ? { ...item, photo: p(1), photos: [p(2), p(3)] } : item));
+    const saved = await post<MyOfferDoc>(`/my/offers/${at.id}/doc`, { ...doc, items, open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    expect([saved.data.items[0].photo, saved.data.items[0].photos]).toEqual([p(1), [p(2), p(3)]]);
+    expect(saved.data.items[1].photos).toEqual([]);
+    const shown = (await page(at)).items[0];
+    expect([shown.photo, shown.photos]).toEqual([p(1), [p(2), p(3)]]);
+  });
+});
+
 describe("a buyer coming back", () => {
   it("is marked on the merchant's orders: their earlier orders at the same shop, by phone however it was typed, still standing", async () => {
     const at = await start();
