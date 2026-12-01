@@ -145,6 +145,17 @@ names no place its own, and a room its city; The Dance Centre's calendar is the 
 there only events that name a place are kept. Coquitlam's calendar (CivicPlus, `src/parsers/civicplus.ts`):
 times written in "America/Los_Angeles" are the city's wall times, read as Vancouver's; LOCATION gets
 commas (name, street, city); the event's page is its DESCRIPTION, the URL being the module's.
+Sources read by the AI (0012, `ai_reads`; `readByAi` in `src/sources.ts`, `src/aiRead.ts`): a
+WordPress site's posts changed in the last 240 days (Vancouver's North Shore Tourism, EventON's
+`ajde_events`, 1 December 2026), whose dates are only in their words. A post with no month and day in
+its words isn't asked about; the rest go to the AI six a request, 18 a step, each part the next ones
+(`more`). An answer is kept as far as the words say it: its first day must be named in them (month and
+day), and be within a year; a time they don't give leaves the day, an end they don't name is
+dropped, a place, address, city, "free" or price they don't say is null; a day without a year put in
+the year ahead goes back a year when that's at most 60 days back. A post is read once per `modified`
+and `READ_VERSION`; one the AI doesn't answer for is asked again; a step none of whose requests are
+answered fails (publish keeps the source's events from before). The name is the title before its
+last colon, the place after it; listed unchecked (Steve, 1 December 2026), ranked last in a merge.
 Meetup (0010, `meetup_groups`): the groups followed (`MEETUP_GROUPS` in `src/follows.ts`, put in
 on part 0, and a group whose event is let in from a submission), one group a part, each read from
 its own public calendar, `https://www.meetup.com/<group>/events/ical/` (`src/parsers/meetup.ts`):

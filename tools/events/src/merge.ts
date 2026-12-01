@@ -74,8 +74,11 @@ function samePlace(a: Place, b: Place): string | null {
   return shared.length / Math.min(a.all.length, b.all.length) >= 0.75 ? shared.join(" ") : null;
 }
 
-/** Which listing of an event to keep: Steve's, then the organizer's own, then Ticketmaster, then Showpass. */
-const RANK: Record<string, number> = { submitted: 0, ticketmaster: 2, showpass: 3, "showpass-season": 3 };
+/**
+ * Which listing of an event to keep: Steve's, then the organizer's own, then Ticketmaster, then
+ * Showpass, then a tourism board's (its times are the AI's reading of its words: src/aiRead.ts).
+ */
+const RANK: Record<string, number> = { submitted: 0, ticketmaster: 2, showpass: 3, "showpass-season": 3, "north-shore-tourism": 4 };
 const rankOf = (c: Card) => RANK[c.source] ?? 1;
 const fuller = (e: PublicEvent) => (e.titleZh ? 1 : 0) + (e.summaryZh ? 1 : 0) + (e.imageUrl ? 1 : 0) + (e.priceMin !== null || e.isFree !== null ? 1 : 0);
 

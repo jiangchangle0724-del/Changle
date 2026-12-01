@@ -10,5 +10,6 @@ export const NOTHING_ON: [RegExp, string][] = [
   [/vcc\.ca/, '<body class="archive tax-events-category term-community-event"></body>'],
   [/meetup\.com/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meetup//Meetup Calendar 1.0//EN\r\nEND:VCALENDAR\r\n"],
   [/roundhouse\.ca|thedancecentre\.ca|evergreenarts\.ca/, '{"events":[],"total":0,"total_pages":0}'],
+  [/vancouversnorthshore\.com/, "[]"],
   [/coquitlam\.ca/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"],
 ];

@@ -13,6 +13,7 @@ import { parseCivicPlus } from "./parsers/civicplus";
 import { readCapped } from "./body";
 import { parseSidearm } from "./parsers/sidearm";
 import { followedGroups, followedVenues, MEETUP_GROUPS } from "./follows";
+import { readPosts } from "./aiRead";
 import { parseTicketmaster, type TmPage } from "./parsers/ticketmaster";
 import { resolveArea } from "./area";
 import { addDays, fromVan, vanIso, vanParts } from "./time";
@@ -27,6 +28,8 @@ export interface Window {
 export interface Parsed {
   events: NormalizedEvent[];
   more: boolean;
+  /** For the day's log (what the AI read: src/aiRead.ts). */
+  note?: string;
 }
 
 /** What a source's request needs from the Worker's settings: its key, if it has one. */
@@ -42,8 +45,11 @@ export interface SourceDef extends Source {
   keys?(env: Env, part: number): Promise<string[]>;
   /** What the day's log says when `keys` has nothing to read (default "nothing to read"). */
   noKeys?: string;
-  /** Read one part. `more`: there's a next part worth fetching. (May be async: HTMLRewriter is.) */
-  parse(raw: string, part: number, w: Window): Parsed | Promise<Parsed>;
+  /**
+   * Read one part. `more`: there's a next part worth fetching. (May be async: HTMLRewriter is, and
+   * so is a source the AI reads, with the Worker's `env`: src/aiRead.ts.)
+   */
+  parse(raw: string, part: number, w: Window, env?: Env): Parsed | Promise<Parsed>;
   /** At most this many parts in a run. */
   maxParts: number;
   /**
@@ -226,6 +232,38 @@ const VENUE_CALENDARS: SourceDef[] = [
   },
 ];
 
+/**
+ * A tourism board's events: WordPress posts whose dates are only in their words, read by the AI
+ * (src/aiRead.ts). The posts changed in the last eight months, the latest first (100 at most: an
+ * older one is long past, or far ahead); each part reads the same list and the posts not read yet.
+ */
+function readByAi(id: string, name: string, api: string, city: string): SourceDef {
+  return {
+    id,
+    name,
+    kind: "json",
+    tier: 3,
+    lang: "en",
+    url: api,
+    maxParts: 4,
+    request(_part, _env, w) {
+      const since = new Date(w.fromMs - 240 * 86_400_000).toISOString().slice(0, 19);
+      return `${api}?per_page=100&orderby=modified&order=desc&modified_after=${since}&_fields=id,link,modified_gmt,title,content,yoast_head_json.og_image`;
+    },
+    async parse(raw, _part, w, env) {
+      const r = await readPosts(env, id, raw, w, city);
+      const note = r.read || r.setAside || r.failed ? `the AI read ${r.read}; not listed: ${r.setAside}${r.failed ? `; not answered: ${r.failed}` : ""}` : undefined;
+      return { events: here(r.events), more: r.more, note };
+    },
+  };
+}
+
+/** Sources whose events only their words date: the AI reads them, and they're listed unchecked (Steve, 1 December 2026). */
+const READ_BY_AI: SourceDef[] = [
+  // Vancouver's North Shore Tourism Association: the North Shore's markets, festivals and shows (EventON's posts)
+  readByAi("north-shore-tourism", "Vancouver's North Shore Tourism", "https://www.vancouversnorthshore.com/wp-json/wp/v2/ajde_events", "North Vancouver"),
+];
+
 export const SOURCES: SourceDef[] = [
   {
     id: "luma-vancouver",
@@ -403,6 +441,7 @@ export const SOURCES: SourceDef[] = [
     },
   },
   ...VENUE_CALENDARS,
+  ...READ_BY_AI,
   {
     // Showpass's every date (src/parsers/showpass.ts): about 600 items in two weeks round Greater
     // Vancouver, half of them the Christmas Market's and VanDusen's half-hour slots (left out: their
