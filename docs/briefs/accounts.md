@@ -16,6 +16,7 @@
 - 做模型：`site/scripts/figure/`（自己的 package.json；`human.mjs` 把 MakeHuman 的人做成我们的小人，`build.mjs` 做出所有文件，`look.py`、`play.py` 看效果；要下载的两样素材和怎么用见那里的 README）
 - 服务器：`site/worker/hub.ts` 里的账号、好友、聊天、记录、后台部分（3D 小人的样子：`looks` 表和 `GET`、`PUT /api/me/look`）；画头像 `site/worker/draw.ts`；代发信的入口 `site/worker/mail.ts`（具名入口 `Mail`）和它的规矩 `site/worker/notice.ts`
 - 删号等 7 天：`site/worker/deleteWait.ts`，画面 `site/src/account/DeletePending.tsx`（/me 上的红框）和 `EmailCancelPage.tsx`（`what="delete"`，路由 `deleteCancel`）
+- 主站挡人告诉 MoneyLens（第 5 件）：`site/worker/goneNotices.ts` 的 `noteHeld`（表 `money_held`），hub 的 `held()`
 - 本地替身：`site/scripts/fake_mail.mjs`（假的 Resend）、`site/scripts/mail_door/`（绑着 Mail 入口的替身 Worker，只给检查用）
 - Cloudflare 里的钥匙（只写名字）：`RESEND_API_KEY`（登录邮件和代发的信）、`GEMINI_API_KEY`（头像）
 - 共用文件里我们的几行：`site/worker/index.ts` 的 `export { Mail }`；`.github/workflows/site.yml` 的 `tests/mail.test.ts`、`tests/figure.test.ts` 两行；`HANDOFF.md` 房间服务器那一行和 Settings 表里的 `DEV_MAIL_URL`；`site/src/router.ts` 和 `App.tsx` 里 `/me/figure`（`kind: "figure"`）的几行
@@ -118,6 +119,11 @@
   - 换邮箱把发起删除的那部手机退掉时，回话里多 `deleteCancelled`，页面的提示多一句。删除请求没发成时，手机不再退出登录，提示「没删成，再试一次」。
   - 非作者审查（11-29，和之前几次同一个审查者）：没找到能马上删掉 MoneyLens 账号的路；上面三条和几处注释位置是按它改的，结果贴在 PR 上。
   - 首页第一次下载因为新路由和头像上的记号多了 0.1 KB，预算 124 改 125（`scripts/budget.ts` 里写了原因）。
+- 2026-11-30，MoneyLens 的第 5 件：主站挡人时告诉 MoneyLens（Steve 11-30 说开始做）。
+  - 为什么：MoneyLens 清空保险库要等「连着 7 天没人被挡」，但主站的挡法它看不见，拿着邮箱的人可以在主站把真主人挡 7 天，保险库照样被清。
+  - 用过 MoneyLens 的账号被挡时，经 `MONEY.accountHeld(id, until)` 告诉它（走 `gone_notices` 的重试，app 叫 `money-held`）：邮箱一小时 6 个验证码用完（until 是窗口结束）、验证码被输错 5 次作废、交接码一分钟 5 个或一天 100 个用完（`giveHandoff` 的 429 带 until）、「退出其他手机」真退掉了手机、换邮箱做成、被踢或被封（都是那一刻）。不算：手机自己退出、Steve 暂停整站。
+  - `money_held` 记已经送过的最晚 until，只有更晚的才再送：同一小时里验证码被拒一百次也只送一次，不会把 MoneyLens 打爆。删号时一起删。
+  - MoneyLens 那边要加 `Internal.accountHeld`（调它的 `holdErase`）才算接通；在那之前每次送都失败、每天重试，什么都不丢。
 - 代发信：本地从替身 Worker 经 Service Binding 调过，61 封里 60 封到了假 Resend，第 61 封回 full；拒绝的、被拉黑的、Resend 报错的都对；验证码邮件改走 `deliver()` 以后也发了一遍。线上还没有谁调过它。
 
 ## 还剩什么
@@ -145,7 +151,7 @@
 
 ## 交给别的对话
 
-- 「工具 · MoneyLens」：第 4 件做了（11-29），回复写在 `docs/moneylens/accounts-requests.md` 最后。删号等 7 天，到期才调 `accountGone`；等着的时候不通知你们。第 5 件等 Steve。
+- 「工具 · MoneyLens」：第 4 件做了（11-29）。第 5 件主站这边做了（11-30）：请在 `Internal` 加 `accountHeld(account, until)`，调你们的 `holdErase(db, until)`，细节在 `docs/moneylens/accounts-requests.md` 最后。你们说以后要一个「清空保险库时发邮件」的接口，等你们写好需求再做。
 - 管隐私政策的对话：`docs/legal/privacy-policy-draft.md` 说删号就删，要补一句：用过 MoneyLens 的账号删号等 7 天，期间每部登录着的手机看得到、能取消，邮箱也收到能取消的信，7 天后账号和 MoneyLens 里的记录一起删。
 - 「工具 · MoneyLens」：三件都做了，回复写在 `docs/moneylens/accounts-requests.md` 最后。要你们知道的有三条。一，`accountGone` 和 `accountChanged` 失败时要抛错，回了值（哪怕 `{ ok: false }`）这边就当送到了。二，`exists` 有一个 id 样子不对就整个报错。三，你们第一次部署后在档案里写「可以加了」，这边在 `site/worker/wrangler.jsonc` 加 `MONEY`，之前删号或换邮箱的通知会在绑上后的一天内送到。
 - 「工具 · 跟一单」：代发信的入口有了（`site/worker/mail.ts`，合并上线即生效）。接法：`tools/tuan/wrangler.jsonc` 的 `services` 里加 `{ "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" }`，调 `await env.MAIL.send({ app: "tuan", to: 商家登录邮箱, subject, text, link: "https://changle.ca/tuan/…", lang })`，回话和限制见上面「定过的事」。测试里的替身照 `site/scripts/mail_door/index.ts` 反过来写一个 `export class Mail extends WorkerEntrypoint { send() {} }` 就行。合并通知（每家店第一单马上发，之后最多半小时一封）在跟一单那边做。
@@ -156,6 +162,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-11-30 账号：用过 MoneyLens 的账号在主站被挡时（验证码、交接码用完，手机被别的手机退出，换邮箱，被踢或封），经 `accountHeld` 告诉 MoneyLens（MoneyLens 的第 5 件）
 - 2026-11-29 账号：用过 MoneyLens 的账号删号等 7 天，每部手机看得到、能取消，邮箱收到取消链接；到期才删、才通知 MoneyLens（MoneyLens 的第 4 件；按非作者审查加了旧邮箱也收信） (#1017)
 - 2026-11-27 账号：rooms 绑上 `MONEY`（moneylens 的 `Internal`），删号和换邮箱的通知送到 MoneyLens
 - 2026-11-21 账号：换邮箱（更稳：新旧邮箱各一个码马上换，旧邮箱收不到就等 3 天、可以取消；换好时别的手机退出）和「退出其他手机」，MoneyLens 的第三件 (#704)

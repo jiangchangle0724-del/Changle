@@ -74,9 +74,10 @@ export async function sha256(s: string) {
 
 /**
  * `POST /handoff`, body `{ aud, nonce }`: a code for the signed-in account `me` (null: 401). The
- * reply is what the hub sends back: `{ code }`, or `{ error }` with 400 (aud, nonce) or 429.
+ * reply is what the hub sends back: `{ code }`, or `{ error }` with 400 (aud, nonce) or 429. With a
+ * 429, `until`: when the account may ask again (the hub tells MoneyLens it's kept out till then).
  */
-export async function giveHandoff(sql: Sql, me: { id: string } | null, body: unknown, now = Date.now()): Promise<{ status: number; json: unknown }> {
+export async function giveHandoff(sql: Sql, me: { id: string } | null, body: unknown, now = Date.now()): Promise<{ status: number; json: unknown; until?: number }> {
   if (!me) return { status: 401, json: { error: "signin" } };
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   if (typeof b.aud !== "string" || !(AUDIENCES as readonly string[]).includes(b.aud)) return { status: 400, json: { error: "aud" } };
@@ -87,7 +88,14 @@ export async function giveHandoff(sql: Sql, me: { id: string } | null, body: unk
   sql.exec(`DELETE FROM handoffs WHERE expires < ?`, now);
   sql.exec(`DELETE FROM handoffs_given WHERE at < ?`, now - 86_400_000);
   const count = (since: number) => Number(sql.exec(`SELECT COUNT(*) AS n FROM handoffs_given WHERE user_id = ? AND at > ?`, me.id, since).toArray()[0]?.n ?? 0);
-  if (count(now - 60_000) >= PER_MINUTE || count(now - 86_400_000) >= PER_DAY) return { status: 429, json: { error: "slow-down" } };
+  // (over a limit, it may ask again once the code that keeps it there, the nth newest, leaves the window)
+  const again = (window: number, n: number) => {
+    const at = sql.exec(`SELECT at FROM handoffs_given WHERE user_id = ? AND at > ? ORDER BY at DESC LIMIT 1 OFFSET ?`, me.id, now - window, n - 1).toArray()[0]?.at;
+    return at == null ? now : Number(at) + window;
+  };
+  const minute = count(now - 60_000) >= PER_MINUTE;
+  const day = count(now - 86_400_000) >= PER_DAY;
+  if (minute || day) return { status: 429, json: { error: "slow-down" }, until: Math.max(minute ? again(60_000, PER_MINUTE) : now, day ? again(86_400_000, PER_DAY) : now) };
   sql.exec(`INSERT INTO handoffs (hash, user_id, aud, nonce, expires) VALUES (?, ?, ?, ?, ?)`, hash, me.id, b.aud, b.nonce, now + CODE_TTL);
   sql.exec(`INSERT INTO handoffs_given (user_id, at) VALUES (?, ?)`, me.id, now);
   return { status: 200, json: { code } };

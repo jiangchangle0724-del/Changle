@@ -249,10 +249,11 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   const quiet = console.error;
   console.error = () => {};
   const changed: string[] = [];
+  const held: [string, number][] = [];
   const { hub, s } = await hubOn({
     DEV_MAIL_URL: "http://mail.test/emails",
     ADMIN_EMAILS: "boss@example.test,chief@example.test",
-    MONEY: { accountGone: async () => {}, accountChanged: async (id: string) => void changed.push(id) },
+    MONEY: { accountGone: async () => {}, accountChanged: async (id: string) => void changed.push(id), accountHeld: async (id: string, until: number) => void held.push([id, until]) },
   });
   /** signed in again, on another phone: a second session of the account */
   const signIn = async (email: string, device: string) => {
@@ -311,6 +312,8 @@ const userCount = (s: { db: DatabaseSync }, id: string) => Number((s.db.prepare(
   assert.ok(!String(note.text).includes("new@example.test"), "and only masked");
   assert.equal(note.reply_to, "boss@example.test", "a reply goes to the site's contact (CONTACT_EMAIL, or the first admin)");
   assert.deepEqual(changed, [ann.id], "MoneyLens told, for an account that used it");
+  assert.deepEqual(held.map(([id]) => id), [ann.id], "and that the account was kept out (the old address can't sign in any more)");
+  assert.ok(Math.abs(held[0][1] - Date.now()) < 60_000, "as of now");
   assert.deepEqual(goneRows(s), []);
   const h = (s.db.prepare("SELECT old, new, device FROM email_history WHERE user_id = ?").all(ann.id) as Row[]).map((r) => ({ ...r }));
   assert.deepEqual(h, [{ old: "ann@example.test", new: "new@example.test", device: "test-phone-0001" }]);
@@ -941,7 +944,11 @@ function fakeStripe(live: boolean) {
     return new Response(JSON.stringify({ id: "fake" }), { status: 200 });
   }) as typeof fetch;
   const heard: string[] = [];
-  const { hub, s } = await hubOn({ DEV_MAIL_URL: "http://mail.test/emails", MONEY: { accountGone: async (id: string) => void heard.push(id), accountChanged: async () => {} } });
+  const heldFor: string[] = [];
+  const { hub, s } = await hubOn({
+    DEV_MAIL_URL: "http://mail.test/emails",
+    MONEY: { accountGone: async (id: string) => void heard.push(id), accountChanged: async () => {}, accountHeld: async (id: string) => void heldFor.push(id) },
+  });
   const signIn = async (email: string, device: string) => {
     const code = (await req(hub, "POST", "/auth/code", { email, lang: "zh" }, "", device)).json.dev;
     return String((await req(hub, "POST", "/auth/verify", { email, code }, "", device)).json.token);
@@ -1040,6 +1047,8 @@ function fakeStripe(live: boolean) {
   assert.equal(waiting(), 2);
   assert.equal((await req(hub, "POST", "/admin/kick", { uid: dan.id }, boss.token, "boss-phone-0001")).status, 200);
   assert.equal(waiting(), 1, "Dan's is gone, Ann's stays");
+  await s.settled();
+  assert.ok(heldFor.includes(dan.id), "and MoneyLens hears Dan was kept out");
   ok("删号: a kick ends a waiting deletion (the phone that asked may not be the owner's)");
 
   // the day: deleted, and MoneyLens told
@@ -1115,6 +1124,95 @@ function fakeStripe(live: boolean) {
   ok("删号: an email change that signs out the phone that asked ends the deletion, and says so");
   await s.settled(); // (the mail still on its way goes to the stand-in, not out)
   globalThis.fetch = realFetch;
+}
+
+// ---- kept out here: MoneyLens told, so a vault's emptying waits (its request 5) ----
+{
+  const held: [string, number][] = [];
+  const { hub, s } = await hubOn({ MONEY: { accountGone: async () => {}, accountChanged: async () => {}, accountHeld: async (id: string, until: number) => void held.push([id, until]) } });
+  const heldOf = (id: string) => held.filter(([who]) => who === id).map(([, until]) => until);
+  const askCode = (email: string, device = "someone-0001") => req(hub, "POST", "/auth/code", { email, lang: "zh" }, "", device);
+  const roomy = () => s.db.prepare("UPDATE codes SET sent_at = ?").run(Date.now() - 60_000); // (past the 45 s spacing)
+  const ann = await join(hub, "ann@example.test");
+  await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
+  const ben = await join(hub, "ben@example.test", "ben-phone-0001"); // (never used MoneyLens)
+
+  // sign-in codes: someone asks for the address's code till it's out for the hour
+  const start = Date.now();
+  for (let i = 0; i < 5; i++) {
+    roomy();
+    assert.equal((await askCode("ann@example.test", `someone-${i}-0001`)).status, 200);
+  }
+  roomy();
+  assert.deepEqual((await askCode("ann@example.test", "someone-9-0001")).json, { error: "slow-down" });
+  await s.settled();
+  assert.equal(heldOf(ann.id).length, 1, "MoneyLens told");
+  assert.ok(heldOf(ann.id)[0] >= start + 3600_000 - 1000 && heldOf(ann.id)[0] <= Date.now() + 3600_000, "kept out till the hour's codes come back");
+  for (let i = 0; i < 3; i++) await askCode("ann@example.test", `someone-${i}-0002`);
+  await s.settled();
+  assert.equal(heldOf(ann.id).length, 1, "refused again in the same hour: nothing new to tell");
+  for (let i = 0; i < 7; i++) {
+    roomy();
+    await askCode("ben@example.test", `someone-${i}-0003`);
+  }
+  for (let i = 0; i < 7; i++) {
+    roomy();
+    await askCode("nobody@example.test", `someone-${i}-0004`);
+  }
+  await s.settled();
+  assert.deepEqual(held.map(([id]) => id), [ann.id], "an account that never used MoneyLens, or an address with no account: nothing");
+  ok("kept out: an address out of sign-in codes for the hour tells MoneyLens till when, once");
+
+  // handoff codes: the account out of them (5 a minute here; 100 a day the same way)
+  const bob = await join(hub, "bob@example.test", "bob-phone-0001");
+  await hub.redeemHandoff(String((await codeFor(hub, bob.token, "bob-phone-0001")).json.code), "moneylens");
+  for (let i = 0; i < 4; i++) assert.equal((await codeFor(hub, bob.token, "bob-phone-0001")).status, 200);
+  const first = Number((s.db.prepare("SELECT MIN(at) AS at FROM handoffs_given WHERE user_id = ?").get(bob.id) as Row).at);
+  assert.equal((await codeFor(hub, bob.token, "bob-phone-0001")).status, 429);
+  await s.settled();
+  assert.deepEqual(heldOf(bob.id), [first + 60_000], "till the minute's first code is a minute old");
+  ok("kept out: an account out of handoff codes tells MoneyLens till when it may ask again");
+
+  // a sign-in code killed by five wrong tries
+  const cat = await join(hub, "cat@example.test", "cat-phone-0001");
+  await hub.redeemHandoff(String((await codeFor(hub, cat.token, "cat-phone-0001")).json.code), "moneylens");
+  roomy();
+  const real = String((await askCode("cat@example.test", "cat-laptop-0002")).json.dev);
+  const wrong = real === "111111" ? "222222" : "111111";
+  for (let i = 0; i < 4; i++) assert.deepEqual((await req(hub, "POST", "/auth/verify", { email: "cat@example.test", code: wrong }, "", "someone-0005")).json, { error: "wrong" });
+  await s.settled();
+  assert.equal(heldOf(cat.id).length, 0, "four wrong tries: the code still works");
+  await req(hub, "POST", "/auth/verify", { email: "cat@example.test", code: wrong }, "", "someone-0005");
+  await s.settled();
+  assert.equal(heldOf(cat.id).length, 1, "the fifth kills it: MoneyLens told");
+  assert.deepEqual((await req(hub, "POST", "/auth/verify", { email: "cat@example.test", code: real }, "", "cat-laptop-0002")).json, { error: "too-many" });
+  ok("kept out: a sign-in code killed by wrong tries tells MoneyLens");
+
+  // phones signed out by another: 退出其他手机 from a newer phone
+  await new Promise((r) => setTimeout(r, 5));
+  const code = (await askCode("bob@example.test", "bob-tablet-0002")).json.dev;
+  const bob2 = String((await req(hub, "POST", "/auth/verify", { email: "bob@example.test", code }, "", "bob-tablet-0002")).json.token);
+  s.db.prepare("UPDATE money_held SET until_at = ? WHERE user_id = ?").run(Date.now() - 1000, bob.id); // (a minute passes: the code hold is over)
+  const before = Date.now();
+  assert.equal((await req(hub, "POST", "/me/sessions/others", {}, bob2, "bob-tablet-0002")).json.out, 1);
+  await s.settled();
+  assert.equal(heldOf(bob.id).length, 2);
+  assert.ok(heldOf(bob.id)[1] >= before && heldOf(bob.id)[1] <= Date.now(), "as of now");
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal((await req(hub, "POST", "/me/sessions/others", {}, bob2, "bob-tablet-0002")).json.out, 0);
+  await s.settled();
+  assert.equal(heldOf(bob.id).length, 2, "no phone signed out: nothing");
+  assert.equal(heldOf(ben.id).length, 0);
+  ok("kept out: phones signed out by another phone tell MoneyLens (none signed out: nothing)");
+
+  assert.deepEqual(goneRows(s), [], "every notice delivered");
+  // deleted: what was noted goes with it
+  await req(hub, "DELETE", "/me", {}, bob2, "bob-tablet-0002");
+  s.db.prepare("UPDATE delete_pending SET due_at = ?").run(Date.now() - 1);
+  await hub.alarm();
+  await s.settled();
+  assert.equal(Number((s.db.prepare("SELECT COUNT(*) AS n FROM money_held WHERE user_id = ?").get(bob.id) as Row).n), 0);
+  ok("kept out: a deleted account's holds go with it");
 }
 
 // ---- an email change drops waiting handoff codes, even with no other phone signed in ----
