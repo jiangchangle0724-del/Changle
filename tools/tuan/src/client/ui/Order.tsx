@@ -11,6 +11,7 @@ import { ApiFail, cancelOrder, getOrder, rememberOrder, saveCart, tailOf, takeHa
 import { t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
+import { ReviewPanel } from "./Reviews";
 import { ArrivedNote, Copyable, CopyButton, emailIn, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
 export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
@@ -247,6 +248,17 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
         </dl>
         <p class="hint">{t("orderedAt", { when: whenText(order.createdAt) })}</p>
       </section>
+
+      {/* in their hands: what they think of it (src/engine/review.ts) */}
+      <ReviewPanel
+        page={page}
+        code={code}
+        tail={tail}
+        onPage={(got) => {
+          setPage(got);
+          setToast(t("reviewThanks"));
+        }}
+      />
 
       {!gone &&
         (page.mayChange ? (

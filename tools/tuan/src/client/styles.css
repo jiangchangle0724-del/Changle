@@ -2228,6 +2228,8 @@ a.shop-name {
   .pulse-fill {
     animation-name: fade;
   }
+  .star-pick,
+  .star-pick:active,
   .keep,
   .keep:active,
   .keep-beat svg {
@@ -2928,6 +2930,121 @@ a.shop-name {
   background: var(--press);
   box-shadow: none;
   color: var(--on-press);
+}
+/* what buyers say (Reviews.tsx): stars in a deep gold (a third of the way to night, so they read on
+   paper), a shop's added up as on a delivery app's card, each review a block with the shop's answer
+   set off under it */
+.stars,
+.rating,
+.star-pick {
+  --star: color-mix(in oklab, var(--gel-amber) 65%, var(--night));
+}
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  color: var(--star);
+}
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rating svg {
+  color: var(--star);
+}
+.rating-n {
+  color: var(--color-text-2);
+  font-weight: 600;
+}
+.reviews {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.review:last-child {
+  border-bottom: 0;
+}
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.review-name {
+  font-weight: 800;
+}
+.review-at {
+  margin-left: auto;
+}
+.review-words {
+  color: var(--color-text);
+}
+.review-reply {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.review-hidden {
+  align-self: flex-start;
+}
+/* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right */
+.desk-chip {
+  margin-top: var(--space-2);
+}
+.how-chip .rating {
+  flex: 0 0 auto;
+}
+/* a buyer's stars to give: five big ones in a row, each a choice; lit up to the one chosen */
+.star-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.star-picks legend {
+  width: 100%;
+  margin-bottom: var(--space-1);
+}
+.star-pick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border-radius: var(--r-pill);
+  color: var(--star);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.star-pick:active {
+  transform: scale(0.9);
+}
+.star-pick input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+.star-pick:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 /* a good's price before (划线价): quieter than its price, struck through */
 .was {

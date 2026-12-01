@@ -5,7 +5,7 @@
 // that it never passes `stock`: an order that would take more than is left fails as a whole.
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
-import type { Application, ApplicationState, HomeOffer, HomeShop, MyOffer, MyShop, ShopGood } from "../api";
+import type { Application, ApplicationState, HomeOffer, HomeShop, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -13,6 +13,7 @@ import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { STORE_CLOSES, STORE_TITLE, type NewOffer } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type PulseOrder, type StockedGood } from "../engine/pulse";
+import { reviewGoods, shortName, starsOf, type NewReview } from "../engine/review";
 import type { Before, Taken } from "../engine/order";
 import type { NewShop, ShopWords } from "../engine/shop";
 import { legacyKind, weighed, type Arrived, type DeliveryRule, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type PickupPoint, type Roster, type Shop, type ShopKind, type Unit } from "../engine/types";
@@ -438,12 +439,14 @@ export async function setShopListed(db: D1Database, shopId: string, listed: bool
  */
 export async function homeBook(db: D1Database, now: number): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
   const rows = (await db.prepare(`SELECT f.id, f.title, f.closes_at, f.roster, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ? AND s.status = 'live' AND s.listed = 1 ORDER BY f.closes_at LIMIT 40`).bind(now).all<Row>()).results;
-  const shopRows = (await db.prepare(`SELECT slug, name, ${KIND}, about, tagline, look FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
+  const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
+  // (what buyers say about each: its stars added up, how many reviews)
+  const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
   const open = new Map<string, number>();
   for (const row of rows) open.set(text(row.slug), (open.get(text(row.slug)) ?? 0) + 1);
   const shops = shopRows.map((row): HomeShop => {
     const look = lookOf(text(row.look));
-    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0, ways: null };
+    return { slug: text(row.slug), name: text(row.name), kind: row.kind as ShopKind, about: text(row.about), tagline: text(row.tagline), cover: look.cover, logo: look.logo, color: look.color, open: open.get(text(row.slug)) ?? 0, ...sumsOf(said.get(text(row.id))), ways: null };
   });
   // how each shop's own goods get to the buyer, while they take orders
   const stores = (await db.prepare("SELECT f.id, s.slug FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1").all<Row>()).results;
@@ -615,6 +618,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
     ]),
   );
   const offers = shops.map((_, at) => read[at * 4]);
+  const said = await reviewSums(db, shops.map((shop) => text(shop.id)));
   const pulses = shops.map((_, at) =>
     pulseOf(
       read[at * 4 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
@@ -631,6 +635,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
     dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
     offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), total: num(r.total) })),
     pulse: pulses[at],
+    reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(said.get(text(shop.id))),
     // (once let in, the asking is history: nothing more to show)
     ...(shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),
   }));
@@ -837,4 +842,61 @@ export async function setArrived(db: D1Database, offerId: string, arrived: Arriv
 
 export async function setOfferStatus(db: D1Database, offerId: string, status: "open" | "closed"): Promise<void> {
   await db.prepare("UPDATE offers SET status = ? WHERE id = ?").bind(status, offerId).run();
+}
+
+// ---------- what buyers say (src/engine/review.ts) ----------
+
+const myReviewOf = (r: Row): MyReview => ({ code: text(r.order_code), stars: num(r.stars), words: text(r.words), name: text(r.name), goods: text(r.goods), reply: text(r.reply), at: num(r.created_at), hidden: num(r.hidden) === 1 });
+/** A review as anyone sees it: no order code, nothing about its being taken down. */
+export const publicReview = ({ code: _code, hidden: _hidden, ...review }: MyReview): PublicReview => review;
+const REVIEW_COLUMNS = "order_code, stars, words, name, goods, reply, hidden, created_at";
+
+/** Keep an order's review, its buyer's name as it shows and what the order held: false when it has one already. */
+export async function addReview(db: D1Database, order: Order, shopId: string, review: NewReview, now: number): Promise<boolean> {
+  const done = await db
+    .prepare("INSERT INTO reviews (order_code, shop_id, stars, words, name, goods, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_code) DO NOTHING")
+    .bind(order.code, shopId, review.stars, review.words, shortName(order.name), reviewGoods(order.lines), now)
+    .run();
+  return done.meta.changes === 1;
+}
+
+/** An order's review, taken down or not; null when it has none. */
+export async function orderReview(db: D1Database, code: string): Promise<(MyReview & { shopId: string }) | null> {
+  const row = await db.prepare(`SELECT ${REVIEW_COLUMNS}, shop_id FROM reviews WHERE order_code = ?`).bind(code).first<Row>();
+  return row ? { ...myReviewOf(row), shopId: text(row.shop_id) } : null;
+}
+
+/** A shop's reviews that are up, the newest first: `limit` of them, older than `before`. */
+export async function shopReviews(db: D1Database, shopId: string, limit: number, before = Number.MAX_SAFE_INTEGER): Promise<PublicReview[]> {
+  const { results } = await db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? AND hidden = 0 AND created_at < ? ORDER BY created_at DESC LIMIT ?`).bind(shopId, before, limit).all<Row>();
+  return results.map((row) => publicReview(myReviewOf(row)));
+}
+
+/** All of a shop's reviews, taken down too, the newest first (its people's list, 200 at most). */
+export async function allReviews(db: D1Database, shopId: string): Promise<MyReview[]> {
+  const { results } = await db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? ORDER BY created_at DESC LIMIT 200`).bind(shopId).all<Row>();
+  return results.map(myReviewOf);
+}
+
+/** For each of these shops, its reviews that are up: how many, their stars together, how many still unanswered. */
+export async function reviewSums(db: D1Database, shopIds: string[]): Promise<Map<string, { count: number; total: number; waiting: number }>> {
+  if (!shopIds.length) return new Map();
+  const { results } = await db
+    .prepare(`SELECT shop_id, COUNT(*) AS n, SUM(stars) AS total, SUM(reply = '') AS waiting FROM reviews WHERE hidden = 0 AND shop_id IN (${shopIds.map(() => "?").join(", ")}) GROUP BY shop_id`)
+    .bind(...shopIds)
+    .all<Row>();
+  return new Map(results.map((row) => [text(row.shop_id), { count: num(row.n), total: num(row.total), waiting: num(row.waiting) }]));
+}
+
+/** A shop's stars and its count of reviews, as its card says them. */
+export const sumsOf = (sum: { count: number; total: number } | undefined): { stars: number | null; reviews: number } => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), reviews: sum?.count ?? 0 });
+
+/** The merchant's answer to a review ("" takes it off). */
+export async function answerReview(db: D1Database, code: string, reply: string, now: number): Promise<void> {
+  await db.prepare("UPDATE reviews SET reply = ?, replied_at = ? WHERE order_code = ?").bind(reply, reply ? now : null, code).run();
+}
+
+/** The site's owner takes a review down, or puts it back. */
+export async function hideReview(db: D1Database, code: string, hidden: boolean): Promise<void> {
+  await db.prepare("UPDATE reviews SET hidden = ? WHERE order_code = ?").bind(hidden ? 1 : 0, code).run();
 }

@@ -63,6 +63,17 @@ test("a buyer's screens: home, a shop, a group buy, a good's details and kinds, 
   await buyer.getByRole("button", { name: "打开" }).click();
   await expect(buyer.locator(".track")).toBeVisible();
   await scan("an order");
+  // in their hands: the way to review it, then the review on the shop's page
+  expect((await request.post(`/tuan/api/my/orders/${placed.order.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  await buyer.reload();
+  await buyer.getByRole("radio", { name: "4 星" }).check();
+  await scan("an order's review, being written");
+  await buyer.getByRole("button", { name: "发表评价" }).click();
+  await expect(buyer.locator(".review")).toBeVisible();
+  await scan("an order with its review");
+  await buyer.goto(`/tuan/s/${at.slug}`);
+  await expect(buyer.locator("#reviews .review")).toHaveCount(1);
+  await scan("a shop's page with a review");
 });
 
 test("a merchant's screens: their home, a group buy's orders and sheets, the editor, dressing a shop", async ({ browser, request }) => {
@@ -71,9 +82,17 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   const page = await phone(browser, { session: SESSION.leader });
   const scan = async (where: string) => expect(await serious(page), where).toEqual([]);
 
+  // (a review to answer: an order handed over, reviewed by its buyer)
+  const reviewed = await order(request, at.id, { name: "李先生", phone: "604 555 0102" }, [["五常大米 10kg", 1000]]);
+  expect((await request.post(`/tuan/api/my/orders/${reviewed.order.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  expect((await request.post(`/tuan/api/orders/${reviewed.order.code}/review`, { headers: { "x-tail": "0102" }, data: { stars: 5, words: "很好" } })).ok()).toBe(true);
   await page.goto("/tuan/my");
   await expect(page.locator(".panel").first()).toBeVisible();
   await scan("the merchant's home");
+  await page.locator(".panel", { has: page.locator(`a[href="/tuan/my/t/${at.id}"]`) }).locator(".desk-chip").click();
+  await expect(page.locator(".sheet .review")).toHaveCount(1);
+  await scan("a shop's reviews to answer");
+  await page.keyboard.press("Escape");
   await page.goto(`/tuan/my/t/${at.id}`);
   await expect(page.locator(".stats")).toBeVisible();
   await scan("a group buy's orders");

@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyShopPage, type OfferPage, type OrderPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type HomePage, type Made, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -558,7 +558,7 @@ describe("the tool's home", () => {
       freeFrom: 6800,
     });
     expect(shown.offers[0].orders).toBe(0);
-    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, ways: null }]);
+    expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null }]);
     expect(shown.now).toBeTypeOf("number");
   });
 
@@ -822,6 +822,55 @@ describe("a good's options", () => {
     // a link to it lists the good once
     const card = await (await worker.fetch(new Request(`https://changle.ca/tuan/t/${id}`, { headers: { "cf-connecting-ip": network } }), env)).text();
     expect(/<meta property="og:description" content="([^"]*)"/.exec(card)?.[1]).toMatch(/^淡水珍珠项链、五常大米 10kg、/);
+  });
+});
+
+describe("what buyers say", () => {
+  it("is written from an order's page once the order is in its buyer's hands, once; the shop's page adds up the stars from three; its people answer; the site's owner takes one down", async () => {
+    const at = await start();
+    const buy = async (name: string, phone: string) => (await place(at, [["五常大米", 1000]], { name, phone })).data.order.code;
+    const [first, second, third] = [await buy("王阿姨", "604-555-0101"), await buy("李先生", "604-555-0102"), await buy("Amy Lee", "604-555-0103")];
+    const review = (code: string, tail: string, sent: unknown) => post<OrderPage>(`/orders/${code}/review`, sent, { tail });
+    // not yet in their hands
+    expect(said(await review(first, "0101", { stars: 5 }))).toBe("409 notyet");
+    expect((await get<OrderPage>(`/orders/${first}`, { tail: "0101" })).data).toMatchObject({ review: null, mayReview: false });
+    for (const code of [first, second, third]) expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    expect((await get<OrderPage>(`/orders/${first}`, { tail: "0101" })).data).toMatchObject({ review: null, mayReview: true });
+    expect(said(await review(first, "9999", { stars: 5 }))).toBe("404 notfound");
+    expect(said(await review(first, "0101", { stars: 6 }))).toBe("400 bad");
+    const written = await review(first, "0101", { stars: 5, words: "  米很香  " });
+    expect(written.status).toBe(201);
+    expect(written.data).toMatchObject({ review: { stars: 5, words: "米很香", reply: "" }, mayReview: false });
+    expect(said(await review(first, "0101", { stars: 1 }))).toBe("409 reviewed");
+    // two say too little to add up
+    expect(said(await review(second, "0102", { stars: 4 }))).toBe("ok");
+    const shop = async () => (await get<ShopPage>(`/shops/${at.slug}`)).data.reviews;
+    expect(await shop()).toMatchObject({ stars: null, count: 2 });
+    expect(said(await review(third, "0103", { stars: 3, words: "还行" }))).toBe("ok");
+    const three = await shop();
+    expect([three.stars, three.count]).toEqual([4, 3]);
+    expect(three.latest.map((one) => one.name).sort()).toEqual(["A*e", "李*生", "王*姨"]);
+    expect(three.latest.find((one) => one.name === "王*姨")).toMatchObject({ stars: 5, words: "米很香", goods: "五常大米 10kg", reply: "" });
+    // nothing that finds an order or its buyer
+    expect(Object.keys(three.latest[0]).sort()).toEqual(["at", "goods", "name", "reply", "stars", "words"]);
+    expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)).toMatchObject({ stars: 4, reviews: 3 });
+    // older ones, a page at a time
+    expect((await get<ReviewsPage>(`/shops/${at.slug}/reviews?before=${Date.now() + 1000}`)).data).toMatchObject({ more: false });
+    expect((await get<ReviewsPage>(`/shops/${at.slug}/reviews?before=${Date.now() + 1000}`)).data.reviews).toHaveLength(3);
+    // its people answer; others can't
+    const mine = await get<{ reviews: MyReview[] }>(`/my/shops/${at.slug}/reviews`, { session: SESSION.leader });
+    expect(mine.data.reviews.map((one) => one.code).sort()).toEqual([first, second, third].sort());
+    expect(said(await get(`/my/shops/${at.slug}/reviews`, { session: SESSION.visitor }))).toBe("403 forbidden");
+    expect(said(await post(`/my/reviews/${first}`, { reply: "谢谢！" }, { session: SESSION.visitor }))).toBe("404 notfound");
+    const answered = await post<MyReview>(`/my/reviews/${first}`, { reply: "  谢谢！下周还有  " }, { session: SESSION.leader });
+    expect(answered.data).toMatchObject({ code: first, reply: "谢谢！下周还有", hidden: false });
+    expect((await get<OrderPage>(`/orders/${first}`, { tail: "0101" })).data.review?.reply).toBe("谢谢！下周还有");
+    expect((await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug)?.reviews).toEqual({ stars: 4, count: 3, waiting: 2 });
+    // only the site's owner takes one down; down, it's in no one's sums but its people's list
+    expect(said(await post(`/my/reviews/${third}`, { hidden: true }, { session: SESSION.leader }))).toBe("403 forbidden");
+    expect((await post<MyReview>(`/my/reviews/${third}`, { hidden: true }, { session: SESSION.owner })).data.hidden).toBe(true);
+    expect(await shop()).toMatchObject({ stars: null, count: 2 });
+    expect((await get<{ reviews: MyReview[] }>(`/my/shops/${at.slug}/reviews`, { session: SESSION.leader })).data.reviews.find((one) => one.code === third)?.hidden).toBe(true);
   });
 });
 
