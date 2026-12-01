@@ -292,7 +292,7 @@ Pills, plain and firm.
 
 ### Navigation
 - **Phone:** a bar along the bottom, five places (home, transactions, import, budgets, more), 64px plus the safe area; paper at 90% over `--blur-glass` with a hairline top. Icons are 22px line SVGs (stroke 1.9) in a 54 × 30px pill above 12px labels. Places are Ink 2; the current one is ink with a quiet-grey pill. Import is always the one filled pill (ink, white icon).
-- **The more screen:** the other places as rows of one sheet (48px each, icon in Ink 2, label in ink at 600), and locking and signing out as quiet white buttons under it.
+- **The more screen:** the other places as rows of one sheet, each its icon in ink on a 36px quiet-grey swatch, its name in ink at 600 with what it is for under it (14px Ink 2; a description, so the button's name stays the place's name), and a chevron in Ink 2 at the end; then locking and signing out as quiet white buttons under it.
 - **Computer (from 900px):** a white rail down the left with a hairline right edge; every place as a 44px row (14px text, 14px corners); the current place on quiet grey; import loses its fill. Locking and signing out sit at its foot above a hairline.
 
 ### The Wallet (signature)
