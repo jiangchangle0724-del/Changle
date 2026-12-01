@@ -1370,7 +1370,7 @@ label.btn {
 
 /* ---------- a ring (meters.tsx): how much of a whole, filled round from the top ---------- */
 .ring { display: block; flex: none; overflow: visible; }
-.ring-track, .ring-fill { fill: none; stroke-width: 4; }
+.ring-track, .ring-fill { fill: none; stroke-width: 4.6; }
 .ring-track { stroke: var(--color-raised); }
 .ring-fill { stroke: var(--cobalt); stroke-linecap: round; animation: ring-fill var(--dur-card) var(--ease-out) both; }
 .ring-done .ring-fill { stroke: var(--success-ink); }
@@ -1956,6 +1956,9 @@ label.btn {
   justify-items: start;
   gap: var(--space-3);
 }
+.dashboard-empty .door-art {
+  justify-self: center;
+}
 /* fanned out, the wallet has the attention: the rest steps back, out of reach until it folds (Dashboard.tsx, inert) */
 .dash-main > :not(.wallet),
 .dash-side {
@@ -2352,6 +2355,21 @@ label.btn {
 }
 .insight-cards:focus-visible {
   outline-offset: -2px;
+}
+/* (with a mouse, where no finger swipes it, the row keeps a thin bar to drag) */
+@media (pointer: fine) {
+  .insight-cards {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .insight-cards::-webkit-scrollbar {
+    display: block;
+    height: var(--space-2);
+  }
+  .insight-cards::-webkit-scrollbar-thumb {
+    border-radius: var(--r-pill);
+    background: var(--color-line);
+  }
 }
 .insight-list > li.insight {
   flex: 0 0 min(82%, 20rem);

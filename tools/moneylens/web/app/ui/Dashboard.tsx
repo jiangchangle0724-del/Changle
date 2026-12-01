@@ -16,6 +16,7 @@ import { Bars, Spend } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
 import { BudgetMeter, budgetWords, GoalMeter, goalWords, dayText, percent } from "./meters";
 import { Rhythm } from "./pace";
+import { WalletArt } from "./art";
 import { Sign, SIGN, Swatch } from "./glyphs";
 
 /**
@@ -160,6 +161,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
   });
   return <div class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {store && lines.length === 0 && <div class="dashboard-empty">
+      {/* (an empty vault: the wallet as a picture, waiting for its first statement) */}
+      <WalletArt />
       <p class="hint">{t("dashEmpty")}</p>
       <button type="button" class="btn btn-primary" onClick={importing}>{t("importFirst")}</button>
     </div>}
