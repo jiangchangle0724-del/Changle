@@ -819,6 +819,20 @@ try {
   for (let i = 0; i < 50 && times("vault") === readsBefore; i++) await page.waitForTimeout(100);
   assert.ok(times("vault") > readsBefore, "the notice was not asked again after a try");
   await screen(page, "locked-erasing-turned-away");
+  // put off because someone was kept out meanwhile (here, or at changle.ca since accounts-requests.md item 5): under the
+  // day it is due, the day it was first to be (the answer made here a day later than the server's)
+  const putOff = (await page.evaluate(`fetch("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.json())`)) as { erasing: { due: number } | null };
+  assert.ok(putOff.erasing);
+  putOff.erasing.due += 24 * 3_600_000;
+  await page.route("**/api/vault", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(putOff) }));
+  await page.reload();
+  await title(page, "打开你的账").waitFor();
+  await page.getByText(/^原定 .+ 清空；期间有人被挡在门外，所以往后推了。$/).waitFor();
+  await page.unroute("**/api/vault");
+  await page.reload();
+  await title(page, "打开你的账").waitFor();
+  await page.getByText(/^这个保险库会在 .+ 清空。/).waitFor();
+  assert.equal(await page.getByText(/^原定 .+ 清空；/).count(), 0);
   await place(page, "设备和记录");
   await title(page, "设备和记录").waitFor();
   const erasingPanel = page.locator("section.panel").filter({ has: page.getByRole("heading", { level: 2, name: "保险库要被清空了", exact: true }) });
