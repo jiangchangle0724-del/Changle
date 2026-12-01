@@ -46,7 +46,23 @@ type Step =
   | { at: "ask"; target: Target; text: string; layout: CsvLayout; statement: ParsedStatement; questions: Question[] }
   | { at: "preview"; target: Target; statement: ParsedStatement; layout?: CsvLayout; text?: string; shown: Preview; alsoNew: number[]; editing?: boolean; why?: string }
   | { at: "saving"; target: Target }
-  | { at: "saved"; added: number; skipped: number; sent: Key; why?: string };
+  | { at: "saved"; added: number; skipped: number; sent: Key; why?: string; came: Came };
+
+/** What came in with a statement, by category, the largest first (signed: money out below zero), in its currency. */
+type Came = { currency: string; parts: { category: string | null; amount: number; lines: number }[] };
+
+/** The lines a preview saves (the new ones, and those that may repeat that the person said are new), by category. */
+function cameOf(now: Step & { at: "preview" }): Came {
+  const by = new Map<string | null, { amount: number; lines: number }>();
+  now.shown.rows.forEach((row, i) => {
+    if (row.status !== "fresh" && !now.alsoNew.includes(i)) return;
+    const category = row.status === "fresh" ? row.classified.category : null;
+    const part = by.get(category) ?? { amount: 0, lines: 0 };
+    by.set(category, { amount: part.amount + row.line.amount, lines: part.lines + 1 });
+  });
+  const parts = [...by].map(([category, part]) => ({ category, ...part })).sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount) || b.lines - a.lines);
+  return { currency: now.statement.account.currency, parts };
+}
 
 const REFUSED: Record<Refusal, Key> = {
   empty: "refusedEmpty",
@@ -269,7 +285,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
     if (remote.signedOut !== null) return ends.current.signedOut();
     // (what is said is saving.ts's: tested there, every case)
     const said = afterSaving({ kept, synced, pending: store.status().pending, locked: remote.locked, keeps: room.cache === "ok" });
-    setStep({ at: "saved", ...counted, ...said, ...(isDemo() && said.sent === "savedSent" ? { sent: "demoSaved" as const } : {}) });
+    setStep({ at: "saved", ...counted, ...said, ...(isDemo() && said.sent === "savedSent" ? { sent: "demoSaved" as const } : {}), came: cameOf(now) });
   };
 
   /** Done, and back where the person came from; a vault that locked or went meanwhile is asked about again. */
@@ -395,18 +411,52 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
           </p>
         </Shell>
       );
-    case "saved":
+    case "saved": {
+      const kept = step.sent !== "savedGone" && step.sent !== "savedNowhere" && step.sent !== "savedUnsure";
+      const shown = step.came.parts.slice(0, 5);
+      const book = bookOf(store);
       return (
         <section class="hero">
+          {/* (saved: a tick that draws itself, as the month's line does) */}
+          {kept && (
+            <span class="saved-mark" aria-hidden="true">
+              <svg viewBox="0 0 48 48" focusable="false">
+                <circle class="saved-ring" cx={24} cy={24} r={20} pathLength={1} />
+                <path class="saved-tick" d="M15 24.5l6.5 6.5L33.5 18" pathLength={1} />
+              </svg>
+            </span>
+          )}
           <Title>{t(step.sent === "savedGone" || step.sent === "savedNowhere" ? "notSavedTitle" : step.sent === "savedUnsure" ? "unsureTitle" : "savedTitle")}</Title>
-          {step.sent !== "savedGone" && step.sent !== "savedNowhere" && step.sent !== "savedUnsure" && <p class="lead">{t("saved", { added: step.added, skipped: step.skipped })}</p>}
+          {kept && <p class="lead">{t("saved", { added: step.added, skipped: step.skipped })}</p>}
+          {kept && shown.length > 0 && (
+            <section class="panel saved-came" aria-labelledby="saved-came">
+              <h2 class="sub" id="saved-came">{t("savedCame")}</h2>
+              <ul class="saved-parts">
+                {shown.map((part) => (
+                  <li key={part.category ?? ""} class="saved-part">
+                    <Swatch category={part.category} />
+                    <span class="saved-part-name">{categoryName(book, part.category)}</span>
+                    <span class="saved-part-lines">{part.lines === 1 ? t("savedOneLine") : t("savedLines", { n: part.lines })}</span>
+                    <span class={part.amount > 0 ? "amount saved-part-amount is-in" : "amount saved-part-amount"}>{moneyText(part.amount, step.came.currency)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <Note tone={(step.sent === "savedSent" || step.sent === "demoSaved") ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
           <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}
           </button>
         </section>
       );
+    }
   }
+}
+
+/** A category's name in the page's language, or "not sorted". */
+function categoryName(book: ReturnType<typeof bookOf>, id: string | null): string {
+  const found = id ? book.categories.find((c) => c.id === id) : undefined;
+  return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
 }
 
 /** The screen's frame: a way back, and its title. */

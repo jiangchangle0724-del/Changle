@@ -323,6 +323,9 @@ Pills, plain and firm.
 ### The wallet as a picture (`art.tsx`)
 - Before a vault is open (signed out; opening it), the wallet stands as a picture: three account cards fanned behind a white front card that carries the name, a month's line, its categories' light and strip, and no figures. Opening the vault, it is smaller (so the field stays above a phone's keyboard) and a frosted pane lies over the front card with a lock on it. Drawn, its cards fan out from behind the front one and its line draws itself; with reduced motion it is simply there.
 
+### A statement saved (`Import.tsx`)
+- The import's last screen: a tick in a ring that draws itself, in success ink on success at 12% into paper; the counts as before; and a sheet of what came in by category, the largest first (five at most), each with its swatch, its name, how many lines, and the amount (money in in success ink). When the save is unsure or did not happen, only the words.
+
 ### The overview's ring
 - Pointing at or pressing a part of the ring, or a line of the list, brings that category forward: its part thicker, the others at 28%, its line on quiet grey, and its name, amount and share in the ring's middle where the month's total otherwise stands.
 
