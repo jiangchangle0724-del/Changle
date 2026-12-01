@@ -80,7 +80,7 @@ export function Spend({ rows, total, currency, categoryText, most = 6 }: { rows:
 }
 
 /** A bar from `from` (the line of nothing) to `to`, its far end rounded: up for an amount, down for one below zero. */
-function bar(x: number, width: number, from: number, to: number): string {
+export function bar(x: number, width: number, from: number, to: number): string {
   const height = Math.abs(to - from);
   if (height < 0.5) return "";
   const r = Math.min(5, width / 2, height);
