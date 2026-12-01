@@ -11,7 +11,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import type { Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { categoryClass } from "./charts";
+import { Swatch } from "./glyphs";
 import { BudgetMeter, budgetWords, percent, Ring } from "./meters";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
@@ -144,7 +144,7 @@ export function Budgets({ vault, back, locked, gone, signedOut }: { vault: OpenV
         <button type="button" class={p ? `list-item pick budget-row budget-${p.state}` : "list-item pick budget-row"} ref={(el) => { if (el) rowButtons.current.set(c.id, el); else rowButtons.current.delete(c.id); }} aria-expanded={editing} aria-controls={editing ? panel : undefined} onClick={() => {
           setOpen(editing ? null : c.id); setValue(amount === undefined ? "" : toDecimalString(amount, currency)); setInvalid(false); setFailed(false);
         }}>
-          <span class="list-main chart-category"><span class={"chart-key " + categoryClass(c.id)} aria-hidden="true" />{name(c)}</span>
+          <span class="list-main chart-category"><Swatch category={c.id} />{name(c)}</span>
           <span class={amount === undefined ? "budget-row-amount is-unset" : "budget-row-amount"}>{amount === undefined ? t("budgetsSetOne") : t("budgetsMonthly", { amount: amountText(amount, currency) })}</span>
           {average !== undefined && <span class="list-sub budget-row-usual">{t("budgetsUsual", { amount: amountText(average, currency) })}</span>}
           {p && <BudgetMeter p={p} />}

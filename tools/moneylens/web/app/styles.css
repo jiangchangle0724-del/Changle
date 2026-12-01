@@ -823,9 +823,9 @@ label.btn {
 .line-head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
+  align-items: center;
   column-gap: var(--space-3);
-  row-gap: var(--space-1);
+  row-gap: 0;
   color: inherit;
   text-align: left;
 }
@@ -833,14 +833,47 @@ label.btn {
 .preview-line {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: baseline;
+  align-items: center;
   column-gap: var(--space-3);
-  row-gap: var(--space-1);
+  row-gap: 0;
 }
-:is(.line-head, .preview-line) > .line-key { grid-column: 1; grid-row: 1; align-self: center; }
-:is(.line-head, .preview-line) > .list-main { grid-column: 2; grid-row: 1; min-width: 0; }
+/* the category's sign beside the first two lines (what it is, and the facts or the bank's words) */
+:is(.line-head, .preview-line) > .line-key { grid-column: 1; grid-row: 1 / span 2; align-self: center; }
+:is(.line-head, .preview-line) > .list-main { grid-column: 2; grid-row: 1; min-width: 0; font-weight: 600; }
 :is(.line-head, .preview-line) > .line-amount { grid-column: 3; grid-row: 1; font-weight: 700; text-align: end; }
 :is(.line-head, .preview-line) > :is(.list-sub, .check) { grid-column: 2 / -1; }
+:is(.line-head, .preview-line) > .list-sub { margin-top: calc(var(--space-1) / 2); }
+/* a month's days: each day once, over its lines, staying in sight while they scroll by, and what went out on it */
+.day {
+  display: grid;
+  gap: var(--space-1);
+}
+.day + .day {
+  margin-top: var(--space-2);
+}
+.day-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  margin: 0 calc(var(--space-1) * -1);
+  padding: var(--space-2) var(--space-1);
+  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+.day-out {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .line-amount.is-in { color: var(--success-ink); }
 /* a month's lines: its name, and how many */
 .month-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
@@ -867,6 +900,72 @@ label.btn {
 .chip[aria-pressed="true"] {
   background: var(--press);
   color: var(--on-press);
+}
+/* a category to choose: its sign in its ink before its name (the name stays ink); chosen, the sign turns paper */
+.chip-category {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-left: var(--space-3);
+}
+.chip-sign {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-4);
+  height: var(--space-4);
+}
+.chip-sign .glyph {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2;
+}
+.chip[aria-pressed="true"] .chip-sign {
+  color: var(--on-press);
+}
+/* a button with a sign before its words */
+.btn-with-sign {
+  gap: var(--space-2);
+}
+.btn-sign {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+/* the transactions' account and search, side by side where there is room; the search with its sign inside */
+.ledger-filters {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (min-width: 640px) {
+  .ledger-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: end;
+  }
+}
+.search-box {
+  position: relative;
+  display: block;
+}
+.search-sign {
+  position: absolute;
+  top: 50%;
+  left: var(--space-4);
+  width: calc(var(--space-4) + var(--space-1));
+  height: calc(var(--space-4) + var(--space-1));
+  fill: none;
+  stroke: var(--color-text-2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.search-box input {
+  width: 100%;
+  padding-left: calc(var(--space-4) + var(--space-6) + var(--space-1));
 }
 
 .split-editor,
@@ -1058,7 +1157,13 @@ label.btn {
 }
 .chart-ring-total strong { font-size: var(--text-xl); }
 .chart-ring-total span { color: var(--color-text-2); font-size: var(--text-sm); }
-.chart-segment { stroke: currentColor; stroke-width: 20; }
+.chart-segment { stroke: currentColor; stroke-width: 20; cursor: pointer; transition: opacity var(--dur-enter) var(--ease-out), stroke-width var(--dur-enter) var(--ease-out); }
+/* a category brought forward: its part thicker, the rest faint, its line of the list marked */
+.chart-segment.is-at { stroke-width: 26; }
+.chart-segment.is-dim { opacity: 0.28; }
+.overview-share { transition: background-color var(--dur-enter) var(--ease-out); }
+.chart-list .overview-share.is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
+.chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
 .chart-track { stroke: var(--color-raised); stroke-width: 20; }
 .chart-key {
   display: inline-block;
@@ -1236,7 +1341,15 @@ label.btn {
 .goal-rows, .goal-editor, .goal-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
 /* a row: how far it has come as a ring; beside it the name, how much of how much, the account and day, and the words */
 .goal-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-4); min-height: var(--tap-crowded); padding-block: var(--space-3); }
-.goal-row .ring { width: 60px; height: 60px; }
+.goal-row .ring { width: 64px; height: 64px; }
+/* how far a goal has come, as the level its row fills to from the bottom */
+.goal-row { position: relative; isolation: isolate; overflow: hidden; }
+/* (the level runs to the sheet's edges, and the sheet's corners round it) */
+.goal-rows { overflow: hidden; }
+.list .goal-row { width: calc(100% + var(--space-4) * 2); margin-inline: calc(var(--space-4) * -1); padding-inline: var(--space-4); }
+.goal-level { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; animation: goal-rise calc(var(--dur-emphasis) * 2) var(--ease-out) both; }
+.goal-level path { fill: color-mix(in oklab, var(--success-ink) 9%, var(--color-paper)); }
+@keyframes goal-rise { from { transform: translateY(100%); } }
 .goal-row-main { display: grid; gap: var(--space-1); min-width: 0; }
 .goal-row-main .list-main { overflow-wrap: break-word; }
 .goal-row-amount { font-variant-numeric: tabular-nums; }
@@ -1552,23 +1665,23 @@ label.btn {
   color: var(--gel-periwinkle);
 }
 /* (the light is each category's own gel, bright, rather than its ink: soft and clear on paper, never muddy) */
-.wallet-light .category-0 { color: var(--gel-coral); }
-.wallet-light .category-1 { color: var(--gel-violet); }
-.wallet-light .category-2 { color: var(--gel-lime); }
-.wallet-light .category-3 { color: var(--gel-aqua); }
-.wallet-light .category-4 { color: var(--gel-amber); }
-.wallet-light .category-5 { color: var(--gel-mint); }
-.wallet-light .category-6 { color: var(--gel-pink); }
-.wallet-light .category-7 { color: var(--gel-tangerine); }
-.wallet-light .category-8 { color: var(--gel-lemon); }
-.wallet-light .category-9 { color: var(--gel-jade); }
-.wallet-light .category-10 { color: var(--gel-cyan); }
-.wallet-light .category-11 { color: var(--gel-blue); }
-.wallet-light .category-12 { color: var(--gel-periwinkle); }
-.wallet-light .category-13 { color: var(--gel-orchid); }
-.wallet-light .category-14 { color: var(--gel-rose); }
-.wallet-light .category-15 { color: var(--gel-vermilion); }
-.wallet-light .category-16 { color: var(--gel-honey); }
+:is(.wallet-light, .door-light) .category-0 { color: var(--gel-coral); }
+:is(.wallet-light, .door-light) .category-1 { color: var(--gel-violet); }
+:is(.wallet-light, .door-light) .category-2 { color: var(--gel-lime); }
+:is(.wallet-light, .door-light) .category-3 { color: var(--gel-aqua); }
+:is(.wallet-light, .door-light) .category-4 { color: var(--gel-amber); }
+:is(.wallet-light, .door-light) .category-5 { color: var(--gel-mint); }
+:is(.wallet-light, .door-light) .category-6 { color: var(--gel-pink); }
+:is(.wallet-light, .door-light) .category-7 { color: var(--gel-tangerine); }
+:is(.wallet-light, .door-light) .category-8 { color: var(--gel-lemon); }
+:is(.wallet-light, .door-light) .category-9 { color: var(--gel-jade); }
+:is(.wallet-light, .door-light) .category-10 { color: var(--gel-cyan); }
+:is(.wallet-light, .door-light) .category-11 { color: var(--gel-blue); }
+:is(.wallet-light, .door-light) .category-12 { color: var(--gel-periwinkle); }
+:is(.wallet-light, .door-light) .category-13 { color: var(--gel-orchid); }
+:is(.wallet-light, .door-light) .category-14 { color: var(--gel-rose); }
+:is(.wallet-light, .door-light) .category-15 { color: var(--gel-vermilion); }
+:is(.wallet-light, .door-light) .category-16 { color: var(--gel-honey); }
 .wallet-head {
   display: flex;
   flex-wrap: wrap;
@@ -2390,6 +2503,140 @@ label.btn {
   from { transform: scaleX(0); }
 }
 
+/* ---------- the wallet as a picture (art.tsx), before a vault is open: cards fanned behind a front card ---------- */
+.door-art {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: calc(var(--tap) * 8);
+  height: calc(var(--space-12) * 5);
+  margin-block: var(--space-2);
+}
+.door-art.is-small {
+  max-width: calc(var(--tap) * 6.5);
+  height: calc(var(--space-12) * 4);
+}
+.door-card {
+  position: absolute;
+  top: 0;
+  left: 8%;
+  right: 8%;
+  height: 50%;
+  border-radius: var(--r-tile);
+  background: linear-gradient(135deg, color-mix(in oklab, var(--card) 84%, var(--color-paper)) 0%, var(--card) 48%, color-mix(in oklab, var(--card) 78%, var(--night)) 100%);
+  box-shadow: var(--shadow-card);
+  transform-origin: 50% 100%;
+  animation: door-fan var(--dur-card) var(--ease-out) both;
+}
+.door-card-3 {
+  transform: translate(-3%, 8%) rotate(-8deg);
+  animation-delay: calc(var(--dur-exit) * 0.9);
+}
+.door-card-2 {
+  transform: translate(4%, 3%) rotate(6deg);
+  animation-delay: calc(var(--dur-exit) * 0.5);
+}
+.door-card-1 {
+  transform: translateY(6%) rotate(-2deg);
+}
+.door-front {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 70%;
+  overflow: hidden;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  border-radius: var(--r-tile);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-lift);
+  animation: arrive-rise var(--dur-card) var(--ease-out) both;
+}
+.door-light {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: 0.45;
+  filter: blur(var(--space-6));
+  animation: arrive-light calc(var(--dur-emphasis) * 3) var(--ease-out) both;
+}
+.door-light circle {
+  fill: currentColor;
+}
+.door-brand {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: var(--leading-tight);
+}
+.door-line {
+  align-self: end;
+  width: 100%;
+  height: 78%;
+  overflow: visible;
+}
+.door-line-area {
+  fill: color-mix(in oklab, var(--cobalt) 14%, transparent);
+}
+.door-line-now {
+  fill: none;
+  stroke: var(--cobalt);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  animation: arrive-draw calc(var(--dur-emphasis) * 2.2) var(--ease-out) var(--dur-emphasis) both;
+}
+.door-line-dot {
+  fill: var(--cobalt);
+  stroke: var(--color-paper);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.door-strip {
+  display: block;
+  width: 100%;
+  height: var(--space-2);
+  margin-top: var(--space-3);
+  border-radius: var(--r-pill);
+}
+.door-strip rect {
+  fill: currentColor;
+}
+/* locked: a frosted pane over the front card, and a lock on it */
+.door-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--color-paper) 52%, transparent);
+  -webkit-backdrop-filter: var(--blur-glass);
+  backdrop-filter: var(--blur-glass);
+  animation: arrive-fade var(--dur-emphasis) var(--ease-out) calc(var(--dur-emphasis) * 1.4) both;
+}
+.door-lock svg {
+  width: var(--space-12);
+  height: var(--space-12);
+  padding: var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes door-fan {
+  from { opacity: 0; transform: translateY(42%) rotate(0deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .main {
     animation: none;
@@ -2411,11 +2658,24 @@ label.btn {
   .dash-arrive .spend-fill {
     animation: none;
   }
-  .dash-arrive .month-line-now {
+  .dash-arrive .month-line-now,
+  .door-line-now {
     stroke-dasharray: none;
   }
+  .goal-level,
+  .door-card,
+  .door-card-2,
+  .door-card-3,
+  .door-front,
+  .door-light,
+  .door-line-now,
+  .door-lock {
+    animation: none;
+  }
   .chart-bar-slot,
-  .chart-bar-month :is(.chart-income, .chart-spending) {
+  .chart-bar-month :is(.chart-income, .chart-spending),
+  .chart-segment,
+  .overview-share {
     transition: none;
   }
   .nav-icon,

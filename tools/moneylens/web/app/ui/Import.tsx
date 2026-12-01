@@ -22,7 +22,7 @@ import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
 import { IconBack, moneyText, Note, Title, useLang } from "./common";
-import { categoryClass } from "./charts";
+import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
@@ -761,7 +761,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change }: { change: () 
       <ul class="list lines">
         {shown.rows.map((row, i) => (
           <li class={`list-item line preview-line line-${row.status}`} key={i}>
-            <span class={"chart-key line-key " + categoryClass(row.status === "fresh" ? row.classified.category : null)} aria-hidden="true" />
+            {row.status === "fresh" ? <Swatch category={row.classified.category} class="line-key" /> : <Sign d={row.status === "exact" ? SIGN.held : SIGN.maybe} class="line-key" />}
             <span class="list-main">
               <span>{row.line.description}</span>
             </span>
