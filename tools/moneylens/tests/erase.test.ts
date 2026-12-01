@@ -731,10 +731,21 @@ test("the main site kept the account out (accounts-requests.md, item 5): an eras
   // a time that is not one is thrown back, and changes nothing
   for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 2, "1" as unknown as number]) assert.throws(() => heldElsewhere(db, bad, T0 + DAY));
   assert.throws(() => heldElsewhere(db, T0, -1));
+  // nor a clock so far on that the due time could not be read back: thrown back, the row as it was (the review, finding 1)
+  assert.throws(() => heldElsewhere(db, Number.MAX_SAFE_INTEGER - DAY, Number.MAX_SAFE_INTEGER - DAY));
   assert.equal(pendingErase(db)!.due, T0 + DAY + HELD_MOST + ERASE_DELAY);
+  // the bound itself: a time two days off is taken at its word, a millisecond more is two days
+  const edge = T0 + 2 * DAY;
+  assert.equal(heldElsewhere(db, edge + HELD_MOST, edge), true);
+  assert.equal(pendingErase(db)!.due, edge + HELD_MOST + ERASE_DELAY);
+  assert.equal(heldElsewhere(db, edge + HELD_MOST + 1, edge), false);
+  assert.equal(pendingErase(db)!.due, edge + HELD_MOST + ERASE_DELAY);
   // when it is due at last, it is erased then, and not a millisecond before
-  const reader = await later(db, T0 + DAY + HELD_MOST + ERASE_DELAY - 10 * MINUTE);
-  assert.equal((await reader.ask("vault", T0 + DAY + HELD_MOST + ERASE_DELAY - 1)).json!.vault, vault);
-  assert.deepEqual(said(await reader.ask("sync/pull", T0 + DAY + HELD_MOST + ERASE_DELAY, { vault, since: 0 })), [423, "locked"]);
+  const due = edge + HELD_MOST + ERASE_DELAY;
+  const reader = await later(db, due - 10 * MINUTE);
+  assert.equal((await reader.ask("vault", due - 1)).json!.vault, vault);
+  assert.deepEqual(said(await reader.ask("sync/pull", due, { vault, since: 0 })), [423, "locked"]);
   assert.equal(left(db).vault, 0);
+  // a hold that comes after the erasing was done is too late, and does nothing: the protection is as quick as the notice
+  assert.equal(heldElsewhere(db, due + 1, due + 1), false);
 });

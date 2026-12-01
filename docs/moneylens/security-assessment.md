@@ -1598,9 +1598,13 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   written, and an account never set up here is left as it is. A time further off than two days
   (`HELD_MOST`; the main site's longest hold is a day) is taken as two days from now, so that no
   mistake there can put an erasing off for longer, or leave a due time that cannot be read back.
-  The notices go by the accounts service's retrying road (a minute to a day apart, until one is
-  answered), so one may come late or twice: a hold only ever puts an erasing off. An id or a time
-  that is not one is thrown back, for the accounts service to see. Tested on Node and on the
+  The notices go by the accounts service's retrying road (sent at once, then a minute to a day
+  apart until one is answered), so one may come late or twice: a hold only ever puts an erasing
+  off, and the due time it would write must read back as one (`holdErase` throws otherwise, the
+  row untouched; the review, finding 1). But one that comes after the erasing was done is too
+  late: the protection is as quick as the notice, which is why the accounts service sends it at
+  once (the review, finding 2). An id or a time that is not one is thrown back, for the accounts
+  service to see. Tested on Node and on the
   platform (`tests/erase.test.ts`, `tests/second-erase.test.ts`, `tests/platform/server.test.ts`).
   Still not seen here: the object kept too busy to answer from many addresses at once, and the
   main site down. The mail planned for when an erasing is asked for would tell the owner; it would
@@ -1613,8 +1617,13 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
   (above). A reset is asked for by someone who has lost both secrets, whom nothing here can tell
   from whoever holds the mailbox; so the vault is kept rather than the reset's day, which is the
   choice 1.11 made for every other hold (settled here on 30 November 2026, as the accounts chat
-  left it to MoneyLens). What would end it is at the main site: codes that a stranger cannot use up
-  for the address's owner.
+  left it to MoneyLens). The one who asked sees the day move on every device, without being told
+  why (to be said in the app). What would end it is at the main site: codes that a stranger cannot
+  use up for the address's owner. Considered and left for later (the review): a ceiling on how
+  far the main site's holds alone may put an erasing off, which would let an intruder who keeps
+  the owner out for that long erase the vault; acceptable only once the account's addresses are
+  mailed when an erasing is asked for (`accounts-requests.md`, item 6), so that the owner learns of
+  it within hours.
 - Deleting the changle.ca account needs only a main-site session, and once its notice reaches
   MoneyLens (`MONEY`, `accountGone`) the vault goes at once: no seven days, no notice, no
   calling it off (the second look at 1.11, finding 7). The binding was added on 27 November 2026,

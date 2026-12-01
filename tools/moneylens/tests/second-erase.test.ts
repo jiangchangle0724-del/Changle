@@ -685,13 +685,20 @@ test("the main site's notice that it kept the account out (`Internal.accountHeld
     // nothing written, and the sessions still there: the vault reads as before
     assert.equal((o.db.raw.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n, events);
     assert.equal((await o.send(maker.hash, "vault")).status, 200);
+    // the alarm set for the old due time wakes, erases nothing, and is set again for the new one, within the hour as ever
+    // (the review, finding 5)
+    const held = pendingErase(o.db)!.due;
+    clock = held - ERASE_DELAY + 7 * DAY - HOUR; // the old due time had come by now
+    await o.fire();
+    assert.equal(pendingErase(o.db)!.due, held);
+    assert.equal(o.now(), clock + HOUR);
     // what is not an id or a time: thrown back, and nothing asked of any object
     const before = asked.length;
     for (const [id, until] of [["nope", clock], ["UAAAAAA1", clock], [A, -1], [A, 1.5], [A, Number.NaN], [A, "1"], [A, null]] as [string, number][]) {
       await assert.rejects(internal.accountHeld(id, until));
     }
     assert.equal(asked.length, before);
-    assert.equal(pendingErase(o.db)!.due, clock + HOUR + ERASE_DELAY);
+    assert.equal(pendingErase(o.db)!.due, held);
   } finally {
     Date.now = realNow;
   }
