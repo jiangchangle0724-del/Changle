@@ -36,19 +36,43 @@ const LABEL: Record<Place, Key> = {
   devices: "devices",
   more: "navMore",
 };
+/** What each place behind "more" is for, in a line under its name there. */
+const ABOUT: Partial<Record<Place, Key>> = {
+  goals: "moreGoals",
+  overview: "moreOverview",
+  report: "moreReport",
+  privacy: "morePrivacy",
+  devices: "moreDevices",
+};
 /** On a phone, these are in the bar; the rest are behind "more", which a computer's rail does without. */
 const TABS = new Set<Place>(["home", "ledger", "import", "budgets", "more"]);
 /** Every place an open vault has, in the rail's order. */
 export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "overview", "report", "privacy", "devices"];
 
-/** The button of one place, as the bar, the rail and the "more" screen all draw it. */
-function PlaceButton({ place, at, go }: { place: Place; at: Place; go: (place: Place) => void }) {
+/**
+ * The button of one place, as the bar, the rail and the "more" screen all draw it. `about`: on the "more" screen, with
+ * what it is for under its name (a description: its name stays its name alone) and a sign that it leads on.
+ */
+function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place; go: (place: Place) => void; about?: boolean }) {
   // (on a phone's bar, "more" stands for the places it opens: while one of them is open, it is the current one there)
   const current = at === place ? "page" : place === "more" && !TABS.has(at) ? "true" : undefined;
+  const said = about ? ABOUT[place] : undefined;
   return (
-    <button type="button" class={`nav-item nav-${place}`} aria-current={current} onClick={() => go(place)}>
+    <button type="button" class={`nav-item nav-${place}`} aria-current={current} onClick={() => go(place)} aria-labelledby={said && `place-${place}`} aria-describedby={said && `place-${place}-about`}>
       <span class="nav-icon">{icon(ICONS[place])}</span>
-      <span class="nav-label">{t(LABEL[place])}</span>
+      {said ? (
+        <span class="nav-text">
+          <span class="nav-label" id={`place-${place}`}>
+            {t(LABEL[place])}
+          </span>
+          <span class="nav-about" id={`place-${place}-about`}>
+            {t(said)}
+          </span>
+        </span>
+      ) : (
+        <span class="nav-label">{t(LABEL[place])}</span>
+      )}
+      {said && <span class="nav-on" aria-hidden="true">{icon(<path d="M9.5 6 15.5 12l-6 6" />)}</span>}
     </button>
   );
 }
@@ -97,7 +121,7 @@ export function More({ back, go, places = PLACES, lock, signOut, erase }: { back
           .filter((place) => !TABS.has(place))
           .map((place) => (
             <li key={place}>
-              <PlaceButton place={place} at="more" go={go} />
+              <PlaceButton place={place} at="more" go={go} about />
             </li>
           ))}
       </ul>

@@ -1524,20 +1524,48 @@ label.btn {
 .more-list li + li {
   border-top: 1px solid var(--color-line-soft);
 }
+/* each place behind "more": its sign on a quiet swatch, its name and what it is for, and a sign that it leads on */
 .more-list .nav-item {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
   min-height: var(--tap-crowded);
+  padding-block: var(--space-3);
   color: var(--color-text);
   font-weight: 600;
   text-align: left;
 }
 .more-list .nav-icon {
-  width: auto;
-  height: auto;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space-8) + var(--space-1));
+  height: calc(var(--space-8) + var(--space-1));
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  color: var(--color-text);
+}
+.nav-text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.nav-about {
   color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: var(--leading-tight);
+}
+.nav-on {
+  display: inline-grid;
+  flex: none;
+  color: var(--color-text-2);
+}
+.nav-on svg {
+  width: var(--space-4);
+  height: var(--space-4);
 }
 .more-ways {
   display: flex;
