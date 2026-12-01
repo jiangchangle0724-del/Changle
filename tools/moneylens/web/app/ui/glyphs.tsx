@@ -64,6 +64,26 @@ export const SIGN = {
   split: "M3.5 12H9l5-5h6.5M9 12l5 5h6.5M17.5 4l3 3-3 3M17.5 14l3 3-3 3",
 } as const;
 
+/** The signs of the records (Devices.tsx): who came and went, what was opened, kept, changed or taken away. */
+export const MARK = {
+  phone: `${box(7, 2.5, 10, 19, 2.5)}M11 18h2`,
+  tablet: `${box(4.5, 3, 15, 18, 2.5)}M11 18h2`,
+  computer: `${box(4.5, 5, 15, 10.5, 1.5)}M2.5 18.5h19M9 18.5l.5-1.5h5l.5 1.5`,
+  browser: `${box(3, 4.5, 18, 15, 2.5)}M3 9h18M6.5 6.75h.01M9 6.75h.01`,
+  in: "M10.5 7.5 15 12l-4.5 4.5M15 12H3.5M13.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4.5",
+  out: "M15.5 7.5 20 12l-4.5 4.5M20 12H8.5M10.5 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4.5",
+  open: `${box(5, 10.5, 14, 10, 2)}M8.5 10.5V7.5a3.5 3.5 0 0 1 6.9-.8M12 14.5v2`,
+  wrong: "M12 4 21 19.5H3ZM12 10v4.5M12 17h.01",
+  made: `${box(4, 4, 16, 16, 3.5)}M12 8.5v7M8.5 12h7`,
+  erase: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 10.5v6M14 10.5v6",
+  kept: "M5 12.5l4.5 4.5L19 7.5",
+  export: "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 16v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V16",
+  key: `${circle(8, 15.5, 4)}M10.8 12.7 19 4.5M16 7.5l2.5 2.5M13.5 10l2 2`,
+  mail: `${box(3, 5.5, 18, 13, 2)}M3.5 7l8.5 6.5L20.5 7`,
+  agreed: "M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5ZM14 3.5V8h4M9 14l2 2 4-4",
+  dot: circle(12, 12, 3),
+} as const;
+
 /** A sign that is no category's, in ink on a quiet swatch. */
 export function Sign({ d, class: name = "" }: { d: string; class?: string }) {
   return (

@@ -2144,6 +2144,28 @@ html.moving-opening::view-transition-group(*) {
   from { opacity: 0; transform: translateY(-0.42em); filter: blur(2px); }
 }
 
+/* ---------- a line of a list with a sign beside it (the devices and the records): the sign beside its first lines ---------- */
+.list-item.has-sign {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+.list-item.has-sign > .swatch {
+  grid-row: 1 / span 2;
+}
+.list-item.has-sign > :not(.swatch) {
+  grid-column: 2;
+}
+.list-item.has-sign > .btn {
+  justify-self: start;
+}
+.swatch-plain.is-danger {
+  color: var(--danger-ink);
+  background: color-mix(in oklab, var(--danger-ink) 10%, var(--color-paper));
+}
+
 /* ---------- a category's key (glyphs.tsx): its sign in its ink, on a round swatch of the same ink, faint ---------- */
 .swatch {
   display: inline-grid;
