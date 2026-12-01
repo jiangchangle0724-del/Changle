@@ -132,9 +132,10 @@ export function amountText(minor: number, currency: string): string {
 }
 
 /** What went wrong, what was done, or what to know, in a line with a sign. Read out when it appears. */
-export function Note({ tone = "plain", children }: { tone?: "plain" | "done" | "warn" | "error"; children: ComponentChildren }) {
+/** `quiet`: said to screen readers only, where the same words are already on the screen beside what they are about. */
+export function Note({ tone = "plain", quiet = false, children }: { tone?: "plain" | "done" | "warn" | "error"; quiet?: boolean; children: ComponentChildren }) {
   return (
-    <p class={`note note-${tone}`} role={tone === "error" ? "alert" : "status"}>
+    <p class={`note note-${tone}${quiet ? " sr-only" : ""}`} role={tone === "error" ? "alert" : "status"}>
       {tone === "done" ? <IconCheck /> : tone !== "plain" && <IconWarn />}
       <span>{children}</span>
     </p>
@@ -315,6 +316,8 @@ export function Shell({ back, children, heading = "ledgerTitle" }: { back: () =>
 
 /** What to say of a passphrase too weak to keep (VAULT-7), by why. */
 export const WEAK: Record<Weak, Key> = { "too-short": "weakTooShort", "too-long": "weakTooLong", pattern: "weakPattern", common: "weakCommon", "few-words": "weakFewWords" };
+/** Whether what was said is what the check says of a new passphrase (its gauge says it too, under the field). */
+export const isWeak = (key: Key | null | undefined): boolean => key != null && (Object.values(WEAK) as Key[]).includes(key);
 
 /** What to say when a vault did not open. Never that the vault is lost, and a wrapper that does not fit is never a wrong passphrase. */
 export function sayOf(result: Exclude<Opened, { ok: true }>, byCode: boolean): { key: Key; values?: Record<string, number>; more?: { key: Key; values?: Record<string, number> } } {
