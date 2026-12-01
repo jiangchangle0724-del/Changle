@@ -97,6 +97,7 @@ import {
   offerFaces,
   storeOf,
   storeWays,
+  repeatsOf,
   knownPhotos,
   setShopListed,
   shopBySlug,
@@ -393,10 +394,10 @@ async function myOffer(db: D1Database, who: Who, offerId: string, now: number): 
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
-  const orders = await ordersOf(db, offerId);
+  const [orders, repeats] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId)]);
   // seen here is as good as told by mail
   await markNoticed(db, offerId, null);
-  return json({ ...book, orders, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  return json({ ...book, orders, repeats, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {

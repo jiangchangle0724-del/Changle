@@ -825,6 +825,26 @@ describe("a good's options", () => {
   });
 });
 
+describe("a buyer coming back", () => {
+  it("is marked on the merchant's orders: their earlier orders at the same shop, by phone however it was typed, still standing", async () => {
+    const at = await start();
+    const first = await place(at, [["五常大米", 1000]], { phone: "604-555-0111" });
+    const later = await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + 3 * DAY), title: "下周的团" }, { session: SESSION.leader });
+    const shown = (await get<OfferPage>(`/offers/${later.data.id}`)).data;
+    const next = { ...at, id: later.data.id, item: (name: string) => shown.items.find((item) => item.name.startsWith(name))?.id ?? "", point: (name: string) => shown.points.find((point) => point.name.startsWith(name))?.id ?? "" };
+    const back = await place(next, [["土鸡蛋", 1000]], { phone: "(604) 555 0111" });
+    const fresh = await place(next, [["土鸡蛋", 1000]], { phone: "604-555-0122" });
+    expect([first, back, fresh].map(said)).toEqual(["ok", "ok", "ok"]);
+    const mine = async () => (await get<MyOfferPage>(`/my/offers/${later.data.id}`, { session: SESSION.leader })).data.repeats;
+    expect(await mine()).toEqual({ [back.data.order.code]: 1 });
+    // (the first group buy's own orders: nobody had come before)
+    expect((await sheets(at)).repeats).toEqual({});
+    // an earlier order cancelled doesn't count
+    expect(said(await post(`/orders/${first.data.order.code}/cancel`, {}, { tail: "0111" }))).toBe("ok");
+    expect(await mine()).toEqual({});
+  });
+});
+
 describe("a shop's own goods (to order any day)", () => {
   it("are one a shop, never close, list no one, show on its page and home, and take orders like a group buy", async () => {
     const at = await start();

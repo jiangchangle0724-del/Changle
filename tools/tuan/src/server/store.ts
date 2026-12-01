@@ -97,6 +97,18 @@ const RULES_SQL = "SELECT id, kind, label, min_total, fee, free_from, hours FROM
 const pointOf = (r: Row): PickupPoint => ({ id: text(r.id), name: text(r.name), address: text(r.address), hours: text(r.hours) });
 const ruleOf = (r: Row): DeliveryRule => ({ id: text(r.id), kind: r.kind === "post" ? "post" : "area", label: text(r.label), min: num(r.min_total), fee: num(r.fee), freeFrom: numOrNull(r.free_from), hours: text(r.hours) });
 
+/** For each order of a group buy, how many orders its buyer (by the phone's last ten digits) placed at the same shop before it, still standing; only orders with one. */
+export async function repeatsOf(db: D1Database, offerId: string): Promise<Record<string, number>> {
+  const { results } = await db
+    .prepare(
+      `SELECT o.code, (SELECT COUNT(*) FROM offers g JOIN orders p ON p.offer_id = g.id AND p.phone_key = o.phone_key WHERE g.shop_id = f.shop_id AND p.created_at < o.created_at AND p.status != 'cancelled') AS before
+       FROM orders o JOIN offers f ON f.id = o.offer_id WHERE o.offer_id = ?`,
+    )
+    .bind(offerId)
+    .all<Row>();
+  return Object.fromEntries(results.filter((row) => num(row.before) > 0).map((row) => [text(row.code), num(row.before)]));
+}
+
 /** A shop's own goods' ways to the buyer (its pickup points and delivery areas), and the orders that stand with each of its goods in them (src/engine/hot.ts), in one trip. */
 export async function storeWays(db: D1Database, offerId: string): Promise<{ points: PickupPoint[]; rules: DeliveryRule[]; orders: Map<string, number> }> {
   const [points, rules, counts] = await db.batch<Row>([

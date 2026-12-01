@@ -17,7 +17,7 @@ import { vancouverClock } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
 import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
 import { inWeChat, t, unitName, whenText } from "../i18n";
-import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
@@ -37,6 +37,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [tab, setTab] = useState<Tab>("orders");
   const [filter, setFilter] = useState<Filter>("all");
   const [place, setPlace] = useState("");
+  // what's typed in the search: a name, a phone's digits, an order's code
+  const [find, setFind] = useState("");
   /** the order being changed right now (its code), or "offer" */
   const [busy, setBusy] = useState<string | null>(null);
   const [weighing, setWeighing] = useState<string | null>(null);
@@ -175,6 +177,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       order={order}
       place={placeName(order)}
       post={wayOf(page, order.how, order.ruleId) === "post"}
+      repeat={page.repeats[order.code] ?? 0}
       notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
@@ -187,7 +190,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   );
   // items whose last case the orders haven't filled
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
+  const words = find.normalize("NFKC").trim().toLowerCase();
+  const digits = find.replace(/\D/g, "");
+  /** What's typed is in its name, its phone (three digits or more) or its code. */
+  const found = (order: Order): boolean => !words || order.name.normalize("NFKC").toLowerCase().includes(words) || order.code.toLowerCase().includes(words) || (digits.length >= 3 && order.phone.replace(/\D/g, "").includes(digits));
   const passes = (order: Order): boolean =>
+    found(order) &&
     (filter === "cancelled"
       ? order.status === "cancelled"
       : order.status !== "cancelled" && (filter === "all" || (filter === "new" && order.status === "new") || (filter === "unpaid" && order.paidAt === null) || (filter === "unpicked" && order.pickedAt === null))) &&
@@ -344,6 +352,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {tab === "orders" && (
         <>
+          {page.orders.length > 3 && (
+            <label class="search">
+              <IconSearch />
+              <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("findOrders")} placeholder={t("findOrders")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
+            </label>
+          )}
           <div class="filters" role="group" aria-label={t("tabOrders")}>
             {(["all", "new", "unpaid", "unpicked", "cancelled"] as const)
               .filter((one) => one !== "cancelled" || count.cancelled > 0)
@@ -686,6 +700,7 @@ function OrderCard({
   order,
   place,
   post,
+  repeat,
   notice,
   onTrack,
   busy,
@@ -699,6 +714,8 @@ function OrderCard({
   place: string;
   /** sent by post: handed over is sent */
   post: boolean;
+  /** how many orders its buyer placed at this shop before it, still standing */
+  repeat: number;
   /** a delivery with its tracking number: the words to send its buyer, or null */
   notice: string | null;
   onTrack: () => void;
@@ -717,6 +734,7 @@ function OrderCard({
         <span class="order-n">{order.seq}</span>
         <div class="order-who">
           <strong>{order.name}</strong>
+          {repeat > 0 && <span class="order-again">{t("repeatBuyer", { n: repeat + 1 })}</span>}
           <span class="hint">
             {order.code} · {whenText(order.createdAt)}
           </span>

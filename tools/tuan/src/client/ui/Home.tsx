@@ -11,7 +11,7 @@ import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { getHome, keepShop, keptShops, myOrders, photoUrl } from "../api";
 import { leftText, t, whenText } from "../i18n";
-import { brandStyle, Keep, kindWord, money, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, IconSearch, Keep, kindWord, money, TopBar, useLang, useTitle } from "./common";
 import { Good, tilesOf } from "./Good";
 
 /** Each kind's picture on its tile (the phone's own emoji: in color everywhere, nothing to download). */
@@ -364,15 +364,6 @@ function FindOrder() {
         {t("open")}
       </button>
     </form>
-  );
-}
-
-function IconSearch() {
-  return (
-    <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
   );
 }
 
