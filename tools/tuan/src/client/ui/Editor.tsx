@@ -127,6 +127,60 @@ function Field({ label, problem, hint, children }: { label: string; problem?: st
 }
 
 /** The foot of a part's sheet: take it out of the list (when it may go), and keep what was typed. */
+/**
+ * Every good's price and how much there is, in one list, as a shop admin's bulk editor: changed here
+ * together, kept with the rest when the group buy is saved. A price before (划线价) the new price has
+ * reached goes; how much there is can't go under what's ordered.
+ */
+function BulkSheet({ items, onSave, onClose }: { items: ItemDraft[]; onSave: (items: ItemDraft[]) => void; onClose: () => void }) {
+  const [typed, setTyped] = useState(() => items.map((item) => ({ price: centsText(item.price), stock: item.stock === null ? "" : amountText(item.stock) })));
+  const [tried, setTried] = useState(false);
+  const rows = items.map((item, at) => {
+    const price = cents(typed[at].price);
+    const stock = typed[at].stock.trim() ? amount(typed[at].stock) : null;
+    const sold = item.sold ?? 0;
+    const problem =
+      price === null
+        ? t("editErrPrice")
+        : !typed[at].stock.trim()
+          ? null
+          : stock === null || stock > STOCK_MAX || stock % item.step !== 0
+            ? t(weighed(item.unit) ? "editErrSteps" : "editErrWhole", { step: amountText(item.step) })
+            : stock < sold
+              ? t("editErrStockLow", { sold: amountText(sold) })
+              : null;
+    return { price, stock, problem };
+  });
+  const set = (at: number, more: Partial<(typeof typed)[number]>) => setTyped(typed.map((one, n) => (n === at ? { ...one, ...more } : one)));
+  function done() {
+    if (rows.some((row) => row.problem)) return setTried(true);
+    onSave(items.map((item, at) => ((price) => ({ ...item, price, compareAt: item.compareAt != null && item.compareAt > price ? item.compareAt : null, stock: rows[at].stock }))(rows[at].price ?? item.price)));
+  }
+  return (
+    <Sheet title={t("bulkTitle")} onClose={onClose} footer={<SheetFoot canRemove={false} onRemove={onClose} onDone={done} />}>
+      <p class="hint">{t("bulkHint")}</p>
+      <ul class="bulk">
+        {items.map((item, at) => (
+          <li key={item.id ?? `new-${at}`} class="bulk-row">
+            <strong>{fullName({ name: item.name, variant: item.variant ?? "" })}</strong>
+            <div class="bulk-fields">
+              <label class="field">
+                <span class="field-label">{t("bulkPrice", { unit: unitName(item.unit) })}</span>
+                <input type="text" name={`bulk-price-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" value={typed[at].price} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { price: event.currentTarget.value })} />
+              </label>
+              <label class="field">
+                <span class="field-label">{t("bulkStock")}</span>
+                <input type="text" name={`bulk-stock-${at}`} inputMode="decimal" maxLength={9} autocomplete="off" placeholder={t("bulkNoLimit")} value={typed[at].stock} aria-invalid={tried && rows[at].problem ? "true" : undefined} onInput={(event) => set(at, { stock: event.currentTarget.value })} />
+              </label>
+            </div>
+            {tried && rows[at].problem && <p class="problem">{rows[at].problem}</p>}
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
 function SheetFoot({ canRemove, onRemove, onDone }: { canRemove: boolean; onRemove: () => void; onDone: () => void }) {
   return (
     <div class="row">
@@ -565,7 +619,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** starting one: this account runs no shop at that address */
   const [noShop, setNoShop] = useState(false);
   // (`after`, `from`: a new item written from another, its next option, goes right after it)
-  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
+  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const loaded = useRef(false);
@@ -765,6 +819,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 full={draft.items.length >= ITEMS_MAX}
                 onOpen={(at) => setSheet({ kind: "item", at })}
               />
+              {/* every price and how much there is, in one list */}
+              {draft.items.length >= 2 && (
+                <button type="button" class="btn btn-quiet btn-block" onClick={() => setSheet({ kind: "bulk", at: null })}>
+                  {t("bulkOpen")}
+                </button>
+              )}
             </div>
           </section>
 
@@ -851,6 +911,16 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               onAgain={(item) => keepAndAgain(item)}
               onRemove={() => put("items", null)}
               onMove={(by) => put("items", null, by)}
+              onClose={() => setSheet(null)}
+            />
+          )}
+          {sheet?.kind === "bulk" && (
+            <BulkSheet
+              items={draft.items}
+              onSave={(items) => {
+                setDraft({ ...draft, items });
+                setSheet(null);
+              }}
               onClose={() => setSheet(null)}
             />
           )}

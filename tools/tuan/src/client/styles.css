@@ -3002,6 +3002,29 @@ a.shop-name {
 .review-hidden {
   align-self: flex-start;
 }
+/* every good's price and stock in one list (Editor.tsx): its name, then the two fields side by side */
+.bulk {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bulk-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.bulk-row:last-child {
+  border-bottom: 0;
+}
+.bulk-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right */
 .desk-chip {
   margin-top: var(--space-2);
