@@ -62,7 +62,7 @@ import { offerPage, orderPage, stateOf } from "../engine/view";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
-import { flush, notify } from "./notify";
+import { flush, notify, notifyReviews } from "./notify";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -112,6 +112,7 @@ import {
   reviewSums,
   shopReviews,
   mineCards,
+  markReviewsNoticed,
   knownPhotos,
   setShopListed,
   shopBySlug,
@@ -399,8 +400,9 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
   return json({ orders: mine.sort((a, b) => b.createdAt - a.createdAt) });
 }
 
-/** The buyer reviews their order, once it's in their hands; once. */
-async function reviewMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
+/** The buyer reviews their order, once it's in their hands; once. Its shop's people are told by mail (src/server/notify.ts notifyReviews). */
+async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
   const input = await body(req, REVIEW_BODY_MAX);
   const read = readReview(input);
   if (!read.ok) return refuse(read.error);
@@ -409,6 +411,10 @@ async function reviewMine(req: Request, db: D1Database, code: string, now: numbe
   const why = reviewShut(found.order);
   if (why) return refuse(why);
   if (!(await addReview(db, found.order, found.book.shop.id, read.review, now))) return refuse("reviewed");
+  // (after the buyer has their answer; a mail that fails doesn't fail the review)
+  const told = notifyReviews(env, found.book.shop.id, now).catch((e) => console.error("tuan review notice", e));
+  if (ctx) ctx.waitUntil(told);
+  else await told;
   return json((await withReview(db, found.book, found.order, now)) satisfies OrderPage, 201);
 }
 
@@ -417,6 +423,8 @@ async function myReviews(db: D1Database, who: Who, slug: string): Promise<Respon
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  // (seen here by its people is as good as told by mail; the site's owner only looking isn't)
+  if (await isMember(db, shop.id, who.email)) await markReviewsNoticed(db, shop.id, Date.now());
   return json({ reviews: await allReviews(db, shop.id) });
 }
 
@@ -929,7 +937,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && get) return seeOrder(req, db, b, now);
     if (n === 2 && post) return changeOrder(req, db, b, now);
     if (n === 3 && c === "cancel" && post) return cancelMine(req, db, b, now);
-    if (n === 3 && c === "review" && post) return reviewMine(req, db, b, now);
+    if (n === 3 && c === "review" && post) return reviewMine(req, env, ctx, b, now);
   }
   if (a === "my" || a === "admin") {
     const who = await signedIn(req, env, ctx, now);

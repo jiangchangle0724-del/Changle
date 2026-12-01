@@ -1432,6 +1432,66 @@ describe("telling the merchant by mail", () => {
     expect(sent[0].text.length).toBeLessThanOrEqual(2000);
   });
 
+  it("tells of reviews: the day's first at once, one mail a shop a day, later ones the next day by the timer; opening them counts as told", async () => {
+    const at = await start();
+    const shopId = (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!.id;
+    const first = (await place(at, [["五常大米", 1000]], { phone: "604-555-0101" })).data.order.code;
+    const second = (await place(at, [["土鸡蛋", 1000]], { name: "李先生", phone: "604-555-0102" })).data.order.code;
+    const third = (await place(at, [["土鸡蛋", 1000]], { name: "Amy", phone: "604-555-0103" })).data.order.code;
+    for (const code of [first, second, third]) await move(code, { do: "picked", on: true });
+    // (the other tests' shops have been told of theirs)
+    await env.DB.prepare("UPDATE reviews SET noticed = 1 WHERE shop_id != ?").bind(shopId).run();
+    await mails();
+    expect(said(await post(`/orders/${first}/review`, { stars: 5, words: "米很香" }, { tail: "0101" }))).toBe("ok");
+    const sent = await mails();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ app: "tuan", to: "leader@example.com", lang: "zh", link: "https://changle.ca/tuan/my" });
+    expect(sent[0].subject).toBe("温村好物 新评价 1 条 · 1 new review · 大米团（测试）");
+    expect(sent[0].text).toContain("「大米团（测试）」有 1 条新评价。");
+    expect(sent[0].text).toContain("★★★★★ 王*姨：米很香（买了：五常大米 10kg）");
+    expect(sent[0].text).toContain("★★★★★ 王*姨: 米很香 (bought: 五常大米 10kg)");
+    expect(sent[0].text).not.toMatch(/0101|6045550101/);
+    // a second the same day waits, timer or not
+    expect(said(await post(`/orders/${second}/review`, { stars: 3 }, { tail: "0102" }))).toBe("ok");
+    await timer();
+    expect(await mails()).toEqual([]);
+    // the next day, the timer tells of it
+    const nextDay = () => env.DB.prepare("DELETE FROM gates WHERE key = ?").bind(`reviewmail:${shopId}`).run();
+    await nextDay();
+    await timer();
+    const next = await mails();
+    expect(next.map((mail) => mail.subject)).toEqual(["温村好物 新评价 1 条 · 1 new review · 大米团（测试）"]);
+    expect(next[0].text).toContain("★★★☆☆ 李*生：（没写字）（买了：土鸡蛋 30 枚）");
+    await timer();
+    expect(await mails()).toEqual([]);
+    // one more that day waits; the site's owner looking at it isn't the shop being told, its people looking is
+    const waiting = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE shop_id = ? AND noticed = 0").bind(shopId).first<{ n: number }>())!.n;
+    expect(said(await post(`/orders/${third}/review`, { stars: 4 }, { tail: "0103" }))).toBe("ok");
+    expect(await mails()).toEqual([]);
+    expect(said(await get(`/my/shops/${at.slug}/reviews`, { session: SESSION.owner }))).toBe("ok");
+    expect(await waiting()).toBe(1);
+    expect(said(await get(`/my/shops/${at.slug}/reviews`, { session: SESSION.leader }))).toBe("ok");
+    expect(await waiting()).toBe(0);
+    await nextDay();
+    await timer();
+    expect(await mails()).toEqual([]);
+  });
+
+  it("keeps most of the day's mails for orders: reviews stop at 20 mails a day", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0104" })).data.order.code;
+    await move(code, { do: "picked", on: true });
+    await env.DB.prepare("UPDATE reviews SET noticed = 1").run();
+    await env.DB.prepare("INSERT INTO gates (key, day, used) VALUES ('reviewmails', ?, 20) ON CONFLICT (key, day) DO UPDATE SET used = 20").bind(vancouverDay(Date.now())).run();
+    await mails();
+    expect(said(await post(`/orders/${code}/review`, { stars: 4 }, { tail: "0104" }))).toBe("ok");
+    await timer();
+    expect(await mails()).toEqual([]);
+    await env.DB.prepare("DELETE FROM gates WHERE key = 'reviewmails'").run();
+    await timer();
+    expect((await mails()).map((mail) => mail.subject)).toEqual(["温村好物 新评价 1 条 · 1 new review · 大米团（测试）"]);
+  });
+
   it("then waits half an hour, and mails everything since in one", async () => {
     const at = await start();
     await place(at, [["五常大米", 1000]]);
