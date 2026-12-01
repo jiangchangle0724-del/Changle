@@ -15,7 +15,7 @@ import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -653,6 +653,7 @@ function ItemRow({ item, options, qtyOf, onChoose, qty, before, room, open, canM
         <p class="item-price">
           <strong>{money(item.price)}</strong>
           <span> / {unitName(item.unit)}</span>
+          <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {item.least > item.step && <span class="item-tag">{t("leastLine", { n: qtyText(item.unit, item.least) })}</span>}
           {item.perBuyer !== null && <span class="item-tag">{t("perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
           {gone ? <span class="item-tag item-tag-warn">{t("soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
@@ -726,6 +727,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       <p class="item-price">
         <strong>{money(item.price)}</strong>
         <span> / {unitName(item.unit)}</span>
+        <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
         {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
       </p>
       {options && <Options item={item} options={options} qtyOf={qtyOf} onChoose={onChoose} />}

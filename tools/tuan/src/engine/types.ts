@@ -70,6 +70,8 @@ export interface Item {
   photo: string | null;
   /** cents for one unit */
   price: number;
+  /** its price before (a compare-at price, 划线价), struck through beside the price for buyers: cents, above the price, or null */
+  compareAt: number | null;
   unit: Unit;
   /** the smallest change in amount: 1000 for whole things, 500 for half pounds */
   step: number;

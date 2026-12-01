@@ -2866,6 +2866,20 @@ a.shop-name {
   box-shadow: none;
   color: var(--on-press);
 }
+/* a good's price before (划线价): quieter than its price, struck through */
+.was {
+  margin-left: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration-thickness: 1.5px;
+}
+.item-tag-deal {
+  background: color-mix(in oklab, var(--stop) 14%, var(--color-surface));
+  color: var(--danger-ink);
+}
+/* words for screen readers alone (what a struck price was) */
+.hidden-words,
 .first-said {
   position: absolute;
   width: 1px;

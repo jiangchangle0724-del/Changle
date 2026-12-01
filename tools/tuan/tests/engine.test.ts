@@ -303,11 +303,25 @@ describe("starting a group buy", () => {
     if (!got.ok) throw new Error(got.error);
     expect(got.offer).toMatchObject({ title: "本周大米团 · 周五到货", roster: "names", open: true, closesAt: NOW + 86_400_000 });
     expect(got.offer.items).toHaveLength(5);
-    expect(got.offer.items[0]).toEqual({ section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null, case: null, allergens: "" });
+    expect(got.offer.items[0]).toEqual({ section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, compareAt: null, unit: "bag", step: 1000, least: 1000, stock: 40_000, perBuyer: null, case: null, allergens: "" });
     // weight comes by the half pound unless the merchant says otherwise; this merchant sells no less than a pound
     expect(got.offer.items[4]).toMatchObject({ unit: "lb", step: 500, least: 1000, stock: null });
     expect(got.offer.points.map((p) => p.name)).toEqual(["温哥华西区", "大学区", "本拿比"]);
     expect(got.offer.rules.map((r) => [r.label, r.min, r.fee, r.freeFrom])).toEqual([["温哥华（Downtown 除外）", 9800, 0, null], ["本拿比", 9800, 0, null], ["列治文", 0, 500, 6800]]);
+  });
+
+  it("keeps a good's price before only above its price, and refuses one that isn't money", () => {
+    const sample = doc();
+    const withBefore = (compareAt: unknown) => readOffer({ ...sample, items: [{ ...sample.items[0], compareAt }] }, NOW);
+    const kept = (result: ReturnType<typeof readOffer>) => (result.ok ? result.offer.items[0].compareAt : "refused");
+    expect(kept(withBefore(4500))).toBe(4500);
+    // (at the price or under it: none, as when the price has gone up past it)
+    expect(kept(withBefore(3800))).toBe(null);
+    expect(kept(withBefore(2000))).toBe(null);
+    expect(kept(withBefore(null))).toBe(null);
+    expect(kept(withBefore(12.5))).toBe("refused");
+    expect(kept(withBefore("45"))).toBe("refused");
+    expect(kept(withBefore(0))).toBe("refused");
   });
 
   it("keeps a good's option, one line, no longer than allowed", () => {
@@ -629,7 +643,7 @@ describe("who is shown what", () => {
     b.items[0].sold = 38_000;
     const page = offerPage(b, [{ seq: 7, name: "王阿姨", pieces: 2 }], NOW);
     expect(page.offer).toEqual({ id: "aaaa2222", kind: "group", title: "本周大米团 · 周五到货", note: "", closesAt: NOW + 86_400_000, state: "open", roster: "names", arrived: null });
-    expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "" });
+    expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, price: 3800, compareAt: null, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "" });
     expect(page.items[1].left).toBeNull();
     expect(page.roster).toEqual([{ seq: 7, name: "王阿姨", pieces: 2 }]);
     expect(page.orders).toBe(1);

@@ -70,6 +70,19 @@ export const IconPin = ({ size = 16 }: IconProps) =>
     </>,
     2,
   );
+/** A good's price before (划线价), struck through after its price and said as what it was; with `tag`, what's saved beside it. Nothing unless it's above the price. */
+export function Was({ price, compareAt, tag = false }: { price: number; compareAt: number | null; tag?: boolean }) {
+  if (compareAt === null || compareAt <= price) return null;
+  return (
+    <>
+      <s class="was">
+        <span class="hidden-words">{t("wasLabel")} </span>
+        {dollars(compareAt)}
+      </s>
+      {tag && <span class="item-tag item-tag-deal">{t("saveLine", { m: dollars(compareAt - price) })}</span>}
+    </>
+  );
+}
 /** A magnifying glass, in a search field (home's, the merchant's orders). */
 export function IconSearch() {
   return (

@@ -825,6 +825,23 @@ describe("a good's options", () => {
   });
 });
 
+describe("a good's price before (划线价)", () => {
+  it("is kept only above its price, and shows on the goods' page and the shop's", async () => {
+    const at = await start();
+    const made = await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader });
+    const empty = (await get<MyOfferDoc>(`/my/offers/${made.data.id}/doc`, { session: SESSION.leader })).data;
+    const doc = offerDoc(Date.now() + DAY);
+    // (the rice at $38 was $45; the second at $22.50 "was" $10, which is no price before)
+    const items = doc.items.map((item, n) => (n === 0 ? { ...item, compareAt: 4500 } : n === 1 ? { ...item, compareAt: 1000 } : item));
+    const saved = await post<MyOfferDoc>(`/my/offers/${made.data.id}/doc`, { ...doc, items, title: empty.offer.title, open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    expect(saved.data.items.map((item) => item.compareAt)).toEqual([4500, null, null, null, null]);
+    expect((await get<OfferPage>(`/offers/${made.data.id}`)).data.items.map((item) => item.compareAt)).toEqual([4500, null, null, null, null]);
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.store!.goods.map((good) => good.compareAt)).toEqual([4500, null, null, null, null]);
+    expect(said(await post(`/my/offers/${made.data.id}/doc`, { ...doc, items: [{ ...doc.items[0], compareAt: "45" }], title: empty.offer.title, open: true }, { session: SESSION.leader }))).toBe("400 item");
+  });
+});
+
 describe("a buyer coming back", () => {
   it("is marked on the merchant's orders: their earlier orders at the same shop, by phone however it was typed, still standing", async () => {
     const at = await start();

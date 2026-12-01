@@ -152,6 +152,8 @@ const STRINGS = {
   kindOther: { zh: "其他好物", en: "Other finds" },
   shopGoods: { zh: "店里的商品", en: "Our goods" },
   shopHot: { zh: "热卖", en: "Popular" },
+  wasLabel: { zh: "原价", en: "was" },
+  saveLine: { zh: "省 {m}", en: "Save {m}" },
   shopOther: { zh: "其他", en: "More" },
   keepShop: { zh: "收藏 {name}", en: "Save {name}" },
   homeKept: { zh: "收藏的店", en: "Saved shops" },

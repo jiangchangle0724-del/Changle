@@ -9,7 +9,7 @@ import { BASE } from "../../base";
 import { weighed } from "../../engine/types";
 import { photoUrl } from "../api";
 import { t, unitName } from "../i18n";
-import { IconPlus, money, priceText, qtyText, Stepper, useDrawn } from "./common";
+import { IconPlus, money, priceText, qtyText, Stepper, useDrawn, Was } from "./common";
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
 export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
@@ -44,7 +44,11 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
           {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
         </span>
         <span class="good-name">{good.name}</span>
-        <span class="good-price">{all.some((one) => one.price !== low) ? t("priceFrom", { m: money(low), unit: unitName(good.unit) }) : priceText(low, good.unit)}</span>
+        <span class="good-price">
+          {all.some((one) => one.price !== low) ? t("priceFrom", { m: money(low), unit: unitName(good.unit) }) : priceText(low, good.unit)}
+          {/* (its price before, where its options cost the same) */}
+          {all.every((one) => one.price === low) && <Was price={low} compareAt={good.compareAt} />}
+        </span>
         {shop && <span class="good-shop">{shop}</span>}
       </a>
       {onMore && onLess && left && good.most >= good.least && (
