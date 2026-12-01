@@ -556,7 +556,7 @@ test("keeping a shop: a heart on its card on home and on its page, the kept ones
   await expect(buyer.locator("#home-kept")).toHaveCount(0);
 });
 
-test("a good's price before: the merchant writes it, buyers see it struck through with what they save; one not above the price isn't kept", async ({ browser, request }) => {
+test("a good's price before: the merchant writes it, buyers see it struck through with what they save, checkout adds up the saving; an order handed over goes again from its page", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const id = await storeOf(request, slug);
   const page = await phone(browser, { session: SESSION.leader });
@@ -581,6 +581,23 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await buyer.goto(`/tuan/s/${slug}`);
   await expect(buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).locator(".was")).toHaveText("原价 $45.00");
   await fits(buyer, "a shop's page with a price before");
+  // checkout says what the prices before save
+  await buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await buyer.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  await expect(buyer.locator(".sums-saved")).toHaveText(/比原价省了\s*−\$7\.00/);
+
+  // an order handed over: its page puts the same goods back in the cart and goes to checkout
+  const placed = (await order(request, id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 2000]])).order.code;
+  expect((await request.post(`/tuan/api/my/orders/${placed}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  const again = await phone(browser);
+  await again.goto(`/tuan/o/${placed}`);
+  await again.fill('input[name="tail"]', "0101");
+  await again.locator('button[type="submit"]').click();
+  await again.getByRole("button", { name: "再来一单" }).click();
+  await expect(again).toHaveURL(new RegExp(`/tuan/t/${id}$`));
+  await expect(again.locator(".bar-brand")).toHaveText("确认订单");
+  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*× 2\s*\$76\.00/]);
+  await expect(again.locator(".sums-saved")).toHaveText(/−\$14\.00/);
 });
 
 test("a good's pictures: the merchant adds more after its first; buyers swipe through them in its details, which one of how many on the corner", async ({ browser, request }) => {

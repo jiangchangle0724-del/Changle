@@ -155,6 +155,8 @@ const STRINGS = {
   wasLabel: { zh: "原价", en: "was" },
   pictureOf: { zh: "{name}，第 {n} 张，共 {of} 张", en: "{name}, picture {n} of {of}" },
   saveLine: { zh: "省 {m}", en: "Save {m}" },
+  savedLine: { zh: "比原价省了", en: "Saved on prices before" },
+  orderAgain: { zh: "再来一单", en: "Order again" },
   shopOther: { zh: "其他", en: "More" },
   keepShop: { zh: "收藏 {name}", en: "Save {name}" },
   homeKept: { zh: "收藏的店", en: "Saved shops" },
