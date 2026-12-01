@@ -151,6 +151,8 @@ const STRINGS = {
   kindCare: { zh: "手工皂·护肤", en: "Soap & care" },
   kindOther: { zh: "其他好物", en: "Other finds" },
   shopGoods: { zh: "店里的商品", en: "Our goods" },
+  shopHot: { zh: "热卖", en: "Popular" },
+  shopOther: { zh: "其他", en: "More" },
   storeOpen: { zh: "随时下单", en: "Order any day" },
   storePaused: { zh: "暂停接单", en: "Not taking orders just now" },
   storePausedLine: { zh: "这家店暂时不接单，过几天再来看看。", en: "This shop isn't taking orders just now. Come back in a few days." },

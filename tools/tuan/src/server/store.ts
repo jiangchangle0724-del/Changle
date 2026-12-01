@@ -75,8 +75,8 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, price, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
-    db.prepare("SELECT id, name, address, hours FROM pickup_points WHERE offer_id = ? ORDER BY pos").bind(offerId),
-    db.prepare("SELECT id, kind, label, min_total, fee, free_from, hours FROM delivery_rules WHERE offer_id = ? ORDER BY pos").bind(offerId),
+    db.prepare(POINTS_SQL).bind(offerId),
+    db.prepare(RULES_SQL).bind(offerId),
   ]);
   const row = offers.results[0];
   if (!row) return null;
@@ -86,9 +86,25 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
     shop,
     offer,
     items: items.results.map(itemOf),
-    points: points.results.map((r): PickupPoint => ({ id: text(r.id), name: text(r.name), address: text(r.address), hours: text(r.hours) })),
-    rules: rules.results.map((r): DeliveryRule => ({ id: text(r.id), kind: r.kind === "post" ? "post" : "area", label: text(r.label), min: num(r.min_total), fee: num(r.fee), freeFrom: numOrNull(r.free_from), hours: text(r.hours) })),
+    points: points.results.map(pointOf),
+    rules: rules.results.map(ruleOf),
   };
+}
+
+const POINTS_SQL = "SELECT id, name, address, hours FROM pickup_points WHERE offer_id = ? ORDER BY pos";
+const RULES_SQL = "SELECT id, kind, label, min_total, fee, free_from, hours FROM delivery_rules WHERE offer_id = ? ORDER BY pos";
+const pointOf = (r: Row): PickupPoint => ({ id: text(r.id), name: text(r.name), address: text(r.address), hours: text(r.hours) });
+const ruleOf = (r: Row): DeliveryRule => ({ id: text(r.id), kind: r.kind === "post" ? "post" : "area", label: text(r.label), min: num(r.min_total), fee: num(r.fee), freeFrom: numOrNull(r.free_from), hours: text(r.hours) });
+
+/** A shop's own goods' ways to the buyer (its pickup points and delivery areas), and the orders that stand with each of its goods in them (src/engine/hot.ts), in one trip. */
+export async function storeWays(db: D1Database, offerId: string): Promise<{ points: PickupPoint[]; rules: DeliveryRule[]; orders: Map<string, number> }> {
+  const [points, rules, counts] = await db.batch<Row>([
+    db.prepare(POINTS_SQL).bind(offerId),
+    db.prepare(RULES_SQL).bind(offerId),
+    // (from its orders, by the order's code: the lines are kept by order)
+    db.prepare("SELECT l.item_id, COUNT(*) AS n FROM orders o JOIN order_items l ON l.order_code = o.code WHERE o.offer_id = ? AND o.status != 'cancelled' GROUP BY l.item_id").bind(offerId),
+  ]);
+  return { points: points.results.map(pointOf), rules: rules.results.map(ruleOf), orders: new Map(counts.results.map((r) => [text(r.item_id), num(r.n)])) };
 }
 
 /** A group buy's name and its shop's, for its page's title; null when there's none the public may see. */
@@ -462,7 +478,7 @@ export async function insertStore(db: D1Database, shopId: string, id: string, no
 export async function goodsOf(db: D1Database, offerIds: string[], limit: number): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
   const { results } = await db
-    .prepare(`SELECT offer_id, id, name, variant, price, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
+    .prepare(`SELECT offer_id, id, name, variant, section, price, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
     .bind(...offerIds, limit)
     .all<Row>();
   return results.map((row) => {
@@ -476,6 +492,7 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number)
       id: text(row.id),
       name: text(row.name),
       variant: text(row.variant),
+      section: text(row.section),
       price: num(row.price),
       unit: row.unit as Unit,
       photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,

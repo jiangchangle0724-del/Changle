@@ -752,7 +752,8 @@ a.shop-name {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  scroll-margin-top: calc(var(--tap) + var(--space-6));
+  /* (gone to from its tab: under the slim bar and the row of sections, not behind them) */
+  scroll-margin-top: calc(var(--safe-top) + var(--bar-h) + var(--tap-crowded));
 }
 .section-title {
   padding-top: var(--space-2);
@@ -2973,6 +2974,19 @@ a.shop-name {
 }
 .shop-part-title {
   font-size: var(--text-xl);
+  font-weight: 800;
+}
+/* its goods by the parts of its list (its best sellers first), as a delivery app's store: a title
+   a step under the part's, then the tiles */
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  scroll-margin-top: calc(var(--safe-top) + var(--bar-h) + var(--tap-crowded));
+}
+.shelf-title {
+  padding-top: var(--space-2);
+  font-size: var(--text-lg);
   font-weight: 800;
 }
 .shop-about-text {
