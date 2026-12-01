@@ -11,6 +11,7 @@ import { getLang, t, type Key } from "../i18n";
 import { amountText, downloadText, moneyText, Note, Shell, SyncLine, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
+import { bar } from "./charts";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1)));
@@ -48,10 +49,16 @@ function Glance({ c, categoryText }: { c: ReportCurrency; categoryText: (id: str
       </dl>
       {peak > 0 && (
         <div class="glance-chart" aria-hidden="true">
-          <svg class="glance-bars" viewBox="0 0 120 36" preserveAspectRatio="none" focusable="false">
+          <svg class="glance-bars" viewBox="0 0 240 88" focusable="false">
             {MONTHS.map((i) => {
-              const h = (c.spending.months[i]! / peak) * 34;
-              return <rect key={i} class={i === most ? "glance-bar is-most" : "glance-bar"} x={i * 10 + 1.5} y={36 - Math.max(h, c.spending.months[i]! > 0 ? 1 : 0)} width={7} height={Math.max(h, c.spending.months[i]! > 0 ? 1 : 0)} />;
+              // (each month's slot, faint, so that a month with nothing is seen to be one; its bar rounded at the top)
+              const h = Math.max((c.spending.months[i]! / peak) * 84, c.spending.months[i]! > 0 ? 3 : 0);
+              return (
+                <g key={i}>
+                  <rect class="glance-slot" x={i * 20 + 3} y={2} width={14} height={86} rx={7} />
+                  {h > 0 && <path class={i === most ? "glance-bar is-most" : "glance-bar"} d={bar(i * 20 + 3, 14, 88, 88 - h)} />}
+                </g>
+              );
             })}
           </svg>
           <ol class="glance-months">
