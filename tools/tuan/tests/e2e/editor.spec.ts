@@ -656,6 +656,32 @@ test("a good's pictures: the merchant adds more after its first; buyers swipe th
   await fits(buyer, "a good's details with three pictures");
 });
 
+test("prices and stock together: the merchant changes them in one list, what's wrong is said, and the group buy keeps them", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  await order(request, id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 2000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await page.getByRole("button", { name: "一起改价钱和库存" }).click();
+  await expect(page.locator(".sheet .bulk-row")).toHaveCount(5);
+  await field(page, "bulk-price-0").fill("36");
+  await field(page, "bulk-stock-0").fill("1");
+  await field(page, "bulk-price-3").fill("12.5");
+  await done(page).click();
+  await expect(page.locator(".sheet .problem")).toHaveText("已经卖出 2，不能比这个少。");
+  await field(page, "bulk-stock-0").fill("30");
+  await fits(page, "every price and stock in one list");
+  await done(page).click();
+  await expect(page.locator(".sheet")).toHaveCount(0);
+  await expect(row(page, "五常大米 10kg")).toContainText("$36.00");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  const items = (await offerOf(request, id)).items;
+  expect(items.map((item) => [item.name, item.price])).toEqual([["五常大米 10kg", 3600], ["东北珍珠米 15lb", 2250], ["黄小米 2lb", 880], ["土鸡蛋 30 枚", 1250], ["手切羊肉片", 1699]]);
+  // (30 there are, 2 of them ordered)
+  expect(items[0].left).toBe(28_000);
+});
+
 test("a good in a few kinds: the merchant writes one option, then the next from it; buyers see one good, choose and add", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });
