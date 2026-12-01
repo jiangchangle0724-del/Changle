@@ -166,7 +166,7 @@ function PulseCard({ pulse }: { pulse: Pulse }) {
       )}
       {/* goods running low, the fewest left first: as a shop admin's stock warnings */}
       {pulse.low.length > 0 && (
-        <div class="pulse-best pulse-low">
+        <div class="pulse-low">
           <span class="field-label">{t("pulseLow")}</span>
           <ul>
             {pulse.low.map((good) => (
