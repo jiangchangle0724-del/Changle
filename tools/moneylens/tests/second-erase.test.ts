@@ -250,8 +250,9 @@ test("six hundred lines of every other kind push no line a person must not miss 
 // ---------------------------------------------------------------------------------------------
 
 type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; setAlarm(at: number): Promise<void>; getAlarm(): Promise<number | null> };
-type VaultObject = { fetch(request: Request): Promise<Response>; alarm(): Promise<void> };
-const classes = workerModule() as Promise<{ VaultDO: new (ctx: { storage: Storage }, env: object) => VaultObject }>;
+type VaultObject = { fetch(request: Request): Promise<Response>; alarm(): Promise<void>; hold(until: number): void };
+type Internal = { accountHeld(id: string, until: number): Promise<void> };
+const classes = workerModule() as Promise<{ VaultDO: new (ctx: { storage: Storage }, env: object) => VaultObject; Internal: new (ctx: object, env: object) => Internal }>;
 
 async function object() {
   const { VaultDO } = await classes;
@@ -645,3 +646,53 @@ test("finding 4 (fixed after the review): an intruder's opening of the vault sta
 });
 
 void erasing;
+
+test("the main site's notice that it kept the account out (`Internal.accountHeld`, accounts-requests.md item 5) reaches the account's object and puts its erasing off; an account never here is answered and left as it is; an id or a time that is not one is thrown back, for the main site to try again", async () => {
+  const realNow = Date.now;
+  let clock = T0;
+  Date.now = () => clock;
+  try {
+    const o = await object();
+    const fresh = await object();
+    const { Internal } = await classes;
+    const asked: string[] = [];
+    const internal = new Internal({}, {
+      VAULTS: {
+        idFromName: (id: string) => id,
+        get: (id: string) => (asked.push(id), id === A ? o.vaultObject : fresh.vaultObject),
+      },
+    });
+    // an account that never signed in here: answered without complaint, and nothing is made for it
+    await internal.accountHeld("unevercame1", clock);
+    assert.deepEqual(fresh.db.raw.prepare("SELECT name FROM sqlite_master").all(), []);
+    // a vault, and an erasing asked for by a session that has not opened it
+    const maker = await device(o.db, clock, "Safari on iPhone");
+    const vault = newId();
+    const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+    assert.equal((await o.send(maker.hash, "vault/start", { vault, ways })).status, 200);
+    const asker = await device(o.db, ++clock);
+    assert.equal((await o.send(asker.hash, "vault/erase-later", { vault })).status, 200);
+    assert.equal(pendingErase(o.db)!.due, clock + ERASE_DELAY);
+    const events = (o.db.raw.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n;
+    // six sign-in codes asked for within the hour: kept out until the hour is up, so due seven days after that
+    clock += MINUTE;
+    await internal.accountHeld(A, clock + HOUR);
+    assert.equal(pendingErase(o.db)!.due, clock + HOUR + ERASE_DELAY);
+    // told twice, or late: no change
+    await internal.accountHeld(A, clock + HOUR);
+    await internal.accountHeld(A, clock - DAY);
+    assert.equal(pendingErase(o.db)!.due, clock + HOUR + ERASE_DELAY);
+    // nothing written, and the sessions still there: the vault reads as before
+    assert.equal((o.db.raw.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n, events);
+    assert.equal((await o.send(maker.hash, "vault")).status, 200);
+    // what is not an id or a time: thrown back, and nothing asked of any object
+    const before = asked.length;
+    for (const [id, until] of [["nope", clock], ["UAAAAAA1", clock], [A, -1], [A, 1.5], [A, Number.NaN], [A, "1"], [A, null]] as [string, number][]) {
+      await assert.rejects(internal.accountHeld(id, until));
+    }
+    assert.equal(asked.length, before);
+    assert.equal(pendingErase(o.db)!.due, clock + HOUR + ERASE_DELAY);
+  } finally {
+    Date.now = realNow;
+  }
+});

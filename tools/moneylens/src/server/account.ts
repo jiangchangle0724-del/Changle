@@ -294,6 +294,27 @@ export function signEveryoneOut(db: Db, now: number): void {
   });
 }
 
+/**
+ * The furthest ahead the main site is taken at its word that it keeps an account out: its longest hold is a day (no
+ * more handoff codes until the next day), so a time further off than two days is a mistake, counted as two days from
+ * now. An erasing is never put off past a year this way, nor left with a due time that cannot be read back.
+ */
+export const HELD_MOST = 2 * 24 * 3_600_000;
+
+/**
+ * From the main site, through `Internal` (accounts-requests.md, item 5): it kept this account out until `until`, a time
+ * in milliseconds that may already be past. It would give no more sign-in codes or handoff codes for a while, turned a
+ * code away after too many wrong tries, signed the account's phones out, or shut the account out. Each is a way of
+ * keeping the holder of a way in out, as the ones here are (erase.ts; assessment 1.11): an erasing asked for falls due
+ * no sooner than seven days after `until` (or after `HELD_MOST` from `now`, if that is sooner). Nothing else changes,
+ * and an account that was never set up here is left as it is (no table is made for it). True: an erasing was put off.
+ */
+export function heldElsewhere(db: Db, until: number, now: number): boolean {
+  if (!isTime(until) || !isTime(now) || !isTime(now + HELD_MOST)) throw new Error("hold");
+  if (!isSetUp(db)) return false;
+  return db.atomically(() => holdErase(db, Math.min(until, now + HELD_MOST)));
+}
+
 // ---------------------------------------------------------------------------------------------
 // Every other request
 // ---------------------------------------------------------------------------------------------
