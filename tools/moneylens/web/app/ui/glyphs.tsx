@@ -4,6 +4,7 @@
 // (the Colour-Is-Data rule: the colour sits in the swatch, the name stays ink). A category of the person's own has the
 // tag; what is not sorted yet, the tray. The signs are pictures beside words that say the same, so they are hidden from
 // screen readers.
+import { partsOf } from "../../../src/app/devices";
 import { CARD_PAYMENT, TRANSFER } from "../../../src/core/classify";
 import { categoryClass } from "./category";
 
@@ -82,7 +83,17 @@ export const MARK = {
   mail: `${box(3, 5.5, 18, 13, 2)}M3.5 7l8.5 6.5L20.5 7`,
   agreed: "M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5ZM14 3.5V8h4M9 14l2 2 4-4",
   dot: circle(12, 12, 3),
+  // (what using MoneyLens means, said before it is first used: Consent.tsx)
+  lock: `${box(5, 10.5, 14, 10, 2)}M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2`,
+  look: `${circle(10.5, 10.5, 6)}M15 15l5 5`,
+  person: `${circle(12, 8, 3.5)}M5.5 20a6.5 6.5 0 0 1 13 0`,
 } as const;
+
+/** A device's sign, from what it says of itself: a phone, a tablet, a computer, or only a browser (devices, passkeys). */
+export function deviceMark(label: string | null): string {
+  const system = label === null ? null : (partsOf(label)?.system ?? null);
+  return system === "iPhone" || system === "Android" ? MARK.phone : system === "iPad" ? MARK.tablet : system ? MARK.computer : MARK.browser;
+}
 
 /** A sign that is no category's, in ink on a quiet swatch. */
 export function Sign({ d, class: name = "" }: { d: string; class?: string }) {

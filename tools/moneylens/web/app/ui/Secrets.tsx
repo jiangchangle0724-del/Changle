@@ -10,7 +10,8 @@ import type { OpenVault, Secret } from "../../../src/vault/crypto";
 import { weakness } from "../../../src/vault/passphrase";
 import { readRecovery } from "../../../src/vault/recovery";
 import { t, type Key } from "../i18n";
-import { CopyButton, Note, SecretField, Shell, WEAK, sayOf, useLang } from "./common";
+import { Note, SecretField, Shell, WEAK, isWeak, sayOf, useLang } from "./common";
+import { Matches, PassphraseGauge, RecoveryCard } from "./first";
 
 type Said = { key: Key; values?: Record<string, number>; more?: { key: Key; values?: Record<string, number> } };
 type Failed = Exclude<ReplaceResult, { ok: true }>;
@@ -114,13 +115,15 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut, passk
     if (what === "passphrase") return void send(prepared.replacement);
   };
 
+  /** What was said of the new passphrase, forgotten once it changes (what was said of the one now in use stays). */
+  const forgetOwn = (): void => setSaid((was) => (was && (isWeak(was.key) || was.key === "mismatch") ? null : was));
   const swap = (): void => {
     setByCode(!byCode);
     setTyped("");
     setSaid(null);
   };
   const problem = said && (
-    <Note tone="error">
+    <Note tone="error" quiet={isWeak(said.key)}>
       {t(said.key, said.values)}
       {said.more && ` ${t(said.more.key, said.more.values)}`}
     </Note>
@@ -150,17 +153,7 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut, passk
     return (
       <Shell back={back} heading="codeTitle">
         <p class="lead">{t("codeLead")}</p>
-        <div class="panel">
-          <p class="field-label" id="code-label">
-            {t("codeLabel")}
-          </p>
-          <p class="code" role="group" aria-labelledby="code-label" translate={false}>
-            {made.recoveryCode.split("-").map((group, at) => (
-              <span key={at}>{group}</span>
-            ))}
-          </p>
-          <CopyButton text={made.recoveryCode} />
-        </div>
+        <RecoveryCard code={made.recoveryCode} />
         <Note tone="warn">{t("secretsCodeWarn")}</Note>
         <label class="check">
           <input type="checkbox" checked={kept} onChange={(event) => setKept(event.currentTarget.checked)} disabled={busy} />
@@ -178,17 +171,16 @@ export function Secrets({ what, ask, vault, back, locked, gone, signedOut, passk
     <Shell back={back} heading={what === "passphrase" ? "secretsPassphraseTitle" : "secretsCodeTitle"}>
       <p class="lead">{t(what === "passphrase" ? "secretsPassphraseLead" : "secretsCodeLead")}</p>
       <form class="panel" onSubmit={start} noValidate>
-        <SecretField key={byCode ? "code" : "passphrase"} id="secret-now" label={byCode ? "secretsCurrentCode" : "secretsCurrent"} value={typed} onInput={setTyped} autoComplete={byCode ? "off" : "current-password"} plain={byCode} invalid={said !== null && !waiting} disabled={busy || waiting} />
+        <SecretField key={byCode ? "code" : "passphrase"} id="secret-now" label={byCode ? "secretsCurrentCode" : "secretsCurrent"} value={typed} onInput={setTyped} autoComplete={byCode ? "off" : "current-password"} plain={byCode} invalid={said !== null && !waiting && !isWeak(said.key) && said.key !== "mismatch"} disabled={busy || waiting} />
         <button type="button" class="link-btn" onClick={swap} disabled={busy || waiting}>
           {t(byCode ? "usePassphrase" : "useCode")}
         </button>
         {what === "passphrase" && (
           <>
-            <SecretField id="secret-new" label="secretsNew" value={first} onInput={setFirst} autoComplete="new-password" describedBy="secret-new-hint" disabled={busy || waiting} />
-            <p class="hint" id="secret-new-hint">
-              {t("passphraseHint")}
-            </p>
-            <SecretField id="secret-again" label="passphraseAgain" value={second} onInput={setSecond} autoComplete="new-password" invalid={said?.key === "mismatch"} disabled={busy || waiting} />
+            <SecretField id="secret-new" label="secretsNew" value={first} onInput={(typed) => (setFirst(typed), forgetOwn())} autoComplete="new-password" invalid={isWeak(said?.key)} describedBy="secret-new-hint" disabled={busy || waiting} />
+            <PassphraseGauge id="secret-new-hint" text={first} told={isWeak(said?.key)} />
+            <SecretField id="secret-again" label="passphraseAgain" value={second} onInput={(typed) => (setSecond(typed), forgetOwn())} autoComplete="new-password" invalid={said?.key === "mismatch"} disabled={busy || waiting} />
+            <Matches first={first} second={second} />
           </>
         )}
         {problem}

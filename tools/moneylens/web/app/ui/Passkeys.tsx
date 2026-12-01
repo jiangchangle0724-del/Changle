@@ -11,6 +11,7 @@ import type { OpenVault, Secret } from "../../../src/vault/crypto";
 import { readRecovery } from "../../../src/vault/recovery";
 import { t, type Key } from "../i18n";
 import { Note, SecretField, Shell, dateText, named, sayOf, useLang } from "./common";
+import { Sign, deviceMark } from "./glyphs";
 
 type Said = { key: Key; values?: Record<string, number | string>; more?: { key: Key; values?: Record<string, number> } };
 type Step = { at: "list" } | { at: "prove" } | { at: "make"; proved: Proved } | { at: "send"; addition: Addition; credential: string } | { at: "remove"; passkey: Passkey };
@@ -279,7 +280,8 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
       ) : (
         <ul class="list passkey-list">
           {keys.map((one) => (
-            <li class="list-item" key={one.id}>
+            <li class="list-item has-sign" key={one.id}>
+              <Sign d={deviceMark(one.label)} />
               <span class="list-main">{nameOf(one)}</span>
               <span class="list-sub">{t("passkeyMade", { at: dateText(one.made) })}</span>
               <button

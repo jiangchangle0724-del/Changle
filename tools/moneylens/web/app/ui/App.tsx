@@ -21,7 +21,8 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK, dateText, sayOf, useLang } from "./common";
+import { IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK, dateText, isWeak, sayOf, useLang } from "./common";
+import { FirstSteps, Matches, PassphraseGauge, RecoveryCard } from "./first";
 import { More, Nav, type Place } from "./Nav";
 import { Passkeys } from "./Passkeys";
 import { Secrets } from "./Secrets";
@@ -272,9 +273,9 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "starting" && <Starting />}
         {!over && view.at === "signed-out" && <SignedOut note={view.note} />}
         {!over && view.at === "trouble" && <Trouble why={view.why} again={start} />}
-        {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at === "locked"} done={() => (setConsentTicks([]), setView(view.then))} later={view.then.at === "locked" ? () => (setConsentTicks([]), setView(view.then)) : undefined} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} ticked={consentTicks} setTicked={setConsentTicks} />}
-        {!over && view.at === "new" && <NewVault note={view.note} made={(made) => setView({ at: "code", draft: made })} signOut={signOut} devices={() => lay("devices")} />}
-        {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
+        {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at === "locked"} making={view.then.at === "new"} done={() => (setConsentTicks([]), view.then.at === "new" ? moveTo(() => setView(view.then), "step") : setView(view.then))} later={view.then.at === "locked" ? () => (setConsentTicks([]), setView(view.then)) : undefined} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} ticked={consentTicks} setTicked={setConsentTicks} />}
+        {!over && view.at === "new" && <NewVault note={view.note} made={(made) => moveTo(() => setView({ at: "code", draft: made }), "step")} signOut={signOut} devices={() => lay("devices")} />}
+        {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => moveTo(() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now)), "step")} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} passkeys={view.passkeys} opened={(vault, calledOff) => {
           const open = (): void => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) });
           if (!canMove()) return open();
@@ -390,16 +391,21 @@ function NewVault({ note, made, signOut, devices }: { note?: Key; made: (draft: 
   };
   return (
     <form class="hero" onSubmit={submit} noValidate>
+      <FirstSteps at={1} />
       <Title>{t("newTitle")}</Title>
       <p class="lead">{t("newLead")}</p>
       {note && !problem && <Note>{t(note)}</Note>}
       <div class="panel">
-        <SecretField id="passphrase" label="passphrase" value={first} onInput={setFirst} autoComplete="new-password" invalid={problem !== null && problem !== "mismatch"} describedBy="passphrase-hint" disabled={busy} />
-        <p class="hint" id="passphrase-hint">
-          {t("passphraseHint")}
-        </p>
-        <SecretField id="passphrase-again" label="passphraseAgain" value={second} onInput={setSecond} autoComplete="new-password" invalid={problem === "mismatch"} disabled={busy} />
-        {problem && <Note tone="error">{t(problem)}</Note>}
+        {/* (what was refused is said again only once something changes: the gauge and the line under the second field take over) */}
+        <SecretField id="passphrase" label="passphrase" value={first} onInput={(typed) => (setFirst(typed), setProblem(null))} autoComplete="new-password" invalid={problem !== null && problem !== "mismatch"} describedBy="passphrase-hint" disabled={busy} />
+        <PassphraseGauge id="passphrase-hint" text={first} told={isWeak(problem)} />
+        <SecretField id="passphrase-again" label="passphraseAgain" value={second} onInput={(typed) => (setSecond(typed), setProblem(null))} autoComplete="new-password" invalid={problem === "mismatch"} disabled={busy} />
+        <Matches first={first} second={second} />
+        {problem && (
+          <Note tone="error" quiet={isWeak(problem)}>
+            {t(problem)}
+          </Note>
+        )}
       </div>
       <button type="submit" class="btn btn-primary btn-lg btn-block" disabled={busy || !first || !second}>
         {t(busy ? "makingKey" : "next")}
@@ -432,20 +438,10 @@ function RecoveryCode({ ask, draft: made, done, another, signedOut }: { ask: Ask
   };
   return (
     <section class="hero">
+      <FirstSteps at={2} />
       <Title>{t("codeTitle")}</Title>
       <p class="lead">{t("codeLead")}</p>
-      <div class="panel">
-        <p class="field-label" id="code-label">
-          {t("codeLabel")}
-        </p>
-        {/* (in its groups, so that a line never breaks inside one; read out and copied, it is the code as it is) */}
-        <p class="code" role="group" aria-labelledby="code-label" translate={false}>
-          {made.recoveryCode.split("-").map((group, at) => (
-            <span key={at}>{group}</span>
-          ))}
-        </p>
-        <CopyButton text={made.recoveryCode} />
-      </div>
+      <RecoveryCard code={made.recoveryCode} />
       <Note tone="warn">{t("codeWarn")}</Note>
       <label class="check">
         <input type="checkbox" checked={kept} onChange={(event) => setKept(event.currentTarget.checked)} disabled={busy} />

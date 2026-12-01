@@ -167,6 +167,13 @@ const STRINGS = {
   busy: { zh: "这一会儿请求太多了，过一分钟再试。", en: "Too many requests just now. Try again in a minute." },
   outLeft: { zh: "已经退出登录。", en: "You're signed out." },
 
+  // ---------- making a vault: its three steps ----------
+  stepsLabel: { zh: "建保险库的三步", en: "Making your vault, in three steps" },
+  stepAgree: { zh: "同意条款", en: "Agree" },
+  stepPassphrase: { zh: "定口令", en: "Passphrase" },
+  stepCode: { zh: "抄恢复码", en: "Recovery code" },
+  stepDone: { zh: "（已完成）", en: "(done)" },
+
   // ---------- a new vault: the passphrase ----------
   newTitle: { zh: "先定一个口令", en: "First, a passphrase" },
   newTimedOut: { zh: "超过 15 分钟没有动静，这个页面把刚才那把钥匙和恢复码丢掉了。重新定一次口令。", en: "More than 15 quiet minutes went by, so this page dropped that key and its recovery code. Choose the passphrase again." },
@@ -174,6 +181,10 @@ const STRINGS = {
   passphrase: { zh: "口令", en: "Passphrase" },
   passphraseAgain: { zh: "再输一遍", en: "Once more" },
   passphraseHint: { zh: "至少 12 个字符（中文至少 8 个字）。几个不相干的词连在一起最好记，也最难猜。", en: "At least 12 characters. A few unrelated words in a row are the easiest to remember and the hardest to guess." },
+  passphraseMore: { zh: "还差 {n} 个", en: "{n} more to go" },
+  passphraseEnough: { zh: "长度够了", en: "Long enough" },
+  passphraseGood: { zh: "这个口令可以用。", en: "This passphrase will do." },
+  passphraseMatch: { zh: "两次一样。", en: "Both the same." },
   show: { zh: "显示", en: "Show" },
   hide: { zh: "隐藏", en: "Hide" },
   next: { zh: "下一步", en: "Next" },

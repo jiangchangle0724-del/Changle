@@ -324,6 +324,12 @@ Pills, plain and firm.
 ### The wallet as a picture (`art.tsx`)
 - Before a vault is open (signed out; opening it), the wallet stands as a picture: three account cards fanned behind a white front card that carries the name, a month's line, its categories' light and strip, and no figures. Opening the vault, it is smaller (so the field stays above a phone's keyboard) and a frosted pane lies over the front card with a lock on it. Drawn, its cards fan out from behind the front one and its line draws itself; with reduced motion it is simply there.
 
+### Making a vault (`first.tsx`, `Consent.tsx`)
+- Its three steps (agree, a passphrase, the recovery code) are a line each over the title, 4px, cobalt up to this screen's, line grey after; their names at 12px under them (this one ink at 800, a done one with a tick). This screen's line fills in from the left as it arrives. From one step to the next the screen moves on to the left (32px, faded, `--dur-enter`) while the bar at the top and the steps stay where they are; with reduced motion the screen simply changes.
+- What using it means, said first, is four lines each with its sign on a quiet swatch: a padlock, a key, a magnifying glass, a person.
+- A new passphrase has a gauge under its field: before anything is typed, what makes a good one; as it is typed, a mark for each character still needed (12, or 8 in Chinese), lit cobalt one by one, and how many are left; enough, and the marks close up into one line; once the typing stops (0.7 s), the line takes the colour of what the check says, success with a tick or warning with a sign and the check's own words. Pressed on too soon, it is judged at once and what is missing turns warning; the refusal is said to screen readers and not twice on the screen. Under the second field, a tick and "Both the same" once they are.
+- A recovery code is shown on a card of its own (paper, `--shadow-card`, the wallet's soft light in periwinkle and aqua in a corner, its name and the brand at the top), its groups in rows of three at 22px mono, each with its number at 12px over it, drawn only: not read out, not copied.
+
 ### A statement saved (`Import.tsx`)
 - The import's last screen: a tick in a ring that draws itself, in success ink on success at 12% into paper; the counts as before; and a sheet of what came in by category, the largest first (five at most), each with its swatch, its name, how many lines, and the amount (money in in success ink). When the save is unsure or did not happen, only the words.
 
