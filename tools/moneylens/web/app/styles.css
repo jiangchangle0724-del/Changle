@@ -1934,6 +1934,17 @@ label.btn {
 .wc-6 { view-transition-name: wc-6; }
 .wc-7 { view-transition-name: wc-7; }
 .nav { view-transition-name: nav; }
+/* the wallet as a picture is the same wallet: opening the vault, its locked card becomes the month's card and the cards
+   behind it the accounts' (App.tsx); an empty vault's home keeps the picture, unlocked. Never two of a name on a screen:
+   the picture is not drawn where the wallet is. */
+.door-front { view-transition-name: wallet-front; }
+.door-card-1 { view-transition-name: wc-0; }
+.door-card-2 { view-transition-name: wc-1; }
+.door-card-3 { view-transition-name: wc-2; }
+/* (opening takes a little longer than a card's move: it is the moment the app is for) */
+html.moving-opening::view-transition-group(*) {
+  animation-duration: calc(var(--dur-emphasis) * 1.4);
+}
 ::view-transition-group(*) {
   animation-duration: var(--dur-card);
   animation-timing-function: var(--ease-out);

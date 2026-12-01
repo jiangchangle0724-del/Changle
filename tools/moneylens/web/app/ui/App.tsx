@@ -25,7 +25,7 @@ import { CopyButton, IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK,
 import { More, Nav, type Place } from "./Nav";
 import { Passkeys } from "./Passkeys";
 import { Secrets } from "./Secrets";
-import { moveTo } from "./move";
+import { canMove, moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
@@ -37,7 +37,7 @@ import { openRoom } from "./room";
 import { Budgets } from "./Budgets";
 import { Goals } from "./Goals";
 import { Report } from "./Report";
-import { Dashboard } from "./Dashboard";
+import { arriveQuietly, Dashboard, walletDrawn } from "./Dashboard";
 
 /** The vault locks itself after this long with nothing pressed (VAULT-3). */
 export const IDLE_MS = 15 * 60_000;
@@ -275,7 +275,18 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at === "locked"} done={() => (setConsentTicks([]), setView(view.then))} later={view.then.at === "locked" ? () => (setConsentTicks([]), setView(view.then)) : undefined} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} ticked={consentTicks} setTicked={setConsentTicks} />}
         {!over && view.at === "new" && <NewVault note={view.note} made={(made) => setView({ at: "code", draft: made })} signOut={signOut} devices={() => lay("devices")} />}
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now))} another={start} signedOut={() => signedOut()} />}
-        {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} passkeys={view.passkeys} opened={(vault, calledOff) => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) })} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
+        {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} passkeys={view.passkeys} opened={(vault, calledOff) => {
+          const open = (): void => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) });
+          if (!canMove()) return open();
+          // (opened: the locked card on this screen becomes the month's card, the cards behind it the accounts'; the page
+          // stays as it was until the home has drawn them, a little under a second at most)
+          arriveQuietly();
+          moveTo(async () => {
+            const drawn = walletDrawn(900);
+            open();
+            await drawn;
+          }, "opening");
+        }} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
         {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} />}
       </main>
