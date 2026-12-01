@@ -490,6 +490,43 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await expect(merchant.getByText("订单都交出去了，没有要备的货。")).toBeVisible();
 });
 
+test("a shop's page reads like a delivery app's store: how its goods reach you under its name, its goods by part with its best sellers first, and a row of the parts that follows the scroll", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  // two orders with the rice and the eggs in them make them its best sellers; a cancelled one doesn't count
+  await order(request, id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000], ["土鸡蛋 30 枚", 1000]]);
+  await order(request, id, { name: "李先生", phone: "604 555 0102" }, [["土鸡蛋 30 枚", 1000], ["五常大米 10kg", 2000]]);
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${slug}`);
+  // how they get to the buyer, before the goods; all of it in a sheet
+  await expect(buyer.locator(".shop-head .how-chip")).toHaveText("自提 3 处 · 送货 3 个区");
+  await buyer.locator(".shop-head .how-chip").click();
+  await expect(buyer.locator(".sheet h2")).toHaveText("怎么拿");
+  await expect(buyer.locator(".sheet .places li")).toHaveCount(6);
+  await expect(buyer.locator(".sheet")).toContainText("满 $68.00 免运费");
+  await buyer.keyboard.press("Escape");
+  await expect(buyer.locator(".sheet")).toHaveCount(0);
+  // its parts, its best sellers first, in a row
+  await expect(buyer.locator(".tabs-line .tab")).toHaveText(["热卖", "米面", "蛋肉"]);
+  await expect(buyer.locator(".shelf-title")).toHaveText(["热卖", "米面", "蛋肉"]);
+  await expect(buyer.locator(".shelf").first().locator(".good-name")).toHaveText(["五常大米 10kg", "土鸡蛋 30 枚"]);
+  await expect(buyer.locator(".shelf").nth(2).locator(".good-name")).toHaveText(["土鸡蛋 30 枚", "手切羊肉片"]);
+  // tapped, a part comes up under the row, which lights it; past its name, a slim bar says which shop this is
+  await buyer.locator(".tabs-line .tab", { hasText: "蛋肉" }).click();
+  await expect(buyer.locator(".tabs-line .tab", { hasText: "蛋肉" })).toHaveAttribute("aria-current", "true");
+  await expect(buyer.locator(".mini")).toHaveClass(/mini-on/);
+  await expect(buyer.locator(".mini-title")).toHaveText(name);
+  const row = await buyer.locator(".tabs-line").boundingBox();
+  const title = await buyer.locator(".shelf-title", { hasText: "蛋肉" }).boundingBox();
+  // (its top at the row's hairline, give or take a pixel's rounding: its words sit lower, under its padding)
+  expect(title!.y, "the part's title shows under the row, not behind it").toBeGreaterThanOrEqual(row!.y + row!.height - 2);
+  await fits(buyer, "a shop's page by its parts");
+  // the same good in two places is the same good: added from its best sellers, its own part counts it too
+  await buyer.locator(".shelf").first().getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
+  await expect(buyer.locator(".shelf").nth(2).locator(".good-cell", { hasText: "土鸡蛋 30 枚" }).locator(".step-n")).toHaveText("1");
+  await expect(buyer.locator(".dock-count")).toHaveText("1 件");
+});
+
 test("a good in a few kinds: the merchant writes one option, then the next from it; buyers see one good, choose and add", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });

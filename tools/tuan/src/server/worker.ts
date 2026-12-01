@@ -42,6 +42,7 @@ import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
 import { makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
+import { hotRanks } from "../engine/hot";
 import { finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
@@ -95,6 +96,7 @@ import {
   insertStore,
   offerFaces,
   storeOf,
+  storeWays,
   knownPhotos,
   setShopListed,
   shopBySlug,
@@ -214,7 +216,13 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
   const offers = listed.map((offer) => ({ id: offer.id, title: offer.title, closesAt: offer.closesAt, state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
   // its own goods, while they're taking orders
   const own = await storeOf(db, shop.id);
-  const store = own && own.status === "open" ? { id: own.id, goods: (await goodsOf(db, [own.id], STORE_GOODS_MAX)).map(({ offerId: _offer, ...good }) => good) } : null;
+  let store: ShopPage["store"] = null;
+  if (own && own.status === "open") {
+    // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
+    const [goods, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX), storeWays(db, own.id)]);
+    const hot = hotRanks(goods, ways.orders);
+    store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules };
+  }
   return json({ shop: cardOf(shop), store, offers, now } satisfies ShopPage);
 }
 

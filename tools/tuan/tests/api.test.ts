@@ -859,6 +859,17 @@ describe("a shop's own goods (to order any day)", () => {
     const placed = await place(store, [["五常大米", 1000]]);
     expect(said(placed)).toBe("ok");
     expect((await get<OfferPage>(`/offers/${id}`)).data.offer).toMatchObject({ kind: "store", state: "open", roster: "off" });
+    // its page says how they get to the buyer, each good's part of the list, and its best sellers (two orders at least: src/engine/hot.ts)
+    const shelf = (await get<ShopPage>(`/shops/${at.slug}`)).data.store!;
+    expect(shelf.points.map((point) => [point.name, point.hours])).toEqual(saved.data.points.map((point) => [point.name, point.hours]));
+    expect(shelf.rules.map((rule) => [rule.kind, rule.label, rule.fee, rule.freeFrom])).toEqual(saved.data.rules.map((rule) => [rule.kind, rule.label, rule.fee, rule.freeFrom]));
+    expect(shelf.goods.map((good) => good.section)).toEqual(doc.items.map((item) => item.section));
+    expect(shelf.goods.filter((good) => good.hot)).toEqual([]);
+    expect(said(await place(store, [["五常大米", 2000], ["土鸡蛋", 1000]], { phone: "604-555-0177" }))).toBe("ok");
+    const cancelled = await place(store, [["土鸡蛋", 1000]], { phone: "604-555-0188" });
+    expect(said(await post(`/orders/${cancelled.data.order.code}/cancel`, {}, { tail: "0188" }))).toBe("ok");
+    // (a cancelled order doesn't count)
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.store!.goods.filter((good) => good.hot).map((good) => [good.name, good.hot])).toEqual([["五常大米 10kg", 1]]);
     // paused, it leaves the shop's page
     expect(said(await post(`/my/offers/${id}`, { do: "close" }, { session: SESSION.leader }))).toBe("ok");
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.store).toBe(null);

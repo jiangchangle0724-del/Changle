@@ -161,6 +161,10 @@ export interface ShopGood {
   name: string;
   /** one of the good's options, or "": a shop's page and home show a good's options as one tile */
   variant: string;
+  /** the part of the list it's in ("" for none): a shop's page shows its goods by part */
+  section: string;
+  /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */
+  hot?: number;
   /** cents, per unit */
   price: number;
   unit: Unit;
@@ -176,7 +180,7 @@ export interface ShopGood {
 export interface ShopPage {
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
-  store: { id: string; goods: ShopGood[] } | null;
+  store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[] } | null;
   /** its group buys (no drafts); the ones taking orders with their first picture and the names of their first goods */
   offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
   now: number;

@@ -4,8 +4,11 @@
 // shows, in its order (its own goods, its group buys taking orders, about it, its photos, its hours,
 // how to reach and pay it); then its earlier group buys. Its own goods go into the cart right here,
 // the same cart as on their page (kept on this phone), and the cart bar takes the buyer to checkout.
+// As on a delivery app's store (Steve 2026-11-30: as professional as Uber): how they get to the buyer
+// under its name, its goods by the parts of its list with its best sellers first, a row of the parts
+// that stays at the top, and past its name a slim bar with it.
 import type { JSX } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
@@ -14,10 +17,29 @@ import { weighed } from "../../engine/types";
 import { ApiFail, getShop, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { Good, tilesOf } from "./Good";
+import { SectionTabs } from "./Tabs";
+import { HowChip, HowSheet } from "./Ways";
 import { t, whenText } from "../i18n";
 import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
+type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
+
+/** Its goods as shelves: by the parts of its list, in its order; first its best sellers (src/engine/hot.ts) once there are a few to choose from, two or four so the rows are full. */
+function shelvesOf(tiles: Tile[]): { key: string; name: string; tiles: Tile[] }[] {
+  const first = (tile: Tile) => tile.options?.[0] ?? tile.good;
+  const parts: { key: string; name: string; tiles: Tile[] }[] = [];
+  for (const tile of tiles) {
+    const name = first(tile).section;
+    const part = parts.find((one) => one.name === name);
+    if (part) part.tiles.push(tile);
+    else parts.push({ key: `part-${parts.length}`, name, tiles: [tile] });
+  }
+  // (goods in no part: the rest, among parts; all of them, alone)
+  for (const part of parts) if (!part.name) part.name = parts.length > 1 ? t("shopOther") : t("all");
+  const hot = tiles.filter((tile) => (first(tile).hot ?? 0) > 0 && (tile.options ?? [tile.good]).some((one) => one.left)).sort((a, b) => (first(a).hot ?? 0) - (first(b).hot ?? 0));
+  return tiles.length >= 5 && hot.length >= 2 ? [{ key: "hot", name: t("shopHot"), tiles: hot.slice(0, hot.length >= 4 ? 4 : 2) }, ...parts] : parts;
+}
 
 export function ShopView({ slug }: { slug: string }) {
   useLang();
@@ -27,6 +49,10 @@ export function ShopView({ slug }: { slug: string }) {
   const [seeing, setSeeing] = useState<number | null>(null);
   // the cart of its own goods: the one their page keeps on this phone
   const [cart, setCart] = useState<Cart>({});
+  const [howOpen, setHowOpen] = useState(false);
+  // past its name, a slim bar at the top says which shop this is
+  const [pastName, setPastName] = useState(false);
+  const nameRef = useRef<HTMLHeadingElement>(null);
   const storeId = page?.store?.id ?? null;
   useEffect(() => {
     if (!storeId) return;
@@ -42,6 +68,13 @@ export function ShopView({ slug }: { slug: string }) {
       document.removeEventListener("visibilitychange", seen);
     };
   }, [storeId]);
+  useEffect(() => {
+    const name = nameRef.current;
+    if (!name) return;
+    const seen = new IntersectionObserver(([entry]) => setPastName(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    seen.observe(name);
+    return () => seen.disconnect();
+  }, [page !== null]);
   useTitle(problem === "gone" ? t("shopGoneTitle") : page ? page.shop.name : null);
 
   async function load() {
@@ -119,6 +152,7 @@ export function ShopView({ slug }: { slug: string }) {
   const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0);
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
+  const shelves = store ? shelvesOf(tilesOf(store.goods)) : [];
 
   const parts: Record<Part, () => JSX.Element | null> = {
     // its own goods, while they're taking orders: a grid, each to its details on their page, and into the cart from its corner
@@ -126,11 +160,17 @@ export function ShopView({ slug }: { slug: string }) {
       ? () => (
           <section class="shop-part" key="goods">
             <h2 class="shop-part-title">{t("shopGoods")}</h2>
-            <ul class="goods">
-              {tilesOf(store.goods).map(({ good, options }) => (
-                <Good key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
-              ))}
-            </ul>
+            {shelves.length > 1 && <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")} />}
+            {shelves.map((shelf) => (
+              <section key={shelf.key} id={`shelf-${shelf.key}`} class="shelf">
+                {shelves.length > 1 && <h3 class="shelf-title">{shelf.name}</h3>}
+                <ul class="goods">
+                  {shelf.tiles.map(({ good, options }) => (
+                    <Good key={good.id} good={good} options={options} offerId={store.id} qty={(options ?? [good]).reduce((sum, one) => sum + (cart[one.id] ?? 0), 0)} onMore={(from) => more(good, from)} onLess={() => less(good)} />
+                  ))}
+                </ul>
+              </section>
+            ))}
           </section>
         )
       : () => null,
@@ -212,12 +252,15 @@ export function ShopView({ slug }: { slug: string }) {
         {look.cover ? <img class="cover-img" src={photoUrl(look.cover, false)} alt="" decoding="async" /> : <span class="store-blank" />}
       </div>
       <TopBar />
+      <div class={pastName ? "mini mini-on" : "mini"} aria-hidden="true">
+        <span class="mini-title">{shop.name}</span>
+      </div>
 
       <section class="shop-head">
         <span class="shop-logo" aria-hidden="true">
           {look.logo ? <img src={photoUrl(look.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
         </span>
-        <h1>{shop.name}</h1>
+        <h1 ref={nameRef}>{shop.name}</h1>
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">
           <span class="shop-kind-chip">{kindWord(shop.kind)}</span>
@@ -229,6 +272,8 @@ export function ShopView({ slug }: { slug: string }) {
             {t("permit")} · {shop.permit}
           </p>
         )}
+        {/* how its own goods get to the buyer, before the goods */}
+        {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}
         {reach && (
           <div class="shop-reach">
             {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}
@@ -288,6 +333,8 @@ export function ShopView({ slug }: { slug: string }) {
           </a>
         </div>
       )}
+
+      {howOpen && store && <HowSheet points={store.points} rules={store.rules} onClose={() => setHowOpen(false)} />}
 
       {seeing !== null && look.gallery[seeing] && (
         <Sheet title={t("shopPhotoOf", { shop: shop.name, n: seeing + 1 })} onClose={() => setSeeing(null)}>

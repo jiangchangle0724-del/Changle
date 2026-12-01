@@ -9,11 +9,13 @@ import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
 import { phoneDigits } from "../../engine/phone";
 import { POSTCODE_RE } from "../../engine/order";
-import { fullName, weighed, type DeliveryRule, type How } from "../../engine/types";
+import { fullName, weighed, type How } from "../../engine/types";
 import { ApiFail, changeOrder, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
-import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPin, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle } from "./common";
+import { SectionTabs } from "./Tabs";
+import { HowChip, HowSheet, ruleText } from "./Ways";
+import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -51,21 +53,8 @@ function rowsOf(items: PublicItem[]): PublicItem[][] {
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
 
-/** A delivery rule's terms in a line (by post in its own words: 邮费, 包邮). */
-const ruleText = (rule: DeliveryRule): string => {
-  const post = rule.kind === "post";
-  return [
-    rule.min > 0 ? t("minLine", { m: money(rule.min) }) : "",
-    rule.fee > 0 ? t(post ? "postFeeLine" : "feeLine", { m: money(rule.fee) }) : t(post ? "postFreeLine" : "freeLine"),
-    rule.fee > 0 && rule.freeFrom !== null ? t(post ? "postFreeFromLine" : "freeFromLine", { m: money(rule.freeFrom) }) : "",
-    rule.hours,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-};
-
 export function OfferView({ offerId, changeCode }: { offerId: string; changeCode: string | null }) {
-  const lang = useLang();
+  useLang();
   const [page, setPage] = useState<OfferPage | null>(null);
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   const [cart, setCartState] = useState<Cart>(() => (changeCode ? {} : savedCart(offerId)));
@@ -80,13 +69,10 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   // past the title, a slim bar at the top says which group buy this is
   const [past, setPast] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const ink = useRef<HTMLSpanElement>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [checkout, setCheckout] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
-  const [section, setSection] = useState("");
-  const chips = useRef<HTMLElement>(null);
   const [tick, setTick] = useState(0);
   const skew = useRef(0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
@@ -195,41 +181,6 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
     return names;
   }, [page]);
 
-  // the section chip follows the scroll
-  useEffect(() => {
-    if (sections.length < 2 || checkout) return;
-    let frame = 0;
-    const follow = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        let current = sections[0];
-        for (const name of sections) {
-          const el = document.getElementById(`sec-${sections.indexOf(name)}`);
-          if (el && el.getBoundingClientRect().top < 140) current = name;
-        }
-        setSection(current);
-      });
-    };
-    follow();
-    window.addEventListener("scroll", follow, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", follow);
-      cancelAnimationFrame(frame);
-    };
-  }, [sections, checkout]);
-
-  // the lit chip stays in sight in its strip (the strip alone moves: the page keeps its place)
-  useEffect(() => {
-    const strip = chips.current;
-    const lit = strip?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!strip || !lit) return;
-    // (the line under the lit section slides along to it)
-    ink.current?.style.setProperty("--ink-x", `${lit.offsetLeft}px`);
-    ink.current?.style.setProperty("--ink-w", `${lit.offsetWidth}px`);
-    const left = lit.offsetLeft - (strip.clientWidth - lit.offsetWidth) / 2;
-    strip.scrollTo({ left, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [section, lang]);
-
   useEffect(() => {
     const title = titleRef.current;
     if (!title || checkout) return;
@@ -289,9 +240,6 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
   const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
   const estimate = lines.some((line) => weighed(line.item.unit));
   const heldOf = (item: PublicItem) => held.get(item.id) ?? 0;
-  // delivery to the door, and by post
-  const areas = page.rules.filter((rule) => rule.kind !== "post");
-  const posts = page.rules.filter((rule) => rule.kind === "post");
 
   const setQty = (item: PublicItem, qty: number) => {
     const next = { ...cart };
@@ -394,29 +342,10 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
           </button>
         )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
-        <button type="button" class="how-chip" onClick={() => setHowOpen(true)}>
-          <IconPin />
-          <span>{[page.points.length ? t("pickupCount", { n: page.points.length }) : "", areas.length ? t("deliveryCount", { n: areas.length }) : "", posts.length ? t("postCount") : ""].filter(Boolean).join(" · ")}</span>
-          <IconNext size={16} />
-        </button>
+        <HowChip points={page.points} rules={page.rules} onOpen={() => setHowOpen(true)} />
       </section>
 
-      {sections.length > 1 && (
-        <nav class="tabs tabs-line" aria-label={t("goods")} ref={chips}>
-          <span class="tab-ink" ref={ink} aria-hidden="true" />
-          {sections.map((name, at) => (
-            <button
-              type="button"
-              key={name}
-              class="tab"
-              aria-current={section === name ? "true" : undefined}
-              onClick={() => document.getElementById(`sec-${at}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}
-            >
-              {name || t("all")}
-            </button>
-          ))}
-        </nav>
-      )}
+      {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
 
       {sections.map((name, at) => (
         <section key={name} id={`sec-${at}`} class="section">
@@ -577,41 +506,7 @@ export function OfferView({ offerId, changeCode }: { offerId: string; changeCode
         </Sheet>
       )}
 
-      {howOpen && (
-        <Sheet title={t("howToGet")} onClose={() => setHowOpen(false)}>
-          {page.points.length > 0 && (
-            <div class="fact">
-              <h3>{t("pickup")}</h3>
-              <ul class="places">
-                {page.points.map((point) => (
-                  <li key={point.id}>
-                    <strong>{point.name}</strong>
-                    {point.address && <Lines text={point.address} class="hint" />}
-                    {point.hours && <span class="hint">{point.hours}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {/* delivery to the door, then by post */}
-          {[areas, posts].map(
-            (rules, at) =>
-              rules.length > 0 && (
-                <div class="fact" key={at}>
-                  <h3>{t(at ? "post" : "delivery")}</h3>
-                  <ul class="places">
-                    {rules.map((rule) => (
-                      <li key={rule.id}>
-                        <strong>{rule.label}</strong>
-                        <span class="hint">{ruleText(rule)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ),
-          )}
-        </Sheet>
-      )}
+      {howOpen && <HowSheet points={page.points} rules={page.rules} onClose={() => setHowOpen(false)} />}
 
       <Toast
         text={toast?.text ?? null}
