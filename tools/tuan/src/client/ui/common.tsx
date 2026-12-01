@@ -70,6 +70,15 @@ export const IconPin = ({ size = 16 }: IconProps) =>
     </>,
     2,
   );
+/** A magnifying glass, in a search field (home's, the merchant's orders). */
+export function IconSearch() {
+  return (
+    <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+  );
+}
 /** A heart: filled, a shop that's kept. */
 export const IconHeart = ({ size = 22, filled = false }: IconProps & { filled?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" stroke-width={2.2} stroke-linejoin="round" aria-hidden="true" focusable="false">

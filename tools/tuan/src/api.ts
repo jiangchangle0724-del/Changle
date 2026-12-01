@@ -316,6 +316,8 @@ export interface MyOfferPage {
   points: PickupPoint[];
   rules: DeliveryRule[];
   orders: Order[];
+  /** by order code, how many orders its buyer (by phone) had placed at this shop before it, still standing: a buyer coming back (only those with one) */
+  repeats: Record<string, number>;
   summary: Summary;
   now: number;
 }

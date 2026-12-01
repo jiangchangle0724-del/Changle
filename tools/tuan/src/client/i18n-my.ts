@@ -44,6 +44,8 @@ export const MY_STRINGS = {
   stateClosed: { zh: "已截单", en: "Closed" },
   offerRow: { zh: "{n} 单 · {m}", en: "{n} order(s) · {m}" },
   offerFresh: { zh: "{n} 单待确认", en: "{n} to confirm" },
+  findOrders: { zh: "搜名字、电话或订单号", en: "Search names, phones or codes" },
+  repeatBuyer: { zh: "回头客 · 第 {n} 次", en: "Back again · order {n}" },
   pulseToday: { zh: "今天", en: "Today" },
   pulseWeek: { zh: "近 7 天", en: "Last 7 days" },
   pulseOrders: { zh: "{n} 单", en: "{n} order(s)" },

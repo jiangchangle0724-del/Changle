@@ -786,6 +786,32 @@ test("the merchant's home opens each shop on how it's doing: today and the last 
   await fits(page, "the merchant's home with a shop's pulse");
 });
 
+test("the merchant finds an order by a name, a phone's digits or its code, and sees a buyer who's back again", async ({ browser, request }) => {
+  const at = await start(request);
+  const first = (await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]])).order.code;
+  await order(request, at.id, { name: "李先生", phone: "604 555 0102" }, [["土鸡蛋 30 枚", 1000]]);
+  await order(request, at.id, { name: "张阿姨", phone: "778 555 0103" }, [["土鸡蛋 30 枚", 1000]]);
+  const again = (await order(request, at.id, { name: "王小美", phone: "(604) 555-0101" }, [["土鸡蛋 30 枚", 1000]])).order.code;
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/t/${at.id}`);
+  await expect(page.locator(".orders > li")).toHaveCount(4);
+  // back again: the same phone, however it was typed, ordered here before
+  await expect(page.locator(".order", { hasText: again }).locator(".order-again")).toHaveText("回头客 · 第 2 次");
+  await expect(page.locator(".order", { hasText: first }).locator(".order-again")).toHaveCount(0);
+  const find = page.getByRole("searchbox", { name: "搜名字、电话或订单号" });
+  await find.fill("王小美");
+  await expect(page.locator(".orders > li")).toHaveCount(2);
+  await find.fill("0103");
+  await expect(page.locator(".order-who strong")).toHaveText(["张阿姨"]);
+  await find.fill(again.toLowerCase());
+  await expect(page.locator(".order-who .hint")).toContainText([again]);
+  await expect(page.locator(".orders > li")).toHaveCount(1);
+  await find.fill("没有这个人");
+  await expect(page.getByText("没有符合的订单。")).toBeVisible();
+  await find.fill("");
+  await expect(page.locator(".orders > li")).toHaveCount(4);
+});
+
 test("the orders download as a spreadsheet; in WeChat, which can't save files, the page says where to do it", async ({ browser, request }) => {
   const { id } = await start(request);
   await order(request, id, { name: "王阿姨", phone: "604-555-0134" }, [["五常大米", 2000], ["手切羊肉片", 1500]]);
