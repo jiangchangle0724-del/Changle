@@ -81,19 +81,25 @@ export const catchCopies = (page: Page) =>
   });
 export const copied = (page: Page) => page.evaluate(() => (window as unknown as { copied?: string }).copied);
 
-/** Once nothing on the page is still moving (cards rising in, a stepper popping): two seconds at most. */
+/**
+ * Everything moving on the page, at its end (cards rising in, a stepper popping): what's measured or
+ * read is what stays on the screen. Ended, not waited for: a browser may hold back the motion of
+ * what's off the screen until it scrolls into sight (WebKit), and a check reading the page then reads
+ * it halfway.
+ */
 export async function still(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.race([
-      Promise.all(
-        document
-          .getAnimations()
-          .filter((motion) => motion.effect?.getComputedTiming().endTime !== Infinity)
-          .map((motion) => motion.finished.catch(() => undefined)),
-      ),
-      new Promise((done) => setTimeout(done, 2000)),
-    ]),
-  );
+  await page.evaluate(async () => {
+    for (const motion of document.getAnimations()) {
+      // (motion in time only: what follows the scroll has no end to go to, nor what goes round for ever)
+      if (motion.timeline !== document.timeline) continue;
+      try {
+        if (motion.effect?.getComputedTiming().endTime !== Infinity) motion.finish();
+      } catch {
+        // (no end after all)
+      }
+    }
+    await new Promise((done) => requestAnimationFrame(() => done(undefined)));
+  });
 }
 
 /**
