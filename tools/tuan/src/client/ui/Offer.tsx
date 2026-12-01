@@ -942,6 +942,8 @@ function Checkout({
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   const total = goods + fee;
+  // what the goods' prices before come to over their prices (an estimate for what's weighed)
+  const saved = lines.reduce((sum, { item, qty }) => sum + (item.compareAt !== null && item.compareAt > item.price ? lineAmount(item.compareAt, qty) - lineAmount(item.price, qty) : 0), 0);
 
   async function submit(event: Event) {
     event.preventDefault();
@@ -1091,6 +1093,13 @@ function Checkout({
             <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
             <dd>{money(goods)}</dd>
           </div>
+          {/* what its prices before save (src/client/ui/common.tsx Was) */}
+          {saved > 0 && (
+            <div class="sums-saved">
+              <dt>{t("savedLine")}</dt>
+              <dd>−{money(saved)}</dd>
+            </div>
+          )}
           {how !== "pickup" && rule && (
             <div>
               <dt>{t(how === "post" ? "postFee" : "fee")}</dt>

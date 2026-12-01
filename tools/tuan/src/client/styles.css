@@ -2913,6 +2913,10 @@ a.shop-name {
   font-weight: 600;
   text-decoration-thickness: 1.5px;
 }
+.sums-saved dd {
+  color: var(--danger-ink);
+  font-weight: 700;
+}
 .item-tag-deal {
   background: color-mix(in oklab, var(--stop) 14%, var(--color-surface));
   color: var(--danger-ink);

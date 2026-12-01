@@ -7,7 +7,7 @@ import type { OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
-import { ApiFail, cancelOrder, getOrder, rememberOrder, tailOf, takeHanded } from "../api";
+import { ApiFail, cancelOrder, getOrder, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
@@ -261,6 +261,19 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
         ) : (
           <p class="hint">{t("noChange")}</p>
         ))}
+      {/* the same again, as a delivery app's "order again": its goods into the cart, then checkout (what's gone or sold out the goods' page leaves out) */}
+      {offer.state === "open" && (gone || !page.mayChange) && (
+        <button
+          type="button"
+          class="btn btn-primary btn-block"
+          onClick={() => {
+            saveCart(offer.id, Object.fromEntries(order.lines.map((line) => [line.itemId, line.qty])));
+            location.assign(`${BASE}/t/${offer.id}?go=checkout`);
+          }}
+        >
+          {t("orderAgain")}
+        </button>
+      )}
       <a class="link-btn center" href={`${BASE}/t/${offer.id}`}>
         {t("toOffer")}
       </a>
