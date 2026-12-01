@@ -21,6 +21,23 @@ const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", 
 /** What an erasing asked for is, in a line: when it will be, and when and from where it was asked for. */
 const sayPending = (pending: Pending): string => sentences(t("erasingDue", { due: dateText(pending.due) }), t("erasingAsked", { asked: dateText(pending.asked), who: t(pending.here ? "whoHere" : "whoOther") }));
 
+/** How long an erasing asked for waits when nobody is kept out meanwhile (VAULT-7; the server's `ERASE_DELAY`). */
+const DELAY = 7 * 24 * 3_600_000;
+
+/**
+ * An erasing asked for, said: when it is due and who asked; and, when it was put off because someone was kept out
+ * meanwhile (here, or at changle.ca), the day it was first to be, so that a day that moved is not a puzzle.
+ */
+function PendingNote({ pending }: { pending: Pending }) {
+  const first = pending.asked + DELAY;
+  return (
+    <>
+      <Note tone="warn">{sayPending(pending)}</Note>
+      {pending.due > first && <p class="hint">{t("erasingPutOff", { was: dateText(first) })}</p>}
+    </>
+  );
+}
+
 /**
  * The notice on a screen of a signed-in device while an erasing is asked for. `open`: this device has `vault` open,
  * and can call it off here. Asked of the server when the screen comes up, and again whenever `stamp` changes (the
@@ -68,7 +85,7 @@ export function ErasingNotice({ ask, vault, open, signedOut, startOver, stamp = 
   if (!pending) return said ? <Note tone={said.tone}>{t(said.key)}</Note> : null;
   return (
     <div class="erasing">
-      <Note tone="warn">{sayPending(pending)}</Note>
+      <PendingNote pending={pending} />
       {open ? (
         <button type="button" class="btn btn-quiet" onClick={() => void keep()} disabled={busy}>
           {t(busy ? "erasingKeeping" : "erasingKeep")}
@@ -218,7 +235,7 @@ export function ResetVault({ ask, vault, back, elsewhere, signedOut }: { ask: As
       <p class="lead">{t("resetLead")}</p>
       <p class="hint">{sentences(t("resetHow"), t("erasingHolds"))}</p>
       {pending ? (
-        <Note tone="warn">{sayPending(pending)}</Note>
+        <PendingNote pending={pending} />
       ) : (
         <button type="button" class="btn btn-danger btn-lg btn-block" onClick={() => void askIt()} disabled={busy || pending === undefined}>
           {t(busy ? "resetAsking" : "resetAsk")}
