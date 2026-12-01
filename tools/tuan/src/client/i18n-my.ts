@@ -60,6 +60,7 @@ export const MY_STRINGS = {
   pulsePay: { zh: "未收款 {n}", en: "{n} unpaid" },
   pulseHand: { zh: "未交货 {n}", en: "{n} to hand over" },
   pulseBest: { zh: "卖得最好 · 近 30 天", en: "Best sellers · 30 days" },
+  pulseLow: { zh: "库存不多", en: "Running low" },
   refresh: { zh: "刷新", en: "Refresh" },
   viewPublic: { zh: "看开团页", en: "See its page" },
   copyLink: { zh: "复制链接", en: "Copy link" },

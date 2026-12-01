@@ -2849,6 +2849,28 @@ a.shop-name {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+.pulse-low ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pulse-low li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.pulse-left {
+  flex-shrink: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.pulse-out {
+  color: var(--danger-ink);
+}
 .pulse-good {
   flex: 1 1 auto;
   min-width: 0;

@@ -9,11 +9,12 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Application, MyHome, MyOffer, MyShop } from "../../api";
 import type { Pulse } from "../../engine/pulse";
+import { weighed } from "../../engine/types";
 import { BASE } from "../../base";
 import { ApiFail, getMy, session, startStore } from "../api";
-import { t, whenText, type Key } from "../i18n";
+import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyPanel, Asked } from "./Apply";
-import { CopyButton, IconCheck, IconNext, IconPlus, money, TopBar, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, TopBar, useLang, useTitle } from "./common";
 import { IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { OwnerPanel } from "./Owner";
@@ -123,7 +124,7 @@ function FirstSteps({ shop }: { shop: MyShop }) {
 
 /** How the shop is doing: today and the last seven days (what came in, how many orders, a bar a day, today's in ink), what's waiting, what sells best. Nothing in the last 30 days: nothing to show. */
 function PulseCard({ pulse }: { pulse: Pulse }) {
-  if (!pulse.days.some((day) => day.orders > 0) && !pulse.best.length && !pulse.todo.hand) return null;
+  if (!pulse.days.some((day) => day.orders > 0) && !pulse.best.length && !pulse.todo.hand && !pulse.low.length) return null;
   const today = pulse.days[pulse.days.length - 1];
   const top = Math.max(1, ...pulse.days.map((day) => day.sales));
   const letters = t("pulseDays").split(",");
@@ -162,6 +163,20 @@ function PulseCard({ pulse }: { pulse: Pulse }) {
             </span>
           ))}
         </p>
+      )}
+      {/* goods running low, the fewest left first: as a shop admin's stock warnings */}
+      {pulse.low.length > 0 && (
+        <div class="pulse-best pulse-low">
+          <span class="field-label">{t("pulseLow")}</span>
+          <ul>
+            {pulse.low.map((good) => (
+              <li key={good.name}>
+                <span class="pulse-good">{good.name}</span>
+                <span class={good.out ? "pulse-left pulse-out" : "pulse-left"}>{good.out ? t("soldOut") : t("left", { n: `${qtyText(good.unit, good.left)}${weighed(good.unit) ? "" : ` ${unitName(good.unit)}`}` })}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {pulse.best.length > 0 && (
         <div class="pulse-best">

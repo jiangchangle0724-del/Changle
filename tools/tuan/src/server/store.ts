@@ -12,7 +12,7 @@ import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { STORE_CLOSES, STORE_TITLE, type NewOffer } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
-import { PULSE_BEST, pulseOf, pulseSince, type PulseOrder } from "../engine/pulse";
+import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type PulseOrder, type StockedGood } from "../engine/pulse";
 import type { Before, Taken } from "../engine/order";
 import type { NewShop, ShopWords } from "../engine/shop";
 import { legacyKind, weighed, type Arrived, type DeliveryRule, type Item, type Offer, type OfferBook, type OfferStatus, type Order, type OrderLine, type PickupPoint, type Roster, type Shop, type ShopKind, type Unit } from "../engine/types";
@@ -610,14 +610,17 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
         .bind(text(shop.id)),
       db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(text(shop.id), since),
       db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(text(shop.id), since),
+      // (goods with a limit on lists taking orders, running low: src/engine/pulse.ts lowOf picks them)
+      db.prepare(`SELECT i.name, i.variant, i.unit, i.stock, i.sold, i.least, i.step FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.status = 'open' AND f.closes_at > ? AND i.stock IS NOT NULL AND i.stock - i.sold <= ${LOW_STEPS} * i.step ORDER BY i.stock - i.sold LIMIT 50`).bind(text(shop.id), now),
     ]),
   );
-  const offers = shops.map((_, at) => read[at * 3]);
+  const offers = shops.map((_, at) => read[at * 4]);
   const pulses = shops.map((_, at) =>
     pulseOf(
-      read[at * 3 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
-      read[at * 3 + 2].results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
+      read[at * 4 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
+      read[at * 4 + 2].results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
       now,
+      read[at * 4 + 3].results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
     ),
   );
   return shops.map((shop, at) => ({
