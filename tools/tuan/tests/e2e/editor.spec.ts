@@ -556,6 +556,33 @@ test("keeping a shop: a heart on its card on home and on its page, the kept ones
   await expect(buyer.locator("#home-kept")).toHaveCount(0);
 });
 
+test("a good's price before: the merchant writes it, buyers see it struck through with what they save; one not above the price isn't kept", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await row(page, "五常大米 10kg").click();
+  await field(page, "item-compare").fill("30");
+  await expect(page.locator(".sheet .problem")).toHaveText("原价要比现价高");
+  await done(page).click();
+  await expect(page.locator(".sheet"), "it isn't kept while something is wrong").toHaveCount(1);
+  await field(page, "item-compare").fill("45");
+  await done(page).click();
+  await expect(row(page, "五常大米 10kg")).toContainText("原价 $45.00");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  // buyers: struck through beside the price, said as what it was, and what they save
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/t/${id}`);
+  const rice = buyer.locator(".item", { hasText: "五常大米 10kg" });
+  await expect(rice.locator(".was")).toHaveText("原价 $45.00");
+  await expect(rice.locator(".item-tag-deal")).toHaveText("省 $7.00");
+  await expect(buyer.locator(".item", { hasText: "东北珍珠米" }).locator(".was")).toHaveCount(0);
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".good-cell", { hasText: "五常大米 10kg" }).locator(".was")).toHaveText("原价 $45.00");
+  await fits(buyer, "a shop's page with a price before");
+});
+
 test("a good in a few kinds: the merchant writes one option, then the next from it; buyers see one good, choose and add", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const page = await phone(browser, { session: SESSION.leader });

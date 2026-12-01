@@ -238,6 +238,12 @@ off; a pickup has none). Written, it marks the order sent if it wasn't, the card
 send its buyer (复制寄出通知: the shop, the order's code, the number, its page), and the buyer's order
 page shows it with a button that copies it.
 
+A good can carry its price before (原价, a compare-at price: `items.compare_at`,
+`migrations/0014_compare.sql`; `compareAt` in cents, kept only above the price, so one the price
+has risen past goes). Buyers see it struck through after the price, said as 原价 to screen readers,
+with what they save as a tag on the goods' page (`Was` in `ui/common.tsx`); a tile shows it where a
+good's options cost the same.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

@@ -75,6 +75,8 @@ export interface PublicItem {
   detail: string;
   photo: string | null;
   price: number;
+  /** its price before, struck through beside it (above the price), or null */
+  compareAt: number | null;
   unit: Unit;
   step: number;
   /** the least one order may take */
@@ -170,6 +172,8 @@ export interface ShopGood {
   hot?: number;
   /** cents, per unit */
   price: number;
+  /** its price before, struck through beside it (above the price), or null */
+  compareAt: number | null;
   unit: Unit;
   photo: string | null;
   /** some left to order */

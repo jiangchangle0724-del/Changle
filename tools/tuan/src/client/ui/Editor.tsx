@@ -35,6 +35,8 @@ interface ItemDraft {
   /** a picture sent from this phone (src/client/ui/photos.ts), by its name */
   photo?: string | null;
   price: number;
+  /** its price before, struck through for buyers (above the price), or none */
+  compareAt?: number | null;
   unit: Unit;
   step: number;
   least: number;
@@ -213,6 +215,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     section: was?.section ?? sections[sections.length - 1] ?? "",
     detail: was?.detail ?? "",
     price: was ? centsText(was.price) : "",
+    compareAt: was?.compareAt == null ? "" : centsText(was.compareAt),
     unit: was?.unit ?? ("each" as Unit),
     step: was && weighed(was.unit) ? was.step : 500,
     least: was && weighed(was.unit) && was.least !== was.step ? amountText(was.least) : "",
@@ -230,6 +233,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const step = byWeight ? typed.step : MILLI;
   const sold = item?.sold ?? 0;
   const price = cents(typed.price);
+  const compareAt = typed.compareAt.trim() ? cents(typed.compareAt) : null;
   // counted things come one at a time; a counted item that was made needing more keeps that
   const least = byWeight ? (typed.least.trim() ? amount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
   const stock = typed.stock.trim() ? amount(typed.stock) : null;
@@ -239,6 +243,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const wrong = {
     name: typed.name.trim() ? null : tried ? t("editErrName") : "",
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
+    compareAt: !typed.compareAt.trim() || (compareAt !== null && price !== null && compareAt > price) ? null : compareAt === null ? t("editErrPrice") : t("editErrCompareAt"),
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
     stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: amountText(sold) }) : null,
     perBuyer: !typed.perBuyer.trim() ? null : perBuyer === null || perBuyer > QTY_MAX || perBuyer % step !== 0 ? inSteps : least !== null && perBuyer < least ? t("editErrPerBuyerLow") : null,
@@ -252,7 +257,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       setTried(true);
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, price, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, price, compareAt, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
   }
   function done() {
     const one = kept();
@@ -278,6 +283,10 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       </Field>
       <Field label={t("editPrice")} problem={wrong.price}>
         <input type="text" name="item-price" inputMode="decimal" maxLength={9} autocomplete="off" placeholder="12.50" value={typed.price} aria-invalid={wrong.price ? "true" : undefined} onInput={(event) => set({ price: event.currentTarget.value })} />
+      </Field>
+      {/* its price before (划线价): buyers see it struck through, and what they save */}
+      <Field label={t("editCompareAt")} problem={wrong.compareAt} hint={t("editCompareAtHint")}>
+        <input type="text" name="item-compare" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.compareAt} aria-invalid={wrong.compareAt ? "true" : undefined} onInput={(event) => set({ compareAt: event.currentTarget.value })} />
       </Field>
       <Field label={t("editUnit")} hint={byWeight ? t("editUnitWeighed") : undefined}>
         <select name="item-unit" value={typed.unit} disabled={item?.used} onChange={(event) => set({ unit: event.currentTarget.value as Unit })}>
@@ -678,7 +687,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               <Rows
                 list={draft.items}
                 what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-                more={(item) => [priceText(item.price, item.unit), item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
+                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
                 photo={(item) => item.photo}
                 empty={t("editNoItems")}
                 add={t("editAddItem")}

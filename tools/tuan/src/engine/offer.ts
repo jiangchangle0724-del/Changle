@@ -80,6 +80,9 @@ function readItem(input: unknown): NewItem | null {
   const size = raw.case ?? null;
   if (size !== null && (!whole(size, step + 1, STOCK_MAX) || size % step !== 0)) return null;
   if (raw.photo != null && !(typeof raw.photo === "string" && PHOTO_RE.test(raw.photo))) return null;
+  // its price before: kept only above the price (one the price has risen past goes)
+  const compareAt = raw.compareAt ?? null;
+  if (compareAt !== null && !whole(compareAt, 1, MONEY_MAX)) return null;
   return {
     section: cleanLine(raw.section, 30) ?? "",
     name,
@@ -88,6 +91,7 @@ function readItem(input: unknown): NewItem | null {
     // a picture the merchant's phone sent (POST /tuan/api/my/shops/<slug>/photos), by its name
     photo: typeof raw.photo === "string" ? raw.photo : null,
     price: raw.price,
+    compareAt: compareAt !== null && compareAt > raw.price ? compareAt : null,
     unit,
     step,
     least,
