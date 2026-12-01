@@ -1869,8 +1869,10 @@ try {
   await title(page, "保险库打开了").waitFor();
   await place(page, "隐私和数据");
   await title(page, "隐私和数据").waitFor();
-  // The existing erasing screen is reached from here; back returns here without erasing.
-  await place(page, "清空保险库");
+  // The existing erasing screen is reached from here; back returns here without erasing. (By the Privacy page's own
+  // button, waited for: "清空保险库" is also a place behind "更多", and pressed before the page's button was drawn, that
+  // one took the Privacy page's step in the history, so that back went home. The history's log, below, showed it.)
+  await page.getByRole("button", { name: "清空保险库", exact: true }).click();
   assert.equal(await page.evaluate("history.state?.moneylens"), "erase");
   // C26: before the word is typed, the same two export buttons; each records its export (sent with the rest) and makes its file
   await title(page, "清空保险库").waitFor();
@@ -1898,16 +1900,13 @@ try {
   // it does again, what the page stood on is said, so that the next look starts from it.)
   await page.evaluate("new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))");
   await page.goBack();
-  // Back from the erase screen lands on the Privacy page, and the vault was not erased. Now and then (two runs in seven,
-  // in CI and here) it has gone a step further, to the home: nothing is lost then, and the steps the page took are said,
-  // so that the next look can find what took the second step; the check goes on from the home.
-  const landed = page.getByRole("heading", { level: 1 }).filter({ hasText: /^(隐私和数据|保险库打开了)$/ });
-  await landed.waitFor();
-  if ((await landed.innerText()) === "保险库打开了") {
-    console.error("after going back from the erase screen, the home rather than the Privacy page:", await page.evaluate("JSON.stringify({ steps: history.length, state: history.state, log: window.__steps })"));
-  } else {
-    await page.goBack();
-  }
+  await title(page, "隐私和数据")
+    .waitFor()
+    .catch(async (error: unknown) => {
+      console.error("after going back from the erase screen:", await page.evaluate("JSON.stringify({ steps: history.length, state: history.state, heading: document.querySelector('h1')?.textContent, log: window.__steps })"));
+      throw error;
+    });
+  await page.goBack();
   await title(page, "保险库打开了").waitFor();
   // exported, so the line is gone from the dashboard
   await page.getByText("已经和服务器对过。").waitFor();

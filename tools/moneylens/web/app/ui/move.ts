@@ -8,16 +8,30 @@ type Moving = Document & { startViewTransition?: (update: () => Promise<void>) =
 /** After the task that changed the state: Preact has drawn it by then (it draws on the microtasks of that task). */
 const drawn = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
 
-export function moveTo(change: () => void): void {
+/** Whether a change would move here: the browser can, and the person has not asked for less motion. */
+export function canMove(): boolean {
+  return typeof (document as Moving).startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * `kind`: a name the page carries while this change moves (`html.moving-<kind>`), for a move that takes its own time,
+ * as opening the vault does (styles.css).
+ */
+export function moveTo(change: () => void | Promise<void>, kind?: string): void {
   const page = document as Moving;
-  if (typeof page.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return change();
+  if (!canMove()) return void change();
+  const marked = kind ? `moving-${kind}` : null;
   try {
-    page.startViewTransition(async () => {
-      change();
+    if (marked) document.documentElement.classList.add(marked);
+    const moving = page.startViewTransition!(async () => {
+      // (a change may say when what it changes is drawn: the page is held as it was until then)
+      await change();
       await drawn();
-    });
+    }) as { finished?: Promise<unknown> } | undefined;
+    if (marked) void Promise.resolve(moving?.finished).catch(() => undefined).finally(() => document.documentElement.classList.remove(marked));
   } catch {
     // (a transition already under way, or a browser that refuses one: the change is made all the same)
-    change();
+    if (marked) document.documentElement.classList.remove(marked);
+    void change();
   }
 }

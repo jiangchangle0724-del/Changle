@@ -1,5 +1,5 @@
 // The same read-only home for the open vault and the invented demo. Figures stay on this device.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { budgetsOf, progressOf } from "../../../src/app/budgets";
 import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress } from "../../../src/app/goals";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
@@ -24,6 +24,27 @@ import { Sign, SIGN, Swatch } from "./glyphs";
  * rise into place, the line draws itself, the figure's digits turn up), and after that the home is simply there.
  */
 let arrived = false;
+/** The home comes in by the wallet's own move from the opening screen (App.tsx): it does not come together again. */
+export function arriveQuietly(): void {
+  arrived = true;
+}
+/** Told when the home has drawn what is in the vault (its wallet, or the picture of an empty one). */
+let drawnNow: (() => void) | null = null;
+/**
+ * For the opening move: settled once the home has drawn what is in the vault, or after `ms` whatever it has drawn, so
+ * that the move goes from the locked card to the month's card rather than to a page still opening the vault.
+ */
+export function walletDrawn(ms: number): Promise<void> {
+  return new Promise((done) => {
+    const end = (): void => {
+      clearTimeout(timer);
+      drawnNow = null;
+      done();
+    };
+    const timer = setTimeout(end, ms);
+    drawnNow = end;
+  });
+}
 /** How long the coming together takes, all of it (styles.css: `.dash-arrive`), after which it is taken away. */
 const ARRIVAL = 1600;
 
@@ -95,6 +116,10 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     const done = setTimeout(() => setArriving(false), ARRIVAL);
     return () => clearTimeout(done);
   }, []);
+  // (drawn with what is in the vault: the opening move may go on)
+  useLayoutEffect(() => {
+    if (store) drawnNow?.();
+  }, [store]);
   // more than five budgets: the rest are shown here, under the first five (the second model's review, finding 4)
   const [allBudgets, setAllBudgets] = useState(false);
   // the wallet fanned out: the rest of the home is set aside (dimmed, and out of reach of the keyboard and the pointer)
