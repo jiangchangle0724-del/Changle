@@ -2,7 +2,7 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { Color, ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type GoodTalk, type HomePage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import type { How, ShopKind } from "../engine/types";
@@ -213,6 +213,8 @@ export function rememberSearch(q: string): string[] {
 }
 export const forgetSearches = (): void => forget("tuan.searches");
 export const placeOrder = (offerId: string, order: OrderInput): Promise<OrderPage> => ask(`/offers/${offerId}/orders`, { method: "POST", body: order });
+/** A code typed at checkout: what it takes off, from how much goods (checked again as the order goes in). */
+export const checkCode = (offerId: string, code: string, phone: string): Promise<CodeCheck> => ask(`/offers/${offerId}/code`, { method: "POST", body: { code, phone } });
 
 // The order just placed or changed comes back with the answer, so the order's page, opened next,
 // shows it at once instead of asking for it again. Kept only for that next page, in this tab.

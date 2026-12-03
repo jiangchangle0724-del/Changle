@@ -8,7 +8,7 @@ import { sampleBook } from "./sample";
 
 const NOW = vancouverTime("2026-11-13", 15, 26);
 const words: CsvWords = {
-  headers: ["No.", "Code", "Status", "Name", "Phone", "WeChat", "How", "Place", "Address", "Note", "Item", "Unit", "Price", "Amount", "Weighed", "Comes to", "Delivery", "To collect", "Paid", "Handed over", "Tracking", "Ordered"],
+  headers: ["No.", "Code", "Status", "Name", "Phone", "WeChat", "How", "Place", "Address", "Note", "Item", "Unit", "Price", "Amount", "Weighed", "Comes to", "Delivery", "Off", "To collect", "Paid", "Handed over", "Tracking", "Ordered"],
   status: { new: "新订单", confirmed: "已确认", cancelled: "已取消" },
   how: { pickup: "自提", delivery: "送货", post: "邮寄" },
   unit: { each: "个", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅" },
@@ -26,7 +26,7 @@ function order(book: OfferBook, seq: number, lines = [line(book)], more: Partial
   return {
     code: `ABC${seq}22`, offerId: book.offer.id, seq, name: "王阿姨", phone: "6045550188", wechat: "rice-buyer",
     how: "pickup", pickupId: "west", ruleId: null, address: "", note: "门口见", status: "new",
-    paidAt: null, pickedAt: null, track: "", goods: goodsOf(lines), fee, final: final === null ? null : final + fee,
+    paidAt: null, pickedAt: null, track: "", goods: goodsOf(lines), fee, final: final === null ? null : final + fee, off: 0, deals: [], dealCode: "",
     pieces: piecesOf(lines), rev: 0, createdAt: NOW, updatedAt: NOW, lines, ...more,
   };
 }
@@ -56,7 +56,7 @@ function readCsv(csv: string): string[][] {
   expect(quoted).toBe(false);
   expect(row).toEqual([]);
   expect(value).toBe("");
-  for (const record of rows) expect(record).toHaveLength(22);
+  for (const record of rows) expect(record).toHaveLength(23);
   expect(csv.endsWith("\r\n")).toBe(true);
   return rows;
 }
@@ -80,14 +80,14 @@ describe("orders CSV", () => {
     const rows = readCsv(ordersCsv(book, [o], words)).slice(1);
     expect(rows[0]).toEqual([
       "1", "ABC122", "新订单", "王阿姨", "604-555-0188", "rice-buyer", "自提", "温哥华西区", "", "门口见",
-      "土鸡蛋 30 枚", "盒", "13.50", "1", "", "13.50", "0.00", "98.30", "是", "是", "", "2026-11-13 15:26",
+      "土鸡蛋 30 枚", "盒", "13.50", "1", "", "13.50", "0.00", "", "98.30", "是", "是", "", "2026-11-13 15:26",
     ]);
     expect(rows.map((row) => row[10])).toEqual(["土鸡蛋 30 枚", "五常大米 10kg", "黄小米 2lb"]);
     expect(rows[1].slice(12, 16)).toEqual(["38.00", "2", "", "76.00"]);
     for (const row of rows.slice(1)) {
       expect(row.slice(0, 4)).toEqual(rows[0].slice(0, 4));
       expect(row.slice(4, 10)).toEqual(Array(6).fill(""));
-      expect(row.slice(16)).toEqual(Array(6).fill(""));
+      expect(row.slice(16)).toEqual(Array(7).fill(""));
     }
   });
 
@@ -97,7 +97,7 @@ describe("orders CSV", () => {
     const sent = order(book, 1, [line(book), line(book, "eggs")], { how: "delivery", pickupId: null, ruleId: "ca", address: "1 Test Road, Halifax NS B3H 1A1", fee: 1500, pickedAt: NOW, track: "加拿大邮政 7001 2345 6789" });
     const waiting = order(book, 2, undefined, { how: "delivery", pickupId: null, ruleId: "ca", address: "2 Test Road, Calgary AB T2P 1J9", fee: 1500 });
     const rows = readCsv(ordersCsv(book, [sent, waiting], words)).slice(1);
-    expect(rows.map((row) => [row[6], row[7], row[19], row[20]])).toEqual([
+    expect(rows.map((row) => [row[6], row[7], row[20], row[21]])).toEqual([
       ["邮寄", "全加拿大", "是", "加拿大邮政 7001 2345 6789"], ["", "", "", ""], ["邮寄", "全加拿大", "", ""],
     ]);
   });
@@ -108,7 +108,7 @@ describe("orders CSV", () => {
     const book = sampleBook(NOW);
     const row = readCsv(ordersCsv(book, [order(book, 1, [line(book, "lamb", 1500, actual)])], words))[1];
     expect(row.slice(11, 16)).toEqual(["磅", "16.99", "1.5", weighed, comesTo]);
-    expect(row[17]).toBe(due);
+    expect(row[18]).toBe(due);
   });
 
   it("keeps the stored delivery fee, including free delivery above the area's threshold", () => {
@@ -121,10 +121,16 @@ describe("orders CSV", () => {
     expect(free.goods).toBeGreaterThan(rule.freeFrom!);
     const rows = readCsv(ordersCsv(book, [charged, free], words)).slice(1);
     expect(rows.map((row) => row.slice(6, 9))).toEqual(Array(2).fill(["送货", "列治文", "123 Test Street"]));
-    expect(rows.map((row) => row.slice(16, 20))).toEqual([["5.00", "43.00", "", ""], ["0.00", "76.00", "", ""]]);
+    expect(rows.map((row) => row.slice(16, 21))).toEqual([["5.00", "", "43.00", "", ""], ["0.00", "", "76.00", "", ""]]);
     // Weighing changes the goods, never the fee settled when ordering.
     const weighed = order(book, 3, [line(book, "lamb", 1000, 5000)], { ...delivery, fee: 500 });
-    expect(readCsv(ordersCsv(book, [weighed], words))[1].slice(16, 18)).toEqual(["5.00", "89.95"]);
+    expect(readCsv(ordersCsv(book, [weighed], words))[1].slice(16, 19)).toEqual(["5.00", "", "89.95"]);
+  });
+
+  it("writes what deals took off beside the fee, and what's to collect after it", () => {
+    const book = sampleBook(NOW);
+    const saved = order(book, 1, [line(book, "rice", 2000)], { off: 1260, deals: [{ kind: "spend", code: "", min: 5000, off: 500, percent: 0, cents: 500 }, { kind: "code", code: "NEW10", min: 0, off: 0, percent: 10, cents: 760 }], dealCode: "NEW10" });
+    expect(readCsv(ordersCsv(book, [saved], words))[1].slice(15, 19)).toEqual(["76.00", "0.00", "12.60", "63.40"]);
   });
 
   it.each(["pickup", "delivery"] as const)("leaves a removed %s place empty", (how) => {
@@ -143,7 +149,7 @@ describe("orders CSV", () => {
     const csv = ordersCsv(book, [o], words);
     const expected = [
       "1", "ABC122", "新订单", `"'=HYPERLINK(""http://x"",""y"")"`, "604-555-0188", "'@abc", "送货", "'+Area", "'-123 Test Street",
-      '"Leave, ""please""\nby the door"', "'\tItem", "袋", "38.00", "1", "", "38.00", "0.00", "38.00", "", "", "", "2026-11-13 15:26",
+      '"Leave, ""please""\nby the door"', "'\tItem", "袋", "38.00", "1", "", "38.00", "0.00", "", "38.00", "", "", "", "2026-11-13 15:26",
     ].join(",");
     expect(csv).toBe("\uFEFF" + words.headers.join(",") + "\r\n" + expected + "\r\n");
     expect(readCsv(csv)[1].slice(3, 11)).toEqual([
@@ -158,7 +164,7 @@ describe("orders CSV", () => {
     const pickup = order(book, 1, [{ ...line(book), name: value }], { name: value, wechat: value, note: value, track: value });
     const delivery = { ...pickup, seq: 2, how: "delivery" as const, pickupId: null, ruleId: "rmd", address: value };
     const rows = readCsv(ordersCsv(book, [pickup, delivery], words)).slice(1);
-    for (const row of rows) for (const col of [3, 5, 7, 9, 10, 20]) expect(row[col]).toBe(`'${value}`);
+    for (const row of rows) for (const col of [3, 5, 7, 9, 10, 21]) expect(row[col]).toBe(`'${value}`);
     expect(rows[1][8]).toBe(`'${value}`);
   });
 
@@ -196,12 +202,12 @@ describe("orders CSV", () => {
       order(book, 3, [line(book, "rice", 2000), line(book, "eggs")]),
       order(book, 2, undefined, { status: "cancelled" }),
       order(book, 1, [line(book, "lamb", 1500, 1620), line(book, "millet")], { fee: 500, paidAt: NOW }),
-      order(book, 4, [line(book, "lamb", 1500), line(book, "rice")]),
+      order(book, 4, [line(book, "lamb", 1500), line(book, "rice")], { off: 500 }),
     ];
     const rows = readCsv(ordersCsv(book, orders, words)).slice(1);
     // Convert decimal text back to cents without floating-point dollar sums.
     const cents = (value: string) => value === "" ? 0 : Number(value.replace(".", ""));
-    expect(rows.reduce((sum, row) => sum + cents(row[17]), 0)).toBe(
+    expect(rows.reduce((sum, row) => sum + cents(row[18]), 0)).toBe(
       orders.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + dueOf(o), 0),
     );
   });

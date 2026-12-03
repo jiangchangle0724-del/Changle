@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type GoodTalk, type HomePage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -556,6 +556,7 @@ describe("the tool's home", () => {
       pickups: 3,
       areas: ["温哥华（Downtown 除外）", "本拿比", "列治文"],
       freeFrom: 6800,
+      spend: null,
     });
     expect(shown.offers[0].orders).toBe(0);
     expect(shown.shops).toEqual([{ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", tagline: "", cover: null, logo: null, color: "amber", open: 2, stars: null, reviews: 0, ways: null }]);
@@ -790,7 +791,7 @@ describe("changing a group buy", () => {
     // read, then someone orders the eggs, then the change that drops the eggs arrives: as the tables see it
     const { saveEdit } = await import("../src/server/store");
     await place(at, [["土鸡蛋", 1000]]);
-    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
+    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
     expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true))).toBe(false);
     expect((await page(at)).items).toHaveLength(5);
     // …and a limit set below what has just been ordered
@@ -871,6 +872,88 @@ describe("a good's own page", () => {
     // a good that isn't in that group buy, one that isn't there, a group buy that isn't public
     const draft = await start({ open: false });
     for (const path of [`/offers/${at.id}/goods/${long.id}`, `/offers/${id}/goods/zzzzzzzzzz`, `/offers/${draft.id}/goods/${draft.item("五常大米")}`]) expect([path, said(await get(path))]).toEqual([path, "404 notfound"]);
+  });
+});
+
+describe("满减 and codes", () => {
+  /** What the mail door sent since last asked. */
+  const mails = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/mails")).json()) as Notice[];
+
+  it("takes 满减 and a code off an order, keeps a code to its uses and to once a phone, and the merchant's sums, mail and editor follow", async () => {
+    const deals = [
+      { kind: "spend", min: 10000, off: 1200 },
+      { kind: "spend", min: 5000, off: 500 },
+      { kind: "code", code: "new10", percent: 10 },
+      { kind: "code", code: "TWO", off: 300, uses: 2 },
+      { kind: "code", code: "ONCE", off: 200, once: true, min: 4000 },
+    ];
+    const at = await start({ deals });
+    // its page: the 满减 from the least goods up, that it has codes, and nothing of what they are
+    const shown = await page(at);
+    expect(shown.deals).toEqual([{ kind: "spend", min: 5000, off: 500 }, { kind: "spend", min: 10000, off: 1200 }]);
+    expect(shown.codes).toBe(true);
+    expect(JSON.stringify(shown)).not.toMatch(/NEW10|TWO|ONCE/);
+    expect((await get<OfferPage>(`/offers/${(await start()).id}`)).data).toMatchObject({ deals: [], codes: false });
+    // home's card: its first 满减
+    expect((await get<HomePage>("/home")).data.offers.find((offer) => offer.id === at.id)?.spend).toEqual({ kind: "spend", min: 5000, off: 500 });
+
+    // checkout's check: what a code takes off, however typed
+    const check = (code: string, phone?: string) => post<CodeCheck>(`/offers/${at.id}/code`, { code, ...(phone ? { phone } : {}) });
+    expect((await check(" new 10 ")).data).toEqual({ code: "NEW10", off: 0, percent: 10, min: 0 });
+    expect(said(await check("NOPE"))).toBe("400 code");
+    expect(said(await check(" "))).toBe("400 bad");
+
+    // the 满减 the goods reach and the code, together; the merchant's mail says what's to collect
+    await mails();
+    const one = await place(at, [["五常大米", 3000]], { phone: "604-555-0131", code: "new10" });
+    expect(said(one)).toBe("ok");
+    expect(one.data.order).toMatchObject({ goods: 11400, off: 2340, final: 11400 });
+    expect(one.data.order.deals.map((deal) => [deal.kind, deal.code, deal.cents])).toEqual([["spend", "", 1200], ["code", "NEW10", 1140]]);
+    expect((await mails()).map((mail) => mail.text).join("\n")).toContain("$90.60");
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0130", code: "nope" }))).toBe("400 code");
+
+    // two uses: the third turned down, until one of them is cancelled
+    const twice = [await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0132", code: "two" }), await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0133", code: "TWO" })];
+    expect(twice.map((placed) => [said(placed), placed.data.order.off])).toEqual([["ok", 300], ["ok", 300]]);
+    expect(said(await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0134", code: "TWO" }))).toBe("409 codeused");
+    expect(said(await check("TWO"))).toBe("409 codeused");
+    expect(said(await post(`/my/orders/${twice[0].data.order.code}`, { do: "cancel" }, { session: SESSION.leader }))).toBe("ok");
+    expect(said(await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0134", code: "TWO" }))).toBe("ok");
+
+    // once a phone number, from $40.00 of goods
+    expect(said(await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0135", code: "ONCE" }))).toBe("400 codemin");
+    expect((await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0135", code: "ONCE" })).data).toMatchObject({ error: "codemin", min: 4000 });
+    expect((await place(at, [["五常大米", 2000]], { phone: "604-555-0135", code: "ONCE" })).data.order.off).toBe(700);
+    expect(said(await place(at, [["五常大米", 2000]], { phone: "604-555-0135", code: "ONCE" }))).toBe("409 codeonce");
+    expect(said(await check("ONCE", "604-555-0135"))).toBe("409 codeonce");
+    expect(said(await check("ONCE", "604-555-0136"))).toBe("ok");
+
+    // changed by its buyer: the code goes with what it holds now; taken out, only the 满减 is left
+    const code = one.data.order.code;
+    const less = await post<OrderPage>(`/orders/${code}`, order(at, [["五常大米", 1000]], { code: "NEW10" }), { tail: "0131" });
+    expect(less.data.order).toMatchObject({ goods: 3800, off: 380 });
+    const none = await post<OrderPage>(`/orders/${code}`, order(at, [["五常大米", 2000]], { code: "" }), { tail: "0131" });
+    expect(none.data.order).toMatchObject({ goods: 7600, off: 500, deals: [{ kind: "spend", cents: 500 }] });
+
+    // the merchant: each code's uses, and what came off in the sums
+    const doc = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data;
+    expect(doc.deals.map((deal) => (deal.kind === "code" ? deal.code : deal.min))).toEqual([10000, 5000, "NEW10", "TWO", "ONCE"]);
+    expect(doc.uses).toEqual({ TWO: 2, ONCE: 1 });
+    const sums = (await sheets(at)).summary;
+    expect(sums).toMatchObject({ off: 500 + 300 + 300 + 700, total: sums.goods + sums.fee - 1800 });
+
+    // a deal that's wrong is turned down, saying which
+    const bad = await post(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), deals: [{ kind: "spend", min: 5000, off: 500 }, { kind: "spend", min: 3000, off: 3000 }] }, { session: SESSION.leader });
+    expect([said(bad), (bad.data as ApiError).at]).toEqual(["400 deal", 1]);
+
+    // wrong codes from one network: thirty a day, at checkout's check and as orders
+    await env.DB.prepare("DELETE FROM gates WHERE key LIKE 'code:%'").run();
+    for (let n = 0; n < 29; n++) expect(said(await check(`WRONG${n}`))).toBe("400 code");
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137", code: "WRONG" }))).toBe("400 code");
+    expect(said(await check("NEW10"))).toBe("429 limit");
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137", code: "NEW10" }))).toBe("429 limit");
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137" }))).toBe("ok");
+    await env.DB.prepare("DELETE FROM gates WHERE key LIKE 'code:%'").run();
   });
 });
 

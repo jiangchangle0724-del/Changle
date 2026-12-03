@@ -11,6 +11,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MyOfferDoc } from "../../api";
 import { BASE } from "../../base";
+import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
 import { amountText, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { fromField, toField } from "../../engine/time";
@@ -18,7 +19,8 @@ import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind,
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
 import { t, unitName, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
-import { IconBack, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
+import { codeTerms, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
@@ -74,10 +76,12 @@ interface Draft {
   items: ItemDraft[];
   points: PointDraft[];
   rules: RuleDraft[];
+  /** 满减 and codes (src/engine/deals.ts) */
+  deals: Deal[];
 }
 
 const DAY = 86_400_000;
-const blank = (now: number): Draft => ({ title: "", note: "", closes: `${toField(now + 7 * DAY).slice(0, 11)}20:00`, roster: "names", items: [], points: [], rules: [] });
+const blank = (now: number): Draft => ({ title: "", note: "", closes: `${toField(now + 7 * DAY).slice(0, 11)}20:00`, roster: "names", items: [], points: [], rules: [], deals: [] });
 
 /** What the server read out, as the page holds it. `fresh`: for a new group buy, so no part carries an id, and the closing time moves on a week at a time until it is ahead. */
 function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
@@ -91,6 +95,8 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
     items: doc.items.map(({ id, used, sold, ...item }) => (fresh ? item : { ...item, id, used, sold })),
     points: doc.points.map(({ id, used, ...point }) => (fresh ? point : { ...point, id, used })),
     rules: doc.rules.map(({ id, used, ...rule }) => (fresh ? rule : { ...rule, id, used })),
+    // (a new group buy from an old one has its deals too: each code's uses start again there)
+    deals: doc.deals,
   };
 }
 
@@ -541,6 +547,88 @@ function RuleSheet({ rule, post, onSave, onRemove, onClose }: { rule: RuleDraft 
   );
 }
 
+/** A 满减: from so much goods, so much off. `taken`: the other 满减's minimums (one a minimum). */
+function SpendSheet({ deal, taken, onSave, onRemove, onClose }: { deal: SpendDeal | null; taken: number[]; onSave: (deal: SpendDeal) => void; onRemove: () => void; onClose: () => void }) {
+  const [typed, setTyped] = useState({ min: deal ? centsText(deal.min) : "", off: deal ? centsText(deal.off) : "" });
+  const [tried, setTried] = useState(false);
+  const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
+  const min = cents(typed.min);
+  const off = cents(typed.off);
+  const badMin = min === null || min < 2 || taken.includes(min);
+  const badOff = off === null || off < 1 || (min !== null && off >= min);
+  function done() {
+    if (badMin || badOff) return setTried(true);
+    onSave({ kind: "spend", min: min!, off: off! });
+  }
+  return (
+    <Sheet title={t(deal ? "editSpend" : "editAddSpend")} onClose={onClose} footer={<SheetFoot canRemove={deal !== null} onRemove={onRemove} onDone={done} />}>
+      <p class="hint">{t("editSpendAbout")}</p>
+      <Field label={t("editSpendMin")} problem={tried && badMin ? t(min !== null && taken.includes(min) ? "editErrSpendTwice" : "editErrPrice") : null}>
+        <input type="text" name="spend-min" inputMode="decimal" maxLength={9} autocomplete="off" data-autofocus={deal ? undefined : ""} value={typed.min} aria-invalid={tried && badMin ? "true" : undefined} onInput={(event) => set({ min: event.currentTarget.value })} />
+      </Field>
+      <Field label={t("editSpendOff")} problem={tried && badOff ? t("editErrSpendOff") : null}>
+        <input type="text" name="spend-off" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.off} aria-invalid={tried && badOff ? "true" : undefined} onInput={(event) => set({ off: event.currentTarget.value })} />
+      </Field>
+    </Sheet>
+  );
+}
+
+/** A code: its name, what it takes off (so much, or a share), from how much goods, how many times, once a number or not. `taken`: the other codes. */
+function CodeSheet({ deal, used, taken, onSave, onRemove, onClose }: { deal: CodeDeal | null; used: number; taken: string[]; onSave: (deal: CodeDeal) => void; onRemove: () => void; onClose: () => void }) {
+  const [typed, setTyped] = useState({ code: deal?.code ?? "", share: (deal?.percent ?? 0) > 0, off: deal?.off ? centsText(deal.off) : "", percent: deal?.percent ? String(deal.percent) : "", min: deal?.min ? centsText(deal.min) : "", uses: deal?.uses ? String(deal.uses) : "", once: deal?.once ?? false });
+  const [tried, setTried] = useState(false);
+  const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
+  const code = typedCode(typed.code) ?? "";
+  const badCode = !CODE_RE.test(code) || taken.includes(code);
+  const off = typed.share ? 0 : cents(typed.off);
+  const percent = typed.share ? (/^\d{1,2}$/.test(typed.percent.trim()) ? Number(typed.percent.trim()) : null) : 0;
+  const badOff = !typed.share && (off === null || off < 1);
+  const badPercent = typed.share && (percent === null || percent < 1 || percent > PERCENT_MAX);
+  const min = typed.min.trim() ? cents(typed.min) : 0;
+  const uses = typed.uses.trim() ? (/^\d{1,4}$/.test(typed.uses.trim()) ? Number(typed.uses.trim()) : null) : undefined;
+  const badUses = uses === null || (uses !== undefined && (uses < 1 || uses > USES_MAX));
+  function done() {
+    if (badCode || badOff || badPercent || min === null || badUses) return setTried(true);
+    onSave({ kind: "code", code, off: off ?? 0, percent: percent ?? 0, min, uses: uses ?? null, once: typed.once });
+  }
+  return (
+    <Sheet title={t(deal ? "editCode" : "editAddCode")} onClose={onClose} footer={<SheetFoot canRemove={deal !== null} onRemove={onRemove} onDone={done} />}>
+      {used > 0 && <p class="hint">{t("editCodeUsed", { n: used })}</p>}
+      <Field label={t("editCodeName")} problem={tried && badCode ? t("editErrCode") : null} hint={t("editCodeHint")}>
+        <input type="text" name="code" maxLength={24} autocomplete="off" autocapitalize="characters" spellcheck={false} data-autofocus={deal ? undefined : ""} value={typed.code} aria-invalid={tried && badCode ? "true" : undefined} onInput={(event) => set({ code: event.currentTarget.value })} />
+      </Field>
+      <Field label={t("editCodeBy")}>
+        <select name="code-by" value={typed.share ? "share" : "cents"} onChange={(event) => set({ share: event.currentTarget.value === "share" })}>
+          <option value="cents">{t("editCodeCents")}</option>
+          <option value="share">{t("editCodePercent")}</option>
+        </select>
+      </Field>
+      {typed.share ? (
+        <Field label={t("editCodeShare")} problem={tried && badPercent ? t("editErrShare") : null} hint={t("editCodeShareHint")}>
+          <input type="text" name="code-percent" inputMode="numeric" maxLength={2} autocomplete="off" value={typed.percent} aria-invalid={tried && badPercent ? "true" : undefined} onInput={(event) => set({ percent: event.currentTarget.value })} />
+        </Field>
+      ) : (
+        <Field label={t("editCodeOff")} problem={tried && badOff ? t("editErrPrice") : null}>
+          <input type="text" name="code-off" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.off} aria-invalid={tried && badOff ? "true" : undefined} onInput={(event) => set({ off: event.currentTarget.value })} />
+        </Field>
+      )}
+      <Field label={t("editCodeMin")} problem={tried && min === null ? t("editErrPrice") : null} hint={t("editOptional")}>
+        <input type="text" name="code-min" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.min} aria-invalid={tried && min === null ? "true" : undefined} onInput={(event) => set({ min: event.currentTarget.value })} />
+      </Field>
+      <Field label={t("editCodeUses")} problem={tried && badUses ? t("editErrUses") : null} hint={t("editCodeUsesHint")}>
+        <input type="text" name="code-uses" inputMode="numeric" maxLength={4} autocomplete="off" value={typed.uses} aria-invalid={tried && badUses ? "true" : undefined} onInput={(event) => set({ uses: event.currentTarget.value })} />
+      </Field>
+      <label class="choice choice-tick">
+        <input type="checkbox" name="code-once" checked={typed.once} onChange={(event) => set({ once: event.currentTarget.checked })} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+        <span class="choice-what">{t("editCodeOnce")}</span>
+      </label>
+    </Sheet>
+  );
+}
+
 /** A list of parts, one a row, each opening its sheet; and the button that adds one. */
 function Rows<T>({ list, what, more, photo, empty, add, full, onOpen }: { list: T[]; what: (one: T) => string; more: (one: T) => string; photo?: (one: T) => string | null | undefined; empty: string; add: string; full: boolean; onOpen: (at: number | null) => void }) {
   return (
@@ -588,6 +676,8 @@ function whyNot(e: unknown, draft: Draft): string {
       return t("editErrItem", { n: at + 1, name: draft.items[at]?.name ?? "" });
     case "place":
       return t("editErrPlace");
+    case "deal":
+      return t("editErrDeal", { n: at + 1 });
     case "sold":
       return t("editErrSold", { name: draft.items[at]?.name ?? "" });
     case "inuse":
@@ -619,7 +709,9 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** starting one: this account runs no shop at that address */
   const [noShop, setNoShop] = useState(false);
   // (`after`, `from`: a new item written from another, its next option, goes right after it)
-  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
+  const [sheet, setSheet] = useState<{ kind: "item" | "point" | "rule" | "bulk" | "spend" | "code"; at: number | null; after?: number; from?: ItemDraft; post?: boolean } | null>(null);
+  // how many orders that stand have each code (as the server read them)
+  const [uses, setUses] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const loaded = useRef(false);
@@ -633,6 +725,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         setStatus(doc.offer.status);
         setClosedAt(doc.offer.closesAt);
         setStore(doc.offer.kind === "store");
+        setUses(doc.uses);
         setDraft(draftFrom(doc, false));
       } else {
         const mine = (await getMy()).shops.find((one) => one.slug === slug);
@@ -698,6 +791,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       items: draft.items.map(({ used: _used, sold: _sold, ...item }) => item),
       points: draft.points.map(({ used: _used, ...point }) => point),
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
+      deals: draft.deals,
     };
     setBusy(true);
     setSaid(null);
@@ -714,7 +808,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   }
 
   /** Put a part where the open sheet's part was (or at the end), take it out, or move it; then close the sheet, or follow the part. */
-  function put<K extends "items" | "points" | "rules">(list: K, one: Draft[K][number] | null, by: -1 | 0 | 1 = 0) {
+  function put<K extends "items" | "points" | "rules" | "deals">(list: K, one: Draft[K][number] | null, by: -1 | 0 | 1 = 0) {
     if (!draft || !sheet) return;
     const now = [...draft[list]] as Draft[K][number][];
     const at = sheet.at;
@@ -873,6 +967,31 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
             </div>
           </section>
 
+          {/* 满减 and codes (src/engine/deals.ts) */}
+          <section class="panel">
+            <div class="stack">
+              <h2 class="panel-title">{t("editDeals")}</h2>
+              <p class="hint">{t("editDealsAbout")}</p>
+              <Rows
+                list={draft.deals}
+                what={(deal) => (deal.kind === "spend" ? spendText(deal) : deal.code)}
+                more={(deal) =>
+                  deal.kind === "spend"
+                    ? t("editSpend")
+                    : [codeTerms(deal), deal.min ? t("editDealFrom", { m: money(deal.min) }) : "", deal.uses !== null ? t("editDealUses", { used: uses[deal.code] ?? 0, n: deal.uses }) : t("editDealUsed", { n: uses[deal.code] ?? 0 }), deal.once ? t("editDealOnce") : ""].filter(Boolean).join(" · ")
+                }
+                empty={t("editNoDeals")}
+                add={t("editAddSpend")}
+                full={draft.deals.length >= DEALS_MAX}
+                onOpen={(at) => setSheet({ kind: at === null ? "spend" : draft.deals[at].kind, at })}
+              />
+              <button type="button" class="btn btn-quiet btn-block" disabled={draft.deals.length >= DEALS_MAX} onClick={() => setSheet({ kind: "code", at: null })}>
+                <IconPlus size={18} />
+                {t("editAddCode")}
+              </button>
+            </div>
+          </section>
+
           <section class="panel">
             <div class="stack">
               <p class="hint">{t("editSummary", { n: draft.items.length, p: draft.points.length, r: draft.rules.length })}</p>
@@ -926,6 +1045,12 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           )}
           {sheet?.kind === "point" && <PointSheet point={sheet.at === null ? null : draft.points[sheet.at]} onSave={(point) => put("points", point)} onRemove={() => put("points", null)} onClose={() => setSheet(null)} />}
           {sheet?.kind === "rule" && <RuleSheet rule={sheet.at === null ? null : draft.rules[sheet.at]} post={sheet.post === true} onSave={(rule) => put("rules", rule)} onRemove={() => put("rules", null)} onClose={() => setSheet(null)} />}
+          {sheet?.kind === "spend" && (
+            <SpendSheet deal={sheet.at === null ? null : (draft.deals[sheet.at] as SpendDeal)} taken={draft.deals.filter((one, at): one is SpendDeal => one.kind === "spend" && at !== sheet.at).map((one) => one.min)} onSave={(deal) => put("deals", deal)} onRemove={() => put("deals", null)} onClose={() => setSheet(null)} />
+          )}
+          {sheet?.kind === "code" && (
+            <CodeSheet deal={sheet.at === null ? null : (draft.deals[sheet.at] as CodeDeal)} used={sheet.at === null ? 0 : (uses[(draft.deals[sheet.at] as CodeDeal).code] ?? 0)} taken={draft.deals.filter((one, at): one is CodeDeal => one.kind === "code" && at !== sheet.at).map((one) => one.code)} onSave={(deal) => put("deals", deal)} onRemove={() => put("deals", null)} onClose={() => setSheet(null)} />
+          )}
         </>
       )}
     </div>

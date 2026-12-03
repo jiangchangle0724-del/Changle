@@ -8,7 +8,7 @@ import { SESSION } from "../accounts.ts";
 import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, sheets, shopOnly, start, storeOf } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
@@ -742,6 +742,75 @@ test("prices and stock together: the merchant changes them in one list, what's w
   expect(items.map((item) => [item.name, item.price])).toEqual([["五常大米 10kg", 3600], ["东北珍珠米 15lb", 2250], ["黄小米 2lb", 880], ["土鸡蛋 30 枚", 1250], ["手切羊肉片", 1699]]);
   // (30 there are, 2 of them ordered)
   expect(items[0].left).toBe(28_000);
+});
+
+test("满减 and codes: the merchant sets them in the editor; buyers see the 满减, use a code at checkout, and their order says what came off", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${id}/edit`);
+  // a 满减: what comes off has to be less than what it needs
+  await merchant.getByRole("button", { name: "加一档满减" }).click();
+  await field(merchant, "spend-min").fill("50");
+  await field(merchant, "spend-off").fill("50");
+  await done(merchant).click();
+  await expect(merchant.locator(".sheet .problem")).toHaveText("减的钱要比满的钱少。");
+  await field(merchant, "spend-off").fill("5");
+  await done(merchant).click();
+  await expect(row(merchant, "满 $50.00 减 $5.00")).toBeVisible();
+  // a code: a tenth off, once a phone number
+  await merchant.getByRole("button", { name: "加一个优惠码" }).click();
+  await field(merchant, "code").fill("new10");
+  await field(merchant, "code-by").selectOption("share");
+  await field(merchant, "code-percent").fill("10");
+  await merchant.locator(".sheet label.choice-tick", { hasText: "每个电话号码只能用一次" }).click();
+  await fits(merchant, "a code in the editor");
+  await done(merchant).click();
+  await expect(row(merchant, "NEW10")).toContainText("9 折 · 已用 0 次 · 每个号码一次");
+  await merchant.getByRole("button", { name: "保存" }).click();
+  await expect(merchant).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+
+  // a buyer: the 满减 on the page, and in the cart what it gets and what a little more would
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/t/${id}`);
+  await expect(buyer.locator(".hero .save-tags")).toHaveText("满 $50.00 减 $5.00");
+  await buyer.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await buyer.locator(".dock-cart").click();
+  await expect(buyer.locator(".sheet .save-nudge")).toHaveText("再买 $12.00 减 $5.00");
+  await buyer.locator(".sheet").getByRole("button", { name: "增加 五常大米 10kg" }).click();
+  await expect(buyer.locator(".sheet .save-nudge")).toHaveText("已减 $5.00");
+  await buyer.locator(".sheet").getByRole("button", { name: "去结算 · $71.00" }).click();
+  // checkout: a wrong code said so, then the code, and what each takes off
+  await buyer.locator(".choice", { hasText: "温哥华西区" }).click();
+  await field(buyer, "name").fill("王小美");
+  await field(buyer, "phone").fill("604 555 0101");
+  await field(buyer, "code").fill("nope");
+  await buyer.getByRole("button", { name: "使用", exact: true }).click();
+  await expect(buyer.locator(".save-code + .problem")).toHaveText("没有这个优惠码，看看是不是打错了");
+  await field(buyer, "code").fill("new10");
+  await field(buyer, "code").press("Enter");
+  await expect(buyer.locator(".save-code .item-tag")).toHaveText("NEW10 · 9 折");
+  await expect(buyer.locator(".sums .sums-saved")).toHaveText(["满减（满 $50.00 减 $5.00）−$5.00", "优惠码 NEW10（9 折）−$7.60"]);
+  await expect(buyer.locator(".sums-total dd")).toHaveText("$63.40");
+  await fits(buyer, "checkout with a code");
+  await buyer.getByRole("button", { name: "提交订单 · $63.40" }).click();
+  await expect(buyer).toHaveURL(ORDER_URL);
+  await expect(buyer.locator(".sums .sums-saved")).toHaveText(["满减（满 $50.00 减 $5.00）−$5.00", "优惠码 NEW10（9 折）−$7.60"]);
+  await expect(buyer.locator(".sums-total").first()).toContainText("$63.40");
+
+  // once a phone number: the same number can't have it again
+  await buyer.goto(`/tuan/t/${id}`);
+  await buyer.getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
+  await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
+  await field(buyer, "code").fill("NEW10");
+  await buyer.getByRole("button", { name: "使用", exact: true }).click();
+  await expect(buyer.locator(".save-code + .problem")).toHaveText("这个电话号码已经用过这个优惠码了");
+
+  // the merchant: what came off in the sums, and the code's use
+  const sums = ((await (await request.get(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader) })).json()) as { summary: { off: number } }).summary;
+  expect(sums.off).toBe(1260);
+  await merchant.goto(`/tuan/my/t/${id}/edit`);
+  await expect(row(merchant, "NEW10")).toContainText("已用 1 次");
 });
 
 test("the app's three places along the bottom: home, the carts on this phone, and 我的 with its orders, kept shops and reviews", async ({ browser, request }) => {

@@ -1,5 +1,6 @@
 // Starting a group buy: the document a merchant sends, checked and tidied. Pure rules; the server
 // gives the parts their ids and keeps them (src/server/store.ts).
+import { readDeals, type Deal } from "./deals";
 import { PHOTO_RE } from "./ids";
 import { MILLI, QTY_MAX } from "./money";
 import { cleanLine, cleanLines } from "./text";
@@ -45,6 +46,8 @@ export interface NewOffer {
   items: NewItem[];
   points: NewPoint[];
   rules: NewRule[];
+  /** 满减 and codes (src/engine/deals.ts) */
+  deals: Deal[];
 }
 
 export type OfferError =
@@ -54,7 +57,8 @@ export type OfferError =
   | "items" // none, or too many
   | "item" // one of them is wrong (at: which, counting from 0)
   | "places" // nowhere to pick up and no delivery, or too many
-  | "place"; // one of them is wrong (at: which, pickup points first)
+  | "place" // one of them is wrong (at: which, pickup points first)
+  | "deal"; // a 满减 or a code is wrong, twice over, or one too many (at: which)
 
 export type ReadOffer = { ok: true; offer: NewOffer } | { ok: false; error: OfferError; at?: number };
 
@@ -163,5 +167,7 @@ export function readOffer(input: unknown, now: number): ReadOffer {
     rules.push(rule);
   }
 
-  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, roster, open: raw.open !== false, items, points, rules } };
+  const deals = readDeals(raw.deals, MONEY_MAX);
+  if (!Array.isArray(deals)) return { ok: false, error: "deal", at: deals.at };
+  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, roster, open: raw.open !== false, items, points, rules, deals } };
 }

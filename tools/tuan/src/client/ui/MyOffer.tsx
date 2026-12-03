@@ -17,6 +17,7 @@ import { vancouverClock } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
 import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
 import { inWeChat, t, unitName, whenText } from "../i18n";
+import { DealLines, spendText } from "./Deals";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
@@ -433,6 +434,13 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                   <dd>{money(sheet.summary.fee)}</dd>
                 </div>
               )}
+              {/* (满减 and codes: src/engine/deals.ts) */}
+              {sheet.summary.off > 0 && (
+                <div class="sums-saved">
+                  <dt>{t("sheetOff")}</dt>
+                  <dd>−{money(sheet.summary.off)}</dd>
+                </div>
+              )}
               <div class="sums-total">
                 <dt>{t(sheet.summary.unweighed ? "dueEstimate" : "due")}</dt>
                 <dd>{money(dueAll(sheet.orders.filter((order) => order.status !== "cancelled")))}</dd>
@@ -583,6 +591,7 @@ const chainWords = (page: MyOfferPage): ChainWords => ({
   perBuyer: (n) => t("chainPerBuyer", { n }),
   caseSize: (n) => t("chainCaseSize", { n }),
   caseShort: (n) => t("chainCaseShort", { n }),
+  deals: (steps) => t("chainDeals", { list: steps.map(spendText).join(t("chainAnd")) }),
   and: t("chainAnd"),
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,
 });
@@ -780,6 +789,7 @@ function OrderCard({
             <dd>{money(order.fee)}</dd>
           </div>
         )}
+        <DealLines deals={order.deals} />
         <div class="sums-total">
           <dt>{t(order.final === null ? "dueEstimate" : "due")}</dt>
           <dd>{money(dueOf(order))}</dd>

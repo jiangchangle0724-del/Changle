@@ -1,5 +1,6 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
+import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { phoneDigits, phoneKey } from "./phone";
 import { cleanLine, cleanLines } from "./text";
@@ -45,6 +46,10 @@ export interface Taken {
   fee: number;
   /** cents: goods and fee, when nothing in it waits for the scale; else null */
   final: number | null;
+  /** cents the deals take off, what they are, and the code it has ("" for none) */
+  off: number;
+  deals: Applied[];
+  dealCode: string;
   pieces: number;
 }
 
@@ -62,7 +67,11 @@ export type RefusalCode =
   | "how" // a pickup point or a delivery area this group buy doesn't have
   | "address" // delivery with nowhere to deliver to
   | "postcode" // by post, to an address with no postal code
-  | "min"; // goods under the delivery area's minimum (min: that minimum)
+  | "min" // goods under the delivery area's minimum (min: that minimum)
+  | "code" // a code this group buy doesn't have
+  | "codemin" // goods under the code's minimum (min: that minimum)
+  | "codeused" // the code has been given as many times as it may
+  | "codeonce" // the code goes once a phone number, and this one has had it;
 
 /** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
 export const TRACK_MAX = 60;
@@ -84,6 +93,8 @@ export interface Before {
   orders: number;
   /** how much of each item */
   items: ReadonlyMap<string, number>;
+  /** the code being typed: how many orders that stand have it, and how many of them are this number's */
+  code?: { used: number; mine: number };
 }
 const NOTHING: Before = { orders: 0, items: new Map() };
 
@@ -152,8 +163,21 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const goods = goodsOf(lines);
   const weighedGoods = finalGoods(lines.map((line) => ({ ...line, actual: null })));
 
+  // ---- what comes off: the best 满减 the goods reach, and a code (src/engine/deals.ts) ----
+  const typed = typedCode(raw.code);
+  let code: CodeDeal | null = null;
+  if (typed !== null) {
+    code = codeDeal(book.deals, typed);
+    if (!code) return refuse("code");
+    if (goods < code.min) return refuse("codemin", { min: code.min });
+    const uses = had.code ?? { used: 0, mine: 0 };
+    if (code.uses !== null && uses.used >= code.uses) return refuse("codeused");
+    if (code.once && uses.mine > 0) return refuse("codeonce");
+  }
+  const { off, applied } = dealsFor(book.deals, goods, code);
+
   // ---- how it gets to the buyer ----
-  const taken = { ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, pieces: piecesOf(lines) };
+  const taken = { ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off, deals: applied, dealCode: code?.code ?? "", pieces: piecesOf(lines) };
   if (raw.how === "pickup") {
     const point = book.points.find((p) => p.id === raw.pickupId);
     if (!point) return refuse("how");

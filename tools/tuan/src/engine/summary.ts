@@ -39,9 +39,10 @@ export interface Summary {
   orders: number;
   cancelled: number;
   pieces: number;
-  /** cents, as ordered: goods, delivery, and the two together */
+  /** cents, as ordered: goods, delivery, what deals took off, and all of it together */
   goods: number;
   fee: number;
+  off: number;
   total: number;
   /** orders marked paid, and what those come to (the weighed amount where there is one) */
   paid: number;
@@ -54,8 +55,8 @@ export interface Summary {
   places: PlaceTotal[];
 }
 
-/** What an order comes to: the weighed amount once there is one, else as ordered. */
-export const dueOf = (order: Pick<Order, "goods" | "fee" | "final">): number => order.final ?? order.goods + order.fee;
+/** What an order comes to: the weighed amount once there is one, else as ordered; less what its deals took off (src/engine/deals.ts). */
+export const dueOf = (order: Pick<Order, "goods" | "fee" | "final" | "off">): number => Math.max(0, (order.final ?? order.goods + order.fee) - order.off);
 
 /** Lines added up item by item, listed in the group buy's own order (anything no longer listed comes last, as ordered). */
 function totals(lines: readonly { line: OrderLine }[], book: OfferBook): ItemTotal[] {
@@ -93,13 +94,15 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
   const paid = standing.filter((order) => order.paidAt !== null);
   const goods = standing.reduce((sum, order) => sum + order.goods, 0);
   const fee = standing.reduce((sum, order) => sum + order.fee, 0);
+  const off = standing.reduce((sum, order) => sum + order.off, 0);
   return {
     orders: standing.length,
     cancelled: orders.length - standing.length,
     pieces: standing.reduce((sum, order) => sum + order.pieces, 0),
     goods,
     fee,
-    total: goods + fee,
+    off,
+    total: goods + fee - off,
     paid: paid.length,
     paidTotal: paid.reduce((sum, order) => sum + dueOf(order), 0),
     picked: standing.filter((order) => order.pickedAt !== null).length,

@@ -8,6 +8,7 @@ import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Pulse } from "./engine/pulse";
+import type { Applied, Deal, SpendDeal } from "./engine/deals";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
@@ -108,6 +109,9 @@ export interface OfferPage {
   items: PublicItem[];
   points: PickupPoint[];
   rules: DeliveryRule[];
+  /** its 满减, from the least goods up; and whether it has codes (they stay with the merchant: checkout has a place to type one) */
+  deals: SpendDeal[];
+  codes: boolean;
   /** empty when the merchant doesn't show the list */
   roster: RosterRow[];
   /** orders that stand */
@@ -138,6 +142,8 @@ export interface HomeOffer {
   areas: string[];
   /** Cents of goods from which delivery is free somewhere; null where it never is. */
   freeFrom: number | null;
+  /** its first 满减 (the least goods it needs), or null */
+  spend: SpendDeal | null;
 }
 
 /** A shop the home shows, dressed as its page is (its cover, logo and color), with how many group buys it has open. */
@@ -260,6 +266,14 @@ export interface SearchPage {
   more: boolean;
 }
 
+/** A code a buyer typed at checkout, as the group buy has it (POST /offers/<id>/code): what it takes off, from how much goods. */
+export interface CodeCheck {
+  code: string;
+  off: number;
+  percent: number;
+  min: number;
+}
+
 export interface ReviewsPage {
   reviews: PublicReview[];
   more: boolean;
@@ -293,6 +307,8 @@ export interface OrderInput {
   address?: string;
   note?: string;
   lines: { itemId: string; qty: number }[];
+  /** a code (src/engine/deals.ts): "" or none for none; changing an order, "" takes its code out */
+  code?: string;
 }
 
 /** An order as its buyer sees it. */
@@ -314,6 +330,9 @@ export interface BuyerOrder {
   goods: number;
   fee: number;
   final: number | null;
+  /** cents the deals took off, and what they were (src/engine/deals.ts) */
+  off: number;
+  deals: Applied[];
   createdAt: number;
   updatedAt: number;
   lines: (OrderLine & { amount: number })[];
@@ -403,6 +422,8 @@ export interface MyOfferPage {
   items: Item[];
   points: PickupPoint[];
   rules: DeliveryRule[];
+  /** 满减 and codes */
+  deals: Deal[];
   orders: Order[];
   /** by order code, how many orders its buyer (by phone) had placed at this shop before it, still standing: a buyer coming back (only those with one) */
   repeats: Record<string, number>;
@@ -420,6 +441,9 @@ export interface MyOfferDoc {
   items: (Item & { used: boolean })[];
   points: (PickupPoint & { used: boolean })[];
   rules: (DeliveryRule & { used: boolean })[];
+  /** 满减 and codes, and how many orders that stand have each code */
+  deals: Deal[];
+  uses: Record<string, number>;
   now: number;
 }
 

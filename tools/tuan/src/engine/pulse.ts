@@ -32,6 +32,8 @@ export interface PulseOrder {
   goods: number;
   fee: number;
   final: number | null;
+  /** what deals took off */
+  off: number;
   paidAt: number | null;
   pickedAt: number | null;
   createdAt: number;

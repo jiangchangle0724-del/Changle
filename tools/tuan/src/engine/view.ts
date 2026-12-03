@@ -2,6 +2,7 @@
 // in (as the merchant chose to show it). A buyer's phone number and address go to the buyer and to
 // the merchant, nobody else.
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow } from "../api";
+import { hasCodes, spendSteps } from "./deals";
 import { lineAmount } from "./money";
 import { buyerMayChange, isOpen, leftOf } from "./order";
 import { tailOf } from "./phone";
@@ -41,6 +42,8 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
     })),
     points: book.points,
     rules: book.rules,
+    deals: spendSteps(book.deals),
+    codes: hasCodes(book.deals),
     roster,
     orders: standing.length,
     now,
@@ -64,6 +67,8 @@ export function buyerOrder(order: Order): BuyerOrder {
     goods: order.goods,
     fee: order.fee,
     final: order.final,
+    off: order.off,
+    deals: order.deals,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     lines: order.lines.map((line) => ({ ...line, amount: lineAmount(line.price, line.qty) })),

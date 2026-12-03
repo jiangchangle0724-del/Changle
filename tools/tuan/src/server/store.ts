@@ -5,12 +5,13 @@
 // that it never passes `stock`: an order that would take more than is left fails as a whole.
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
+import { appliedIn, dealsIn, spendSteps, type CodeDeal } from "../engine/deals";
 import type { Application, ApplicationState, HomeOffer, HomeShop, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
-import { STORE_CLOSES, STORE_TITLE, type NewOffer } from "../engine/offer";
+import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type PulseOrder, type StockedGood } from "../engine/pulse";
 import { reviewGoods, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
@@ -84,7 +85,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -101,6 +102,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
     items: items.results.map(itemOf),
     points: points.results.map(pointOf),
     rules: rules.results.map(ruleOf),
+    deals: dealsIn(row.deals, MONEY_MAX),
   };
 }
 
@@ -126,7 +128,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   if (!codes.length) return [];
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.how, o.goods, o.fee, o.final, o.pieces, o.created_at,
+      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.how, o.goods, o.fee, o.final, o.off, o.pieces, o.created_at,
          f.title, f.kind, f.status AS offer_status, f.closes_at, s.slug, s.name, s.status AS shop_status, r.kind AS rule_kind, v.stars
        FROM orders o JOIN offers f ON f.id = o.offer_id JOIN shops s ON s.id = f.shop_id
        LEFT JOIN delivery_rules r ON r.id = o.rule_id LEFT JOIN reviews v ON v.order_code = o.code
@@ -148,7 +150,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
       status,
       picked,
       how: r.how === "delivery" && r.rule_kind === "post" ? "post" : (r.how as How),
-      due: numOrNull(r.final) ?? num(r.goods) + num(r.fee),
+      due: Math.max(0, (numOrNull(r.final) ?? num(r.goods) + num(r.fee)) - num(r.off)),
       pieces: num(r.pieces),
       createdAt: num(r.created_at),
       stars,
@@ -181,7 +183,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 
 // ---------- orders ----------
 
-const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, pieces, rev, created_at, updated_at";
+const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at";
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual";
 
 const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual) });
@@ -204,6 +206,9 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   goods: num(r.goods),
   fee: num(r.fee),
   final: numOrNull(r.final),
+  off: num(r.off ?? 0),
+  deals: appliedIn(r.deals),
+  dealCode: text(r.deal_code ?? ""),
   pieces: num(r.pieces),
   rev: num(r.rev),
   createdAt: num(r.created_at),
@@ -253,8 +258,8 @@ export async function rosterOf(db: D1Database, offerId: string): Promise<RosterE
  * What one phone number already has standing in a group buy, leaving out one order (the one being
  * changed); and how many orders the group buy has ever taken. (No phone number: nothing standing.)
  */
-export async function before(db: D1Database, offerId: string, phoneKey: string | null, except: string | null): Promise<{ had: Before; ever: number }> {
-  const [count, items, last] = await db.batch<Row>([
+export async function before(db: D1Database, offerId: string, phoneKey: string | null, except: string | null, dealCode: string | null = null): Promise<{ had: Before; ever: number }> {
+  const [count, items, last, code] = await db.batch<Row>([
     db.prepare("SELECT COUNT(*) AS n FROM orders WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3").bind(offerId, phoneKey ?? "", except ?? ""),
     db
       .prepare(
@@ -262,8 +267,14 @@ export async function before(db: D1Database, offerId: string, phoneKey: string |
       )
       .bind(offerId, phoneKey ?? "", except ?? ""),
     db.prepare("SELECT COALESCE(MAX(seq), 0) AS ever FROM orders WHERE offer_id = ?").bind(offerId),
+    // (the code being typed: the orders that stand with it, and this number's among them)
+    db
+      .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(phone_key = ?2), 0) AS mine FROM orders WHERE offer_id = ?1 AND deal_code = ?4 AND status != 'cancelled' AND code != ?3")
+      .bind(offerId, phoneKey ?? "", except ?? "", dealCode ?? ""),
   ]);
-  return { had: { orders: num(count.results[0]?.n), items: new Map(items.results.map((r) => [text(r.item_id), num(r.qty)])) }, ever: num(last.results[0]?.ever) };
+  const had: Before = { orders: num(count.results[0]?.n), items: new Map(items.results.map((r) => [text(r.item_id), num(r.qty)])) };
+  if (dealCode) had.code = { used: num(code.results[0]?.n), mine: num(code.results[0]?.mine) };
+  return { had, ever: num(last.results[0]?.ever) };
 }
 
 /** The lines of an order as one JSON value, for the statements below. */
@@ -291,15 +302,18 @@ function refusedByTable(e: unknown): false {
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number): Promise<boolean> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null): Promise<boolean> {
   try {
     const done = await db.batch([
       db
         .prepare(
-          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at)
-           SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17 FROM orders WHERE offer_id = ?2 HAVING COALESCE(MAX(seq), 0) < ?18`,
+          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code)
+           SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21 FROM orders WHERE offer_id = ?2
+           HAVING COALESCE(MAX(seq), 0) < ?18
+             AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND status != 'cancelled') < ?22)
+               AND (?23 = 0 OR NOT EXISTS (SELECT 1 FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND phone_key = ?6 AND status != 'cancelled'))))`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0),
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
     ]);
@@ -320,9 +334,9 @@ export async function replaceOrder(db: D1Database, order: Order, taken: Taken, n
       // (a changed order waits for the merchant to confirm it again)
       db
         .prepare(
-          "UPDATE orders SET name = ?3, wechat = ?4, how = ?5, pickup_id = ?6, rule_id = ?7, address = ?8, note = ?9, status = 'new', goods = ?10, fee = ?11, final = ?12, pieces = ?13, rev = rev + 1, updated_at = ?14 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'",
+          "UPDATE orders SET name = ?3, wechat = ?4, how = ?5, pickup_id = ?6, rule_id = ?7, address = ?8, note = ?9, status = 'new', goods = ?10, fee = ?11, final = ?12, pieces = ?13, off = ?15, deals = ?16, deal_code = ?17, rev = rev + 1, updated_at = ?14 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'",
         )
-        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now),
+        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode),
     ]);
     return done[4].meta.changes === 1;
   } catch (e) {
@@ -475,7 +489,7 @@ export async function setShopListed(db: D1Database, shopId: string, listed: bool
  * Only what the group buys' and shops' own pages show already.
  */
 export async function homeBook(db: D1Database, now: number): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
-  const rows = (await db.prepare(`SELECT f.id, f.title, f.closes_at, f.roster, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ? AND s.status = 'live' AND s.listed = 1 ORDER BY f.closes_at LIMIT 40`).bind(now).all<Row>()).results;
+  const rows = (await db.prepare(`SELECT f.id, f.title, f.closes_at, f.roster, f.deals, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ? AND s.status = 'live' AND s.listed = 1 ORDER BY f.closes_at LIMIT 40`).bind(now).all<Row>()).results;
   const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
@@ -532,6 +546,8 @@ export async function homeBook(db: D1Database, now: number): Promise<{ offers: H
       pickups: num(of(points.results, id, (count) => count.n)[0] ?? 0),
       areas: areas.map((area) => area.label),
       freeFrom: free.length ? Math.min(...free) : null,
+      // (its first 满减, the least goods it needs)
+      spend: spendSteps(dealsIn(row.deals, MONEY_MAX))[0] ?? null,
     };
   });
   return { offers, shops };
@@ -668,11 +684,11 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
           `SELECT f.id, f.kind, f.title, f.status, f.closes_at,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS orders,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status = 'new') AS fresh,
-             (SELECT COALESCE(SUM(o.goods + o.fee), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total
+             (SELECT COALESCE(SUM(o.goods + o.fee - o.off), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total
            FROM offers f WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),
-      db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(text(shop.id), since),
+      db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.off, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(text(shop.id), since),
       db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(text(shop.id), since),
       // (goods with a limit on lists taking orders, running low: src/engine/pulse.ts lowOf picks them)
       db.prepare(`SELECT i.name, i.variant, i.unit, i.stock, i.sold, i.least, i.step FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.status = 'open' AND f.closes_at > ? AND i.stock IS NOT NULL AND i.stock - i.sold <= ${LOW_STEPS} * i.step ORDER BY i.stock - i.sold LIMIT 50`).bind(text(shop.id), now),
@@ -682,7 +698,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
   const said = await reviewSums(db, shops.map((shop) => text(shop.id)));
   const pulses = shops.map((_, at) =>
     pulseOf(
-      read[at * 4 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
+      read[at * 4 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
       read[at * 4 + 2].results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
       now,
       read[at * 4 + 3].results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
@@ -810,7 +826,9 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
   const withIds = <T>(list: T[]) => JSON.stringify(list.map((one) => ({ ...one, id: newId() })));
   try {
     await db.batch([
-      db.prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, roster, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, offer.roster, now),
+      db
+        .prepare("INSERT INTO offers (id, shop_id, title, note, status, closes_at, roster, deals, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, offer.roster, JSON.stringify(offer.deals), now),
       db
         .prepare(
           `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, unit, step, least, stock, per_buyer, case_qty, allergens)
@@ -832,6 +850,12 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
   } catch (e) {
     return refusedByTable(e);
   }
+}
+
+/** How many orders that stand have each of a group buy's codes. */
+export async function codeUses(db: D1Database, offerId: string): Promise<Record<string, number>> {
+  const { results } = await db.prepare("SELECT deal_code, COUNT(*) AS n FROM orders WHERE offer_id = ? AND deal_code != '' AND status != 'cancelled' GROUP BY deal_code").bind(offerId).all<Row>();
+  return Object.fromEntries(results.map((row) => [text(row.deal_code), num(row.n)]));
 }
 
 /** The parts of a group buy that some order names, cancelled orders too. */
@@ -857,8 +881,8 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
   try {
     await db.batch([
       db
-        .prepare("UPDATE offers SET title = ?2, note = ?3, closes_at = ?4, roster = ?5, status = CASE WHEN ?6 = 1 AND status = 'draft' THEN 'open' ELSE status END WHERE id = ?1")
-        .bind(offerId, edit.title, edit.note, edit.closesAt, edit.roster, edit.publish ? 1 : 0),
+        .prepare("UPDATE offers SET title = ?2, note = ?3, closes_at = ?4, roster = ?5, deals = ?7, status = CASE WHEN ?6 = 1 AND status = 'draft' THEN 'open' ELSE status END WHERE id = ?1")
+        .bind(offerId, edit.title, edit.note, edit.closesAt, edit.roster, edit.publish ? 1 : 0, JSON.stringify(edit.deals)),
       gone("items", edit.gone.items),
       gone("pickup_points", edit.gone.points),
       gone("delivery_rules", edit.gone.rules),

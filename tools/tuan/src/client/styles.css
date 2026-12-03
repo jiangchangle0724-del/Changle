@@ -4130,3 +4130,36 @@ a.shop-name {
   background: none;
   color: var(--danger-ink);
 }
+/* ---------- 满减 and codes (Deals.tsx) ---------- */
+.save-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+/* the cart against the 满减: what it gets now, what a little more would */
+.save-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--danger-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.save-got {
+  color: var(--color-text);
+}
+/* checkout's code: typed and used, or shown as what it is, to take back */
+.save-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.save-code input {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-transform: uppercase;
+}
+.save-code input::placeholder {
+  text-transform: none;
+}
