@@ -149,6 +149,7 @@
   - 什么时候开：设置里新加「立体棋盘和真人旅行者」（默认开；内存小或者开了省流量的手机默认关）；要有 WebGL、没开减少动态、棋盘是斜放的。这一局里连续 4 秒平均每帧超过 48 毫秒就自动换回 2D，WebGL 丢了、文件没下来也换回 2D。测试机器人下默认关（测试用 `bt.w3d`、`bt.w3d.keep`、`window.__w3dDebug` 打开，见 `tests/e2e/world3d.spec.ts`）。
   - 下载：`world3d.js` 压缩后约 175 KB，动作 200 KB，每队一个人约 300 KB，开局后才下，只下场上有的队。手机上最多按 2 倍像素画（轻的手机 1.5 倍），什么都不动只有呼吸时每秒 30 帧，省电。
   - 怎么重新做这些人：`games/been-there/scripts/travelers/README.md`（不在构建和 CI 里跑）。
+  - 房子和酒店也是 3D 的小模型（第二步）：绿色小房子有深色屋顶、门和一扇亮着的窗，珊瑚色酒店三层亮灯、招牌是房主的队色；盖的时候从棋盘里冒上来（冲过头再落定，带一团灰），卖掉时沉下去，有人付租金时跳一下。2D 的房子在 3D 时让开，3D 这层照着它们盖。站着的人隔一会儿会左右看看或者点点头。
 ## 现在
 
 2026-11-04 晚上 Steve 合并了 #146、#156、#154、#160（弹题改版、手机版、当地热歌和到达卡、卫星地图），都上线了：线上 changle.ca/trip 的 87 个文件和 main 构建出来的逐个对过，一样（两个网页只多了 Cloudflare 自己加的一段脚本）。main 上类型检查、单元测试、浏览器测试（Chromium 32 个）、从桌子进游戏再回桌（`site/scripts/party_test.py trip`）都过。
@@ -223,7 +224,7 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 - 等 Steve：10 分钟真人试玩，用菜单里的测速填记录表（节拍表的试玩页，10-30 交给他的）。
 
 - 等 Steve（立体棋盘）：在 iPhone 和安卓上各玩一局，看真人旅行者顺不顺（设置里「测速」看每帧多少，超过 48 毫秒会自己换回 2D）、大小合不合适（平时太小可以放大）、六个人的样子和手里的东西喜不喜欢；电视上也看一次。
-- 立体棋盘还没做（下一步）：3D 的房子和酒店（现在还是 2D 的小模型）、棋盘中间升起来的 3D 地球（手机上）、每座城的地标、手指转动和捏合镜头、人的脸上的表情（现在太小看不见，先没放）。
+- 立体棋盘还没做（下一步）：棋盘中间升起来的 3D 地球（手机上）、每座城的地标、手指转动和捏合镜头、人的脸上的表情（现在太小看不见，先没放）。
 - 可以再想：头像（计分板、大厅里的卡通头像）换成这六个人的照片，和棋盘上一致。
 
 ## 交给别的对话
@@ -246,6 +247,7 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-02 到此一游: 3D houses and hotels that come up out of the board; travelers look round now and then
 - 2026-12-02 到此一游: the board in 3D: each team a real traveler (walking, waving, reacting) on a base of its colour, in real light and shadow, with the board's real edge
 - 2026-11-29 到此一游: a phone's lobby opens on three postcards fanned out beside the game's name
 - 2026-11-29 到此一游: a phone's board at rest is drawn twice as big and shrunk back, so its satellite map and names stay sharp

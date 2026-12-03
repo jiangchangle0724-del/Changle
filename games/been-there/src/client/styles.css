@@ -1670,7 +1670,8 @@ button.trivia-opt:active {
 .boardwrap.w3d .ride-token,
 .boardwrap.w3d .ride-ground,
 .boardwrap.w3d .roundboard .board-edge,
-.boardwrap.w3d .roundboard .board-shadow {
+.boardwrap.w3d .roundboard .board-shadow,
+.boardwrap.w3d .roundboard .bldg {
   visibility: hidden;
 }
 /* The map's size: a round button in the board's top right corner, clear of the round board at its

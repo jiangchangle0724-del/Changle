@@ -104,3 +104,65 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   ).toBeVisible();
   expect(p.errors).toEqual([]);
 });
+
+test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上；再盖一栋马上升起来", async ({
+  browser,
+}) => {
+  test.setTimeout(150_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "房子", { ...iphone, locale: "zh-CN" });
+  await p.ctx
+    .addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 15_000 });
+  // (as tests/e2e/board.spec.ts: our team owns Cairo and Cape Town, a computer team Mexico City)
+  await p.page.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem("bt.demo.room")!);
+    const d = st.game.s.deeds;
+    for (const [at, owner, houses] of [
+      [1, 0, 3],
+      [3, 0, 2],
+      [8, 1, 5],
+    ])
+      Object.assign(d[at], { owner, houses, mort: false });
+    localStorage.setItem("bt.demo.room", JSON.stringify(st));
+  });
+  await p.page.reload();
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 15_000 });
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({
+    timeout: 45_000,
+  });
+  // The 2D buildings step aside; the town has the same ones standing.
+  await expect(p.page.locator('.roundboard .bldg[data-at="1"]')).toBeHidden();
+  const town = () =>
+    p.page.evaluate(() =>
+      Object.fromEntries(
+        (
+          (
+            window as unknown as {
+              __w3dTown?: { at: number; standing: number }[];
+            }
+          ).__w3dTown ?? []
+        ).map((l) => [l.at, l.standing]),
+      ),
+    );
+  await expect.poll(town, { timeout: 15_000 }).toEqual({ 1: 3, 3: 2, 8: 1 });
+  // One more on Cape Town, from 我的: it stands up in 3D too.
+  await p.page
+    .locator("nav.tabs")
+    .getByRole("button", { name: "我的" })
+    .click();
+  await p.page
+    .locator(".p-mine li", { hasText: "开普敦" })
+    .getByRole("button", { name: /^盖房/ })
+    .click();
+  await expect.poll(town, { timeout: 15_000 }).toEqual({ 1: 3, 3: 3, 8: 1 });
+  expect(p.errors).toEqual([]);
+});

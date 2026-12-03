@@ -6,8 +6,14 @@
 // where everyone stands and how they feel.
 import { useEffect, useRef } from "preact/hooks";
 import type { RefObject } from "preact";
-import type { FrameIn, TokenIn, WorldApi, mountWorld } from "../world3d/main";
-import type { Rig } from "../art/RoundBoard";
+import type {
+  BuildingIn,
+  FrameIn,
+  TokenIn,
+  WorldApi,
+  mountWorld,
+} from "../world3d/main";
+import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
 import { lightDevice } from "../art/satellite";
 import { BASE } from "../base";
 import { reducedMotion } from "../motion";
@@ -212,6 +218,34 @@ export function World3D({
           dance: danceRef.current === Number(el.dataset.seat),
         });
       }
+      // (the cities' houses and hotels, as the 2D board stands them now)
+      const buildings: BuildingIn[] = [];
+      for (const el of Array.from(
+        svg.querySelectorAll<SVGGElement>(".bldg[data-at]"),
+      )) {
+        if (el.classList.contains("gone")) continue;
+        const at = Number(el.dataset.at);
+        const isHotel = el.classList.contains("hotel");
+        const n = isHotel
+          ? 5
+          : el.querySelectorAll(":scope > .b-body > g").length;
+        if (!n || !Number.isFinite(at)) continue;
+        const a = angleOf(at);
+        const [x, y] = xy(a, RBLD);
+        const owner =
+          svg
+            .querySelector(`.sp[data-at="${at}"] .om circle`)
+            ?.getAttribute("fill") ?? null;
+        buildings.push({
+          at,
+          n,
+          x,
+          y,
+          angle: (a * Math.PI) / 180,
+          owner,
+          rent: el.dataset.rent !== undefined,
+        });
+      }
       const on = ready && cam.c.tilt >= 0.05;
       show(on);
       return {
@@ -226,6 +260,7 @@ export function World3D({
         h: size.h,
         tokens,
         ride: stage.ride,
+        buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
       };

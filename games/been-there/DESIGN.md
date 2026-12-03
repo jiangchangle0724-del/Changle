@@ -562,11 +562,16 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   game's piece does; on its turn a soft light breathes round the base. The 2D token's letter badge
   isn't needed: the base says whose.
 * **Alive.** Between moves they breathe, shift their weight and face the table's near edge (the
-  viewer). They walk or run from space to space as fast as the 2D token goes (the clip's pace matched
+  viewer); now and then one looks round, or nods. They walk or run from space to space as fast as the 2D token goes (the clip's pace matched
   to the speed, so the feet don't slide), leap when sent straight over the middle, and on a ride the
   camera follows the runner from behind. A new mood plays its gesture once, standing: happy, both arms
   up and a hop; smug, hands on hips; sad, head down and a slow shake; shock, hands up and a step back;
   curious, a hand to the chin. A turn coming waves (the flag goes up with it). Rio's lesson: samba.
+* **Buildings.** A city's houses and hotel stand on its space as little models facing out to the
+  table's edge: green houses with a dark roof, a door and a lit window; a coral hotel of three lit
+  floors with its owner's colour on the sign. They come up out of the board as they're built
+  (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
+  paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
 * **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
