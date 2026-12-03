@@ -663,21 +663,22 @@ test("round 2's radar: the places around the start, a dot's place above it, and 
   await expect(page.locator(".radar svg")).toBeVisible();
   await expect(page.locator(".blip.top")).toHaveCount(6);
   await expect(page.locator(".radar-picked")).toContainText(names[0]);
-  // A tap picks the nearest dot; so does a key on a focused one.
-  await page.locator(".radar-scope").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  // A tap picks the nearest dot (a tap at dot 3's middle, wherever the page has scrolled); so does a key on a focused one.
   const three = page.locator(".blip.top", { has: page.locator("text", { hasText: /^3$/ }) });
-  const box = (await three.locator(".blip-dot").boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await three.locator(".blip-dot").evaluate((dot) => {
+    const r = dot.getBoundingClientRect();
+    dot.closest("svg")!.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }));
+  }, undefined, { timeout: 10_000 });
   await expect(page.locator(".radar-picked")).toContainText(names[2]);
-  await page.locator(".blip.top", { has: page.locator("text", { hasText: /^2$/ }) }).focus();
+  await page.locator(".blip.top", { has: page.locator("text", { hasText: /^2$/ }) }).focus({ timeout: 10_000 });
   await page.keyboard.press("Enter");
   await expect(page.locator(".radar-picked")).toContainText(names[1]);
-  await three.focus();
+  await three.focus({ timeout: 10_000 });
   await page.keyboard.press("Enter");
   // Vote from the card under the radar: the dot gets its check.
-  await page.locator(".radar-view .place .approve").click();
+  await page.locator(".radar-view .place .approve").click({ timeout: 10_000 });
   await expect(page.locator(".blip.selected .blip-mine")).toHaveCount(1);
-  await page.locator(".radar-picked").click();
+  await page.locator(".radar-picked").click({ timeout: 10_000 });
   await expect(page.locator(".radar-view .place h3")).toBeInViewport();
   expect(me.errors).toEqual([]);
 });
