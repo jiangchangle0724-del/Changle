@@ -1,11 +1,13 @@
-import { Check, Pencil, Star } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Check, Lightbulb, Pencil, Star } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { DRAW_ROUND_MS, type DrawView, type SeatView } from "../../shared/protocol";
-import { Bi, FacesIn, RoundTag, TvBoard, TvClock, TvShow, useArrivals, useLang, useSeats } from "../../tv/show";
+import { Bi, FacesIn, RoundTag, TvBoard, TvClock, TvShow, useArrivals, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { NetPlate } from "../NetPlate";
 import { SeatFace } from "../People";
-import { hintBlanks, hintSay, hintZh } from "./drawHint";
+import { useRoomEvent } from "../RoomContext";
+import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "./drawHint";
 import "../../styles/tv-draw.css";
 
 /**
@@ -30,6 +32,22 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
   const tag = <RoundTag>{tx(`第 ${v.round} 轮`, `Round ${v.round}`)}</RoundTag>;
   const drawer = seat(v.drawer);
 
+  // a right guess goes up over the drawing, big, with what it scored and a burst of confetti
+  const latest = useRef(v);
+  latest.current = v;
+  const burst = useConfetti();
+  const [pop, setPop] = useState<{ id: number; pid: string; pts: number } | null>(null);
+  const pops = useRef(0);
+  useRoomEvent((e) => {
+    if (e.k !== "fx" || e.fx !== "correct" || !e.pid || latest.current.phase !== "draw") return;
+    const now = latest.current;
+    const first = !now.solved.length || now.solved[0] === e.pid;
+    const id = ++pops.current;
+    setPop({ id, pid: e.pid, pts: first ? 2 * now.d : now.d });
+    burst({ x: 0.35, y: 0.4, count: first ? 220 : 120, spread: 120, power: first ? 22 : 16 });
+    window.setTimeout(() => setPop((p) => (p?.id === id ? null : p)), 1900);
+  });
+
   if (v.phase === "pick")
     return (
       <TvShow game="draw" className="tvdr is-pick" phase={v.phase} round={tag}>
@@ -52,6 +70,15 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
     <TvShow game="draw" className={`tvdr is-${v.phase}`} phase={v.phase} round={tag} clock={!result ? <TvClock endsAt={v.endsAt} total={DRAW_ROUND_MS} sound={sound} /> : undefined}>
       <div className="tvdr-board">
         <NetPlate canDraw={false} />
+        <AnimatePresence>
+          {pop && !result && (
+            <motion.div key={pop.id} className="tvdr-pop" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.08 }} transition={{ type: "spring", stiffness: 360, damping: 17 }}>
+              <SeatFace seat={seat(pop.pid)} size={96} />
+              <span className="tvdr-pop-name">{tx(`${name(pop.pid)} 猜中了！`, `${name(pop.pid)} got it!`)}</span>
+              <span className="tvdr-pop-pts tabular">+{pop.pts}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
       <aside className="tvdr-side">
         <p className="tvdr-who">
@@ -75,21 +102,37 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
             <p className="tvdr-word-sub">{other(v.word)}</p>
           </div>
         ) : (
-          v.hint &&
-          (zh ? (
-            <p className="tvdr-hint tabular">{hintZh(v.hint)}</p>
-          ) : (
-            <p className="tvdr-hint tabular" role="img" aria-label={hintSay(v.hint.en)}>
-              {hintBlanks(v.hint.en)}
-            </p>
-          ))
+          v.hint && (
+            <>
+              {zh ? (
+                v.hint.zhShown ? (
+                  <p className="tvdr-hint tabular" role="img" aria-label={hintZhSay(v.hint.zhShown)}>
+                    {hintZhShown(v.hint.zhShown)}
+                  </p>
+                ) : (
+                  <p className="tvdr-hint tabular">{hintZh(v.hint)}</p>
+                )
+              ) : (
+                <p className="tvdr-hint tabular" role="img" aria-label={hintSay(v.hint.en)}>
+                  {hintBlanks(v.hint.en)}
+                </p>
+              )}
+              {v.hint.kind && (
+                <motion.p key="kind" className="tvdr-kind" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 360, damping: 16 }}>
+                  <Lightbulb size={30} strokeWidth={2.4} aria-hidden="true" />
+                  {tx(`提示：${v.hint.kind.zh}`, `Hint: ${v.hint.kind.en}`)}
+                </motion.p>
+              )}
+            </>
+          )
         )}
         {result ? (
           <TvBoard rows={rows} unit={tx("分", "pts")} max={6} className="tvdr-scores" />
         ) : (
           <ol className="tvdr-guesses">
-            {v.guesses.slice(-6).map((g, i) => (
-              <li key={g.n ?? `i${v.guesses.length - 6 + i}`} className={g.ok ? "is-ok" : ""}>
+            {/* (one fewer once the hint's kind is up, so the list still fits) */}
+            {v.guesses.slice(v.hint?.kind ? -5 : -6).map((g, i, list) => (
+              <li key={g.n ?? `i${v.guesses.length - list.length + i}`} className={g.ok ? "is-ok" : ""}>
                 <SeatFace seat={seat(g.pid)} size={44} />
                 {g.ok ? (
                   <span>

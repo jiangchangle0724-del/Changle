@@ -184,3 +184,77 @@
   background: var(--dusk-3);
   box-shadow: inset 0 0 0 2px var(--moon);
 }
+
+/* online: the hint's kind (提示：动物), up from halfway through the round */
+.draw-kind {
+  display: inline-flex;
+  align-self: flex-start;
+  margin-block: var(--space-1);
+}
+
+/* a wrong guess that's nearly right: on the phone of the one who typed it, and the drawer's */
+.guess-near {
+  flex: none;
+  align-self: center;
+  margin-inline-start: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel-amber) 20%, transparent);
+  color: var(--gel-amber);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  line-height: var(--leading);
+  white-space: nowrap;
+}
+
+.guess-take .guess-near {
+  margin-inline-start: 0;
+}
+
+.guess-list li.is-near {
+  animation: draw-near var(--dur-emphasis) var(--ease-pop) both;
+}
+
+@keyframes draw-near {
+  from {
+    transform: scale(0.96);
+  }
+}
+
+/* someone got it: a word at the top of every phone (the one who got it gets the big one) */
+.draw-cheer {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+  right: 0;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--night-2);
+  box-shadow: var(--shadow-float);
+  color: var(--moon);
+  font-weight: 800;
+  pointer-events: none;
+}
+
+/* (over the board: the one who got it has nothing left to guess) */
+.draw-cheer.is-big {
+  top: 36%;
+  padding: var(--space-3) var(--space-6);
+  background: var(--go);
+  color: var(--night);
+  font-size: var(--text-xl);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guess-list li.is-near {
+    animation: none;
+  }
+}

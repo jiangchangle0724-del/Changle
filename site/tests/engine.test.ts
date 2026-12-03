@@ -54,9 +54,9 @@ import { DRAW_WORDS } from "../src/data/drawGuess";
 import { INK_NAMES } from "../src/components/plateLabels";
 import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
 import { sameWord, saysWord } from "../src/shared/engine/games/undercover";
-import { drawMatches } from "../src/shared/engine/games/draw";
+import { drawMatches, drawNear } from "../src/shared/engine/games/draw";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
-import { hintBlanks, hintSay, hintZh } from "../src/online/games/drawHint";
+import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "../src/online/games/drawHint";
 
 let clock = 1_000_000;
 let seed = 7;
@@ -1278,6 +1278,93 @@ test("draw: the hint: in English each word's blanks, and hyphens; in Chinese the
     const emo = hintOf("深夜emo");
     ok(emo.zh === 2 && emo.latin === 3 && hintZh(emo) === "2 个字加 3 个字母", `深夜emo: two characters and three letters (${hintZh(emo)})`);
     ok(hintZh({ zh: 5 }) === "5 个字", "from a rooms server that doesn't count the letters yet: characters only");
+  }),
+);
+
+test("draw: more of the hint goes up as the round runs down: the kind halfway, a character and letters near the end", () =>
+  keepSeed(() => {
+    type V = Extract<GameView, { id: "draw" }>;
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "draw" });
+    const s = t.eng.d.game!.s as { word: number; choices: number[]; reveal: { zh: number | null; en: number[] } };
+    const at = (zh: string) => DRAW_WORDS.findIndex((w) => w.zh === zh);
+    // what's chosen to show, when the word is picked: one character of two, no character of one;
+    // two letters of a long English word, one of a short one, none of two
+    s.choices = [at("雨伞"), at("猫"), at("电视")];
+    t.g("p0", "pick", { k: 0 });
+    ok(s.reveal.zh !== null && s.reveal.en.length === 2, `雨伞 / Umbrella: a character and two letters (${JSON.stringify(s.reveal)})`);
+    s.reveal = { zh: 1, en: [0, 4] };
+    let h = t.view<V>("p1").hint!;
+    ok(h.step === 0 && !h.kind && !h.zhShown && h.en === "________", `at first only how long it is (${JSON.stringify(h)})`);
+    t.advance(DRAW_ROUND_MS / 2 + 50);
+    h = t.view<V>("p1").hint!;
+    ok(h.step === 1 && h.kind?.zh === "东西" && h.kind.en === "A thing" && h.en === "U_______" && !h.zhShown, `halfway: the kind and a letter (${JSON.stringify(h)})`);
+    t.advance(DRAW_ROUND_MS / 4);
+    h = t.view<V>("p1").hint!;
+    ok(h.step === 2 && h.zhShown === "_伞" && h.en === "U___e___", `a quarter to go: a character and another letter (${JSON.stringify(h)})`);
+    ok(hintSay(h.en) === "8 letters; letter 1 is U, letter 5 is e" && hintZhShown(h.zhShown!) === "_ 伞" && hintZhSay(h.zhShown!) === "2 个字，第 2 个是伞", "on the phones, and to a screen reader");
+    ok(t.view<V>("p1").word === null, "the word itself stays hidden");
+    t.advance(DRAW_ROUND_MS / 4);
+    const end = t.view<V>("p1");
+    ok(end.phase === "result" && end.word?.zh === "雨伞" && end.hint?.step === 0, "time's up: the word goes up");
+    // a word of one character, with three letters: no character, one letter, and only for the last quarter
+    t.g("p0", "next");
+    t.g("p1", "pick", { k: 0 });
+    s.word = at("猫");
+    s.reveal = { zh: null, en: [1] };
+    t.advance(DRAW_ROUND_MS / 2 + 50);
+    h = t.view<V>("p2").hint!;
+    ok(h.kind?.zh === "动物" && h.en === "___", `猫 halfway: the kind, no letter yet (${JSON.stringify(h)})`);
+    t.advance(DRAW_ROUND_MS / 4);
+    h = t.view<V>("p2").hint!;
+    ok(h.en === "_a_" && h.zhShown === null, `猫 at the end: a letter, and no character (${JSON.stringify(h)})`);
+    // the drawer gives up before halfway: no hint goes up after the round
+    t.g("p1", "giveup");
+    t.g("p1", "next");
+    t.g("p2", "pick", { k: 0 });
+    t.g("p2", "giveup");
+    t.advance(DRAW_ROUND_MS);
+    ok(t.view<V>("p0").hint?.step === 0, "a round over early shows no more of the hint");
+  }),
+);
+
+test("draw: a guess that's nearly right says so, to the one who typed it and to the drawer only", () =>
+  keepSeed(() => {
+    type V = Extract<GameView, { id: "draw" }>;
+    const w = (zh: string) => DRAW_WORDS.find((x) => x.zh === zh)!;
+    const near: [string, string][] = [
+      ["鲸鱼", "鲨鱼"],
+      ["熊猫", "猫"],
+      ["飞机", "plane"],
+      ["遛狗", "dog"],
+      ["大象", "elefant"],
+      ["月光族", "paychecks"],
+      ["熬夜", "allnighters"],
+    ];
+    for (const [zh, guess] of near) ok(drawNear(guess, w(zh)), `${zh} / ${w(zh).en}: "${guess}" is nearly right`);
+    const far: [string, string][] = [
+      ["杯子", "帽子"],
+      ["汽车", "cat"],
+      ["遛狗", "the"],
+      ["鲸鱼", "狗"],
+      ["太阳", "moon"],
+    ];
+    for (const [zh, guess] of far) ok(!drawNear(guess, w(zh)), `${zh} / ${w(zh).en}: "${guess}" is not`);
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "draw" });
+    t.g("p0", "pick", { k: 0 });
+    const s = t.eng.d.game!.s as { word: number };
+    s.word = DRAW_WORDS.indexOf(w("鲸鱼"));
+    t.g("p1", "guess", { text: "鲨鱼" });
+    t.g("p2", "guess", { text: "狗" });
+    const mine = t.view<V>("p1").guesses;
+    const theirs = t.view<V>("p2").guesses;
+    const drawers = t.view<V>("p0").guesses;
+    ok(mine[0].near === true && drawers[0].near === true && theirs[0].near === undefined, "鲨鱼: p1 and the drawer see it's close, p2 doesn't");
+    ok(!mine[1].near && !drawers[1].near && !theirs[1].near, "狗: not close");
+    // counted as right by the drawer, it's right (and no longer only close)
+    t.g("p0", "accept", { text: "鲨鱼" });
+    ok(t.view<V>("p1").solved.includes("p1") && t.view<V>("p1").guesses.every((x) => !x.near || x.pid !== "p1"), "the drawer counts it: p1 got it");
   }),
 );
 
