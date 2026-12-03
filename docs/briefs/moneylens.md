@@ -192,7 +192,7 @@ Phase 1（合成数据上搭）：
 5. 指定第二个信得过的人，你不在时能关停服务（ADM-5）。关停的办法 12-03 做好了（`docs/moneylens/server-shell.md`「Closing, or shutting at once」）：那个人要么能在 GitHub 合并到 `main`，要么能改 Cloudflare 里 `moneylens` 的设置；给谁、给哪一种，你定（Phase 3 前）。
 6. ~~审查人的事~~：11-28 你说可以用别的模型。从这一块（导入页）起，SEC-9 的审查请别的模型做（和写代码的 Opus 5.5 不是同一个）：先找的 Claude Fable 5.2，它的额度用完了（12 月 2 日才恢复），导入页就由 **Claude Sonnet 5.5** 审；清空保险库那条路也请它再看一遍。Phase 3 前的独立安全审查（SEC-15）照旧要找人做。
 7. ~~请转告「平台 · 账号与头像」对话第 4 条~~：11-29 晚你转告了，账号对话当晚做好（#1017）：用过 MoneyLens 的账号删号等 7 天、能取消，邮件里也能取消。
-8. Cloudflare 往页面里加的三样东西（Page Shield 脚本监控、Web Analytics、防机器人脚本）要不要对 `money.changle.ca` 关掉：见「记录」里 11-27 上线那一条的最后一段。不急，Phase 3 之前定。
+8. ~~Cloudflare 往页面里加的三样东西（Page Shield 脚本监控、Web Analytics、防机器人脚本）要不要对 `money.changle.ca` 关掉~~：12-03 你说「可以」。Web Analytics、Zaraz、邮件地址混淆、Rocket Loader 用一条配置规则对 money.changle.ca 关了；防机器人和脚本监控在免费版只能整个 changle.ca 一起关，留着（防机器人的脚本被 CSP 挡住；脚本监控只把地址报给 Cloudflare）。要整站一起关，说一声。
 9. ~~删账号和保险库~~：11-28 你选了 (a)，删号等 7 天、能取消。账号对话做（第 7 条转告），做好以前不接 `MONEY`。
 11. **放别人进来（Phase 3 内测）要你定或办的**（一张表：`docs/moneylens/launch-checklist.md`，12-03）（11-29 20:25 你问「可以正式上线了吗」，回答在「记录」11-30 04:20 那条）：先用真账单跑三个月、每家银行都对得上，再做恢复和删除演练；D3 运营方（个人还是公司、隐私负责人，问律师要不要成立公司和保险）；律师审隐私政策、条款、同意流程；独立安全审查（SEC-15，付费）；查 MoneyLens 商标；第 4 条的后台设置；第 5 条。
 10. ~~主站拦人的事~~：11-28 13:37 你回「同意」：只有你一个人用的时候先接受这个风险（拿到你邮箱的人能在主站把你挡 7 天，保险库会被清；账单能从银行重新下载）。别人进来之前，主站要在拦人时告诉 MoneyLens（`accounts-requests.md` 第 5 条）。写进了评估第 3 节。
@@ -453,3 +453,11 @@ Phase 1（合成数据上搭）：
   - 放别人进来的清单：`launch-checklist.md`（只有 Steve 能办的、要他点头的，都标出来了）。
   - 认得的设备有自己的猜错次数（C35，#1208，SEC-15 发现 1）：对的口令打开过保险库的设备拿到一个令牌（只存它的 SHA-256，最多 16 个），带着它猜错只算它自己的；拿着邮箱的人只能占满「陌生人」那一份，挡不住你打开过的设备。Codex 写；Claude 审（SEC-9），改了一处：被挡的请求原来每次都写一行，现在不写；这处改动 Codex 复看通过。评估 0.39（1.9「Known devices」）；审查记录 `reviews/c35-known-devices-claude.md`。单元测试 1051 个，`test:server` 21 个。`test:server` 在 Windows 上删临时文件会撞上 EBUSY，删的时候加了重试。
 - 下一个对话接着做：Steve 点头后设 `privacy@`、`security@`，加 `security.txt`，做清单第三节里 GitHub 和 Cloudflare 那几项；Phase 3 前复核邮件额度（LIM-3）；关停时也给账号邮箱发信；等 Steve 用分一分和 11 月小结的意见。
+- 2026-12-03 15:30 Steve 07:34「可以，继续」（上一条末尾列的、要他点头的几项）：
+  - `privacy@changle.ca`、`security@changle.ca` 转到 jiangchangle0724@gmail.com（Cloudflare 邮件转发：changle.ca 加了 3 条 MX、SPF 和 DKIM，原来没有 MX，不冲突；其他地址的信丢弃）。
+  - `security.txt` 和中英文的漏洞报告说明（SEC-14）：`/.well-known/security.txt`、`/.well-known/security-policy.txt`，由 Worker 直接给，闸门关着也给（`src/server/disclosure.ts`）。`Expires` 是 2027-12-01，每月对账时看一眼（`runbooks.md` 第 5 节）。
+  - 告警（SEC-16）：Cloudflare 的四个监控（Notifications → Monitors，按次数看，不看内容），比平常多时发信到他的邮箱：5xx、401/403/422（被拒的登录和猜错）、429（到上限）、`/api/` 请求量。
+  - money.changle.ca 的配置规则「MoneyLens: nothing added to its pages」：关掉 Web Analytics 的信标、Zaraz、邮件地址混淆、Rocket Loader。防机器人、脚本监控免费版只能整站关，留着。
+  - 限速：程序里本来就有（`TRADES`、`ASKS`）。免费版唯一的限速规则是 Cloudflare 的「泄露密码」规则，没动（动它等于删掉它）。
+  - GitHub 的密钥扫描和推送保护：Claude 的 GitHub 连接不许改仓库设置（403），Claude 应用里的浏览器没登录 GitHub，所以还没开。
+- 下一个对话接着做：Steve 在 Claude 应用的浏览器里登录 GitHub 后，打开密钥扫描和推送保护（Settings → Advanced Security）；Phase 3 前复核邮件额度（LIM-3）；关停时也给账号邮箱发信；等 Steve 用分一分和 11 月小结的意见。

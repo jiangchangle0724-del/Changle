@@ -64,11 +64,16 @@ export function bestCoupon(coupons: readonly Coupon[], claimed: readonly string[
   return best;
 }
 
-/** A deal an order got: as it was set then, and the cents it took off this order. */
+/**
+ * A deal an order got: as it was set then, and the cents it took off this order. Its 多件优惠 are
+ * among them (src/engine/multi.ts): kind "multi", the good's name, every `min`-th one `percent` off.
+ */
 export interface Applied {
-  kind: "spend" | "code";
-  /** the code, for a code ("" for 满减) */
+  kind: "spend" | "code" | "multi";
+  /** the code, for a code ("" for the others) */
   code: string;
+  /** the good's name, for a 多件优惠 ("" for the others) */
+  name: string;
   min: number;
   off: number;
   percent: number;
@@ -114,8 +119,8 @@ export function dealsFor(deals: readonly Deal[], goods: number, code: CodeDeal |
     applied.push({ ...deal, cents });
   };
   const spend = bestSpend(deals, goods);
-  if (spend) take({ kind: "spend", code: "", min: spend.min, off: spend.off, percent: 0, cents: spend.off });
-  if (code && goods >= code.min) take({ kind: "code", code: code.code, min: code.min, off: code.off, percent: code.percent, cents: codeCents(code, goods) });
+  if (spend) take({ kind: "spend", code: "", name: "", min: spend.min, off: spend.off, percent: 0, cents: spend.off });
+  if (code && goods >= code.min) take({ kind: "code", code: code.code, name: "", min: code.min, off: code.off, percent: code.percent, cents: codeCents(code, goods) });
   return { off: goods - left, applied };
 }
 
@@ -187,8 +192,9 @@ export function appliedIn(kept: unknown): Applied[] {
     return list
       .filter((one): one is Record<string, unknown> => !!one && typeof one === "object")
       .map((one) => ({
-        kind: one.kind === "code" ? ("code" as const) : ("spend" as const),
+        kind: one.kind === "code" || one.kind === "multi" ? one.kind : ("spend" as const),
         code: typeof one.code === "string" ? one.code : "",
+        name: typeof one.name === "string" ? one.name : "",
         min: whole(one.min, 0, Number.MAX_SAFE_INTEGER) ? one.min : 0,
         off: whole(one.off, 0, Number.MAX_SAFE_INTEGER) ? one.off : 0,
         percent: whole(one.percent, 0, 100) ? one.percent : 0,

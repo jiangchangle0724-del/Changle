@@ -9,6 +9,8 @@
  *
  * A request's way in:
  *
+ * - `GET /.well-known/security.txt` and `/.well-known/security-policy.txt`: how to report a security problem
+ *   (SEC-14, disclosure.ts), whatever the gate says.
  * - `GET /`, `GET /assets/...` and `GET /licences.txt` hand out the app (web/app, built into
  *   dist/app): one page, its script, styles, fonts and icon, and the licences of the fonts and
  *   the code in it. They hold nobody's data. With the gate shut, the page is two lines saying so
@@ -52,6 +54,7 @@ import { mailSent, mailToSend, mailWaiting, type Facts, type What } from "./mail
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
 import { configOf, listed, NOTICE, type Config, type Settings } from "./gate";
+import { disclosure } from "./disclosure";
 import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, missingSince, noteAccount, noteMissing, registryTables, setStamp, stampOf } from "./registry";
 import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
@@ -210,6 +213,12 @@ async function route(request: Request, env: Env): Promise<Response> {
 
 /** The app's page at `/`, what it loads from under `/assets/`, and the licences of what is in it. Nothing else is a page. */
 async function page(request: Request, env: Env, config: Config, path: string): Promise<Response> {
+  // (how to report a security problem: from here, whatever the gate says, and nothing asked of the file store: SEC-14)
+  const told = disclosure(path);
+  if (told !== null) {
+    if (request.method !== "GET" && request.method !== "HEAD") return reply(405, JSON.stringify({ ok: false, why: "get-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "GET, HEAD" });
+    return reply(200, request.method === "HEAD" ? null : told, "text/plain; charset=utf-8");
+  }
   const file = FILE.test(path);
   const front = path === "/" || path === "/demo";
   if (!front && path !== "/licences.txt" && !file) return refuse(404, "no-such-thing");

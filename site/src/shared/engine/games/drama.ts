@@ -1,4 +1,8 @@
 import { ANY_SECRETS, ANY_TWISTS, GROUPS, MOODS, PENALTIES, PK_LINES, PK_STYLES, SAYS, SCENES, TASKS, type DramaDiff, type DramaGroup, type DramaLevel, type DramaScene } from "../../../data/drama";
+import { HOT_SCENES } from "../../../data/dramaHot";
+
+/** the 辣 scenes of Dec 2, hotter than the spicy ones before: a 辣 table gets them first */
+const HOTTEST = new Set(HOT_SCENES.map((x) => x.id));
 import { CLASSICS, type ClassicScene, type ClassicSet } from "../../../data/dramaClassics";
 import { hasScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
@@ -266,6 +270,8 @@ function pickScene(s: S, lo: number, hi: number, api: Api): Option & { k: number
     }
     if (list.length) break;
   }
+  // of those, the hottest (Dec 2) first
+  if (list.some((o) => HOTTEST.has(o.s.id))) list = list.filter((o) => HOTTEST.has(o.s.id));
   for (const tier of tiers) {
     if (list.length) break;
     for (const r of ranks) {

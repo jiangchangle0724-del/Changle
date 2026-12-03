@@ -1,4 +1,4 @@
-import { canDraw3d, setWorld3d, world3dWanted } from "./World3D";
+import { canDraw3d, setWorld3d, world3dWanted } from "./want3d";
 import { useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { BUZZ, allowShake, buzz, canBuzz, canShake } from "../controls";

@@ -632,6 +632,9 @@ function MoreBatch({ v }: { v: RoomView }) {
   );
 }
 
+/** The drum's rows, from two above the band to two below. */
+const DRUM = [-2, -1, 0, 1, 2];
+
 function Spinner({ v }: { v: RoomView }) {
   const tied = v.result!.tied;
   const winner = v.result!.winner;
@@ -668,14 +671,22 @@ function Spinner({ v }: { v: RoomView }) {
     const id = tied[((index - (18 - Math.max(0, step))) % tied.length + tied.length) % tied.length];
     return (v.cards.find((c) => c.place.id === id) ?? (v.winner?.place.id === id ? v.winner : undefined))?.place.name ?? "";
   };
+  // An iPhone picker's drum (Steve, 2026-12-02: Apple's style): five names on a turning cylinder, the
+  // middle one in the band; each step turns it by one name.
+  const moved = frame.previous >= 0 && frame.previous !== frame.step;
   return (
     <section class="card spin center">
       <p>{t("spinning")}</p>
       <div class="spin-window" aria-live="off" style={{ "--wheel-step": `${frame.travel}ms` }}>
-        {frame.quiet ? frame.landed && <p class="spinname wheel-fade">{name(18)}</p> : <div key={frame.step} class="wheel-step">
-          {frame.previous >= 0 && frame.previous !== frame.step && <p class="spinname wheel-out" aria-hidden="true">{name(frame.previous)}</p>}
-          <p class={`spinname${frame.previous >= 0 && frame.previous !== frame.step ? " wheel-in" : ""}`}>{name(frame.step)}</p>
-        </div>}
+        {frame.quiet ? frame.landed && <p class="spinname wheel-fade">{name(18)}</p> : (
+          <div key={frame.step} class={`wheel-drum${moved ? " turning" : ""}`}>
+            {DRUM.map((d) => (
+              <p key={d} class={`spinname${d ? "" : " on"}`} aria-hidden={d ? "true" : undefined} style={`--d:${d};--far:${Math.abs(d)}`}>
+                {name(frame.step + d)}
+              </p>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );

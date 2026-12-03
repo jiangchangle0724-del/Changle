@@ -145,11 +145,17 @@ after(async () => {
   rmSync(server.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
-test("only the app's page, /enter and POST /api answer, with the same headers on everything", async () => {
+test("only the app's page, the security contact, /enter and POST /api answer, with the same headers on everything", async () => {
   const none: Jar = new Map();
-  for (const path of ["/index.html", "/index", "/api", "/enterprise", "/enter/", "/.well-known/security.txt", "/API/sessions", "/assets", "/assets/", "/assets/nothing.js", "/assets/fonts", "/assets/..%2findex.html", "/assets/..%2flicences.txt", "/assets//icon.svg", "/assets/icon.svg/", "/licences", "/Licences.txt", "//"])
+  for (const path of ["/index.html", "/index", "/api", "/enterprise", "/enter/", "/.well-known/security.txt/", "/.well-known/", "/API/sessions", "/assets", "/assets/", "/assets/nothing.js", "/assets/fonts", "/assets/..%2findex.html", "/assets/..%2flicences.txt", "/assets//icon.svg", "/assets/icon.svg/", "/licences", "/Licences.txt", "//"])
     assert.deepEqual(await said(await send(server, path, null, none, { method: "GET", origin: null })), [404, "no-such-thing"], path);
   assert.deepEqual(await said(await send(server, "/api/nothing", "{}", none)), [404, "no-such-thing"]);
+  // how to report a security problem (SEC-14): plain text, from the Worker itself
+  for (const path of ["/.well-known/security.txt", "/.well-known/security-policy.txt"]) {
+    const told = await send(server, path, null, none, { method: "GET", origin: null });
+    assert.deepEqual([told.status, told.headers.get("Content-Type")], [200, "text/plain; charset=utf-8"], path);
+    assert.match(await told.text(), /security@changle\.ca/, path);
+  }
   // /api is POST only, whatever is asked for
   for (const method of ["GET", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
     const answer = await send(server, "/api/sessions", null, none, { method });

@@ -9,6 +9,7 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
+import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
@@ -88,6 +89,8 @@ export interface PublicItem {
   compareAt: number | null;
   /** 限时特价 to come or on (src/engine/sale.ts), or null: none, or over */
   sale: Sale | null;
+  /** 多件优惠 (src/engine/multi.ts), or null */
+  multi: Multi | null;
   unit: Unit;
   step: number;
   /** the least one order may take */
@@ -197,6 +200,8 @@ export interface ShopGood {
   compareAt: number | null;
   /** 限时特价 to come or on, or null */
   sale: Sale | null;
+  /** 多件优惠, or null */
+  multi: Multi | null;
   unit: Unit;
   photo: string | null;
   /** some left to order */
@@ -276,6 +281,23 @@ export interface SearchPage {
   more: boolean;
 }
 
+/** What's new at the shops this phone kept (POST /shops/news): the last week's, only shops with some, in the order asked. */
+export interface NewsPage {
+  shops: ShopNews[];
+}
+export interface ShopNews {
+  slug: string;
+  name: string;
+  logo: string | null;
+  color: Color;
+  /** its own goods' group buy (to order any day), where it put new goods up: their tiles' way in; else null */
+  store: string | null;
+  /** its own goods put up lately, newest first */
+  goods: ShopGood[];
+  /** its group buys opened lately and taking orders, newest first */
+  offers: { id: string; title: string; closesAt: number }[];
+}
+
 /** Goods this phone kept, as they stand now (POST /goods/look): in the order asked, null for one that isn't there any more (or isn't public). */
 export interface LookPage {
   goods: (LookedGood | null)[];
@@ -322,6 +344,8 @@ export interface MyShopPage {
   status: ShopStatus;
   /** Shown on the tool's home. */
   listed: boolean;
+  /** Its people get yesterday's business by mail each morning (每日小结; off unless they turn it on). */
+  summary: boolean;
 }
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */
@@ -337,7 +361,8 @@ export interface OrderInput {
   address?: string;
   note?: string;
   /** `price`: what the phone showed for one unit; one that has moved since is refused ("price") rather than charged */
-  lines: { itemId: string; qty: number; price?: number }[];
+  /** `price` and `multi` (src/engine/multi.ts multiKey): what this phone showed for each, so a change since is said, not charged */
+  lines: { itemId: string; qty: number; price?: number; multi?: string }[];
   /** a code (src/engine/deals.ts): "" or none for none; changing an order, "" takes its code out */
   code?: string;
 }

@@ -234,6 +234,109 @@
   }
 }
 
+/* ---------- the room and the moment, as on the phones (games/TruthDare.css) ---------- */
+/* the room's light follows the heat: here it lights the stage, not the whole screen */
+.tvtd .truth-room.is-tv {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+}
+.tvtd-table .bottle-svg {
+  cursor: default;
+}
+/* the face the spinning bottle points at right now */
+.tvtd-seat.is-front .avatar {
+  box-shadow:
+    0 0 0 4px var(--night),
+    0 0 0 9px var(--gel),
+    0 0 36px 6px color-mix(in oklab, var(--gel) 45%, transparent);
+}
+/* someone picked: everyone else falls back into the dark */
+.tvtd-table.has-picked .tvtd-seat:not(.is-picked) {
+  opacity: 0.4;
+}
+/* the picked face rings out twice */
+.tvtd-wave {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--face);
+  aspect-ratio: 1;
+  translate: -50% 0;
+  border: 4px solid var(--gel);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.tvtd-tag.is-secret {
+  background: var(--gel-periwinkle);
+}
+.tvtd-tag.is-rolling {
+  animation: none;
+}
+/* 特辣: the cover glows hot before anyone lifts it */
+.tvtd-cover-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.tvtd-heat {
+  position: absolute;
+  inset: -80px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--stop) 78%, transparent) 35%, transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+/* 悄悄话: whom they named, and the coin, larger */
+.tvtd-named strong {
+  color: var(--moon);
+}
+.tvtd-coin .whisper-coin {
+  width: 132px;
+  height: 132px;
+}
+.tvtd-coin .whisper-coin svg {
+  width: 60px;
+  height: 60px;
+}
+.tvtd-coin .whisper-coin-says {
+  margin: 0;
+  color: var(--moon);
+  font-size: 30px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tvtd-wave {
+    animation: tvtd-wave 1.1s var(--ease-out) both;
+  }
+  .tvtd-wave.is-2 {
+    animation-delay: 0.25s;
+  }
+  .tvtd-heat {
+    animation: tvtd-hot 1.6s ease-in-out infinite;
+  }
+}
+@keyframes tvtd-wave {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+@keyframes tvtd-hot {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tvtd-side,
   .tvtd-name,

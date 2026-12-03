@@ -90,8 +90,14 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
     .toBe(true);
   await expect(wrap).toBeVisible();
   await expect(p.page.locator(".ride-token")).toBeHidden();
+  // The teams' faces are their travelers' portraits, and the pictures are there.
+  const portrait = p.page.locator(".face.portrait:visible").first();
+  await expect(portrait).toBeVisible();
+  const pic = await portrait.evaluate((el) => /url\("?([^")]+)"?\)/.exec((el as HTMLElement).style.getPropertyValue("--pic"))?.[1] ?? "");
+  expect(pic).toMatch(/\/3d\/portrait-[a-z]+(-hero)?\.webp$/);
+  expect(await p.page.evaluate(async (u) => (await fetch(u)).status, pic)).toBe(200);
 
-  // Off in the settings: the 2D tokens are back.
+  // Off in the settings: the 2D tokens are back, and the drawn faces.
   await p.page.getByRole("button", { name: "设置" }).click();
   await p.page.getByText("立体棋盘和真人旅行者").click();
   await p.page.keyboard.press("Escape");
@@ -102,10 +108,12 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   await expect(
     p.page.locator(".roundboard [data-seat] .token").first(),
   ).toBeVisible();
+  await expect(p.page.locator(".face.portrait")).toHaveCount(0);
+  await expect(p.page.locator("svg.face:visible").first()).toBeVisible();
   expect(p.errors).toEqual([]);
 });
 
-test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上；再盖一栋马上升起来", async ({
+test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -134,6 +142,8 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
       [8, 1, 5],
     ])
       Object.assign(d[at], { owner, houses, mort: false });
+    // (and it has been to Cairo, Istanbul and Dubai: the globe's planes fly between them)
+    st.game.s.ps[0].stamps = ["cairo", "istanbul", "dubai"];
     localStorage.setItem("bt.demo.room", JSON.stringify(st));
   });
   await p.page.reload();
@@ -141,6 +151,11 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({
     timeout: 45_000,
   });
+  // On the globe in the middle, the three cities built on glow; now and then a little airliner flies
+  // between two of the cities been to.
+  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { glows: number; ambients: number } }).__w3dGlobe ?? null);
+  await expect.poll(async () => (await globe())?.glows, { timeout: 30_000 }).toBe(3);
+  await expect.poll(async () => (await globe())?.ambients, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
   // The 2D buildings step aside; the town has the same ones standing.
   await expect(p.page.locator('.roundboard .bldg[data-at="1"]')).toBeHidden();
   const town = () =>
@@ -260,5 +275,54 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   await p.page.keyboard.press("Escape");
   await expect(p.page.locator(".boardwrap.globe3d")).toHaveCount(0, { timeout: 10_000 });
   await expect(p.page.locator(".roundboard .routemap")).toBeVisible();
+  expect(p.errors).toEqual([]);
+});
+
+test("每个旅行者做动作（挥手、欢呼、难过……）时脚都在身子下面：动作不会互相串（之前第二个以后的人一做动作腿就翻到头上）", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "动作", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  type T = { seat: number; fold: number | null; made: number };
+  const travelers = () => p.page.evaluate(() => ((window as unknown as { __w3d?: T[] }).__w3d ?? []).map((t) => ({ seat: t.seat, fold: t.fold, made: t.made })));
+  // Played on (buying nothing) till every team's traveler has made a gesture or two (each waves as
+  // its turn comes, and reacts to what happens).
+  for (const end = Date.now() + 120_000; Date.now() < end; ) {
+    const ts = await travelers();
+    if (ts.length >= 4 && ts.every((t) => t.made >= 2)) break;
+    if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
+  }
+  const ts = await travelers();
+  expect(ts.length).toBeGreaterThanOrEqual(4);
+  for (const t of ts) {
+    expect(t.made, `seat ${t.seat} made gestures`).toBeGreaterThanOrEqual(1);
+    // (standing, its feet some 50 units under its hips, a jump's tuck or a crouch nearer; folded over,
+    // above them)
+    expect(t.fold, `seat ${t.seat}'s feet stayed under its hips`).toBeLessThan(0);
+  }
+  // And after all those moves, quick on one another, every token is where the board says it is: a walk
+  // cut short by the next move doesn't leave it (or its traveler) part of the way.
+  await expect
+    .poll(
+      () =>
+        p.page.evaluate(() =>
+          Array.from(document.querySelectorAll<SVGGElement>(".roundboard [data-seat]")).every((el) => {
+            if (el.dataset.walking !== undefined) return true;
+            const m = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(el.getAttribute("transform") ?? "");
+            return !!m && m[1] === el.dataset.x && m[2] === el.dataset.y && el.dataset.x === el.dataset.hx && el.dataset.y === el.dataset.hy;
+          }),
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   expect(p.errors).toEqual([]);
 });

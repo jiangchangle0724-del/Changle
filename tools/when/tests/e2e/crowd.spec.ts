@@ -36,10 +36,12 @@ for (const count of [2, 5, 8]) {
       await cell(page, i).click();
       await cell(page, 8).click();
     }));
-    // Start the deadline at the final tap, including debounce, save and switching views.
+    // Start the deadline at the final tap, including debounce, save and switching views. The switch
+    // is clicked without Playwright's checks first: they wait for frames that nine busy WebKit pages
+    // on a small CI machine take seconds to give, which is the test's time, not the page's.
     const deadline = Date.now() + 5000;
     await Promise.all([host, ...guests].map(async (page) => {
-      await page.click(".seg button:nth-child(2)");
+      await page.click(".seg button:nth-child(2)", { force: true });
       await expect.poll(() => everyone(page), { timeout: Math.max(1, deadline - Date.now()) }).toEqual(expected);
     }));
     expect(Date.now(), "all phones converged within five seconds of the final tap").toBeLessThanOrEqual(deadline);
@@ -62,7 +64,7 @@ test("eight simultaneous answers to one slot survive on every phone and after ev
   const expected = result(days, counts, 8);
   const pages = [host, ...guests];
   await Promise.all(pages.map(async (page) => {
-    await page.click(".seg button:nth-child(2)");
+    await page.click(".seg button:nth-child(2)", { force: true });
     await expect.poll(() => everyone(page), { timeout: Math.max(1, deadline - Date.now()) }).toEqual(expected);
   }));
   expect(Date.now(), "all phones converged within five seconds of the final tap").toBeLessThanOrEqual(deadline);

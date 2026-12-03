@@ -117,6 +117,22 @@ bodies on a skeleton (`src/client/people.ts`), moved the way big animated games 
   market. It lifts the crowd off the floor on a big screen and a phone, and since every body has it,
   it gives nobody away. The arena's frame darkens a little towards its corners (a CSS vignette over
   the canvas, free on a phone), so the eye goes to the middle and the scores and buttons read better.
+* **Real shadows, the big screen's glow, and the places' small life** (2026-12-03, Steve: 画面还要往上).
+  The key light casts real soft shadows (PCF, `shadow.radius` 3): the people's bodies, the trees,
+  benches, stalls, stage and train cast them, and the floors and every solid lit thing take them
+  (`shade` in `Arena3D.tsx`: see-through things only take them; the glows, confetti and marks
+  neither; the seawall's sea neither, or the railing's posts would stripe it). The soft blobs under
+  the feet stay, lighter (0.3), for where the body meets the floor. The map is 2048 on the big screen
+  (1024 when it can't keep up) and 1024 on a phone (512 when it can't, drawn every other frame);
+  only its size changes, so no shader is rebuilt mid-round. With real shadows the seawall and the
+  courtyard take a sunnier balance (less sky, more sun: 2.2 and 3.8, 2.15 and 3.8). On the big screen
+  only, the picture goes through a glow (`bigScreen`: drawn into a four-sample buffer, its brightest
+  parts bloom, then the tone and colours): by day only the brightest things glow (from 1.1 to 1.25,
+  a linear light level), at the night market its bulbs, string lights and lanterns (from 0.86, above
+  the firecrackers' smoke; strength 1.1). It goes when the big screen's chip can't keep up. The
+  seawall's sea shimmers: bands of light roll over it and sparse glints come and go where a wide swell
+  is up, bright enough to glow on the big screen; the night market's stalls steam over their
+  counters (`ambience.ts`). With reduced motion the sea holds still and there's no steam.
 * **Two bodies, twelve looks.** A man's and a woman's (Quaternius's CC0 mannequins, rebuilt for the game
   by `tools/blender/build_crowd_people.py`: fingers merged, about 2,600 faces each, 23 bones). Each
   face knows which part of the clothes it is, and each look paints the parts from a 16-colour strip:

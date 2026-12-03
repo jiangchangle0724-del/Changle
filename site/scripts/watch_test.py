@@ -876,7 +876,8 @@ def t_truth(t):
         chosen.locator(".cloche-dome").click()
         chosen.wait_for_timeout(800)
         if r == 0:
-            chosen.get_by_role("button", name=L("做完了", "Done it")).click()
+            # (a truth is answered, a dare done)
+            chosen.get_by_role("button", name=L("答完了", "Answered") if kind == "truth" else L("做完了", "Done it")).click()
         else:
             chosen.get_by_role("button", name=L("放弃，认罚", "Pass. Penalty.")).click()
             ok(pen_on(t), "truth: refused, the penalty goes up on the screens")

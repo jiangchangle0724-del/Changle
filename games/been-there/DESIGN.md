@@ -580,6 +580,10 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   camera follows the runner from behind. A new mood plays its gesture once, standing: happy, both arms
   up and a hop; smug, hands on hips; sad, head down and a slow shake; shock, hands up and a step back;
   curious, a hand to the chin. A turn coming waves (the flag goes up with it). Rio's lesson: samba.
+  Each traveler makes its gestures from its own copy of the clips: making a clip additive changes its
+  tracks, and the clips are everyone's (shared, a second traveler's turned every gesture into legs
+  over the head). `tests/e2e/world3d.spec.ts` plays till each has made a gesture or two and checks
+  their feet never came above their hips (`fold` in the test readout).
 * **Buildings.** A city's houses and hotel stand on its space as little models facing out to the
   table's edge: green houses with a dark roof, a door and a lit window; a coral hotel of three lit
   floors with its owner's colour on the sign. They come up out of the board as they're built
@@ -593,6 +597,15 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   Bay Sands, the Campanile and a gondola, the Eiffel Tower, Big Ben and a red bus, N Seoul Tower, the
   Bank of China tower. Each route's space has an airliner parked nose-first along the ring. Small on
   purpose: the names and set signs stay clear.
+* **Faces.** While the 3D board is on, a team's face everywhere off the board (the chips, the lobby,
+  the reactions, the big screen's lists, the winner's medal) is its traveler's portrait, not the
+  drawn character (`TeamFace` in `ui/common.tsx`, asking `ui/want3d.ts`): waist up, a little from the
+  side, studio-lit, in a round of the night lit by its team's colour with a ring of it. Each mood is
+  its gesture at its most telling moment (happy: arms up; shock: hands out; sad: head down; curious:
+  a hand to the chin; smug: hands on the hips), six to a strip (`media/3d/portrait-<key>.webp`, 160 px
+  each); a big happy face (over 56 px: the medal) has its own 384 px picture (`-hero`). Made from the
+  shipped travelers (`scripts/travelers/portraits-make.cjs`); the 3D board off, the drawn characters
+  are back, as the tokens are.
 * **The globe in the middle** (a phone's and a laptop's; the big screen has its own, GlobeLayer):
   the real world as a globe set into the board where the flat map is (`world3d/globe.ts`), most of it
   under the board, in a brass ring with its degrees cut in (`--globe-ring`), the earth's blue light on
@@ -609,7 +622,11 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   twice round that city's dot. A flight to another region: before take-off it shows the city left
   with the route ahead up the screen, then an airliner (the route spaces' own, wheels up) flies the
   great circle a little above the surface, its trail in the team's colour, and the world turns under
-  it so it keeps flying away up the screen; the route stays drawn, faint, till the next one.
+  it so it keeps flying away up the screen; the route stays drawn, faint, till the next one. As on
+  the flat map (`art/MapLife.tsx`): the cities with buildings glow on it, their windows lit (a hotel's
+  bigger), and between turns, now and then, a little airliner flies between two cities the teams have
+  been to, both on the side facing the viewer, its white contrail fading behind it (7.6 s, then 5 to 11
+  s till the next; none during a team's flight; the globe doesn't turn for it).
 * **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
@@ -620,6 +637,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
 * **The 2D board still says where everyone is.** The tokens stay in the page (hidden while the 3D
   shows, `.boardwrap.w3d`): the layer reads each one's spot, size and mood, and the ride's token from
   `stage3d.ts`. Everything else on the board (buildings, stamps, lit spaces) is still the 2D board's.
+  A token's walk writes where it is as it goes (`data-x`, `data-y`); a walk cut short by the next move
+  puts the token where the board has it now (`data-hx`, `data-hy`, its own spot as last drawn), so
+  neither it nor its traveler is left part of the way, or on another team's spot.
 * **The board is a thing on the table.** A real edge goes down from its rim (its top a lit line), and
   its soft shadow lies on the table round it; the 2D board's drawn edge and shadow step aside.
 * **Light.** A warm lamp up behind the viewer's left (it stays put in the room as the table turns), a
@@ -634,7 +654,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
   `world3d.js` 195 KB gzipped, the globe's two pictures 200 KB, all loaded once the game is up; a
-  team's traveler loads only if it plays. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
+  team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
+  first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
 * **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
   humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.

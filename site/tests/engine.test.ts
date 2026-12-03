@@ -23,6 +23,7 @@ import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { pickSlow, slowGrid, slowSteps } from "../src/party/freeze/groove";
 import { camJudge, type Pt } from "../src/party/freeze/camjudge";
 import { GROUPS as DRAMA_GROUPS, PK_LINES as DRAMA_PK_LINES, PK_STYLES as DRAMA_STYLES, SCENES as DRAMA_SCENES, pkSeeUrl, pkStyle } from "../src/data/drama";
+import { HOT_SCENES as DRAMA_HOT } from "../src/data/dramaHot";
 import { castSize as dramaCastSize, MAX_CAST as DRAMA_MAX_CAST, sceneSizes as dramaSizes } from "../src/shared/engine/games/drama";
 import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GUIDES as DRAMA_GUIDES, roleGuide as dramaRoleGuide } from "../src/data/dramaGuide";
 import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NAME as DRAMA_CSET_NAME } from "../src/data/dramaClassics";
@@ -3909,6 +3910,15 @@ test("drama: 辣 (Steve on Dec 2: \"微辣一点感觉都没有\"): a spicy tabl
   t.g("p0", "start");
   const s = t.eng.d.game!.s as { cast: string[]; pk: { styles: Record<string, number> } };
   ok(s.cast.every((c) => DRAMA_STYLES[s.pk.styles[c]].level === "spicy"), "a spicy duel deals spicy styles only");
+  // a scene: the hottest ones (Dec 2) first, at the table's difficulty
+  for (const diff of ["easy", "hard"] as const) {
+    const w = setup(4);
+    w.act("p0", { a: "start", game: "drama" });
+    w.g("p0", "config", { level: "spicy", diff });
+    w.g("p0", "start");
+    const sc = DRAMA_SCENES[(w.eng.d.game!.s as { scene: number }).scene];
+    ok(sc.level === "spicy" && sc.diff === diff && DRAMA_HOT.some((x) => x.id === sc.id), `${diff}: the first scene at a 辣 table is one of the new hot ones (${sc.id})`);
+  }
   // a reading and a famous scene: a spicy one while the set has one not played yet
   for (const mode of ["read", "classic"] as const) {
     for (const set of ["zh", "en", "both"] as const) {

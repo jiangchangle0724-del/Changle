@@ -1,6 +1,7 @@
 import type { T } from "../i18n";
 import { CAST_SCENES } from "./dramaCasts";
 import { GROUP_SCENES } from "./dramaGroups";
+import { HOT_SCENES } from "./dramaHot";
 
 /**
  * 戏精大赏 · Drama Queens: the scene library.
@@ -1606,6 +1607,8 @@ export const SCENES: DramaScene[] = [
   ...CAST_SCENES,
   // set in one community's everyday life, for the tables that pick it
   ...GROUP_SCENES,
+  // 辣 (Dec 2): soap-opera scandal for grown-ups, last so the scenes before keep their places
+  ...HOT_SCENES,
 ];
 
 /** A private rule for each actor on top of their card. */

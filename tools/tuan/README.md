@@ -570,3 +570,46 @@ so keeping the good drops it). Kept as `items.sale_price`, `sale_from`, `sale_un
 * **Elsewhere**: the 接龙 text gives the sale's price while it's on ("限时特价，原价 $38.00，… 截止"),
   the editor's list says "限时 $29.80", and a good's page tells search engines the sale's price,
   good until the sale's end (`priceValidUntil`).
+
+## 多件优惠
+
+A good sold whole may make every so-many-th one cheaper (Steve's "继续", 2026-12-03, as Taobao's
+多件优惠; `src/engine/multi.ts`): 第二件半价, 买一送一, 买二送一, 第二件 8 折 and the like, picked
+from a list in its sheet in the editor (not for goods by the pound). Kept as `items.multi_n` (which
+one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
+
+* **Buyers** see it as a red tag on the good's tile, row and page. The cart says under the good how
+  many more make it ("再加 1 件 · 第二件半价"), then what it saves ("第二件半价 · 省 $6.75"), and the
+  cart's total, the shop page's bar and the cart page are after it.
+* **An order** takes it off first, on each good's price at that moment (a sale's, on sale), each
+  option on its own; the 满减 and a code then go by what's left (a coupon's and a code's minimum
+  too). It's kept among what the order got (`orders.deals`, kind `multi`, with the good's name), so
+  checkout, the order's page, the merchant's order card and the export say it, and it stays when
+  the merchant changes it. A phone says which it showed (`lines[].multi`): one changed since is
+  refused as a moved price is.
+* **Elsewhere**: the 接龙 text and the editor's list say it.
+
+## 补货和上新
+
+我的 says what's new for the buyer on this phone (Steve's "继续", 2026-12-03):
+
+* **New at the shops kept** (`POST /tuan/api/shops/news`, `shopNews` in `src/server/store.ts`): for
+  each shop kept on this phone that's open, its own goods put up in the last week (a row of tiles,
+  eight at most) and its group buys opened in the last week that still take orders, newest first;
+  a card a shop with news, at the top of 我的, its head the way to the shop. When a good was put up
+  is `items.created_at` (`0021_news.sql`; goods from before it have none, and are never new).
+* **Back in stock**: a kept good that was out (sold out or closed) the last time 我的 looked and
+  can be had now says "到货了" in green on its tile for three days (`markLooked` in
+  `src/client/api.ts`, kept on the phone with the good).
+
+## 每日小结
+
+A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",
+2026-12-03): a tick in 装修店铺 ("每日小结邮件"), off unless they turn it on (`shops.summary`,
+`0022_summary.sql`). From 8 on Vancouver's clock, the ten-minute timer (`sendSummaries` in
+`src/server/notify.ts`) sends each shop that asked and hasn't had today's (`shops.summary_day`) one
+mail in both languages (`summaryNotice` in `src/engine/notice.ts`, from the shop's pulse): yesterday's
+orders and takings, the last seven days', what's waiting (to confirm, unpaid, to hand over), what's
+running low, the best sellers of 30 days, and how to turn it off. No phone numbers or addresses. A
+quiet day (no order yesterday, nothing waiting, nothing low) sends nothing. It goes to the shop's
+first two accounts and uses at most 15 of the day's 60 mails, after the orders' and the reviews'.

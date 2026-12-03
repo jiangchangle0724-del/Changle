@@ -1,9 +1,11 @@
-// 满减 and codes as buyers and merchants read them (the rules: src/engine/deals.ts). A group buy's
-// 满减 show as tags; the cart says what it gets now and what a little more would; checkout takes a
-// code, which the server checks there and again as the order goes in; an order lists what came off.
+// 满减, codes and 多件优惠 as buyers and merchants read them (the rules: src/engine/deals.ts and
+// src/engine/multi.ts). A group buy's 满减 and a good's 多件优惠 show as tags; the cart says what they
+// get now and what a little more would; checkout takes a code, which the server checks there and
+// again as the order goes in; an order lists what came off.
 import { useState } from "preact/hooks";
 import type { CodeCheck } from "../../api";
 import { bestSpend, nextSpend, type Applied, type CodeDeal, type Coupon, type SpendDeal } from "../../engine/deals";
+import type { Multi } from "../../engine/multi";
 import { ApiFail, checkCode, claimCoupon, claimedCoupons } from "../api";
 import { t } from "../i18n";
 import { money } from "./common";
@@ -14,13 +16,23 @@ export const spendText = (deal: Pick<SpendDeal, "min" | "off">): string => t("de
 /** What a code takes off: so much, or a share (9 折 / 10% off). */
 export const codeTerms = (deal: Pick<CodeDeal, "off" | "percent">): string => (deal.percent ? t("dealPercent", { n: String((100 - deal.percent) / 10), p: String(deal.percent) }) : t("dealCents", { m: money(deal.off) }));
 
+const ZH = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+const NTH = ["", "", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"];
+
+/** A good's 多件优惠: 第二件半价, 买二送一, 第二件 8 折 (Every 2nd half price, Buy 2 get 1 free, Every 2nd 20% off). */
+export function multiText(multi: Multi): string {
+  if (multi.pct === 100) return t("multiFree", { zh: ZH[multi.n - 1], n: multi.n - 1 });
+  if (multi.pct === 50) return t("multiHalf", { zh: ZH[multi.n], nth: NTH[multi.n] });
+  return t("multiOff", { zh: ZH[multi.n], nth: NTH[multi.n], zhe: String((100 - multi.pct) / 10), pct: multi.pct });
+}
+
 /** What an order got, a line each, among its sums (inside <dl class="sums">). */
 export function DealLines({ deals }: { deals: readonly Applied[] }) {
   return (
     <>
       {deals.map((deal) => (
-        <div key={`${deal.kind}:${deal.code}`} class="sums-saved">
-          <dt>{deal.kind === "spend" ? t("dealSpendLine", { deal: spendText(deal) }) : t("dealCodeLine", { code: deal.code, terms: codeTerms(deal) })}</dt>
+        <div key={`${deal.kind}:${deal.code}:${deal.name}`} class="sums-saved">
+          <dt>{deal.kind === "multi" ? t("dealMultiLine", { deal: multiText({ n: deal.min, pct: deal.percent }), name: deal.name }) : deal.kind === "spend" ? t("dealSpendLine", { deal: spendText(deal) }) : t("dealCodeLine", { code: deal.code, terms: codeTerms(deal) })}</dt>
           <dd>−{money(deal.cents)}</dd>
         </div>
       ))}

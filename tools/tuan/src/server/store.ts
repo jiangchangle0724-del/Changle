@@ -6,15 +6,16 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
+import type { Application, ApplicationState, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
-import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type PulseOrder, type StockedGood } from "../engine/pulse";
+import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
 import { reviewGoods, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
+import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
 import type { Before, Taken } from "../engine/order";
 import type { NewShop, ShopWords } from "../engine/shop";
@@ -69,6 +70,7 @@ const itemOf = (r: Row): Item => ({
   price: num(r.price),
   compareAt: numOrNull(r.compare_at),
   sale: saleOf(r),
+  multi: multiFrom(r.multi_n, r.multi_pct),
   unit: r.unit as Item["unit"],
   step: num(r.step),
   least: num(r.least),
@@ -92,7 +94,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
         `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
-    db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
+    db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
     db.prepare(POINTS_SQL).bind(offerId),
     db.prepare(RULES_SQL).bind(offerId),
   ]);
@@ -594,6 +596,7 @@ function shopGoodOf(row: Row, now: number): ShopGood {
     section: text(row.section),
     // (on sale, its sale's price, its price struck through: src/engine/sale.ts)
     ...pricedAt({ price: num(row.price), compareAt: numOrNull(row.compare_at), sale: saleOf(row) }, now),
+    multi: multiFrom(row.multi_n, row.multi_pct),
     unit: row.unit as Unit,
     photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
     // (sold out: what's left is less than one may take)
@@ -608,7 +611,7 @@ function shopGoodOf(row: Row, now: number): ShopGood {
 export async function goodsOf(db: D1Database, offerIds: string[], limit: number, now: number): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
   const { results } = await db
-    .prepare(`SELECT offer_id, id, name, variant, section, price, compare_at, sale_price, sale_from, sale_until, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
+    .prepare(`SELECT offer_id, id, name, variant, section, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
     .bind(...offerIds, limit)
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), ...shopGoodOf(row, now) }));
@@ -625,7 +628,7 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
   const where = "(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '') || ' ' || s.name) LIKE ? ESCAPE '\\'";
   const { results } = await db
     .prepare(
-      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, i.unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${words.map(() => where).join(" AND ")}
        ORDER BY CASE WHEN i.name LIKE ? ESCAPE '\\' THEN 0 WHEN i.name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
@@ -676,6 +679,46 @@ const applicationOf = (r: Row): Application => ({
   sentAt: num(r.a_sent_at),
 });
 
+/** A shop's pulse, read (src/engine/pulse.ts): the window's orders that stand, its goods by orders, and goods with a limit on lists taking orders that are running low. */
+function pulseReads(db: D1Database, shopId: string, since: number, now: number): D1PreparedStatement[] {
+  return [
+    db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.off, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(shopId, since),
+    db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(shopId, since),
+    // (lowOf picks the ones running low)
+    db.prepare(`SELECT i.name, i.variant, i.unit, i.stock, i.sold, i.least, i.step FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.status = 'open' AND f.closes_at > ? AND i.stock IS NOT NULL AND i.stock - i.sold <= ${LOW_STEPS} * i.step ORDER BY i.stock - i.sold LIMIT 50`).bind(shopId, now),
+  ];
+}
+/** …and worked out. */
+function pulseFrom([orders, best, low]: D1Result<Row>[], now: number): Pulse {
+  return pulseOf(
+    orders.results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
+    best.results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
+    now,
+    low.results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
+  );
+}
+/** One shop's pulse, as its home shows it (for its 每日小结). */
+export const shopPulse = async (db: D1Database, shopId: string, now: number): Promise<Pulse> => pulseFrom(await db.batch<Row>(pulseReads(db, shopId, pulseSince(now), now)), now);
+
+// ---------- 每日小结: yesterday's business, each morning, for the shops that ask ----------
+
+/** Whether a shop's people asked for the 每日小结 (off unless they turn it on). */
+export async function shopSummary(db: D1Database, shopId: string): Promise<boolean> {
+  return num((await db.prepare("SELECT summary FROM shops WHERE id = ?").bind(shopId).first<Row>())?.summary ?? 0) === 1;
+}
+export async function setShopSummary(db: D1Database, shopId: string, on: boolean): Promise<void> {
+  await db.prepare("UPDATE shops SET summary = ? WHERE id = ?").bind(on ? 1 : 0, shopId).run();
+}
+/** Open shops that asked for it and haven't had today's yet (`today`: Vancouver's day). */
+export async function summaryDue(db: D1Database, today: string, limit: number): Promise<{ id: string; name: string }[]> {
+  const { results } = await db.prepare("SELECT id, name FROM shops WHERE summary = 1 AND status = 'live' AND (summary_day IS NULL OR summary_day < ?) ORDER BY id LIMIT ?").bind(today, limit).all<Row>();
+  return results.map((row) => ({ id: text(row.id), name: text(row.name) }));
+}
+/** Today's is done (sent, or nothing to say). */
+export async function markSummary(db: D1Database, shopId: string, today: string): Promise<void> {
+  await db.prepare("UPDATE shops SET summary_day = ? WHERE id = ?").bind(today, shopId).run();
+}
+
 export async function shopsOf(db: D1Database, email: string, all: boolean, now: number): Promise<MyShop[]> {
   const shops = (
     await (all
@@ -697,22 +740,12 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
            FROM offers f WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),
-      db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.off, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(text(shop.id), since),
-      db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(text(shop.id), since),
-      // (goods with a limit on lists taking orders, running low: src/engine/pulse.ts lowOf picks them)
-      db.prepare(`SELECT i.name, i.variant, i.unit, i.stock, i.sold, i.least, i.step FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.status = 'open' AND f.closes_at > ? AND i.stock IS NOT NULL AND i.stock - i.sold <= ${LOW_STEPS} * i.step ORDER BY i.stock - i.sold LIMIT 50`).bind(text(shop.id), now),
+      ...pulseReads(db, text(shop.id), since, now),
     ]),
   );
   const offers = shops.map((_, at) => read[at * 4]);
   const said = await reviewSums(db, shops.map((shop) => text(shop.id)));
-  const pulses = shops.map((_, at) =>
-    pulseOf(
-      read[at * 4 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
-      read[at * 4 + 2].results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
-      now,
-      read[at * 4 + 3].results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
-    ),
-  );
+  const pulses = shops.map((_, at) => pulseFrom(read.slice(at * 4 + 1, at * 4 + 4), now));
   return shops.map((shop, at) => ({
     slug: text(shop.slug),
     name: text(shop.name),
@@ -840,12 +873,12 @@ export async function insertOffer(db: D1Database, shopId: string, offer: NewOffe
         .bind(id, shopId, offer.title, offer.note, offer.open ? "open" : "draft", offer.closesAt, offer.roster, JSON.stringify(offer.deals), now),
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, unit, step, least, stock, per_buyer, case_qty, allergens)
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, step, least, stock, per_buyer, case_qty, allergens, created_at)
            SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'), json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'),
-             json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens')
+             json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), ?3
            FROM json_each(?2) AS j`,
         )
-        .bind(id, withIds(offer.items)),
+        .bind(id, withIds(offer.items), now),
       db
         .prepare("INSERT INTO pickup_points (id, offer_id, pos, name, address, hours) SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.address'), json_extract(j.value, '$.hours') FROM json_each(?2) AS j")
         .bind(id, withIds(offer.points)),
@@ -884,7 +917,7 @@ export async function usedOf(db: D1Database, offerId: string): Promise<Used> {
  * One transaction. False, and nothing changed, when the tables turned it down: an order came in
  * meanwhile that names a part that would go, or takes more of an item than its new limit.
  */
-export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newId: () => string): Promise<boolean> {
+export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newId: () => string, now: number): Promise<boolean> {
   const withIds = <T extends { id: string | null }>(list: T[]) => JSON.stringify(list.map((one) => ({ ...one, id: one.id ?? newId() })));
   const gone = (table: string, ids: string[]) => db.prepare(`DELETE FROM ${table} WHERE offer_id = ?1 AND id IN (SELECT value FROM json_each(?2))`).bind(offerId, JSON.stringify(ids));
   try {
@@ -898,15 +931,15 @@ export async function saveEdit(db: D1Database, offerId: string, edit: Edit, newI
       // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's. A picture stays as it is: the document has none.)
       db
         .prepare(
-          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, unit, step, least, stock, per_buyer, case_qty, allergens)
+          `INSERT INTO items (id, offer_id, pos, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, step, least, stock, per_buyer, case_qty, allergens, created_at)
            SELECT json_extract(j.value, '$.id'), ?1, j.key, json_extract(j.value, '$.section'), json_extract(j.value, '$.name'), json_extract(j.value, '$.variant'), json_extract(j.value, '$.detail'),
-             json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens')
+             json_extract(j.value, '$.photo'), COALESCE(json_extract(j.value, '$.photos'), '[]'), json_extract(j.value, '$.price'), json_extract(j.value, '$.compareAt'), json_extract(j.value, '$.sale.price'), json_extract(j.value, '$.sale.from'), json_extract(j.value, '$.sale.until'), json_extract(j.value, '$.multi.n'), json_extract(j.value, '$.multi.pct'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.step'), json_extract(j.value, '$.least'), json_extract(j.value, '$.stock'), json_extract(j.value, '$.perBuyer'), json_extract(j.value, '$.case'), json_extract(j.value, '$.allergens'), ?3
            FROM json_each(?2) AS j WHERE true
-           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, variant = excluded.variant, detail = excluded.detail, photo = excluded.photo, more_photos = excluded.more_photos, price = excluded.price, compare_at = excluded.compare_at, sale_price = excluded.sale_price, sale_from = excluded.sale_from, sale_until = excluded.sale_until, unit = excluded.unit,
+           ON CONFLICT (id) DO UPDATE SET pos = excluded.pos, section = excluded.section, name = excluded.name, variant = excluded.variant, detail = excluded.detail, photo = excluded.photo, more_photos = excluded.more_photos, price = excluded.price, compare_at = excluded.compare_at, sale_price = excluded.sale_price, sale_from = excluded.sale_from, sale_until = excluded.sale_until, multi_n = excluded.multi_n, multi_pct = excluded.multi_pct, unit = excluded.unit,
              step = excluded.step, least = excluded.least, stock = excluded.stock, per_buyer = excluded.per_buyer, case_qty = excluded.case_qty, allergens = excluded.allergens
            WHERE items.offer_id = ?1`,
         )
-        .bind(offerId, withIds(edit.items)),
+        .bind(offerId, withIds(edit.items), now),
       db
         .prepare(
           `INSERT INTO pickup_points (id, offer_id, pos, name, address, hours)
@@ -1045,6 +1078,54 @@ export async function listedGoods(db: D1Database, limit: number): Promise<{ offe
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), itemId: text(row.id) }));
 }
+
+/**
+ * What's new at shops a phone kept (补货和上新): their own goods put up since `since` (to order any
+ * day, newest first, a few a shop) and their group buys opened since then and taking orders. Only
+ * shops that are open; only those with news.
+ */
+export async function shopNews(db: D1Database, slugs: string[], since: number, now: number): Promise<ShopNews[]> {
+  if (!slugs.length) return [];
+  const marks = slugs.map(() => "?").join(", ");
+  const [goods, offers, shops] = await db.batch<Row>([
+    db
+      .prepare(
+        `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, i.unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, s.slug
+         FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+         WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'store' AND f.status = 'open' AND i.created_at >= ?
+         ORDER BY i.created_at DESC, i.pos LIMIT 120`,
+      )
+      .bind(...slugs, since),
+    db
+      .prepare(
+        `SELECT f.id, f.title, f.closes_at, s.slug FROM offers f JOIN shops s ON s.id = f.shop_id
+         WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'group' AND f.status = 'open' AND f.closes_at > ? AND f.created_at >= ?
+         ORDER BY f.created_at DESC LIMIT 60`,
+      )
+      .bind(...slugs, now, since),
+    db.prepare(`SELECT slug, name, look FROM shops WHERE slug IN (${marks}) AND status = 'live'`).bind(...slugs),
+  ]);
+  const news = new Map<string, ShopNews>();
+  for (const row of shops.results) {
+    const look = lookOf(text(row.look));
+    news.set(text(row.slug), { slug: text(row.slug), name: text(row.name), logo: look.logo, color: look.color, store: null, goods: [], offers: [] });
+  }
+  for (const row of goods.results) {
+    const shop = news.get(text(row.slug));
+    if (!shop || shop.goods.length >= NEWS_GOODS_MAX) continue;
+    shop.store = text(row.offer_id);
+    shop.goods.push(shopGoodOf(row, now));
+  }
+  for (const row of offers.results) {
+    const shop = news.get(text(row.slug));
+    if (shop && shop.offers.length < NEWS_OFFERS_MAX) shop.offers.push({ id: text(row.id), title: text(row.title), closesAt: num(row.closes_at) });
+  }
+  // (in the order the phone kept them; only the ones with something new)
+  return slugs.map((slug) => news.get(slug)).filter((shop): shop is ShopNews => !!shop && (shop.goods.length > 0 || shop.offers.length > 0));
+}
+/** A shop's news: at most so many new goods, and so many new group buys. */
+const NEWS_GOODS_MAX = 8;
+const NEWS_OFFERS_MAX = 3;
 
 /**
  * Goods as they stand now, by their group buy and id (what a phone kept): public ones only (not a

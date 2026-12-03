@@ -5,14 +5,15 @@
 // stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
-import type { LookPage, MineCard, OfferPage } from "../../api";
+import type { LookPage, MineCard, NewsPage, OfferPage, ShopNews } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount, MILLI } from "../../engine/money";
+import { centsOf, multiFor } from "../../engine/multi";
 import { fullName, weighed } from "../../engine/types";
-import { allCarts, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, myOrders, photoUrl, saveCart, type Cart } from "../api";
-import { dayText, t } from "../i18n";
-import { Good } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
+import { allCarts, BACK_MS, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
+import { dayText, t, whenText } from "../i18n";
+import { Good, tilesOf } from "./Good";
+import { brandStyle, EmptyArt, Ghosts, IconNext, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
 
 type Stage = "cancelled" | "going" | "review" | "done";
@@ -41,7 +42,20 @@ export function Me() {
   useEffect(() => {
     if (goods.length)
       lookGoods(goods.map(({ offerId, itemId }) => ({ offerId, itemId }))).then(
-        (got) => setLooked(got),
+        (got) => {
+          // (what was out and can be had now came back: 到货了, for a few days)
+          setGoods(markLooked(got.goods));
+          setLooked(got);
+        },
+        () => undefined,
+      );
+  }, []);
+  // what's new at the shops kept: the last week's goods and group buys
+  const [news, setNews] = useState<NewsPage | null>(null);
+  useEffect(() => {
+    if (kept.length)
+      shopNews(kept.map((shop) => shop.slug)).then(
+        (got) => setNews(got),
         () => undefined,
       );
   }, []);
@@ -64,6 +78,17 @@ export function Me() {
         <h1>{t("tabMe")}</h1>
         <p class="hint">{t("meHint")}</p>
       </section>
+
+      {news && news.shops.length > 0 && (
+        <section class="home-block" aria-labelledby="me-news">
+          <h2 class="home-title" id="me-news">
+            {t("meNews")}
+          </h2>
+          {news.shops.map((shop) => (
+            <News key={shop.slug} shop={shop} />
+          ))}
+        </section>
+      )}
 
       <section class="home-block" aria-labelledby="me-orders">
         <h2 class="home-title" id="me-orders">
@@ -140,9 +165,11 @@ export function Me() {
               if (now === null) return null;
               // (as kept until the look comes back; then as it is now, and cheaper than then, said so)
               const tile = now
-                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, sale: now.sale, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
-                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, sale: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
-              return <Good key={`${one.offerId}:${one.itemId}`} good={tile} offerId={one.offerId} shop={now?.shop.name} note={now && now.price < one.price ? t("goodCheaper", { m: money(one.price - now.price) }) : undefined} />;
+                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, sale: now.sale, multi: null, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
+                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, sale: null, multi: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
+              // (said of it: cheaper than when it was kept; else back in stock lately)
+              const back = now?.left && one.back !== undefined && Date.now() - one.back < BACK_MS;
+              return <Good key={`${one.offerId}:${one.itemId}`} good={tile} offerId={one.offerId} shop={now?.shop.name} note={now && now.price < one.price ? t("goodCheaper", { m: money(one.price - now.price) }) : back ? t("meBack") : undefined} noteBack={!(now && now.price < one.price) && !!back} />;
             })}
           </ul>
           {gone.length > 0 && (
@@ -227,7 +254,8 @@ function CartCard({ offerId, cart, page, onEmpty }: { offerId: string; cart: Car
     );
   }
   const lines = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
-  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  // (after the goods' 多件优惠, as checkout will have it)
+  const total = lines.reduce((sum, line) => sum + line.amount, 0) - centsOf(multiFor(page.items, (id) => cart[id] ?? 0));
   const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
   const open = page.offer.state === "open";
   return (
@@ -310,5 +338,39 @@ export function Carts() {
       )}
       <TabBar at="cart" />
     </div>
+  );
+}
+
+/** A kept shop's news: who, what's new in a line, its new goods in a row, its new group buys. */
+function News({ shop }: { shop: ShopNews }) {
+  const what = [shop.goods.length ? t("meNewGoods", { n: shop.goods.length }) : "", shop.offers.length ? t("meNewOffers", { n: shop.offers.length }) : ""].filter(Boolean).join(" · ");
+  return (
+    <article class="news-shop">
+      <a class="news-head" href={`${BASE}/s/${shop.slug}`} style={brandStyle(shop.color)}>
+        <span class="store-logo news-logo" aria-hidden="true">
+          {shop.logo ? <img src={photoUrl(shop.logo, true)} alt="" decoding="async" /> : ([...shop.name.trim()][0] ?? "")}
+        </span>
+        <span class="news-who">
+          <strong>{shop.name}</strong>
+          <span class="hint">{what}</span>
+        </span>
+        <IconNext />
+      </a>
+      {shop.store && shop.goods.length > 0 && (
+        <ul class="goods goods-row">
+          {tilesOf(shop.goods).map(({ good, options }) => (
+            <Good key={good.id} good={good} options={options} offerId={shop.store!} />
+          ))}
+        </ul>
+      )}
+      {shop.offers.map((offer) => (
+        <a key={offer.id} class="news-offer" href={`${BASE}/t/${offer.id}`}>
+          <span class="news-offer-title">
+            <span class="item-tag item-tag-deal">{t("meNewOffer")}</span> {offer.title}
+          </span>
+          <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>
+        </a>
+      ))}
+    </article>
   );
 }

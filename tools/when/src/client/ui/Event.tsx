@@ -2010,7 +2010,8 @@ function MoveSheet({ link, host, onClose }: { link: string; host: boolean; onClo
 function BestDock({ x, people, lang, shown, onGo }: { x: Tally; people: readonly Person[]; lang: Lang; shown: boolean; onGo: () => void }) {
   const all = people.length > 1 && x.yes.length === people.length;
   const when = whenLabel(x.day, x.part, lang, x.meet?.from, x.meet?.to);
-  useEffect(() => {
+  // the page knows before it's drawn, so "undo" comes up above the dock in the same frame as it shows
+  useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-dock", shown);
     return () => document.documentElement.removeAttribute("data-dock");
   }, [shown]);

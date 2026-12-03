@@ -32,6 +32,9 @@ test("the best time so far follows the grid, changes as people answer, and leads
   await host.locator(".quick button").filter({ hasText: "晚上都行" }).click();
   await host.locator(".grid").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await expect(dock).toHaveAttribute("data-shown", "");
+  await expect(host.locator("html")).toHaveAttribute("data-dock", "");
+  // (measured once both have come in)
+  await host.locator(".dock, .toast").evaluateAll((els) => Promise.all(els.flatMap((el) => el.getAnimations({ subtree: true }).map((a) => a.finished))));
   const [toast, bar] = [await host.locator(".toast").boundingBox(), await dock.locator(".dock-btn").boundingBox()];
   expect(toast!.y + toast!.height).toBeLessThanOrEqual(bar!.y);
   await host.locator(".toast .link-btn").click();

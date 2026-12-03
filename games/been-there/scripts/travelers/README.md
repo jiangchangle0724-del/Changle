@@ -22,6 +22,13 @@ How the board's 3D travelers and their moves are made. The game only ships the r
   `anim` for the moves file).
 * `check.ts` / `check.cjs`: loads the slimmed files exactly as the game does and films one:
   `node check.cjs flaggy idle wave 0.3,0.9,1.5 out/look/ck`.
+* `portrait.ts` / `portrait.cjs` / `portraits-make.cjs`: the teams' faces while the 3D board is on
+  (`TeamFace` in `src/client/ui/common.tsx`): each traveler waist up, a little from the side, in each
+  of the game's moods (idle; happy, its cheer; shock; sad; curious, its think; smug: each gesture at its
+  most telling moment), studio-lit, on nothing. `node portraits-make.cjs <the game>/src/client/media/3d`
+  writes `portrait-<key>.webp` (the six moods side by side, 160 px each) and `portrait-<key>-hero.webp`
+  (happy, 384 px, for a big face: the winner's medal). The page serves `www/` itself and reads the
+  slimmed travelers from `www/final/`.
 
 ## Running it
 
@@ -40,6 +47,10 @@ node <this folder>/bake.cjs <this folder>/plan.json
 for k in click snooze flaggy packy trunky globey; do node <this folder>/slim.mjs out/raw/$k.glb out/final/$k.glb; done
 node <this folder>/slim.mjs out/raw/anims.glb out/final/anims.glb anim
 cp out/final/*.glb <the game>/src/client/media/3d/
+npx esbuild <this folder>/portrait.ts --bundle --format=iife --outfile=www/portrait.js
+echo '<!doctype html><meta charset="utf-8"><body><script src="portrait.js"></script>' > www/portrait.html
+mkdir -p www/final && cp out/final/*.glb www/final/
+node <this folder>/portraits-make.cjs <the game>/src/client/media/3d
 ```
 
 Headless Chromium draws with `--use-angle=swiftshader` (the scripts pass it).

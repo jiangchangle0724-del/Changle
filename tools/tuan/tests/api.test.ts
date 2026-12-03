@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -11,7 +11,7 @@ import { JPEG_BASE64 } from "./photo";
 import { makeCode, SLUG_RE } from "../src/engine/ids";
 import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
-import { vancouverDay } from "../src/engine/time";
+import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -505,10 +505,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true, summary: false });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true, summary: false });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -792,12 +792,12 @@ describe("changing a group buy", () => {
     const { saveEdit } = await import("../src/server/store");
     await place(at, [["土鸡蛋", 1000]]);
     const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
-    expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true))).toBe(false);
+    expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true), Date.now())).toBe(false);
     expect((await page(at)).items).toHaveLength(5);
     // …and a limit set below what has just been ordered
     const eggs = doc.items.find((i) => i.name.startsWith("土鸡蛋"))!;
     const low = { ...plan, gone: { items: [], points: [], rules: [] }, items: [{ ...eggs, photo: null, stock: 0 }] };
-    expect(await saveEdit(env.DB, at.id, low, () => makeCode(rand, 10, true))).toBe(false);
+    expect(await saveEdit(env.DB, at.id, low, () => makeCode(rand, 10, true), Date.now())).toBe(false);
     expect((await page(at)).items.find((i) => i.name.startsWith("土鸡蛋"))?.left).toBe(9000);
   });
 });
@@ -1159,6 +1159,64 @@ describe("限时特价 (a sale for a while)", () => {
     expect(said(await post(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item, n) => (n === 0 ? { ...item, sale: { ...on, until: on.from } } : item)) }, { session: SESSION.leader }))).toBe("400 item");
     expect(said(await post<MyOfferDoc>(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item, n) => (n === 0 ? { ...item, sale: null } : item)) }, { session: SESSION.leader }))).toBe("ok");
     expect((await page(at)).items[0]).toMatchObject({ price: 3800, compareAt: null, sale: null });
+  });
+});
+
+describe("多件优惠 (every so-many-th one cheaper)", () => {
+  it("is kept with its good, shown wherever buyers see it, taken off an order before 满减, and kept with the order; one changed since is refused", async () => {
+    const now = Date.now();
+    // (the eggs: 第二件半价; the lamb by the pound: none, whatever was sent)
+    const items = offerDoc(now + DAY).items.map((item) => (item.name.startsWith("土鸡蛋") ? { ...item, multi: { n: 2, pct: 50 } } : item.unit === "lb" ? { ...item, multi: { n: 2, pct: 50 } } : item));
+    const at = await start({ items, deals: [{ kind: "spend", min: 3000, off: 300 }] });
+    const eggs = at.item("土鸡蛋");
+    expect((await sheets(at)).items.map((item) => item.multi)).toEqual([null, null, null, { n: 2, pct: 50 }, null]);
+    expect((await page(at)).items.find((item) => item.id === eggs)?.multi).toEqual({ n: 2, pct: 50 });
+    expect((await get<SearchPage>(`/search?q=${encodeURIComponent("土鸡蛋")}`)).data.goods.find((good) => good.id === eggs)?.multi).toEqual({ n: 2, pct: 50 });
+    // three boxes: one at half price; then the 满减 on what's left (4,050 − 675 = 3,375 reaches 满 $30)
+    const placed = await place(at, [["土鸡蛋", 3000]], { lines: [{ itemId: eggs, qty: 3000, price: 1350, multi: "2:50" }] });
+    expect(said(placed)).toBe("ok");
+    expect(placed.data.order).toMatchObject({ goods: 4050, off: 975 });
+    expect(placed.data.order.deals.map(({ kind, name, cents }) => [kind, name, cents])).toEqual([
+      ["multi", "土鸡蛋 30 枚", 675],
+      ["spend", "", 300],
+    ]);
+    // a phone showing no deal on it, where it has one now: refused as a moved price
+    const behind = await place(at, [["土鸡蛋", 2000]], { phone: "604-555-0177", lines: [{ itemId: eggs, qty: 2000, price: 1350, multi: "" }] });
+    expect(said(behind)).toBe("409 price");
+    // taken off it: gone from the page; the order keeps what it got
+    const doc = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data;
+    const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
+    const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items: doc.items.map(strip), points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
+    expect(said(await post(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item) => (item.id === eggs ? { ...item, multi: { n: 1, pct: 50 } } : item)) }, { session: SESSION.leader }))).toBe("400 item");
+    expect(said(await post<MyOfferDoc>(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item) => (item.id === eggs ? { ...item, multi: null } : item)) }, { session: SESSION.leader }))).toBe("ok");
+    expect((await page(at)).items.find((item) => item.id === eggs)?.multi).toBeNull();
+    expect((await sheets(at)).orders.find((order) => order.code === placed.data.order.code)?.deals[0]).toMatchObject({ kind: "multi", name: "土鸡蛋 30 枚", cents: 675 });
+  });
+});
+
+describe("补货和上新 (what's new at shops a phone kept)", () => {
+  it("is a kept shop's goods put up and group buys opened in the last week; older ones, other shops' and closed ones aren't", async () => {
+    const at = await start();
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const doc = offerDoc(Date.now() + DAY);
+    expect(said(await post(`/my/offers/${store}/doc`, { ...doc, title: "店里的商品", open: true }, { session: SESSION.leader }))).toBe("ok");
+    // (the rice was put up a fortnight ago: not new)
+    await env.DB.prepare("UPDATE items SET created_at = ? WHERE offer_id = ? AND name LIKE '五常大米%'").bind(Date.now() - 14 * DAY, store).run();
+    const other = await start();
+    const news = (await post<NewsPage>("/shops/news", { slugs: [at.slug, "no-such-shop", other.slug] })).data;
+    expect(news.shops.map((shop) => shop.slug)).toEqual([at.slug, other.slug]);
+    const mine = news.shops[0];
+    expect(mine).toMatchObject({ name: "大米团（测试）", store, color: "amber", logo: null });
+    expect(mine.goods.map((good) => good.name).sort()).toEqual(doc.items.map((item) => item.name).filter((name) => !name.startsWith("五常大米")).sort());
+    expect(mine.offers).toEqual([{ id: at.id, title: doc.title, closesAt: expect.any(Number) }]);
+    // (the other shop has a group buy and no goods of its own)
+    expect(news.shops[1]).toMatchObject({ store: null, goods: [], offers: [{ id: other.id }] });
+    // a group buy that has closed isn't news
+    expect(said(await post(`/my/offers/${other.id}`, { do: "close" }, { session: SESSION.leader }))).toBe("ok");
+    expect((await post<NewsPage>("/shops/news", { slugs: [other.slug] })).data.shops).toEqual([]);
+    // asked wrongly
+    expect(said(await post("/shops/news", { slugs: "nope" }))).toBe("400 bad");
+    expect(said(await post("/shops/news", { slugs: ["BAD SLUG"] }))).toBe("400 bad");
   });
 });
 
@@ -1791,6 +1849,44 @@ describe("telling the merchant by mail", () => {
     await nextDay();
     await timer();
     expect(await mails()).toEqual([]);
+  });
+
+  it("sends a shop that asked for it yesterday's business each morning from 8, once a day; nothing unasked, nothing on a quiet day", async () => {
+    const { sendSummaries } = await import("../src/server/notify");
+    const at = await start();
+    await place(at, [["五常大米", 2000]]);
+    await mails();
+    // tomorrow on Vancouver's clock, today's order is yesterday's
+    const tomorrow = new Date(Date.parse(`${vancouverDay(Date.now())}T12:00:00Z`) + DAY).toISOString().slice(0, 10);
+    const early = vancouverTime(tomorrow, 7, 59);
+    const morning = vancouverTime(tomorrow, 9);
+    await sendSummaries(env, morning);
+    expect(await mails(), "not asked for").toEqual([]);
+    // asked for, in the shop's settings (off until then)
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    expect(mine.summary).toBe(false);
+    expect((await post<MyShopPage>(`/my/shops/${at.slug}`, { ...mine.shop, summary: true }, { session: SESSION.leader })).data).toMatchObject({ summary: true, listed: true });
+    expect(await sendSummaries(env, early)).toBe("wait");
+    expect(await mails()).toEqual([]);
+    expect(await sendSummaries(env, morning)).toBe("sent");
+    const sent = await mails();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ app: "tuan", to: "leader@example.com", lang: "zh", link: "https://changle.ca/tuan/my" });
+    expect(sent[0].subject).toContain("每日小结");
+    expect(sent[0].text).toContain("1 单，收入 $76.00。");
+    expect(sent[0].text).toContain("要处理：待确认 1 单、未收款 1 单、未交货 1 单。");
+    expect(sent[0].text).not.toContain("604");
+    // once a day
+    await sendSummaries(env, morning + 3_600_000);
+    expect(await mails()).toEqual([]);
+    // a quiet day (nothing ordered, nothing waiting, nothing low) sends nothing, and is done
+    const quiet = await start();
+    const theirs = (await get<MyShopPage>(`/my/shops/${quiet.slug}`, { session: SESSION.leader })).data;
+    await post(`/my/shops/${quiet.slug}`, { ...theirs.shop, summary: true }, { session: SESSION.leader });
+    await env.DB.prepare("UPDATE shops SET summary_day = ? WHERE slug = ?").bind(tomorrow, at.slug).run();
+    await sendSummaries(env, morning + 7_200_000);
+    expect(await mails()).toEqual([]);
+    expect((await env.DB.prepare("SELECT summary_day FROM shops WHERE slug = ?").bind(quiet.slug).first<{ summary_day: string }>())?.summary_day).toBe(tomorrow);
   });
 
   it("keeps most of the day's mails for orders: reviews stop at 20 mails a day", async () => {

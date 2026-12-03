@@ -1314,6 +1314,11 @@ a.shop-name {
   background: color-mix(in oklab, var(--color-warning) 18%, var(--color-surface));
   color: var(--gel-ink);
 }
+/* a kept good come back in stock (Me.tsx): good news, in green */
+.item-tag-back {
+  background: color-mix(in oklab, var(--color-success) 20%, var(--color-surface));
+  color: var(--success-ink);
+}
 /* an item that comes only by the case: how full the case is (Offer.tsx) */
 .case {
   display: flex;
@@ -1518,6 +1523,15 @@ a.shop-name {
 .cart-amount {
   font-weight: 800;
   text-align: right;
+}
+/* a good's 多件优惠 under it in the cart: how many more for it, then (in the deals' red) what it saves */
+.cart-multi {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.cart-multi-got {
+  color: var(--danger-ink);
 }
 
 /* ---------- who's in, the merchant, where things go ---------- */
@@ -5311,4 +5325,55 @@ html[data-step="back"]::view-transition-new(apply-step) {
   .progress-seg::after {
     transition: none;
   }
+}
+
+/* ---------- what's new at the shops a phone kept (Me.tsx News): a card a shop, its head the way to
+   its page in its own color, its new goods in a row, its new group buys a line each ---------- */
+.news-shop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.news-shop + .news-shop {
+  margin-top: var(--space-3);
+}
+.news-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+.news-logo {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-width: 2px;
+  box-shadow: none;
+}
+.news-who {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.news-who strong {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.news-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.news-offer-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }

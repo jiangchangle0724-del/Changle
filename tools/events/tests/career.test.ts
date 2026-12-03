@@ -10,7 +10,7 @@ import success from "./fixtures/orgs/success-2026-12-03-p1.json?raw";
 import { isCareer, storedLabels, withCareer } from "../src/career";
 import { CATEGORIES } from "../src/types";
 import { CATEGORY_LABEL, SOURCE_ZH } from "../src/labels";
-import { INSTRUCTIONS } from "../src/ai";
+import { INSTRUCTIONS, readAnswer } from "../src/ai";
 import { LIVE_KEY, publish } from "../src/publish";
 import { ensureSchema } from "../src/schema";
 import { eventbriteOpen, SOURCE_BY_ID } from "../src/sources";
@@ -78,12 +78,22 @@ describe("an event about work", () => {
     expect(storedLabels(null)).toEqual([]);
   });
 
-  it("is the ninth category, in both languages, and the AI is told about it", () => {
+  it("is the ninth category, in both languages; the AI isn't offered it, and one it chose alone is published with none", () => {
     expect(CATEGORIES).toHaveLength(9);
     expect(CATEGORY_LABEL.career).toEqual(["求职就业", "Jobs & Careers"]);
-    expect(INSTRUCTIONS).toContain("career（求职就业：招聘会");
+    expect(INSTRUCTIONS).not.toContain("career");
+    expect(INSTRUCTIONS).toContain("比如报税、求职、电脑辅导、入籍考试辅导、健康讲座");
     expect(INSTRUCTIONS).toContain("只限永久居民");
-    expect(INSTRUCTIONS).not.toContain("比如报税、求职");
+    // what it chose on 3 December
+    expect(withCareer("career", "Citizenship Preparation Workshop (In Person)", ["Other Events", "Workshops"], "ai")).toBeNull();
+    expect(withCareer("career", "BC Cancer Screening & Prevention Workshop – Tigrinya", ["Workshops"], "ai")).toBeNull();
+    expect(withCareer("career", "Video Game Basics with Unreal Engine", ["Classes & Workshops", "Computer & Technology Training", "Digital Creation"], "ai")).toBeNull();
+    // and an answer that picks it anyway is read as no category
+    const [w] = readAnswer('[{"t":"入籍考试备考工作坊","s":"为准备入籍考试的永久居民开设的免费备考工作坊。","c":"career"}]', 1);
+    expect(w).toMatchObject({ titleZh: "入籍考试备考工作坊", category: null });
+    // the rule's stays, whoever chose it
+    expect(withCareer("career", "Decoding Job Ads Workshop", ["Workshops"], "ai")).toBe("career");
+    expect(withCareer("career", "Information Session", ["Career & Employment"], "rule")).toBe("career");
   });
 });
 
@@ -184,13 +194,15 @@ describe("published in 求职就业", () => {
       ev(2, "Information Session", { sourceCategories: ["Career & Employment"] }),
       ev(3, "Career Day Storytime", { category: "family" }),
       ev(4, "Board Games Night"),
+      ev(5, "Citizenship Preparation Workshop (In Person)", { sourceCategories: ["Other Events", "Workshops"] }),
     ]);
-    // what the AI chose before there was a 求职就业
+    // what the AI chose before there was a 求职就业, and the 求职就业 it chose alone on its first morning
     await env.DB.prepare("UPDATE events SET category = 'social', category_by = 'ai' WHERE title IN ('Drop-in Resume Clinic', 'Board Games Night')").run();
+    await env.DB.prepare("UPDATE events SET category = 'career', category_by = 'ai' WHERE title = 'Citizenship Preparation Workshop (In Person)'").run();
     await publish(env, RUN);
     const pub = (await env.CACHE.get<Published>(LIVE_KEY, "json"))!;
     const kind = Object.fromEntries(pub.events.map((e) => [e.title, e.category]));
-    expect(kind).toEqual({ "Drop-in Resume Clinic": "career", "Information Session": "career", "Career Day Storytime": "family", "Board Games Night": "social" });
+    expect(kind).toEqual({ "Drop-in Resume Clinic": "career", "Information Session": "career", "Career Day Storytime": "family", "Board Games Night": "social", "Citizenship Preparation Workshop (In Person)": null });
   });
 });
 
