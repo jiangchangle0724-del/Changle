@@ -1,5 +1,5 @@
 import { Clapperboard, Eye, Feather, Film, Mic, Sparkles, Star } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Figure } from "../../components/Figure";
 import { GROUPS, KINDS, pkStyle } from "../../data/drama";
 import { CSET_NAME } from "../../data/dramaClassics";
@@ -21,6 +21,8 @@ import { stepAt } from "./script";
 import { useNarration } from "./narrator";
 import { TossLayer } from "./toss";
 import { TvCeremony } from "./TvCeremony";
+import type { Clip } from "./replay";
+import { CameraPanel, RecLight, useCamera, useFilming, VoteReplay, type Camera } from "./TvReplay";
 import { dramaSfx } from "./sound";
 import "../../styles/drama.css";
 import "../../styles/tv-drama.css";
@@ -53,7 +55,23 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
     dramaSfx.chimes();
     dramaSfx.deal();
   });
-  useDramaMusic(v, sound, now);
+  // 名场面录像回放: this screen's camera, when someone turns it on here; the music rests while a replay plays
+  const cam = useCamera();
+  useFilming(v, cam, name);
+  const [replaying, setReplaying] = useState(false);
+  const clips = useMemo(() => {
+    const reel = cam.reel.current;
+    if (v.phase !== "end" || !reel) return [];
+    return cam.acts.current
+      .slice(-5)
+      .map((a) => {
+        const clip = reel.best(a.key, 1)[0];
+        return clip ? { clip, title: zh ? `《${a.title.zh}》` : `“${a.title.en}”` } : null;
+      })
+      .filter((c): c is { clip: Clip; title: string } => !!c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase === "end", v.round, cam.state]);
+  useDramaMusic(v, sound && !replaying, now);
   // 旁白: the premise, the twist, the calls, the culprit (the awards: TvCeremony)
   useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, name);
   useCue(v.phase === "vote", () => {
@@ -83,13 +101,14 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
   const staged = v.phase === "brief" || v.phase === "act" || v.phase === "vote" || v.phase === "reveal";
   return (
     <TvShow game="drama" className={`tvd is-${v.phase}`} phase={v.phase} round={tag} clock={clock}>
-      {v.phase === "setup" && <Setup v={v} />}
-      {staged && <Theatre v={v} actors={actors} sound={sound} />}
+      {v.phase === "setup" && <Setup v={v} cam={cam} />}
+      {staged && <Theatre v={v} actors={actors} sound={sound} filming={cam.state === "on"} />}
       {v.phase === "brief" && <Brief v={v} sound={sound} />}
       {v.phase === "act" && (v.pk ? <Caption v={v} /> : v.read ? <ReadingNow v={v} /> : <Script v={v} />)}
       {v.phase === "vote" && <Vote v={v} sound={sound} />}
       {v.phase === "reveal" && v.result && <Truths v={v} actors={actors} />}
-      {v.phase === "end" && <TvCeremony v={v} sound={sound} podium={<Finale v={v} sound={sound} />} />}
+      {v.phase === "vote" && cam.state === "on" && <VoteReplay v={v} cam={cam} onPlaying={setReplaying} />}
+      {v.phase === "end" && <TvCeremony v={v} sound={sound} podium={<Finale v={v} sound={sound} />} clips={clips} onReplay={setReplaying} />}
     </TvShow>
   );
 }
@@ -106,7 +125,7 @@ function useCredit(v: DramaView) {
  * One theatre for the whole act, so the curtain is seen to open and close: narrow beside the
  * playbill, the full width while the scene plays. At the reveal the light picks out the culprit.
  */
-function Theatre({ v, actors, sound }: { v: DramaView; actors: Actor[]; sound: boolean }) {
+function Theatre({ v, actors, sound, filming }: { v: DramaView; actors: Actor[]; sound: boolean; filming: boolean }) {
   const r = v.result;
   const reveal = v.phase === "reveal" && !!r;
   const step = useSteps(reveal ? [1.6, 2.9, 3.9] : [], reveal ? `${v.round}-${v.scene?.id ?? v.classic?.id ?? v.read?.id ?? v.pk?.line.zh}` : "");
@@ -153,6 +172,7 @@ function Theatre({ v, actors, sound }: { v: DramaView; actors: Actor[]; sound: b
       </Backdrop>
       {/* above the set, clear of the actors and the twist */}
       {acting && <CallBanner call={fresh} nameOf={name} sound={sound} />}
+      {acting && filming && <RecLight />}
       {reveal && r && <Verdict v={v} actors={actors} step={step} />}
     </div>
   );
@@ -210,7 +230,7 @@ function Slate({ sound }: { sound: boolean }) {
 
 /* ------------------------------------------------------------------ before the show */
 
-function Setup({ v }: { v: DramaView }) {
+function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
   const { zh } = useLang();
   const pen = usePenaltyText();
   // one person at the table: monologues and readings, the room guessing out loud
@@ -275,6 +295,7 @@ function Setup({ v }: { v: DramaView }) {
             {zh ? "一个人也能演：独角戏或者朗读。大家看着大屏幕一起喊答案，不计分。" : "One person can play too: monologues or readings. Everyone shouts the answer at the screen; no points."}
           </p>
         )}
+        <CameraPanel cam={cam} />
         <p className="tvd-wait">{zh ? "等主人开演" : "Waiting for the host to raise the curtain"}</p>
       </aside>
     </>

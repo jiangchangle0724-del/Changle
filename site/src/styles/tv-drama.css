@@ -1169,3 +1169,213 @@ li.is-ready .tvd-roster-state {
 .tvd.is-act .tvx-beam {
   opacity: 0.2;
 }
+
+/* ---------- 名场面录像回放 on the big screen (TvReplay.tsx) ---------- */
+.tvd-cam {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--dusk-2) 80%, transparent);
+}
+.tvd-cam-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--moon);
+  font-size: 26px;
+}
+.tvd-cam-head svg {
+  color: var(--gel);
+}
+.tvd-cam-preview {
+  width: 176px;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  background: var(--night);
+  object-fit: cover;
+  /* a mirror, as a camera facing you is */
+  transform: scaleX(-1);
+}
+.tvd-cam-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--haze);
+  font-size: 19px;
+  line-height: 1.4;
+}
+.tvd-cam-preview + .tvd-cam-note {
+  grid-column: 2;
+}
+.tvd-cam-btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--dusk-3);
+  color: var(--moon);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.tvd-cam-btn.is-on {
+  background: var(--gel);
+  color: var(--on-gel);
+}
+.tvd-cam-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* a red light while a scene is filmed */
+.tvd-rec {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 6px 12px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 70%, transparent);
+  color: var(--moon);
+  font-size: 20px;
+  font-weight: 800;
+}
+.tvd-rec svg,
+.tvd-replay-tag svg {
+  color: var(--stop);
+  animation: tvd-rec 1.2s ease-in-out infinite;
+}
+@keyframes tvd-rec {
+  50% {
+    opacity: 0.3;
+  }
+}
+/* a replay: the screen dims, the moment plays in a frame like a film's, with what happened under it */
+.tvd-replay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--night) 72%, transparent);
+  animation: tvd-replay-in 0.45s var(--ease-out) both;
+}
+@keyframes tvd-replay-in {
+  from {
+    opacity: 0;
+  }
+}
+.tvd-replay-frame {
+  position: relative;
+  width: 1120px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--night);
+  box-shadow:
+    0 0 0 4px color-mix(in oklab, var(--gel-honey) 70%, transparent),
+    0 40px 120px -40px color-mix(in oklab, var(--gel) 60%, transparent);
+}
+.tvd-replay-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0;
+}
+.tvd-replay-frame video.is-front {
+  opacity: 1;
+}
+.tvd-replay-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, color-mix(in oklab, var(--night) 70%, transparent));
+  pointer-events: none;
+}
+.tvd-replay-tag {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 6px 12px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 65%, transparent);
+  color: var(--moon);
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+}
+.tvd-replay-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 60px 32px 24px;
+  background: linear-gradient(transparent, color-mix(in oklab, var(--night) 85%, transparent));
+  color: var(--moon);
+  font-size: 40px;
+  font-weight: 900;
+  text-align: center;
+}
+.tvd-replay-caption small {
+  display: block;
+  color: var(--gel-honey);
+  font-size: 26px;
+  font-weight: 700;
+}
+/* the night's best moments at the curtain call */
+.tvd-montage {
+  position: absolute;
+  inset: 0;
+}
+.tvd-montage-title {
+  margin: 0;
+  text-align: center;
+}
+.tvd-montage-title .tvx-bi {
+  align-items: center;
+  font-size: 52px;
+}
+.tvd-montage .tvd-replay {
+  inset: 96px 0 0;
+  align-items: start;
+  background: none;
+}
+.tvd-montage .tvd-replay-frame {
+  width: 1040px;
+}
+.tvd-montage-end {
+  margin: 300px 0 0;
+  color: var(--color-text-2);
+  font-size: 40px;
+  font-weight: 800;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvd-rec svg,
+  .tvd-replay-tag svg,
+  .tvd-replay {
+    animation: none;
+  }
+}

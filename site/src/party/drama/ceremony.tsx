@@ -26,10 +26,10 @@ import { TossArt } from "./toss";
 const tr = (x: T, zh: boolean) => (zh ? x.zh : x.en);
 
 /** The ceremony's moment now, kept up on the room's clock (a screen that comes in late joins it where it is). */
-export function useCeremony(v: DramaView, awards: number) {
+export function useCeremony(v: DramaView, awards: number, montage = 0) {
   const { now } = useRoom();
   const acts = v.acts?.length ?? 0;
-  const steps = useMemo(() => ceremonySteps(awards, acts), [awards, acts]);
+  const steps = useMemo(() => ceremonySteps(awards, acts, montage), [awards, acts, montage]);
   const start = useRef(v.endsAt || now());
   start.current = v.endsAt || start.current;
   const at = () => (now() - start.current) / 1000;

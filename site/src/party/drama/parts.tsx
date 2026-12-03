@@ -1393,6 +1393,7 @@ export function Rules() {
       <p>当场识破：觉得已经看出谁是坏人，可以在演完之前就锁定，锁了就不能改，投票时就是它。猜对了除了 +1，再多 +1；大屏只显示有几个人锁定了，不显示锁的是谁。</p>
       <p>送花、扔番茄：演的时候和谢幕时，台下的人挑一个演员，点「送花」或「扔番茄」，大屏和每台手机的小舞台上都看得到它飞过去：玫瑰落在演员脚边越堆越多，番茄糊在脸上。还能飘一句弹幕，现成的或者自己写一句，带着你的名字从台上飘过。每个演员收到多少花、多少番茄，都记着。</p>
       <p>旁白和灯光：大屏（没有大屏就是主人的手机）会念出每一幕的剧情、剧情反转和台下的喊话，颁奖时念奖项和得奖的人；剧情反转时舞台的灯光会变色，最后 30 秒台上泛起红光。主人可以在设置里关掉旁白。</p>
+      <p>名场面回放：大屏那台设备有摄像头的话，可以在大屏上点「打开摄像头」，每一幕都会录下来，投票时回放这一幕的名场面，谢幕时放今晚的名场面集锦。录像只存在那台设备上，不上传，关掉摄像头或者关掉页面就没了。</p>
       <p>谢幕颁奖：演完最后一幕，先罚最后一名，然后是颁奖典礼，大屏和每台手机一起一个奖一个奖地揭晓：最佳演员、人气王、番茄收割机、最佳骗子、火眼金睛……谁也没拿到的奖就不颁。然后上领奖台看总分，滚一遍今晚的片尾字幕，最后每个人都能在手机上存一张今晚的战报。</p>
       <p>人少也能玩：桌上不到三个人时，每一幕都是独角戏，一个人演，其他人猜。只有一个人时只演独角戏和朗读，屋里的人一起喊答案，主人点揭晓，不计分。</p>
       <p>计分：猜对 +1（当场识破再 +1）；没被多数人认出来的坏人 +3；每个演员加平均星数。受罚：星最少的演员；坏人被认出来就一起罚，没被认出来，被他骗了的观众受罚。星最多的拿下本幕最佳演员。</p>
@@ -1410,6 +1411,7 @@ export function Rules() {
       <p>Call it early: if you think you know the culprit before the scene ends, lock it in. It can't change after that and becomes your vote's guess. Right, and it's +1 more on top of the usual point. The big screen only shows how many have locked in, never whom.</p>
       <p>Roses and tomatoes: while a scene plays and at its bows, anyone watching can pick an actor and tap Rose or Tomato, and it flies at them on the big screen and on every phone's little stage. Roses pile up at their feet; tomatoes splat in their face. You can also send a line across the stage, a ready one or your own, with your name on it. Every actor's roses and tomatoes are counted.</p>
       <p>The narrator and the lights: the big screen (or, without one, the host's phone) reads out each act's story, the twist and the calls from the house, and at the curtain call the awards and who takes them. The stage light changes colour at the twist and glows red in the last 30 seconds. The host can turn the narrator off in the setup.</p>
+      <p>Replays: if the big screen's device has a camera, tap “Turn the camera on” there. Every scene is filmed; its best moment plays back while the house votes, and the night's best moments at the curtain call. The recordings stay on that device, nothing is uploaded, and they're gone when the camera or the page is closed.</p>
       <p>The awards: after the last act, last place pays first, then the ceremony opens the awards one by one, on the big screen and every phone at once: Best Actor, Crowd Favourite, Tomato Magnet, Master of Deception, Eagle Eye and more. An award nobody earned isn't handed out. Then the podium with the scores, the night's credits rolling, and a poster of the night everyone can save from their phone.</p>
       <p>A small table works too: with fewer than three, every act is a monologue, one acting and the rest guessing. On your own you play monologues and readings: the room shouts its guesses, the host reveals the answer, and nobody scores.</p>
       <p>Points: a right guess +1 (+1 more if locked in early); a culprit most people miss +3; every actor gets their average stars. Penalty: the actor with the fewest stars, plus the culprit if caught, or everyone the culprit fooled if not. Most stars wins best actor.</p>

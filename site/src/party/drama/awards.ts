@@ -113,7 +113,7 @@ export function nightNumbers(v: Pick<DramaView, "acts" | "night">) {
  * A moment of the curtain call: the curtain coming down (while last place pays), the ceremony's
  * opening, each award (named, then opened), the podium, the credits, the end.
  */
-export type CerStep = { k: "pre" } | { k: "intro" } | { k: "award"; i: number; open: boolean } | { k: "podium" } | { k: "credits" } | { k: "done" };
+export type CerStep = { k: "pre" } | { k: "intro" } | { k: "award"; i: number; open: boolean } | { k: "podium" } | { k: "montage" } | { k: "credits" } | { k: "done" };
 
 /**
  * seconds: the curtain coming down (last place's stamp lands 3 s into the curtain call and stays
@@ -131,7 +131,7 @@ export const creditsSeconds = (acts: number) => 8 + 2.8 * Math.min(acts, 24);
  * The ceremony, from when the curtain call began (`from`, seconds): every screen and phone at the
  * table runs it on the room's clock, so each award opens everywhere at once.
  */
-export function ceremonySteps(awards: number, acts: number): { s: CerStep; from: number }[] {
+export function ceremonySteps(awards: number, acts: number, montage = 0): { s: CerStep; from: number }[] {
   const out: { s: CerStep; from: number }[] = [];
   let at = 0;
   const push = (s: CerStep, d: number) => {
@@ -145,6 +145,8 @@ export function ceremonySteps(awards: number, acts: number): { s: CerStep; from:
     push({ k: "award", i, open: true }, WIN_S);
   }
   push({ k: "podium" }, PODIUM_S);
+  // the night's best moments, when the big screen's camera filmed it (the big screen's own)
+  if (montage > 0) push({ k: "montage" }, montage);
   push({ k: "credits" }, creditsSeconds(acts));
   push({ k: "done" }, 0);
   return out;
