@@ -74,6 +74,7 @@ export function Table({ home }: { home: () => void }) {
         title={showDiet || edit ? "table" : v.phase === "mood" ? "round1" : v.phase === "cards" ? "round2" : v.phase === "duel" ? "duelTitle" : v.phase === "result" || v.phase === "spin" ? "pickTitle" : "table"}
         vars={{ code: v.code }} home={home} back={step ? back : undefined}
         noBack={v.phase === "result" || v.phase === "spin" || v.phase === "finding"}
+        large={!showDiet && !edit && (v.phase === "mood" || v.phase === "cards" || v.phase === "duel")}
       />
       {status === "reconnecting" && <Message>{t("reconnecting")}</Message>}
       <DemoBanner demo={v.demo} />

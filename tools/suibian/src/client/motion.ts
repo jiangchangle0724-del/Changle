@@ -6,8 +6,36 @@ export function duration(token: "enter" | "exit" | "emphasis"): number {
   return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000);
 }
 
+let tapper: HTMLLabelElement | null = null;
+
+/**
+ * iPhones have no vibrate(); since iOS 18, flipping a switch (<input type=checkbox switch>) taps
+ * the Taptic Engine, so a hidden one is flipped (Steve, 2026-12-02: feel like an Apple app).
+ * Elsewhere it does nothing, and nothing depends on it.
+ */
+function tapIphone() {
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent)) return;
+  if (!tapper) {
+    tapper = document.createElement("label");
+    tapper.setAttribute("aria-hidden", "true");
+    tapper.className = "tapper";
+    const flip = document.createElement("input");
+    flip.type = "checkbox";
+    flip.setAttribute("switch", "");
+    flip.tabIndex = -1;
+    tapper.appendChild(flip);
+    document.body.appendChild(tapper);
+  }
+  const active = document.activeElement as HTMLElement | null;
+  tapper.click();
+  if (document.activeElement !== active) active?.focus?.({ preventScroll: true });
+}
+
 export function buzz(pattern: number | number[]) {
-  try { navigator.vibrate?.(pattern); } catch { /* Unsupported or blocked by the phone. */ }
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+    else tapIphone();
+  } catch { /* Unsupported or blocked by the phone. */ }
 }
 
 const running = new WeakMap<HTMLElement, () => void>();

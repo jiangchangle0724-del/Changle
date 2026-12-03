@@ -16,10 +16,17 @@ stays for what to press (the main buttons, 想去), the rank numbers and what wa
 is mixed deeper so it reads on white (`--color-gel-ink` at 5:1 and more for words, `--color-gel-ring` at 3:1 and
 more for rings and focus), and green and the warnings have deep mixes too. The result's stamp is a red seal
 (`--color-seal`). Depth on white is a soft edge at rest and a soft ink shadow when lifted. The poster paints the
-same colors (`solid()` in `src/client/poster.ts` works the oklab mixes out for phones whose canvas can't). Every
+same colors (`solid()` in `src/client/poster.ts` works the oklab mixes out for phones whose canvas can't). Since the same evening it is
+dressed the Apple way (Steve: 「我想要苹果的设计美感和风格」): the phone's own faces (SF and 苹方 on an iPhone,
+`-apple-system` first), SF Rounded for numbers (`--font-round`), white groups flat on the grey page with
+hairlines and no borders, choices as grey capsules with the one picked solid amber, a round's large
+title under a clear bar that turns to glass and takes the small title once the large one has scrolled
+under (`TopBar large`), and new phases pushed in from the right as an iPhone does (the View Transitions
+API, `push()` in `src/client/store.ts`; back slides out to the right; the bar and the dock stay). On
+iPhones, `buzz()` taps the Taptic Engine by flipping a hidden iOS 18 switch. Every
 color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied unchanged
-from `site/src/styles/tokens.css` and checked by `tests/design.test.ts`. Figtree is the text face,
-Unbounded the display face; Chinese falls back to the device's system fonts. Both web fonts and
+from `site/src/styles/tokens.css` and checked by `tests/design.test.ts`. Figtree and Unbounded (below)
+are no longer used by these pages, so phones don't download them. Both web fonts and
 their SIL Open Font License 1.1 texts live in `src/client/fonts/` (licences in `licences/`), copied
 from 约时间; the build serves the fonts under `/eat/fonts/` and both licences at `/eat/licences.txt`.
 
