@@ -236,8 +236,14 @@ const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, ki
 
 /** A shop's own page. A shop the owner hasn't let in yet isn't there. */
 async function seeShop(db: D1Database, slug: string, now: number): Promise<Response> {
+  const data = await shopData(db, slug, now);
+  return data ? json(data) : refuse("notfound");
+}
+
+/** A shop's page, or null when there's none to show (also sent inside the page itself: `boot` in `shell`). */
+async function shopData(db: D1Database, slug: string, now: number): Promise<ShopPage | null> {
   const shop = await shopBySlug(db, slug);
-  if (!shop || shop.status === "pending") return refuse("notfound");
+  if (!shop || shop.status === "pending") return null;
   const listed = await shopOffers(db, shop.id);
   // (the ones taking orders get their first picture and goods: they're cards on the page)
   const open = listed.filter((offer) => stateOf({ shop, offer }, now) === "open").map((offer) => offer.id);
@@ -256,7 +262,7 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
   const sum = said.get(shop.id);
   const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, latest };
-  return json({ shop: cardOf(shop), store, offers, reviews, now } satisfies ShopPage);
+  return { shop: cardOf(shop), store, offers, reviews, now } satisfies ShopPage;
 }
 
 /** More of a shop's reviews: the next page, older than the last one shown. */
@@ -303,6 +309,11 @@ async function seeKept(req: Request, db: D1Database, now: number): Promise<Respo
 
 /** The tool's home: what's open now, at the shops that are shown there. */
 async function seeHome(db: D1Database, now: number): Promise<Response> {
+  return json(await homeData(db, now));
+}
+
+/** Home: what's open now (also sent inside the page itself). */
+async function homeData(db: D1Database, now: number): Promise<HomePage> {
   // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
   const stores = await homeStores(db, HOME_STORES_MAX);
   const shopOfStore = new Map(stores.map((store) => [store.id, { slug: store.slug, name: store.name }]));
@@ -321,7 +332,7 @@ async function seeHome(db: D1Database, now: number): Promise<Response> {
     })
     .slice(0, HOME_GOODS_MAX)
     .map((good) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
-  return json({ ...(await homeBook(db, now)), goods, now } satisfies HomePage);
+  return { ...(await homeBook(db, now)), goods, now } satisfies HomePage;
 }
 
 /** A shop's own goods: the ones there are, or a new, empty one (not taking orders yet) for it to fill. */
@@ -334,12 +345,32 @@ async function myStore(db: D1Database, who: Who, slug: string, now: number): Pro
 }
 
 async function seeOffer(db: D1Database, offerId: string, now: number): Promise<Response> {
-  const book = await publicBook(db, offerId);
-  if (!book) return refuse("notfound");
+  const data = await offerData(db, offerId, now);
+  return data ? json(data) : refuse("notfound");
+}
+
+/** A group buy's page, or null when there's none (also sent inside the page itself); `book` where it's been read already. */
+async function offerData(db: D1Database, offerId: string, now: number, read?: OfferBook | null): Promise<OfferPage | null> {
+  const book = read === undefined ? await publicBook(db, offerId) : read;
+  if (!book) return null;
   // (a coupon that can be used up says so: its uses counted only then)
   const counted = book.deals.some((deal) => deal.kind === "code" && deal.shown && deal.uses !== null);
   const [roster, uses] = await Promise.all([rosterOf(db, offerId), counted ? codeUses(db, offerId) : {}]);
-  return json(offerPage(book, roster, now, uses) satisfies OfferPage);
+  return offerPage(book, roster, now, uses) satisfies OfferPage;
+}
+
+/**
+ * What a page shows, sent inside the page itself, so it's drawn whole the moment it opens rather
+ * than after it asks (Steve 2026-12-02: the pages as quick as an app's). Only what the API gives
+ * anyone; a page it can't be worked out for asks as before.
+ */
+async function bootOf(what: () => Promise<{ path: string; data: unknown } | null>, where: string): Promise<{ path: string; data: unknown } | undefined> {
+  try {
+    return (await what()) ?? undefined;
+  } catch (e) {
+    console.error("tuan boot", where, e);
+    return undefined;
+  }
 }
 
 /** The latest reviews a good's page shows. */
@@ -887,14 +918,16 @@ const plain = (text: string, status: number) => new Response(text, { status, hea
  * The one file every page is, under `status`; with `title`, named for what it shows (the tab, and
  * the card a shared link becomes). `listed`: search engines may list it (home only).
  */
-async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string }, found?: { canonical: string; data: Record<string, unknown> }): Promise<Response> {
+async function shell(env: Env, url: URL, title: string | null, status: number, listed = false, card?: { goods: string[]; photo: string | null; line?: string }, found?: { canonical: string; data: Record<string, unknown> }, boot?: { path: string; data: unknown }): Promise<Response> {
   const file = await env.ASSETS.fetch(new URL(`${BASE}/`, url));
   if (!file.ok) return plain("not found", 404);
   const headers = new Headers(file.headers);
   for (const [name, value] of Object.entries(PAGE_HEADERS)) headers.set(name, value);
   if (listed) headers.delete("x-robots-tag");
   const res = new Response(file.body, { status, headers });
-  if (!title) return res;
+  // what the page shows, as data it reads before it draws (written as text: "<" can't end the script it's in)
+  const booted = boot ? `<script id="boot" type="application/json">${JSON.stringify(boot).replace(/</g, "\\u003c")}</script>` : "";
+  if (!title) return booted ? new HTMLRewriter().on("head", { element: (el) => void el.append(booted, { html: true }) }).transform(res) : res;
   const named = `${title} · 温村好物 Van Finds`;
   // A merchant wrote it: it goes in as text, never as markup. (Inside an attribute the rewriter
   // sees to the quotes; the rest is done here, so the card says exactly what was typed.)
@@ -910,6 +943,7 @@ async function shell(env: Env, url: URL, title: string | null, status: number, l
     picture ? `<meta property="og:image" content="${picture}" />` : "",
     found ? `<link rel="canonical" href="${found.canonical}" />` : "",
     found ? `<script type="application/ld+json">${JSON.stringify(found.data).replace(/</g, "\\u003c")}</script>` : "",
+    booted,
   ].join("");
   return new HTMLRewriter()
     .on("title", { element: (el) => void el.setInnerContent(named) })
@@ -980,7 +1014,13 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   const n = parts.length;
   // home is at /tuan/; /tuan, and the preview it was until it went on the site's Tools tab, lead there
   if ((n === 0 && url.pathname === BASE) || (n === 1 && a === "preview")) return Response.redirect(new URL(`${BASE}/`, url).toString(), 301);
-  if (n === 0) return shell(env, url, null, 200, true);
+  if (n === 0) {
+    const boot = await bootOf(async () => {
+      await ensureSchema(env.DB);
+      return { path: "/home", data: await homeData(env.DB, Date.now()) };
+    }, url.pathname);
+    return shell(env, url, null, 200, true, undefined, undefined, boot);
+  }
   if (n === 1 && a === "sitemap.xml") return sitemap(env, url);
   // the carts and 我的: what this phone remembers, so nothing to find in a search
   if (n === 1 && (a === "cart" || a === "me")) return shell(env, url, null, 200);
@@ -1014,7 +1054,11 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     }
     const canonical = `${url.origin}${BASE}/s/${shop.slug}`;
     const found = listed ? { canonical, data: storeData(shop, canonical, line, photo ? `${url.origin}${BASE}/img/${photo}` : null) } : undefined;
-    return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found);
+    const boot = await bootOf(async () => {
+      const data = await shopData(env.DB, shop.slug, Date.now());
+      return data && { path: `/shops/${shop.slug}`, data };
+    }, url.pathname);
+    return shell(env, url, shop.name, 200, listed, { goods: [], photo, line }, found, boot);
   }
   if (n === 2 && a === "t" && OFFER_RE.test(b)) {
     let head: Awaited<ReturnType<typeof offerHead>>;
@@ -1026,8 +1070,13 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
       console.error("tuan page", url.pathname, e);
       return shell(env, url, null, 200);
     }
+    if (!head) return shell(env, url, null, 404);
+    const boot = await bootOf(async () => {
+      const data = await offerData(env.DB, b, Date.now());
+      return data && { path: `/offers/${b}`, data };
+    }, url.pathname);
     // (a shop's own goods: the shop's name is its title)
-    return head ? shell(env, url, head.store ? head.shop : `${head.title} · ${head.shop}`, 200, false, head) : shell(env, url, null, 404);
+    return shell(env, url, head.store ? head.shop : `${head.title} · ${head.shop}`, 200, false, head, undefined, boot);
   }
   // one of a group buy's goods, on a page of its own
   if (n === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) {
@@ -1057,7 +1106,11 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const available = stateOf(book, now) === "open" && (left === null || left >= item.least);
     const images = item.photo ? [item.photo, ...item.photos].map((id) => `${url.origin}${BASE}/img/${id}`) : [];
     const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available, now) } : undefined;
-    return shell(env, url, title, 200, listed, { goods: [], photo, line }, found);
+    const boot = await bootOf(async () => {
+      const data = await offerData(env.DB, book.offer.id, now, book);
+      return data && { path: `/offers/${book.offer.id}`, data };
+    }, url.pathname);
+    return shell(env, url, title, 200, listed, { goods: [], photo, line }, found, boot);
   }
   return shell(env, url, null, 404);
 }
