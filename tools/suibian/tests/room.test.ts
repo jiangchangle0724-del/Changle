@@ -717,3 +717,22 @@ test("each card says which way it lies, as rough as its distance: to the nearest
   assert.ok(cards.length > 0);
   for (const c of cards) assert.ok(Number.isInteger(c.bearing / 10) && c.bearing >= 0 && c.bearing < 360, String(c.bearing));
 });
+
+test("a vote from an older round (a phone sending again what it kept while offline) is dropped; one with no round still counts", () => {
+  const { room, ids } = round2();
+  const [a] = room.st.cards;
+  const before = room.view(ids[0]).round;
+  room.handle(ids[0], { t: "more", batch: room.view(ids[0]).batch });
+  room.handle(ids[1], { t: "ballot", approve: [a], veto: null, done: true, round: before });
+  assert.equal(room.st.members[ids[1]].ballotDone, false, "done before 换一批: dropped");
+  room.handle(ids[1], { t: "ballot", approve: [a], veto: null, done: true, round: room.view(ids[0]).round });
+  assert.equal(room.st.members[ids[1]].ballotDone, true);
+  room.handle(ids[2], { t: "ballot", approve: [a], veto: null, done: false });
+  assert.deepEqual(room.st.members[ids[2]].ballot.approve, [a], "an older phone, no round");
+  const r2 = room.view(ids[0]).round;
+  room.handle(ids[0], { t: "back", phase: "cards" });
+  room.handle(ids[1], { t: "mood", picks: { ramen: "like" }, done: true, round: r2 });
+  assert.equal(room.st.members[ids[1]].moodDone, false, "round 2's round, back in round 1: dropped");
+  room.handle(ids[1], { t: "mood", picks: { ramen: "like" }, done: true, round: room.view(ids[0]).round });
+  assert.equal(room.st.members[ids[1]].moodDone, true);
+});

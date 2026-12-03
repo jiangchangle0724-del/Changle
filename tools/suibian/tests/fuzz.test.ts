@@ -47,7 +47,9 @@ function play(seed: number, steps: number) {
       { t: "back" },
       { t: "again", range: pick(RANGE_IDS) },
       { t: "research", range: pick(RANGE_IDS) },
-      { t: "mood", picks, done: r() < 0.6 },
+      { t: "mood", picks, done: r() < 0.6, round: room.st.round ?? 0 },
+      { t: "mood", picks, done: true, round: (room.st.round ?? 0) - 1 },
+      { t: "ballot", approve: cards.slice(0, 2), veto: null, done: true, round: (room.st.round ?? 0) - 1 },
       { t: "mood", picks: room.st.members[ids[0]]?.mood ?? {}, done: true },
       { t: "ballot", approve: cards.filter(() => r() < 0.3), veto: r() < 0.3 && cards.length ? pick(cards) : null, done: r() < 0.6 },
       { t: "limits", limits: { allergies: r() < 0.3 ? { peanut: "severe" } : {}, custom: [], halal: r() < 0.1, vegetarian: r() < 0.1, budget: pick([0, 0, 1, 2, 3]) } as never },
@@ -169,6 +171,10 @@ function play(seed: number, steps: number) {
       const here = Object.values(st.members).filter((m) => m.online > 0 || (m.leftAt !== undefined && now - m.leftAt < TIMING.awayGrace));
       const done = here.length > 0 && here.every((m) => (st.phase === "mood" ? m.moodDone : m.ballotDone));
       assert.ok(!done, `everyone at the table is done but the round waits: ${where()}`);
+    }
+    // A vote from an older round changes nothing.
+    if ((sent?.t === "mood" || sent?.t === "ballot") && sent.round !== undefined && sent.round !== (room.st.round ?? 0) && st.phase === before) {
+      assert.equal(JSON.stringify(Object.values(st.members).map((m) => m.ballot)), ballots0, `a stale vote counted: ${where()}`);
     }
     // A match ends round 2 with one of the places everyone ticked; nothing else does it but the count.
     if (sent?.t === "match" && before === "cards" && st.phase !== "cards") assert.ok(match0.includes(st.result!.winner), `a match won by another place: ${where()}`);
