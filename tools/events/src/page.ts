@@ -1281,9 +1281,9 @@ const FILTERS_SCRIPT =
   '(function(){try{var K="changle.go.filters.v1",u=new URL(location.href),p=u.searchParams,el=document.querySelector(".lastf"),zh=document.documentElement.getAttribute("data-lang")!=="en",keys=["cat","area","price"],now={},any=false;' +
   'keys.forEach(function(k){var v=p.get(k);if(v){now[k]=v;any=true}});if(any){localStorage.setItem(K,JSON.stringify(now));return}' +
   'var r=document.referrer?new URL(document.referrer):null;if(r&&r.origin===location.origin&&r.pathname.indexOf("/go")===0&&keys.some(function(k){return r.searchParams.get(k)})){localStorage.removeItem(K);return}' +
-  'if(!el)return;var s=JSON.parse(localStorage.getItem(K)||"null");if(!s)return;var L=JSON.parse(el.getAttribute("data-labels")),names=[],q=new URLSearchParams(p);q.delete("view");' +
+  'if(!el)return;var s=JSON.parse(localStorage.getItem(K)||"null");if(!s)return;var L=JSON.parse(el.getAttribute("data-labels")),names=[],q=new URLSearchParams();q.set("lang",zh?"zh":"en");p.forEach(function(v,k){if(k!=="lang"&&k!=="view")q.set(k,v)});' +
   'keys.forEach(function(k){if(s[k]&&L[k]&&L[k][s[k]]){names.push(L[k][s[k]]);q.set(k,s[k])}});if(p.get("view"))q.set("view",p.get("view"));if(!names.length)return;' +
-  'var a=el.querySelector("a");a.textContent=(zh?"上次的筛选：":"Last filters: ")+names.join(" · ");a.href="/go/?"+q.toString();el.hidden=false;' +
+  'var a=el.querySelector("a");a.textContent=(zh?"上次的筛选：":"Last filters: ")+names.join(" · ");a.setAttribute("href","/go/?"+q.toString());el.hidden=false;' +
   'el.querySelector(".x").addEventListener("click",function(){localStorage.removeItem(K);el.hidden=true})}catch(_){}})();';
 
 /** The page's foot: the calendar feeds, where the events and the weather come from, sending one in. */
