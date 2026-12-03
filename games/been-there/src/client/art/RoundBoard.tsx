@@ -1239,11 +1239,19 @@ export function RoundBoard({
     step(performance.now());
     return () => {
       cancelAnimationFrame(raf);
-      // (cut short: nothing left squashed or in the air)
+      // (cut short: nothing left squashed or in the air, and each token where the board has it now,
+      // `data-hx`, `data-hy`: left part of the way, it stayed there till the board moved it again, as
+      // a flat token, and as a 3D traveler reading where it stands from it)
+      const up = standTf(standRef.current);
       moves.forEach((m, i) => {
         delete m.el.dataset.walking;
         parts[i].token?.removeAttribute("transform");
         parts[i].shadow?.removeAttribute("transform");
+        const { hx, hy } = m.el.dataset;
+        if (hx === undefined || hy === undefined || !m.el.isConnected) return;
+        m.el.dataset.x = hx;
+        m.el.dataset.y = hy;
+        m.el.setAttribute("transform", `translate(${hx} ${hy}) rotate(${(-rot.current).toFixed(2)})${m.el.dataset.stand !== undefined ? up : ""}`);
       });
     };
   }, [posKey, reduced]);
@@ -1518,7 +1526,7 @@ export function RoundBoard({
                 const [x, y] = xy(angleOf(at) + slot.fan, slot.ring);
                 const now = (turn === undefined ? at === active : tk.seat === turn) && tk.mood !== "sad";
                 return (
-                  <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1) }}>
+                  <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1), "data-hx": x.toFixed(1), "data-hy": y.toFixed(1) }}>
                     <g class={`token${now ? " now" : ""}${tk.seat === riding ? " ridden" : ""}`} data-k={slot.k}>
                       <ellipse cx="0" cy={(45 * s).toFixed(1)} rx={(38 * s).toFixed(1)} ry={(12 * s).toFixed(1)} fill="rgba(0,0,0,.18)" />
                       <g class="hop">

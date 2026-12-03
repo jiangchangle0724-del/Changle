@@ -113,7 +113,7 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   expect(p.errors).toEqual([]);
 });
 
-test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上；再盖一栋马上升起来", async ({
+test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -142,6 +142,8 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
       [8, 1, 5],
     ])
       Object.assign(d[at], { owner, houses, mort: false });
+    // (and it has been to Cairo, Istanbul and Dubai: the globe's planes fly between them)
+    st.game.s.ps[0].stamps = ["cairo", "istanbul", "dubai"];
     localStorage.setItem("bt.demo.room", JSON.stringify(st));
   });
   await p.page.reload();
@@ -149,6 +151,11 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({
     timeout: 45_000,
   });
+  // On the globe in the middle, the three cities built on glow; now and then a little airliner flies
+  // between two of the cities been to.
+  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { glows: number; ambients: number } }).__w3dGlobe ?? null);
+  await expect.poll(async () => (await globe())?.glows, { timeout: 30_000 }).toBe(3);
+  await expect.poll(async () => (await globe())?.ambients, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
   // The 2D buildings step aside; the town has the same ones standing.
   await expect(p.page.locator('.roundboard .bldg[data-at="1"]')).toBeHidden();
   const town = () =>
@@ -302,5 +309,20 @@ test("每个旅行者做动作（挥手、欢呼、难过……）时脚都在�
     // above them)
     expect(t.fold, `seat ${t.seat}'s feet stayed under its hips`).toBeLessThan(0);
   }
+  // And after all those moves, quick on one another, every token is where the board says it is: a walk
+  // cut short by the next move doesn't leave it (or its traveler) part of the way.
+  await expect
+    .poll(
+      () =>
+        p.page.evaluate(() =>
+          Array.from(document.querySelectorAll<SVGGElement>(".roundboard [data-seat]")).every((el) => {
+            if (el.dataset.walking !== undefined) return true;
+            const m = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(el.getAttribute("transform") ?? "");
+            return !!m && m[1] === el.dataset.x && m[2] === el.dataset.y && el.dataset.x === el.dataset.hx && el.dataset.y === el.dataset.hy;
+          }),
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   expect(p.errors).toEqual([]);
 });
