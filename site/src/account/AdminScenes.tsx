@@ -61,7 +61,7 @@ export function AdminScenes() {
         </span>
         <span className="adm-scene-tags">
           <span className="seat-tag">{kind(x.scene.kind)}</span>
-          <span className="seat-tag">{x.scene.level === "spicy" ? (zh ? "微辣" : "Spicy") : zh ? "全年龄" : "All ages"}</span>
+          <span className="seat-tag">{x.scene.level === "spicy" ? (zh ? "辣" : "Spicy") : zh ? "全年龄" : "All ages"}</span>
           <span className="seat-tag">{x.scene.diff === "hard" ? (zh ? "困难" : "Hard") : zh ? "简单" : "Easy"}</span>
           <span className="seat-tag">{x.lang === "both" ? (zh ? "中英" : "Both") : x.lang === "zh" ? (zh ? "中文" : "Chinese") : zh ? "英文" : "English"}</span>
         </span>

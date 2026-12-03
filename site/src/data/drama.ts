@@ -22,8 +22,11 @@ import { GROUP_SCENES } from "./dramaGroups";
  * `secrets`: three things the actor might be hiding, the true one first; the actor's card
  * (`culpritCard`) says what to do so the audience can catch it, and which wrong one to point at.
  *
- * `level`: "all" is fine for any table (family, office, school); "spicy" (微辣) allows affairs,
- * exes, palace schemes, money and scandal, but nothing sexual, no slurs, no real people.
+ * `level`: "all" is fine for any table (family, office, school); "spicy" (辣, grown-ups only, since
+ * Dec 2: Steve found 微辣 tame) is soap-opera scandal: affairs, exes, love triangles, flirting,
+ * hookups and the morning after (implied, never described), drunk confessions, rich families, secret
+ * children, fake identities, revenge, palace schemes and money, with jokes that go there. Never: sex
+ * or bodies described, anyone under 18 in anything romantic, sexual violence, slurs, real people.
  * `diff`: "easy" scenes are obvious set-ups; "hard" ones have a subtler culprit and red herrings
  * that point several ways. The table gets scenes written for exactly as many actors as it puts up.
  *
@@ -847,7 +850,7 @@ export const SCENES: DramaScene[] = [
     twist: t("导演通知：本届所有奖都是“最会装作不想得奖奖”，摄像机已经对准四个人。", "The director announces that every category is actually “Best Performance of Not Wanting an Award.” All four of you are on camera."),
   },
 
-  // ---- 微辣 · who's the homewrecker: the wronged partner is never on stage, so any actor can be guilty
+  // ---- 辣 · who's the homewrecker: the wronged partner is never on stage, so any actor can be guilty
   {
     id: "family-lipstick-collar",
     kind: "family",

@@ -267,7 +267,7 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
                 .join(zh ? "、" : ", ")}
             </li>
           )}
-          <li>{v.level === "spicy" ? (zh ? "微辣" : "Spicy") : zh ? "全年龄" : "All ages"}</li>
+          <li>{v.level === "spicy" ? (zh ? "辣" : "Spicy") : zh ? "全年龄" : "All ages"}</li>
           {v.mode === "show" && <li>{diffName(v.diff, zh)}</li>}
           {v.mode === "show" && (v.groups ?? []).length > 0 && <li>{GROUPS.filter((x) => v.groups!.includes(x.key)).map((x) => (zh ? x.name.zh : x.name.en)).join(zh ? "、" : ", ")}</li>}
           <li>{zh ? `${v.total} 幕` : `${v.total} acts`}</li>

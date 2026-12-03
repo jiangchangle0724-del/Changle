@@ -202,7 +202,7 @@ function Writer({
             {zh ? "全年龄" : "All ages"}
           </button>
           <button type="button" aria-pressed={d.level === "spicy"} onClick={() => set({ level: "spicy" })}>
-            {zh ? "微辣" : "Spicy"}
+            {zh ? "辣" : "Spicy"}
           </button>
         </div>
 
