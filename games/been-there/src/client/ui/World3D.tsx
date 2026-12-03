@@ -20,6 +20,8 @@ import { reducedMotion } from "../motion";
 import { prefs } from "../prefs";
 import { CAM } from "./Ride";
 import { stage } from "./stage3d";
+import { serverNow } from "../store";
+import type { DanceView } from "../../room/protocol";
 
 type WorldModule = { mountWorld: typeof mountWorld };
 let loading: Promise<WorldModule> | null = null;
@@ -108,7 +110,7 @@ export function World3D({
   view,
   rig,
   scale,
-  dancing,
+  dance,
   onShown,
 }: {
   wrap: RefObject<HTMLDivElement>;
@@ -116,12 +118,12 @@ export function World3D({
   view: RefObject<HTMLDivElement>;
   rig: RefObject<Rig | null>;
   scale: number;
-  /** The seat dancing Rio's samba lesson now, or null. */
-  dancing: number | null;
+  /** Rio's dance in play, if any (the room's: its seat, when the lesson starts and how long it is). */
+  dance: DanceView | null;
   onShown: (on: boolean) => void;
 }) {
-  const danceRef = useRef(dancing);
-  danceRef.current = dancing;
+  const danceRef = useRef(dance);
+  danceRef.current = dance;
   const canvas = useRef<HTMLCanvasElement>(null);
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
@@ -191,6 +193,13 @@ export function World3D({
         ox += M.e;
         oy += M.f;
       }
+      // (the seat dancing the lesson now, by the room's clock)
+      const d = danceRef.current;
+      const sNow = serverNow();
+      const dancer =
+        d && d.at !== null && sNow >= d.at && sNow < d.at + d.ms
+          ? d.seat
+          : null;
       const tokens: TokenIn[] = [];
       for (const el of Array.from(
         svg.querySelectorAll<SVGGElement>("[data-seat]"),
@@ -215,7 +224,7 @@ export function World3D({
           mood,
           now: !!tok?.classList.contains("now"),
           hop: Math.max(0, hop || 0),
-          dance: danceRef.current === Number(el.dataset.seat),
+          dance: dancer === Number(el.dataset.seat),
         });
       }
       // (the cities' houses and hotels, as the 2D board stands them now)

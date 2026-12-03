@@ -485,7 +485,9 @@ function buildingKits(): Kits {
     [0, r, -hd],
   ].flat();
   // (each face wound to face out)
-  for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
+  for (let i = 0; i < p.length; i += 9)
+    for (let k = 0; k < 3; k++)
+      [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
   prism.setAttribute("position", new BufferAttribute(new Float32Array(p), 3));
   prism.computeVertexNormals();
   // (the hotel's windows: three floors of four, lit warm)
@@ -1018,7 +1020,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       );
     at(0.75, 0.95, 1400, key.position);
     at(Math.PI - 0.4, 0.5, 1400, rim.position);
-    const scale = (UNITS_PER_M * f.scale) / 0.88;
+    // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
+    const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
 
     const seen = new Set<number>();
     for (const t of f.tokens) {
