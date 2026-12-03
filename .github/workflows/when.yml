@@ -19,7 +19,8 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # the phones in two browsers take 13 to 19 minutes on GitHub's machines (2026-12-03): room to finish
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: tools/when
