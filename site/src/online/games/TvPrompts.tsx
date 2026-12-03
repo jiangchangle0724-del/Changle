@@ -1,3 +1,4 @@
+import { CATS } from "../../data/prompts";
 import type { PromptsView } from "../../shared/protocol";
 import { asFingers, fingersLeft } from "../../shared/prompts";
 import { Bi, FacesIn, joinNames, RoundTag, TvBoard, TvClock, TvLineup, TvShow, useArrivals, useLang, useSeats, type Person } from "../../tv/show";
@@ -16,14 +17,15 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
   const { zh, tx, tr, other } = useLang();
   const { players, seat, name } = useSeats();
   const never = v.mode === "never";
-  const spicy = v.heat === 2;
+  // the card's 分类 prints in its corner; a 辣 card prints in Stop Red
+  const cat = CATS.find((k) => k.id === v.card?.cat);
+  const spicy = cat?.id === "spicy";
   const fingers = asFingers(v.fingers);
   const lost = v.lost ?? {};
   useArrivals(v.answered, sound);
   const tag = (
     <RoundTag>
       {never ? tx("我从来没有", "Never have I ever") : tx("谁最有可能", "Most likely to")}
-      {spicy ? tx(" · 辣", " · Spicy") : ""}
     </RoundTag>
   );
   const reader = seat(v.reader);
@@ -59,6 +61,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
 
   const card = (
     <div className={`tvpr-card ${v.phase === "reveal" ? "is-small" : ""}`}>
+      {cat && <p className="tvpr-card-cat">{tx(cat.zh, cat.en)}</p>}
       <p className="tvpr-card-lead">{never ? tx("我曾经……", "Never have I ever…") : tx("在座谁最有可能……", "Who's most likely to…")}</p>
       <p className="tvpr-card-main">{tr(v.card)}</p>
       <p className="tvpr-card-sub">{other(never ? { zh: `我曾经${v.card.zh}`, en: `Never have I ever ${v.card.en}` } : { zh: `在座谁最有可能${v.card.zh}`, en: `Who's most likely to ${v.card.en}` })}</p>
