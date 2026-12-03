@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import siteTokens from "../../../site/src/styles/tokens.css?raw";
-import { pickLang, renderPage, TOKENS } from "../src/page";
+import { pickLang, renderPage, TOKENS, weekendOf } from "../src/page";
 import { LIVE_KEY } from "../src/publish";
 import worker from "../src/worker";
 import type { PublicEvent, Published } from "../src/types";
@@ -465,5 +465,43 @@ describe("one name's several sessions as one card (2 December 2026)", () => {
     const html = render("", "zh", many);
     expect(titles(html)).toContain("春节书法课");
     expect((render("q=storytime", "en", many).match(/<li class="ev grp">/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("本周末, this weekend at once (2 December 2026)", () => {
+  it("is Friday evening, Saturday and Sunday from a weekday; Saturday and Sunday on a Saturday; Sunday on a Sunday", () => {
+    expect(weekendOf("2026-12-02", "2026-12-15")).toEqual({ friday: "2026-12-04", days: ["2026-12-04", "2026-12-05", "2026-12-06"] });
+    expect(weekendOf("2026-12-04", "2026-12-15")).toEqual({ friday: "2026-12-04", days: ["2026-12-04", "2026-12-05", "2026-12-06"] });
+    expect(weekendOf("2026-12-05", "2026-12-15")).toEqual({ friday: null, days: ["2026-12-05", "2026-12-06"] });
+    expect(weekendOf("2026-12-06", "2026-12-15")).toEqual({ friday: null, days: ["2026-12-06"] });
+    // only the days published
+    expect(weekendOf("2026-12-02", "2026-12-05").days).toEqual(["2026-12-04", "2026-12-05"]);
+  });
+
+  it("the first chip of the day strip; its days by day, Friday only from the evening, without what's over", () => {
+    const wed: Published = {
+      ...pub,
+      runId: "2026-11-11",
+      from: "2026-11-11",
+      to: "2026-11-24",
+      events: [
+        ev({ id: "a:1", title: "Friday Lunch Talk", start: "2026-11-13T12:00:00-07:00", venue: "Hall", area: "vancouver", category: "arts" }),
+        ev({ id: "a:2", title: "Friday Night Jazz", start: "2026-11-13T20:00:00-07:00", venue: "Club", area: "vancouver", category: "shows" }),
+        ev({ id: "a:3", title: "Saturday Market", start: "2026-11-14T10:00:00-07:00", venue: "Square", area: "richmond", category: "food", isFree: true }),
+        ev({ id: "a:4", title: "Sunday Run", start: "2026-11-15T08:00:00-07:00", venue: "Park", area: "burnaby", category: "outdoors" }),
+        ev({ id: "a:5", title: "Monday Class", start: "2026-11-16T18:00:00-07:00", venue: "Hall", area: "vancouver", category: "arts" }),
+      ],
+    };
+    const wednesday = Date.parse("2026-11-11T17:00:00Z");
+    const html = renderPage(wed, new URLSearchParams("day=weekend"), "zh", wednesday);
+    expect(html).toMatch(/<nav class="days" aria-label="日期"><ul><li><a class="dayc wk" href="\/go\/\?lang=zh&#38;day=weekend" aria-current="page"><span>本周末<\/span><span class="d">11\/13–15<\/span><\/a><\/li>/);
+    expect(html).toContain("<h2>本周末 11月13日–15日</h2><p>3 个活动");
+    expect(titles(html)).toEqual(["Friday Night Jazz", "Saturday Market", "Sunday Run"]);
+    expect([...html.matchAll(/<section class="part"><h3>([^<]+)<span class="n">/g)].map((m) => m[1])).toEqual(["周五晚上 11月13日", "周六 11月14日", "周日 11月15日"]);
+    // the filters count the weekend, and keep it
+    expect(html).toContain('href="/go/?lang=zh&#38;day=weekend&#38;cat=food"');
+    expect(titles(renderPage(wed, new URLSearchParams("day=weekend&price=free"), "zh", wednesday))).toEqual(["Saturday Market"]);
+    // a day's chip leaves the weekend
+    expect(html).toContain('<a class="dayc" href="/go/?lang=zh&#38;day=2026-11-16">');
   });
 });
