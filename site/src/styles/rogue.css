@@ -184,6 +184,30 @@ button.rg-back:active {
 }
 .rg-flyer .rg-side-front {
   transform: rotateY(180deg);
+  overflow: hidden;
+}
+/* a light passes over the face as it turns up */
+.rg-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-field);
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.42) 50%, transparent 62%);
+  background-size: 300% 100%;
+  background-position: 120% 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rg-sheen {
+    animation: rg-sheen 0.9s var(--ease-out) 0.25s both;
+  }
+}
+@keyframes rg-sheen {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -20% 0;
+  }
 }
 
 /* the pile: what has been played, a few backs askew at the side of the table; on a phone it is a button that opens the 牌谱 */
