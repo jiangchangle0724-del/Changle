@@ -22,7 +22,7 @@ import { pickLang, renderPage } from "./page";
 import { renderPreview } from "./preview";
 import { LIVE_KEY, MERGES_KEY, publish } from "./publish";
 import { filterEvents, readQuery } from "./query";
-import { fetchStep, runDay, type StepArgs, type StepRunner } from "./run";
+import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
 import { ensureSchema } from "./schema";
 import { SOURCE_BY_ID, SOURCES } from "./sources";
 import { decide, listSubmissions, posterOf, receive } from "./submit";
@@ -194,9 +194,10 @@ export default {
     return json({ error: "not found" }, 404);
   },
 
-  // At :00, :20 and :40 past 13:00 and 14:00 UTC: the ones at 06:xx in Vancouver run (13:xx while B.C.
-  // keeps UTC-7). Each goes on with the morning's run where the last stopped; the 06:40 one publishes
-  // whatever it has. (ALLOW_TEST: any hour, and never the last, so a local run goes on until done.)
+  // At :00, :20 and :40 past 13:00 and 14:00 UTC: the ones at 06:xx and 07:xx in Vancouver run (all
+  // six while B.C. keeps UTC-7; src/run.ts, morningTurn). Each goes on with the morning's run where the
+  // last stopped; 14:40 UTC publishes whatever it has. (ALLOW_TEST: any hour, and never the last, so a
+  // local run goes on until done.)
   // At :05 every hour: the Chinese the published page still lacks (src/ai.ts), then the page again.
   async scheduled(controller, env, ctx) {
     if (controller.cron === AI_CRON) {
@@ -207,7 +208,8 @@ export default {
     }
     const local = vanParts(controller.scheduledTime);
     const test = env.ALLOW_TEST === "1";
-    if (local.hour !== 6 && !test) return;
-    await runDay(ctx.exports.Steps, env.DB, local.date, { final: local.minute >= 40 && !test });
+    const turn = morningTurn(controller.scheduledTime);
+    if (!turn.runs && !test) return;
+    await runDay(ctx.exports.Steps, env.DB, local.date, { final: turn.last && !test });
   },
 } satisfies ExportedHandler<Env>;

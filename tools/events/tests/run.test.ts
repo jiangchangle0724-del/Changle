@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useArrival } from "../src/arrival";
 import { keepHandoff } from "../src/handoff";
 import { LIVE_KEY, publish } from "../src/publish";
-import { fetchStep, runDay as trigger, type RunOptions, type StepRunner } from "../src/run";
+import { fetchStep, morningTurn, runDay as trigger, type RunOptions, type StepRunner } from "../src/run";
 import { SOURCES } from "../src/sources";
 import { vanParts } from "../src/time";
 import worker from "../src/worker";
@@ -168,6 +168,16 @@ describe("a morning run", () => {
     await runDay(steps, env.DB, "2026-11-01");
     const log = (await env.DB.prepare("SELECT source, part, added, updated FROM fetch_log WHERE run_id = '2026-11-01' AND source = 'vpl' AND part = 0").first())!;
     expect(log).toMatchObject({ added: 0, updated: 0 });
+  });
+
+  it("takes turns at 06:xx and 07:xx in Vancouver; the last, 07:40 (14:40 UTC), publishes what it has", () => {
+    const turn = (utc: string) => morningTurn(Date.parse(`2026-12-02T${utc}:00Z`));
+    expect(turn("12:40")).toEqual({ runs: false, last: false }); // 05:40
+    expect(turn("13:00")).toEqual({ runs: true, last: false }); // 06:00
+    expect(turn("13:40")).toEqual({ runs: true, last: false }); // 06:40: no longer the last (2 December)
+    expect(turn("14:00")).toEqual({ runs: true, last: false }); // 07:00
+    expect(turn("14:40")).toEqual({ runs: true, last: true }); // 07:40
+    expect(turn("15:00")).toEqual({ runs: false, last: false }); // 08:00
   });
 
   it("goes on over several triggers where the last stopped, publishes once when done, then rests", async () => {
@@ -405,9 +415,10 @@ describe("pages handed over after the run went past their library (src/arrival.t
     // 06:20: the run goes on, and publishes with Vancouver in
     await runDay(steps, env.DB, RUN);
     expect(vancouver((await env.CACHE.get<Published>(LIVE_KEY, "json"))!)).toHaveLength(40);
-    // a run whose last trigger never published: after 07:00 a library's last page publishes it
+    // a run whose last trigger never published: after 08:00 a library's last page publishes it
     await env.DB.prepare("UPDATE runs SET published_at = NULL WHERE run_id = ?1").bind(RUN).run();
-    expect(await arrives(1, at("07:05"))).toMatchObject({ read: true, published: { kept: false } });
+    expect(await arrives(1, at("07:05"))).toMatchObject({ read: true, published: null });
+    expect(await arrives(1, at("08:05"))).toMatchObject({ read: true, published: { kept: false } });
   });
 
   it("through POST /go/api/handoff: the answer says the page was read, and the list published again", async () => {

@@ -50,8 +50,8 @@ export async function useArrival(steps: StepRunner, db: D1Database, page: Arrive
 
   const step = await steps.fetchSource({ ...page, arrived: true });
   const { found, inWindow, added, updated, error } = step.log;
-  // The run published this morning (or its last trigger, 06:40, has come and gone without it).
-  const morningOver = run.published_at !== null || vanParts(now).hour >= 7;
+  // The run published this morning (or its last trigger, 07:40, has come and gone without it).
+  const morningOver = run.published_at !== null || vanParts(now).hour >= 8;
   let published: { count: number; kept: boolean } | null = null;
   if (error === null && step.next === null && morningOver) {
     const name = SOURCE_BY_ID[page.source]?.name ?? page.source;

@@ -1,8 +1,8 @@
 // The day's run, on the free plan: each source's each part (a page) is one step, and each step is a
 // request of its own (10 ms of CPU each; waiting on the network doesn't count). One trigger makes at
 // most 31 of them (Cloudflare allows 32 Worker invocations per request): up to 30 steps, then
-// publish. The morning has three triggers (06:00, 06:20, 06:40), each going on where the last
-// stopped, so a run has room for 90 steps. The libraries that refuse the Worker's requests are read
+// publish. The morning has six triggers (06:00 to 07:40, every 20 minutes), each going on where the
+// last stopped, so a run has room for 180 steps (`morningTurn`). The libraries that refuse the Worker's requests are read
 // by a GitHub job and handed over (src/handoff.ts): their steps read those pages when they're in
 // before the run gets to them; pages that come later are read as they come (src/arrival.ts).
 import { readCapped } from "./body";
@@ -10,7 +10,7 @@ import { takeHandoff } from "./handoff";
 import { ensureSchema } from "./schema";
 import { MAX_BYTES, nextPart, requestOf, SOURCE_BY_ID, SOURCES, type SourceDef, type Window } from "./sources";
 import { endMs, seenAgain, startMs, storeEvents } from "./store";
-import { windowOf } from "./time";
+import { vanParts, windowOf } from "./time";
 import type { FetchLog } from "./types";
 
 /** Raw responses are kept this long (KV), to rerun a parser without fetching again. */
@@ -208,6 +208,19 @@ function after(source: string): Cursor {
   const i = SOURCES.findIndex((s) => s.id === source);
   const next = i < 0 ? undefined : SOURCES[i + 1];
   return next ? { source: next.id, part: 0 } : null;
+}
+
+/**
+ * Which of the morning's crons (every 20 minutes from 13:00 to 14:40 UTC) take a turn at the run:
+ * those at 06:xx and 07:xx in Vancouver, all six while B.C. keeps UTC-7. The last (14:40 UTC) publishes
+ * whatever the run has. The run publishes as soon as every source is done, most days at 06:40.
+ * (Until 2 December 2026 only the three at 06:xx ran: that morning the run needed more than their
+ * 90 steps, and Eventbrite and Ticketmaster, the last two sources, weren't read.)
+ */
+export function morningTurn(scheduledTime: number): { runs: boolean; last: boolean } {
+  const hour = vanParts(scheduledTime).hour;
+  const utc = new Date(scheduledTime);
+  return { runs: hour === 6 || hour === 7, last: utc.getUTCHours() === 14 && utc.getUTCMinutes() >= 40 };
 }
 
 /**
