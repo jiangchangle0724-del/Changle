@@ -32,6 +32,7 @@ import { SingLayer } from "./SingLayer";
 import { PhotoWall, usePhotos } from "./PhotoWall";
 import { PosterCard } from "./Poster";
 import { useAutoNext } from "./autonext";
+import { useFindVideo } from "./find";
 import { PhoneSong } from "./PhoneSong";
 import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
@@ -163,6 +164,8 @@ export default function TvDj({ v }: { v: DjView }) {
   }, [stopped, wakeSound]);
   // 歌单空了自动续歌 (Dec 2): this screen, playing the night's sound, picks the next song when the 歌单 runs out
   useAutoNext(v, g, booth.status === "on", zh);
+  // 导入歌单 from another app (Dec 2): the song up next by name only: this screen finds its video
+  useFindVideo(v, g, booth.status === "on");
   // 点歌模式 is the booth's only way (Steve on Nov 12: "不需要drop了"; the phones have no build-up
   // or DROP): a room an older page switched back gets it again from the speaker
   useEffect(() => {

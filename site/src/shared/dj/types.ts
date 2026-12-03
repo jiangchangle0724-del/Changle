@@ -286,6 +286,12 @@ export type SongReq = {
   auto?: true;
   /** 唱歌模式: a song sung, as it ended: the table's cheers for it (for the night's poster) */
   cheers?: number;
+  /** 导入歌单 from another app (网易云 `ne`, QQ 音乐 `qq`, Spotify `sp`): a song named in its playlist,
+   *  its name and singer the app's (word-filtered, for the whole table); `find`, its video still to be
+   *  found on YouTube, which the speaker does once it's up next (one search a song that plays; none
+   *  found: the DJ's remix) */
+  from?: "ne" | "qq" | "sp";
+  find?: true;
 };
 
 /** 唱歌模式: the cheers a phone sends while someone sings (👏 🔥 ❤️ 🎉), one per `gapMs` a phone */
@@ -500,6 +506,9 @@ export const DECK = {
   reqEach: 30,
   reqGapMs: 1000,
   reqWaitMs: 40_000,
+  /** 导入歌单 from another app: how long a song up next waits for the speaker to find its video on
+   *  YouTube before it plays as the DJ's remix (found: it starts as any other) */
+  findMs: 8000,
   reqPlayMs: 90_000,
   /** a whole song from YouTube starts on its drop's bar (the big screen has it cued and buffered
    *  while it's up next, and the DJ lets go with the drop's boom), and plays at most this long (the
@@ -562,8 +571,11 @@ export type DjCommand =
   | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean; auto?: boolean }
   /** the host: 歌单空了自动续歌 on or off */
   | { x: "autonext"; on: boolean }
-  /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel] */
-  | { x: "import"; yt: [string, string, string][] }
+  /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel]; or another app's
+   *  (`from`), each [name, singer], their videos found later */
+  | { x: "import"; yt?: [string, string, string][]; names?: [string, string][]; from?: "ne" | "qq" | "sp" }
+  /** the speaker: the video it found on YouTube for the song up next named in another app's playlist (none: `yt` left out) */
+  | { x: "found"; id: string; yt?: [string, string, string] }
   /** the speaker: a photo from player `by` is on the wall */
   | { x: "photo"; by: string }
   /** 唱歌模式: a cheer (CHEER's kind `k`) for whoever sings now */

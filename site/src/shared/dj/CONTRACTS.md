@@ -595,9 +595,18 @@ play on the TV instead of a search (`phone/ImportList.tsx`; the rooms server's `
 playlist's name and its first 50 videos, public or unlisted and embeddable, three calls of the Data
 API, a unit each, cached an hour). The first ones the player has room for are ticked; 加进歌单 sends
 them with `import`, theirs, in the playlist's order. Without YouTube's key it says importing needs
-it; a private or gone playlist, and a day's lookups used up, are said too. NetEase, QQ Music and
-Spotify playlists wait for Steve: the first two only through their unpublished interfaces, Spotify
-with a key of his.
+it; a private or gone playlist, and a day's lookups used up, are said too. A 网易云音乐, QQ 音乐 or
+Spotify playlist works the same way (Steve on Dec 2: "上两个可以先做"): its link, or the app's share
+text with the link in it (`shared/dj/playlists.ts` `listLinkOf`; a share link is followed by the rooms
+server, only to the app's own hosts), shows the first 50 songs' names and singers (`/yt/other`,
+`worker/playlists.ts`: the apps' own web pages' unpublished interfaces and Spotify's embed page, no
+key and no cost, and any of them can stop working; Spotify's official interface no longer reads other
+people's playlists for an app like this one, and needs Premium). 加进歌单 sends `import` `{ from,
+names }`: each song by name, word-filtered (the 弹幕's filter) and for the whole table, its video
+still to find (`find`). Once it's up next, the speaker searches YouTube for it by its name and singer
+(`party/dj/find.ts`, one search a song that plays) and says what it found (`found` `{ id, yt? }`); the
+room waits `DECK.findMs` (8 s) for that before its switch, then it plays whole, or as the DJ's remix
+with nothing found. A word that comes after its switch has started is let go.
 
 **歌单空了自动续歌** (Steve on Dec 2). When the 歌单 runs out while the night plays (a song asked for
 heard tonight already: the DJ opens the night; not on a night of the host's own songs, not while
