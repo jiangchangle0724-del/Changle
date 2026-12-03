@@ -55,6 +55,11 @@ interface Props {
   lights?: { box: number; sinceMs: number } | null;
   /** the round has just begun on this screen: open on the camera's sweep into the game's view */
   intro?: boolean;
+  /**
+   * the big screen's replay (replay.ts), while it plays: the avatars are its frames; everything moves at
+   * `pace`, the camera comes down to `focus` (world units), and `hit` turns 1 as the blow lands again
+   */
+  replay?: { focus: { x: number; y: number }; pace: number; hit: number; tag: boolean } | null;
   label: string;
   youLabel: string;
   fallback: ComponentChildren;
@@ -960,6 +965,7 @@ export function Arena3D(props: Props) {
   const moment = useRef(props.moment ?? null);
   const glance = useRef(props.glance ?? null);
   const lightsPulled = useRef(props.lights ?? null);
+  const replaying = useRef(props.replay ?? null);
   const [supported, setSupported] = useState(true);
   const [frameMetrics, setFrameMetrics] = useState<FrameMetrics | null>(null);
   const showFps = new URLSearchParams(window.location.search).get("fps") === "1";
@@ -975,6 +981,7 @@ export function Arena3D(props: Props) {
   moment.current = props.moment ?? null;
   glance.current = props.glance ?? null;
   lightsPulled.current = props.lights ?? null;
+  replaying.current = props.replay ?? null;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -1320,6 +1327,8 @@ export function Arena3D(props: Props) {
     let freezeUntil = 0;
     let kickAt = 0;
     let slowUntil = 0;
+    /** the replay's blow, once it has landed again */
+    let replayHit = 0;
     const animate = (time: number) => {
       frame = requestAnimationFrame(animate);
       if (lost) return;
@@ -1463,9 +1472,20 @@ export function Arena3D(props: Props) {
         fireworksSeen = showing;
         market.update(time, delta, reduced, 1 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
       }
-      // the hit-stop holds every body for a beat; the round's last blow plays at a third of the speed
+      // the replay's blow lands again: the hit-stop, the kick, the confetti out of whoever it hit
+      const replay = replaying.current;
+      if ((replay?.hit ?? 0) !== replayHit) {
+        replayHit = replay?.hit ?? 0;
+        if (replayHit && replay && !reduced) {
+          addTrauma(TRAUMA[replay.tag ? "tag" : "foul"]);
+          freezeUntil = time + (replay.tag ? 160 : 100);
+          kickAt = time;
+          tagPop = replay.tag;
+        }
+      }
+      // the hit-stop holds every body for a beat; the round's last blow plays at a third of the speed; a replay at its own
       const frozen = !reduced && time < freezeUntil;
-      const pace = frozen ? 0 : !reduced && time < slowUntil ? 0.35 : 1;
+      const pace = (frozen ? 0 : !reduced && time < slowUntil ? 0.35 : 1) * (replay ? replay.pace : 1);
       const ease = reduced ? 1 : frozen ? 0 : 1 - Math.exp(-(delta * pace) / 46);
       if (ruleMarks.belt) ruleMarks.belt.offset.x -= (drift.current.x * SCENE_PER_WORLD * delta) / 1000 / ruleMarks.beltRepeat;
       const snapshot = targets.current;
@@ -1701,10 +1721,14 @@ export function Arena3D(props: Props) {
       // the kick: in toward the floor and back, in a third of a second
       const kickAge = time - kickAt;
       const kick = kickAt && kickAge < 340 && !reduced ? Math.sin(Math.min(1, kickAge / 70) * (Math.PI / 2)) * (1 - kickAge / 340) * 0.045 : 0;
-      // the opening sweep, or the move to the winner; then the blow's shake and kick on top
-      if (wasOver && !over) cinema.restart();
-      wasOver = over;
-      if (over) cinema.ending(time, winnerVisual ? { x: winnerVisual.x, z: winnerVisual.z } : null, reduced);
+      // the opening sweep, or the move to the winner (or, in a replay, down to the blow); then the blow's
+      // shake and kick on top. (A replay's frames come from the round: they don't start it over.)
+      if (!replay) {
+        if (wasOver && !over) cinema.restart();
+        wasOver = over;
+        if (over) cinema.ending(time, winnerVisual ? { x: winnerVisual.x, z: winnerVisual.z } : null, reduced);
+      }
+      cinema.replay(time, replay ? { x: sceneX(replay.focus.x), z: sceneZ(replay.focus.y) } : null);
       cinema.update(time, delta);
       cinema.shot(time, eye, look, reduced, viewEye, viewLook);
       camera.position.set(viewEye.x + jolt.x + (viewLook.x - viewEye.x) * kick, viewEye.y + jolt.y * 0.5 + (viewLook.y - viewEye.y) * kick, viewEye.z + (viewLook.z - viewEye.z) * kick);

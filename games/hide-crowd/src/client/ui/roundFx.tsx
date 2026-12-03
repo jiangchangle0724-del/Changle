@@ -247,7 +247,7 @@ export function DrillCall(props: { drill: Drill | null; tv?: boolean }) {
   );
 }
 
-const CALL: Record<TagCall, Key> = {
+export const CALL: Record<TagCall, Key> = {
   first: "callFirst",
   double: "callDouble",
   triple: "callTriple",
