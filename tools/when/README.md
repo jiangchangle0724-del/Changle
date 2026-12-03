@@ -251,6 +251,19 @@ finger let go without moving taps once. Not while "to the minute" is on (a tap o
 before a name is given. `press` in `src/client/ui/Event.tsx`; tests in `tests/e2e/paint.spec.ts`
 (a finger's tests send real touches through Chrome, so they run in Chrome only).
 
+### Shown once how to drag (教一下)
+
+Dragging is the one way in that a hint alone doesn't teach, so the first time a phone fills in (a
+name given, nothing answered yet, not "to the minute"), once the grid is scrolled to and the page
+has come to rest, a hand shows it (2026-12-03): it presses the first of three slots in a row in view
+(by part of the day, a day's last three; by the day, three days running), drags over the other two
+and lifts. The three light up dashed as the hand reaches each, showing what they'd become, while a
+line says "按住拖，一次涂一片" (under the row; over the first of three days); after about two and a
+half seconds it's gone. Nothing is answered. Once per phone (`when.taught` in local storage), not
+with reduced motion, not over a sheet or while typing; a tap, the wheel or a key stops it, and the
+tap counts as usual. The browser tests' `phone()` has had it; `newcomer()` hasn't. The lesson effect
+in `src/client/ui/Event.tsx`; tests in `tests/e2e/lesson.spec.ts`.
+
 ### Say it in a sentence (一句话填)
 
 The first chip above the grid, "一句话填", opens a sheet to say when you're free the way you'd
@@ -306,6 +319,18 @@ the numbers, the shading and what a screen reader says of each slot ("1 个人�
 nobody marked as a must among them and no least number. The best three still count everyone, so
 the slot numbers on the grid go while some are picked; "everyone" brings it all back. Nothing is
 saved: it's only how this phone looks at the grid.
+
+### All the days at a glance (一眼看全部日子)
+
+Once more than two weeks are asked about (`GLANCE_FROM`, 15 days), "everyone" opens with the days as
+a small calendar above the grid (2026-12-03), Monday first like the home page's. Each day is as
+bright as the most people free in one of its slots, in the grid's own colors (heat 0 to 4, the
+brightest glowing); the best time's day has a star (not while only some people are picked: the best
+three count everyone), and today says so. The days around those asked about stay faint, and a week
+with none is left out. A tap scrolls to that day's row (no smooth scrolling with reduced motion),
+which lights up for a moment. A screen reader hears "12月20日 周六，最多 5 人有空". It follows "only
+some people" and changes live like the grid. `src/client/ui/Glance.tsx`; tests in
+`tests/e2e/glance.spec.ts`.
 
 ### Who, at a glance on a computer
 
@@ -522,6 +547,14 @@ nobody to the most any slot has, as Crab Fit's heatmap does, not to everyone ask
 people can make are always the brightest, even when only 2 of 9 can (the numbers and the best three
 say how many). The brightest also glow (`--glow`), like the lights over a stage (2026-12-02). Today's
 row is called "今天" / "Today" instead of its weekday, so where you are among the days shows at a glance.
+
+A phone is one column, at most `--page-max` wide. From 720 wide (DESIGN.md's first breakpoint; a
+tablet, a computer) a gathering has two (2026-12-03): the grid on the left, the best three beside it
+in a column of their own (`clamp(260px, 32%, 360px)`), staying in view as the grid scrolls by
+(`position: sticky`), so the bar at the bottom never comes up there; who's in, the host's tools and
+the date it goes under the grid. The title, the time once it's set and what comes after go across
+the top, and the page is at most 1120 wide. The order is the phone's: `.event-cols` and
+`.event-rest` are `display: contents` on a phone. Tests in `tests/e2e/wide.spec.ts`.
 
 ## Live
 

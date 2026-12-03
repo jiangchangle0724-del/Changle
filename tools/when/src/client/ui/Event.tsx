@@ -2,7 +2,7 @@
 // slot free, could-move-things, or not) and "everyone" (how many are free in each slot; a tap shows
 // who). Under it the best three with their reasons, and who's in. The host's phone also sets the
 // time, marks who must be there, and removes a duplicate row.
-import { MessageCircle } from "lucide-preact";
+import { MessageCircle, Pointer } from "lucide-preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { addDays, allFree, atTime, best, crewOf, dateLabel, dayLabel, dayNotes, deadlineAt, deadlineDays, deadlineLabel, hoursLabel, INVITED_MAX, inviteText, missing, nextAnswer, nudgeText, parseSlot, partHeading, partHeadingShort, partLabel, partRange, partsOf, quickFill, quickSlots, reason, sameName, shortDate, slotKey, slotLabel, slotsOf, spanLabel, splitNames, startWindow, tally, vancouverDay, vancouverMinutes, weatherAt, weekday, weekdayLabel, whenLabel, withNames } from "../../engine";
@@ -18,8 +18,9 @@ import { watch } from "../live";
 import { After } from "./After";
 import { AddToCalendar } from "./Calendar";
 import { CopyButton, glued, IconCheck, IconClock, IconClose, IconCopy, IconPicture, IconQr, IconStar, IconWave, Keep, Qr, Sheet, Toast, TopBar, useLang } from "./common";
+import { Glance, GLANCE_FROM } from "./Glance";
 import { HereLine, useFinished } from "./Here";
-import { MovingList } from "./Moving";
+import { MovingList, tokenMs } from "./Moving";
 import { PictureSheet, daysLine, inviteLine, invitePicture } from "./Picture";
 import { field, minutesOf, TimeSheet } from "./Times";
 import { StartPoll, StartSheet } from "./Start";
@@ -199,6 +200,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // coming in above it mustn't push it away (not every browser keeps the view still by itself)
   const keepView = useRef<{ key: SlotKey; el: Element; top: number } | null>(null);
   const [justSet, setJustSet] = useState<SlotKey | null>(null);
+  // 教一下: the first lesson in dragging, shown once per phone (which slots, how many of them lit so
+  // far, and where the hand goes from and to, inside the grid)
+  const [lesson, setLesson] = useState<{ slots: SlotKey[]; lit: number; tip: { y: number; below: boolean }; from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  const hand = useRef<HTMLElement | null>(null);
+  // 一眼看全部日子: the day just gone to from the calendar, lit for a moment
+  const [flash, setFlash] = useState<Day | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>();
   // a fill of many slots at once: when each of them lights up, from the top left
   const [wave, setWave] = useState<ReadonlyMap<SlotKey, number> | null>(null);
   const waveTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -212,10 +220,12 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const bestPanel = useRef<HTMLElement | null>(null);
   const seen = useRef({ grid: false, best: false });
   const [docked, setDocked] = useState(false);
+  // the grid has been scrolled to (the top 60% of the window): the dock, and the first lesson, wait for it
+  const [gridSeen, setGridSeen] = useState(false);
   const gridSight = useRef<IntersectionObserver | null>(null);
   const bestSight = useRef<IntersectionObserver | null>(null);
   if (!gridSight.current && typeof IntersectionObserver === "function") {
-    const judge = () => setDocked(seen.current.grid && !seen.current.best);
+    const judge = () => (setDocked(seen.current.grid && !seen.current.best), setGridSeen(seen.current.grid));
     gridSight.current = new IntersectionObserver((entries) => ((seen.current.grid = entries[entries.length - 1].isIntersecting), judge()), { rootMargin: "0px 0px -40% 0px" });
     bestSight.current = new IntersectionObserver((entries) => ((seen.current.best = entries[entries.length - 1].isIntersecting), judge()));
   }
@@ -529,7 +539,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       const card = document.querySelector<HTMLElement>(".set");
       if (!card || still || typeof card.animate !== "function") return;
       const to = card.getBoundingClientRect();
-      const ms = parseFloat(getComputedStyle(card).getPropertyValue("--dur-emphasis")) || 400;
+      const took = tokenMs(card, "--dur-emphasis") || 400;
       card.animate(
         [
           {
@@ -539,7 +549,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           },
           { transformOrigin: "top left", transform: "none", opacity: 1 },
         ],
-        { duration: ms, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+        { duration: took, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
       );
       return;
     }
@@ -550,6 +560,89 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       setTimeout(() => setJustSet(null), PING_MS);
     }
   }, [setKey, snap === null]);
+
+  // 教一下: the first time this phone fills in, once the grid is scrolled to and the page has come to
+  // rest, a hand presses the first of three slots in a row in view and drags over the other two, which
+  // show what they'd become; nothing is answered. Once per phone ("when.taught"), not with less motion,
+  // not over a sheet or while typing, and any tap, wheel or key stops it. (Dragging is the one way in
+  // that a hint alone doesn't teach.)
+  const filled = draft?.answers ?? snap?.state.people.find((p) => p.id === (proxy ? proxy.id : snap.me))?.answers ?? {};
+  const newcomer = !!snap && mode === "fill" && !minuteMode && !!(proxy || name.trim()) && Object.keys(filled).length === 0;
+  useEffect(() => {
+    if (!gridSeen || !newcomer || !snap) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      if (localStorage.getItem("when.taught")) return;
+    } catch {
+      return;
+    }
+    const grid = gridRef.current;
+    if (!grid) return;
+    const beat = tokenMs(grid, "--dur-emphasis") || 400;
+    const kinds = partsOf(snap.state.grain);
+    const trios: SlotKey[][] =
+      snap.state.grain === "day"
+        ? snap.state.days.slice(0, -2).map((_, i) => snap.state.days.slice(i, i + 3).map((day) => slotKey(day, "day")))
+        : snap.state.days.map((day) => kinds.slice(-3).map((part) => slotKey(day, part)));
+    const boxes = (trio: SlotKey[]) => trio.map((slot) => grid.querySelector(`.cell[data-slot="${slot}"]`)?.getBoundingClientRect());
+    // three across (by part of the day) say what they do under the row, clear of its headings; three
+    // down (by the day) say it over the first, clear of the hand
+    const across = snap.state.grain !== "day";
+    const stops = ["pointerdown", "wheel", "keydown"];
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    let steps: ReturnType<typeof setTimeout>[] = [];
+    const quit = () => {
+      clearTimeout(rest);
+      steps.forEach(clearTimeout);
+      removeEventListener("scroll", settle);
+      stops.forEach((type) => removeEventListener(type, quit, true));
+      setLesson(null);
+    };
+    const begin = () => {
+      if (document.querySelector('[role="dialog"]') || document.activeElement?.matches("input, textarea")) return;
+      const under = Math.max(0, grid.querySelector(".grid-heads")?.getBoundingClientRect().bottom ?? 0);
+      const room = across ? { top: under + 4, bottom: innerHeight - 140 } : { top: under + 96, bottom: innerHeight - 96 };
+      const slots = trios.find((trio) => boxes(trio).every((box) => box && box.top >= room.top && box.bottom <= room.bottom));
+      if (!slots) return;
+      try {
+        localStorage.setItem("when.taught", "1");
+      } catch {
+        return;
+      }
+      removeEventListener("scroll", settle);
+      const [first, , last] = boxes(slots) as DOMRect[];
+      const g = grid.getBoundingClientRect();
+      const centre = (box: DOMRect) => ({ x: box.left + box.width / 2 - g.left, y: box.top + box.height / 2 - g.top });
+      setLesson({ slots, lit: 0, tip: across ? { y: last.bottom - g.top, below: true } : { y: first.top - g.top, below: false }, from: centre(first), to: centre(last) });
+      steps = [1, 2.2, 3.4].map((at, i) => setTimeout(() => setLesson((now) => now && { ...now, lit: i + 1 }), beat * at));
+      steps.push(setTimeout(quit, beat * 6.5));
+      stops.forEach((type) => addEventListener(type, quit, true));
+    };
+    // a flick goes on scrolling after the finger lifts: wait until the page is still
+    const settle = () => (clearTimeout(rest), (rest = setTimeout(begin, beat)));
+    settle();
+    addEventListener("scroll", settle, { passive: true });
+    return quit;
+  }, [gridSeen, newcomer]);
+  // the hand's way: in, press, across, lift, out
+  useEffect(() => {
+    const el = hand.current;
+    if (!lesson || !el || typeof el.animate !== "function") return;
+    const [dx, dy] = [lesson.to.x - lesson.from.x, lesson.to.y - lesson.from.y];
+    const beat = tokenMs(el, "--dur-emphasis") || 400;
+    el.animate(
+      [
+        { opacity: 0, transform: "translate(0, 0) scale(1.15)" },
+        { opacity: 1, transform: "translate(0, 0) scale(1.15)", offset: 0.1 },
+        { opacity: 1, transform: "translate(0, 0) scale(0.9)", offset: 0.17 },
+        { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(0.9)`, offset: 0.55 },
+        { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(1.1)`, offset: 0.65 },
+        { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(1.1)`, offset: 0.85 },
+        { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(1.1)` },
+      ],
+      { duration: beat * 6.5, easing: "ease-in-out", fill: "both" },
+    );
+  }, [lesson === null]);
 
   if (gone) {
     return (
@@ -642,6 +735,23 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const parts = partsOf(state.grain);
   // the grid names today's row "今天": where you are among the days, at a glance
   const today = vancouverDay(Date.now());
+  // 一眼看全部日子: once more than two weeks are asked about, "everyone" opens with them as a calendar
+  const yesOf = new Map((someTallies ?? tallies).map((x) => [x.slot, x.yes.length]));
+  const glance =
+    mode === "all" && state.days.length >= GLANCE_FROM
+      ? state.days.map((day) => {
+          const yes = Math.max(0, ...parts.map((part) => yesOf.get(slotKey(day, part)) ?? 0));
+          return { day, yes, heat: heat(yes, most) };
+        })
+      : null;
+  const goDay = (day: Day) => {
+    const row = gridRef.current?.querySelector<HTMLElement>(`.grid-row[data-day="${day}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setFlash(day);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), (tokenMs(row, "--dur-emphasis") || 400) * 4);
+  };
   // 拖着涂: the slots a press is painting, once it shows (a finger that has held still, a mouse that has moved on)
   const paintedSlots = mode === "fill" && paint?.armed && (paint.moved || paint.touch) ? new Set(block(paint.from, paint.to)) : null;
   const everySlot = quickSlots({ kind: "all" }, state.days, state.grain);
@@ -1019,7 +1129,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const twice = host ? people.filter((p) => p.proxy && people.some((o) => !o.proxy && sameName(o.name, p.name))) : [];
 
   return (
-    <div class="page">
+    <div class="page page-event">
       <TopBar />
 
       <div class="event-head">
@@ -1089,424 +1199,472 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
       {state.settled && settledTally && <After state={state} tally={settledTally} people={people} host={host} link={link} weather={settledWeather} />}
 
-      <section class="panel" ref={fillPanel} data-proxy={proxyRow ? "" : undefined}>
-        {proxyRow ? (
-          <div class="row-between proxy-bar">
-            <p class="you">
-              {/* the words around the name, in either language's order, with the name itself in bold */}
-              {t("proxyFor", { name: "\u0000" })
-                .split("\u0000")
-                .map((words, i) => (i ? [<b key="name">{proxyRow.name}</b>, words] : words))}
-            </p>
-            <button type="button" class="link-btn" onClick={() => void doneFilling()}>
-              {t("proxyDone")}
-            </button>
-          </div>
-        ) : showNameField ? (
-          <form class="name-form" onSubmit={submitName}>
-            <label class="field">
-              <span class="field-label">{t("nameLabel")}</span>
-              <input ref={nameField} type="text" value={name} maxLength={16} placeholder={t("namePlaceholder")} autocomplete="nickname" enterkeyhint="done" aria-invalid={nudge && !name.trim()} onInput={(event) => (setName(event.currentTarget.value), setNudge(false))} />
-            </label>
-            <button type="submit" class="btn btn-primary">
-              {joined ? t("nameSave") : t("nameStart")}
-            </button>
-            {nudge && (
-              <p class="problem" role="alert">
-                {t("nameNeeded")}
+      {/* on a computer or a tablet: the grid on the left, the best three beside it, staying in view */}
+      <div class="event-cols">
+        <section class="panel event-main" ref={fillPanel} data-proxy={proxyRow ? "" : undefined}>
+          {proxyRow ? (
+            <div class="row-between proxy-bar">
+              <p class="you">
+                {/* the words around the name, in either language's order, with the name itself in bold */}
+                {t("proxyFor", { name: "\u0000" })
+                  .split("\u0000")
+                  .map((words, i) => (i ? [<b key="name">{proxyRow.name}</b>, words] : words))}
               </p>
-            )}
-          </form>
-        ) : (
-          <div class="row-between">
-            <p class="you">
-              {t("youAre")} <b>{me!.name}</b>
-            </p>
-            <span class="you-tools">
-              <button type="button" class="link-btn" onClick={() => setNaming(true)}>
-                {t("rename")}
-              </button>
-              <button type="button" class="link-btn" onClick={() => setOpen({ kind: "move" })}>
-                {t("moveOpen")}
-              </button>
-            </span>
-          </div>
-        )}
-
-        <div class="seg" role="group" aria-label={`${t("modeFill")} / ${t("modeAll")}`}>
-          <button type="button" aria-pressed={mode === "fill"} onClick={() => setMode("fill")}>
-            {t("modeFill")}
-          </button>
-          <button type="button" aria-pressed={mode === "all"} onClick={() => setMode("all")}>
-            {t("modeAll")}
-          </button>
-        </div>
-        <p class="hint">
-          {mode === "all" && only
-            ? some
-              ? t("onlySome", { n: some.length })
-              : t("onlyPick")
-            : t(mode === "all" ? "allHint" : minuteMode && state.grain === "periods" ? "minuteHint" : state.grain !== "day" ? "fillHintRows" : "fillHint")}
-        </p>
-        {mode === "all" &&
-          people.length >= 2 &&
-          (only ? (
-            <div class="only">
-              <div class="quick" role="group" aria-label={t("onlyLabel")}>
-                {people.map((p) => (
-                  <button type="button" key={p.id} aria-pressed={only.has(p.id)} onClick={() => toggleOnly(p.id)}>
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-              <button type="button" class="link-btn" onClick={() => setOnly(null)}>
-                {t("onlyAll")}
+              <button type="button" class="link-btn" onClick={() => void doneFilling()}>
+                {t("proxyDone")}
               </button>
             </div>
+          ) : showNameField ? (
+            <form class="name-form" onSubmit={submitName}>
+              <label class="field">
+                <span class="field-label">{t("nameLabel")}</span>
+                <input
+                  ref={nameField}
+                  type="text"
+                  value={name}
+                  maxLength={16}
+                  placeholder={t("namePlaceholder")}
+                  autocomplete="nickname"
+                  enterkeyhint="done"
+                  aria-invalid={nudge && !name.trim()}
+                  onInput={(event) => (setName(event.currentTarget.value), setNudge(false))}
+                />
+              </label>
+              <button type="submit" class="btn btn-primary">
+                {joined ? t("nameSave") : t("nameStart")}
+              </button>
+              {nudge && (
+                <p class="problem" role="alert">
+                  {t("nameNeeded")}
+                </p>
+              )}
+            </form>
           ) : (
-            <button type="button" class="link-btn only-open" onClick={() => setOnly(new Set())}>
-              {t("onlyOpen")}
-            </button>
-          ))}
-        {mode === "fill" && (
-          <div class="quick" role="group" aria-label={t("quickLabel")}>
-            <button type="button" class="quick-say" onClick={() => !nameless() && setOpen({ kind: "say" })}>
-              <MessageCircle size={18} strokeWidth={2.4} aria-hidden="true" />
-              {t("sayOpen")}
-            </button>
-            <button type="button" aria-pressed={allFree(mine, everySlot)} onClick={() => fill({ kind: "all" })}>
-              {t("quickAll")}
-            </button>
-            {weekendSlots.length > 0 && weekendSlots.length < everySlot.length && (
-              <button type="button" aria-pressed={allFree(mine, weekendSlots)} onClick={() => fill({ kind: "weekends" })}>
-                {t("quickWeekends")}
-              </button>
-            )}
-            {eveningSlots.length > 0 && (
-              <button type="button" aria-pressed={allFree(mine, eveningSlots)} onClick={() => fill({ kind: "evenings" })}>
-                {t("quickEvenings")}
-              </button>
-            )}
-            {state.grain === "periods" && (
-              <button type="button" class="quick-minutes" aria-pressed={minuteMode} onClick={() => (setMinuteMode(!minuteMode), setTapped(null))}>
-                <IconClock />
-                {t("minuteMode")}
-              </button>
-            )}
-            {!proxy && others.length > 0 && (
-              <button type="button" class="quick-copy" onClick={() => !nameless() && setOpen({ kind: "copy" })}>
-                <IconCopy />
-                {t("copyOpen")}
-              </button>
-            )}
-          </div>
-        )}
-
-        <div
-          class={`grid grid-${state.grain} grid-${mode}`}
-          ref={gridEl}
-          data-painting={paintedSlots ? "" : undefined}
-          onPointerDown={press}
-          onContextMenu={mode === "fill" ? (e) => e.preventDefault() : undefined}
-        >
-          {state.grain !== "day" && (
-            <div class="grid-row grid-heads" aria-hidden="true">
-              <span />
-              {parts.map((part) => {
-                const range = partRange(state.grain, part);
-                return (
-                  <span key={part}>
-                    {lang === "zh" ? (
-                      <b>{partHeading(part, lang)}</b>
-                    ) : (
-                      <>
-                        <b class="head-long">{partHeading(part, lang)}</b>
-                        <b class="head-short">{partHeadingShort(part, lang)}</b>
-                      </>
-                    )}
-                    {range && <small>{hoursLabel(range)}</small>}
-                  </span>
-                );
-              })}
+            <div class="row-between">
+              <p class="you">
+                {t("youAre")} <b>{me!.name}</b>
+              </p>
+              <span class="you-tools">
+                <button type="button" class="link-btn" onClick={() => setNaming(true)}>
+                  {t("rename")}
+                </button>
+                <button type="button" class="link-btn" onClick={() => setOpen({ kind: "move" })}>
+                  {t("moveOpen")}
+                </button>
+              </span>
             </div>
           )}
-          {state.days.map((day) => (
-            <div class="grid-row" key={day} data-weekend={weekday(day) % 6 === 0 ? "" : undefined} data-today={day === today ? "" : undefined}>
-              <DayNotes day={day} days={state.days} lang={lang} />
-              {mode === "fill" && state.grain !== "day" ? (
-                <button
-                  type="button"
-                  class="grid-date"
-                  aria-label={t("quickDay", { day: dayLabel(day, lang) })}
-                  aria-pressed={allFree(mine, quickSlots({ kind: "day", day }, state.days, state.grain))}
-                  onClick={() => fill({ kind: "day", day })}
-                >
-                  <b>{day === today ? t("todayShort") : weekdayLabel(day, lang)}</b>
-                  <small>{(state.grain === "periods" ? shortDate : dateLabel)(day, lang)}</small>
+
+          <div class="seg" role="group" aria-label={`${t("modeFill")} / ${t("modeAll")}`}>
+            <button type="button" aria-pressed={mode === "fill"} onClick={() => setMode("fill")}>
+              {t("modeFill")}
+            </button>
+            <button type="button" aria-pressed={mode === "all"} onClick={() => setMode("all")}>
+              {t("modeAll")}
+            </button>
+          </div>
+          <p class="hint">
+            {mode === "all" && only
+              ? some
+                ? t("onlySome", { n: some.length })
+                : t("onlyPick")
+              : t(mode === "all" ? "allHint" : minuteMode && state.grain === "periods" ? "minuteHint" : state.grain !== "day" ? "fillHintRows" : "fillHint")}
+          </p>
+          {mode === "all" &&
+            people.length >= 2 &&
+            (only ? (
+              <div class="only">
+                <div class="quick" role="group" aria-label={t("onlyLabel")}>
+                  {people.map((p) => (
+                    <button type="button" key={p.id} aria-pressed={only.has(p.id)} onClick={() => toggleOnly(p.id)}>
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" class="link-btn" onClick={() => setOnly(null)}>
+                  {t("onlyAll")}
                 </button>
-              ) : (
-                <span class="grid-date">
-                  <b>{day === today ? t("todayShort") : weekdayLabel(day, lang)}</b>
-                  <small>{(state.grain === "periods" ? shortDate : dateLabel)(day, lang)}</small>
-                </span>
+              </div>
+            ) : (
+              <button type="button" class="link-btn only-open" onClick={() => setOnly(new Set())}>
+                {t("onlyOpen")}
+              </button>
+            ))}
+          {mode === "fill" && (
+            <div class="quick" role="group" aria-label={t("quickLabel")}>
+              <button type="button" class="quick-say" onClick={() => !nameless() && setOpen({ kind: "say" })}>
+                <MessageCircle size={18} strokeWidth={2.4} aria-hidden="true" />
+                {t("sayOpen")}
+              </button>
+              <button type="button" aria-pressed={allFree(mine, everySlot)} onClick={() => fill({ kind: "all" })}>
+                {t("quickAll")}
+              </button>
+              {weekendSlots.length > 0 && weekendSlots.length < everySlot.length && (
+                <button type="button" aria-pressed={allFree(mine, weekendSlots)} onClick={() => fill({ kind: "weekends" })}>
+                  {t("quickWeekends")}
+                </button>
               )}
-              {parts.map((part) => {
-                const slot = slotKey(day, part);
-                const tl = tallies.find((x) => x.slot === slot)!;
-                // what "everyone" shows here: the people picked, or everyone
-                const seen = someTallies?.find((x) => x.slot === slot) ?? tl;
-                const seenPeople = some ?? people;
-                // what the slot shows: my answer, or what a drag over it is painting
-                const painted = !!paintedSlots?.has(slot);
-                const ping = pings.current.get(slot);
-                const answer = painted ? paint!.brush : mine[slot];
-                const rank = some ? 0 : rankOf(slot);
-                const range = partRange(state.grain, part);
-                const given = mode === "fill" && answer !== undefined && range && myTimes[slot] ? mySpan(slot, range) : null;
-                const label = `${slotLabel(day, part, lang)}${given ? ` ${spanLabel(given)}` : ""}: ${mode === "fill" ? t(answer === 2 ? "legendFree" : answer === 1 ? "legendMaybe" : "legendNo") : reason(seen, seenPeople, lang)}`;
-                return (
+              {eveningSlots.length > 0 && (
+                <button type="button" aria-pressed={allFree(mine, eveningSlots)} onClick={() => fill({ kind: "evenings" })}>
+                  {t("quickEvenings")}
+                </button>
+              )}
+              {state.grain === "periods" && (
+                <button type="button" class="quick-minutes" aria-pressed={minuteMode} onClick={() => (setMinuteMode(!minuteMode), setTapped(null))}>
+                  <IconClock />
+                  {t("minuteMode")}
+                </button>
+              )}
+              {!proxy && others.length > 0 && (
+                <button type="button" class="quick-copy" onClick={() => !nameless() && setOpen({ kind: "copy" })}>
+                  <IconCopy />
+                  {t("copyOpen")}
+                </button>
+              )}
+            </div>
+          )}
+
+          {glance && <Glance days={glance} best={some ? null : (parseSlot(top[0]?.slot)?.day ?? null)} today={today} lang={lang} onGo={goDay} />}
+
+          <div
+            class={`grid grid-${state.grain} grid-${mode}`}
+            ref={gridEl}
+            data-painting={paintedSlots ? "" : undefined}
+            onPointerDown={press}
+            onContextMenu={mode === "fill" ? (e) => e.preventDefault() : undefined}
+          >
+            {lesson && (
+              <>
+                <span class="lesson-tip" aria-hidden="true" data-below={lesson.tip.below ? "" : undefined} style={{ top: `${lesson.tip.y}px` }}>
+                  {t("lessonPaint")}
+                </span>
+                <i class="lesson-hand" aria-hidden="true" ref={hand} style={{ left: `${lesson.from.x}px`, top: `${lesson.from.y}px` }}>
+                  <Pointer size={30} strokeWidth={2} />
+                </i>
+              </>
+            )}
+            {state.grain !== "day" && (
+              <div class="grid-row grid-heads" aria-hidden="true">
+                <span />
+                {parts.map((part) => {
+                  const range = partRange(state.grain, part);
+                  return (
+                    <span key={part}>
+                      {lang === "zh" ? (
+                        <b>{partHeading(part, lang)}</b>
+                      ) : (
+                        <>
+                          <b class="head-long">{partHeading(part, lang)}</b>
+                          <b class="head-short">{partHeadingShort(part, lang)}</b>
+                        </>
+                      )}
+                      {range && <small>{hoursLabel(range)}</small>}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {state.days.map((day) => (
+              <div
+                class="grid-row"
+                key={day}
+                data-day={day}
+                data-weekend={weekday(day) % 6 === 0 ? "" : undefined}
+                data-today={day === today ? "" : undefined}
+                data-flash={day === flash ? "" : undefined}
+              >
+                <DayNotes day={day} days={state.days} lang={lang} />
+                {mode === "fill" && state.grain !== "day" ? (
                   <button
                     type="button"
-                    key={slot}
-                    class="cell"
-                    data-heat={heat(seen.yes.length, most)}
-                    data-mine={answer === 2 ? "yes" : answer === 1 ? "maybe" : "no"}
-                    data-set={slot === settledSlot ? "" : undefined}
-                    data-slot={slot}
-                    data-paint={painted ? "" : undefined}
-                    data-wave={wave?.has(slot) ? "" : undefined}
-                    data-just-set={slot === justSet ? "" : undefined}
-                    style={wave?.has(slot) ? { "--wave": `${wave.get(slot)}ms` } : undefined}
-                    aria-label={label}
-                    aria-pressed={mode === "fill" ? answer !== undefined : undefined}
-                    onClick={() => performance.now() > noClickUntil.current && tap(slot)}
-                    onMouseEnter={
-                      canHover && mode === "all"
-                        ? (e) => {
-                            const box = e.currentTarget.getBoundingClientRect();
-                            setHovered({ slot, x: box.left + box.width / 2, top: box.top, bottom: box.bottom });
-                          }
-                        : undefined
-                    }
-                    onMouseLeave={canHover ? () => setHovered(null) : undefined}
+                    class="grid-date"
+                    aria-label={t("quickDay", { day: dayLabel(day, lang) })}
+                    aria-pressed={allFree(mine, quickSlots({ kind: "day", day }, state.days, state.grain))}
+                    onClick={() => fill({ kind: "day", day })}
                   >
-                    {mode === "fill" ? (
-                      <>
-                        {answer === 2 ? <IconCheck size={22} /> : answer === 1 ? <IconWave size={22} /> : null}
-                        {tl.yes.length > 0 && <small class="cell-count">{tl.yes.length}</small>}
-                        {given && range && (
-                          <i class="cell-span" style={{ "--from": `${((given[0] - range[0]) / (range[1] - range[0])) * 100}%`, "--to": `${((given[1] - range[0]) / (range[1] - range[0])) * 100}%` }} />
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        {(() => {
-                          const roll = rollOf(slot, seen.yes.length);
-                          return (
-                            (seen.yes.length > 0 || seen.maybe.length > 0) && (
-                              <b key={seen.yes.length} data-roll={roll}>
-                                {seen.yes.length}
-                              </b>
-                            )
-                          );
-                        })()}
-                        {seen.maybe.length > 0 && <small>+{seen.maybe.length}</small>}
-                        {rank > 0 && <i class="cell-rank">{rank}</i>}
-                      </>
-                    )}
-                    {ping && (
-                      <i class="cell-ping" key={ping.n} data-up={ping.up ? "" : undefined} aria-hidden="true">
-                        {ping.tag && <span>{ping.name}</span>}
-                      </i>
-                    )}
+                    <b>{day === today ? t("todayShort") : weekdayLabel(day, lang)}</b>
+                    <small>{(state.grain === "periods" ? shortDate : dateLabel)(day, lang)}</small>
                   </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-
-        {mode === "all" && hovered && !open && <HoverCard at={hovered} tally={(someTallies ?? tallies).find((x) => x.slot === hovered.slot)} people={some ?? people} lang={lang} />}
-        {mode === "fill" ? (
-          <ul class="legend" aria-hidden="true">
-            <li>
-              <i data-mine="yes">
-                <IconCheck size={14} />
-              </i>
-              {t("legendFree")}
-            </li>
-            <li>
-              <i data-mine="maybe">
-                <IconWave size={14} />
-              </i>
-              {t("legendMaybe")}
-            </li>
-            <li>
-              <i data-mine="no" />
-              {t("legendNo")}
-            </li>
-          </ul>
-        ) : null}
-        <div class="row-between grid-foot">
-          {mode === "fill" && Object.keys(mine).length > 0 ? (
-            <button type="button" class="link-btn" onClick={() => fill({ kind: "none" })}>
-              {t("clearAll")}
-            </button>
-          ) : (
-            <span />
-          )}
-          <p class="status" role="status" data-state={saveState === "failed" ? "failed" : !reach ? "offline" : saveState}>
-            {saveState === "failed" ? t("saveFailed") : !reach ? t("offline") : saveState === "saving" ? t("saving") : saveState === "saved" ? t("saved") : ""}
-          </p>
-        </div>
-      </section>
-
-      <section class="panel" ref={bestPanelEl}>
-        <h2 class="panel-title">{t("bestTitle")}</h2>
-        {top.length === 0 ? (
-          <>
-            {/* nobody has answered yet: the table waits for them (art/empty.webp), coming in once it has loaded */}
-            {!anyone && (
-              <img class="best-empty" onLoad={(e) => e.currentTarget.setAttribute("data-shown", "")} src={emptyArt} alt="" width={800} height={600} loading="lazy" decoding="async" draggable={false} />
-            )}
-            <p class="hint">{noBest}</p>
-          </>
-        ) : (
-          <MovingList class="best">
-            {top.map((x, i) => (
-              <li key={x.slot} data-key={x.slot} data-set={x.slot === settledSlot ? "" : undefined}>
-                <i class="best-rank" aria-hidden="true">
-                  {i + 1}
-                </i>
-                <button type="button" class="best-what" onClick={() => setOpen({ kind: "slot", slot: x.slot })}>
-                  <b>
-                    <Keep text={whenLabel(x.day, x.part, lang, x.meet?.from, x.meet?.to)} />
-                  </b>
-                  <span>{glued(reason(x, people, lang))}</span>
-                  <WeatherLine weather={topWeather[i]} />
-                </button>
-                {host && x.slot !== settledSlot && (
-                  <button type="button" class="btn btn-primary btn-sm" onClick={() => settle(x)}>
-                    {t("pick")}
-                  </button>
+                ) : (
+                  <span class="grid-date">
+                    <b>{day === today ? t("todayShort") : weekdayLabel(day, lang)}</b>
+                    <small>{(state.grain === "periods" ? shortDate : dateLabel)(day, lang)}</small>
+                  </span>
                 )}
+                {parts.map((part) => {
+                  const slot = slotKey(day, part);
+                  const tl = tallies.find((x) => x.slot === slot)!;
+                  // what "everyone" shows here: the people picked, or everyone
+                  const seen = someTallies?.find((x) => x.slot === slot) ?? tl;
+                  const seenPeople = some ?? people;
+                  // what the slot shows: my answer, or what a drag over it is painting
+                  const painted = !!paintedSlots?.has(slot);
+                  const ping = pings.current.get(slot);
+                  const answer = painted ? paint!.brush : mine[slot];
+                  const rank = some ? 0 : rankOf(slot);
+                  const range = partRange(state.grain, part);
+                  const given = mode === "fill" && answer !== undefined && range && myTimes[slot] ? mySpan(slot, range) : null;
+                  const label = `${slotLabel(day, part, lang)}${given ? ` ${spanLabel(given)}` : ""}: ${mode === "fill" ? t(answer === 2 ? "legendFree" : answer === 1 ? "legendMaybe" : "legendNo") : reason(seen, seenPeople, lang)}`;
+                  return (
+                    <button
+                      type="button"
+                      key={slot}
+                      class="cell"
+                      data-heat={heat(seen.yes.length, most)}
+                      data-mine={answer === 2 ? "yes" : answer === 1 ? "maybe" : "no"}
+                      data-set={slot === settledSlot ? "" : undefined}
+                      data-slot={slot}
+                      data-paint={painted ? "" : undefined}
+                      data-wave={wave?.has(slot) ? "" : undefined}
+                      data-just-set={slot === justSet ? "" : undefined}
+                      data-ghost={lesson && lesson.slots.indexOf(slot) >= 0 && lesson.slots.indexOf(slot) < lesson.lit ? "" : undefined}
+                      style={wave?.has(slot) ? { "--wave": `${wave.get(slot)}ms` } : undefined}
+                      aria-label={label}
+                      aria-pressed={mode === "fill" ? answer !== undefined : undefined}
+                      onClick={() => performance.now() > noClickUntil.current && tap(slot)}
+                      onMouseEnter={
+                        canHover && mode === "all"
+                          ? (e) => {
+                              const box = e.currentTarget.getBoundingClientRect();
+                              setHovered({ slot, x: box.left + box.width / 2, top: box.top, bottom: box.bottom });
+                            }
+                          : undefined
+                      }
+                      onMouseLeave={canHover ? () => setHovered(null) : undefined}
+                    >
+                      {mode === "fill" ? (
+                        <>
+                          {answer === 2 ? <IconCheck size={22} /> : answer === 1 ? <IconWave size={22} /> : null}
+                          {tl.yes.length > 0 && <small class="cell-count">{tl.yes.length}</small>}
+                          {given && range && (
+                            <i
+                              class="cell-span"
+                              style={{ "--from": `${((given[0] - range[0]) / (range[1] - range[0])) * 100}%`, "--to": `${((given[1] - range[0]) / (range[1] - range[0])) * 100}%` }}
+                            />
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {(() => {
+                            const roll = rollOf(slot, seen.yes.length);
+                            return (
+                              (seen.yes.length > 0 || seen.maybe.length > 0) && (
+                                <b key={seen.yes.length} data-roll={roll}>
+                                  {seen.yes.length}
+                                </b>
+                              )
+                            );
+                          })()}
+                          {seen.maybe.length > 0 && <small>+{seen.maybe.length}</small>}
+                          {rank > 0 && <i class="cell-rank">{rank}</i>}
+                        </>
+                      )}
+                      {ping && (
+                        <i class="cell-ping" key={ping.n} data-up={ping.up ? "" : undefined} aria-hidden="true">
+                          {ping.tag && <span>{ping.name}</span>}
+                        </i>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+
+          {mode === "all" && hovered && !open && <HoverCard at={hovered} tally={(someTallies ?? tallies).find((x) => x.slot === hovered.slot)} people={some ?? people} lang={lang} />}
+          {mode === "fill" ? (
+            <ul class="legend" aria-hidden="true">
+              <li>
+                <i data-mine="yes">
+                  <IconCheck size={14} />
+                </i>
+                {t("legendFree")}
               </li>
-            ))}
-          </MovingList>
-        )}
-        {(settledWeather || topWeather.some(Boolean)) && <WeatherCredit />}
-      </section>
-
-      {(people.length > 0 || !state.settled) && (
-        <section class="panel">
-          <h2 class="panel-title">{t("peopleTitle")}</h2>
-          {people.length > 0 ? (
-            <ul class="people">
-              {people.map((p) => {
-                const inner = (
-                  <>
-                    {p.must && (
-                      <span class="must" title={t("must")}>
-                        <IconStar />
-                      </span>
-                    )}
-                    <b>{p.name}</b>
-                    {p.id === me?.id && <small>{t("you")}</small>}
-                    {p.proxy && <small>{t("proxyTag")}</small>}
-                    <small>{Object.keys(p.answers).length === 1 ? t("slotsPickedOne") : t("slotsPicked", { n: Object.keys(p.answers).length })}</small>
-                    {p.must && <span class="sr-only">{t("must")}</span>}
-                  </>
-                );
-                return (
-                  <li key={p.id} data-new={firstNames.current?.has(p.id) ? undefined : ""}>
-                    {host ? (
-                      <button type="button" class="person" onClick={() => setOpen({ kind: "person", id: p.id })}>
-                        {inner}
-                      </button>
-                    ) : (
-                      <span class="person">{inner}</span>
-                    )}
-                  </li>
-                );
-              })}
+              <li>
+                <i data-mine="maybe">
+                  <IconWave size={14} />
+                </i>
+                {t("legendMaybe")}
+              </li>
+              <li>
+                <i data-mine="no" />
+                {t("legendNo")}
+              </li>
             </ul>
-          ) : (
-            <p class="hint">{t("answeredNone")}</p>
-          )}
-          {twice.map((p) => (
-            <p key={p.id} class="note">
-              {t("proxyTwice", { name: p.name })}
-            </p>
-          ))}
-          {state.invited.length > 0 &&
-            (waiting.length > 0 ? (
-              <p class={late ? "note" : "hint"}>{t(late ? "missingLate" : "missingLine", { n: waiting.length, names: names(waiting) })}</p>
+          ) : null}
+          <div class="row-between grid-foot">
+            {mode === "fill" && Object.keys(mine).length > 0 ? (
+              <button type="button" class="link-btn" onClick={() => fill({ kind: "none" })}>
+                {t("clearAll")}
+              </button>
             ) : (
-              <p class="hint">{t("missingNone")}</p>
-            ))}
-          {!state.settled && (
-            <div class="row">
-              <button type="button" class="btn btn-quiet btn-sm" onClick={() => setOpen({ kind: "words", words: "nudge" })}>
-                {t("wordsNudge")}
-              </button>
-              <button type="button" class="btn btn-quiet btn-sm" onClick={() => setOpen({ kind: "words", words: "invite" })}>
-                {t("wordsInvite")}
-              </button>
-            </div>
+              <span />
+            )}
+            <p class="status" role="status" data-state={saveState === "failed" ? "failed" : !reach ? "offline" : saveState}>
+              {saveState === "failed" ? t("saveFailed") : !reach ? t("offline") : saveState === "saving" ? t("saving") : saveState === "saved" ? t("saved") : ""}
+            </p>
+          </div>
+        </section>
+
+        <section class="panel event-best" ref={bestPanelEl}>
+          <h2 class="panel-title">{t("bestTitle")}</h2>
+          {top.length === 0 ? (
+            <>
+              {/* nobody has answered yet: the table waits for them (art/empty.webp), coming in once it has loaded */}
+              {!anyone && (
+                <img
+                  class="best-empty"
+                  onLoad={(e) => e.currentTarget.setAttribute("data-shown", "")}
+                  src={emptyArt}
+                  alt=""
+                  width={800}
+                  height={600}
+                  loading="lazy"
+                  decoding="async"
+                  draggable={false}
+                />
+              )}
+              <p class="hint">{noBest}</p>
+            </>
+          ) : (
+            <MovingList class="best">
+              {top.map((x, i) => (
+                <li key={x.slot} data-key={x.slot} data-set={x.slot === settledSlot ? "" : undefined}>
+                  <i class="best-rank" aria-hidden="true">
+                    {i + 1}
+                  </i>
+                  <button type="button" class="best-what" onClick={() => setOpen({ kind: "slot", slot: x.slot })}>
+                    <b>
+                      <Keep text={whenLabel(x.day, x.part, lang, x.meet?.from, x.meet?.to)} />
+                    </b>
+                    <span>{glued(reason(x, people, lang))}</span>
+                    <WeatherLine weather={topWeather[i]} />
+                  </button>
+                  {host && x.slot !== settledSlot && (
+                    <button type="button" class="btn btn-primary btn-sm" onClick={() => settle(x)}>
+                      {t("pick")}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </MovingList>
           )}
+          {(settledWeather || topWeather.some(Boolean)) && <WeatherCredit />}
         </section>
-      )}
 
-      {host ? (
-        <section class="panel">
-          <h2 class="panel-title">{t("hostTitle")}</h2>
-          <p class="hint">{t("hostNote")}</p>
-          <div class="row-between">
-            <span id="min-label">{t("minPeople")}</span>
-            <div class="stepper" role="group" aria-labelledby="min-label">
-              <button type="button" aria-label={t("fewer")} disabled={state.minPeople <= 1} onClick={() => act({ do: "edit", minPeople: state.minPeople - 1 })}>
-                −
-              </button>
-              <output aria-live="polite">{state.minPeople}</output>
-              <button type="button" aria-label={t("more")} disabled={state.minPeople >= 40} onClick={() => act({ do: "edit", minPeople: state.minPeople + 1 })}>
-                +
-              </button>
-            </div>
-          </div>
-          <div class="host-row">
-            <div class="row-between">
-              <span>{t("invitedTitle")}</span>
-              <button type="button" class="link-btn" onClick={() => setOpen({ kind: "invited" })}>
-                {state.invited.length ? t("change") : t("invitedWrite")}
-              </button>
-            </div>
-            {state.invited.length > 0 && <p class="hint">{names(state.invited)}</p>}
-          </div>
-          <div class="host-row">
-            <div class="row-between">
-              <span>{t("deadlineTitle")}</span>
-              <button type="button" class="link-btn" onClick={() => setOpen({ kind: "deadline" })}>
-                {state.deadline !== null ? t("change") : t("deadlineSet")}
-              </button>
-            </div>
-            {state.deadline !== null && <p class="hint">{late ? t("deadlineOver") : deadlineLabel(state.deadline, lang)}</p>}
-          </div>
-          <div class="host-row">
-            <div class="row-between">
-              <span>{t("proxyTitle")}</span>
-              <button type="button" class="link-btn" onClick={() => setOpen({ kind: "proxy" })}>
-                {t("proxyStart")}
-              </button>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <button type="button" class="link-btn center" onClick={() => setOpen({ kind: "claim" })}>
-          {t("iAmHost")}
-        </button>
-      )}
+        <div class="event-rest">
+          {(people.length > 0 || !state.settled) && (
+            <section class="panel">
+              <h2 class="panel-title">{t("peopleTitle")}</h2>
+              {people.length > 0 ? (
+                <ul class="people">
+                  {people.map((p) => {
+                    const inner = (
+                      <>
+                        {p.must && (
+                          <span class="must" title={t("must")}>
+                            <IconStar />
+                          </span>
+                        )}
+                        <b>{p.name}</b>
+                        {p.id === me?.id && <small>{t("you")}</small>}
+                        {p.proxy && <small>{t("proxyTag")}</small>}
+                        <small>{Object.keys(p.answers).length === 1 ? t("slotsPickedOne") : t("slotsPicked", { n: Object.keys(p.answers).length })}</small>
+                        {p.must && <span class="sr-only">{t("must")}</span>}
+                      </>
+                    );
+                    return (
+                      <li key={p.id} data-new={firstNames.current?.has(p.id) ? undefined : ""}>
+                        {host ? (
+                          <button type="button" class="person" onClick={() => setOpen({ kind: "person", id: p.id })}>
+                            {inner}
+                          </button>
+                        ) : (
+                          <span class="person">{inner}</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p class="hint">{t("answeredNone")}</p>
+              )}
+              {twice.map((p) => (
+                <p key={p.id} class="note">
+                  {t("proxyTwice", { name: p.name })}
+                </p>
+              ))}
+              {state.invited.length > 0 &&
+                (waiting.length > 0 ? (
+                  <p class={late ? "note" : "hint"}>{t(late ? "missingLate" : "missingLine", { n: waiting.length, names: names(waiting) })}</p>
+                ) : (
+                  <p class="hint">{t("missingNone")}</p>
+                ))}
+              {!state.settled && (
+                <div class="row">
+                  <button type="button" class="btn btn-quiet btn-sm" onClick={() => setOpen({ kind: "words", words: "nudge" })}>
+                    {t("wordsNudge")}
+                  </button>
+                  <button type="button" class="btn btn-quiet btn-sm" onClick={() => setOpen({ kind: "words", words: "invite" })}>
+                    {t("wordsInvite")}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
 
-      <p class="foot">{t("deletedOn", { day: dayLabel(vancouverDay(state.expiresAt), lang) })}</p>
+          {host ? (
+            <section class="panel">
+              <h2 class="panel-title">{t("hostTitle")}</h2>
+              <p class="hint">{t("hostNote")}</p>
+              <div class="row-between">
+                <span id="min-label">{t("minPeople")}</span>
+                <div class="stepper" role="group" aria-labelledby="min-label">
+                  <button type="button" aria-label={t("fewer")} disabled={state.minPeople <= 1} onClick={() => act({ do: "edit", minPeople: state.minPeople - 1 })}>
+                    −
+                  </button>
+                  <output aria-live="polite">{state.minPeople}</output>
+                  <button type="button" aria-label={t("more")} disabled={state.minPeople >= 40} onClick={() => act({ do: "edit", minPeople: state.minPeople + 1 })}>
+                    +
+                  </button>
+                </div>
+              </div>
+              <div class="host-row">
+                <div class="row-between">
+                  <span>{t("invitedTitle")}</span>
+                  <button type="button" class="link-btn" onClick={() => setOpen({ kind: "invited" })}>
+                    {state.invited.length ? t("change") : t("invitedWrite")}
+                  </button>
+                </div>
+                {state.invited.length > 0 && <p class="hint">{names(state.invited)}</p>}
+              </div>
+              <div class="host-row">
+                <div class="row-between">
+                  <span>{t("deadlineTitle")}</span>
+                  <button type="button" class="link-btn" onClick={() => setOpen({ kind: "deadline" })}>
+                    {state.deadline !== null ? t("change") : t("deadlineSet")}
+                  </button>
+                </div>
+                {state.deadline !== null && <p class="hint">{late ? t("deadlineOver") : deadlineLabel(state.deadline, lang)}</p>}
+              </div>
+              <div class="host-row">
+                <div class="row-between">
+                  <span>{t("proxyTitle")}</span>
+                  <button type="button" class="link-btn" onClick={() => setOpen({ kind: "proxy" })}>
+                    {t("proxyStart")}
+                  </button>
+                </div>
+              </div>
+            </section>
+          ) : (
+            <button type="button" class="link-btn center" onClick={() => setOpen({ kind: "claim" })}>
+              {t("iAmHost")}
+            </button>
+          )}
+
+          <p class="foot">{t("deletedOn", { day: dayLabel(vancouverDay(state.expiresAt), lang) })}</p>
+        </div>
+      </div>
 
       {open?.kind === "slot" && (
         <SlotSheet

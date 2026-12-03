@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 /** A token's time in milliseconds ("400ms"). */
 const ms = (value: string) => (value.trim().endsWith("ms") ? parseFloat(value) : parseFloat(value) * 1000) || 0;
+// a duration token in milliseconds, as the page computes it: the build may have written "400ms" as ".4s"
+export const tokenMs = (el: Element, token: string) => ms(getComputedStyle(el).getPropertyValue(token));
 
 export function MovingList({ class: name, children }: { class: string; children: ComponentChildren }) {
   const list = useRef<HTMLOListElement>(null);

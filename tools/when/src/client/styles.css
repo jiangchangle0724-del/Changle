@@ -127,6 +127,42 @@ textarea {
     padding-right: var(--space-3);
   }
 }
+/* a gathering on a phone is one column, as ever; from 720 wide (a tablet, a computer) the grid has
+   the left and the best three stand beside it, staying in view as the grid scrolls by (so there's
+   no bar at the bottom), with who's in and the host's tools under the grid */
+.event-cols,
+.event-rest {
+  display: contents;
+}
+@media (min-width: 720px) {
+  .page-event {
+    max-width: 1120px;
+  }
+  .event-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 32%, 360px);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "main side"
+      "rest side";
+    gap: var(--space-4) var(--space-6);
+    align-items: start;
+  }
+  .event-main {
+    grid-area: main;
+  }
+  .event-best {
+    position: sticky;
+    top: var(--space-4);
+    grid-area: side;
+  }
+  .event-rest {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    grid-area: rest;
+  }
+}
 
 /* ---------- the bar at the top ---------- */
 .bar {
@@ -845,9 +881,47 @@ textarea {
 
 /* the grid: a row a day, a cell a slot */
 .grid {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+/* 教一下: the first time someone fills in, a hand drags over three slots, which show what they'd
+   become (dashed: nothing is answered), under a line saying what it does */
+.grid-fill .cell[data-ghost] {
+  background: color-mix(in oklab, var(--gel) 40%, var(--color-surface));
+  outline: 2px dashed var(--gel);
+  outline-offset: 1px;
+}
+.lesson-hand {
+  position: absolute;
+  z-index: 4;
+  margin: calc(var(--space-1) * -1) 0 0 calc(var(--space-3) * -1);
+  color: var(--color-text);
+  font-style: normal;
+  pointer-events: none;
+}
+.lesson-hand svg {
+  fill: var(--color-bg);
+}
+.lesson-tip {
+  position: absolute;
+  z-index: 4;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  left: 50%;
+  transform: translate(-50%, calc(-100% - var(--space-2)));
+  animation: fade var(--dur-enter) var(--ease-out);
+}
+.lesson-tip[data-below] {
+  transform: translate(-50%, var(--space-3));
 }
 .grid-row {
   display: grid;
@@ -1114,6 +1188,98 @@ button.grid-date b {
   /* the slots most can make glow, like the lights over a stage */
   box-shadow: var(--glow);
   color: var(--on-gel);
+}
+/* 一眼看全部日子: once more than two weeks are asked about, "everyone" opens with them as a small
+   calendar in the grid's own colors; the days around them stay faint, the best time's day has a star */
+.glance {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.glance-hint {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.glance-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.glance-head {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: center;
+}
+.glance-day,
+.glance-gap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-crowded);
+  border-radius: var(--r-field);
+  line-height: 1.1;
+}
+.glance-day b,
+.glance-gap b {
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.glance-day small,
+.glance-gap small {
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.glance-gap {
+  color: var(--color-text-3);
+}
+.glance-day {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text-2);
+  transition:
+    background-color var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
+}
+.glance-day[data-heat="1"] {
+  background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
+  color: var(--color-text);
+}
+.glance-day[data-heat="2"] {
+  background: color-mix(in oklab, var(--gel) 32%, var(--color-surface));
+  color: var(--color-text);
+}
+.glance-day[data-heat="3"] {
+  background: var(--gel);
+  background: color-mix(in oklab, var(--gel) 72%, var(--color-surface));
+  box-shadow: none;
+  color: var(--on-gel);
+}
+.glance-day[data-heat="4"] {
+  background: var(--gel);
+  box-shadow: var(--glow);
+  color: var(--on-gel);
+}
+.glance-day[data-today] small {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.glance-day svg {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+/* the day gone to from the calendar lights up for a moment */
+.grid-row[data-flash] {
+  border-radius: var(--r-field);
+  animation: flash calc(var(--dur-emphasis) * 2) var(--ease-out) 2;
+}
+@keyframes flash {
+  50% {
+    background: color-mix(in oklab, var(--color-text) 14%, transparent);
+  }
 }
 /* on a computer, beside the slot of "everyone" the mouse rests on: who is free there (Crab Fit's
    tooltip). Free names lit, could-moves outlined, the rest dimmed; it takes no pointer */
