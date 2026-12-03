@@ -142,7 +142,7 @@ before(async () => {
 });
 after(async () => {
   await server.stop();
-  rmSync(server.kept, { recursive: true, force: true });
+  rmSync(server.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 test("only the app's page, /enter and POST /api answer, with the same headers on everything", async () => {
@@ -357,7 +357,7 @@ test("devices sync through it, and what it stores holds none of what they wrote 
     assert.ok(bytes > 10_000, `only ${bytes} bytes were kept`);
   } finally {
     await listed.stop();
-    rmSync(listed.kept, { recursive: true, force: true });
+    rmSync(listed.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -459,7 +459,7 @@ test("a second device opens the vault: the parameters, its proof, the wrapper, t
     assert.deepEqual(restOf(alone.lines).slice(0, 2).map((one) => [one.kind, one.here]), [["sessions-ended", true], ["session-ended", true]]);
   } finally {
     await open.stop();
-    rmSync(open.kept, { recursive: true, force: true });
+    rmSync(open.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -553,7 +553,7 @@ test("the accounts service says an email changed, or an account is gone (ARCH-9,
     assert.equal((await send(open, "/api/sessions", "{}", bystander.jar)).status, 200);
   } finally {
     await open.stop();
-    rmSync(open.kept, { recursive: true, force: true });
+    rmSync(open.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -586,7 +586,7 @@ test("the accounts service says the main site kept an account out: an erasing as
     for (const jar of [phone.jar, laptop.jar]) assert.equal((await send(open, "/api/sessions", "{}", jar)).status, 200);
   } finally {
     await open.stop();
-    rmSync(open.kept, { recursive: true, force: true });
+    rmSync(open.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -644,7 +644,7 @@ test("a notice that comes while a code is being traded turns the sign-in away, a
     assert.equal(await devices(then.jar), 1);
   } finally {
     await open.stop();
-    rmSync(open.kept, { recursive: true, force: true });
+    rmSync(open.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -677,7 +677,7 @@ test("what is kept is still there after the server stops and starts", async () =
     assert.deepEqual(await said(await send(run, "/api/sessions", "{}", new Map(jar))), [403, "closed"]);
   } finally {
     await run.stop();
-    rmSync(run.kept, { recursive: true, force: true });
+    rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -783,7 +783,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
     assert.equal(await conditional.text(), html);
   } finally {
     await owners.stop();
-    rmSync(owners.kept, { recursive: true, force: true });
+    rmSync(owners.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
   const shut = await start(8804, { GATE: "closed" });
   try {
@@ -793,7 +793,7 @@ test("the demo is a separate no-sign-in page under the same policy and gate as t
     for (const path of [...demoLoads, "/demo/", "/demo.html"]) assert.equal((await got(shut, path)).status, 404, path);
   } finally {
     await shut.stop();
-    rmSync(shut.kept, { recursive: true, force: true });
+    rmSync(shut.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -821,7 +821,7 @@ test("the gate shut: to everyone, on every route (SEC-10)", async () => {
     assert.deepEqual(await said(await send(shut, "/api/sessions", "{}", new Map(), { origin: "https://changle.ca" })), [403, "origin"]);
   } finally {
     await shut.stop();
-    rmSync(shut.kept, { recursive: true, force: true });
+    rmSync(shut.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -849,7 +849,7 @@ test("the gate as the repository sets it: open to the one account written down, 
     assert.deepEqual([stands.ok, stands.vault], [true, null]);
   } finally {
     await repo.stop();
-    rmSync(repo.kept, { recursive: true, force: true });
+    rmSync(repo.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -871,7 +871,7 @@ test("the gate open to the owner: the account written down, when the accounts se
     assert.deepEqual(await said((await signInAs(owners, A, { master: true })).answer), [429, "too-many"]);
   } finally {
     await owners.stop();
-    rmSync(owners.kept, { recursive: true, force: true });
+    rmSync(owners.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -914,7 +914,7 @@ test("one address is told to slow down past its limits, on this platform's own c
     assert.equal((await got(counted, "/")).status, 200);
   } finally {
     await counted.stop();
-    rmSync(counted.kept, { recursive: true, force: true });
+    rmSync(counted.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -924,6 +924,6 @@ test("with no origin set, nothing is answered at all", async () => {
     for (const [path, method] of [["/enter", "GET"], ["/api/sessions", "POST"], ["/", "GET"]] as const) assert.deepEqual(await said(await send(unset, path, method === "POST" ? "{}" : null, new Map(), { method })), [503, "not-set-up"], path);
   } finally {
     await unset.stop();
-    rmSync(unset.kept, { recursive: true, force: true });
+    rmSync(unset.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });

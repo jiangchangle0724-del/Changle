@@ -451,5 +451,5 @@ Phase 1（合成数据上搭）：
   - 独立安全审查（SEC-15，#1193）：Gemini（Antigravity）审，七条：1 认得的设备单独计猜错（交给 Codex，C35）；2 存块以外的写入每天最多 200 次（`QUOTA_ACTS_PER_DAY`）；3 删号后的同意记录（律师）；4 Windows 上跑 `test:server`；5 主站那页先认 nonce；6 PDF 一段字截到 2,000；7 开发依赖下次升级。Sonnet 复看（SEC-9），三条都改了：同一个保险库再「开始」不算数；有清空在等时，对的口令和「不清空了」不被上限挡；时钟倒退不重新算。单元测试 1041 个，`test:server` 21 个。
   - 名字（UX-8）：`name-check.md`。Antigravity 的额度 12-03 用完（约 3 小时后恢复），CIPO 那部分由 Claude 在它的浏览器里查完；它要下载结果 CSV 时没让下，改成读页面。
   - 放别人进来的清单：`launch-checklist.md`（只有 Steve 能办的、要他点头的，都标出来了）。
-  - C35 交给 Codex（新对话，项目 new-chat-8），分支 `codex/moneylens-c35-known-devices`；Claude 审过（SEC-9）再合并。
-- 下一个对话接着做：审 Codex 的 C35 PR；Steve 点头后设 `privacy@`、`security@`，加 `security.txt`，做清单第三节里 GitHub 和 Cloudflare 那几项；Phase 3 前复核邮件额度（LIM-3）；关停时也给账号邮箱发信；等 Steve 用分一分和 11 月小结的意见。
+  - 认得的设备有自己的猜错次数（C35，#1208，SEC-15 发现 1）：对的口令打开过保险库的设备拿到一个令牌（只存它的 SHA-256，最多 16 个），带着它猜错只算它自己的；拿着邮箱的人只能占满「陌生人」那一份，挡不住你打开过的设备。Codex 写；Claude 审（SEC-9），改了一处：被挡的请求原来每次都写一行，现在不写；这处改动 Codex 复看通过。评估 0.39（1.9「Known devices」）；审查记录 `reviews/c35-known-devices-claude.md`。单元测试 1051 个，`test:server` 21 个。`test:server` 在 Windows 上删临时文件会撞上 EBUSY，删的时候加了重试。
+- 下一个对话接着做：Steve 点头后设 `privacy@`、`security@`，加 `security.txt`，做清单第三节里 GitHub 和 Cloudflare 那几项；Phase 3 前复核邮件额度（LIM-3）；关停时也给账号邮箱发信；等 Steve 用分一分和 11 月小结的意见。
