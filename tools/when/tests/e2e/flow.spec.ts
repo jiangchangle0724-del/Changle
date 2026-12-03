@@ -245,7 +245,7 @@ test("quick fill: weekends, evenings, a whole day, everything; one tap takes suc
 
   // in English; and everyone's view has no quick fill
   await page.click(".bar-lang");
-  await expect(page.locator(".quick button")).toHaveText(["All free", "Weekends", "Evenings", "To the minute"]);
+  await expect(page.locator(".quick button")).toHaveText(["Say it", "All free", "Weekends", "Evenings", "To the minute"]);
   await page.click(".seg button:nth-child(2)");
   await expect(page.locator(".quick")).toHaveCount(0);
   await expect(page.locator("button.grid-date")).toHaveCount(0);

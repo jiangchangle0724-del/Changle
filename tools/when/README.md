@@ -14,7 +14,7 @@ esbuild into `dist/client/when`; the Worker serves them and answers the API.
 
 | Folder | What |
 | --- | --- |
-| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days and slots (`slots.ts`), the best three (`rank.ts`), codes (`ids.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), times within a period to the minute (`minutes.ts`), who the host means to ask and who of them is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), the line saying who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
+| `src/engine/` | The rules, with no browser and no Cloudflare in them: Vancouver days (`time.ts`), days and slots (`slots.ts`), the best three (`rank.ts`), codes (`ids.ts`), what follows once a time is set (`after.ts`), the calendar file and the Google Calendar link (`ics.ts`), B.C.'s holidays, festivals and long weekends to the end of 2028 (`holidays.ts`) and what the grid says about them (`daynotes.ts`), filling in many slots at once (`quick.ts`), reading a sentence about when someone is free (`sentence.ts`), times within a period to the minute (`minutes.ts`), who the host means to ask and who of them is still to answer (`invited.ts`), when to answer by (`deadline.ts`), the words to paste into the group chat (`copy.ts`), the line saying who else has the page open (`here.ts`), the weather at a time (`weather.ts`). |
 | `src/room/event.ts` | One gathering: who answered what, what was set, who may change which part. Plain logic over a small store. |
 | `src/room/protocol.ts` | What the phones and the server say to each other. |
 | `src/server/worker.ts` | The Worker: routes, the Durable Object that wraps a gathering (`EventDO`, SQLite), the daily allowances (`GateDO`). |
@@ -250,6 +250,31 @@ undone like a quick fill ("涂上了 12 格有空。"). A press that never leave
 finger let go without moving taps once. Not while "to the minute" is on (a tap opens the slot), nor
 before a name is given. `press` in `src/client/ui/Event.tsx`; tests in `tests/e2e/paint.spec.ts`
 (a finger's tests send real touches through Chrome, so they run in Chrome only).
+
+### Say it in a sentence (一句话填)
+
+The first chip above the grid, "一句话填", opens a sheet to say when you're free the way you'd
+tell the group (2026-12-02): "周末都行，工作日晚上可以，周三不行", "除了下周二，其他晚上都行",
+"周六晚上8点以后可能可以", "Weekends work, not Sunday morning". As it's written, the sheet says back
+what it understood, a line each with how (free, could move things, not free), and how many slots
+that makes; nothing changes until "就这样填". Then the slots it turned on light up like a quick fill,
+and it can be undone the same way. Chips under the field add a phrase ("+ 周末都行"), for a phone.
+
+`src/engine/sentence.ts` reads it with rules, no model, so the same words always mean the same:
+- days: 周三, 下周五, 这周六, 周一三五, 周一到周五, 工作日, 周末, 下周末, 今天, 明晚, 后天, 12月5号,
+  5号到8号, 12/5, and in English Wednesday, next Fri, Mon-Fri, weekdays, weekends, tonight, Dec 5;
+- parts: 凌晨, 早上 / 上午, 中午, 下午, 晚上 / 下班后, 白天, 全天, and evenings, lunch and so on;
+  a day said alone is the whole day but 凌晨, as with the quick fills;
+- hours: 8点以后, 晚上8点半以后, 10点以前, 7点到10点, after 6pm, before noon, 2-5pm. Where an hour
+  covers only part of a period, that part is kept as the slot's time ("20:00 以后" is 晚上 from
+  20:00). Without 上午 or 下午, 1 to 11 "after" is the afternoon or evening; "before" starts at 6:00;
+- how: 有空 / 可以 / 行 (free), 可能 / 可以调 / 看情况 (could move things), 不行 / 没空 / 有事 / not
+  (not free). A clause that doesn't say how waits for the next one ("周末，工作日晚上，都可以"), or is
+  free; "not Wednesday" puts the how first;
+- 除了 / 除外 / except take slots out, before or after what they take from; 只有 / only starts from
+  nothing, otherwise what was filled in stays; later clauses win where they overlap.
+A gathering asked by the day reads every part as the whole day. Tests in `tests/sentence.test.ts`
+(the rules) and `tests/e2e/sentence.spec.ts` (the sheet).
 
 ### Copy from another gathering (照别的聚会填)
 
