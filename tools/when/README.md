@@ -305,6 +305,17 @@ screen readers (the slot's own label says the same); it goes when the mouse leav
 scrolls or a sheet opens, and a click still opens the full list. Phones never show it: a tap does
 that job. `HoverCard` in `src/client/ui/Event.tsx`; tests in `tests/e2e/heat.spec.ts`.
 
+### The best time so far (底部的最佳时间)
+
+While the grid is on the screen and the best three aren't, the best time so far stays at the
+bottom of the window (2026-12-02): "现在最好 · 12月5日 周六 晚上 · 2/3", changing as answers come
+in, this phone's own taps included, so whoever is filling in sees what each tap does. When everyone
+who has answered can make it, it says "大家都有空" and glows. A tap brings the best three into view;
+it steps aside there, over a sheet, and once the time is set (the top of the page says it then).
+"Undo" and the like come up above it. Two `IntersectionObserver`s on the grid's and the best three's
+sections decide when it shows (`BestDock` in `src/client/ui/Event.tsx`); with less motion it fades
+in where it stays. Tests in `tests/e2e/dock.spec.ts`.
+
 ### Who's still to answer, and the words for the group chat
 
 A page in WeChat can't send anyone a notification, so the page gives words to paste into the

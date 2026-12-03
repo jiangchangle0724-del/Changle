@@ -183,7 +183,29 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const waveTimer = useRef<ReturnType<typeof setTimeout>>();
   const [nudge, setNudge] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  const fillPanel = useRef<HTMLElement>(null);
+  const fillPanel = useRef<HTMLElement | null>(null);
+  // 底部的最佳时间: the best time so far stays at the bottom of the window while the grid is on the
+  // screen and the best three aren't, changing as anyone answers, this phone's own taps included
+  const bestPanel = useRef<HTMLElement | null>(null);
+  const seen = useRef(new Map<Element, boolean>());
+  const [docked, setDocked] = useState(false);
+  const sight = useRef<IntersectionObserver | null>(null);
+  if (!sight.current && typeof IntersectionObserver === "function")
+    sight.current = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.current.set(e.target, e.isIntersecting);
+      const [grid, best] = [fillPanel.current, bestPanel.current];
+      setDocked(!!grid && !!seen.current.get(grid) && !(best && seen.current.get(best)));
+    });
+  useEffect(() => () => sight.current?.disconnect(), []);
+  /** A section the dock watches for: drawn again, it is watched again. */
+  const watched = (ref: { current: HTMLElement | null }) => (el: HTMLElement | null) => {
+    if (ref.current === el) return;
+    if (ref.current) sight.current?.unobserve(ref.current);
+    ref.current = el;
+    if (el) sight.current?.observe(el);
+  };
+  const fillPanelEl = useCallback(watched(fillPanel), []);
+  const bestPanelEl = useCallback(watched(bestPanel), []);
   // a host filling in for someone (代填): the grid then fills in that row, not this phone's own
   const [proxy, setProxy] = useState<{ id: string } | null>(null);
   // whose row the draft is: a draft always goes to the row it was made for
@@ -948,7 +970,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
       {state.settled && settledTally && <After state={state} tally={settledTally} people={people} host={host} link={link} weather={settledWeather} />}
 
-      <section class="panel" ref={fillPanel} data-proxy={proxyRow ? "" : undefined}>
+      <section class="panel" ref={fillPanelEl} data-proxy={proxyRow ? "" : undefined}>
         {proxyRow ? (
           <div class="row-between proxy-bar">
             <p class="you">
@@ -1213,7 +1235,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" ref={bestPanelEl}>
         <h2 class="panel-title">{t("bestTitle")}</h2>
         {top.length === 0 ? (
           <>
@@ -1496,6 +1518,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           </div>
         </Sheet>
       )}
+      {top[0] && !state.settled && (
+        <BestDock
+          x={top[0]}
+          people={people}
+          lang={lang}
+          shown={docked && !open}
+          onGo={() => bestPanel.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+        />
+      )}
       {/* "undo" and the slot just tapped belong to the grid: not over a sheet (what the page says still is) */}
       <Toast
         text={toast ?? (open ? null : undo ? t(undo.said, undo.vars) : tapped ? tappedLine(tapped) : null)}
@@ -1684,6 +1715,38 @@ function MoveSheet({ link, host, onClose }: { link: string; host: boolean; onClo
       <Qr text={link} label={t("moveQr")} />
       <CopyButton text={link} label={t("moveCopy")} kind="primary" />
     </Sheet>
+  );
+}
+
+/**
+ * 底部的最佳时间: the best time so far, at the bottom of the window while the grid is in view and
+ * the best three aren't. It changes as answers come in, this phone's own taps included; when
+ * everyone asked is free then, it says so and glows. A tap brings the best three into view.
+ */
+function BestDock({ x, people, lang, shown, onGo }: { x: Tally; people: readonly Person[]; lang: Lang; shown: boolean; onGo: () => void }) {
+  const all = people.length > 1 && x.yes.length === people.length;
+  const when = whenLabel(x.day, x.part, lang, x.meet?.from, x.meet?.to);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-dock", shown);
+    return () => document.documentElement.removeAttribute("data-dock");
+  }, [shown]);
+  return (
+    <div class="dock" data-shown={shown ? "" : undefined} aria-hidden={shown ? undefined : "true"}>
+      <button type="button" class="dock-btn" data-all={all ? "" : undefined} tabIndex={shown ? undefined : -1} aria-label={t("dockGo", { when, why: reason(x, people, lang) })} onClick={onGo}>
+        <i class="dock-star" aria-hidden="true">
+          <IconStar size={16} />
+        </i>
+        <span class="dock-text" key={x.slot}>
+          <small>{t(all ? "dockAll" : "dockBest")}</small>
+          <b>
+            <Keep text={when} />
+          </b>
+        </span>
+        <span class="dock-count" key={`${x.slot}:${x.yes.length}`}>
+          {x.yes.length}/{people.length}
+        </span>
+      </button>
+    </div>
   );
 }
 
