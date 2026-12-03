@@ -3,6 +3,7 @@ import type { MotionValue } from "motion/react";
 import type { Heat } from "../data/truthDare";
 import { haptic } from "../lib/sfx";
 import type { Bed } from "./truthMusic";
+import "./TruthDare.css";
 
 /**
  * The room around the table, behind everything on the screen: the game's light grows with the heat
@@ -21,9 +22,9 @@ const EMBERS = Array.from({ length: 16 }, (_, i) => ({
   sway: ((i % 4) - 1.5) * 2,
 }));
 
-export function TruthRoom({ heat, mood, flash }: { heat: Heat; mood: RoomMood; flash: number }) {
+export function TruthRoom({ heat, mood, flash, className = "" }: { heat: Heat; mood: RoomMood; flash: number; className?: string }) {
   return (
-    <div className="truth-room" data-heat={heat} data-mood={mood} aria-hidden="true">
+    <div className={`truth-room ${className}`} data-heat={heat} data-mood={mood} aria-hidden="true">
       <div className="truth-room-wash" />
       <div className="truth-room-pulse" />
       <div className="truth-room-lamp" />

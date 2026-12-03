@@ -1,7 +1,13 @@
 import { Eye, Flame } from "lucide-react";
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { PorcelainDefs } from "../../components/Dish";
+import { BottleBeam, BottleDefs, BottleGhosts, BottleGlass, PlateMarks, useBottleIds, useBottleTrail } from "../../games/TruthBottle";
+import { useFateFlicker } from "../../games/TruthReveal";
+import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
+import { WhisperCoin } from "../../games/TruthWhisper";
+import { truthSfx } from "../../games/truthSound";
 import { polar } from "../../lib/geom";
+import { sfx } from "../../lib/sfx";
 import type { TruthView } from "../../shared/protocol";
 import { Bi, RoundTag, TvLineup, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
@@ -10,14 +16,19 @@ import { SeatFace } from "../People";
 import { useReached } from "../RoomContext";
 import "../../styles/tv-truth.css";
 
-/** The bottle's green glass, light to dark (the same bottle the phones spin). */
-const GLASS = ["#0f7a55", "#3be0a4", "#1fb683", "#0b5a3f"];
+/** how far the beam runs: to the faces round the table (43% of the box out) */
+const REACH = 160;
 
 /**
  * 真心话大冒险 on the big screen: the table from above with everyone around it and the bottle
  * spinning in the middle, the same spin every phone shows; beside it, whose turn it is, who the
  * bottle picked, and truth or dare. The card itself stays under its cover here: the one picked
  * lifts the lid on their own phone and reads it out, and the room hears it from them first.
+ *
+ * The room and the bottle are the phones' own (games/TruthRoom.tsx, games/TruthBottle.tsx): the
+ * light follows the heat (red with embers at 特辣), the glass trails a fast spin, the face it points
+ * at lights up as it passes, a heartbeat as it crawls, and when it lands a beam runs to whoever it
+ * picked while everyone else falls back. A whisper's name and coin play out here too.
  */
 export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const { zh, tx } = useLang();
@@ -32,18 +43,63 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const table = useScreenSpin({ scope: "truth", count, rest, sound, friction: 1.1, tick: 0.55 });
   const landed = useReached(v.revealAt) && !table.spinning;
 
+  // the phones' bottle, its trail, and the face it points at as it goes
+  const id = useBottleIds();
   const bottle = useRef<SVGGElement>(null);
+  const ghosts = useRef<(SVGUseElement | null)[]>([]);
+  const faces = useRef<(Element | null)[]>([]);
+  const refs = useMemo(() => ({ bottle, ghosts, seats: faces }), []);
+  useBottleTrail(table.rotation, count, refs);
+
+  // the room and its sounds: a heartbeat as the bottle crawls, a flash and the heat's sting when it
+  // lands, the choice, applause when a truth is told or a dare done, the coin
+  const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(v.heat));
+  const [flash, setFlash] = useState(0);
+  const landedNow = v.phase === "choose" && landed;
   useEffect(() => {
-    const apply = (r: number) => bottle.current?.setAttribute("transform", `rotate(${-r} 180 180)`);
-    apply(table.rotation.get());
-    return table.rotation.on("change", apply);
-  }, [table.rotation]);
+    if (!landedNow) return;
+    setFlash((n) => n + 1);
+    if (sound) truthSfx.landed(v.heat, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landedNow]);
+  const phaseWas = useRef(v.phase);
+  useEffect(() => {
+    const was = phaseWas.current;
+    phaseWas.current = v.phase;
+    if (v.phase !== "card" || was === "card" || !sound || !v.kind) return;
+    if (v.rand) sfx.dice(0.6, 0.7);
+    else truthSfx.picked(v.kind);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase]);
+  const done = Object.values(v.tally ?? {}).reduce((n, t) => n + (t.t ?? 0) + (t.d ?? 0), 0);
+  const doneWas = useRef(done);
+  useEffect(() => {
+    if (done > doneWas.current && sound) truthSfx.done();
+    doneWas.current = done;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+  // 悄悄话: whom the one picked named, and the coin (everyone sees it land at the same moment)
+  const coinDown = useReached(v.flipAt ?? 0);
+  const coin = v.kind === "secret" && v.named && coinDown ? (v.coin ?? null) : null;
+  useEffect(() => {
+    if (v.named && !coinDown && sound) truthSfx.coinUp();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.named]);
+  useEffect(() => {
+    if (coin && sound) truthSfx.coinDown();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coin]);
+  // 听天由命: the tag flickers between truth and dare before it lands
+  const fate = useFateFlicker(v.kind ?? "truth", v.phase === "card" && !!v.rand, sound);
 
   // everyone around the table, where the bottle can point at them
   const ring = useMemo(() => players.map((s, i) => ({ s, ...polar(50, 50, 43, -90 + i * (360 / count)) })), [players, count]);
   const picked = v.phase === "card" || (v.phase === "choose" && landed) ? v.chosen : null;
+  const pickedAt = picked ? players.findIndex((s) => s.id === picked) : -1;
   const chosen = seat(v.chosen);
   const spinner = seat(v.spinner);
+  const face = players.length > 8 ? 64 : 84;
+  const mood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : v.kind === "secret" && !v.named ? "secret" : "card";
 
   let side;
   if (v.phase === "spin" || (v.phase === "choose" && !landed))
@@ -75,13 +131,35 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
         <p className="tvtd-line">{tx("在自己的手机上选", "Picking on their own phone")}</p>
       </div>
     );
+  else if (v.kind === "secret" && v.named)
+    side = (
+      <div className="tvtd-side" key={`named-${v.chosen}-${v.named}`}>
+        <p className="tvtd-tag is-secret">
+          <Bi t={{ zh: "悄悄话", en: "Whisper" }} />
+        </p>
+        <p className="tvtd-line tvtd-named">
+          <SeatFace seat={chosen} size={64} />
+          {tx(`${name(v.chosen)} 说的是`, `${name(v.chosen)} named`)}
+          <SeatFace seat={seat(v.named)} size={64} />
+          <strong>{name(v.named)}</strong>
+        </p>
+        <div className="tvtd-coin">
+          <WhisperCoin landed={coin} lang={zh ? "zh" : "en"} />
+        </div>
+        {coin && (
+          <p className="tvtd-line">
+            {coin === "open" ? tx("问题在每个人的手机上", "The question is on everyone's phone") : tx(`${name(v.named)} 认罚就能看到问题`, `${name(v.named)} can take a penalty to see it`)}
+          </p>
+        )}
+      </div>
+    );
   else
     side = (
       <div className="tvtd-side" key={`card-${v.chosen}-${v.kind}`}>
-        <p className={`tvtd-tag is-${v.kind === "dare" ? "dare" : "truth"}`}>
-          {v.kind === "dare" ? <Bi t={{ zh: "大冒险", en: "Dare" }} /> : v.kind === "secret" ? <Bi t={{ zh: "悄悄话", en: "Whisper" }} /> : <Bi t={{ zh: "真心话", en: "Truth" }} />}
+        <p className={`tvtd-tag is-${v.kind === "secret" ? "secret" : fate.shown === "dare" ? "dare" : "truth"}${fate.rolling ? " is-rolling" : ""}`} key={fate.rolling ? "rolling" : "landed"}>
+          {v.kind === "secret" ? <Bi t={{ zh: "悄悄话", en: "Whisper" }} /> : fate.shown === "dare" ? <Bi t={{ zh: "大冒险", en: "Dare" }} /> : <Bi t={{ zh: "真心话", en: "Truth" }} />}
         </p>
-        <Cover kind={v.kind === "dare" ? "dare" : "truth"} />
+        <Cover kind={v.kind === "dare" ? "dare" : "truth"} hot={v.heat === 3} />
         <p className="tvtd-line">
           <SeatFace seat={chosen} size={64} />
           {v.kind === "secret"
@@ -97,6 +175,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       game="truth"
       className={`tvtd is-${v.phase}`}
       phase={v.phase}
+      set={<TruthRoom className="is-tv" heat={v.heat} mood={mood} flash={flash} />}
       round={
         <RoundTag>
           {v.heat >= 2 ? <Flame size={26} strokeWidth={2.6} aria-hidden="true" /> : null}
@@ -104,32 +183,36 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
         </RoundTag>
       }
     >
-      <div className="tvtd-table">
-        <svg viewBox="0 0 360 360" aria-hidden="true">
+      <div className={`tvtd-table${pickedAt >= 0 ? " has-picked" : ""}`}>
+        <svg viewBox="0 0 360 360" className="bottle-svg" data-heat={v.heat} data-mood={spinMood} aria-hidden="true">
           <PorcelainDefs />
-          <defs>
-            <linearGradient id="tvtdGlass" x1="0" y1="0" x2="1" y2="0">
-              {GLASS.map((c, i) => (
-                <stop key={c} offset={`${[0, 40, 60, 100][i]}%`} stopColor={c} />
-              ))}
-            </linearGradient>
-          </defs>
+          <BottleDefs id={id} reach={REACH} />
           <circle cx={180} cy={180} r={176} fill="url(#lampPool)" />
           <circle cx={180} cy={180} r={104} fill="url(#plate)" filter="url(#dishShadow)" />
           <circle cx={180} cy={180} r={96} fill="none" stroke="var(--line)" strokeWidth={1.6} opacity={0.9} />
+          <PlateMarks slots={count} r={104} />
+          {pickedAt >= 0 && <BottleBeam id={id} at={pickedAt} slots={count} seat={players[pickedAt].id} reach={REACH} />}
+          <BottleGhosts id={id} refs={ghosts} />
           <g ref={bottle}>
-            <g filter="url(#dishShadow)">
-              <path d="M 164 236 L 164 152 C 164 134 170 130 174 118 L 174 98 L 186 98 L 186 118 C 190 130 196 134 196 152 L 196 236 Q 180 246 164 236 Z" fill="url(#tvtdGlass)" />
-              <rect x={171} y={86} width={18} height={14} rx={3} fill="var(--moon)" />
-              <rect x={168} y={166} width={24} height={42} rx={3} fill="var(--moon)" opacity={0.95} />
-              <rect x={174} y={184} width={12} height={2} fill="var(--gel)" />
-              <rect x={169} y={140} width={4} height={80} rx={2} fill="var(--moon)" opacity={0.35} />
-            </g>
+            <BottleGlass id={id} landed={pickedAt >= 0} />
           </g>
         </svg>
-        {ring.map(({ s, x, y }) => (
-          <span key={s.id} className={`tvtd-seat ${s.id === picked ? "is-picked" : ""} ${s.id === v.spinner && v.phase === "spin" ? "is-turn" : ""} ${s.on ? "" : "is-away"}`} style={{ left: `${x}%`, top: `${y}%` } as CSSProperties}>
-            <SeatFace seat={s} size={players.length > 8 ? 64 : 84} />
+        {ring.map(({ s, x, y }, i) => (
+          <span
+            key={s.id}
+            ref={(el) => {
+              faces.current[i] = el;
+            }}
+            className={`tvtd-seat ${s.id === picked ? "is-picked" : ""} ${s.id === v.spinner && v.phase === "spin" ? "is-turn" : ""} ${s.on ? "" : "is-away"}`}
+            style={{ left: `${x}%`, top: `${y}%`, "--face": `${face}px` } as CSSProperties}
+          >
+            {s.id === picked && (
+              <>
+                <i className="tvtd-wave" aria-hidden="true" />
+                <i className="tvtd-wave is-2" aria-hidden="true" />
+              </>
+            )}
+            <SeatFace seat={s} size={face} />
             <span className="tvtd-seat-name">{s.name}</span>
           </span>
         ))}
@@ -141,14 +224,17 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
 
 /**
  * The card under its cover, the phones' own (components/Cloche: the gel in stripes, an eye on it):
- * nothing of the card shows here until it's read out at the table.
+ * nothing of the card shows here until it's read out at the table. At 特辣 it glows hot.
  */
-function Cover({ kind }: { kind: "truth" | "dare" }) {
+function Cover({ kind, hot }: { kind: "truth" | "dare"; hot: boolean }) {
   return (
-    <div className={`tvtd-cover is-${kind}`} aria-hidden="true">
-      <span className="tvtd-cover-mark">
-        <Eye size={56} strokeWidth={1.8} />
-      </span>
+    <div className="tvtd-cover-wrap">
+      {hot && <i className="tvtd-heat" aria-hidden="true" />}
+      <div className={`tvtd-cover is-${kind}`} aria-hidden="true">
+        <span className="tvtd-cover-mark">
+          <Eye size={56} strokeWidth={1.8} />
+        </span>
+      </div>
     </div>
   );
 }
