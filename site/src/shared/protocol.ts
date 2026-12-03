@@ -359,6 +359,8 @@ export type WheelView = {
   revealAt: number;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
+  /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
+  heat: 1 | 2;
 };
 
 export type SuperView = {

@@ -1,16 +1,15 @@
 import { Pencil } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { fitLabel, liftWhenShown, SliceEditor, WHEEL_COLORS } from "../../games/wheelUi";
-import { PorcelainDefs } from "../../components/Dish";
+import { useEffect, useRef, useState } from "react";
 import { DareTimer } from "../../components/DareTimer";
 import { durationOf } from "../../lib/duration";
 import { sliceLabel } from "../../data/wheel";
-import { polar } from "../../lib/geom";
+import { FateButton, fatePick, HeatMark, liftWhenShown, SliceEditor, WheelDisc } from "../../games/wheelUi";
 import { UI } from "../../i18n";
 import type { WheelSliceView, WheelView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
+import { usePlayers } from "../players";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { HostButton, HostRow, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
@@ -19,40 +18,22 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const { me, isHost, g, nameOf } = useRoom();
   const { ui, tr, lang } = useStore();
   const custom = usePenaltyText().isCustom;
+  const still = useReducedMotion() ?? false;
   // a built-in drinking slice reads as the table's own penalty, when the host set one
   const label = (s: WheelSliceView) => tr(sliceLabel(s, custom));
   const mine = v.turn === me;
   const canAct = mine || isHost;
   const count = v.slices.length;
+  const players = usePlayers();
 
   const last = useRef(0);
   if (v.result !== null) last.current = v.result;
   const rest = Math.min(last.current, count - 1);
 
   const mySpin = v.phase === "spin" && mine;
-  const { table, weak } = useNetSpin({ scope: "wheel", count, canSpin: mySpin, rest, friction: 1.2, tick: 0.7 });
+  const { table, weak } = useNetSpin({ scope: "wheel", count, canSpin: mySpin, rest, friction: 1.2, tick: 0.7, still });
   const landed = useReached(v.revealAt) && !table.spinning;
   useYourTurn(mySpin);
-
-  const wheelRef = useRef<SVGGElement>(null);
-  useEffect(() => {
-    const apply = (r: number) => wheelRef.current?.setAttribute("transform", `rotate(${r} 180 180)`);
-    apply(table.rotation.get());
-    return table.rotation.on("change", apply);
-  }, [table.rotation]);
-
-  const step = 360 / Math.max(1, count);
-  const wedges = useMemo(() => {
-    const R = 150;
-    return v.slices.map((s, i) => {
-      const a0 = 90 + i * step - step / 2;
-      const a1 = a0 + step;
-      const p0 = polar(180, 180, R, a0);
-      const p1 = polar(180, 180, R, a1);
-      const mid = 90 + i * step;
-      return { s, i, d: `M 180 180 L ${p0.x} ${p0.y} A ${R} ${R} 0 ${step > 180 ? 1 : 0} 1 ${p1.x} ${p1.y} Z`, mid, color: WHEEL_COLORS[i % WHEEL_COLORS.length] };
-    });
-  }, [v.slices, step]);
 
   const [nudged, setNudged] = useState(false);
   useEffect(() => {
@@ -67,52 +48,25 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const showResult = v.phase !== "spin" && v.phase !== "spinning" && landed;
 
   // on a short screen the card, or the names, come out under the wheel and off the bottom edge
-  const still = useReducedMotion() ?? false;
   const under = useRef<HTMLDivElement>(null);
   const lift = liftWhenShown(() => under.current, !still);
+
+  /** 指定一人喝: everyone but the spinner */
+  const targets = players.filter((p) => p.id !== v.turn);
 
   const rules = (
     <p>
       {lang === "zh"
-        ? "轮到谁谁转，转盘在每部手机上一起转，停在指针上的那一格就是惩罚。主人可以把转盘改成你们桌自己的规矩。"
-        : "Whoever's turn it is spins; the wheel turns on every phone at once. The slice that stops at the pointer is the penalty. The host can rewrite the slices with your own table rules."}
+        ? "轮到谁谁转，转盘在每部手机上一起转，停在指针上的那一格就是惩罚。主人可以换一套现成的转盘（经典、清醒局、猛局）、改每一格的字，或者把真心话大冒险调辣一点。"
+        : "Whoever's turn it is spins; the wheel turns on every phone at once. The slice that stops at the pointer is the penalty. The host can swap in a ready-made wheel (Classic, Sober, Heavy), rewrite any slice, or turn the truth and dare cards spicy."}
     </p>
   );
 
   return (
     <NetFrame title={UI.gameWheel} rules={rules} onLeave={onLeave}>
-      <TurnLine pid={v.turn} />
+      <TurnLine pid={v.turn} extra={v.slices.some((x) => x.kind === "truth" || x.kind === "dare") ? <HeatMark heat={v.heat} lang={lang} /> : undefined} />
 
-      <svg viewBox="0 0 360 380" className="wheel-svg" {...table.handlers} style={{ touchAction: "none", cursor: mySpin ? "grab" : "default" }}>
-        <PorcelainDefs />
-        <circle cx={180} cy={180} r={172} fill="url(#lampPool)" />
-        <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" filter="url(#dishShadow)" />
-        <g ref={wheelRef}>
-          {wedges.map((w) => {
-            const fit = fitLabel(label(w.s), count);
-            const right = Math.cos((w.mid * Math.PI) / 180) >= 0;
-            return (
-              <g key={w.s.id + w.i}>
-                <path d={w.d} fill={w.color} stroke="var(--night)" strokeWidth={2.5} />
-                <text
-                  transform={right ? `rotate(${w.mid} 180 180) translate(${180 + 54} 180)` : `rotate(${w.mid + 180} 180 180) translate(${180 - 54} 180)`}
-                  textAnchor={right ? "start" : "end"}
-                  dominantBaseline="central"
-                  fontSize={fit.size}
-                  fontWeight={800}
-                  fill="var(--night)"
-                >
-                  {fit.text}
-                </text>
-              </g>
-            );
-          })}
-        </g>
-        <circle cx={180} cy={180} r={30} fill="url(#plate)" filter="url(#softShadow)" />
-        <circle cx={180} cy={180} r={10} fill="var(--moon)" />
-        <circle cx={180} cy={180} r={160} fill="none" stroke="var(--moon)" strokeWidth={3} opacity={0.9} />
-        <path d="M 180 330 L 166 362 Q 180 356 194 362 Z" fill="var(--moon)" filter="url(#softShadow)" />
-      </svg>
+      <WheelDisc slices={v.slices} labelOf={label} rotation={table.rotation} step={table.step} handlers={table.handlers} rest={table.frontIndex} hit={showResult && v.result !== null ? v.result : null} grab={mySpin && !table.spinning} />
 
       <AnimatePresence mode="wait">
         {showResult && v.phase === "prompt" && v.prompt ? (
@@ -147,6 +101,15 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
                   {ui("chooseTarget")}
                 </p>
                 <SeatPicker exclude={[v.turn]} onPick={(pid) => g("pick", { target: pid })} />
+                {targets.length > 1 && (
+                  <FateButton
+                    lang={lang}
+                    onPick={() => {
+                      const p = fatePick(targets);
+                      if (p) g("pick", { target: p.id });
+                    }}
+                  />
+                )}
               </>
             ) : (
               <Waiting>
@@ -179,7 +142,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
                   {table.spinning ? ui("spinning") : ui("spin")}
                 </button>
                 {nudged && (
-                  <p className="hint" style={{ textAlign: "center" }}>
+                  <p className="hint" style={{ textAlign: "center" }} role="status">
                     {lang === "zh" ? "再用力一点" : "Harder than that"}
                   </p>
                 )}
@@ -208,8 +171,14 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
           open={editing}
           onClose={() => setEditing(false)}
           slices={v.slices}
-          onSave={(list) => g("slices", { slices: list })}
+          heat={v.heat}
+          onSave={(list, heat) => {
+            if (heat !== v.heat) g("heat", { heat });
+            // (only a changed wheel goes to the table: saving an untouched one mid-result would wipe the result)
+            if (JSON.stringify(list) !== JSON.stringify(v.slices)) g("slices", { slices: list });
+          }}
           onReset={() => g("reset")}
+          toSlice={(s) => ({ id: s.id, kind: s.kind, label: { ...s.label } })}
           newSlice={() => ({ id: `c${Date.now() % 100000}`, kind: "custom", label: { zh: "新惩罚", en: "New penalty" } })}
         />
       )}
