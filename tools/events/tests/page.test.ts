@@ -434,3 +434,36 @@ describe("想去, the events someone saves (2 December 2026)", () => {
     expect(render("", "zh", null)).not.toContain('class="saved-open"');
   });
 });
+
+describe("one name's several sessions as one card (2 December 2026)", () => {
+  const story = (id: string, start: string, venue: string): PublicEvent =>
+    ev({ id, title: "Family Storytime", titleZh: "家庭故事时间", summaryZh: "适合 0-5 岁幼儿的故事时间。", start, venue, area: "vancouver", category: "family", isFree: true, tags: ["free"], sourceName: "Vancouver Public Library", url: `https://vpl.example/${id}` });
+  const many: Published = { ...pub, events: [...events, story("vpl:s1", "2026-11-14T10:00:00-07:00", "Central Library"), story("vpl:s2", "2026-11-14T13:30:00-07:00", "Kitsilano Branch"), story("vpl:s3", "2026-11-14T10:15:00-07:00", "Britannia Branch")] };
+  // (the hand-made list already has a "Family Storytime" at Kensington at 10:30: four in all)
+
+  it("the libraries' storytime at four branches is one card: the first time, how many, each session's time, place and link", () => {
+    const html = render("", "zh", many);
+    expect((html.match(/<li class="ev grp">/g) ?? []).length).toBe(1);
+    const card = html.match(/<li class="ev grp">.*?<\/ol><p class="facts">.*?<\/li>/)![0];
+    expect(card).toContain('<p class="when"><span>10:00</span><span>共 4 场</span></p>');
+    expect(card).toContain('<h3 class="title">家庭故事时间</h3><p class="orig" lang="en">Family Storytime</p><p class="sum">适合 0-5 岁幼儿的故事时间。</p>');
+    expect([...card.matchAll(/<li class="ev sub" data-id="([^"]+)"[^>]*><p class="when"><span>([^<]+)<\/span><\/p><a class="go" href="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]])).toEqual([
+      ["vpl:s1", "10:00", "https://vpl.example/vpl:s1"],
+      ["vpl:s3", "10:15", "https://vpl.example/vpl:s3"],
+      ["vpl:2", "10:30", "https://example.com/e"],
+      ["vpl:s2", "13:30", "https://vpl.example/vpl:s2"],
+    ]);
+    // each session saves on its own, under the name
+    expect(card).toContain('data-v="Central Library · 温哥华市" data-t="家庭故事时间"');
+    expect((card.match(/class="save"/g) ?? []).length).toBe(4);
+    expect(card).toContain('<p class="facts"><span class="free">免费</span><span>亲子家庭</span><span>温哥华公共图书馆</span></p>');
+    // the morning's count still counts each session
+    expect(html).toMatch(/<h3>上午<span class="n">4<span class="vh">/);
+  });
+
+  it("an event of its own is still its own card, and a search's results are grouped the same way", () => {
+    const html = render("", "zh", many);
+    expect(titles(html)).toContain("春节书法课");
+    expect((render("q=storytime", "en", many).match(/<li class="ev grp">/g) ?? []).length).toBe(1);
+  });
+});

@@ -277,7 +277,13 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   opens the saved list in a sheet (`<dialog>`: closes on the phone's back button, Esc, a tap outside
   or ×); the list is kept on the phone (localStorage `changle.go.saved.v1`: id, days, time, title,
   place, link), a past event drops off, and the list copies as text to send in WeChat. The hearts and
-  the button stay hidden until the script runs; before the first run there's nothing to save. Events that started on an earlier day are folded under the day's
+  the button stay hidden until the script runs; before the first run there's nothing to save.
+  One name's several listings on a day (2 December: the libraries' "Family Storytime" at ten branches,
+  a concert's three sessions) are one card: the first time and how many (共 N 场), the name, the
+  summary, then each session's time, place (its link), status and heart (`li.ev.sub`, `data-t` the
+  name to save it under), then free (when all are), the kind and the sources. Grouped by the name
+  without case, punctuation or spacing, in the part of the day of the first; a part's count counts
+  each session. A search's results are grouped the same way, day by day. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
