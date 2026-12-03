@@ -1,4 +1,4 @@
-import { balances, portionsOf, settle } from "../src/split/core";
+import { balances, itemPortions, MAX_AMOUNT, portions, portionsOf, settle } from "../src/split/core";
 import type { Expense, Ledger } from "../src/split/core/types";
 import { randomLedger, rng } from "./split/ledgers";
 import { fewest, itemizedParts, parts, standing } from "./split/second";
@@ -152,5 +152,47 @@ console.log("ok gone: 0: 2 hand-checked ledgers");
   };
   compare(itemizedParts(hotpot, hand), { s: 690, w: 4830, m: 1380 }, "hand: everything claimed, tax and tip in proportion");
   compare(itemizedParts({ ...hotpot, items: hotpot.items!.map(({ by: _by, ...it }) => it) }, hand), { s: 2300, w: 2300, m: 2300 }, "hand: nothing claimed, three ways");
-  console.log(`ok itemized expenses: ${compared} compared with the core, and 2 by hand`);
+  // by hand: $78.60 with nothing claimed is exactly $26.20 each, not $26.21, $26.20 and $26.19
+  const cafe: Expense = { ...hotpot, amount: 7860, items: [{ id: "a", name: "poutine", amount: 2400 }, { id: "b", name: "burger", amount: 1850 }, { id: "c", name: "beer", amount: 2700 }] };
+  compare(itemizedParts(cafe, hand), { s: 2620, w: 2620, m: 2620 }, "hand: nothing claimed is the split to the cent");
+  // by hand: $10 for three, Steve claimed a $1 line, $2 of lines nobody's: 1·3 + 2·1 = 5, 0 + 2 = 2, 2: $10 by 5:2:2
+  const odd: Expense = { ...hotpot, amount: 1000, items: [{ id: "a", name: "tea", amount: 100, by: { s: 1 } }, { id: "b", name: "rice", amount: 200 }] };
+  compare(itemizedParts(odd, hand), { s: 556, w: 222, m: 222 }, "hand: the open lines as thirds, not rounded first");
+  // nothing claimed, whatever the split and the turn: exactly as the split says, the odd cents the same way round
+  let even = 0;
+  for (let seed = 1; seed <= 3000; seed++) {
+    const r = rng(seed * 104729);
+    const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+    const ids = Array.from({ length: int(1, 12) }, (_, i) => `p${i}`);
+    const among = ids.filter(() => r() < 0.6);
+    const split = r() < 0.6 ? { how: "equal" as const, among: among.length ? among : [ids[0]] } : { how: "shares" as const, shares: Object.fromEntries(ids.map((id) => [id, int(0, 999)]).filter(([, n]) => n)) };
+    if (split.how === "shares" && !Object.keys(split.shares).length) split.shares[ids[0]] = 7;
+    const amount = int(1, r() < 0.9 ? 100_000 : MAX_AMOUNT);
+    const items = Array.from({ length: int(1, 80) }, (_, i) => ({ id: `i${i}`, name: "x", amount: int(1, r() < 0.9 ? 9000 : MAX_AMOUNT) }));
+    const rot = int(0, 1000);
+    const core = itemPortions(amount, items, split, rot, ids);
+    const plain = portions(amount, split, rot, ids);
+    if (same(core, plain)) even += 1;
+    else console.error("FAIL nothing claimed isn't the split", JSON.stringify({ seed, amount, split, rot, core, plain }));
+  }
+  check(even === 3000, `${3000 - even} of 3000: nothing claimed differs from the split`);
+  // the largest there can be: $99,999,999.99 paid, 80 lines of as much, claims by 30: still exact
+  let huge = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = rng(seed * 15485863);
+    const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+    const ids = Array.from({ length: 30 }, (_, i) => `p${i}`);
+    const ledger: Ledger = { id: "g", name: "", currency: "CAD", members: ids.map((id) => ({ id, name: id })), entries: [] };
+    const items = Array.from({ length: 80 }, (_, i) => {
+      const claimers = ids.filter(() => r() < 0.1);
+      return { id: `i${i}`, name: "x", amount: MAX_AMOUNT - int(0, 50), ...(claimers.length ? { by: Object.fromEntries(claimers.map((id) => [id, int(1, 99)])) } : {}) };
+    });
+    const expense: Expense = { kind: "expense", id: "g", at: 1, payer: ids[0], amount: MAX_AMOUNT - int(0, 999), note: "", rot: int(0, 99), split: r() < 0.5 ? { how: "equal", among: ids } : { how: "shares", shares: Object.fromEntries(ids.map((id) => [id, int(1, 999)])) }, items };
+    ledger.entries.push(expense);
+    const core = portionsOf(expense, ledger);
+    compare(itemizedParts(expense, ledger), core, { seed, huge: true });
+    if (Object.values(core).reduce((a, n) => a + n, 0) === expense.amount) huge += 1;
+  }
+  check(huge === 300, `${300 - huge} of 300 of the largest: the parts don't come to the amount`);
+  console.log(`ok itemized expenses: ${compared} compared with the core, 4 by hand, 3000 with nothing claimed the same as the split, 300 of the largest exact`);
 }

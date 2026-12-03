@@ -25,9 +25,9 @@ export function parts(expense: Expense, ledger: Ledger): Record<string, number> 
 /**
  * 一起认领 (2026-12-02): an itemized expense's parts, worked out again from the written rules in
  * core/items.ts with whole numbers of any size. What each had: a claimed line by its portions, the
- * odd units one each from the first of its claimers on the roster; the unclaimed lines together by
- * the split, the odd units the same way. Then the amount by what each had, the odd units one each
- * starting the expense's turn into the people who had anything, wrapping round.
+ * odd units one each from the first of its claimers on the roster; the unclaimed lines together as
+ * a fraction for each, by the split, nothing rounded. Then the amount by what each had, the odd
+ * units one each starting the expense's turn into the people who had anything, wrapping round.
  */
 export function itemizedParts(expense: Expense, ledger: Ledger): Record<string, number> {
   const ids = ledger.members.map(({ id }) => id);
@@ -49,11 +49,14 @@ export function itemizedParts(expense: Expense, ledger: Ledger): Record<string, 
     if (ids.some((id) => (by[id] ?? 0) > 0)) give(BigInt(item.amount), (id) => BigInt(by[id] ?? 0));
     else open += BigInt(item.amount);
   }
+  // (the open lines: each one's had, plus open * weight / all the weights, kept over that denominator)
   const split = expense.split;
-  if (open > 0n && split.how !== "exact") give(open, (id) => (split.how === "equal" ? (split.among.includes(id) ? 1n : 0n) : BigInt(split.shares[id] ?? 0)));
-  const bearers = ids.filter((id) => had.get(id)! > 0n);
-  const total = bearers.reduce((sum, id) => sum + had.get(id)!, 0n);
-  const parts = bearers.map((id) => (BigInt(expense.amount) * had.get(id)!) / total);
+  const weight = (id: string) => (split.how === "equal" ? (split.among.includes(id) ? 1n : 0n) : split.how === "shares" ? BigInt(split.shares[id] ?? 0) : 0n);
+  const all = ids.reduce((sum, id) => sum + weight(id), 0n);
+  const over = new Map(ids.map((id) => [id, had.get(id)! * all + open * weight(id)]));
+  const bearers = ids.filter((id) => over.get(id)! > 0n);
+  const total = bearers.reduce((sum, id) => sum + over.get(id)!, 0n);
+  const parts = bearers.map((id) => (BigInt(expense.amount) * over.get(id)!) / total);
   let left = BigInt(expense.amount) - parts.reduce((a, b) => a + b, 0n);
   for (let i = expense.rot % bearers.length; left > 0n; i = (i + 1) % bearers.length, left--) parts[i] += 1n;
   return Object.fromEntries(bearers.map((id, i) => [id, Number(parts[i])]));

@@ -3,13 +3,16 @@
  * (types.ts, Item). What each one bears comes from the lines, in two steps, every step exact:
  *
  *  1. What each had. A claimed line is shared out by its portions (allot, the odd unit to the
- *     first of them on the roster). The lines nobody has claimed yet are put together and shared
- *     out the way the expense's `split` says, as it would be if it weren't itemized.
- *  2. The amount paid, shared out by what each had (allot, with the expense's own turn for the odd
- *     cents). So tax, tip, a fee or a discount nobody claims goes in proportion, and the parts
- *     always come to the amount, whatever the lines add up to.
+ *     first of them on the roster). The lines nobody has claimed yet are put together and go the
+ *     way the expense's `split` says, as fractions, nothing rounded: so everything is counted in
+ *     parts of W (the split's weights together), what each claimed W times over, and the open
+ *     lines once for each weight they have.
+ *  2. The amount paid, shared out by what each had (allot's rule, with the expense's own turn for
+ *     the odd cents), in BigInt: what each had can be past what a number multiplies exactly. So
+ *     tax, tip, a fee or a discount nobody claims goes in proportion, and the parts always come to
+ *     the amount, whatever the lines add up to.
  *
- * Nothing claimed yet, it is shared as its split says (give or take the odd cent); everything
+ * Nothing claimed yet, it is shared exactly as its split says, to the cent (portions); everything
  * claimed, each pays for exactly what they had, and their share of the rest.
  */
 import { isAmount } from "./money";
@@ -51,10 +54,12 @@ export function soundItems(items: Item[], roster: string[]): boolean {
 export const claimed = (it: Item) => !!it.by && Object.values(it.by).some((n) => n > 0);
 
 /**
- * What each on the roster had of the lines, in roster order (step 1 above), in smallest units of
- * what was paid: the weights the amount is shared out by. Assumes the lines are sound.
+ * What each on the roster had of the lines, in roster order (step 1 above), in W-ths of the
+ * smallest units of what was paid: the weights the amount is shared out by. Assumes the lines are
+ * sound and the split is by weights (problem() refuses lines on a split by amounts).
  */
-export function itemsHad(items: Item[], split: Split, roster: string[]): number[] {
+export function itemsHad(items: Item[], split: Split, roster: string[]): bigint[] {
+  const weights = weightsOf(split, roster) ?? roster.map(() => 0);
   const had = roster.map(() => 0);
   let open = 0;
   for (const it of items) {
@@ -64,9 +69,24 @@ export function itemsHad(items: Item[], split: Split, roster: string[]): number[
     }
     allot(it.amount, roster.map((id) => it.by?.[id] ?? 0), 0).forEach((n, i) => (had[i] += n));
   }
-  const weights = weightsOf(split, roster);
-  if (open && weights) allot(open, weights, 0).forEach((n, i) => (had[i] += n));
-  return had;
+  const whole = BigInt(weights.reduce((a, w) => a + w, 0));
+  return roster.map((_, i) => BigInt(had[i]) * whole + BigInt(open) * BigInt(weights[i]));
+}
+
+/**
+ * allot (split.ts) for weights past what a number multiplies exactly: each floor(amount * w /
+ * total), then the odd units one each round those with a weight, from the turn.
+ */
+function allotBig(amount: number, weights: bigint[], rot: number): number[] {
+  const total = weights.reduce((a, w) => a + w, 0n);
+  if (total <= 0n) return weights.map(() => 0);
+  const parts = weights.map((w) => Number((BigInt(amount) * w) / total));
+  const live = weights.flatMap((w, i) => (w > 0n ? [i] : []));
+  const over = amount - parts.reduce((a, p) => a + p, 0);
+  const turn = Number.isSafeInteger(rot) ? rot : 0;
+  const start = ((turn % live.length) + live.length) % live.length;
+  for (let j = 0; j < over; j++) parts[live[(start + j) % live.length]] += 1;
+  return parts;
 }
 
 /**
@@ -76,10 +96,10 @@ export function itemsHad(items: Item[], split: Split, roster: string[]): number[
  */
 export function itemPortions(amount: number, items: Item[], split: Split, rot: number, roster: string[]): Record<string, number> {
   const had = itemsHad(items, split, roster);
-  const parts = allot(amount, had, rot);
+  const parts = allotBig(amount, had, rot);
   const out: Record<string, number> = {};
   roster.forEach((id, i) => {
-    if (had[i] > 0) out[id] = parts[i];
+    if (had[i] > 0n) out[id] = parts[i];
   });
   return out;
 }
