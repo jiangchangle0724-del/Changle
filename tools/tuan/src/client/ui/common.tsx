@@ -453,6 +453,39 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
   const close = useRef(onClose);
   close.current = onClose;
   const shut = useRef(() => {});
+  // pulled down by its top, as a phone's sheets are: past a fifth of its height, or flicked, it goes;
+  // let go short of that, it settles back (a tap on its close button stays a tap: the pull starts
+  // only once it has moved)
+  const pull = useRef<{ y: number; dy: number; at: number; speed: number; on: boolean } | null>(null);
+  const onPullStart = (event: PointerEvent) => {
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    pull.current = { y: event.clientY, dy: 0, at: event.timeStamp, speed: 0, on: false };
+  };
+  const onPullMove = (event: PointerEvent) => {
+    const now = pull.current;
+    const el = panel.current;
+    if (!now || !el) return;
+    const dy = Math.max(0, event.clientY - now.y);
+    if (!now.on) {
+      if (dy < 6) return;
+      now.on = true;
+      (event.currentTarget as Element).setPointerCapture(event.pointerId);
+      el.style.transition = "none";
+    }
+    now.speed = (dy - now.dy) / Math.max(1, event.timeStamp - now.at);
+    now.dy = dy;
+    now.at = event.timeStamp;
+    el.style.transform = `translateY(${dy}px)`;
+  };
+  const onPullEnd = () => {
+    const now = pull.current;
+    const el = panel.current;
+    pull.current = null;
+    if (!now?.on || !el) return;
+    if (now.dy > el.offsetHeight / 5 || (now.speed > 0.6 && now.dy > 24)) return shut.current();
+    el.style.transition = "transform var(--dur-enter) var(--ease-out)";
+    el.style.transform = "";
+  };
 
   useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -488,11 +521,14 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
   return (
     <div class="scrim" ref={scrim} onClick={(event) => event.target === event.currentTarget && shut.current()}>
       <div class={grown ? "sheet sheet-grown" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
-        <div class="sheet-head">
-          <h2>{title}</h2>
-          <button type="button" class="icon-btn" aria-label={t("close")} onClick={() => shut.current()}>
-            <IconClose />
-          </button>
+        <div class="sheet-top" onPointerDown={onPullStart} onPointerMove={onPullMove} onPointerUp={onPullEnd} onPointerCancel={onPullEnd}>
+          <span class="sheet-grab" aria-hidden="true" />
+          <div class="sheet-head">
+            <h2>{title}</h2>
+            <button type="button" class="icon-btn" aria-label={t("close")} onClick={() => shut.current()}>
+              <IconClose />
+            </button>
+          </div>
         </div>
         <div class="sheet-body">{children}</div>
         {footer && <div class="sheet-foot">{footer}</div>}

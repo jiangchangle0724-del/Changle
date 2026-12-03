@@ -105,6 +105,14 @@ edge, and its words on a card with round shoulders over them, as a shop's and a 
 do. A shop's stars and how its goods reach you are one card of two lines. Home's search is filled
 in grey, the way a phone app's is.
 
+Then the sheets and the merchant's pages. A sheet comes up from the foot of the screen and goes back
+down it; it has a grip at its top, and pulled down by its top it follows the finger and goes once
+pulled past a fifth of its height or flicked (`Sheet`, `ui/common.tsx`; let go short of that, it
+settles back; a tap on its close button stays a tap). A good's details show its price as large as
+its own page does. The merchant's pages (their home, a group buy's orders, the editor, dressing a
+shop) are grouped too, and what sits straight on the grey (the orders' search, the place to pick,
+the sheets' switch) has a white face.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and

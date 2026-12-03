@@ -892,7 +892,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
   const sections = draft ? [...new Set(draft.items.map((item) => item.section).filter(Boolean))] : [];
   return (
-    <div class="page">
+    <div class="page page-grouped">
       <header class="bar">
         <a class="bar-back" href={offerId ? `${BASE}/my/t/${offerId}` : `${BASE}/my`}>
           <IconBack />
