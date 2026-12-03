@@ -4174,3 +4174,58 @@ a.shop-name {
 .good-note {
   align-self: flex-start;
 }
+/* ---------- coupons to claim (Deals.tsx Coupons): tickets, 公开领券 ---------- */
+.coupons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.coupon {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px dashed color-mix(in oklab, var(--stop) 45%, transparent);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--stop) 8%, var(--color-surface));
+  color: var(--danger-ink);
+}
+.coupon-gone {
+  opacity: 0.6;
+}
+.coupon-off {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.coupon-terms {
+  flex: 1 1 auto;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.coupon-take {
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--stop);
+  color: var(--color-on-danger);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.coupon-take:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.coupon-take:disabled {
+  cursor: default;
+}
+.coupon-have {
+  background: none;
+  color: var(--danger-ink);
+}

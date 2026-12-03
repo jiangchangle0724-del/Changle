@@ -477,6 +477,12 @@ set in its editor:
   `POST /tuan/api/offers/<group buy>/code` (wrong ones are counted: thirty a day from one network,
   there and as orders) and again as the order goes in; a code's last use can't go to two orders at
   once (the insert itself keeps to it).
+* **Coupons** (领券, Steve's "继续", 2026-12-02): a code the merchant ticks 公开领券 is shown as a
+  ticket on the group buy's page, the shop's page (its own goods) and a good's page (`coupons`: the
+  code, what it takes off, from how much, and whether its uses are gone). A tap keeps it on the
+  phone (`localStorage` `tuan.coupons`, by group buy); checkout puts the best kept one the cart
+  reaches in the code's place by itself, until the buyer types or takes away a code, and an order
+  that used it takes it off the phone. It's still a code: checked and counted as above.
 
 Both are reckoned on the goods as ordered (not delivery; an estimate for what's weighed), add up,
 and never come to more than the goods. An order keeps what it got (`orders.off`, `orders.deals`,

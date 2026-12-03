@@ -5,7 +5,7 @@
 // that it never passes `stock`: an order that would take more than is left fails as a whole.
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
-import { appliedIn, dealsIn, spendSteps, type CodeDeal } from "../engine/deals";
+import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
 import type { Application, ApplicationState, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
@@ -161,14 +161,19 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
 }
 
 /** A shop's own goods' ways to the buyer (its pickup points and delivery areas), and the orders that stand with each of its goods in them (src/engine/hot.ts), in one trip. */
-export async function storeWays(db: D1Database, offerId: string): Promise<{ points: PickupPoint[]; rules: DeliveryRule[]; orders: Map<string, number> }> {
-  const [points, rules, counts] = await db.batch<Row>([
+export async function storeWays(db: D1Database, offerId: string): Promise<{ points: PickupPoint[]; rules: DeliveryRule[]; orders: Map<string, number>; deals: SpendDeal[]; coupons: Coupon[] }> {
+  const [points, rules, counts, deals, uses] = await db.batch<Row>([
     db.prepare(POINTS_SQL).bind(offerId),
     db.prepare(RULES_SQL).bind(offerId),
     // (from its orders, by the order's code: the lines are kept by order)
     db.prepare("SELECT l.item_id, COUNT(*) AS n FROM orders o JOIN order_items l ON l.order_code = o.code WHERE o.offer_id = ? AND o.status != 'cancelled' GROUP BY l.item_id").bind(offerId),
+    // (its coupons, and how many orders have each code)
+    db.prepare("SELECT deals FROM offers WHERE id = ?").bind(offerId),
+    db.prepare("SELECT deal_code, COUNT(*) AS n FROM orders WHERE offer_id = ? AND deal_code != '' AND status != 'cancelled' GROUP BY deal_code").bind(offerId),
   ]);
-  return { points: points.results.map(pointOf), rules: rules.results.map(ruleOf), orders: new Map(counts.results.map((r) => [text(r.item_id), num(r.n)])) };
+  const used = Object.fromEntries(uses.results.map((row) => [text(row.deal_code), num(row.n)]));
+  const kept = dealsIn(deals.results[0]?.deals, MONEY_MAX);
+  return { points: points.results.map(pointOf), rules: rules.results.map(ruleOf), orders: new Map(counts.results.map((r) => [text(r.item_id), num(r.n)])), deals: spendSteps(kept), coupons: couponsOf(kept, used) };
 }
 
 /** A group buy's name and its shop's, for its page's title; null when there's none the public may see. */

@@ -21,6 +21,7 @@ import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
+import { Coupons, SpendTags } from "./Deals";
 import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
@@ -307,6 +308,8 @@ export function ShopView({ slug }: { slug: string }) {
         )}
         {/* how its own goods get to the buyer, before the goods */}
         {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}
+        {store && <SpendTags deals={store.deals} />}
+        {store && <Coupons offerId={store.id} coupons={store.coupons} />}
         {reach && (
           <div class="shop-reach">
             {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}

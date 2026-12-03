@@ -3,8 +3,8 @@
 // code, which the server checks there and again as the order goes in; an order lists what came off.
 import { useState } from "preact/hooks";
 import type { CodeCheck } from "../../api";
-import { bestSpend, nextSpend, type Applied, type CodeDeal, type SpendDeal } from "../../engine/deals";
-import { ApiFail, checkCode } from "../api";
+import { bestSpend, nextSpend, type Applied, type CodeDeal, type Coupon, type SpendDeal } from "../../engine/deals";
+import { ApiFail, checkCode, claimCoupon, claimedCoupons } from "../api";
 import { t } from "../i18n";
 import { money } from "./common";
 
@@ -55,6 +55,38 @@ export function SpendNudge({ deals, goods }: { deals: readonly SpendDeal[]; good
   );
 }
 
+/**
+ * A group buy's coupons (codes its merchant shows: 公开领券), each a ticket with what it takes off,
+ * from how much, and a tap to claim it; checkout then uses the best one claimed by itself.
+ */
+export function Coupons({ offerId, coupons }: { offerId: string; coupons: readonly Coupon[] }) {
+  const [claimed, setClaimed] = useState(() => claimedCoupons(offerId));
+  if (!coupons.length) return null;
+  return (
+    <ul class="coupons">
+      {coupons.map((coupon) => {
+        const have = claimed.includes(coupon.code);
+        const terms = coupon.min ? t("couponMin", { m: money(coupon.min) }) : t("couponAny");
+        return (
+          <li key={coupon.code} class={coupon.gone && !have ? "coupon coupon-gone" : "coupon"}>
+            <span class="coupon-off">{coupon.percent ? t("dealPercent", { n: String((100 - coupon.percent) / 10), p: String(coupon.percent) }) : money(coupon.off)}</span>
+            <span class="coupon-terms">{terms}</span>
+            <button
+              type="button"
+              class={have ? "coupon-take coupon-have" : "coupon-take"}
+              disabled={have || coupon.gone}
+              aria-label={t(have ? "couponHave" : coupon.gone ? "couponGoneLabel" : "couponTakeLabel", { what: `${codeTerms(coupon)} · ${terms}` })}
+              onClick={() => setClaimed(claimCoupon(offerId, coupon.code))}
+            >
+              {t(have ? "couponTaken" : coupon.gone ? "couponGone" : "couponTake")}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** What a code the server turned down was. */
 export function codeTrouble(code: string): string {
   return t(code === "code" ? "errCode" : code === "codeused" ? "errCodeUsed" : code === "codeonce" ? "errCodeOnce" : code === "limit" ? "limit" : code === "network" ? "netDown" : "failed");
@@ -64,7 +96,7 @@ export function codeTrouble(code: string): string {
  * Checkout's code: typed and checked with the server (it says what the code takes off and from how
  * much), then shown as what it is, to take back. `goods`: the cart's, against the code's minimum.
  */
-export function CodeField({ offerId, phone, goods, applied, problem, onApplied }: { offerId: string; phone: string; goods: number; applied: CodeCheck | null; problem: string | null; onApplied: (check: CodeCheck | null) => void }) {
+export function CodeField({ offerId, phone, goods, applied, auto = false, problem, onApplied }: { offerId: string; phone: string; goods: number; applied: CodeCheck | null; auto?: boolean; problem: string | null; onApplied: (check: CodeCheck | null) => void }) {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -93,6 +125,7 @@ export function CodeField({ offerId, phone, goods, applied, problem, onApplied }
             {t("dealCodeOff")}
           </button>
         </div>
+        {auto && <p class="hint">{t("dealCodeAuto")}</p>}
         {goods < applied.min && <p class="problem">{t("dealCodeMin", { m: money(applied.min) })}</p>}
         {problem && goods >= applied.min && <p class="problem">{problem}</p>}
       </div>

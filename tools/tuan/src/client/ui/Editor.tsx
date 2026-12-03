@@ -575,7 +575,7 @@ function SpendSheet({ deal, taken, onSave, onRemove, onClose }: { deal: SpendDea
 
 /** A code: its name, what it takes off (so much, or a share), from how much goods, how many times, once a number or not. `taken`: the other codes. */
 function CodeSheet({ deal, used, taken, onSave, onRemove, onClose }: { deal: CodeDeal | null; used: number; taken: string[]; onSave: (deal: CodeDeal) => void; onRemove: () => void; onClose: () => void }) {
-  const [typed, setTyped] = useState({ code: deal?.code ?? "", share: (deal?.percent ?? 0) > 0, off: deal?.off ? centsText(deal.off) : "", percent: deal?.percent ? String(deal.percent) : "", min: deal?.min ? centsText(deal.min) : "", uses: deal?.uses ? String(deal.uses) : "", once: deal?.once ?? false });
+  const [typed, setTyped] = useState({ code: deal?.code ?? "", share: (deal?.percent ?? 0) > 0, off: deal?.off ? centsText(deal.off) : "", percent: deal?.percent ? String(deal.percent) : "", min: deal?.min ? centsText(deal.min) : "", uses: deal?.uses ? String(deal.uses) : "", once: deal?.once ?? false, shown: deal?.shown ?? false });
   const [tried, setTried] = useState(false);
   const set = (more: Partial<typeof typed>) => setTyped({ ...typed, ...more });
   const code = typedCode(typed.code) ?? "";
@@ -589,7 +589,7 @@ function CodeSheet({ deal, used, taken, onSave, onRemove, onClose }: { deal: Cod
   const badUses = uses === null || (uses !== undefined && (uses < 1 || uses > USES_MAX));
   function done() {
     if (badCode || badOff || badPercent || min === null || badUses) return setTried(true);
-    onSave({ kind: "code", code, off: off ?? 0, percent: percent ?? 0, min, uses: uses ?? null, once: typed.once });
+    onSave({ kind: "code", code, off: off ?? 0, percent: percent ?? 0, min, uses: uses ?? null, once: typed.once, shown: typed.shown });
   }
   return (
     <Sheet title={t(deal ? "editCode" : "editAddCode")} onClose={onClose} footer={<SheetFoot canRemove={deal !== null} onRemove={onRemove} onDone={done} />}>
@@ -624,6 +624,17 @@ function CodeSheet({ deal, used, taken, onSave, onRemove, onClose }: { deal: Cod
           <IconCheck size={14} />
         </span>
         <span class="choice-what">{t("editCodeOnce")}</span>
+      </label>
+      {/* (公开领券: on the group buy's page as a coupon to claim with a tap; checkout uses it by itself) */}
+      <label class="choice choice-tick">
+        <input type="checkbox" name="code-shown" checked={typed.shown} onChange={(event) => set({ shown: event.currentTarget.checked })} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+        <span class="choice-what">
+          {t("editCodeShown")}
+          <span class="hint">{t("editCodeShownHint")}</span>
+        </span>
       </label>
     </Sheet>
   );
@@ -978,7 +989,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                 more={(deal) =>
                   deal.kind === "spend"
                     ? t("editSpend")
-                    : [codeTerms(deal), deal.min ? t("editDealFrom", { m: money(deal.min) }) : "", deal.uses !== null ? t("editDealUses", { used: uses[deal.code] ?? 0, n: deal.uses }) : t("editDealUsed", { n: uses[deal.code] ?? 0 }), deal.once ? t("editDealOnce") : ""].filter(Boolean).join(" · ")
+                    : [codeTerms(deal), deal.min ? t("editDealFrom", { m: money(deal.min) }) : "", deal.uses !== null ? t("editDealUses", { used: uses[deal.code] ?? 0, n: deal.uses }) : t("editDealUsed", { n: uses[deal.code] ?? 0 }), deal.once ? t("editDealOnce") : "", deal.shown ? t("editDealShown") : ""].filter(Boolean).join(" · ")
                 }
                 empty={t("editNoDeals")}
                 add={t("editAddSpend")}
