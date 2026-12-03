@@ -4,6 +4,7 @@
 // different sources, starting within 90 minutes, in the same area, at a place with a word in
 // common), then their names are weighed. Cheap on purpose: the publish step has 10 ms of CPU for
 // 800 events and more, so no similarity() (src/dedupe.ts, 13 to 16 µs a pair) for every pair.
+import { READ_BY_AI_IDS } from "./sources";
 import type { PublicEvent } from "./types";
 
 /** Another source's listing of an event merged into it. */
@@ -78,8 +79,8 @@ function samePlace(a: Place, b: Place): string | null {
  * Which listing of an event to keep: Steve's, then the organizer's own, then Ticketmaster, then
  * Showpass, then a tourism board's (its times are the AI's reading of its words: src/aiRead.ts).
  */
-const RANK: Record<string, number> = { submitted: 0, ticketmaster: 2, showpass: 3, "showpass-season": 3, "north-shore-tourism": 4 };
-const rankOf = (c: Card) => RANK[c.source] ?? 1;
+const RANK: Record<string, number> = { submitted: 0, ticketmaster: 2, showpass: 3, "showpass-season": 3 };
+const rankOf = (c: Card) => (READ_BY_AI_IDS.has(c.source) ? 4 : (RANK[c.source] ?? 1));
 const fuller = (e: PublicEvent) => (e.titleZh ? 1 : 0) + (e.summaryZh ? 1 : 0) + (e.imageUrl ? 1 : 0) + (e.priceMin !== null || e.isFree !== null ? 1 : 0);
 
 /** Why two listings are one event, or null. */

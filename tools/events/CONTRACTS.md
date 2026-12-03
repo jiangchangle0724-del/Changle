@@ -149,15 +149,22 @@ times written in "America/Los_Angeles" are the city's wall times, read as Vancou
 commas (name, street, city); the event's page is its DESCRIPTION, the URL being the module's.
 Sources read by the AI (0012, `ai_reads`; `readByAi` in `src/sources.ts`, `src/aiRead.ts`): a
 WordPress site's posts changed in the last 240 days (Vancouver's North Shore Tourism, EventON's
-`ajde_events`, 1 December 2026), whose dates are only in their words. A post with no month and day in
+`ajde_events`, 1 December 2026; from 3 December Tourism New Westminster's `ajde_events`, Tourism
+Langley's `event`, Tourism Richmond's `mec-events`, Capilano Suspension Bridge Park's `event` and
+Vancouver Opera's `vo_event`), whose dates are only in their words (styles and scripts left out). A post with no month and day in
 its words isn't asked about; the rest go to the AI six a request, 18 a step, each part the next ones
 (`more`). An answer is kept as far as the words say it: its first day must be named in them (month and
 day), and be within a year; a time they don't give leaves the day, an end they don't name is
-dropped, a place, address, city, "free" or price they don't say is null; a day without a year put in
+dropped, a place, address, city, "free" or price they don't say is null; words that name only a last
+day after "until" or "through" ("On now until January 10") give a reading from the day it's read to
+that day (at most 400 days); a day without a year put in
 the year ahead goes back a year when that's at most 60 days back. A post is read once per `modified`
 and `READ_VERSION`; one the AI doesn't answer for is asked again; a step none of whose requests are
 answered fails (publish keeps the source's events from before). The name is the title before its
-last colon, the place after it; listed unchecked (Steve, 1 December 2026), ranked last in a merge.
+last colon, the place after it, else the place read, else an attraction's own (`home`); a tourism
+board's event the AI puts outside its part of Greater Vancouver stays in the board's city
+(`ownArea`); one post twice (same name and start) is one event; listed unchecked (Steve, 1 December
+2026), ranked last in a merge (`READ_BY_AI_IDS`).
 Meetup (0010, `meetup_groups`): the groups followed (`MEETUP_GROUPS` in `src/follows.ts`, put in
 on part 0, and a group whose event is let in from a submission), one group a part, each read from
 its own public calendar, `https://www.meetup.com/<group>/events/ical/` (`src/parsers/meetup.ts`):

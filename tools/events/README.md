@@ -17,7 +17,9 @@ campus, no membership or pass), Eventbrite (the venues of the organizers followe
 venues' own calendars and the City of Coquitlam's (since 29 November: `src/parsers/tribe.ts`, The
 Events Calendar's REST API, for Roundhouse, The Dance Centre and Evergreen; `src/parsers/civicplus.ts`),
 Vancouver's North Shore Tourism (since 1 December: its WordPress posts, whose dates are only in their
-words, read by the AI and listed unchecked, Steve's call; `src/aiRead.ts`), five
+words, read by the AI and listed unchecked, Steve's call; `src/aiRead.ts`), and the same way since 3
+December Tourism New Westminster, Tourism Langley, Tourism Richmond, Capilano Suspension Bridge Park
+and Vancouver Opera, five
 colleges' and their teams' public events (since 26 November, `src/parsers/schools.ts` and
 `src/parsers/sidearm.ts`: UBC's and SFU's games played in Greater Vancouver; Capilano's Centre for
 Performing Arts; Langara's Studio 58 plays and community talks; Douglas College's stages, gallery
@@ -158,9 +160,11 @@ Meetup 的日历不写地点，所以地点从活动名字里认（「@ Library 
 
 11 月 29 日 Steve 要「再找找还有什么渠道」，查了 70 个大温的网站，接了不用钥匙、网站也允许程序读的：Roundhouse 社区艺术中心、The Dance Centre 舞蹈中心、高贵林的 Evergreen 文化中心（这三个用同一种 WordPress 日历插件，自带数据接口），和高贵林市政府自己的活动日历。舞蹈中心的日历是整个舞蹈圈的，很多活动不写在哪，没写地点的不收；Evergreen 没写地点的就在它自己楼里。
 
-### 北岸旅游局（什么都不用设，AI 读日期）
+### 北岸旅游局和别的「只在文字里写日期」的网站（什么都不用设，AI 读日期）
 
 12 月 1 日 Steve 发现北温 Shipyards 的圣诞市集不在清单上：它免费、不卖票，我们读的渠道里都没有。北岸旅游局的网站列了它，可那个网站的活动数据里没有日期，日期只写在介绍文字里。Steve 定：让 AI 读文字里的日期，不用他同意，直接上清单。
+
+12 月 3 日起，同样的办法再读五个：新西敏、兰里、列治文三个旅游局，卡皮拉诺吊桥公园（Canyon Lights 灯展，到 1 月 10 日），温哥华歌剧院。像「On now until January 10」这种只写了到哪天为止的，算从读到的那天开始。
 
 怎么防 AI 读错：文字里没有日期的活动不问 AI；AI 给的日子，文字里得写着那个月和那一天，不然不收；时间文字里没写，就只写日期；地址、「免费」、票价，文字里没写的也不收（AI 有时会用它自己知道的地址）。每篇只读一次，改过了才再读（D1 的 `ai_reads`）。同一个活动别的渠道也有（比如 Centennial Theatre 的演出 Showpass 也卖），清单上留别的渠道那条，北岸旅游局的排最后。
 

@@ -1,7 +1,9 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import raw from "./fixtures/wordpress/north-shore-2026-12-01.json?raw";
-import { datesIn, grounded, postsOf, READ_BATCH, READ_PER_STEP, readPosts, readingsOf, splitTitle, timeIn, type Reading } from "../src/aiRead";
+import bridgeRaw from "./fixtures/wordpress/capbridge-2026-12-02.json?raw";
+import operaRaw from "./fixtures/wordpress/vancouver-opera-2026-12-02.json?raw";
+import { datesIn, eventOf, grounded, postsOf, READ_BATCH, READ_PER_STEP, readPosts, readingsOf, splitTitle, timeIn, wordsOf as plainWords, type Reading } from "../src/aiRead";
 import { fetchStep } from "../src/run";
 import { ensureSchema } from "../src/schema";
 import { SOURCE_BY_ID } from "../src/sources";
@@ -196,5 +198,57 @@ describe("reading a tourism board's posts with the AI (src/aiRead.ts)", () => {
     // the posts with no date in their words are noted all the same: not asked again
     const noted = (await env.DB.prepare("SELECT count(*) AS n FROM ai_reads WHERE why = 'no date in the words'").first())?.n;
     expect(noted).toBe(posts.length - dated.length);
+  });
+});
+
+describe("more sites read by the AI (2 December 2026)", () => {
+  // 07:00 in Vancouver on 3 December, the morning after they were added
+  const NOW = Date.parse("2026-12-03T14:00:00Z");
+  const bridge = postsOf(bridgeRaw);
+  const lights = bridge.find((p) => p.title === "Canyon Lights")!;
+  const HOME = { name: "Capilano Suspension Bridge Park", address: "3735 Capilano Road", city: "North Vancouver", postalCode: "V7R 4J1" };
+  const none = { place: null, address: null, city: null, free: null, priceMin: null };
+
+  it("leaves a post's styles and scripts out of its words (Vancouver Opera's posts start with their CSS)", () => {
+    expect(plainWords('<style type="text/css">.hero{display:none}</style><p>Nov 21, 7pm</p><script>go()</script><!-- x -->')).toBe("Nov 21, 7pm");
+    const opera = postsOf(operaRaw);
+    expect(opera).toHaveLength(3);
+    for (const p of opera) expect(p.words).not.toMatch(/display:none|vo-voices|\{/);
+    expect(opera.every((p) => datesIn(`${p.title}\n${p.words}`).size > 0)).toBe(true);
+  });
+
+  it("an end only (\"On now until January 10, 2027\"): on from the day it's read to that day", () => {
+    expect(lights.words).toMatch(/until January 10, 2027/);
+    const answer = readingsOf('[{"id": "479", "start": null, "end": "2027-01-10", "place": "Capilano Suspension Bridge Park"}]').get("479")!;
+    expect(answer).toMatchObject({ until: true, end: "2027-01-10" });
+    // (the words don't say the park's name, so it's left out: the source puts the event there)
+    expect(grounded(answer, lights.words, NOW)).toEqual({ start: "2026-12-03", end: "2027-01-10", ...none });
+    // a day the words don't name, or one gone by, is no reading; nor is an end with no "until" before it
+    expect(grounded({ ...answer, end: "2027-01-11" }, lights.words, NOW)).toBeNull();
+    expect(grounded(answer, lights.words, Date.parse("2027-01-12T15:00:00Z"))).toBeNull();
+    expect(grounded(answer, "Canyon Lights. January 10, 2027.", NOW)).toBeNull();
+  });
+
+  it("puts an attraction's event at the attraction when its words name no place", () => {
+    const e = eventOf("capilano-bridge", lights, { start: "2026-12-03", end: "2027-01-10", ...none }, "North Vancouver", HOME);
+    expect(e).toMatchObject({ title: "Canyon Lights", start: "2026-12-03", end: "2027-01-10", allDay: true, place: HOME });
+    // one that names its place keeps it
+    expect(eventOf("capilano-bridge", lights, { start: "2026-12-03", end: null, ...none, place: "Cliffwalk" }, "North Vancouver", HOME).place).toMatchObject({ name: "Cliffwalk", city: "North Vancouver" });
+  });
+
+  it("lists an event posted twice once (New Westminster's \"NWFM's Holiday Market\" and its copy)", async () => {
+    const twice = JSON.stringify(
+      ["9001", "9002"].map((id) => ({
+        id: Number(id),
+        link: `https://tourismnewwestminster.com/events/nwfms-holiday-market${id === "9002" ? "-2" : ""}/`,
+        modified_gmt: "2026-11-30T12:00:00",
+        title: { rendered: "NWFM&#8217;s Holiday Market" },
+        content: { rendered: "<p>Saturday, December 5, 10am to 2pm on Belmont Street.</p>" },
+      })),
+    );
+    ANSWERS["9001"] = ANSWERS["9002"] = { start: "2026-12-05T10:00", end: "2026-12-05T14:00", place: "Belmont Street" };
+    const { ai } = fakeAi();
+    const r = await readPosts({ DB: env.DB, AI: ai }, "new-west-tourism", twice, w, "New Westminster", NOW);
+    expect(r.events.map((e) => [e.sourceEventId, e.title])).toEqual([["9001", "NWFM’s Holiday Market"]]);
   });
 });
