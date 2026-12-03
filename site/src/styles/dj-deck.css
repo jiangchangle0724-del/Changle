@@ -1516,12 +1516,14 @@
 }
 
 /* songs from this phone (phone/SendSongs.tsx): onto the 歌单, anyone's */
-.djk-send {
+.djk-send,
+.djk-photos {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 .djk-send-note,
+.djk-photos-note,
 .djk-send-now {
   margin: 0;
   color: var(--color-text-2);

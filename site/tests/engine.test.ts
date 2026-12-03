@@ -5712,6 +5712,29 @@ test("dj: 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌
   ok(theirs === DECK.reqEach, `as many as they have room for (${theirs} of ${DECK.reqEach})`);
 });
 
+test("dj: 照片墙 (Steve on Dec 2): the speaker says a player's photo is on its wall: counted for them (the photo stays on the big screen)", () => {
+  const e = new RoomEngine(freshRoom("DJPH", clock), host);
+  e.screenHello("tv-ph", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct("tv-ph", { x, ...rest });
+    return { took, out: e.flush() };
+  };
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  const a = sc("photo", { by: "p2" });
+  ok(a.took && dv("p1").deck.photos.p2 === 1 && a.out.events.some((ev) => ev.k === "fx" && ev.fx === "photo" && ev.pid === "p2"), "Ben's photo: counted, and the phones hear of it");
+  sc("photo", { by: "p2" });
+  ok(dv("p2").deck.photos.p2 === 2, "his second");
+  ok(!sc("photo", { by: "nobody" }).took && !sc("photo", {}).took, "someone not at the table, or nobody: not taken");
+});
+
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {
   const e = new RoomEngine(freshRoom("DJYT", clock), host);
   e.screenHello("tv-yt", true, "dj");

@@ -566,6 +566,17 @@ keeps who sang it and the count (`sung`), and the big screen says 唱完了 for 
 our own would need a paid licence (Steve's to decide); the karaoke videos carry their own. With
 reduced motion the cheers don't fly (the count goes up), and nothing slides.
 
+**照片墙** (Steve on Dec 2). A phone's 照片上墙 (`phone/SendPhotos.tsx`, under 从手机传歌; while a big
+screen is on) takes a photo or picks a few (six at once), makes each smaller there (1280 px at most,
+a JPEG) and sends it in pieces through the table like a song file (songwire.ts, `type` image/jpeg:
+the rooms server checks it, says whose it is and keeps nothing). The big screen puts it back
+together (`PhotoWall.tsx`), keeps it on its page for the night (40 at most, never anywhere else),
+shows it big as a polaroid with a flash and its sender's name for 7 s (over a song's video filling
+the TV: smaller, in the corner), then in a little fanned stack of the latest three on the right, and
+tells the room (`photo` `{ by }`, from the speaker, for a player at the table): `deck.photos` counts
+each player's, and their phone says how many of theirs are on the wall. With reduced motion: no
+flash, no flight, a fade.
+
 **导入歌单** (Steve on Dec 2). A YouTube playlist's link pasted in the 点歌 box (…/playlist?list=, or a
 link with `list=` and no video in it; not a mix YouTube made for one person) shows its songs that can
 play on the TV instead of a search (`phone/ImportList.tsx`; the rooms server's `/yt/list`: the
