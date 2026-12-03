@@ -373,7 +373,11 @@ test("demo restaurants come in the host's language, and the made-up list doesn't
   await host.locator("[data-cuisine=cantonese]").click();
   await host.getByRole("button", { name: "Done", exact: true }).click();
   await expect(host.locator(".place h3").first()).toHaveText("Demo · Golden Bowl Dim Sum");
-  await expect(host.locator(".place", { hasText: "Golden Bowl Dim Sum" }).locator(".about")).toHaveText("Demo: dim sum from carts, full early at weekends");
+  // Cards start folded (Steve, 2026-12-02): "More" opens Google's words, hours, call and map.
+  const golden = host.locator(".place", { hasText: "Golden Bowl Dim Sum" });
+  await expect(golden.locator(".about")).toHaveCount(0);
+  await golden.getByRole("button", { name: "More" }).click();
+  await expect(golden.locator(".about")).toHaveText("Demo: dim sum from carts, full early at weekends");
   await expect(host.locator(".demo")).toBeVisible();
   await expect(host.locator(".google")).toHaveCount(0);
 });
@@ -675,8 +679,9 @@ test("round 2's radar: the places around the start, a dot's place above it, and 
   await expect(page.locator(".radar-picked")).toContainText(names[1]);
   await three.focus({ timeout: 10_000 });
   await page.keyboard.press("Enter");
-  // Vote from the card under the radar: the dot gets its check.
-  await page.locator(".radar-view .place .approve").click({ timeout: 10_000 });
+  // Vote from the card under the radar: the dot gets its check. The folded card ends the page, by the
+  // dock, and the emulated phone's toolbar moves both while Playwright scrolls: the click goes straight in.
+  await page.locator(".radar-view .place .approve").dispatchEvent("click", undefined, { timeout: 10_000 });
   await expect(page.locator(".blip.selected .blip-mine")).toHaveCount(1);
   await page.locator(".radar-picked").click({ timeout: 10_000 });
   await expect(page.locator(".radar-view .place h3")).toBeInViewport();
