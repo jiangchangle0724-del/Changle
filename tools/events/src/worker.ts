@@ -143,6 +143,8 @@ async function status(env: Env): Promise<Response> {
   ).results;
   // the listings of one event the last publish merged, and why (src/merge.ts): to check them by eye
   const merged = await env.CACHE.get<{ runId: string; merges: unknown[] }>(MERGES_KEY, "json");
+  // the weather the page shows (src/weather.ts): when it was asked, and how many days it has
+  const sky = await env.CACHE.get<Weather>(WEATHER_KEY, "json");
   return json({
     run: last?.run ?? null,
     progress,
@@ -151,6 +153,7 @@ async function status(env: Env): Promise<Response> {
     sources,
     history,
     merged,
+    weather: sky ? { fetchedAt: sky.fetchedAt, days: Object.keys(sky.days).length } : null,
     // whether each key a source needs is set in Cloudflare (yes or no, never the key itself)
     keys: Object.fromEntries([...new Set(SOURCES.flatMap((s) => (s.needs ? [s.needs] : [])))].map((k) => [k, !!env[k]])),
   });
