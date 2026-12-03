@@ -238,7 +238,7 @@ export function Play(props: {
   }, []);
   const remaining = useClock(game, props.receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: false, music: !!props.music });
+  useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final });
   const me = game.me;
   const shown = arenaEvents(game);
   // (the camera's opening sweep when the arena comes up: only if the round has just begun, not for a

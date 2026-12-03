@@ -26,6 +26,8 @@
  * 单位：像素、秒；y 向下。主机是唯一跑物理的地方（铁律 1）。
  */
 import RAPIER from '@dimforge/rapier2d-compat';
+import { bouncerFrame, dartClock, MECHANICS } from './mechanics';
+import type { BouncerDef } from './level';
 import {
   CFG,
   DEFAULT_FRICTION,
@@ -488,6 +490,12 @@ export class Sim {
   rain: { drops: { id: number; x: number; y: number; vy: number; ph: number }[]; caught: number[]; left: number; nextT: number; seq: number; seed: number } | null = null;
   /** 护送大元宝（11-26）：哪个物件、到过哪个检查点、掉了多久、起点、有人碰过没有、送到了没有。 */
   escort: { prop: number; cp: number; lostT: number; home: Pt; touched: boolean; done: boolean } | null = null;
+  /** Level cargo uses the carry/checkpoint rules even in headless replays. */
+  cargo: { prop: number; cp: number; lostT: number; home: Pt; done: boolean } | null = null;
+  readonly darts: { emitter: number; x: number; y: number; vx: number; vy: number }[] = [];
+  private readonly dartShots: number[] = [];
+  private readonly bouncers: { def: BouncerDef; hitAt: number[] }[] = [];
+  private readonly pairTethers: { a: Player; b: Player; joint: Joint }[] = [];
   /** 推大石头（11-26）：每块是第几个物件、原地在哪、掉出关卡几秒了。 */
   readonly boulders: { prop: number; home: Pt; lostT: number }[] = [];
   /** 观众投票（11-26）：正在起作用的那一样（变轻、变重、刮风）、还剩几秒、风往哪边（1 右、-1 左）。 */
@@ -565,6 +573,8 @@ export class Sim {
     for (const r of level.rects) this.addRect(r, frictionOf(r.material), 0);
     for (const r of level.fading ?? []) this.addFading(r);
     for (const r of level.springs ?? []) this.addSpring(r);
+    for (const b of level.bouncers ?? []) this.addBouncer(b);
+    this.dartShots.push(...(level.darts ?? []).map(() => -1));
     for (const def of level.ropes ?? []) this.addRope(def.anchor, def.segments, def.segLen);
     for (const def of level.seesaws ?? []) this.addSeesaw(def.pivot, def.w, def.h ?? 14, frictionOf(def.material));
     for (const def of level.crates ?? []) this.addCrate(def, frictionOf(def.material));
@@ -594,6 +604,11 @@ export class Sim {
     for (const def of level.lamps ?? []) this.lamps.push({ x: def.x, y: def.y, r: def.r ?? CFG.lampR, on: !def.off });
 
     this.setPlayers(nPlayers);
+    if (level.ingot && rules.mode !== 'gold' && rules.mode !== 'rain') {
+      const home = { x: level.ingot.x, y: level.ingot.y };
+      const prop = this.addCarry('ingot', home, MECHANICS.ingotW, MECHANICS.ingotH, MECHANICS.ingotMass);
+      this.cargo = { prop, cp: -1, lostT: 0, home, done: false };
+    }
     // 抢金元宝（A9d）：中间放一个元宝
     if (rules.mode === 'gold' && level.ingot) {
       const prop = this.props.length;
@@ -612,6 +627,100 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- 关卡物件
+
+  private addBouncer(def: BouncerDef): void {
+    const { angle } = bouncerFrame(def);
+    const rb = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(def.x, def.y).setRotation(angle));
+    const col = this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.w / 2, MECHANICS.bouncerH / 2)
+      .setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+      .setCollisionGroups(groups(GROUP.TERRAIN, GROUP.ALL)), rb);
+    this.info.set(col.handle, { kind: 'moving', deadly: false, noGrab: true });
+    this.bouncers.push({ def, hitAt: [] });
+  }
+
+  private tickBouncers(): void {
+    for (const b of this.bouncers) {
+      const { angle, normal, power } = bouncerFrame(b.def);
+      for (const p of this.players) {
+        if (p.dead || p.done || p.itemOn === 'freeze' || this.time - (b.hitAt[p.id] ?? -Infinity) < MECHANICS.bouncerCooldown) continue;
+        if (!circleHitsBar(p.body, CFG.bodyR + 2, { ...b.def, angle, len: b.def.w, h: MECHANICS.bouncerH })) continue;
+        const side = (p.body.x - b.def.x) * normal.x + (p.body.y - b.def.y) * normal.y;
+        const velocity = p.rb.linvel();
+        const speed = velocity.x * normal.x + velocity.y * normal.y;
+        if (side < 0) continue;
+        this.releaseAll(p);
+        for (const arm of p.arms) arm.slipCd = MECHANICS.bouncerCooldown;
+        this.shiftVelocity(p, normal.x * (power - speed), normal.y * (power - speed));
+        b.hitAt[p.id] = this.time;
+      }
+    }
+  }
+
+  /** Change every body part equally: no artificial stretch at shoulders. */
+  private shiftVelocity(p: Player, vx: number, vy: number): void {
+    for (const rb of [p.rb, ...p.arms.flatMap((a) => a.segs)]) {
+      const v = rb.linvel();
+      rb.setLinvel({ x: v.x + vx, y: v.y + vy }, true);
+    }
+    const v = p.rb.linvel();
+    p.body.vx = v.x;
+    p.body.vy = v.y;
+  }
+
+  private tickDarts(dt: number): void {
+    (this.level.darts ?? []).forEach((d, emitter) => {
+      const shot = dartClock(d, this.time).shot;
+      if (shot <= (this.dartShots[emitter] ?? -1)) return;
+      this.dartShots[emitter] = shot;
+      if (Math.hypot(d.vx, d.vy) > 0) this.darts.push({ emitter, x: d.x, y: d.y, vx: d.vx, vy: d.vy });
+    });
+    for (let i = this.darts.length - 1; i >= 0; i--) {
+      const d = this.darts[i]!;
+      // Swept sphere: fast darts cannot skip a thin wall or an arm between steps.
+      const hit = this.world.castShape(d, 0, { x: d.vx, y: d.vy }, new RAPIER.Ball(MECHANICS.dartRadius), 0, dt, true,
+        undefined, undefined, undefined, undefined, (col) => {
+          const info = this.info.get(col.handle);
+          if (!col.isEnabled() || !info) return false;
+          if (info.kind === 'player') {
+            const p = this.players[info.player];
+            return !!p && !p.dead && !p.done && p.itemOn !== 'freeze';
+          }
+          return info.kind === 'terrain' || info.kind === 'moving' || info.kind === 'spring';
+        });
+      if (hit) {
+        const info = this.info.get(hit.collider.handle);
+        if (info?.kind === 'player') {
+          const p = this.players[info.player]!;
+          this.releaseAll(p);
+          for (const arm of p.arms) arm.slipCd = MECHANICS.dartCooldown;
+          const speed = Math.hypot(d.vx, d.vy);
+          this.shiftVelocity(p, d.vx / speed * MECHANICS.dartKick, d.vy / speed * MECHANICS.dartKick);
+        }
+        this.darts.splice(i, 1);
+        continue;
+      }
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.x < -100 || d.x > this.level.w + 100 || d.y < -100 || d.y > Math.max(this.level.h, this.level.deathY) + 100) this.darts.splice(i, 1);
+    }
+  }
+
+  /** Missing/dead seats never tow an active player from a parked respawn body. */
+  private syncTethers(): void {
+    for (let i = this.pairTethers.length - 1; i >= 0; i--) {
+      const t = this.pairTethers[i]!;
+      if (this.players[t.a.id] === t.a && this.players[t.b.id] === t.b && !t.a.dead && !t.b.dead && !t.a.done && !t.b.done) continue;
+      if (this.world.getImpulseJoint(t.joint.handle)) this.world.removeImpulseJoint(t.joint, true);
+      this.pairTethers.splice(i, 1);
+    }
+    for (const [ai, bi] of this.level.tethers ?? []) {
+      const a = this.players[ai], b = this.players[bi];
+      if (!a || !b || a === b || a.dead || b.dead || a.done || b.done) continue;
+      if (this.pairTethers.some((t) => (t.a === a && t.b === b) || (t.a === b && t.b === a))) continue;
+      const joint = this.world.createImpulseJoint(RAPIER.JointData.rope(MECHANICS.tetherLength, { x: 0, y: 0 }, { x: 0, y: 0 }), a.rb, b.rb, true);
+      this.pairTethers.push({ a, b, joint });
+    }
+  }
 
   private addRect(r: Rect, friction: number, restitution: number): Col {
     const desc = RAPIER.ColliderDesc.cuboid(r.w / 2, r.h / 2)
@@ -1466,9 +1575,20 @@ export class Sim {
     for (const l of this.lanterns) this.tickLost(l, this.props[l.prop] as Prop, dt);
   }
 
+  /** C22 cargo is part of the level and uses the exact goal box. */
+  private tickCargo(dt: number): void {
+    const c = this.cargo;
+    if (!c || c.done) return;
+    const prop = this.props[c.prop]!;
+    const g = this.level.goal;
+    // Required cargo must actually enter the goal rectangle (no escort padding).
+    c.done = prop.x > g.x && prop.x < g.x + g.w && prop.y > g.y && prop.y < g.y + g.h;
+    if (!c.done) this.tickLost(c, prop, dt);
+  }
+
   /**
-   * 护送大元宝（11-26）每一步：有人碰过就记下；中心进了终点（外扩 CFG.escortHomeR）就算送到了，报一声，以后不再管；
-   * 掉出去了照钥匙的办法回到它到过的检查点（没人碰过的悄悄回起点，不报）。
+   * 护送大元宝（11-26）：中心进终点（外扩 CFG.escortHomeR）算送到；
+   * 掉出去了回到它到过的检查点，没人碰过的悄悄回起点。
    */
   private tickEscort(dt: number): void {
     const e = this.escort;
@@ -1703,6 +1823,7 @@ export class Sim {
   setPlayers(n: number): void {
     while (this.players.length < n) this.addPlayer();
     while (this.players.length > n) this.removePlayer();
+    this.syncTethers();
   }
 
   private addPlayer(): void {
@@ -2039,6 +2160,7 @@ export class Sim {
     this.tickGates(dt);
     this.tickDrone(dt);
     this.tickZeroG();
+    this.syncTethers();
     const pulls = this.pullCounts(dt);
     for (const p of this.players) {
       if (p.dead || p.done || p.itemOn === 'freeze') continue;
@@ -2088,6 +2210,8 @@ export class Sim {
       p.springCd = Math.max(0, p.springCd - dt);
     }
     this.unstickHands(dt);
+    this.tickBouncers();
+    if (this.level.darts?.length) this.tickDarts(dt);
     for (const rope of this.ropes) this.refreshRope(rope);
     for (const n of this.noodles) this.refreshRope(n);
     for (const prop of this.props) {
@@ -2108,6 +2232,7 @@ export class Sim {
     this.tickTray(dt);
     this.tickKeys(dt);
     this.tickEscort(dt);
+    this.tickCargo(dt);
     this.tickLamps();
     this.checkEnd();
     for (const p of this.players) this.updateFace(p);
@@ -2486,6 +2611,8 @@ export class Sim {
       const info = this.info.get(col.handle);
       // 关掉的碰撞体（消失中的饼干）这一步查询还查得到，自己跳过
       if (!info || !col.isEnabled()) return true;
+      // A level ingot occupies one hand, never both hands of the same player.
+      if (info.kind === 'prop' && info.prop === this.cargo?.prop && p.arms.some((a) => a.grip?.kind === 'prop' && a.grip.prop === info.prop)) return true;
       if (info.kind === 'player') {
         const other = this.players[info.player];
         if (info.player === p.id || !other || other.dead) return true;
@@ -3092,7 +3219,8 @@ export class Sim {
     if (this.rules.mode === 'last') return this.checkLast();
     if (this.rules.mode === 'gold' || this.rules.mode === 'rain') return;
     // 端托盘的关：托盘也要端进终点（点心没翻）
-    const allIn = this.players.every((p) => !p.dead && this.inGoal(p)) && (!this.tray || this.tray.home);
+    const allIn = this.players.every((p) => !p.dead && this.inGoal(p)) && (!this.tray || this.tray.home)
+      && (!this.level.ingot?.required || this.cargo?.done === true);
     if (allIn) {
       this.won = true;
       this.winT = 0;
@@ -3112,6 +3240,7 @@ export class Sim {
    * 第一个到的赢；分队：哪一队的人都到了就完，那一队赢。
    */
   private checkRace(): void {
+    if (this.level.ingot?.required && !this.cargo?.done) return;
     for (const p of this.players) if (!p.dead && !p.done && this.inGoal(p)) this.finish(p);
     if (this.rules.teams) {
       for (const team of [0, 1]) {

@@ -242,7 +242,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: true, music: true });
+  useRoundSounds(game, seconds, { screen: true, music: true, final: !!view.knockout?.final });
   const shown = arenaEvents(game);
   const feasted = useFeast(game.events);
   const drill = useDrill(game, receivedAt);

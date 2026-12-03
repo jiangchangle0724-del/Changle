@@ -329,6 +329,14 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   goes, a highlight without its picture leaves its row, a row with none left goes. Moving to another
   day, filter or search fades the page into the next where the browser can (`@view-transition`, the
   token's 200 ms), and not with reduced motion.
+  A saved list as a page (`/go/s/<slug>,…`, 30 at most, 3 December, `renderPlan`): the saved list's
+  "发清单链接给朋友" sends it (the phone's share sheet, else the link copied), and its copied text ends
+  with it. Its events by day (each card with its heart: it adds to the reader's own list), all of
+  them to the calendar at once, a button to send it on (`data-u`: a share button sends the page it
+  names); its first picture and names are the link's preview. All of them over: 404.
+  The filters last used (3 December, `FILTERS_SCRIPT`, localStorage `changle.go.filters.v1`): kept
+  whenever a page has some; on a page without, a chip under the menus offers them back (one tap; ×
+  forgets them); coming from a filtered page to one without (clearing them) forgets them.
   The map (`?view=map`, 3 December): a button at the foot of the screen (看地图 / 看清单, a link)
   goes between the list and the map with the same day, weekend, filters and search (the day chips
   and the search form keep it). The map shows the view's events, what's over by now left out, by

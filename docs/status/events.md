@@ -1,6 +1,6 @@
 # 工具 · 玩什么 · 状态
 
-- 现状：changle.ca/go，每天 06:00 起抓 26 个来源（Luma、三个图书馆、UBC、SFU、两校球队、Capilano、Langara、Douglas、VCC、Meetup、Showpass、Eventbrite、Ticketmaster、Roundhouse、The Dance Centre、Evergreen、高贵林市，和 AI 读文字的北岸、新西敏、兰里、列治文旅游局、卡皮拉诺吊桥公园、温哥华歌剧院），读完就发布（最晚 07:40），12 月 2 日 858 个活动。页面有搜索（中英互通）、每天的天气、本周末、同名活动合成一张卡、「想去」（存在手机上，复制清单发微信，一次加到手机日历）、分享一个活动（单独一页 /go/e/<短码>，能加到日历）、地图（?view=map，底部按钮切换，能定位）、每周精选图（/go/weekly，给微信和小红书），两个来源的同一活动只显示一条。网友在 /go/submit 投稿，/go/admin 同意。每天 02:23 GitHub 检查前一天。
+- 现状：changle.ca/go，每天 06:00 起抓 26 个来源（Luma、三个图书馆、UBC、SFU、两校球队、Capilano、Langara、Douglas、VCC、Meetup、Showpass、Eventbrite、Ticketmaster、Roundhouse、The Dance Centre、Evergreen、高贵林市，和 AI 读文字的北岸、新西敏、兰里、列治文旅游局、卡皮拉诺吊桥公园、温哥华歌剧院），读完就发布（最晚 07:40），12 月 2 日 858 个活动。页面有搜索（中英互通）、每天的天气、本周末、同名活动合成一张卡、「想去」（存在手机上，复制清单发微信，发成一页链接 /go/s/…，一次加到手机日历）、记住上次的筛选、英文页的一句话介绍、分享一个活动（单独一页 /go/e/<短码>，能加到日历）、地图（?view=map，底部按钮切换，能定位）、每周精选图（/go/weekly，给微信和小红书），两个来源的同一活动只显示一条。网友在 /go/submit 投稿，/go/admin 同意。每天 02:23 GitHub 检查前一天；图书馆接力晚上（UTC 01:00）也交第二天的页。
 - 决定：只在文字里写日期的来源让 AI 读，直接上清单（Steve 12 月 1 日）；Eventbrite 按场地读；同一活动多个来源只显示一条，保留主办方自己的，AI 读的排最后；只收大家都能去的；Meetup 只读群组的公开日历；天气用 Open-Meteo（页脚写出处）。
-- 待办：12 月 3 日早上看新来源和 07:xx 的触发；深度优化接下来的（记住筛选）；地点坐标每小时补 16 个，看 /go/api/status 的 places；GitHub 的图书馆接力每天晚 8 到 9 小时；Lonsdale Quay 过几天再试；Fever 要 Steve 发邮件；每个来源的数量异常、发布前的质量关。
+- 待办：12 月 3 日早上看新来源、07:xx 的触发、晚上交的图书馆页早上用上没有；深度优化接下来的：装到手机桌面和离线能看（PWA）、每个来源的数量异常、发布前的质量关、读好的清单留在内存里；地点坐标每小时补 16 个（/go/api/status 的 places）；Lonsdale Quay 过几天再试；Fever 要 Steve 发邮件。
 - 详细记录：docs/briefs/events.md。

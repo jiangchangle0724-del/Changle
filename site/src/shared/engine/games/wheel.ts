@@ -205,7 +205,8 @@ export const wheel: GameDef<S> = {
       // a spicy card has its own words for a table that plays for its own penalty
       prompt: p ? promptText(p, api.customPenalty) : null,
       promptKind: s.promptKind,
-      heat: s.heat ?? 1,
+      // (the wheel only plays 1 or 2; Heat also has 3 now, for 真心话大冒险's extreme cards)
+      heat: s.heat === 2 ? 2 : 1,
     };
   },
 };

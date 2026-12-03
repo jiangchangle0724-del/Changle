@@ -19,7 +19,10 @@ let carried: HTMLElement | null = null;
 function carryPicture(pic: Element | null) {
   if (carried) carried.style.viewTransitionName = "";
   carried = pic instanceof HTMLElement ? pic : null;
-  if (carried) carried.style.viewTransitionName = "good-pic";
+  if (!carried) return;
+  // (from a good's own page, its tiles of the shop's other goods: the page's own pictures stay put, one name at a time)
+  document.querySelector<HTMLElement>(".page-good .detail-media")?.style.setProperty("view-transition-name", "none");
+  carried.style.viewTransitionName = "good-pic";
 }
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
