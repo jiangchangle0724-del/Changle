@@ -1541,6 +1541,32 @@ lost, every request checks for an erasing that is due before it is answered, and
 after the seven days nobody is shown that vault again, whether or not the alarm came. An erasing
 asked for a vault the database no longer holds is let go of and erases nothing.
 
+**Letters to the account's mailbox (VAULT-7; `accounts-requests.md`, item 6; added 2 December
+2026, `mail.ts`).** MoneyLens knows no address, so the accounts service writes them
+(`mailErase` on its `Handoff` entrypoint), to the account's address and to one it changed from in
+the last 30 days, in Chinese and English, with no link: calling an erasing off still needs a way
+in. Two letters. When an erasing is asked for: from which device (its label, a few fixed words),
+when, and the day it is due. When it is done: when, and when it was asked for. Nothing else goes:
+no content of the vault, nothing the request said. Each is queued in the transaction that asks
+for or does the erasing (inside a `try` there: a letter that cannot be queued never keeps a vault),
+sent before the request that queued it is answered (or by the alarm that did the erasing), after
+the erasing's alarm is set, with five seconds for the service to answer; should it not take the
+letter in time, the object's alarm tries again within the hour, every hour, until it does. A letter about an erasing goes with the due time as it stands
+when sent (holds put it later), and no more once that erasing is called off or done; one that
+an erasing was done carries the time it really was, and is let go of after 30 days not taken.
+The service mails each letter once (per account, letter and time asked) and at most ten a day
+per account, so a request retried, an alarm run twice or a letter sent twice mails once; and a
+letter is queued only when an erasing is newly asked for or done, and at most three letters
+that one was asked for in any 24 hours, so asking, calling off (which needs a way in) and asking
+again cannot fill the service's ten a day. Accepted (the review, finding 2): a letter in flight
+while the owner calls the erasing off still reaches them. An immediate erasing by a session that has the vault open sends
+none: it could read the vault. Reading never makes the table, so an emptied database (an
+account deleted) stays empty. Tested on Node: the letters through the object, sent before the
+answer, refused and tried each hour until taken, called off before taken and never sent, done
+late by a request and dated then, a service that never answers holding the request five seconds
+(`tests/second-erase.test.ts`, "item 6"); the queue and the daily cap on their own
+(`tests/mail.test.ts`). Reviewed by Claude Sonnet (SEC-9, `reviews/erase-mail-sonnet.md`).
+
 **What goes, and what stays.** Erasing lets go, in one transaction, of the vault's chunks and
 its row (chunks.ts), its ways in, the wrong tries counted against them, which sessions hold it
 open and which have opened it (ways.ts), and the erasing asked for. Table by table, never
@@ -1595,10 +1621,11 @@ holds more than ten tries); of 11 in the screens, all 11 failed the browser chec
 
 **Limits.**
 
-- The owner learns of an erasing asked for only by opening MoneyLens, on any device. Nothing
-  is sent to the mailbox: MoneyLens sends no mail, and whoever asked for it may hold the
-  mailbox. Someone who holds the mailbox can therefore have the vault of an owner who does not
-  open MoneyLens for seven days erased. They cannot read it. The operator may be able to
+- The owner learns of an erasing asked for by opening MoneyLens, on any device, and, since 2
+  December 2026, by a letter to the account's address and to one it changed from in the last 30
+  days ("Letters to the account's mailbox" above). Whoever asked for it may hold the mailbox,
+  and so read the letter too. Someone who holds the mailbox can therefore still have the vault
+  of an owner who neither opens MoneyLens nor reads that mail for seven days erased. They cannot read it. The operator may be able to
   restore a database from the platform's recovery history for up to 30 days (BAK-3, 1.12),
   which would be the way back then (section 3). Since the import page, this is the loss of
   statements that can be imported again from the bank, not of the only copy. That history also
