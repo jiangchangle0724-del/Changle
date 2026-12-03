@@ -890,6 +890,18 @@ a.shop-name {
 .page-home {
   gap: var(--space-6);
 }
+/* home's top: a warm light behind the words, the mark's sun coming up over the page */
+.page-home:has(.home-hero)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  height: 300px;
+  background: radial-gradient(120% 100% at 92% 0%, color-mix(in oklab, var(--type-tool) 26%, transparent), transparent 62%);
+  pointer-events: none;
+}
 /* the search and the kinds of shop stay at the top while the list scrolls */
 .finder {
   position: sticky;
@@ -4482,6 +4494,41 @@ a.shop-name {
 }
 .tabbar {
   view-transition-name: tabbar;
+}
+/* checkout (Offer.tsx) comes in from the right over the goods, which give way a little, and goes back
+   out to the right over them */
+html[data-flip="push"]::view-transition-old(root) {
+  animation: flip-give var(--dur-emphasis) var(--ease-out) both;
+}
+html[data-flip="push"]::view-transition-new(root) {
+  animation: flip-in var(--dur-emphasis) var(--ease-out) both;
+}
+html[data-flip="pop"]::view-transition-old(root) {
+  z-index: 1;
+  animation: flip-out var(--dur-emphasis) var(--ease-out) both;
+}
+html[data-flip="pop"]::view-transition-new(root) {
+  animation: flip-take var(--dur-emphasis) var(--ease-out) both;
+}
+@keyframes flip-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes flip-give {
+  to {
+    transform: translateX(-24%);
+  }
+}
+@keyframes flip-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes flip-take {
+  from {
+    transform: translateX(-24%);
+  }
 }
 /* a good's tile tapped (Good.tsx): its picture grows into the good's page, where its pictures are */
 .page-good .detail-media {

@@ -127,6 +127,14 @@ mark. And a good's tile tapped (a shop's page, home): its picture grows into the
 its pictures are, as the rest of the page comes up around it (`view-transition-name: good-pic` on
 the tile tapped, `Good.tsx`, and on the good page's pictures).
 
+Going back goes the same way backwards. From a good's page, its picture shrinks back into its tile
+(`pageswap` keeps which good it was, `pagereveal` names that tile's picture, `main.tsx`); a picture
+the phone already has is shown at once, not faded in again, so the tile is there to land in.
+Checkout slides in from the right over the group buy, which steps a little aside, and slides back
+out to the right (`document.startViewTransition` with `html[data-flip]`, `Offer.tsx`; the phone's
+own swipe back is left to the phone). Home's head has a warm light in its corner, the tool's amber.
+With reduced motion, none of it moves.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
