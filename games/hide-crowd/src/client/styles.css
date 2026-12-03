@@ -938,6 +938,16 @@ button.arena-option:active {
   /* the arena never scrolls or zooms under a thumb */
   touch-action: none;
 }
+/* the frame darkens a little towards its corners, as a lens does: the eye goes to the middle, and the
+   scores and buttons at the edges read better (the look one step up, 2026-12-02) */
+.play-arena::after,
+.tv-arena:not(.is-demo)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 58%, color-mix(in oklab, var(--color-bg) 42%, transparent) 100%);
+}
 .arena {
   position: absolute;
   inset: 0;
