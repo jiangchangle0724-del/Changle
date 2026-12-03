@@ -65,7 +65,7 @@ export function stageOf(v: Pick<DramaView, "mode" | "scene" | "read">): { scene?
  * once drawn (`DRAWN_ART`); until then, or if one won't load, the next: the community's, the
  * scene's kind, the empty stage.
  */
-export function Backdrop({ scene, kind, pk, classic, group, live, children, tall }: { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string; live?: boolean; children?: ReactNode; tall?: boolean }) {
+export function Backdrop({ scene, kind, pk, classic, group, live, children, tall, twist, late }: { scene?: string; kind?: string; pk?: boolean; classic?: boolean; group?: string; live?: boolean; children?: ReactNode; tall?: boolean; twist?: boolean; late?: boolean }) {
   const names = (pk ? ["pk"] : classic ? ["classic", "stage"] : [`scene-${scene}`, `group-${group}`, ...(isKind(kind) ? [`kind-${kind}`] : []), "stage"]).filter(
     (n) => !(n === "classic" || n.startsWith("group-") || n.startsWith("scene-")) || DRAWN_ART.has(n),
   );
@@ -78,6 +78,10 @@ export function Backdrop({ scene, kind, pk, classic, group, live, children, tall
       {src && <img className="dm-backdrop-img" src={src} alt="" draggable={false} onError={() => setTries((n) => n + 1)} />}
       <div className="dm-backdrop-light" aria-hidden="true" />
       <div className="dm-backdrop-shade" aria-hidden="true" />
+      {/* 舞台灯光: the twist turns the set's light cold (with a flash as it lands); the last half minute pulses red */}
+      {twist && <div className="dm-cue-tint" aria-hidden="true" />}
+      {twist && <div className="dm-cue-flash" aria-hidden="true" />}
+      {late && <div className="dm-cue-late" aria-hidden="true" />}
       {children}
     </div>
   );
@@ -1162,7 +1166,7 @@ export function Reveal({ v, actors, me, face, nameOf }: { v: DramaView; actors: 
 
 /* ------------------------------------------------------------------ setup */
 
-export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds">;
+export type Config = Pick<DramaView, "mode" | "level" | "diff" | "pen" | "total" | "cset" | "groups" | "rset" | "rkinds" | "voice">;
 
 /** What each level means, under the picker. */
 export function diffNote(diff: DramaView["diff"], zh: boolean): string {
@@ -1242,6 +1246,11 @@ export function SetupPanel({ cfg, onChange, disabled }: { cfg: Config; onChange:
         { value: "drink", label: pen.isCustom ? pen.text : zh ? "喝酒" : "Drink" },
         { value: "move", label: zh ? "运动" : "Exercise" },
         { value: "prank", label: zh ? "整蛊" : "Forfeit" },
+      ])}
+      <span className="field-label">{zh ? "旁白：念剧情、反转和颁奖（有大屏时在大屏上念）" : "Narrator: reads the story, the twists and the awards (on the big screen, if there is one)"}</span>
+      {seg("voice", [
+        { value: true, label: zh ? "有旁白" : "On" },
+        { value: false, label: zh ? "不要旁白" : "Off" },
       ])}
       <span className="field-label">{zh ? "演几幕" : "How many acts"}</span>
       {seg("total", [
@@ -1383,6 +1392,7 @@ export function Rules() {
       <p>台下也有事做：演的时候，每个观众每一幕能喊两次。「换个说法！」：刚才说话的人把那句话换个说法再来一遍；「换情绪」：点一个演员和一种情绪（哭着演、突然暴怒、喝高了……），他接下来 20 秒就这样演。大屏和手机上都看得到是谁喊的。</p>
       <p>当场识破：觉得已经看出谁是坏人，可以在演完之前就锁定，锁了就不能改，投票时就是它。猜对了除了 +1，再多 +1；大屏只显示有几个人锁定了，不显示锁的是谁。</p>
       <p>送花、扔番茄：演的时候和谢幕时，台下的人挑一个演员，点「送花」或「扔番茄」，大屏和每台手机的小舞台上都看得到它飞过去：玫瑰落在演员脚边越堆越多，番茄糊在脸上。还能飘一句弹幕，现成的或者自己写一句，带着你的名字从台上飘过。每个演员收到多少花、多少番茄，都记着。</p>
+      <p>旁白和灯光：大屏（没有大屏就是主人的手机）会念出每一幕的剧情、剧情反转和台下的喊话，颁奖时念奖项和得奖的人；剧情反转时舞台的灯光会变色，最后 30 秒台上泛起红光。主人可以在设置里关掉旁白。</p>
       <p>谢幕颁奖：演完最后一幕，先罚最后一名，然后是颁奖典礼，大屏和每台手机一起一个奖一个奖地揭晓：最佳演员、人气王、番茄收割机、最佳骗子、火眼金睛……谁也没拿到的奖就不颁。然后上领奖台看总分，滚一遍今晚的片尾字幕，最后每个人都能在手机上存一张今晚的战报。</p>
       <p>人少也能玩：桌上不到三个人时，每一幕都是独角戏，一个人演，其他人猜。只有一个人时只演独角戏和朗读，屋里的人一起喊答案，主人点揭晓，不计分。</p>
       <p>计分：猜对 +1（当场识破再 +1）；没被多数人认出来的坏人 +3；每个演员加平均星数。受罚：星最少的演员；坏人被认出来就一起罚，没被认出来，被他骗了的观众受罚。星最多的拿下本幕最佳演员。</p>
@@ -1399,6 +1409,7 @@ export function Rules() {
       <p>The audience joins in too: while a scene plays, everyone watching can call out twice an act. “New choice!”: whoever just spoke says that line again, another way. “Change a mood”: pick an actor and a mood (in tears, suddenly furious, tipsy...), and they play the next 20 seconds that way. The big screen and every phone show who called it.</p>
       <p>Call it early: if you think you know the culprit before the scene ends, lock it in. It can't change after that and becomes your vote's guess. Right, and it's +1 more on top of the usual point. The big screen only shows how many have locked in, never whom.</p>
       <p>Roses and tomatoes: while a scene plays and at its bows, anyone watching can pick an actor and tap Rose or Tomato, and it flies at them on the big screen and on every phone's little stage. Roses pile up at their feet; tomatoes splat in their face. You can also send a line across the stage, a ready one or your own, with your name on it. Every actor's roses and tomatoes are counted.</p>
+      <p>The narrator and the lights: the big screen (or, without one, the host's phone) reads out each act's story, the twist and the calls from the house, and at the curtain call the awards and who takes them. The stage light changes colour at the twist and glows red in the last 30 seconds. The host can turn the narrator off in the setup.</p>
       <p>The awards: after the last act, last place pays first, then the ceremony opens the awards one by one, on the big screen and every phone at once: Best Actor, Crowd Favourite, Tomato Magnet, Master of Deception, Eagle Eye and more. An award nobody earned isn't handed out. Then the podium with the scores, the night's credits rolling, and a poster of the night everyone can save from their phone.</p>
       <p>A small table works too: with fewer than three, every act is a monologue, one acting and the rest guessing. On your own you play monologues and readings: the room shouts its guesses, the host reveals the answer, and nobody scores.</p>
       <p>Points: a right guess +1 (+1 more if locked in early); a culprit most people miss +3; every actor gets their average stars. Penalty: the actor with the fewest stars, plus the culprit if caught, or everyone the culprit fooled if not. Most stars wins best actor.</p>

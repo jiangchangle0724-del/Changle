@@ -19,11 +19,11 @@ const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
  */
 export function TvCeremony({ v, sound, podium }: { v: DramaView; sound: boolean; podium: ReactNode }) {
   const { zh } = useLang();
-  const { players } = useSeats();
+  const { players, name } = useSeats();
   const ids = players.map((s) => s.id);
   const awards = useMemo(() => nightAwards(v, ids), [v.acts, v.night, ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const { step, index, into } = useCeremony(v, awards.length);
-  useCeremonySounds(step, index, sound);
+  useCeremonySounds(step, index, sound, v.voice !== false ? { zh, awards, name } : null);
   const burst = useConfetti();
   useEffect(() => {
     if (step.k === "award" && step.open) burst({ x: 0.5, y: 0.42, count: 160, colors: CHAMPAGNE });

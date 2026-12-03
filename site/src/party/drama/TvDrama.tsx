@@ -8,7 +8,7 @@ import { GENERIC_BEATS, sceneGuide } from "../../data/dramaGuide";
 import { gsap, reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import { SeatFace } from "../../online/People";
-import { useCue, useRoom } from "../../online/RoomContext";
+import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { BRIEF_MS } from "../../shared/engine/games/drama";
 import type { DramaView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -18,6 +18,7 @@ import { Backdrop, Cast, clockText, Curtain, diffName, eagleLine, MaskArt, MiniM
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { stepAt } from "./script";
+import { useNarration } from "./narrator";
 import { TossLayer } from "./toss";
 import { TvCeremony } from "./TvCeremony";
 import { dramaSfx } from "./sound";
@@ -53,6 +54,8 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
     dramaSfx.deal();
   });
   useDramaMusic(v, sound, now);
+  // 旁白: the premise, the twist, the calls, the culprit (the awards: TvCeremony)
+  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, name);
   useCue(v.phase === "vote", () => {
     if (sound) sfx.applause(1.8, 0.7);
   });
@@ -135,9 +138,11 @@ function Theatre({ v, actors, sound }: { v: DramaView; actors: Actor[]; sound: b
   const { now } = useRoom();
   const { live, fresh } = useLiveCalls(v.calls, now);
   const acting = v.phase === "act";
+  // 舞台灯光: the last half minute
+  const late = useReached(acting ? v.endsAt - 30_000 : null);
   return (
     <div className={`tvd-theatre is-${v.phase}`}>
-      <Backdrop {...stageOf(v)} live={acting || reveal}>
+      <Backdrop {...stageOf(v)} live={acting || reveal} twist={acting && !!v.twist} late={acting && late}>
         {reveal && <div className={`dm-spot-culprit ${step >= 1 && show ? "is-on" : ""}`} aria-hidden="true" />}
         <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} />
         {/* 台下送花、扔番茄、飘弹幕: the scene's, then the bows' (a fresh stage for them) */}

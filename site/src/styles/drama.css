@@ -39,7 +39,18 @@
   transform-origin: 50% 60%;
 }
 .dm-backdrop.is-live .dm-backdrop-img {
-  animation: dm-drift 26s ease-in-out infinite alternate;
+  /* the stage lights come up, then the set drifts slowly */
+  animation:
+    dm-lights-up 1.8s var(--ease-out) both,
+    dm-drift 26s ease-in-out infinite alternate;
+}
+@keyframes dm-lights-up {
+  from {
+    filter: brightness(0.3) saturate(0.5);
+  }
+  to {
+    filter: none;
+  }
 }
 @keyframes dm-drift {
   from {
@@ -2933,6 +2944,78 @@ li.is-ready .dm-roster-state {
 @media (prefers-reduced-motion: reduce) {
   .dm-award,
   .dm-award-wait {
+    animation: none;
+  }
+}
+
+/* ---------- 舞台灯光: the twist and the last half minute (parts.tsx Backdrop) ---------- */
+.dm-cue-tint,
+.dm-cue-flash,
+.dm-cue-late {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* the twist: the set goes cold (the actors, in front, keep their light) */
+.dm-cue-tint {
+  z-index: 1;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--gel-violet) 70%, var(--gel-blue)), color-mix(in oklab, var(--gel-blue) 60%, var(--night)));
+  mix-blend-mode: color;
+  opacity: 0.5;
+  animation: dm-cue-in 1.4s var(--ease-out) both;
+}
+@keyframes dm-cue-in {
+  from {
+    opacity: 0;
+  }
+}
+/* as it lands: two flashes over the whole stage (two, not more: no strobe) */
+.dm-cue-flash {
+  z-index: 6;
+  background: radial-gradient(70% 80% at 50% 30%, color-mix(in oklab, var(--moon) 70%, transparent), color-mix(in oklab, var(--gel-violet) 40%, transparent) 70%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: dm-cue-flash 1s steps(1, end) both;
+}
+@keyframes dm-cue-flash {
+  0% {
+    opacity: 0.75;
+  }
+  18% {
+    opacity: 0;
+  }
+  36% {
+    opacity: 0.5;
+  }
+  54%,
+  100% {
+    opacity: 0;
+  }
+}
+/* the last half minute: a red glow from the floor, beating slowly */
+.dm-cue-late {
+  z-index: 1;
+  background: radial-gradient(120% 80% at 50% 110%, color-mix(in oklab, var(--stop) 45%, transparent), transparent 70%);
+  animation: dm-cue-pulse 1.5s ease-in-out infinite;
+}
+@keyframes dm-cue-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dm-cue-tint {
+    animation: none;
+  }
+  .dm-cue-flash {
+    display: none;
+  }
+  .dm-cue-late {
+    opacity: 0.6;
     animation: none;
   }
 }

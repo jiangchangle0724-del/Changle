@@ -12,6 +12,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { ceremonyAt, ceremonySteps, nightAwards, nightNumbers, type Award, type AwardKey, type CerStep } from "./awards";
 import { art, Finale, MaskArt, TrophyArt, type Face } from "./parts";
 import type { Poster } from "./poster";
+import { speak } from "./narrator";
 import { TossArt } from "./toss";
 
 /*
@@ -50,16 +51,30 @@ export function useCeremony(v: DramaView, awards: number) {
   return { step: step.s, index: i, steps, into: () => at() - step.from };
 }
 
-/** The ceremony's sounds, on whichever screen plays the show. */
-export function useCeremonySounds(step: CerStep, index: number, on: boolean) {
+/**
+ * The ceremony's sounds, on whichever screen plays the show; and with `voice`, the narrator reading
+ * it out: the curtain, the welcome, each award's name, and who takes it.
+ */
+export function useCeremonySounds(step: CerStep, index: number, on: boolean, voice?: { zh: boolean; awards: Award[]; name: (pid: string) => string } | null) {
   const last = useRef(-1);
   useEffect(() => {
     if (!on || index === last.current) return;
     const first = last.current < 0 && step.k !== "pre";
     last.current = index;
-    // joining part-way: no fanfare for a moment already under way; the curtain call's own
-    // fanfare is the room's (useTableSounds), the opening's is silent after it
-    if (first || step.k === "pre" || step.k === "intro") return;
+    // joining part-way: no fanfare for a moment already under way
+    if (first) return;
+    if (voice) {
+      const zh = voice.zh;
+      const lang = zh ? "zh" : "en";
+      const a = step.k === "award" ? voice.awards[step.i] : null;
+      const names = (pids: string[]) => pids.map(voice.name).join(zh ? "、" : " and ");
+      if (step.k === "pre") speak(zh ? "今晚的演出到此结束。" : "That's the show.", lang);
+      else if (step.k === "intro") speak(zh ? "欢迎来到，戏精大赏颁奖典礼！" : "Welcome to the Drama Queens Awards!", lang);
+      else if (step.k === "award" && a && !step.open) speak(zh ? `下一个奖：${a.title.zh}！` : `Next: ${a.title.en}!`, lang);
+      else if (step.k === "award" && a && step.open) window.setTimeout(() => speak(zh ? `获奖的是，${names(a.winners)}！` : `And the award goes to ${names(a.winners)}!`, lang), 350);
+      else if (step.k === "credits") speak(zh ? "谢谢今晚的每一位戏精！" : "Thank you, every actor tonight!", lang);
+    }
+    // the curtain call's own fanfare is the room's (useTableSounds); the opening's is the voice
     if (step.k === "award" && !step.open) sfx.drumroll(2, 0.8);
     else if (step.k === "award" && step.open) {
       sfx.crown();
@@ -377,10 +392,11 @@ function AwardCard({ a, i, n, open, face, name, zh }: { a: Award; i?: number; n?
 export function PhoneFinale({ v, ids, nameOf, face, me, sound }: { v: DramaView; ids: string[]; nameOf: (pid: string) => string; face: Face; me: string; sound: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const { room } = useRoom();
+  const { room, isHost } = useRoom();
   const awards = useMemo(() => nightAwards(v, ids), [v.acts, v.night, ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
   const { step, index } = useCeremony(v, awards.length);
-  useCeremonySounds(step, index, sound);
+  // with no big screen, the host's phone reads it out
+  useCeremonySounds(step, index, sound, isHost && v.voice !== false ? { zh, awards, name: nameOf } : null);
   const [skip, setSkip] = useState(false);
   const live = !skip && (step.k === "pre" || step.k === "intro" || step.k === "award");
   const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
