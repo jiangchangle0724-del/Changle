@@ -7,6 +7,8 @@ import { creditsSeconds, nightAwards, type Award } from "./awards";
 import { AwardIcon, awardCount, creditBlocks, makePoster, NightLine, posterOf, useCeremony, useCeremonySounds } from "./ceremony";
 import { art, TrophyArt } from "./parts";
 import { TossArt } from "./toss";
+import type { Clip } from "./replay";
+import { clipSeconds, ReplayPlayer } from "./TvReplay";
 
 /** the gold of the trophy, the cream of the spotlight, the rose, the moon */
 const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
@@ -17,12 +19,18 @@ const CHAMPAGNE = ["#ffcf6b", "#fff1c9", "#ff9cc5", "#f5f4fd"];
  * applause; the scores on the podium; the night's credits rolling like a film's; and last the
  * poster of the night, to save from a phone.
  */
-export function TvCeremony({ v, sound, podium }: { v: DramaView; sound: boolean; podium: ReactNode }) {
+export function TvCeremony({ v, sound, podium, clips = [], onReplay }: { v: DramaView; sound: boolean; podium: ReactNode; clips?: { clip: Clip; title: string }[]; onReplay?: (on: boolean) => void }) {
   const { zh } = useLang();
   const { players, name } = useSeats();
   const ids = players.map((s) => s.id);
   const awards = useMemo(() => nightAwards(v, ids), [v.acts, v.night, ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { step, index, into } = useCeremony(v, awards.length);
+  // the night's best moments, when this screen's camera filmed them
+  const montage = Math.min(54, clips.reduce((n, c) => n + clipSeconds(c.clip) + 1.2, 0));
+  const { step, index, into } = useCeremony(v, awards.length, montage);
+  useEffect(() => {
+    onReplay?.(step.k === "montage");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step.k]);
   useCeremonySounds(step, index, sound, v.voice !== false ? { zh, awards, name } : null);
   const burst = useConfetti();
   useEffect(() => {
@@ -63,6 +71,7 @@ export function TvCeremony({ v, sound, podium }: { v: DramaView; sound: boolean;
       )}
       {step.k === "award" && awards[step.i] && <AwardStage key={step.i} a={awards[step.i]} i={step.i} n={awards.length} open={step.open} />}
       {step.k === "podium" && podium}
+      {step.k === "montage" && <Montage clips={clips} />}
       {step.k === "credits" && <Credits v={v} ids={ids} since={into()} />}
       {step.k === "done" && <PosterStage v={v} awards={awards} ids={ids} />}
     </div>
@@ -187,6 +196,22 @@ function PosterStage({ v, awards, ids }: { v: DramaView; awards: Award[]; ids: s
         </h2>
         <p>{zh ? "在手机上点「保存今晚的战报」，带它回家，发给没来的朋友。" : "Tap “Save tonight's poster” on your phone to take it home, and send it to whoever missed it."}</p>
       </div>
+    </div>
+  );
+}
+
+/** The night's best moments, one after another, each with its act. */
+function Montage({ clips }: { clips: { clip: Clip; title: string }[] }) {
+  const { zh } = useLang();
+  const [i, setI] = useState(0);
+  const c = clips[i];
+  return (
+    <div className="tvd-montage">
+      <h2 className="tvd-montage-title">
+        <Bi t={{ zh: "今晚名场面", en: "Tonight's best moments" }} />
+      </h2>
+      {c && <ReplayPlayer key={i} clip={c.clip} title={c.title} onDone={() => setI((k) => k + 1)} />}
+      {!c && <p className="tvd-montage-end">{zh ? "就这些，谢谢大家！" : "That's all. Thank you!"}</p>}
     </div>
   );
 }
