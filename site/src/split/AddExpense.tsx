@@ -37,6 +37,7 @@ import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
 import { newId } from "./store";
 import { ClaimList, ClaimNotes, ClaimTotal, WhoPicker } from "./Claim";
 import { linesOf, progressOf, withPortion } from "./items";
+import { nextPayer } from "./next";
 import { SentenceSheet } from "./Sentence";
 import { dropPhoto, readingOn, readItems, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, sameBill, saidOf, twinIn } from "./twins";
@@ -48,6 +49,8 @@ type Props = {
   me: string | undefined;
   /** the expense being changed; a new one when there is none */
   editing?: Expense;
+  /** for a new one, who paid to start with (谁该付下一笔: whoever owes the most); you when there is none */
+  payer?: string;
   lang: Lang;
   onClose: () => void;
   onSaved: (id: string) => void;
@@ -69,11 +72,11 @@ function TodaysRates({ onChange }: { onChange: (fx: FxState) => void }) {
   return null;
 }
 
-export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDeleted, onSeveral }: Props) {
+export function AddExpense({ ledger, me, editing, payer, lang, onClose, onSaved, onDeleted, onSeveral }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
-  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : blankDraft(ledger, me, Date.now())));
+  const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : blankDraft(ledger, me, Date.now(), payer)));
   const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(null);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
@@ -894,10 +897,13 @@ function PayerSheet({ open, onClose, ledger, me, lang, title, draft, onChange }:
           : wrong?.what === "paidOff"
             ? say(lang, wrong.off > 0 ? "paidLeft" : "over", { amount: money(Math.abs(wrong.off), ledger.currency, lang) })
             : say(lang, "addsUp");
+  // (谁该付下一笔: whoever owes the most is tagged, the same on every phone)
+  const next = nextPayer(ledger)?.id;
   const label = (m: Member) => (
     <span className="split-person-name">
       {m.name}
       {m.id === me && <small>{say(lang, "you")}</small>}
+      {m.id === next && <small className="split-next-tag">{say(lang, "nextTag")}</small>}
     </span>
   );
   return (

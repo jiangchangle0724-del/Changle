@@ -473,6 +473,65 @@
   display: flex;
   flex: none;
 }
+/* ---------- 谁该付下一笔 (LedgerPage.tsx, NextPayer; next.ts): whoever owes the most, over the list ---------- */
+.split-next {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--r-panel);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background var(--dur-exit) var(--ease-out),
+    transform var(--dur-exit) var(--ease-out);
+}
+.split-next:active:not(.is-still) {
+  background: var(--color-raised);
+  transform: scale(0.985);
+}
+.split-next.is-still {
+  cursor: default;
+}
+.split-next-text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.split-next-text strong {
+  font-weight: 800;
+  line-height: var(--leading);
+  overflow-wrap: anywhere;
+}
+.split-next-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+/* the way in: a plus in the room's colour on a raised round */
+.split-next-add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  color: var(--gel);
+  background: var(--color-raised);
+}
+.split-next-add svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
+}
 /* the faces overlap, each ringed in the page's own colour so the one behind reads as behind */
 .split-crew-pile > .split-face {
   color: var(--color-text);
@@ -2233,6 +2292,11 @@ button.split-person {
   color: var(--color-text-2);
   font-size: var(--text-xs);
 }
+/* 谁该付下一笔: whoever owes the most, tagged in the room's own colour */
+.split-person-name .split-next-tag {
+  color: var(--gel);
+  font-weight: 800;
+}
 /* someone's 收款方式, under their name in the list of people */
 .split-person-pay {
   color: var(--color-text-2);
@@ -2419,6 +2483,7 @@ a.split-send-link {
   }
   .split-key:active:not(:disabled),
   .split-ledger:active,
+  .split-next:active,
   .split-claim-tap:active:not(:disabled) {
     transform: none;
   }

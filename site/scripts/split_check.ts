@@ -64,7 +64,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -4584,6 +4584,79 @@ async function graphing() {
   await a.close();
 }
 
+// ---------- next: 谁该付下一笔 ----------
+/**
+ * 谁该付下一笔 (2026-12-02): over the list, whoever owes the most, as their face and a line; a tap
+ * starts 记一笔 with them as the one who paid; it moves on as soon as something is recorded; 谁付的
+ * tags them; axe finds nothing; in English at 320 it fits.
+ */
+async function nexting() {
+  if (!local) {
+    console.log("next: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "下一笔", ["阿甲", "阿乙", "阿丙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  const card = pa.locator(".split-next");
+  ok((await card.count()) === 0, "nothing recorded: no line about who pays next");
+  // 阿甲 paid lunch for everyone (said in a sentence): the four owe him the same, and you are first on the roster
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await pa.getByRole("dialog").locator("textarea").fill("午饭 60 阿甲付的 大家平分");
+  await pa.getByRole("dialog").locator("textarea").press("Enter");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await card.waitFor();
+  ok((await card.innerText()).replace(/\s+/g, " ").includes("下一笔该你付 欠得最多：$15.00"), `阿甲 paid for four: over the list, 下一笔该你付, 欠得最多 $15.00 (${(await card.innerText()).replace(/\s+/g, " ")})`);
+  // a tap: 记一笔 with you paying; 90 for everyone, and it moves on to 阿乙
+  await card.click();
+  await pa.locator(".split-keys").waitFor();
+  const payerRow = pa.locator(".split-field", { hasText: t("payer") });
+  ok((await payerRow.locator("strong").innerText()) === "你", "a tap on it: 记一笔, with you as the one who paid");
+  await type(pa, "90");
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.waitForFunction(`document.querySelector(".split-next")?.textContent.includes("阿乙")`);
+  const said = (await card.innerText()).replace(/\s+/g, " ");
+  const face = await card.locator(".split-face").innerText();
+  ok(said.includes("下一笔该阿乙付 欠得最多：$37.50") && face === "乙", `you paid 90 for four: it moves on to 阿乙, his face and what he owes (${said})`);
+  const box = await card.boundingBox();
+  ok(!!box && box.height >= 48, `it is a tap target (${Math.round(box?.height ?? 0)}px high)`);
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "next-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `the list with who pays next: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // a tap again: 阿乙 paying; and 谁付的 tags him, nobody else
+  await card.click();
+  await pa.locator(".split-keys").waitFor();
+  ok((await payerRow.locator("strong").innerText()) === "阿乙", "a tap now: 记一笔 with 阿乙 as the one who paid");
+  await payerRow.click();
+  const tags = await pa.locator("dialog[open] .split-person").evaluateAll((rows) => rows.filter((r) => r.querySelector(".split-next-tag")).map((r) => r.querySelector(".split-person-name")?.firstChild?.textContent));
+  ok(JSON.stringify(tags) === JSON.stringify(["阿乙"]), `谁付的 tags whoever owes the most, and only him (${JSON.stringify(tags)})`);
+  await pa.screenshot({ path: join(out, "next-payer-zh-390x664.png") });
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.goBack();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  // in English, on the narrowest phone
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await card.waitFor();
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "next-en-320x568.png") });
+  const en = (await card.innerText()).replace(/\s+/g, " ");
+  const fits = await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth + 0.5);
+  ok(en.includes("Next one's on 阿乙 Owes the most: $37.50") && fits, `in English on a 320 phone: ${en}, and it fits`);
+  await a.close();
+}
+
 // ---------- remind: 催一下 ----------
 /**
  * 催一下 (2026-11-27): on a transfer still to come to you, a friendly reminder: what it says (your
@@ -4820,6 +4893,7 @@ if (what === "all" || what === "items") await itemizing();
 if (what === "all" || what === "sentence") await sentencing();
 if (what === "all" || what === "moment") await momenting();
 if (what === "all" || what === "graph") await graphing();
+if (what === "all" || what === "next") await nexting();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
