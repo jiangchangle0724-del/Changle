@@ -16,6 +16,7 @@ import { Skeleton } from "../../../ui/Skeleton";
 import { Player, type G } from "./Player";
 import { SendSongs } from "./SendSongs";
 import { SoundBoard } from "./SoundBoard";
+import { GiftFields, giftOf, NO_GIFT, type Gift } from "./GiftFields";
 // the design tokens (docs/DESIGN.md) aren't loaded site-wide yet: the deck brings them (same values as global.css)
 import "../../../styles/tokens.css";
 import "../../../styles/dj-deck.css";
@@ -273,17 +274,20 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   }, [pasted, pasteAttempt]);
 
   const [finding, setFinding] = useState(false);
+  // 点给谁: who the next song is for, a line to them, a birthday (sent with it, then cleared)
+  const [gift, setGift] = useState<Gift>(NO_GIFT);
   const sent = () => {
     haptic(15);
     setQ("");
     setPick(null);
     setNeed(null);
     setPasted("");
+    setGift(NO_GIFT);
   };
   /** A song in: with its video (the whole song plays on the TV), or the DJ's remix alone. */
   const ask = (s: { song?: number; text: string }, yt?: YtHit) => {
-    if (s.song !== undefined) g("req", { song: s.song, text: s.text, ...(yt ? { yt: ytReq(yt) } : {}) });
-    else g("req", yt ? { yt: ytReq(yt) } : { text: s.text });
+    if (s.song !== undefined) g("req", { song: s.song, text: s.text, ...(yt ? { yt: ytReq(yt) } : {}), ...giftOf(gift) });
+    else g("req", { ...(yt ? { yt: ytReq(yt) } : { text: s.text }), ...giftOf(gift) });
     sent();
   };
   /** YouTube's video for some words (a link: its own), within 3 seconds; or why there's none. */
@@ -325,7 +329,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       const k = using ? using.fold(q.trim()) : "";
       const hit = pick ?? using?.list.find((x) => x.tk === k || x.key === k);
       if (!hit) return;
-      g("req", { local: hit.local });
+      g("req", { local: hit.local, ...giftOf(gift) });
       return sent();
     }
     if (need) {
@@ -334,7 +338,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       return;
     }
     if (pick?.yt) {
-      g("req", { yt: ytReq(pick.yt) });
+      g("req", { yt: ytReq(pick.yt), ...giftOf(gift) });
       return sent();
     }
     // one from the song list: its video on YouTube too
@@ -473,9 +477,12 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       {!need && !searching && !searchFailed && found?.q === typed && !hits.length && !found.hits.length && <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />}
       {failed && !using && <span className="djk-req-note">{d.local ? (zh ? "歌单没加载出来，等一下再点" : "The song list didn't load. Try again in a moment") : zh ? "曲库没加载出来，直接输入歌名也行" : "The song list didn't load. Typing the name works too"}</span>}
       {!need && (
-        <button type="submit" className="djk-req-send" disabled={ended || full || enough || finding || (!pick && !q.trim())}>
-          {finding ? (zh ? "在 YouTube 上找这首…" : "Finding it on YouTube…") : zh ? "点这首" : "Ask for it"}
-        </button>
+        <>
+          <GiftFields gift={gift} set={setGift} zh={zh} disabled={ended || enough} />
+          <button type="submit" className="djk-req-send" disabled={ended || full || enough || finding || (!pick && !q.trim())}>
+            {finding ? (zh ? "在 YouTube 上找这首…" : "Finding it on YouTube…") : zh ? "点这首" : "Ask for it"}
+          </button>
+        </>
       )}
     </form>
   );

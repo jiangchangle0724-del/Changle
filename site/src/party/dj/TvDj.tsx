@@ -28,6 +28,7 @@ import { moodOf, slowSong } from "../../shared/dj/dance";
 import { danceBpm } from "../../shared/dj/youtube";
 import { ytBpm } from "./phone/youtube";
 import { DanmuLayer } from "./DanmuLayer";
+import { GiftCard } from "./GiftCard";
 import { PhoneSong } from "./PhoneSong";
 import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
@@ -379,6 +380,8 @@ export default function TvDj({ v }: { v: DjView }) {
       {!dancers.length && <p className="dj-empty">{zh ? "舞池空着，扫码上来" : "The floor's empty. Scan in."}</p>}
       {/* 弹幕 from the phones, across everything (the video too) */}
       <DanmuLayer v={v} zh={zh} />
+      {/* 点给谁: a dedicated song coming on, big over everything for a few seconds */}
+      {live && v.deck && <GiftCard v={v} zh={zh} nameOf={nameOf} />}
 
       {banner && <DropBanner key={banner.n} phase={banner.phase} />}
       {say && !banner && (

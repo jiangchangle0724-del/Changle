@@ -28,6 +28,11 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
   // the song playing whole (the night's list has it last), or the one the switch is going into
   const cur: ReqView | null = song && d.heard.at(-1)?.id === song.id ? d.heard.at(-1)! : null;
   const coming = !song && d.drop && d.up ? d.up : null;
+  // 点给谁 (Dec 2): who the song on the air is for and the line to them; a birthday song lights every phone
+  const aired: ReqView | null = cur ?? (live && !song ? d.now : null);
+  const gift = aired && (aired.to || aired.note) ? aired : null;
+  const giftLine = gift ? (zh ? `${gift.to ? `点给 ${gift.to}` : ""}${gift.to && gift.note ? "：" : ""}${gift.note ?? ""}` : `${gift.to ? `For ${gift.to}` : ""}${gift.to && gift.note ? ": " : ""}${gift.note ?? ""}`) : null;
+  const bday = live && aired?.bday ? aired : null;
   const by = song?.by ?? coming?.by ?? null;
   const nameIn = (r: ReqView | null) => (r ? (songName(r, zh) ?? (r.yt ? (zh ? "一首 YouTube 上的歌" : "A song from YouTube") : zh ? "一首歌" : "A song")) : null);
   const whose = (pid: string) => (pid === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(pid)} 点的` : `${nameOf(pid)}'s`);
@@ -54,10 +59,22 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
   };
   return (
     <section className={`djk-player${paused ? " is-paused" : ""}`} aria-label={zh ? "播放" : "Player"}>
+      {bday && (
+        <p className="djk-bday" role="status">
+          <span aria-hidden="true">🎂</span>
+          {zh ? `祝 ${bday.to ?? "寿星"} 生日快乐！` : `Happy birthday${bday.to ? `, ${bday.to}` : ""}!`}
+        </p>
+      )}
       <div className="djk-player-now" aria-live="polite">
         <span className="djk-player-kicker">{kicker}</span>
         <span className="djk-player-title">{title}</span>
         {by && <span className="djk-player-by">{whose(by)}</span>}
+        {giftLine && (
+          <span className="djk-player-gift">
+            <span aria-hidden="true">🎁</span>
+            {giftLine}
+          </span>
+        )}
       </div>
       <div className="djk-player-keys" role="group" aria-label={zh ? "播放控制" : "Playback"}>
         <button type="button" className="djk-key" disabled={!live || moving || !before} onClick={() => press("prev")}>
