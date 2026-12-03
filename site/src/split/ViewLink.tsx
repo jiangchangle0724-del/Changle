@@ -18,7 +18,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { Tabs } from "../ui/Tabs";
 import { expensesOf, settlement, type Ledger } from "./core";
 import { viewKeyOf, viewLink, viewText } from "./invite";
-import { Crew, ExpenseList, ExpenseSearch, Standing } from "./LedgerPage";
+import { Crew, ExpenseList, ExpenseSearch, NextPayer, Standing } from "./LedgerPage";
 import { SEARCH_FROM } from "./search";
 import { viewNet } from "./net";
 import { Bar, copyText, Sentences } from "./parts";
@@ -241,6 +241,7 @@ export function Viewing({ id, view }: { id: string; view: string }) {
         <section className="split-panel" id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
           {expensesOf(ledger).length > 0 && <Standing ledger={ledger} me={undefined} lang={lang} rollFrom={null} />}
           <Crew ledger={ledger} lang={lang} />
+          <NextPayer ledger={ledger} me={undefined} lang={lang} />
           {(expensesOf(ledger).length >= SEARCH_FROM || query) && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
           <ExpenseList ledger={ledger} me={undefined} lang={lang} landed={null} onLanded={() => {}} query={query} />
         </section>

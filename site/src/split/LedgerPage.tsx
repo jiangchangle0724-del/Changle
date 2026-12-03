@@ -31,8 +31,9 @@ import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { WhoStep } from "./Join";
 import { categoryOf } from "./kinds";
-import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, paidBy, sharedHow, syncLine } from "./lines";
-import { Bar, FacePile, KindMark, Rolling } from "./parts";
+import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, sharedHow, syncLine } from "./lines";
+import { nextPayer } from "./next";
+import { Bar, Face, FacePile, KindMark, Rolling } from "./parts";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
 import { PictureSheet } from "./PictureSheet";
@@ -88,7 +89,8 @@ export function LedgerPage({ id }: { id: string }) {
   const [asking, setAsking] = useState(true);
   const [view, setView] = useState<View>("list");
   /** 记一笔 is open: for a new expense (null), or to change the one with this id */
-  const [entry, setEntry] = useState<{ edit: string | null } | null>(null);
+  // (a new one can start with someone else as the one who paid: 谁该付下一笔)
+  const [entry, setEntry] = useState<{ edit: string | null; payer?: string } | null>(null);
   /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
   const [claiming, setClaiming] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -181,6 +183,7 @@ export function LedgerPage({ id }: { id: string }) {
         ledger={ledger}
         me={me}
         editing={editing}
+        payer={entry.payer}
         lang={lang}
         onClose={() => {
           setRollFrom(null);
@@ -210,9 +213,9 @@ export function LedgerPage({ id }: { id: string }) {
   // locked by its owner: everything on the page can be read, and nothing on it changes the ledger
   const locked = ledger.locked !== undefined;
   const line = syncLine({ made: held.made, waiting: held.waiting, locked, mine: !!held.owner }, sync, lang);
-  const openEntry = (edit: string | null) => {
+  const openEntry = (edit: string | null, payer?: string) => {
     setRollFrom(Math.abs(me ? (balances(ledger)[me] ?? 0) : 0));
-    setEntry({ edit });
+    setEntry({ edit, payer });
   };
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
@@ -243,6 +246,7 @@ export function LedgerPage({ id }: { id: string }) {
           {/* an empty ledger says so once, in the list's own empty state */}
           {hasExpenses && <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom} />}
           <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : () => setInviting("send")} />
+          <NextPayer ledger={ledger} me={me} lang={lang} onAdd={locked ? undefined : (who) => openEntry(null, who)} />
           {(expensesOf(ledger).length >= SEARCH_FROM || query) && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
           <ExpenseList ledger={ledger} me={me} lang={lang} landed={landed} onLanded={() => setLanded(null)} onOpen={locked ? undefined : openRow} query={query} />
         </section>
@@ -461,6 +465,39 @@ export function Crew({ ledger, lang, onPeople, onInvite }: { ledger: Ledger; lan
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * 谁该付下一笔 (next.ts): whoever owes the most, as their face and a line, over the expenses: a
+ * tap starts 记一笔 with them as the one who paid. Nothing while nobody owes anybody; on a locked
+ * ledger or a 查看链接 (no `onAdd`) it only says so.
+ */
+export function NextPayer({ ledger, me, lang, onAdd }: { ledger: Ledger; me: string | undefined; lang: Lang; onAdd?: (who: string) => void }) {
+  const next = nextPayer(ledger);
+  if (!next) return null;
+  // (you in the middle of a line: lower case in English)
+  const who = next.id === mine(ledger, me) ? say(lang, "youInList") : nameFor(ledger, next.id, me, lang);
+  const owes = money(next.owes, ledger.currency, lang);
+  const said = (
+    <>
+      <Face name={ledger.members.find((m) => m.id === next.id)?.name ?? ""} ledger={ledger} id={next.id} />
+      <span className="split-next-text">
+        <strong>{say(lang, "nextWho", { who })}</strong>
+        <small>{say(lang, "nextWhy", { amount: owes })}</small>
+      </span>
+    </>
+  );
+  return onAdd ? (
+    <button type="button" className="split-next" onClick={() => onAdd(next.id)}>
+      {said}
+      <span className="ui-visually-hidden">{say(lang, "nextAdd", { who })}</span>
+      <span className="split-next-add" aria-hidden="true">
+        <Plus />
+      </span>
+    </button>
+  ) : (
+    <div className="split-next is-still">{said}</div>
   );
 }
 

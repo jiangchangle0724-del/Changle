@@ -626,6 +626,12 @@ export const W = {
   momentNobody: { zh: "谁也不欠谁", en: "Nobody owed anybody" },
   momentDays: { zh: "{from} 至 {to}", en: "{from} to {to}" },
   momentFailed: { zh: "这部手机画不出两清图。", en: "This phone couldn't draw the picture." },
+  // 谁该付下一笔 (next.ts): over the expenses, where a tap starts 记一笔 with them paying, and in 谁付的
+  // (who is 你 for this phone's owner: 下一笔该你付)
+  nextWho: { zh: "下一笔该{who}付", en: "Next one's on {who}" },
+  nextWhy: { zh: "欠得最多：{amount}", en: "Owes the most: {amount}" },
+  nextAdd: { zh: "记一笔，{who}付的", en: "Add an expense {who} paid" },
+  nextTag: { zh: "欠得最多", en: "owes most" },
   // 查看链接 (Steve, 2026-11-23): besides the picture, a link for the group to come and look
   viewLink: { zh: "查看链接", en: "View link" },
   viewLinkLead: { zh: "发到群里，大家点开就能看账目和结清。\n只能看，改不了。", en: "Send it to the group: whoever opens it sees the expenses and who pays whom.\nThey can look, but not change anything." },

@@ -42,6 +42,7 @@ import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/his
 import { dayText, isStale, pictureOf, stepsPrint, type Made } from "../src/split/picture";
 import { momentOf } from "../src/split/moment";
 import { GRAPH, graphOf } from "../src/split/graph";
+import { nextPayer } from "../src/split/next";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
 import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
@@ -1980,6 +1981,33 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
     else if (clashes(gr)) bad = `seed ${seed}: two amounts on each other (${p.steps.length} transfers)`;
   }
   eq(bad, "", `2,000 random ledgers' plans (${drawn} pictured): everything inside the picture, every transfer drawn, no curves crossing up to five transfers (past that some must), no amount on another`);
+}
+
+// ---------- 33. 谁该付下一笔: whoever owes the most, over the list and in 谁付的 ----------
+{
+  const people = [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }, { id: "j", name: "Jason" }];
+  const all = ["s", "w", "m", "j"];
+  let l = startLedger("next1", "周末", "CAD", people);
+  eq(nextPayer(l), null, "nothing recorded: nobody to pay next");
+  l = addExpense(l, { id: "e1", at: 1, payer: "s", amount: 8000, note: "晚饭", split: { how: "equal", among: all } });
+  eq(nextPayer(l), { id: "w", owes: 2000 }, "Steve paid for four: of the three who owe the same, the first on the roster");
+  l = addExpense(l, { id: "e2", at: 2, payer: "w", amount: 3000, note: "打车", split: { how: "equal", among: ["w", "m", "j"] } });
+  eq(nextPayer(l), { id: "m", owes: 3000 }, "小王 paid the taxi: 阿美 and Jason owe the most now, 阿美 first on the roster");
+  l = addExpense(l, { id: "e3", at: 3, payer: "m", amount: 4000, note: "咖啡", split: { how: "equal", among: all } });
+  eq(nextPayer(l), { id: "j", owes: 4000 }, "阿美 got the coffee: Jason, who has paid nothing, owes the most");
+  // what was transferred counts, and so does a refund
+  let paid = addTransfer(l, { id: "t1", at: 4, from: "j", to: "s", amount: 4000 });
+  eq(nextPayer(paid)?.id, "w", "Jason paid back what he owed: whoever owes the most after him");
+  paid = addExpense(paid, { id: "r1", at: 5, payer: "w", amount: 1000, note: "退的", refund: true, split: { how: "equal", among: all } });
+  eq(nextPayer(paid), { id: "w", owes: 1000 + 1000 - 250 }, "小王 got $10 back for all four: he owes that, less his own quarter of it, more");
+  // squared: nobody
+  let square = startLedger("next2", "两个人", "CAD", people.slice(0, 2));
+  square = addExpense(square, { id: "e1", at: 1, payer: "s", amount: 1000, note: "", split: { how: "equal", among: ["s", "w"] } });
+  square = addTransfer(square, { id: "t1", at: 2, from: "w", to: "s", amount: 500 });
+  eq(nextPayer(square), null, "everyone square: nobody to pay next");
+  // 记一笔 started from it: they paid, shared by everyone as ever
+  const d = blankDraft(l, "s", 10, "j");
+  eq([d.payer, d.among, blankDraft(l, "s", 10).payer, blankDraft(l, "s", 10, "nobody").payer], ["j", all, "s", "s"], "a new expense started from it is paid by them; without, or with someone not in the ledger, by you");
 }
 
 if (failed) {
