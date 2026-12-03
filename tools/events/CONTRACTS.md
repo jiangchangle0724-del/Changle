@@ -319,7 +319,25 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   December) is left out rather than shown broken (a listener in the head, `SCRIPT`): a card's picture
   goes, a highlight without its picture leaves its row, a row with none left goes. Moving to another
   day, filter or search fades the page into the next where the browser can (`@view-transition`, the
-  token's 200 ms), and not with reduced motion. Events that started on an earlier day are folded under the day's
+  token's 200 ms), and not with reduced motion.
+  The map (`?view=map`, 3 December): a button at the foot of the screen (看地图 / 看清单, a link)
+  goes between the list and the map with the same day, weekend, filters and search (the day chips
+  and the search form keep it). The map shows the view's events, what's over by now left out, by
+  place (`placesOf`: an event's `lat`/`lon`, src/geo.ts; points within 30 m are one place, named as
+  most of its events name it), the busiest first, with how many name no place. Leaflet 1.9.4
+  (BSD-2-Clause) is copied into the Worker (`src/vendor/leaflet.ts`, written by `npm run vendor`
+  from the package; `tests/map.test.ts` checks the copy) and served at `/go/assets/leaflet-<version>.js`
+  and `.css` for a year; only the map's page loads it. Tiles: OpenStreetMap's, each tinted to the
+  night colours (a filter per tile: one on the layer drew seams), with its attribution, and the foot
+  credits OpenStreetMap and the BC Address Geocoder. A pin per place with its count (amber, night
+  text); places that would overlap at the zoom are one ring with the sum, which zooms in on a tap.
+  It opens on the places nearest the middle of the events that hold four fifths of them (one in
+  Chilliwack doesn't zoom it out to Bellingham). A pin's card over the map's foot lists its events
+  (day on a weekend or a search, time, name, free), each to its own page, and opens the place in a
+  maps app; the phone's back button, Esc, a tap on the map or × close it. A button finds where you
+  are (the browser asks first), puts a dot there and says how far each place is; away from Greater
+  Vancouver the map stays. With reduced motion nothing glides. Without script, the places are
+  listed under the map. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come

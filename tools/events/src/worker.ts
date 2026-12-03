@@ -29,6 +29,7 @@ import { filterEvents, readQuery } from "./query";
 import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
 import { ensureSchema } from "./schema";
 import { CALENDAR_PATH, calendarOf, EVENT_PATH } from "./share";
+import { LEAFLET_CSS, LEAFLET_JS, LEAFLET_VERSION } from "./vendor/leaflet";
 import { SOURCE_BY_ID, SOURCES } from "./sources";
 import { decide, listSubmissions, posterOf, receive } from "./submit";
 import { vanParts, windowOf } from "./time";
@@ -200,6 +201,11 @@ export default {
       // what's on, for everyone (src/page.ts); in the language asked for, else the browser's own
       return new Response(renderPage(await published(env), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" },
+      });
+    // the map's library, from here rather than another site (src/vendor/leaflet.ts): a new version has a new address
+    if (path === `/go/assets/leaflet-${LEAFLET_VERSION}.js` || path === `/go/assets/leaflet-${LEAFLET_VERSION}.css`)
+      return new Response(path.endsWith(".js") ? LEAFLET_JS : LEAFLET_CSS, {
+        headers: { "content-type": path.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "cache-control": "public, max-age=31536000, immutable" },
       });
     // one event's own page (a shared link), and the calendar file of one or of the saved list (src/share.ts)
     const one = EVENT_PATH.exec(path);
