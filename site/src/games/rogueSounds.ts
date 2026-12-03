@@ -10,8 +10,9 @@
  * online alike; `render` draws one into any bus, which is how the check script listens to them
  * without a sound card.
  */
-import { burst, bus, midiHz, noise, tone, voice, type Bus } from "../lib/audio/engine";
-import type { Power } from "../data/rogue13";
+import { burst, bus, crash, midiHz, noise, note, snare, tom, tone, voice, type Bus } from "../lib/audio/engine";
+import { haptic } from "../lib/sfx";
+import type { Power, Rule } from "../data/rogue13";
 
 /** A tone held for `dur` seconds (the engine's `tone` is percussive), gliding to `f2`, with an optional wobble. */
 function held(b: Bus, o: { f: number; f2?: number; at: number; dur: number; peak: number; type?: OscillatorType; wet?: number; wobble?: number }) {
@@ -350,4 +351,85 @@ export function playPower(power: Power, vol = 1) {
 /** Draw a power's cue into `b` (an offline bus, say) instead of the speakers: the built sounds, the voice included. */
 export function render(power: Power, b: Bus, vol = 1) {
   cues[power](b, vol);
+}
+
+/* ---------- each kind of card's own moment as it turns up (Steve, 12-02: 每张牌有自己的仪式) ---------- */
+
+/** What a card's turn sounds and feels like, by what the card asks; a power's card has its power's cue instead. */
+export type Sting = "king" | "whip" | "roll" | "wave" | "tick";
+
+export function stingOf(rule: Rule): Sting | null {
+  switch (rule.kind) {
+    case "self-full":
+      return "king";
+    case "pick":
+      return "whip";
+    case "group":
+    case "judge":
+      return "roll";
+    case "all":
+      return "wave";
+    case "hold":
+      return null;
+    default:
+      return "tick";
+  }
+}
+
+const stings: Record<Sting, (b: Bus, vol: number) => void> = {
+  // the king: three brass notes up the chord, a shimmer behind
+  king(b, vol) {
+    note(b, "brass", { at: 0, f: midiHz(67), dur: 0.22, peak: 0.16 * vol });
+    note(b, "brass", { at: 0.17, f: midiHz(72), dur: 0.22, peak: 0.17 * vol });
+    note(b, "brass", { at: 0.34, f: midiHz(76), dur: 0.55, peak: 0.2 * vol });
+    note(b, "brass", { at: 0.34, f: midiHz(67), dur: 0.55, peak: 0.1 * vol });
+    crash(b, { at: 0.34, peak: 0.08 * vol, decay: 1.1 });
+  },
+  // the ace: a whip's crack, a snap and a tail
+  whip(b, vol) {
+    burst(b, { at: 0, dur: 0.012, decay: 0.05, type: "bandpass", f: 3400, q: 0.5, peak: 0.5 * vol, wet: 0.35 });
+    tone(b, { at: 0.004, f: 2200, f2: 320, glide: 0.09, type: "triangle", peak: 0.22 * vol, attack: 0.001, decay: 0.1, wet: 0.3 });
+    burst(b, { at: 0.03, dur: 0.05, decay: 0.22, type: "highpass", f: 2600, q: 0.6, peak: 0.1 * vol, wet: 0.45 });
+  },
+  // a round of the table: a drum roll that gathers speed, and the tom that opens it
+  roll(b, vol) {
+    let t = 0;
+    for (let i = 0; i < 12; i++) {
+      snare(b, { at: t, peak: (0.12 + i * 0.016) * vol });
+      t += 0.085 - i * 0.0045;
+    }
+    tom(b, { at: t + 0.02, peak: 0.45 * vol, pitch: 0.9 });
+    crash(b, { at: t + 0.02, peak: 0.06 * vol, decay: 0.8 });
+  },
+  // everyone drinks: a wave rising through the room
+  wave(b, vol) {
+    burst(b, { at: 0, dur: 0.45, attack: 0.12, decay: 0.5, type: "bandpass", f: 400, f2: 2600, q: 0.8, peak: 0.34 * vol, wet: 0.5 });
+    tone(b, { at: 0, f: 180, f2: 720, glide: 0.5, type: "sine", peak: 0.16 * vol, attack: 0.1, decay: 0.5, wet: 0.4 });
+    tone(b, { at: 0.05, f: 270, f2: 1080, glide: 0.5, type: "triangle", peak: 0.06 * vol, attack: 0.1, decay: 0.5, wet: 0.4 });
+    crash(b, { at: 0.42, peak: 0.11 * vol, decay: 1.2 });
+  },
+  // a sip for someone: a small wooden tick
+  tick(b, vol) {
+    tone(b, { at: 0, f: 1800, peak: 0.12 * vol, attack: 0.001, decay: 0.05, wet: 0.2 });
+    tone(b, { at: 0.07, f: 1350, peak: 0.08 * vol, attack: 0.001, decay: 0.06, wet: 0.2 });
+  },
+};
+
+/** The buzz that goes with each sting (Android; iPhones don't buzz for a page). */
+const STING_BUZZ: Record<Sting, number | number[]> = { king: [30, 50, 30, 50, 60], whip: 25, roll: [12, 50, 12, 50, 12, 50, 30], wave: [15, 30, 15, 30, 15], tick: 8 };
+
+/** How long each sting runs (for a screen that waits on it). */
+export const STING_SECONDS: Record<Sting, number> = { king: 1.3, whip: 0.35, roll: 1.2, wave: 1.4, tick: 0.2 };
+
+/** Play a card's moment: its sting on the table's speakers (nothing when sound is off) and its buzz. */
+export function playSting(sting: Sting, vol = 1, buzz = true) {
+  if (buzz) haptic(STING_BUZZ[sting]);
+  const b = bus();
+  if (!b) return;
+  stings[sting](b, vol);
+}
+
+/** Draw a sting into `b` (an offline bus), the way `render` does a power's cue. */
+export function renderSting(sting: Sting, b: Bus, vol = 1) {
+  stings[sting](b, vol);
 }
