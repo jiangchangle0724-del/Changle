@@ -1621,6 +1621,8 @@ test("dice + wheel", () => {
 });
 
 test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
+  // (the decks shuffle with the shared dice: left as found, so the tests after this one don't feel it)
+  const diceWere = seed;
   // alone, 指定一人喝 and 左右两人喝 have nobody to point at: the spinner takes the sip, and nothing waits for a pick
   const one = setup(1);
   one.act("p0", { a: "start", game: "wheel" });
@@ -1661,6 +1663,33 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   ok(v().phase === "result", "wheel: a sip shows as a result");
   t.g("p0", "reset");
   ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[1].label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
+
+  // the heat of the cards: mild until the host says spicy; only the host; the decks refill at the new heat
+  ok(v().heat === 1, "wheel: the cards start mild");
+  t.g("p1", "heat", { heat: 2 });
+  ok(v().heat === 1, "wheel: a guest can't turn the cards spicy");
+  t.g("p0", "heat", { heat: 2 });
+  ok(v().heat === 2, "wheel: the host can");
+  const dare = v().slices.findIndex((x) => x.id === "dare");
+  const spicyDares = new Set(DARES.filter((p) => p.heat === 2).map((p) => p.zh));
+  for (let n = 0; n < 4; n++) {
+    t.act("p2", { a: "spin", scope: "wheel", index: dare, delta: 720, duration: 1 });
+    t.advance(1500);
+    ok(v().phase === "prompt" && !!v().prompt && spicyDares.has(v().prompt!.zh), `wheel: spicy deals a spicy dare (${v().prompt?.zh})`);
+    t.g("p2", "done");
+    t.g("p2", "next");
+    // (the turn moved on: whoever it is spins)
+    t.eng.d.game!.s = { ...(t.eng.d.game!.s as object), turn: "p2" } as never;
+  }
+
+  // a slice the table wrote itself is a thing to do: its stamp says it, not 喝一口
+  t.g("p0", "slices", { slices: [...v().slices, { id: "task", kind: "custom", label: { zh: "学猫叫三声", en: "Meow three times" } }] });
+  const task = v().slices.findIndex((x) => x.id === "task");
+  t.act("p2", { a: "spin", scope: "wheel", index: task, delta: 720, duration: 1 });
+  t.advance(1500);
+  const said = t.pens().slice(-1)[0];
+  ok(task >= 0 && said?.say?.zh === "学猫叫三声" && said.who.join() === "p2" && !said.note, `wheel: a written slice lands as its own words (${said?.say?.zh})`);
+  seed = diceWere;
 });
 
 test("buddy: penalized player calls the 2-holder", () => {
