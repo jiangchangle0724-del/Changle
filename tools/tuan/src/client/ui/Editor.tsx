@@ -14,6 +14,7 @@ import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
 import { amountText, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
+import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { fromField, toField } from "../../engine/time";
 import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
@@ -21,7 +22,7 @@ import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, s
 import { t, unitName, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
-import { codeTerms, spendText } from "./Deals";
+import { codeTerms, multiText, spendText } from "./Deals";
 import { sendPhoto } from "./photos";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
@@ -44,6 +45,8 @@ interface ItemDraft {
   compareAt?: number | null;
   /** 限时特价 (src/engine/sale.ts), or none */
   sale?: Sale | null;
+  /** 多件优惠 (src/engine/multi.ts), or none */
+  multi?: Multi | null;
   unit: Unit;
   step: number;
   least: number;
@@ -345,6 +348,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     compareAt: was?.compareAt == null ? "" : centsText(was.compareAt),
     // (a sale that's over starts empty here: kept, the good goes without it)
     ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
+    multi: multiKey(was?.multi ?? null),
     unit: was?.unit ?? ("each" as Unit),
     step: was && weighed(was.unit) ? was.step : 500,
     least: was && weighed(was.unit) && was.least !== was.step ? amountText(was.least) : "",
@@ -393,7 +397,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       setTried(true);
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, multi: byWeight ? null : (MULTI_CHOICES.find((one) => multiKey(one) === typed.multi) ?? (typed.multi === multiKey(was?.multi ?? null) ? (was?.multi ?? null) : null)), unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
   }
   function done() {
     const one = kept();
@@ -467,6 +471,20 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
           ))}
         </select>
       </Field>
+      {/* 多件优惠: whole things only; buyers see it on the good and in the cart, and it comes off by itself */}
+      {!byWeight && (
+        <Field label={t("editMulti")} hint={t("editMultiHint")}>
+          <select name="item-multi" value={typed.multi} onChange={(event) => set({ multi: event.currentTarget.value })}>
+            <option value="">{t("editMultiNone")}</option>
+            {/* (one set before that isn't among the choices stays one) */}
+            {[...MULTI_CHOICES, ...(was?.multi && !MULTI_CHOICES.some((one) => multiKey(one) === multiKey(was.multi!)) ? [was.multi] : [])].map((one) => (
+              <option key={multiKey(one)} value={multiKey(one)}>
+                {multiText(one)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       {byWeight && (
         <Field label={t("editStep")}>
           <select name="item-step" value={String(typed.step)} onChange={(event) => set({ step: Number(event.currentTarget.value) })}>
@@ -956,7 +974,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               <Rows
                 list={draft.items}
                 what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
+                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
                 photo={(item) => item.photo}
                 empty={t("editNoItems")}
                 add={t("editAddItem")}

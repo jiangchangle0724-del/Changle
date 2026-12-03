@@ -1519,6 +1519,15 @@ a.shop-name {
   font-weight: 800;
   text-align: right;
 }
+/* a good's 多件优惠 under it in the cart: how many more for it, then (in the deals' red) what it saves */
+.cart-multi {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.cart-multi-got {
+  color: var(--danger-ink);
+}
 
 /* ---------- who's in, the merchant, where things go ---------- */
 .roster {

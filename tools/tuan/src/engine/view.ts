@@ -31,6 +31,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       photos: item.photos,
       // (on sale, its sale's price, its price struck through: src/engine/sale.ts)
       ...pricedAt(item, now),
+      multi: item.multi,
       unit: item.unit,
       step: item.step,
       least: item.least,

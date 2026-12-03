@@ -570,3 +570,21 @@ so keeping the good drops it). Kept as `items.sale_price`, `sale_from`, `sale_un
 * **Elsewhere**: the 接龙 text gives the sale's price while it's on ("限时特价，原价 $38.00，… 截止"),
   the editor's list says "限时 $29.80", and a good's page tells search engines the sale's price,
   good until the sale's end (`priceValidUntil`).
+
+## 多件优惠
+
+A good sold whole may make every so-many-th one cheaper (Steve's "继续", 2026-12-03, as Taobao's
+多件优惠; `src/engine/multi.ts`): 第二件半价, 买一送一, 买二送一, 第二件 8 折 and the like, picked
+from a list in its sheet in the editor (not for goods by the pound). Kept as `items.multi_n` (which
+one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
+
+* **Buyers** see it as a red tag on the good's tile, row and page. The cart says under the good how
+  many more make it ("再加 1 件 · 第二件半价"), then what it saves ("第二件半价 · 省 $6.75"), and the
+  cart's total, the shop page's bar and the cart page are after it.
+* **An order** takes it off first, on each good's price at that moment (a sale's, on sale), each
+  option on its own; the 满减 and a code then go by what's left (a coupon's and a code's minimum
+  too). It's kept among what the order got (`orders.deals`, kind `multi`, with the good's name), so
+  checkout, the order's page, the merchant's order card and the export say it, and it stays when
+  the merchant changes it. A phone says which it showed (`lines[].multi`): one changed since is
+  refused as a moved price is.
+* **Elsewhere**: the 接龙 text and the editor's list say it.

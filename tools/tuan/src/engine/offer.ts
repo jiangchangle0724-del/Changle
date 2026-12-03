@@ -1,6 +1,7 @@
 // Starting a group buy: the document a merchant sends, checked and tidied. Pure rules; the server
 // gives the parts their ids and keeps them (src/server/store.ts).
 import { readDeals, type Deal } from "./deals";
+import { readMulti } from "./multi";
 import { readSale } from "./sale";
 import { PHOTO_RE } from "./ids";
 import { MILLI, QTY_MAX } from "./money";
@@ -98,6 +99,9 @@ function readItem(input: unknown): NewItem | null {
   // 限时特价: kept only under the price (one the price has come down to goes)
   const sale = readSale(raw.sale);
   if (sale === undefined) return null;
+  // 多件优惠: whole things only (one sent with a weighed good goes)
+  const multi = readMulti(raw.multi);
+  if (multi === undefined) return null;
   return {
     section: cleanLine(raw.section, 30) ?? "",
     name,
@@ -109,6 +113,7 @@ function readItem(input: unknown): NewItem | null {
     price: raw.price,
     compareAt: compareAt !== null && compareAt > raw.price ? compareAt : null,
     sale: sale !== null && sale.price < raw.price ? sale : null,
+    multi: weighed(unit) ? null : multi,
     unit,
     step,
     least,
