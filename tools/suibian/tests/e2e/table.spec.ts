@@ -646,3 +646,38 @@ test("round 2 shows how many want each place, and who's leading; 好了 can be t
   await expect(page.getByRole("button", { name: "好了" })).toBeVisible();
   expect([...me.errors, ...b.errors, ...c.errors]).toEqual([]);
 });
+
+test("round 2's radar: the places around the start, a dot's place above it, and its card under it to vote on (Steve, 2026-12-02)", async ({ browser }) => {
+  const me = await phone(browser, "radar");
+  const page = me.page;
+  expect((await page.request.post("/eat/api/test/login", { data: { sub: `radar-${Date.now()}`, name: "小王" } })).ok()).toBeTruthy();
+  await page.goto("/eat/");
+  await page.getByRole("button", { name: "开一桌" }).click();
+  await expect(page).toHaveURL(/\/eat\/r\/\d{4}$/);
+  await page.locator(".diet .btn.primary").click();
+  await page.getByRole("button", { name: "开始！" }).click();
+  await page.getByRole("button", { name: "好了" }).click();
+  await expect(page.locator(".place").first()).toBeVisible();
+  const names = await page.locator(".place h3").allInnerTexts();
+  await page.getByRole("button", { name: "雷达" }).click();
+  await expect(page.locator(".radar svg")).toBeVisible();
+  await expect(page.locator(".blip.top")).toHaveCount(6);
+  await expect(page.locator(".radar-picked")).toContainText(names[0]);
+  // A tap picks the nearest dot; so does a key on a focused one.
+  await page.locator(".radar-scope").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const three = page.locator(".blip.top", { has: page.locator("text", { hasText: /^3$/ }) });
+  const box = (await three.locator(".blip-dot").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator(".radar-picked")).toContainText(names[2]);
+  await page.locator(".blip.top", { has: page.locator("text", { hasText: /^2$/ }) }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".radar-picked")).toContainText(names[1]);
+  await three.focus();
+  await page.keyboard.press("Enter");
+  // Vote from the card under the radar: the dot gets its check.
+  await page.locator(".radar-view .place .approve").click();
+  await expect(page.locator(".blip.selected .blip-mine")).toHaveCount(1);
+  await page.locator(".radar-picked").click();
+  await expect(page.locator(".radar-view .place h3")).toBeInViewport();
+  expect(me.errors).toEqual([]);
+});

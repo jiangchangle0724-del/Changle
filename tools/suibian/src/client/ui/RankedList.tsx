@@ -5,8 +5,11 @@ import { useRef, useState } from "preact/hooks";
 import type { OccasionId } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { t } from "../i18n";
+import { reduced } from "../motion";
 import { Btn } from "./common";
 import { PlaceCard } from "./PlaceCard";
+import { radarEdge } from "../radar";
+import { Radar } from "./Radar";
 
 /** Shorter cards at first, and how many more each "show more" adds. */
 const STEP = 10;
@@ -38,9 +41,12 @@ export function RankedList(p: {
   onOpen?: (id: string) => void;
   /** Round 2: how many at the table want this place, shown once someone besides you does (0: nothing). */
   heat?: (id: string) => number;
+  /** Round 2 (Steve, 2026-12-02): a third way to look, the radar. The range, and this phone's ticks. */
+  radar?: { rangeMeters: number; mine: string[] };
 }) {
   const [shown, setShown] = useState(p.top + STEP);
-  const [order, setOrder] = useState<"best" | "near">("best");
+  const [order, setOrder] = useState<"best" | "near" | "radar">("best");
+  const [picked, setPicked] = useState<string | null>(null);
   const initial = useRef(new Map(p.cards.slice(0, shown).map((c, i) => [c.place.id, i])));
   const cards = order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
@@ -48,13 +54,14 @@ export function RankedList(p: {
     <>
       {p.sortable && (
         <div class="seg sort" role="group" aria-label={t("sortBy")}>
-          {(["best", "near"] as const).map((o) => (
+          {(p.radar ? (["best", "near", "radar"] as const) : (["best", "near"] as const)).map((o) => (
             <button key={o} type="button" class="press" data-sort={o} aria-pressed={order === o} onClick={() => setOrder(o)}>
-              {t(o === "best" ? "sortBest" : "sortNear")}
+              {t(o === "best" ? "sortBest" : o === "near" ? "sortNear" : "sortRadar")}
             </button>
           ))}
         </div>
       )}
+      {order === "radar" && p.radar ? <RadarView {...p} radar={p.radar} picked={picked ?? p.cards[0]?.place.id ?? null} pick={setPicked} /> : <>
       <div class="places">
         {cards.slice(0, shown).map((c, i) => (
           <Fragment key={c.place.id}>
@@ -77,6 +84,36 @@ export function RankedList(p: {
       ) : (
         p.end
       )}
+      </>}
     </>
+  );
+}
+
+/** The radar, and under it the card of the dot picked, with its votes. */
+function RadarView(p: Parameters<typeof RankedList>[0] & { radar: NonNullable<Parameters<typeof RankedList>[0]["radar"]>; picked: string | null; pick: (id: string) => void }) {
+  const card = p.cards.find((c) => c.place.id === p.picked) ?? p.cards[0];
+  return (
+    <div class="radar-view">
+      <Radar
+        cards={p.cards}
+        edgeMeters={radarEdge(p.cards, p.radar.rangeMeters)}
+        selected={card?.place.id}
+        onPick={(id) => {
+          p.pick(id);
+          p.onOpen?.(id);
+        }}
+        onShow={(id) => document.querySelector<HTMLElement>(`.radar-view [data-place="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" })}
+        heat={p.heat}
+        matched={p.matched}
+        mine={p.radar.mine}
+        veto={p.veto}
+      />
+      <p class="radar-caption muted small">{t("radarHere")}</p>
+      {card && (
+        <PlaceCard key={card.place.id} c={card} ranked occasion={p.occasion} vetoed={p.veto === card.place.id} matched={p.matched?.includes(card.place.id)} heat={p.heat?.(card.place.id)} arrival={0}>
+          {p.action(card, true)}
+        </PlaceCard>
+      )}
+    </div>
   );
 }

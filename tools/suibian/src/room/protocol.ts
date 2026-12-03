@@ -1,5 +1,5 @@
 // What phones and the server say to each other.
-import { PLANNED_FROM, RANGES, check, closingTime, cuisinesOf, distanceMeters, estimateWait, fitFor, isOpen, lastOrderAt, reasonsFor, travelMinutes, vancouverClock } from "../engine";
+import { PLANNED_FROM, RANGES, check, closingTime, bearingDegrees, cuisinesOf, distanceMeters, estimateWait, fitFor, isOpen, lastOrderAt, reasonsFor, travelMinutes, vancouverClock } from "../engine";
 import type { Ballot, Center, Concern, CuisineId, FitWhy, Lang, Limits, MoodPick, OccasionId, Off, Place, RangeId, Rating, Reason, WaitEstimate, Warning } from "../engine";
 
 export type { Lang };
@@ -103,6 +103,8 @@ export interface CardView {
   rank: number;
   /** From the starting point in a straight line, to the nearest 50 m (100 m past 1 km). */
   meters: number;
+  /** Which way it lies from the starting point, to the nearest 10° (0 is north): the radar's, as rough as the distance. */
+  bearing: number;
   /** Rough minutes there on foot and by car (see travelMinutes). */
   walkMin: number;
   driveMin: number;
@@ -160,6 +162,7 @@ export function cardView(p: Place, rank: number, ctx: CardContext, extra: { like
     place,
     rank,
     meters: roundMeters(meters),
+    bearing: (Math.round(bearingDegrees(ctx.center, p) / 10) * 10) % 360,
     walkMin: travelMinutes(meters, false),
     driveMin: travelMinutes(meters, true),
     drive: RANGES[ctx.range].drive,
