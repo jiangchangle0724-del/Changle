@@ -20,6 +20,7 @@ import { SONGS, type Song } from "../shared/songs";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
 import { anyGl, canCoach, doingAt, glowOf } from "./coach/index";
 import { Crowd, PLAYER_COLORS, type Dancer } from "./coach/crowd";
+import { StageLights, type LightCue } from "./coach/lights";
 import { CoachStage } from "./coach/stage";
 import { Synth, playBeat } from "./synth";
 import { Tube, tapFirst } from "./tube";
@@ -74,6 +75,8 @@ let fireworksUntil = 0;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Everyone's little dancer along the bottom of the TV (2D: every device draws it), and their pulses. */
 const crowd = new Crowd(reducedMotion);
+/** The stage's lights while a dance plays (coach/lights.ts). */
+const lights = new StageLights(reducedMotion);
 const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: number; shown: number; shownAt: number; rated?: { r: number; gold: boolean; at: number }; wrong?: { mask: number; at: number } }>();
 /** Camera players' joints as they last came (client/camera/body.ts liveJoints), and when (page clock). */
 const lives = new Map<string, { p: number[]; at: number }>();
@@ -1001,6 +1004,15 @@ function frameGold(now: number) {
   if (parts.gold?.textContent && now > goldCheerUntil) parts.gold.textContent = "";
 }
 
+/** The stage's lights now: the beat, gold or not, and how lit the floor is (its streak against a full bar). */
+function lightCue(now: number): LightCue | null {
+  const spot = spotAt(playing.run, now);
+  if (!spot || playing.run[spot.i]!.danceBeat === null && state?.phase !== "learning") return null;
+  const b = playing.run[spot.i]!;
+  const f = floor;
+  return { beat: spot.i, frac: spot.frac, gold: !!b.gold, dancing: state?.phase === "dancing", hype: f && f.streak ? (f.streak % COMBO_FULL || COMBO_FULL) / COMBO_FULL : 0 };
+}
+
 /** Everyone's little dancer: the coach's move now, as hard as each of them is moving. */
 function frameCrowd(now: number) {
   if (!state) return;
@@ -1117,6 +1129,7 @@ function frame() {
     if (parts.count?.textContent) parts.count.textContent = "";
     frameLobby(now);
   }
+  lights.frame(running() ? lightCue(now) : null, performance.now());
   if (parts.players && state) {
     // (redrawn only when who's lit up changes; the lights are on this page's own clock)
     const local = performance.now();

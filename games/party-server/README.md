@@ -90,6 +90,11 @@ instead, `site/src/party/dj/`.)
   of from the coach's move. The parts a beat got wrong (`offParts`: those the move is about, less
   than 0.4 alike) go red a moment, on the TV and on the phone's preview, as Dance Central shows
   what to fix.
+- **Stage lights** on the TV while a dance plays (`src/client/coach/lights.ts`): four beams of the
+  party's neon from the top of the screen, swaying over eight beats and kicking on each, gold on a
+  gold move, and a glow on the floor that grows with the floor's streak. A canvas behind everything
+  (the page's colour is on the body only, so it shows over it); the warm-up dimmer, off before the
+  dance's first beat and in the cool-down; with reduced motion the beams stand still.
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
