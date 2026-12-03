@@ -17,6 +17,9 @@ const AT_ONCE = 6;
 /** the longest side of a photo sent, in pixels */
 const SIDE = 1280;
 
+/** this phone's own photos sent tonight (their small JPEGs, kept on this page only), for its copy of the night's poster */
+export const myPhotos: Blob[] = [];
+
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join("") + Date.now().toString(36).slice(-4);
 
 /** A photo made smaller, as a JPEG, the right way up; null for a file that isn't a picture the browser can read. */
@@ -75,6 +78,8 @@ export function SendPhotos({ v, zh }: { v: DjView; zh: boolean }) {
         break;
       }
       sent++;
+      myPhotos.push(new Blob([jpg as BlobPart], { type: "image/jpeg" }));
+      myPhotos.splice(0, Math.max(0, myPhotos.length - 12));
     }
     setBusy(false);
     if (sent) haptic(15);

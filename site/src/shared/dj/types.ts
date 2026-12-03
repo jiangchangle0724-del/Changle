@@ -284,6 +284,8 @@ export type SongReq = {
    *  tonight's, from the song list, with its video), the table's (`SHARED_BY`); one at a time, the
    *  songs asked for always before it */
   auto?: true;
+  /** 唱歌模式: a song sung, as it ended: the table's cheers for it (for the night's poster) */
+  cheers?: number;
 };
 
 /** 唱歌模式: the cheers a phone sends while someone sings (👏 🔥 ❤️ 🎉), one per `gapMs` a phone */

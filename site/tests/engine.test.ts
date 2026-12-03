@@ -5736,6 +5736,7 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   ok(sc("songdone", { id: song!.id }) && dv("p1").deck.song === null, "it ends");
   const sung = dv("p3").deck.sung;
   ok(sung?.by === "p2" && sung.n === 4 && sung.at === clock && dv("p1").full === false, "who sang it, with how many cheers, for the big screen's 唱完了; the video back in its corner");
+  ok(dv("p3").deck.heard.find((h) => h.id === sung?.id)?.cheers === 4, "and the cheers kept on the night's list, for the poster");
   // a phone that put the video in its corner while someone sang: it stays there after
   g("p3", "req", { yt: ["abcdefghijk", "Yellow karaoke", "Sing King"], sing: true });
   advance(DECK.jukeGapMs + 10);
