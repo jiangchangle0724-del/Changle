@@ -1,0 +1,106 @@
+/**
+ * The weekly sweep (ARCH-10): MoneyLens data whose changle.ca account no longer exists is erased, as the account's own
+ * notice erases it (flows.ts, `accountGone`), for the case where that notice never came. The registry (registry.ts)
+ * knows every account with a database; the accounts service says which of them are still there (`exists`, a hundred
+ * at a time; it throws when it cannot say: accounts-requests.md, item 2).
+ *
+ * Erasing cannot be undone, so the sweep believes the service's word slowly:
+ * - an answer that is not one (it throws, it is not a list of ids, it names an account not asked about) stops the
+ *   sweep, and nothing is erased; it is tried again a day later;
+ * - an account found missing is noted, with when, and is erased only when it is still missing at a sweep at least
+ *   `CONFIRM` later, so that a fault of a few days in the service erases nothing; found there again, it is unnoted;
+ * - most of the accounts missing at once (of four or more asked) is taken for a fault in the answer, not for so
+ *   many people leaving: nothing is noted or erased, and it is said, loudly;
+ * - at most `MOST_AT_ONCE` are erased in one sweep; the rest wait for the next, a day later.
+ *
+ * Each erasing is the notice's: a new stamp first (a sign-in under way then starts over), then the account's object
+ * emptied, then the account forgotten. One that fails is left for the next sweep, and the others go on.
+ * Plain functions on the doors below, like flows.ts, so that they can be tested on their own.
+ */
+
+/** The most accounts asked about at once: the accounts service's own limit. */
+export const ASKED_AT_ONCE = 100;
+/** The most vaults one sweep erases. */
+export const MOST_AT_ONCE = 25;
+/** How long an account must have been missing, at the least, before a sweep erases its data: six days (a week's sweep finds it again a day later than that). */
+export const CONFIRM = 6 * 24 * 3_600_000;
+/** From how many accounts asked about the share of them missing is looked at. */
+const FEWEST_FOR_SHARE = 4;
+
+export type SweepDoors = {
+  /** Up to `n` noted accounts after `after` ("" for the first), in order. */
+  ids(after: string, n: number): string[];
+  /** The accounts service: which of `ids` are still there. It throws when it cannot say. */
+  exists(ids: string[]): Promise<unknown>;
+  /** When the account was first found missing, or null. */
+  missingSince(id: string): number | null;
+  noteMissing(id: string, now: number): void;
+  foundAgain(id: string): void;
+  /** As the notice does: a new stamp, the account's object emptied, the account forgotten. */
+  newStamp(): void | Promise<void>;
+  erase(id: string): Promise<void>;
+  forget(id: string): void | Promise<void>;
+};
+
+export type Swept = {
+  /** How many accounts were asked about. */
+  asked: number;
+  /** How many were missing; of those, how many were noted for the first time, and how many were erased. */
+  missing: number;
+  noted: number;
+  erased: number;
+  /** Missing long enough to be erased, but not erased this time (over the limit, or the erasing failed). */
+  left: number;
+  /** Why the sweep stopped before erasing anything: the service gave no answer, or one not believed. */
+  stopped: null | "service" | "too-many";
+};
+
+const none = (asked: number, stopped: Swept["stopped"]): Swept => ({ asked, missing: 0, noted: 0, erased: 0, left: 0, stopped });
+
+export async function sweep(doors: SweepDoors, now: number): Promise<Swept> {
+  // first every page asked about, and nothing written: an answer that is not believed stops it all
+  const missing: string[] = [];
+  const there: string[] = [];
+  let asked = 0;
+  for (let after = ""; ; ) {
+    const page = doors.ids(after, ASKED_AT_ONCE);
+    if (page.length === 0) break;
+    let answer: unknown;
+    try {
+      answer = await doors.exists(page);
+    } catch {
+      return none(asked, "service");
+    }
+    const asking = new Set(page);
+    if (!Array.isArray(answer) || answer.some((id) => typeof id !== "string" || !asking.has(id))) return none(asked, "service");
+    const alive = new Set(answer as string[]);
+    for (const id of page) (alive.has(id) ? there : missing).push(id);
+    asked += page.length;
+    after = page[page.length - 1]!;
+    if (page.length < ASKED_AT_ONCE) break;
+  }
+  if (asked >= FEWEST_FOR_SHARE && missing.length * 2 > asked) return { ...none(asked, "too-many"), missing: missing.length };
+  for (const id of there) doors.foundAgain(id);
+  // then: noted the first time; erased once missing long enough, at most so many at once
+  let noted = 0;
+  const due: string[] = [];
+  for (const id of missing) {
+    const since = doors.missingSince(id);
+    if (since === null) {
+      doors.noteMissing(id, now);
+      noted++;
+    } else if (now - since >= CONFIRM) due.push(id);
+  }
+  let erased = 0;
+  for (const id of due.slice(0, MOST_AT_ONCE)) {
+    try {
+      await doors.newStamp();
+      await doors.erase(id);
+      await doors.forget(id);
+      erased++;
+    } catch {
+      // (left for the next sweep: it is still noted as missing, since when)
+    }
+  }
+  return { asked, missing: missing.length, noted, erased, left: due.length - erased, stopped: null };
+}

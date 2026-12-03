@@ -4,10 +4,11 @@
  * (ISO-1 is about financial records; this holds none).
  *
  * It exists because nothing else can say which people have a database: Durable Objects cannot be
- * listed from inside a Worker. The weekly sweep (ARCH-10) will ask the accounts service which of
- * these ids still exist and empty the databases of the ones that do not, and a cap on the number
- * of people (D4) will count them. An account is noted here before its own database is touched,
- * so a database can never exist that the sweep does not know of.
+ * listed from inside a Worker. The weekly sweep (ARCH-10, sweep.ts) asks the accounts service which
+ * of these ids still exist and empties the databases of the ones that do not (an account found
+ * missing is noted, with when, and its database is emptied only once it is still missing a sweep
+ * later), and a cap on the number of people (D4) will count them. An account is noted here before
+ * its own database is touched, so a database can never exist that the sweep does not know of.
  *
  * It also keeps one value that is about no account: the stamp (flows.ts). Whoever comes to say
  * that an account is gone, or that its address changed, sets a new stamp before doing anything
@@ -24,6 +25,8 @@ import { isAccount } from "./request";
 export function registryTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, first INTEGER NOT NULL)`);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS fence (one INTEGER PRIMARY KEY CHECK (one = 1), stamp TEXT NOT NULL)`);
+  // (the accounts the sweep found missing, and when it first did: sweep.ts)
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS missing (id TEXT PRIMARY KEY, since INTEGER NOT NULL)`);
 }
 
 /** The stamp as it stands. Empty until the first one is set. */
@@ -49,9 +52,34 @@ export function noteAccount(db: Db, id: unknown, now: number): boolean {
   return true;
 }
 
-/** Takes an account off, once its database has been emptied. */
+/** Takes an account off, once its database has been emptied (and so off the list of the missing too). */
 export function forgetAccount(db: Db, id: unknown): void {
-  if (isAccount(id)) db.sql.exec(`DELETE FROM accounts WHERE id = ?`, id);
+  if (!isAccount(id)) return;
+  db.sql.exec(`DELETE FROM accounts WHERE id = ?`, id);
+  db.sql.exec(`DELETE FROM missing WHERE id = ?`, id);
+}
+
+/** Up to `n` noted accounts after `after` ("" for the first), in the order of their ids: the sweep's pages. */
+export function accountsAfter(db: Db, after: string, n: number): string[] {
+  return db.sql
+    .exec(`SELECT id FROM accounts WHERE id > ? ORDER BY id LIMIT ?`, after, n)
+    .toArray()
+    .map((row) => row.id)
+    .filter((id): id is string => typeof id === "string");
+}
+
+/** When the sweep first found the account missing, or null when it did not (or it was found again since). */
+export const missingSince = (db: Db, id: string): number | null => {
+  const since = db.sql.exec(`SELECT since FROM missing WHERE id = ?`, id).toArray()[0]?.since;
+  return typeof since === "number" ? since : null;
+};
+/** The sweep found the account missing, at `now`: noted the first time only. */
+export function noteMissing(db: Db, id: string, now: number): void {
+  db.sql.exec(`INSERT INTO missing (id, since) VALUES (?, ?) ON CONFLICT (id) DO NOTHING`, id, now);
+}
+/** The sweep found the account there after all: whatever it noted of it goes. */
+export function foundAgain(db: Db, id: string): void {
+  db.sql.exec(`DELETE FROM missing WHERE id = ?`, id);
 }
 
 export const countAccounts = (db: Db): number => Number(db.sql.exec(`SELECT COUNT(*) AS n FROM accounts`).toArray()[0]?.n ?? 0);
