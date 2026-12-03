@@ -194,7 +194,7 @@ const SAVED_SCRIPT =
   'function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}' +
   'function render(){var ol=dlg.querySelector(".saved-list");ol.textContent="";sorted().forEach(function(s){var li=el("li"),box=el("div"),a=el(s.u?"a":"span","t",s.t);box.appendChild(el("p","when",label(s)));if(s.u){a.href=s.u;a.target="_blank";a.rel="noopener noreferrer"}box.appendChild(a);if(s.v)box.appendChild(el("p","place",s.v));var x=el("button","rm");x.type="button";x.setAttribute("data-id",s.id);x.setAttribute("aria-label",(zh?"拿掉 ":"Remove ")+s.t);x.innerHTML=X;li.appendChild(box);li.appendChild(x);ol.appendChild(li)});dlg.querySelector(".saved-empty").hidden=list.length>0;dlg.querySelector(".copy").hidden=!list.length}' +
   'function shut(){if(dlg.open)dlg.close()}' +
-  'document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var b=t.closest(".save");if(b){e.preventDefault();var li=b.closest("li.ev"),id=li.getAttribute("data-id");if(has(id))list=list.filter(function(s){return s.id!==id});else{var a=li.querySelector(".title a");list.push({id:id,d:li.getAttribute("data-d"),e:li.getAttribute("data-e"),w:txt(li,".when span"),t:txt(li,".title"),v:li.getAttribute("data-v")||"",u:a?a.href:""})}store();sync();return}' +
+  'document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var b=t.closest(".save");if(b){e.preventDefault();var li=b.closest("li.ev"),id=li.getAttribute("data-id");if(has(id))list=list.filter(function(s){return s.id!==id});else{var a=li.querySelector(".title a")||li.querySelector("a.go");list.push({id:id,d:li.getAttribute("data-d"),e:li.getAttribute("data-e"),w:txt(li,".when span"),t:li.getAttribute("data-t")||txt(li,".title"),v:li.getAttribute("data-v")||"",u:a?a.href:""})}store();sync();return}' +
   'if(t.closest(".saved-open")){render();if(!dlg.open){dlg.showModal();try{history.pushState({saved:1},"")}catch(_){}}return}' +
   'var r=t.closest(".rm");if(r){var rid=r.getAttribute("data-id");list=list.filter(function(s){return s.id!==rid});store();sync();render();return}' +
   'if(t.closest(".x")||t===dlg){shut();return}' +
@@ -258,6 +258,70 @@ function eventItem(e: PublicEvent, day: string, lang: Lang, shared: Set<string>)
         : `<p class="place">${where.map(esc).join(" · ")}${street ? `<span class="addr">${mapLink(street)}</span>` : ""}</p>`
       : "") +
     `<p class="facts">${free ? `<span class="free">${esc(L(TAG_LABEL.free))}</span>` : ""}${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${also.length ? `<span class="also">${zh ? "也在 " : "Also on "}${also.join(zh ? "、" : ", ")}</span>` : ""}</p></div></li>`
+  );
+}
+
+/** One name's listings on a day, in time order: one event, or several sessions shown as one card. */
+interface Row {
+  first: PublicEvent;
+  events: PublicEvent[];
+}
+
+/** An event's name to group by: case, punctuation and spacing aside ("Baby Stay & Play" is one name). */
+const nameKey = (e: PublicEvent) => e.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/**
+ * A day's events (in time order) with one name's several listings as one row: the libraries'
+ * "Family Storytime" at ten branches on 5 December was ten cards, a fifth of the day's list.
+ */
+function rowsOf(events: PublicEvent[]): Row[] {
+  const byName = new Map<string, Row>();
+  const rows: Row[] = [];
+  for (const e of events) {
+    const k = nameKey(e);
+    const row = k ? byName.get(k) : undefined;
+    if (row) row.events.push(e);
+    else {
+      const r = { first: e, events: [e] };
+      if (k) byName.set(k, r);
+      rows.push(r);
+    }
+  }
+  return rows;
+}
+
+/** A row: its one event's card, or one card for the name with each session's time, place, link and heart. */
+function rowItem(row: Row, day: string, lang: Lang, shared: Set<string>): string {
+  if (row.events.length === 1) return eventItem(row.first, day, lang, shared);
+  const zh = lang === "zh";
+  const L = (p: Pair) => (zh ? p[0] : p[1]);
+  const all = row.events;
+  const e = all.find((x) => (zh ? x.titleZh : x.title)) ?? row.first;
+  const name = zh && e.titleZh ? e.titleZh : e.title;
+  const original = name !== e.title ? e.title : null;
+  const summary = all.map((x) => (zh ? x.summaryZh : x.summaryEn)).find(Boolean) ?? null;
+  const pic = all.map((x) => picture(x, shared)).find(Boolean) ?? "";
+  const sessions = all
+    .map((x) => {
+      const url = webUrl(x.url);
+      const where = [x.venue, x.area ? L(AREA_LABEL[x.area]) : null].filter(Boolean).join(" · ") || (zh ? "地点见主办方页面" : "Place on the organiser's page");
+      const flag = x.status !== "scheduled" ? ` <span class="flag warn">${L(STATUS_LABEL[x.status])}</span>` : "";
+      const go = url ? `<a class="go" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(where)}</a>` : `<span class="go">${esc(where)}</span>`;
+      return `<li class="ev sub" data-id="${esc(x.id)}" data-d="${dayOf(x.start) < day ? day : dayOf(x.start)}" data-e="${dayOf(x.end ?? x.start)}" data-v="${esc(where)}" data-t="${esc(name)}"><p class="when"><span>${esc(whenLines(x, day, lang)[0] ?? "")}</span></p>${go}${flag}<button type="button" class="save" aria-pressed="false" aria-label="${zh ? "加到想去" : "Save"}" hidden>${HEART}</button></li>`;
+    })
+    .join("");
+  const free = all.every(isFree);
+  const sources = [...new Set(all.map((x) => sourceName(x.sourceName, lang)))];
+  const facts = [e.category ? L(CATEGORY_LABEL[e.category]) : null, ...sources].filter((f): f is string => !!f);
+  const times = all.length;
+  return (
+    `<li class="ev grp"><p class="when"><span>${esc(whenLines(row.first, day, lang)[0] ?? "")}</span><span>${zh ? `共 ${times} 场` : `${times} sessions`}</span></p><div class="what">` +
+    pic +
+    `<h3 class="title"${langAttr(name, lang)}>${esc(name)}</h3>` +
+    (original ? `<p class="orig"${langAttr(original, lang)}>${esc(original)}</p>` : "") +
+    (summary ? `<p class="sum">${esc(summary)}</p>` : "") +
+    `<ol class="sessions" aria-label="${zh ? "各场" : "Sessions"}">${sessions}</ol>` +
+    `<p class="facts">${free ? `<span class="free">${esc(L(TAG_LABEL.free))}</span>` : ""}${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</p></div></li>`
   );
 }
 
@@ -558,6 +622,16 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .title a::after{content:"";position:absolute;inset:0}
 .pic{display:block;width:100%;max-width:22rem;aspect-ratio:3/1;object-fit:cover;object-position:50% 30%;border-radius:var(--r-small);background:var(--dusk);margin:0 0 var(--space-2)}
 .orig{color:var(--haze);font-size:var(--text-xs);overflow-wrap:anywhere}
+.sessions{list-style:none;margin:var(--space-2) 0 0;padding:0;border-top:1px solid var(--line-soft)}
+.ev.sub{display:grid;grid-template-columns:3.75rem minmax(0,1fr) auto var(--tap);align-items:center;gap:var(--space-2);padding:0;border-bottom:1px solid var(--line-soft)}
+:root:lang(en) .ev.sub{grid-template-columns:4.5rem minmax(0,1fr) auto var(--tap)}
+.ev.sub .when{padding:0}
+.ev.sub .when span{font-size:var(--text-sm)}
+.ev.sub .go{display:flex;align-items:center;min-height:var(--tap);font-size:var(--text-sm);color:var(--moon);text-decoration:none;overflow-wrap:anywhere}
+.ev.sub a.go:hover{text-decoration:underline;text-decoration-color:var(--gel);text-underline-offset:3px}
+.ev.sub a.go:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:var(--r-small)}
+.ev.sub .save{margin:0;grid-column:4}
+.ev.grp .when span:last-child{color:var(--haze);font-size:var(--text-sm);font-weight:400}
 .sum{font-size:var(--text-sm)}
 .place{color:var(--haze);font-size:var(--text-sm);overflow-wrap:anywhere}
 .addr{display:block;color:var(--fog)}
@@ -690,9 +764,11 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     ? `<details class="more"${starting.length || running.length ? "" : " open"}><summary>${zh ? `今天早些时候的 ${ended.length} 个（已经结束或开始很久了）` : `${ended.length} earlier today (over, or started hours ago)`}</summary><ol class="events">${ended.map(item).join("")}</ol></details>`
     : "";
   // the day's own events by part of the day, each with how many: a hundred in one list was hard to look through
-  const parts = PARTS.map((part) => ({ label: L(part.label), events: starting.filter(part.has) })).filter((part) => part.events.length);
+  // one name's several listings are one card, in the part of the day of its first
+  const rows = rowsOf(starting);
+  const parts = PARTS.map((part) => ({ label: L(part.label), rows: rows.filter((r) => part.has(r.first)) })).filter((part) => part.rows.length);
   const byPart = parts
-    .map((part) => `<section class="part"><h3>${esc(part.label)}<span class="n">${part.events.length}${hidden(unit)}</span></h3><ol class="events">${part.events.map(item).join("")}</ol></section>`)
+    .map((part) => `<section class="part"><h3>${esc(part.label)}<span class="n">${part.rows.reduce((n, r) => n + r.events.length, 0)}${hidden(unit)}</span></h3><ol class="events">${part.rows.map((r) => rowItem(r, v.day, lang, shared)).join("")}</ol></section>`)
     .join("");
   const body = list.length
     ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
@@ -737,7 +813,7 @@ function results(found: PublicEvent[], v: View, first: string, today: string, sh
   const sections = days
     .map((d) => {
       const on = shown.filter((e) => shownOn(e) === d);
-      return `<section class="part"><h3>${esc(label(d))}<span class="n">${on.length}${hidden(unit)}</span></h3><ol class="events">${on.map((e) => eventItem(e, d, v.lang, shared)).join("")}</ol></section>`;
+      return `<section class="part"><h3>${esc(label(d))}<span class="n">${on.length}${hidden(unit)}</span></h3><ol class="events">${rowsOf(on).map((r) => rowItem(r, d, v.lang, shared)).join("")}</ol></section>`;
     })
     .join("");
   const more = sorted.length > shown.length ? `<p class="empty">${zh ? `只列了前 ${RESULTS_MAX} 个，多加一个词能缩小范围。` : `Showing the first ${RESULTS_MAX}: another word narrows it.`}</p>` : "";
