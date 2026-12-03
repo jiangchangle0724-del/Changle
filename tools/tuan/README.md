@@ -79,6 +79,16 @@ on paper (`--gel-ink`, and the same for success and danger). Headings are in the
 pickup code is paper and ink whatever the page is. Depth on paper is a hairline at rest
 (`--shadow-flat`) and a soft shadow mixed from ink when something is lifted.
 
+The look's second round (Steve, 2026-12-02: the design, motion and type "还需要百分之200的提升"),
+first the type and the marks: 温村好物 has a mark, the sun over the water in amber on ink (`Mark`,
+`ui/common.tsx`), beside its name at the top of every page; the language is a quiet chip with a
+globe. Home's kinds of shop are drawn (lucide's lines, `KindIcon`), each in its own light (no emoji,
+as the site's rules say), the one chosen in ink. A price is set out as a shop prints it, the dollars
+large and the sign and cents a step down (`Price`; it reads and copies as written). A good without
+a picture is its shop's color, softly, with its first character; a picture has a hairline edge.
+The tab bar's drawing fills in on the page you're on. A weight the face hasn't got is never put on
+by the browser (`font-synthesis`): an iPhone's Chinese stays crisp at its own semibold.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
