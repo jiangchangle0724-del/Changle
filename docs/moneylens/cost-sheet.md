@@ -54,7 +54,7 @@ written in the repository yet.
 | Item | Why | Needed before | Quoted by | Quote | Date of quote | Paid |
 |---|---|---|---|---|---|---|
 | Legal review | A BC lawyer reviews the Privacy Policy, Terms, consent flow and Appendix C | Phase 3 | | to be quoted | | |
-| Security review, pre-beta | Independent review of sign-in, isolation, crypto, parsing and the security policy (SEC-15) | Phase 3 | | to be quoted | | |
+| Security review, pre-beta | Independent review of sign-in, isolation, crypto, parsing and the security policy (SEC-15) | Phase 3 | Gemini (Antigravity), a model that did not write the code | none (Steve's plan) | 2026-12-02 | |
 | Security review, before public release | A qualified person or firm not involved in building it (SEC-15) | Phase 4 | | to be quoted | | |
 | Insurance | Cyber liability, if counsel advises it (D3; Appendix C, question 2) | Phase 3 | | to be quoted | | |
 

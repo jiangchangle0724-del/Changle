@@ -192,9 +192,9 @@ Logs and Metrics for errors since then.
 
 **GitHub down.** Users notice nothing: the Worker runs from Cloudflare. What stops: merges, and
 so deploys. To shut the gate while GitHub is down, change `GATE` in Cloudflare (`moneylens` →
-Settings → Variables). When GitHub is back, make `wrangler.jsonc` say the same and merge, so the
-repository and the live setting agree. (Whether a later deploy puts back the repository's value
-over one changed in the dashboard: to confirm.)
+Settings → Variables). When GitHub is back, make `wrangler.jsonc` say the same and merge at once:
+every deploy from `main` puts the variables back to what `wrangler.jsonc` says (`keep_vars` is not
+set), so the next merged change under `tools/moneylens` would open the gate again.
 
 It is over when the vendor's status page says resolved, a sign-in and an opening work, and the
 brief has a dated line if anything had to be done.
@@ -221,5 +221,3 @@ to do instead.
   2 is not decided.
 - Whether an account emptied with `deleteAll` can be restored (BAK-3; security assessment 1.12).
 - Rolling back a deploy in Cloudflare instead of reverting on GitHub: not described.
-- Whether a deploy overwrites a variable changed in the Cloudflare dashboard.
-- The breach runbook is another task's file and may not exist yet.

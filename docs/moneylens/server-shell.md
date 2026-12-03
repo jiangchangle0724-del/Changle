@@ -102,7 +102,9 @@ Settings → Variables). Security assessment 1.23 says what each does and why.
 **Shut it at once** (a breach, an emergency): set `GATE` to `closed`. In `wrangler.jsonc` and
 merged, or in Cloudflare's settings. From the next request, nobody gets anything but "closed",
 the browsers that come by are signed out, and every session has idled out within half an hour.
-Nothing is erased. To open again, set it back.
+Nothing is erased. To open again, set it back. A value changed in Cloudflare's settings lasts only
+until the next deploy from `main`, which puts back what `wrangler.jsonc` says (`keep_vars` is not
+set): change `wrangler.jsonc` too, and merge, as soon as you can. The same holds for `CLOSING`.
 
 **Close it, with notice** (the service discontinued):
 1. Pick a day at least 60 days away. Set `CLOSING` to it, written `YYYY-MM-DD` (for example
