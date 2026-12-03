@@ -613,6 +613,16 @@ export const W = {
   allSquareBody: { zh: "每个人都结清了。", en: "Everyone is settled." },
   // (beside 查看链接 on one line, so short: it was 把结清图发到群里 until the link came, 2026-11-23)
   sendPicture: { zh: "发结清图", en: "Send picture" },
+  momentSend: { zh: "发两清图", en: "Send All Square" },
+  momentTitle: { zh: "两清图", en: "All Square" },
+  momentSpent: { zh: "一共花了 {amount}", en: "{amount} spent in all" },
+  momentPeople: { zh: "{n} 个人，{count} 笔", en: "{n} people, {count} expenses" },
+  momentPeopleOne: { zh: "{n} 个人，1 笔", en: "{n} people, one expense" },
+  momentTransfers: { zh: "{n} 次转账就两清了", en: "Squared in {n} transfers" },
+  momentOne: { zh: "1 次转账就两清了", en: "Squared in one transfer" },
+  momentNobody: { zh: "谁也不欠谁", en: "Nobody owed anybody" },
+  momentDays: { zh: "{from} 至 {to}", en: "{from} to {to}" },
+  momentFailed: { zh: "这部手机画不出两清图。", en: "This phone couldn't draw the picture." },
   // 查看链接 (Steve, 2026-11-23): besides the picture, a link for the group to come and look
   viewLink: { zh: "查看链接", en: "View link" },
   viewLinkLead: { zh: "发到群里，大家点开就能看账目和结清。\n只能看，改不了。", en: "Send it to the group: whoever opens it sees the expenses and who pays whom.\nThey can look, but not change anything." },
