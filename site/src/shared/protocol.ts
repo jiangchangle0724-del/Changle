@@ -484,6 +484,13 @@ export type FreezeView = {
   pose: number;
   /** when the next round starts by itself (server time; 0 when it won't: paused, or the game's over) */
   nextAt: number;
+  /** slow motion (慢动作) on */
+  slowmo: boolean;
+  /** this round's slow stretch: the music at half speed (server time, on bar lines; 0 when none) */
+  slowAt: number;
+  slowEnd: number;
+  /** caught moving fast in the slow stretch (they're in moved too) */
+  fast: string[];
 };
 
 /** Limbo's variants of a bar: classic, hold steady (稳住), moving bar (跟着动的杆), tilt through (歪着过). */

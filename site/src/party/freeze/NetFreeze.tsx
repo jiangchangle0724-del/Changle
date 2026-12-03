@@ -1,8 +1,8 @@
-import { Crown, Hand, Pause, Play, Smartphone } from "lucide-react";
+import { Crown, Hand, Pause, Play, Smartphone, Snail } from "lucide-react";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { audioRunning, onAudioReset } from "../../lib/audio/engine";
-import { holdBackground, startGroove, type GrooveHandle, type GrooveId } from "../../lib/music";
+import { holdBackground, type GrooveId } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
@@ -13,7 +13,9 @@ import type { FreezeView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { useSecondsLeft } from "../common";
 import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors";
-import { useDancing, useFreezeWatch } from "./motion";
+import { SLOW_GRACE_MS } from "../../shared/engine/games/freeze";
+import { startFreezeGroove, type FreezeGroove } from "./groove";
+import { useDancing, useFreezeWatch, useSlowWatch } from "./motion";
 import { PoseCard, Stage, stagePose, StillMeter, type StagePhase } from "./parts";
 import { PosePic } from "./poses";
 import { kickAudio, SoundLine } from "./sound";
@@ -53,7 +55,9 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     if (v.phase !== "dance") return;
     const startPerf = perfAt(v.musicAt, now());
     const stopPerf = perfAt(v.stopAt, now());
-    let h: GrooveHandle | null = null;
+    const slowAtPerf = v.slowAt ? perfAt(v.slowAt, now()) : undefined;
+    const slowEndPerf = v.slowEnd ? perfAt(v.slowEnd, now()) : undefined;
+    let h: FreezeGroove | null = null;
     let gone = false;
     const quiet = () => {
       try {
@@ -68,7 +72,7 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     const play = () => {
       if (gone || !audioRunning() || performance.now() > stopPerf - 300) return;
       quiet();
-      h = startGroove(v.groove as GrooveId, { startPerf });
+      h = startFreezeGroove(v.groove as GrooveId, { startPerf, slowAtPerf, slowEndPerf });
       h?.stopAt(stopPerf);
     };
     restart.current = () => void kickAudio().then(play);
@@ -125,6 +129,26 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     sfx.wrong();
     haptic(300);
   });
+  // the slow stretch: after a moment to slow down, a held phone that moves fast gives its owner away
+  const [slowListening, setSlowListening] = useState(false);
+  useEffect(() => {
+    setSlowListening(false);
+    if (v.phase !== "dance" || !v.slowAt) return;
+    const a = window.setTimeout(() => setSlowListening(true), Math.max(0, v.slowAt + SLOW_GRACE_MS - now()));
+    const b = window.setTimeout(() => setSlowListening(false), Math.max(0, Math.min(v.slowEnd, v.stopAt) - 150 - now()));
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase, v.round, v.slowAt]);
+  useSlowWatch(slowListening && alive && sensors === "on" && !caught, () => {
+    if (reported.current === v.round) return;
+    reported.current = v.round;
+    g("moved");
+    sfx.wrong();
+    haptic(300);
+  });
   // a phone in the hand that stops dancing gets a nudge (no penalty)
   const dancing = useDancing(v.phase === "dance" && alive && sensors === "on");
   useCue(v.phase === "result" && v.moved.length > 0, () => sfx.sadTrombone(0.7));
@@ -132,16 +156,18 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   // the music's first beat and the end of the hold, on this phone's clock (once per round)
   const startPerf = useMemo(() => perfAt(v.musicAt, now()), [v.musicAt]); // eslint-disable-line react-hooks/exhaustive-deps
   const holdEnds = useMemo(() => perfAt(v.judgeAt, now()), [v.judgeAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slowAtPerf = useMemo(() => (v.slowAt ? perfAt(v.slowAt, now()) : undefined), [v.slowAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slowEndPerf = useMemo(() => (v.slowEnd ? perfAt(v.slowEnd, now()) : undefined), [v.slowEnd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rules = (
     <p>
       {custom
         ? zh
-          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。淘汰赛：动了就出局，最后站着的人赢。惩罚版：动了就受罚，继续跳。"
-          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). Knockout: move and you're out, last one standing wins. Penalty: move and take the penalty, then keep dancing."
+          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，拿在手里的手机动得太快也算动了。淘汰赛：动了就出局，最后站着的人赢。惩罚版：动了就受罚，继续跳。"
+          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, as a phone in the hand that moves fast counts as moving. Knockout: move and you're out, last one standing wins. Penalty: move and take the penalty, then keep dancing."
         : zh
-          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。淘汰赛：动了就出局，最后站着的人赢。喝酒版：动了喝一口，继续跳。"
-          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). Knockout: move and you're out, last one standing wins. Drinking: move and drink, then keep dancing."}
+          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，拿在手里的手机动得太快也算动了。淘汰赛：动了就出局，最后站着的人赢。喝酒版：动了喝一口，继续跳。"
+          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, as a phone in the hand that moves fast counts as moving. Knockout: move and you're out, last one standing wins. Drinking: move and drink, then keep dancing."}
     </p>
   );
 
@@ -169,6 +195,9 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
       compact={compact}
       holdEndsPerf={holdEnds}
       holdMs={v.judgeAt - v.stopAt}
+      slowAtPerf={slowAtPerf}
+      slowEndPerf={slowEndPerf}
+      fast={v.phase === "dance" && v.fast.includes(me)}
     />
   );
 
@@ -222,6 +251,22 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
               <span className="fz-option-text">
                 <strong>{zh ? "定格造型" : "Freeze poses"}</strong>
                 <small>{v.poses ? (zh ? "每轮一个造型，音乐停时摆好" : "A pose each round, struck when the music stops") : zh ? "关了：停在哪就定在哪" : "Off: freeze however you land"}</small>
+              </span>
+              <span className="fz-switch" aria-hidden="true" />
+            </button>
+            <button type="button" className="fz-option" aria-pressed={v.slowmo} disabled={!isHost} onClick={() => g("slowmo", { on: !v.slowmo })}>
+              <Snail className="fz-option-icon" size={30} aria-hidden="true" />
+              <span className="fz-option-text">
+                <strong>{zh ? "慢动作" : "Slow motion"}</strong>
+                <small>
+                  {v.slowmo
+                    ? zh
+                      ? "有时音乐突然变慢，只许慢慢跳"
+                      : "Now and then the music slows: dance slowly"
+                    : zh
+                      ? "关了：音乐一直一个速度"
+                      : "Off: the music keeps one speed"}
+                </small>
               </span>
               <span className="fz-switch" aria-hidden="true" />
             </button>

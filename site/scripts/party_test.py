@@ -687,8 +687,9 @@ def t_freeze_online_more(browser):
     start_game(host, everyone, "freeze")
     host.get_by_role("button", name="喝酒版").click()
     ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
-    ok(host.locator(".fz-option").get_attribute("aria-pressed") == "true", "freeze poses on by default")
-    ok(mia.locator(".fz-option").is_disabled(), "only the host switches poses")
+    ok(host.locator(".fz-option").first.get_attribute("aria-pressed") == "true", "freeze poses on by default")
+    ok(mia.locator(".fz-option").first.is_disabled(), "only the host switches poses")
+    ok(host.get_by_role("button", name=re.compile("慢动作")).get_attribute("aria-pressed") == "true", "slow motion on by default")
     fake_sensor(mia)
     mia.evaluate(FAKE_MOTION)
     host.get_by_role("button", name="放音乐").click()
@@ -729,6 +730,91 @@ def t_freeze_online_more(browser):
     errors(everyone)
     for g in everyone:
         g.context.close()
+
+
+def t_freeze_online_slow(browser):
+    """Rounds until one slows down: every phone slows on the same beat, a held phone moving fast is caught."""
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay"])
+    everyone = [host] + guests
+    mia, jay = guests
+    start_game(host, everyone, "freeze")
+    host.get_by_role("button", name="喝酒版").click()
+    ok(until(lambda: view(host)["mode"] == "drink"), "drinking mode")
+    fake_sensor(mia)
+    mia.evaluate(FAKE_MOTION)
+    mia.get_by_role("button", name=re.compile("开启动作感应")).click()
+    ok(until(lambda: me(mia) in view(host)["sensors"], 4000), "Mia's phone feels itself")
+    host.get_by_role("button", name="放音乐").click()
+    slow = None
+    for r in range(1, 7):
+        ok(until(lambda: view(host)["phase"] == "dance" and view(host)["round"] == r, 12000), f"round {r}")
+        v = view(host)
+        if r == 1:
+            ok(v["slowAt"] == 0, "the first round never slows")
+        if v["slowAt"]:
+            slow = v
+            break
+        ok(until(lambda: view(host)["phase"] == "result", 30000), "judged")
+        clear_stamps(everyone, wait=False)
+        host.get_by_role("button", name="马上下一轮").click()
+    ok(slow is not None, "a round slowed down")
+    if not slow:
+        return
+    ok(all(until(lambda g=g: g.locator(".fz-stage.is-slow").count() == 1, 30000, 50) for g in everyone), "every phone goes slow")
+    bpm = host.locator(".fz-track small").inner_text()
+    ok("慢动作" in host.locator(".fz-word.is-slow").inner_text(), f"慢动作 on the floor (the track at {bpm})")
+    shot(host, "fz-net-slow")
+    ok(me(mia) not in view(host)["moved"], "holding still in it is fine")
+    mia.wait_for_timeout(1300)
+    mia.evaluate("() => { window.__acc = 8; }")
+    ok(until(lambda: me(mia) in view(host)["fast"], 3000, 40), "a held phone moving fast in it gives its owner away")
+    ok(until(lambda: mia.locator(".fz-word.is-fast").count() == 1, 2000), "her floor says 太快了")
+    ok(until(lambda: host.locator('.lineup-fig[data-pose="caught"]').count() == 1, 2000), "and she topples on every floor")
+    shot(mia, "fz-net-fast")
+    mia.evaluate("() => { window.__acc = 0; }")
+    ok(me(jay) not in view(host)["moved"], "Jay, without sensing, isn't")
+    ok(until(lambda: view(host)["phase"] in ("freeze", "result"), 40000), "the cut comes")
+    ok(until(lambda: view(host)["phase"] == "result", 8000), "judged")
+    ok(me(mia) in view(host)["moved"], "Mia drinks for it")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
+# a camera that shows a moving test card, for a page that asks for one (no people in it)
+FAKE_CAMERA = """() => {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+  const g = c.getContext('2d'); let n = 0;
+  setInterval(() => { n++; g.fillStyle = `hsl(${n % 360} 40% 30%)`; g.fillRect(0, 0, 640, 480); g.fillStyle = '#fff'; g.fillRect(n * 7 % 600, 200, 40, 40); }, 33);
+  navigator.mediaDevices.getUserMedia = async () => c.captureStream(30);
+}"""
+
+
+def t_freeze_camera(browser):
+    pg = phone(browser, "solo-cam", players=PLAYERS[:3])
+    pg.goto(BASE + "#/g/freeze", wait_until="networkidle")
+    pg.wait_for_selector(".setup-panel")
+    pg.evaluate(FAKE_CAMERA)
+    cam = pg.get_by_role("button", name=re.compile("摄像头当裁判"))
+    ok(cam.get_attribute("aria-pressed") == "false", "the camera judge is off to start with")
+    cam.click()
+    ok(cam.get_attribute("aria-pressed") == "true", "turned on")
+    ok(until(lambda: "定住时框出动了的人" in cam.inner_text(), 20000), f"the camera and the pose model are ready ({cam.inner_text()})")
+    pg.get_by_role("button", name="放音乐").click()
+    pg.wait_for_selector(".fz-stage.is-dance")
+    ok(until(lambda: pg.locator(".fz-cam.is-mini video").count() == 1, 5000), "a small camera picture in the corner while they dance")
+    shot(pg, "fz-cam-dance")
+    pg.wait_for_selector(".fz-cam.is-big", timeout=22000)
+    ok(pg.locator(".fz-stage").count() == 0, "at the freeze the camera's picture takes the floor's place")
+    ok("定住" in pg.locator(".fz-cam-word").inner_text(), "定住！ over the picture")
+    ok(until(lambda: "看到 0 人" in pg.locator(".fz-cam").inner_text(), 3000), "it says how many it sees")
+    ok(until(lambda: pg.locator(".fz-cam-view.is-held").count() == 1, 5000), "the end of the hold is kept as a photo")
+    ok("没看到谁动" in pg.locator(".fz-cam").inner_text(), "nobody seen moving")
+    shot(pg, "fz-cam-photo")
+    pg.locator(".game-actions button.btn-primary").click()
+    ok(until(lambda: pg.locator(".fz-cam.is-mini").count() == 1 and pg.locator(".fz-cam-view.is-held").count() == 0, 6000), "next round: back to the live picture, small")
+    errors([pg])
+    pg.context.close()
 
 
 # ------------------------------------------------------------------ limbo
@@ -2465,7 +2551,7 @@ TESTS = {
     "drama": [t_drama_single, t_drama_duel, t_drama_online, t_drama_written, t_drama_cast_single, t_drama_cast_online, t_drama_classic, t_drama_groups, t_drama_read],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more, t_freeze_online_slow, t_freeze_camera],
     "limbo": [t_limbo_single, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],

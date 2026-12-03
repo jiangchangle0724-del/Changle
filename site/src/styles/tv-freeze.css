@@ -248,6 +248,14 @@
 .tvfz-dancers.is-frozen .lineup-fig[data-pose="dance"] {
   filter: saturate(0.55) brightness(1.08) drop-shadow(0 0 14px color-mix(in oklab, var(--gel) 55%, var(--moon)));
 }
+/* slow motion (慢动作): the line goes cold, the dancers leave a trail as in a long exposure */
+.tvfz-dance.is-slow {
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 36px var(--gel-violet);
+}
+.tvfz-dancers.is-slow .lineup-fig[data-pose="dance"] {
+  filter: drop-shadow(-24px 0 0 color-mix(in oklab, var(--gel-violet) 40%, transparent)) drop-shadow(-48px 0 0 color-mix(in oklab, var(--gel-violet) 18%, transparent));
+}
 .tvfz-dancers .lineup {
   --fig-h: 300px;
   gap: 40px;

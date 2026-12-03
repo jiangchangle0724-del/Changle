@@ -1,14 +1,15 @@
 import { Crown, Snowflake } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { Lineup } from "../../components/Figure";
-import { startGroove, type GrooveId } from "../../lib/music";
+import type { GrooveId } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import type { FreezeView } from "../../shared/protocol";
 import { Bi, joinNames, RoundTag, TvClock, TvLineup, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { perfAt } from "../sensors";
-import { StageLights, useBeat } from "./parts";
+import { startFreezeGroove } from "./groove";
+import { beatSeg, StageLights, useBeat, useSlowPart } from "./parts";
 import { POSES, PosePic } from "./poses";
 import "../../styles/party.css";
 import "../../styles/tv-freeze.css";
@@ -33,13 +34,23 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
   const frozen = v.phase === "freeze" || (v.phase === "dance" && cut);
   // the music's first beat on this screen's clock: the floor and the dancers move with it
   const startPerf = useMemo(() => perfAt(v.musicAt, now()), [v.musicAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  const beat = useBeat(v.groove, startPerf);
+  // the slow stretch (慢动作), if this round has one
+  const slowAtPerf = useMemo(() => (v.slowAt ? perfAt(v.slowAt, now()) : undefined), [v.slowAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slowEndPerf = useMemo(() => (v.slowEnd ? perfAt(v.slowEnd, now()) : undefined), [v.slowEnd]); // eslint-disable-line react-hooks/exhaustive-deps
+  const part = useSlowPart(slowAtPerf, slowEndPerf, v.phase === "dance" && !cut);
+  const seg = beatSeg(v.groove, startPerf, slowAtPerf, slowEndPerf, part);
+  const slow = v.phase === "dance" && !cut && part === "slow";
+  const beat = useBeat(v.groove, startPerf, seg);
   const pose = v.pose >= 0 ? POSES[v.pose] : null;
 
   // the same track as every phone, cut at the same instant (on the screen that plays the show)
   useEffect(() => {
     if (!sound || v.phase !== "dance") return;
-    const h = startGroove(v.groove as GrooveId, { startPerf: perfAt(v.musicAt, now()) });
+    const h = startFreezeGroove(v.groove as GrooveId, {
+      startPerf: perfAt(v.musicAt, now()),
+      slowAtPerf: v.slowAt ? perfAt(v.slowAt, now()) : undefined,
+      slowEndPerf: v.slowEnd ? perfAt(v.slowEnd, now()) : undefined,
+    });
     h?.stopAt(perfAt(v.stopAt, now()));
     const scratch = window.setTimeout(() => sfx.scratch(), Math.max(0, v.stopAt - now()));
     return () => {
@@ -47,7 +58,7 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
       h?.stop(0.05);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sound, v.phase, v.round, v.musicAt, v.stopAt]);
+  }, [sound, v.phase, v.round, v.musicAt, v.stopAt, v.slowAt]);
   useCue(v.phase === "result" && v.moved.length > 0, () => {
     if (sound) sfx.sadTrombone(0.7);
   });
@@ -88,7 +99,8 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
 
   const shown = [...v.alive, ...(v.phase === "result" ? v.moved.filter((id) => !v.alive.includes(id)) : [])].map((id) => seat(id)).filter((s): s is NonNullable<typeof s> => !!s);
   // stopped mid-move when the music cuts (paused, like the phones), toppled if caught
-  const items = shown.map((s) => ({ seat: s, pose: v.moved.includes(s.id) && v.phase !== "dance" ? ("caught" as const) : ("dance" as const) }));
+  // (someone caught moving fast in the slow stretch topples at once)
+  const items = shown.map((s) => ({ seat: s, pose: v.moved.includes(s.id) ? ("caught" as const) : ("dance" as const) }));
   const caught = v.moved.filter((id) => seat(id));
   const allMoved = v.mode === "out" && caught.length > 0 && caught.every((id) => v.alive.includes(id));
 
@@ -100,7 +112,7 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
       round={mode}
       clock={v.phase === "freeze" ? <TvClock endsAt={v.judgeAt} total={FREEZE_MS} sound={false} /> : undefined}
     >
-      <StageLights groove={v.groove} startPerf={startPerf} frozen={frozen || v.phase === "result"} />
+      <StageLights key={`${v.round}-${part}`} groove={v.groove} startPerf={startPerf} seg={seg} frozen={frozen || v.phase === "result"} />
       {frozen && (
         <>
           <i className="tvfz-flash" aria-hidden="true" />
@@ -144,6 +156,8 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
           <h1 className="tvfz-stop">
             <Bi t={{ zh: "定住！", en: "Freeze!" }} />
           </h1>
+        ) : slow ? (
+          <p className="tvfz-dance is-slow">{tx("慢动作！慢慢跳，动快了也算动", "Slow motion! Dance slowly: moving fast counts")}</p>
         ) : (
           <p className="tvfz-dance">{tx("跳起来！音乐一停就别动", "Dance! When the music stops, don't move")}</p>
         )}
@@ -158,7 +172,7 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
         )}
         {v.phase === "result" && v.mode === "out" && <p className="tvfz-line tabular">{tx(`还剩 ${v.alive.length} 人`, `${v.alive.length} still dancing`)}</p>}
       </div>
-      <div className={`tvfz-dancers ${frozen || v.phase === "result" ? "is-frozen" : ""}`} style={beat}>
+      <div className={`tvfz-dancers ${frozen || v.phase === "result" ? "is-frozen" : ""} ${slow ? "is-slow" : ""}`} style={beat}>
         <Lineup key={v.round} items={items} />
       </div>
     </TvShow>
