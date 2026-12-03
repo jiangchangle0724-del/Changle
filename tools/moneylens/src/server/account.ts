@@ -416,9 +416,14 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   // is shown that vault again. A proof is the one thing looked at first, below: a right one calls the erasing off, even
   // one whose seven days ran out while nobody could reach the vault to do so, an alarm lost or the gate shut; 1.11.)
   if (asked.action !== "vault/unlock") dueErase(db, now);
-  // (so many writes a day besides chunks, for actions only a holder of a way in can make succeed: `ACTS_A_DAY`)
-  const counted = COUNTED.has(asked.action);
-  if (counted && actsToday(db, now) >= config.actsPerDay) return { status: 429, json: { ok: false, why: "slow-down" } };
+  // (so many writes a day besides chunks, for actions only a holder of a way in can make succeed: `ACTS_A_DAY`. A vault
+  // started again where one is held writes nothing and is not counted: anyone signed in can ask that, and would
+  // otherwise spend the owner's count; the second look at the fixes, finding 1)
+  const counted = COUNTED.has(asked.action) && (asked.action !== "vault/start" || vaultHeld(db) === null);
+  // (while an erasing is pending, a right proof and calling it off are never turned away by the count: an erasing must
+  // always be possible to call off; the second look, finding 2)
+  const callsOff = (asked.action === "vault/unlock" || asked.action === "vault/erase-cancel") && pendingErase(db) !== null;
+  if (counted && !callsOff && actsToday(db, now) >= config.actsPerDay) return { status: 429, json: { ok: false, why: "slow-down" } };
   const answer = acted(db, asked, now, config, session);
   if (counted && answer.status >= 200 && answer.status < 300) countAct(db, now);
   return answer;
@@ -438,17 +443,20 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
  * counted: they always work.
  */
 const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/unlock", "vault/erase", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove"]);
-const dayOf = (now: number): string => new Date(now).toISOString().slice(0, 10);
-
-function actsToday(db: Db, now: number): number {
+/** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
+function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
   const row = db.sql.exec(`SELECT day, n FROM acts WHERE one = 1`).toArray()[0];
-  return row && row.day === dayOf(now) && typeof row.n === "number" ? row.n : 0;
+  const day = new Date(now).toISOString().slice(0, 10);
+  if (!row || typeof row.day !== "string" || typeof row.n !== "number") return { day, n: 0 };
+  return row.day >= day ? { day: row.day, n: row.n } : { day, n: 0 };
 }
 
+const actsToday = (db: Db, now: number): number => actsDay(db, now).n;
+
 function countAct(db: Db, now: number): void {
-  const n = actsToday(db, now) + 1;
-  db.sql.exec(`INSERT INTO acts (one, day, n) VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET day = excluded.day, n = excluded.n`, dayOf(now), n);
+  const { day, n } = actsDay(db, now);
+  db.sql.exec(`INSERT INTO acts (one, day, n) VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET day = excluded.day, n = excluded.n`, day, n + 1);
 }
 
 /** What a request that has a session asks, done (`act`). */

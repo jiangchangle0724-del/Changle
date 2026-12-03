@@ -874,10 +874,32 @@ test("SEC-15, finding 2: what only a holder of a way in can make succeed counts 
   assert.deepEqual([over.status, over.json?.why], [429, "slow-down"]);
   assert.equal((await again.ask("vault/lock", at++)).status, 200);
   assert.equal((await again.ask("vault", at++)).status, 200);
+  // while an erasing is pending, a right proof is never turned away by the count: it calls the erasing off
+  assert.equal((await stranger.ask("vault/erase-later", at++, { vault })).status, 401, "the stranger's session idled out");
+  const asker = await device(db, at++, "Chrome on Windows");
+  assert.equal((await asker.ask("vault/erase-later", at++, { vault })).status, 200);
+  const calls = await again.ask("vault/unlock", at++, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof });
+  assert.deepEqual([calls.status, calls.json?.erasing], [200, "called-off"]);
+  // a clock set back a day hands out no second count (a session made under that clock, so that it is one there)
+  const earlier = await device(db, at - DAY);
+  const back1 = await earlier.ask("vault/unlock", at - DAY + 1, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof });
+  assert.deepEqual([back1.status, back1.json?.why], [429, "slow-down"]);
   // the next day (in UTC), counted afresh
   const tomorrow = Date.UTC(2026, 10, 29, 0, 1);
   const back = await device(db, tomorrow);
   assert.equal((await back.ask("vault/unlock", tomorrow + 1, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
   assert.equal((await back.ask("session/end", tomorrow + 2)).status, 200);
+});
+
+test("SEC-15, the second look at the fixes, finding 1: a vault started again where one is held writes nothing and spends nothing of the owner's count", async () => {
+  const db = sqlite();
+  const owner = await device(db, T0);
+  const vault = newId();
+  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  assert.equal((await owner.ask("vault/start", T0 + 1, { vault, ways })).status, 200);
+  // anyone signed in can read the vault's id, and start it again, as often as the requests allow
+  const stranger = await device(db, T0 + 2, "Chrome on Windows");
+  for (let i = 0; i < ACTS_A_DAY + 5; i++) assert.equal((await stranger.ask("vault/start", T0 + 3 + i, { vault, ways: [] })).status, 200);
+  assert.equal((await owner.ask("vault/unlock", T0 + 1_000, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
 });
 

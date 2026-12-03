@@ -114,3 +114,25 @@ Run inside `tools/moneylens` on Windows, in a separate worktree (Node 22):
    `src/core/pdftext.ts`). Tested with one crafted item (`tests/pdf.test.ts`).
 7. **Development dependencies.** No change now: `wrangler` and what it brings run only on a developer's machine and in
    CI, never in the Worker or the page. To upgrade with the next change to the tooling.
+
+## Second look at the fixes (a second model, Claude Sonnet, 3 December 2026)
+
+A reviewer that wrote none of the fixes read the change on `claude/moneylens-sec15-fixes` and ran its tests (77 of 77
+passing, the typecheck clean). Verdict: request changes, for one hole in finding 2.
+
+1. **Blocking: starting the same vault again counted.** Anyone signed in to the account can read the vault's id, and
+   `vault/start` with the same id answers 200 and writes nothing. That was counted, so a stranger signed in without a way
+   in could spend the owner's 200 for the day and keep the owner out until midnight UTC. **Fixed:** a vault start counts
+   only when no vault is held, that is, when it makes one. Tested: a stranger starts the same vault 205 times, and the
+   owner still opens it ("SEC-15, the second look at the fixes, finding 1").
+2. **Should fix: past the count, an erasing could not be called off.** A right proof and `vault/erase-cancel` were
+   turned away like the rest, so an erasing falling due within the day would have gone ahead. **Fixed:** while an
+   erasing is pending, neither is ever turned away by the count (both still count when they succeed). Tested: past the
+   count, a right proof calls a pending erasing off.
+3. **Nit: a clock set back gave a fresh count.** **Fixed:** the count keeps its day and never goes back to an earlier
+   one, as the chunk quota's `today` does. Tested: a request dated the day before is still told "slow-down".
+4. Other writes are bounded (wrong proofs by the tries count and the log's limits, consent once per item and language,
+   the session touch once a minute), and the count survives erasing and starting again. Findings 4, 5 and 6 are as
+   described above. The four test files that raise `QUOTA_ACTS_PER_DAY` test logs, devices and openings, not the count.
+
+After these fixes: `npm test` 1,041 of 1,041, `npm run test:server` 21 of 21, the typecheck clean.
