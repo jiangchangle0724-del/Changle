@@ -14,8 +14,10 @@ import type {
   mountWorld,
 } from "../world3d/main";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
-import { BOARD, CITY_AT } from "../../engine";
-import { lightDevice } from "../art/satellite";
+import { BOARD, CITIES, CITY_AT } from "../../engine";
+import { DUSK, MAP_FILES, lightDevice, mapUrl, sunNow } from "../art/satellite";
+import { COORDS } from "../art/geo";
+import { FLY_MS, GROUP_DOT, type Flight } from "../art/RouteMap";
 import { BASE } from "../base";
 import { reducedMotion } from "../motion";
 import { prefs } from "../prefs";
@@ -115,6 +117,11 @@ const SLOW_MS = 48;
 /** A frame this long after the last is the browser pausing the page, not counted (ms). */
 const PAUSED_MS = 500;
 
+/** One of the board's colours (art/art.css), or `d` if the page has none. */
+function cssVar(name: string, d: string): string {
+  return getComputedStyle(document.querySelector(".roundboard") ?? document.documentElement).getPropertyValue(name).trim() || d;
+}
+
 export function World3D({
   wrap,
   pan,
@@ -122,7 +129,9 @@ export function World3D({
   rig,
   scale,
   dance,
+  globe,
   onShown,
+  onGlobe,
 }: {
   wrap: RefObject<HTMLDivElement>;
   pan: RefObject<HTMLDivElement>;
@@ -131,8 +140,17 @@ export function World3D({
   scale: number;
   /** Rio's dance in play, if any (the room's: its seat, when the lesson starts and how long it is). */
   dance: DanceView | null;
+  /** The globe in the middle (a phone's; not the big screen, which has its own): the team on turn's
+   * city and the latest flight. Null: no globe. */
+  globe: { focus: string | null; flight: Flight | null } | null;
   onShown: (on: boolean) => void;
+  /** The globe has come up: the flat map steps aside. */
+  onGlobe: (on: boolean) => void;
 }) {
+  const globeRef = useRef(globe);
+  globeRef.current = globe;
+  const onGlobeRef = useRef(onGlobe);
+  onGlobeRef.current = onGlobe;
   const danceRef = useRef(dance);
   danceRef.current = dance;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -274,6 +292,8 @@ export function World3D({
       }
       const on = ready && cam.c.tilt >= 0.05;
       show(on);
+      const gl = globeRef.current;
+      const r = rig.current;
       return {
         cam: cam.c,
         size: cam.size,
@@ -289,6 +309,15 @@ export function World3D({
         buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
+        globe:
+          gl && r
+            ? {
+                focus: gl.focus,
+                flight: gl.flight && gl.flight.kind !== undefined ? { ...gl.flight, kind: gl.flight.kind } : null,
+                rest: r.focusRotation(),
+                lean: r.lean,
+              }
+            : null,
       };
     };
     const stop = () => {
@@ -297,6 +326,7 @@ export function World3D({
       api = null;
       show(false);
       cv.style.display = "none";
+      onGlobeRef.current(false);
     };
     loadWorld()
       .then((mod) => {
@@ -347,6 +377,23 @@ export function World3D({
               shade: c("--night-shade", "#03050c"),
             };
           })(),
+          // (the real world as a globe in the middle: the big screen's pictures, the cities in their
+          // regions' colours with the board's ink round them)
+          globe: globeRef.current
+            ? {
+                day: mapUrl(MAP_FILES.globe[2048][0]),
+                night: mapUrl(MAP_FILES.globe[2048][1]),
+                cities: Object.fromEntries(CITIES.filter((c) => COORDS[c.id]).map((c) => [c.id, COORDS[c.id]])),
+                dots: Object.fromEntries(CITIES.map((c) => [c.id, GROUP_DOT[c.group]])),
+                paper: cssVar("--board-ink", "#f1e6cf"),
+                ring: cssVar("--globe-ring", "#c4a061"),
+                sunAt: sunNow,
+                dusk: DUSK,
+                flyMs: FLY_MS,
+                light: lightDevice(),
+                onUp: () => onGlobeRef.current(true),
+              }
+            : undefined,
           onReady: () => {
             ready = true;
           },

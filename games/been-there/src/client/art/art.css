@@ -13,6 +13,8 @@
   /* The board is a thing on the table: its edge under its face (lit at the top), and the lamp over it. */
   --board-edge: #05070f;
   --board-edge-hi: #222a49;
+  /* The brass ring the 3D board's globe sits in (world3d/globe.ts). */
+  --globe-ring: #c4a061;
   --lamp: #ffe9c4;
   --map-sea: #16203a;
   --map-land: #3c4669;

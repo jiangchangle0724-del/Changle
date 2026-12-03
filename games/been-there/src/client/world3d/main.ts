@@ -53,6 +53,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { landmarkTown } from "./landmarks";
+import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
 export interface CamIn {
@@ -121,6 +122,8 @@ export interface FrameIn {
   scale: number;
   /** The fog the board wears on a ride (a CSS mask), worn by the canvas too. */
   mask: string;
+  /** The globe in the middle: the team on turn's city, the latest flight, the table's rest (globe.ts). */
+  globe?: GlobeIn | null;
 }
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -142,6 +145,8 @@ export interface WorldOptions {
     scale?: number;
     along?: boolean;
   }[];
+  /** The real world as a globe in the board's middle, where its flat map is (a phone's: globe.ts). */
+  globe?: GlobeOptions;
 }
 export interface WorldApi {
   dispose(): void;
@@ -908,6 +913,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const town = new Town(scene);
   // (each city's landmark on its space: static, built once)
   if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
+  const globe = o.globe
+    ? new Globe(o.globe, COLORS, renderer.capabilities.getMaxAnisotropy())
+    : null;
+  if (globe) scene.add(globe.root);
+  let globeBusy = false;
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -986,6 +996,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const busy =
         camNow !== camWas ||
         !!f.ride ||
+        globeBusy ||
         [...travelers.values()].some(
           (t) =>
             t.baseNow !== "idle" ||
@@ -1032,6 +1043,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       );
     at(0.75, 0.95, 1400, key.position);
     at(Math.PI - 0.4, 0.5, 1400, rim.position);
+    globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
 
@@ -1115,6 +1127,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     renderer.render(scene, camera);
     o.canvas.style.visibility = "";
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug && globe)
+      (window as unknown as { __w3dGlobe: unknown }).__w3dGlobe =
+        globe.debug(now);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
       (window as unknown as { __w3dTown: unknown }).__w3dTown = [
         ...town.lots,
