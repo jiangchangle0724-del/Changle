@@ -90,3 +90,179 @@
   font-size: var(--text-xs);
   font-weight: 700;
 }
+
+/* ---------- the spin: the chase, the camera, the lamp ---------- */
+/* the slice under the flapper lights as it passes; quick on, slow off, so the light trails the pointer */
+.wheel-wedge.is-under {
+  filter: brightness(1.38) saturate(1.1);
+  transition-duration: 60ms;
+}
+.wheel-wedge.is-under.is-hit {
+  filter: brightness(1.2) saturate(1.12);
+}
+/* a real spin: the camera comes in a touch and the lamp pool behind the disc comes up */
+.wheel-svg {
+  transform-origin: 50% 47%;
+  transition: transform 600ms var(--ease-out);
+}
+.wheel-svg.is-spinning {
+  transform: scale(1.035);
+}
+.wheel-pool {
+  opacity: 0.8;
+  transition: opacity 600ms var(--ease-out);
+}
+.wheel-svg.is-spinning .wheel-pool,
+.wheel-svg.is-landed .wheel-pool {
+  opacity: 1;
+}
+/* the first time: the arrow round the rim draws itself, twice, the way the hand flings the wheel */
+.wheel-hint path:first-child {
+  stroke-dasharray: 330;
+  stroke-dashoffset: 330;
+  animation: wheel-hint-draw 1.8s var(--ease-out) 0.4s 2 both;
+}
+.wheel-hint path:last-child {
+  opacity: 0;
+  animation: wheel-hint-tip 1.8s var(--ease-out) 0.4s 2 both;
+}
+@keyframes wheel-hint-draw {
+  0% {
+    stroke-dashoffset: 330;
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  60% {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes wheel-hint-tip {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  60% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* the whole screen takes a breath of the slice's colour when the whole table drinks */
+.wheel-pulse {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  animation: wheel-pulse 900ms var(--ease-out) both;
+}
+@keyframes wheel-pulse {
+  0% {
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.42;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* the result in the slice's own colour; a card the wheel dealt carries that colour on its top edge */
+.wheel-result.is-tinted {
+  color: var(--slice, var(--gel));
+}
+.rule-card.wheel-card {
+  box-shadow: inset 0 3px 0 var(--slice, var(--gel));
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-svg,
+  .wheel-pool,
+  .wheel-wedge.is-under {
+    transition: none;
+  }
+  .wheel-svg.is-spinning {
+    transform: none;
+  }
+  .wheel-hint path,
+  .wheel-pulse {
+    animation: none;
+  }
+  .wheel-hint path:first-child {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+  }
+  .wheel-hint path:last-child {
+    opacity: 0.9;
+  }
+}
+
+/* ---------- the editor: my wheels ---------- */
+.wheel-mine {
+  padding: 0 4px 0 14px;
+  gap: 2px;
+}
+.wheel-mine-pick {
+  min-height: var(--tap);
+  padding: 0 6px 0 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+}
+.wheel-mine-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-height: var(--tap);
+  color: inherit;
+  opacity: 0.7;
+  background: none;
+  border: 0;
+  border-radius: var(--r-pill);
+}
+.wheel-mine-x:active {
+  opacity: 1;
+}
+.wheel-name {
+  gap: 8px;
+}
+.wheel-name input {
+  flex: 1;
+  min-width: 0;
+}
+.wheel-keep {
+  align-self: flex-start;
+}
+
+/* ---------- the tally: tonight's luck ---------- */
+.wheel-recap-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.wheel-recap-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+.wheel-recap-title {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.wheel-recap-who {
+  text-align: right;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

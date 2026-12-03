@@ -1,6 +1,7 @@
-import { Plus, Sparkles, X } from "lucide-react";
+import { BookmarkPlus, Plus, Sparkles, X } from "lucide-react";
 import type { MotionValue } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import type { Lang } from "../i18n";
 import { PorcelainDefs } from "../components/Dish";
 import { Sheet } from "../components/Sheet";
 import { DEFAULT_SLICES, sliceLabel, type Slice } from "../data/wheel";
@@ -107,13 +108,16 @@ export function WheelDisc<S extends WheelSliceLike>({
   rest,
   hit,
   grab,
+  spinning = false,
+  hint = false,
+  sliceClass,
 }: {
   slices: S[];
   /** a slice's words in this phone's language */
   labelOf: (s: S) => string;
   rotation: MotionValue<number>;
   step: number;
-  handlers: Handlers;
+  handlers?: Handlers;
   /**
    * The slice under the flapper while the wheel is still. Labels are turned to read the right way
    * up for that position (the ones on the left half are flipped), and keep that way through the
@@ -124,21 +128,37 @@ export function WheelDisc<S extends WheelSliceLike>({
   hit: number | null;
   /** the hand may spin it right now */
   grab: boolean;
+  /** a real spin is in flight: the camera moves in a little and the lamp comes up */
+  spinning?: boolean;
+  /** the first time: an arrow round the rim shows which way to fling it */
+  hint?: boolean;
+  /** a class on each slice's group (the big screen's tests and styles find them by it) */
+  sliceClass?: string;
 }) {
   const wheelRef = useRef<SVGGElement>(null);
   const flapRef = useRef<SVGGElement>(null);
+  const paths = useRef<(SVGPathElement | null)[]>([]);
 
+  const count = Math.max(1, slices.length);
   useEffect(() => {
     const disc = wheelRef.current;
     const flap = flapRef.current;
     let prev = rotation.get();
     let dir = 1;
+    let under = -1;
     const touch = Math.min(TOUCH, step / 2);
     const apply = (r: number) => {
       disc?.setAttribute("transform", `rotate(${r} 180 180)`);
-      if (!flap) return;
       if (r !== prev) dir = r > prev ? 1 : -1;
       prev = r;
+      // the slice under the flapper lights as it passes: the chase that follows the pointer round
+      const i = mod(Math.round(-r / step), count);
+      if (i !== under) {
+        paths.current[under]?.classList.remove("is-under");
+        paths.current[i]?.classList.add("is-under");
+        under = i;
+      }
+      if (!flap) return;
       // a peg sits half a slice from each slice's centre; how far the nearest one is from the flapper
       const d = mod(r + step / 2, step);
       const off = d < step / 2 ? d : d - step;
@@ -147,8 +167,12 @@ export function WheelDisc<S extends WheelSliceLike>({
       flap.setAttribute("transform", `rotate(${-dir * BEND * k * k} ${PIVOT.x} ${PIVOT.y})`);
     };
     apply(rotation.get());
-    return rotation.on("change", apply);
-  }, [rotation, step]);
+    const off = rotation.on("change", apply);
+    return () => {
+      off();
+      paths.current[under]?.classList.remove("is-under");
+    };
+  }, [rotation, step, count]);
 
   const wedges = useMemo(() => {
     const R = 150;
@@ -166,11 +190,24 @@ export function WheelDisc<S extends WheelSliceLike>({
   // where each slice's middle sits on the screen while the wheel rests with `rest` at the front
   const atRest = -mod(rest, Math.max(1, slices.length)) * step;
 
+  // the first-time arrow: an arc over the top of the rim, the way the hand flings it, with its head
+  // at the end pointing along the arc (the tangent of a clockwise arc at angle θ is (-sin θ, cos θ))
+  const arc = useMemo(() => {
+    const a = polar(180, 180, 171, 215);
+    const b = polar(180, 180, 171, 325);
+    return { d: `M ${a.x} ${a.y} A 171 171 0 0 1 ${b.x} ${b.y}`, head: `translate(${b.x} ${b.y}) rotate(${325 + 90})` };
+  }, []);
+
   return (
-    <svg viewBox="0 0 360 380" className={`wheel-svg ${landed !== null ? "is-landed" : ""}`} {...handlers} style={{ touchAction: "none", cursor: grab ? "grab" : "default" }}>
+    <svg
+      viewBox="0 0 360 380"
+      className={`wheel-svg ${landed !== null ? "is-landed" : ""} ${spinning ? "is-spinning" : ""}`}
+      {...handlers}
+      style={{ touchAction: "none", cursor: grab ? "grab" : "default" }}
+    >
       <PorcelainDefs />
       <WheelDefs />
-      <circle cx={180} cy={180} r={172} fill="url(#lampPool)" />
+      <circle className="wheel-pool" cx={180} cy={180} r={172} fill="url(#lampPool)" />
       <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" filter="url(#dishShadow)" />
       <g ref={wheelRef}>
         {wedges.map((w) => {
@@ -178,8 +215,17 @@ export function WheelDisc<S extends WheelSliceLike>({
           // labels run along the radius; the ones on the left half (at rest) are flipped so nothing reads upside down
           const right = Math.cos(((w.mid + atRest) * Math.PI) / 180) > -1e-9;
           return (
-            <g key={w.s.id + w.i}>
-              <path className={`wheel-wedge ${w.i === landed ? "is-hit" : ""}`} d={w.d} fill={w.color} stroke="var(--night)" strokeWidth={2.5} />
+            <g key={w.s.id + w.i} className={`${sliceClass ?? ""} ${w.i === landed ? "is-hit" : ""}`.trim() || undefined}>
+              <path
+                ref={(el) => {
+                  paths.current[w.i] = el;
+                }}
+                className={`wheel-wedge ${w.i === landed ? "is-hit" : ""}`}
+                d={w.d}
+                fill={w.color}
+                stroke="var(--night)"
+                strokeWidth={2.5}
+              />
               <text
                 transform={right ? `rotate(${w.mid} 180 180) translate(${180 + 54} 180)` : `rotate(${w.mid + 180} 180 180) translate(${180 - 54} 180)`}
                 textAnchor={right ? "start" : "end"}
@@ -204,6 +250,12 @@ export function WheelDisc<S extends WheelSliceLike>({
       <circle cx={180} cy={180} r={157} fill="none" stroke="var(--night)" strokeWidth={1} opacity={0.55} />
       <circle cx={180} cy={180} r={30} fill="url(#plate)" filter="url(#softShadow)" />
       <circle cx={180} cy={180} r={10} fill="var(--moon)" />
+      {hint && (
+        <g className="wheel-hint" aria-hidden="true">
+          <path d={arc.d} fill="none" stroke="var(--moon)" strokeWidth={3} strokeLinecap="round" />
+          <path d="M -12 -8 L 0 0 L -12 8" fill="none" stroke="var(--moon)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" transform={arc.head} />
+        </g>
+      )}
       {/* the flapper: pinned under the disc, its tip reaching the pegs */}
       <g ref={flapRef}>
         <path d={`M 180 327 L 167 ${PIVOT.y} Q 180 ${PIVOT.y - 5} 193 ${PIVOT.y} Z`} fill="var(--moon)" filter="url(#softShadow)" />
@@ -349,16 +401,39 @@ export function SliceEditor<S extends WheelSliceLike>({
   const custom = usePenaltyText().isCustom;
   const [draft, setDraft] = useState<S[]>(slices);
   const [draftHeat, setDraftHeat] = useState<Heat>(heat);
+  const [mine, setMine] = useState<SavedWheel[]>([]);
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
   useEffect(() => {
     if (open) {
       setDraft(slices);
       setDraftHeat(heat);
+      setMine(loadSavedWheels());
+      setNaming(false);
+      setName("");
     }
   }, [open, slices, heat]);
   const kept = draft.filter((x) => tr(x.label).trim());
   const zh = lang === "zh";
   const chosen = presetOf(draft);
   const hasCards = draft.some((x) => x.kind === "truth" || x.kind === "dare");
+  const same = (a: readonly WheelSliceLike[], b: readonly WheelSliceLike[]) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.kind === b[i].kind && x.label.zh === b[i].label.zh && x.label.en === b[i].label.en);
+  const mineChosen = mine.find((w) => same(w.slices, draft))?.id ?? null;
+  const keepMine = () => {
+    const n = name.trim();
+    if (!n || kept.length < 2) return;
+    const w: SavedWheel = { id: `w${Date.now()}`, name: n.slice(0, 12), slices: kept.map((x) => ({ id: x.id, kind: x.kind, label: { ...x.label } })), heat: draftHeat };
+    const list = [w, ...mine.filter((m) => m.name !== w.name)].slice(0, MAX_SAVED);
+    setMine(list);
+    storeSavedWheels(list);
+    setNaming(false);
+    setName("");
+  };
+  const dropMine = (id: string) => {
+    const list = mine.filter((m) => m.id !== id);
+    setMine(list);
+    storeSavedWheels(list);
+  };
   return (
     <Sheet open={open} onClose={onClose} title={zh ? "改转盘" : "Edit the wheel"}>
       <div className="stack" style={{ gap: 8 }}>
@@ -375,6 +450,55 @@ export function SliceEditor<S extends WheelSliceLike>({
         <p className="hint" style={{ margin: 0 }}>
           {chosen ? tr(PRESETS.find((p) => p.id === chosen)!.blurb) : zh ? "这桌自己的转盘。改字不改效果：改过的「喝一杯」还是喝一杯，「真心话」还是出题；加的格子是要做的事。" : "This table's own wheel. Rewording keeps the effect: a renamed Finish it still costs a glass, Truth still deals a card; added slices are things to do."}
         </p>
+        {(mine.length > 0 || naming) && (
+          <>
+            <p className="hint" style={{ margin: "4px 0 0" }}>
+              {zh ? "我的转盘" : "My wheels"}
+            </p>
+            <div className="row wheel-presets" role="group" aria-label={zh ? "我的转盘" : "My wheels"}>
+              {mine.map((w) => (
+                <span key={w.id} className={`chip wheel-mine ${mineChosen === w.id ? "chip-selected" : ""}`}>
+                  <button
+                    type="button"
+                    className="wheel-mine-pick"
+                    aria-pressed={mineChosen === w.id}
+                    onClick={() => {
+                      setDraft(w.slices.map(toSlice));
+                      setDraftHeat(w.heat);
+                    }}
+                  >
+                    {w.name}
+                  </button>
+                  <button type="button" className="wheel-mine-x" aria-label={zh ? `删掉我的转盘「${w.name}」` : `Remove my wheel ${w.name}`} title={zh ? "删掉" : "Remove"} onClick={() => dropMine(w.id)}>
+                    <X size={14} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+        {naming ? (
+          <div className="field wheel-name">
+            <input
+              value={name}
+              maxLength={12}
+              autoFocus
+              placeholder={zh ? "给这套转盘起个名" : "Name this wheel"}
+              aria-label={zh ? "转盘的名字" : "The wheel's name"}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") keepMine();
+              }}
+            />
+            <button type="button" className="btn btn-quiet btn-sm" disabled={!name.trim() || kept.length < 2} onClick={keepMine}>
+              {zh ? "存" : "Keep"}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-quiet btn-sm wheel-keep" disabled={kept.length < 2 || (mine.length >= MAX_SAVED && !mineChosen)} onClick={() => setNaming(true)}>
+            <BookmarkPlus size={16} aria-hidden="true" /> {zh ? "存成我的转盘" : "Keep as my wheel"}
+          </button>
+        )}
         {hasCards && (
           <div className="heat-group wheel-heat">
             <span className="hint">{zh ? "真心话、大冒险的尺度" : "Truth and dare heat"}</span>
@@ -446,7 +570,96 @@ export function SliceEditor<S extends WheelSliceLike>({
   );
 }
 
+/* ------------------------------------------------------------------ this phone's own wheels */
+
+export type SavedWheel = { id: string; name: string; slices: Slice[]; heat: Heat };
+const MINE_KEY = "lazysusan.wheel.mine.v1";
+export const MAX_SAVED = 8;
+
+/** The wheels this phone has kept, newest first. */
+export function loadSavedWheels(): SavedWheel[] {
+  try {
+    const raw = localStorage.getItem(MINE_KEY);
+    const list = raw ? (JSON.parse(raw) as SavedWheel[]) : [];
+    return Array.isArray(list) ? list.filter((w) => w && typeof w.name === "string" && Array.isArray(w.slices) && w.slices.length >= 2) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function storeSavedWheels(list: SavedWheel[]) {
+  try {
+    localStorage.setItem(MINE_KEY, JSON.stringify(list.slice(0, MAX_SAVED)));
+  } catch {
+    /* fine */
+  }
+}
+
+/* ------------------------------------------------------------------ tonight's luck */
+
+/** What each person's spins came to tonight (one phone keeps it with the game). */
+export type WheelStats = { spins: number; by: Record<string, { safe: number; drink: number; dare: number; truth: number; all: number }> };
+
+export const emptyStats = (): WheelStats => ({ spins: 0, by: {} });
+
+/** One landing added to the stats: `name` spun, `slice` came up. */
+export function countLanding(stats: WheelStats, name: string, slice: WheelSliceLike): WheelStats {
+  const mine = stats.by[name] ?? { safe: 0, drink: 0, dare: 0, truth: 0, all: 0 };
+  const next = { ...mine };
+  if (slice.kind === "safe") next.safe++;
+  else if (slice.kind === "truth") next.truth++;
+  else if (slice.kind === "dare") next.dare++;
+  else if (slice.id === "all") next.all++;
+  else if (slice.kind === "drink" && slice.id !== "pick" && slice.id !== "neighbors") next.drink++;
+  return { spins: stats.spins + (slice.kind === "again" ? 0 : 1), by: { ...stats.by, [name]: next } };
+}
+
+/** The wheel's own lines in the tally: how many spins, and who the wheel favoured or picked on. */
+export function WheelRecap({ stats, lang }: { stats: WheelStats; lang: Lang }) {
+  const zh = lang === "zh";
+  const names = Object.keys(stats.by);
+  type Key = "safe" | "drink" | "dare" | "truth" | "all";
+  const awards: { key: Key; zh: string; en: string }[] = [
+    { key: "safe", zh: "转盘最偏心（免罪最多）", en: "The wheel's favourite (most Safe)" },
+    { key: "drink", zh: "今晚最惨（自己喝最多）", en: "Roughest night (drank the most)" },
+    { key: "all", zh: "害全桌喝最多", en: "Made the whole table drink most" },
+    { key: "dare", zh: "大冒险最多", en: "Most dares" },
+    { key: "truth", zh: "真心话最多", en: "Most truths" },
+  ];
+  const lines = awards
+    .map((a) => {
+      const top = Math.max(0, ...names.map((n) => stats.by[n][a.key]));
+      return { a, top, who: top > 0 ? names.filter((n) => stats.by[n][a.key] === top) : [] };
+    })
+    .filter((l) => l.top > 0);
+  if (!stats.spins) return <p className="own-lead">{zh ? "还没转几把，玩一会儿再来看。" : "Not much to tell yet. Spin a few more."}</p>;
+  return (
+    <div className="wheel-recap">
+      <p className="own-lead">{zh ? `今晚转了 ${stats.spins} 把。` : `${stats.spins} spins tonight.`}</p>
+      {lines.length > 0 && (
+        <ul className="wheel-recap-list" aria-label={zh ? "今晚的运气" : "Tonight's luck"}>
+          {lines.map(({ a, top, who }) => (
+            <li key={a.key}>
+              <span className="wheel-recap-title">{zh ? a.zh : a.en}</span>
+              <span className="wheel-recap-who">
+                {who.join(zh ? "、" : ", ")}
+                <span className="tabular">{zh ? ` ${top} 次` : ` ×${top}`}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ small shared pieces */
+
+/** The whole screen takes a breath of the slice's colour when the whole table drinks. */
+export function WheelPulse({ color, on }: { color: string; on: boolean }) {
+  if (!on) return null;
+  return <div className="wheel-pulse" style={{ background: `radial-gradient(ellipse at center, ${color} 0%, transparent 70%)` }} aria-hidden="true" />;
+}
 
 /** Under the names when the wheel says pick someone: let the wheel's luck pick instead. */
 export function FateButton({ onPick, lang }: { onPick: () => void; lang: "zh" | "en" }) {

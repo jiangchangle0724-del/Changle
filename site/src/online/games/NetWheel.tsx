@@ -1,10 +1,10 @@
 import { Pencil } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { DareTimer } from "../../components/DareTimer";
 import { durationOf } from "../../lib/duration";
 import { sliceLabel } from "../../data/wheel";
-import { FateButton, fatePick, HeatMark, liftWhenShown, SliceEditor, WheelDisc } from "../../games/wheelUi";
+import { FateButton, fatePick, HeatMark, liftWhenShown, SliceEditor, WHEEL_COLORS, WheelDisc, WheelPulse } from "../../games/wheelUi";
 import { UI } from "../../i18n";
 import type { WheelSliceView, WheelView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
@@ -46,6 +46,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const [editing, setEditing] = useState(false);
   const result = v.result !== null ? v.slices[v.result] : null;
   const showResult = v.phase !== "spin" && v.phase !== "spinning" && landed;
+  /** the landed slice's colour, for the result line, the card's edge and the screen's breath */
+  const tint = showResult && v.result !== null ? WHEEL_COLORS[v.result % WHEEL_COLORS.length] : undefined;
 
   // on a short screen the card, or the names, come out under the wheel and off the bottom edge
   const under = useRef<HTMLDivElement>(null);
@@ -66,11 +68,22 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
     <NetFrame title={UI.gameWheel} rules={rules} onLeave={onLeave}>
       <TurnLine pid={v.turn} extra={v.slices.some((x) => x.kind === "truth" || x.kind === "dare") ? <HeatMark heat={v.heat} lang={lang} /> : undefined} />
 
-      <WheelDisc slices={v.slices} labelOf={label} rotation={table.rotation} step={table.step} handlers={table.handlers} rest={table.frontIndex} hit={showResult && v.result !== null ? v.result : null} grab={mySpin && !table.spinning} />
+      <WheelPulse color={tint ?? ""} on={showResult && result?.id === "all" && !still} />
+      <WheelDisc
+        slices={v.slices}
+        labelOf={label}
+        rotation={table.rotation}
+        step={table.step}
+        handlers={table.handlers}
+        rest={table.frontIndex}
+        hit={showResult && v.result !== null ? v.result : null}
+        grab={mySpin && !table.spinning}
+        spinning={v.phase === "spinning" || table.spinning}
+      />
 
       <AnimatePresence mode="wait">
         {showResult && v.phase === "prompt" && v.prompt ? (
-          <motion.div ref={under} key="prompt" className="porcelain rule-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
+          <motion.div ref={under} key="prompt" className="porcelain rule-card wheel-card" style={{ "--slice": tint } as CSSProperties} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
             <p className="hint-ink">{result ? label(result) : ""}</p>
             <p className="prompt-text">{tr(v.prompt)}</p>
             <p className="hint-ink prompt-other">{lang === "zh" ? v.prompt.en : v.prompt.zh}</p>
@@ -94,7 +107,9 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
           </motion.div>
         ) : showResult && v.phase === "pick" ? (
           <motion.div ref={under} key="pick" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
-            <p className={`wheel-result ${lang === "zh" ? "zh-display" : "en-display"}`}>{result ? label(result) : ""}</p>
+            <p className={`wheel-result is-tinted ${lang === "zh" ? "zh-display" : "en-display"}`} style={{ "--slice": tint } as CSSProperties} role="status">
+              {result ? label(result) : ""}
+            </p>
             {canAct ? (
               <>
                 <p className="hint" style={{ textAlign: "center" }}>
@@ -124,8 +139,18 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             )}
           </motion.div>
         ) : showResult && v.phase === "result" ? (
-          <motion.div key={`result-${v.result}`} className="stack" style={{ gap: 10, alignItems: "center" }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <p className={`wheel-result ${lang === "zh" ? "zh-display" : "en-display"}`}>{result ? label(result) : ""}</p>
+          <motion.div
+            key={`result-${v.result}`}
+            className="stack"
+            style={{ gap: 10, alignItems: "center" }}
+            initial={{ opacity: 0, y: 10, scale: still ? 1 : 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={still ? { duration: 0.2 } : { type: "spring", stiffness: 420, damping: 26 }}
+          >
+            <p className={`wheel-result is-tinted ${lang === "zh" ? "zh-display" : "en-display"}`} style={{ "--slice": tint } as CSSProperties} role="status">
+              {result ? label(result) : ""}
+            </p>
             {canAct ? (
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
                 {ui("next")}
