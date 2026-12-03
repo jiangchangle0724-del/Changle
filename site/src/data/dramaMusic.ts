@@ -197,6 +197,26 @@ export const CLASSIC_MOOD: Record<string, Mood> = {
   "en-et-phone-home": "cinema",
   "en-schitts-creek-cheese": "sneaky",
   "en-princess-bride-inigo": "cinema",
+  // 辣 (Dec 2)
+  "zh-zhenhuan-blood-test": "palace",
+  "zh-home-temptation-wardrobe": "soap",
+  "zh-mood-for-love-rehearsal": "heartbreak",
+  "zh-love-not-blind-mall": "heartbreak",
+  "zh-romance-in-the-rain-quarrel": "soap",
+  "zh-goodbye-mr-loser-wedding": "party",
+  "zh-first-half-divorce": "heartbreak",
+  "zh-nothing-but-thirty-showdown": "tension",
+  "zh-lurk-fake-couple": "sneaky",
+  "en-graduate-mrs-robinson": "sneaky",
+  "en-friends-on-a-break": "soap",
+  "en-fatal-attraction-ignored": "suspense",
+  "en-crazy-stupid-love-photoshopped": "romance",
+  "en-mamma-mia-three-dads": "party",
+  "en-sex-and-the-city-jilted": "heartbreak",
+  "en-bridget-jones-fight": "party",
+  "en-notebook-rain": "romance",
+  "en-pretty-woman-big-mistake": "party",
+  "en-the-proposal-ask-nicely": "office",
 };
 
 /** Each kind of reading's mood. */
