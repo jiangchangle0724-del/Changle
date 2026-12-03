@@ -472,6 +472,8 @@ test("truth: spin, choose, pass", () => {
 });
 
 test("truth: each heat deals only its own cards", () => {
+  // the later tests were written against the dice as they fell before the extreme decks: put them back after
+  const was = { seed, clock };
   const t = setup(3);
   t.act("p0", { a: "start", game: "truth" });
   const decks = () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks;
@@ -482,14 +484,28 @@ test("truth: each heat deals only its own cards", () => {
   t.g("p0", "heat", { heat: 2 });
   ok(heats(decks().truth2, TRUTHS) === "2" && heats(decks().dare2, DARES) === "2", "spicy: only spicy cards");
   ok(decks().truth2.length === count(TRUTHS, 2) && decks().dare2.length === count(DARES, 2), "spicy: every spicy card");
-  for (const [name, list, least] of [["truths", TRUTHS, 45], ["dares", DARES, 45], ["whispers", SECRETS, 30]] as const) {
+  t.g("p0", "heat", { heat: 3 });
+  ok(heats(decks().truth3, TRUTHS) === "3" && heats(decks().dare3, DARES) === "3", "特辣: only extreme cards");
+  ok(decks().truth3.length === count(TRUTHS, 3) && decks().dare3.length === count(DARES, 3), "特辣: every extreme card");
+  t.g("p0", "heat", { heat: 7 });
+  ok((t.eng.d.game!.s as { heat: number }).heat === 1, "a heat that isn't one is mild");
+  for (const [name, list, least, hottest] of [["truths", TRUTHS, 45, 30], ["dares", DARES, 45, 30], ["whispers", SECRETS, 30, 15]] as const) {
     ok(new Set(list.map((p) => p.zh)).size === list.length && new Set(list.map((p) => p.en)).size === list.length, `no two ${name} alike`);
-    ok(count(list, 1) >= least && count(list, 2) >= least, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy`);
+    ok(count(list, 1) >= least && count(list, 2) >= least && count(list, 3) >= hottest, `${name}: ${count(list, 1)} mild, ${count(list, 2)} spicy, ${count(list, 3)} extreme`);
   }
+  // 特辣: whoever gets touched is willing, and nobody outside the table is pulled in
+  for (const p of DARES.filter((d) => d.heat === 3)) {
+    if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) ok(/愿意/.test(p.zh), `an extreme dare that touches asks for someone willing (${p.zh})`);
+    ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
+  }
+  ok(![...TRUTHS, ...DARES, ...SECRETS].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
+  // a willing partner can always back out without paying for it: only the one who drew the card is penalized
+  ok(!DARES.some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
   ok(SECRETS.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), "every whisper asks who");
   ok(!SECRETS.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
   ok(!SECRETS.some((p) => TRUTHS.some((q) => q.zh === p.zh)), "no whisper is also a truth");
+  ({ seed, clock } = was);
 });
 
 test("truth: the bottle keeps count, chance picks, one swap a game", () => {
@@ -670,6 +686,22 @@ test("truth: each player's own limits, and the tally", () => {
   ok(t.view<TV>("p2").heat === 2, "the table is still spicy");
   const tally = t.view<TV>("p2").tally!;
   ok((tally.p1.t ?? 0) + (tally.p1.d ?? 0) + (tally.p1.s ?? 0) === 42 && (tally.p0.p ?? 0) === 6, `the tally counts every card and pass (${JSON.stringify(tally)})`);
+  // 不要特辣: spicy cards at an extreme table, while everyone else gets extreme ones
+  t.g("p0", "heat", { heat: 3 });
+  t.g("p1", "limits", { list: ["hot"] });
+  const heatOf = (zh: string) => [...TRUTHS, ...DARES].find((p) => promptText(p, false).zh === zh)?.heat;
+  for (let i = 0; i < 8; i++) {
+    t.act("p0", { a: "spin", scope: "truth", index: 1, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g("p1", "pick", { kind: i % 2 ? "truth" : "dare" });
+    ok(heatOf(t.view<TV>("p1").prompt!.zh) === 2, `not extreme: ${t.view<TV>("p1").prompt!.zh}`);
+    t.g("p1", "done");
+    t.act("p1", { a: "spin", scope: "truth", index: 0, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g("p0", "pick", { kind: i % 2 ? "truth" : "dare" });
+    ok(heatOf(t.view<TV>("p0").prompt!.zh) === 3, `everyone else at 特辣: ${t.view<TV>("p0").prompt!.zh}`);
+    t.g("p0", "done");
+  }
   ({ seed, clock } = was);
 });
 
@@ -7076,7 +7108,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   // the wheel of fate deals the mild cards as they are, so a drinking card is spicy and has a dry version
   // (told by its Chinese: "turned down" or "get down on one knee" isn't a drink)
   for (const p of [...TRUTHS, ...DARES]) {
-    if (/喝(?!醉)|酒|干杯/.test(p.zh)) ok(p.heat === 2 && !!p.custom && !drinks(promptText(p, true)), `a drinking card is spicy and has a dry version (${p.zh})`);
+    if (/喝(?!醉)|酒|干杯/.test(p.zh)) ok(p.heat >= 2 && !!p.custom && !drinks(promptText(p, true)), `a drinking card is spicy and has a dry version (${p.zh})`);
   }
 
   const PEN = "做十个深蹲";
@@ -8257,6 +8289,31 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   ok(rv().house?.["3"] === undefined, "the 3's way waits for the round to end");
   t.g("p0", "house", { rank: "4", id: "floor" });
   ok(rv().house?.["4"] === "floor", "another rank's way changes any time");
+  // a way of the table's own: its words travel, cut to size; a half one is ignored; it plays by its kind
+  t.g("p0", "house", { rank: "J", id: "custom", title: "  讲个笑话  ", rule: "讲个笑话，没人笑就喝。", kind: "judge" });
+  const way = rv().house?.J;
+  ok(typeof way === "object" && way.title === "讲个笑话" && way.kind === "judge", "the host's own way, trimmed");
+  t.g("p0", "house", { rank: "Q", id: "custom", title: "", rule: "x", kind: "judge" });
+  ok(rv().house?.Q === undefined, "no name, no way");
+  t.g("p0", "house", { rank: "Q", id: "custom", title: "x", rule: "y", kind: "sides" });
+  ok(rv().house?.Q === undefined, "a kind the form doesn't offer is ignored");
+  t.g("p0", "house", { rank: "K", id: "custom", title: "国王请客", rule: "全场喝一口", kind: "all" });
+  ok(typeof rv().house?.K === "object", "a written king");
+  // (still in the 3's garden: the host closes the round, the drawer passes the turn)
+  t.g("p0", "skip", {});
+  t.g(rv().drawer, "next");
+  s.deck.push(10); // the jack of spades
+  let dj = rv().turn;
+  t.g(dj, "draw");
+  ok(rv().phase === "judge" && rv().card?.rank === "J", "the written jack is a judged round");
+  t.g(dj, "judge", {});
+  t.g(dj, "next");
+  s.deck.push(12); // the king of spades
+  dj = rv().turn;
+  const pk = t.pens().length;
+  t.g(dj, "draw");
+  t.advance(1200);
+  ok(t.pens().length === pk + 1 && t.pens()[t.pens().length - 1].kind === "everyone" && t.pens()[t.pens().length - 1].note?.zh === "国王请客", "the written king: everyone, under its own name");
 });
 
 test("dj: 弹幕 (Steve on Nov 13: \"玩家可以发弹幕…推荐几个弹幕表情之类的，也可以自定义\"): a ready line or one's own words for every screen, the worst masked, one a second and a half a phone, fresh ones only in the view, the host's switch", () => {

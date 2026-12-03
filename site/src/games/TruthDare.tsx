@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Dices, Ear, PenLine, RefreshCw, ShieldCheck } from "lucide-react";
+import { Dices, Ear, Flame, PenLine, RefreshCw, ShieldCheck } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { pick } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
 import { useSpinSound } from "../lib/useSpinSound";
 import { useTurntable } from "../lib/useTurntable";
-import { DARES, limitsOf, promptText, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
+import { DARES, heatFor, limitsOf, promptText, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../data/truthDare";
 import { TRUTH_FLIP_MS, type TruthTally } from "../shared/protocol";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
@@ -244,8 +244,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         for (let at = pile.length - 1; at >= 0; at--) if (clear(list[pile[at]].zh)) return pile.splice(at, 1)[0];
         return null;
       };
-      const h: Heat = mine.includes("mild") ? 1 : heat;
-      let i = take(h, false) ?? take(h, true) ?? (h === 2 ? (take(1, false) ?? take(1, true)) : null);
+      // their heat's pile, then the same reshuffled, then each milder heat; at worst the limits give way
+      const h = heatFor(heat, mine);
+      let i: number | null = null;
+      for (let at = h; at >= 1 && i === null; at--) i = take(at as Heat, false) ?? take(at as Heat, true);
       if (i === null) i = piles.current[`${k}${h}`].pop() ?? 0;
       markSeen(k, list[i]);
       setOwn(null);
@@ -393,13 +395,18 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       </p>
       <p>
         {zh
+          ? "尺度：温和、辣、特辣，每档只抽自己这档的题。特辣更狠：碰到谁都要那个人愿意，不愿意就换人或认罚。"
+          : "Heat: mild, spicy or extreme, and each deals only its own cards. Extreme goes further: anyone a dare touches has to be willing; if they aren't, it moves on or you take the penalty."}
+      </p>
+      <p>
+        {zh
           ? "悄悄话：被指到的人拿起手机，自己看一个关于在座的人的问题，盖上，然后大声说出一个名字。再抛硬币：正面，问题公开；反面，问题保密，被点名的人认罚就能看。"
           : "Whisper: whoever's picked takes the phone, reads a question about the people here to themselves, covers it and says one name out loud. Then a coin: heads, everyone hears the question; tails, it stays secret unless the one named takes a penalty to see it."}
       </p>
       <p>
         {zh
-          ? "每人底线（右上角菜单里）：谁不想被碰、不想动手机、不想聊感情，或者只要温和的题，替 TA 选上，抽到 TA 时就跳过这些题。离开时的这局小结里，能看到谁被瓶子指到最多、谁答的真心话最多。"
-          : "Limits (in the menu at the top right): if someone would rather skip touching, their phone, their love life, or anything spicy, switch it on for them and their cards will steer clear. When you leave, the recap shows who the bottle picked most, who answered the most truths and more."}
+          ? "每人底线（右上角菜单里）：谁不想被碰、不想动手机、不想聊感情、不要特辣，或者只要温和的题，替 TA 选上，抽到 TA 时就跳过这些题。离开时的这局小结里，能看到谁被瓶子指到最多、谁答的真心话最多。"
+          : "Limits (in the menu at the top right): if someone would rather skip touching, their phone, their love life, the extreme cards or anything spicy, switch it on for them and their cards will steer clear. When you leave, the recap shows who the bottle picked most, who answered the most truths and more."}
       </p>
     </>
   );
@@ -428,6 +435,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                   </button>
                   <button aria-pressed={heat === 2} onClick={() => setHeat(2)} className="heat-spicy">
                     {ui("spicy")}
+                  </button>
+                  <button aria-pressed={heat === 3} onClick={() => setHeat(3)} className="heat-extreme">
+                    <Flame aria-hidden="true" />
+                    {zh ? "特辣" : "Extreme"}
                   </button>
                 </span>
               </span>

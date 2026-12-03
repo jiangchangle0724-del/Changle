@@ -1,6 +1,6 @@
 import type { T } from "../i18n";
 
-export type Heat = 1 | 2;
+export type Heat = 1 | 2 | 3;
 /** `custom`: the card when the table plays for its own penalty instead of drinks. */
 export type Prompt = T & { heat: Heat; custom?: T };
 
@@ -12,9 +12,17 @@ export type Prompt = T & { heat: Heat; custom?: T };
  * that touches someone else asks for someone willing (挑一个愿意的人). A time in a dare ("20 秒" /
  * "20 seconds") puts a countdown under it, so both languages name the same time
  * (tests/duration.test.ts), and no truth names one.
+ *
+ * 特辣 (extreme, heat 3, 2026-12-02): bolder than spicy, still nothing anyone at the table would be
+ * hurt by. Whoever gets touched is willing and can say no; a no moves the dare on or puts the penalty
+ * on the one doing it, never on the one who said no. No private parts, nobody undressed past one
+ * layer, nothing about how sex goes, no ages, nobody who isn't at the table (no calls or messages
+ * to them), no public posts, nothing that mocks looks, bodies, who someone loves or where they come
+ * from. Each card asks something none of the spicy ones already does.
  */
 const mild = (zh: string, en: string): Prompt => ({ zh, en, heat: 1 });
 const spicy = (zh: string, en: string, custom?: T): Prompt => ({ zh, en, heat: 2, ...(custom ? { custom } : {}) });
+const extreme = (zh: string, en: string, custom?: T): Prompt => ({ zh, en, heat: 3, ...(custom ? { custom } : {}) });
 
 /** A card in the words of the table's penalty: drinking, or the host's own. */
 export function promptText(p: Prompt, custom: boolean): T {
@@ -93,7 +101,7 @@ export const TRUTHS: Prompt[] = [
   mild("你最长暗恋过一个人多久？TA 知道吗？", "What's the longest you've ever had a crush on someone? Did they ever find out?"),
 
   spicy("在座的人里，你最想亲谁？", "Who here would you most like to kiss?"),
-  spicy("你的初吻是几岁？和谁？", "How old were you when you had your first kiss, and who was it with?"),
+  spicy("你的初吻是和谁？在哪儿？", "Who was your first kiss, and where did it happen?"),
   spicy("你最多同时和几个人暧昧过？", "What's the most people you've juggled at once?"),
   spicy("你劈过腿吗？或者被劈过？", "Have you ever cheated, or been cheated on?"),
   spicy("你有过一夜情吗？", "Have you ever had a one-night stand?"),
@@ -125,7 +133,7 @@ export const TRUTHS: Prompt[] = [
   }),
   spicy("你睡觉穿什么？", "What do you wear to bed?"),
   spicy("如果能和一个明星过一夜，还不算出轨，你选谁？", "If you could spend one night with any celebrity and it didn't count as cheating, who would it be?"),
-  spicy("你的第一次是几岁？", "How old were you your first time?"),
+  spicy("你做过最冲动的一次表白是什么样的？", "What's the most impulsive confession you've ever made?"),
   spicy("你亲热的时候被人撞见过吗？怎么收场的？", "Have you ever been walked in on? How did that go?"),
   spicy("你能接受开放式关系吗？", "Could you ever be in an open relationship?"),
   spicy("你一晚上最多亲过几个人？", "What's the most people you've kissed in one night?"),
@@ -164,6 +172,39 @@ export const TRUTHS: Prompt[] = [
   spicy("你有没有在聚会上和人偷偷溜走过？", "Have you ever snuck off with someone at a party?"),
   spicy("你有没有玩真心话大冒险，玩着玩着就和人亲上了？", "Has a game of truth or dare ever ended with you kissing someone?"),
   spicy("你有没有和不该暧昧的人暧昧，还差点被抓包？", "Have you ever flirted with someone you shouldn't have and nearly gotten caught?"),
+
+  // 特辣 (extreme): bolder than spicy, nothing anyone at the table would be hurt by
+  extreme("你一共和几个人上过床？只说数字，不说是谁。", "How many people have you slept with? Just the number, no names."),
+  extreme("你最近一次和人亲热是什么时候？对方是你什么人？", "When did you last get intimate with someone, and who were they to you?"),
+  extreme("跟你亲热过的人里，有几个你已经想不起名字了？", "How many people you've hooked up with can't you even name anymore?"),
+  extreme("你有没有跟一个人在一起，只是因为 TA 有钱或者对你有用？", "Have you ever been with someone just because they had money or could do something for you?"),
+  extreme("你和人亲热过后，最快多久就把对方拉黑了？", "What's the fastest you've ever blocked someone after hooking up?"),
+  extreme("你最荒唐的一次一夜情（或者差点发生的那次）是怎么开始的？", "How did your wildest one-night stand, or near miss, begin?"),
+  extreme("你最近一次说“我爱你”是对谁说的？是真心的吗？", "Who did you last say “I love you” to, and did you mean it?"),
+  extreme("你有没有偷偷录过音或者截过图，留着对付一个人？", "Have you ever secretly recorded or screenshotted someone to use against them?"),
+  extreme("你偷偷打量过在座谁的身材？", "Whose body here have you secretly checked out?"),
+  extreme("如果在座的人都出现在你的交友软件上，你会右滑谁？", "If everyone here popped up on your dating app, who would you swipe right on?"),
+  extreme("满分十分，你给自己在床上打几分？", "Out of ten, how would you rate yourself in bed?"),
+  extreme("你有没有在亲热的时候叫错过名字？", "Have you ever said the wrong name in the heat of the moment?"),
+  extreme("你瞒着爸妈做过最出格的事是什么？", "What's the wildest thing you've done behind your parents' backs?"),
+  extreme("你报复过前任吗？怎么报复的？", "Have you ever gotten back at an ex? How?"),
+  extreme("为了让一个人留下来过夜，你找过最离谱的借口是什么？", "What's the most ridiculous excuse you've used to get someone to stay the night?"),
+  extreme("你为了见一个人，做过最疯狂的事是什么？", "What's the craziest thing you've done just to see someone?"),
+  extreme("你最想重来的一晚是哪一晚？那晚发生了什么？", "Which night would you most like to do over, and what happened?"),
+  extreme("你有没有因为一个人长得好看，就原谅了 TA 很过分的事？", "Have you ever let someone off the hook for something awful just because they were hot?"),
+  extreme("你做过最缺德的一件事是什么？", "What's the shadiest thing you've ever done?"),
+  extreme("你追过已经有对象的人吗？后来怎么样了？", "Have you ever gone after someone who was taken? How did it end?"),
+  extreme("你最想删掉的一段聊天记录是和谁的？为什么？", "Whose chat history would you most like to wipe, and why?"),
+  extreme("你说过最狠的一句分手的话是什么？", "What's the cruelest breakup line you've ever used?"),
+  extreme("你用小号做过什么不敢用大号做的事？", "What have you done on an alt account that you'd never do on your main?"),
+  extreme("你离被警察带走最近的一次是什么时候？", "When did you come closest to being taken away by the police?"),
+  extreme("你为了钱做过最不像你的事是什么？", "What's the most out-of-character thing you've done for money?"),
+  extreme("你做过最让自己羞耻的一件事是什么？", "What's the thing you've done that you're most ashamed of?"),
+  extreme("你有没有在朋友最需要你的时候放过 TA 鸽子？", "Have you ever bailed on a friend when they really needed you?"),
+  extreme("你有没有为了合群，跟着别人一起欺负过谁？", "Have you ever gone along with picking on someone just to fit in?"),
+  extreme("你有没有假装喜欢过一个人？为了什么？", "Have you ever faked being into someone? What for?"),
+  extreme("你吃过最大的一次醋，是因为谁、为了什么？", "When were you the most jealous you've ever been, and over who?"),
+  extreme("你在约会时说过最假的一句话是什么？", "What's the fakest thing you've ever said on a date?"),
 ];
 
 export const DARES: Prompt[] = [
@@ -275,6 +316,39 @@ export const DARES: Prompt[] = [
   spicy("慢动作脱掉外套或卫衣，演成脱衣舞，只脱这一件。", "Take off your jacket or hoodie in slow motion, striptease-style. Just that one layer."),
   spicy("挑一个愿意的人，摆出《泰坦尼克号》船头的经典姿势，坚持 10 秒。", "Pick someone who's up for it and do the Titanic “I'm flying” pose together for 10 seconds."),
   spicy("大家指定一个人，你用一句话约 TA，TA 当场答应或拒绝。", "Everyone picks someone. Ask them out in one line. They say yes or no on the spot."),
+
+  // 特辣 (extreme): whoever gets touched is willing; a no moves it on or puts the penalty on the one doing it
+  extreme("从你左边开始数，找到第一个单身的人，亲一下 TA 的脸颊。TA 不愿意就接着往左找下一个单身的；一个都没有，你认罚。", "Count to your left to the first single person and kiss their cheek. If they'd rather not, keep going left to the next single person; if nobody's up for it, take the penalty."),
+  extreme("挑一个愿意的人，在你脸上亲一个口红印（没有口红就用笔画一个），留到游戏结束。", "Have someone who's up for it kiss a lipstick mark onto your cheek (no lipstick? draw one) and keep it till the game ends."),
+  extreme("公主抱一个愿意的人走五步。没把握就别挑人，直接认罚。", "Carry someone who's up for it five steps, bridal style. Not sure you can? Take the penalty before you pick anyone."),
+  extreme("和一个愿意的人玩百奇游戏：一根百奇（或者薯条）两人各咬一头往中间吃。TA 随时可以松口，不罚；你先松口，你认罚。", "Play the Pocky game with someone who's up for it: each of you bites one end of a Pocky stick (or a fry) and eats toward the middle. They can let go any time, no penalty. If you let go first, you take it."),
+  extreme("闭上眼，在座谁愿意都可以亲你的脸颊一下，也可以不亲。睁眼猜有几个人亲了，猜错认罚，正确答案大家保密。", "Close your eyes. Anyone who wants to can kiss your cheek, or not. Open your eyes and guess how many did. Guess wrong and take the penalty; nobody tells you the real number."),
+  extreme("用最撩的声音对右边的人说“今晚别走了”，TA 必须接一句。", "In your most seductive voice, tell the person on your right “Stay tonight.” They have to answer."),
+  extreme("让一个愿意的人用两根手指按住你脖子侧边，数一数你十秒心跳几下，然后报出数字。", "Have someone who's up for it press two fingers to the side of your neck, count your pulse for ten seconds and say the number."),
+  extreme("背起一个愿意的人，做五个深蹲。没把握就别挑人，直接认罚。", "Give someone who's up for it a piggyback and do five squats. Not sure you can? Take the penalty before you pick anyone."),
+  extreme("和一个愿意的人只用嘴传一块冰，来回三次，掉了你认罚。", "Pass an ice cube mouth to mouth with someone who's up for it, three times back and forth. Drop it and you take the penalty."),
+  extreme("用嘴喂一个愿意的人吃一颗葡萄（或者一颗软糖）。", "Feed someone who's up for it a grape (or a gummy) with your mouth."),
+  extreme("只用嘴，把一个愿意的人手腕上的皮筋（或者手链）取下来，套到你自己手腕上。", "Mouth only: get the hair tie (or bracelet) off the wrist of someone who's up for it and onto your own."),
+  extreme("挑一个愿意的人，对着 TA 的脖子轻轻吹气十秒。TA 笑了你赢，没笑你认罚。", "Pick someone who's up for it and blow softly on their neck for ten seconds. If they laugh, you win; if not, take the penalty."),
+  extreme("让一个愿意的人躺下，你撑在 TA 上方，脸对脸做十秒平板支撑。撑不住就往旁边倒，认罚。", "Have someone who's up for it lie down, then hold a plank above them, face to face, for ten seconds. Starting to drop? Roll aside and take the penalty."),
+  extreme("在手腕内侧放一颗糖（或者一点奶油），让一个愿意的人不用手吃掉，全程看着你的眼睛。", "Put a candy (or a dab of whipped cream) on your inner wrist. Someone who's up for it eats it off, no hands, eyes on yours the whole time."),
+  extreme("闭上眼，大家挑一个愿意的人站到你面前，你只能摸 TA 的脸来猜是谁，猜错认罚。", "Close your eyes while the table picks someone who's up for it to stand in front of you. Guess who it is by touching only their face; guess wrong and take the penalty."),
+  extreme("和一个愿意的人搭戏演一段吻戏：各说一句台词，两个人慢慢靠近，鼻尖贴鼻尖，坚持十秒。", "Act out a kiss scene with someone who's up for it: say a line each, lean in slowly and hold it nose to nose for ten seconds."),
+  extreme("在座每个愿意的人你都要亲一下，亲哪儿由 TA 指：脸颊、额头或者手背。TA 摇头就跳过。", "Kiss everyone here who's up for it, wherever they point: cheek, forehead or the back of the hand. A head shake means skip them."),
+  extreme("让一个愿意的人闻一下你的脖子（或者手腕），然后只能用最撩的词形容你的味道。", "Let someone who's up for it smell your neck (or wrist), then describe your scent in the most flattering words they can."),
+  extreme("闭上眼，让一个愿意的人用一根手指从你的额头慢慢划到下巴，你不许笑，笑了认罚。", "Close your eyes while someone who's up for it slowly traces one finger from your forehead down to your chin. Laugh and you take the penalty."),
+  extreme("贴着一个愿意的人的耳朵，小声说出你今晚最想和 TA 做的一件事（说得出口的那种），TA 决定要不要公开。", "Pick someone who's up for it and whisper the one thing you'd most like to do with them tonight (something you could say out loud). They decide whether the table hears it."),
+  extreme("挑一个愿意的人，用笔在你的锁骨（或者手臂）上签 TA 的名字，留到游戏结束。", "Have someone who's up for it sign their name on your collarbone (or your arm) in pen, and keep it till the game ends."),
+  extreme("三十秒内，想办法让一个愿意的人脸红：可以说话、可以靠近，就是不许碰到。TA 没脸红，你认罚。", "You have thirty seconds to make someone who's up for it blush: talk, lean in, just no touching. If they don't blush, you take the penalty."),
+  extreme("大家给你选一个愿意的人，由 TA 决定你要对 TA 做什么：抱一下、亲一下脸颊，或者牵手一轮。你不许讨价还价。", "The table picks someone who's up for it, and they choose what you do: a hug, a kiss on the cheek, or holding hands for a round. No haggling."),
+  extreme("给一个愿意的人写一张欠条：欠 TA 一个吻（脸颊或者手背），游戏结束前 TA 随时可以来讨。", "Write an IOU to someone who's up for it: you owe them one kiss (cheek or back of the hand), and they can cash it in any time before the game ends."),
+  extreme("和一个愿意的人猜拳，三局两胜。你输了，就回答 TA 问的任何一个问题，不想答就认罚。", "Play rock-paper-scissors with someone who's up for it, best two out of three. Lose, and you answer any one question they ask, or take the penalty."),
+  extreme("和一个愿意的人比对视，谁先眨眼谁输，输的人被赢的人亲一下脸颊。", "Have a staring contest with someone who's up for it. First to blink loses, and the winner kisses the loser on the cheek."),
+  extreme("在座每个人用一个词形容你撩人的样子，你只能点头。", "Everyone gives one word for what you're like when you flirt. You just nod."),
+  extreme("和一个愿意的人演一段“分手多年后街头重逢”的戏，一分钟，或者等大家喊停。", "With someone who's up for it, act out running into each other years after a breakup. One minute, or until the table calls it."),
+  extreme("给一个愿意的人涂一次口红（或者润唇膏），涂出界你认罚。", "Put lipstick (or lip balm) on someone who's up for it. Go outside the lines and you take the penalty."),
+  extreme("演一遍你喝醉以后（或者假装喝醉）撩人的样子，三十秒。", "Show everyone how you flirt when you're drunk (or how you would). Thirty seconds."),
+  extreme("抱住一个愿意的人，一直抱到下一次瓶子停下来。", "Hold someone who's up for it in a hug until the bottle next stops spinning."),
 ];
 
 /**
@@ -354,6 +428,24 @@ export const SECRETS: Prompt[] = [
   spicy("在座谁的身材你最羡慕？", "Whose body here are you most jealous of?"),
   spicy("在座谁最可能先提分手？", "Who here is most likely to be the one who ends it?"),
   spicy("在座谁最可能有过一段说不出口的暗恋？", "Who here has most likely had a crush they could never tell anyone about?"),
+
+  // 特辣 (extreme): flirty and bold, never cruel
+  extreme("如果在座的人里只能和一个人上床，你选谁？", "If you could sleep with only one person here, who would it be?"),
+  extreme("在座你最想让谁为你吃醋？", "Who here would you most like to make jealous?"),
+  extreme("你觉得在座谁在床上最厉害？", "Who here do you think is best in bed?"),
+  extreme("在座谁最可能和你一起做一件疯狂到不能告诉别人的事？", "Who here is most likely to do something with you so wild you'd never tell a soul?"),
+  extreme("在座谁最可能已经偷偷喜欢你很久了？", "Who here has most likely had a thing for you for ages?"),
+  extreme("在座你最不想被谁看到你的聊天记录？", "Who here would you least want reading your chats?"),
+  extreme("在座你最想让谁今晚坐在你腿上？", "Who here would you most like sitting on your lap tonight?"),
+  extreme("在座谁最可能把今晚的事全都说出去？", "Who here is most likely to tell everyone about tonight?"),
+  extreme("在座谁最可能偷偷翻过你的朋友圈很多遍？", "Who here has most likely scrolled all the way through your profile?"),
+  extreme("如果必须和在座一个人结婚，你选谁？", "If you had to marry someone here, who would it be?"),
+  extreme("在座谁的前任你最好奇？", "Whose ex are you most curious about?"),
+  extreme("在座谁最可能在你耳边说一句话就让你脸红？", "Who here could make you blush with one line in your ear?"),
+  extreme("在座谁让你最想犯一次错？", "Who here would be your favourite mistake?"),
+  extreme("在座谁最可能让你今晚心动到睡不着？", "Who here is most likely to keep you up tonight?"),
+  extreme("在座谁最可能梦到过和你亲热？", "Who here has most likely dreamed about hooking up with you?"),
+  extreme("在座谁最可能已经在心里给你打过分？", "Who here has most likely already rated you in their head?"),
 ];
 
 /**
@@ -361,8 +453,16 @@ export const SECRETS: Prompt[] = [
  * spicy table; the others are read off a card's words, so a card the table writes itself is
  * checked the same way.
  */
-export type Limit = "touch" | "phone" | "love" | "mild";
-export const LIMITS: Limit[] = ["touch", "phone", "love", "mild"];
+export type Limit = "touch" | "phone" | "love" | "mild" | "hot";
+/** `hot` (不要特辣) deals spicy cards at an extreme table; `mild` deals mild ones at any table. */
+export const LIMITS: Limit[] = ["touch", "phone", "love", "hot", "mild"];
+
+/** The hottest cards a player with these limits is dealt, at a table of this heat. */
+export function heatFor(table: Heat, limits: readonly Limit[]): Heat {
+  if (limits.includes("mild")) return 1;
+  if (limits.includes("hot") && table === 3) return 2;
+  return table;
+}
 
 /** A dare that touches someone else asks for someone willing; a slow dance and drawing on an arm do too. */
 const TOUCH = /愿意|慢舞|手臂上画|拥抱|亲一下|牵手|按摩|坐在.{0,4}腿上|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
@@ -372,7 +472,7 @@ const PHONE = /手机|相册|微信|朋友圈|通讯录|锁屏|自拍|聊天|社
 const SHOW = /给大家看|念出来|打开/;
 /** Love lives: exes, crushes, dates, kisses, flirting and what goes with them. */
 const LOVE =
-  /前任|初恋|初吻|暗恋|恋爱|感情|爱情|爱你|约会|相亲|表白|情话|情诗|情侣|对象|伴侣|现任|下一任|亲热|亲你|亲过|亲谁|亲上|亲嘴|亲一下|接吻|吻|一夜情|暧昧|劈.?腿|出轨|吊着|主动追|贴身|看不到的地方|困在电梯|海王|性感|撩|勾人|心动|下头|有感觉|过夜|第一次|白月光|备胎|开放式|越界|在一起|分手|复合|喜欢过|喜欢你|求婚|脱单|交友软件|网友|搭讪|下手|不该有的想法|梦到|一起回家|身材|穿什么|亲密|溜走|魅力|求偶|大腿舞|脱衣|壁咚|脸红|最好看|结婚|捧花|约 TA|\b(ex|exes|crush|date|dating|kiss|flirt|sexy|romance|romantic|relationship|hook up|one-night|in love)\b/i;
+  /前任|初恋|初吻|暗恋|恋爱|感情|爱情|爱你|爱上|约会|相亲|上床|上过床|床上|一张床|被甩|想要一个人|吃[^，。？]{0,8}醋|亲爱的|一夜情|难追|追到手|有对象|下一任|分手|犯一次错|偷偷看你|梦到过你|单独待|单身|口红印|吻|表白|情话|情诗|情侣|对象|伴侣|现任|下一任|亲热|亲你|亲过|亲谁|亲上|亲嘴|亲一下|接吻|吻|一夜情|暧昧|劈.?腿|出轨|吊着|主动追|贴身|看不到的地方|困在电梯|海王|性感|撩|勾人|心动|下头|有感觉|过夜|第一次|白月光|备胎|开放式|越界|在一起|分手|复合|喜欢过|喜欢你|求婚|脱单|交友软件|网友|搭讪|下手|不该有的想法|梦到|腿上|一起回家|身材|穿什么|亲密|溜走|魅力|求偶|大腿舞|脱衣|壁咚|脸红|最好看|结婚|捧花|约 TA|\b(ex|exes|crush|date|dating|kiss|flirt|sexy|romance|romantic|relationship|hook up|one-night|in love)\b/i;
 
 /** Which limits a card runs into. Built-in cards are read in Chinese; the table's own in whatever it wrote. */
 export function limitsOf(text: string, kind: "truth" | "dare" | "secret"): Limit[] {

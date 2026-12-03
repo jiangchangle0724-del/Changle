@@ -9,6 +9,22 @@
   scroll-margin-bottom: calc(var(--dock-h) + var(--space-6));
 }
 
+/* 特辣: the hottest heat burns in spicy's red, with its own glow and a flame */
+.heat-tab button.heat-extreme {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.heat-tab button.heat-extreme svg {
+  width: var(--text-sm);
+  height: var(--text-sm);
+  flex: none;
+}
+.heat-tab button.heat-extreme[aria-pressed="true"] {
+  background: var(--stop);
+  color: var(--color-on-danger);
+  box-shadow: 0 0 var(--space-4) calc(var(--space-1) * -1) color-mix(in oklab, var(--stop) 80%, transparent);
+}
 /* the heat and 自己出题 side by side above the bottle */
 .truth-top {
   flex-wrap: wrap;
@@ -28,6 +44,22 @@
   width: var(--text-md);
   height: var(--text-md);
   flex: none;
+}
+/* English words run longer: on any phone, the pencil and the count only */
+@media (max-width: 479px) {
+  :lang(en) .own-open {
+    min-width: var(--tap);
+    padding: 0 var(--space-3);
+  }
+  :lang(en) .own-open-label {
+    display: none;
+  }
+}
+/* a narrow phone: the three heats speak for themselves (the group keeps its name for screen readers) */
+@media (max-width: 374px) {
+  .truth-top .heat-group > .hint {
+    display: none;
+  }
 }
 /* a narrow phone: the pencil and the count only, so the row stays one line above the bottle */
 @media (max-width: 374px) {

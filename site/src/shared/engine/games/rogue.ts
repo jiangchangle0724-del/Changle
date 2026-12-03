@@ -1,4 +1,4 @@
-import { fullDeck, POWER_RANK, RANKS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, VARIANTS, type House, type Rank } from "../../../data/rogue13";
+import { customWay, fullDeck, POWER_RANK, RANKS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, VARIANTS, type House, type Rank } from "../../../data/rogue13";
 import type { T } from "../../../i18n";
 import type { RogueHolders, RoguePhase, RogueView } from "../../protocol";
 import { byPenalty, intIn, range, type Api, type GameDef } from "../api";
@@ -244,15 +244,17 @@ export const rogue: GameDef<S> = {
         return;
       }
 
-      /* 每张牌可换玩法: the host picks how a rank plays; not for the card up while its round is on */
+      /* 每张牌可换玩法: the host picks how a rank plays, or writes a way of the table's own; not for the card up while its round is on */
       case "house": {
         const rank = g.rank;
         const id = String(g.id ?? "");
-        if (!host || !isRank(rank) || !VARIANTS[rank].some((r) => r.id === id)) return;
+        const written = id === "custom" ? customWay(g) : null;
+        if (!host || !isRank(rank) || (!written && !VARIANTS[rank].some((r) => r.id === id))) return;
         if (s.card !== null && DECK[s.card].rank === rank && s.phase !== "draw" && s.phase !== "done") return;
         const was = ruleOf(s, rank);
-        const now = ruleFor(rank, { [rank]: id });
-        if (was.id === now.id) return;
+        const way = written ?? id;
+        const now = ruleFor(rank, { [rank]: way });
+        if (!written && was.id === now.id) return;
         // the rank's old power goes back in the deck unless the new way hands out the same one
         if (was.power && was.power !== now.power) {
           delete s.holders[was.power];
@@ -260,7 +262,7 @@ export const rogue: GameDef<S> = {
         }
         s.house ??= {};
         if (now.id === VARIANTS[rank][0].id) delete s.house[rank];
-        else s.house[rank] = id;
+        else s.house[rank] = way;
         return;
       }
 
