@@ -4483,6 +4483,19 @@ a.shop-name {
 .tabbar {
   view-transition-name: tabbar;
 }
+/* a good's tile tapped (Good.tsx): its picture grows into the good's page, where its pictures are */
+.page-good .detail-media {
+  view-transition-name: good-pic;
+}
+::view-transition-group(good-pic) {
+  animation-duration: var(--dur-emphasis);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(good-pic),
+::view-transition-new(good-pic) {
+  height: 100%;
+  object-fit: cover;
+}
 /* the tab of the page you've come to settles in with a small spring */
 .tabbar-tab[aria-current="page"] .tabbar-icon {
   animation: tab-settle var(--dur-emphasis) var(--ease-pop) both;
