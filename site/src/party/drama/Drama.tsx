@@ -19,6 +19,7 @@ import { loadLibrary, SceneWriter, TableScenes, writeFull, type Draft } from "./
 import { readKind } from "../../data/dramaReadings";
 import { ScriptBook, scriptFor, TablePrompter } from "./script";
 import { Backdrop, BallotForm, Cast, Curtain, Finale, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, TwistBanner, type Actor, type Face } from "./parts";
+import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
 
 /** Scenes written on this phone and not played yet: kept, so leaving the game doesn't lose them. */
@@ -199,6 +200,8 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const settle = useSettle(`${v.round}|${v.phase}|${step.k}|${"i" in step ? step.i : ""}|${v.ready.length}|${v.voted.length}|${v.cast.map((c) => c.pid).join(",")}`);
   // the game's theme off stage, the scene's own music on it
   useDramaMusic(v, sound);
+  // 旁白: the phone reads the premise, the twist and the culprit to the room
+  useNarration(v, sound && v.voice !== false && v.phase !== "end", zh, nameOf);
 
   const face: Face = (pid, size) => <NameFace name={nameOf(pid)} size={size} />;
   // a face on a little body, in the colour the player's face has everywhere else

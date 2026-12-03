@@ -780,6 +780,8 @@ export type DramaView = {
   diff: "starter" | "easy" | "hard";
   /** what the losers do: drink, exercise, or a forfeit */
   pen: "drink" | "move" | "prank";
+  /** 旁白: a voice from the wings reads the premise, the twist, the calls and the awards */
+  voice?: boolean;
   round: number;
   total: number;
   /** `group`: whose everyday it's set in (none: anyone's) */

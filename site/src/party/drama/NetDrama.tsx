@@ -6,7 +6,7 @@ import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { NetFrame } from "../../online/NetFrame";
 import { SeatFace } from "../../online/People";
-import { useCue, useRoom } from "../../online/RoomContext";
+import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { GameExitSheet } from "../../online/TableSheet";
 import { HostButton, HostRow, Waiting } from "../../online/games/common";
 import type { DramaView } from "../../shared/protocol";
@@ -23,6 +23,7 @@ import { Prompter, ScriptBook, scriptFor } from "./script";
 import { dramaSfx } from "./sound";
 import { CheerPill, TossLayer, TossPad } from "./toss";
 import { PhoneFinale } from "./ceremony";
+import { useNarration } from "./narrator";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf, now } = useRoom();
@@ -93,6 +94,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // big screen at the table, the music plays there instead
   const screen = useHeld((room?.screens ?? 0) > 0, 5000);
   useDramaMusic(v, sound && !screen, now);
+  // 旁白: with no big screen, the host's phone reads the premise, the twist, the calls, the culprit
+  useNarration(v, sound && !screen && isHost && v.voice !== false && v.phase !== "end", zh, nameOf);
   useCue(v.phase === "act", () => {
     setSlate(true);
     setPeek(false);
@@ -130,9 +133,11 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   const toss = (kind: "rose" | "tomato", to: string) => g("toss", { kind, to });
   const say = (line: { p: number } | { t: string }) => g("say", line);
   const house = player && !acting && on.length > 0 && <TossPad v={v} actors={on} onToss={toss} onSay={say} />;
+  // 舞台灯光: the last half minute
+  const late = useReached(v.phase === "act" ? v.endsAt - 30_000 : null);
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
     <div className="dm-stagebox">
-      <Backdrop {...stageOf(v)} live={lit}>
+      <Backdrop {...stageOf(v)} live={lit} twist={v.phase === "act" && !!v.twist} late={v.phase === "act" && late}>
         <Cast actors={actors} tags={v.phase === "act" ? moodTags(live, zh) : undefined} />
         {v.phase === "act" && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
         <Curtain open={open} />

@@ -1157,3 +1157,15 @@ li.is-ready .tvd-roster-state {
     animation: none;
   }
 }
+
+/* 舞台灯光: the house lights go down while a scene plays; the stage keeps the light */
+.tvd .tvx-wash,
+.tvd .tvx-beam {
+  transition: opacity 1.6s var(--ease-out);
+}
+.tvd.is-act .tvx-wash {
+  opacity: 0.3;
+}
+.tvd.is-act .tvx-beam {
+  opacity: 0.2;
+}

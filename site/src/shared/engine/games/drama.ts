@@ -76,6 +76,8 @@ type S = {
   level: DramaLevel;
   diff: Diff;
   pen: Pen;
+  /** 旁白: a voice reads each act's premise, the twist, the calls and the awards (on the screen that plays the show) */
+  voice: boolean;
   total: number;
   /** how many acts the host picked: three more at the curtain call add to `total`, not to this */
   plan: number;
@@ -799,6 +801,7 @@ export const drama: GameDef<S> = {
       // new tables start on 新手: lines to read
       diff: "starter",
       pen: "drink",
+      voice: true,
       total: 5,
       plan: 5,
       round: 0,
@@ -863,6 +866,7 @@ export const drama: GameDef<S> = {
     s.stamp ??= null;
     s.calls ??= [];
     s.locks ??= {};
+    s.voice ??= true;
     s.cheer ??= {};
     s.night ??= {};
     s.given ??= {};
@@ -882,6 +886,7 @@ export const drama: GameDef<S> = {
         if (g.level === "all" || g.level === "spicy") s.level = g.level;
         if (g.diff === "starter" || g.diff === "easy" || g.diff === "hard") s.diff = g.diff;
         if (g.pen === "drink" || g.pen === "move" || g.pen === "prank") s.pen = g.pen;
+        if (typeof g.voice === "boolean") s.voice = g.voice;
         const total = intIn(g.total, 1, 20);
         if (total !== null && g.total !== undefined) s.total = s.plan = total;
         return;
@@ -1146,6 +1151,7 @@ export const drama: GameDef<S> = {
       level: s.level,
       diff: s.diff,
       pen: s.pen,
+      voice: s.voice ?? true,
       round: s.round,
       total: s.total,
       scene: live && scene ? { id: scene.id, kind: scene.kind, title: scene.title, setup: scene.setup, ask: scene.ask, culprit: scene.culprit, ...(scene.group ? { group: scene.group } : {}) } : null,
