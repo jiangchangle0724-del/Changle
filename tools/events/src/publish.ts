@@ -4,10 +4,12 @@
 // sources.last_ok_run is today's run only once every page of it was read: src/run.ts). A run that
 // comes out with less than half of yesterday's is not published: yesterday's stays up and the log
 // says why. The page is never empty. One event listed by several sources is published once, with
-// the others' links (src/merge.ts).
+// the others' links (src/merge.ts). A pass, a package, a listing over a year or one with no name is
+// held back, and an end before its start dropped (src/quality.ts); the log's note says how many.
 import { storedLabels, withCareer } from "./career";
 import { inRegion } from "./geo";
 import { mergeDuplicates } from "./merge";
+import { gate, heldNote } from "./quality";
 import { ensureSchema } from "./schema";
 import { SOURCE_BY_ID } from "./sources";
 import { windowOf } from "./time";
@@ -103,7 +105,9 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     // where it is, for the map: only a point inside the region (src/geo.ts)
     ...(r.venue_lat != null && r.venue_lon != null && inRegion(r.venue_lat, r.venue_lon) ? { lat: r.venue_lat, lon: r.venue_lon } : {}),
   }));
-  const { events, merges } = mergeDuplicates(listed);
+  // the last look: no pass, no package, nothing without a name or running more than a year (src/quality.ts)
+  const { events: passed, held } = gate(listed);
+  const { events, merges } = mergeDuplicates(passed);
   // how many the list that's up has: the last publish that was written (its log row; reading the
   // list itself back would take a sixth of the step's 10 ms of CPU)
   const last = await env.DB.prepare("SELECT found FROM fetch_log WHERE source = 'publish' AND error IS NULL ORDER BY id DESC LIMIT 1").first<{ found: number }>();
@@ -123,7 +127,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
       Date.now() - started,
       events.length,
       kept ? `kept yesterday's ${previous}: today had only ${events.length}` : null,
-      [note, merges.length ? `${merges.length} listed twice, published once` : null].filter(Boolean).join("; ") || null,
+      [note, merges.length ? `${merges.length} listed twice, published once` : null, heldNote(held)].filter(Boolean).join("; ") || null,
     )
     .run();
   if (!kept) await env.CACHE.put(MERGES_KEY, JSON.stringify({ runId, merges }));

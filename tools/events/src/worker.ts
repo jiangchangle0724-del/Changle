@@ -154,6 +154,15 @@ async function status(env: Env): Promise<Response> {
   const history = (
     await env.DB.prepare("SELECT run_id AS run, max(found) AS count FROM fetch_log WHERE source = 'publish' GROUP BY run_id ORDER BY run_id DESC LIMIT 8").all()
   ).results;
+  // how many events each source found in each of those runs (its parts added up), for the health
+  // check to set each against its own usual (src/health.ts): a source that suddenly finds next to nothing
+  const counts = (
+    await env.DB.prepare(
+      `SELECT run_id AS run, source, sum(coalesce(found, 0)) AS found FROM fetch_log
+        WHERE run_id IN (SELECT DISTINCT run_id FROM fetch_log WHERE source = 'publish' ORDER BY run_id DESC LIMIT 8)
+        GROUP BY run_id, source`,
+    ).all<{ run: string; source: string; found: number }>()
+  ).results.filter((c) => SOURCE_BY_ID[c.source]);
   // the listings of one event the last publish merged, and why (src/merge.ts): to check them by eye
   const merged = await env.CACHE.get<{ runId: string; merges: unknown[] }>(MERGES_KEY, "json");
   // the weather the page shows (src/weather.ts): when it was asked, and how many days it has
@@ -167,6 +176,7 @@ async function status(env: Env): Promise<Response> {
     published: pub ? { runId: pub.runId, generatedAt: pub.generatedAt, from: pub.from, to: pub.to, count: pub.count } : null,
     sources,
     history,
+    counts,
     merged,
     weather: sky ? { fetchedAt: sky.fetchedAt, days: Object.keys(sky.days).length } : null,
     places,

@@ -12,6 +12,8 @@ export interface StatusForHealth {
   sources: { id: string; name: string; enabled: number; lastOkRun: string | null; lastError: string | null }[];
   /** The newest runs first: how many events each run published in the end. */
   history: { run: string; count: number }[];
+  /** How many events each source found in each of the last runs (its parts added up). */
+  counts?: { run: string; source: string; found: number }[];
   /** The latest run's steps, the AI's ("ai") among them: what it was asked, wrote, and why not. */
   steps?: { source: string; found: number | null; updated: number | null; error: string | null }[];
 }
@@ -38,6 +40,9 @@ const median = (xs: number[]) => {
 /** "11月18日" */
 const md = (date: string) => shortDate(date, "zh");
 
+/** A source's usual below this, its ups and downs aren't news. */
+const FEW_USUAL = 8;
+
 /** An error as it may go into an issue: a key or token in a URL never does. */
 const scrub = (text: string) => text.replace(/((?:api[_-]?)?key|token|secret|sig(?:nature)?|password)=[^&\s"']+/gi, "$1=…");
 
@@ -59,6 +64,17 @@ export function checkHealth(status: StatusForHealth, now = Date.now()): Health {
     const since = s.lastOkRun ? `上次读完是${md(s.lastOkRun)}` : "还从来没读完过";
     const error = s.lastError ? `，最后的错误是 ${scrub(s.lastError)}` : "";
     problems.push({ key: `source:${s.id}`, text: `${SOURCE_ZH[s.name] ?? s.name}（${s.id}）${md(day)}没读完，${since}${error}。` });
+  }
+  // A source read to the end that found next to nothing, against its own usual: its site changed
+  // (the total can still look fine when one source of 29 goes from 150 to 0). Only one that usually
+  // finds a few: one that has 3 one day and 0 the next is just a quiet week.
+  for (const s of status.sources) {
+    if (!s.enabled || s.lastOkRun === null || s.lastOkRun < day) continue;
+    const mine = (status.counts ?? []).filter((c) => c.source === s.id);
+    const today = mine.find((c) => c.run === day)?.found;
+    const usual = median(mine.filter((c) => c.run < day).sort((a, b) => (a.run < b.run ? 1 : -1)).slice(0, 7).map((c) => c.found));
+    if (today === undefined || mine.filter((c) => c.run < day).length < 3 || usual < FEW_USUAL || today >= usual / 4) continue;
+    problems.push({ key: `few:${s.id}`, text: `${SOURCE_ZH[s.name] ?? s.name}（${s.id}）${md(day)}读完了，但只有 ${today} 个活动，前几天一般有 ${Math.round(usual)} 个：可能是它的网站改了。` });
   }
   const before = status.history.filter((h) => h.run < day).slice(0, 7).map((h) => h.count);
   const usual = median(before);
