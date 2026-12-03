@@ -76,6 +76,15 @@ export type RefusalCode =
 /** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
 export const TRACK_MAX = 60;
 
+/** What a merchant typed to find an order is in its name or its code, or, with no letters and three
+ * digits or more, in its phone: a code's digits never find someone else's phone. */
+export function orderFound(typed: string, order: { name: string; code: string; phone: string }): boolean {
+  const words = typed.normalize("NFKC").trim().toLowerCase();
+  if (!words || order.name.normalize("NFKC").toLowerCase().includes(words) || order.code.toLowerCase().includes(words)) return true;
+  const digits = words.replace(/\D/g, "");
+  return !/\p{L}/u.test(words) && digits.length >= 3 && order.phone.replace(/\D/g, "").includes(digits);
+}
+
 /** A Canadian postal code, in any case, with or without its space: what a mailing address can't do without. */
 export const POSTCODE_RE = /(^|[^A-Za-z0-9])[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d($|[^A-Za-z0-9])/;
 

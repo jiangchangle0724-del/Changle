@@ -8,7 +8,7 @@ import { makeCode, OFFER_RE, ORDER_RE, SLUG_RE, tidyOrderCode } from "../src/eng
 import { amountText, dollars, finalGoods, goodsOf, lineAmount, piecesOf } from "../src/engine/money";
 import { ordersNotice, SUBJECT_MAX } from "../src/engine/notice";
 import { readOffer } from "../src/engine/offer";
-import { buyerMayChange, deliveryFee, isOpen, leftOf, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
+import { buyerMayChange, deliveryFee, isOpen, leftOf, orderFound, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
 import { phoneDigits, phoneKey, tailOf } from "../src/engine/phone";
 import { readShop } from "../src/engine/shop";
 import { dueOf, summarize } from "../src/engine/summary";
@@ -103,6 +103,19 @@ describe("money and amounts", () => {
 });
 
 describe("codes, phone numbers, text and time", () => {
+  it("finds an order by its name, its code or its phone's digits, and a code's digits never by a phone", () => {
+    const wang = { name: "王小美", code: "K455AB", phone: "604 555 0101" };
+    const zhang = { name: "张阿姨", code: "QRT2MN", phone: "778 455 0103" };
+    const found = (typed: string) => [wang, zhang].filter((order) => orderFound(typed, order)).map((order) => order.name);
+    expect(found("")).toEqual(["王小美", "张阿姨"]);
+    expect(found(" 王小美 ")).toEqual(["王小美"]);
+    expect(found("k455ab")).toEqual(["王小美"]);
+    expect(found("455")).toEqual(["王小美", "张阿姨"]);
+    expect(found("(778) 455")).toEqual(["张阿姨"]);
+    expect(found("0103")).toEqual(["张阿姨"]);
+    expect(found("01")).toEqual([]);
+    expect(found("没有这个人")).toEqual([]);
+  });
   it("makes codes people can read out", () => {
     let n = 0;
     const rand = () => (n++ % 31) / 31;

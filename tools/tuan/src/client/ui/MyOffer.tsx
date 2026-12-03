@@ -11,7 +11,7 @@ import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
-import { leftOf, TRACK_MAX } from "../../engine/order";
+import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { dueOf, summarize } from "../../engine/summary";
 import { vancouverClock } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
@@ -191,12 +191,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   );
   // items whose last case the orders haven't filled
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
-  const words = find.normalize("NFKC").trim().toLowerCase();
-  const digits = find.replace(/\D/g, "");
-  /** What's typed is in its name, its phone (three digits or more) or its code. */
-  const found = (order: Order): boolean => !words || order.name.normalize("NFKC").toLowerCase().includes(words) || order.code.toLowerCase().includes(words) || (digits.length >= 3 && order.phone.replace(/\D/g, "").includes(digits));
   const passes = (order: Order): boolean =>
-    found(order) &&
+    orderFound(find, order) &&
     (filter === "cancelled"
       ? order.status === "cancelled"
       : order.status !== "cancelled" && (filter === "all" || (filter === "new" && order.status === "new") || (filter === "unpaid" && order.paidAt === null) || (filter === "unpicked" && order.pickedAt === null))) &&
