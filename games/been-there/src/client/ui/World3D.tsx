@@ -6,14 +6,22 @@
 // where everyone stands and how they feel.
 import { useEffect, useRef } from "preact/hooks";
 import type { RefObject } from "preact";
-import type { FrameIn, TokenIn, WorldApi, mountWorld } from "../world3d/main";
-import type { Rig } from "../art/RoundBoard";
+import type {
+  BuildingIn,
+  FrameIn,
+  TokenIn,
+  WorldApi,
+  mountWorld,
+} from "../world3d/main";
+import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
 import { lightDevice } from "../art/satellite";
 import { BASE } from "../base";
 import { reducedMotion } from "../motion";
 import { prefs } from "../prefs";
 import { CAM } from "./Ride";
 import { stage } from "./stage3d";
+import { serverNow } from "../store";
+import type { DanceView } from "../../room/protocol";
 
 type WorldModule = { mountWorld: typeof mountWorld };
 let loading: Promise<WorldModule> | null = null;
@@ -82,6 +90,9 @@ export function world3dWanted(): boolean {
   return !slowHere();
 }
 
+/** Whether this screen can draw the 3D board at all (the setting is only offered where it can). */
+export const canDraw3d = () => webgl();
+
 /** The setting, picked (turned on, a slow phone gets another go). */
 export function setWorld3d(on: boolean) {
   prefs.world3d = on;
@@ -95,6 +106,8 @@ export function setWorld3d(on: boolean) {
 
 /** Frame times past this (ms, on average over a few seconds) and the 3D layer gives way to the 2D board. */
 const SLOW_MS = 48;
+/** A frame this long after the last is the browser pausing the page, not counted (ms). */
+const PAUSED_MS = 500;
 
 export function World3D({
   wrap,
@@ -102,7 +115,7 @@ export function World3D({
   view,
   rig,
   scale,
-  dancing,
+  dance,
   onShown,
 }: {
   wrap: RefObject<HTMLDivElement>;
@@ -110,12 +123,12 @@ export function World3D({
   view: RefObject<HTMLDivElement>;
   rig: RefObject<Rig | null>;
   scale: number;
-  /** The seat dancing Rio's samba lesson now, or null. */
-  dancing: number | null;
+  /** Rio's dance in play, if any (the room's: its seat, when the lesson starts and how long it is). */
+  dance: DanceView | null;
   onShown: (on: boolean) => void;
 }) {
-  const danceRef = useRef(dancing);
-  danceRef.current = dancing;
+  const danceRef = useRef(dance);
+  danceRef.current = dance;
   const canvas = useRef<HTMLCanvasElement>(null);
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
@@ -156,11 +169,17 @@ export function World3D({
       }
       const now = performance.now();
       if (ready && lastT && !keep) {
-        spent += now - lastT;
-        frames++;
+        // (a gap of half a second or more is the browser holding the page's frames back, a window out of
+        // sight or a screen going off, which it may do without calling the page hidden: not the drawing
+        // being slow, so not counted; and too few frames counted is no verdict)
+        const gap = now - lastT;
+        if (gap < PAUSED_MS) {
+          spent += gap;
+          frames++;
+        }
         if (!since) since = now;
         if (now - since > 4000) {
-          if (spent / frames > SLOW_MS) {
+          if (frames >= 8 && spent / frames > SLOW_MS) {
             try {
               sessionStorage.setItem(SLOW_KEY, "1");
             } catch {
@@ -185,6 +204,13 @@ export function World3D({
         ox += M.e;
         oy += M.f;
       }
+      // (the seat dancing the lesson now, by the room's clock)
+      const d = danceRef.current;
+      const sNow = serverNow();
+      const dancer =
+        d && d.at !== null && sNow >= d.at && sNow < d.at + d.ms
+          ? d.seat
+          : null;
       const tokens: TokenIn[] = [];
       for (const el of Array.from(
         svg.querySelectorAll<SVGGElement>("[data-seat]"),
@@ -209,7 +235,35 @@ export function World3D({
           mood,
           now: !!tok?.classList.contains("now"),
           hop: Math.max(0, hop || 0),
-          dance: danceRef.current === Number(el.dataset.seat),
+          dance: dancer === Number(el.dataset.seat),
+        });
+      }
+      // (the cities' houses and hotels, as the 2D board stands them now)
+      const buildings: BuildingIn[] = [];
+      for (const el of Array.from(
+        svg.querySelectorAll<SVGGElement>(".bldg[data-at]"),
+      )) {
+        if (el.classList.contains("gone")) continue;
+        const at = Number(el.dataset.at);
+        const isHotel = el.classList.contains("hotel");
+        const n = isHotel
+          ? 5
+          : el.querySelectorAll(":scope > .b-body > g").length;
+        if (!n || !Number.isFinite(at)) continue;
+        const a = angleOf(at);
+        const [x, y] = xy(a, RBLD);
+        const owner =
+          svg
+            .querySelector(`.sp[data-at="${at}"] .om circle`)
+            ?.getAttribute("fill") ?? null;
+        buildings.push({
+          at,
+          n,
+          x,
+          y,
+          angle: (a * Math.PI) / 180,
+          owner,
+          rent: el.dataset.rent !== undefined,
         });
       }
       const on = ready && cam.c.tilt >= 0.05;
@@ -226,6 +280,7 @@ export function World3D({
         h: size.h,
         tokens,
         ride: stage.ride,
+        buildings,
         scale: scaleRef.current,
         mask: p.dataset.mask ?? "",
       };

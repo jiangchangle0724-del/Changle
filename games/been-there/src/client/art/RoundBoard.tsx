@@ -83,7 +83,7 @@ const RM = 389;
 const RH = 358;
 const RT = 294;
 /** Where the buildings stand on a city's space: just inside its owner's mark; and how big they're drawn. */
-const RBLD = 350;
+export const RBLD = 350;
 const BLD_K = 1.5;
 /** Travel news tags sit on the inner edge of the ring. */
 const RN = 330;

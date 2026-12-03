@@ -1,4 +1,4 @@
-import { setWorld3d, world3dWanted } from "./World3D";
+import { canDraw3d, setWorld3d, world3dWanted } from "./World3D";
 import { useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { BUZZ, allowShake, buzz, canBuzz, canShake } from "../controls";
@@ -182,21 +182,23 @@ export function SettingsSheet({ v, onClose }: { v: RoomView | null; onClose: () 
             <small>{t("rideHint")}</small>
           </span>
         </label>
-        <label class={`radio${prefs.reduced ? " off" : ""}`}>
-          <input
-            type="checkbox"
-            checked={world3dWanted()}
-            disabled={prefs.reduced}
-            onChange={(e) => {
-              setWorld3d((e.target as HTMLInputElement).checked);
-              refresh();
-            }}
-          />
-          <span>
-            <b>{t("world3dSetting")}</b>
-            <small>{t("world3dHint")}</small>
-          </span>
-        </label>
+        {canDraw3d() && (
+          <label class={`radio${prefs.reduced ? " off" : ""}`}>
+            <input
+              type="checkbox"
+              checked={world3dWanted()}
+              disabled={prefs.reduced}
+              onChange={(e) => {
+                setWorld3d((e.target as HTMLInputElement).checked);
+                refresh();
+              }}
+            />
+            <span>
+              <b>{t("world3dSetting")}</b>
+              <small>{t("world3dHint")}</small>
+            </span>
+          </label>
+        )}
         {canBuzz && (
           <label class="radio">
             <input

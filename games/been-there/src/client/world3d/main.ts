@@ -13,6 +13,9 @@ import {
   AnimationClip,
   AnimationMixer,
   AnimationUtils,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -78,6 +81,20 @@ export interface TokenIn {
   /** Dancing Rio's samba lesson. */
   dance: boolean;
 }
+export interface BuildingIn {
+  /** The space. */
+  at: number;
+  /** 1 to 4 houses, or 5: a hotel. */
+  n: number;
+  /** Where they stand (board units, the table unturned), and the space's angle (radians). */
+  x: number;
+  y: number;
+  angle: number;
+  /** The owner's colour (on a hotel's sign), or null. */
+  owner: string | null;
+  /** Rent being paid there: they bounce. */
+  rent: boolean;
+}
 export interface RideIn {
   seat: number;
   x: number;
@@ -98,6 +115,7 @@ export interface FrameIn {
   h: number;
   tokens: TokenIn[];
   ride: RideIn | null;
+  buildings: BuildingIn[];
   /** How big the tokens are drawn (art/RoundBoard.tsx TOKEN_SCALE). */
   scale: number;
   /** The fog the board wears on a ride (a CSS mask), worn by the canvas too. */
@@ -254,6 +272,8 @@ class Traveler {
   playing: AnimationAction | null = null;
   /** A gesture that waits for it to stop walking. */
   owed: string | null = null;
+  /** When it next looks round, or nods, of its own accord, standing about (ms, the page's clock). */
+  fidget = performance.now() + 5000 + Math.random() * 9000;
   /** What it holds in a hand (a flag, a suitcase, a globe): held upright as it was standing, whatever the
    * hand does (a flag goes up with a wave, a suitcase hangs). */
   upright: { node: Object3D; rel: Quaternion; own: Quaternion }[] = [];
@@ -418,6 +438,344 @@ class Traveler {
   }
 }
 
+// ---------------------------------------------------------------- buildings
+// A city's houses and hotel as little models standing on its space, facing out to the table's edge:
+// green houses with a darker roof, a door and a lit window; a coral hotel of three lit floors with its
+// owner's colour on the sign. They come up out of the board as they're built (overshooting, then
+// settling), sink back when sold, and jump when rent is paid there.
+const HOUSE = { w: 11, h: 9, d: 10, roof: 7 };
+const LOT = { out: 4, scale: 1.75 };
+const HOTEL = { w: 20, h: 26, d: 14 };
+interface Kits {
+  wall: MeshStandardMaterial;
+  roof: MeshStandardMaterial;
+  door: MeshStandardMaterial;
+  glow: MeshStandardMaterial;
+  hotel: MeshStandardMaterial;
+  hotelTop: MeshStandardMaterial;
+  box: BoxGeometry;
+  prism: BufferGeometry;
+  windows: MeshStandardMaterial;
+}
+function buildingKits(): Kits {
+  // (a triangular prism: the roof's gable, along x)
+  const prism = new BufferGeometry();
+  const hw = HOUSE.w / 2 + 0.8;
+  const hd = HOUSE.d / 2 + 0.6;
+  const r = HOUSE.roof;
+  const p = [
+    [-hw, 0, -hd],
+    [hw, 0, -hd],
+    [0, r, -hd],
+    [-hw, 0, hd],
+    [0, r, hd],
+    [hw, 0, hd],
+    // the two slopes
+    [-hw, 0, -hd],
+    [0, r, -hd],
+    [0, r, hd],
+    [-hw, 0, -hd],
+    [0, r, hd],
+    [-hw, 0, hd],
+    [hw, 0, -hd],
+    [hw, 0, hd],
+    [0, r, hd],
+    [hw, 0, -hd],
+    [0, r, hd],
+    [0, r, -hd],
+  ].flat();
+  // (each face wound to face out)
+  for (let i = 0; i < p.length; i += 9)
+    for (let k = 0; k < 3; k++)
+      [p[i + 3 + k], p[i + 6 + k]] = [p[i + 6 + k], p[i + 3 + k]];
+  prism.setAttribute("position", new BufferAttribute(new Float32Array(p), 3));
+  prism.computeVertexNormals();
+  // (the hotel's windows: three floors of four, lit warm)
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 160;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#ff8a6b";
+  x.fillRect(0, 0, 128, 160);
+  x.fillStyle = "#cf6249";
+  for (let f = 1; f < 3; f++) x.fillRect(0, f * 53 - 2, 128, 4);
+  for (let f = 0; f < 3; f++)
+    for (let i = 0; i < 4; i++) {
+      x.fillStyle = (f + i) % 3 === 0 ? "#ffd58a" : "#ffe9c4";
+      x.fillRect(12 + i * 28, 14 + f * 53, 18, 24);
+    }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  return {
+    wall: new MeshStandardMaterial({ color: "#5fc48a", roughness: 0.55 }),
+    roof: new MeshStandardMaterial({ color: "#2c6e4c", roughness: 0.6 }),
+    door: new MeshStandardMaterial({ color: "#1f3b2c", roughness: 0.8 }),
+    glow: new MeshStandardMaterial({
+      color: "#ffe9c4",
+      emissive: "#ffcf87",
+      emissiveIntensity: 0.9,
+      roughness: 0.4,
+    }),
+    hotel: new MeshStandardMaterial({ color: "#ff8a6b", roughness: 0.5 }),
+    hotelTop: new MeshStandardMaterial({ color: "#9e4636", roughness: 0.55 }),
+    windows: new MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: "#ffffff",
+      emissiveIntensity: 0.35,
+      roughness: 0.5,
+    }),
+    box: new BoxGeometry(1, 1, 1),
+    prism,
+  };
+}
+function house(k: Kits): Group {
+  const g = new Group();
+  const walls = new Mesh(k.box, k.wall);
+  walls.scale.set(HOUSE.w, HOUSE.h, HOUSE.d);
+  walls.position.y = HOUSE.h / 2;
+  const roof = new Mesh(k.prism, k.roof);
+  roof.position.y = HOUSE.h;
+  const door = new Mesh(k.box, k.door);
+  door.scale.set(2.6, 4.8, 0.4);
+  door.position.set(-2.2, 2.4, HOUSE.d / 2 + 0.15);
+  const win = new Mesh(k.box, k.glow);
+  win.scale.set(2.6, 2.4, 0.4);
+  win.position.set(2.4, 5, HOUSE.d / 2 + 0.15);
+  for (const m of [walls, roof, door, win]) {
+    m.castShadow = true;
+    m.receiveShadow = true;
+  }
+  g.add(walls, roof, door, win);
+  return g;
+}
+function hotel(k: Kits, owner: string | null): Group {
+  const g = new Group();
+  const faces = [
+    k.hotel,
+    k.hotel,
+    k.hotelTop,
+    k.hotelTop,
+    k.windows,
+    k.windows,
+  ];
+  const body = new Mesh(k.box, faces);
+  body.scale.set(HOTEL.w, HOTEL.h, HOTEL.d);
+  body.position.y = HOTEL.h / 2;
+  const top = new Mesh(k.box, k.hotelTop);
+  top.scale.set(HOTEL.w + 1.6, 2, HOTEL.d + 1.6);
+  top.position.y = HOTEL.h + 1;
+  const sign = new Mesh(
+    k.box,
+    new MeshStandardMaterial({
+      color: owner ?? "#f1e6cf",
+      emissive: owner ?? "#f1e6cf",
+      emissiveIntensity: 0.25,
+      roughness: 0.4,
+    }),
+  );
+  sign.scale.set(HOTEL.w * 0.7, 5, 1.2);
+  sign.position.set(0, HOTEL.h + 5, HOTEL.d / 2 - 1);
+  for (const m of [body, top, sign]) {
+    m.castShadow = true;
+    m.receiveShadow = true;
+  }
+  g.add(body, top, sign);
+  g.userData.sign = sign;
+  return g;
+}
+interface Lot {
+  group: Group;
+  n: number;
+  owner: string | null;
+  parts: { obj: Group; born: number; dying: number }[];
+  bounce: number;
+  rent: boolean;
+}
+const rise = (t: number) => {
+  // up out of the board in 0.45 s, past its height, and back: an ease out with overshoot
+  if (t >= 1) return 1;
+  if (t <= 0) return 0;
+  const c = 2.2;
+  const u = t - 1;
+  return 1 + (c + 1) * u * u * u + c * u * u;
+};
+/** A puff of the board flying up round something that comes up out of it. */
+interface Puff {
+  bits: Mesh[];
+  vel: Vector3[];
+  born: number;
+}
+class Town {
+  lots = new Map<number, Lot>();
+  kits = buildingKits();
+  puffs: Puff[] = [];
+  dust = new MeshBasicMaterial({
+    color: "#f1e6cf",
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+  });
+  constructor(public scene: Scene) {}
+  puff(lot: Lot, x: number, at: number) {
+    const bits: Mesh[] = [];
+    const vel: Vector3[] = [];
+    lot.group.updateMatrixWorld(true);
+    const base = new Vector3(x, 0, 0).applyMatrix4(lot.group.matrixWorld);
+    for (let i = 0; i < 10; i++) {
+      const m = new Mesh(this.kits.box, this.dust.clone());
+      const sz = 1.2 + Math.random() * 1.6;
+      m.scale.setScalar(sz);
+      const a = (i / 10) * Math.PI * 2 + Math.random() * 0.5;
+      m.position
+        .copy(base)
+        .add(new Vector3(Math.cos(a) * 8, 1, Math.sin(a) * 8));
+      bits.push(m);
+      vel.push(
+        new Vector3(
+          Math.cos(a) * (30 + Math.random() * 30),
+          55 + Math.random() * 45,
+          Math.sin(a) * (30 + Math.random() * 30),
+        ),
+      );
+      this.scene.add(m);
+    }
+    this.puffs.push({ bits, vel, born: at });
+  }
+  update(list: BuildingIn[], now: number, dt: number) {
+    // (the dust of what came up: flying out, falling, fading)
+    this.puffs = this.puffs.filter((p) => {
+      const age = (now - p.born) / 1000;
+      if (age < 0) {
+        p.bits.forEach((b) => (b.visible = false));
+        return true;
+      }
+      p.bits.forEach((b, i) => {
+        b.visible = true;
+        p.vel[i].y -= 260 * dt;
+        b.position.addScaledVector(p.vel[i], dt);
+        if (b.position.y < 0.5) b.position.y = 0.5;
+        (b.material as MeshBasicMaterial).opacity = Math.max(
+          0,
+          0.9 * (1 - age / 0.7),
+        );
+      });
+      if (age > 0.7) {
+        p.bits.forEach((b) => this.scene.remove(b));
+        return false;
+      }
+      return true;
+    });
+    const seen = new Set<number>();
+    for (const b of list) {
+      seen.add(b.at);
+      let lot = this.lots.get(b.at);
+      if (!lot) {
+        const group = new Group();
+        // (a little way out from the 2D drawing's spot, so they stand inside the city's band, at a size
+        // that reads from the table's height)
+        group.position.set(
+          b.x + Math.sin(b.angle) * LOT.out,
+          0,
+          b.y - Math.cos(b.angle) * LOT.out,
+        );
+        group.scale.setScalar(LOT.scale);
+        // (its front out to the table's edge)
+        group.rotation.y = Math.atan2(Math.sin(b.angle), -Math.cos(b.angle));
+        this.scene.add(group);
+        lot = {
+          group,
+          n: 0,
+          owner: b.owner,
+          parts: [],
+          bounce: -1,
+          rent: false,
+        };
+        this.lots.set(b.at, lot);
+      }
+      this.build(lot, b.n, b.owner, now);
+      if (b.rent && !lot.rent) lot.bounce = now;
+      lot.rent = b.rent;
+    }
+    for (const [at, lot] of this.lots)
+      if (!seen.has(at)) this.build(lot, 0, lot.owner, now);
+    this.first = false;
+    for (const [at, lot] of this.lots) {
+      lot.parts = lot.parts.filter((p) => {
+        if (p.dying && now - p.dying > 450) {
+          lot.group.remove(p.obj);
+          return false;
+        }
+        return true;
+      });
+      if (!lot.parts.length && lot.n === 0) {
+        this.scene.remove(lot.group);
+        this.lots.delete(at);
+        continue;
+      }
+      const jump =
+        lot.bounce >= 0 && now - lot.bounce < 420
+          ? Math.sin(((now - lot.bounce) / 420) * Math.PI)
+          : 0;
+      for (const p of lot.parts) {
+        const up = p.dying
+          ? 1 - Math.min(1, (now - p.dying) / 450)
+          : rise(Math.min(1, (now - p.born) / 450));
+        p.obj.scale.set(
+          1 + 0.08 * jump,
+          Math.max(0.001, up) * (1 + 0.18 * jump),
+          1 + 0.08 * jump,
+        );
+        p.obj.visible = up > 0.002;
+      }
+    }
+  }
+  /** The first look at the board: what's already built is simply there. */
+  first = true;
+  private build(lot: Lot, n: number, owner: string | null, now: number) {
+    if (n === lot.n && owner === lot.owner) return;
+    const live = lot.parts.filter((p) => !p.dying);
+    const wasHotel = lot.n >= 5;
+    const isHotel = n >= 5;
+    if (wasHotel !== isHotel || n < lot.n || owner !== lot.owner) {
+      // (a hotel for four houses, or houses sold: what stood goes down; what stays is put up anew,
+      // already standing)
+      const keep =
+        !isHotel && !wasHotel && owner === lot.owner
+          ? Math.min(n, live.length)
+          : 0;
+      live.forEach((p, i) => {
+        if (i >= keep) p.dying = now;
+      });
+      live.length = keep;
+    }
+    if (isHotel) {
+      if (!live.length) {
+        const h = hotel(this.kits, owner);
+        lot.group.add(h);
+        lot.parts.push({ obj: h, born: this.first ? 0 : now, dying: 0 });
+        if (!this.first) this.puff(lot, 0, now);
+      }
+    } else {
+      const gap = n <= 3 ? 18.6 : 15;
+      const standing = lot.parts.filter((p) => !p.dying);
+      for (let i = standing.length; i < n; i++) {
+        const h = house(this.kits);
+        lot.group.add(h);
+        // (each new one a beat after the last)
+        const born = this.first ? 0 : now + (i - standing.length) * 140;
+        lot.parts.push({ obj: h, born, dying: 0 });
+        if (!this.first) this.puff(lot, (i - (n - 1) / 2) * gap, born);
+      }
+      lot.parts
+        .filter((p) => !p.dying)
+        .forEach((p, i) => (p.obj.position.x = (i - (n - 1) / 2) * gap));
+    }
+    lot.n = n;
+    lot.owner = owner;
+  }
+}
+
 export function mountWorld(o: WorldOptions): WorldApi {
   let renderer: WebGLRenderer;
   try {
@@ -536,6 +894,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   contact.position.y = -T + 0.2;
   contact.renderOrder = -5;
   scene.add(face, edge, lip, contact);
+
+  const town = new Town(scene);
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -660,7 +1020,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       );
     at(0.75, 0.95, 1400, key.position);
     at(Math.PI - 0.4, 0.5, 1400, rim.position);
-    const scale = (UNITS_PER_M * f.scale) / 0.88;
+    // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
+    const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
 
     const seen = new Set<number>();
     for (const t of f.tokens) {
@@ -706,6 +1067,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if (tr.owed && tr.baseNow === "idle" && tr.speed < 4) {
         tr.gesture(tr.owed);
         tr.owed = null;
+        tr.fidget = now + 6000 + Math.random() * 8000;
+      } else if (now > tr.fidget) {
+        // (standing about: now and then a look round, or a nod)
+        if (tr.baseNow === "idle" && tr.speed < 1 && !tr.playing?.isRunning())
+          tr.gesture(Math.random() < 0.7 ? "look" : "nod");
+        tr.fidget = now + 8000 + Math.random() * 10000;
       }
       const gm = tr.glow.material as MeshBasicMaterial;
       const glowGoal = t.now ? 0.55 + 0.2 * Math.sin(now / 380) : 0;
@@ -723,6 +1090,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       tr.mixer.update(dt);
       tr.holdUp();
     }
+    town.update(f.buildings, now, dt);
     for (const [seat, tr] of travelers) {
       if (seen.has(seat)) continue;
       // (a team gone: its traveler sinks away)
@@ -735,6 +1103,14 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     renderer.render(scene, camera);
     o.canvas.style.visibility = "";
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
+      (window as unknown as { __w3dTown: unknown }).__w3dTown = [
+        ...town.lots,
+      ].map(([at, lot]) => ({
+        at,
+        n: lot.n,
+        standing: lot.parts.filter((p) => !p.dying).length,
+      }));
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
       (window as unknown as { __w3d: unknown }).__w3d = [
         ...travelers.values(),

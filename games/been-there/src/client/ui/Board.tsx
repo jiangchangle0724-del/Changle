@@ -22,7 +22,6 @@ import { moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, t
 import { sfx } from "../sound";
 import { globeWanted } from "./GlobeLayer";
 import { World3D, world3dWanted } from "./World3D";
-import { useDanceClock } from "./Samba";
 import { useThrowing } from "./throwing";
 import { useWorldMoment } from "./World";
 import { aimOf, type Aim } from "./aim";
@@ -415,9 +414,8 @@ export function Board({
   // tokens step aside while they show.
   const w3dWanted = world3dWanted();
   const [w3d, setW3d] = useState(false);
-  // (the team dancing Rio's samba dances it on the board too)
-  const danceClock = useDanceClock(v);
-  const dancing = danceClock && !danceClock.over && danceClock.phase === "dance" ? danceClock.seat : null;
+  // (the team dancing Rio's samba dances it on the board too: the layer reads the lesson's clock itself)
+  const dance = v.game?.dance ?? null;
   // (a full set just made lights up its spaces: ui/Sets.tsx)
   const sets = useNewSets(v);
   // (the spaces the question in play is about, lit: where a jump would land; or, for a moment, a city
@@ -543,7 +541,7 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dancing={dancing} onShown={setW3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} onShown={setW3d} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
         <div class="board-cam">
