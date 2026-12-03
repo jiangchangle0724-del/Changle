@@ -623,6 +623,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       return next;
     });
   const parts = partsOf(state.grain);
+  // the grid names today's row "今天": where you are among the days, at a glance
+  const today = vancouverDay(Date.now());
   // 拖着涂: the slots a press is painting, once it shows (a finger that has held still, a mouse that has moved on)
   const paintedSlots = mode === "fill" && paint?.armed && (paint.moved || paint.touch) ? new Set(block(paint.from, paint.to)) : null;
   const everySlot = quickSlots({ kind: "all" }, state.days, state.grain);
@@ -1212,7 +1214,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
             </div>
           )}
           {state.days.map((day) => (
-            <div class="grid-row" key={day} data-weekend={weekday(day) % 6 === 0 ? "" : undefined}>
+            <div class="grid-row" key={day} data-weekend={weekday(day) % 6 === 0 ? "" : undefined} data-today={day === today ? "" : undefined}>
               <DayNotes day={day} days={state.days} lang={lang} />
               {mode === "fill" && state.grain !== "day" ? (
                 <button
@@ -1222,12 +1224,12 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                   aria-pressed={allFree(mine, quickSlots({ kind: "day", day }, state.days, state.grain))}
                   onClick={() => fill({ kind: "day", day })}
                 >
-                  <b>{weekdayLabel(day, lang)}</b>
+                  <b>{day === today ? t("todayShort") : weekdayLabel(day, lang)}</b>
                   <small>{(state.grain === "periods" ? shortDate : dateLabel)(day, lang)}</small>
                 </button>
               ) : (
                 <span class="grid-date">
-                  <b>{weekdayLabel(day, lang)}</b>
+                  <b>{day === today ? t("todayShort") : weekdayLabel(day, lang)}</b>
                   <small>{(state.grain === "periods" ? shortDate : dateLabel)(day, lang)}</small>
                 </span>
               )}

@@ -86,3 +86,18 @@ test("on a computer, resting on a slot shows who's free there, and goes", async 
   await cell(desk, at(1, "eve")).hover();
   await expect(card).toHaveCount(0);
 });
+
+test("the fullest slots glow, and today's row says so", async ({ browser }) => {
+  const host = await phone(browser);
+  const { url } = await make(host, "周末火锅");
+  await join(host, url, "Steve");
+  await cell(host, at(1, "eve")).click();
+  await saved(host);
+  await expect(host.locator(".grid-row[data-today]")).toHaveCount(1);
+  await expect(host.locator(".grid-row[data-today] .grid-date b")).toHaveText("今天");
+  await host.locator(".seg button").nth(1).click();
+  await expect(cell(host, at(1, "eve"))).toHaveAttribute("data-heat", "4");
+  expect(await cell(host, at(1, "eve")).evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  await host.click(".bar-lang");
+  await expect(host.locator(".grid-row[data-today] .grid-date b")).toHaveText("Today");
+});

@@ -1096,7 +1096,8 @@ button.grid-date b {
 }
 .grid-all .cell[data-heat="4"] {
   background: var(--gel);
-  box-shadow: none;
+  /* the slots most can make glow, like the lights over a stage */
+  box-shadow: var(--glow);
   color: var(--on-gel);
 }
 /* on a computer, beside the slot of "everyone" the mouse rests on: who is free there (Crab Fit's

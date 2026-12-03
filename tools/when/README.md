@@ -502,7 +502,8 @@ too: one hue, light to dark, so it reads without telling colors apart. Measured 
 shade and the text on it is 5.4:1 or better (2026-11-12). Since 2026-11-29 the shading runs from
 nobody to the most any slot has, as Crab Fit's heatmap does, not to everyone asked: the slots most
 people can make are always the brightest, even when only 2 of 9 can (the numbers and the best three
-say how many).
+say how many). The brightest also glow (`--glow`), like the lights over a stage (2026-12-02). Today's
+row is called "今天" / "Today" instead of its weekday, so where you are among the days shows at a glance.
 
 ## Live
 
