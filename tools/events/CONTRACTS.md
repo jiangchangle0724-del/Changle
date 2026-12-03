@@ -20,10 +20,12 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
   own 10 ms. One step = one part (a page) of one source: fetch, keep the raw answer, parse, store.
   Then one publish step. At most 31 calls a trigger (Cloudflare allows 32 invocations per request):
   30 steps and publish.
-- **A morning has three triggers**, at 06:00, 06:20 and 06:40 (one cron). Each goes on where the
-  last stopped (table `runs`: the next source and part), so a run has room for 90 steps. It
-  publishes once every source is done; the 06:40 trigger publishes whatever it has, and sources not
-  reached that day keep yesterday's events. Today (1 November) a run is 22 steps.
+- **A morning has six triggers**, every 20 minutes from 06:00 to 07:40 (one cron; `morningTurn`).
+  Each goes on where the last stopped (table `runs`: the next source and part), so a run has room for
+  180 steps. It publishes once every source is done (most days at 06:40); the 07:40 trigger publishes
+  whatever it has, and sources not reached that day keep yesterday's events. On 2 December 2026 a run
+  needed more than 90 steps (Showpass 35, the Vancouver library 12, Meetup 11, Eventbrite 11), when
+  only the three at 06:xx ran: Eventbrite and Ticketmaster weren't read that day.
 - **A step stays well under 10 ms of CPU.** Measure a parser on its biggest saved page: at most
   about 5 ms warm. Page sizes are chosen for that (the library: 25 events a page).
 - **One statement per table per step.** Rows go to D1 as one JSON parameter through `json_each`
