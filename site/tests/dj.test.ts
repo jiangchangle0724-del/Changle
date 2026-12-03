@@ -12,6 +12,8 @@ import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
 import { pickNext } from "../src/shared/dj/autonext";
+import { listIdOf, listLinkOf, neList, neSongs, qqSongs, spSongs } from "../src/shared/dj/playlists";
+import { otherList } from "../worker/playlists";
 import { posterOf } from "../src/party/dj/poster";
 import { SHARED_BY } from "../src/shared/dj/types";
 import type { DjView } from "../src/shared/protocol";
@@ -1576,6 +1578,65 @@ await test("导入歌单 (Steve on Dec 2): a YouTube playlist's link, its videos
   ok(d.body?.quota === true, "the key's day used up: says so");
   const e = await ask("not a list!", "k", fine);
   ok(e.status === 400 && e.asked.length === 0, "not a playlist's id: nothing asked");
+});
+
+await test("导入歌单 from 网易云, QQ 音乐 and Spotify (Steve on Dec 2): the link in a share text, the playlist's id, its songs from each app's answer, and the rooms server's /yt/other against stand-ins", async () => {
+  const ne = listLinkOf("分享Steve创建的歌单「派对」: https://163cn.tv/abc12XY (来自@网易云音乐)");
+  ok(ne?.from === "ne" && ne.url === "https://163cn.tv/abc12XY", `网易云's share text: its short link (${JSON.stringify(ne)})`);
+  ok(listLinkOf("https://y.qq.com/n/ryqq/playlist/7256912512")?.from === "qq" && listLinkOf("看看这个 https://c6.y.qq.com/base/fcgi-bin/u?__=AbCd，")?.url === "https://c6.y.qq.com/base/fcgi-bin/u?__=AbCd", "QQ 音乐's page and share link, the Chinese comma left out");
+  ok(listLinkOf("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")?.url === "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" && listLinkOf("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=x")?.from === "sp", "Spotify's link and its spotify: name");
+  ok(listLinkOf("https://example.com/playlist?id=1") === null && listLinkOf("晴天 周杰伦") === null && listLinkOf("https://music.163.com.evil.example/playlist?id=123") === null, "another site, words, a look-alike host: none");
+  ok(listIdOf("ne", "https://music.163.com/playlist?id=3778678&userid=1") === "3778678" && listIdOf("ne", "https://music.163.com/#/playlist?id=3778678") === "3778678" && listIdOf("ne", "https://y.music.163.com/m/playlist?id=3778678") === "3778678", "网易云's playlist pages");
+  ok(listIdOf("ne", "https://music.163.com/song?id=3778678") === null && listIdOf("ne", "https://163cn.tv/abc12XY") === null, "a song's page, a share link not yet followed: not a playlist");
+  ok(listIdOf("qq", "https://y.qq.com/n/ryqq/playlist/7256912512") === "7256912512" && listIdOf("qq", "https://i.y.qq.com/n2/m/share/details/taoge.html?id=7256912512&hosteuin=x") === "7256912512", "QQ 音乐's playlist pages");
+  ok(listIdOf("sp", "https://open.spotify.com/intl-zh/playlist/37i9dQZF1DXcBWIGoYBM5M") === "37i9dQZF1DXcBWIGoYBM5M" && listIdOf("sp", "https://open.spotify.com/album/37i9dQZF1DXcBWIGoYBM5M") === null, "Spotify's playlist pages, not an album");
+  const head = neList({ code: 200, playlist: { name: "热歌榜", trackIds: [{ id: 3 }, { id: 1 }, { id: "x" }, { id: 2 }] } }, 2);
+  ok(head.name === "热歌榜" && head.ids.join() === "3,1", "网易云: the name and the first ids, in order");
+  ok(neSongs({ songs: [{ id: 1, name: "我不难过", ar: [{ name: "孙燕姿" }] }, { id: 3, name: "海屿你", ar: [{ name: "马也" }, { name: "Crab" }] }] }, [3, 1, 9]).map((x) => `${x.t}|${x.a}`).join() === "海屿你|马也 / Crab,我不难过|孙燕姿", "网易云: the songs in the playlist's order, singers joined, a missing one left out");
+  const qq = qqSongs({ code: 0, cdlist: [{ dissname: "欧美| 流行节奏控", songlist: [{ songname: "Sugar", singer: [{ name: "Maroon 5" }] }, { songname: "" }] }] });
+  ok(qq.name === "欧美| 流行节奏控" && qq.songs.length === 1 && qq.songs[0].a === "Maroon 5", "QQ 音乐: its name and songs, an empty one left out");
+  const page = (entity: unknown) => `<html><script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { data: { entity } } } } })}</script></html>`;
+  const sp = spSongs(page({ name: "Today's Top Hits", trackList: [{ title: "BbY WOW", subtitle: "KAROL G,\u00a0Judeline" }] }));
+  ok(sp.name === "Today's Top Hits" && sp.songs[0].t === "BbY WOW" && sp.songs[0].a === "KAROL G / Judeline", `Spotify: from its embed page (${JSON.stringify(sp.songs[0])})`);
+  ok(spSongs("<html>nothing</html>").songs.length === 0, "a page without its data: nothing");
+  // the rooms server, against stand-ins: a share link followed (to the app's own host only)
+  const ask = async (link: string, answer: (u: URL) => Response) => {
+    const asked: string[] = [];
+    const real = globalThis.fetch;
+    const g = globalThis as unknown as { caches?: unknown };
+    const realCaches = g.caches;
+    g.caches = { default: { match: async () => undefined, put: async () => undefined } };
+    globalThis.fetch = (async (u: string) => {
+      const url = new URL(String(u));
+      asked.push(url.hostname + url.pathname);
+      return answer(url);
+    }) as typeof fetch;
+    try {
+      const res = await otherList(new URL(`https://rooms.changle.ca/api/yt/other?url=${encodeURIComponent(link)}`), { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+      return { status: res.status, body: (await res.json()) as { from?: string; name?: string; songs?: { t: string; a: string }[]; error?: string }, asked };
+    } finally {
+      globalThis.fetch = real;
+      g.caches = realCaches;
+    }
+  };
+  const a = await ask("https://163cn.tv/abc12XY", (u) =>
+    u.hostname === "163cn.tv"
+      ? new Response("", { status: 302, headers: { Location: "https://music.163.com/playlist?id=3778678&userid=1" } })
+      : u.pathname.includes("playlist")
+        ? Response.json({ code: 200, playlist: { name: "派对", trackIds: [{ id: 5 }] } })
+        : Response.json({ code: 200, songs: [{ id: 5, name: "晴天", ar: [{ name: "周杰伦" }] }] }),
+  );
+  ok(a.status === 200 && a.body.from === "ne" && a.body.name === "派对" && a.body.songs?.[0]?.t === "晴天", `网易云 through its share link (${JSON.stringify(a.body)}: ${a.asked.join(", ")})`);
+  const b = await ask("https://163cn.tv/abc12XY", () => new Response("", { status: 302, headers: { Location: "https://evil.example/playlist?id=1" } }));
+  ok(b.status === 400 && b.body.error === "link" && b.asked.length === 1, "a share link that leads anywhere else: not followed");
+  const c = await ask("https://y.qq.com/n/ryqq/playlist/7256912512", () => Response.json({ code: 0, cdlist: [{ dissname: "派对", songlist: [{ songname: "Sugar", singer: [{ name: "Maroon 5" }] }] }] }));
+  ok(c.status === 200 && c.body.from === "qq" && c.body.songs?.[0]?.a === "Maroon 5" && c.asked[0] === "c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg", "QQ 音乐");
+  const d = await ask("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", () => new Response(page({ name: "Hits", trackList: [{ title: "Yellow", subtitle: "Coldplay" }] })));
+  ok(d.status === 200 && d.body.from === "sp" && d.body.songs?.[0]?.t === "Yellow" && d.asked[0] === "open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M", "Spotify, from its embed page");
+  const e = await ask("https://y.qq.com/n/ryqq/playlist/7256912512", () => Response.json({ code: 0, cdlist: [] }));
+  ok(e.status === 404 && e.body.error === "none", "a private or empty one: none");
+  const f = await ask("https://y.qq.com/n/ryqq/playlist/7256912512", () => new Response("<html>blocked</html>"));
+  ok(f.status === 502 && f.body.error === "read", "an answer that isn't what the app gives: read");
 });
 
 await test("今晚回顾海报 (Steve on Dec 2): the night's numbers, 麦霸 by the cheers for all they sang, 点歌王 with two or more, the birthdays", () => {

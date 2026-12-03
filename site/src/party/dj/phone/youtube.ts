@@ -4,6 +4,7 @@
  * within the key's daily allowance).
  */
 import { ROOMS_URL } from "../../../online/config";
+import type { ListFrom, NamedSong } from "../../../shared/dj/playlists";
 import type { YtHit } from "../../../shared/dj/youtube";
 
 const base = () => ROOMS_URL.replace(/^ws/, "http");
@@ -72,6 +73,21 @@ export async function ytList(id: string): Promise<{ name: string; hits: YtHit[] 
   if (d.nokey) return "nokey";
   if (d.quota) return "quota";
   return { name: typeof d.name === "string" ? d.name : "", hits: Array.isArray(d.hits) ? d.hits : [] };
+}
+
+/**
+ * 导入歌单 from another app (网易云, QQ 音乐, Spotify; Dec 2): its name and the first 50 songs' names and
+ * singers (worker/playlists.ts); "link" for a link the rooms server can't read as one of theirs,
+ * "none" for a private or empty one, "read" when the app didn't answer as expected. Network
+ * failures reject.
+ */
+export async function otherList(link: string): Promise<{ from: ListFrom; name: string; songs: NamedSong[] } | "link" | "none" | "read"> {
+  const r = await fetch(`${base()}/api/yt/other?url=${encodeURIComponent(link)}`);
+  if (r.status === 400) return "link";
+  if (r.status === 404) return "none";
+  if (!r.ok) return "read";
+  const d = (await r.json()) as { from?: ListFrom; name?: string; songs?: NamedSong[] };
+  return d.from && Array.isArray(d.songs) ? { from: d.from, name: typeof d.name === "string" ? d.name : "", songs: d.songs } : "read";
 }
 
 const tempos = new Map<string, Promise<number | null>>();

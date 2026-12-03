@@ -6068,6 +6068,66 @@ test("dj: 照片墙 (Steve on Dec 2): the speaker says a player's photo is on it
   ok(!sc("photo", { by: "nobody" }).took && !sc("photo", {}).took, "someone not at the table, or nobody: not taken");
 });
 
+test("dj: 导入歌单 from another app (Steve on Dec 2): songs by name, word-filtered for the whole table, their videos found by the speaker once each is up next (none in time: the DJ's remix)", () => {
+  const e = new RoomEngine(freshRoom("DJOT", clock), host);
+  e.screenHello("tv-ot", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const imp = (pid: string, rest: Record<string, unknown>) => {
+    e.act(pid, { a: "g", g: { x: "import", ...rest } });
+    return e.flush();
+  };
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct("tv-ot", { x, ...rest });
+    e.flush();
+    return took;
+  };
+  const advance = (ms: number) => {
+    clock += ms;
+    e.due();
+    e.flush();
+  };
+  ok(nothing(imp("p2", { names: [["晴天", "周杰伦"]] })) && nothing(imp("p2", { from: "xx", names: [["晴天", "周杰伦"]] })), "names without the app they're from, or another app: not taken");
+  imp("p2", { from: "ne", names: [["晴天", "周杰伦"], ["", "nobody"], ["稻香\n", "周杰伦"], "bad"] });
+  const theirs = dv("p1").deck.reqs.filter((r) => r.by === "p2");
+  ok(theirs.length === 2 && theirs[0].text === "晴天" && theirs[0].artist === "周杰伦" && theirs[0].from === "ne" && theirs[0].find === true && theirs[1].text === "稻香", `two songs, in order, the names the whole table reads (another phone: ${theirs.map((r) => r.text).join(", ")}); an empty one, or not a pair: left out`);
+  ok((e.view("tv-ot").game as V<"dj">).deck.reqs[0].text === "晴天", "the big screen reads them too (it finds their videos by them)");
+  // the night starts: the first is up next, and waits a moment for its video
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  const up = dv("p1").deck.up!;
+  ok(up.text === "晴天" && up.find === true, "up next, its video still to find");
+  advance(DECK.jukeWaitMs + 10);
+  ok(dv("p1").deck.drop === null, "a moment on, the switch waits for its video (not the usual 1.5 s)");
+  ok(!sc("found", { id: "other", yt: ["kJQP7kiw5Fk", "晴天 MV", "周杰倫 Jay Chou"] }) && !sc("found", { id: up.id, yt: ["bad", "", ""] }), "another song's, or a video that isn't one: not taken");
+  ok(sc("found", { id: up.id, yt: ["kJQP7kiw5Fk", "晴天 MV", "周杰倫 Jay Chou"] }) && dv("p1").deck.up?.yt === "kJQP7kiw5Fk" && dv("p1").deck.up?.find === undefined, "the speaker found it: it has its video");
+  advance(DECK.jukeWaitMs + 10);
+  const sw = dv("p1").deck.drop!;
+  ok(!!sw && sw.quiet === true, "and its switch starts as any other's");
+  advance(sw.at - clock + 5);
+  ok(dv("p1").deck.song?.yt === "kJQP7kiw5Fk", "it plays whole");
+  // the next: nothing found in time
+  sc("songdone", { id: dv("p1").deck.song!.id });
+  const next = dv("p1").deck.up!;
+  ok(next.text === "稻香" && next.find === true, "the next one up, its video to find");
+  advance(DECK.jukeWaitMs + 10);
+  ok(dv("p1").deck.drop === null, "it waits for its video too");
+  // (the DJ's remix: once the speaker's deck plays its style, as for any song by name)
+  sc("decks", { a: dv("p1").deck.a, b: dv("p1").deck.b });
+  advance(DECK.findMs);
+  const sw2 = dv("p1").deck.drop!;
+  ok(!!sw2, `no word from the speaker in ${DECK.findMs / 1000} s: it goes on without`);
+  advance(sw2.at - clock + 5);
+  ok(dv("p1").deck.song === null && dv("p1").deck.now?.text === "稻香" && dv("p1").deck.now?.find === undefined, "as the DJ's remix");
+  ok(!sc("found", { id: next.id }), "a late word: let go");
+});
+
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {
   const e = new RoomEngine(freshRoom("DJYT", clock), host);
   e.screenHello("tv-yt", true, "dj");
