@@ -590,9 +590,9 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   const wx = "wxp://f2f0Ab3dEf-Gh_ij1KlMnOp2QrStUvWxYz";
   const ali = "HTTPS://QR.ALIPAY.COM/FKX18208ABCDEFGHIJ";
   eq(
-    [wx, ali, "https://qr.alipay.com/fkx12345abcde", "https://qr.95516.com/00010000/01116734", "https://paypal.me/stevej", "https://www.paypal.com/paypalme/stevej/25", "weixin://wxpay/bizpayurl?pr=abc", "https://evil.example/qr.alipay.com/fkx123456", "http://qr.alipay.com/fkx123456", "wxp://short", `wxp://${"a".repeat(CODE_MAX)}`, " wxp://f2f0Ab3dEf "].map(codeKind),
-    ["wechat", "alipay", "alipay", "unionpay", "paypal", "paypal", null, null, null, null, null, null],
-    "the kinds taken: WeChat's wxp://, Alipay's (in capitals too), UnionPay's, PayPal's; not another link, not plain http, not too short or too long, not with spaces round it",
+    [wx, ali, "https://qr.alipay.com/fkx12345abcde", "https://qr.95516.com/00010000/01116734", "https://paypal.me/stevej", "https://www.paypal.com/paypalme/stevej/25", "https://paypal.me/stevej/12.50CAD?country.x=CA", "https://www.paypal.com/signin?returnUri=https://evil.example", "weixin://wxpay/bizpayurl?pr=abc", "https://evil.example/qr.alipay.com/fkx123456", "http://qr.alipay.com/fkx123456", "wxp://short", `wxp://${"a".repeat(CODE_MAX)}`, " wxp://f2f0Ab3dEf "].map(codeKind),
+    ["wechat", "alipay", "alipay", "unionpay", "paypal", "paypal", "paypal", null, null, null, null, null, null, null],
+    "the kinds taken: WeChat's wxp://, Alipay's (in capitals too), UnionPay's, PayPal's own; not another page of PayPal's, not another link, not plain http, not too short or too long, not with spaces round it",
   );
   const set = applyChange(start, { do: "code", member: "s", code: `  ${wx}  ` });
   eq(set?.members[0], { id: "s", name: "Steve", code: wx }, "set for someone, as read (spaces round it dropped)");

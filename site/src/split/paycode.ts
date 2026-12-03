@@ -18,8 +18,9 @@ const KINDS: [CodeKind, RegExp][] = [
   ["alipay", /^https:\/\/qr\.alipay\.com\/[\w-]{6,}$/i],
   // 云闪付: https://qr.95516.com/…
   ["unionpay", /^https:\/\/qr\.95516\.com\/[\w/-]{6,}$/i],
-  // PayPal: paypal.me/name, or a link on paypal.com
-  ["paypal", /^https:\/\/(?:www\.)?paypal\.(?:me|com)\/[\w./?=&%-]+$/i],
+  // PayPal: paypal.me/name (and an amount), or its own pages for being paid on paypal.com (no other page there)
+  ["paypal", /^https:\/\/(?:www\.)?paypal\.me\/[\w.-]+(?:\/[\d.]+[a-z]{0,3})?\/?(?:\?[\w.=&%-]*)?$/i],
+  ["paypal", /^https:\/\/www\.paypal\.com\/(?:paypalme|qrcodes)\/[\w./-]+(?:\?[\w.=&%-]*)?$/i],
 ];
 
 /** Which kind of 收款码 this text is, or null for anything else (or anything longer than CODE_MAX). */
