@@ -251,11 +251,17 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   owner's. Let in, a draft is an event of the source "submitted" (its poster at `/go/poster/{id}`,
   public from then on), an Eventbrite event's venue is followed, and the page is published
   again. The owner's email is remembered on their first visit, for the mail door (`MAIL`).
-- `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20` (or bare `/go`): the page (`src/page.ts`), one day
+- `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20&q=words` (or bare `/go`): the page (`src/page.ts`), one day
   at a time (today by default), at most one category and one area, free or at most $20. Without
   `lang`, the browser's first language decides (Chinese if Chinese, English otherwise), and a few lines
   of script then follow the language chosen on changle.ca (`lazysusan.settings.v1`). Plain HTML, every
-  filter a link; `noindex` for now. Events that started on an earlier day are folded under the day's
+  filter a link; `noindex` for now. With `q` (2 December, a plain form at the top: `src/search.ts`), the
+  page searches every day shown instead of one: every word typed (at most six, 60 characters) must be
+  in an event's names, summaries, place, address, kind, area, source or "free" (folded: case, accents,
+  full width), or a word that means the same in the other language (圣诞 and christmas); a Chinese word
+  typed whole is also looked for as the words it's made of (圣诞市集: 圣诞, 市集). Results by day, from
+  the first day shown, without what has ended by now; 150 at most; the filters apply and keep `q`, a
+  day chip leaves the search; nothing found offers eight common searches. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
