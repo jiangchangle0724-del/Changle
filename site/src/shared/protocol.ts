@@ -270,6 +270,10 @@ export type DrawView = {
   left: string | null;
   /** Nobody got it because nobody was left to guess (everyone else left): no penalty. */
   alone: boolean;
+  /** The drawer's three words to choose from, one of each difficulty (only on the drawer's phone, while choosing). */
+  choices: { zh: string; en: string; d: 1 | 2 | 3 }[] | null;
+  /** The drawer has already asked for three other words this turn (once a turn). */
+  rerolled: boolean;
 };
 
 /** 你画我猜: the longest guess a phone sends and the rooms server keeps (every answer fits, with room to spare). */

@@ -36,7 +36,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
         <div className="tvdr-pick">
           {drawer && <SeatFace seat={drawer} size={160} className="tvdr-face" />}
           <h1 className="tvdr-head">{tx(`轮到 ${name(v.drawer)} 画`, `${name(v.drawer)} draws next`)}</h1>
-          <p className="tvdr-line">{tx("画的人在手机上挑难度，只有他的手机看得到词", "The drawer picks how hard on their phone; only their phone shows the word")}</p>
+          <p className="tvdr-line">{tx("画的人在手机上从三个词里挑一个，只有他的手机看得到", "The drawer picks one of three words on their phone; only their phone shows them")}</p>
         </div>
       </TvShow>
     );
