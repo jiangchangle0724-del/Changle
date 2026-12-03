@@ -106,6 +106,15 @@ export const prefs = {
   set ride(v: boolean) {
     set("bt.ride", v ? "1" : "0");
   },
+  /** Real 3D travelers on the board (ui/World3D.tsx): true or false as picked, null if never picked
+   * (then on, except on a light phone). */
+  get world3d(): boolean | null {
+    const v = get("bt.w3d");
+    return v === "1" ? true : v === "0" ? false : null;
+  },
+  set world3d(v: boolean | null) {
+    set("bt.w3d", v === null ? "" : v ? "1" : "0");
+  },
   /** The speed test's readout (frame times, tap to screen). Off unless turned on. */
   get speed() {
     return get("bt.speed") === "1";

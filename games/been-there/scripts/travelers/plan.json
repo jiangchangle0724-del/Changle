@@ -1,0 +1,74 @@
+{
+  "canon": 0,
+  "cast": [
+    { "key": "click", "color": "#4a6683", "prop": "camera",
+      "human": {"gender":0,"age":0.18,"asian":1,"african":0,"caucasian":0,"skin":"young_asian_female","eyes":"brown","hair":"toigo_blunt_bob_with_bangs","hairColor":"#17110d","eyebrowColor":"#1d1510","clothes":["male_casualsuit05","shoes02"]} },
+    { "key": "snooze", "color": "#8a4fc4", "prop": "pillow",
+      "human": {"gender":1,"age":0.42,"caucasian":1,"asian":0,"african":0,"weight":0.62,"skin":"middleage_caucasian_male","eyes":"lightblue","hair":"short02","hairColor":"#5b4330","eyebrowColor":"#4a3626","clothes":["male_casualsuit01","shoes05"]} },
+    { "key": "flaggy", "color": "#c23a5e", "prop": "flag",
+      "human": {"gender":0,"age":0.26,"african":1,"asian":0,"caucasian":0,"height":0.6,"skin":"young_african_female","eyes":"brown","hair":"afro01","hairColor":"#120d0a","eyebrowColor":"#120d0a","clothes":["dress_knee01","shoes03"],"garmentColors":{"outfit":"#c23a5e"}} },
+    { "key": "packy", "color": "#178a7a", "prop": "backpack",
+      "human": {"gender":1,"age":0.16,"asian":0.8,"caucasian":0.2,"african":0,"skin":"young_asian_male","eyes":"brown","hair":"short01","hairColor":"#16110d","eyebrowColor":"#16110d","clothes":["male_casualsuit03","shoes04"]} },
+    { "key": "trunky", "color": "#b8670a", "prop": "suitcase",
+      "human": {"gender":1,"age":0.38,"african":0.7,"caucasian":0.3,"asian":0,"height":0.65,"skin":"young_african_male","eyes":"brown","hair":"short04","hairColor":"#0f0b09","eyebrowColor":"#0f0b09","clothes":["male_elegantsuit01","shoes01"]} },
+    { "key": "globey", "color": "#3b6fd6", "prop": "globe",
+      "human": {"gender":0,"age":0.62,"caucasian":1,"asian":0,"african":0,"skin":"old_caucasian_female","eyes":"bluegreen","hair":"toigo_curled_under_bob","hairColor":"#b9b3a8","eyebrowColor":"#8f877c","clothes":["female_elegantsuit01","shoes01"]} }
+  ],
+  "takes": [
+    { "from": "anim/Xbot.glb", "clip": "idle", "as": "idle", "inPlace": true, "fingers": true },
+    { "from": "anim/Xbot.glb", "clip": "walk", "as": "walk", "inPlace": true },
+    { "from": "anim/Xbot.glb", "clip": "run", "as": "run", "inPlace": true },
+    { "from": "anim/Michelle.glb", "clip": "SambaDance", "as": "samba", "inPlace": true, "start": 1.0, "end": 9.0, "fps": 24 },
+    { "from": "anim/Xbot.glb", "clip": "agree", "as": "nod", "inPlace": true },
+    { "from": "anim/Xbot.glb", "clip": "headShake", "as": "shake", "inPlace": true }
+  ],
+  "gestures": {
+    "wave": [
+      { "t": 0 },
+      { "t": 0.35, "R": { "u": [-0.5, 0.82, 0.15], "f": [-0.08, 0.98, 0.15] }, "head": [0, -6, -4], "chest": [0, -5, 0] },
+      { "t": 0.6, "R": { "u": [-0.5, 0.82, 0.15], "f": [-0.5, 0.85, 0.15] } },
+      { "t": 0.85, "R": { "u": [-0.46, 0.85, 0.15], "f": [0.15, 0.97, 0.15] } },
+      { "t": 1.1, "R": { "u": [-0.5, 0.82, 0.15], "f": [-0.5, 0.85, 0.15] } },
+      { "t": 1.35, "R": { "u": [-0.46, 0.85, 0.15], "f": [0.15, 0.97, 0.15] } },
+      { "t": 1.6, "R": { "u": [-0.5, 0.82, 0.15], "f": [-0.12, 0.98, 0.15] }, "head": [0, -6, -4], "chest": [0, -5, 0] },
+      { "t": 2.1 }
+    ],
+    "cheer": [
+      { "t": 0 },
+      { "t": 0.22, "hips": [0, -0.07, 0], "plant": true, "chest": [8, 0, 0], "L": { "u": [0.3, -0.9, -0.3], "f": [0.2, -0.8, 0.5] }, "R": { "u": [-0.3, -0.9, -0.3], "f": [-0.2, -0.8, 0.5] } },
+      { "t": 0.42, "hips": [0, 0.09, 0], "chest": [-6, 0, 0], "head": [-10, 0, 0], "L": { "u": [0.38, 0.92, 0.05], "f": [0.12, 0.98, 0.15] }, "R": { "u": [-0.38, 0.92, 0.05], "f": [-0.12, 0.98, 0.15] } },
+      { "t": 0.58, "hips": [0, 0.12, 0], "chest": [-8, 0, 0], "head": [-12, 0, 0], "L": { "u": [0.4, 0.91, 0.05], "f": [0.1, 0.99, 0.1] }, "R": { "u": [-0.4, 0.91, 0.05], "f": [-0.1, 0.99, 0.1] } },
+      { "t": 0.8, "hips": [0, -0.04, 0], "plant": true, "chest": [-4, 0, 0], "head": [-8, 0, 0], "L": { "u": [0.42, 0.88, 0.1], "f": [0.15, 0.97, 0.2] }, "R": { "u": [-0.42, 0.88, 0.1], "f": [-0.15, 0.97, 0.2] } },
+      { "t": 1.05, "hips": [0, 0, 0], "plant": true, "chest": [-6, 0, 0], "head": [-8, 0, 0], "L": { "u": [0.5, 0.8, 0.2], "f": [0.3, 0.8, 0.52] }, "R": { "u": [-0.42, 0.88, 0.1], "f": [-0.1, 0.99, 0.1] } },
+      { "t": 1.3, "plant": true, "chest": [-6, 0, 0], "head": [-8, 0, 0], "L": { "u": [0.42, 0.88, 0.1], "f": [0.1, 0.99, 0.1] }, "R": { "u": [-0.5, 0.8, 0.2], "f": [-0.3, 0.8, 0.52] } },
+      { "t": 1.9 }
+    ],
+    "shock": [
+      { "t": 0 },
+      { "t": 0.16, "hips": [0, -0.02, -0.05], "plant": true, "spine": [-6, 0, 0], "chest": [-8, 0, 0], "head": [-8, 0, 0], "L": { "u": [0.55, -0.4, 0.45], "f": [0.15, 0.85, 0.5] }, "R": { "u": [-0.55, -0.4, 0.45], "f": [-0.15, 0.85, 0.5] } },
+      { "t": 0.95, "hips": [0, -0.02, -0.05], "plant": true, "spine": [-5, 0, 0], "chest": [-6, 0, 0], "head": [-6, 0, 0], "L": { "u": [0.5, -0.5, 0.4], "f": [0.15, 0.85, 0.5] }, "R": { "u": [-0.5, -0.5, 0.4], "f": [-0.15, 0.85, 0.5] } },
+      { "t": 1.5 }
+    ],
+    "sad": [
+      { "t": 0 },
+      { "t": 0.55, "hips": [0, -0.02, 0], "plant": true, "spine": [10, 0, 0], "chest": [10, 0, 0], "neck": [10, 0, 0], "head": [16, 0, 0] },
+      { "t": 1.0, "hips": [0, -0.02, 0], "plant": true, "spine": [10, 0, 0], "chest": [10, 0, 0], "neck": [10, 0, 0], "head": [16, 14, 0] },
+      { "t": 1.35, "hips": [0, -0.02, 0], "plant": true, "spine": [10, 0, 0], "chest": [10, 0, 0], "neck": [10, 0, 0], "head": [16, -14, 0] },
+      { "t": 1.7, "hips": [0, -0.02, 0], "plant": true, "spine": [10, 0, 0], "chest": [10, 0, 0], "neck": [10, 0, 0], "head": [18, 8, 0] },
+      { "t": 2.3, "hips": [0, -0.02, 0], "plant": true, "spine": [9, 0, 0], "chest": [9, 0, 0], "neck": [9, 0, 0], "head": [16, 0, 0] },
+      { "t": 2.9 }
+    ],
+    "smug": [
+      { "t": 0 },
+      { "t": 0.45, "chest": [-5, 0, 0], "head": [-6, 0, 7], "L": { "u": [0.66, -0.7, -0.27], "f": [-0.69, -0.62, 0.38] }, "R": { "u": [-0.66, -0.7, -0.27], "f": [0.69, -0.62, 0.38] } },
+      { "t": 1.8, "chest": [-5, 0, 0], "head": [-6, 0, 7], "L": { "u": [0.66, -0.7, -0.27], "f": [-0.69, -0.62, 0.38] }, "R": { "u": [-0.66, -0.7, -0.27], "f": [0.69, -0.62, 0.38] } },
+      { "t": 2.3 }
+    ],
+    "think": [
+      { "t": 0 },
+      { "t": 0.5, "head": [8, 0, -9], "chest": [3, 0, 0], "R": { "u": [0.15, -0.74, 0.66], "f": [0.3, 0.92, -0.25] }, "L": { "u": [0.1, -0.92, 0.38], "f": [-0.85, 0.05, 0.52] } },
+      { "t": 2.0, "head": [6, 4, -9], "chest": [3, 0, 0], "R": { "u": [0.15, -0.74, 0.66], "f": [0.3, 0.92, -0.25] }, "L": { "u": [0.1, -0.92, 0.38], "f": [-0.85, 0.05, 0.52] } },
+      { "t": 2.5 }
+    ]
+  }
+}
