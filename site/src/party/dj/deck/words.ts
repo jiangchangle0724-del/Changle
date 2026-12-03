@@ -87,6 +87,9 @@ export function reqLine(r: { text: string | null; artist?: string }, who: string
   return song ? `${who} asked for ${song}` : `${who} asked for a song`;
 }
 
+/** 歌单空了自动续歌 (Dec 2): whose a song the speaker picked is */
+export const AUTO_BY = t("DJ 猜你喜欢", "The DJ's pick");
+
 /** 唱歌模式 (Dec 2): the cheers a phone sends the singer, in CHEER's order (the big screen flies the faces) */
 export const CHEERS = [
   { face: "👏", zh: "鼓掌", en: "Clap" },

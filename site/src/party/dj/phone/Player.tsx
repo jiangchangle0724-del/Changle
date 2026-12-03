@@ -5,7 +5,7 @@ import { onAir, reqOrder } from "../../../shared/dj/deck";
 import { DECK } from "../../../shared/dj/types";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { haptic } from "../../../lib/sfx";
-import { CHEERS, songName } from "../deck/words";
+import { AUTO_BY, CHEERS, songName } from "../deck/words";
 import { mixLine } from "../parts";
 import { useBeat, useBeatStyle } from "./beat";
 
@@ -53,7 +53,7 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
   };
   const by = song?.by ?? coming?.by ?? null;
   const nameIn = (r: ReqView | null) => (r ? (songName(r, zh) ?? (r.yt ? (zh ? "一首 YouTube 上的歌" : "A song from YouTube") : zh ? "一首歌" : "A song")) : null);
-  const whose = (pid: string) => (pid === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(pid)} 点的` : `${nameOf(pid)}'s`);
+  const whose = (pid: string, r?: ReqView | null) => (r?.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : pid === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(pid)} 点的` : `${nameOf(pid)}'s`);
   const kicker = !live ? (v.phase === "end" ? (zh ? "这一场结束了" : "The set is over") : zh ? "还没开始" : "Not started") : paused ? (zh ? "暂停了" : "Paused") : song ? (zh ? "电视上在放" : "On the TV") : coming ? (zh ? "马上开始" : "Coming on") : zh ? "DJ 在放" : "The DJ plays";
   // (the DJ playing: the host's song on the air, or its styles and tempo)
   const onDeck = d.local ? v.onDecks?.[onAir(d)] : null;
@@ -93,7 +93,7 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
           <span key={title} className="djk-player-title">
             {title}
           </span>
-          {by && <span className="djk-player-by">{whose(by)}</span>}
+          {by && <span className="djk-player-by">{whose(by, cur ?? coming)}</span>}
         </span>
         {beat && (
           <span key={beatKey} className="djk-eq" aria-hidden="true">
@@ -178,8 +178,8 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
         <p className="djk-player-next">
           {next
             ? zh
-              ? `下一首：${nameIn(next)} · ${whose(next.by)}${more ? ` · 歌单里还有 ${more} 首` : ""}`
-              : `Up next: ${nameIn(next)} · ${whose(next.by)}${more ? ` · ${more} more on the playlist` : ""}`
+              ? `下一首：${nameIn(next)} · ${whose(next.by, next)}${more ? ` · 歌单里还有 ${more} 首` : ""}`
+              : `Up next: ${nameIn(next)} · ${whose(next.by, next)}${more ? ` · ${more} more on the playlist` : ""}`
             : zh
               ? "歌单空着：在下面点歌，点的歌一首接一首放"
               : "The playlist is empty: ask for songs below, they play one after another"}

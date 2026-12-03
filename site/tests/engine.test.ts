@@ -5534,6 +5534,63 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   ok(dv("p2").deck.reqs.at(-1)?.sing === undefined, "a sing that isn't a yes: not taken");
 });
 
+test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the 歌单 runs out, one at a time, with its video, after every song asked for; the host's switch", () => {
+  const e = new RoomEngine(freshRoom("DJAN", clock), host);
+  e.screenHello("tv-an", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const g = (pid: string, x: string, rest: Record<string, unknown> = {}) => {
+    e.act(pid, { a: "g", g: { x, ...rest } });
+    return e.flush();
+  };
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct("tv-an", { x, ...rest });
+    e.flush();
+    return took;
+  };
+  const advance = (ms: number) => {
+    clock += ms;
+    e.due();
+    e.flush();
+  };
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  ok(dv("p1").autoNext === true, "on from the start");
+  const YT1: [string, string, string] = ["kJQP7kiw5Fk", "稻香 MV", "周杰伦"];
+  const YT2: [string, string, string] = ["abcdefghijk", "晴天 MV", "周杰伦"];
+  ok(nothing(g("p2", "req", { yt: YT1, auto: true })), "a phone's pick: not taken (only the speaker picks)");
+  ok(!sc("req", { text: "稻香", auto: true }), "the speaker's pick without its video: not taken");
+  const took = e.screenAct("tv-an", { x: "req", yt: YT1, auto: true });
+  const said = e.flush();
+  ok(took && !said.events.some((ev) => ev.k === "fx" && ev.fx === "req"), "the speaker's pick, with its video: taken, without the TV's \"点了一首歌\" chip");
+  ok(dv("p1").deck.up?.auto === true && dv("p1").deck.up?.by === SHARED_BY, "up next, the table's");
+  ok(!sc("req", { yt: YT2, auto: true }), "one at a time");
+  // a song asked for goes before it
+  advance(1100);
+  g("p2", "req", { yt: ["zyxwvutsrqp", "Song", "Chan"] });
+  ok(dv("p1").deck.up?.by === "p2" && dv("p1").deck.reqs.length === 1 && dv("p1").deck.reqs[0].auto === true, "Ben's song goes up next; the pick waits after it");
+  advance(1100);
+  g("p1", "req", { yt: ["mnopqrstuvw", "Other", "Chan"] });
+  const order = () => reqOrder(dv("p1").deck.reqs, dv("p1").deck.reqOn, clock).map((r) => (r.auto ? "auto" : r.by)).join(",");
+  ok(order() === "p1,auto", `a later song asked for waits before the pick too, on every phone's 歌单 (${order()})`);
+  g("p1", "shuffle", { on: true });
+  g("p1", "unreq", { id: dv("p1").deck.up!.id });
+  ok(dv("p1").deck.up?.by === "p1" && dv("p1").deck.reqs.length === 1 && dv("p1").deck.reqs[0].auto === true, "随机 on, Ben's taken back: Amy's goes up next, never the pick before a song asked for");
+  // the host's switch: only the host's; off, the pick waiting goes
+  ok(nothing(g("p2", "autonext", { on: false })), "not the host: not taken");
+  g("p1", "autonext", { on: false });
+  ok(dv("p2").autoNext === false && !dv("p1").deck.reqs.some((r) => r.auto), "the host turns it off: the pick waiting goes");
+  ok(!sc("req", { yt: YT2, auto: true }), "and the speaker can't pick while it's off");
+  g("p1", "autonext", { on: true });
+  ok(dv("p2").autoNext === true, "back on");
+});
+
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {
   const e = new RoomEngine(freshRoom("DJYT", clock), host);
   e.screenHello("tv-yt", true, "dj");

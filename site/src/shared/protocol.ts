@@ -972,6 +972,8 @@ export type DjView = {
   danmuOn?: boolean;
   /** the dancer on the big screen (the host's switch; none from a rooms server before Nov 19: on) */
   dancer?: boolean;
+  /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
+  autoNext?: boolean;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
