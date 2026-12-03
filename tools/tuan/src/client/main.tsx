@@ -18,6 +18,23 @@ import { Carts, Me } from "./ui/Me";
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
+// Back from a good's page (or on from it to its shop, or home): its pictures land in that page's tile
+// of the same good, as they grew out of it (styles.css names a good page's pictures; Good.tsx the tile
+// tapped). The good's page notes which good it was as it's left; the page arriving names its tile.
+type Turn = Event & { viewTransition?: ViewTransition | null };
+addEventListener("pageswap", (event: Turn) => {
+  const good = /\/t\/[^/]+\/([^/]+)$/.exec(location.pathname)?.[1];
+  if (event.viewTransition && good) sessionStorage.setItem("tuan.from-good", good);
+});
+addEventListener("pagereveal", (event: Turn) => {
+  const good = sessionStorage.getItem("tuan.from-good");
+  sessionStorage.removeItem("tuan.from-good");
+  if (!event.viewTransition || !good || document.querySelector(".page-good")) return;
+  const pic = document.querySelector<HTMLElement>(`a.good[href$="/${good}"] .good-pic`);
+  if (!pic) return;
+  pic.style.viewTransitionName = "good-pic";
+  void event.viewTransition.finished.finally(() => (pic.style.viewTransitionName = ""));
+});
 // A picture shows once it has come: styles.css fades it in rather than letting it draw in line by
 // line. (A picture's "load" doesn't bubble, so it's caught on its way down.)
 document.addEventListener(
@@ -27,6 +44,14 @@ document.addEventListener(
   },
   true,
 );
+// …and one the phone already has (shown before, a page come back to) shows at once, not after a fade
+new MutationObserver((changes) => {
+  for (const change of changes)
+    for (const node of change.addedNodes) {
+      if (!(node instanceof Element)) continue;
+      for (const img of node instanceof HTMLImageElement ? [node] : node.querySelectorAll("img")) if (img.complete && img.naturalWidth > 0) img.dataset.in = "";
+    }
+}).observe(document.documentElement, { childList: true, subtree: true });
 
 const parts = location.pathname
   .slice(BASE.length)

@@ -87,7 +87,23 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
-  const [checkout, setCheckout] = useState(false);
+  const [checkout, setCheckoutNow] = useState(false);
+  /**
+   * Checkout comes in from the right over the goods and goes back out to the right, as a phone's next
+   * screen does (a view transition, where the browser has them; none with reduced motion, nor when
+   * the phone has already drawn its own, a swipe back).
+   */
+  const setCheckout = (on: boolean, drawn = false) => {
+    if (drawn || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches) return setCheckoutNow(on);
+    const root = document.documentElement;
+    root.dataset.flip = on ? "push" : "pop";
+    const flip = document.startViewTransition(async () => {
+      setCheckoutNow(on);
+      // (the page is drawn anew before the transition looks at it)
+      await new Promise((done) => setTimeout(done));
+    });
+    void flip.finished.finally(() => delete root.dataset.flip);
+  };
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
@@ -174,9 +190,9 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     if (!history.state?.checkout) history.pushState({ ...history.state, checkout: true }, "");
     window.scrollTo(0, 0);
     let byBack = false;
-    const back = () => {
+    const back = (event: PopStateEvent) => {
       byBack = true;
-      setCheckout(false);
+      setCheckout(false, event.hasUAVisualTransition === true);
     };
     window.addEventListener("popstate", back);
     return () => {
