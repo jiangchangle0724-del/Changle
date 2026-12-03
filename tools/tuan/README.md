@@ -39,7 +39,7 @@ stays out of them: a group buy is for the people its link was sent to.
 | `/tuan/my` | A merchant's home, signed in with their changle.ca account: their shops and the group buys in each, with what's waiting. An account that runs no shop asks for one here; a shop it asked for says where the asking stands (waiting, sent back with a word on what to change, turned down). The site's owner gets the applications to answer at the top, and the panel that sets a shop up and starts a group buy from a document, typed in or filled in from a file. |
 | `/tuan/my/t/<group buy>` | A group buy for its merchant: every order (who, how to reach them, what, where it goes), marking it confirmed, paid, handed over or cancelled, writing down what the scale said, and the two sheets (what to get ready, what goes where) with a button that copies each, and every order as a spreadsheet to download (CSV: one row a line, `src/engine/csv.ts`; WeChat can't save files, so there the page says to open it in a browser). Two ways to send it on: the 接龙 text for a group chat to copy (what it is, when it closes, the link, what can still be had, and the orders so far, with names only when the group buy's page shows them: `src/engine/chain.ts`), and a poster (`src/client/ui/poster.ts`: drawn on the phone, 1080 by 1440, the first goods that fit as cards and a QR code of the link, made with `uqr`, always ink on paper whatever the page's colors; fetched only when asked for; shown by `ui/PosterView.tsx`, where in WeChat it's saved or sent by a long press, elsewhere also by a button). The new-order mail's button leads here. At the pickup point, 取货核销 finds an order by its code or its phone's last digits and shows its card, to mark it paid and handed over; a scanned pickup code opens it on that order, and the address forgets the code. |
 | `/tuan/my/new/<shop>` | Starting a group buy in a shop: its name, the goods, when it closes, where the goods go. With `?from=<group buy>` it starts from that one. What's typed is kept on the phone until it's sent. |
-| `/tuan/my/t/<group buy>/edit` | Changing a group buy: the same page, filled in. What an order names (an item, a pickup point, a delivery area) can change but not go. |
+| `/tuan/my/t/<group buy>/edit` | Changing a group buy: the same page, filled in. What an order names (an item, a pickup point, a delivery area) can change but not go. Its 满减 and codes are set here too (below). |
 | `/tuan/my/s/<shop>` | What a shop says about itself, for its merchant to change: its name, what kind it is, the introduction, how to reach it, how to pay, the permit, and whether home shows the shop and its open group buys. Its address and who runs it stay with the site's owner. |
 | `/tuan/api/…` | The API (`src/server/worker.ts` lists it). |
 
@@ -55,7 +55,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 
 | Folder | What |
 | --- | --- |
-| `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`). |
+| `src/engine/` | The rules, with no browser and no Cloudflare in them: what a group buy is made of (`types.ts`), money and amounts (`money.ts`), 满减 and codes (`deals.ts`), taking and changing an order (`order.ts`), starting a group buy (`offer.ts`) and changing one (`edit.ts`), a shop (`shop.ts`), asking for a shop and the owner's answer (`apply.ts`), the merchant's sheets (`summary.ts`), a shop's best sellers (`hot.ts`), the orders as a spreadsheet (`csv.ts`) and the 接龙 text (`chain.ts`), who is shown what (`view.ts`), codes (`ids.ts`), phone numbers (`phone.ts`), Vancouver days (`time.ts`), tidying what people type (`text.ts`). |
 | `src/api.ts` | What a phone and the server say to each other: every shape, every error code. |
 | `src/server/worker.ts` | The Worker: the routes (listed at the top of the file) and what each does. It serves the pages too: one file for all of them, with a group buy's name put in its page's title, and in the card its shared link becomes, with its first goods and its first picture (`og:description`, `og:image`; apps that show such cards use them, WeChat itself doesn't); a shop's card has its line (or the first line of what it says about itself) and its cover (or logo). |
 | `src/server/store.ts` | Everything kept in D1, read and written here and nowhere else. |
@@ -461,3 +461,27 @@ Connected to Cloudflare on 13 November 2026: merging into `main` deploys it. The
   (`Disallow: /tuan/api/`) and `site/vite.config.ts` (the local proxy). Since 2026-11-14 also its
   card, `site/src/tools/Tuan.tsx` (one line in `site/src/tools/ToolsTab.tsx`, after 随便), and home
   in the sitemap (`site/scripts/postbuild.ts`).
+
+## 满减 and codes
+
+A group buy (or a shop's own goods) may have up to ten deals (Steve, 2026-12-01; `src/engine/deals.ts`),
+set in its editor:
+
+* **满减**: from so much goods, so much off (less than the goods it needs). Several steps; an order
+  gets the biggest it reaches. The group buy's page shows them as tags, the cart says what it gets
+  and what a little more would ("再买 $6.00 减 $3.00"), and the cart's total is after it.
+* **Codes**: 3 to 20 letters, digits or dashes, kept in capitals (typed in any case or width): so
+  much off or a share off (1 to 90 percent), from so much goods or any, for so many orders or any
+  (a cancelled order gives its use back), once a phone number or not. They stay with the merchant:
+  the page only says it has some (`codes`), so checkout has a place to type one, checked by
+  `POST /tuan/api/offers/<group buy>/code` (wrong ones are counted: thirty a day from one network,
+  there and as orders) and again as the order goes in; a code's last use can't go to two orders at
+  once (the insert itself keeps to it).
+
+Both are reckoned on the goods as ordered (not delivery; an estimate for what's weighed), add up,
+and never come to more than the goods. An order keeps what it got (`orders.off`, `orders.deals`,
+`orders.deal_code`), so changing the deals doesn't change orders placed; a buyer changing an order
+has it reckoned again, its code with it. What's to collect is after it everywhere: the order's page,
+the merchant's order and sums, the new-order mail, the spreadsheet (a column 优惠 before 应收), the
+merchant's home and pulse.
+

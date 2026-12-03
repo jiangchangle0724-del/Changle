@@ -12,6 +12,7 @@ import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { photoUrl } from "../api";
 import { t, unitName } from "../i18n";
+import { SpendTags } from "./Deals";
 import { Good, tilesOf } from "./Good";
 import { Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
@@ -134,6 +135,7 @@ export function GoodPage(props: GoodPageProps) {
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
         </p>
+        <SpendTags deals={page.deals} />
         {talk && (talk.count > 0 || talk.sold >= SOLD_FROM) && (
           <p class="detail-meta">
             {talk.count > 0 &&

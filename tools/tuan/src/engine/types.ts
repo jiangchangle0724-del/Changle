@@ -1,6 +1,7 @@
 // What a group buy is made of. Plain data: no browser and no Cloudflare in src/engine.
 // Money is whole cents (CAD). Amounts of goods are whole thousandths of the item's unit
 // (1500 = 1.5 lb, 2000 = 2 bags). Times are milliseconds since 1970.
+import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
 
 /** How a thing is sold. Only "lb" is weighed: its price is per pound and its amount is an estimate until the merchant weighs it. */
@@ -120,6 +121,8 @@ export interface OfferBook {
   items: Item[];
   points: PickupPoint[];
   rules: DeliveryRule[];
+  /** 满减 and codes (src/engine/deals.ts) */
+  deals: Deal[];
 }
 
 export type OrderStatus = "new" | "confirmed" | "cancelled";
@@ -159,6 +162,10 @@ export interface Order {
   fee: number;
   /** cents: goods and fee once everything weighed has been weighed, or null */
   final: number | null;
+  /** cents the deals took off (src/engine/deals.ts), what they were, and the code it had ("" for none) */
+  off: number;
+  deals: Applied[];
+  dealCode: string;
   /** how many things, for the public list (anything weighed counts as one) */
   pieces: number;
   /** goes up with every change */

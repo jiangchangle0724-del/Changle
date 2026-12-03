@@ -57,6 +57,7 @@ export function goodsText(page: MyOfferPage): string {
     "",
     `${t("goodsAsOrdered")} ${dollars(summary.goods)}`,
     ...(summary.fee ? [`${t("sheetFees")} ${dollars(summary.fee)}`] : []),
+    ...(summary.off ? [`${t("sheetOff")} −${dollars(summary.off)}`] : []),
     `${t(summary.unweighed ? "dueEstimate" : "due")} ${dollars(dueAll(page.orders.filter((order) => order.status !== "cancelled")))}`,
   ].join("\n");
 }

@@ -2,8 +2,9 @@
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood } from "../../api";
+import type { CodeCheck, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood } from "../../api";
 import { BASE } from "../../base";
+import { bestSpend, dealsFor, type Applied } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
@@ -13,6 +14,7 @@ import { fullName, weighed, type How } from "../../engine/types";
 import { ApiFail, changeOrder, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
+import { CodeField, codeTrouble, DealLines, SpendNudge, SpendTags } from "./Deals";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
@@ -248,6 +250,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const open = page.offer.state === "open" && now < page.offer.closesAt;
   const lines: Line[] = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
   const goods = lines.reduce((sum, line) => sum + line.amount, 0);
+  // (what the cart comes to after the 满减 it reaches: a code is checkout's)
+  const pay = goods - Math.min(goods, bestSpend(page?.deals ?? [], goods)?.off ?? 0);
   const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
   const estimate = lines.some((line) => weighed(line.item.unit));
   const heldOf = (item: PublicItem) => held.get(item.id) ?? 0;
@@ -356,7 +360,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
               }}
             >
               {t("checkout")} · {estimate ? `${t("estimate")} ` : ""}
-              {money(goods)}
+              {money(pay)}
             </button>
           )
         }
@@ -377,6 +381,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
                 </li>
               ))}
             </ul>
+            <SpendNudge deals={page.deals} goods={goods} />
             {estimate && <p class="hint">{t("weighNote")}</p>}
             <button
               type="button"
@@ -452,7 +457,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
           )
         }
         pieces={pieces}
-        total={goods}
+        total={pay}
         estimate={estimate}
         more={others}
         onAdd={() => more(item)}
@@ -511,6 +516,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         )}
         {page.offer.note && !changing && <Note text={page.offer.note} />}
         <HowChip points={page.points} rules={page.rules} onOpen={() => setHowOpen(true)} />
+        <SpendTags deals={page.deals} />
       </section>
 
       {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
@@ -578,13 +584,13 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
 
       {lines.length > 0 && open && (
         <div class="dock dock-ink">
-          <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(goods)}`} onClick={() => setCartOpen(true)}>
+          <button type="button" class="dock-cart" aria-label={`${t("cartCount", { n: pieces })} ${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} onClick={() => setCartOpen(true)}>
             {/* (only the characters that changed roll in: the cart heard the tap) */}
             <span class="dock-count">
               <Roll text={t("cartCount", { n: pieces })} />
             </span>
             <span class="dock-total">
-              <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(goods)}`} />
+              <Roll text={`${estimate ? `${t("estimate")} ` : ""}${money(pay)}`} />
             </span>
           </button>
           <button type="button" class="btn btn-primary" onClick={() => setCheckout(true)}>
@@ -918,7 +924,13 @@ function Roster({ page }: { page: OfferPage }) {
   );
 }
 
-type Problems = Partial<Record<"name" | "phone" | "where" | "address" | "form", string>>;
+type Problems = Partial<Record<"name" | "phone" | "where" | "address" | "code" | "form", string>>;
+
+/** The code an order had, as checkout holds one (its terms as they were given). */
+const codeOf = (deals: readonly Applied[]): CodeCheck | null => {
+  const had = deals.find((deal) => deal.kind === "code");
+  return had ? { code: had.code, off: had.off, percent: had.percent, min: had.min } : null;
+};
 
 /** What a buyer fills in at checkout. */
 /** How the goods come, as the buyer chooses: picked up, delivered to an area, or by post (sent as a delivery). */
@@ -933,6 +945,8 @@ interface Typed {
   phone: string;
   wechat: string;
   note: string;
+  /** a code the server said this group buy has (src/client/ui/Deals.tsx CodeField) */
+  code: CodeCheck | null;
 }
 
 /** One screen: how to get it, who you are, a note, what it comes to, and the button. */
@@ -981,9 +995,11 @@ function Checkout({
         phone: was ? "" : me.phone,
         wechat: was?.wechat ?? me.wechat,
         note: was?.note ?? "",
+        // (an order being changed keeps its code, as it was given)
+        code: codeOf(was?.deals ?? []),
       },
   );
-  const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
+  const { how, pickupId, ruleId, address, name, phone, wechat, note, code } = form;
   const [problems, setProblems] = useState<Problems>({});
   /** how many times sending it has been turned back */
   const [tries, setTries] = useState(0);
@@ -997,7 +1013,7 @@ function Checkout({
     // what was wrong with something stops being said once it's touched
     const still = { ...problems };
     if ("how" in change || "pickupId" in change || "ruleId" in change) delete still.where;
-    for (const field of ["name", "phone", "address"] as const) if (field in change) delete still[field];
+    for (const field of ["name", "phone", "address", "code"] as const) if (field in change) delete still[field];
     delete still.form;
     if (Object.keys(still).length !== Object.keys(problems).length) setProblems(still);
   };
@@ -1019,7 +1035,9 @@ function Checkout({
   const short = rule && goods < rule.min ? rule.min - goods : 0;
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
-  const total = goods + fee;
+  // what comes off: the 满减 the goods reach, and the code (from its minimum), as the server will reckon it
+  const priced = dealsFor(page.deals, goods, code && goods >= code.min ? { kind: "code", ...code, uses: null, once: false } : null);
+  const total = goods + fee - priced.off;
   // what the goods' prices before come to over their prices (an estimate for what's weighed)
   const saved = lines.reduce((sum, { item, qty }) => sum + (item.compareAt !== null && item.compareAt > item.price ? lineAmount(item.compareAt, qty) - lineAmount(item.price, qty) : 0), 0);
 
@@ -1031,6 +1049,7 @@ function Checkout({
     const digits = was ? "" : phoneDigits(phone);
     if (!was && !digits) found.phone = t("needPhone");
     if (how === "pickup" && !page.points.some((point) => point.id === pickupId)) found.where = t("needWhere");
+    if (code && goods < code.min) found.code = t("dealCodeMin", { m: money(code.min) });
     if (how !== "pickup" && !rule) found.where = t(how === "post" ? "needPost" : "needArea");
     if (how !== "pickup" && rule && short > 0) found.where = t("short", { m: money(short) });
     if (how !== "pickup" && !address.trim()) found.address = t("needAddress");
@@ -1038,31 +1057,36 @@ function Checkout({
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty })) };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty })), code: code?.code ?? "" };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address });
     try {
       onDone(was ? await changeOrder(was.code, tailOf(was.code) ?? was.tail, order) : await placeOrder(page.offer.id, order));
     } catch (e) {
-      const code = e instanceof ApiFail ? e.code : "failed";
+      const why = e instanceof ApiFail ? e.code : "failed";
       const detail = e instanceof ApiFail ? e.detail : {};
       setBusy(false);
-      if ((code === "soldout" || code === "perbuyer") && detail.items) return void onAdjust(detail.items, t(code === "soldout" ? "errSoldout" : "errPerbuyer"));
-      if (code === "closed") return void onClosed();
-      if (code === "item" || code === "qty" || code === "empty") return void onAdjust([], t("errGone"));
+      if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : "errPerbuyer"));
+      if (why === "closed") return void onClosed();
+      if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
+      // (a code it can't have: said by it, and taken back unless it only needs more goods)
+      if (why === "code" || why === "codeused" || why === "codeonce" || why === "codemin") {
+        if (why !== "codemin") set({ code: null });
+        return turnBack({ code: why === "codemin" ? t("dealCodeMin", { m: money(detail.min ?? 0) }) : codeTrouble(why) });
+      }
       const words: Problems =
-        code === "name"
+        why === "name"
           ? { name: t("needName") }
-          : code === "phone"
+          : why === "phone"
             ? { phone: t("needPhone") }
-            : code === "address" || code === "postcode"
-              ? { address: t(code === "postcode" ? "needPostcode" : "needAddress") }
-              : code === "min"
+            : why === "address" || why === "postcode"
+              ? { address: t(why === "postcode" ? "needPostcode" : "needAddress") }
+              : why === "min"
                 ? { where: t("short", { m: money((detail.min ?? goods) - goods) }) }
-                : code === "how"
+                : why === "how"
                   ? { where: t(how === "pickup" ? "needWhere" : how === "post" ? "needPost" : "needArea") }
-                  : { form: t(code === "many" ? "errMany" : code === "full" ? "errFull" : code === "paid" ? "errPaid" : code === "cancelled" ? "errCancelled" : code === "busy" ? "errBusy" : code === "limit" ? "limit" : code === "network" ? "netDown" : "failed") };
+                  : { form: t(why === "many" ? "errMany" : why === "full" ? "errFull" : why === "paid" ? "errPaid" : why === "cancelled" ? "errCancelled" : why === "busy" ? "errBusy" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed") };
       turnBack(words);
     }
   }
@@ -1166,6 +1190,9 @@ function Checkout({
             </li>
           ))}
         </ul>
+        {/* a code, where the group buy has codes (or the order being changed has one) */}
+        {(page.codes || code) && <CodeField offerId={page.offer.id} phone={was ? "" : phone} goods={goods} applied={code} problem={problems.code ?? null} onApplied={(check) => set({ code: check })} />}
+        <SpendNudge deals={page.deals} goods={goods} />
         <dl class="sums">
           <div>
             <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
@@ -1178,6 +1205,7 @@ function Checkout({
               <dd>−{money(saved)}</dd>
             </div>
           )}
+          <DealLines deals={priced.applied} />
           {how !== "pickup" && rule && (
             <div>
               <dt>{t(how === "post" ? "postFee" : "fee")}</dt>

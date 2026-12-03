@@ -42,12 +42,13 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type ApiErrorCode, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { hotRanks } from "../engine/hot";
+import { codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
@@ -111,6 +112,7 @@ import {
   orderReview,
   reviewSums,
   goodTalk,
+  codeUses,
   findGoods,
   listedGoods,
   sumsOf,
@@ -168,12 +170,13 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
-  bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400,
+  bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
   title: 400, closes: 400, items: 400, places: 400, place: 400, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
   notfound: 404,
   // fine as a request, but not as things stand
+  codeused: 409, codeonce: 409,
   closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
@@ -333,8 +336,12 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
   const db = env.DB;
   const input = await body(req, ORDER_BODY_MAX);
   if (!input || typeof input.key !== "string" || !KEY_RE.test(input.key)) return refuse("bad");
-  if ((await bump(db, `order:${await networkOf(req)}`, now)) > ORDERS_PER_NETWORK) return refuse("limit");
+  const net = await networkOf(req);
+  if ((await bump(db, `order:${net}`, now)) > ORDERS_PER_NETWORK) return refuse("limit");
   const phone = phoneDigits(input.phone);
+  // (a code is guessed at no faster here than at checkout's check)
+  const typed = typedCode(input.code);
+  if (typed !== null && (await used(db, `code:${net}`, now)) >= WRONG_PER_NETWORK) return refuse("limit");
 
   for (let tries = 0; tries < 3; tries++) {
     const book = await publicBook(db, offerId);
@@ -343,13 +350,15 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     const again = await orderByKey(db, offerId, input.key);
     if (again) return json(orderPage(book, again, now) satisfies OrderPage);
 
-    const { had, ever } = await before(db, offerId, phone && phoneKey(phone), null);
+    const { had, ever } = await before(db, offerId, phone && phoneKey(phone), null, typed);
     const taken = takeOrder(input, book, now, had);
+    if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
     if (ever >= ORDERS_MAX) return refuse("full");
 
     const code = makeCode(rand, ORDER_LENGTH);
-    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now)) {
+    // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
+    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null)) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));
       if (ctx) ctx.waitUntil(told);
@@ -360,6 +369,35 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     // it didn't go in (something ran out a moment ago, or it arrived twice at once): read again and say which
   }
   return refuse("busy");
+}
+
+/** The most a code check's body may be. */
+const CODE_BODY_MAX = 1000;
+
+/**
+ * A code a buyer typed at checkout: what it takes off, from how much goods, if the group buy has it
+ * and it has uses left (for this phone number too, where it's given). The order itself is checked
+ * again as it's placed. Wrong codes are counted, for the network they come from.
+ */
+async function checkCode(req: Request, db: D1Database, offerId: string, now: number): Promise<Response> {
+  const input = await body(req, CODE_BODY_MAX);
+  const typed = typedCode(input?.code);
+  if (typed === null) return refuse("bad");
+  const network = `code:${await networkOf(req)}`;
+  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  const book = await publicBook(db, offerId);
+  if (!book) return refuse("notfound");
+  const deal = codeDeal(book.deals, typed);
+  if (!deal) {
+    await bump(db, network, now);
+    return refuse("code");
+  }
+  const phone = phoneDigits(input?.phone);
+  const { had } = await before(db, offerId, phone ? phoneKey(phone) : null, null, deal.code);
+  const uses = had.code ?? { used: 0, mine: 0 };
+  if (deal.uses !== null && uses.used >= deal.uses) return refuse("codeused");
+  if (deal.once && phone && uses.mine > 0) return refuse("codeonce");
+  return json({ code: deal.code, off: deal.off, percent: deal.percent, min: deal.min } satisfies CodeCheck);
 }
 
 /**
@@ -490,7 +528,7 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     const { book, order } = at;
     const why = shut(book, order, now);
     if (why) return refuse(why);
-    const { had } = await before(db, order.offerId, phoneKey(order.phone), order.code);
+    const { had } = await before(db, order.offerId, phoneKey(order.phone), order.code, typedCode(input.code));
     // taken again, against the group buy as it would stand without this order; the phone number stays
     const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, had);
     if (!taken.ok) return refused(taken);
@@ -558,7 +596,7 @@ async function startOffer(req: Request, db: D1Database, who: Who, slug: string, 
 }
 
 /** A group buy as the document it was made from, each part under its id, for its merchant to change (or to start the next one from). */
-function docOf(book: OfferBook, used: Used, now: number): MyOfferDoc {
+function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: number): MyOfferDoc {
   const { shop, offer } = book;
   return {
     shop: { slug: shop.slug, name: shop.name },
@@ -566,6 +604,8 @@ function docOf(book: OfferBook, used: Used, now: number): MyOfferDoc {
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
     points: book.points.map((point) => ({ ...point, used: used.points.has(point.id) })),
     rules: book.rules.map((rule) => ({ ...rule, used: used.rules.has(rule.id) })),
+    deals: book.deals,
+    uses,
     now,
   };
 }
@@ -574,7 +614,8 @@ async function myDoc(db: D1Database, who: Who, offerId: string, now: number): Pr
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
-  return json(docOf(book, await usedOf(db, offerId), now) satisfies MyOfferDoc);
+  const [used, uses] = await Promise.all([usedOf(db, offerId), codeUses(db, offerId)]);
+  return json(docOf(book, used, uses, now) satisfies MyOfferDoc);
 }
 
 /** A merchant's change to a group buy: the whole document again, the parts that stay under their ids. */
@@ -1018,6 +1059,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
     if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, b, d);
+    if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
   if (a === "orders" && b) {

@@ -4,6 +4,7 @@
 // document goes. Orders hold on to the parts they name, so those can change but not go. Pure rules;
 // the server keeps what comes out (src/server/store.ts).
 import { readOffer, type NewItem, type NewPoint, type NewRule, type OfferError } from "./offer";
+import type { Deal } from "./deals";
 import type { OfferBook, Roster } from "./types";
 
 /** The parts some order names (cancelled orders too: they still show what they held). */
@@ -32,6 +33,8 @@ export interface Edit {
   items: Kept<NewItem>[];
   points: Kept<NewPoint>[];
   rules: Kept<NewRule>[];
+  /** 满减 and codes, all of them as sent (orders keep what they got, so these just change) */
+  deals: Deal[];
   /** the parts that go */
   gone: { items: string[]; points: string[]; rules: string[] };
 }
@@ -98,6 +101,7 @@ export function planEdit(book: OfferBook, used: Used, input: unknown, now: numbe
       items: items.list,
       points: points.list,
       rules: rules.list,
+      deals: offer.deals,
       gone: { items: items.gone, points: points.gone, rules: rules.gone },
     },
   };

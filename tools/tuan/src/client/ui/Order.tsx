@@ -11,6 +11,7 @@ import { ApiFail, cancelOrder, getOrder, rememberOrder, saveCart, tailOf, takeHa
 import { t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
+import { DealLines } from "./Deals";
 import { ReviewPanel } from "./Reviews";
 import { ArrivedNote, Copyable, CopyButton, emailIn, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
@@ -98,7 +99,8 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   const { order, offer, shop, point, rule } = page;
   const gone = order.status === "cancelled";
   const waits = order.final === null;
-  const due = order.final ?? order.goods + order.fee;
+  // (less what its deals took off: src/engine/deals.ts)
+  const due = Math.max(0, (order.final ?? order.goods + order.fee) - order.off);
   const payee = emailIn(shop.pay);
 
   return (
@@ -245,6 +247,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
               <dd>{order.fee ? money(order.fee) : t("free")}</dd>
             </div>
           )}
+          <DealLines deals={order.deals} />
         </dl>
         <p class="hint">{t("orderedAt", { when: whenText(order.createdAt) })}</p>
       </section>

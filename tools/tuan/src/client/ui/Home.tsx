@@ -15,6 +15,7 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { forgetSearches, getHome, keepShop, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
+import { spendText } from "./Deals";
 import { Good, tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 
@@ -300,6 +301,7 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
           <span class="deal-badges">
             {left < DAY && <span class="badge badge-soon">{t("closesIn", { left: leftText(left) })}</span>}
             {offer.freeFrom !== null && <span class="badge">{t("homeFree", { amount: money(offer.freeFrom) })}</span>}
+            {offer.spend && <span class="badge">{spendText(offer.spend)}</span>}
           </span>
         </span>
         <span class="deal-body">

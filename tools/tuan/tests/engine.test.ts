@@ -54,6 +54,9 @@ function kept(t: Taken, seq: number, more: Partial<Order> = {}): Order {
     goods: t.goods,
     fee: t.fee,
     final: t.final,
+    off: t.off,
+    deals: t.deals,
+    dealCode: t.dealCode,
     pieces: t.pieces,
     rev: 0,
     createdAt: NOW,
@@ -584,6 +587,15 @@ describe("the 接龙 text a merchant pastes into a group", () => {
       "接龙（0 单）",
       "还没有人下单，点上面的链接就能跟团。",
     ]);
+  });
+
+  it("says its 满减 under when it closes, from the least goods up", () => {
+    const withDeals = { ...book(), deals: [{ kind: "spend" as const, min: 10000, off: 1200 }, { kind: "spend" as const, min: 5000, off: 500 }, { kind: "code" as const, code: "NEW10", off: 0, percent: 10, min: 0, uses: null, once: false }] };
+    const spend = (deal: { min: number; off: number }) => `满 $${deal.min / 100} 减 $${deal.off / 100}`;
+    const lines = chainText(withDeals, "大米团（测试）", [], link, { ...words, deals: (steps) => `满减：${steps.map(spend).join("、")}` }).split("\n");
+    expect(lines.slice(1, 4)).toEqual(["截单：11月21日 周五 20:00", "满减：满 $50 减 $5、满 $100 减 $12", "下单：https://changle.ca/tuan/t/aaaa2222"]);
+    // (no words for it: no line; and no code ever shows)
+    expect(chainText(withDeals, "大米团（测试）", [], link, words)).not.toMatch(/满减|NEW10/);
   });
 
   it("says what a case holds before anyone orders, then what it still wants, and nothing once it's just full", () => {

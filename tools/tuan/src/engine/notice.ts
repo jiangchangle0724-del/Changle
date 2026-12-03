@@ -2,6 +2,7 @@
 // merchant hasn't been told of, in both languages, and carries no phone number and no address: those
 // stay on the order page, behind the merchant's sign-in. The rooms server sends it (src/server/notify.ts).
 import { amountText, dollars, MILLI } from "./money";
+import { dueOf } from "./summary";
 import { weighed, type OfferBook, type Order } from "./types";
 
 /** At most one mail for a group buy in this long. */
@@ -23,7 +24,7 @@ function orderText(book: OfferBook, order: Order, zh: boolean): string {
   const shown = order.lines.slice(0, 3).map(lineText).join(zh ? "、" : ", ");
   const more = order.lines.length - 3;
   const items = more > 0 ? (zh ? `${shown} 等 ${order.lines.length} 样` : `${shown} and ${more} more`) : shown;
-  const amount = dollars(order.final ?? order.goods + order.fee);
+  const amount = dollars(dueOf(order));
   const rule = order.how === "delivery" ? book.rules.find((r) => r.id === order.ruleId) : undefined;
   const place = order.how === "pickup" ? (book.points.find((p) => p.id === order.pickupId)?.name ?? "") : (rule?.label ?? "");
   const head = zh ? `第 ${order.seq} 位 ${order.name}：` : `No. ${order.seq} ${order.name}: `;

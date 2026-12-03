@@ -52,5 +52,6 @@ export function sampleBook(now: number): OfferBook {
       { id: "bby", kind: "area", label: "本拿比", min: 9800, fee: 0, freeFrom: null, hours: "周五 6–9pm" },
       { id: "rmd", kind: "area", label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" },
     ],
+    deals: [],
   };
 }

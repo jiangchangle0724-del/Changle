@@ -1,0 +1,135 @@
+// 满减 and codes as buyers and merchants read them (the rules: src/engine/deals.ts). A group buy's
+// 满减 show as tags; the cart says what it gets now and what a little more would; checkout takes a
+// code, which the server checks there and again as the order goes in; an order lists what came off.
+import { useState } from "preact/hooks";
+import type { CodeCheck } from "../../api";
+import { bestSpend, nextSpend, type Applied, type CodeDeal, type SpendDeal } from "../../engine/deals";
+import { ApiFail, checkCode } from "../api";
+import { t } from "../i18n";
+import { money } from "./common";
+
+/** 满 $50.00 减 $5.00 */
+export const spendText = (deal: Pick<SpendDeal, "min" | "off">): string => t("dealSpend", { min: money(deal.min), off: money(deal.off) });
+
+/** What a code takes off: so much, or a share (9 折 / 10% off). */
+export const codeTerms = (deal: Pick<CodeDeal, "off" | "percent">): string => (deal.percent ? t("dealPercent", { n: String((100 - deal.percent) / 10), p: String(deal.percent) }) : t("dealCents", { m: money(deal.off) }));
+
+/** What an order got, a line each, among its sums (inside <dl class="sums">). */
+export function DealLines({ deals }: { deals: readonly Applied[] }) {
+  return (
+    <>
+      {deals.map((deal) => (
+        <div key={`${deal.kind}:${deal.code}`} class="sums-saved">
+          <dt>{deal.kind === "spend" ? t("dealSpendLine", { deal: spendText(deal) }) : t("dealCodeLine", { code: deal.code, terms: codeTerms(deal) })}</dt>
+          <dd>−{money(deal.cents)}</dd>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** A group buy's 满减, as tags. */
+export function SpendTags({ deals }: { deals: readonly SpendDeal[] }) {
+  if (!deals.length) return null;
+  return (
+    <p class="save-tags">
+      {deals.map((deal) => (
+        <span key={deal.min} class="item-tag item-tag-deal">
+          {spendText(deal)}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** Where the goods stand against the 满减: what they get now, and what a little more would. */
+export function SpendNudge({ deals, goods }: { deals: readonly SpendDeal[]; goods: number }) {
+  const got = bestSpend(deals, goods);
+  const next = nextSpend(deals, goods);
+  if (!got && !next) return null;
+  return (
+    <p class="save-nudge">
+      {got && <span class="save-got">{t("dealGot", { m: money(got.off) })}</span>}
+      {next && <span>{t("dealMore", { m: money(next.need), off: money(next.off) })}</span>}
+    </p>
+  );
+}
+
+/** What a code the server turned down was. */
+export function codeTrouble(code: string): string {
+  return t(code === "code" ? "errCode" : code === "codeused" ? "errCodeUsed" : code === "codeonce" ? "errCodeOnce" : code === "limit" ? "limit" : code === "network" ? "netDown" : "failed");
+}
+
+/**
+ * Checkout's code: typed and checked with the server (it says what the code takes off and from how
+ * much), then shown as what it is, to take back. `goods`: the cart's, against the code's minimum.
+ */
+export function CodeField({ offerId, phone, goods, applied, problem, onApplied }: { offerId: string; phone: string; goods: number; applied: CodeCheck | null; problem: string | null; onApplied: (check: CodeCheck | null) => void }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  async function apply() {
+    if (busy || !typed.trim()) return;
+    setBusy(true);
+    setSaid(null);
+    try {
+      onApplied(await checkCode(offerId, typed, phone));
+      setTyped("");
+    } catch (e) {
+      setSaid(codeTrouble(e instanceof ApiFail ? e.code : "failed"));
+    }
+    setBusy(false);
+  }
+  const trouble = said ?? problem;
+  if (applied)
+    return (
+      <div class="field">
+        <span class="field-label">{t("dealCodeLabel")}</span>
+        <div class="save-code">
+          <span class="item-tag item-tag-deal">
+            {applied.code} · {codeTerms(applied)}
+          </span>
+          <button type="button" class="link-btn" aria-label={t("dealCodeRemove", { code: applied.code })} onClick={() => onApplied(null)}>
+            {t("dealCodeOff")}
+          </button>
+        </div>
+        {goods < applied.min && <p class="problem">{t("dealCodeMin", { m: money(applied.min) })}</p>}
+        {problem && goods >= applied.min && <p class="problem">{problem}</p>}
+      </div>
+    );
+  return (
+    <div class="field">
+      <label class="field-label" for="deal-code">
+        {t("dealCodeLabel")}
+      </label>
+      <div class="save-code">
+        <input
+          id="deal-code"
+          type="text"
+          name="code"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck={false}
+          maxLength={24}
+          placeholder={t("dealCodePlaceholder")}
+          value={typed}
+          aria-invalid={trouble ? "true" : undefined}
+          onInput={(event) => {
+            setTyped(event.currentTarget.value);
+            setSaid(null);
+          }}
+          // (the keyboard's go key uses the code, not sends the order)
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            void apply();
+          }}
+        />
+        <button type="button" class="btn btn-quiet" disabled={busy || !typed.trim()} onClick={() => void apply()}>
+          {t("dealCodeApply")}
+        </button>
+      </div>
+      {trouble && <p class="problem">{trouble}</p>}
+    </div>
+  );
+}

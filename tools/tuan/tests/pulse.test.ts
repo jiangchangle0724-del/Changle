@@ -3,7 +3,7 @@ import { lowOf, PULSE_BEST, PULSE_LOW, pulseOf, pulseSince, type PulseOrder, typ
 import { vancouverTime } from "../src/engine/time";
 
 const NOW = vancouverTime("2026-11-30", 20, 31);
-const order = (day: string, hour: number, more: Partial<PulseOrder> = {}): PulseOrder => ({ status: "new", goods: 1000, fee: 0, final: null, paidAt: null, pickedAt: null, createdAt: vancouverTime(day, hour), ...more });
+const order = (day: string, hour: number, more: Partial<PulseOrder> = {}): PulseOrder => ({ status: "new", goods: 1000, fee: 0, final: null, off: 0, paidAt: null, pickedAt: null, createdAt: vancouverTime(day, hour), ...more });
 
 describe("a shop's pulse", () => {
   it("puts each order in its Vancouver day, the last seven days with today last, as the orders stand now", () => {

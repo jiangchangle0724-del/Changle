@@ -1,4 +1,5 @@
 import { caseFill } from "./cases";
+import { spendSteps, type SpendDeal } from "./deals";
 import { amountText, dollars } from "./money";
 import { leftOf } from "./order";
 import { fullName, weighed, type OfferBook, type Order, type Unit } from "./types";
@@ -21,6 +22,8 @@ export interface ChainWords {
   caseSize: (amount: string) => string;
   /** …and some ordered: "这一箱还差 6 磅" */
   caseShort: (amount: string) => string;
+  /** the 满减 in one line, from the least goods up: "满减：满 $50.00 减 $5.00、满 $100.00 减 $12.00" (without it, no line) */
+  deals?: (steps: readonly SpendDeal[]) => string;
   /** Between the goods of one order: "、", ", ". */
   and: string;
   unit: Record<Unit, string>;
@@ -35,9 +38,10 @@ const flat = (value: string): string => value.replace(/\s+/g, " ").trim();
  * when the group buy's own page does (`roster: "names"`); "anon" lists the orders without names,
  * and "off" leaves the list out.
  */
-export function chainText(book: Pick<OfferBook, "offer" | "items">, shop: string, orders: readonly Order[], link: string, words: ChainWords): string {
+export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pick<OfferBook, "deals">>, shop: string, orders: readonly Order[], link: string, words: ChainWords): string {
   const { offer } = book;
-  const out = [`【${flat(shop)}】${flat(offer.title)}`, words.closes, words.link(link), ""];
+  const steps = spendSteps(book.deals ?? []);
+  const out = [`【${flat(shop)}】${flat(offer.title)}`, words.closes, ...(steps.length && words.deals ? [words.deals(steps)] : []), words.link(link), ""];
 
   const qty = (unit: Unit, amount: number): string => (weighed(unit) ? `${amountText(amount)} ${words.unit[unit]}` : amountText(amount));
   const sections: string[] = [];
