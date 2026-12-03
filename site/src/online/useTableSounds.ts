@@ -1,3 +1,4 @@
+import { ROGUE_MS } from "../data/rogue13";
 import { playPower } from "../games/rogueSounds";
 import { haptic, sfx } from "../lib/sfx";
 import { useRoom, useRoomEvent } from "./RoomContext";
@@ -51,8 +52,11 @@ export function useTableSounds() {
         return;
       // Rogue Thirteen's powers, each with its own sound (games/rogueSounds.ts)
       case "camera":
-        playPower("camera");
-        haptic(30);
+        // the shutter goes at the end of the freeze, when the holder's phone takes the picture (games/rogueCamera.tsx)
+        window.setTimeout(() => {
+          playPower("camera");
+          haptic(30);
+        }, ROGUE_MS.freeze);
         return;
       case "nose":
         playPower("nose");

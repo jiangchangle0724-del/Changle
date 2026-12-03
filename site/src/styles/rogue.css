@@ -8,6 +8,7 @@
 .rg-stage,
 .rg-mini,
 .rg-log-card,
+.rg-photo,
 .pcard-scene {
   --rg-paper: var(--color-paper);
   --rg-ink: #0e0c22;
@@ -742,6 +743,65 @@ button.rg-held:disabled {
 }
 .rg-photo-pic .interrupt-big {
   font-size: clamp(44px, 16vw, 72px);
+}
+/* the camera's picture, then the still, filling the frame (rogueCamera.tsx) */
+.rg-viewfinder,
+.rg-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 3px;
+}
+.rg-viewfinder {
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.rg-viewfinder.is-on {
+  opacity: 1;
+}
+.rg-viewfinder.is-mirror {
+  transform: scaleX(-1);
+}
+.rg-flip {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--night) 70%, transparent);
+  color: var(--moon);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.rg-flip:active {
+  transform: scale(0.94);
+}
+.rg-pic-timer {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--night) 70%, transparent);
+}
+.rg-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+}
+.rg-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .rg-photo-line {
   position: absolute;
