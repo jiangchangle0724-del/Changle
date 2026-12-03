@@ -1420,6 +1420,22 @@ a.badge {
   min-height: var(--tap);
   flex: none;
 }
+.row-icon {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--gel) 24%, var(--color-surface));
+  font-style: normal;
+  line-height: var(--leading-tight);
+  vertical-align: middle;
+}
+.row-icon.time { background: color-mix(in oklab, var(--gel-blue) 18%, var(--color-surface)); }
+.settings .whenrow:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
 .settings .whenrow .btn {
   padding-inline: var(--space-2);
   background: transparent;
