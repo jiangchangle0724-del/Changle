@@ -833,6 +833,29 @@ export type DramaView = {
    * ready one (`p`, `SAYS` in data/drama.ts) or a few words of the sender's own (`t`).
    */
   says?: { n: number; by: string; at: number; p?: number; t?: string }[];
+  /**
+   * 谢幕: the night's acts, at the curtain call only, for the awards and the credits: what was
+   * played and who played whom; the culprit, whether they were caught and how many they fooled;
+   * the best actor and the stars; who guessed right, and who called it early; the roses and
+   * tomatoes; who wrote it (`by`, someone at the table; `credit`, a name from the public library).
+   * `quiet`: nobody could vote, so nothing was counted.
+   */
+  acts?: {
+    mode: "show" | "pk" | "classic" | "read";
+    title: T;
+    cast: { pid: string; role: T }[];
+    culprit: string | null;
+    caught: boolean;
+    fooled: number;
+    best: string[];
+    stars: Record<string, number>;
+    right: string[];
+    early: string[];
+    cheer: Record<string, [number, number]>;
+    by: string | null;
+    credit: string | null;
+    quiet?: boolean;
+  }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
   awards: Record<string, number>;

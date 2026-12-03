@@ -765,3 +765,395 @@ li.is-ready .tvd-roster-state {
 .tvd-eagle {
   color: var(--gel);
 }
+
+/* ---------- 谢幕颁奖典礼 on the big screen (TvCeremony.tsx) ---------- */
+.tvd-cer {
+  position: absolute;
+  inset: 120px 0 0;
+}
+/* two spotlights sweeping the room while an award opens */
+.tvd-cer-beams {
+  position: absolute;
+  inset: -120px 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.tvd-cer-beams.is-on {
+  opacity: 1;
+}
+.tvd-cer-beams i {
+  position: absolute;
+  top: -80px;
+  left: 50%;
+  width: 360px;
+  height: 1100px;
+  margin-left: -180px;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--gel-honey) 45%, transparent), transparent 85%);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 0;
+  mix-blend-mode: screen;
+  animation: tvd-sweep 3.2s ease-in-out infinite alternate;
+}
+.tvd-cer-beams i + i {
+  animation-delay: -1.6s;
+  animation-direction: alternate-reverse;
+}
+@keyframes tvd-sweep {
+  from {
+    transform: rotate(-24deg);
+  }
+  to {
+    transform: rotate(24deg);
+  }
+}
+.tvd-cer-intro {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding-top: 60px;
+  text-align: center;
+}
+.tvd-cer-trophy {
+  display: block;
+  width: 240px;
+  filter: drop-shadow(0 0 40px color-mix(in oklab, var(--gel-honey) 70%, transparent));
+  animation: dm-trophy 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.tvd-cer-trophy img,
+.tvd-cer-trophy svg {
+  width: 100%;
+  height: auto;
+}
+.tvd-cer-title {
+  margin: 0;
+}
+.tvd-cer-title .tvx-bi {
+  align-items: center;
+  font-size: 84px;
+}
+.tvd-cer-night {
+  margin: 0;
+  font-size: 34px;
+}
+.tvd-award {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 10px;
+  padding-top: 18px;
+  text-align: center;
+  animation: tvd-award-in 0.5s var(--ease-out) both;
+}
+@keyframes tvd-award-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tvd-award-count {
+  margin: 0;
+  color: var(--haze);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.tvd-award-icon {
+  display: grid;
+  place-items: center;
+  width: 110px;
+  height: 110px;
+  color: var(--gel-honey);
+}
+.tvd-award-icon img,
+.tvd-award-icon svg,
+.tvd-award-icon .dm-toss-art {
+  width: 100%;
+  height: 100%;
+}
+.tvd-award-title .tvx-bi {
+  align-items: center;
+  font-size: 64px;
+}
+.tvd-award-title .tvx-bi-main {
+  color: var(--gel-honey);
+}
+.tvd-award-why {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 30px;
+}
+.tvd-award-people {
+  display: flex;
+  justify-content: center;
+  gap: 56px;
+  margin-top: 16px;
+}
+.tvd-award-person {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  opacity: 0.55;
+  filter: grayscale(0.7);
+  transition:
+    opacity var(--dur-emphasis) var(--ease-out),
+    filter var(--dur-emphasis) var(--ease-out),
+    transform var(--dur-emphasis) var(--ease-pop);
+}
+.tvd-award-person.is-win {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.18);
+}
+.tvd-award-person.is-out {
+  opacity: 0.22;
+}
+.tvd-award-face .avatar {
+  box-shadow: 0 0 0 6px var(--dusk-3);
+}
+.tvd-award-person.is-win .tvd-award-face .avatar {
+  box-shadow:
+    0 0 0 7px var(--gel-honey),
+    0 0 60px 12px color-mix(in oklab, var(--gel-honey) 55%, transparent);
+}
+.tvd-award-name {
+  font-size: 34px;
+}
+.tvd-award-stat {
+  margin: 14px 0 0;
+  color: var(--moon);
+  font-size: 40px;
+  font-weight: 900;
+}
+.tvd-award:not(.is-open) .tvd-award-stat {
+  color: var(--haze);
+  font-size: 32px;
+  font-weight: 700;
+  animation: dm-wait 1.2s ease-in-out infinite;
+}
+.tvd-envelope {
+  display: grid;
+  place-items: center;
+  width: 300px;
+  height: 196px;
+  margin-top: 16px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--gel-honey) 80%, var(--moon)), var(--gel-honey));
+  box-shadow: 0 20px 50px -20px color-mix(in oklab, var(--gel-honey) 70%, transparent);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: 96px;
+  animation: tvd-envelope 1.2s ease-in-out infinite alternate;
+}
+@keyframes tvd-envelope {
+  to {
+    transform: translateY(-8px) rotate(-1.5deg);
+  }
+}
+/* the credits: rolling up the screen, the whole night, like a film's end */
+.tvd-roll {
+  position: absolute;
+  inset: 0 0 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent);
+}
+.tvd-roll-track {
+  display: grid;
+  justify-items: center;
+  gap: 56px;
+  padding: 0 200px;
+  text-align: center;
+  animation: tvd-roll var(--dur) linear var(--late) both;
+}
+@keyframes tvd-roll {
+  from {
+    transform: translateY(780px);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+.tvd-roll-block h3 {
+  margin: 0;
+  color: var(--gel-honey);
+  font-size: 28px;
+  letter-spacing: 0.12em;
+}
+.tvd-roll-block.is-top h3 {
+  font-family: var(--font-display);
+  font-size: 72px;
+  letter-spacing: 0;
+}
+.tvd-roll-title {
+  margin: 8px 0 18px;
+  font-size: 44px;
+  font-weight: 900;
+}
+.tvd-roll-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin: 6px 0;
+  font-size: 34px;
+}
+.tvd-roll-row span:first-child {
+  color: var(--haze);
+  text-align: right;
+}
+.tvd-roll-row span:last-child {
+  font-weight: 800;
+  text-align: left;
+}
+.tvd-roll-note {
+  margin: 8px 0 0;
+  color: var(--color-text-2);
+  font-size: 30px;
+}
+.tvd-roll-cheer {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  margin: 10px 0 0;
+  font-size: 30px;
+  font-weight: 800;
+}
+.tvd-roll-cheer span,
+.tvd-cer-night .dm-night-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.tvd-roll-cheer .dm-toss-art {
+  width: 40px;
+  height: 40px;
+}
+.tvd-cer-night .dm-night-line {
+  gap: 10px 28px;
+  font-size: 34px;
+}
+.tvd-cer-night .dm-toss-art {
+  width: 44px;
+  height: 44px;
+}
+/* the poster of the night */
+.tvd-poster {
+  display: grid;
+  grid-template-columns: auto 520px;
+  justify-content: center;
+  align-items: center;
+  gap: 64px;
+  height: 100%;
+  padding-bottom: 40px;
+}
+.tvd-poster-img {
+  height: 720px;
+  border-radius: 20px;
+  box-shadow: 0 30px 80px -30px color-mix(in oklab, var(--gel) 60%, transparent);
+  animation: tvd-award-in 0.6s var(--ease-out) both;
+}
+.tvd-poster-say h2 {
+  margin: 0 0 20px;
+}
+.tvd-poster-say .tvx-bi {
+  font-size: 56px;
+}
+.tvd-poster-say p {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: 30px;
+  line-height: var(--leading);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvd-cer-beams i,
+  .tvd-cer-trophy,
+  .tvd-award,
+  .tvd-envelope,
+  .tvd-poster-img,
+  .tvd-award:not(.is-open) .tvd-award-stat {
+    animation: none;
+  }
+  .tvd-award-person {
+    transition: none;
+  }
+  .tvd-award-person.is-win {
+    transform: none;
+  }
+  /* the credits stand still: as much of the night as fits, the rest on the phones */
+  .tvd-roll-track {
+    animation: none;
+    transform: none;
+  }
+}
+/* the curtain comes down on the night (last place pays over it), then the ceremony */
+.tvd-pre {
+  position: absolute;
+  inset: -120px 0 0;
+  overflow: hidden;
+}
+.tvd-pre-l,
+.tvd-pre-r {
+  position: absolute;
+  top: 0;
+  width: 52%;
+  height: 100%;
+  object-fit: cover;
+  animation: tvd-pre-l 1.2s var(--ease-out) both;
+}
+.tvd-pre-l {
+  left: 0;
+  object-position: right top;
+}
+.tvd-pre-r {
+  right: 0;
+  object-position: right top;
+  transform: scaleX(-1);
+  animation-name: tvd-pre-r;
+}
+@keyframes tvd-pre-l {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes tvd-pre-r {
+  from {
+    transform: scaleX(-1) translateX(-100%);
+  }
+}
+.tvd-pre-say {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 36px 64px;
+  border-radius: 26px;
+  background: color-mix(in oklab, var(--night) 72%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--gel-honey) 60%, transparent);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.tvd-pre-say h1 {
+  margin: 0;
+}
+.tvd-pre-say .tvx-bi {
+  align-items: center;
+  font-size: 60px;
+}
+.tvd-pre-say p {
+  margin: 0;
+  color: var(--gel-honey);
+  font-size: 32px;
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvd-pre-l,
+  .tvd-pre-r {
+    animation: none;
+  }
+}

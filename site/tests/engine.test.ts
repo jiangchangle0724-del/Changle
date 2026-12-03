@@ -13,6 +13,7 @@ import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
 import { sortHand } from "../src/shared/euchre";
 import { headToHeadPoints, nextWriters, presentMs } from "../src/shared/punchline";
 import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
+import { nightAwards } from "../src/party/drama/awards";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, TILT_SIDES, barAngleAt, steadyMs } from "../src/shared/engine/games/limbo";
@@ -3823,6 +3824,59 @@ test("drama: from the house: roses, tomatoes and lines fly at the stage, from so
   t.g("p0", "next");
   v = t.view<V>("p0");
   ok(v.phase === "brief" && !Object.keys(v.cheer ?? {}).length && !v.says?.length && v.night?.[actors[1]]?.join() === "12,1", "a new act starts clean; the night keeps its counts");
+});
+
+test("drama: the night's log, for the curtain call: who played whom, the culprit and how many they fooled, early calls, roses and tomatoes; the awards, each only when earned", () => {
+  type V = V<"drama">;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "show", total: 2 });
+  for (const id of t.ids) t.g(id, "want", { want: id === "p1" || id === "p2" ? "act" : "watch" });
+  t.g("p0", "start");
+  const s = t.eng.d.game!.s as { cast: string[]; culprit: string | null };
+  const play = (fool: boolean) => {
+    const actors = [...s.cast];
+    const target = s.culprit!;
+    const innocent = actors.find((a) => a !== target)!;
+    const watchers = t.ids.filter((id) => !actors.includes(id));
+    for (const a of actors) t.g(a, "ready");
+    if (!fool) t.g(watchers[0], "lock", { guess: target });
+    t.advance(500);
+    t.g(watchers[1], "toss", { kind: "rose", to: actors[0] });
+    t.advance(500);
+    t.g(watchers[2], "toss", { kind: "tomato", to: actors[1] });
+    t.g(actors[0], "cut");
+    for (const w of watchers) t.g(w, "vote", { guess: fool ? innocent : target, stars: { [actors[0]]: 5, [actors[1]]: 3 } });
+    return { actors, target, watchers };
+  };
+  const one = play(true);
+  ok(!t.view<V>("p0").acts?.length, "the log is for the curtain call only");
+  // a rose for the bows
+  t.advance(500);
+  t.g(one.watchers[1], "toss", { kind: "rose", to: one.actors[0] });
+  t.advance(9_000);
+  t.g("p0", "next");
+  const two = play(false);
+  t.advance(9_000);
+  t.g("p0", "next");
+  const v = t.view<V>("p0");
+  ok(v.phase === "end" && v.acts?.length === 2 && v.endsAt > 0, "the curtain call has the night's two acts, and when it began");
+  const [a1, a2] = v.acts!;
+  ok(a1.mode === "show" && !!a1.title.zh && a1.cast.length === 2 && a1.cast.every((c) => !!c.role.zh && !!c.role.en), "what was played, and who played whom");
+  ok(a1.culprit === one.target && !a1.caught && a1.fooled === 3, "act one: the culprit got away, fooling all three");
+  ok(a2.caught && a2.early.join() === two.watchers[0] && a2.right.length === 3, "act two: caught, and called early");
+  ok(a1.cheer[one.actors[0]]?.[0] === 2 && a1.cheer[one.actors[1]]?.[1] === 1, "the act's roses (the bows' too) and tomatoes");
+  ok(a1.best.join() === one.actors[0] && a1.stars[one.actors[0]] === 5, "the best actor and the stars");
+
+  const aw = nightAwards(v, t.ids);
+  const by = (k: string) => aw.find((a) => a.key === k);
+  ok(aw[aw.length - 1].key === "best", "best actor is handed out last");
+  ok(by("liar")?.winners.join() === one.target && by("liar")?.stat(true) === "骗过了 3 个人" && by("liar")?.stat(false) === "Fooled 3 people", "the culprit who got away: master of deception, in both languages");
+  ok(by("eagle")?.winners.join() === two.watchers[0] && by("eagle")?.stat(false) === "Called it early once", "eagle eye");
+  ok(!!by("fans") && !!by("tomato") && !by("writer") && !by("detective"), "roses, tomatoes; no writer, and nobody right twice");
+  ok(!nightAwards(v, t.ids.filter((id) => id !== one.target)).some((a) => a.key === "liar"), "only those still at the table win");
+  const flat = nightAwards({ acts: [], night: { a: [1, 0], b: [1, 0], c: [1, 0], d: [1, 0] } }, ["a", "b", "c", "d"]);
+  ok(!flat.length, "four level on roses: nobody stands out, no award");
 });
 
 test("drama: 新手 scripts: one per role, four steps each, both languages, short enough to read mid-scene, and never naming a role that may be off stage", () => {

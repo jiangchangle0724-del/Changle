@@ -2715,3 +2715,224 @@ li.is-ready .dm-roster-state {
     animation: none;
   }
 }
+
+/* ---------- 谢幕颁奖典礼, 片尾字幕, 战报 on a phone (ceremony.tsx) ---------- */
+.dm-cer {
+  display: grid;
+  gap: var(--space-3);
+}
+.dm-cer-intro {
+  text-align: center;
+}
+.dm-night-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--gel-honey);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.dm-night-line > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dm-night-line .dm-toss-art {
+  width: 1.4em;
+  height: 1.4em;
+}
+.dm-award {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-panel);
+  background: var(--dusk-2);
+  animation: dm-award-in var(--dur-emphasis) var(--ease-out) both;
+}
+.dm-award.is-open {
+  border-color: color-mix(in oklab, var(--gel-honey) 55%, transparent);
+  background: color-mix(in oklab, var(--gel-honey) 8%, var(--dusk-2));
+}
+.dm-award-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--tap) * 1.25);
+  height: calc(var(--tap) * 1.25);
+  color: var(--gel-honey);
+}
+.dm-award-icon img,
+.dm-award-icon svg,
+.dm-award-icon .dm-toss-art {
+  width: 100%;
+  height: 100%;
+}
+.dm-award-body {
+  display: grid;
+  gap: var(--space-1);
+}
+.dm-award-count {
+  margin: 0;
+  color: var(--haze);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.dm-award-title {
+  margin: 0;
+  color: var(--gel-honey);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+.dm-award-why {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.dm-award-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+.dm-award-who > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dm-award-who strong {
+  font-size: var(--text-lg);
+}
+.dm-award-stat {
+  margin: 0;
+  color: var(--moon);
+  font-weight: 800;
+}
+.dm-award-wait {
+  margin: var(--space-2) 0 0;
+  color: var(--haze);
+  animation: dm-wait 1.2s ease-in-out infinite;
+}
+.dm-awards {
+  display: grid;
+  gap: var(--space-2);
+}
+.dm-awards-head {
+  margin: var(--space-2) 0 0;
+  color: var(--haze);
+  font-size: var(--text-md);
+}
+@keyframes dm-award-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dm-wait {
+  50% {
+    opacity: 0.4;
+  }
+}
+.dm-credits-box {
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-panel);
+  background: var(--dusk-2);
+}
+.dm-credits-box > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  font-weight: 800;
+  cursor: pointer;
+}
+.dm-credits {
+  display: grid;
+  gap: var(--space-6);
+  padding-block: var(--space-3) var(--space-4);
+  text-align: center;
+}
+.dm-credit h3 {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  color: var(--gel-honey);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+}
+.dm-credit h3 span {
+  color: var(--moon);
+  font-size: var(--text-lg);
+  letter-spacing: 0;
+}
+.dm-credit dl {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.dm-credit dl > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.dm-credit dt {
+  color: var(--haze);
+  text-align: right;
+}
+.dm-credit dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: left;
+}
+.dm-credit p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.dm-credit-cheer {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+}
+.dm-credit-cheer span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dm-credit-cheer .dm-toss-art {
+  width: 1.4em;
+  height: 1.4em;
+}
+.dm-poster-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-flat);
+  /* WeChat saves a picture on a long press */
+  -webkit-touch-callout: default;
+  user-select: auto;
+}
+.dm-poster-actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.dm-poster-actions .btn {
+  flex: 1 1 0;
+  gap: var(--space-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dm-award,
+  .dm-award-wait {
+    animation: none;
+  }
+}
