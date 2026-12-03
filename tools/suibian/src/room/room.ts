@@ -557,6 +557,15 @@ export class Room {
     this.want = { k: "details", ids: [...(this.want?.k === "details" ? this.want.ids : []), ...need] };
   }
 
+  /** Round 2, live: how many ticked each place (everyone whose votes count, as in count()). */
+  private heat(): Record<string, number> {
+    if (this.st.phase !== "cards") return {};
+    const cards = this.liveCards();
+    const out: Record<string, number> = {};
+    for (const m of Object.values(this.st.members)) for (const c of E.cleanBallot(m.ballot, cards).approve) out[c] = (out[c] ?? 0) + 1;
+    return out;
+  }
+
   /** Round 2's places that haven't been at the top of the list yet, best first. */
   private unfeatured(): string[] {
     const seen = new Set(this.st.featured ?? []);
@@ -707,6 +716,7 @@ export class Room {
       match: this.matches(),
       moreLeft: st.phase === "cards" ? this.unfeatured().length : 0,
       batch: st.batch ?? 0,
+      heat: this.heat(),
       // Planned and still ahead; a time that has come (or passed) is "now".
       at: this.when(now) === now ? null : this.when(now),
       occasion: st.occasion ?? "casual",

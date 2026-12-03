@@ -212,6 +212,11 @@ export interface RoomView {
   moreLeft: number;
   /** Which list round 2 is on: one more for each new list and each "换一批". */
   batch: number;
+  /**
+   * Round 2, live: how many at the table ticked each place (Steve, 2026-12-02). No names, and the
+   * vetoes stay secret.
+   */
+  heat: Record<string, number>;
   /** When the table eats (ms since epoch), or null for now. */
   at: number | null;
   /** What the meal is for. */
