@@ -10,11 +10,14 @@ import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, PUNCH_
 import type { AvatarView, AwardView, EventView, GameView, RoomView } from "../../room/protocol";
 import { other, t, type Key } from "../i18n";
 import { BASE } from "../base";
-import { buzz, installAudioUnlock, loadVoices, say, sfx, startMusic, stopMusic } from "../sound";
+import { buzz, installAudioUnlock, loadVoices, say, setMusicMood, sfx, startMusic, stopMusic, type MusicMood } from "../sound";
+
+/** the round's last this many seconds, the music is tense */
+const TENSE_S = 30;
 import { Icon, type IconName } from "./chrome";
 import { QUESTS } from "./quest";
 
-export function useRoundSounds(game: GameView, seconds: number, options: { screen: boolean; music: boolean }) {
+export function useRoundSounds(game: GameView, seconds: number, options: { screen: boolean; music: boolean; final?: boolean }) {
   const { screen, music } = options;
   // the whistle and the place's loop, while the round is on
   useEffect(() => {
@@ -24,6 +27,12 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
     if (music) startMusic(game.arena);
     return () => stopMusic();
   }, [game.phase, game.arena, music]);
+
+  // the loop follows the round: tense for its last half minute, a heartbeat in overtime, bigger in a final
+  const mood: MusicMood = game.overtime ? "overtime" : game.phase === "playing" && seconds > 0 && seconds <= TENSE_S ? "tense" : "calm";
+  useEffect(() => {
+    if (music && game.phase === "playing") setMusicMood(mood, !!options.final);
+  }, [mood, music, game.phase, !!options.final]);
 
   // the round's last half minute: a chime as the crowd starts to leave
   useEffect(() => {
