@@ -112,6 +112,8 @@ export interface SimView {
   players: PlayerView[];
   ropes: RopeView[];
   props: PropView[];
+  /** Live host projectiles (C22); launcher timing itself comes from level/time. */
+  darts?: readonly { x: number; y: number; vx: number; vy: number }[];
   fadings: FadingView[];
   springs: SpringView[];
   /** 道具放下来的拉面（A9）。 */
