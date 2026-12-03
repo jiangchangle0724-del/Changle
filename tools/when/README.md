@@ -276,6 +276,18 @@ and it can be undone the same way. Chips under the field add a phrase ("+ 周末
 A gathering asked by the day reads every part as the whole day. Tests in `tests/sentence.test.ts`
 (the rules) and `tests/e2e/sentence.spec.ts` (the sheet).
 
+### Days from the title (一句话选日子)
+
+On the page that makes a gathering, a title that names days ("下周末去徒步", "这周五或周六晚上吃火锅",
+"12月20号前打羽毛球", "Badminton before Dec 20") brings a line under it (2026-12-03): "标题里有日子：
+12月4日周五、12月5日周六。只问这几天". A tap picks just those days, bringing in more weeks when the
+last is past the ones shown, and they light up one after another (`--lit`). Nothing changes by
+itself, and a title without days ("吃火锅") or with more than 31 offers nothing. The days come from
+`daysSaid` in `src/engine/sentence.ts`: the same reading as 一句话填, keeping only days named
+outright (parts of the day and hours alone name none). The reading also knows a date with 前 / 以后
+("12月10号以后都行", "before Dec 20") and carries 这 / 下 over to the next weekday joined by 或 / 和
+("这周五或周六"). Tests in `tests/sentence.test.ts` and `tests/e2e/title-days.spec.ts`.
+
 ### Copy from another gathering (照别的聚会填)
 
 Someone answering several gatherings for the same weeks fills in once (2026-11-29; as Crab Fit

@@ -21,7 +21,8 @@ export type Heard = { said: Said; segs: Seg[]; except: Seg[] };
 export type Reading = { heard: Heard[]; only: boolean };
 
 type Tok =
-  | { k: "days"; days: Day[]; part?: Part }
+  /** `weekdays` and `week` (its Monday, or null for every week) when said as weekdays, for 这周五或周六 */
+  | { k: "days"; days: Day[]; part?: Part; weekdays?: number[]; week?: Day | null }
   | { k: "parts"; parts: Part[] }
   | { k: "window"; window: Window }
   | { k: "said"; said: Said }
@@ -149,7 +150,8 @@ const MATCHERS: Matcher[] = [
     make: (m, ctx) => {
       const listed = [...m[2].replace(/[^一二三四五六日天七1-7]/g, "")].map(zhWeekday);
       const run = m[3] ? weekdayRun(listed[listed.length - 1], zhWeekday(m[3])) : [];
-      return { k: "days", days: inWeek(ctx, [...listed, ...run], weekOf(m[1], ctx)) };
+      const [weekdays, week] = [[...listed, ...run], weekOf(m[1], ctx)];
+      return { k: "days", days: inWeek(ctx, weekdays, week), weekdays, week };
     },
   },
   {
@@ -160,7 +162,8 @@ const MATCHERS: Matcher[] = [
     re: new RegExp(`(this |next |coming )?${EN_DAY}s?(?:\\s*(?:-|–|to|through|thru)\\s*${EN_DAY}s?)?\\b`, "y"),
     make: (m, ctx) => {
       const from = enWeekday(m[2]);
-      return { k: "days", days: inWeek(ctx, m[3] ? weekdayRun(from, enWeekday(m[3])) : [from], weekOf(m[1]?.trim(), ctx)) };
+      const [weekdays, week] = [m[3] ? weekdayRun(from, enWeekday(m[3])) : [from], weekOf(m[1]?.trim(), ctx)];
+      return { k: "days", days: inWeek(ctx, weekdays, week), weekdays, week };
     },
   },
   {
@@ -174,13 +177,14 @@ const MATCHERS: Matcher[] = [
     },
   },
   {
-    // 12月5号, 12月5号到8号, 5号到12月8号, 5号到8号, 5到8号, 5号
-    re: new RegExp(`(?:${NUM}月)?${NUM}(号|日)?(?:(?:到|至|~|-|—)(?:${NUM}月)?${NUM}(?:号|日))?`, "y"),
+    // 12月5号, 12月5号到8号, 5号到12月8号, 5号到8号, 5到8号, 5号, 20号前, 10号以后
+    re: new RegExp(`(?:${NUM}月)?${NUM}(号|日)?(?:(?:到|至|~|-|—)(?:${NUM}月)?${NUM}(?:号|日)|(以前|之前|前|以后|之后|往后|后|起))?`, "y"),
     make: (m, ctx) => {
-      const [month, date, mark, month2, date2] = [m[1] ? num(m[1]) : null, num(m[2]), m[3], m[4] ? num(m[4]) : null, m[5] ? num(m[5]) : null];
+      const [month, date, mark, month2, date2, side] = [m[1] ? num(m[1]) : null, num(m[2]), m[3], m[4] ? num(m[4]) : null, m[5] ? num(m[5]) : null, m[6]];
       // a bare number is a date only with 号 / 日, a month, or a range that ends in 号 / 日
       if (date === null || (!mark && month === null && date2 === null)) return null;
       const from = dated(ctx, month, date);
+      if (side) return { k: "days", days: from ? (/前/.test(side) ? between(ctx, ctx.days[0], from) : between(ctx, from, ctx.days[ctx.days.length - 1])) : [] };
       if (date2 === null) return { k: "days", days: from ? [from] : [] };
       const to = dated(ctx, month2 ?? month, date2);
       return { k: "days", days: from && to ? between(ctx, from, to) : [] };
@@ -205,6 +209,15 @@ const MATCHERS: Matcher[] = [
       if (!m[4]) return { k: "days", days: from ? [from] : [] };
       const to = dated(ctx, m[3] ? EN_MONTHS.indexOf(m[3].slice(0, 3)) + 1 : month, Number(m[4]));
       return { k: "days", days: from && to ? between(ctx, from, to) : [] };
+    },
+  },
+  {
+    // before Dec 20, by Dec 20, after Dec 10, from Dec 10
+    re: /(before|until|till|by|after|from|since)\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?/y,
+    make: (m, ctx) => {
+      const at = dated(ctx, EN_MONTHS.indexOf(m[2].slice(0, 3)) + 1, Number(m[3]));
+      if (!at) return { k: "days", days: [] };
+      return { k: "days", days: /before|until|till|by/.test(m[1]) ? between(ctx, ctx.days[0], at) : between(ctx, at, ctx.days[ctx.days.length - 1]) };
     },
   },
   { re: /(?:the )?(\d{1,2})(?:st|nd|rd|th)\b/y, make: (m, ctx) => ({ k: "days", days: [dated(ctx, null, Number(m[1]))].filter((d): d is Day => !!d) }) },
@@ -275,6 +288,8 @@ const MATCHERS: Matcher[] = [
 function tokens(text: string, ctx: SentenceContext): Tok[] {
   const plain = [...text.normalize("NFKC").toLowerCase()].map((c) => SIMPLIFIED[c] ?? c).join("");
   const out: Tok[] = [];
+  // a weekday said right after one of a given week, joined by 或 / 和 / or, is of that week too
+  let lastWeek: { week: Day; end: number } | null = null;
   for (let at = 0; at < plain.length;) {
     let best: { tok: Tok; length: number } | null = null;
     for (const { re, make } of MATCHERS) {
@@ -287,7 +302,17 @@ function tokens(text: string, ctx: SentenceContext): Tok[] {
       const tok = make(m, ctx);
       if (tok) best = { tok, length: m[0].length };
     }
-    if (best) out.push(best.tok);
+    if (best) {
+      const tok = best.tok;
+      if (tok.k === "days" && tok.weekdays) {
+        if (tok.week) lastWeek = { week: tok.week, end: at + best.length };
+        else if (lastWeek && /^\s*(?:或者|或|还是|和|跟|与|及|、|\/|or|and)?\s*$/.test(plain.slice(lastWeek.end, at))) {
+          tok.days = inWeek(ctx, tok.weekdays, lastWeek.week);
+          lastWeek.end = at + best.length;
+        } else lastWeek = null;
+      }
+      out.push(tok);
+    }
     at += best ? best.length : 1;
   }
   return out;
@@ -444,6 +469,24 @@ export function applyReading(reading: Reading, ctx: SentenceContext, answers: An
   }
   return { answers: next, times: nextTimes };
 }
+
+/**
+ * The days a sentence names outright, for asking about just those ("下周末去徒步", "这周五或周六唱K",
+ * "12月20号前打羽毛球"): every day of the things it says yes or maybe to, but for the ones after 除了.
+ * Parts of the day and hours alone ("晚上吃饭") name no days.
+ */
+export function daysSaid(text: string, ctx: SentenceContext): Day[] {
+  const out = new Set<Day>();
+  for (const h of readSentence(text, ctx).heard) {
+    if (h.said === "no") continue;
+    const but = new Set(h.except.flatMap((seg) => (seg.parts.length === 0 && seg.windows.length === 0 ? (seg.days ?? []) : [])));
+    for (const seg of h.segs) for (const day of seg.days ?? []) if (!but.has(day)) out.add(day);
+  }
+  return ctx.days.filter((day) => out.has(day));
+}
+
+/** Some days, as few words as say them: "周末", "周一、周三", "12月5日到12月8日" / "weekends", "Mon, Wed", "Dec 5–8". */
+export const sayDays = (days: readonly Day[], ctx: SentenceContext, lang: Lang): string => daysLabel(days, ctx, lang);
 
 // ---------- saying it back ----------
 
