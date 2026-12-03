@@ -74,11 +74,9 @@ function countTables(db: Db): void {
   if (db.sql.exec(`SELECT name FROM pragma_table_info('tries') WHERE name = 'known'`).toArray().length === 0) db.sql.exec(`ALTER TABLE tries ADD COLUMN known TEXT NOT NULL DEFAULT ''`);
 }
 
-/** A recognized token names its own count; any other token shares the strangers' count. Only hashes arrive here. */
-function countOf(db: Db, hash: unknown, now: number): string {
-  if (!isHash(hash) || db.sql.exec(`SELECT hash FROM known WHERE hash = ?`, hash).toArray().length === 0) return "";
-  db.sql.exec(`UPDATE known SET seen = ? WHERE hash = ?`, now, hash);
-  return hash;
+/** A recognized token names its own count; any other token shares the strangers' count. Only hashes arrive here. Reads only: a device is seen when it proves (`prove`). */
+function countOf(db: Db, hash: unknown): string {
+  return isHash(hash) && db.sql.exec(`SELECT hash FROM known WHERE hash = ?`, hash).toArray().length > 0 ? hash : "";
 }
 
 /** After a right unlocking, remember a prepared token's hash unless the request already showed a known device. */
@@ -242,7 +240,7 @@ type Proved = { ok: true } | Extract<Unlock, { why: "wrong-secret" | "too-many" 
  */
 function prove(db: Db, kept: string, verifier: unknown, now: number, known: unknown): Proved {
   countTables(db);
-  const count = countOf(db, known, now);
+  const count = countOf(db, known);
   // (a try made under a clock that has since gone back counts for as long as it reads as later than now, and a day more)
   db.sql.exec(`DELETE FROM tries WHERE at <= ?`, now - DAY);
   const tries = db.sql
@@ -256,6 +254,9 @@ function prove(db: Db, kept: string, verifier: unknown, now: number, known: unkn
     db.sql.exec(`INSERT INTO tries (at, known) VALUES (?, ?)`, now, count);
     return { ok: false, why: "wrong-secret", left: Math.min(TRIES_PER_HOUR - hour.length, TRIES_PER_DAY - tries.length) - 1, held: waitOf([now, ...tries], now) };
   }
+  // (a known device is seen when its proof is right, which is counted among the day's writes (account.ts, `act`):
+  // turned away past its count, it writes nothing, as a stranger does not, and a wrong proof writes only its try)
+  if (count !== "") db.sql.exec(`UPDATE known SET seen = ? WHERE hash = ?`, now, count);
   return { ok: true };
 }
 

@@ -118,6 +118,23 @@ test("proofsIn appends only the token hash, with an empty slot for absent or odd
   assert.deepEqual(await proofsIn("vault/start", bytes({ ways: [{ proof }], known })), [expected]);
 });
 
+test("a known device wrong or turned away writes nothing more than its tries: only a right proof marks it seen (Claude's review)", async () => {
+  const s = await fixture();
+  try {
+    const token = await s.token();
+    const other = await s.token();
+    const seen = async (one: string) => s.db.raw.prepare(`SELECT seen FROM known WHERE hash = ?`).get(await hashOf(one))!.seen;
+    const issued = await seen(token);
+    for (let i = 0; i < 10; i++) assert.equal((await s.unlock(token, newToken())).status, 422);
+    for (let i = 0; i < 5; i++) assert.equal((await s.unlock(token)).json?.why, "too-many");
+    assert.equal(await seen(token), issued);
+    assert.equal(s.db.raw.prepare(`SELECT COUNT(*) AS n FROM tries`).get()!.n, 10);
+    const at = s.at();
+    assert.equal((await s.unlock(other)).status, 200);
+    assert.equal(await seen(other), at);
+  } finally { s.db.raw.close(); }
+});
+
 test("at most sixteen tokens survive, evicting the least recently seen, including ties", async () => {
   const s = await fixture();
   try {
