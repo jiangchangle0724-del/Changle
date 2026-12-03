@@ -736,6 +736,18 @@ a.shop-name {
   flex-shrink: 0;
   color: var(--color-text-2);
 }
+/* two in a row (a shop's stars, then how its goods reach you) are one card of two lines, as a
+   phone's grouped list is: no gap, one hairline between */
+.how-chip:has(+ .how-chip) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.how-chip + .how-chip {
+  margin-top: calc(var(--space-2) * -1);
+  border-top: 1px solid var(--line-soft);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
 
 /* ---------- the goods ---------- */
 .tabs {
@@ -868,8 +880,7 @@ a.shop-name {
   min-height: var(--tap-crowded);
   padding: 0 var(--space-4);
   border-radius: var(--r-pill);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-flat);
+  background: var(--color-surface);
   color: var(--color-text-2);
 }
 .search:focus-within {
@@ -4503,4 +4514,60 @@ img:not([data-in]) {
 .ghost-card {
   height: 120px;
   border-radius: var(--r-panel);
+}
+
+/* ---------- grouped pages (checkout, an order, 我的, the carts): white cards on a soft grey, the way a
+   phone's own settings and payment sheets are, so each part reads as one ---------- */
+html:has(.page-grouped) {
+  background: var(--color-surface);
+}
+.page-grouped .kept-card,
+.page-grouped .bar-lang,
+.page-grouped .btn-quiet {
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+/* a page of its own that only goes back (checkout): its name in the middle, as a phone's are */
+.page-grouped .bar:has(.bar-back) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.page-grouped .bar:has(.bar-back) .bar-brand {
+  grid-column: 2;
+  justify-self: center;
+}
+/* nothing here yet: a bag with the sun over its water, drawn in lines */
+.empty-art {
+  align-self: center;
+}
+.empty-art-ground {
+  fill: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
+}
+.empty-art-line {
+  stroke: var(--color-text);
+}
+.empty-art-sun {
+  fill: var(--type-tool);
+}
+.me-none {
+  align-items: center;
+  padding: var(--space-6) 0;
+  text-align: center;
+}
+
+/* ---------- a good's page: its pictures up under the bar, edge to edge, and its words on a card with
+   round shoulders over their lower edge, as a shop's and a group buy's pages are ---------- */
+.page-good .detail-media {
+  margin-top: calc((var(--safe-top) + var(--space-2)) * -1);
+}
+.page-good .detail-info {
+  position: relative;
+  z-index: 1;
+  margin: calc(var(--space-8) * -1) calc(var(--side) * -1) 0;
+  padding: var(--space-6) var(--side) 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--color-bg);
+}
+.page-good .gallery-count {
+  bottom: calc(var(--space-8) + var(--space-2));
 }
