@@ -258,7 +258,12 @@ function songOver(s: RoomState, api: Api, soon = false) {
   const d = s.deck;
   // 唱歌模式: the big screen's 唱完了 (who sang, the cheers); the video back in its corner
   const was = d.song;
-  if (was?.sing) d.sung = { id: was.id, by: was.by, n: was.cheers ?? 0, at: api.now };
+  if (was?.sing) {
+    d.sung = { id: was.id, by: was.by, n: was.cheers ?? 0, at: api.now };
+    // (on the night's list too, for the poster's 麦霸)
+    const h = d.heard.find((x) => x.id === was.id);
+    if (h) h.cheers = was.cheers ?? 0;
+  }
   if (was?.full && s.full) s.full = false;
   d.song = null;
   d.tap = false;

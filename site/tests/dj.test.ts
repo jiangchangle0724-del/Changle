@@ -12,6 +12,9 @@ import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
 import { previewOk, type SongRow } from "../src/shared/songs";
 import { pickNext } from "../src/shared/dj/autonext";
+import { posterOf } from "../src/party/dj/poster";
+import { SHARED_BY } from "../src/shared/dj/types";
+import type { DjView } from "../src/shared/protocol";
 import { decodePiece, encodePiece, fileNumber, PIECE_BYTES, SONG_BYTES } from "../src/shared/dj/songwire";
 import { eqDb, filterOf, GATE_STEPS } from "../src/party/dj/speaker/mixer";
 import { line } from "../src/lib/music";
@@ -1573,6 +1576,28 @@ await test("导入歌单 (Steve on Dec 2): a YouTube playlist's link, its videos
   ok(d.body?.quota === true, "the key's day used up: says so");
   const e = await ask("not a list!", "k", fine);
   ok(e.status === 400 && e.asked.length === 0, "not a playlist's id: nothing asked");
+});
+
+await test("今晚回顾海报 (Steve on Dec 2): the night's numbers, 麦霸 by the cheers for all they sang, 点歌王 with two or more, the birthdays", () => {
+  const req = (id: string, by: string, more: Record<string, unknown> = {}) => ({ id, by, text: "x", style: "house", track: 0, at: 0, ...more });
+  const heard = [
+    req("a", "p1", { sing: true, cheers: 12 }),
+    req("b", "p2", { sing: true, cheers: 20 }),
+    req("c", "p1", { sing: true, cheers: 15, bday: true, to: "Ben" }),
+    req("d", "p3"),
+    req("e", "p3", { bday: true, to: "Ben" }),
+    req("f", SHARED_BY, { auto: true }),
+    req("g", "p3"),
+  ];
+  const v = { phase: "end", phaseAt: Date.UTC(2026, 11, 2, 20), liveAt: 0, total: { p1: 3, p2: 4 }, deck: { heard, aired: [], photos: { p1: 2, p2: 1 }, song: null } } as unknown as DjView;
+  const p = posterOf(v, Date.UTC(2026, 11, 2, 21), true);
+  ok(p.songs === 7 && p.fires === 7 && p.cheers === 47 && p.photos === 3, `the numbers (${p.songs} songs, ${p.fires} 🔥, ${p.cheers} cheers, ${p.photos} photos)`);
+  ok(p.star?.pid === "p1" && p.star.n === 27, `麦霸: the cheers for all they sang, 12 + 15 beats 20 (${JSON.stringify(p.star)})`);
+  ok(p.asker?.pid === "p3" && p.asker.n === 3, `点歌王: the most songs played, the TV's own picks not counted (${JSON.stringify(p.asker)})`);
+  ok(p.bdays.join() === "Ben", "the birthdays, each once");
+  ok(/12月\d+日/.test(p.date), `the day (${p.date})`);
+  const quiet = posterOf({ ...v, deck: { heard: [req("x", "p1")], aired: [], photos: {}, song: null } } as unknown as DjView, 0, false);
+  ok(quiet.star === null && quiet.asker === null && quiet.bdays.length === 0, "a quiet night: no 麦霸, no 点歌王 with one song, no birthdays");
 });
 
 await test("歌单空了自动续歌 (Steve on Dec 2): the next song like tonight's, never one heard, not the same singer twice in a row", () => {

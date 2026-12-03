@@ -577,6 +577,18 @@ tells the room (`photo` `{ by }`, from the speaker, for a player at the table): 
 each player's, and their phone says how many of theirs are on the wall. With reduced motion: no
 flash, no flight, a fade.
 
+**今晚回顾海报** (Steve on Dec 2). When the set is over the TV's end card is the night as a poster
+(`Poster.tsx`, numbers from `poster.ts` `posterOf`): the day, the songs that played and the minutes of
+music, 🔥, the cheers (or the photos, with no singing), tonight's 麦霸 (the singer the table cheered
+most, all they sang together: the room keeps each sung song's cheers on the night's list as it ends,
+`heard[].cheers`), the 点歌王 (the most songs asked for that played, two or more; the TV's own picks
+not counted) and who had a birthday song; on its right the wall's latest five photos as polaroids
+dropping in one by one (with none, the recap's lines). The logo, the card to scan and 我的歌 step
+aside while it's up. Every phone's recap has 存下今晚的海报 (`phone/PosterSave.tsx`): the same
+numbers drawn as a picture (1080 × 1350) on the phone, with the photos that phone put on the wall
+(kept on its page, never anywhere else), shared with the phone's own share sheet where it has one,
+else downloaded. With reduced motion: fades only.
+
 **导入歌单** (Steve on Dec 2). A YouTube playlist's link pasted in the 点歌 box (…/playlist?list=, or a
 link with `list=` and no video in it; not a mix YouTube made for one person) shows its songs that can
 play on the TV instead of a search (`phone/ImportList.tsx`; the rooms server's `/yt/list`: the
