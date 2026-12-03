@@ -139,7 +139,8 @@ function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
     moment: game.moment,
     glance: null,
     lights: game.lights ?? null,
-    intro: false
+    intro: false,
+    bigScreen: true
   } as const;
   return (
     <div class="tv-arena is-demo" aria-hidden="true">
@@ -361,7 +362,8 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
     glance: playing ? null : game.glance ?? null,
     lights: playing ? null : game.lights ?? null,
     intro,
-    replay: playing ? { focus: playing.clip.focus, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled } : null
+    replay: playing ? { focus: playing.clip.focus, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled } : null,
+    bigScreen: true
   } as const;
   return (
     <>

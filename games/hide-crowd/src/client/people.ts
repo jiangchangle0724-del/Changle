@@ -632,6 +632,8 @@ export class Person {
         object.geometry = shapes[lookIndex];
         object.material = materials[lookIndex];
         object.frustumCulled = false;
+        // (a real shadow from the place's key light: 2026-12-03)
+        object.castShadow = true;
         // (the face's five shapes, each body its own)
         object.updateMorphTargets();
         body = object;
