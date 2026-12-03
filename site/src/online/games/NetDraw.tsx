@@ -1,17 +1,21 @@
-import { Check, RefreshCw, Send } from "lucide-react";
+import { Check, Lightbulb, RefreshCw, Send } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { UI } from "../../i18n";
+import { confetti } from "../../lib/confetti";
+import { reduced } from "../../lib/motion";
+import { haptic, sfx } from "../../lib/sfx";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, type DrawView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
 import { NetPlate } from "../NetPlate";
-import { useRoom } from "../RoomContext";
+import { useRoom, useRoomEvent } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, HostRow, TurnLine, useYourTurn, Waiting } from "./common";
-import { hintBlanks, hintSay, hintZh } from "./drawHint";
+import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "./drawHint";
 import { WordCards } from "../../party/draw/WordCards";
+import { Pill } from "../../ui";
 import "../../styles/draw.css";
 
 const ROUND_S = DRAW_ROUND_MS / 1000;
@@ -49,13 +53,59 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   }, [newest]);
   useEffect(() => setGuess(""), [v.round]);
 
-  const hint = v.hint ? (lang === "zh" ? hintZh(v.hint) : hintBlanks(v.hint.en)) : "";
+  const hint = v.hint ? (lang === "zh" ? (v.hint.zhShown ? hintZhShown(v.hint.zhShown) : hintZh(v.hint)) : hintBlanks(v.hint.en)) : "";
+  const hintLabel = v.hint ? (lang === "zh" ? (v.hint.zhShown ? hintZhSay(v.hint.zhShown) : undefined) : hintSay(v.hint.en)) : undefined;
+
+  // a right guess, as it happens: the one who got it gets the confetti and what it scored; the drawer
+  // hears what they scored with it; everyone else, who got it (so they hurry)
+  const latest = useRef(v);
+  latest.current = v;
+  const burst = useRef<HTMLCanvasElement>(null);
+  const [cheer, setCheer] = useState<{ id: number; big: boolean; text: string } | null>(null);
+  const cheers = useRef(0);
+  useRoomEvent((e) => {
+    if (e.k !== "fx" || e.fx !== "correct" || !e.pid) return;
+    const now = latest.current;
+    if (now.phase !== "draw") return;
+    const first = !now.solved.length || now.solved[0] === e.pid;
+    const who = nameOf(e.pid);
+    let text: string;
+    let big = false;
+    if (e.pid === me) {
+      const pts = first ? 2 * now.d : now.d;
+      text = lang === "zh" ? `猜中了！+${pts} 分` : `You got it! +${pts}`;
+      big = true;
+      sfx.correct();
+      haptic([12, 40, 12]);
+      if (!reduced()) confetti(burst.current, { x: 0.5, y: 0.25, count: 140, spread: 100, power: 16 });
+    } else if (now.drawer === me) {
+      const pts = first ? now.d : 1;
+      text = lang === "zh" ? `${who} 猜中了，你 +${pts} 分` : `${who} got it: +${pts} for you`;
+      haptic(16);
+    } else {
+      text = lang === "zh" ? `${who} 猜中了` : `${who} got it`;
+    }
+    const id = ++cheers.current;
+    setCheer({ id, big, text });
+    window.setTimeout(() => setCheer((c) => (c?.id === id ? null : c)), big ? 2200 : 1800);
+  });
+
+  // your own guess came back nearly right: a nudge (the badge on it says so)
+  const mineNear = v.guesses.filter((x) => x.pid === me && x.near).length;
+  const nearSeen = useRef(mineNear);
+  useEffect(() => {
+    if (mineNear > nearSeen.current) haptic(18);
+    nearSeen.current = mineNear;
+  }, [mineNear]);
+  const nearMark = (
+    <span className="guess-near">{lang === "zh" ? "差一点" : "So close"}</span>
+  );
 
   const rules = (
     <p>
       {lang === "zh"
-        ? `轮到的人从三个词里挑一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后在画板上画，一分钟。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上打字猜。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。`
-        : `The drawer picks one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw on the board for a minute and every stroke appears live on every phone. Everyone else types guesses on their own phone. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}.`}
+        ? `轮到的人从三个词里挑一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后在画板上画，一分钟。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上打字猜。过了一半时间会提示是哪一类（比如动物），最后 15 秒再亮出一个字；猜得接近，你自己的手机上会说「差一点」，别人看不到。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。`
+        : `The drawer picks one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw on the board for a minute and every stroke appears live on every phone. Everyone else types guesses on their own phone. Halfway through, everyone is told what kind of thing it is (an animal, say), and with 15 seconds left a letter shows too. A guess that's nearly right says "So close", on your phone only. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}.`}
     </p>
   );
 
@@ -110,12 +160,19 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
                 </div>
               ) : (
                 <div className="draw-word">
-                  {lang === "zh" || !v.hint ? (
-                    <span className="draw-hint tabular">{hint}</span>
-                  ) : (
-                    <span className="draw-hint tabular" role="img" aria-label={hintSay(v.hint.en)}>
+                  {hintLabel ? (
+                    <span className="draw-hint tabular" role="img" aria-label={hintLabel}>
                       {hint}
                     </span>
+                  ) : (
+                    <span className="draw-hint tabular">{hint}</span>
+                  )}
+                  {v.hint?.kind && (
+                    <motion.span key="kind" className="draw-kind" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 420, damping: 18 }}>
+                      <Pill tone="accent" icon={Lightbulb}>
+                        {lang === "zh" ? `提示：${v.hint.kind.zh}` : `Hint: ${v.hint.kind.en}`}
+                      </Pill>
+                    </motion.span>
                   )}
                   <span className="hint">
                     {nameOf(v.drawer)} · {diffLabel(v.d)} · {worth(v.d)}
@@ -174,9 +231,10 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
                   drawer && !x.ok ? (
                     // the drawer counts a guess that's close enough (时钟 for 钟表)
                     <li key={x.n ?? `i${i}`} className="is-take">
-                      <button type="button" className="guess-take" onClick={() => g("accept", { text: x.text })}>
+                      <button type="button" className={`guess-take ${x.near ? "is-near" : ""}`} onClick={() => g("accept", { text: x.text })}>
                         <span className="guess-who">{nameOf(x.pid)}</span>
                         <span className="guess-text">{x.text}</span>
+                        {x.near && nearMark}
                         <span className="guess-take-mark">
                           <Check size={16} strokeWidth={3} aria-hidden="true" />
                           {lang === "zh" ? "算对" : "Count it"}
@@ -184,9 +242,10 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
                       </button>
                     </li>
                   ) : (
-                    <li key={x.n ?? `i${i}`} className={x.ok ? "is-ok" : ""}>
+                    <li key={x.n ?? `i${i}`} className={x.ok ? "is-ok" : x.near ? "is-near" : ""}>
                       <span className="guess-who">{x.pid === me ? ui("you") : nameOf(x.pid)}</span>
                       <span>{x.ok ? (lang === "zh" ? "猜中了" : "got it") : x.text}</span>
+                      {!x.ok && x.near && nearMark}
                     </li>
                   ),
                 )}
@@ -228,6 +287,23 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
             ) : (
               <Waiting>{ui("waitingFor", { name: nameOf(v.drawer) })}</Waiting>
             )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <canvas ref={burst} className="draw-confetti" aria-hidden="true" />
+      <AnimatePresence>
+        {cheer && (
+          <motion.div
+            key={cheer.id}
+            className={`draw-cheer ${cheer.big ? "is-big" : ""}`}
+            role="status"
+            initial={{ opacity: 0, y: -16, scale: cheer.big ? 0.7 : 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={cheer.big ? { type: "spring", stiffness: 380, damping: 16 } : undefined}
+          >
+            {cheer.big && <Check size={22} strokeWidth={3} aria-hidden="true" />}
+            {cheer.text}
           </motion.div>
         )}
       </AnimatePresence>

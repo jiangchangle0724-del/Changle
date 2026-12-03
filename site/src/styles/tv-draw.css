@@ -168,3 +168,49 @@
     animation: none;
   }
 }
+
+/* the hint's kind, up from halfway through the round (提示：动物) */
+.tvdr-kind {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 24px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+  font-size: 34px;
+  font-weight: 900;
+}
+
+/* a right guess, big over the drawing */
+.tvdr-pop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--night) 55%, transparent);
+  color: var(--moon);
+  text-align: center;
+  pointer-events: none;
+}
+.tvdr-pop-name {
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.tvdr-pop-pts {
+  padding: 6px 30px;
+  border-radius: var(--r-pill);
+  background: var(--go);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 900;
+}

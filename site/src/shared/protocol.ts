@@ -260,11 +260,18 @@ export type DrawView = {
   drawer: string;
   d: 1 | 2 | 3;
   endsAt: number;
-  /** How long the word is: its Chinese characters and any letters in it (深夜emo is 2 and 3), the English as blanks. */
-  hint: { zh: number; latin: number; en: string } | null;
+  /**
+   * The hint: how long the word is, its Chinese characters and any letters in it (深夜emo is 2 and 3),
+   * the English as blanks. More goes up as the round runs down (`step`, none from an older server):
+   * from halfway the word's kind (动物) and, in a long English word, a letter in place of its blank;
+   * for the last quarter the Chinese with one character shown (`zhShown`: "_鱼"; none for a word of
+   * one character) and another letter.
+   */
+  hint: { zh: number; latin: number; en: string; step?: number; kind?: T | null; zhShown?: string | null } | null;
   word: T | null;
-  /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server). */
-  guesses: { pid: string; text: string; ok: boolean; n?: number }[];
+  /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server).
+   * `near`: a wrong guess that's nearly right, on the phones of the one who typed it and the drawer only. */
+  guesses: { pid: string; text: string; ok: boolean; n?: number; near?: boolean }[];
   solved: string[];
   scores: Record<string, number>;
   round: number;
