@@ -123,7 +123,9 @@ give for that path, `<` written as `\u003c`), so the page is drawn complete on i
 instead of asking and waiting (`booted` in `api.ts`, read once; anything else, or a page it can't be
 worked out for, asks as before). The page's script holds the first drawing where the browser can
 (`blocking="render"`), so going from page to page, the new one arrives drawn. The tab's icon is the
-mark.
+mark. And a good's tile tapped (a shop's page, home): its picture grows into the good's page, where
+its pictures are, as the rest of the page comes up around it (`view-transition-name: good-pic` on
+the tile tapped, `Good.tsx`, and on the good page's pictures).
 
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
