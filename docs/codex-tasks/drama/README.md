@@ -25,7 +25,7 @@ Always:
 | [drama-C9](C9-scripts-all-ages.md) | 新手 scripts (a line to say and one to ask at each of the four steps) for the 23 easy all-ages scenes | `site/src/data/dramaScripts.ts` |
 | [drama-C10](C10-scripts-spicy.md) | The same for the 18 easy spicy scenes (after C9) | the same |
 | [drama-C11](C11-scripts-groups.md) | The same for the 24 community scenes (after C10) | the same |
-| [drama-C12](C12-spicy-readings.md) | 辣 (Dec 2): 36 spicy pieces to read aloud, 12 a set | `site/src/data/dramaReadings{Zh,En,Both}.ts` |
+| [drama-C12](C12-spicy-readings.md) | 辣 (Dec 2): 24 spicy pieces to read aloud, 12 for the English set and 12 for the shared one (the Chinese set's 12 are done) | `site/src/data/dramaReadings{En,Both}.ts` |
 | [drama-C13](C13-spicy-classics.md) | 辣: 20 spicy famous scenes, 10 a set | `site/src/data/dramaClassics.ts`, `dramaMusic.ts` |
 | [drama-C14](C14-spicy-scenes.md) | 辣: 16 soap-opera scenes with their guides, 8 duel styles, 14 forfeits | `site/src/data/drama.ts`, `dramaGuide.ts` |
 
