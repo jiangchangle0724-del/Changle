@@ -17,6 +17,7 @@
 - 服务器：`site/worker/hub.ts` 里的账号、好友、聊天、记录、后台部分（3D 小人的样子：`looks` 表和 `GET`、`PUT /api/me/look`）；画头像 `site/worker/draw.ts`；代发信的入口 `site/worker/mail.ts`（具名入口 `Mail`）和它的规矩 `site/worker/notice.ts`
 - 删号等 7 天：`site/worker/deleteWait.ts`，画面 `site/src/account/DeletePending.tsx`（/me 上的红框）和 `EmailCancelPage.tsx`（`what="delete"`，路由 `deleteCancel`）
 - 主站挡人告诉 MoneyLens（第 5 件）：`site/worker/goneNotices.ts` 的 `noteHeld`（表 `money_held`），hub 的 `held()`
+- 清空保险库发信（第 6 件）：`site/worker/eraseMail.ts`（表 `erase_mails`），hub 的 `mailErase` 和 `eraseNote`，入口 `handoff.ts` 的 `mailErase`
 - 本地替身：`site/scripts/fake_mail.mjs`（假的 Resend）、`site/scripts/mail_door/`（绑着 Mail 入口的替身 Worker，只给检查用）
 - Cloudflare 里的钥匙（只写名字）：`RESEND_API_KEY`（登录邮件和代发的信）、`GEMINI_API_KEY`（头像）
 - 共用文件里我们的几行：`site/worker/index.ts` 的 `export { Mail }`；`.github/workflows/site.yml` 的 `tests/mail.test.ts`、`tests/figure.test.ts` 两行；`HANDOFF.md` 房间服务器那一行和 Settings 表里的 `DEV_MAIL_URL`；`site/src/router.ts` 和 `App.tsx` 里 `/me/figure`（`kind: "figure"`）的几行
@@ -124,7 +125,14 @@
   - 用过 MoneyLens 的账号被挡时，经 `MONEY.accountHeld(id, until)` 告诉它（走 `gone_notices` 的重试，app 叫 `money-held`）：邮箱一小时 6 个验证码用完（until 是窗口结束）、验证码被输错 5 次作废、交接码一分钟 5 个或一天 100 个用完（`giveHandoff` 的 429 带 until）、「退出其他手机」真退掉了手机、换邮箱做成、被踢或被封（都是那一刻）。不算：手机自己退出、Steve 暂停整站。
   - `money_held` 记已经送过的最晚 until，只有更晚的才再送：同一小时里验证码被拒一百次也只送一次，不会把 MoneyLens 打爆。删号时一起删。
   - MoneyLens 那边要加 `Internal.accountHeld`（调它的 `holdErase`）才算接通；在那之前每次送都失败、每天重试，什么都不丢。
+  - MoneyLens 12-02 回话：`accountHeld` 接上了（`until` 比现在晚两天以上的按两天算）。它们定了代价：打得开保险库的主人清空照样马上清，只有口令、恢复码都丢了的人要的「7 天后清空」会被拖住。它们建议的根治在我们这边：让不认识的人用不光一个邮箱的验证码（比如按要码的人另算），不急。
   - 非作者审查（Sonnet，11-30）：只是通知，不改谁能登录；不能被拿来打爆 MoneyLens 或把表撑大；看不出邮箱有没有账号。按它改了：记 hold 出错也不影响回话；账号删了就不再送 hold。顺手修了一个老毛病：同时发很多个错码，以前每个都会拿去对（不止 5 次），现在等完哈希再读一次，最多对 5 次（有测试）。代价：只知道邮箱的人可以一直把清空往后推，写进了给 MoneyLens 的回复。
+- 2026-12-02，MoneyLens 的第 6 件：有人要求清空保险库、清空了的时候发信（VAULT-7）。
+  - MoneyLens 故意不知道任何人的邮箱，所以由我们发：`Handoff.mailErase(account, "asked" | "erased", { asked, due, device })`。
+  - 信：中英文一封，温哥华时间，发到账号现在的邮箱和最近 30 天换走的旧邮箱（和删号等 7 天那封一样）。信里没有取消链接，也没有按钮：取消必须用口令、恢复码或通行密钥打开保险库，不然拿着邮箱的人就能拦住真主人的重置。
+  - 同一个账号、同一种、同一个 `asked` 只发一次（表 `erase_mails`，留 90 天，删号时删）；一个账号一天最多 10 封，多了抛错让 MoneyLens 稍后再试。设备名只收字母数字空格，别的不放进信里。
+  - 不认识的账号回 false；参数不对抛错。用过没用过 MoneyLens 都照发（MoneyLens 只会为有保险库的账号调，宁可不漏）。
+  - 没做单独的非作者审查：这次不改登录、会话、加密、同步、权限，只是一个固定内容的通知，限额和去重有测试。
 - 代发信：本地从替身 Worker 经 Service Binding 调过，61 封里 60 封到了假 Resend，第 61 封回 full；拒绝的、被拉黑的、Resend 报错的都对；验证码邮件改走 `deliver()` 以后也发了一遍。线上还没有谁调过它。
 
 ## 还剩什么
@@ -163,6 +171,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-02 账号：MoneyLens 要求清空保险库、清空了的时候，经 `Handoff.mailErase` 给账号的邮箱（和最近 30 天换走的旧邮箱）发中英文的信，信里不放取消链接（MoneyLens 的第 6 件）
 - 2026-11-30 账号：用过 MoneyLens 的账号在主站被挡时（验证码、交接码用完，手机被别的手机退出，换邮箱，被踢或封），经 `accountHeld` 告诉 MoneyLens（MoneyLens 的第 5 件）
 - 2026-11-29 账号：用过 MoneyLens 的账号删号等 7 天，每部手机看得到、能取消，邮箱收到取消链接；到期才删、才通知 MoneyLens（MoneyLens 的第 4 件；按非作者审查加了旧邮箱也收信） (#1017)
 - 2026-11-27 账号：rooms 绑上 `MONEY`（moneylens 的 `Internal`），删号和换邮箱的通知送到 MoneyLens

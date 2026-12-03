@@ -13,6 +13,7 @@ import { COPY_LIMIT, COPY_MAX, emptyCopy, type CopyEdit, type CopyMap } from "..
 import { goneTables, heldUntil, nextDue, noteGone, noteHeld, sendGone } from "./goneNotices";
 import { accountsThere, appsUsed, forgetHandoffs, giveHandoff, handoffTables, redeemHandoff } from "./handoffCodes";
 import { afterPause, cancelByLink, cancelPending, confirmEmail, dropEmail, EMAIL_RE, emailTables, forgetEmail, makeEmail, nextPending, pendingOf, postponeDue, recentOld, startEmail, takeDue } from "./emailChange";
+import { eraseArgs, eraseFull, eraseSent, eraseTables, forgetErase, noteErase, type EraseFacts, type EraseWhat } from "./eraseMail";
 import { askDelete, cancelDelete, cancelDeleteByLink, cancelDeleteOfGoneSession, deletePendingOf, deletesAfterPause, deleteTables, dueDeletes, nextDelete, postponeDeletes, putOffDelete } from "./deleteWait";
 import { mailTables, nextMail, queueMail, sendMail, type Mail } from "./mailOut";
 import { cleanNotice, esc, NOTICES_A_DAY, renderNotice, type Sent } from "./notice";
@@ -198,6 +199,7 @@ export class Hub extends DurableObject<HubEnv> {
     goneTables(this.sql);
     emailTables(this.sql);
     deleteTables(this.sql);
+    eraseTables(this.sql);
     mailTables(this.sql);
     // AI drawings counted per day (k: e:<email>, ip:<address>, all)
     q(`CREATE TABLE IF NOT EXISTS draws (k TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -1287,6 +1289,28 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
    * the owner's. `before`: to an address the account moved off lately, which can't sign in any
    * more, so it's told why it hears and to reply (the site's contact can step in).
    */
+  /**
+   * MoneyLens's mail about a vault being emptied (eraseMail.ts), in both languages: "asked" says
+   * when, from what device and when it empties, and how the owner cancels it (opening the vault:
+   * no link here can); "erased" says it was. `before`: to an address the account moved off lately,
+   * told why it hears, and to reply if it can't sign in any more.
+   */
+  private eraseNote(to: string, what: EraseWhat, f: EraseFacts, before: boolean): Mail {
+    const moved = { zh: "这个账号最近把登录邮箱从这个邮箱换走了，所以也告诉你。", en: "The account moved off this address lately, so you're told too." };
+    let subject: string, zh: string, en: string;
+    if (what === "asked") {
+      subject = "有人要求清空你的心里有数保险库 · Someone asked to empty your MoneyLens vault";
+      zh = `有人在 ${when(f.asked, "zh")}${f.device ? ` 用 ${f.device}` : ""} 要求清空你的心里有数保险库，${when(f.due, "zh")} 会清空。${before ? moved.zh : ""}不是你的话，打开心里有数（money.changle.ca），用口令、恢复码或通行密钥打开保险库，就取消了${before ? "；登不进来的话，马上回复这封邮件告诉我们" : ""}。两样都丢了的话不用管，到时候就清空，你可以重新开始。`;
+      // (the times sit mid-sentence: they end in "p.m.")
+      en = `Someone asked to empty your MoneyLens vault on ${when(f.asked, "en")}${f.device ? `, from ${f.device},` : ""} and it will be emptied on ${when(f.due, "en")} unless it's cancelled. ${before ? `${moved.en} ` : ""}If it wasn't you, open MoneyLens (money.changle.ca) and unlock your vault with your passphrase, recovery code or passkey: that cancels it.${before ? " If you can't sign in any more, reply to this email right away." : ""} If you've lost both your passphrase and your recovery code, there's nothing to do: it will be emptied then, and you can start again.`;
+    } else {
+      subject = "你的心里有数保险库清空了 · Your MoneyLens vault was emptied";
+      zh = `你的心里有数保险库在 ${when(f.due, "zh")} 清空了（${when(f.asked, "zh")} 有人要求的）。${before ? moved.zh : ""}`;
+      en = `Your MoneyLens vault was emptied on ${when(f.due, "en")} (asked for on ${when(f.asked, "en")}).${before ? ` ${moved.en}` : ""}`;
+    }
+    return { to, subject, html: this.frame([zh, en], ""), text: `${zh}\n\n${en}`, ...this.replyTo() };
+  }
+
   private deleteNote(to: string, due: number, token: string, before: boolean): Mail {
     const href = `https://changle.ca/me/delete-cancel#${token}`;
     const subject = `你的 changle 账号 7 天后删除 · Your changle account will be deleted in 7 days`;
@@ -1519,6 +1543,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     // "email changed" notice gives way to "gone")
     forgetEmail(this.sql, id);
     cancelDelete(this.sql, id);
+    forgetErase(this.sql, id);
     this.sql.exec(`DELETE FROM gone_notices WHERE user_id = ? AND app IN ('money-changed', 'money-held')`, id);
     this.sql.exec(`DELETE FROM money_held WHERE user_id = ?`, id);
     const apps = [this.env.SPLIT ? "split" : "", ...forgetHandoffs(this.sql, id, true)].filter(Boolean);
@@ -1600,6 +1625,26 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   /** which of these accounts are still here (throws on a wrong question) */
   async accountsThere(ids: string[]) {
     return accountsThere(this.sql, ids);
+  }
+
+  /**
+   * MoneyLens's mail about a vault being emptied (eraseMail.ts): to the account's address and any
+   * it moved off in the last 30 days. true: sent (into the mail queue), or sent before; false: no
+   * such account. Throws on what MoneyLens shouldn't send, and past an account's 10 a day (MoneyLens
+   * tries again later).
+   */
+  async mailErase(account: unknown, what: unknown, facts: unknown): Promise<boolean> {
+    const x = eraseArgs(account, what, facts);
+    const u = this.userById(x.id);
+    if (!u) return false;
+    const now = Date.now();
+    if (eraseSent(this.sql, x.id, x.what, x.facts.asked)) return true;
+    if (eraseFull(this.sql, x.id, now)) throw new Error("mailErase: 10 today for this account already");
+    queueMail(this.sql, this.eraseNote(u.email, x.what, x.facts, false));
+    for (const old of recentOld(this.sql, x.id, u.email, now - 30 * 86_400_000)) queueMail(this.sql, this.eraseNote(old, x.what, x.facts, true));
+    noteErase(this.sql, x.id, x.what, x.facts.asked, now);
+    this.kickNotices();
+    return true;
   }
 
   /* ================= the Member door (member.ts): the tools ask before a counted step ================= */

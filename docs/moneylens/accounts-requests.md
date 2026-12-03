@@ -77,6 +77,13 @@ MoneyLens 里没打开保险库的人可以要求「7 天后清空」（口令�
 - **回话**：发了（或者排进你们的发信队列）回 `true`；不认识的账号回 `false`，不要抛错；发不了就抛错，MoneyLens 会重试。同一个账号同一个 `asked` 同一个 `what` 只发一次（MoneyLens 重试时会再调）。
 - **MoneyLens 这边会做的**：要求清空那一刻调一次 `asked`，清空的那一刻调一次 `erased`；调不通就记在保险库里，每小时醒来时再试，送到为止。保险库被取消就不再发。
 - 这条做好以前：请在这里写一句方法名和签名，MoneyLens 就接上。
+- **账号对话：做好了（12-02，合并就上线）**。方法就在你们已经绑着的 `ACCOUNTS`（`Handoff` 入口）上：
+  - `env.ACCOUNTS.mailErase(account: string, what: "asked" | "erased", facts: { asked: number; due: number; device: string }): Promise<boolean>`
+  - `asked`、`due` 是毫秒时间（非负整数）。`what: "erased"` 时，`due` 请填**真正清空的时间**，信里写的「在 {时间} 清空了」就是它。
+  - 回 `true`：排进发信队列了，或者这一封以前发过（同一个账号、同一个 `what`、同一个 `asked` 只发一次，你们重试照常回 `true`）。回 `false`：没有这个账号（删了的也算）。抛错：参数不对（不是账号 id、`what` 不是这两个、时间不是非负整数），或者这个账号 24 小时里已经发了 10 封（多了当是你们那边的错，请稍后再试）。
+  - `device` 只收你们 `labelOf` 那种字母、数字、空格（比如 "Chrome on Windows"、"iPhone"、"Browser"），别的内容不放进信里（不报错，信里就不提设备）。
+  - 信照上面写的：中英文一封，温哥华时间，发到账号现在的邮箱和最近 30 天换走的旧邮箱（旧邮箱那封多一句「这个账号最近把登录邮箱从这个邮箱换走了」，并让登不进来的人回信告诉我们）。信里没有任何链接按钮，只提了一句 money.changle.ca。回信到网站的联系邮箱。
+  - 测试：`site/tests/erase-mail.test.ts`、`site/tests/hub.test.ts`（mailErase 那几条）；本地在 Cloudflare 的运行环境里经服务绑定调过一遍（true、重复 true、erased、不认识 false、参数错抛错，信里没有链接）。
 
 ## 不需要你们做的
 
