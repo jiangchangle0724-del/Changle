@@ -17,7 +17,7 @@ import { nightAwards } from "../src/party/drama/awards";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, TILT_SIDES, barAngleAt, steadyMs } from "../src/shared/engine/games/limbo";
-import { GROOVE_BPM, POSE_COUNT, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
+import { CHECK_MS, GROOVE_BPM, POSE_COUNT, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
 import { POSES } from "../src/party/freeze/poses";
 import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
 import { pickSlow, slowGrid, slowSteps } from "../src/party/freeze/groove";
@@ -2420,6 +2420,99 @@ test("freeze: slow motion: never round 1, on bar lines, fast movers caught only 
     u.advance(5600);
     if (u.view<V<"freeze">>("p1").phase !== "dance") break;
   }
+});
+
+test("freeze online: a phone just watching judges through its camera; the judging waits for its names", () => {
+  // p0 hosts, p1 and p2 dance, p3 just watches and stands its phone on the table
+  const t = setup(4);
+  t.act("p3", { a: "watch", on: true });
+  t.act("p0", { a: "start", game: "freeze" });
+  t.g("p0", "slowmo", { on: false });
+  t.g("p0", "mode", { mode: "drink" });
+  t.g("p1", "cam", { on: true });
+  ok(t.view<V<"freeze">>("p0").cam === null, "a dancer can't be the camera");
+  t.g("p3", "cam", { on: true });
+  let v = t.view<V<"freeze">>("p0");
+  ok(v.cam === "p3" && !v.alive.includes("p3"), "the watcher's phone is the camera, off the floor");
+  t.g("p0", "go");
+  v = t.view<V<"freeze">>("p0");
+  ok(v.camSaw === -1, "it hasn't said yet");
+  t.advance(v.stopAt - clock + 10);
+  t.g("p3", "catch", { pid: "p1" });
+  ok(t.view<V<"freeze">>("p0").moved.includes("p1"), "the camera's phone can name someone in the hold");
+  t.g("p3", "camsaw", { n: 2 });
+  t.advance(v.judgeAt - clock + 10);
+  v = t.view<V<"freeze">>("p0");
+  ok(v.phase === "check" && v.camSaw === 2 && Math.abs(v.checkAt - (clock + CHECK_MS)) <= 10, "it saw two move: the judging waits for their names");
+  t.g("p1", "camdone");
+  ok(t.view<V<"freeze">>("p0").phase === "check", "a dancer can't end it");
+  t.g("p3", "catch", { pid: "p2" });
+  t.g("p3", "camdone");
+  v = t.view<V<"freeze">>("p0");
+  ok(v.phase === "result" && v.moved.includes("p1") && v.moved.includes("p2"), "named, then judged");
+  t.advance(1000);
+  ok(t.pens().some((p) => p.who.includes("p1") && p.who.includes("p2")), "both drink");
+  // next round: it saw nobody move, so nothing waits
+  t.advance(4600);
+  v = t.view<V<"freeze">>("p0");
+  ok(v.phase === "dance" && v.camSaw === -1 && v.moved.length === 0, "a new round, the count cleared");
+  t.advance(v.stopAt - clock + 10);
+  t.g("p3", "camsaw", { n: 0 });
+  t.advance(v.judgeAt - clock + 10);
+  ok(t.view<V<"freeze">>("p0").phase === "result", "it saw nobody move: judged straight away");
+  // a round where its phone never says: the judging waits, then goes ahead
+  t.advance(5600);
+  v = t.view<V<"freeze">>("p0");
+  t.advance(v.judgeAt - clock + 10);
+  ok(t.view<V<"freeze">>("p0").phase === "check", "no count: it waits for the phone");
+  t.g("p3", "camsaw", { n: 3 });
+  ok(t.view<V<"freeze">>("p0").phase === "check" && t.view<V<"freeze">>("p0").camSaw === 3, "a late count that saw people: still waiting");
+  t.advance(CHECK_MS);
+  ok(t.view<V<"freeze">>("p0").phase === "result", "and not for ever");
+  // the host can name and end it too; the camera's phone going stands it down
+  t.advance(5600);
+  v = t.view<V<"freeze">>("p0");
+  t.advance(v.judgeAt - clock + 10);
+  t.g("p3", "camsaw", { n: 0 });
+  ok(t.view<V<"freeze">>("p0").phase === "result", "a late count that saw nobody: judged");
+  t.advance(5600);
+  v = t.view<V<"freeze">>("p0");
+  t.advance(v.judgeAt - clock + 10);
+  t.g("p0", "camdone");
+  ok(t.view<V<"freeze">>("p0").phase === "result", "the host ends the wait");
+  t.g("p3", "cam", { on: false });
+  ok(t.view<V<"freeze">>("p0").cam === null, "its phone stands down");
+  t.g("p3", "cam", { on: true });
+  t.advance(5600);
+  v = t.view<V<"freeze">>("p0");
+  t.advance(v.judgeAt - clock + 10);
+  ok(t.view<V<"freeze">>("p0").phase === "check", "waiting again");
+  t.act("p3", { a: "leave" } as Action);
+  v = t.view<V<"freeze">>("p0");
+  ok(v.cam === null && v.phase === "result", "the camera's phone left: judged at once");
+  // knockout: someone out can hold the camera, and dances again next game
+  const k = setup(3);
+  k.act("p0", { a: "start", game: "freeze" });
+  k.g("p0", "slowmo", { on: false });
+  k.g("p0", "go");
+  v = k.view<V<"freeze">>("p0");
+  k.advance(v.stopAt - clock + 10);
+  k.g("p2", "moved");
+  k.advance(4000);
+  ok(k.view<V<"freeze">>("p0").out.includes("p2"), "p2 is out");
+  k.g("p2", "cam", { on: true });
+  ok(k.view<V<"freeze">>("p0").cam === "p2", "and holds the camera");
+  k.advance(5600);
+  v = k.view<V<"freeze">>("p0");
+  k.advance(v.stopAt - clock + 10);
+  k.g("p1", "moved");
+  k.advance(4000);
+  v = k.view<V<"freeze">>("p0");
+  ok(v.phase === "check", "p2's camera hasn't said: wait");
+  k.g("p2", "camdone");
+  ok(k.view<V<"freeze">>("p0").phase === "end", "p1 out: p0 wins");
+  k.g("p0", "again");
+  ok(k.view<V<"freeze">>("p0").cam === null, "a new game: p2 dances again, no camera");
 });
 
 test("freeze: the slow stretch's music grid, and the held phone's slow-motion judge", () => {

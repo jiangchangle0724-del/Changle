@@ -466,7 +466,7 @@ export type PostitView = {
 
 export type FreezeView = {
   id: "freeze";
-  phase: "ready" | "dance" | "freeze" | "result" | "end";
+  phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
   groove: string;
@@ -493,6 +493,12 @@ export type FreezeView = {
   slowEnd: number;
   /** caught moving fast in the slow stretch (they're in moved too) */
   fast: string[];
+  /** the phone judging through its camera (someone not dancing), if any */
+  cam: string | null;
+  /** how many the camera saw move in this hold (-1 until it says) */
+  camSaw: number;
+  /** check (the camera's phone naming whoever it boxed): when the judging goes ahead anyway (server time) */
+  checkAt: number;
 };
 
 /** Limbo's variants of a bar: classic, hold steady (稳住), moving bar (跟着动的杆), tilt through (歪着过). */

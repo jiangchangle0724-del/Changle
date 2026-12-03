@@ -1,39 +1,42 @@
 import { Camera, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../../store";
-import { FreezeCamera, type CamStatus } from "./camera";
+import { freezeCamera, type CamStatus, type FreezeCamera } from "./camera";
 
-/** The judge's camera (one per game), and what it's showing; it stops when the game goes. */
+/** The judge's camera (the page's one), and what it's showing; it stops when the game's screen goes. */
 export function useFreezeCam() {
-  const ref = useRef<FreezeCamera | null>(null);
+  const [cam] = useState(freezeCamera);
   const [, setTick] = useState(0);
   const { lang } = useStore();
-  const get = () => {
-    if (!ref.current) {
-      ref.current = new FreezeCamera();
-      ref.current.on(() => setTick((n) => n + 1));
-    }
-    return ref.current;
-  };
+  const get = () => cam;
+  useEffect(() => cam.on(() => setTick((n) => n + 1)), [cam]);
   useEffect(() => {
-    if (ref.current) ref.current.word = lang === "zh" ? "动了" : "moved";
+    cam.word = lang === "zh" ? "动了" : "moved";
   });
-  useEffect(() => () => ref.current?.stop(), []);
-  const cam = ref.current;
+  // the camera rests once no screen uses it (a moment later: React may mount a screen twice)
+  useEffect(() => {
+    cam.users++;
+    return () => {
+      cam.users--;
+      window.setTimeout(() => {
+        if (!cam.users) cam.stop();
+      }, 0);
+    };
+  }, [cam]);
   return {
-    /** the camera, made on first use */
+    /** the camera */
     get,
-    status: (cam?.status ?? "off") as CamStatus,
-    people: cam?.seen.length ?? 0,
-    moved: cam?.moved ?? 0,
-    held: cam?.held ?? false,
+    status: cam.status as CamStatus,
+    people: cam.seen.length,
+    moved: cam.moved,
+    held: cam.held,
     /** turn it on (best inside a tap) */
     start: () => {
       const c = get();
       c.word = lang === "zh" ? "动了" : "moved";
       if (c.status === "off" || c.status === "denied" || c.status === "noCamera" || c.status === "failed") void c.start();
     },
-    stop: () => ref.current?.stop(),
+    stop: () => cam.stop(),
   };
 }
 

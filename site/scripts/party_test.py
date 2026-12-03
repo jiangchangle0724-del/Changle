@@ -817,6 +817,60 @@ def t_freeze_camera(browser):
     pg.context.close()
 
 
+def t_freeze_online_camera(browser):
+    """A phone just watching stands on the table as the camera; when it saw someone move, the table waits for its names."""
+    host, guests, _ = seat_table(browser, ["Steve", "Mia", "Jay", "Lu"])
+    mia, jay, lu = guests
+    everyone = [host] + guests
+    lu.locator(".table-btn").click()
+    lu.wait_for_timeout(500)
+    lu.locator(".table-watch button").click()
+    ok(until(lambda: any(s["id"] == me(lu) and s.get("watch") for s in room(host)["seats"])), "Lu just watches")
+    lu.keyboard.press("Escape")
+    lu.wait_for_timeout(400)
+    start_game(host, everyone, "freeze")
+    host.get_by_role("button", name="喝酒版").click()
+    host.get_by_role("button", name=re.compile("慢动作")).click()
+    ok(until(lambda: view(host)["mode"] == "drink" and not view(host)["slowmo"]), "drinking mode, no slow motion")
+    ok(mia.get_by_role("button", name=re.compile("摄像头裁判")).count() == 0, "a dancer isn't offered the camera")
+    lu.evaluate(FAKE_CAMERA)
+    ok(until(lambda: lu.locator(".watch").count() == 1, 4000), "Lu's phone shows the big screen's view")
+    lu.mouse.click(195, 400)
+    lu.get_by_role("button", name="当摄像头裁判").click()
+    ok(until(lambda: view(host)["cam"] == me(lu), 4000), "Lu's phone is the camera")
+    ok(until(lambda: lu.locator(".watch").count() == 0, 4000), "and shows the camera's screen instead")
+    ok(until(lambda: lu.locator(".fz-cam.is-big video").count() == 1 and "看到" in lu.locator(".fz-cam").inner_text(), 20000), "its picture, with the pose model running")
+    ok(until(lambda: "Lu 的手机在当摄像头裁判" in mia.locator(".fz").inner_text(), 3000), "the others are told")
+    shot(lu, "fz-netcam-ready")
+    # the camera says it saw two move (its picture has nobody in it, so the count is changed on the way out)
+    lu.evaluate(r"""() => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function (d) {
+      if (typeof d === 'string' && d.includes('"camsaw"')) d = d.replace(/"n":\s*\d+/, '"n":2'); return send.call(this, d); }; }""")
+    host.get_by_role("button", name="放音乐").click()
+    ok(until(lambda: view(host)["phase"] == "dance", 4000), "dancing")
+    ok(lu.locator(".fz-stage").count() == 0 and lu.locator(".fz-cam.is-big").count() == 1, "the camera's phone shows its picture, not the floor")
+    ok(until(lambda: view(host)["phase"] == "freeze", 22000), "the music cut")
+    ok(until(lambda: "定住" in lu.locator(".fz-cam-word").inner_text(), 2000), "定住！ over its picture")
+    ok(until(lambda: view(host)["phase"] == "check", 6000), "it saw two move: the table waits")
+    ok(until(lambda: "摄像头看到 2 人动了，Lu 在对名字" in mia.locator(".fz-check").inner_text(), 3000), "every phone says why")
+    ok(until(lambda: "Lu 在对名字" in jay.locator(".fz-check").inner_text(), 3000), "Jay's too")
+    ok(lu.locator(".fz-cam-view.is-held").count() == 1, "Lu's phone shows the photo")
+    lu.locator(".fz-catch-btn", has_text="Mia").click()
+    ok(until(lambda: me(mia) in view(host)["moved"], 3000), "Lu names Mia")
+    shot(lu, "fz-netcam-check")
+    ok(view(host)["phase"] == "check", "still waiting for Lu")
+    lu.get_by_role("button", name="好了，判吧").click()
+    ok(until(lambda: view(host)["phase"] == "result", 3000), "judged")
+    ok(view(host)["moved"] == [me(mia)], "Mia drinks")
+    clear_stamps(everyone, wait=False)
+    lu.get_by_role("button", name="不当摄像头了").click()
+    ok(until(lambda: view(host)["cam"] is None, 3000), "Lu's phone stands down")
+    ok(until(lambda: lu.locator(".watch").count() == 1, 4000), "back to the big screen's view")
+    ok(lu.evaluate("() => [...document.querySelectorAll('video')].every((v) => !v.srcObject)"), "the camera is off")
+    errors(everyone)
+    for g in everyone:
+        g.context.close()
+
+
 # ------------------------------------------------------------------ limbo
 
 # A stand-in motion sensor: the page hears an orientation reading every 50 ms, with the phone held
@@ -2551,7 +2605,7 @@ TESTS = {
     "drama": [t_drama_single, t_drama_duel, t_drama_online, t_drama_written, t_drama_cast_single, t_drama_cast_online, t_drama_classic, t_drama_groups, t_drama_read],
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_online],
-    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more, t_freeze_online_slow, t_freeze_camera],
+    "freeze": [t_freeze_single, t_freeze_sound, t_freeze_online, t_freeze_online_more, t_freeze_online_slow, t_freeze_camera, t_freeze_online_camera],
     "limbo": [t_limbo_single, t_limbo_online, t_limbo_blind_single, t_limbo_blind_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],

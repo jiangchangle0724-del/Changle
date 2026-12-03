@@ -541,9 +541,9 @@ export class RoomEngine {
   private gameAct(pid: string, g: { x: string; [k: string]: unknown }) {
     const gd = this.gameDef();
     if (!gd || !this.d.game) return;
-    // someone just watching makes no moves in the game (no vote, answer, guess or grab); a host
-    // who watches still runs the table (skip, next, reveal...)
-    if (pid !== this.d.host && this.d.seats.some((s) => s.id === pid && s.watch)) return;
+    // someone just watching makes no moves in the game (no vote, answer, guess or grab), except the
+    // few a game opens to them (watcherActs); a host who watches still runs the table (skip, next, reveal...)
+    if (pid !== this.d.host && this.d.seats.some((s) => s.id === pid && s.watch) && !gd.def.watcherActs?.includes(g.x)) return;
     this.lightAct = false;
     this.quietAct = false;
     gd.def.act(this.d.game.s, pid, g, this.api());
