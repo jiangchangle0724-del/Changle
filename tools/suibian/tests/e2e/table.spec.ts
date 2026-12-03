@@ -606,3 +606,43 @@ test("round 2: 换一批 brings the next places to the top, the votes kept; ever
   await expect(page.locator(".winner-card h3")).toHaveText(top);
   expect([...me.errors, ...friend.errors]).toEqual([]);
 });
+
+test("round 2 shows how many want each place, and who's leading; 好了 can be taken back in both rounds (Steve, 2026-12-02)", async ({ browser }) => {
+  const me = await phone(browser, "heat");
+  const b = await phone(browser, "heat-b");
+  const c = await phone(browser, "heat-c");
+  const page = me.page;
+  expect((await page.request.post("/eat/api/test/login", { data: { sub: `heat-${Date.now()}`, name: "小王" } })).ok()).toBeTruthy();
+  await page.goto("/eat/");
+  await page.getByRole("button", { name: "开一桌" }).click();
+  await expect(page).toHaveURL(/\/eat\/r\/\d{4}$/);
+  const room = page.url();
+  await page.locator(".diet .btn.primary").click();
+  for (const p of [b.page, c.page]) {
+    await p.goto(room);
+    await p.locator(".diet .btn.primary").click();
+  }
+  await expect(page.locator(".member")).toHaveCount(3);
+  await page.getByRole("button", { name: "开始！" }).click();
+  // Round 1: done, then changed back.
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.getByRole("button", { name: "改一下" }).click();
+  await expect(page.getByRole("button", { name: "好了" })).toBeEnabled();
+  for (const p of [page, b.page, c.page]) await p.getByRole("button", { name: "好了" }).click();
+  await expect(page.locator(".place").first()).toBeVisible();
+  const first = page.locator(".place").first();
+  const name = await first.locator("h3").innerText();
+  // One friend ticks the first place: the others see one person wants it.
+  await b.page.locator(".place").first().locator(".approve").click();
+  await expect(first.locator(".heat")).toHaveText("🔥 1 人想去");
+  // A second friend too: two want it, and it leads.
+  await c.page.locator(".place").first().locator(".approve").click();
+  await expect(first.locator(".heat")).toHaveText("🔥 2 人想去");
+  await expect(page.locator(".leading")).toContainText(name);
+  await expect(page.locator(".leading")).toContainText("×2");
+  // Round 2: done, then changed back.
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.getByRole("button", { name: "改一下" }).click();
+  await expect(page.getByRole("button", { name: "好了" })).toBeVisible();
+  expect([...me.errors, ...b.errors, ...c.errors]).toEqual([]);
+});

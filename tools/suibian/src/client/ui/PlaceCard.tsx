@@ -89,7 +89,7 @@ function reasonText(r: Reason, c: CardView, occasion?: OccasionId): string {
   return t(`why_${r}` as Key);
 }
 
-export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, win, arrival, onOpen }: { c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; win?: boolean; arrival?: number; onOpen?: () => void }) {
+export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, heat = 0, win, arrival, onOpen }: { c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; heat?: number; win?: boolean; arrival?: number; onOpen?: () => void }) {
   const [open, setOpen] = useState(!compact);
   const article = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -105,7 +105,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
   const until = c.at !== undefined ? c.closesAt : undefined;
   const lines = notes(c, occasion);
   return (
-    <article ref={article} class={`place${compact ? " compact" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-rank={c.rank} data-meters={c.meters}>
+    <article ref={article} class={`place${compact ? " compact" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
       {open && p.photo && (
         <figure class="photo">
           <img src={p.photo} alt="" loading="lazy" referrerpolicy="no-referrer" />
@@ -131,7 +131,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
             </span>
           )}
           <h3>{p.name}</h3>
-          {matched && <span class="matched-tag">{t("matchTag")}</span>}
+          {matched ? <span class="matched-tag">{t("matchTag")}</span> : heat > 0 && <span class="heat num">{t("heat", { n: heat })}</span>}
         </div>
         {!!p.badges?.length && (
           <p class="badges">

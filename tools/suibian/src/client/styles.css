@@ -1285,6 +1285,37 @@ a.badge {
   font-weight: 800;
   white-space: nowrap;
 }
+/* Round 2, live: how many want a place, and who's leading (Steve, 2026-12-02). */
+.heat {
+  flex: none;
+  margin-left: auto;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel) 18%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.leading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.leading::-webkit-scrollbar { display: none; }
+.lead-chip {
+  flex: none;
+  min-height: var(--tap-crowded);
+  max-width: 60%;
+}
+.lead-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place[data-anim="wink"] { animation: picked var(--dur-emphasis) var(--ease-pop); }
 .match-line {
   color: var(--color-success);
   font-size: var(--text-md);

@@ -696,3 +696,17 @@ test("photos for every card someone opens, the winner's always, each place asked
   assert.equal(room.st.result!.winner, far);
   assert.deepEqual(room.flush().want, { k: "details", ids: [far] });
 });
+
+test("round 2, live: how many ticked each place, never who, and never the vetoes (Steve, 2026-12-02)", () => {
+  const { room, ids } = round2();
+  const [a, b, c] = room.st.cards;
+  assert.deepEqual(room.view(ids[0]).heat, {});
+  room.handle(ids[0], { t: "ballot", approve: [a, b], veto: c, done: false });
+  room.handle(ids[1], { t: "ballot", approve: [a, "not-a-card"], veto: null, done: false });
+  assert.deepEqual(room.view(ids[2]).heat, { [a]: 2, [b]: 1 });
+  assert.ok(!JSON.stringify(room.view(ids[2]).heat).includes(ids[0]), "no names");
+  room.handle(ids[0], { t: "ballot", approve: [], veto: null, done: false });
+  assert.deepEqual(room.view(ids[2]).heat, { [a]: 1 });
+  for (const id of ids) room.handle(id, { t: "ballot", approve: [b], veto: null, done: true });
+  assert.deepEqual(room.view(ids[0]).heat, {}, "only in round 2");
+});

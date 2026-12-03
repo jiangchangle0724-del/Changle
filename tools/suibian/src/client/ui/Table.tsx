@@ -353,7 +353,11 @@ function Mood({ v }: { v: RoomView }) {
       </MotionScreen>
       <Dock status={<Progress v={v} />}>
         <NextRound v={v} />
-        <Btn kind="primary" wide disabled={done} onClick={() => push(picks, true)}>{t("done")}</Btn>
+        {done ? (
+          <Btn kind="quiet" wide onClick={() => push(picks, false)}>{t("changeMind")}</Btn>
+        ) : (
+          <Btn kind="primary" wide onClick={() => push(picks, true)}>{t("done")}</Btn>
+        )}
       </Dock>
     </>
   );
@@ -464,17 +468,36 @@ function Cards({ v }: { v: RoomView }) {
     lastMatch.current = matchKey;
   }, [matchKey]);
   const matchName = v.cards.find((c) => c.place.id === v.match[0])?.place.name ?? "";
+  // How many want each place: the server's count, with this phone's own tick as it is right now.
+  const others = (id: string) => (v.heat[id] ?? 0) - (v.you.ballot.approve.includes(id) ? 1 : 0);
+  const heat = (id: string) => (others(id) > 0 ? others(id) + (approve.includes(id) ? 1 : 0) : 0);
+  const leading = v.cards
+    .map((c) => ({ c, n: heat(c.place.id) }))
+    .filter((x) => x.n >= 2 && !v.match.includes(x.c.place.id))
+    .sort((a, b) => b.n - a.n || a.c.rank - b.c.rank)
+    .slice(0, 3);
   return (
     <>
       <p class="muted small">{t("round2Hint")}</p>
       {v.at && <p class="planned small">{t("plannedFor", { when: whenLabel(v.at) })}</p>}
       <TableLimits l={v.table} />
       <RangeRow v={v} />
+      {leading.length > 0 && (
+        <div class="leading" role="status">
+          <span class="muted small">🔥 {t("leading")}</span>
+          {leading.map(({ c, n }) => (
+            <button key={c.place.id} type="button" class="btn quiet press lead-chip" onClick={() => showCard(c.place.id)}>
+              <span class="lead-name">{c.place.name}</span> <span class="num">×{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <RankedList
         key={v.batch}
         sortable
         cards={v.cards}
         matched={v.match}
+        heat={heat}
         onOpen={(id) => send({ t: "open", id })}
         afterTop={lead && v.moreLeft > 0 ? <MoreBatch v={v} /> : undefined}
         top={TOP_COUNT}
@@ -537,7 +560,7 @@ function Cards({ v }: { v: RoomView }) {
       >
         {v.match.length > 0 ? (
           <>
-            <Btn kind="quiet" disabled={done} onClick={() => push(approve, veto, true)}>{t("done")}</Btn>
+            <Btn kind="quiet" onClick={() => push(approve, veto, !done)}>{t(done ? "changeMind" : "done")}</Btn>
             <Btn kind="primary" wide class="match-go" onClick={() => send({ t: "match" })}>
               {v.match.length === 1 ? t("matchGo") : t("matchSpin", { n: v.match.length })}
             </Btn>
@@ -545,12 +568,24 @@ function Cards({ v }: { v: RoomView }) {
         ) : (
           <>
             <NextRound v={v} />
-            <Btn kind="primary" wide disabled={done} onClick={() => push(approve, veto, true)}>{t("done")}</Btn>
+            {done ? (
+              <Btn kind="quiet" wide onClick={() => push(approve, veto, false)}>{t("changeMind")}</Btn>
+            ) : (
+              <Btn kind="primary" wide onClick={() => push(approve, veto, true)}>{t("done")}</Btn>
+            )}
           </>
         )}
       </Dock>
     </>
   );
+}
+
+/** Bring a card of round 2 into view, and make it wink. */
+function showCard(id: string) {
+  const el = document.querySelector<HTMLElement>(`[data-place="${CSS.escape(id)}"]`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" });
+  play(el, "wink");
 }
 
 /**
