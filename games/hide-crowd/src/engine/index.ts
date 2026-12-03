@@ -25,6 +25,8 @@ export const ARENA = { width: 100, height: 58, marginX: 5, marginY: 6 } as const
 export const MATCH_MS = 180_000;
 export const SCORE_TO_WIN = 5;
 export const NPC_COUNT = 18;
+/** A knockout's tricksters (捣蛋鬼) take passers-by's places, leaving at least this many passers-by. */
+export const MIN_CROWD_LEFT = 8;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 8;
 export const PLAYER_SPEED = 13;
@@ -286,7 +288,11 @@ export interface Character {
   id: string;
   ownerId: string | null;
   name: string;
-  kind: "player" | "npc";
+  /**
+   * a trickster (捣蛋鬼): someone out of a knockout (or who joined during one), in a passer-by's body,
+   * steered like a player; they score by drawing punches (`fooled`), never by landing them
+   */
+  kind: "player" | "npc" | "trickster";
   x: number;
   y: number;
   facing: number;
@@ -300,6 +306,8 @@ export interface Character {
   fouls: number;
   /** how many times this player punched the air this round */
   swings: number;
+  /** a trickster: how many punches they drew this round */
+  fooled?: number;
   /** how many times a firecracker knocked this player down this round */
   blasted?: number;
   /** how many times the seawall's bike knocked this player down this round */
@@ -368,7 +376,7 @@ export interface Plan {
  */
 export interface MatchEvent {
   id: number;
-  t: "tag" | "foul" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
+  t: "tag" | "foul" | "fooled" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
   actor: string | null;
   target: string | null;
   /** bite: the stall */
@@ -443,6 +451,7 @@ const IDENTITY = [
   "tagged",
   "fouls",
   "swings",
+  "fooled",
   "blasted",
   "biked",
   "bites",
@@ -461,7 +470,7 @@ const IDENTITY = [
 ] as const satisfies readonly (keyof Character)[];
 
 export function characterMaxSpeed(character: Pick<Character, "kind" | "blendUntil" | "x" | "y">, arena: ArenaId, now: number): number {
-  const blended = character.kind === "player" && now < character.blendUntil;
+  const blended = character.kind !== "npc" && now < character.blendUntil;
   const spotlightBoost = arena === "gallery" && Math.abs(character.x - 50) <= 14 && Math.abs(character.y - 29) <= 17 ? 1.3 : 1;
   return (character.kind === "npc" || blended ? NPC_SPEED : PLAYER_SPEED) * spotlightBoost;
 }
@@ -584,7 +593,7 @@ export function createMatch(
   now = 0,
   seed = 1,
   arena: ArenaId = "plaza",
-  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number } = {}
+  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number; tricksters?: PlayerSeed[] } = {}
 ): MatchState {
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
   const random = seeded(seed);
@@ -611,15 +620,20 @@ export function createMatch(
     }));
   });
   let nextSlot = 0;
-  for (let i = 0; i < crowdFor(players.length); i++) {
+  // a knockout's tricksters take passers-by's places (as many bodies as ever: the floor is no fuller),
+  // always leaving the crowd most of its passers-by
+  const crowd = crowdFor(players.length);
+  const tricksters = (options.tricksters ?? []).slice(0, Math.max(0, crowd - MIN_CROWD_LEFT));
+  for (let i = 0; i < crowd; i++) {
     while (occupied.has(nextSlot)) nextSlot++;
     const point = positions[nextSlot];
     occupied.add(nextSlot);
+    const trickster = tricksters[i];
     characters.push(blankCharacter({
-      id: "npc-" + String(i + 1).padStart(2, "0"),
-      ownerId: null,
-      name: "",
-      kind: "npc",
+      id: trickster ? "trickster-" + trickster.id : "npc-" + String(i + 1).padStart(2, "0"),
+      ownerId: trickster ? trickster.id : null,
+      name: trickster ? trickster.name : "",
+      kind: trickster ? "trickster" : "npc",
       x: point.x,
       y: point.y,
       facing: i % 2 === 0 ? 0 : Math.PI,
@@ -1208,7 +1222,7 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
   const moment = momentAt(state, now);
   const drill = moment?.kind === "drill" && now >= moment.startsAt + DRILL_WINDOW[0] && now <= moment.startsAt + DRILL_WINDOW[1];
   const candidates = state.characters
-    .filter((character) => character.id !== attacker.id && !character.gone && now >= character.stunnedUntil && character.hideAt === null && !(drill && character.kind === "npc"))
+    .filter((character) => character.id !== attacker.id && !character.gone && now >= character.stunnedUntil && character.hideAt === null && !(drill && character.kind !== "player"))
     .map((character) => {
       const dx = character.x - attacker.x;
       const dy = character.y - attacker.y;
@@ -1217,6 +1231,12 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
     .filter((candidate) => candidate.distance <= PUNCH_RANGE && angleDifference(candidate.angle, attacker.facing) <= PUNCH_ARC / 2)
     .sort((a, b) => a.distance - b.distance);
   const target = candidates[0]?.character;
+  // a trickster's punch is a feint: it lands on nobody (they can't score, or knock a player down to
+  // give them away), and on every screen it looks like any punch that hit nothing
+  if (attacker.kind === "trickster") {
+    if (!drill) addEvent(state, "swing", attacker.ownerId, null);
+    return;
+  }
   if (!target) {
     // (a punch thrown with the drill is one of the crowd's: not a miss)
     if (drill) return;
@@ -1225,6 +1245,26 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
     return;
   }
   state.commotions = [...(state.commotions ?? []), { x: target.x, y: target.y, at: now, who: target.id }];
+  if (target.kind === "trickster") {
+    // a trickster drew the punch: it goes down as a passer-by would, the puncher is stunned as for a
+    // passer-by, and the trickster gets up somewhere else (like a tagged player) to fool someone again
+    target.fooled = (target.fooled ?? 0) + 1;
+    target.stunnedUntil = now + STUN_MS;
+    target.hideAt = now + STUN_MS;
+    target.blendUntil = 0;
+    target.attackResolveAt = null;
+    target.attackResolved = false;
+    target.velocity = { x: 0, y: 0 };
+    target.recoil = { x: Math.cos(attacker.facing) * 12, y: Math.sin(attacker.facing) * 12 };
+    target.pose = "stunned";
+    attacker.fouls++;
+    attacker.stunnedUntil = now + NPC_FOUL_STUN_MS;
+    attacker.velocity = { x: 0, y: 0 };
+    attacker.recoil = { x: -Math.cos(attacker.facing) * 8, y: -Math.sin(attacker.facing) * 8 };
+    attacker.pose = "stunned";
+    addEvent(state, "fooled", attacker.ownerId, target.ownerId);
+    return;
+  }
   if (target.kind === "npc") {
     // the passer-by goes down (everyone sees who was punched), and the puncher is stunned
     target.stunnedUntil = now + STUN_MS;
@@ -1293,7 +1333,7 @@ function leavingNow(state: MatchState, character: Character, now: number): boole
 
 function hideAway(state: MatchState, index: number, now: number): void {
   const tagged = state.characters[index];
-  const tag = [...state.events].reverse().find((event) => event.t === "tag" && event.target === tagged.ownerId);
+  const tag = [...state.events].reverse().find((event) => (event.t === "tag" || event.t === "fooled") && event.target === tagged.ownerId);
   const hunter = tag?.actor ? characterForOwner(state, tag.actor) : undefined;
   const npcs = state.characters
     .map((character, at) => ({ character, at }))
@@ -1486,7 +1526,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
   }
   // tagged players who are back on their feet slip into the crowd first
   next.characters.forEach((character, index) => {
-    if (character.kind === "player" && character.hideAt !== null && now >= character.hideAt) hideAway(next, index, now);
+    if (character.kind !== "npc" && character.hideAt !== null && now >= character.hideAt) hideAway(next, index, now);
   });
   for (const character of next.characters) {
     if (character.gone) continue;
@@ -1514,7 +1554,7 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
       pace = step.pace;
     } else rawInput = inputs[character.ownerId ?? ""] ?? { x: 0, y: 0 };
     const vector = normalizeVector(rawInput);
-    const blended = character.kind === "player" && now < character.blendUntil;
+    const blended = character.kind !== "npc" && now < character.blendUntil;
     const speed = characterMaxSpeed(character, state.arena, now) * pace;
     const separation = crowdSeparationVelocity(character, state.characters);
     const desired = { x: vector.x * speed + laneDrift + separation.x, y: vector.y * speed + separation.y };
@@ -1665,7 +1705,7 @@ export interface RoundPenalty {
 }
 
 /** The round's nicknames, from what each player did (each gets one at most, the first that fits). */
-export type AwardKey = "double" | "triple" | "quadra" | "penta" | "eagleEye" | "foodie" | "ghost" | "friendlyFire" | "airPunch" | "punchingBag";
+export type AwardKey = "double" | "triple" | "quadra" | "penta" | "trickster" | "eagleEye" | "foodie" | "ghost" | "friendlyFire" | "airPunch" | "punchingBag";
 
 export function roundAwards(state: Pick<MatchState, "characters" | "runs">): { owner: string; award: AwardKey }[] {
   const players = state.characters.filter((character) => character.kind === "player" && character.ownerId);
@@ -1680,6 +1720,8 @@ export function roundAwards(state: Pick<MatchState, "characters" | "runs">): { o
     if (top < least) return;
     for (const player of players) if (value(player) === top && !given.has(player.ownerId!)) given.set(player.ownerId!, award);
   };
+  // (a knockout's titles: whoever drew the most punches as a trickster, after going out)
+  most((player) => player.fooled ?? 0, 1, "trickster");
   // (spotting: the points from tags, not from the night market's stalls)
   most((player) => player.score - (player.feasts ?? 0) * FEAST_POINTS, 1, "eagleEye");
   most((player) => player.snacks ?? 0, 3, "foodie");
@@ -1687,7 +1729,7 @@ export function roundAwards(state: Pick<MatchState, "characters" | "runs">): { o
   most((player) => player.fouls, 1, "friendlyFire");
   most((player) => player.swings ?? 0, 2, "airPunch");
   most((player) => player.tagged, 2, "punchingBag");
-  const order: AwardKey[] = ["penta", "quadra", "triple", "double", "eagleEye", "foodie", "ghost", "friendlyFire", "airPunch", "punchingBag"];
+  const order: AwardKey[] = ["penta", "quadra", "triple", "double", "trickster", "eagleEye", "foodie", "ghost", "friendlyFire", "airPunch", "punchingBag"];
   return players
     .filter((player) => given.has(player.ownerId!))
     .map((player) => ({ owner: player.ownerId!, award: given.get(player.ownerId!)! }))

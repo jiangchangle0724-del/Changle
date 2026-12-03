@@ -120,7 +120,8 @@ export function PlayerChips(props: { view: RoomView; showScores?: boolean }) {
           {player.host && <span class="chip-tag">{t("host")}</span>}
           {player.you && <span class="chip-tag">{t("you")}</span>}
           {!player.online && <span class="chip-tag">{t("away")}</span>}
-          {props.view.phase !== "lobby" && !player.inRound && player.online && <span class="chip-tag">{t("nextRound")}</span>}
+          {props.view.phase !== "lobby" && player.trickster !== undefined && <span class="chip-tag">{t("trickster")}</span>}
+          {props.view.phase !== "lobby" && !player.inRound && player.trickster === undefined && player.online && <span class="chip-tag">{t("nextRound")}</span>}
         </li>
       ))}
     </ul>

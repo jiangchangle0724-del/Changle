@@ -1132,6 +1132,115 @@ button.arena-option:active {
 :lang(zh-CN) .play-notice {
   font-family: var(--font-text);
 }
+/* a knockout's trickster (捣蛋鬼): out of it, in a passer-by's body; orchid is theirs */
+.trick-intro {
+  position: absolute;
+  top: calc(var(--safe-top) + 64px);
+  left: 50%;
+  z-index: 6;
+  display: grid;
+  gap: var(--space-1);
+  width: min(26rem, calc(100% - 2 * var(--space-6)));
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--gel-orchid);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-float);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation:
+    notice-in var(--dur-emphasis) var(--ease-pop) both,
+    fade-out var(--dur-exit) var(--ease-out) calc(var(--dur-emphasis) * 14) forwards;
+}
+.trick-intro strong {
+  font: 800 var(--text-lg) / var(--leading-tight) var(--font-display);
+}
+.trick-intro span {
+  font: 700 var(--text-sm) / var(--leading) var(--font-text);
+}
+.hud-mine.is-trickster {
+  background: var(--gel-orchid);
+  color: var(--color-on-accent);
+}
+.play.is-trickster .move-punch {
+  background: var(--gel-orchid);
+  color: var(--color-on-accent);
+}
+.callout.is-fooled .callout-call {
+  color: var(--gel-orchid);
+}
+.callout.is-fooled .callout-who {
+  background: var(--gel-orchid);
+  color: var(--color-on-accent);
+}
+/* the big screen, under the standings while a stage is on: the tricksters and what each has drawn */
+.trick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  font-weight: 700;
+}
+.trick-row-label {
+  color: var(--gel-orchid);
+  font: 800 var(--text-sm) / var(--leading-tight) var(--font-display);
+}
+.trick-row-who {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: baseline;
+}
+.trick-row-who b,
+.result-trickster b {
+  color: var(--gel-orchid);
+}
+/* the results: the punches a stage's tricksters drew; the next stage's line for one who's out */
+.result-tricksters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: var(--space-3) 0 0;
+  animation: fade-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(var(--dur-emphasis) * 2);
+}
+.result-tricksters-label {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.result-trickster {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: baseline;
+  padding: 2px var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  font-weight: 700;
+}
+.result-trickster.is-you {
+  box-shadow: inset 0 0 0 2px var(--gel-orchid);
+}
+.result-trick-next {
+  margin: 0 0 var(--space-3);
+  color: var(--gel-orchid);
+  font-weight: 700;
+  text-align: center;
+  animation: fade-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(var(--dur-emphasis) * 2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .trick-intro {
+    animation:
+      fade-in var(--dur-enter) var(--ease-out) both,
+      fade-out var(--dur-exit) var(--ease-out) calc(var(--dur-emphasis) * 14) forwards;
+  }
+}
 /* a first practice's tips (Coach.tsx): a card under the top bar, one at a time */
 .coach {
   position: absolute;
