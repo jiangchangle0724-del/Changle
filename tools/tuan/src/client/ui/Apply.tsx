@@ -253,9 +253,9 @@ function Frame({ step, onBack = leave, children }: { step?: Step; onBack?: () =>
           <IconBack />
         </button>
         {step ? (
-          <div class="apply-progress" role="progressbar" aria-label={t("applyTitle")} aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-valuetext={t("applyProgress", { n: step, of: STEPS })}>
+          <div class="progress-segs" role="progressbar" aria-label={t("applyTitle")} aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step} aria-valuetext={t("applyProgress", { n: step, of: STEPS })}>
             {[1, 2, 3, 4].map((n) => (
-              <span key={n} class="apply-seg" data-done={n <= step ? "" : undefined} />
+              <span key={n} class="progress-seg" data-done={n <= step ? "" : undefined} />
             ))}
           </div>
         ) : (

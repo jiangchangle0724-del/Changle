@@ -6,6 +6,7 @@
 // the panel that sets shops up and starts group buys by hand (Owner.tsx). Each shop's panel opens
 // on how it's doing, as a shop admin's home does (Shopify): today, the last seven days, what's
 // waiting, what sells best (src/engine/pulse.ts).
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Application, MyHome, MyOffer, MyReview, MyShop } from "../../api";
 import { REPLY_MAX } from "../../engine/review";
@@ -17,7 +18,7 @@ import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, TopBar, useLang, useTitle } from "./common";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
-import { IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
+import { IconBox, IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { OwnerPanel } from "./Owner";
 import { Review } from "./Review";
@@ -101,26 +102,66 @@ function chipOf(shop: MyShop, asked: Application | undefined): Key | null {
  * up or a group buy open, a first order. The things to do them with are in its card, under them;
  * once all three are done, the steps go.
  */
-function FirstSteps({ shop }: { shop: MyShop }) {
-  const steps: { key: "firstDress" | "firstSell" | "firstOrder"; done: boolean }[] = [
-    { key: "firstDress", done: shop.dressed },
-    { key: "firstSell", done: shop.offers.some((offer) => offer.status === "open") },
-    { key: "firstOrder", done: shop.offers.some((offer) => offer.orders > 0) },
+function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
+  const steps: { key: "firstDress" | "firstSell" | "firstOrder"; line: "firstDressLine" | "firstSellLine" | "firstOrderLine"; icon: ComponentChildren; done: boolean; href?: string }[] = [
+    { key: "firstDress", line: "firstDressLine", icon: <IconPalette />, done: shop.dressed, href: `${BASE}/my/s/${shop.slug}` },
+    { key: "firstSell", line: "firstSellLine", icon: <IconBox />, done: shop.offers.some((offer) => offer.status === "open"), href: `${BASE}/my/new/${shop.slug}` },
+    { key: "firstOrder", line: "firstOrderLine", icon: <IconPoster />, done: shop.offers.some((offer) => offer.orders > 0) },
   ];
   if (steps.every((step) => step.done)) return null;
+  const n = steps.filter((step) => step.done).length;
+  const next = steps.findIndex((step) => !step.done);
   return (
-    <div class="firsts">
-      <p class="field-label">{t("firstTitle", { n: steps.filter((step) => step.done).length })}</p>
-      <ol>
-        {steps.map(({ key, done }) => (
-          <li key={key} class={done ? "first first-done" : "first"}>
-            <span class="first-dot" aria-hidden="true">
-              {done && <IconCheck size={14} />}
-            </span>
-            {key === "firstDress" && !done ? <a href={`${BASE}/my/s/${shop.slug}`}>{t(key)}</a> : <span>{t(key)}</span>}
-            {done && <span class="first-said">{t("firstDone")}</span>}
-          </li>
+    <div class="setup">
+      <div class="setup-head">
+        <h3 class="setup-title">{t("firstTitle")}</h3>
+        <span class="setup-count">{t("firstCount", { n })}</span>
+      </div>
+      <div class="progress-segs" role="progressbar" aria-label={t("firstTitle")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={n}>
+        {steps.map((step, at) => (
+          <span key={step.key} class="progress-seg" data-done={at < n ? "" : undefined} />
         ))}
+      </div>
+      <ol class="setup-steps">
+        {steps.map((step, at) => {
+          // (a step is named by its title alone; its line says more)
+          const id = `setup-${shop.slug}-${step.key}`;
+          const inside = (
+            <>
+              <span class="setup-icon" aria-hidden="true">
+                {step.done ? <IconCheck size={16} /> : step.icon}
+              </span>
+              <span class="setup-words">
+                <strong id={id}>{t(step.key)}</strong>
+                {step.done ? (
+                  <span class="first-said">{t("firstDone")}</span>
+                ) : (
+                  <span class="hint" id={`${id}-line`}>
+                    {t(step.line)}
+                  </span>
+                )}
+              </span>
+              {!step.done && <IconNext size={18} />}
+            </>
+          );
+          return (
+            <li key={step.key}>
+              {step.done ? (
+                <div class="setup-step" data-done="">
+                  {inside}
+                </div>
+              ) : step.href ? (
+                <a class="setup-step" href={step.href} data-next={at === next ? "" : undefined} aria-labelledby={id} aria-describedby={`${id}-line`}>
+                  {inside}
+                </a>
+              ) : (
+                <button type="button" class="setup-step" data-next={at === next ? "" : undefined} aria-labelledby={id} aria-describedby={`${id}-line`} onClick={onShare}>
+                  {inside}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -150,7 +191,8 @@ function PulseCard({ pulse }: { pulse: Pulse }) {
           </span>
         </p>
       </div>
-      {/* (the numbers above say it; the bars show its shape) */}
+      {/* (the numbers above say it; the bars show its shape, when there's a shape: a week of nothing is no chart) */}
+      {pulse.days.some((day) => day.sales > 0) && (
       <ol class="pulse-bars" aria-hidden="true">
         {pulse.days.map((day, at) => (
           <li key={day.day} class={at === pulse.days.length - 1 ? "pulse-bar pulse-today" : "pulse-bar"} style={{ "--h": day.sales / top }}>
@@ -159,6 +201,7 @@ function PulseCard({ pulse }: { pulse: Pulse }) {
           </li>
         ))}
       </ol>
+      )}
       {waiting.length > 0 && (
         <p class="pulse-todo">
           {waiting.map(([key, n]) => (
@@ -291,7 +334,7 @@ function ShopPanel({ shop, asked, email, owner, now, onChange }: { shop: MyShop;
         {chip && <span class="chip chip-bad">{t(chip)}</span>}
       </div>
       {asked && <Asked application={asked} email={email} />}
-      {shop.status === "live" && <FirstSteps shop={shop} />}
+      {shop.status === "live" && <FirstSteps shop={shop} onShare={() => setPoster(true)} />}
       {shop.status !== "pending" && <PulseCard pulse={shop.pulse} />}
       {declined ? null : shop.offers.length === 0 ? (
         <p class="hint">{t("noOffers")}</p>

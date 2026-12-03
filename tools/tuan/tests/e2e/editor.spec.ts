@@ -388,9 +388,18 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   const page = await phone(browser, { session: SESSION.leader });
   await page.goto("/tuan/my");
   const shop = page.locator(".panel", { hasText: name });
-  // a new shop's first steps: none done yet, dressing it a link to where it's done
-  await expect(shop.locator(".firsts .field-label")).toHaveText("开店三步 · 做好了 0 步");
-  await expect(shop.locator(".first a")).toHaveAttribute("href", `/tuan/my/s/${slug}`);
+  // a new shop's setup: none done yet, the first (dressing it) ringed, each step the way to do it
+  const setup = shop.locator(".setup");
+  await expect(setup.locator(".setup-count")).toHaveText("做好 0/3");
+  await expect(setup.getByRole("progressbar", { name: "开店准备" })).toHaveAttribute("aria-valuenow", "0");
+  await expect(setup.getByRole("link", { name: /装修店铺/ })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
+  await expect(setup.getByRole("link", { name: /装修店铺/ })).toHaveAttribute("data-next", "");
+  await expect(setup.getByRole("link", { name: /上架商品/ })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
+  // the last, taking a first order: the shop's poster to send on
+  await setup.getByRole("button", { name: /接到第一单/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await shop.getByRole("button", { name: "上架商品，随时接单" }).click();
   await expect(page).toHaveURL(/\/tuan\/my\/t\/[a-z0-9]{8}\/edit$/);
   await expect(page.locator(".hero h1")).toHaveText("店里的商品");
@@ -415,8 +424,8 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   // the button to list them is gone from the card, its row there first; one step done
   await page.goto("/tuan/my");
   await expect(shop.getByRole("button", { name: "上架商品，随时接单" })).toHaveCount(0);
-  await expect(shop.locator(".firsts .field-label")).toHaveText("开店三步 · 做好了 1 步");
-  await expect(shop.locator(".first-done")).toHaveText("上架商品，或者开一个团（做好了）");
+  await expect(setup.locator(".setup-count")).toHaveText("做好 1/3");
+  await expect(setup.locator(".setup-step[data-done]")).toHaveText("上架商品（做好了）");
   await expect(shop.locator(".mine li").first()).toContainText("店里的商品");
 
   const buyer = await phone(browser);

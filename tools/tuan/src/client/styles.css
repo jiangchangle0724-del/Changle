@@ -2976,53 +2976,91 @@ a.shop-name {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.firsts {
+/* a new shop's setup (My.tsx): how far along, then a row a step, the next one ringed in ink, each the way
+   to do it; a step done goes quiet, ticked */
+.setup {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-3);
   margin-top: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4);
   border-radius: var(--r-field);
   background: var(--color-surface);
 }
-.firsts ol {
+.setup-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.setup-title {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.setup-count {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.setup-steps {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.first {
+.setup-step {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  text-align: left;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+a.setup-step:active,
+button.setup-step:active {
+  transform: scale(0.98);
+}
+.setup-step[data-next] {
+  box-shadow: inset 0 0 0 2px var(--night);
+}
+.setup-step[data-done] {
   min-height: var(--tap);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.first a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.first-dot {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: var(--r-pill);
-  box-shadow: inset 0 0 0 2px var(--color-line);
-}
-.first-done {
+  padding-block: var(--space-1);
+  background: none;
   color: var(--color-text-2);
 }
-.first-done .first-dot {
-  background: var(--press);
-  box-shadow: none;
-  color: var(--on-press);
+.setup-icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+  color: var(--gel-ink);
+}
+.setup-step[data-done] .setup-icon {
+  width: 28px;
+  height: 28px;
+  margin-inline: calc(var(--space-3) / 2);
+  background: var(--success-ink);
+  color: var(--color-paper);
+}
+.setup-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.setup-words strong {
+  font-weight: 700;
 }
 /* what buyers say (Reviews.tsx): stars in a deep gold (a third of the way to night, so they read on
    paper), a shop's added up as on a delivery app's card, each review a block with the shop's answer
@@ -4831,15 +4869,16 @@ html:has(.page-grouped) {
   gap: var(--space-3);
   min-height: var(--bar-h);
 }
-.apply-progress,
+.apply-bar .progress-segs,
 .apply-gap {
   flex: 1;
 }
-.apply-progress {
+/* how far along, a segment a step, each filling from the left (the asking's bar, a shop's setup) */
+.progress-segs {
   display: flex;
   gap: var(--space-1);
 }
-.apply-seg {
+.progress-seg {
   position: relative;
   flex: 1;
   height: 4px;
@@ -4847,7 +4886,7 @@ html:has(.page-grouped) {
   border-radius: var(--r-pill);
   background: var(--color-raised);
 }
-.apply-seg::after {
+.progress-seg::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -4856,7 +4895,7 @@ html:has(.page-grouped) {
   transform-origin: left;
   transition: transform var(--dur-emphasis) var(--ease-out);
 }
-.apply-seg[data-done]::after {
+.progress-seg[data-done]::after {
   transform: none;
 }
 /* a step: its question large, a line under it, what to fill in, and its button at the foot of the screen */
@@ -5269,7 +5308,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .apply-seg::after {
+  .progress-seg::after {
     transition: none;
   }
 }
