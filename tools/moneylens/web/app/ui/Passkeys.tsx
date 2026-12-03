@@ -11,7 +11,7 @@ import type { OpenVault, Secret } from "../../../src/vault/crypto";
 import { readRecovery } from "../../../src/vault/recovery";
 import { t, type Key } from "../i18n";
 import { Note, SecretField, Shell, dateText, named, sayOf, useLang } from "./common";
-import { Sign, deviceMark } from "./glyphs";
+import { MARK, Sign, deviceMark } from "./glyphs";
 
 type Said = { key: Key; values?: Record<string, number | string>; more?: { key: Key; values?: Record<string, number> } };
 type Step = { at: "list" } | { at: "prove" } | { at: "make"; proved: Proved } | { at: "send"; addition: Addition; credential: string } | { at: "remove"; passkey: Passkey };
@@ -276,7 +276,12 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
       {keys === null ? (
         !said && <p class="hint">{t("loading")}</p>
       ) : keys.length === 0 ? (
-        <Note>{t("passkeysNone")}</Note>
+        <section class="panel passkeys-empty">
+          <Sign d={MARK.key} class="passkeys-empty-sign" />
+          <h2 class="sub">{t("passkeysNone")}</h2>
+          <p>{t(here === "no" ? "passkeysCannot" : "passkeysBenefit")}</p>
+          <p class="hint">{t("passkeysNewDevice")}</p>
+        </section>
       ) : (
         <ul class="list passkey-list">
           {keys.map((one) => (
@@ -300,7 +305,7 @@ export function Passkeys({ ask, vault, back, locked, gone, signedOut }: { ask: A
         </ul>
       )}
       {here === "no" ? (
-        <Note>{t("passkeysCannot")}</Note>
+        keys?.length !== 0 && <Note>{t("passkeysCannot")}</Note>
       ) : (
         keys !== null && (
           <button

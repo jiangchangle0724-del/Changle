@@ -1793,8 +1793,25 @@ try {
   await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).waitFor(); // words that describe, and no advice
   // the table is wider than the phone: it scrolls in its panel (screen() checks the page does not)
   assert.ok(await page.locator(".report-wrap").first().evaluate((el) => el.scrollWidth > el.clientWidth), "the table scrolls inside its panel");
+  // C34: only a past month with lines opens its review; November is still going, December is ahead.
+  const octoberReview = yearTable.getByRole("button", { name: "看 10月的小结", exact: true });
+  assert.ok((await octoberReview.boundingBox())!.height >= 44);
+  for (const i of [0, 10, 11]) assert.equal(await yearTable.locator("thead th").nth(i + 1).getByRole("button").count(), 0);
+  await octoberReview.click();
+  await title(page, "月度小结").waitFor();
+  assert.equal(await page.getByLabel("月份", { exact: true }).inputValue(), "2026-10");
+  // The cover's accessible title names the month that was pressed, including its year.
+  await page.getByRole("article", { name: "2026年10月", exact: true }).waitFor();
+  await screen(page, "report-month-review");
+  await page.getByRole("button", { name: "好了", exact: true }).click();
+  await title(page, "年度报告").waitFor();
+  await page.getByText("已经和服务器对过。").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "report");
+  assert.equal(times("sync/push"), beforeOverview, "opening a review from the report changes no records");
   // printed, the page is the table alone
   await page.emulateMedia({ media: "print" });
+  assert.equal(await yearTable.getByRole("button").count(), 0, "printed month headings are plain text");
+  assert.equal(await yearTable.locator("thead th").nth(10).innerText(), "10月");
   for (const hidden of [title(page, "年度报告"), page.locator(".bar"), reportYear, page.getByRole("button", { name: "导出这一年（CSV）", exact: true }), page.getByRole("button", { name: "返回", exact: true })]) assert.equal(await hidden.isVisible(), false);
   await yearTable.getByRole("rowheader", { name: "收入", exact: true }).waitFor({ state: "visible" });
   assert.equal(await page.locator(".report-wrap").first().evaluate((el) => getComputedStyle(el).overflowX), "visible", "printed, the table does not scroll: it all goes on the paper");
@@ -1826,6 +1843,7 @@ try {
   await page.getByRole("button", { name: "English", exact: true }).click();
   await title(page, "Year report").waitFor();
   const yearTableEn = page.getByRole("table", { name: "2026 · CAD", exact: true });
+  await yearTableEn.getByRole("button", { name: "See Oct in review", exact: true }).waitFor();
   assert.deepEqual(await yearTableEn.locator("thead th").allInnerTexts(), ["Category", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Year"]);
   assert.deepEqual((await yearTableEn.locator("tbody tr th").allInnerTexts()).slice(0, 4), ["Money in", "Money out", "Left over", "Money in, by category"]);
   await yearTableEn.getByRole("rowheader", { name: "Fees and interest", exact: true }).waitFor();
@@ -2065,6 +2083,10 @@ try {
   await title(page, "通行密钥").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "passkeys");
   await page.getByText("还没有通行密钥。", { exact: true }).waitFor();
+  const emptyPasskeys = page.locator(".passkeys-empty");
+  await emptyPasskeys.getByText("在这台设备上，用面容 ID、指纹或 Windows Hello 打开保险库。", { exact: true }).waitFor();
+  await emptyPasskeys.getByText("换到新设备，仍用口令或恢复码打开保险库。", { exact: true }).waitFor();
+  assert.equal(await emptyPasskeys.locator(".swatch").getAttribute("aria-hidden"), "true");
   await screen(page, "passkeys-none");
   await page.getByRole("button", { name: "加一个通行密钥", exact: true }).click();
   await title(page, "加一个通行密钥").waitFor();
@@ -2341,6 +2363,7 @@ try {
     await demoYear.selectOption("2025");
     const demoTable = demo.getByRole("table", { name: "2025 年 · CAD", exact: true });
     await demoTable.waitFor();
+    assert.equal(await demoTable.locator("thead").getByRole("button").count(), 0, "the demo's months stay plain text");
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "订阅", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "支出", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     await demoTable.getByText("这一年没有。", { exact: true }).waitFor(); // (no income in 2025)
@@ -2458,8 +2481,12 @@ try {
   }
 
   console.log(`the app in the browser: ok (${shots || "no"} pictures)`);
+} catch (error) {
+  // Keep the failed assertion visible even if the local runtime's cleanup also fails.
+  console.error(error);
+  throw error;
 } finally {
   await browser.close();
   await server.stop();
-  rmSync(server.kept, { recursive: true, force: true });
+  rmSync(server.kept, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }

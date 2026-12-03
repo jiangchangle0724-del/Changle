@@ -552,6 +552,8 @@ const STRINGS = {
   secretsSeePasskeys: { zh: "看看通行密钥", en: "See the passkeys" },
   passkeysLead: { zh: "有了通行密钥，打开保险库只要看一眼或按一下指纹（面容 ID、触控 ID、Windows Hello），不用每次输口令。", en: "With a passkey, you open the vault with your face or fingerprint (Face ID, Touch ID, Windows Hello) instead of typing the passphrase." },
   passkeysNone: { zh: "还没有通行密钥。", en: "No passkeys yet." },
+  passkeysBenefit: { zh: "在这台设备上，用面容 ID、指纹或 Windows Hello 打开保险库。", en: "Open the vault on this device with Face ID, a fingerprint or Windows Hello." },
+  passkeysNewDevice: { zh: "换到新设备，仍用口令或恢复码打开保险库。", en: "On a new device, still use your passphrase or recovery code to open the vault." },
   passkeysCannot: { zh: "这个浏览器加不了通行密钥。用新版的 Safari、Chrome 或 Edge 试试。", en: "This browser can't add a passkey. Try a recent Safari, Chrome or Edge." },
   passkeysKeepSecrets: { zh: "口令和恢复码照样能打开保险库，也照样要收好：通行密钥丢了，靠它们进门。", en: "The passphrase and the recovery code still open the vault, so keep them safe: if a passkey is lost, they are how you get in." },
   passkeyAdd: { zh: "加一个通行密钥", en: "Add a passkey" },

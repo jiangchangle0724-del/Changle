@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { askOver } from "../../../src/app/door";
 import { recordExport } from "../../../src/app/exports";
-import { bookOf } from "../../../src/app/ledger";
+import { accounts, bookOf, txns } from "../../../src/app/ledger";
+import { monthOf } from "../../../src/core/dates";
 import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "../../../src/app/report";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, downloadText, moneyText, Note, Shell, SyncLine, useLang, type Sync } from "./common";
+import { amountText, downloadText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
 import { bar } from "./charts";
@@ -93,7 +94,7 @@ function exportYear(store: Store, year: string): boolean {
   return true;
 }
 
-export function Report({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Report({ vault, back, review, locked, gone, signedOut }: { vault: OpenVault; back: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -148,6 +149,10 @@ export function Report({ vault, back, locked, gone, signedOut }: { vault: OpenVa
   if (room === "taken" || room === "broken") return <Shell back={back} heading="reportTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
   if (room === null || view === null) return <Shell back={back} heading="reportTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
   const store = room.store;
+  // Actual lines, rather than nonzero totals: refunds may cancel spending and transfers may be all a month has.
+  const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a.currency]));
+  const monthsWithLines = new Set(txns(store).filter((txn) => kept.has(txn.account)).map((txn) => `${kept.get(txn.account)}:${monthOf(txn.posted)}`));
+  const thisMonth = monthOf(todayHere());
   const categories = bookOf(store).categories;
   const categoryText = (id: string | null): string => {
     const c = categories.find((c) => c.id === id);
@@ -193,7 +198,13 @@ export function Report({ vault, back, locked, gone, signedOut }: { vault: OpenVa
           }}>
             <table class="report-table">
               <caption class="sub" id={id}>{t("reportCaption", { year: view.year!, currency: c.currency })}</caption>
-              <thead><tr><th scope="col">{t("reportCategory")}</th>{MONTHS.map((i) => <th scope="col" key={i}>{monthName(i)}</th>)}<th scope="col">{t("reportTotal")}</th></tr></thead>
+              <thead><tr><th scope="col">{t("reportCategory")}</th>{MONTHS.map((i) => {
+                const month = `${view.year}-${String(i + 1).padStart(2, "0")}`;
+                return <th scope="col" key={i}>{review && month < thisMonth && monthsWithLines.has(`${c.currency}:${month}`) ? <>
+                  <button type="button" class="report-month" aria-label={t("reviewOpen", { month: monthName(i) })} onClick={() => review(month)}>{monthName(i)}</button>
+                  <span class="report-month-print">{monthName(i)}</span>
+                </> : monthName(i)}</th>;
+              })}<th scope="col">{t("reportTotal")}</th></tr></thead>
               <tbody class="report-sums">
                 {line(t("overviewIn"), c.income)}
                 {line(t("overviewOut"), c.spending)}

@@ -1631,6 +1631,16 @@ label.btn {
   white-space: nowrap;
 }
 .report-table thead { color: var(--color-text-2); }
+.report-month {
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 var(--space-1);
+  color: var(--cobalt);
+  font-weight: inherit;
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+}
+.report-month-print { display: none; }
 /* the category stays in sight as the months scroll by */
 .report-table th:first-child {
   position: sticky;
@@ -1663,6 +1673,8 @@ label.btn {
   .report-wrap { overflow: visible; }
   .report-table { font-size: var(--text-xs); }
   .report-table th:first-child { position: static; }
+  .report-month { display: none; }
+  .report-month-print { display: inline; }
 }
 
 
@@ -2785,6 +2797,23 @@ html.moving-sort::view-transition-new(sort-card) {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* A key waiting to be added, in the same quiet ink as the device signs. */
+.passkeys-empty {
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--pad-card);
+  background: radial-gradient(ellipse at top, var(--color-raised), var(--color-sheet));
+}
+.passkeys-empty .passkeys-empty-sign {
+  width: calc(var(--space-12) + var(--space-6));
+  height: calc(var(--space-12) + var(--space-6));
+  margin-bottom: var(--space-2);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.passkeys-empty p { margin: 0; line-height: var(--leading); }
 
 /* ---------- the front card's line (pace.tsx, MonthLine): run along it with a finger, the pointer or the keys ---------- */
 .month-line {
