@@ -320,6 +320,18 @@ nobody marked as a must among them and no least number. The best three still cou
 the slot numbers on the grid go while some are picked; "everyone" brings it all back. Nothing is
 saved: it's only how this phone looks at the grid.
 
+### All the days at a glance (一眼看全部日子)
+
+Once more than two weeks are asked about (`GLANCE_FROM`, 15 days), "everyone" opens with the days as
+a small calendar above the grid (2026-12-03), Monday first like the home page's. Each day is as
+bright as the most people free in one of its slots, in the grid's own colors (heat 0 to 4, the
+brightest glowing); the best time's day has a star (not while only some people are picked: the best
+three count everyone), and today says so. The days around those asked about stay faint, and a week
+with none is left out. A tap scrolls to that day's row (no smooth scrolling with reduced motion),
+which lights up for a moment. A screen reader hears "12月20日 周六，最多 5 人有空". It follows "only
+some people" and changes live like the grid. `src/client/ui/Glance.tsx`; tests in
+`tests/e2e/glance.spec.ts`.
+
 ### Who, at a glance on a computer
 
 On a computer (a mouse, `(hover: hover) and (pointer: fine)`), resting on a slot of "everyone"

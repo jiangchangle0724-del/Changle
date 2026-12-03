@@ -18,6 +18,7 @@ import { watch } from "../live";
 import { After } from "./After";
 import { AddToCalendar } from "./Calendar";
 import { CopyButton, glued, IconCheck, IconClock, IconClose, IconCopy, IconPicture, IconQr, IconStar, IconWave, Keep, Qr, Sheet, Toast, TopBar, useLang } from "./common";
+import { Glance, GLANCE_FROM } from "./Glance";
 import { HereLine, useFinished } from "./Here";
 import { MovingList, tokenMs } from "./Moving";
 import { PictureSheet, daysLine, inviteLine, invitePicture } from "./Picture";
@@ -203,6 +204,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // far, and where the hand goes from and to, inside the grid)
   const [lesson, setLesson] = useState<{ slots: SlotKey[]; lit: number; tip: { y: number; below: boolean }; from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
   const hand = useRef<HTMLElement | null>(null);
+  // 一眼看全部日子: the day just gone to from the calendar, lit for a moment
+  const [flash, setFlash] = useState<Day | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout>>();
   // a fill of many slots at once: when each of them lights up, from the top left
   const [wave, setWave] = useState<ReadonlyMap<SlotKey, number> | null>(null);
   const waveTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -731,6 +735,23 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const parts = partsOf(state.grain);
   // the grid names today's row "今天": where you are among the days, at a glance
   const today = vancouverDay(Date.now());
+  // 一眼看全部日子: once more than two weeks are asked about, "everyone" opens with them as a calendar
+  const yesOf = new Map((someTallies ?? tallies).map((x) => [x.slot, x.yes.length]));
+  const glance =
+    mode === "all" && state.days.length >= GLANCE_FROM
+      ? state.days.map((day) => {
+          const yes = Math.max(0, ...parts.map((part) => yesOf.get(slotKey(day, part)) ?? 0));
+          return { day, yes, heat: heat(yes, most) };
+        })
+      : null;
+  const goDay = (day: Day) => {
+    const row = gridRef.current?.querySelector<HTMLElement>(`.grid-row[data-day="${day}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setFlash(day);
+    clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), (tokenMs(row, "--dur-emphasis") || 400) * 4);
+  };
   // 拖着涂: the slots a press is painting, once it shows (a finger that has held still, a mouse that has moved on)
   const paintedSlots = mode === "fill" && paint?.armed && (paint.moved || paint.touch) ? new Set(block(paint.from, paint.to)) : null;
   const everySlot = quickSlots({ kind: "all" }, state.days, state.grain);
@@ -1291,6 +1312,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           </div>
         )}
 
+        {glance && <Glance days={glance} best={some ? null : (parseSlot(top[0]?.slot)?.day ?? null)} today={today} lang={lang} onGo={goDay} />}
+
         <div
           class={`grid grid-${state.grain} grid-${mode}`}
           ref={gridEl}
@@ -1330,7 +1353,14 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
             </div>
           )}
           {state.days.map((day) => (
-            <div class="grid-row" key={day} data-weekend={weekday(day) % 6 === 0 ? "" : undefined} data-today={day === today ? "" : undefined}>
+            <div
+              class="grid-row"
+              key={day}
+              data-day={day}
+              data-weekend={weekday(day) % 6 === 0 ? "" : undefined}
+              data-today={day === today ? "" : undefined}
+              data-flash={day === flash ? "" : undefined}
+            >
               <DayNotes day={day} days={state.days} lang={lang} />
               {mode === "fill" && state.grain !== "day" ? (
                 <button
