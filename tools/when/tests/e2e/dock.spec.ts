@@ -44,6 +44,8 @@ test("the best time so far follows the grid, changes as people answer, and leads
   await expect(dock).toHaveAttribute("data-shown", "");
   await host.locator(".quick-say").click();
   await expect(dock).not.toHaveAttribute("data-shown", "");
+  // (once the sheet is ready: it takes Escape from when its field has focus)
+  await expect(host.locator(".sheet textarea")).toBeFocused();
   await host.keyboard.press("Escape");
   await expect(host.locator(".sheet")).toHaveCount(0);
   // (closing a sheet may bring the button that opened it back into view: look at the grid again)

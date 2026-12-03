@@ -312,7 +312,10 @@ bottom of the window (2026-12-02): "现在最好 · 12月5日 周六 晚上 · 2
 in, this phone's own taps included, so whoever is filling in sees what each tap does. When everyone
 who has answered can make it, it says "大家都有空" and glows. A tap brings the best three into view;
 it steps aside there, over a sheet, and once the time is set (the top of the page says it then).
-"Undo" and the like come up above it. Two `IntersectionObserver`s on the grid's and the best three's
+"Undo" and the like come up above it. (No `scroll-padding-bottom` for it: in WebKit that stops the
+browser keeping a guest's view still as the "定了" card comes in above.) Its count just
+changes, without a pop: animating inside it would paint its soft shadow again every frame, which
+the nine pages of the WebKit crowd test can't afford. Two `IntersectionObserver`s on the grid's and the best three's
 sections decide when it shows (`BestDock` in `src/client/ui/Event.tsx`); with less motion it fades
 in where it stays. Tests in `tests/e2e/dock.spec.ts`.
 
@@ -321,7 +324,8 @@ in where it stays. Tests in `tests/e2e/dock.spec.ts`.
 Everyone with the page open sees the others at work (2026-12-02), as people see each other in a
 shared document. A slot someone else just changed rings once, lit when they said yes and grey when
 they took it back, and the first slot of theirs shows their name above it for a moment (2.4 s,
-`PING_MS`); changes coming in one after another add up, with each name once. Nobody's own taps
+`PING_MS`); changes coming in one after another add up, with each name once. The name tag has no
+soft shadow and the ring lasts 0.8 s, so many of them at once stay cheap to draw. Nobody's own taps
 ring on their own page, nor a row the host is filling in for someone. When the host sets the time,
 the row they tapped flies up into the "定了" card at the top of the page, which comes into view
 (a FLIP with the Web Animations API, from the row's place to the card's). Everyone else who has the
