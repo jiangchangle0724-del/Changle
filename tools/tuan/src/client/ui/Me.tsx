@@ -12,7 +12,7 @@ import { fullName, weighed } from "../../engine/types";
 import { allCarts, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, myOrders, photoUrl, saveCart, type Cart } from "../api";
 import { dayText, t } from "../i18n";
 import { Good } from "./Good";
-import { brandStyle, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, Ghosts, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
 
 type Stage = "cancelled" | "going" | "review" | "done";
@@ -86,7 +86,7 @@ export function Me() {
             </ul>
           </>
         ) : cards === null ? (
-          <p class="loading">{t("loading")}</p>
+          <Ghosts kind="list" />
         ) : cards.length === 0 ? (
           <div class="me-none">
             <p class="hint">{t("meNone")}</p>

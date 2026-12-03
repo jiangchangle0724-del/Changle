@@ -300,6 +300,52 @@ const IconGlobe = () =>
     </>,
     2,
   );
+/**
+ * A page while it comes: the shapes it will have, shimmering, and "opening" to a screen reader.
+ * `offer`: a group buy or a good, its picture across the top and its menu; `shop`: a shop, its
+ * cover, its logo and its goods; `list`: cards one under another.
+ */
+export function Ghosts({ kind }: { kind: "offer" | "shop" | "list" }) {
+  const rows = [0, 1, 2];
+  return (
+    <div class="loading ghosts" role="status" aria-label={t("loading")}>
+      {kind !== "list" && <span class="cover ghost-cover" />}
+      {kind === "list" ? (
+        <>
+          <span class="ghost ghost-title" />
+          {rows.map((at) => (
+            <span key={at} class="ghost ghost-card" />
+          ))}
+        </>
+      ) : (
+        <div class="hero-offer ghost-sheet">
+          {kind === "shop" && <span class="ghost ghost-logo" />}
+          <span class="ghost ghost-title" />
+          <span class="ghost ghost-line" />
+          <span class="ghost ghost-pill" />
+          {kind === "shop" ? (
+            <span class="ghost-tiles">
+              {[0, 1, 2, 3].map((at) => (
+                <span key={at} class="ghost ghost-tile" />
+              ))}
+            </span>
+          ) : (
+            rows.map((at) => (
+              <span key={at} class="ghost-row">
+                <span class="ghost-words">
+                  <span class="ghost ghost-line" />
+                  <span class="ghost ghost-short" />
+                </span>
+                <span class="ghost ghost-thumb" />
+              </span>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The bar at the top: the mark and the tool's name (home), and the language. */
 export function TopBar() {
   const lang = useLang();

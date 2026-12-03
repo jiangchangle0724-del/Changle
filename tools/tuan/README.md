@@ -89,6 +89,14 @@ a picture is its shop's color, softly, with its first character; a picture has a
 The tab bar's drawing fills in on the page you're on. A weight the face hasn't got is never put on
 by the browser (`font-synthesis`): an iPhone's Chinese stays crisp at its own semibold.
 
+Then motion and waiting. Each address is a page of its own; going from one to the next, the new one
+comes up as the old one fades (a cross-document view transition, where the browser has it: Safari
+18.2 and Chrome 126 on), and the tab bar stays where it is, its new tab settling with a small
+spring. While a page's data comes, it shows the shapes it will have with a light passing over them
+(`Ghosts`: a group buy's or a good's, a shop's, a list), not a word. A picture fades in once it has
+come (`main.tsx` marks it), rather than drawing in line by line. With reduced motion: no rising, no
+light, no spring.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
