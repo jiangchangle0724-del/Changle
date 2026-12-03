@@ -232,12 +232,28 @@ const VENUE_CALENDARS: SourceDef[] = [
   },
 ];
 
+/** Where the events of a source read by the AI are. */
+interface ReadWhere {
+  /** The city of an event that names none. */
+  city: string;
+  /**
+   * A tourism board's: its events are all in its own part of Greater Vancouver, so a city the AI
+   * reads that's elsewhere (most likely its words' "Vancouver's North Shore") is this `city`.
+   */
+  ownArea?: boolean;
+  /** A single place's (an attraction's): where an event is that names no place of its own. */
+  home?: Place;
+}
+
 /**
- * A tourism board's events: WordPress posts whose dates are only in their words, read by the AI
- * (src/aiRead.ts). The posts changed in the last eight months, the latest first (100 at most: an
- * older one is long past, or far ahead); each part reads the same list and the posts not read yet.
+ * Events in a WordPress site's posts whose dates are only in their words, read by the AI
+ * (src/aiRead.ts): a tourism board's, an attraction's, a company's. The posts changed in the last
+ * eight months, the latest first (100 at most: an older one is long past, or far ahead); each part
+ * reads the same list and the posts not read yet.
  */
-function readByAi(id: string, name: string, api: string, city: string): SourceDef {
+function readByAi(id: string, name: string, api: string, where: ReadWhere): SourceDef {
+  const { city, ownArea = false, home: place } = where;
+  const home = resolveArea({ name: null, city }).area;
   return {
     id,
     name,
@@ -251,9 +267,10 @@ function readByAi(id: string, name: string, api: string, city: string): SourceDe
       return `${api}?per_page=100&orderby=modified&order=desc&modified_after=${since}&_fields=id,link,modified_gmt,title,content,yoast_head_json.og_image`;
     },
     async parse(raw, _part, w, env) {
-      const r = await readPosts(env, id, raw, w, city);
+      const r = await readPosts(env, id, raw, w, city, undefined, place);
       const note = r.read || r.setAside || r.failed ? `the AI read ${r.read}; not listed: ${r.setAside}${r.failed ? `; not answered: ${r.failed}` : ""}` : undefined;
-      return { events: here(r.events), more: r.more, note };
+      const events = ownArea ? r.events.map((e) => (e.place && resolveArea(e.place).area !== home ? { ...e, place: { ...e.place, city } } : e)) : r.events;
+      return { events: here(events), more: r.more, note };
     },
   };
 }
@@ -261,8 +278,24 @@ function readByAi(id: string, name: string, api: string, city: string): SourceDe
 /** Sources whose events only their words date: the AI reads them, and they're listed unchecked (Steve, 1 December 2026). */
 const READ_BY_AI: SourceDef[] = [
   // Vancouver's North Shore Tourism Association: the North Shore's markets, festivals and shows (EventON's posts)
-  readByAi("north-shore-tourism", "Vancouver's North Shore Tourism", "https://www.vancouversnorthshore.com/wp-json/wp/v2/ajde_events", "North Vancouver"),
+  readByAi("north-shore-tourism", "Vancouver's North Shore Tourism", "https://www.vancouversnorthshore.com/wp-json/wp/v2/ajde_events", { city: "North Vancouver", ownArea: true }),
+  // the same, for New Westminster (EventON's too), Langley (its own "event" posts) and Richmond (Modern
+  // Events Calendar's: its own API answers nothing): all found 1 December 2026
+  readByAi("new-west-tourism", "Tourism New Westminster", "https://tourismnewwestminster.com/wp-json/wp/v2/ajde_events", { city: "New Westminster", ownArea: true }),
+  readByAi("langley-tourism", "Tourism Langley", "https://www.tourism-langley.ca/wp-json/wp/v2/event", { city: "Langley", ownArea: true }),
+  readByAi("richmond-tourism", "Tourism Richmond", "https://www.visitrichmondbc.com/wp-json/wp/v2/mec-events", { city: "Richmond", ownArea: true }),
+  // Capilano Suspension Bridge Park's seasons (Canyon Lights to 10 January, Love Lights in February):
+  // not sold on any platform read here (2 December 2026)
+  readByAi("capilano-bridge", "Capilano Suspension Bridge Park", "https://www.capbridge.com/wp-json/wp/v2/event", {
+    city: "North Vancouver",
+    home: { name: "Capilano Suspension Bridge Park", address: "3735 Capilano Road", city: "North Vancouver", postalCode: "V7R 4J1" },
+  }),
+  // Vancouver Opera's season, its talks, open rehearsals and the children's opera, wherever they are
+  readByAi("vancouver-opera", "Vancouver Opera", "https://www.vancouveropera.ca/wp-json/wp/v2/vo_event", { city: "Vancouver" }),
 ];
+
+/** The sources read by the AI: in a merge, their listing is the last kept (src/merge.ts). */
+export const READ_BY_AI_IDS: ReadonlySet<string> = new Set(READ_BY_AI.map((s) => s.id));
 
 export const SOURCES: SourceDef[] = [
   {

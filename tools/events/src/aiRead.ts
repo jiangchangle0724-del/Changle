@@ -10,7 +10,7 @@
 import { ask, type RunModel } from "./ai";
 import { decodeEntities } from "./parsers/jsonld";
 import { fromVan, vanIso, vanParts } from "./time";
-import type { NormalizedEvent } from "./types";
+import type { NormalizedEvent, Place } from "./types";
 import type { Parsed, Window } from "./sources";
 
 /** What reading needs from the Worker: the database (what's been read) and the AI. */
@@ -20,7 +20,7 @@ export interface ReadEnv {
 }
 
 /** The instructions' version: a post read with older ones is read again. */
-export const READ_VERSION = "r1";
+export const READ_VERSION = "r2";
 /** Posts one AI request reads: small enough that one bad answer costs little. */
 export const READ_BATCH = 6;
 /** Posts a step reads at most (READ_BATCH a request, side by side); the rest, the next part. */
@@ -51,7 +51,10 @@ export interface Post {
 
 /** When and where a post says its event is: Vancouver times, "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM". */
 export interface Reading {
+  /** (With `until`: the end's, until grounded() puts the day it's read.) */
   start: string;
+  /** Its words name only the last day ("On now until January 10"): on from the day it's read. */
+  until?: boolean;
   end: string | null;
   place: string | null;
   address: string | null;
@@ -60,9 +63,10 @@ export interface Reading {
   priceMin: number | null;
 }
 
-/** HTML into words: tags out, character references decoded, whitespace tidied. */
+/** HTML into words: styles, scripts and comments out (Vancouver Opera's posts start with their CSS), tags out, character references decoded, whitespace tidied. */
 export function wordsOf(html: string): string {
-  return decodeEntities(html.replace(/<(br\s*\/?|\/(p|li|div|h\d|tr))>/gi, "\n").replace(/<[^<>]*>/g, " "))
+  const bare = html.replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
+  return decodeEntities(bare.replace(/<(br\s*\/?|\/(p|li|div|h\d|tr))>/gi, "\n").replace(/<[^<>]*>/g, " "))
     .replace(/[^\S\n]+/g, " ")
     .replace(/\s*\n[\s\n]*/g, "\n")
     .trim();
@@ -145,6 +149,7 @@ export function timeIn(words: string, hh: number, mm: number): boolean {
  * told not to use what it knows itself, and may).
  */
 export function grounded(r: Reading, words: string, now: number): Reading | null {
+  if (r.until) return groundedUntil(r, words, now);
   r = yearFixed(r, words, now);
   const dates = datesIn(words);
   const dayOf = (s: string) => `${+s.slice(5, 7)}-${+s.slice(8, 10)}`;
@@ -166,17 +171,37 @@ export function grounded(r: Reading, words: string, now: number): Reading | null
     const span = fromVan(end) - fromVan(start);
     if (!(span >= 0 && span <= 120 * DAY) || end === start) end = null;
   }
+  return { start, end, ...whereSaid(r, words) };
+}
+
+/** A reading's place, address, city, "free" and price, as far as the words say them. */
+function whereSaid(r: Reading, words: string): Pick<Reading, "place" | "address" | "city" | "free" | "priceMin"> {
   const lower = words.toLowerCase();
   const said = (s: string | null) => (s && lower.includes(s.toLowerCase()) ? s : null);
   return {
-    start,
-    end,
     place: said(r.place),
     address: r.address && lower.includes(r.address.toLowerCase().slice(0, 14)) ? r.address : null,
     city: said(r.city),
     free: r.free === true ? (/\bfree\b/i.test(words) ? true : null) : r.free,
     priceMin: r.priceMin !== null && new RegExp(`\\$\\s?${Math.floor(r.priceMin)}(?!\\d)`).test(words) ? r.priceMin : null,
   };
+}
+
+/** Words that say something runs to a day: "On now until January 10, 2027", "through March 1". */
+const UNTIL = /\b(until|till|through|thru)\b/i;
+
+/**
+ * A reading whose words name only its last day ("On now until January 10, 2027", Canyon Lights):
+ * on from the day it's read (`now`) to that day, which the words must name after "until" or
+ * "through", at most 400 days ahead. Its end is a day, with no time.
+ */
+function groundedUntil(r: Reading, words: string, now: number): Reading | null {
+  const end = r.end?.slice(0, 10);
+  if (!end || !UNTIL.test(words) || !datesIn(words).has(`${+end.slice(5, 7)}-${+end.slice(8, 10)}`)) return null;
+  const today = vanParts(now).date;
+  const span = fromVan(end) - fromVan(today);
+  if (!(span > 0 && span <= 400 * DAY)) return null;
+  return { start: today, end, ...whereSaid(r, words) };
 }
 
 /**
@@ -213,12 +238,10 @@ export function readingsOf(answer: string): Map<string, Reading | null> {
     const id = typeof r.id === "string" || typeof r.id === "number" ? String(r.id) : null;
     if (!id) continue;
     const start = when(r.start);
-    out.set(
-      id,
-      start
-        ? { start, end: when(r.end), place: text(r.place, 200), address: text(r.address, 200), city: text(r.city, 80), free: typeof r.free === "boolean" ? r.free : null, priceMin: price(r.price_min) }
-        : null,
-    );
+    const end = when(r.end);
+    const where = { place: text(r.place, 200), address: text(r.address, 200), city: text(r.city, 80), free: typeof r.free === "boolean" ? r.free : null, priceMin: price(r.price_min) };
+    // (only an end: "On now until January 10")
+    out.set(id, start ? { start, end, ...where } : end ? { start: end, end, until: true, ...where } : null);
   }
   return out;
 }
@@ -226,7 +249,7 @@ export function readingsOf(answer: string): Map<string, Reading | null> {
 export const READ_PROMPT = (today: string) =>
   `你是温哥华活动网站「玩什么」的编辑。下面是一个旅游网站上的几篇活动介绍（多是英文），每篇有编号 id、标题 title 和正文 words。只根据每篇自己的文字，找出活动什么时候、在哪里，输出一个 JSON 数组，每篇一项，不要输出别的：
 [{"id": "编号", "start": 开始, "end": 结束, "place": 场地名, "address": 街道地址, "city": 城市（英文，如 North Vancouver、West Vancouver）, "free": 是否免费（true/false）, "price_min": 最低票价（加元数字）}]
-今天是 ${today}（温哥华）。时间写成 YYYY-MM-DDTHH:MM（24 小时制，温哥华时间）；只知道日期就写 YYYY-MM-DD；文字没写年份的，用活动还没结束的那一年（正在进行的市集、展览，开始那天可能已经过了）。连着好几天、天天开的（市集、灯展），start 是第一天开门的时间，end 是最后一天关门的时间；分开的几场，start 是第一场开始，end 是最后一场结束。文字里没有日期的，start 和 end 填 null。别的没有的也一律填 null：不要猜，不要编，不要用你自己知道的地址。`;
+今天是 ${today}（温哥华）。时间写成 YYYY-MM-DDTHH:MM（24 小时制，温哥华时间）；只知道日期就写 YYYY-MM-DD；文字没写年份的，用活动还没结束的那一年（正在进行的市集、展览，开始那天可能已经过了）。连着好几天、天天开的（市集、灯展），start 是第一天开门的时间，end 是最后一天关门的时间；分开的几场，start 是第一场开始，end 是最后一场结束。只写了到哪天为止、没写从哪天开始的（On now until January 10），start 填 null，end 填那一天。文字里没有日期的，start 和 end 填 null。别的没有的也一律填 null：不要猜，不要编，不要用你自己知道的地址。`;
 
 async function askAbout(ai: NonNullable<ReadEnv["AI"]>, posts: Post[], today: string): Promise<Map<string, Reading | null>> {
   const run: RunModel = (model, input) => ai.run(model as never, input as never);
@@ -247,8 +270,11 @@ export function splitTitle(title: string): { name: string; place: string | null 
   return m ? { name: m[1].trim(), place: m[2].trim() } : { name: title.trim(), place: null };
 }
 
-/** The event a post makes: its page, its name, its picture, and when and where its words say. */
-export function eventOf(source: string, p: Post, r: Reading, city: string): NormalizedEvent {
+/**
+ * The event a post makes: its page, its name, its picture, and when and where its words say. `home`:
+ * a single place's posts (an attraction's), where an event is that names no place of its own.
+ */
+export function eventOf(source: string, p: Post, r: Reading, city: string, home?: Place): NormalizedEvent {
   const { name, place } = splitTitle(p.title);
   const allDay = r.start.length === 10;
   const startMs = fromVan(r.start);
@@ -264,7 +290,10 @@ export function eventOf(source: string, p: Post, r: Reading, city: string): Norm
     allDay,
     timeTBD: false,
     status: "scheduled",
-    place: { name: place ?? r.place ?? r.address ?? city, address: r.address, city: r.city ?? city },
+    place:
+      !place && !r.place && home
+        ? { ...home, address: r.address ?? home.address }
+        : { name: place ?? r.place ?? r.address ?? city, address: r.address, city: r.city ?? city },
     online: false,
     priceMin: r.free ? 0 : r.priceMin,
     priceMax: r.free ? 0 : null,
@@ -292,7 +321,7 @@ export interface ReadResult extends Parsed {
  * so is one whose date the words don't say. A request the AI doesn't answer leaves its posts for the
  * next time; when none is answered, the step fails, and publish keeps the source's events from before.
  */
-export async function readPosts(env: ReadEnv | undefined, source: string, raw: string, w: Window, city: string, now = Date.now()): Promise<ReadResult> {
+export async function readPosts(env: ReadEnv | undefined, source: string, raw: string, w: Window, city: string, now = Date.now(), home?: Place): Promise<ReadResult> {
   if (!env?.DB) throw new Error("reading needs the database");
   const posts = postsOf(raw);
   const { results } = await env.DB.prepare("SELECT item_id, modified, version, reading FROM ai_reads WHERE source = ?1")
@@ -349,9 +378,15 @@ export async function readPosts(env: ReadEnv | undefined, source: string, raw: s
     const why = (answers[0] as PromiseRejectedResult).reason;
     throw new Error(`the AI didn't answer: ${(why instanceof Error ? why.message : String(why)).slice(0, 160)}`);
   }
+  // one event posted twice (New Westminster's "NWFM's Holiday Market" and "…-2"): the latest post
+  const seen = new Set<string>();
   const events = posts.flatMap((p) => {
     const r = readings.get(p.id);
-    return r ? [eventOf(source, p, r, city)] : [];
+    const e = r ? eventOf(source, p, r, city, home) : null;
+    const key = e ? `${e.title.toLowerCase()}|${e.start}` : "";
+    if (!e || seen.has(key)) return [];
+    seen.add(key);
+    return [e];
   });
   return { events, more: toRead.length > asking.length, read, setAside, failed };
 }
