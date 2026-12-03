@@ -13,7 +13,7 @@ const store = new Map<string, string>();
 };
 
 const { fairSeats, fitName, freshFirst, markSeen, OWN_MAX, readOwn, writeOwn } = await import("../src/games/truthRules");
-const { DARES, TRUTHS, SECRETS, limitsOf } = await import("../src/data/truthDare");
+const { DARES, TRUTHS, SECRETS, limitsOf, heatFor } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
 
@@ -126,6 +126,10 @@ ok(
   "every spicy whisper is about love lives",
 );
 ok(tags("Kiss the person on your left", "dare") === "touch,love" && tags("Text your ex", "dare") === "phone,love", "the table's own cards in English too");
+ok(
+  heatFor(3, []) === 3 && heatFor(3, ["hot"]) === 2 && heatFor(2, ["hot"]) === 2 && heatFor(3, ["mild"]) === 1 && heatFor(1, ["hot"]) === 1,
+  "不要特辣 and 只要温和 cap each player's heat",
+);
 const clearOfAll = (list: typeof TRUTHS, kind: "truth" | "dare" | "secret") => list.filter((p) => p.heat === 1 && !limitsOf(p.zh, kind).length).length;
 ok(
   clearOfAll(TRUTHS, "truth") >= 30 && clearOfAll(DARES, "dare") >= 30 && clearOfAll(SECRETS, "secret") >= 30,

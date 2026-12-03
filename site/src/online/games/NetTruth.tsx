@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Dices, Ear, PenLine, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
+import { Dices, Ear, Flame, PenLine, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cloche } from "../../components/Cloche";
 import { DareTimer } from "../../components/DareTimer";
@@ -126,13 +126,18 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       </p>
       <p>
         {zh
+          ? "尺度由主持人定：温和、辣、特辣，每档只抽自己这档的题。特辣更狠：碰到谁都要那个人愿意，不愿意就换人或认罚。"
+          : "The host sets the heat: mild, spicy or extreme, and each deals only its own cards. Extreme goes further: anyone a dare touches has to be willing; if they aren't, it moves on or you take the penalty."}
+      </p>
+      <p>
+        {zh
           ? "悄悄话：被指到的人在自己手机上看一个关于在座的人的问题，别人看不到，然后大声说出一个名字，再点一下是谁。硬币正面，问题公开；反面，问题保密，被点名的人认罚就能看。"
           : "Whisper: whoever's picked reads a question about the people here on their own phone, unseen, says one name out loud and taps who. Heads, everyone sees the question; tails, it stays secret unless the one named takes a penalty to see it."}
       </p>
       <p>
         {zh
-          ? "我的底线：不想被碰、不想动手机、不想聊感情，或者只要温和的题，在自己手机上选，抽到你时就跳过这些题，别人看不到。"
-          : "My limits: if you'd rather skip touching, your phone, your love life, or anything spicy, switch it on on your own phone. Your cards steer clear, and nobody else sees."}
+          ? "我的底线：不想被碰、不想动手机、不想聊感情、不要特辣，或者只要温和的题，在自己手机上选，抽到你时就跳过这些题，别人看不到。"
+          : "My limits: if you'd rather skip touching, your phone, your love life, the extreme cards or anything spicy, switch it on on your own phone. Your cards steer clear, and nobody else sees."}
       </p>
     </>
   );
@@ -150,9 +155,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               <button aria-pressed={v.heat === 2} onClick={() => g("heat", { heat: 2 })} className="heat-spicy">
                 {ui("spicy")}
               </button>
+              <button aria-pressed={v.heat === 3} onClick={() => g("heat", { heat: 3 })} className="heat-extreme">
+                <Flame aria-hidden="true" />
+                {zh ? "特辣" : "Extreme"}
+              </button>
             </span>
           ) : (
-            <Pill tone={v.heat === 2 ? "danger" : "neutral"}>{v.heat === 2 ? ui("spicy") : ui("mild")}</Pill>
+            <Pill tone={v.heat === 1 ? "neutral" : "danger"}>{v.heat === 3 ? (zh ? "特辣" : "Extreme") : v.heat === 2 ? ui("spicy") : ui("mild")}</Pill>
           )}
         </span>
         {v.slips && (
