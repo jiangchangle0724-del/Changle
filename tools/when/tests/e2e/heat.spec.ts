@@ -80,7 +80,9 @@ test("on a computer, resting on a slot shows who's free there, and goes", async 
       ),
     )
     .toMatch(/^(gone|beside)$/);
-  expect((await card.boundingBox())?.y).not.toBe(before.top);
+  // (gone, or back beside the slot now under the mouse: never where it was; a browser that doesn't
+  // look again under a still mouse after a scroll leaves it gone)
+  expect((await card.count()) ? (await card.boundingBox())?.y : undefined).not.toBe(before.top);
   // only in "everyone"
   await desk.locator(".seg button").nth(0).click();
   await cell(desk, at(1, "eve")).hover();
