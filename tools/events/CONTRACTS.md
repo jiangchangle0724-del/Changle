@@ -261,7 +261,11 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   full width), or a word that means the same in the other language (圣诞 and christmas); a Chinese word
   typed whole is also looked for as the words it's made of (圣诞市集: 圣诞, 市集). Results by day, from
   the first day shown, without what has ended by now; 150 at most; the filters apply and keep `q`, a
-  day chip leaves the search; nothing found offers eight common searches. Events that started on an earlier day are folded under the day's
+  day chip leaves the search; nothing found offers eight common searches. Each day chip has that day's
+  weather (2 December, `src/weather.ts`: Open-Meteo's Vancouver forecast, asked by the :05 cron and
+  kept in KV `events:weather` for two days): a lucide icon (eight kinds by WMO code) and the highest
+  °C, its words for a screen reader; the day's heading says it in words ("有雨 4–8°", with the chance
+  of rain when it may rain); the foot credits Open-Meteo (CC BY 4.0). No weather kept: none shown. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
