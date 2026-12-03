@@ -54,7 +54,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import jsQR from "jsqr";
+import QRCode from "qrcode";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localDay } from "../src/split/format";
@@ -64,7 +67,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -4657,6 +4660,124 @@ async function nexting() {
   await a.close();
 }
 
+// ---------- code: 收款码 ----------
+/** The text in the QR code of a picture the page shows (a data: address), read here as a scanner would. */
+function scanned(src: string | null): string | null {
+  if (!src?.startsWith("data:image/png;base64,")) return null;
+  const { PNG } = createRequire(import.meta.url)("pngjs") as { PNG: { sync: { read: (b: Buffer) => { width: number; height: number; data: Buffer } } } };
+  const png = PNG.sync.read(Buffer.from(src.slice(src.indexOf(",") + 1), "base64"));
+  return jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data ?? null;
+}
+/**
+ * 收款码 (2026-12-02): on a transfer to you with none yet, the way to put yours on from a picture; a
+ * picture of another kind of code, or none, says so and changes nothing; a WeChat code read off a
+ * picture is drawn again and scans back to the same text, with no button to open (WeChat's is only
+ * scanned); someone else's put on in 每个人 (Alipay's, in capitals), and on a transfer to them their
+ * code, with 打开支付宝; axe finds nothing; in English at 320 it fits; taken off, it is gone.
+ */
+async function coding() {
+  if (!local) {
+    console.log("code: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "split-code-"));
+  const wx = "wxp://f2f0Ab3dEf-Gh_ij1KlMnOp2QrStUv";
+  const ali = "HTTPS://QR.ALIPAY.COM/FKX18208ABCDEFGHIJ";
+  const picture = async (name: string, text: string) => {
+    const file = join(dir, name);
+    await QRCode.toFile(file, text, { margin: 4, width: 600 });
+    return file;
+  };
+  const wxPicture = await picture("wx.png", wx);
+  const aliPicture = await picture("ali.png", ali);
+  const otherPicture = await picture("other.png", "https://example.com/pay/me");
+  const blank = join(dir, "blank.png");
+  writeFileSync(blank, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "收款码", ["阿甲", "阿乙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "90");
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const rowFor = (words: string) => pa.locator(".split-rows").first().locator(".split-row", { hasText: words });
+  await rowFor("阿甲").click();
+  const sheet = pa.getByRole("dialog");
+  const status = sheet.locator(".split-code-set .split-note");
+  const choose = (file: string) => sheet.locator(".split-code-set input[type=file]").setInputFiles(file);
+  ok(await sheet.getByRole("button", { name: t("codeAddMine"), exact: true }).isVisible(), "a transfer to you, and you have no 收款码: the way to put yours on");
+  await choose(otherPicture);
+  await status.filter({ hasText: t("codeWrong") }).waitFor();
+  ok((await sheet.locator(".split-code img").count()) === 0, "a picture of a code of another kind: it says so, and nothing is put on");
+  await choose(blank);
+  await status.filter({ hasText: t("codeNone") }).waitFor();
+  ok(true, "a picture with no code in it: it says so");
+  await choose(wxPicture);
+  const shown = sheet.locator(".split-code img");
+  await shown.waitFor();
+  await pa.waitForFunction(`document.querySelector("dialog[open] .split-code img")?.src.startsWith("data:")`);
+  const src = await shown.getAttribute("src");
+  ok(scanned(src) === wx && (await shown.getAttribute("alt")) === say("zh", "codeOfYou", { kind: t("codeWechat") }), `a WeChat code read off a picture: drawn again, scanning back to it (${scanned(src)}), named 你的微信收款码`);
+  ok((await sheet.locator(".split-code a[download]").count()) === 1 && (await sheet.locator(".split-code a[target=_blank]").count()) === 0, "it can be saved, and has no button to open (WeChat's code is only scanned)");
+  const found = (await new AxeBuilder({ page: pa }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `the transfer with a 收款码: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // 阿乙's put on in 每个人: Alipay's, in capitals as its codes are
+  await pa.getByRole("tab", { name: t("expenses") }).click();
+  await pa.locator(".split-crew-faces").click();
+  await sheet.locator(".split-person", { hasText: "阿乙" }).click();
+  await choose(aliPicture);
+  await sheet.locator(".split-code-have", { hasText: say("zh", "codeOf", { who: "阿乙", kind: t("codeAlipay") }) }).waitFor();
+  ok(true, "in 每个人, 阿乙's put on from a picture: 阿乙的支付宝收款码");
+  await pa.screenshot({ path: join(out, "code-people-zh-390x664.png") });
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // 阿乙 paid the tickets: you owe him, and on that transfer is his code
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await sheet.locator("textarea").fill("门票 300 阿乙付的 大家平分");
+  await sheet.locator("textarea").press("Enter");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  await rowFor(say("zh", "planLine", { from: t("you"), to: "阿乙", amount: "" }).trim()).first().click();
+  await pa.waitForFunction(`document.querySelector("dialog[open] .split-code img")?.src.startsWith("data:")`);
+  const his = await sheet.locator(".split-code img").getAttribute("src");
+  const opens = await sheet.locator(".split-code a[target=_blank]").getAttribute("href");
+  ok(scanned(his) === ali && opens === ali && (await sheet.getByText(t("codeOpenAlipay"), { exact: true }).isVisible()), `on what you pay 阿乙: his Alipay code, scanning back to it, and 打开支付宝 opening it (${opens})`);
+  ok((await sheet.getByText(say("zh", "payMissing", { who: "阿乙" }), { exact: true }).count()) === 0, "and nothing says he has no 收款方式: his code is how");
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "code-zh-390x664.png") });
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // in English, on the narrowest phone
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await pa.locator(".split-rows").first().locator(".split-row", { hasText: "阿乙" }).filter({ hasText: say("en", "you") }).first().click();
+  await sheet.locator(".split-code img").waitFor();
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "code-en-320x568.png") });
+  const fits = await pa.evaluate(() => [...document.querySelectorAll("dialog[open] .split-code *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(fits && (await sheet.getByText(say("en", "codeOpenAlipay"), { exact: true }).isVisible()), "in English on a 320 phone it fits, with Open Alipay");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // taken off in 每个人: gone, and the way to put one on is back
+  await pa.getByRole("tab", { name: say("en", "expenses") }).click();
+  await pa.locator(".split-crew-faces").click();
+  await sheet.locator(".split-person", { hasText: "阿乙" }).click();
+  await sheet.getByRole("button", { name: say("en", "codeRemove"), exact: true }).click();
+  await sheet.getByRole("button", { name: say("en", "codeAdd"), exact: true }).waitFor();
+  ok(true, "taken off in People: the way to add one is back");
+  await a.close();
+}
+
 // ---------- remind: 催一下 ----------
 /**
  * 催一下 (2026-11-27): on a transfer still to come to you, a friendly reminder: what it says (your
@@ -4894,6 +5015,7 @@ if (what === "all" || what === "sentence") await sentencing();
 if (what === "all" || what === "moment") await momenting();
 if (what === "all" || what === "graph") await graphing();
 if (what === "all" || what === "next") await nexting();
+if (what === "all" || what === "code") await coding();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");

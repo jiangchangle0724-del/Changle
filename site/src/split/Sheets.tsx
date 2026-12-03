@@ -13,6 +13,7 @@ import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { Face } from "./parts";
+import { PayCodeSet } from "./PayCode";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { ExportSheet } from "./ExportSheet";
 import { HistorySheet } from "./HistorySheet";
@@ -388,6 +389,8 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                 <p className="split-note">
                   <Sentences text={say(lang, "payNote")} lang={lang} />
                 </p>
+                {/* 收款码: put on from a picture of it, as anyone in the ledger can put a 收款方式 right */}
+                <PayCodeSet ledger={ledger} member={m} me={me} lang={lang} />
                 {m.id !== me && (
                   <div className="split-person-acts">
                     <Button

@@ -26,6 +26,7 @@ import { GRAPH, graphOf } from "./graph";
 import { markOf, peopleOf, statementOf, tonesOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
 import { copyText, keepInSight, KindMark, SendLink, tokenMs, useKeyboardUp } from "./parts";
+import { PayCodeSet, PayCodeShow } from "./PayCode";
 import { remindNet } from "./net";
 import { contactOf, isEmail, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref, type Contact } from "./remind";
 import { makeViewLink } from "./ViewLink";
@@ -262,10 +263,12 @@ export function SettleView({
                 onSent={() => setReminded((n) => n + 1)}
               />
             )}
-            {/* 收款方式: how whoever is paid takes money (a 查看链接 never has it) */}
-            {!viewing && receiver && !line.paid && (
+            {/* 收款方式: how whoever is paid takes money (a 查看链接 never has it); with only a 收款码, that is how, and nothing says one is missing */}
+            {!viewing && receiver && !line.paid && (receiver.pay || !receiver.code) && (
               <PayFor ledger={ledger} member={receiver} me={me} lang={lang} mayChange={mayChange} />
             )}
+            {/* 收款码: theirs to scan or open (yours too, to show someone face to face); none of yours yet, the way to put it on */}
+            {!viewing && receiver && !line.paid && (receiver.code ? <PayCodeShow member={receiver} me={me} lang={lang} /> : receiver.id === me && mayChange && <PayCodeSet ledger={ledger} member={receiver} me={me} lang={lang} invite />)}
             {/* (a locked ledger can't be told a transfer was made, nor can a 查看链接: it says why, in place of how) */}
             <p className="split-note">{say(lang, line.paid ? "paid" : ledger.locked !== undefined ? "locked" : viewing ? "viewOnlyPaid" : "noMoney")}</p>
           </div>

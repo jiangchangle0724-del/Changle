@@ -385,6 +385,78 @@
   height: auto;
   fill: var(--color-bg);
 }
+/* ---------- 收款码 (PayCode.tsx): someone's payment code, drawn again; and put on from a picture ---------- */
+.split-code {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin: var(--space-3) 0 0;
+}
+/* (the picture itself already has its paper edge: the frame round it is paper too, so it reads as one card) */
+.split-code-picture {
+  aspect-ratio: 1;
+  padding: var(--space-2);
+}
+.split-qr img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.split-code-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.split-code-set {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  width: 100%;
+}
+.split-code-set > .split-note:empty {
+  display: none;
+}
+.split-code-have {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+}
+.split-code-thumb {
+  display: block;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  padding: var(--space-1);
+  border-radius: var(--r-small);
+  background: var(--color-paper);
+}
+.split-code-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.split-code-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: start;
+}
+.split-code-text strong {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.split-code-text small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.split-code-have > .split-code-acts {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+}
 /* "which one are you?": the page an invitation opens on. The question, the names to tap, a way to
    add yourself, and at the foot a quiet way past for someone who only wants a look */
 .split-who {
