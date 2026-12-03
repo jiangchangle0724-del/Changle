@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import siteTokens from "../../../site/src/styles/tokens.css?raw";
 import { pickLang, renderPage, TOKENS, weekendOf } from "../src/page";
+import { slugOf } from "../src/share";
 import { LIVE_KEY } from "../src/publish";
 import worker from "../src/worker";
 import type { PublicEvent, Published } from "../src/types";
@@ -418,9 +419,9 @@ describe("searching the two weeks (?q=, 2 December 2026)", () => {
 describe("想去, the events someone saves (2 December 2026)", () => {
   it("each event says what the saved list keeps of it, with a heart the script shows", () => {
     const html = render();
-    expect(html).toContain('<li class="ev" data-id="vpl:2" data-d="2026-11-14" data-e="2026-11-14" data-v="Kensington Branch · 温哥华市">');
+    expect(html).toContain(`<li class="ev" data-id="vpl:2" data-d="2026-11-14" data-e="2026-11-14" data-v="Kensington Branch · 温哥华市" data-s="${slugOf("vpl:2")}">`);
     // running since an earlier day: kept as seen today, gone after its last day
-    expect(html).toContain('<li class="ev" data-id="ubc:5" data-d="2026-11-14" data-e="2026-11-30" data-v="VanDusen Garden · 温哥华市">');
+    expect(html).toContain(`<li class="ev" data-id="ubc:5" data-d="2026-11-14" data-e="2026-11-30" data-v="VanDusen Garden · 温哥华市" data-s="${slugOf("ubc:5")}">`);
     expect((html.match(/<button type="button" class="save" aria-pressed="false" aria-label="加到想去" hidden>/g) ?? []).length).toBe((html.match(/<li class="ev"/g) ?? []).length);
   });
 
@@ -443,9 +444,11 @@ describe("one name's several sessions as one card (2 December 2026)", () => {
 
   it("the libraries' storytime at four branches is one card: the first time, how many, each session's time, place and link", () => {
     const html = render("", "zh", many);
-    expect((html.match(/<li class="ev grp">/g) ?? []).length).toBe(1);
-    const card = html.match(/<li class="ev grp">.*?<\/ol><p class="facts">.*?<\/li>/)![0];
-    expect(card).toContain('<p class="when"><span>10:00</span><span>共 4 场</span></p>');
+    expect((html.match(/<li class="ev grp"/g) ?? []).length).toBe(1);
+    const card = html.match(/<li class="ev grp".*?<\/ol><p class="facts">.*?<\/li>/)![0];
+    // shared as its first session (src/share.ts)
+    expect(card).toContain(`<li class="ev grp" data-s="${slugOf("vpl:s1")}" data-d="2026-11-14" data-t="家庭故事时间" data-v="Central Library · 温哥华市">`);
+    expect(card).toContain('<p class="when"><span>10:00</span><span>共 4 场</span><button type="button" class="share" aria-label="分享" hidden>');
     expect(card).toContain('<h3 class="title">家庭故事时间</h3><p class="orig" lang="en">Family Storytime</p><p class="sum">适合 0-5 岁幼儿的故事时间。</p>');
     expect([...card.matchAll(/<li class="ev sub" data-id="([^"]+)"[^>]*><p class="when"><span>([^<]+)<\/span><\/p><a class="go" href="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]])).toEqual([
       ["vpl:s1", "10:00", "https://vpl.example/vpl:s1"],
@@ -464,7 +467,7 @@ describe("one name's several sessions as one card (2 December 2026)", () => {
   it("an event of its own is still its own card, and a search's results are grouped the same way", () => {
     const html = render("", "zh", many);
     expect(titles(html)).toContain("春节书法课");
-    expect((render("q=storytime", "en", many).match(/<li class="ev grp">/g) ?? []).length).toBe(1);
+    expect((render("q=storytime", "en", many).match(/<li class="ev grp"/g) ?? []).length).toBe(1);
   });
 });
 

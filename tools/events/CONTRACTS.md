@@ -288,7 +288,21 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   (`weekendOf`: Friday's evening, from 17:00 or all day, Saturday and Sunday; on a Saturday it and
   Sunday, on a Sunday Sunday; only days published), each day's own events not over by now, by the
   filters (which count and keep it), with the highlights, the row of what has run for weeks, and a
-  section a day with its weather; a day chip leaves it. Events that started on an earlier day are folded under the day's
+  section a day with its weather; a day chip leaves it.
+  Sharing one event (3 December, `src/share.ts`): each card (a one-name card too, as its first
+  session) has a share button next to its heart, hidden until the script runs: the phone's share sheet
+  where there is one, and in WeChat (no share sheet for a page) or when sharing fails, the same text
+  copied ("已复制，去微信粘贴", in a `role=status` line at the foot of the screen): the name, day, time
+  and place, and the event's own page, `/go/e/<slug>` (`slugOf`: FNV-1a of the id, base 36, at most
+  7 characters, the same every day; the script has the same function, `SLUG_JS`). That page
+  (`renderEventPage`) has the card as its day's list shows it (the name's sessions that day as one
+  card), the day and its weather, a button to the organiser's page, one to the phone's calendar
+  (`/go/e/<slug>.ics`) and one to share it on, its other days (a search for its name) and the way to
+  the whole day; its title, words and picture (else `/og/default.png`) are a chat app's link preview
+  (Open Graph), still `noindex`. Over, changed at its source or never listed: 404, saying so. The
+  saved list adds every saved event to the calendar at once (`/go/e/<slug>,<slug>,….ics`, up to 50;
+  the Chinese page's file has the Chinese names, the source's own in the description). The language
+  switch keeps an event's page (only `/go` gains the slash). Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come

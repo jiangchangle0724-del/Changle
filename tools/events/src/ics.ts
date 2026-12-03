@@ -7,6 +7,8 @@ export interface IcsOptions {
   name: string;
   /** When the file is made; each event's DTSTAMP uses its own updatedAt. */
   now: Date;
+  /** The Chinese page's own file (src/share.ts): each event by its Chinese name, the source's own in the description. */
+  zh?: boolean;
 }
 
 /** Keep tab, encode logical newlines, and drop the remaining C0/C1 controls from TEXT. */
@@ -137,7 +139,8 @@ export function toIcs(events: PublicEvent[], opts: IcsOptions): string {
     }
     if (!end) continue;
     const postponed = event.status === "postponed";
-    lines.push("BEGIN:VEVENT", fold(`UID:${text(event.id)}@changle.ca`), `DTSTAMP:${utc(stamp, formatted)}`, fold(`SUMMARY:${text(postponed ? `已延期 Postponed · ${event.title}` : event.title)}`));
+    const title = opts.zh && event.titleZh ? event.titleZh : event.title;
+    lines.push("BEGIN:VEVENT", fold(`UID:${text(event.id)}@changle.ca`), `DTSTAMP:${utc(stamp, formatted)}`, fold(`SUMMARY:${text(postponed ? `已延期 Postponed · ${title}` : title)}`));
     if (postponed) lines.push("STATUS:TENTATIVE");
     lines.push(allDay ? `DTSTART;VALUE=DATE:${date(start)}` : `DTSTART:${utc(start, formatted)}`, allDay ? `DTEND;VALUE=DATE:${date(end)}` : `DTEND:${utc(end, formatted)}`);
     const url = link(event.url);
@@ -147,6 +150,7 @@ export function toIcs(events: PublicEvent[], opts: IcsOptions): string {
     if (event.category) lines.push(fold(`CATEGORIES:${text(event.category)}`));
     let description = postponed ? "已延期 · Postponed" : event.status === "rescheduled" ? "已改期 · Rescheduled" : event.status === "soldout" ? "已售罄 · Sold out" : "";
     if (event.timeTBD) description += (description ? "\n" : "") + "时间待定 · Time to be announced";
+    if (title !== event.title) description += (description ? "\n" : "") + event.title;
     if (event.summaryZh) description += (description ? "\n" : "") + event.summaryZh;
     if (event.summaryEn) description += (description ? "\n" : "") + event.summaryEn;
     if (url) description += (description ? "\n" : "") + url;
