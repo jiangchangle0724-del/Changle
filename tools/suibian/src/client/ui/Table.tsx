@@ -309,7 +309,7 @@ function Mood({ v }: { v: RoomView }) {
   const [open, setOpen] = useState<string | null>(null);
   useBackCloses(open !== null, () => setOpen(null));
   const done = v.members.find((m) => m.id === v.you.id)?.done ?? false;
-  const push = (p: Picks, finished: boolean) => send({ t: "mood", picks: p, done: finished });
+  const push = (p: Picks, finished: boolean) => send({ t: "mood", picks: p, done: finished, round: v.round });
   const change = (p: Picks) => {
     setPicks(p);
     push(p, false);
@@ -465,7 +465,7 @@ function Cards({ v }: { v: RoomView }) {
     previousCount.current = approve.length;
   }, [approve.length]);
   const done = v.members.find((m) => m.id === v.you.id)?.done ?? false;
-  const push = (a: string[], x: string | null, finished: boolean) => send({ t: "ballot", approve: a, veto: x, done: finished });
+  const push = (a: string[], x: string | null, finished: boolean) => send({ t: "ballot", approve: a, veto: x, done: finished, round: v.round });
   const lead = v.you.host || !v.members.find((m) => m.host)?.online;
   // Everyone at the table ticked the same place (Steve, 2026-11-26): said once, when it happens.
   const matchLine = useRef<HTMLParagraphElement>(null);

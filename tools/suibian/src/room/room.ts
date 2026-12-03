@@ -76,6 +76,8 @@ export interface RoomState {
   featured?: string[];
   /** Round 2's list: one more for each new list and each "换一批" (RoomView.batch). */
   batch?: number;
+  /** One more each time a round 1 or round 2 starts (RoomView.round): older votes are dropped. */
+  round?: number;
   error: RoomView["error"];
 }
 
@@ -281,6 +283,7 @@ export class Room {
         this.st.featured = [...(this.st.featured ?? []), ...next];
         this.st.batch = (this.st.batch ?? 0) + 1;
         for (const x of Object.values(this.st.members)) x.ballotDone = false;
+        this.newRound(); // a "done" from before it was about the old top: everyone looks again
         this.askDetails(next);
         this.bump();
         break;
@@ -302,7 +305,7 @@ export class Room {
         else return;
         break;
       case "mood": {
-        if (ph !== "mood") return;
+        if (ph !== "mood" || this.stale(msg.round)) return;
         const picks: Member["mood"] = {};
         for (const [c, v] of Object.entries(msg.picks ?? {})) if (E.MENU.includes(c as E.CuisineId) && (v === "like" || v === "ban")) picks[c as E.CuisineId] = v;
         m.mood = picks;
@@ -310,7 +313,7 @@ export class Room {
         break;
       }
       case "ballot":
-        if (ph !== "cards") return;
+        if (ph !== "cards" || this.stale(msg.round)) return;
         m.ballot = E.cleanBallot(msg, this.liveCards());
         m.ballotDone = msg.done === true;
         break;
@@ -390,7 +393,17 @@ export class Room {
   // ---- flow ----
 
   /** Round 1: the whole menu, nothing searched yet. */
+  /** A vote made in an older round than this one (a phone sending again what it kept while offline). */
+  private stale(round: unknown): boolean {
+    return round !== undefined && round !== (this.st.round ?? 0);
+  }
+
+  private newRound() {
+    this.st.round = (this.st.round ?? 0) + 1;
+  }
+
   private toMood() {
+    this.newRound();
     this.st.phase = "mood";
     this.st.phaseEnds = null; // no clock: see TIMING
     this.st.error = null;
@@ -443,6 +456,7 @@ export class Room {
 
   /** From round 2 back to round 1: everyone's picks stay to change, the votes go. */
   private backToMood() {
+    this.newRound();
     Object.assign(this.st, { phase: "mood", phaseEnds: null, cards: [], error: null });
     for (const m of Object.values(this.st.members)) Object.assign(m, { moodDone: false, ballot: { approve: [], veto: null }, ballotDone: false });
     this.bump();
@@ -450,6 +464,7 @@ export class Room {
 
   /** From the result back to round 2: the same cards, no votes yet. */
   private backToCards() {
+    this.newRound();
     Object.assign(this.st, { phase: "cards", phaseEnds: null, result: null, error: null });
     for (const m of Object.values(this.st.members)) Object.assign(m, { ballot: { approve: [], veto: null }, ballotDone: false });
     this.bump();
@@ -513,6 +528,7 @@ export class Room {
     this.st.cards = ids;
     this.st.featured = ids.slice(0, E.TOP_COUNT);
     this.st.batch = (this.st.batch ?? 0) + 1;
+    this.newRound();
     this.st.phase = "cards";
     this.st.phaseEnds = null; // no clock: see TIMING
     for (const m of Object.values(this.st.members)) m.moodDone = true;
@@ -717,6 +733,7 @@ export class Room {
       moreLeft: st.phase === "cards" ? this.unfeatured().length : 0,
       batch: st.batch ?? 0,
       heat: this.heat(),
+      round: st.round ?? 0,
       // Planned and still ahead; a time that has come (or passed) is "now".
       at: this.when(now) === now ? null : this.when(now),
       occasion: st.occasion ?? "casual",
