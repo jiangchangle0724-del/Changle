@@ -43,7 +43,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -115,6 +115,7 @@ import {
   reviewSums,
   goodTalk,
   lookGoods,
+  shopNews,
   codeUses,
   findGoods,
   listedGoods,
@@ -307,6 +308,17 @@ async function seeKept(req: Request, db: D1Database, now: number): Promise<Respo
   const found = await lookGoods(db, wanted, now);
   return json({ goods: wanted.map((good) => found.get(`${good.offerId}:${good.itemId}`) ?? null) } satisfies LookPage);
 }
+
+/** What's new at shops a phone kept: the last week's goods and group buys (src/server/store.ts shopNews). */
+async function seeNews(req: Request, db: D1Database, now: number): Promise<Response> {
+  const input = await body(req, REVIEW_BODY_MAX);
+  const slugs = Array.isArray(input?.slugs) ? (input.slugs as unknown[]) : null;
+  if (!slugs || slugs.length > NEWS_SHOPS_MAX || !slugs.every((slug): slug is string => typeof slug === "string" && SLUG_RE.test(slug))) return refuse("bad");
+  return json({ shops: await shopNews(db, [...new Set(slugs)], now - NEWS_MS, now) } satisfies NewsPage);
+}
+/** The shops a phone may ask about at once (as many as it keeps), and how far back is new: a week. */
+const NEWS_SHOPS_MAX = 30;
+const NEWS_MS = 7 * 86_400_000;
 
 /** The tool's home: what's open now, at the shops that are shown there. */
 async function seeHome(db: D1Database, now: number): Promise<Response> {
@@ -681,7 +693,7 @@ async function saveDoc(req: Request, db: D1Database, who: Who, offerId: string, 
   const plan = planEdit(book, await usedOf(db, offerId), await body(req, OFFER_BODY_MAX), now);
   if (!plan.ok) return refuse(plan.error, plan.at === undefined ? {} : { at: plan.at });
   // an order came in between the reading and the writing, and it names something this would drop or outgrow
-  if (!(await saveEdit(db, offerId, plan.edit, () => makeCode(rand, 10, true)))) return refuse("busy");
+  if (!(await saveEdit(db, offerId, plan.edit, () => makeCode(rand, 10, true), now))) return refuse("busy");
   return myDoc(db, who, offerId, now);
 }
 
@@ -1134,6 +1146,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 1 && a === "home" && get) return seeHome(db, now);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
+  if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
   if (a === "offers" && OFFER_RE.test(b ?? "")) {

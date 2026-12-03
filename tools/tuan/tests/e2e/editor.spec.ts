@@ -891,6 +891,47 @@ test("goods kept on a phone: a heart on a good's page, 我的 lists them as they
   await expect(kept).toHaveCount(0);
 });
 
+test("补货和上新: 我的 says what's new at a shop kept (its goods put up this week, its new group buys) and a kept good back in stock", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const items = (await offerOf(request, id)).items;
+  const eggs = items.find((item) => item.name === "土鸡蛋 30 枚")!;
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${slug}`);
+  await buyer.getByRole("button", { name: `收藏 ${name}` }).click();
+  await buyer.goto(`/tuan/t/${id}/${eggs.id}`);
+  await buyer.getByRole("button", { name: `收藏这样商品：${eggs.name}` }).click();
+
+  // the merchant: the eggs run out
+  const auth = as(SESSION.leader);
+  const save = async (stock: number) => {
+    const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: auth })).json()) as MyOfferDoc;
+    const goods = doc.items.map(({ used: _used, sold: _sold, ...item }) => (item.id === eggs.id ? { ...item, stock } : item));
+    const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: auth, data: { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items: goods, points: doc.points.map(({ used: _used, ...point }) => point), rules: doc.rules.map(({ used: _used, ...rule }) => rule), deals: doc.deals } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+  };
+  await save(0);
+  await buyer.goto("/tuan/me");
+  const kept = buyer.locator("section[aria-labelledby='me-goods']");
+  await expect(kept.locator(".good-out")).toHaveCount(1);
+  await expect(kept.locator(".item-tag-back")).toHaveCount(0);
+  // …and come back: 到货了, in green
+  await save(10_000);
+  await buyer.reload();
+  await expect(kept.locator(".item-tag-back")).toHaveText("到货了");
+
+  // the shop kept: its goods put up this week, in a row under its name
+  const news = buyer.locator("section[aria-labelledby='me-news']");
+  await expect(news.locator(".home-title")).toHaveText("收藏的店上新了");
+  const card = news.locator(".news-shop");
+  await expect(card.locator(".news-who strong")).toHaveText(name);
+  await expect(card.locator(".news-who .hint")).toHaveText(`上新 ${items.length} 样`);
+  await expect(card.locator(".good-name").first()).toBeVisible();
+  await fits(buyer, "我的 with what's new");
+  await card.locator(".news-head").click();
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
+});
+
 test("满减 and codes: the merchant sets them in the editor; buyers see the 满减, use a code at checkout, and their order says what came off", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const id = await storeOf(request, slug);
