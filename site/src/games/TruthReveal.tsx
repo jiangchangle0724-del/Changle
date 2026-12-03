@@ -71,36 +71,43 @@ export function TruthReveal({ open, kind, heat, children }: { open: boolean; kin
 }
 
 /**
- * The card's kind, and for 听天由命 the choice flickering between truth and dare before it lands,
- * slower and slower, with a click each time.
+ * 听天由命: the choice flickering between truth and dare before it lands on `kind`, slower and
+ * slower, with a click each time (`loud`). Reduced motion lands at once.
  */
-export function FateTag({ kind, spin, name }: { kind: Kind; spin: boolean; name: (k: Kind) => string }) {
+export function useFateFlicker(kind: Kind, spin: boolean, loud = true): { shown: Kind; rolling: boolean } {
   const [shown, setShown] = useState<Kind>(kind);
   const [rolling, setRolling] = useState(false);
+  const sounds = useRef(loud);
+  sounds.current = loud;
   useEffect(() => {
     if (!spin || kind === "secret" || reduced()) {
       setShown(kind);
+      setRolling(false);
       return;
     }
     // land on `kind` after an even number of flips
     const gaps = [70, 80, 90, 100, 115, 130, 150, 175, 205, 240];
-    let i = 0;
     let at = 0;
     const timers: number[] = [];
     setRolling(true);
-    for (const gap of gaps) {
+    gaps.forEach((gap, step) => {
       at += gap;
-      const step = i++;
       timers.push(
         window.setTimeout(() => {
           const last = step === gaps.length - 1;
           setShown(last ? kind : (step % 2 === 0) === (kind === "truth") ? "dare" : "truth");
-          truthSfx.fate(step);
+          if (sounds.current) truthSfx.fate(step);
           if (last) setRolling(false);
         }, at),
       );
-    }
+    });
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [kind, spin]);
-  return <span className={`kind-tag ${shown}${rolling ? " is-rolling" : spin ? " is-fated" : ""}`}>{name(rolling ? shown : kind)}</span>;
+  return { shown: rolling ? shown : kind, rolling };
+}
+
+/** The card's kind, flickering first when it was left to chance (useFateFlicker). */
+export function FateTag({ kind, spin, name }: { kind: Kind; spin: boolean; name: (k: Kind) => string }) {
+  const { shown, rolling } = useFateFlicker(kind, spin);
+  return <span className={`kind-tag ${shown}${rolling ? " is-rolling" : spin ? " is-fated" : ""}`}>{name(shown)}</span>;
 }

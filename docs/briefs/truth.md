@@ -15,7 +15,7 @@
 - 联机画面：`site/src/online/games/NetTruth.tsx`
 - 两边共用：瓶子和圈上的名字 `site/src/games/TruthBottle.tsx`，桌子周围的房间和转瓶子的心跳 `site/src/games/TruthRoom.tsx`，揭开题卡的那一下和听天由命的闪动 `site/src/games/TruthReveal.tsx`，音效 `site/src/games/truthSound.ts`，单机的背景音乐 `site/src/games/truthMusic.ts`（开着音乐才下载），自己出题的弹层 `site/src/games/TruthOwn.tsx`，每人底线的弹层 `site/src/games/TruthLimits.tsx`，这局小结 `site/src/games/TruthRecap.tsx`，悄悄话的硬币和点名 `site/src/games/TruthWhisper.tsx`，公平规则、名字缩放、手机上存的题 `site/src/games/truthRules.ts`，新加的样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
 - 悄悄话的题 `SECRETS` 和底线标签 `limitsOf` 也在 `site/src/data/truthDare.ts`
-- 大屏：`site/src/online/games/TvTruth.tsx`（大屏对话的文件，这里只加了悄悄话的标签和一句说明，还有尺度标签里的「特辣」）
+- 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（大屏对话写的；2026-12-03 起这边也改：房间、瓶子、悄悄话的点名和硬币，和手机共用 `TruthRoom.tsx`、`TruthBottle.tsx` 里的零件）。大屏的测试 `site/scripts/watch_test.py` 里真心话那一段（`t_truth`）
 - 内容：`site/src/data/truthDare.ts`
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `truth` 的那一项（共用文件，只改这一项）
 - 共用文件里只加了这个游戏的一行：`site/src/lib/useTurntable.ts` 和 `site/src/online/useNetSpin.ts` 的 `allow`（瓶子只停在允许的位置），`site/src/shared/protocol.ts` 的 `TruthView` 新字段和 `TRUTH_FLIP_MS`，`site/src/games/GameShell.tsx` 和 `GameTally.tsx` 的 `recap`（这局小结里放游戏自己的几行）
@@ -58,6 +58,7 @@
   - 单机开着音乐时，有这桌自己的背景音乐，跟着尺度换（烛光、暧昧、心跳），转瓶子时压低像屏住呼吸，停下再放开；这时全站的音乐先停。联机的手机还是放全站同一套音乐（每部手机对得上拍）。
   - 规矩：认罚的盖章还是全站最响的一刻；系统打开减弱动态效果时，光都在，什么都不动（火星、残影、震动、火花都没有）；声音全是浏览器里合成的，不下载；效果按这桌的尺度，不按每张题的尺度，免得别人看出谁设了底线。火星、火花、烧红的边是这个游戏的道具，用 stop 和 amber 两个颜色，写在 TruthDare.css 开头。
   - 其他 AI：这次没用。声音和画面都写在代码里，不用下载素材，自己写比交出去再检查更省。
+- 2026-12-03 Steve 说「下一步」：大屏照手机做。大屏用和手机同一个瓶子（`TruthBottle.tsx` 拆出来的零件：瓶身、残影、光、盘子边），房间也是同一个（`TruthRoom`，只照亮舞台）：光跟着尺度变、特辣有火星，转的时候四周暗下来、拖出残影、扫过的人亮一下，停下时光打到那个人身上、荡开两圈、别人暗下去，房间闪一下。听天由命的标签在大屏上也先闪几下；特辣的盖子发烫。悄悄话在大屏上演出点名（谁说了谁）和硬币，正面时说「问题在每个人的手机上」，反面时说「X 认罚就能看到问题」，题的文字照旧不上大屏。大屏开着声音时也有心跳、停下的那一声、选的那一声、掌声和硬币声。
 
 ## 还剩什么
 
@@ -77,9 +78,8 @@
 - 命运转盘：单机碰一下转盘就出结果（2026-11-04 查到，和这里第 2 条一样）。它也发这里的温和题。
 - 设计：游戏顶栏的游戏名是中英文两行（全站游戏壳）。Steve 没提，要不要改由设计对话问他。
 - 国王游戏：`site/scripts/dare_timer_check.py` 后半段找不到「国王抽命令」按钮，脚本过时了（真心话那段都过）。
-- 大屏（TvTruth.tsx）：尺度多了 `heat: 3`（特辣），这边只把标签改成「特辣」、火苗在辣和特辣都亮；特辣的氛围可以由大屏对话再做。联机视图多了 `rand`（听天由命）、`own`（大家出的题），还有悄悄话的 `kind: "secret"`、`named`、`coin`、`flipAt`。大屏现在只显示「悄悄话」标签和一句「X 悄悄看题，再说出一个名字」（这边加的最小改动）；点名和硬币可以由大屏对话做成动画。题的文字大屏收不到（只有被指到的人的手机有），硬币正面以后才有。
+- 大屏对话：真心话的大屏画面 2026-12-03 这边做了（见「定过的事」），`watch_test.py` 的 `t_truth` 也修了：真心话的按钮是「答完了」，以前点的「做完了」只在大冒险上有，这一段一直跑不过。大屏还是收不到题的文字（`publicView` 没动）。
 - 游戏壳（GameShell / GameTally）：加了可选的 `recap`，游戏可以在这局小结里放自己的几行，别的游戏也能用。
-- 大屏（TvTruth.tsx）：手机上的房间、瓶口打到人身上的那道光、特辣的火星，大屏可以照着做（`TruthRoom.tsx`、`TruthBottle.tsx` 里有写法）。
 - 共用的盖子（`site/src/components/Cloche.tsx`）：中文读屏念的是「点开」，盖子上写的是「点一下揭开」，axe 报 label-content-name-mismatch（英文两个都是 Tap to reveal，没问题）。把 `i18n` 里的 `liftLid` 改成和 `tapToReveal` 一样就好，几个游戏都用这个盖子，交给管共用组件的对话。
 - 别的转瓶子、转盘游戏：`useTurntable` 和 `useNetSpin` 现在能传 `allow`，让转盘只停在允许的格子上（顺着转的方向多转一点），需要公平转的可以直接用。
 
@@ -87,6 +87,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-03 Truth or Dare on the big screen: the phones' room and bottle, the beam, and a whisper's name and coin
 - 2026-12-02 Truth or Dare: a room that follows the heat, a bottle you can feel, and a sound for every moment
 - 2026-12-02 Truth or Dare: an extreme heat (特辣) with 78 harsher cards, and a limit to stay out of it
 - 2026-11-26 Truth or Dare: whispers (Paranoia), everyone's own limits, and a recap of the game
@@ -107,3 +108,4 @@
 - 2026-12-02 Steve 要一档更狠的「特辣」。写了 31 张真心话、31 张大冒险、16 张悄悄话（他举的「亲左边第一个单身的人」是第一张大冒险），另一个 Claude 独立审了一遍：改掉十几张可能伤人的（罚了退出的人、手按心口、憋气、问第一次、逼人出柜、花生过敏、留到明天早上），换掉和辣档重复或不够狠的 11 张真心话、12 张大冒险、9 张悄悄话，英文统一成 “someone who's up for it”。尺度三档，底线加「不要特辣」。查过：引擎测试（特辣只发特辣、不要特辣的人抽辣的、碰身体的都写明愿意）、浏览器里 320 到 440 宽中英文尺度一行放得下、四部手机加大屏连抽 8 张都是特辣。
 - 2026-12-02 沉浸感大改（见「定过的事」）。查过：引擎和 truth 测试（加了背景音乐的拍子和音量）、浏览器里单机、四部手机、320 宽、横屏、英文、悄悄话小屏都走一遍，三档尺度和转、停、选、揭开各截了图，开着声音和音乐玩一遍没有报错，减弱动态效果时什么都不动，无障碍检查没有新问题，首页下载量没变。修了一个自己引出的问题：火花飞出屏幕会让手机能左右滑、页面缩小一点，现在火花只在中间那一栏里。
 - 2026-12-02 特辣合并后，转盘那边同一时间也开始用 `Heat`（只认 1 和 2），main 的类型检查断了一会儿，转盘对话已经修好（624feef6）。以后改 `Heat`、`Prompt` 这类别的游戏也在用的类型，合并前先拉一次最新的 main 跑 tsc。
+- 2026-12-03 大屏照手机做（见「定过的事」）。查过：`watch_test.py truth`（1080p、720p、只看的手机，题目不上屏）全过；四部手机加大屏在特辣连玩：火星、残影、扫过的人、光、两圈、听天由命、发烫的盖子、悄悄话的点名和硬币都截了图；手机的 `truth_check.py` 单机和联机重跑全过（瓶子拆成零件以后手机画面一样）。
