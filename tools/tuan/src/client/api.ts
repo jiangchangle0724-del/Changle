@@ -332,7 +332,7 @@ export const startStore = (slug: string): Promise<Made> => ask(`/my/shops/${slug
 export const getMyReviews = (slug: string): Promise<{ reviews: MyReview[] }> => ask(`/my/shops/${slug}/reviews`, { signedIn: true });
 export const answerReview = (code: string, move: { reply?: string; hidden?: boolean }): Promise<MyReview> => ask(`/my/reviews/${code}`, { method: "POST", body: move, signedIn: true });
 export const getMyShop = (slug: string): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { signedIn: true });
-export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look">, look: ShopLook, listed: boolean): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed }, signedIn: true });
+export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look">, look: ShopLook, listed: boolean, summary: boolean): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary }, signedIn: true });
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { signedIn: true });
 export const moveOffer = (offerId: string, move: OfferMove): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { method: "POST", body: move, signedIn: true });
 export const moveOrder = (code: string, move: OrderMove): Promise<Moved> => ask(`/my/orders/${code}`, { method: "POST", body: move, signedIn: true });

@@ -30,6 +30,8 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [typed, setTyped] = useState<Words | null>(null);
   const [look, setLook] = useState<ShopLook>(LOOK);
   const [listed, setListed] = useState(true);
+  // 每日小结: yesterday's business by mail each morning, off unless asked for
+  const [summary, setSummary] = useState(false);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -42,6 +44,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       setTyped(wordsOf(mine.shop));
       setLook(mine.shop.look);
       setListed(mine.listed);
+      setSummary(mine.summary);
       loaded.current = true;
       setTrouble(null);
     } catch (e) {
@@ -60,10 +63,11 @@ export function ShopEdit({ slug }: { slug: string }) {
     setBusy(true);
     setSaid(null);
     try {
-      const saved = await saveMyShop(slug, typed, look, listed);
+      const saved = await saveMyShop(slug, typed, look, listed, summary);
       setTyped(wordsOf(saved.shop));
       setLook(saved.shop.look);
       setListed(saved.listed);
+      setSummary(saved.summary);
       setSaid({ ok: true, text: t("shopSaved") });
     } catch (e) {
       const why = troubleOf(e);
@@ -292,6 +296,24 @@ export function ShopEdit({ slug }: { slug: string }) {
               <span class="choice-what">
                 {t("shopListed")}
                 <span class="hint">{t("shopListedHint")}</span>
+              </span>
+            </label>
+            <label class="choice choice-tick">
+              <input
+                type="checkbox"
+                name="summary"
+                checked={summary}
+                onChange={(event) => {
+                  setSummary(event.currentTarget.checked);
+                  setSaid(null);
+                }}
+              />
+              <span class="tick" aria-hidden="true">
+                <IconCheck size={14} />
+              </span>
+              <span class="choice-what">
+                {t("shopSummary")}
+                <span class="hint">{t("shopSummaryHint")}</span>
               </span>
             </label>
             <p class="hint">{t("shopEditNote")}</p>

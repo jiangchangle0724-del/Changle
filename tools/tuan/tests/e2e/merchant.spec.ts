@@ -592,10 +592,14 @@ test("a shop's own page: the merchant says who they are, and buyers see it, with
   await page.locator('[name="kind"]').selectOption("farm");
   await page.locator('[name="about"]').fill("每周一团，周五到货。\n米面粮油和冷冻肉。");
   await page.locator('[name="permit"]').fill("BC 农业部门许可 AG-2026-001");
+  // 每日小结: off until asked for; the whole row ticks it
+  await expect(page.locator('[name="summary"]')).not.toBeChecked();
+  await page.locator(".choice", { hasText: "每日小结邮件" }).click();
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.getByText("存好了。")).toBeVisible();
   await page.reload();
   await expect(page.locator('[name="shopname"]')).toHaveValue("大米团");
+  await expect(page.locator('[name="summary"]')).toBeChecked();
   await expect(page.locator('[name="kind"]')).toHaveValue("farm");
 
   // a later group buy, and the first one closed

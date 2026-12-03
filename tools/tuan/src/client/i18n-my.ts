@@ -353,6 +353,8 @@ export const MY_STRINGS = {
   shopEditNote: { zh: "店铺地址和管店的账号要改的话，找站长。", en: "To change the shop's address or who runs it, ask the site's owner." },
   shopListed: { zh: "在温村好物首页展示这家店和它正在开的团", en: "Show this shop and its open group buys on the Van Finds home" },
   shopListedHint: { zh: "不展示的话，只有拿到链接的人能看到。", en: "If not, only people with your links will see them." },
+  shopSummary: { zh: "每日小结邮件", en: "Daily summary by email" },
+  shopSummaryHint: { zh: "每天早上 8 点，把昨天的订单、收入、要处理的事和快卖完的商品发到店里人的邮箱；没有生意的日子不发。", en: "Each morning at 8, yesterday's orders, takings, what's waiting and what's running low, mailed to the shop's people; nothing on a quiet day." },
   shopSaved: { zh: "存好了。", en: "Saved." },
   storeStart: { zh: "上架商品，随时接单", en: "List your goods, take orders any day" },
   storeStep1: { zh: "1 · 说明", en: "1 · A note" },

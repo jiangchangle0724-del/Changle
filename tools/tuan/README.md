@@ -601,3 +601,15 @@ one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
 * **Back in stock**: a kept good that was out (sold out or closed) the last time 我的 looked and
   can be had now says "到货了" in green on its tile for three days (`markLooked` in
   `src/client/api.ts`, kept on the phone with the good).
+
+## 每日小结
+
+A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",
+2026-12-03): a tick in 装修店铺 ("每日小结邮件"), off unless they turn it on (`shops.summary`,
+`0022_summary.sql`). From 8 on Vancouver's clock, the ten-minute timer (`sendSummaries` in
+`src/server/notify.ts`) sends each shop that asked and hasn't had today's (`shops.summary_day`) one
+mail in both languages (`summaryNotice` in `src/engine/notice.ts`, from the shop's pulse): yesterday's
+orders and takings, the last seven days', what's waiting (to confirm, unpaid, to hand over), what's
+running low, the best sellers of 30 days, and how to turn it off. No phone numbers or addresses. A
+quiet day (no order yesterday, nothing waiting, nothing low) sends nothing. It goes to the shop's
+first two accounts and uses at most 15 of the day's 60 mails, after the orders' and the reviews'.

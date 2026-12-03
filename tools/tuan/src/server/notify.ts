@@ -7,13 +7,15 @@
 //   - it goes to the first two accounts that run the shop.
 // A notice that fails never fails the order: the order is in, and the merchant's page shows it.
 // New reviews are told of too (notifyReviews): never urgent, so one mail a shop a day, and at most a
-// third of the day's mails, the rest kept for orders.
+// third of the day's mails, the rest kept for orders. And each morning from 8 on Vancouver's clock,
+// the shops that asked get yesterday's business (每日小结, sendSummaries): none on a quiet day, and
+// at most a quarter of the day's mails.
 import { BASE } from "../base";
-import { NOTICE_GAP_MS, NOTICE_ORDERS_MAX, ordersNotice, REVIEWS_NOTICE_MAX, reviewsNotice } from "../engine/notice";
-import { vancouverDay } from "../engine/time";
+import { NOTICE_GAP_MS, NOTICE_ORDERS_MAX, ordersNotice, REVIEWS_NOTICE_MAX, reviewsNotice, summaryNotice } from "../engine/notice";
+import { vancouverDay, vancouverTime } from "../engine/time";
 import { bump, used } from "./gate";
 import { doorOf, forGood, type Sent } from "./mail";
-import { claimNotice, loadBook, mailedAt, markNoticed, markReviewsNoticed, membersOf, shopsWithNewReviews, unclaimNotice, unnoticed, unnoticedReviews, waitingOffers } from "./store";
+import { claimNotice, loadBook, mailedAt, markNoticed, markReviewsNoticed, markSummary, membersOf, shopPulse, shopsWithNewReviews, summaryDue, unclaimNotice, unnoticed, unnoticedReviews, waitingOffers } from "./store";
 
 /** How many of a shop's accounts get the mail. */
 const RECIPIENTS_MAX = 2;
@@ -128,14 +130,68 @@ export async function notifyReviews(env: Env, shopId: string, now: number): Prom
   return full ? "full" : "failed";
 }
 
-/** The timer: every group buy with orders waiting to be told of, and no mail in the last half hour; then the shops with reviews not told of. */
+/** At most this many of the day's mails go on 每日小结; and from what hour on Vancouver's clock they go. */
+export const SUMMARY_MAILS_MAX = 15;
+export const SUMMARY_HOUR = 8;
+const SUMMARY_MAILS = "summarymails";
+
+/**
+ * 每日小结: each shop that asked for it, and hasn't had today's, gets yesterday's business by mail,
+ * from 8 in the morning (the timer looks every ten minutes). A quiet day (no order yesterday, nothing
+ * waiting, nothing low) sends nothing and counts as done; so does a mail that can never go. One that
+ * may go later waits for the next look.
+ */
+export async function sendSummaries(env: Env, now: number): Promise<Told> {
+  const db = env.DB;
+  const today = vancouverDay(now);
+  if (now < vancouverTime(today, SUMMARY_HOUR)) return "wait";
+  if ((await used(db, fullKey(now), now)) > 0) return "full";
+  const yesterday = vancouverDay(vancouverTime(today, 12) - 86_400_000);
+  let told: Told = "none";
+  for (const shop of await summaryDue(db, today, FLUSH_MAX)) {
+    const notice = summaryNotice(shop.name, yesterday, await shopPulse(db, shop.id, now));
+    const to = notice ? await membersOf(db, shop.id, RECIPIENTS_MAX) : [];
+    if (!notice || !to.length) {
+      await markSummary(db, shop.id, today);
+      continue;
+    }
+    if ((await used(db, SUMMARY_MAILS, now)) + to.length > SUMMARY_MAILS_MAX) return "wait";
+    let sent = false;
+    let worthAnotherTry = false;
+    for (const email of to) {
+      let reply: Sent;
+      try {
+        reply = await doorOf(env).send({ app: "tuan", to: email, subject: notice.subject, text: notice.text, link: `https://changle.ca${BASE}/my`, lang: "zh" });
+      } catch (e) {
+        console.error("tuan summary", e);
+        reply = { status: "failed", why: "down" };
+      }
+      if (reply.status === "full") {
+        if (sent) await markSummary(db, shop.id, today);
+        await bump(db, fullKey(now), now);
+        return "full";
+      }
+      if (reply.status === "sent") {
+        sent = true;
+        told = "sent";
+        await bump(db, SUMMARY_MAILS, now);
+      } else if (!forGood(reply.why)) worthAnotherTry = true;
+    }
+    if (sent || !worthAnotherTry) await markSummary(db, shop.id, today);
+  }
+  return told;
+}
+
+/** The timer: every group buy with orders waiting to be told of, and no mail in the last half hour; then the shops with reviews not told of; then the mornings' 每日小结. */
 export async function flush(env: Env, now: number): Promise<void> {
   if ((await used(env.DB, fullKey(now), now)) > 0) return;
   for (const offerId of await waitingOffers(env.DB, now - NOTICE_GAP_MS, FLUSH_MAX)) {
     if ((await notify(env, offerId, now)) === "full") return;
   }
-  if ((await used(env.DB, REVIEW_MAILS, now)) >= REVIEW_MAILS_MAX) return;
-  for (const shopId of await shopsWithNewReviews(env.DB, vancouverDay(now), FLUSH_MAX)) {
-    if ((await notifyReviews(env, shopId, now)) === "full") return;
+  if ((await used(env.DB, REVIEW_MAILS, now)) < REVIEW_MAILS_MAX) {
+    for (const shopId of await shopsWithNewReviews(env.DB, vancouverDay(now), FLUSH_MAX)) {
+      if ((await notifyReviews(env, shopId, now)) === "full") return;
+    }
   }
+  await sendSummaries(env, now);
 }

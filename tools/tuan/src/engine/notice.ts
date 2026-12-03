@@ -1,7 +1,9 @@
 // The mail that tells a merchant orders have come in: what it says. One mail covers every order the
 // merchant hasn't been told of, in both languages, and carries no phone number and no address: those
 // stay on the order page, behind the merchant's sign-in. The rooms server sends it (src/server/notify.ts).
+// Also what the mails about new reviews say, and the 每日小结 a shop can ask for each morning.
 import { amountText, dollars, MILLI } from "./money";
+import type { Pulse } from "./pulse";
 import { dueOf } from "./summary";
 import { weighed, type OfferBook, type Order } from "./types";
 
@@ -86,3 +88,59 @@ export function reviewsNotice(shop: string, fresh: readonly { stars: number; nam
   return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
 }
 
+
+// ---------- 每日小结: yesterday's business, each morning, for a shop that asked for it ----------
+
+/** The words for an amount left, by unit: "2 盒", "2 boxes" (by the pound: "1.5 磅", "1.5 lb"). */
+const UNIT_WORDS: Record<Order["lines"][number]["unit"], [string, string, string]> = {
+  each: ["个", "", ""],
+  box: ["盒", "box", "boxes"],
+  bag: ["袋", "bag", "bags"],
+  pack: ["包", "pack", "packs"],
+  portion: ["份", "portion", "portions"],
+  lb: ["磅", "lb", "lb"],
+};
+const leftText = (good: Pulse["low"][number], zh: boolean): string => {
+  if (good.out) return zh ? `${clip(good.name, 20)} 卖完了` : `${clip(good.name, 20)} sold out`;
+  const [z, one, many] = UNIT_WORDS[good.unit];
+  const n = amountText(good.left);
+  return zh ? `${clip(good.name, 20)} 还剩 ${n} ${z}` : `${clip(good.name, 20)}: ${n}${good.left === MILLI ? (one ? ` ${one}` : "") : many ? ` ${many}` : ""} left`;
+};
+
+/**
+ * A shop's 每日小结, for `day` (yesterday, "2026-12-02"), from its pulse worked out this morning
+ * (src/engine/pulse.ts: its days end today, so yesterday is the one before): yesterday's orders and
+ * what they come to, the week's, what's waiting to be done, what's running low, what sells best.
+ * Null on a quiet day: no order yesterday, nothing waiting and nothing low (no mail for nothing).
+ */
+export function summaryNotice(shop: string, day: string, pulse: Pulse): { subject: string; text: string } | null {
+  const yesterday = pulse.days.find((one) => one.day === day) ?? { day, sales: 0, orders: 0 };
+  const { todo, low, best, week } = pulse;
+  const waiting = todo.confirm + todo.pay + todo.hand > 0;
+  if (yesterday.orders === 0 && !waiting && low.length === 0) return null;
+  const date = `${Number(day.slice(5, 7))}月${Number(day.slice(8, 10))}日`;
+  const dateEn = new Date(`${day}T12:00:00Z`).toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "UTC" });
+  const s = (n: number) => (n === 1 ? "" : "s");
+  const subject = clip(`温村好物 每日小结 · Daily summary · ${shop} · ${date} ${yesterday.orders} 单 ${dollars(yesterday.sales)}`, SUBJECT_MAX);
+  const zhTodo = [todo.confirm && `待确认 ${todo.confirm} 单`, todo.pay && `未收款 ${todo.pay} 单`, todo.hand && `未交货 ${todo.hand} 单`].filter(Boolean).join("、");
+  const enTodo = [todo.confirm && `${todo.confirm} to confirm`, todo.pay && `${todo.pay} unpaid`, todo.hand && `${todo.hand} to hand over`].filter(Boolean).join(", ");
+  const zh = [
+    yesterday.orders ? `「${shop}」昨天（${date}）${yesterday.orders} 单，收入 ${dollars(yesterday.sales)}。` : `「${shop}」昨天（${date}）没有新订单。`,
+    `近 7 天 ${week.orders} 单，${dollars(week.sales)}。`,
+    ...(waiting ? [`要处理：${zhTodo}。`] : []),
+    ...(low.length ? [`库存不多：${low.map((good) => leftText(good, true)).join("、")}。`] : []),
+    ...(best.length ? [`近 30 天卖得最好：${best.map((good) => clip(good.name, 20)).join("、")}。`] : []),
+    "",
+    "不想再收？在「我的团」点「装修店铺」，取消「每日小结邮件」。",
+  ];
+  const en = [
+    yesterday.orders ? `${shop} yesterday (${dateEn}): ${yesterday.orders} order${s(yesterday.orders)}, ${dollars(yesterday.sales)}.` : `${shop} yesterday (${dateEn}): no new orders.`,
+    `The last 7 days: ${week.orders} order${s(week.orders)}, ${dollars(week.sales)}.`,
+    ...(waiting ? [`To do: ${enTodo}.`] : []),
+    ...(low.length ? [`Running low: ${low.map((good) => leftText(good, false)).join("; ")}.`] : []),
+    ...(best.length ? [`Best sellers, last 30 days: ${best.map((good) => clip(good.name, 20)).join(", ")}.`] : []),
+    "",
+    "To stop these, open My group buys, then Dress your shop, and untick the daily summary.",
+  ];
+  return { subject, text: [...zh, "", ...en].join("\n").slice(0, TEXT_MAX) };
+}
