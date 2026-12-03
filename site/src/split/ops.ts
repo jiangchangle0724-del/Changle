@@ -6,7 +6,7 @@
  * Nothing is ever really removed: an entry taken out stays with `gone` set, so it can come back and
  * so the odd cents of the entries after it stay where they were (core/ledger.ts, nextRot).
  */
-import { MAX_MEMBERS, nextRot, problem, soundTransfer, type Entry, type Expense, type Ledger, type Member, type Transfer } from "./core";
+import { isPortion, ITEM_NAME_MAX, MAX_MEMBERS, nextRot, problem, soundTransfer, type Entry, type Expense, type Item, type Ledger, type Member, type Transfer } from "./core";
 import { isCategory } from "./categories";
 
 /** The longest a person's name, a ledger's name and a note can be. */
@@ -85,6 +85,10 @@ export type ExpenseEdit = Pick<Expense, "payer" | "amount" | "note" | "split"> &
   refund?: true | null;
   // (what each of several paid: null for `payer` alone; or not at all, and it stays while the amount and `payer` do)
   payers?: Record<string, number> | null;
+  // (its receipt's lines, 一起认领: null for none; or not at all, and they stay. Who had a line it
+  // already has stays as it is (claims are changed by claims alone, so one made meanwhile on another
+  // phone isn't lost); a new line comes with whoever the edit says had it)
+  items?: Item[] | null;
 };
 
 /**
@@ -127,6 +131,7 @@ export function afterEdit(e: Expense, to: ExpenseEdit): Expense | null {
   const refund = to.refund === undefined ? e.refund : (to.refund ?? undefined);
   // (several who paid, unsaid, stay only while what they paid still comes to it: a page from before them may change the amount or the payer)
   const payers = to.payers === undefined ? (to.amount === e.amount && to.payer === e.payer ? e.payers : undefined) : (to.payers ?? undefined);
+  const items = to.items === undefined ? e.items : to.items === null ? undefined : linesAfter(e.items, to.items);
   if (!soundExtras({ amount: to.amount, paidIn, tip, tax }) || (date !== undefined && !isDay(date))) return null;
   // (every field keeps its place, so an expense changed to what it already says is the same, letter for letter)
   const next: Expense = { ...e, payer: to.payer, amount: to.amount, note: tidy(to.note, NOTE_MAX), split: to.split };
@@ -155,7 +160,40 @@ export function afterEdit(e: Expense, to: ExpenseEdit): Expense | null {
   else delete next.refund;
   if (payers) next.payers = { ...payers };
   else delete next.payers;
+  if (items?.length) next.items = items;
+  else delete next.items;
   return next;
+}
+
+/** A receipt's lines as kept: each name tidied, and who had each line (none when nobody did). */
+export const keptLines = (items: Item[]): Item[] =>
+  items.map((it) => {
+    const had = Object.entries(it.by ?? {}).filter(([, n]) => n !== 0);
+    return { id: it.id, name: tidy(it.name, ITEM_NAME_MAX), amount: it.amount, ...(had.length ? { by: Object.fromEntries(had) } : {}) };
+  });
+
+/** Lines an edit says (ExpenseEdit, items), over the ones the expense has: a line it had keeps who had it. */
+function linesAfter(had: Item[] | undefined, said: Item[]): Item[] {
+  const before = new Map((had ?? []).map((it) => [it.id, it]));
+  return keptLines(said.map((it) => (before.has(it.id) ? { ...it, by: before.get(it.id)!.by } : it)));
+}
+
+/**
+ * 一起认领: `member` had this much of a line of an expense (0: none of it). One the rules wouldn't
+ * take changes nothing: an expense taken out, a line it hasn't, someone not on the roster, a
+ * portion that isn't one (core/items.ts, isPortion).
+ */
+export function claimLine(l: Ledger, entry: string, item: string, member: string, portion: number): Ledger {
+  const e = l.entries.find((x): x is Expense => x.id === entry && x.kind === "expense");
+  const line = e?.items?.find((it) => it.id === item);
+  if (!e || !line || e.gone !== undefined || !roster(l).includes(member) || !(portion === 0 || isPortion(portion))) return l;
+  if ((line.by?.[member] ?? 0) === portion) return l;
+  const by = { ...line.by };
+  if (portion) by[member] = portion;
+  else delete by[member];
+  const items = e.items!.map((it) => (it === line ? { id: it.id, name: it.name, amount: it.amount, ...(Object.keys(by).length ? { by } : {}) } : it));
+  const next = { ...e, items };
+  return problem(next, roster(l)) ? l : { ...l, entries: l.entries.map((x) => (x === e ? next : x)) };
 }
 
 /** An expense changed. Its id, its time and its turn for the odd cents stay. */
@@ -251,6 +289,7 @@ export function inAnyEntry(l: Ledger, id: string): boolean {
   return l.entries.some((e) => {
     if (e.kind === "transfer") return e.from === id || e.to === id;
     if (e.payer === id || (e.payers && id in e.payers)) return true;
+    if (e.items?.some((it) => it.by && id in it.by)) return true;
     const s = e.split;
     return s.how === "equal" ? s.among.includes(id) : s.how === "shares" ? id in s.shares : id in s.amounts;
   });

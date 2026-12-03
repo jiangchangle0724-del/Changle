@@ -13,10 +13,14 @@
  * The record doesn't hold the ledger as it was started, so a person who was there from the start
  * has no name in it before they were renamed: their first rename says only the new name, and a
  * person taken off is named only if the record added them.
+ *
+ * Claims (一起认领) come many at a time, one line of a receipt each: one person's claims on one
+ * expense in a row are said in one line ("认领了 牛肉、啤酒"), and offer nothing (a claim is undone
+ * by claiming again).
  */
 import type { Lang } from "../i18n";
 import { applyChange, type Change, type Sent } from "./changes";
-import type { Entry, Expense, Ledger, Transfer } from "./core";
+import type { Entry, Expense, Item, Ledger, Transfer } from "./core";
 import { dayName, money } from "./format";
 import { DETAILS, NAME_MAX, NOTE_MAX, PAY_MAX, afterEdit, tidy, type Detail } from "./ops";
 import { CATEGORY_WORD } from "./lines";
@@ -81,7 +85,10 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
   const what = (e: Entry | undefined) => (!e ? say(lang, "noNote") : e.kind === "expense" ? expense(e) : paid(e));
 
   const lines: HistoryLine[] = [];
+  // the line the claims just before went into, to say the next one there too (see above)
+  let claims = null as { group: string; items: string[] } | null;
   for (const s of steps) {
+    if ("lock" in s || s.change.do !== "claim") claims = null;
     if ("lock" in s) {
       lines.push({ key: s.key, text: say(lang, s.lock ? "historyLock" : "historyUnlock"), who: say(lang, "startedIt"), at: s.at });
       continue;
@@ -103,7 +110,7 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         const after = edited(before, c.to);
         entries.set(c.entry, after);
         const there = inNow(c.entry);
-        const back: Change = { do: "edit", entry: c.entry, to: { payer: before.payer, amount: before.amount, note: before.note, split: before.split, paidIn: before.paidIn ?? null, files: before.files ?? null, tip: before.tip ?? null, tax: before.tax ?? null, date: before.date ?? null, merchant: before.merchant ?? null, place: before.place ?? null, payment: before.payment ?? null, category: before.category ?? null, refund: before.refund ?? null, payers: before.payers ?? null } };
+        const back: Change = { do: "edit", entry: c.entry, to: { payer: before.payer, amount: before.amount, note: before.note, split: before.split, paidIn: before.paidIn ?? null, files: before.files ?? null, tip: before.tip ?? null, tax: before.tax ?? null, date: before.date ?? null, merchant: before.merchant ?? null, place: before.place ?? null, payment: before.payment ?? null, category: before.category ?? null, refund: before.refund ?? null, payers: before.payers ?? null, items: before.items ?? null } };
         // (only where it would go through: whoever paid it or shared it may have been taken off since)
         const offer = !locked && lastEdit.get(c.entry) === s.key && !!there && there.gone === undefined && applyChange(now, back) !== null;
         lines.push(line(say(lang, "historyEdit", { what: expense(after) }), {
@@ -163,9 +170,40 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         lines.push(line(say(lang, "historyTitle", { name: c.name })));
         break;
       }
+      case "claim": {
+        const e = entries.get(c.entry);
+        const items = e?.kind === "expense" ? e.items : undefined;
+        const had = items?.find((it) => it.id === c.item);
+        if (e?.kind === "expense" && items && had) entries.set(c.entry, { ...e, items: items.map((it) => (it === had ? withClaim(it, c.member, c.portion) : it)) });
+        const before = had?.by?.[c.member] ?? 0;
+        // (for someone else: named; for oneself, not)
+        const other = c.member === s.by ? undefined : c.member === me ? say(lang, "youInList") : nameOf(c.member) || say(lang, "someone");
+        const words: Word = c.portion === 0 ? (other ? "historyUnclaimFor" : "historyUnclaim") : before && c.portion > 1 ? (other ? "historyPortionFor" : "historyPortion") : other ? "historyClaimFor" : "historyClaim";
+        const item = had?.name ?? say(lang, "noNote");
+        const named = c.portion > 1 ? say(lang, "historyPortions", { item, n: String(c.portion) }) : item;
+        const group = `${s.pending ? "w" : "s"}|${s.by ?? ""}|${c.entry}|${words}|${c.member}`;
+        if (claims?.group === group) {
+          claims.items.push(named);
+          const last = lines[lines.length - 1];
+          last.text = say(lang, words, { items: claims.items.join(say(lang, "nameAnd")), ...(other ? { who: other } : {}) });
+          last.at = s.at;
+          break;
+        }
+        claims = { group, items: [named] };
+        lines.push(line(say(lang, words, { items: named, ...(other ? { who: other } : {}) })));
+        break;
+      }
     }
   }
   return lines.reverse();
+}
+
+/** A line with someone's claim on it made (history's own copy of ops.ts, claimLine, without the checks). */
+function withClaim(it: Item, member: string, portion: number): Item {
+  const by = { ...it.by };
+  if (portion) by[member] = portion;
+  else delete by[member];
+  return { id: it.id, name: it.name, amount: it.amount, ...(Object.keys(by).length ? { by } : {}) };
 }
 
 /** An expense as an edit leaves it (the same rules as ops.ts, editExpense, without asking the roster); one the rules wouldn't take leaves it as it was. */
@@ -198,6 +236,9 @@ function changed(before: Expense, after: Expense, me: string | undefined, lang: 
   for (const k of DETAILS) if (before[k] !== after[k]) parts.push(after[k] ? say(lang, DETAIL_SAID[k], { text: after[k] }) : say(lang, DETAIL_GONE[k]));
   if (!before.refund !== !after.refund) parts.push(say(lang, after.refund ? "historyRefundOn" : "historyRefundOff"));
   if (before.category !== after.category) parts.push(after.category ? say(lang, "historyCategory", { kind: say(lang, CATEGORY_WORD[after.category]) }) : say(lang, "historyCategoryGone"));
+  // (the receipt's lines: what they are and what they came to, not who had them)
+  const lines = (items: Item[] | undefined) => (items ?? []).map(({ id, name, amount }) => [id, name, amount]);
+  if (!same(lines(before.items), lines(after.items))) parts.push(say(lang, !after.items ? "historyItemsGone" : !before.items ? "historyItemsOn" : "historyItems"));
   if (!parts.length) return undefined;
   const text = parts.join(say(lang, "historyAnd"));
   // (a line of its own, so it starts as a sentence does)

@@ -2,5 +2,6 @@
 export type * from "./types";
 export * from "./money";
 export * from "./split";
+export * from "./items";
 export * from "./settle";
 export * from "./ledger";

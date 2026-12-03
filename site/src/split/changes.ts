@@ -34,15 +34,27 @@
  *  - Where it was bought and how it was paid are lines of words (the business, the place, what
  *    paid: "McDonald's", "Aldergrove, BC", "Mastercard"), read off its receipt or typed. A change
  *    that doesn't mention one leaves it; one that says none (null or nothing) takes it off.
+ *  - 一起认领: an expense can keep its receipt's lines (core/items.ts), and each one says what they
+ *    had of a line with a claim of their own: one person, one line, how much (0 for none). Claims
+ *    are small so that a table of phones claiming at once all count: two people's claims never
+ *    undo each other, and an edit to the lines keeps whoever had a line it still has.
  */
 import { isCategory } from "./categories";
-import { MAX_MEMBERS, problem, type Expense, type Ledger, type Member, type Split, type Transfer } from "./core";
-import { addMember, addTransfer, DETAIL_MAX, DETAILS, editExpense, isDay, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setPay, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
+import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, type Expense, type Item, type Ledger, type Member, type Split, type Transfer } from "./core";
+import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setPay, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
 export const MAX_ENTRIES = 2000;
 /** The most receipt photos and files one expense keeps. */
 export const MAX_FILES = 10;
+/**
+ * The most receipt lines one ledger keeps, all its expenses together (taken out or not): the
+ * server keeps a ledger in one piece (tools/split), and this keeps the piece well inside its room.
+ */
+export const MAX_LINES = 3000;
+
+/** How many receipt lines the ledger keeps, all its expenses together. */
+const linesIn = (l: Ledger) => l.entries.reduce((n, e) => n + (e.kind === "expense" ? (e.items?.length ?? 0) : 0), 0);
 
 /** What can be changed about an expense after it is recorded (ops.ts says what `paidIn` means said, said null, and not said). */
 export type Edit = ExpenseEdit;
@@ -67,7 +79,9 @@ export type Change =
   /** someone no entry names taken off the roster */
   | { do: "remove"; member: string }
   /** the ledger renamed */
-  | { do: "title"; name: string };
+  | { do: "title"; name: string }
+  /** 一起认领: someone had this much of a line of an expense's receipt (0: none of it) */
+  | { do: "claim"; entry: string; item: string; member: string; portion: number };
 
 /**
  * A change as it travels: with an id of its own, so it counts once, and when the phone made it.
@@ -92,7 +106,10 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
   switch (c.do) {
     case "expense": {
       const e = c.expense;
-      if (l.entries.length >= MAX_ENTRIES || find(e.id) || !isTurn(e.rot) || !isTime(e.at) || problem(e, roster) || !soundExtras(e) || (e.date !== undefined && !isDay(e.date))) return null;
+      // (its receipt's lines as they would be kept, names tidied, before anything is weighed)
+      const lines = e.items ? keptLines(e.items) : undefined;
+      if (l.entries.length >= MAX_ENTRIES || find(e.id) || !isTurn(e.rot) || !isTime(e.at) || problem({ ...e, items: lines }, roster) || !soundExtras(e) || (e.date !== undefined && !isDay(e.date))) return null;
+      if (lines && linesIn(l) + lines.length > MAX_LINES) return null;
       const kept: Expense = { kind: "expense", id: e.id, at: e.at, payer: e.payer, amount: e.amount, note: tidy(e.note, NOTE_MAX), split: e.split, rot: e.rot };
       if (e.paidIn) kept.paidIn = { currency: e.paidIn.currency, amount: e.paidIn.amount, rate: e.paidIn.rate };
       if (e.files?.length) kept.files = [...e.files];
@@ -108,12 +125,14 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       if (e.refund === true) kept.refund = true;
       // (several who paid: problem() has seen that they come to it)
       if (e.payers) kept.payers = { ...e.payers };
+      if (lines) kept.items = lines;
       return { ...l, entries: [...l.entries, kept] };
     }
     case "edit": {
       const was = find(c.entry);
       if (!was || was.kind !== "expense") return null;
       const next = editExpense(l, c.entry, c.to);
+      if (next !== l && linesIn(next) > Math.max(MAX_LINES, linesIn(l))) return null;
       return next === l || JSON.stringify(next.entries.find((e) => e.id === c.entry)) === JSON.stringify(was) ? null : next;
     }
     case "out": {
@@ -143,6 +162,8 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       return l.members.some((m) => m.id === c.member) ? moved(removeMember(l, c.member)) : null;
     case "title":
       return tidy(c.name, LEDGER_NAME_MAX) !== l.name ? moved(renameLedger(l, c.name)) : null;
+    case "claim":
+      return moved(claimLine(l, c.entry, c.item, c.member, c.portion));
   }
 }
 
@@ -232,6 +253,23 @@ function asFiles(x: unknown): string[] | null {
   return [...x];
 }
 
+/** An expense's receipt lines, when what arrived is the shape of them: at most MAX_ITEMS, each an id, a name, an amount and who had it. (Whether they are sound is core/items.ts's business.) */
+function asItems(x: unknown): Item[] | null {
+  if (!Array.isArray(x) || x.length > MAX_ITEMS) return null;
+  const items: Item[] = [];
+  for (const it of x) {
+    if (!isRecord(it) || !isItemId(it.id) || !isText(it.name) || !isTime(it.amount)) return null;
+    if (it.by === undefined) {
+      items.push({ id: it.id, name: it.name, amount: it.amount });
+      continue;
+    }
+    const by = asNumbers(it.by);
+    if (!by) return null;
+    items.push({ id: it.id, name: it.name, amount: it.amount, by });
+  }
+  return items;
+}
+
 /** The four things every expense says, new or changed. */
 function asSaid(x: unknown): Pick<Expense, "payer" | "amount" | "note" | "split"> | null {
   if (!isRecord(x) || !isId(x.payer) || !isTime(x.amount) || !isText(x.note)) return null;
@@ -291,6 +329,13 @@ function asEdit(x: unknown): Edit | null {
     if (!payers) return null;
     edit = { ...edit, payers };
   }
+  // (its receipt's lines, or null for none: anything else isn't a change, since it moves money)
+  if (x.items === null) edit = { ...edit, items: null };
+  else if (x.items !== undefined) {
+    const items = asItems(x.items);
+    if (!items) return null;
+    edit = { ...edit, items };
+  }
   return edit;
 }
 
@@ -331,6 +376,11 @@ function asExpense(x: unknown): Omit<Expense, "gone"> | null {
     if (!payers) return null;
     expense = { ...expense, payers };
   }
+  if (x.items !== undefined) {
+    const items = asItems(x.items);
+    if (!items) return null;
+    expense = { ...expense, items };
+  }
   return expense;
 }
 
@@ -364,6 +414,8 @@ function asChange(x: Record<string, unknown>): Change | null {
       return isId(x.member) ? { do: "remove", member: x.member } : null;
     case "title":
       return isText(x.name) ? { do: "title", name: x.name } : null;
+    case "claim":
+      return isId(x.entry) && isItemId(x.item) && isId(x.member) && isTime(x.portion) ? { do: "claim", entry: x.entry, item: x.item, member: x.member, portion: x.portion } : null;
     default:
       return null;
   }

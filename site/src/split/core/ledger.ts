@@ -5,6 +5,7 @@
  * Every entry is made on a phone with an id of its own, so one sent twice is still one entry.
  * An entry taken out keeps its place with `gone` set (it can come back), and counts for nothing.
  */
+import { itemPortions, soundItems } from "./items";
 import { isAmount, isRate } from "./money";
 import { settle } from "./settle";
 import { isShares, oddUnits, portions, weightsOf } from "./split";
@@ -28,10 +29,12 @@ export type Problem =
   /** the other currency's amount or rate isn't one */
   | { what: "rate" }
   /** several paid it (types.ts, payers), and what each paid isn't two or more of the ledger's people, each more than nothing, adding up to it, with `payer` among them, in the ledger's own currency */
-  | { what: "payers" };
+  | { what: "payers" }
+  /** its receipt's lines (types.ts, items) aren't sound (core/items.ts), or it is split by amounts, or a refund */
+  | { what: "items" };
 
 /** What is wrong with this expense in a ledger with these members, or null. */
-export function problem(e: Pick<Expense, "payer" | "amount" | "split" | "paidIn" | "payers">, roster: string[]): Problem | null {
+export function problem(e: Pick<Expense, "payer" | "amount" | "split" | "paidIn" | "payers"> & Partial<Pick<Expense, "items" | "refund">>, roster: string[]): Problem | null {
   if (!isAmount(e.amount)) return { what: "amount" };
   if (!roster.includes(e.payer)) return { what: "payer" };
   const s = e.split;
@@ -55,6 +58,8 @@ export function problem(e: Pick<Expense, "payer" | "amount" | "split" | "paidIn"
     const paid = Object.entries(e.payers);
     if (e.paidIn || paid.length < 2 || !(e.payer in e.payers) || paid.some(([id, n]) => !roster.includes(id) || !isAmount(n)) || paid.reduce((a, [, n]) => a + n, 0) !== e.amount) return { what: "payers" };
   }
+  // (none: not itemized; the lines are shared out by the split's weights, which one by amounts hasn't)
+  if (e.items && (e.refund || e.split.how === "exact" || !soundItems(e.items, roster))) return { what: "items" };
   return null;
 }
 
@@ -82,8 +87,8 @@ export const transfersOf = (l: Ledger): Transfer[] => {
   return l.entries.filter((e): e is Transfer => e.kind === "transfer" && kept(e) && soundTransfer(e, roster));
 };
 
-/** What each member bears of one expense, by member id. */
-export const portionsOf = (e: Expense, l: Ledger) => portions(e.amount, e.split, e.rot, rosterOf(l));
+/** What each member bears of one expense, by member id: by its split, or by what each had of its receipt's lines (core/items.ts). */
+export const portionsOf = (e: Expense, l: Ledger) => (e.items ? itemPortions(e.amount, e.items, e.split, e.rot, rosterOf(l)) : portions(e.amount, e.split, e.rot, rosterOf(l)));
 
 /** Everything spent, in smallest units. */
 /** Who paid an expense, and how much each: `payers`, or `payer` all of it. */
