@@ -1,0 +1,276 @@
+// The board's 3D layer: real travelers standing on the board in real light (world3d/main.ts, built on
+// its own as world3d.js and loaded only here). It draws over the board, under everything else, with the
+// board's own camera; the board's 2D tokens hide while it shows (`.w3d` on the board's frame), and come
+// back whenever it can't: no WebGL, motion reduced, the setting off, a flat board, a slow phone, or a
+// file that didn't load. The 2D tokens stay in the page either way: they're where the 3D layer reads
+// where everyone stands and how they feel.
+import { useEffect, useRef } from "preact/hooks";
+import type { RefObject } from "preact";
+import type { FrameIn, TokenIn, WorldApi, mountWorld } from "../world3d/main";
+import type { Rig } from "../art/RoundBoard";
+import { lightDevice } from "../art/satellite";
+import { BASE } from "../base";
+import { reducedMotion } from "../motion";
+import { prefs } from "../prefs";
+import { CAM } from "./Ride";
+import { stage } from "./stage3d";
+
+type WorldModule = { mountWorld: typeof mountWorld };
+let loading: Promise<WorldModule> | null = null;
+function loadWorld(): Promise<WorldModule> {
+  loading ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = `${BASE}/world3d.js`;
+    s.async = true;
+    const fail = (why: string) => {
+      loading = null;
+      s.remove();
+      reject(new Error(why));
+    };
+    s.onload = () => {
+      const m = (window as unknown as { BeenThereWorld?: WorldModule })
+        .BeenThereWorld;
+      if (m) resolve(m);
+      else fail("world3d.js loaded without the world");
+    };
+    s.onerror = () => fail("world3d.js failed to load");
+    document.head.appendChild(s);
+  });
+  return loading;
+}
+
+let gl: boolean | null = null;
+function webgl() {
+  if (gl !== null) return gl;
+  try {
+    const c = document.createElement("canvas");
+    gl = !!(c.getContext("webgl2") || c.getContext("webgl"));
+  } catch {
+    gl = false;
+  }
+  return gl;
+}
+
+const SLOW_KEY = "bt.w3d.slow";
+/** (A test's own switch: never give way for frame times, a software-drawn page being slow anyway.) */
+const keepAnyway = () => {
+  try {
+    return localStorage.getItem("bt.w3d.keep") === "1";
+  } catch {
+    return false;
+  }
+};
+const slowHere = () => {
+  try {
+    return sessionStorage.getItem(SLOW_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** Whether this screen stands real travelers on the board: the setting (on unless turned off, and off
+ * on a light phone unless turned on), WebGL, motion not reduced, and not found too slow this visit.
+ * (Under a test robot it's off unless a test turns it on: `bt.w3d` = "1".) */
+export function world3dWanted(): boolean {
+  const pick = prefs.world3d;
+  if (pick === false || reducedMotion() || !webgl()) return false;
+  if (
+    pick === null &&
+    (lightDevice() || (typeof navigator !== "undefined" && navigator.webdriver))
+  )
+    return false;
+  return !slowHere();
+}
+
+/** The setting, picked (turned on, a slow phone gets another go). */
+export function setWorld3d(on: boolean) {
+  prefs.world3d = on;
+  if (on)
+    try {
+      sessionStorage.removeItem(SLOW_KEY);
+    } catch {
+      // (nothing kept)
+    }
+}
+
+/** Frame times past this (ms, on average over a few seconds) and the 3D layer gives way to the 2D board. */
+const SLOW_MS = 48;
+
+export function World3D({
+  wrap,
+  pan,
+  view,
+  rig,
+  scale,
+  dancing,
+  onShown,
+}: {
+  wrap: RefObject<HTMLDivElement>;
+  pan: RefObject<HTMLDivElement>;
+  view: RefObject<HTMLDivElement>;
+  rig: RefObject<Rig | null>;
+  scale: number;
+  /** The seat dancing Rio's samba lesson now, or null. */
+  dancing: number | null;
+  onShown: (on: boolean) => void;
+}) {
+  const danceRef = useRef(dancing);
+  danceRef.current = dancing;
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
+  const shownRef = useRef(onShown);
+  shownRef.current = onShown;
+  useEffect(() => {
+    const cv = canvas.current;
+    const box = wrap.current;
+    if (!cv || !box) return;
+    let api: WorldApi | null = null;
+    let gone = false;
+    let ready = false;
+    let shown = false;
+    const size = { w: box.clientWidth, h: box.clientHeight };
+    const keep = keepAnyway();
+    const sized = new ResizeObserver(() => {
+      size.w = box.clientWidth;
+      size.h = box.clientHeight;
+    });
+    sized.observe(box);
+    const show = (on: boolean) => {
+      if (on === shown) return;
+      shown = on;
+      shownRef.current(on);
+    };
+    // (a slow phone: frame times watched once the travelers are up)
+    let since = 0;
+    let frames = 0;
+    let lastT = 0;
+    let spent = 0;
+    const read = (): FrameIn | null => {
+      const cam = stage.cam;
+      const p = pan.current;
+      const svg = rig.current?.svg;
+      if (!cam || !p || !svg || cam.el !== view.current) {
+        show(false);
+        return null;
+      }
+      const now = performance.now();
+      if (ready && lastT && !keep) {
+        spent += now - lastT;
+        frames++;
+        if (!since) since = now;
+        if (now - since > 4000) {
+          if (spent / frames > SLOW_MS) {
+            try {
+              sessionStorage.setItem(SLOW_KEY, "1");
+            } catch {
+              // (private mode: this game only)
+            }
+            stop();
+            return null;
+          }
+          since = now;
+          spent = 0;
+          frames = 0;
+        }
+      }
+      lastT = document.hidden ? 0 : now;
+      let m = 1;
+      let ox = p.offsetLeft;
+      let oy = p.offsetTop;
+      const tf = p.style.transform;
+      if (tf && tf !== "none") {
+        const M = new DOMMatrixReadOnly(tf);
+        m = M.a;
+        ox += M.e;
+        oy += M.f;
+      }
+      const tokens: TokenIn[] = [];
+      for (const el of Array.from(
+        svg.querySelectorAll<SVGGElement>("[data-seat]"),
+      )) {
+        const tok = el.querySelector<SVGGElement>(".token");
+        const mood =
+          /\br-(\w+)/.exec(
+            el.querySelector(".react")?.getAttribute("class") ?? "",
+          )?.[1] ?? "idle";
+        // (a 2D token in the air: `translate(0 -hop)` after its turn upright, art/RoundBoard.tsx)
+        const hop = -Number(
+          /rotate\([^)]*\) translate\(0 (-?[\d.]+)\)/.exec(
+            el.getAttribute("transform") ?? "",
+          )?.[1] ?? 0,
+        );
+        tokens.push({
+          seat: Number(el.dataset.seat),
+          kind: Number(el.dataset.kind) || 0,
+          x: Number(el.dataset.x) || 0,
+          y: Number(el.dataset.y) || 0,
+          k: Number(tok?.dataset.k) || 1,
+          mood,
+          now: !!tok?.classList.contains("now"),
+          hop: Math.max(0, hop || 0),
+          dance: danceRef.current === Number(el.dataset.seat),
+        });
+      }
+      const on = ready && cam.c.tilt >= 0.05;
+      show(on);
+      return {
+        cam: cam.c,
+        size: cam.size,
+        lens: CAM.lens,
+        ay: CAM.ay,
+        m,
+        ox,
+        oy,
+        w: size.w,
+        h: size.h,
+        tokens,
+        ride: stage.ride,
+        scale: scaleRef.current,
+        mask: p.dataset.mask ?? "",
+      };
+    };
+    const stop = () => {
+      gone = true;
+      api?.dispose();
+      api = null;
+      show(false);
+      cv.style.display = "none";
+    };
+    loadWorld()
+      .then((mod) => {
+        if (gone) return;
+        api = mod.mountWorld({
+          canvas: cv,
+          assets: `${BASE}/3d/`,
+          read,
+          light: lightDevice(),
+          colors: (() => {
+            const css = getComputedStyle(
+              rig.current?.svg ?? document.documentElement,
+            );
+            const c = (n: string, d: string) =>
+              css.getPropertyValue(n).trim() || d;
+            return {
+              edge: c("--board-edge-hi", "#222a49"),
+              edgeHi: c("--board-ink", "#c9c2ad"),
+              shade: c("--night-shade", "#03050c"),
+            };
+          })(),
+          onReady: () => {
+            ready = true;
+          },
+          onFail: () => stop(),
+        });
+      })
+      .catch(() => stop());
+    return () => {
+      gone = true;
+      sized.disconnect();
+      api?.dispose();
+      api = null;
+      shownRef.current(false);
+    };
+  }, []);
+  return <canvas class="world3d" ref={canvas} aria-hidden="true" />;
+}

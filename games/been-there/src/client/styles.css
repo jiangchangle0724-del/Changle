@@ -1656,6 +1656,23 @@ button.trivia-opt:active {
 .board-pan.moving {
   will-change: transform;
 }
+/* The board's 3D layer (ui/World3D.tsx): over the board, under everything else, never in a tap's way. */
+.boardwrap .world3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* While it shows, the 2D tokens step aside (they stay in the page: the layer reads where they are). */
+.boardwrap.w3d .roundboard [data-seat] .token,
+.boardwrap.w3d .roundboard [data-fallen],
+.boardwrap.w3d .ride-token,
+.boardwrap.w3d .ride-ground,
+.boardwrap.w3d .roundboard .board-edge,
+.boardwrap.w3d .roundboard .board-shadow {
+  visibility: hidden;
+}
 /* The map's size: a round button in the board's top right corner, clear of the round board at its
    smallest. Its three marks say which size it is. */
 .map-size {

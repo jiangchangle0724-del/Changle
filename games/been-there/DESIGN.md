@@ -137,6 +137,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | `src/client/art/satellite.ts`, `SatMap.ts`, `src/client/media/map/`, `scripts/satellite.mjs` | The real world in the middle: where the sun is, the pictures (made by the script from NASA's), and their painting under the board. |
 | `src/client/art/dice.tsx`, `Passport.tsx`, `LandingCard.tsx`, `icons.tsx`, `texture.ts` | Dice, the passport, the arrival card, small icons, paper grain and stamp speckle. |
 | `src/client/globe/` | The big screen's 3D globe (three.js): the real world day and night, city lights, flights. |
+| `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/travelers/` | The board in 3D: the travelers (real people, their moves, their things), the light and shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
 | `src/client/ui/` | The screens: `Game.tsx` (phone), `Screen.tsx` (big screen), `Board.tsx` and `mapView.ts` (the board, and its size and drag on a phone), `Decision.tsx` (the questions a team answers; `aim.ts` the spaces they're about, lit on the board), `Trivia.tsx` (the waiting teams' quiz: the pop-up and the card to read), `TurnClock.tsx` (the turn clock's countdown), `Moments.tsx` (dice, banknotes, cards; `notes.ts` the bills a sum is paid in), `Ride.tsx` and `ridePlan.ts` (the first-person move), `Touchdown.tsx`, `Finale.tsx`, `Lobby.tsx`, `Home.tsx`, `Settings.tsx`, `Fullscreen.tsx`, `common.tsx` (team colours, chips, buttons). |
 | `src/client/sound.ts`, `controls.ts`, `fullscreen.ts`, `keyboard.ts` | Sounds; vibration and shake to roll; full screen; sheets above a phone's keyboard. |
 | `src/client/music.ts`, `ui/localSong.ts`, `ui/Local.tsx`, `src/client/local.ts`, `src/client/songs.json` | Being there: the local hit a second visit plays (the player; which song, when, on which device; "Now playing"), the arrival card's local part, prices in local money, and the data (songs, hellos, exchange rates). |
@@ -542,6 +543,55 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   than 15 s to answer. A shake doesn't throw again while it plays.
 * **The page stays still.** The leaning board is drawn bigger than its box, which clips it
   (`.boardwrap.on-ride`): the phone never scrolls sideways.
+
+## The board in 3D: real travelers
+
+Each team's token is a real person standing on the board, in real light (`world3d/main.ts`, its own
+bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
+
+| team (colour) | who | holds |
+| --- | --- | --- |
+| Click (slate) | a young photographer, field jacket | a camera on a strap of the team's colour |
+| Snooze (purple) | a long-haul traveller | a neck pillow |
+| Flaggy (crimson) | a tour guide in a crimson dress | a flag up on a pole |
+| Packy (teal) | a backpacker | a big teal backpack, a rolled mat on top |
+| Trunky (amber) | a businessman in a suit | an amber suitcase |
+| Globey (blue) | an explorer with a hat (blue band) | a little globe |
+
+* **Readable as pieces.** Each stands on a base of its team's colour with a pale rim, as a board
+  game's piece does; on its turn a soft light breathes round the base. The 2D token's letter badge
+  isn't needed: the base says whose.
+* **Alive.** Between moves they breathe, shift their weight and face the table's near edge (the
+  viewer). They walk or run from space to space as fast as the 2D token goes (the clip's pace matched
+  to the speed, so the feet don't slide), leap when sent straight over the middle, and on a ride the
+  camera follows the runner from behind. A new mood plays its gesture once, standing: happy, both arms
+  up and a hop; smug, hands on hips; sad, head down and a slow shake; shock, hands up and a step back;
+  curious, a hand to the chin. A turn coming waves (the flag goes up with it). Rio's lesson: samba.
+* **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
+  flag, a suitcase hangs, whatever the arm does.
+* **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
+  `stage3d.ts`; `cameraFor` works the same lean, turn, zoom and the phone's map zoom out as a view
+  and a projection, so a traveler's feet are on its space at rest, while the map is dragged, and
+  on every frame of a ride. The canvas wears the ride's far-side fade too.
+* **The 2D board still says where everyone is.** The tokens stay in the page (hidden while the 3D
+  shows, `.boardwrap.w3d`): the layer reads each one's spot, size and mood, and the ride's token from
+  `stage3d.ts`. Everything else on the board (buildings, stamps, lit spaces) is still the 2D board's.
+* **The board is a thing on the table.** A real edge goes down from its rim (its top a lit line), and
+  its soft shadow lies on the table round it; the 2D board's drawn edge and shadow step aside.
+* **Light.** A warm lamp up behind the viewer's left (it stays put in the room as the table turns), a
+  cool sky, a blue rim light from across the table; soft shadows fall on the board.
+* **When it shows.** The setting (Settings, "3D board and real travellers": on unless turned off;
+  off on a phone with little memory or data saver unless turned on), WebGL, motion not reduced, a
+  leaning board. It gives way to the 2D tokens for the visit if frames take more than 48 ms on
+  average over four seconds, and whenever WebGL is lost or a file doesn't load. Under a test robot
+  it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
+  check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
+* **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
+  `world3d.js` 175 KB gzipped, all loaded once the game is up; a team's traveler loads only if it
+  plays. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
+  30 frames a second when nothing but breathing moves.
+* **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
+  humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.
 
 ## The moments, and the phone in your hand
 

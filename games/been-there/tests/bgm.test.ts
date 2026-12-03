@@ -31,7 +31,7 @@ test("the music's files are small, and the theme loops on exactly 64 bars at 125
 
 test("the music ships beside the game and is credited, with the instruments' licence in licences.txt", () => {
   const build = readFileSync("scripts/build.mjs", "utf8");
-  assert.match(build, /\["photos", "sounds", "map", "music"\]/);
+  assert.match(build, /\["photos", "sounds", "map", "music"(, "[a-z0-9]+")*\]/);
   assert.match(build, /GeneralUser GS v2\.0\.3[\s\S]*scripts\/music\/GeneralUser-GS-LICENSE\.txt/);
   assert.match(readFileSync("scripts/music/GeneralUser-GS-LICENSE.txt", "utf8"), /use GeneralUser GS without restriction for your own music creation,\s+private or commercial/);
   assert.match(readFileSync("src/client/ui/Credits.tsx", "utf8"), /creditsMusic/);
