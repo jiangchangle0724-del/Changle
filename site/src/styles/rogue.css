@@ -943,3 +943,22 @@ button.rg-held:disabled {
     padding-bottom: 8px;
   }
 }
+/* short phones (an iPhone SE): a smaller deck, so the rule and the buttons stay in view */
+@media (orientation: portrait) and (max-height: 640px) {
+  .rg-stage {
+    padding: 4px 0 12px;
+  }
+  .pcard-scene {
+    width: 136px;
+    height: 190px;
+  }
+  .rg-pile {
+    width: 46px;
+    height: 64px;
+    bottom: 10px;
+  }
+  .rg-draw {
+    bottom: 10px;
+    padding: 4px 12px;
+  }
+}
