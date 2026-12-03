@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
+import { MAX_RUN_CHARS } from "../src/core/pdftext";
 import { sniff } from "../src/core/sniff";
 import { pdfPages, type PdfLib } from "../src/web/pdf";
 import { makePdf } from "./pdfmake";
@@ -78,3 +79,17 @@ test("a PDF past the limits, or not readable, is refused (IMP-4, T-11)", async (
   assert.deepEqual(await pdfPages(failing("CAFE MAPLE 4.50"), one), { ok: false, error: "malformed" });
   assert.deepEqual(await pdfPages(failing(42), one), { ok: false, error: "malformed" });
 });
+
+test("a run of text longer than any line of a statement is cut before it leaves the worker (SEC-15, finding 6)", async () => {
+  // (PDF.js breaks a long line written by pdfmake.ts into pieces, so one item as long as a crafted file's is given here)
+  const items = [
+    { str: "X".repeat(MAX_RUN_CHARS + 500), transform: [10, 0, 0, 10, 10, 700], width: 400, height: 10 },
+    { str: "4.50", transform: [10, 0, 0, 10, 500, 680], width: 20, height: 10 },
+  ];
+  const page = { getViewport: () => ({ width: 612, height: 792, convertToViewportPoint: (x: number, y: number) => [x, 792 - y] }), getTextContent: async () => ({ items }), cleanup: () => undefined };
+  const crafted: PdfLib = { getDocument: () => ({ promise: Promise.resolve({ numPages: 1, getPage: async () => page }), destroy: async () => undefined }) };
+  const read = await pdfPages(crafted, new Uint8Array(10));
+  assert.ok(read.ok);
+  assert.deepEqual(read.pages[0]!.runs.map((run) => run.text.length), [MAX_RUN_CHARS, 4]);
+});
+

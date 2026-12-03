@@ -9,7 +9,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { GameHeader } from "../ui/GameHeader";
 import { Skeleton } from "../ui/Skeleton";
 import "../ui/base.css";
-import { AUDIENCE, MONEY, troubleOf, wayIn, type Trouble } from "./financeDoor";
+import { AUDIENCE, isNonce, MONEY, troubleOf, wayIn, type Trouble } from "./financeDoor";
 import { FinanceIntro } from "./FinanceIntro";
 // the tools' styles come with the page, not with the home page
 import "../styles/tools.css";
@@ -45,6 +45,8 @@ export function Finance({ handoff }: { handoff?: string }) {
   const ask = useCallback(async () => {
     if (!nonce) return;
     asked.current = true;
+    // (a link whose nonce is not one is said so here, without asking the server for a code: SEC-15, finding 5)
+    if (!isNonce(nonce)) return setTrouble("bad-link");
     setTrouble(null);
     try {
       const { code } = await api<{ code?: unknown }>("/handoff", { body: { aud: AUDIENCE, nonce } });

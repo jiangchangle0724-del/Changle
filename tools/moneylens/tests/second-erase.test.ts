@@ -20,7 +20,7 @@ import { newId } from "../src/core/ids";
 import { act, dueErase, proofsIn, signIn, type Answer } from "../src/server/account";
 import type { Db } from "../src/server/chunks";
 import { ERASE_DELAY, pendingErase } from "../src/server/erase";
-import { configOf } from "../src/server/gate";
+import { ACTS_A_DAY, configOf } from "../src/server/gate";
 import { crowded, hashOf, newToken } from "../src/server/sessions";
 import { packPush, unpackPushed } from "../src/server/wire";
 import { sqlite } from "./sqlremote";
@@ -851,5 +851,33 @@ test("item 6: a service that does not answer holds the request back five seconds
   } finally {
     Date.now = realNow;
   }
+});
+
+test("SEC-15, finding 2: what only a holder of a way in can make succeed counts when it succeeds, two hundred a day; past that it waits for the next day, and a stranger's wrong proofs spend nothing of it; signing out and locking always work", async () => {
+  const db = sqlite();
+  const owner = await device(db, T0);
+  const vault = newId();
+  const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+  let at = T0 + 1;
+  assert.equal((await owner.ask("vault/start", at++, { vault, ways })).status, 200);
+  // a stranger signed in to the account: wrong proofs, many, spend nothing of the owner's count
+  const stranger = await device(db, at++, "Chrome on Windows");
+  for (let i = 0; i < 12; i++) await stranger.ask("vault/unlock", at++, { id: ways[0]!.wrapper.id, proof: newToken() });
+  // (the stranger's wrong proofs fill the count of wrong tries, which has its own hour: waited out, signed in again)
+  at += HOUR;
+  const again = await device(db, at++);
+  for (let i = 1; i < ACTS_A_DAY; i++) {
+    assert.equal((await again.ask("vault/unlock", at++, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200, `unlock ${i}`);
+    assert.equal((await again.ask("vault/lock", at++)).status, 200);
+  }
+  const over = await again.ask("vault/unlock", at++, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof });
+  assert.deepEqual([over.status, over.json?.why], [429, "slow-down"]);
+  assert.equal((await again.ask("vault/lock", at++)).status, 200);
+  assert.equal((await again.ask("vault", at++)).status, 200);
+  // the next day (in UTC), counted afresh
+  const tomorrow = Date.UTC(2026, 10, 29, 0, 1);
+  const back = await device(db, tomorrow);
+  assert.equal((await back.ask("vault/unlock", tomorrow + 1, { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
+  assert.equal((await back.ask("session/end", tomorrow + 2)).status, 200);
 });
 

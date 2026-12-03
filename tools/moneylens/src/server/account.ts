@@ -416,6 +416,43 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
   // is shown that vault again. A proof is the one thing looked at first, below: a right one calls the erasing off, even
   // one whose seven days ran out while nobody could reach the vault to do so, an alarm lost or the gate shut; 1.11.)
   if (asked.action !== "vault/unlock") dueErase(db, now);
+  // (so many writes a day besides chunks, for actions only a holder of a way in can make succeed: `ACTS_A_DAY`)
+  const counted = COUNTED.has(asked.action);
+  if (counted && actsToday(db, now) >= config.actsPerDay) return { status: 429, json: { ok: false, why: "slow-down" } };
+  const answer = acted(db, asked, now, config, session);
+  if (counted && answer.status >= 200 && answer.status < 300) countAct(db, now);
+  return answer;
+}
+
+/**
+ * Writes a day besides chunks (the independent review before Phase 3, SEC-15, finding 2; assessment, section 3). The
+ * chunks have their count (LIM-2); everything else a request writes was bounded only by the rate of requests, so one
+ * account could spend the Free plan's 100,000 rows a day that all of changle.ca shares (LIM-1). Now the actions that
+ * only someone holding a way in can make succeed (opening the vault with a right proof, and what an open vault may do:
+ * erase, call an erasing off, record an export, change the ways in, start another vault after erasing) count one each
+ * when they succeed, and past `ACTS_A_DAY` (gate.ts; the operator's `QUOTA_ACTS_PER_DAY`, LIM-2) in a UTC day they are
+ * turned away ("slow-down") until the next. Counted on
+ * success alone, so that nobody without a way in can spend an owner's count: a wrong proof is no success, and has its
+ * own count (ways.ts). What a stranger can write is bounded already: wrong proofs, one erasing asked for at a time
+ * (asking again writes nothing), each agreement once per language, signing out. Signing out and locking are never
+ * counted: they always work.
+ */
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/unlock", "vault/erase", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove"]);
+const dayOf = (now: number): string => new Date(now).toISOString().slice(0, 10);
+
+function actsToday(db: Db, now: number): number {
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
+  const row = db.sql.exec(`SELECT day, n FROM acts WHERE one = 1`).toArray()[0];
+  return row && row.day === dayOf(now) && typeof row.n === "number" ? row.n : 0;
+}
+
+function countAct(db: Db, now: number): void {
+  const n = actsToday(db, now) + 1;
+  db.sql.exec(`INSERT INTO acts (one, day, n) VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET day = excluded.day, n = excluded.n`, dayOf(now), n);
+}
+
+/** What a request that has a session asks, done (`act`). */
+function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclude<ReturnType<typeof sessionFor>, Answer>): Answer {
   switch (asked.action) {
     case "session/end":
       endSession(db, session.id);

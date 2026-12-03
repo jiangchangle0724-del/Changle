@@ -18,7 +18,8 @@ const A = "uinventedopen1";
 const T0 = Date.UTC(2026, 10, 29, 9, 0, 0);
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
-const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+// (QUOTA_ACTS_PER_DAY raised: the vault is opened many times in a day here, to see the log held to its number)
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_ACTS_PER_DAY: "10000" })!;
 /** As many openings as are kept (eight a day for twelve months), and as many by other sessions as are shown apart (eight a day for thirty days). */
 const OPENINGS_KEPT = 8 * 366;
 const OPENED_SHOWN = 8 * 30;

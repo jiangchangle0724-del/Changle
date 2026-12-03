@@ -10,7 +10,7 @@
  * Limits (IMP-4): 10 MB, 100 pages, 30 seconds. A file past one of them is refused, and so is a
  * PDF with no text in it (a scan: IN-1 leaves those out) and one that needs a password.
  */
-import { MAX_PDF_MS, MAX_PDF_PAGES, MAX_PDF_RUNS, type PdfPage, type PdfRun } from "../core/pdftext";
+import { MAX_PDF_MS, MAX_PDF_PAGES, MAX_PDF_RUNS, MAX_RUN_CHARS, type PdfPage, type PdfRun } from "../core/pdftext";
 import { MAX_FILE_BYTES } from "../core/sniff";
 
 export type PdfError = "too-big" | "too-long" | "too-slow" | "locked" | "no-text" | "malformed";
@@ -70,7 +70,8 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
       const content = await page.getTextContent({ includeMarkedContent: false });
       const runs: PdfRun[] = [];
       for (const item of content.items) {
-        const text = typeof item.str === "string" ? item.str : "";
+        // (cut here, before it is posted out of this worker: a run longer than any line of a statement is no line of one; SEC-15, finding 6)
+        const text = typeof item.str === "string" ? item.str.slice(0, MAX_RUN_CHARS) : "";
         const t = item.transform;
         if (text.trim() === "" || !t || t.length < 6) continue;
         const [x, y] = view.convertToViewportPoint(t[4]!, t[5]!);
