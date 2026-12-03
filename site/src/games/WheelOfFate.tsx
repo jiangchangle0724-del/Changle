@@ -1,6 +1,6 @@
 import { Pencil } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { Deck } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
@@ -14,10 +14,11 @@ import { DareTimer } from "../components/DareTimer";
 import { durationOf } from "../lib/duration";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { UI } from "../i18n";
-import { FateButton, fatePick, HeatMark, liftWhenShown, MIN_TRAVEL, SliceEditor, WheelDisc } from "./wheelUi";
+import { countLanding, emptyStats, FateButton, fatePick, HeatMark, liftWhenShown, MIN_TRAVEL, SliceEditor, WHEEL_COLORS, WheelDisc, WheelPulse, WheelRecap, type WheelStats } from "./wheelUi";
 
 const KEY = "lazysusan.wheel.v2";
 const HEAT_KEY = "lazysusan.wheel.heat";
+const TAUGHT_KEY = "lazysusan.wheel.taught";
 
 function loadSlices(): Slice[] {
   try {
@@ -48,6 +49,7 @@ function decksFor(heat: Heat) {
 type Kept = {
   slices: Slice[];
   heat?: Heat;
+  stats?: WheelStats;
   result: Slice | null;
   picking: boolean;
   prompt: Prompt | null;
@@ -86,11 +88,23 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const turn = useTurnOrder(saved?.turn ?? 0);
   const [played, setPlayed] = useState(!!saved);
   const [front, setFront] = useState(saved?.front ?? 0);
+  const [stats, setStats] = useState<WheelStats>(saved?.stats ?? emptyStats());
+  // the first time on this phone: an arrow round the rim until the first real spin
+  const [taught, setTaught] = useState(() => {
+    try {
+      return !!saved || localStorage.getItem(TAUGHT_KEY) === "1";
+    } catch {
+      return true;
+    }
+  });
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
   const still = useReducedMotion() ?? false;
+  const me = turn.current;
   // a built-in drinking slice reads as the penalty set in settings, when there is one
   const label = (s: Slice) => tr(sliceLabel(s, custom));
+  /** the landed slice's colour, for the result line, the card's edge and the screen's breath */
+  const tint = result ? WHEEL_COLORS[front % WHEEL_COLORS.length] : undefined;
 
   useEffect(() => {
     try {
@@ -117,6 +131,7 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setInFlight(false);
     const s = slices[i];
     setResult(s);
+    setStats((st) => countLanding(st, me.name, s));
     if (sound) {
       sfx.settle();
       if (s.id === "all") sfx.gong("small", 0.8);
@@ -137,6 +152,14 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       armed.current = true;
       setInFlight(true);
       setPlayed(true);
+      if (!taught) {
+        setTaught(true);
+        try {
+          localStorage.setItem(TAUGHT_KEY, "1");
+        } catch {
+          /* fine */
+        }
+      }
       if (sound) sfx.whoosh(0.5, true);
       if (still) {
         window.setTimeout(() => {
@@ -182,6 +205,7 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   useKeepProgress<Kept>({
     slices,
     heat,
+    stats,
     result: inFlight || stamped ? null : result,
     picking: !inFlight && !stamped && picking,
     prompt: inFlight || stamped ? null : prompt,
@@ -192,8 +216,6 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   }, played);
 
   useSpinSound(table.rotation);
-
-  const me = turn.current;
 
   // 再转一次: the next spin starts once the result has cleared and the wheel answers again
   const [again, setAgain] = useState(0);
@@ -322,18 +344,31 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       roster={{ turn: me?.id }}
       actions={actions}
       right={{ icon: Pencil, label: lang === "zh" ? "改转盘" : "Edit the wheel", onClick: () => setEditing(true) }}
+      recap={<WheelRecap stats={stats} lang={lang} />}
     >
+      <WheelPulse color={tint ?? ""} on={!!result && result.id === "all" && !still} />
       <div className="turn-line">
         <span className="hint">{ui("yourTurn")}</span>
         <span className="turn-name">{me?.name}</span>
         {slices.some((x) => x.kind === "truth" || x.kind === "dare") && <HeatMark heat={heat} lang={lang} />}
       </div>
 
-      <WheelDisc slices={slices} labelOf={label} rotation={table.rotation} step={table.step} handlers={table.handlers} rest={front} hit={result ? front : null} grab={!inFlight && !result && !picking && !prompt} />
+      <WheelDisc
+        slices={slices}
+        labelOf={label}
+        rotation={table.rotation}
+        step={table.step}
+        handlers={table.handlers}
+        rest={front}
+        hit={result ? front : null}
+        grab={!inFlight && !result && !picking && !prompt}
+        spinning={inFlight}
+        hint={!taught && !inFlight && !result}
+      />
 
       <AnimatePresence mode="wait">
         {prompt && result ? (
-          <motion.div ref={under} key="prompt" className="porcelain rule-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
+          <motion.div ref={under} key="prompt" className="porcelain rule-card wheel-card" style={{ "--slice": tint } as CSSProperties} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
             <p className="hint-ink">{label(result)}</p>
             <p className="prompt-text">{tr(promptText(prompt, custom))}</p>
             <p className="hint-ink prompt-other">{lang === "zh" ? promptText(prompt, custom).en : promptText(prompt, custom).zh}</p>
@@ -356,12 +391,26 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             )}
           </motion.div>
         ) : result ? (
-          <motion.div key="result" className="stack" style={{ gap: 10, alignItems: "center" }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <p className={`wheel-result ${lang === "zh" ? "zh-display" : "en-display"}`}>{label(result)}</p>
+          <motion.div
+            key="result"
+            className="stack"
+            style={{ gap: 10, alignItems: "center" }}
+            initial={{ opacity: 0, y: 10, scale: still ? 1 : 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={still ? { duration: 0.2 } : { type: "spring", stiffness: 420, damping: 26 }}
+          >
+            <p className={`wheel-result is-tinted ${lang === "zh" ? "zh-display" : "en-display"}`} style={{ "--slice": tint } as CSSProperties} role="status">
+              {label(result)}
+            </p>
           </motion.div>
         ) : nudged ? (
           <motion.p key="nudge" className="hint" style={{ textAlign: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="status">
             {lang === "zh" ? "再用力一点" : "Harder than that"}
+          </motion.p>
+        ) : !taught && !inFlight ? (
+          <motion.p key="teach" className="hint" style={{ textAlign: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            {lang === "zh" ? "用手指把转盘甩起来，或者按下面的按钮" : "Fling the wheel with a finger, or tap the button below"}
           </motion.p>
         ) : null}
       </AnimatePresence>
