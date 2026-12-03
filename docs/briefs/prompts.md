@@ -72,7 +72,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2026-12-02 我从来没有 v3: seven categories to pick, 383 cards, no more card stuck under the deck (#PR)
+- 2026-12-02 我从来没有 v3: seven categories to pick, 383 cards, no more card stuck under the deck (#1128)
 - 2026-11-29 我从来没有 v2: 236 cards in two heats, fingers, story time, a real deck (#946)
 - 2026-11-12 我从来没有: the Chinese lead-in reads 我曾经…… so it matches 我做过 / 没做过 (#431)
 - 2026-11-05 我从来没有 on one phone: every name above the buttons, ties in Most Likely To, 下一张 (#267)
