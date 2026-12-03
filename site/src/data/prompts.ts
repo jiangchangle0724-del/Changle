@@ -286,7 +286,7 @@ export const NEVER: Prompt[] = [
   c("面试紧张到说话结巴", "stammered through a job interview", "work"),
   c("挂过科", "failed a class", "work"),
   c("交之前才发现格式全错", "found out the format was all wrong right before handing it in", "work"),
-  // 12-03: 点名卡, naming a player at the table ({who}; see shared/prompts.ts)
+  // 12-02: 点名卡, naming a player at the table ({who}; see shared/prompts.ts)
   c("被{who}放过鸽子", "been stood up by {who}", "life"),
   c("和{who}吵过架", "had a fight with {who}", "life"),
   c("借过{who}的东西没还", "borrowed something from {who} and never gave it back", "life"),
@@ -531,7 +531,7 @@ export const LIKELY: Prompt[] = [
   c("面试紧张到结巴", "stammer through a job interview", "work"),
   c("工作群消息假装没看见", "pretend not to see work messages", "work"),
   c("期末周连着熬好几个通宵", "pull several all-nighters in finals week", "work"),
-  // 12-03: 点名卡, naming a player at the table ({who}; see shared/prompts.ts)
+  // 12-02: 点名卡, naming a player at the table ({who}; see shared/prompts.ts)
   c("替{who}保守秘密一辈子", "keep {who}'s secret for life", "life"),
   c("跟{who}吵完架五分钟就和好", "make up with {who} five minutes after a fight", "life"),
   c("跟{who}抢最后一块肉", "fight {who} for the last piece of meat", "life"),
