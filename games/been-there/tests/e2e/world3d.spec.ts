@@ -90,8 +90,14 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
     .toBe(true);
   await expect(wrap).toBeVisible();
   await expect(p.page.locator(".ride-token")).toBeHidden();
+  // The teams' faces are their travelers' portraits, and the pictures are there.
+  const portrait = p.page.locator(".face.portrait:visible").first();
+  await expect(portrait).toBeVisible();
+  const pic = await portrait.evaluate((el) => /url\("?([^")]+)"?\)/.exec((el as HTMLElement).style.getPropertyValue("--pic"))?.[1] ?? "");
+  expect(pic).toMatch(/\/3d\/portrait-[a-z]+(-hero)?\.webp$/);
+  expect(await p.page.evaluate(async (u) => (await fetch(u)).status, pic)).toBe(200);
 
-  // Off in the settings: the 2D tokens are back.
+  // Off in the settings: the 2D tokens are back, and the drawn faces.
   await p.page.getByRole("button", { name: "设置" }).click();
   await p.page.getByText("立体棋盘和真人旅行者").click();
   await p.page.keyboard.press("Escape");
@@ -102,6 +108,8 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   await expect(
     p.page.locator(".roundboard [data-seat] .token").first(),
   ).toBeVisible();
+  await expect(p.page.locator(".face.portrait")).toHaveCount(0);
+  await expect(p.page.locator("svg.face:visible").first()).toBeVisible();
   expect(p.errors).toEqual([]);
 });
 

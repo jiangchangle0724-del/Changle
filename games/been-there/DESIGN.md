@@ -597,6 +597,15 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   Bay Sands, the Campanile and a gondola, the Eiffel Tower, Big Ben and a red bus, N Seoul Tower, the
   Bank of China tower. Each route's space has an airliner parked nose-first along the ring. Small on
   purpose: the names and set signs stay clear.
+* **Faces.** While the 3D board is on, a team's face everywhere off the board (the chips, the lobby,
+  the reactions, the big screen's lists, the winner's medal) is its traveler's portrait, not the
+  drawn character (`TeamFace` in `ui/common.tsx`, asking `ui/want3d.ts`): waist up, a little from the
+  side, studio-lit, in a round of the night lit by its team's colour with a ring of it. Each mood is
+  its gesture at its most telling moment (happy: arms up; shock: hands out; sad: head down; curious:
+  a hand to the chin; smug: hands on the hips), six to a strip (`media/3d/portrait-<key>.webp`, 160 px
+  each); a big happy face (over 56 px: the medal) has its own 384 px picture (`-hero`). Made from the
+  shipped travelers (`scripts/travelers/portraits-make.cjs`); the 3D board off, the drawn characters
+  are back, as the tokens are.
 * **The globe in the middle** (a phone's and a laptop's; the big screen has its own, GlobeLayer):
   the real world as a globe set into the board where the flat map is (`world3d/globe.ts`), most of it
   under the board, in a brass ring with its degrees cut in (`--globe-ring`), the earth's blue light on
@@ -638,7 +647,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
   `world3d.js` 195 KB gzipped, the globe's two pictures 200 KB, all loaded once the game is up; a
-  team's traveler loads only if it plays. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
+  team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
+  first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
 * **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
   humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.
