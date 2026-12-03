@@ -209,7 +209,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   return (
-    <div class="page">
+    <div class="page page-grouped">
       <header class="bar">
         <a class="bar-back" href={`${BASE}/my`}>
           <IconBack />

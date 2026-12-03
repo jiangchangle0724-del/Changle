@@ -115,7 +115,7 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
 /** a screen that shows a round within this long of its start opens on the camera's sweep (Arena3D) */
 export const INTRO_WINDOW_MS = 2_500;
 
-type Blow = Exclude<EventView["t"], "bite" | "feast" | "decoy" | "lights">;
+type Blow = Exclude<EventView["t"], "bite" | "feast" | "decoy" | "lights" | "overtime">;
 
 /**
  * What the arena shows of the round's events: the latest blow (the shake, how a body falls), and the
@@ -129,7 +129,7 @@ export function arenaEvents(game: GameView): { impactId: number; impactType: Blo
     const event = game.events[index];
     if (event.t === "bite") bite ??= event;
     else if (event.t === "feast") feast = bite ? feast : event.id;
-    else if (event.t !== "decoy" && event.t !== "lights") blow ??= event;
+    else if (event.t !== "decoy" && event.t !== "lights" && event.t !== "overtime") blow ??= event;
   }
   return {
     impactId: blow?.id ?? 0,
@@ -338,6 +338,44 @@ export function useLotCall(view: RoomView, screen: boolean): void {
 export function LotCall(props: { view: RoomView }) {
   useLotCall(props.view, true);
   return null;
+}
+
+/**
+ * Overtime, as it starts: a banner in the middle (加时赛！ and why) for a few seconds on every screen,
+ * and the announcer's "Overtime!" on the big screen and the phones of those still playing.
+ */
+export function useOvertimeCall(game: GameView, final: boolean, screen: boolean): { id: number; final: boolean } | null {
+  const event = [...game.events].reverse().find((item) => item.t === "overtime");
+  const [shown, setShown] = useState<{ id: number; final: boolean } | null>(null);
+  const seen = useRef(event?.id ?? 0);
+  useEffect(() => {
+    if (!event || event.id <= seen.current) return;
+    seen.current = event.id;
+    setShown({ id: event.id, final });
+    loadVoices(BASE);
+    if (screen || game.me) {
+      if (!say("overtime")) sfx.callout(4);
+    }
+    const timer = setTimeout(() => setShown(null), OVERTIME_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [event?.id]);
+  return shown;
+}
+
+/** How long overtime's banner stays up. */
+const OVERTIME_SHOWN_MS = 3_200;
+
+export function OvertimeBanner(props: { shown: { id: number; final: boolean } | null; tv?: boolean }) {
+  if (!props.shown) return null;
+  return (
+    <div class={`callout is-overtime${props.tv ? " is-tv" : ""}`} role="status" key={props.shown.id}>
+      <strong class="callout-call">{t("otCall")}</strong>
+      <span class="callout-why">{t(props.shown.final ? "otWhyFinal" : "otWhyStage")}</span>
+      <span class="callout-other" aria-hidden="true">
+        {other("otCall")}
+      </span>
+    </div>
+  );
 }
 
 /** The call on screen: who made it (you, on your own phone), the call big, and the other language under it. */

@@ -9,8 +9,15 @@ and settings: [HANDOFF.md](HANDOFF.md).
 This folder is **v1**: "now" tables (everyone together, deciding live). It is its own Cloudflare
 Worker (`suibian`), separate from 到此一游, and shares no code or storage with it.
 
-**How it looks.** A night room with an amber light, the tool's color on changle.ca. Every color,
-type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied unchanged
+**How it looks.** Bright, unlike the rest of changle.ca (Steve's call on 2026-12-02: 「界面的设计和颜色风格我想要亮一点的」,
+white the way 跟一单 and 心里有数 are). `src/client/styles.css` maps the site's tokens on `:root`: a light grey page,
+white cards, greys mixed from paper and ink for chips, fields and quiet buttons, ink for words. The tools' amber
+stays for what to press (the main buttons, 想去), the rank numbers and what wants noticing; as words and rings it
+is mixed deeper so it reads on white (`--color-gel-ink` at 5:1 and more for words, `--color-gel-ring` at 3:1 and
+more for rings and focus), and green and the warnings have deep mixes too. The result's stamp is a red seal
+(`--color-seal`). Depth on white is a soft edge at rest and a soft ink shadow when lifted. The poster paints the
+same colors (`solid()` in `src/client/poster.ts` works the oklab mixes out for phones whose canvas can't). Every
+color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied unchanged
 from `site/src/styles/tokens.css` and checked by `tests/design.test.ts`. Figtree is the text face,
 Unbounded the display face; Chinese falls back to the device's system fonts. Both web fonts and
 their SIL Open Font License 1.1 texts live in `src/client/fonts/` (licences in `licences/`), copied

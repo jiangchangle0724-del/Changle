@@ -420,7 +420,7 @@ export function My() {
   }, []);
 
   return (
-    <div class="page">
+    <div class="page page-grouped">
       <TopBar />
       <section class="hero">
         <h1>{t("myTitle")}</h1>

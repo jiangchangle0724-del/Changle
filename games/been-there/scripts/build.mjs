@@ -35,7 +35,7 @@ const common = {
 };
 
 // globe.js (three.js) is its own file: only the big screen loads it.
-const client = await esbuild.context({ ...common, entryPoints: { app: "src/client/main.tsx", globe: "src/client/globe/main.ts" }, outdir: out, format: "iife" });
+const client = await esbuild.context({ ...common, entryPoints: { app: "src/client/main.tsx", globe: "src/client/globe/main.ts", world3d: "src/client/world3d/main.ts" }, outdir: out, format: "iife" });
 // app.html, not index.html: on changle.ca the bare /trip leads to the game's card, which the worker
 // decides, so no file may answer it first. The worker serves app.html for room and big-screen links.
 await copyFile("src/client/index.html", `${out}/app.html`);
@@ -53,7 +53,7 @@ await writeFile(`${out}/app.css`, await appCss());
 // (scripts/satellite.mjs, credited on the credits page) and the game's music (scripts/music.mjs).
 // Pages fetch them when they're needed, so they ship as files beside the game and stay out of the
 // single-file pages.
-for (const kind of ["photos", "sounds", "map", "music"]) {
+for (const kind of ["photos", "sounds", "map", "music", "3d"]) {
   await mkdir(`${out}/${kind}`, { recursive: true });
   for (const f of await readdir(`src/client/media/${kind}`)) if (!f.startsWith(".")) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);
 }
@@ -96,6 +96,7 @@ const THIRD_PARTY = [
   ["ZCOOL QingKe HuangYou", "https://fonts.google.com/specimen/ZCOOL+QingKe+HuangYou", "src/client/fonts/licences/ZCOOLQingKeHuangYou-OFL.txt"],
   ["Big Shoulders Display", "https://fonts.google.com/specimen/Big+Shoulders+Display", "src/client/fonts/licences/BigShouldersDisplay-OFL.txt"],
   ["Space Mono", "https://fonts.google.com/specimen/Space+Mono", "src/client/fonts/licences/SpaceMono-OFL.txt"],
+  ["meshoptimizer (the 3D models' decoder, in world3d.js)", "https://github.com/zeux/meshoptimizer", MIT("2016-2025 Arseny Kapoulkine")],
   // The instruments the game's music (music/*.mp3, scripts/music.mjs) was played with.
   ["GeneralUser GS v2.0.3 by S. Christian Collins (the instruments of the game's music, music/*.mp3)", "https://www.schristiancollins.com/generaluser", "scripts/music/GeneralUser-GS-LICENSE.txt"],
 ];
@@ -105,6 +106,11 @@ async function licences() {
     const text = src.includes("\n") ? src : await readFile(src, "utf8");
     parts.push(`=== ${name}\n${url}\n\n${text.trim()}\n`);
   }
+  parts.push(
+    "=== The travelers (3d/*.glb)\nhttp://www.makehumancommunity.org/\n\n" +
+      "The people are MakeHuman / MPFB bodies, skins, hair and clothes (CC0 1.0, public domain dedication: https://creativecommons.org/publicdomain/zero/1.0/), built with humanforge (MIT, https://github.com/abdulrehman043/humanforge). " +
+      "Their idle, walk, run and nod moves are Mixamo motion captures (Adobe, https://www.mixamo.com/, used within this game under Mixamo's terms), taken from three.js's examples and fitted to these bodies; their other gestures and their things (camera, pillow, flag, backpack, suitcase, globe, hat) were made for this game.\n",
+  );
   parts.push("=== Weather data\nhttps://open-meteo.com/\n\nWeather data by Open-Meteo.com, licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/\n");
   parts.push(
     "=== Satellite map (map/*.webp)\nhttps://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/\nhttps://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/\n\n" +

@@ -5,8 +5,9 @@ import { onAir, reqOrder } from "../../../shared/dj/deck";
 import { DECK } from "../../../shared/dj/types";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { haptic } from "../../../lib/sfx";
-import { CHEERS, songName } from "../deck/words";
+import { AUTO_BY, CHEERS, songName } from "../deck/words";
 import { mixLine } from "../parts";
+import { useBeat, useBeatStyle } from "./beat";
 
 /** What a phone tells the room: the game action `{ x, ...data }`. */
 export type G = (x: string, data?: Record<string, unknown>) => void;
@@ -36,6 +37,11 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
   const bday = live && aired?.bday ? aired : null;
   // 唱歌模式 (Dec 2): someone sings the song on now: the table cheers them on (the singer sees the count)
   const singing = live && song?.sing ? song : null;
+  // the look (Dec 2): a record turning while the music plays, and the card and its bars lit on the
+  // music's beat, every phone at the table with the TV
+  const beat = useBeat(v);
+  const { key: beatKey, style: beatStyle } = useBeatStyle(beat, song?.id ?? "dj");
+  const turning = live && !paused;
   const [pops, setPops] = useState<{ id: number; k: number }[]>([]);
   const popN = useRef(0);
   const cheer = (k: number) => {
@@ -47,7 +53,7 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
   };
   const by = song?.by ?? coming?.by ?? null;
   const nameIn = (r: ReqView | null) => (r ? (songName(r, zh) ?? (r.yt ? (zh ? "一首 YouTube 上的歌" : "A song from YouTube") : zh ? "一首歌" : "A song")) : null);
-  const whose = (pid: string) => (pid === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(pid)} 点的` : `${nameOf(pid)}'s`);
+  const whose = (pid: string, r?: ReqView | null) => (r?.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : pid === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(pid)} 点的` : `${nameOf(pid)}'s`);
   const kicker = !live ? (v.phase === "end" ? (zh ? "这一场结束了" : "The set is over") : zh ? "还没开始" : "Not started") : paused ? (zh ? "暂停了" : "Paused") : song ? (zh ? "电视上在放" : "On the TV") : coming ? (zh ? "马上开始" : "Coming on") : zh ? "DJ 在放" : "The DJ plays";
   // (the DJ playing: the host's song on the air, or its styles and tempo)
   const onDeck = d.local ? v.onDecks?.[onAir(d)] : null;
@@ -70,7 +76,8 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
     g("seek", { by });
   };
   return (
-    <section className={`djk-player${paused ? " is-paused" : ""}`} aria-label={zh ? "播放" : "Player"}>
+    <section className={`djk-player${paused ? " is-paused" : ""}`} style={beatStyle} aria-label={zh ? "播放" : "Player"}>
+      {beat && <span key={beatKey} className="djk-player-glow" aria-hidden="true" />}
       {bday && (
         <p className="djk-bday" role="status">
           <span aria-hidden="true">🎂</span>
@@ -78,16 +85,31 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
         </p>
       )}
       <div className="djk-player-now" aria-live="polite">
-        <span className="djk-player-kicker">{kicker}</span>
-        <span className="djk-player-title">{title}</span>
-        {by && <span className="djk-player-by">{whose(by)}</span>}
-        {giftLine && (
-          <span className="djk-player-gift">
-            <span aria-hidden="true">🎁</span>
-            {giftLine}
+        <span className={`djk-disc${turning ? " is-on" : ""}`} aria-hidden="true">
+          <i />
+        </span>
+        <span className="djk-player-text">
+          <span className="djk-player-kicker">{kicker}</span>
+          <span key={title} className="djk-player-title">
+            {title}
+          </span>
+          {by && <span className="djk-player-by">{whose(by, cur ?? coming)}</span>}
+        </span>
+        {beat && (
+          <span key={beatKey} className="djk-eq" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
           </span>
         )}
       </div>
+      {giftLine && (
+        <span className="djk-player-gift">
+          <span aria-hidden="true">🎁</span>
+          {giftLine}
+        </span>
+      )}
       {singing &&
         (singing.by === me ? (
           <p className="djk-sing-you" role="status">
@@ -156,8 +178,8 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
         <p className="djk-player-next">
           {next
             ? zh
-              ? `下一首：${nameIn(next)} · ${whose(next.by)}${more ? ` · 歌单里还有 ${more} 首` : ""}`
-              : `Up next: ${nameIn(next)} · ${whose(next.by)}${more ? ` · ${more} more on the playlist` : ""}`
+              ? `下一首：${nameIn(next)} · ${whose(next.by, next)}${more ? ` · 歌单里还有 ${more} 首` : ""}`
+              : `Up next: ${nameIn(next)} · ${whose(next.by, next)}${more ? ` · ${more} more on the playlist` : ""}`
             : zh
               ? "歌单空着：在下面点歌，点的歌一首接一首放"
               : "The playlist is empty: ask for songs below, they play one after another"}

@@ -10,7 +10,7 @@ import { BASE } from "../../base";
 import { weighed } from "../../engine/types";
 import { photoUrl } from "../api";
 import { t, unitName } from "../i18n";
-import { IconPlus, money, priceText, qtyText, Stepper, useDrawn, Was } from "./common";
+import { IconPlus, Price, qtyText, Stepper, useDrawn, Was } from "./common";
 import { SaleTag } from "./Sale";
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
@@ -64,7 +64,16 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
         </span>
         <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
         <span class="good-price">
-          {all.some((one) => one.price !== low) ? t("priceFrom", { m: money(low), unit: unitName(good.unit) }) : priceText(low, good.unit)}
+          {/* (where its options cost differently, its lowest: "$12.00 起 / 个", "From $12.00 / each", the price set out in its place) */}
+          {(([before, after]) => (
+            <>
+              {before}
+              <strong class="good-amount">
+                <Price cents={low} />
+              </strong>
+              <span class="good-unit">{after}</span>
+            </>
+          ))(all.some((one) => one.price !== low) ? t("priceFrom", { m: "\u0000", unit: unitName(good.unit) }).split("\u0000") : ["", ` / ${unitName(good.unit)}`])}
           {/* (its price before, where its options cost the same) */}
           {all.every((one) => one.price === low) && <Was price={low} compareAt={good.compareAt} />}
         </span>

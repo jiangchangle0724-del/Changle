@@ -99,6 +99,7 @@ function fresh(set: number): RoomState {
     sfxAt: {},
     sfxLast: [],
     cheerAt: {},
+    autoNext: true,
   };
 }
 
@@ -132,6 +133,7 @@ function norm(s: RoomState): RoomState {
   s.sfxAt ??= {};
   s.sfxLast ??= [];
   s.cheerAt ??= {};
+  s.autoNext ??= true;
   // a deck saved before a field existed gets it fresh
   s.deck = { ...freshDeck(), ...s.deck };
   return s;
@@ -315,8 +317,11 @@ function takeNext(s: RoomState, api: Api): SongReq | null {
   // first come, first played, but one player's two songs 10 minutes apart: the others' go first
   // (alone, it plays: nobody's turn is taken); the host's 随机: any of the waiting ones (of the
   // rested players', while there are some)
-  const line = reqOrder(d.reqs, d.reqOn, api.now).filter(ok);
-  if (!line.length) return null;
+  const all = reqOrder(d.reqs, d.reqOn, api.now).filter(ok);
+  if (!all.length) return null;
+  // (歌单空了自动续歌: the speaker's pick only once no song asked for waits, 随机 too)
+  const asked = all.filter((r) => !r.auto);
+  const line = asked.length ? asked : all;
   const fair = line.filter((r) => rested(d.reqOn, r.by, api.now));
   const from = fair.length ? fair : line;
   // (one 上一曲 put back comes first, 随机 or not)
@@ -499,9 +504,20 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   if (note) r.note = note;
   if (g.bday === true || (note && BDAY_WORDS.test(note))) r.bday = true;
   if (g.sing === true) r.sing = true;
+  if (g.auto === true) {
+    // 歌单空了自动续歌: the speaker's pick, with its video, one at a time, while the host has it on
+    if (by !== SHARED_BY || !s.autoNext || !r.yt || d.reqs.some((x) => x.auto) || d.up?.auto) return false;
+    r.auto = true;
+  } else if (d.up?.auto && !d.drop) {
+    // a song asked for goes before the speaker's pick up next (that one waits after it)
+    d.reqs.push(d.up);
+    d.up = null;
+    api.clear("req");
+  }
   d.reqAt[by] = now;
   d.reqs.push(r);
-  api.fx("req", by);
+  // (the TV's chip, "Mia 点了一首歌": not for the speaker's own pick)
+  if (!r.auto) api.fx("req", by);
   nextReq(s, api);
   return true;
 }
@@ -1149,6 +1165,22 @@ export const dj: GameDef<RoomState> = {
         s.dancer = on;
         return;
       }
+      case "autonext": {
+        // the host, from their phone: 歌单空了自动续歌 on or off (off: the speaker's pick waiting goes)
+        const on = g.on === true;
+        if (!host || s.autoNext === on) return api.quiet();
+        s.autoNext = on;
+        if (!on) {
+          const d = s.deck;
+          d.reqs = d.reqs.filter((r) => !r.auto);
+          if (d.up?.auto && !d.drop) {
+            d.up = null;
+            api.clear("req");
+            nextReq(s, api);
+          }
+        }
+        return;
+      }
       default:
         // a command the booth doesn't know: nothing to send or store
         return api.quiet();
@@ -1496,6 +1528,7 @@ export const dj: GameDef<RoomState> = {
       danmu: s.danmu.filter((l) => api.now - l.at < DANMU.freshMs),
       danmuOn: s.danmuOn,
       dancer: s.dancer,
+      autoNext: s.autoNext,
     };
   },
 

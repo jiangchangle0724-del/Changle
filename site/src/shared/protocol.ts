@@ -4,6 +4,7 @@
  */
 import type { T } from "../i18n";
 import type { Rank, Suit } from "../data/rogue13";
+import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
@@ -301,11 +302,11 @@ export type PromptsTally = { y?: number; o?: number; v?: number; x?: number };
 export type PromptsView = {
   id: "prompts";
   mode: "never" | "likely";
-  /** 尺度: 1 mild, 2 spicy (a room from before 尺度 has none: mild) */
-  heat?: 1 | 2;
+  /** 分类 the cards come from (12-02; a room's view from before has none: every one but 辣) */
+  packs?: Cat[];
   phase: "draw" | "answer" | "reveal";
   reader: string;
-  card: T | null;
+  card: (T & { cat?: Cat }) | null;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
@@ -975,6 +976,8 @@ export type DjView = {
   danmuOn?: boolean;
   /** the dancer on the big screen (the host's switch; none from a rooms server before Nov 19: on) */
   dancer?: boolean;
+  /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
+  autoNext?: boolean;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */

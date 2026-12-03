@@ -59,6 +59,10 @@ const HOLD_MS = 280;
 const HOLD_SLOP = 8;
 /** 拖着涂: how near the top or bottom of the window a drag scrolls the page, in pixels. */
 const EDGE = 56;
+/** How long a slot someone else just changed shows it (a ring, and their name on the first of theirs). */
+const PING_MS = 2400;
+/** One slot someone else just changed, while the page shows it. `n` restarts its ring when it changes again. */
+type Ping = { id: string; name: string; up: boolean; tag: boolean; n: number };
 /** A fill of many slots lights them one after another: this much later each step from the top left, up to the last. */
 const WAVE_STEP_MS = 24;
 const WAVE_LAST_MS = 480;
@@ -178,12 +182,45 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     el?.addEventListener("touchmove", holdStill, { passive: false });
     gridRef.current = el;
   }, []);
+  // 多人实时: the slots others just changed, with who; the time this phone just set, flying up from
+  // where it was tapped; the time someone else just set, lit for a moment
+  const pings = useRef<ReadonlyMap<SlotKey, Ping>>(new Map());
+  const pingsFor = useRef<number | null>(null);
+  const [, setPingsGone] = useState(0);
+  const pingTimer = useRef<ReturnType<typeof setTimeout>>();
+  const pingCount = useRef(0);
+  const lastPeople = useRef<readonly Person[] | null>(null);
+  const flight = useRef<{ slot: SlotKey; from: DOMRect } | null>(null);
+  const lastSet = useRef<SlotKey | null | undefined>(undefined);
+  const [justSet, setJustSet] = useState<SlotKey | null>(null);
   // a fill of many slots at once: when each of them lights up, from the top left
   const [wave, setWave] = useState<ReadonlyMap<SlotKey, number> | null>(null);
   const waveTimer = useRef<ReturnType<typeof setTimeout>>();
   const [nudge, setNudge] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
-  const fillPanel = useRef<HTMLElement>(null);
+  const fillPanel = useRef<HTMLElement | null>(null);
+  // 底部的最佳时间: the best time so far stays at the bottom of the window while the grid is on the
+  // screen and the best three aren't, changing as anyone answers, this phone's own taps included
+  const bestPanel = useRef<HTMLElement | null>(null);
+  const seen = useRef(new Map<Element, boolean>());
+  const [docked, setDocked] = useState(false);
+  const sight = useRef<IntersectionObserver | null>(null);
+  if (!sight.current && typeof IntersectionObserver === "function")
+    sight.current = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.current.set(e.target, e.isIntersecting);
+      const [grid, best] = [fillPanel.current, bestPanel.current];
+      setDocked(!!grid && !!seen.current.get(grid) && !(best && seen.current.get(best)));
+    });
+  useEffect(() => () => sight.current?.disconnect(), []);
+  /** A section the dock watches for: drawn again, it is watched again. */
+  const watched = (ref: { current: HTMLElement | null }) => (el: HTMLElement | null) => {
+    if (ref.current === el) return;
+    if (ref.current) sight.current?.unobserve(ref.current);
+    ref.current = el;
+    if (el) sight.current?.observe(el);
+  };
+  const fillPanelEl = useCallback(watched(fillPanel), []);
+  const bestPanelEl = useCallback(watched(bestPanel), []);
   // a host filling in for someone (代填): the grid then fills in that row, not this phone's own
   const [proxy, setProxy] = useState<{ id: string } | null>(null);
   // whose row the draft is: a draft always goes to the row it was made for
@@ -406,7 +443,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
   };
-  useEffect(() => () => (clearTimeout(saveTimer.current), clearTimeout(undoTimer.current), clearTimeout(tappedTimer.current), clearTimeout(waveTimer.current)), []);
+  useEffect(() => () => (clearTimeout(saveTimer.current), clearTimeout(undoTimer.current), clearTimeout(tappedTimer.current), clearTimeout(waveTimer.current), clearTimeout(pingTimer.current)), []);
   // one of the others has just filled in: the line at the top says so for a moment
   const done = useFinished(snap?.state.people, [snap?.me, proxy?.id]);
   // Vancouver's forecast, when any of the days asked about is in the coming week
@@ -417,6 +454,85 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     const self = snap.state.people.find((p) => p.id === snap.me)?.name ?? null;
     rememberCrew({ code, title: snap.state.title, names: crewOf(snap.state.invited, snap.state.people, self), at: Date.now() });
   }, [snap?.host, snap?.state.v]);
+
+  // 多人实时 (as people see each other in a shared document): a new state from the live line, and
+  // someone else's answers in it changed. Each slot they changed shows a ring for a moment, and the
+  // first of each person's carries their name. This phone's own row, and one it fills in for
+  // someone, show nothing: the person tapping knows. Worked out as the page draws the new state, so
+  // it costs no second drawing; only taking the rings away again does.
+  if (snap && pingsFor.current !== snap.state.v) {
+    pingsFor.current = snap.state.v;
+    const now = snap.state.people;
+    const before = lastPeople.current;
+    lastPeople.current = now;
+    const order = (slot: SlotKey) => {
+      const at = parseSlot(slot);
+      return at ? snap.state.days.indexOf(at.day) * 8 + partsOf(snap.state.grain).indexOf(at.part) : 0;
+    };
+    const showing = pings.current;
+    let next: Map<SlotKey, Ping> | null = null;
+    for (const p of before ? now : []) {
+      if (p.id === snap.me || p.id === proxy?.id) continue;
+      const was = before!.find((b) => b.id === p.id)?.answers ?? {};
+      const changed = [...new Set([...Object.keys(was), ...Object.keys(p.answers)])].filter((slot) => (was[slot] ?? 0) !== (p.answers[slot] ?? 0)).sort((a, b) => order(a) - order(b));
+      if (changed.length === 0) continue;
+      // changes coming in one after another add up, and each person's name shows once among them
+      next ??= new Map(showing);
+      const named = [...showing.values()].some((x) => x.id === p.id && x.tag);
+      changed.forEach((slot, i) => {
+        const kept = showing.get(slot);
+        next!.set(slot, { id: p.id, name: p.name, up: (p.answers[slot] ?? 0) > (was[slot] ?? 0), tag: (kept?.id === p.id && kept.tag) || (!named && i === 0), n: ++pingCount.current });
+      });
+    }
+    if (next) {
+      pings.current = next;
+      clearTimeout(pingTimer.current);
+      pingTimer.current = setTimeout(() => {
+        pings.current = new Map();
+        setPingsGone((n) => n + 1);
+      }, PING_MS);
+    }
+  }
+
+  // 定下来: the time set from this phone flies up from the row it was tapped on into the card at the
+  // top of the page, which comes into view; one set elsewhere while the page was open says so, and
+  // its slot lights for a moment. A page opened on a time already set shows it, plainly.
+  const setKey = snap?.state.settled ? slotKey(snap.state.settled.day, snap.state.settled.part) : null;
+  useEffect(() => {
+    if (!snap) return;
+    const now = setKey;
+    const was = lastSet.current;
+    lastSet.current = now;
+    if (was === undefined || now === was || now === null) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mine = flight.current?.slot === now ? flight.current : null;
+    flight.current = null;
+    if (mine) {
+      scrollTo({ top: 0 });
+      const card = document.querySelector<HTMLElement>(".set");
+      if (!card || still || typeof card.animate !== "function") return;
+      const to = card.getBoundingClientRect();
+      const ms = parseFloat(getComputedStyle(card).getPropertyValue("--dur-emphasis")) || 400;
+      card.animate(
+        [
+          {
+            transformOrigin: "top left",
+            transform: `translate(${mine.from.left - to.left}px, ${mine.from.top - to.top}px) scale(${mine.from.width / to.width}, ${mine.from.height / to.height})`,
+            opacity: 0.5,
+          },
+          { transformOrigin: "top left", transform: "none", opacity: 1 },
+        ],
+        { duration: ms, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      );
+      return;
+    }
+    const set = snap.state.settled;
+    if (was === null && set) {
+      say("liveSet", { when: whenLabel(set.day, set.part, lang, set.from, set.to) });
+      setJustSet(now);
+      setTimeout(() => setJustSet(null), PING_MS);
+    }
+  }, [setKey, snap === null]);
 
   if (gone) {
     return (
@@ -534,7 +650,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     return given ? whenLabel(day, part, lang, given[0], given[1]) : t("timeTapped", { when: slotLabel(day, part, lang) });
   };
   /** Settle a slot: at the stretch that suits the most, by the period, when that's narrower than the whole of it. */
-  const settle = (x: Tally) => act({ do: "settle", slot: x.slot, ...(x.meet ? { from: x.meet.from, to: x.meet.to } : {}) });
+  const settle = (x: Tally) => {
+    // where it was tapped, for it to fly up from once it's set
+    const from = document.querySelector(`.best li[data-key="${x.slot}"]`)?.getBoundingClientRect();
+    flight.current = from && !state.settled ? { slot: x.slot, from } : null;
+    return act({ do: "settle", slot: x.slot, ...(x.meet ? { from: x.meet.from, to: x.meet.to } : {}) });
+  };
+
   // when to answer by, and who on the host's list is still to answer
   const late = state.deadline !== null && Date.now() >= state.deadline;
   const waiting = missing(state.invited, people);
@@ -948,7 +1070,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
       {state.settled && settledTally && <After state={state} tally={settledTally} people={people} host={host} link={link} weather={settledWeather} />}
 
-      <section class="panel" ref={fillPanel} data-proxy={proxyRow ? "" : undefined}>
+      <section class="panel" ref={fillPanelEl} data-proxy={proxyRow ? "" : undefined}>
         {proxyRow ? (
           <div class="row-between proxy-bar">
             <p class="you">
@@ -1117,6 +1239,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                 const seenPeople = some ?? people;
                 // what the slot shows: my answer, or what a drag over it is painting
                 const painted = !!paintedSlots?.has(slot);
+                const ping = pings.current.get(slot);
                 const answer = painted ? paint!.brush : mine[slot];
                 const rank = some ? 0 : rankOf(slot);
                 const range = partRange(state.grain, part);
@@ -1133,6 +1256,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                     data-slot={slot}
                     data-paint={painted ? "" : undefined}
                     data-wave={wave?.has(slot) ? "" : undefined}
+                    data-just-set={slot === justSet ? "" : undefined}
                     style={wave?.has(slot) ? { "--wave": `${wave.get(slot)}ms` } : undefined}
                     aria-label={label}
                     aria-pressed={mode === "fill" ? answer !== undefined : undefined}
@@ -1170,6 +1294,11 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                         {seen.maybe.length > 0 && <small>+{seen.maybe.length}</small>}
                         {rank > 0 && <i class="cell-rank">{rank}</i>}
                       </>
+                    )}
+                    {ping && (
+                      <i class="cell-ping" key={ping.n} data-up={ping.up ? "" : undefined} aria-hidden="true">
+                        {ping.tag && <span>{ping.name}</span>}
+                      </i>
                     )}
                   </button>
                 );
@@ -1213,7 +1342,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
         </div>
       </section>
 
-      <section class="panel">
+      <section class="panel" ref={bestPanelEl}>
         <h2 class="panel-title">{t("bestTitle")}</h2>
         {top.length === 0 ? (
           <>
@@ -1496,6 +1625,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           </div>
         </Sheet>
       )}
+      {top[0] && !state.settled && (
+        <BestDock
+          x={top[0]}
+          people={people}
+          lang={lang}
+          shown={docked && !open}
+          onGo={() => bestPanel.current?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+        />
+      )}
       {/* "undo" and the slot just tapped belong to the grid: not over a sheet (what the page says still is) */}
       <Toast
         text={toast ?? (open ? null : undo ? t(undo.said, undo.vars) : tapped ? tappedLine(tapped) : null)}
@@ -1684,6 +1822,38 @@ function MoveSheet({ link, host, onClose }: { link: string; host: boolean; onClo
       <Qr text={link} label={t("moveQr")} />
       <CopyButton text={link} label={t("moveCopy")} kind="primary" />
     </Sheet>
+  );
+}
+
+/**
+ * 底部的最佳时间: the best time so far, at the bottom of the window while the grid is in view and
+ * the best three aren't. It changes as answers come in, this phone's own taps included; when
+ * everyone asked is free then, it says so and glows. A tap brings the best three into view.
+ */
+function BestDock({ x, people, lang, shown, onGo }: { x: Tally; people: readonly Person[]; lang: Lang; shown: boolean; onGo: () => void }) {
+  const all = people.length > 1 && x.yes.length === people.length;
+  const when = whenLabel(x.day, x.part, lang, x.meet?.from, x.meet?.to);
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-dock", shown);
+    return () => document.documentElement.removeAttribute("data-dock");
+  }, [shown]);
+  return (
+    <div class="dock" data-shown={shown ? "" : undefined} aria-hidden={shown ? undefined : "true"}>
+      <button type="button" class="dock-btn" data-all={all ? "" : undefined} tabIndex={shown ? undefined : -1} aria-label={t("dockGo", { when, why: reason(x, people, lang) })} onClick={onGo}>
+        <i class="dock-star" aria-hidden="true">
+          <IconStar size={16} />
+        </i>
+        <span class="dock-text" key={x.slot}>
+          <small>{t(all ? "dockAll" : "dockBest")}</small>
+          <b>
+            <Keep text={when} />
+          </b>
+        </span>
+        <span class="dock-count" key={`${x.slot}:${x.yes.length}`}>
+          {x.yes.length}/{people.length}
+        </span>
+      </button>
+    </div>
   );
 }
 

@@ -171,6 +171,9 @@ export interface PublicEvent {
   sourceName: string;
   /** The same event listed by other sources, merged into this one when published (src/merge.ts). */
   alsoOn?: { source: string; url: string }[];
+  /** Where its place is, for the map (src/geo.ts): only when known, and inside the region. */
+  lat?: number;
+  lon?: number;
   featured: boolean;
   updatedAt: string;
 }

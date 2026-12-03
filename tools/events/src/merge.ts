@@ -219,6 +219,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
       keep.venue ??= o.venue;
       keep.address ??= o.address;
       keep.area ??= o.area;
+      if (keep.lat === undefined && o.lat !== undefined) [keep.lat, keep.lon] = [o.lat, o.lon];
       dropped.add(i);
       merges.push({ keep: keep.id, drop: o.id, why: why.get(i) ?? "" });
     }

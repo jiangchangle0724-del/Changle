@@ -1,0 +1,60 @@
+# The travelers (src/client/media/3d)
+
+How the board's 3D travelers and their moves are made. The game only ships the results
+(`src/client/media/3d/*.glb`); nothing here runs in the build or in CI.
+
+* `plan.json`: the six travelers (index = team colour, as `CHARACTERS` in `src/client/art/characters.tsx`):
+  body (humanforge's `HumanConfig`: gender, age, skin, hair, clothes…), the team's colour and its thing
+  (camera, pillow, flag, backpack, suitcase, globe); the Mixamo takes to fit onto them (`takes`); and
+  the gestures made here, as keys (`gestures`).
+* `cast.ts`: the page that makes them (in headless Chromium, three.js): builds each body with
+  humanforge, fits the takes onto the first body's rig (rotations carried over in world space, from
+  each rig lined up with the other's rest pose), makes the gestures (each arm by where its upper arm and
+  forearm point, the elbow a hinge; the feet kept where they stood when the hips move), places each
+  team's thing on the body standing as it idles, and writes GLBs.
+* `bake.cjs`: drives the page: `out/raw/anims.glb` (the moves, on a bare rig) and `out/raw/<key>.glb`
+  (each traveler, standing as it idles), with pictures of each in `out/look/`.
+  `FILM="wave:a:0/0.5/1.0"` films a move (`a`: over the idle, as the game plays gestures);
+  `ONLY=click,trunky` makes only those.
+* `slim.mjs`: makes a GLB small for phones: fewer triangles per part (body, clothes, hair, shoes),
+  webp textures at 512 (normals and hair 256), quantised, meshopt-compressed (the game's
+  `world3d/main.ts` loads them with three's meshopt decoder). `node slim.mjs in.glb out.glb` (add
+  `anim` for the moves file).
+* `check.ts` / `check.cjs`: loads the slimmed files exactly as the game does and films one:
+  `node check.cjs flaggy idle wave 0.3,0.9,1.5 out/look/ck`.
+
+## Running it
+
+In a scratch folder (not this repo):
+
+```sh
+git clone https://github.com/abdulrehman043/humanforge   # assets CC0 (MakeHuman/MPFB), runtime MIT
+npm i three@0.186.1 fflate @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer sharp esbuild playwright
+mkdir -p www/anim && cp <three.js>/examples/models/gltf/{Xbot,Michelle}.glb www/anim/
+ln -s "$PWD/humanforge/assets/human" www/human
+echo '<!doctype html><meta charset="utf-8"><body><script src="page.js"></script>' > www/index.html
+npx esbuild <this folder>/cast.ts --bundle --format=iife --outfile=www/page.js \
+  --alias:three=$PWD/node_modules/three --alias:fflate=$PWD/node_modules/fflate --alias:humanforge=$PWD/humanforge
+(cd www && python3 -m http.server 8790 --bind 127.0.0.1 &)
+node <this folder>/bake.cjs <this folder>/plan.json
+for k in click snooze flaggy packy trunky globey; do node <this folder>/slim.mjs out/raw/$k.glb out/final/$k.glb; done
+node <this folder>/slim.mjs out/raw/anims.glb out/final/anims.glb anim
+cp out/final/*.glb <the game>/src/client/media/3d/
+```
+
+Headless Chromium draws with `--use-angle=swiftshader` (the scripts pass it).
+
+## What to keep
+
+* The clips are made on the first traveler's rig and played on all six: their bones point the same way
+  in their own frames (humanforge fits one Mixamo-named skeleton to every body). The hips' height is
+  each body's own: every traveler's GLB carries its `hipsY` (the anims file its rig's), and the game
+  scales the hips' track by the ratio.
+* Things held in a hand are named `prop-up…`: the game keeps them upright as they were held standing
+  (a flag goes up with a wave, a suitcase hangs), whatever the hand does.
+* A new body or garment: look at it from every side (`out/look/<key>.v0-2.png`) before slimming;
+  `teeth`, `tongue` and `eyelashes` are left out (never seen at a token's size), and so are the
+  expression shapes.
+* Licences: the bodies, skins, hair and clothes are CC0 (MakeHuman / MPFB); idle, walk, run, samba,
+  nod and shake are Mixamo captures from three.js's examples (used within the game under Mixamo's
+  terms); the gestures and things are made here. `scripts/build.mjs` credits them in licences.txt.

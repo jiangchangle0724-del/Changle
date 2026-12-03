@@ -14,6 +14,7 @@
 //                        the run, or read at once when the run has gone past the library (src/arrival.ts)
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { refreshWeather, WEATHER_KEY, type Weather } from "./weather";
+import { locateStep, placesCount, placeVenues, type VenueRow } from "./geo";
 import { AI_CRON, catchUp, translateStep } from "./ai";
 import { useArrival } from "./arrival";
 import { receiveHandoff } from "./handoff";
@@ -28,9 +29,10 @@ import { filterEvents, readQuery } from "./query";
 import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
 import { ensureSchema } from "./schema";
 import { CALENDAR_PATH, calendarOf, EVENT_PATH } from "./share";
+import { LEAFLET_CSS, LEAFLET_JS, LEAFLET_VERSION } from "./vendor/leaflet";
 import { SOURCE_BY_ID, SOURCES } from "./sources";
 import { decide, listSubmissions, posterOf, receive } from "./submit";
-import { vanParts } from "./time";
+import { vanParts, windowOf } from "./time";
 import type { Published } from "./types";
 
 /** The run's steps, each called through the loopback binding as a request of its own. */
@@ -43,6 +45,9 @@ export class Steps extends WorkerEntrypoint<Env> {
   }
   translate(args: { runId: string; ids: string[]; part?: number }) {
     return translateStep(this.env, args);
+  }
+  locate(args: { venues: VenueRow[] }) {
+    return locateStep(this.env.DB, args.venues);
   }
 }
 
@@ -148,6 +153,8 @@ async function status(env: Env): Promise<Response> {
   const merged = await env.CACHE.get<{ runId: string; merges: unknown[] }>(MERGES_KEY, "json");
   // the weather the page shows (src/weather.ts): when it was asked, and how many days it has
   const sky = await env.CACHE.get<Weather>(WEATHER_KEY, "json");
+  // of the places the published list uses, how many are on the map (src/geo.ts)
+  const places = pub ? await placesCount(env.DB, Math.max(Date.now(), windowOf(pub.runId).fromMs), windowOf(pub.runId).toMs) : null;
   return json({
     run: last?.run ?? null,
     progress,
@@ -157,6 +164,7 @@ async function status(env: Env): Promise<Response> {
     history,
     merged,
     weather: sky ? { fetchedAt: sky.fetchedAt, days: Object.keys(sky.days).length } : null,
+    places,
     // whether each key a source needs is set in Cloudflare (yes or no, never the key itself)
     keys: Object.fromEntries([...new Set(SOURCES.flatMap((s) => (s.needs ? [s.needs] : [])))].map((k) => [k, !!env[k]])),
   });
@@ -194,6 +202,11 @@ export default {
       return new Response(renderPage(await published(env), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" },
       });
+    // the map's library, from here rather than another site (src/vendor/leaflet.ts): a new version has a new address
+    if (path === `/go/assets/leaflet-${LEAFLET_VERSION}.js` || path === `/go/assets/leaflet-${LEAFLET_VERSION}.css`)
+      return new Response(path.endsWith(".js") ? LEAFLET_JS : LEAFLET_CSS, {
+        headers: { "content-type": path.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "cache-control": "public, max-age=31536000, immutable" },
+      });
     // one event's own page (a shared link), and the calendar file of one or of the saved list (src/share.ts)
     const one = EVENT_PATH.exec(path);
     if (one) {
@@ -218,14 +231,18 @@ export default {
   // six while B.C. keeps UTC-7; src/run.ts, morningTurn). Each goes on with the morning's run where the
   // last stopped; 14:40 UTC publishes whatever it has. (ALLOW_TEST: any hour, and never the last, so a
   // local run goes on until done.)
-  // At :05 every hour: the weather of the days shown (src/weather.ts), then the Chinese the published
-  // page still lacks (src/ai.ts), then the page again.
+  // At :05 every hour: the weather of the days shown (src/weather.ts), where the list's places are
+  // (src/geo.ts), then the Chinese the published page still lacks (src/ai.ts), then the page again.
   async scheduled(controller, env, ctx) {
     if (controller.cron === AI_CRON) {
       await refreshWeather(env, controller.scheduledTime);
       // (the columns it writes may be newer than the last run: a deploy at night)
       await ensureSchema(env.DB);
-      await catchUp(ctx.exports.Steps, env.DB, (await published(env))?.runId ?? null, controller.scheduledTime);
+      const runId = (await published(env))?.runId ?? null;
+      // where the list's places are, for the map, a few an hour (src/geo.ts); then the Chinese, with
+      // the rest of the hour's 32 calls (9 rounds of 3), and the page again if either found something
+      const placed = await placeVenues(ctx.exports.Steps, env.DB, runId, controller.scheduledTime);
+      await catchUp(ctx.exports.Steps, env.DB, runId, controller.scheduledTime, { rounds: 9, also: placed.found ? `places for ${placed.found} venues` : undefined });
       return;
     }
     const local = vanParts(controller.scheduledTime);

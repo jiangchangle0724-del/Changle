@@ -37,21 +37,74 @@ const W = 1080;
 const H = 1440;
 const PAD = 72;
 
-/** A token's value as the page has it (colors, fonts): the poster wears the same night as the screens. */
+/** A token's value as the page has it (colors, fonts): the poster wears the same colors as the screens. */
 function tokens() {
   const css = getComputedStyle(document.body);
   const get = (name: string, other = "") => css.getPropertyValue(name).trim() || other;
+  const color = (name: string, other: string) => solid(get(name), other);
   return {
-    bg: get("--color-bg", "black"),
-    surface: get("--color-surface", "black"),
-    text: get("--color-text", "white"),
-    text2: get("--color-text-2", "gray"),
-    gel: get("--gel", "orange"),
-    onGel: get("--color-on-accent", "black"),
-    danger: get("--color-danger", "red"),
+    bg: color("--color-bg", "white"),
+    surface: color("--color-surface", "white"),
+    text: color("--color-text", "black"),
+    text2: color("--color-text-2", "gray"),
+    gel: color("--gel", "orange"),
+    onGel: color("--color-on-accent", "black"),
+    seal: color("--color-seal", "red"),
     display: get("--font-display", "sans-serif"),
     body: get("--font-text", "sans-serif"),
   };
+}
+
+type Rgba = [number, number, number, number];
+
+function rgba(c: string): Rgba | null {
+  const v = c.trim().toLowerCase();
+  if (v === "transparent") return [0, 0, 0, 0];
+  let hex = v.match(/^#([0-9a-f]{3,8})$/)?.[1];
+  if (hex) {
+    if (hex.length <= 4) hex = Array.from(hex, (x) => x + x).join("");
+    const n = (i: number) => parseInt(hex!.slice(i, i + 2), 16);
+    return [n(0), n(2), n(4), hex.length === 8 ? n(6) / 255 : 1];
+  }
+  const parts = v.match(/^rgba?\(([^)]*)\)$/)?.[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  return parts && parts.length >= 3 && parts.every(Number.isFinite) ? [parts[0], parts[1], parts[2], parts[3] ?? 1] : null;
+}
+
+const linear = (u: number) => ((u /= 255) <= 0.04045 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4);
+const encoded = (u: number) => Math.round(Math.min(255, Math.max(0, 255 * (u <= 0.0031308 ? 12.92 * u : 1.055 * u ** (1 / 2.4) - 0.055))));
+
+function oklab([r, g, b]: Rgba): number[] {
+  const [R, G, B] = [linear(r), linear(g), linear(b)];
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+
+function srgb([L, A, B]: number[]): number[] {
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(encoded);
+}
+
+/**
+ * A color the canvas can paint. The bright page (2026-12-02) mixes its colors with color-mix in
+ * oklab, which not every phone's canvas reads, so such a mix is worked out here (alpha premultiplied,
+ * as CSS does); anything else goes as it is.
+ */
+export function solid(value: string, other: string): string {
+  const mix = value.match(/^color-mix\(\s*in\s+oklab\s*,\s*(.+?)\s+([\d.]+)%\s*,\s*(.+?)\s*\)$/i);
+  if (!mix) return value || other;
+  const a = rgba(mix[1]);
+  const b = rgba(mix[3]);
+  if (!a || !b) return other;
+  const p = Number(mix[2]) / 100;
+  const alpha = a[3] * p + b[3] * (1 - p);
+  if (alpha <= 0) return "rgba(0, 0, 0, 0)";
+  const [la, lb] = [oklab(a), oklab(b)];
+  const [r, g, bl] = srgb(la.map((x, i) => (x * a[3] * p + lb[i] * b[3] * (1 - p)) / alpha));
+  return alpha >= 1 ? `rgb(${r}, ${g}, ${bl})` : `rgba(${r}, ${g}, ${bl}, ${Math.round(alpha * 1000) / 1000})`;
 }
 
 /**
@@ -199,10 +252,10 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
   ctx.fill();
   ctx.globalAlpha = 1;
   ctx.lineWidth = 6;
-  ctx.strokeStyle = k.danger;
+  ctx.strokeStyle = k.seal;
   roundRect(ctx, -sw / 2, -50, sw, 92, 22);
   ctx.stroke();
-  text(input.stamp, 0, 18, k.danger, "center");
+  text(input.stamp, 0, 18, k.seal, "center");
   ctx.restore();
 
   // The place.

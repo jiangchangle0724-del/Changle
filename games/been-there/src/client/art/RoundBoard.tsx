@@ -83,7 +83,7 @@ const RM = 389;
 const RH = 358;
 const RT = 294;
 /** Where the buildings stand on a city's space: just inside its owner's mark; and how big they're drawn. */
-const RBLD = 350;
+export const RBLD = 350;
 const BLD_K = 1.5;
 /** Travel news tags sit on the inner edge of the ring. */
 const RN = 330;
@@ -1518,7 +1518,7 @@ export function RoundBoard({
                 const [x, y] = xy(angleOf(at) + slot.fan, slot.ring);
                 const now = (turn === undefined ? at === active : tk.seat === turn) && tk.mood !== "sad";
                 return (
-                  <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1) }}>
+                  <Up key={tk.seat} x={x} y={y} rot={r} stand={stand} extra={{ "data-seat": tk.seat, "data-kind": tk.kind, "data-fan": slot.fan.toFixed(2), "data-ring": slot.ring.toFixed(1) }}>
                     <g class={`token${now ? " now" : ""}${tk.seat === riding ? " ridden" : ""}`} data-k={slot.k}>
                       <ellipse cx="0" cy={(45 * s).toFixed(1)} rx={(38 * s).toFixed(1)} ry={(12 * s).toFixed(1)} fill="rgba(0,0,0,.18)" />
                       <g class="hop">

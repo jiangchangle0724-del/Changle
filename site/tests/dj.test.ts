@@ -10,7 +10,8 @@ import { CLIP_DB, ClipDeck, clipOf, loadClip, type Clip } from "../src/party/dj/
 import { danceBpm, hitsOf, songQueries, songQuery, trackOf, tracksOf, unescape, ytIdOf } from "../src/shared/dj/youtube";
 import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
-import { previewOk } from "../src/shared/songs";
+import { previewOk, type SongRow } from "../src/shared/songs";
+import { pickNext } from "../src/shared/dj/autonext";
 import { decodePiece, encodePiece, fileNumber, PIECE_BYTES, SONG_BYTES } from "../src/shared/dj/songwire";
 import { eqDb, filterOf, GATE_STEPS } from "../src/party/dj/speaker/mixer";
 import { line } from "../src/lib/music";
@@ -1524,6 +1525,35 @@ await test("tube: a browser that wants a tap: one tap on it while it waits ready
   b.t.dispose();
   delete gw.__tubeTapFirst;
   FakeYt.conf.sound = true;
+});
+
+await test("歌单空了自动续歌 (Steve on Dec 2): the next song like tonight's, never one heard, not the same singer twice in a row", () => {
+  // [id, title, artist, artist in English, language (0 华语, 1 English), year, preview, artwork, storefront, chart, kinds, voice]
+  const row = (id: number, t: string, a: string, lang: number, year: number, chart: 0 | 1, cats = 2): SongRow => [id, t, a, "", lang, year, "", "", "cn", chart, cats, 1];
+  const rows: SongRow[] = [
+    row(1, "晴天", "周杰伦", 0, 2003, 1),
+    row(2, "稻香", "周杰伦", 0, 2008, 1),
+    row(3, "七里香", "周杰伦", 0, 2004, 1),
+    row(4, "小幸运", "田馥甄", 0, 2015, 1),
+    row(5, "孤勇者", "陈奕迅", 0, 2021, 1),
+    row(6, "十年", "陈奕迅", 0, 2003, 1),
+    row(7, "Yellow", "Coldplay", 1, 2000, 1),
+    row(8, "Shape of You", "Ed Sheeran", 1, 2017, 1),
+  ];
+  const seq = (...xs: number[]) => {
+    let i = 0;
+    return () => xs[i++ % xs.length];
+  };
+  for (let k = 0; k < 40; k++) {
+    const r = pickNext(rows, [{ song: 1, artist: "周杰伦" }, { song: 6, artist: "陈奕迅" }], 1, Math.random);
+    ok(!!r && r[4] === 0, `华语, as tonight's songs were (${r?.[1]})`);
+    ok(r![0] !== 1 && r![0] !== 6, "never one heard tonight");
+    ok(r![2] !== "陈奕迅", "not the singer just heard, back to back");
+  }
+  const top = pickNext(rows, [{ song: 5, artist: "陈奕迅" }, { song: 4, artist: "田馥甄" }], 0, seq(0));
+  ok(top?.[2] === "陈奕迅", `a singer heard lately first (${top?.[1]}), never the one just heard`);
+  ok(pickNext(rows, [{ artist: "Some channel" }], 1, Math.random)?.[4] === 1, "nothing tonight from the song list: the screen's language");
+  ok(pickNext(rows, [{ song: 7 }, { song: 8 }], 0) === null, "every English song heard: none (the DJ plays on)");
 });
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passed");

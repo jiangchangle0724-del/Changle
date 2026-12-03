@@ -103,7 +103,16 @@ export const W = {
   readingReceipt: { zh: "Google 正在读小票上的金额", en: "Google is reading the receipt" },
   readFromReceipt: { zh: "金额是从小票上读的，看一眼对不对", en: "Read off the receipt. Check it's right" },
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
-  readHint: { zh: "拍张小票，金额自动填上", en: "Snap the receipt to fill this in" },
+  readHint: { zh: "拍张小票", en: "Snap the receipt" },
+  sentenceOpen: { zh: "一句话记一笔", en: "Say it in a line" },
+  sentenceHow: { zh: "打字，或者按键盘上的麦克风说一句：多少钱，谁付的，分给谁。", en: "Type it, or tap the mic on your keyboard and say it: how much, who paid, who it's for." },
+  sentenceExample: { zh: "比如：晚饭 186 {who}付的 大家平分", en: "Like: dinner 186, {who} paid, split with everyone" },
+  sentenceField: { zh: "这一笔，一句话", en: "This expense, in a line" },
+  sentenceRead: { zh: "读出来的", en: "What it says" },
+  sentenceNothing: { zh: "还没读出什么", en: "Nothing yet" },
+  sentencePaid: { zh: "{who}付", en: "{who} paid" },
+  sentenceFor: { zh: "{who}平分", en: "{who}, evenly" },
+  sentenceFill: { zh: "填上", en: "Fill it in" },
   readExtras: { zh: "从小票读的：{what}", en: "Receipt: {what}" },
   withExtras: { zh: "含{extras}", en: "with {extras}" },
   extraTip: { zh: "小费 {amount}", en: "tip {amount}" },
@@ -724,3 +733,88 @@ export const KIND_SAYS: [Category, RegExp][] = [
   ["food", /restaurant|\bcafe\b|café|coffee|starbucks|tim hortons|mcdonald|a ?& ?w|wendy|burger|pizza|sushi|ramen|noodle|\bpho\b|\bbbq\b|\bbar\b|\bpub\b|bistro|kitchen|grill|diner|bakery|\btea\b|boba|dim sum|hot ?pot|breakfast|brunch|lunch|dinner|supper|\bmeal|snack|take ?out|uber ?eats|doordash|skip the dishes|饭|餐|吃|面|粉|火锅|烧烤|茶|咖啡|夜宵|宵夜|点心|寿司|喝酒|酒吧/i],
   ["shopping", /\bmall\b|\bstore\b|\bshop\b|amazon|ikea|uniqlo|\bh ?& ?m\b|\bzara\b|gift|souvenir|clothes|outlet|购物|衣服|礼物|纪念品|商场/i],
 ];
+
+/**
+ * Not lines to show: the words 一句话记账 (sentence.ts) reads an expense out of one sentence by, in
+ * both languages. Words with Latin letters count only as whole words, in any case; the others
+ * wherever they are. Where two overlap, the longer one wins.
+ */
+export const SENTENCE_SAYS = {
+  /** whoever is typing (我 in 我们 and 自我 is nobody) */
+  me: ["我", "I", "me", "my", "myself"],
+  notMeBefore: ["自"],
+  notMeAfter: ["们"],
+  /** someone, then one of these: they paid (先, 已经 may come between) */
+  paidAfter: ["付款", "付了", "付的", "付", "买单", "买的单", "结账", "结的账", "请客", "请的", "出的", "出了", "出钱", "垫了", "垫的", "垫", "刷卡", "刷的卡", "paid for it", "paid for", "paid", "got it", "covered it", "covered", "treat", "'s treat", "\u2019s treat"],
+  paidBetween: ["先", "已经", "already"],
+  /** one of these, then someone: they paid */
+  paidBefore: ["paid by"],
+  /** "on me", "dinner on Steve": at the end of a part of the sentence */
+  paidOn: ["on"],
+  /** everyone it could be for */
+  everyone: ["大家", "所有人", "全部人", "全体", "每个人", "都有份", "everyone", "everybody", "all of us", "us all", "the whole group"],
+  /** after people: they share it evenly; on their own (the first five), everyone does */
+  shareAfter: ["一起分", "一起", "平分", "均分", "平摊", "分摊", "AA制", "AA", "分", "split", "shared", "share"],
+  shareAlone: ["平分", "均分", "平摊", "分摊", "AA制", "AA", "split evenly"],
+  /** before people: whoever is typing and them */
+  shareWith: ["split with", "share with", "shared with"],
+  /** before people: them */
+  shareAmong: ["split between", "split among", "between", "among", "for"],
+  /** between people in a list */
+  joiners: ["还有", "以及", "和", "跟", "与", "同", "、", ",", "，", "and", "&"],
+  /** everyone but the people after these, or before those */
+  exceptBefore: ["除了", "不算", "不含", "不包括", "没有", "everyone but", "everyone except", "all but", "except", "excluding", "without", "but not", "not"],
+  exceptAfter: ["没吃", "没去", "不算", "不参加", "didn't eat", "didn't come", "wasn't there", "weren't there"],
+  /** days back */
+  days: [
+    { back: 0, says: ["今天", "今晚", "今早", "today", "tonight", "this morning"] },
+    { back: 1, says: ["昨天", "昨晚", "昨日", "yesterday", "last night"] },
+    { back: 2, says: ["前天", "the day before yesterday"] },
+  ],
+  /** the days of the week, Sunday first (as Date.getDay()), English ones in full (Sun Sui Wah is a restaurant); 上 right before one, or last and a space: the one before today */
+  weekdays: [
+    ["周日", "周天", "星期日", "星期天", "礼拜日", "礼拜天", "sunday"],
+    ["周一", "星期一", "礼拜一", "monday"],
+    ["周二", "星期二", "礼拜二", "tuesday"],
+    ["周三", "星期三", "礼拜三", "wednesday"],
+    ["周四", "星期四", "礼拜四", "thursday"],
+    ["周五", "星期五", "礼拜五", "friday"],
+    ["周六", "星期六", "礼拜六", "saturday"],
+  ],
+  lastWeek: ["上", "last"],
+  /** Chinese numerals: digits (两 is 2) and the places they stand for */
+  digits: "零〇一二两三四五六七八九",
+  digitValues: [0, 0, 1, 2, 2, 3, 4, 5, 6, 7, 8, 9],
+  places: { 十: 10, 百: 100, 千: 1000, 万: 10000 } as Record<string, number>,
+  /** words with a numeral in them that aren't a number */
+  notNumbers: ["一起", "一共", "一下", "一点", "一些", "一样", "一直", "一定", "一般", "一会", "一半", "一切", "一路", "一边", "统一", "万一", "十分", "三明治", "一次性"],
+  /** after a number: money in whole units; then tenths; then hundredths */
+  wholeUnits: ["块钱", "块", "元", "圆"],
+  tenthUnits: ["毛", "角"],
+  hundredthUnits: ["分"],
+  /** after a number: money, in no currency of its own */
+  plainUnits: ["dollars", "dollar", "bucks"],
+  /** after a number: a count, not money (4个人, 4 个人, 3 ways); these only right after it (3晚 is three nights, 186 晚饭 is dinner) */
+  counts: ["个人", "个", "人", "位", "people", "persons", "guys", "ways", "nights", "days", "times", "pm", "am"],
+  countsRightAfter: ["份", "次", "天", "晚", "夜", "点", "号", "月", "年", "岁", "%"],
+  /** between numbers: they add up */
+  plus: ["+", "加"],
+  /** a currency, by its name, code or sign (codes in any case) */
+  currencies: {
+    USD: ["美元", "美金", "美刀", "US dollars", "USD", "US$"],
+    CAD: ["加元", "加币", "加拿大元", "Canadian dollars", "CAD", "CA$", "C$"],
+    CNY: ["人民币", "RMB", "CNY", "yuan"],
+    HKD: ["港币", "港元", "港纸", "HKD", "HK$"],
+    EUR: ["欧元", "euros", "euro", "EUR", "€"],
+    GBP: ["英镑", "pounds", "pound", "GBP", "£"],
+    JPY: ["日元", "日币", "円", "JPY", "JP¥", "yen"],
+    KRW: ["韩元", "韩币", "KRW", "₩"],
+    TWD: ["新台币", "台币", "TWD", "NT$"],
+    SGD: ["新加坡元", "新币", "SGD", "S$"],
+    AUD: ["澳元", "澳币", "AUD", "A$"],
+  } as Record<string, string[]>,
+  /** money signs that say no currency of their own */
+  plainSigns: ["$", "¥", "￥"],
+  /** words that only joined the parts: left at either end of what is left, they go */
+  fillers: ["一共", "总共", "花了", "用了", "共", "的", "了", "是", "total", "for", "on", "by", "with", "and", "of"],
+};

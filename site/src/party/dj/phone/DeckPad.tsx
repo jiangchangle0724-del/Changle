@@ -8,7 +8,7 @@ import { haptic } from "../../../lib/sfx";
 import { useStore } from "../../../store";
 import { dataUrl } from "../../../online/config";
 import type { CrateSong } from "../../../shared/dj/types";
-import { songName } from "../deck/words";
+import { AUTO_BY, songName } from "../deck/words";
 import { ytIdOf, type YtHit } from "../../../shared/dj/youtube";
 import { karaoke, keepSing, singKept, ytInfo, ytSearch } from "./youtube";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -152,7 +152,7 @@ export function Playlist({ v, me, g, zh, boss = false }: { v: DjView; me: string
                 <span className="djk-list-n tabular">{up ? (zh ? "下一首" : "Next") : v.shuffle ? "·" : i + 1}</span>
                 <span className="djk-list-song">
                   <span className="djk-list-t">{name ?? (r.yt ? (zh ? "一首 YouTube 上的歌" : "A song from YouTube") : zh ? "一首歌" : "A song")}</span>
-                  <span className="djk-list-by">{theirs ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(r.by)} 点的` : `${nameOf(r.by)}'s`}</span>
+                  <span className="djk-list-by">{r.auto ? (zh ? AUTO_BY.zh : AUTO_BY.en) : theirs ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(r.by)} 点的` : `${nameOf(r.by)}'s`}</span>
                 </span>
                 {(theirs || host) && (
                   <button type="button" className="djk-list-out" aria-label={zh ? "从歌单拿掉" : "Take it off the playlist"} onClick={() => g("unreq", { id: r.id })}>

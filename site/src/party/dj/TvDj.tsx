@@ -12,7 +12,7 @@ import { useStore } from "../../store";
 import { joinLink, useQr, Wordmark } from "../../tv/parts";
 import { Floor, useFloorLoop, type Flame } from "./Floor";
 import { Floor3D } from "./Floor3D";
-import { Countdown, DropParty, HintLine, PadChips, UpNext, usePadEvents } from "./deck/TvDeck";
+import { Countdown, DropParty, HintLine, PadChips, SongSweep, UpNext, usePadEvents } from "./deck/TvDeck";
 import { LocalPanel } from "./local/LocalPanel";
 import { FloorGrid, phaseName, useHeardPhase, useHeat } from "./parts";
 import { RecapLines } from "./RecapLines";
@@ -30,6 +30,7 @@ import { ytBpm } from "./phone/youtube";
 import { DanmuLayer } from "./DanmuLayer";
 import { GiftCard } from "./GiftCard";
 import { SingLayer } from "./SingLayer";
+import { useAutoNext } from "./autonext";
 import { PhoneSong } from "./PhoneSong";
 import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
@@ -150,6 +151,8 @@ export default function TvDj({ v }: { v: DjView }) {
       document.removeEventListener("click", wake, opts);
     };
   }, [stopped, wakeSound]);
+  // 歌单空了自动续歌 (Dec 2): this screen, playing the night's sound, picks the next song when the 歌单 runs out
+  useAutoNext(v, g, booth.status === "on", zh);
   // 点歌模式 is the booth's only way (Steve on Nov 12: "不需要drop了"; the phones have no build-up
   // or DROP): a room an older page switched back gets it again from the speaker
   useEffect(() => {
@@ -395,6 +398,7 @@ export default function TvDj({ v }: { v: DjView }) {
       <PadChips chips={chips} />
       {v.deck && <Countdown v={v} />}
       {v.deck && <DropParty v={v} />}
+      {live && v.deck && <SongSweep v={v} />}
       {live && v.deck && <HintLine v={v} />}
 
       <footer className="dj-foot">

@@ -27,22 +27,36 @@ since writing the task and checking the answer cost tokens too.
 
 * **Codex** (ChatGPT): code work with clear edges: a bug, tests, a small feature, a refactor. Write a
   card in `docs/codex-tasks/<area>/` (the only files to change, the saved inputs, the test command,
-  when it's done; one card, one branch, one PR), then run it with `codex exec` or in ChatGPT's Codex,
-  which opens the PR itself.
+  when it's done; one card, one branch, one PR), then run it in the ChatGPT app's Codex, which opens
+  the PR itself.
 * **Antigravity** (Google, a year's plan; Gemini models, the successor of Gemini CLI): reading the
-  whole repository or a long log at once, research with Google Search, pictures and music.
-  `agy -p "<prompt>"` runs one task and exits (`--output-format json` for a program); the desktop
-  app for longer work.
+  whole repository or a long log at once, research with Google Search, pictures and music, in the
+  Antigravity app.
 * **DeepSeek**: cheap, and strong at reasoning and code: game rules, scoring and matching, a second
-  opinion on a change, cheap bulk Chinese text. chat.deepseek.com or its API.
+  opinion on a change, cheap bulk Chinese text. The DeepSeek Harness app, or chat.deepseek.com.
 * **Kimi** and **豆包 (Doubao)**: long Chinese writing, Chinese web research, batches of Chinese
-  material (question cards, song lists); 豆包 also draws. kimi.com, doubao.com.
+  material (question cards, song lists); 豆包 also draws. Their apps, or kimi.com and doubao.com.
 * **WorkBuddy** (runs the same Opus model as Claude): when Claude's quota runs out, hand it the
   chat's brief and status file to carry on.
 
-They run on Steve's Windows computer, which Claude reaches through the desktop app: their terminals
-(`codex`, `agy`) and their sites in Steve's Chrome. Prefer text in and out (an answer written to a
-file in a connected folder, a web answer read as text): screenshots cost more tokens than they save.
+They run on Steve's Windows computer. Claude reaches them through the Claude desktop app there, so
+it has to be open and the computer awake and unlocked. Checked 2026-12-02:
+
+* **Their desktop apps, with computer use**: ChatGPT (with Codex), 豆包 (`Doubao`), Antigravity,
+  `WorkBuddy AI`, Kimi and `DeepSeek Harness` are installed, and computer use may fully control
+  every one. Ask for all the apps a task needs, with clipboard read and write, in one
+  `computer_resolve_access` and `computer_request_access`; Steve approves once per chat. Put the
+  prompt in with `computer_write_clipboard` and Ctrl+V. Take the answer out with the app's copy button
+  and `computer_read_clipboard`. That keeps it text in and text out: take a screenshot only to find a
+  button, because screenshots cost more tokens than they save. Computer use takes over Steve's screen
+  while it works, and one chat drives it at a time, so call `computer_release_lock` when done.
+* **Their websites**: through Claude in Chrome when it's connected (often it isn't), or through the
+  Claude desktop app's own browser, where Steve signs in to each site once.
+* **Not their command lines**: computer use may click a terminal but never type in one, and Claude's
+  shell on that computer (`device_bash`) is Linux, which can't run Windows programs. So `codex` and
+  `agy` are out of reach; use the ChatGPT and Antigravity apps.
+* If none of these answers (the computer asleep, the app closed), say so in a line and do the work
+  yourself.
 
 * Anything another AI makes is checked before it's merged, like any change: CI green, the brief
   updated.
@@ -59,8 +73,8 @@ file in a connected folder, a web answer read as text): screenshots cost more to
   `site/src/styles/tokens.css`, never written-out values.
 * New screens use `site/src/ui/`; interfaces are in `types.ts`, previews in `site/ui-preview.html`.
 * Night colors only. Text on bright gels, kind colors, success, warning and danger is night-colored.
-  The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, and 心里有数 (`tools/moneylens`), bright
-  since 2026-11-29 (both Steve's call): see their READMEs.
+  The exceptions are 跟一单 (`tools/tuan`), bright since 2026-11-26, 心里有数 (`tools/moneylens`), bright
+  since 2026-11-29, and 随便 (`tools/suibian`), bright since 2026-12-02 (all Steve's call): see their READMEs.
 * Game cards use their kind's color: `category` in `site/src/games/registry.ts` (drink, brain, body,
   online); tools are amber. Inside a game, the room light is that game's own gel.
 * Tap targets are at least 44px, 48 where several sit close together.

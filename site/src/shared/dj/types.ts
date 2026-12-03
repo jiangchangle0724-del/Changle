@@ -280,6 +280,10 @@ export type SongReq = {
    *  YouTube for it with KTV or karaoke), over the whole TV while it plays, the singer named on it
    *  and the table's cheers flying up */
   sing?: true;
+  /** 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the 歌单 ran out (a song like
+   *  tonight's, from the song list, with its video), the table's (`SHARED_BY`); one at a time, the
+   *  songs asked for always before it */
+  auto?: true;
 };
 
 /** 唱歌模式: the cheers a phone sends while someone sings (👏 🔥 ❤️ 🎉), one per `gapMs` a phone */
@@ -550,7 +554,9 @@ export type DjCommand =
   /** ask for a song by name (the deck): `song`, the song list's id when they picked it there;
    *  `yt`, its video on YouTube (a pasted link or a search): [video id, title, channel];
    *  on a night of the host's songs, `local`: one of them. `to`, `note`, `bday`: 点给谁 (SongReq) */
-  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean }
+  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean; auto?: boolean }
+  /** the host: 歌单空了自动续歌 on or off */
+  | { x: "autonext"; on: boolean }
   /** 唱歌模式: a cheer (CHEER's kind `k`) for whoever sings now */
   | { x: "cheer"; k: number }
   /** the player (anyone at the table, and the speaker: the shared phone): 播放 (carry on after 暂停),
@@ -700,6 +706,9 @@ export type RoomState = {
   sfxLast: { i: number; at: number }[];
   /** 唱歌模式: when each phone last cheered */
   cheerAt: Record<string, number>;
+  /** 歌单空了自动续歌 (the host's switch, on unless they turn it off): the speaker picks a song when the
+   *  歌单 runs out */
+  autoNext: boolean;
 };
 
 /**

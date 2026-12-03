@@ -76,8 +76,8 @@ test("pictures are WebP and within their budgets", () => {
   assert.ok(total < 2_000_000, `all the art is ${total} bytes`);
 });
 
-test("the announcer's calls are MP3s, small, all twelve there, and credited", () => {
-  const lines = ["first", "double", "triple", "quadra", "penta", "spree", "rampage", "shutdown", "final", "qualified", "eliminated", "champion"];
+test("the announcer's calls are MP3s, small, all thirteen there, and credited", () => {
+  const lines = ["first", "double", "triple", "quadra", "penta", "spree", "rampage", "shutdown", "final", "qualified", "eliminated", "champion", "overtime"];
   assert.deepEqual(Object.keys(voices).sort(), lines.map((line) => `${line}.mp3`).sort());
   for (const [name, size] of Object.entries(voices)) {
     assert.ok(size <= 40_000, `${name} is ${size} bytes`);

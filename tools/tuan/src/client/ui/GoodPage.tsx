@@ -17,7 +17,7 @@ import { SaleBand } from "./Sale";
 import { Good, tilesOf } from "./Good";
 import { Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
-import { CopyButton, IconClock, IconNext, Keep, Lines, money, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
+import { CopyButton, IconClock, IconNext, Keep, Lines, money, Price, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -93,7 +93,7 @@ export function GoodPage(props: GoodPageProps) {
     }
   };
   return (
-    <div class={dock ? "page page-with-dock" : "page"}>
+    <div class={dock ? "page page-cover page-good page-with-dock" : "page page-cover page-good"}>
       <TopBar />
       {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
       <div class="detail-media">
@@ -147,7 +147,9 @@ export function GoodPage(props: GoodPageProps) {
         <h1 class="detail-name">{item.name}</h1>
         <SaleBand sale={item.sale} />
         <p class="item-price detail-price">
-          <strong>{money(item.price)}</strong>
+          <strong>
+            <Price cents={item.price} />
+          </strong>
           <span> / {unitName(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}

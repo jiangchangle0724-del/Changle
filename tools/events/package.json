@@ -12,7 +12,8 @@
     "deploy": "wrangler deploy",
     "eval": "tsx scripts/eval.ts",
     "libraries": "tsx scripts/libraries.ts",
-    "health": "tsx scripts/health.ts"
+    "health": "tsx scripts/health.ts",
+    "vendor": "tsx scripts/vendor.mts"
   },
   "dependencies": {
     "ical.js": "2.2.1"
@@ -21,6 +22,7 @@
     "@cloudflare/vitest-plugin": "1.4.11",
     "@types/node": "22.20.5",
     "esbuild": "0.28.2",
+    "leaflet": "1.9.4",
     "tsx": "4.23.15",
     "typescript": "6.0.2",
     "vite": "8.3.5",

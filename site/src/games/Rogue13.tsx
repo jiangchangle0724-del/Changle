@@ -11,7 +11,7 @@ import { HeldCard, HouseContext, RogueTable, type LeaveTo } from "./rogueCards";
 import { RogueRules, useHouseStorage } from "./rogueHouse";
 import { RogueLog, stockOf, type LogLine } from "./rogueLog";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
-import { playPower } from "./rogueSounds";
+import { playPower, playSting, stingOf } from "./rogueSounds";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { TimerArc } from "../components/TimerArc";
 import type { PenaltyCall } from "../components/PenaltyStamp";
@@ -153,14 +153,16 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     const by = turn.current?.name ?? "";
     setLog((l) => [...(r ? [] : l), { rank: c.rank, suit: c.suit, by, hit: [] }]);
     if (r) setTally({});
+    // the card's moment once it has turned over: a power's own cue, or the kind's sting and buzz
+    const rule = ruleFor(c.rank, house);
+    const sting = stingOf(rule);
     if (sound) {
       sfx.cardSlide();
       window.setTimeout(() => sfx.flip(), 180);
-      // a power's card: its own sound once the card has turned over
-      const power = ruleFor(c.rank, house).power;
-      if (power) window.setTimeout(() => playPower(power), 520);
+      if (rule.power) window.setTimeout(() => playPower(rule.power!), 520);
     }
-    haptic(10);
+    if (sting) window.setTimeout(() => playSting(sting), 460);
+    else haptic(10);
   };
 
   const draw = () => {

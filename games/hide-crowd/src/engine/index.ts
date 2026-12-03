@@ -91,10 +91,17 @@ export const LEAVE_SHARE = 0.55;
 /** How far past the arena's sides a passer-by walks before it's gone: past the edge of every screen, a 21:9 one
  * included, so nobody vanishes in sight (measured with the 3D view's framing, camera.ts). */
 export const EXIT_PAST = 38;
+/**
+ * Overtime (Steve, 2026-12-02: "加时赛", rather than a coin flip): when a knockout stage's time runs out
+ * with its cut between two players nothing tells apart (points, times spotted, when they last scored;
+ * in the final, the top two), it plays on: every passer-by heads off within OVERTIME_CLEAR_MS, at a
+ * hurry, and the stage ends the moment the tie breaks. OVERTIME_MS at the most; then the coin flips.
+ */
+export const OVERTIME_MS = 60_000;
+export const OVERTIME_CLEAR_MS = 4_000;
 
 /** When a passer-by sets off to leave (by its id and the round's seed), or null if it stays. */
-export function leavesAt(game: Pick<MatchState, "seed" | "startedAt" | "endsAt">, id: string): number | null {
-  if (game.endsAt - game.startedAt < THIN_MS * 2) return null;
+export function leavesAt(game: Pick<MatchState, "seed" | "startedAt" | "endsAt" | "overtimeAt">, id: string): number | null {
   // (FNV over the seed and the id, then a full mix: ids differ by one digit, so the mix matters)
   let hash = Math.imul(game.seed ^ 0x811c9dc5, 0x01000193);
   for (let index = 0; index < id.length; index++) hash = Math.imul(hash ^ id.charCodeAt(index), 0x01000193);
@@ -103,6 +110,15 @@ export function leavesAt(game: Pick<MatchState, "seed" | "startedAt" | "endsAt">
   hash ^= hash >>> 13;
   hash = Math.imul(hash, 0xc2b2ae35);
   hash = (hash ^ (hash >>> 16)) >>> 0;
+  // overtime: everyone goes, the first at once, the last within OVERTIME_CLEAR_MS
+  const rush = game.overtimeAt !== undefined ? game.overtimeAt + Math.floor(((hash >>> 4) % 1000) / 1000 * OVERTIME_CLEAR_MS) : null;
+  const usual = thinLeave(game, id, hash);
+  return usual === null ? rush : rush === null ? usual : Math.min(usual, rush);
+}
+
+/** The round's last half minute: when this passer-by sets off, if they're one of those who do. */
+function thinLeave(game: Pick<MatchState, "seed" | "startedAt" | "endsAt">, id: string, hash: number): number | null {
+  if (game.endsAt - game.startedAt < THIN_MS * 2) return null;
   // who leaves: a seeded stride over the passers-by's numbers (npc-07), so close to LEAVE_SHARE of
   // every twenty go, a different set each round, and a round never keeps or loses nearly everyone
   const number = Number(id.slice(id.lastIndexOf("-") + 1));
@@ -352,7 +368,7 @@ export interface Plan {
  */
 export interface MatchEvent {
   id: number;
-  t: "tag" | "foul" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "over";
+  t: "tag" | "foul" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
   actor: string | null;
   target: string | null;
   /** bite: the stall */
@@ -401,6 +417,11 @@ export interface MatchState {
   firstBlood?: string;
   /** the points that end the round early (null: never; missing in a round saved before it existed: SCORE_TO_WIN) */
   scoreToWin?: number | null;
+  /** a knockout's stage: how many of its players go through (a dead tie across it at the end: overtime) */
+  cut?: number;
+  /** when overtime began (OVERTIME_MS); how long it may run, if a test made it shorter */
+  overtimeAt?: number;
+  overtimeMs?: number;
   /** the latest pull of a light switch this round: which switch, when, whose */
   pull?: Pull | null;
 }
@@ -558,7 +579,13 @@ function restingPlan(x: number, y: number): Plan {
  * A new round. `scoreToWin`: the points that end it early (null: it runs its whole time, as a
  * knockout's stages do).
  */
-export function createMatch(players: PlayerSeed[], now = 0, seed = 1, arena: ArenaId = "plaza", options: { scoreToWin?: number | null } = {}): MatchState {
+export function createMatch(
+  players: PlayerSeed[],
+  now = 0,
+  seed = 1,
+  arena: ArenaId = "plaza",
+  options: { scoreToWin?: number | null; cut?: number; overtimeMs?: number } = {}
+): MatchState {
   if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new RangeError("A match needs 2 to 8 players");
   const random = seeded(seed);
   const positions = slots();
@@ -612,6 +639,8 @@ export function createMatch(players: PlayerSeed[], now = 0, seed = 1, arena: Are
     startedAt: now,
     endsAt: now + MATCH_MS,
     scoreToWin: options.scoreToWin === undefined ? SCORE_TO_WIN : options.scoreToWin,
+    ...(options.cut !== undefined ? { cut: options.cut } : {}),
+    ...(options.overtimeMs !== undefined ? { overtimeMs: options.overtimeMs } : {}),
     lastTickAt: now,
     seed,
     characters,
@@ -863,7 +892,9 @@ export function pulledDark(game: Pick<MatchState, "pull">): { from: number; to: 
  * The whole crowd's moment now: the lights a player pulled while they're out, else the place's own
  * (one due during the pulled lights, or just after them, doesn't come). Every rule asks this.
  */
-export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull">, now: number): CrowdMoment | null {
+export function momentAt(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "overtimeAt">, now: number): CrowdMoment | null {
+  // (overtime: the crowd's leaving, the place's moments are over)
+  if (game.overtimeAt !== undefined && now >= game.overtimeAt) return null;
   const dark = pulledDark(game);
   if (dark && now >= dark.from && now < dark.to) return { kind: "blackout", startsAt: dark.from, endsAt: dark.to, look: null };
   const moment = crowdMoment(game.arena, game.startedAt, now);
@@ -879,8 +910,8 @@ export function driftAt(game: Pick<MatchState, "arena" | "startedAt" | "pull">, 
 }
 
 /** Whether a light switch can be pulled now: in the transit hall, no moment on, the last pulled lights back on and reset. */
-export function switchReady(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "phase">, now: number): boolean {
-  if (game.arena !== "metro" || game.phase !== "playing" || momentAt(game, now)) return false;
+export function switchReady(game: Pick<MatchState, "arena" | "startedAt" | "pull" | "phase" | "overtimeAt">, now: number): boolean {
+  if (game.arena !== "metro" || game.phase !== "playing" || game.overtimeAt !== undefined || momentAt(game, now)) return false;
   const dark = pulledDark(game);
   return !dark || now >= dark.to + SWITCH_RESET_MS;
 }
@@ -1070,7 +1101,7 @@ export interface CrowdStep {
 export function crowdStep(
   body: Pick<Character, "id" | "x" | "y" | "npcStyle" | "plan" | "facing">,
   others: readonly Neighbour[],
-  game: Pick<MatchState, "arena" | "startedAt" | "endsAt" | "seed" | "commotions" | "crackers" | "pull">,
+  game: Pick<MatchState, "arena" | "startedAt" | "endsAt" | "seed" | "commotions" | "crackers" | "pull" | "overtimeAt">,
   now: number
 ): CrowdStep {
   const moment = momentAt(game, now);
@@ -1079,7 +1110,9 @@ export function crowdStep(
   // going whatever happens; on the floor, a moment or a fuss stops a leaver like anyone, first)
   const leaving = leavesAt(game, body.id);
   const leave: CrowdStep | null =
-    leaving !== null && now >= leaving ? { plan, heading: { x: body.x < ARENA.width / 2 ? -1 : 1, y: 0 }, pace: 0.9, face: null, glance: false, leaving: true } : null;
+    leaving !== null && now >= leaving
+      ? { plan, heading: { x: body.x < ARENA.width / 2 ? -1 : 1, y: 0 }, pace: game.overtimeAt !== undefined ? 1.35 : 0.9, face: null, glance: false, leaving: true }
+      : null;
   if (leave && (body.x < ARENA.marginX || body.x > ARENA.width - ARENA.marginX)) return leave;
   if (moment?.kind === "crackers") {
     // firecrackers: get clear of any hissing near you, at a run; stop and stare at one hissing nearby
@@ -1542,7 +1575,13 @@ export function advanceMatch(state: MatchState, now: number, inputs: Record<stri
     }
   }
   resolveCrowdCollisions(next.characters);
-  if (next.phase === "playing" && now >= next.endsAt) {
+  // time up in a knockout's stage with a dead tie across its cut: overtime, until the tie breaks
+  if (next.phase === "playing" && now >= next.endsAt && next.cut !== undefined && next.overtimeAt === undefined && deadTie(next, next.cut)) {
+    next.overtimeAt = next.endsAt;
+    addEvent(next, "overtime", null, null);
+  }
+  const overtimeUp = next.overtimeAt === undefined || now >= next.overtimeAt + (next.overtimeMs ?? OVERTIME_MS) || !deadTie(next, next.cut ?? 1);
+  if (next.phase === "playing" && now >= next.endsAt && overtimeUp) {
     const players = next.characters.filter((character) => character.kind === "player");
     const maxScore = Math.max(...players.map((player) => player.score));
     const winners = players.filter((player) => player.score === maxScore);
@@ -1593,7 +1632,24 @@ export function nextMatchWake(state: MatchState): number | null {
   const attacks = state.characters
     .filter((character) => character.attackResolveAt !== null && !character.attackResolved)
     .map((character) => character.attackResolveAt as number);
-  return Math.min(state.endsAt, state.lastTickAt + SIMULATION_STEP_MS, ...attacks);
+  // (in overtime the clock's end is behind it: its cap is the next deadline)
+  const end = state.overtimeAt !== undefined ? state.overtimeAt + (state.overtimeMs ?? OVERTIME_MS) : state.endsAt;
+  return Math.min(end, state.lastTickAt + SIMULATION_STEP_MS, ...attacks);
+}
+
+/**
+ * Whether a round's players at its cut (the last one through and the first one not) are a dead tie:
+ * the same points, the same times spotted, their last points at the same moment (or none). Only a coin
+ * flip would part them; a knockout plays overtime instead.
+ */
+export function deadTie(state: Pick<MatchState, "characters">, cut: number): boolean {
+  const order = state.characters
+    .filter((character) => character.kind === "player" && character.ownerId)
+    .sort((a, b) => b.score - a.score || a.tagged - b.tagged || (a.scoredAt ?? Infinity) - (b.scoredAt ?? Infinity));
+  if (cut < 1 || order.length <= cut) return false;
+  const last = order[cut - 1];
+  const first = order[cut];
+  return last.score === first.score && last.tagged === first.tagged && (last.scoredAt ?? Infinity) === (first.scoredAt ?? Infinity);
 }
 
 /**

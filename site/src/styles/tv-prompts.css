@@ -53,6 +53,7 @@
   --tvpr-mark: color-mix(in oklab, var(--stop) 72%, var(--night));
 }
 .tvpr-card {
+  position: relative;
   max-width: 1200px;
   padding: 44px 60px 48px;
   border-radius: 36px;
@@ -60,6 +61,16 @@
   color: var(--night);
   box-shadow: 0 0 100px -24px var(--gel);
   animation: tvx-pop 0.55s var(--ease-pop) both;
+}
+/* the card's 分类, in its top corner as on the phones */
+.tvpr-card-cat {
+  position: absolute;
+  top: 22px;
+  right: 34px;
+  margin: 0;
+  color: var(--tvpr-mark);
+  font-size: 24px;
+  font-weight: 800;
 }
 .tvpr-card-lead {
   margin: 0 0 12px;

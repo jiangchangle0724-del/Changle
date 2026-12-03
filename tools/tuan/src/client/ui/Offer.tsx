@@ -19,7 +19,7 @@ import { GoodGone, GoodPage } from "./GoodPage";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { ArrivedNote, Copyable, emailIn, Ghosts, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, Price, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -231,9 +231,9 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
       </div>
     );
   }
-  if (!page) {
+  if (!page || (changeCode && !changing)) {
     return (
-      <div class="page">
+      <div class={problem ? "page" : "page page-cover"}>
         <TopBar />
         {problem ? (
           <div class="empty">
@@ -243,16 +243,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
             </button>
           </div>
         ) : (
-          <p class="loading">{t("loading")}</p>
+          <Ghosts kind="offer" />
         )}
-      </div>
-    );
-  }
-  if (changeCode && !changing) {
-    return (
-      <div class="page">
-        <TopBar />
-        <p class="loading">{t("loading")}</p>
       </div>
     );
   }
@@ -748,7 +740,9 @@ function ItemRow({ item, options, qtyOf, onChoose, qty, before, room, open, canM
         {/* (the whole of the words is the way to the item's details: the full text, the large picture) */}
         <button type="button" class="item-open" aria-label={t("details", { name: item.name })} onClick={() => onLook(null)} />
         <p class="item-price">
-          <strong>{money(item.price)}</strong>
+          <strong>
+            <Price cents={item.price} />
+          </strong>
           <span> / {unitName(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && <SaleTag sale={item.sale} />}
@@ -843,7 +837,9 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
       <SaleBand sale={item.sale} />
       <p class="item-price">
-        <strong>{money(item.price)}</strong>
+        <strong>
+            <Price cents={item.price} />
+          </strong>
         <span> / {unitName(item.unit)}</span>
         <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
         {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
@@ -1121,7 +1117,7 @@ function Checkout({
   }
 
   return (
-    <form class="page page-with-dock" onSubmit={submit} noValidate ref={sheet}>
+    <form class="page page-with-dock page-grouped" onSubmit={submit} noValidate ref={sheet}>
       <header class="bar">
         <button type="button" class="bar-back" onClick={onBack}>
           <IconBack />
