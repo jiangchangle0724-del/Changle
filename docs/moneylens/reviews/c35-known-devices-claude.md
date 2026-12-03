@@ -30,7 +30,8 @@ review before Phase 3 (`sec15-independent-gemini.md`).
    unbounded by the count or the day's writes, where a stranger turned away writes nothing (assessment 1.9:
    "what is turned away past the count writes nothing"). **Fixed:** a device is marked seen only when its proof is
    right, which is counted among the day's writes; wrong, it writes only its try. Tested in `tests/known.test.ts`
-   ("a known device wrong or turned away writes nothing more than its tries").
+   ("a known device wrong or turned away writes nothing more than its tries"). This change was itself reviewed by
+   Codex, which did not write it (SEC-9): pass, posted on the pull request.
 
 ## Noted, not changed
 

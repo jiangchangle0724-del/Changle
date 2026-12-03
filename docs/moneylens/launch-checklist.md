@@ -21,7 +21,7 @@
 | 律师看条款、隐私说明、同意流程、附录 C | 👤 | 你说 Phase 3 前再找。一起问：删号以后同意记录留多久；条款加「关停到期全部删除」一句 |
 | 隐私影响评估、安全评估 | ✅ | `privacy-impact-assessment.md`、`security-assessment.md` |
 | 独立安全审查（SEC-15） | ✅ | Gemini 审（`reviews/sec15-independent-gemini.md`），改完、Sonnet 复看（#1193） |
-| 审查的发现 1：认得的设备有自己的猜错次数 | 🔄 | Codex 在做（C35），Claude 审过再合并 |
+| 审查的发现 1：认得的设备有自己的猜错次数 | ✅ | C35，Codex 写、Claude 审、Codex 复看 Claude 的改动（#1208） |
 | 泄露演练 | 🔄👤 | 预案 `breach-runbook.md`；桌面演练初稿 `breach-tabletop-2026-12.md`，你走一遍、签名 |
 | 名字（UX-8） | ✅ | `name-check.md`：加拿大、美国商标库都没有 MoneyLens；最近的是 SpendLens（加拿大在审，第 42 类） |
 
