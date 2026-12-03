@@ -58,6 +58,8 @@ Always:
 | [C33](C33-fixture-balances.md) | Invented CSV copies whose balances follow from their amounts (IMP-9) | `src/fixture/`, its tests, `web/check/main.ts` words, README | 2026-11-29, with WorkBuddy |
 | [C34](C34-passkeys-empty-report-months.md) | A passkeys empty state and the year's months opening their reviews | `web/app/ui/Passkeys.tsx`, `Report.tsx`, `App.tsx` (one prop), `i18n.ts`, `styles.css`, `scripts/check-app.ts`, this card and table row | 2026-12-02, with Codex |
 
+| [C35](C35-known-devices.md) | A known device has its own count of wrong proofs, kept apart from strangers; tokens remembered per vault | `src/server/ways.ts`, `account.ts`, `src/app/door.ts`, new `tests/known.test.ts`, existing tests only for answers carrying `known`, this card and table row | 2026-12-03, with Codex; Claude review required before merge (SEC-9) |
+
 **Since 2026-11-25 the app is different.** After its update, a task in the app's Work tab cannot
 write to the old checkout of the repository, and its shell cannot reach the network (no
 `git fetch`, no `npm ci`, and a page on localhost is blocked, so `npm run test:page` stops at the

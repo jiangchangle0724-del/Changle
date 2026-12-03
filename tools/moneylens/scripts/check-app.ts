@@ -102,6 +102,16 @@ const STORED = `(async () => {
   return { databases, entries, keys, local, session, cookies: document.cookie, text: texts.join("\\n") };
 })()`;
 type Stored = { databases: string[]; entries: number; keys: string[]; local: Record<string, string>; session: Record<string, string>; cookies: string; text: string };
+
+/** A right unlocking now keeps a device token per vault; it grants only a separate wrong-proof count. */
+function otherLocalKeys(local: Record<string, string>): string[] {
+  return Object.keys(local).filter((key) => {
+    if (!key.startsWith("moneylens.known.")) return true;
+    assert.match(key, /^moneylens\.known\.[A-Za-z0-9_-]{21}[AQgw]$/);
+    assert.match(local[key]!, /^[A-Za-z0-9_-]{43}$/);
+    return false;
+  });
+}
 /**
  * Puts in this device's copy of the vault the line that says whose copy it is, as a device that has used its vault
  * keeps (src/web/idbcache.ts): a new vault has nothing else to keep yet, and without it there is nothing to empty.
@@ -444,7 +454,7 @@ try {
     const stored = (await page.evaluate(STORED)) as Stored;
     for (const secret of secrets) assert.ok(!stored.text.includes(secret), `${when}: the browser's storage holds "${secret === code ? "the recovery code" : secret}"`);
     assert.deepEqual([stored.keys, stored.session, stored.cookies], [[], {}, ""], when);
-    assert.deepEqual(Object.keys(stored.local), ["moneylens.lang"], when);
+    assert.deepEqual(otherLocalKeys(stored.local), ["moneylens.lang"], when);
     return stored;
   };
   await unreadable("open");
@@ -765,7 +775,7 @@ try {
   assert.equal(await timed.getByRole("heading", { name: "日期对吗？" }).count(), 0);
   const halfRead = (await timed.evaluate(STORED)) as Stored;
   assert.ok(!halfRead.text.includes("NORTH SHORE"), "something of the file was kept");
-  assert.deepEqual([Object.keys(halfRead.local), Object.keys(halfRead.session)], [["moneylens.lang"], []]);
+  assert.deepEqual([otherLocalKeys(halfRead.local), Object.keys(halfRead.session)], [["moneylens.lang"], []]);
   await timed.getByText("15 分钟没有动静，已经锁上了。").waitFor();
   await timed.close();
 
@@ -1092,7 +1102,7 @@ try {
   // what the browser keeps of it: the vault's sealed lines, and none of the statement's words
   const sealed = (await page.evaluate(STORED)) as Stored;
   assert.ok(sealed.entries > 0 && !sealed.text.includes("NORTH SHORE") && !sealed.text.includes("PAYROLL MAPLE"), "the statement's words are kept in the clear");
-  assert.deepEqual([Object.keys(sealed.local), Object.keys(sealed.session)], [["moneylens.lang"], []]);
+  assert.deepEqual([otherLocalKeys(sealed.local), Object.keys(sealed.session)], [["moneylens.lang"], []]);
   // ---- the quick sort (Sort.tsx): the lines nothing has filed, offered from the home, newest first, money out with
   // spending's categories first; one looked at and skipped, and the screen left with nothing changed (filing them all
   // is gone through in the demo, below)

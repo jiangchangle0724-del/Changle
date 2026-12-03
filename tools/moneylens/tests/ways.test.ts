@@ -174,11 +174,14 @@ test("a proof's parameters are for any session that asks; the wrapper is for the
 
   // the right proof: the wrapper as it was handed over, and the session is unlocked
   const right = await ask(db, laptop.hash, "vault/unlock", now + 1, { id: byPassphrase.wrapper.id, proof: byPassphrase.proof });
-  assert.deepEqual(right, { status: 200, json: { ok: true, wrapper: byPassphrase.wrapper } });
+  assert.match(String(right.json?.known), /^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(right, { status: 200, json: { ok: true, wrapper: byPassphrase.wrapper, known: right.json!.known } });
   assert.equal((await ask(db, laptop.hash, "vault", now + 2)).json!.unlocked, true);
   // by recovery code just the same, and its wrapper is its own
   const phone = await device(db, now + 3);
-  assert.deepEqual(await ask(db, phone.hash, "vault/unlock", now + 4, { id: byRecovery.wrapper.id, proof: byRecovery.proof }), { status: 200, json: { ok: true, wrapper: byRecovery.wrapper } });
+  const recovered = await ask(db, phone.hash, "vault/unlock", now + 4, { id: byRecovery.wrapper.id, proof: byRecovery.proof });
+  assert.match(String(recovered.json?.known), /^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(recovered, { status: 200, json: { ok: true, wrapper: byRecovery.wrapper, known: recovered.json!.known } });
   // the log: each wrong proof and each unlocking, newest first; the vault's making; the sign-ins
   assert.deepEqual(await kinds(db, laptop.hash, now + 5), ["unlocked", "sign-in", "unlocked", "unlock-failed", "unlock-failed", "unlock-failed", "sign-in", "vault-started", "sign-in"]);
 });
@@ -557,7 +560,7 @@ test("the functions themselves: who is unlocked, and what is no session or no ti
 
 test("the proofs in a body are hashed before anything is asked of the database, and only for the two requests that carry any", async () => {
   const proof = newToken();
-  assert.deepEqual(await proofsIn("vault/unlock", json({ id: newId(), proof })), [(await hashOf(proof))!]);
+  assert.deepEqual(await proofsIn("vault/unlock", json({ id: newId(), proof })), [(await hashOf(proof))!, ""]);
   const two = [newToken(), newToken()];
   assert.deepEqual(await proofsIn("vault/start", json({ vault: newId(), ways: two.map((p) => ({ proof: p })) })), [(await hashOf(two[0]))!, (await hashOf(two[1]))!]);
   // none, or one that is none: nothing to go by

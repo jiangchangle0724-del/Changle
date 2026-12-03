@@ -163,7 +163,7 @@ test("erasing takes the vault and what went with it, table by table, and nothing
   assert.equal((await maker.ask("vault/erase", T0 + 7, { vault })).status, 200);
   const after = tables(db);
   // exactly these change: the vault's own go to nothing, a day's count is kept for the next vault, one line is added
-  assert.deepEqual(after, { ...before, chunks: 0, vault: 0, ways: 0, tries: 0, unlocked: 0, opened: 0, erasing: 0, spent: 1, events: before.events! + 1 });
+  assert.deepEqual(after, { ...before, chunks: 0, vault: 0, ways: 0, tries: 0, known: 0, unlocked: 0, opened: 0, erasing: 0, spent: 1, events: before.events! + 1 });
   // and nothing of the vault is anywhere in the database: not its id, not a wrapper, not a byte of what it sealed
   const all = dump(db);
   assert.equal(all.includes(vault), false, "the vault's id is still in the database");

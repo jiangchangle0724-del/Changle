@@ -216,9 +216,9 @@ test("the requests' proofs are hashed before they are acted on; one missing, and
   const by = way(vault, "passphrase");
   const key = passkey(vault);
   const bytes = (body: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(body));
-  assert.equal((await proofsIn("vault/add", bytes({ vault, id: by.wrapper.id, proof: by.proof, way: key })))?.length, 2);
+  assert.equal((await proofsIn("vault/add", bytes({ vault, id: by.wrapper.id, proof: by.proof, way: key })))?.length, 3);
   assert.equal(await proofsIn("vault/add", bytes({ vault, id: by.wrapper.id, proof: by.proof, way: { ...key, proof: undefined } })), null);
-  assert.equal((await proofsIn("vault/remove", bytes({ vault, id: by.wrapper.id, proof: by.proof, remove: key.wrapper.id })))?.length, 1);
+  assert.equal((await proofsIn("vault/remove", bytes({ vault, id: by.wrapper.id, proof: by.proof, remove: key.wrapper.id })))?.length, 2);
   assert.equal(await proofsIn("vault/remove", bytes({ vault, id: by.wrapper.id, remove: key.wrapper.id })), null);
   assert.ok(ACTIONS.includes("vault/add") && ACTIONS.includes("vault/remove"));
 });

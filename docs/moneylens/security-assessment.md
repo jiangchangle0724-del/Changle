@@ -1,13 +1,15 @@
 # MoneyLens security assessment
 
-Version 0.38, 30 November 2026. It records the choices the requirements leave to this document
+Version 0.39, 3 December 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
 policy are added here as they are built. The threats are in [`threat-model.md`](threat-model.md).
 
 This describes a design and its limits. It is not a statement that the product is secure, and it
-has not yet had the independent review SEC-15 requires before Phase 3. Versions 0.2 to 0.5 follow
+has had the independent review SEC-15 asks for before Phase 3 (a second model, December 2026:
+`reviews/sec15-independent-gemini.md`), not yet the review by a qualified person or firm it asks
+for before Phase 4. Versions 0.2 to 0.5 follow
 the rounds of SEC-9 review of the vault code (pull request #653), which changed the format before
 any vault existed. After the first: wrappers are tied to their vault, the passphrase
 normalization folds what phone keyboards rewrite, and the recovery code carries a check. After the
@@ -83,7 +85,10 @@ rewritten on the way (1.8). Version 0.36 adds passkeys (1.21). Version 0.37 adds
 use (1.22), and corrects what 0.36 still said of the accounts service's binding: it has been live
 since 27 November, and deleting an account waits seven days since 29 November (#1017). Version
 0.38: what the main site does to keep an account out reaches MoneyLens (`accountHeld`,
-`accounts-requests.md` item 5), and puts an erasing off as what is done here does (1.11).
+`accounts-requests.md` item 5), and puts an erasing off as what is done here does (1.11). Version
+0.39 adds closing MoneyLens (1.23), and what the independent review before Phase 3 changed: a
+day's count of writes (section 3), and a count of wrong proofs for each device that has opened
+the vault, apart from the strangers' (1.9, card C35).
 
 ## 1. The vault
 
@@ -1168,15 +1173,32 @@ A wrong passphrase and an altered wrapper are no longer one case: the server's "
 the proof was wrong, and a wrapper that then does not open under the same secret was altered
 (or the proof's parameters were). The screens can say which.
 
-**Counting.** Wrong proofs are counted for the account, across its sessions and its ways in:
-ten in an hour, thirty in a day. Past either, every proof is turned away unlooked at, the right
-one included, with the time until one more may be shown. Looking at the right one past the
+**Counting.** Wrong proofs are counted across the account's sessions and its ways in, in one
+count for strangers and one for each known device (below): ten in an hour, thirty in a day. Past
+either, every proof in that count is turned away unlooked at, the right one included, with the
+time until one more may be shown. Looking at the right one past the
 count would be looking at all of them, and the count would count nothing. A right proof is not
 counted and can be shown as often as a device needs. Each wrong proof is a line in the events
 log (SEC-17), and so is each unlocking; what is turned away past the count writes nothing, so a
 stranger with a session cannot fill the log or the table. A clock that goes back does not hand
 guesses back: a try made under the later clock counts until the clock has passed it again, and
 a day more. Thirty a day is about eleven thousand guesses a year against the floor of 1.4.
+
+**Known devices.** A device that shows a right proof through `vault/unlock` without a token gets
+one in that answer: 32 random bytes, made before the request's transaction (hashing waits) and
+kept only as their SHA-256 in `known`, at most sixteen, the one seen longest ago going first. The
+app keeps the token in `localStorage` per vault and sends it with the four requests that carry a
+proof; it is hashed with the proofs (`proofsIn`), so `act` never sees it. A known token names that
+device's own count; no token, an odd one or one not kept is a stranger's. So whoever holds only the
+mailbox fills the strangers' count and no other: the owner's devices that have opened the vault
+are not kept out by it. A token opens nothing and is not a secret of the vault: taken from the
+device (by a script on the origin, or with the device), it gives one more count of thirty a day,
+and the holder could fill that device's count. A device is marked seen only when its proof is
+right, which is counted among the day's writes (section 3): wrong, it writes only its try, and
+turned away it writes nothing, as a stranger does not. An erasing asked for waits while any count
+is full (`turnedAwayUntil`, 1.11). Erasing the vault forgets the known devices; a new passphrase
+or recovery code does not. Accounts made before this have no token yet: their tries are the
+strangers', and each device becomes known at its next right proof.
 
 **What this costs the owner.** Someone who holds the mailbox can guess wrong on purpose, thirty
 times a day, and keep the owner from opening the vault for as long as they keep at it. They
@@ -1187,8 +1209,9 @@ many there were in the last day and the device each came from, and the events ca
 newest thirty of them whatever came after (1.8, 1.10; the review of the door, finding 2).
 Seeing it does not end it. The owner can sign the other devices out there, but whoever holds
 the mailbox signs in again, and only taking the mailbox back ends it.
-The same person could already sign the owner out and start the vault's erasing. A count per device, kept apart for devices that
-have opened the vault before, would spare the owner; it is not built (section 3).
+The same person could already sign the owner out and start the vault's erasing. Since version 0.39
+this keeps out only devices that have not opened the vault before (a new one, or one whose
+storage was emptied): the owner's known devices count apart (above).
 
 **Unlocked sessions.** A session that has shown a right proof is unlocked until it ends or
 says it has locked (`vault/lock`, sent when the device drops the key: the fifteen idle minutes
@@ -2537,12 +2560,10 @@ would make a vault (`npm run test:app`, three pictures, axe).
   that as "show" beside the field (1.10). What each input method then does to the punctuation
   keys is still to be checked on real phones.
 - Limiting unlock attempts: built on the server (1.9): a wrapper is handed only against a proof,
-  and wrong proofs are counted for the account. Still open: the count is one for the whole
-  account, so whoever holds the mailbox can lock the owner out by guessing wrong on purpose. A
-  second count for devices that have opened the vault before (a device secret kept in the
-  browser, its hash on the server) would keep such a device out of the stranger's count. The
-  independent review before Phase 3 (SEC-15, `reviews/sec15-independent-gemini.md`, finding 1)
-  asks for it; card C35, before anyone but the owner is let in.
+  and wrong proofs are counted. Since version 0.39 a device that has opened the vault before has
+  its own count (1.9, "Known devices"; card C35, written by Codex, reviewed by Claude: SEC-15,
+  finding 1). Still open: a device that has never opened the vault, or whose storage was
+  emptied, shares the strangers' count, which whoever holds the mailbox can fill.
 - Signing a device out of MoneyLens and signing it out of changle.ca are two things (1.10,
   limits). The devices' screen tells the owner to do both. One press for both needs the
   accounts service: it could send MoneyLens a notice when it ends an account's other sessions,
