@@ -1,10 +1,11 @@
 import { Check, Trophy } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { MILD } from "../../data/prompts";
 import { CatChips, FingersSwitch, Hands, leadOf, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap, toggled } from "../../games/PromptCard";
 import { UI } from "../../i18n";
+import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
 import type { PromptsView } from "../../shared/protocol";
 import { asFingers } from "../../shared/prompts";
@@ -37,6 +38,12 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     sfx.pop();
     haptic(10);
   });
+  // 全员沦陷: every phone throws confetti as the answers flip (with reduced motion it never fires)
+  const burst = useRef<HTMLCanvasElement>(null);
+  const still = useReducedMotion();
+  useCue(v.phase === "reveal" && !!v.result && "all" in v.result && !!v.result.all, () => {
+    if (!still) confetti(burst.current, { x: 0.5, y: 0.3, count: 160, spread: 120, power: 18 });
+  });
 
   const rules = (
     <p>
@@ -54,6 +61,10 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   );
 
   const result = v.result;
+  // 点名卡: the player the card names sits it out (doesn't answer 我从来没有, can't be voted for)
+  const who = v.who ?? null;
+  const whoName = who ? nameOf(who) : "";
+  const aboutMe = !!who && who === me;
   const seatOf = (pid: string) => room?.seats.find((s) => s.id === pid);
   const people = players.map((s) => ({ id: s.id, name: s.name }));
   const counts = result && result.counts ? Object.entries(result.counts).sort((a, b) => b[1] - a[1]) : [];
@@ -94,7 +105,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
           <AnimatePresence mode="popLayout" initial={false}>
             {v.card ? (
               <motion.div key={v.card.zh} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ x: -300, rotate: -10, opacity: 0, transition: { duration: 0.3 } }}>
-                <PromptCard mode={v.mode} card={v.card} lang={lang} />
+                <PromptCard mode={v.mode} card={v.card} lang={lang} name={whoName} />
               </motion.div>
             ) : (
               <motion.div key={`down-${v.mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -130,9 +141,11 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
             <motion.div key={`answer-${v.card?.zh}`} className="stack" style={{ gap: 12 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
               <div className="row answer-head">
                 <TimerArc seconds={30} running endsAt={v.endsAt} offset={offset} size={64} />
-                <p className="hint tabular">{ui("answeredN", { n: v.answered.length, m: players.length })}</p>
+                <p className="hint tabular">{ui("answeredN", { n: v.answered.length, m: players.length - (never && who ? 1 : 0) })}</p>
               </div>
-              {watching ? null : never ? (
+              {watching ? null : never && aboutMe ? (
+                <p className="pd-about-me">{zh ? "这张说的是你。看看谁会承认。" : "This one's about you. See who owns up."}</p>
+              ) : never ? (
                 <>
                   <p className="hint" style={{ textAlign: "center" }}>
                     {zh ? "偷偷选，最后一起亮" : "Answer in secret. Everyone flips together."}
@@ -153,7 +166,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
                   <p className="hint" style={{ textAlign: "center" }}>
                     {zh ? "投一个人，不能投自己" : "Vote for someone. Not yourself."}
                   </p>
-                  <SeatPicker exclude={[me]} selected={typeof v.mine === "string" ? [v.mine] : []} onPick={(pid) => g("vote", { target: pid })} />
+                  <SeatPicker exclude={who ? [me, who] : [me]} selected={typeof v.mine === "string" ? [v.mine] : []} onPick={(pid) => g("vote", { target: pid })} />
                 </>
               )}
             </motion.div>
@@ -177,7 +190,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
               {never ? (
                 (() => {
                   const line = neverLine();
-                  const nope = players.map((s) => s.id).filter((pid) => (result.yes ?? []).length > 0 && !(result.yes ?? []).includes(pid));
+                  const nope = players.map((s) => s.id).filter((pid) => pid !== who && (result.yes ?? []).length > 0 && !(result.yes ?? []).includes(pid));
                   return (
                     <div className="pd-reveal">
                       <p className="reveal-line">{line.big}</p>
@@ -225,6 +238,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
       </Sheet>
+      <canvas ref={burst} className="pd-confetti" aria-hidden="true" />
     </NetFrame>
   );
 }

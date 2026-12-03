@@ -1,6 +1,6 @@
 import { CATS } from "../../data/prompts";
 import type { PromptsView } from "../../shared/protocol";
-import { asFingers, fingersLeft } from "../../shared/prompts";
+import { asFingers, fillWho, fingersLeft, WHO } from "../../shared/prompts";
 import { Bi, FacesIn, joinNames, RoundTag, TvBoard, TvClock, TvLineup, TvShow, useArrivals, useLang, useSeats, type Person } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import "../../styles/tv-prompts.css";
@@ -42,6 +42,20 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
         className="tvpr-hands"
       />
     ) : null;
+  // 点名卡: the player the card names, lit up in its line; they sit the card out
+  const whoName = v.who ? name(v.who) : "";
+  const answering = players.length - (never && v.who ? 1 : 0);
+  const lit = (text: string) => {
+    const at = text.indexOf(WHO);
+    if (at < 0) return text;
+    return (
+      <>
+        {text.slice(0, at)}
+        <span className="tvpr-lit">{whoName || tx("TA", "them")}</span>
+        {text.slice(at + WHO.length)}
+      </>
+    );
+  };
   const room = `tvpr${spicy ? " is-spicy" : ""}${hands ? " has-hands" : ""}`;
 
   if (v.phase === "draw" || !v.card)
@@ -63,8 +77,14 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
     <div className={`tvpr-card ${v.phase === "reveal" ? "is-small" : ""}`}>
       {cat && <p className="tvpr-card-cat">{tx(cat.zh, cat.en)}</p>}
       <p className="tvpr-card-lead">{never ? tx("我曾经……", "Never have I ever…") : tx("在座谁最有可能……", "Who's most likely to…")}</p>
-      <p className="tvpr-card-main">{tr(v.card)}</p>
-      <p className="tvpr-card-sub">{other(never ? { zh: `我曾经${v.card.zh}`, en: `Never have I ever ${v.card.en}` } : { zh: `在座谁最有可能${v.card.zh}`, en: `Who's most likely to ${v.card.en}` })}</p>
+      <p className="tvpr-card-main">{lit(tr(v.card))}</p>
+      <p className="tvpr-card-sub">
+        {other(
+          never
+            ? { zh: `我曾经${fillWho(v.card.zh, whoName || "TA", "zh")}`, en: `Never have I ever ${fillWho(v.card.en, whoName || "them", "en")}` }
+            : { zh: `在座谁最有可能${fillWho(v.card.zh, whoName || "TA", "zh")}`, en: `Who's most likely to ${fillWho(v.card.en, whoName || "them", "en")}` },
+        )}
+      </p>
     </div>
   );
 
@@ -76,7 +96,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
           <p className="tvpr-ask">{never ? tx("在手机上选：我做过，还是没做过", "On your phone: have you, or haven't you?") : tx("在手机上投：在座谁最有可能", "On your phone: who here is most likely to?")}</p>
           <p className="tvpr-answered">
             <FacesIn seats={v.answered.map((pid) => seat(pid))} size={64} />
-            <span className="tabular">{tx(`${v.answered.length}/${players.length} 人答了`, `${v.answered.length} of ${players.length} in`)}</span>
+            <span className="tabular">{tx(`${v.answered.length}/${answering} 人答了`, `${v.answered.length} of ${answering} in`)}</span>
           </p>
         </div>
         {hands}
@@ -89,7 +109,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
     const yes = r?.yes ?? [];
     const only = r && "only" in r ? r.only : null;
     const all = !!(r && "all" in r && r.all);
-    const people: Person[] = players.map((s) => ({ seat: s, state: yes.includes(s.id) ? "spot" : "dim", tag: yes.includes(s.id) ? <span className="tvpr-yes">{tx("做过", "Has")}</span> : undefined }));
+    const people: Person[] = players.map((s) => ({ seat: s, state: yes.includes(s.id) ? "spot" : "dim", tag: yes.includes(s.id) ? <span className="tvpr-yes">{tx("做过", "Has")}</span> : s.id === v.who ? <span className="tvpr-named">{tx("被点名", "Named")}</span> : undefined }));
     const verdict = !yes.length ? tx("全场清白，谁都没做过", "Clean sweep: nobody has") : all ? tx("全员沦陷！", "Everyone has!") : only ? tx(`全场只有 ${name(only)} 做过！`, `Only ${name(only)} has!`) : tx(`${names(yes)} 做过！`, `${names(yes)}: guilty!`);
     return (
       <TvShow game="prompts" className={`${room} is-reveal`} phase={v.phase} round={tag}>

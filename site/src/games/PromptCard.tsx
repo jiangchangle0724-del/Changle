@@ -1,9 +1,9 @@
 import { Flame, Hand, Pointer } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { CATS, type Cat, type Mode } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import type { PromptsTally } from "../shared/protocol";
-import { awardsOf, FINGERS, fingersLeft, type Fingers } from "../shared/prompts";
+import { awardsOf, FINGERS, fillWho, fingersLeft, WHO, type Fingers } from "../shared/prompts";
 import { useStore } from "../store";
 import "./PromptCard.css";
 
@@ -19,10 +19,29 @@ export function leadOf(mode: Mode, lang: Lang) {
   return lang === "zh" ? "在座谁最有可能……" : "Who's most likely to…";
 }
 
-/** The whole card as said out loud, in `lang`. */
-export function sayOf(mode: Mode, card: T, lang: Lang) {
-  if (mode === "never") return lang === "zh" ? `我曾经${card.zh}` : `Never have I ever ${card.en}`;
-  return lang === "zh" ? `在座谁最有可能${card.zh}` : `Who's most likely to ${card.en}`;
+/** The whole card as said out loud, in `lang`, with the named player's name in a 点名卡. */
+export function sayOf(mode: Mode, card: T, lang: Lang, name = "") {
+  const text = fillWho(lang === "zh" ? card.zh : card.en, name || (lang === "zh" ? "TA" : "them"), lang);
+  if (mode === "never") return lang === "zh" ? `我曾经${text}` : `Never have I ever ${text}`;
+  return lang === "zh" ? `在座谁最有可能${text}` : `Who's most likely to ${text}`;
+}
+
+/** A card's line with the named player's name lit up (Chinese spaces a Latin name). */
+function Named({ text, name, lang }: { text: string; name: string; lang: Lang }) {
+  const at = text.indexOf(WHO);
+  if (at < 0) return <>{text}</>;
+  const before = text.slice(0, at);
+  const after = text.slice(at + WHO.length);
+  const spaced = lang === "zh" && /^[\x20-\x7e]/.test(name) && /[\x20-\x7e]$/.test(name);
+  return (
+    <>
+      {before}
+      {spaced && before ? " " : ""}
+      <span className="pd-who">{name}</span>
+      {spaced && after ? " " : ""}
+      {after}
+    </>
+  );
 }
 
 const pipOf = (mode: Mode, spicy: boolean) => (spicy ? Flame : mode === "never" ? Hand : Pointer);
@@ -53,7 +72,7 @@ export function PromptDeck({ spicy, left, compact = false, children }: { spicy: 
  * The card face up, its 分类 in the corner (辣 prints in Stop Red). It turns over when it arrives
  * (`turn`); with reduced motion it fades in.
  */
-export function PromptCard({ mode, card, lang, turn = true }: { mode: Mode; card: T & { cat?: Cat }; lang: Lang; turn?: boolean }) {
+export function PromptCard({ mode, card, lang, name = "", turn = true }: { mode: Mode; card: T & { cat?: Cat }; lang: Lang; name?: string; turn?: boolean }) {
   const zh = lang === "zh";
   const spicy = card.cat === "spicy";
   const Pip = pipOf(mode, spicy);
@@ -66,10 +85,10 @@ export function PromptCard({ mode, card, lang, turn = true }: { mode: Mode; card
           {card.cat && <span className="pd-cat">{catName(card.cat, lang)}</span>}
           <p className="pd-lead">{leadOf(mode, lang)}</p>
           <p className={`pd-text${isShort(text, lang) ? " is-short" : ""}`} lang={zh ? "zh-CN" : "en"}>
-            {text}
+            <Named text={text} name={name || (zh ? "TA" : "them")} lang={lang} />
           </p>
           <p className="pd-other" lang={zh ? "en" : "zh-CN"}>
-            {sayOf(mode, card, zh ? "en" : "zh")}
+            {sayOf(mode, card, zh ? "en" : "zh", name)}
           </p>
           <Pip className="pd-pip is-end" aria-hidden="true" />
         </div>
@@ -201,8 +220,8 @@ export function PromptsRecap({ lang, people, tally }: { lang: Lang; people: { id
   if (!awards.length) return <p className="pd-recap-empty">{zh ? "还没玩几张，玩一会儿再来看。" : "Not much to tell yet. Play a few cards."}</p>;
   return (
     <ul className="pd-recap" aria-label={zh ? "这局的称号" : "This game's titles"}>
-      {awards.map((a) => (
-        <li key={a.key}>
+      {awards.map((a, i) => (
+        <li key={a.key} style={{ "--i": i } as CSSProperties}>
           <span className="pd-recap-title">{zh ? a.zh : a.en}</span>
           <span className="pd-recap-who">
             {a.who.map(name).join(zh ? "、" : ", ")}
