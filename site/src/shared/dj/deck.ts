@@ -48,6 +48,7 @@ export function freshDeck(): DeckState {
     now: null,
     reqOn: {},
     song: null,
+    sung: null,
     aired: [],
     heard: [],
     reqAt: {},

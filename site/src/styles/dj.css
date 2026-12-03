@@ -1620,9 +1620,202 @@
   .dj-gift-bday {
     animation: none;
   }
-  @keyframes dj-gift-fade {
-    from {
-      opacity: 0;
-    }
+}
+@keyframes dj-gift-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 唱歌模式 on the big screen (SingLayer.tsx, Dec 2): who sings over the karaoke video, the cheers
+   counted and flying up the right side; 唱完了 after. The dancer goes up to the top right corner
+   and the 弹幕 keep to the top, off the lyrics */
+.dj-sing {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  z-index: 43;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 26px 10px 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 86%, transparent);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--gel) 55%, transparent),
+    0 0 50px color-mix(in oklab, var(--gel) 35%, transparent),
+    0 14px 40px color-mix(in oklab, var(--night) 70%, transparent);
+  pointer-events: none;
+  animation: dj-gift-in var(--dur-emphasis) var(--ease-pop) both;
+}
+.dj-sing-mic {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--gel);
+  color: var(--night);
+}
+.dj-sing-who {
+  color: var(--haze);
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.dj-sing-who b {
+  color: var(--moon);
+  font-weight: 900;
+}
+.dj-sing-eq {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 34px;
+}
+.dj-sing-eq i {
+  width: 7px;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--gel);
+  transform-origin: bottom;
+  animation: dj-sing-eq 0.9s var(--ease-out) infinite alternate;
+}
+.dj-sing-eq i:nth-child(2) {
+  animation-duration: 0.6s;
+  animation-delay: -0.2s;
+}
+.dj-sing-eq i:nth-child(3) {
+  animation-duration: 0.75s;
+  animation-delay: -0.5s;
+}
+.dj-sing-eq i:nth-child(4) {
+  animation-duration: 0.55s;
+  animation-delay: -0.1s;
+}
+.dj-sing-n {
+  padding: 6px 18px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  animation: dj-sing-n var(--dur-emphasis) var(--ease-pop);
+}
+.dj-cheers {
+  position: absolute;
+  inset: 0;
+  z-index: 43;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dj-cheer {
+  position: absolute;
+  bottom: -110px;
+  line-height: 1;
+  filter: drop-shadow(0 8px 18px color-mix(in oklab, var(--night) 60%, transparent));
+  animation: dj-cheer-fly 2.6s var(--ease-out) forwards;
+}
+.dj-sung {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.dj-sung-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 44px 88px 48px;
+  border-radius: 44px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--gel) 30%, transparent), transparent 72%),
+    var(--night);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--gel) 60%, transparent),
+    0 0 140px color-mix(in oklab, var(--gel) 42%, transparent),
+    0 40px 90px color-mix(in oklab, var(--night) 80%, transparent);
+  text-align: center;
+  animation:
+    dj-gift-in var(--dur-emphasis) var(--ease-pop) both,
+    dj-gift-out var(--dur-emphasis) var(--ease-out) calc(var(--done-ms) - var(--dur-emphasis)) forwards;
+}
+.dj-sung-mic {
+  font-size: 110px;
+  line-height: 1;
+}
+.dj-sung-who {
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-size: 88px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 0 26px color-mix(in oklab, var(--gel) 80%, transparent),
+    0 0 80px color-mix(in oklab, var(--gel) 55%, transparent);
+}
+.dj-sung-n {
+  color: var(--gel);
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 800;
+}
+.dj-stage.is-sing .dj-coach.is-over {
+  top: 0;
+  bottom: auto;
+  left: auto;
+  /* (left of the big screen's own 点歌 and 音效 buttons) */
+  right: 84px;
+  transform: scale(0.5);
+  transform-origin: right top;
+}
+.dj-stage.is-sing .dj-danmu-line {
+  top: calc(13vh + var(--lane) * 5vh);
+}
+@keyframes dj-sing-eq {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+@keyframes dj-sing-n {
+  from {
+    transform: scale(1.35);
+  }
+}
+@keyframes dj-cheer-fly {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(calc(var(--drift) * 0.2), -140px) scale(1.2) rotate(var(--turn));
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), -720px) scale(0.95) rotate(calc(var(--turn) * -1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-sing,
+  .dj-sung-card {
+    animation: dj-gift-fade var(--dur-enter) linear both;
+  }
+  .dj-sing-eq i,
+  .dj-sing-n {
+    animation: none;
+  }
+  .dj-cheers {
+    display: none;
   }
 }

@@ -276,7 +276,14 @@ export type SongReq = {
   to?: string;
   note?: string;
   bday?: true;
+  /** 唱歌模式 (Steve on Dec 2): its player sings it. Its video is a karaoke one (the phone searched
+   *  YouTube for it with KTV or karaoke), over the whole TV while it plays, the singer named on it
+   *  and the table's cheers flying up */
+  sing?: true;
 };
+
+/** 唱歌模式: the cheers a phone sends while someone sings (👏 🔥 ❤️ 🎉), one per `gapMs` a phone */
+export const CHEER = { kinds: 4, gapMs: 250 } as const;
 
 /** 点给谁: the most characters of who a song is for, and of the line to them */
 export const GIFT = { to: 16, note: 40 } as const;
@@ -348,7 +355,20 @@ export type DeckState = {
    *  (`local`, Nov 13), plays whole on the big screen (from `at`, after the DJ fades out, moved on by
    *  the time a pause took, and back or on by the player's 快进 and 快退); the deck waits until it
    *  ends, someone skips it, or 12 minutes of it have played */
-  song: { id: string; yt?: string; local?: string; by: string; at: number } | null;
+  song: {
+    id: string;
+    yt?: string;
+    local?: string;
+    by: string;
+    at: number;
+    /** 唱歌模式: its player sings it, `cheers` the table's so far; `full`, the room put its video
+     *  over the whole TV for it (back in its corner after, unless a phone moved it meanwhile) */
+    sing?: true;
+    cheers?: number;
+    full?: true;
+  } | null;
+  /** 唱歌模式: the last song sung, as it ended (who sang it, the cheers): the big screen's 唱完了 */
+  sung: { id: string; by: string; n: number; at: number } | null;
   /** 暂停 (the phones' player, Steve on Nov 12: "一键播放，切歌，暂停，上一曲"): the room's music held
    *  since this server time, 0 while it plays. The song's video stops where it is and the DJ goes
    *  quiet; nothing comes up next until 播放 */
@@ -530,7 +550,9 @@ export type DjCommand =
   /** ask for a song by name (the deck): `song`, the song list's id when they picked it there;
    *  `yt`, its video on YouTube (a pasted link or a search): [video id, title, channel];
    *  on a night of the host's songs, `local`: one of them. `to`, `note`, `bday`: 点给谁 (SongReq) */
-  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean }
+  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean }
+  /** 唱歌模式: a cheer (CHEER's kind `k`) for whoever sings now */
+  | { x: "cheer"; k: number }
   /** the player (anyone at the table, and the speaker: the shared phone): 播放 (carry on after 暂停),
    *  暂停, 切歌 (the next song now) and 上一曲 (the one before, again); `songskip`, an older page's 切歌 */
   | { x: "play" }
@@ -676,6 +698,8 @@ export type RoomState = {
    *  latest sounds played (each sound once per SFX_TIMES.roomGapMs for the room) */
   sfxAt: Record<string, number>;
   sfxLast: { i: number; at: number }[];
+  /** 唱歌模式: when each phone last cheered */
+  cheerAt: Record<string, number>;
 };
 
 /**

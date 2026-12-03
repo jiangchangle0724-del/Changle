@@ -8,7 +8,7 @@ import type { DjView } from "../../../shared/protocol";
 import { confetti } from "../../../lib/confetti";
 import { useStore } from "../../../store";
 import { STYLE_NAMES } from "../parts";
-import { CLIP_CREDIT, giftTag, hintText, jukeText, MIX_EFFECTS, mixSaid, PADS, reqLine } from "./words";
+import { CLIP_CREDIT, giftTag, hintText, singTag, jukeText, MIX_EFFECTS, mixSaid, PADS, reqLine } from "./words";
 // the design tokens (docs/DESIGN.md) aren't loaded site-wide yet: the deck brings them (same values as global.css)
 import "../../../styles/tokens.css";
 import "../../../styles/dj-deck.css";
@@ -37,6 +37,7 @@ export function UpNext({ v, clip = false }: { v: DjView; clip?: boolean }) {
           <ListMusic size={26} aria-hidden="true" />
           <span>
             {zh ? `下一首：${reqLine(d.up, nameOf(d.up.by), zh)}` : `Up next: ${reqLine(d.up, nameOf(d.up.by), zh)}`}
+            {d.up.sing && <span className="dk-up-gift is-sing">{singTag(nameOf(d.up.by), zh)}</span>}
             {(d.up.to || d.up.bday) && <span className="dk-up-gift">{giftTag(d.up, zh)}</span>}
             {d.reqs.length > 0 && <small>{zh ? ` · 歌单里还有 ${d.reqs.length} 首${v.shuffle ? "，随机放" : ""}` : ` · ${d.reqs.length} more on the playlist${v.shuffle ? ", shuffled" : ""}`}</small>}
           </span>

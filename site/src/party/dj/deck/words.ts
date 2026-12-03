@@ -87,6 +87,17 @@ export function reqLine(r: { text: string | null; artist?: string }, who: string
   return song ? `${who} asked for ${song}` : `${who} asked for a song`;
 }
 
+/** 唱歌模式 (Dec 2): the cheers a phone sends the singer, in CHEER's order (the big screen flies the faces) */
+export const CHEERS = [
+  { face: "👏", zh: "鼓掌", en: "Clap" },
+  { face: "🔥", zh: "好听", en: "Fire" },
+  { face: "❤️", zh: "爱了", en: "Love it" },
+  { face: "🎉", zh: "安可", en: "Encore" },
+] as const;
+
+/** 唱歌模式 (Dec 2) beside a song in the line: who sings it. */
+export const singTag = (who: string, zh: boolean) => (zh ? `🎤 ${who} 来唱` : `🎤 ${who} sings`);
+
 /** 点给谁 (Dec 2) beside a song in the line: "🎁 点给 Ben", "🎂 给 Ben 的生日歌". */
 export function giftTag(r: { to?: string; bday?: true }, zh: boolean): string {
   if (r.bday) return zh ? `🎂 ${r.to ? `给 ${r.to} 的` : ""}生日歌` : `🎂 a birthday song${r.to ? ` for ${r.to}` : ""}`;

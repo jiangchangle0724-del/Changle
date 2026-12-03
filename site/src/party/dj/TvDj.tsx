@@ -29,6 +29,7 @@ import { danceBpm } from "../../shared/dj/youtube";
 import { ytBpm } from "./phone/youtube";
 import { DanmuLayer } from "./DanmuLayer";
 import { GiftCard } from "./GiftCard";
+import { SingLayer } from "./SingLayer";
 import { PhoneSong } from "./PhoneSong";
 import { SfxPlayer } from "./sfx/player";
 import "../../styles/dj.css";
@@ -332,7 +333,7 @@ export default function TvDj({ v }: { v: DjView }) {
   }, [v.phase]);
 
   return (
-    <div className={`dj-stage is-${stage} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""}`} ref={root}>
+    <div className={`dj-stage is-${stage} ${song ? `look-${look}` : ""} ${live ? "is-live" : ""} ${light ? "is-light" : ""} ${tubeUp ? "has-tube" : ""} ${covered && v.deck?.song?.sing ? "is-sing" : ""}`} ref={root}>
       <div className="dj-sky" data-lit aria-hidden="true" />
       <div className="dj-beams" data-lit aria-hidden="true">
         {[0, 1, 2, 3, 4].map((k) => (
@@ -380,6 +381,8 @@ export default function TvDj({ v }: { v: DjView }) {
       {!dancers.length && <p className="dj-empty">{zh ? "舞池空着，扫码上来" : "The floor's empty. Scan in."}</p>}
       {/* 弹幕 from the phones, across everything (the video too) */}
       <DanmuLayer v={v} zh={zh} />
+      {/* 唱歌模式: who sings, the cheers flying up; 唱完了 after */}
+      {live && v.deck && <SingLayer v={v} zh={zh} nameOf={nameOf} />}
       {/* 点给谁: a dedicated song coming on, big over everything for a few seconds */}
       {live && v.deck && <GiftCard v={v} zh={zh} nameOf={nameOf} />}
 

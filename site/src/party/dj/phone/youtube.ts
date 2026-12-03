@@ -8,6 +8,35 @@ import type { YtHit } from "../../../shared/dj/youtube";
 
 const base = () => ROOMS_URL.replace(/^ws/, "http");
 
+/**
+ * 唱歌模式 (Steve on Dec 2): the words that find a song's karaoke video, its lyrics on it: a Chinese
+ * name with KTV (the KTV channels' word), any other with karaoke; words that ask for one already, as
+ * they are.
+ */
+export function karaoke(words: string): string {
+  const w = words.trim();
+  if (/ktv|karaoke|卡拉\s*ok|伴奏|伴唱|カラオケ|노래방/i.test(w)) return w;
+  return `${w} ${/\p{Script=Han}/u.test(w) ? "KTV" : "karaoke"}`;
+}
+
+/** 唱歌模式 stays on for this phone's next songs (until it's switched off) */
+const SING_KEY = "dj.sing";
+export function singKept(): boolean {
+  try {
+    return localStorage.getItem(SING_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+export function keepSing(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SING_KEY, "1");
+    else localStorage.removeItem(SING_KEY);
+  } catch {
+    /* a browser that keeps nothing: on for this page only */
+  }
+}
+
 /** A video's title and channel, or null for a real missing video. Network failures reject. */
 export async function ytInfo(id: string): Promise<YtHit | null> {
   const r = await fetch(`${base()}/api/yt/info?id=${encodeURIComponent(id)}`);
