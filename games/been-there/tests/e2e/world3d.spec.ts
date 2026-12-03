@@ -309,5 +309,20 @@ test("每个旅行者做动作（挥手、欢呼、难过……）时脚都在�
     // above them)
     expect(t.fold, `seat ${t.seat}'s feet stayed under its hips`).toBeLessThan(0);
   }
+  // And after all those moves, quick on one another, every token is where the board says it is: a walk
+  // cut short by the next move doesn't leave it (or its traveler) part of the way.
+  await expect
+    .poll(
+      () =>
+        p.page.evaluate(() =>
+          Array.from(document.querySelectorAll<SVGGElement>(".roundboard [data-seat]")).every((el) => {
+            if (el.dataset.walking !== undefined) return true;
+            const m = /translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(el.getAttribute("transform") ?? "");
+            return !!m && m[1] === el.dataset.x && m[2] === el.dataset.y && el.dataset.x === el.dataset.hx && el.dataset.y === el.dataset.hy;
+          }),
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   expect(p.errors).toEqual([]);
 });

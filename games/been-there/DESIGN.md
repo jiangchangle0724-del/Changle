@@ -637,6 +637,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
 * **The 2D board still says where everyone is.** The tokens stay in the page (hidden while the 3D
   shows, `.boardwrap.w3d`): the layer reads each one's spot, size and mood, and the ride's token from
   `stage3d.ts`. Everything else on the board (buildings, stamps, lit spaces) is still the 2D board's.
+  A token's walk writes where it is as it goes (`data-x`, `data-y`); a walk cut short by the next move
+  puts the token where the board has it now (`data-hx`, `data-hy`, its own spot as last drawn), so
+  neither it nor its traveler is left part of the way, or on another team's spot.
 * **The board is a thing on the table.** A real edge goes down from its rim (its top a lit line), and
   its soft shadow lies on the table round it; the 2D board's drawn edge and shadow step aside.
 * **Light.** A warm lamp up behind the viewer's left (it stays put in the room as the table turns), a
