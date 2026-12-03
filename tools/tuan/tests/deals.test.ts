@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { appliedIn, bestSpend, codeCents, dealsFor, dealsIn, DEALS_MAX, nextSpend, readDeals, typedCode, type CodeDeal, type Deal } from "../src/engine/deals";
+import { appliedIn, bestCoupon, bestSpend, codeCents, couponsOf, dealsFor, dealsIn, DEALS_MAX, nextSpend, readDeals, typedCode, type CodeDeal, type Deal } from "../src/engine/deals";
 import { MONEY_MAX } from "../src/engine/offer";
 import { takeOrder, type Before } from "../src/engine/order";
 import { sampleBook } from "./sample";
 
 const NOW = Date.UTC(2026, 11, 1, 20);
 const spend = (min: number, off: number): Deal => ({ kind: "spend", min, off });
-const code = (more: Partial<CodeDeal> = {}): CodeDeal => ({ kind: "code", code: "NEW10", off: 0, percent: 10, min: 0, uses: null, once: false, ...more });
+const code = (more: Partial<CodeDeal> = {}): CodeDeal => ({ kind: "code", code: "NEW10", off: 0, percent: 10, min: 0, uses: null, once: false, shown: false, ...more });
 const read = (list: unknown) => readDeals(list, MONEY_MAX);
 
 describe("a group buy's deals as its merchant sends them", () => {
@@ -14,7 +14,7 @@ describe("a group buy's deals as its merchant sends them", () => {
     expect(read([{ kind: "spend", min: 5000, off: 500 }, { kind: "code", code: " new 10 ", percent: 10 }, { kind: "code", code: "ｖｉｐ－５", off: 500, min: 3000, uses: 20, once: true }])).toEqual([
       spend(5000, 500),
       code(),
-      { kind: "code", code: "VIP-5", off: 500, percent: 0, min: 3000, uses: 20, once: true },
+      { kind: "code", code: "VIP-5", off: 500, percent: 0, min: 3000, uses: 20, once: true, shown: false },
     ]);
     expect(read(undefined)).toEqual([]);
     expect(read(null)).toEqual([]);
@@ -115,3 +115,26 @@ describe("taking an order with deals", () => {
     expect(why({ code: "" })).toBe("taken");
   });
 });
+
+describe("coupons: codes shown to claim with a tap", () => {
+  const deals = [spend(5000, 500), code({ code: "HIDDEN" }), code({ code: "FIVE", off: 500, percent: 0, min: 3000, shown: true }), code({ code: "TENTH", shown: true, uses: 2 })];
+
+  it("are the codes shown, each saying whether it's used up; the hidden ones stay hidden", () => {
+    expect(couponsOf(deals, { TENTH: 2 })).toEqual([
+      { code: "FIVE", off: 500, percent: 0, min: 3000, gone: false },
+      { code: "TENTH", off: 0, percent: 10, min: 0, gone: true },
+    ]);
+    expect(read([{ kind: "code", code: "FIVE", off: 500, shown: true }])).toEqual([{ kind: "code", code: "FIVE", off: 500, percent: 0, min: 0, uses: null, once: false, shown: true }]);
+  });
+
+  it("at checkout, the claimed one taking most off the goods, that they reach and isn't used up", () => {
+    const coupons = couponsOf(deals, {});
+    expect(bestCoupon(coupons, ["FIVE", "TENTH"], 2000)?.code).toBe("TENTH");
+    expect(bestCoupon(coupons, ["FIVE", "TENTH"], 4000)?.code).toBe("FIVE");
+    expect(bestCoupon(coupons, ["FIVE", "TENTH"], 9000)?.code).toBe("TENTH");
+    expect(bestCoupon(coupons, ["FIVE"], 2000)).toBeNull();
+    expect(bestCoupon(couponsOf(deals, { TENTH: 2 }), ["TENTH"], 9000)).toBeNull();
+    expect(bestCoupon(coupons, [], 9000)).toBeNull();
+  });
+});
+

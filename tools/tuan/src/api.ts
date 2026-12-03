@@ -8,7 +8,7 @@ import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Pulse } from "./engine/pulse";
-import type { Applied, Deal, SpendDeal } from "./engine/deals";
+import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
@@ -112,6 +112,8 @@ export interface OfferPage {
   /** its 满减, from the least goods up; and whether it has codes (they stay with the merchant: checkout has a place to type one) */
   deals: SpendDeal[];
   codes: boolean;
+  /** its codes shown to claim with a tap (公开领券) */
+  coupons: Coupon[];
   /** empty when the merchant doesn't show the list */
   roster: RosterRow[];
   /** orders that stand */
@@ -200,7 +202,7 @@ export interface ShopGood {
 export interface ShopPage {
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
-  store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[] } | null;
+  store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] } | null;
   /** its group buys (no drafts); the ones taking orders with their first picture and the names of their first goods */
   offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews, the latest */

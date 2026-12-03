@@ -50,6 +50,19 @@ export const keptCards = (): KeptShop[] =>
     .filter((one): one is KeptShop => one !== null)
     .slice(0, 30);
 /** Keep a shop (with what its card shows), or let it go: what's kept now. */
+/** The coupons this phone claimed, by group buy (a coupon is used up here once an order has it). */
+const claimedAll = (): Record<string, string[]> => {
+  const all = readJson<Record<string, unknown>>("tuan.coupons", {});
+  return Object.fromEntries(Object.entries(all && typeof all === "object" ? all : {}).map(([offerId, codes]) => [offerId, Array.isArray(codes) ? codes.filter((code): code is string => typeof code === "string") : []]));
+};
+export const claimedCoupons = (offerId: string): string[] => claimedAll()[offerId] ?? [];
+export function claimCoupon(offerId: string, code: string, claim = true): string[] {
+  const all = claimedAll();
+  const now = [...new Set([...(all[offerId] ?? []).filter((one) => one !== code), ...(claim ? [code] : [])])].slice(-10);
+  write("tuan.coupons", JSON.stringify({ ...all, [offerId]: now }));
+  return now;
+}
+
 /** A good this phone kept: where it is, and what it was called and cost then (to say when it gets cheaper). */
 export interface KeptGood {
   offerId: string;

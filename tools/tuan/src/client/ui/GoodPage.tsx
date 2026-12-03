@@ -12,7 +12,7 @@ import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { keepGood, keptGoods, photoUrl } from "../api";
 import { t, unitName } from "../i18n";
-import { SpendTags } from "./Deals";
+import { Coupons, SpendTags } from "./Deals";
 import { Good, tilesOf } from "./Good";
 import { Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
@@ -151,6 +151,7 @@ export function GoodPage(props: GoodPageProps) {
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
         </p>
         <SpendTags deals={page.deals} />
+        <Coupons offerId={page.offer.id} coupons={page.coupons} />
         {cheaper > 0 && <p class="save-nudge">{t("goodCheaper", { m: money(cheaper) })}</p>}
         {talk && (talk.count > 0 || talk.sold >= SOLD_FROM) && (
           <p class="detail-meta">

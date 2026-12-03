@@ -249,7 +249,7 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
     const [goods, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX), storeWays(db, own.id)]);
     const hot = hotRanks(goods, ways.orders);
-    store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules };
+    store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
   }
   // what buyers say: the stars, how many, the latest
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
@@ -335,7 +335,10 @@ async function myStore(db: D1Database, who: Who, slug: string, now: number): Pro
 async function seeOffer(db: D1Database, offerId: string, now: number): Promise<Response> {
   const book = await publicBook(db, offerId);
   if (!book) return refuse("notfound");
-  return json(offerPage(book, await rosterOf(db, offerId), now) satisfies OfferPage);
+  // (a coupon that can be used up says so: its uses counted only then)
+  const counted = book.deals.some((deal) => deal.kind === "code" && deal.shown && deal.uses !== null);
+  const [roster, uses] = await Promise.all([rosterOf(db, offerId), counted ? codeUses(db, offerId) : {}]);
+  return json(offerPage(book, roster, now, uses) satisfies OfferPage);
 }
 
 /** The latest reviews a good's page shows. */

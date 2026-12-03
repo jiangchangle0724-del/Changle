@@ -2,7 +2,7 @@
 // in (as the merchant chose to show it). A buyer's phone number and address go to the buyer and to
 // the merchant, nobody else.
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow } from "../api";
-import { hasCodes, spendSteps } from "./deals";
+import { couponsOf, hasCodes, spendSteps } from "./deals";
 import { lineAmount } from "./money";
 import { buyerMayChange, isOpen, leftOf } from "./order";
 import { tailOf } from "./phone";
@@ -13,8 +13,8 @@ export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): O
 /** One order's line in the public list. */
 export type RosterEntry = Pick<Order, "seq" | "name" | "pieces">;
 
-/** The group buy's own page. `standing`: its orders that stand, in the order they came. */
-export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number): OfferPage {
+/** The group buy's own page. `standing`: its orders that stand, in the order they came; `uses`: how many of them have each code. */
+export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}): OfferPage {
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
@@ -44,6 +44,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
     rules: book.rules,
     deals: spendSteps(book.deals),
     codes: hasCodes(book.deals),
+    coupons: couponsOf(book.deals, uses),
     roster,
     orders: standing.length,
     now,

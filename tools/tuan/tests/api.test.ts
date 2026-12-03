@@ -955,6 +955,23 @@ describe("满减 and codes", () => {
     expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0137" }))).toBe("ok");
     await env.DB.prepare("DELETE FROM gates WHERE key LIKE 'code:%'").run();
   });
+
+  it("shows coupons (codes shown to claim) on the group buy's and the shop's pages, each saying when it's used up; a hidden code stays hidden", async () => {
+    const at = await start({ deals: [{ kind: "code", code: "FIVE", off: 500, min: 3000, shown: true }, { kind: "code", code: "ONE", percent: 10, uses: 1, shown: true }, { kind: "code", code: "SECRET", off: 100 }] });
+    const shown = await page(at);
+    expect(shown.coupons).toEqual([{ code: "FIVE", off: 500, percent: 0, min: 3000, gone: false }, { code: "ONE", off: 0, percent: 10, min: 0, gone: false }]);
+    expect(JSON.stringify(shown)).not.toContain("SECRET");
+    expect(said(await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0141", code: "one" }))).toBe("ok");
+    expect((await page(at)).coupons.map((coupon) => [coupon.code, coupon.gone])).toEqual([["FIVE", false], ["ONE", true]]);
+    // a shop's own goods: their coupons on the shop's page
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, { session: SESSION.leader })).data.offer.title;
+    expect(said(await post(`/my/offers/${store}/doc`, { ...offerDoc(Date.now() + DAY), title, open: true, deals: [{ kind: "code", code: "SHOP5", off: 500, shown: true }, { kind: "code", code: "HUSH", off: 300 }] }, { session: SESSION.leader }))).toBe("ok");
+    const shop = (await get<ShopPage>(`/shops/${at.slug}`)).data;
+    expect(shop.store?.coupons).toEqual([{ code: "SHOP5", off: 500, percent: 0, min: 0, gone: false }]);
+    expect(shop.store?.deals).toEqual([]);
+    expect(JSON.stringify(shop)).not.toContain("HUSH");
+  });
 });
 
 describe("searching home for goods", () => {

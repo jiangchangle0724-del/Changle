@@ -1,7 +1,8 @@
 // What a group buy takes off an order (Steve, 2026-12-01: "满减和优惠码"): spend so much and save so
 // much (满减, in steps: the biggest saving the goods reach), and codes the merchant hands out (优惠码:
 // so much off, or a share off, from so much goods, so many times in all, once a phone number if they
-// like). The two add up, never to more than the goods. Reckoned on the goods as ordered (an estimate
+// like; shown on the page as a coupon to claim with a tap, if they like: 公开领券, Steve 2026-12-02).
+// The two add up, never to more than the goods. Reckoned on the goods as ordered (an estimate
 // for anything weighed) when the order is placed or changed: weighing doesn't move it, as it doesn't
 // move delivery's fee. A group buy's codes stay with its merchant: its page says only that it has
 // some. Pure rules; the server counts a code's uses (src/server/store.ts) and keeps what an order got
@@ -37,9 +38,31 @@ export interface CodeDeal {
   uses: number | null;
   /** one order a phone number */
   once: boolean;
+  /** shown on its group buy's page as a coupon buyers claim with a tap (公开领券); else a code the merchant hands out */
+  shown: boolean;
 }
 
 export type Deal = SpendDeal | CodeDeal;
+
+/** A coupon: a code shown on its group buy's page to claim, what it takes off and from how much, and whether it's all used up. */
+export interface Coupon {
+  code: string;
+  off: number;
+  percent: number;
+  min: number;
+  gone: boolean;
+}
+
+/** A group buy's coupons, with whether each is used up (`uses`: how many orders that stand have each code). */
+export const couponsOf = (deals: readonly Deal[], uses: Readonly<Record<string, number>>): Coupon[] =>
+  deals.filter((deal): deal is CodeDeal => deal.kind === "code" && deal.shown).map((deal) => ({ code: deal.code, off: deal.off, percent: deal.percent, min: deal.min, gone: deal.uses !== null && (uses[deal.code] ?? 0) >= deal.uses }));
+
+/** Of the coupons this phone claimed, the one taking most off so much goods (that reach it, and not used up); null for none. */
+export function bestCoupon(coupons: readonly Coupon[], claimed: readonly string[], goods: number): Coupon | null {
+  let best: Coupon | null = null;
+  for (const coupon of coupons) if (claimed.includes(coupon.code) && !coupon.gone && goods >= coupon.min && (!best || codeCents(coupon, goods) > codeCents(best, goods))) best = coupon;
+  return best;
+}
 
 /** A deal an order got: as it was set then, and the cents it took off this order. */
 export interface Applied {
@@ -125,7 +148,7 @@ export function readDeal(input: unknown, moneyMax: number): Deal | null {
   if (!whole(off, 0, moneyMax) || !whole(percent, 0, PERCENT_MAX) || (off > 0) === (percent > 0)) return null;
   const uses = raw.uses ?? null;
   if (uses !== null && !whole(uses, 1, USES_MAX)) return null;
-  return { kind: "code", code, off, percent, min, uses, once: raw.once === true };
+  return { kind: "code", code, off, percent, min, uses, once: raw.once === true, shown: raw.shown === true };
 }
 
 /**

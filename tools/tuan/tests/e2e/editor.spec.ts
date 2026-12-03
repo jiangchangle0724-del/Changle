@@ -850,6 +850,54 @@ test("满减 and codes: the merchant sets them in the editor; buyers see the 满
   await expect(row(merchant, "NEW10")).toContainText("已用 1 次");
 });
 
+test("coupons: a code the merchant shows is claimed with a tap on the shop's page, used at checkout by itself once the goods reach it, then used up on this phone", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${id}/edit`);
+  await merchant.getByRole("button", { name: "加一个优惠码" }).click();
+  await field(merchant, "code").fill("shop5");
+  await field(merchant, "code-off").fill("5");
+  await field(merchant, "code-min").fill("30");
+  await merchant.locator(".sheet label.choice-tick", { hasText: "在团页上公开" }).click();
+  await done(merchant).click();
+  await expect(row(merchant, "SHOP5")).toContainText("公开领券");
+  await merchant.getByRole("button", { name: "保存" }).click();
+  await expect(merchant).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+
+  // a buyer claims it on the shop's page
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${slug}`);
+  const ticket = buyer.locator(".coupon");
+  await expect(ticket.locator(".coupon-off")).toHaveText("$5.00");
+  await expect(ticket.locator(".coupon-terms")).toHaveText("满 $30.00 可用");
+  await ticket.getByRole("button", { name: "领取优惠券：减 $5.00 · 满 $30.00 可用" }).click();
+  await expect(ticket.getByRole("button")).toHaveText("已领");
+  await fits(buyer, "a coupon claimed");
+  // claimed there, it's claimed on the goods' page too
+  await buyer.goto(`/tuan/t/${id}`);
+  await expect(buyer.locator(".hero .coupon-take")).toHaveText("已领");
+  // checkout: under its minimum, nothing; back for more, used by itself
+  await buyer.getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
+  await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
+  await expect(buyer.locator(".save-code .item-tag")).toHaveCount(0);
+  await buyer.getByRole("button", { name: "返回" }).click();
+  await buyer.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
+  await expect(buyer.locator(".save-code .item-tag")).toHaveText("SHOP5 · 减 $5.00");
+  await expect(buyer.getByText("已自动用上你领的券")).toBeVisible();
+  await expect(buyer.locator(".sums-total dd")).toHaveText("$46.50");
+  await buyer.locator(".choice", { hasText: "温哥华西区" }).click();
+  await field(buyer, "name").fill("王小美");
+  await field(buyer, "phone").fill("604 555 0101");
+  await buyer.getByRole("button", { name: "提交订单 · $46.50" }).click();
+  await expect(buyer).toHaveURL(ORDER_URL);
+  await expect(buyer.locator(".sums .sums-saved")).toHaveText(["优惠码 SHOP5（减 $5.00）−$5.00"]);
+  // used up on this phone: to claim again
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".coupon-take")).toHaveText("领取");
+});
+
 test("the app's three places along the bottom: home, the carts on this phone, and 我的 with its orders, kept shops and reviews", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const id = await storeOf(request, slug);

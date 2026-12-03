@@ -4,17 +4,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood } from "../../api";
 import { BASE } from "../../base";
-import { bestSpend, dealsFor, type Applied } from "../../engine/deals";
+import { bestCoupon, bestSpend, dealsFor, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
 import { phoneDigits } from "../../engine/phone";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
-import { ApiFail, changeOrder, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf, type Cart } from "../api";
+import { ApiFail, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
-import { CodeField, codeTrouble, DealLines, SpendNudge, SpendTags } from "./Deals";
+import { CodeField, codeTrouble, Coupons, DealLines, SpendNudge, SpendTags } from "./Deals";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
@@ -517,6 +517,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         {page.offer.note && !changing && <Note text={page.offer.note} />}
         <HowChip points={page.points} rules={page.rules} onOpen={() => setHowOpen(true)} />
         <SpendTags deals={page.deals} />
+        <Coupons offerId={page.offer.id} coupons={page.coupons} />
       </section>
 
       {sections.length > 1 && <SectionTabs names={sections.map((name) => name || t("all"))} ids={sections.map((_, at) => `sec-${at}`)} label={t("goods")} />}
@@ -926,6 +927,9 @@ function Roster({ page }: { page: OfferPage }) {
 
 type Problems = Partial<Record<"name" | "phone" | "where" | "address" | "code" | "form", string>>;
 
+/** A coupon as checkout holds a code. */
+const couponCheck = (coupon: Coupon | null): CodeCheck | null => coupon && { code: coupon.code, off: coupon.off, percent: coupon.percent, min: coupon.min };
+
 /** The code an order had, as checkout holds one (its terms as they were given). */
 const codeOf = (deals: readonly Applied[]): CodeCheck | null => {
   const had = deals.find((deal) => deal.kind === "code");
@@ -945,8 +949,9 @@ interface Typed {
   phone: string;
   wechat: string;
   note: string;
-  /** a code the server said this group buy has (src/client/ui/Deals.tsx CodeField) */
+  /** a code the server said this group buy has (src/client/ui/Deals.tsx CodeField); `codeSet`: the buyer chose it (or took it out), so no claimed coupon takes its place */
   code: CodeCheck | null;
+  codeSet: boolean;
 }
 
 /** One screen: how to get it, who you are, a note, what it comes to, and the button. */
@@ -996,10 +1001,14 @@ function Checkout({
         wechat: was?.wechat ?? me.wechat,
         note: was?.note ?? "",
         // (an order being changed keeps its code, as it was given)
-        code: codeOf(was?.deals ?? []),
+        code: was ? codeOf(was.deals) : null,
+        codeSet: false,
       },
   );
-  const { how, pickupId, ruleId, address, name, phone, wechat, note, code } = form;
+  const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
+  // no code chosen: the best coupon this phone claimed that the goods reach, as they change
+  const auto = was || form.codeSet ? null : couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), goods));
+  const code = was || form.codeSet ? form.code : auto;
   const [problems, setProblems] = useState<Problems>({});
   /** how many times sending it has been turned back */
   const [tries, setTries] = useState(0);
@@ -1036,7 +1045,7 @@ function Checkout({
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
   // what comes off: the 满减 the goods reach, and the code (from its minimum), as the server will reckon it
-  const priced = dealsFor(page.deals, goods, code && goods >= code.min ? { kind: "code", ...code, uses: null, once: false } : null);
+  const priced = dealsFor(page.deals, goods, code && goods >= code.min ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
   const total = goods + fee - priced.off;
   // what the goods' prices before come to over their prices (an estimate for what's weighed)
   const saved = lines.reduce((sum, { item, qty }) => sum + (item.compareAt !== null && item.compareAt > item.price ? lineAmount(item.compareAt, qty) - lineAmount(item.price, qty) : 0), 0);
@@ -1062,7 +1071,11 @@ function Checkout({
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address });
     try {
-      onDone(was ? await changeOrder(was.code, tailOf(was.code) ?? was.tail, order) : await placeOrder(page.offer.id, order));
+      const got = was ? await changeOrder(was.code, tailOf(was.code) ?? was.tail, order) : await placeOrder(page.offer.id, order);
+      // (a claimed coupon is used up on this phone once an order has it)
+      const used = got.order.deals.find((deal) => deal.kind === "code")?.code;
+      if (used && claimedCoupons(page.offer.id).includes(used)) claimCoupon(page.offer.id, used, false);
+      onDone(got);
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       const detail = e instanceof ApiFail ? e.detail : {};
@@ -1072,7 +1085,7 @@ function Checkout({
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
       // (a code it can't have: said by it, and taken back unless it only needs more goods)
       if (why === "code" || why === "codeused" || why === "codeonce" || why === "codemin") {
-        if (why !== "codemin") set({ code: null });
+        if (why !== "codemin") set({ code: null, codeSet: true });
         return turnBack({ code: why === "codemin" ? t("dealCodeMin", { m: money(detail.min ?? 0) }) : codeTrouble(why) });
       }
       const words: Problems =
@@ -1191,7 +1204,7 @@ function Checkout({
           ))}
         </ul>
         {/* a code, where the group buy has codes (or the order being changed has one) */}
-        {(page.codes || code) && <CodeField offerId={page.offer.id} phone={was ? "" : phone} goods={goods} applied={code} problem={problems.code ?? null} onApplied={(check) => set({ code: check })} />}
+        {(page.codes || code) && <CodeField offerId={page.offer.id} phone={was ? "" : phone} goods={goods} applied={code} auto={auto !== null} problem={problems.code ?? null} onApplied={(check) => set({ code: check, codeSet: true })} />}
         <SpendNudge deals={page.deals} goods={goods} />
         <dl class="sums">
           <div>
