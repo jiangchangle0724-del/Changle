@@ -127,6 +127,42 @@ textarea {
     padding-right: var(--space-3);
   }
 }
+/* a gathering on a phone is one column, as ever; from 720 wide (a tablet, a computer) the grid has
+   the left and the best three stand beside it, staying in view as the grid scrolls by (so there's
+   no bar at the bottom), with who's in and the host's tools under the grid */
+.event-cols,
+.event-rest {
+  display: contents;
+}
+@media (min-width: 720px) {
+  .page-event {
+    max-width: 1120px;
+  }
+  .event-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 32%, 360px);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      "main side"
+      "rest side";
+    gap: var(--space-4) var(--space-6);
+    align-items: start;
+  }
+  .event-main {
+    grid-area: main;
+  }
+  .event-best {
+    position: sticky;
+    top: var(--space-4);
+    grid-area: side;
+  }
+  .event-rest {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    grid-area: rest;
+  }
+}
 
 /* ---------- the bar at the top ---------- */
 .bar {

@@ -548,6 +548,14 @@ people can make are always the brightest, even when only 2 of 9 can (the numbers
 say how many). The brightest also glow (`--glow`), like the lights over a stage (2026-12-02). Today's
 row is called "今天" / "Today" instead of its weekday, so where you are among the days shows at a glance.
 
+A phone is one column, at most `--page-max` wide. From 720 wide (DESIGN.md's first breakpoint; a
+tablet, a computer) a gathering has two (2026-12-03): the grid on the left, the best three beside it
+in a column of their own (`clamp(260px, 32%, 360px)`), staying in view as the grid scrolls by
+(`position: sticky`), so the bar at the bottom never comes up there; who's in, the host's tools and
+the date it goes under the grid. The title, the time once it's set and what comes after go across
+the top, and the page is at most 1120 wide. The order is the phone's: `.event-cols` and
+`.event-rest` are `display: contents` on a phone. Tests in `tests/e2e/wide.spec.ts`.
+
 ## Live
 
 Since 2026-11-12, at changle.ca/when. Merging a change to `tools/when/*` into `main` deploys it:
