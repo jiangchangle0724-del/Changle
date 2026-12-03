@@ -186,7 +186,13 @@ as record linkage does it): 1.7 ms of CPU for 800 events, where `similarity()` o
 take the step's 10 ms. The one kept is Steve's (submitted), then the organizer's own, then
 Ticketmaster's, then Showpass's; it takes what it lacks from the others (picture, Chinese, price,
 category, place), and their links go in `alsoOn` ("也在 Showpass" on the page, "Also on" in the
-calendar). A group with two listings from one source (a doubleheader) isn't merged. The publish row's
+calendar). Since 2 December also: one source's two listings of one event (UBC's calendar listing an
+opera for two departments; Meetup, Wesbrook's market): the very same time and place, every word of
+one name in the other's and the rest only framing ("presents"), so "(Ages 8-15)" or a second session
+stays; and a day the AI read (no time) with another source's timed listing that day, same place and
+most of the name (North Shore Tourism's "BCMFF World Tour" and Showpass's 19:30), the timed one kept.
+A group with two listings from one source that aren't each other's twins (a doubleheader joined
+through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
 note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
 that's up has comes from the last written publish row, not from reading the list back.
 KV: `events:live` (the published `Published`), `raw:<runId>:<source>:<part>` (the raw answer of

@@ -84,11 +84,19 @@ const rankOf = (c: Card) => (READ_BY_AI_IDS.has(c.source) ? 4 : (RANK[c.source] 
 const fuller = (e: PublicEvent) => (e.titleZh ? 1 : 0) + (e.summaryZh ? 1 : 0) + (e.imageUrl ? 1 : 0) + (e.priceMin !== null || e.isFree !== null ? 1 : 0);
 
 /** Why two listings are one event, or null. */
+/** Words that frame a name without making it another event: one source's "UBC Opera presents …" and "UBC Opera: …". */
+const FRAMING = new Set(["presents", "present", "presented", "featuring", "feat", "live", "official"]);
+
 function sameEvent(a: Card, b: Card, words: Words): string | null {
-  if (a.source === b.source || a.day !== b.day || a.e.allDay !== b.e.allDay) return null;
-  const minutes = Math.abs(a.ms - b.ms) / 60_000;
-  if (minutes > 90) return null;
-  if (a.e.allDay && (a.e.end ?? a.e.start).slice(0, 10) !== (b.e.end ?? b.e.start).slice(0, 10)) return null;
+  if (a.day !== b.day) return null;
+  const one = a.source === b.source;
+  // a day the AI read off a tourism board's words and a ticket seller's time, for one show (BCMFF at
+  // Centennial Theatre on 4 December 2026): the day and the place have to do
+  const dayAndTime = !one && a.e.allDay !== b.e.allDay && (READ_BY_AI_IDS.has(a.source) || READ_BY_AI_IDS.has(b.source));
+  if (a.e.allDay !== b.e.allDay && !dayAndTime) return null;
+  const minutes = dayAndTime ? 0 : Math.abs(a.ms - b.ms) / 60_000;
+  if (minutes > 90 || (one && minutes !== 0)) return null;
+  if (a.e.allDay && b.e.allDay && (a.e.end ?? a.e.start).slice(0, 10) !== (b.e.end ?? b.e.start).slice(0, 10)) return null;
   if (a.e.area && b.e.area && a.e.area !== b.e.area) return null;
   // the place first: it's what rules most pairs out, and the names' words are only worked out after
   const place = a.e.venue && b.e.venue ? samePlace(words.place(a), words.place(b)) : null;
@@ -97,6 +105,17 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   const shared = ta.filter((w) => tb.includes(w));
   const shorter = Math.min(ta.length, tb.length);
   const overlap = shared.length / Math.max(1, shorter);
+  if (one) {
+    // one source listing one event twice (UBC's calendar, for two of its departments): the very same
+    // time and place, and every word of one name in the other's ("UBC Opera: …" and "UBC Opera
+    // presents …"); a doubleheader ("Women's …", "Men's …") or a second show isn't
+    const samePl = !!place || (!!a.e.venue && a.e.venue.trim().toLowerCase() === b.e.venue?.trim().toLowerCase());
+    // the longer name's other words only frame it ("presents"): "(Ages 8-15)", "(page 2)" make another session
+    const [long, short] = ta.length >= tb.length ? [ta, tb] : [tb, ta];
+    const framed = long.every((w) => short.includes(w) || FRAMING.has(w));
+    return samePl && shared.length >= 2 && overlap === 1 && framed ? `listed twice by ${a.source}: same time, same place, name ${shared.length}/${shorter}` : null;
+  }
+  if (place && dayAndTime) return shared.length >= 2 && overlap >= 0.6 ? `same place ("${place}"), a day read and a time, name ${shared.length}/${shorter}` : null;
   if (place) {
     // the same place: most of the shorter name's words in the other's
     if (shared.length >= 2 && overlap >= 0.6) return `same place ("${place}"), ${minutes} min apart, name ${shared.length}/${shorter}`;
@@ -111,8 +130,10 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
 /**
  * The events with the listings of one event by several sources merged: the one kept is the
  * organizer's own where there is one, given what it lacks from the others (a picture, the Chinese,
- * the price), and their links in `alsoOn`. A group with two listings from one source isn't merged
- * (a doubleheader, two shows of one night): which of them the other is can't be told.
+ * the price), and their links in `alsoOn`. One source's two listings of one event (the same time,
+ * place and name) are merged too, without a link to itself; but a group with two listings of one
+ * source at different times isn't (a doubleheader, two shows of one night): which of them another
+ * source's is can't be told.
  */
 export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[]; merges: Merge[] } {
   const cards: Card[] = events.map((e) => ({
@@ -149,18 +170,25 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
   const parent = cards.map((_, i) => i);
   const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i])));
   const why = new Map<number, string>();
+  // one source's listings judged the same event between themselves (src: "listed twice")
+  const twin = cards.map((_, i) => i);
+  const twinOf = (i: number): number => (twin[i] === i ? i : (twin[i] = twinOf(twin[i])));
   for (const list of byDay.values()) {
     if (list.length < 2) continue;
     list.sort((x, y) => cards[x].ms - cards[y].ms);
+    const join = (x: number, y: number) => {
+      const reason = sameEvent(cards[x], cards[y], words);
+      if (!reason) return;
+      why.set(y, reason);
+      why.set(x, why.get(x) ?? reason);
+      parent[root(y)] = root(x);
+      if (cards[x].source === cards[y].source) twin[twinOf(y)] = twinOf(x);
+    };
     for (let x = 0; x < list.length; x++) {
-      for (let y = x + 1; y < list.length && cards[list[y]].ms - cards[list[x]].ms <= 90 * 60_000; y++) {
-        const reason = sameEvent(cards[list[x]], cards[list[y]], words);
-        if (!reason) continue;
-        why.set(list[y], reason);
-        why.set(list[x], why.get(list[x]) ?? reason);
-        parent[root(list[y])] = root(list[x]);
-      }
+      for (let y = x + 1; y < list.length && cards[list[y]].ms - cards[list[x]].ms <= 90 * 60_000; y++) join(list[x], list[y]);
     }
+    // a day the AI read (no time): against every timed listing of that day
+    for (const x of list) if (cards[x].e.allDay && READ_BY_AI_IDS.has(cards[x].source)) for (const y of list) if (!cards[y].e.allDay) join(y, x);
   }
   const groups = new Map<number, number[]>();
   for (const i of why.keys()) {
@@ -173,13 +201,16 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
   const merges: Merge[] = [];
   for (const members of groups.values()) {
     if (members.length < 2) continue;
-    const sources = members.map((i) => cards[i].source);
-    if (new Set(sources).size < sources.length) continue;
+    // a source twice in the group: only when its listings were judged one event between themselves
+    // (the same time, place and name); a doubleheader joined through another source's listing isn't
+    const twins = new Map<string, Set<number>>();
+    for (const i of members) twins.set(cards[i].source, (twins.get(cards[i].source) ?? new Set<number>()).add(twinOf(i)));
+    if ([...twins.values()].some((t) => t.size > 1)) continue;
     const [first, ...rest] = [...members].sort((x, y) => rankOf(cards[x]) - rankOf(cards[y]) || fuller(cards[y].e) - fuller(cards[x].e) || cards[x].e.id.localeCompare(cards[y].e.id));
     const keep: PublicEvent = { ...cards[first].e, alsoOn: [] };
     for (const i of rest) {
       const o = cards[i].e;
-      keep.alsoOn!.push({ source: o.sourceName, url: o.url });
+      if (cards[i].source !== cards[first].source && !keep.alsoOn!.some((a) => a.url === o.url)) keep.alsoOn!.push({ source: o.sourceName, url: o.url });
       keep.imageUrl ??= o.imageUrl;
       if (!keep.titleZh && o.titleZh) [keep.titleZh, keep.summaryZh] = [o.titleZh, o.summaryZh];
       keep.summaryEn ??= o.summaryEn;
@@ -191,6 +222,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
       dropped.add(i);
       merges.push({ keep: keep.id, drop: o.id, why: why.get(i) ?? "" });
     }
+    if (!keep.alsoOn!.length) delete keep.alsoOn;
     kept.set(first, keep);
   }
   return { events: cards.flatMap((c, i) => (dropped.has(i) ? [] : [kept.get(i) ?? c.e])), merges };
