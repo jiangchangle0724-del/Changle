@@ -97,6 +97,14 @@ spring. While a page's data comes, it shows the shapes it will have with a light
 come (`main.tsx` marks it), rather than drawing in line by line. With reduced motion: no rising, no
 light, no spring.
 
+Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
+soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
+Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water
+(`EmptyArt`), and the way to go looking. A good's page has its pictures up under the bar, edge to
+edge, and its words on a card with round shoulders over them, as a shop's and a group buy's pages
+do. A shop's stars and how its goods reach you are one card of two lines. Home's search is filled
+in grey, the way a phone app's is.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and

@@ -64,7 +64,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
 
   if (!page) {
     return (
-      <div class="page">
+      <div class="page page-grouped">
         <TopBar />
         {tail && !problem ? (
           <Ghosts kind="list" />
@@ -104,7 +104,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   const payee = emailIn(shop.pay);
 
   return (
-    <div class="page">
+    <div class="page page-grouped">
       <TopBar />
 
       <section class={`hero${gone ? " receipt-gone" : ""}`}>

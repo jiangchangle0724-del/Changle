@@ -346,6 +346,19 @@ export function Ghosts({ kind }: { kind: "offer" | "shop" | "list" }) {
   );
 }
 
+/** Nothing here yet: a bag with the mark's sun over its water, drawn in lines (an empty cart, no orders). */
+export function EmptyArt() {
+  return (
+    <svg class="empty-art" width="112" height="112" viewBox="0 0 112 112" fill="none" aria-hidden="true" focusable="false">
+      <circle class="empty-art-ground" cx="56" cy="56" r="52" />
+      <path class="empty-art-line" d="M32 42h48l-4 42a6 6 0 0 1-6 5.4H42a6 6 0 0 1-6-5.4z" stroke-width="3" stroke-linejoin="round" />
+      <path class="empty-art-line" d="M44 42v-4a12 12 0 0 1 24 0v4" stroke-width="3" stroke-linecap="round" />
+      <path class="empty-art-sun" d="M46 69a10 10 0 0 1 20 0z" />
+      <path class="empty-art-line" d="M41 74c3.300-1.700 6.700-1.700 10 0s6.700 1.700 10 0 6.700-1.700 10 0" stroke-width="3" stroke-linecap="round" />
+    </svg>
+  );
+}
+
 /** The bar at the top: the mark and the tool's name (home), and the language. */
 export function TopBar() {
   const lang = useLang();

@@ -12,7 +12,7 @@ import { fullName, weighed } from "../../engine/types";
 import { allCarts, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, myOrders, photoUrl, saveCart, type Cart } from "../api";
 import { dayText, t } from "../i18n";
 import { Good } from "./Good";
-import { brandStyle, Ghosts, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, EmptyArt, Ghosts, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
 
 type Stage = "cancelled" | "going" | "review" | "done";
@@ -58,7 +58,7 @@ export function Me() {
   const reviewed = (cards ?? []).filter((card) => card.stars !== null);
 
   return (
-    <div class="page page-home page-tabs">
+    <div class="page page-home page-tabs page-grouped">
       <TopBar />
       <section class="me-head">
         <h1>{t("tabMe")}</h1>
@@ -89,6 +89,7 @@ export function Me() {
           <Ghosts kind="list" />
         ) : cards.length === 0 ? (
           <div class="me-none">
+            <EmptyArt />
             <p class="hint">{t("meNone")}</p>
             <a class="btn btn-quiet" href={`${BASE}/`}>
               {t("toLook")}
@@ -278,13 +279,14 @@ export function Carts() {
     }
   }, []);
   return (
-    <div class="page page-home page-tabs">
+    <div class="page page-home page-tabs page-grouped">
       <TopBar />
       <section class="me-head">
         <h1>{t("tabCart")}</h1>
       </section>
       {carts.length === 0 ? (
         <div class="me-none">
+          <EmptyArt />
           <p class="hint">{t("cartsNone")}</p>
           <a class="btn btn-quiet" href={`${BASE}/`}>
             {t("toLook")}

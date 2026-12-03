@@ -1117,7 +1117,7 @@ function Checkout({
   }
 
   return (
-    <form class="page page-with-dock" onSubmit={submit} noValidate ref={sheet}>
+    <form class="page page-with-dock page-grouped" onSubmit={submit} noValidate ref={sheet}>
       <header class="bar">
         <button type="button" class="bar-back" onClick={onBack}>
           <IconBack />
