@@ -12,6 +12,7 @@
 import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useAccount } from "../account/AccountContext";
+import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
 import { useRates, type FxState } from "../tools/fx";
 import { CURRENCIES, sizeClass } from "../tools/money";
@@ -299,6 +300,8 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
         });
     // (refused only when the ledger changed under this screen: someone on another phone got there first)
     if (!done) return toast(say(lang, "notSaved"), { tone: "warning" });
+    // (a tick you feel as it lands in the list)
+    haptic(12);
     saved.current = true;
     onSaved(id);
   };

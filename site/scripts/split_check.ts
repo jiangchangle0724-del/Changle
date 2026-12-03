@@ -4215,6 +4215,8 @@ async function itemizing() {
   }
   const a = await phone(390, 664, "zh");
   await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // (what the phone was asked to vibrate: as text, so the build's helpers stay out of the page)
+  await a.addInitScript({ content: `window.buzzed = []; Object.defineProperty(navigator, "vibrate", { configurable: true, value: function (p) { window.buzzed.push(p); return true; } });` });
   const pa = await open(a, true);
   await start(pa, "逐项", ["阿甲", "阿乙"]);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
@@ -4241,7 +4243,10 @@ async function itemizing() {
   );
   const line = (k: number) => lines.nth(k).locator(".split-claim-tap");
   const tapFor = (who: string) => sheet.locator(".split-claim-whos").getByRole("button", { name: who, exact: true }).click();
+  const ticks = async () => ((await pa.evaluate(() => (window as unknown as { buzzed: unknown[] }).buzzed)) as unknown[]).length;
+  const before = await ticks();
   await line(0).click();
+  ok((await ticks()) === before + 1, "a line tapped: a tick you feel");
   ok((await line(0).getAttribute("aria-pressed")) === "true" && (await youPay("$44.30")), "the poutine tapped: yours, and what you come to rolls to $44.30 (the rest still three ways)");
   await tapFor("阿甲");
   await line(1).click();
@@ -4423,6 +4428,14 @@ async function momenting() {
   await start(pa, "惠斯勒周末", ["阿甲", "阿乙"]);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
   await spend(pa, "90");
+  const buzz = async () => (await pa.evaluate(() => (window as unknown as { buzzed: unknown[] }).buzzed)) as unknown[];
+  ok((await buzz()).at(-1) === 12, "记好了: a tick you feel as it lands (12 ms)");
+  // the list: its card has its people's faces, and owing, no seal
+  await pa.goto(`${base}/split`);
+  const owing = pa.locator(".split-ledger", { hasText: "惠斯勒周末" });
+  await owing.waitFor();
+  ok((await owing.locator(".split-crew-pile .split-face").count()) === 3 && (await owing.locator(".split-ledger-seal").count()) === 0, "in the list, still owing: its three faces, no seal");
+  await owing.click();
   await pa.getByRole("tab", { name: t("settle") }).click();
   ok((await button(pa, "sendPicture").count()) === 1 && (await button(pa, "momentSend").count()) === 0, "still owing: the bar sends the plan");
   for (let i = 0; i < 4; i++) {
@@ -4434,7 +4447,8 @@ async function momenting() {
   }
   await pa.locator(".split-square.is-stamping").waitFor({ timeout: 2000 });
   await pa.waitForTimeout(700);
-  const buzzed = (await pa.evaluate(() => (window as unknown as { buzzed: unknown[] }).buzzed)) as unknown[];
+  const buzzed = await buzz();
+  ok(buzzed.filter((x) => x === 12).length === 2, `each of the two transfers marked ticks too (${JSON.stringify(buzzed.slice(-4))})`);
   const ink = await pa.locator(".split-seal").evaluate((e) => getComputedStyle(e).color);
   ok(JSON.stringify(buzzed.at(-1)) === JSON.stringify([24, 40, 12]) && ink === "rgb(255, 107, 94)", `the last one marked: the seal comes down in red ink (${ink}) and the phone thuds (${JSON.stringify(buzzed.at(-1))})`);
   await pa.screenshot({ path: join(out, "moment-stamped-zh-390x664.png") });
@@ -4488,6 +4502,15 @@ async function momenting() {
   await pa.screenshot({ path: join(out, "moment-sheet-en-320x568.png") });
   const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.closest(".ui-visually-hidden") || e.getBoundingClientRect().right <= window.innerWidth + 0.5));
   ok(en.alt.includes(say("en", "momentSpent", { amount: "$90.00" })) && fits, `in English (${en.alt.split("\n").slice(2, 4).join(" / ")}), and on a 320 phone it fits`);
+  // the list of ledgers: its card has its people's faces, and squared, the little red seal
+  await pa.getByRole("dialog").getByRole("button", { name: say("en", "ok"), exact: true }).click();
+  await closed(pa);
+  await pa.goto(`${base}/split`);
+  const card = pa.locator(".split-ledger", { hasText: "惠斯勒周末" });
+  await card.waitFor();
+  const look = await card.evaluate((e) => ({ faces: e.querySelectorAll(".split-crew-pile .split-face").length, seal: e.querySelector(".split-ledger-seal")?.textContent ?? "", wide: e.getBoundingClientRect().right <= window.innerWidth + 0.5 && [...e.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= window.innerWidth + 0.5) }));
+  ok(look.faces === 3 && look.seal === "两清" && look.wide, `its card in the list: the three faces, the seal (${look.seal}), and on a 320 phone it fits`);
+  await pa.screenshot({ path: join(out, "moment-ledgers-en-320x568.png") });
   await a.close();
 }
 
