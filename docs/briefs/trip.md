@@ -151,6 +151,7 @@
   - 两个手指（第四步，12-02 Steve：「下一步」）：手机上捏合放大缩小地图，松手停在最近的一档（小、中、大，跟菜单里选一样记住，画面停在手指放下的地方）；两指转过 12 度桌子就跟着转（像转盘，绕中间转，这一轮过完转回原位）；两指一起往上推棋盘斜得更多、往下更平（12 到 50 度，记在这台手机上 `bt.tilt`，没动过是 26 度），人、房子、地标看起来更立体；两指一起横着拖，大地图跟着走。小的那一档一个手指还能滚动页面（`touch-action: pan-y`），Safari 自己的页面缩放在棋盘上关掉（`gesturestart`）。电脑上 Ctrl+滚轮（触摸板两指捏）同样缩放。大屏不开，走棋时不响应（镜头归走棋）。代码在 `ui/mapView.ts`（`onSize`、`onTurn`、`onLean`）和 `ui/Board.tsx`；测试 `tests/e2e/world3d.spec.ts` 第三条（用 Chromium 的多点触摸）。
   - 中间的地球（第五步，12-02 Steve：「下一步」）：手机和电脑上，棋盘中间平面地图的位置立起一个真的地球（`world3d/globe.ts`）：大半埋在棋盘里，套在一圈刻着度数的黄铜环里（`--globe-ring`），桌上一圈地球的蓝光。地平线半径 180，比棋子站的位置（294 往里，6 队挤一格时第三排在 191）更靠里，人不会站进地球里。用大屏地球同一套 NASA 白天和夜晚卫星图（2048，轻的手机减半），白天黑夜按真实的太阳，黄昏一圈暖光，海面反光，边缘一圈大气光；每座城一个所在地区颜色的点。图片到了从棋盘里升起来（1.5 秒），同时平面地图、航线、小飞机让开（`.globe3d`）；图片下不来就没有地球，平面地图照旧。平时把轮到的那队所在城市转到正对看的人、北朝上（按这一轮桌子停的角度算，两指转桌子时地球跟着桌子转），那个城的点亮一圈光、闪两下。有队飞去别的地区：起飞前先转到出发城、航线朝屏幕上方，然后航线格上那架客机（收起轮子）沿大圆航线飞，尾迹是队色，地球在飞机下面转，飞机一直往屏幕上方飞；落地后航线淡淡留着，到下一次飞行。大屏不变（它有自己的地球）。测试：`tests/globe3d.test.ts`（转的方向），`tests/e2e/world3d.spec.ts` 第四条（升起来、平面地图让开、飞一次、关掉 3D 平面地图回来）。
   - 12-03 在 Steve 的电脑上（AMD 集成显卡，D3D11）开了线上版试玩：地球升起来、平面地图让开、4 个旅行者都在，没有报错。试完把浏览器里的试玩存档和设置恢复成原样（试玩大厅：测试 + 三个电脑队）。
+  - 12-03 修好一个大毛病：两队以上时，每个 3D 旅行者一做动作（挥手、欢呼、难过、东张西望）腿就翻到头上。原因：所有人共用同一套动作，做成「叠加动作」时会直接改动作本身，第二个人再做一遍就错了。现在每人用自己的一份。测试：`tests/e2e/world3d.spec.ts` 第五条，玩到每人做过一两个动作，看脚有没有高过屁股（修之前脚高出 50 左右，修之后一直在下面）。
   - 12-02 在 Steve 的电脑上（AMD 集成显卡）看过线上版：WebGL 正常、没有报错，每个文件 0.1 到 0.3 秒下完。发现一个毛病：浏览器窗口藏起来时，它把页面的画面压到每秒一帧，却不说页面被藏了，「慢就换回 2D」把它当成了慢手机。现在隔半秒以上的那一帧不算（是浏览器在停，不是画得慢），太少的帧不下结论。
   - 下载：`world3d.js` 压缩后约 175 KB，动作 200 KB，每队一个人约 300 KB，开局后才下，只下场上有的队。手机上最多按 2 倍像素画（轻的手机 1.5 倍），什么都不动只有呼吸时每秒 30 帧，省电。
   - 怎么重新做这些人：`games/been-there/scripts/travelers/README.md`（不在构建和 CI 里跑）。
@@ -252,6 +253,7 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-03 到此一游: fix: with two teams or more, every 3D traveler's gestures folded its legs over its head (the clips were made additive twice); a test now watches their feet
 - 2026-12-02 到此一游: the real world as a globe set into the middle of the 3D board, turning to the team on turn; flights flown over it by an airliner
 - 2026-12-02 到此一游: two fingers on a phone pinch the map, turn the table and lean the board back; Ctrl and the wheel zoom on a laptop
 - 2026-12-02 到此一游: each city's landmark as a little 3D model on its space, an airliner on each route

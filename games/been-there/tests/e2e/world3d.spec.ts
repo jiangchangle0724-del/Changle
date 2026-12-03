@@ -262,3 +262,37 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   await expect(p.page.locator(".roundboard .routemap")).toBeVisible();
   expect(p.errors).toEqual([]);
 });
+
+test("每个旅行者做动作（挥手、欢呼、难过……）时脚都在身子下面：动作不会互相串（之前第二个以后的人一做动作腿就翻到头上）", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "动作", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  type T = { seat: number; fold: number | null; made: number };
+  const travelers = () => p.page.evaluate(() => ((window as unknown as { __w3d?: T[] }).__w3d ?? []).map((t) => ({ seat: t.seat, fold: t.fold, made: t.made })));
+  // Played on (buying nothing) till every team's traveler has made a gesture or two (each waves as
+  // its turn comes, and reacts to what happens).
+  for (const end = Date.now() + 120_000; Date.now() < end; ) {
+    const ts = await travelers();
+    if (ts.length >= 4 && ts.every((t) => t.made >= 2)) break;
+    if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
+  }
+  const ts = await travelers();
+  expect(ts.length).toBeGreaterThanOrEqual(4);
+  for (const t of ts) {
+    expect(t.made, `seat ${t.seat} made gestures`).toBeGreaterThanOrEqual(1);
+    // (standing, its feet some 50 units under its hips, a jump's tuck or a crouch nearer; folded over,
+    // above them)
+    expect(t.fold, `seat ${t.seat}'s feet stayed under its hips`).toBeLessThan(0);
+  }
+  expect(p.errors).toEqual([]);
+});
