@@ -8,6 +8,8 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { probeV2Levels } from './probe.mjs';
+import { auditAllLevelSimilarities, checkV2Replay, validateV2StaticRules } from './v2-rules.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const levelsDir = join(root, 'levels');
@@ -963,7 +965,7 @@ async function serve(entries, screenshot) {
     else {
       // 后厨、雪山、老宅、太空站的关也认（原来只认 table / van，`--screenshots` 截新场景时 404）；远景画只有 table、van 两张，别的世界程序画
       // 节日关（fest-xmas 这样的编号，C19）也认：原来只认带两位数字的编号，`--screenshots` 截节日关时 404（#851 的 Codex 绕过去截的）
-      const match = /^\/(levels|replays)\/([a-z]+-(?:\d{2}|[a-z]+))$/.exec(path);
+      const match = /^\/(levels|replays)\/([a-z]+-(?:\d{2,3}|[a-z]+))$/.exec(path);
       const entry = match && entries.find((e) => e.level.id === match[2]);
       if (!entry) { res.writeHead(404); res.end(); return; }
       res.setHeader('Content-Type', 'application/json');
@@ -1366,7 +1368,12 @@ async function checkTeams(physics, existing) {
     if (e.code === 'ENOENT') return [];
     throw e;
   });
-  const found = files.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+  const allTeamFiles = files.filter((f) => f.endsWith('.json'));
+  const v2TeamIds = new Set();
+  for (const f of allTeamFiles) {
+    if ((await readJSON(join(teamDir, f))).v2) v2TeamIds.add(f.slice(0, -5));
+  }
+  const found = allTeamFiles.map((f) => f.slice(0, -5)).filter((id) => !v2TeamIds.has(id));
   found.forEach((id) =>
     assert(teamIds.includes(id), `unexpected team level ${id}: team-01…team-06 only`),
   );
@@ -1376,7 +1383,7 @@ async function checkTeams(physics, existing) {
   });
   const allowed = found.flatMap((id) => [4, 5, 6].map((n) => `${id}.p${n}.json`));
   replayFiles
-    .filter((f) => f.endsWith('.json'))
+    .filter((f) => f.endsWith('.json') && ![...v2TeamIds].some((id) => f === `${id}.json` || f.startsWith(`${id}.p`)))
     .forEach((f) => assert(allowed.includes(f), `unexpected team replay ${f}`));
   const entries = [];
   const readme = await readFile(join(teamDocs, 'README.md'), 'utf8');
@@ -1887,7 +1894,12 @@ async function inspectMulti(physics, level, replay) {
 }
 async function checkMulti(physics, existing) {
   const files = await readdir(multiDir).catch(e => { if (e.code === 'ENOENT') return []; throw e; });
-  const found = files.filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
+  const allMultiFiles = files.filter(f => f.endsWith('.json'));
+  const v2MultiIds = new Set();
+  for (const f of allMultiFiles) {
+    if ((await readJSON(join(multiDir, f))).v2) v2MultiIds.add(f.slice(0, -5));
+  }
+  const found = allMultiFiles.map(f => f.slice(0, -5)).filter(id => !v2MultiIds.has(id));
   found.forEach(id => assert(multiIds.includes(id), `unexpected multi level ${id}: multi-01…multi-09 only`));
   if (!found.length) return [];
   const readme = await readFile(join(multiDocs, 'README.md'), 'utf8');
@@ -1896,7 +1908,9 @@ async function checkMulti(physics, existing) {
   const hardSections = JSON.parse(manifest[1]);
   const replayFiles = await readdir(join(multiDir, 'replays'));
   const allowed = found.flatMap(id => [2, 3, 4].map(n => `${id}.p${n}.json`));
-  replayFiles.filter(f => f.endsWith('.json')).forEach(f => assert(allowed.includes(f), `unexpected multi replay ${f}`));
+  replayFiles
+    .filter(f => f.endsWith('.json') && ![...v2MultiIds].some(id => f === `${id}.json` || f.startsWith(`${id}.p`)))
+    .forEach(f => assert(allowed.includes(f), `unexpected multi replay ${f}`));
   const entries = [];
   console.log('\nMulti levels (2–4 players)');
   console.log('| Level | Players | Seconds | Deaths (P1…) | All reached | Par ratio | Size | Checkpoint segments (s) | Cooperation per section (chain s / boost s / throws / plate crossings) | Solo cleared | Idle max (s) |');
@@ -2017,8 +2031,66 @@ async function screenshotMulti(entries) {
 }
 
 
+async function checkV2Levels(physics) {
+  const dirs = [levelsDir, multiDir, teamDir];
+  const items = [];
+  for (const dir of dirs) {
+    const fs = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.json')).sort();
+    for (const f of fs) {
+      const level = await readJSON(join(dir, f));
+      if (level.v2) items.push({ id: f.slice(0, -5), dir, level });
+    }
+  }
+  if (!items.length) return [];
+  console.log('\nv2 levels');
+  console.log('| Level | Players | Seconds | Deaths (P1…) | All reached | Par ratio | Size | Airborne pair grabs | Max chain |');
+  console.log('| --- | ---: | ---: | --- | :---: | ---: | --- | ---: | ---: |');
+  const entries = [];
+  for (const { id, dir, level } of items) {
+    assert.equal(level.id, id);
+    assert(['table', 'van', 'kitchen', 'snow', 'house', 'space'].includes(level.world), `${id}: invalid world ${level.world}`);
+    assert(level.name?.zh && level.name?.en && level.teaches, `${id}: missing bilingual name / lesson`);
+    assert(finite(level.w) && level.w > 0 && finite(level.h) && level.h > 0, `${id}: invalid size`);
+    point(level.spawn);
+    rectangle(level.goal);
+    assert(inside(level, level.spawn) && inside(level, level.goal) && inside(level, { x: level.goal.x + level.goal.w, y: level.goal.y + level.goal.h }), `${id}: spawn/goal outside level`);
+    assert(finite(level.deathY) && level.deathY > level.spawn.y, `${id}: invalid deathY`);
+    assert(finite(level.par?.seconds) && level.par.seconds >= 20 && level.par.seconds <= 360, `${id}: invalid par.seconds`);
+    machines(level, id);
+    gates(level, id);
+    kitchen(level, id);
+    snow(level, id);
+    house(level, id);
+    space(level, id);
+    newMechanics(level, id);
+    const staticErrors = validateV2StaticRules(level);
+    assert.equal(staticErrors.length, 0, staticErrors.join('\n'));
+
+    const replayRel = level.replay ?? `replays/${id}.json`;
+    const replay = await readJSON(join(dir, replayRel));
+    replayShape(level, replay, id, replay.players);
+    const rep = await checkV2Replay(physics, level, replay);
+    assert.equal(rep.errors.length, 0, rep.errors.join('\n'));
+    const ratio = rep.result.seconds / level.par.seconds;
+    assert(ratio >= 0.5 && ratio <= 2, `${id}: time outside par × [0.5, 2]`);
+    console.log(
+      `| ${id} | ${replay.players} | ${rep.result.seconds.toFixed(2)} | ${rep.result.deaths.join(' / ')} | YES | ${ratio.toFixed(3)} | ${level.w}×${level.h} | ${rep.airbornePairGrabs} | ${rep.maxChainLength} |`,
+    );
+    entries.push({ level, replay, result: rep.result });
+  }
+  const probeReports = await probeV2Levels(entries.map((e) => e.level), { log: console.log });
+  const probeErrors = probeReports.flatMap((r) => r.errors);
+  assert.equal(probeErrors.length, 0, probeErrors.join('\n'));
+  return entries;
+}
+
 try {
-  const files = (await readdir(levelsDir)).filter((f) => f.endsWith('.json')).sort();
+  const allRootFiles = (await readdir(levelsDir)).filter((f) => f.endsWith('.json')).sort();
+  const v2RootIds = new Set();
+  for (const f of allRootFiles) {
+    if ((await readJSON(join(levelsDir, f))).v2) v2RootIds.add(f.slice(0, -'.json'.length));
+  }
+  const files = allRootFiles.filter((f) => !v2RootIds.has(f.slice(0, -'.json'.length)));
   const found = files.map((f) => f.slice(0, -'.json'.length));
   for (const id of baseIds) assert(found.includes(id), `missing contracted level ${id}`);
   for (const id of found) assert(baseIds.includes(id) || isHard(id) || isScene(id), `unexpected level ${id}: the twelve contracted levels plus hard levels table-13…18 / van-19…24 and the new scenes (${Object.values(SCENES).map((s) => `${s.ids[0]}…${s.ids[5]}`).join(', ')}) only`);
@@ -2029,7 +2101,9 @@ try {
   const festFiles = await listJSON(festDir);
   for (const f of festFiles) assert(isFest(f.slice(0, -'.json'.length)), `unexpected holiday level ${f}: ${festIds.join(', ')} only`);
   ids.push(...festIds.filter((id) => festFiles.includes(`${id}.json`)));
-  const replayFiles = await listJSON(join(levelsDir, 'replays'));
+  const replayFiles = (await listJSON(join(levelsDir, 'replays'))).filter(
+    (f) => ![...v2RootIds].some((id) => f === `${id}.json` || f.startsWith(`${id}.p`)),
+  );
   const festReplayFiles = await listJSON(join(festDir, 'replays'));
   for (const id of ids) assert((isFest(id) ? festReplayFiles : replayFiles).includes(`${id}.json`), `${id}: needs its own replay`);
   // 别的人数的回放：replays/<id>.p<人数>.json，只给按人数摆的关、每种摆法一份
@@ -2214,6 +2288,16 @@ try {
   if (process.argv.includes('--screenshots') || process.argv.includes('--serve')) await serve(entries, process.argv.includes('--screenshots'));
   const teamEntries = await checkTeams(physics, entries);
   const multiEntries = await checkMulti(physics, [...entries, ...teamEntries]);
+  const v2Entries = await checkV2Levels(physics);
+  // G2：全关平移查重与机关相对位置查重。v2 关超标即红；老关之间只输出警告，不判红。
+  const allLevelsForSim = [...entries, ...teamEntries, ...multiEntries, ...v2Entries].map((e) => e.level);
+  const simAudit = auditAllLevelSimilarities(allLevelsForSim);
+  if (simAudit.warnings.length) {
+    console.log(`v2-similarity: ${simAudit.warnings.length} legacy level pairs exceed v2 limits (surface > 35% or mechanics > 40%) — warning only`);
+    for (const w of simAudit.warnings) console.log(`  WARN ${w.message}`);
+  }
+  assert.equal(simAudit.errors.length, 0, simAudit.errors.map((e) => e.message).join('\n'));
+  if (v2Entries.length) console.log(`v2: ${v2Entries.length} v2 levels validated`);
   // 手酸（A11）：简单的关不许写 stamina；中等、困难的闯关和多人关里按手酸录过回放的有几关
   const climbing = [...entries, ...multiEntries];
   for (const e of climbing) assert(!(e.level.stamina && tierOf(e.level) < 1), `${e.level.id}: stamina is only for medium and hard levels`);
