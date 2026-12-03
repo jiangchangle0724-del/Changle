@@ -59,9 +59,17 @@ export function awardsOf(people: readonly string[], tally: Readonly<Record<strin
  * 分类: the next card for the categories in `packs`. `pile` holds the places (in `cards`) not dealt
  * yet, of every category, dealt from the end; the card comes out of it. Once it holds none of
  * `packs`, those cards are shuffled back in first (all but `current`, unless that's the only one).
+ * `allow` can rule cards out for now (点名卡 with too few players): they stay in the pile.
  */
-export function deal(pile: number[], cards: readonly { cat: string }[], packs: readonly string[], shuffle: <X>(a: readonly X[]) => X[], current: number | null = null): number {
-  const fits = (i: number) => packs.includes(cards[i]?.cat ?? "");
+export function deal(
+  pile: number[],
+  cards: readonly { cat: string }[],
+  packs: readonly string[],
+  shuffle: <X>(a: readonly X[]) => X[],
+  current: number | null = null,
+  allow: (i: number) => boolean = () => true,
+): number {
+  const fits = (i: number) => packs.includes(cards[i]?.cat ?? "") && allow(i);
   let at = pile.length - 1;
   while (at >= 0 && !fits(pile[at])) at--;
   if (at < 0) {
@@ -75,3 +83,25 @@ export function deal(pile: number[], cards: readonly { cat: string }[], packs: r
 
 /** How many of `packs`' cards are still in `pile`. */
 export const leftIn = (pile: readonly number[], cards: readonly { cat: string }[], packs: readonly string[]) => pile.filter((i) => packs.includes(cards[i]?.cat ?? "")).length;
+
+/*
+ * 点名卡: a card with {who} names a player at the table, picked when it's dealt. That player sits
+ * the card out (they don't answer 我从来没有, and nobody can pick them in 谁最有可能), so these
+ * cards are dealt only with three or more players.
+ */
+export const WHO = "{who}";
+export const hasWho = (c: { zh: string } | undefined | null) => !!c && c.zh.includes(WHO);
+export const WHO_MIN = 3;
+
+/** The named player's name in a card's line; in Chinese a Latin name gets a space each side. */
+export function fillWho(text: string, name: string, lang: "zh" | "en"): string {
+  if (!text.includes(WHO)) return text;
+  const spaced = lang === "zh" && /^[\x20-\x7e]/.test(name) && /[\x20-\x7e]$/.test(name);
+  return text.replace(WHO, spaced ? ` ${name} ` : name).replace(/^ | $/g, "").replace(/ {2,}/g, " ");
+}
+
+/** A player to name, not the one named last time if anyone else will do. */
+export function pickWho(ids: readonly string[], last: string | null, random: () => number = Math.random): string | null {
+  const pool = ids.length > 1 ? ids.filter((id) => id !== last) : [...ids];
+  return pool.length ? pool[Math.floor(random() * pool.length)] : null;
+}

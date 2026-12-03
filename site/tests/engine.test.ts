@@ -36,7 +36,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
-import { awardsOf, deal, fold, leftIn } from "../src/shared/prompts";
+import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/shared/prompts";
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
@@ -1592,6 +1592,55 @@ test("prompts: never + likely", () => {
   ok(r2.top?.[0] === "p3", "most voted is top");
 });
 
+test("prompts: 点名卡 name someone at the table, who sits the card out", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  for (const m of ["never", "likely"] as const) {
+    const named = PROMPT_CARDS[m].filter((c) => hasWho(c));
+    ok(named.length >= 15, `${m}: ${named.length} 点名卡`);
+    ok(named.every((c) => c.zh.split("{who}").length === 2 && c.en.split("{who}").length === 2), `${m}: each names exactly one player, in both languages`);
+  }
+  ok(fillWho("被{who}放过鸽子", "Ann", "zh") === "被 Ann 放过鸽子" && fillWho("被{who}放过鸽子", "小明", "zh") === "被小明放过鸽子" && fillWho("{who}最有可能", "Ann", "zh") === "Ann 最有可能", "a Latin name gets spaces in Chinese, a Chinese one doesn't");
+  ok(pickWho(["a", "b"], "a") === "b" && pickWho(["a"], "a") === "a" && pickWho([], null) === null, "pickWho: not the one named last time, if anyone else will do");
+
+  const whoNever = PROMPT_CARDS.never.findIndex((c) => hasWho(c));
+  const plainNever = PROMPT_CARDS.never.findIndex((c, i) => i > 0 && !hasWho(c) && c.cat === PROMPT_CARDS.never[whoNever].cat);
+  const whoLikely = PROMPT_CARDS.likely.findIndex((c) => hasWho(c));
+  // two players: a 点名卡 waits in the pile; the plain card under it is dealt
+  const two = setup(2);
+  const v2 = () => two.view<PV>("p0");
+  two.act("p0", { a: "start", game: "prompts" });
+  const st2 = two.eng.d.game!.s as Record<string, unknown>;
+  Object.assign(st2, { packs: [PROMPT_CARDS.never[whoNever].cat], piles: { never: [plainNever, whoNever] } });
+  two.g("p0", "draw");
+  ok(v2().card?.zh === PROMPT_CARDS.never[plainNever].zh && v2().who === null, "two players: no 点名卡");
+
+  const t = setup(4);
+  const v = (pid = "p0") => t.view<PV>(pid);
+  t.act("p0", { a: "start", game: "prompts" });
+  const st = t.eng.d.game!.s as Record<string, unknown>;
+  Object.assign(st, { packs: [...PROMPT_CATS.map((k) => k.id)], piles: { never: [whoNever], likely: [whoLikely] } });
+  t.g(v().reader, "draw");
+  const named = v().who!;
+  ok(!!named && t.ids.includes(named) && v().card?.zh.includes("{who}"), "the card names a player");
+  t.g(named, "ans", { yes: true });
+  ok(!v().answered.includes(named), "the named player doesn't answer");
+  const rest = t.ids.filter((id) => id !== named);
+  for (const id of rest) t.g(id, "ans", { yes: true });
+  const r = v().result!;
+  ok(v().phase === "reveal" && r.yes?.length === 3 && !r.yes.includes(named) && "all" in r && r.all === true, "everyone else answering reveals it; all of them have: 全员沦陷");
+  t.g("p0", "next");
+  ok(v().who === null, "the next card names nobody yet");
+  t.g("p0", "mode", { mode: "likely" });
+  t.g(v().reader, "draw");
+  const named2 = v().who!;
+  ok(!!named2 && named2 !== named, "谁最有可能 names someone too, not the same player twice running");
+  const voter = t.ids.find((id) => id !== named2)!;
+  t.g(voter, "vote", { target: named2 });
+  ok(!v().answered.includes(voter), "nobody can vote for the named player");
+  t.g(named2, "vote", { target: voter });
+  ok(v().answered.includes(named2), "the named player votes like anyone");
+});
+
 test("prompts: 分类, 数手指, story time, the titles, and rooms from before them", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
   // the cards: every 分类 has plenty in both games, in both languages, reading on from the lead line, none twice
@@ -1625,6 +1674,10 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
   const t = setup(4);
   const v = (pid = "p0") => t.view<PV>(pid);
   t.act("p0", { a: "start", game: "prompts" });
+  // (点名卡 have a test of their own: this one deals none, so who answers stays fixed)
+  const plain = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  const plainPiles = () => ({ never: plain("never"), likely: plain("likely") });
+  Object.assign(t.eng.d.game!.s as object, { piles: plainPiles() });
   ok(v().packs?.join() === PROMPT_MILD.join() && v().fingers === 0, "starts on every 分类 but 辣, not counting fingers");
   t.g("p1", "packs", { packs: ["spicy"] });
   t.g("p1", "fingers", { n: 5 });
@@ -1633,7 +1686,7 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
   t.g("p0", "packs", { packs: [] });
   t.g("p0", "fingers", { n: 5 });
   ok(v().packs?.join() === "spicy" && v().fingers === 5, "the host picks 辣 alone (an unknown one is dropped, an empty pick changes nothing) and five fingers");
-  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy").length;
+  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy" && !hasWho(c)).length;
   t.g("p0", "draw");
   ok(v().card?.cat === "spicy" && v().left === spicyCards - 1, "辣 deals a spicy card");
   t.g("p0", "fingers", { n: 10 });
@@ -1685,8 +1738,10 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
   // one from before 尺度 and 数手指
   for (const k of ["packs", "heat", "fingers", "lost", "tally", "piles"]) delete st[k];
   Object.assign(st, { decks: { never: [3, 2, 1], likely: [1] }, phase: "draw", card: null, result: null, mode: "never" });
+  const kept = plainPiles();
   const old = v();
   ok(old.packs?.join() === PROMPT_MILD.join() && old.fingers === 0 && Object.keys(old.lost ?? {}).length === 0 && Object.keys(old.tally ?? {}).length === 0, "a room from before 尺度: every 分类 but 辣, not counting");
+  Object.assign(st, { piles: kept });
   t.g(old.reader, "draw");
   ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "it deals a mild card");
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });

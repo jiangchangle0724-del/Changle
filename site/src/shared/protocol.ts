@@ -309,6 +309,8 @@ export type PromptsView = {
   phase: "draw" | "answer" | "reveal";
   reader: string;
   card: (T & { cat?: Cat }) | null;
+  /** 点名卡: the player the card names ({who} in its text); they sit it out */
+  who?: string | null;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
