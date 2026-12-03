@@ -11,6 +11,7 @@
 //   POST /go/api/handoff the libraries' pages, from the GitHub job (signed in by GitHub; src/handoff.ts): kept for
 //                        the run, or read at once when the run has gone past the library (src/arrival.ts)
 import { WorkerEntrypoint } from "cloudflare:workers";
+import { refreshWeather, WEATHER_KEY, type Weather } from "./weather";
 import { AI_CRON, catchUp, translateStep } from "./ai";
 import { useArrival } from "./arrival";
 import { receiveHandoff } from "./handoff";
@@ -184,7 +185,7 @@ export default {
     if (path === "/go/api/status") return status(env);
     if (path === "/go")
       // what's on, for everyone (src/page.ts); in the language asked for, else the browser's own
-      return new Response(renderPage(await published(env), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language"))), {
+      return new Response(renderPage(await published(env), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" },
       });
     if (path === "/go/preview")
@@ -198,9 +199,11 @@ export default {
   // six while B.C. keeps UTC-7; src/run.ts, morningTurn). Each goes on with the morning's run where the
   // last stopped; 14:40 UTC publishes whatever it has. (ALLOW_TEST: any hour, and never the last, so a
   // local run goes on until done.)
-  // At :05 every hour: the Chinese the published page still lacks (src/ai.ts), then the page again.
+  // At :05 every hour: the weather of the days shown (src/weather.ts), then the Chinese the published
+  // page still lacks (src/ai.ts), then the page again.
   async scheduled(controller, env, ctx) {
     if (controller.cron === AI_CRON) {
+      await refreshWeather(env, controller.scheduledTime);
       // (the columns it writes may be newer than the last run: a deploy at night)
       await ensureSchema(env.DB);
       await catchUp(ctx.exports.Steps, env.DB, (await published(env))?.runId ?? null, controller.scheduledTime);

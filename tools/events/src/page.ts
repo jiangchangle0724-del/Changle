@@ -7,6 +7,7 @@
 import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, SOURCE_ZH, STATUS_LABEL, TAG_LABEL, two, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
 import { dayOf, filterEvents } from "./query";
 import { haystack, matches, searchTerms, SUGGESTIONS } from "./search";
+import { kindOf, WEATHER_LABEL, weatherIcon, type DayWeather, type Weather } from "./weather";
 import { addDays, vanParts } from "./time";
 import { AREAS, CATEGORIES, type Area, type Category, type PublicEvent, type Published } from "./types";
 
@@ -307,8 +308,17 @@ function ongoingRow(running: PublicEvent[], shared: Set<string>, day: string, la
   return picks.length < 2 ? "" : cardRow("ongoing", lang === "zh" ? "这几周一直在办" : "On for weeks", picks, day, lang);
 }
 
-/** The days to pick from: each published day from the first shown, with how many events it has. */
-function dayStrip(pub: Published, v: View, first: string, today: string): string {
+/** A day's weather in words: "有雨 4–8°" (with how likely the rain is, when it may rain). */
+function weatherWords(w: DayWeather, lang: Lang): string {
+  const zh = lang === "zh";
+  const kind = kindOf(w.code);
+  const label = WEATHER_LABEL[kind][zh ? 0 : 1];
+  const wet = w.rain !== null && w.rain >= 30 && kind !== "rain" && kind !== "drizzle" && kind !== "snow" && kind !== "storm" ? (zh ? `，降雨 ${w.rain}%` : `, ${w.rain}% rain`) : "";
+  return `${label} ${w.lo}–${w.hi}°${wet}`;
+}
+
+/** The days to pick from: each published day from the first shown, with its weather and how many events it has. */
+function dayStrip(pub: Published, v: View, first: string, today: string, weather: Weather | null): string {
   const zh = v.lang === "zh";
   const days: string[] = [];
   for (let d = first; d <= pub.to; d = addDays(d, 1)) days.push(d);
@@ -316,7 +326,10 @@ function dayStrip(pub: Published, v: View, first: string, today: string): string
     const top = d === today ? (zh ? "今天" : "Today") : d === addDays(today, 1) ? (zh ? "明天" : "Tomorrow") : WEEKDAY[v.lang][weekday(d)];
     const date = zh ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : shortDate(d, "en");
     const weekend = weekday(d) === 0 || weekday(d) === 6;
-    return `<li><a class="dayc${weekend ? " we" : ""}" href="${esc(href(v, { day: d, q: null }, first))}"${d === v.day && !v.q ? ' aria-current="date"' : ""}><span>${esc(top)}</span><span class="d">${esc(date)}</span><span class="n">${pick(pub.events, v, d).length}${hidden(zh ? " 个活动" : " events")}</span></a></li>`;
+    const w = weather?.days[d];
+    // the day's weather at a glance: its icon and the highest temperature; its words for a screen reader
+    const wx = w ? `<span class="wx">${weatherIcon(kindOf(w.code))}${w.hi}°${hidden(zh ? `，${weatherWords(w, "zh")}` : `, ${weatherWords(w, "en")}`)}</span>` : "";
+    return `<li><a class="dayc${weekend ? " we" : ""}" href="${esc(href(v, { day: d, q: null }, first))}"${d === v.day && !v.q ? ' aria-current="date"' : ""}><span>${esc(top)}</span><span class="d">${esc(date)}</span>${wx}<span class="n">${pick(pub.events, v, d).length}${hidden(zh ? " 个活动" : " events")}</span></a></li>`;
   });
   return `<nav class="days" aria-label="${zh ? "日期" : "Day"}"><ul>${items.join("")}</ul></nav>`;
 }
@@ -417,6 +430,10 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .dayc .d{color:var(--haze);font-size:var(--text-xs)}
 .dayc .n{color:var(--haze);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
 .dayc.we{border-color:var(--haze)}
+.dayc .wx{display:flex;align-items:center;gap:var(--space-1);color:var(--haze);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
+.dayc .wx svg,.head .wx svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.dayc[aria-current] .wx{color:var(--on-gel)}
+.head .wx{display:inline-flex;align-items:center;gap:var(--space-1);vertical-align:middle}
 .dayc[aria-current]{background:var(--gel);border-color:var(--gel);color:var(--on-gel);font-weight:600}
 .dayc[aria-current] .d,.dayc[aria-current] .n{color:var(--on-gel)}
 .chip{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap-crowded);padding:0 var(--space-4);border-radius:var(--r-pill);background:var(--dusk);border:1px solid var(--line);text-decoration:none;font-size:var(--text-sm);white-space:nowrap}
@@ -521,7 +538,7 @@ function shell(lang: Lang, langLink: string, body: string): string {
 }
 
 /** The whole page for the published events (null before the first run), a query and a language. */
-export function renderPage(pub: Published | null, params: URLSearchParams, lang: Lang, now = Date.now()): string {
+export function renderPage(pub: Published | null, params: URLSearchParams, lang: Lang, now = Date.now(), weather: Weather | null = null): string {
   const zh = lang === "zh";
   if (!pub) {
     return shell(lang, `/go/?lang=${zh ? "en" : "zh"}`, `<p class="lead">${zh ? "大温这两周去哪玩。每天早上 6 点更新，第一轮还没跑完，过一会儿再来看。" : "What's on around Greater Vancouver in the next two weeks. It updates every morning at 6, and the first run isn't done yet: try again soon."}</p>`);
@@ -581,9 +598,10 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const filtered = v.cat !== null || v.area !== null || v.price !== null;
   const dayLabel = `${v.day === today ? (zh ? "今天 " : "Today, ") : v.day === addDays(today, 1) ? (zh ? "明天 " : "Tomorrow, ") : ""}${zh ? `${shortDate(v.day, lang)} ${WEEKDAY.zh[weekday(v.day)]}` : `${WEEKDAY.en[weekday(v.day)]} ${shortDate(v.day, lang)}`}`;
   const clear = href(v, { cat: null, area: null, price: null }, first);
-  const head = `<div class="head"><h2>${esc(dayLabel)}</h2><p>${zh ? `${list.length} 个活动` : `${list.length} ${list.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
-  const side = `<div class="side">${searchBox(v)}${dayStrip(pub, v, first, today)}${filters}</div>`;
-  if (searching) return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang)}</div>`);
+  const dayWeather = weather?.days[v.day];
+  const head = `<div class="head"><h2>${esc(dayLabel)}</h2><p>${dayWeather ? `<span class="wx">${weatherIcon(kindOf(dayWeather.code))}${esc(weatherWords(dayWeather, lang))}</span> · ` : ""}${zh ? `${list.length} 个活动` : `${list.length} ${list.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
+  const side = `<div class="side">${searchBox(v)}${dayStrip(pub, v, first, today, weather)}${filters}</div>`;
+  if (searching) return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang, !!weather)}</div>`);
   const folded = running.length
     ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map(item).join("")}</ol></details>`
     : "";
@@ -599,15 +617,17 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
-  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang)}</div>`);
+  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>`);
 }
 
-/** The page's foot: the calendar feeds, where the events come from, sending one in. */
-function footerOf(pub: Published, v: View, lang: Lang): string {
+/** The page's foot: the calendar feeds, where the events and the weather come from, sending one in. */
+function footerOf(pub: Published, v: View, lang: Lang, weather: boolean): string {
   const zh = lang === "zh";
   const sources = [...new Set(pub.events.map((e) => sourceName(e.sourceName, lang)))];
   const from = sources.length ? (zh ? `活动来自 ${sources.map(esc).join("、")}。` : `From ${sources.map(esc).join(", ")}. `) : "";
-  return `<footer>${feedLinks(v)}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
+  // Open-Meteo's weather is CC BY 4.0: said where it's from
+  const sky = weather ? (zh ? ` 天气预报来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>。` : ` Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.`) : "";
+  return `<footer>${feedLinks(v)}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}${sky}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
 }
 
 /** Results shown at most: past these, a word more narrows them. */
