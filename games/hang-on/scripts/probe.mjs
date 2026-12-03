@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 乱按探路：一段一段地让 1 个人、2 个人乱按，看到不到得了下一个检查点。
 //
-//   npm run probe                   查所有大关（levels/team）：每关至少两段 1 个人和 2 个人乱按都过不去，而且不能只有第一段
+//   npm run probe                   查所有大关（levels/team）、多人关（levels/multi）及 v2 关
 //   npm run probe -- table-06 ...   只报告，不查规则（闯关、难关、大关的 id 都行）
 //   --quick                         CI 用，少按几次：1 个人 60 次、2 个人 30 次（平时 200 次、100 次）
 //   --tries N  --pairs N  --seconds S  --threads T
@@ -23,8 +23,10 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { V2_LIMITS, evaluateV2ProbeResult, v2TierOf } from './v2-rules.mjs';
 
 const LISTS = ['rects', 'ropes', 'seesaws', 'crates', 'boulders', 'fading', 'springs', 'hazards', 'movers', 'spinners', 'plates', 'gates'];
+const V2_ALL_LISTS = [...LISTS, 'vents', 'lifts', 'keys', 'lanterns', 'lamps', 'dark', 'zerog', 'levers', 'pendulums', 'winds'];
 
 // 一个 32 位的种子：每一次乱按只看「哪一关、哪一段、几个人、哪种摆法、第几次」，和线程怎么分无关
 function hash(text) {
@@ -69,28 +71,151 @@ function macro(r) {
   return frames;
 }
 
-// 一次乱按：过得去 ok 是 true；far 是这一次最远到的 x
-async function attempt({ createSim, CFG }, job, k) {
-  const r = mulberry32(hash(`${job.key}|${k}`));
-  const sim = await createSim(job.level, job.players, { mode: 'team' });
-  try {
-    for (let i = 0; i < job.players; i++) sim.teleport(i, job.start.x + job.spread * i, job.start.y);
-    sim.checkpoint = job.section - 1; // 摔了在这一段的起点复活
-    const queues = Array.from({ length: job.players }, () => []);
-    const g = job.goal;
-    let far = -Infinity;
-    for (let f = 0; f < 60 * job.seconds; f++) {
-      for (let i = 0; i < job.players; i++) {
+/** v2 反证：把关里所有门预设为全开并锁定，所有拉杆与踏板标为按下。 */
+export function openSimGatesAndLevers(sim) {
+  for (const g of sim.gates) {
+    g.unlocked = true;
+    g.open = 1;
+    g.opening = true;
+    g.x = g.def.x + g.def.move.x;
+    g.y = g.def.y + g.def.move.y;
+    g.rb.setTranslation({ x: g.x + g.w / 2, y: g.y + g.h / 2 }, true);
+  }
+  for (const lv of sim.levers) lv.on = true;
+  for (const pl of sim.plates) pl.on = true;
+  if (sim.gates.length) sim.world.propagateModifiedBodyPositionsToColliders();
+}
+
+/** 台面右边缘检测：供 v2 双人探针寻找起荡崖边。 */
+function nearCliffRightEdge(level, p) {
+  const feetY = p.body.y + 24;
+  for (const r of level.rects ?? []) {
+    if (r.grab === false && r.y < 48) continue;
+    if (Math.abs(feetY - r.y) <= 18 && p.body.x >= r.x - 12 && p.body.x <= r.x + r.w + 12) {
+      const distToRight = r.x + r.w - p.body.x;
+      if (distToRight >= -8 && distToRight <= 52) return true;
+    }
+  }
+  return false;
+}
+
+/** v2 双人协同人链摆荡+甩人输入控制器（识别假四人关里两人就能甩过去的峡谷）。 */
+function makeV2PairChainController(r, level) {
+  const swingTarget = 84 + Math.floor(r() * 120);
+  const freq = 2.6 + r() * 0.9;
+  let anchoredFrames = 0;
+  let swingFrames = 0;
+  let releasedFrames = 0;
+
+  return (sim, queues) => {
+    const p0 = sim.players[0];
+    const p1 = sim.players[1];
+    if (!p0 || !p1 || p0.dead || p1.dead) {
+      anchoredFrames = swingFrames = releasedFrames = 0;
+      for (let i = 0; i < 2; i++) {
         if (!queues[i].length) queues[i] = macro(r);
         sim.setInput(i, queues[i].shift());
       }
+      return;
+    }
+
+    const p0HasTerrain = p0.arms.some((a) => a.grip?.kind === 'terrain');
+    const chained =
+      p1.arms.some((a) => a.grip?.kind === 'player' && a.grip.player === 0) ||
+      p0.arms.some((a) => a.grip?.kind === 'player' && a.grip.player === 1);
+
+    // 已经甩出后：P1 向前伸双手抓对岸并翻上台
+    if (releasedFrames > 0) {
+      releasedFrames++;
+      sim.setInput(0, { ax: -0.3, ay: 0.8, gl: true, gr: false });
+      const catchBank = releasedFrames >= 6;
+      sim.setInput(1, { ax: 1, ay: releasedFrames > 28 ? -0.7 : -0.2, gl: catchBank, gr: catchBank });
+      if (releasedFrames > 95) {
+        anchoredFrames = swingFrames = releasedFrames = 0;
+      }
+      return;
+    }
+
+    // 已经连成双人链：按频率来回摆荡蓄速，到帧松手向右甩飞
+    if (p0HasTerrain && chained) {
+      swingFrames++;
+      if (swingFrames >= swingTarget) {
+        releasedFrames = 1;
+        sim.setInput(0, { ax: 1, ay: -0.2, gl: true, gr: false });
+        sim.setInput(1, { ax: 1, ay: -0.25, gl: false, gr: false });
+        return;
+      }
+      const dir = Math.sin((swingFrames / 60) * freq) >= 0 ? 1 : -1;
+      sim.setInput(0, { ax: dir * 0.4, ay: 0.6, gl: true, gr: p0.arms[1]?.grip?.kind === 'player' });
+      sim.setInput(1, { ax: dir, ay: -0.3, gl: p1.arms[0]?.grip?.kind === 'player', gr: p1.arms[1]?.grip?.kind === 'player' });
+      return;
+    }
+
+    // 到崖边扎桩搭链：P0 左手抓崖沿、右手向崖外下垂，P1 走过崖边抓 P0 的手/身子
+    if (nearCliffRightEdge(level, p0) || anchoredFrames > 0) {
+      anchoredFrames++;
+      if (anchoredFrames <= 18) {
+        sim.setInput(0, { ax: -0.5, ay: 0.9, gl: true, gr: false });
+        sim.setInput(1, { ax: 0.8, ay: 0.2, gl: false, gr: true });
+      } else if (anchoredFrames <= 85) {
+        sim.setInput(0, { ax: 0.85, ay: 0.55, gl: true, gr: false });
+        const reachUp = p1.body.x >= p0.body.x - 10;
+        sim.setInput(1, reachUp ? { ax: -0.25, ay: -0.9, gl: true, gr: false } : { ax: 0.75, ay: 0.35, gl: false, gr: true });
+      } else {
+        anchoredFrames = 0;
+      }
+      return;
+    }
+
+    // 还没到崖边：两人向右爬近崖边
+    for (let i = 0; i < 2; i++) {
+      if (!queues[i].length) {
+        queues[i] = [
+          ...Array.from({ length: 22 }, () => ({ ax: 0.65, ay: 0.7, gl: false, gr: false })),
+          ...Array.from({ length: 38 }, () => ({ ax: 0.65, ay: 0.15, gl: false, gr: true })),
+        ];
+      }
+      sim.setInput(i, queues[i].shift());
+    }
+  };
+}
+
+// 一次乱按：过得去 ok 是 true；far 是这一次最远到的 x
+export async function attempt({ createSim, CFG }, job, k) {
+  const r = mulberry32(hash(`${job.key}|${k}`));
+  const mode = job.wholeLevel ? 'climb' : 'team';
+  const sim = await createSim(job.level, job.players, { mode });
+  try {
+    if (job.openAllGates) openSimGatesAndLevers(sim);
+    if (!job.wholeLevel) {
+      for (let i = 0; i < job.players; i++) sim.teleport(i, job.start.x + job.spread * i, job.start.y);
+      sim.checkpoint = job.section - 1; // 摔了在这一段的起点复活
+    }
+    const queues = Array.from({ length: job.players }, () => []);
+    const pairStep =
+      job.v2PairChain && job.players === 2 && k % 2 === 1 ? makeV2PairChainController(r, job.level) : null;
+    const g = job.goal;
+    let far = -Infinity;
+    for (let f = 0; f < 60 * job.seconds; f++) {
+      if (pairStep) {
+        pairStep(sim, queues);
+      } else {
+        for (let i = 0; i < job.players; i++) {
+          if (!queues[i].length) queues[i] = macro(r);
+          sim.setInput(i, queues[i].shift());
+        }
+      }
       sim.step(1 / 60);
+      if (job.wholeLevel && sim.won) {
+        for (const p of sim.players) if (!p.dead) far = Math.max(far, p.body.x);
+        return { ok: true, far };
+      }
       for (const p of sim.players) {
         if (p.dead) continue;
         const { x, y } = p.body;
         far = Math.max(far, x);
         if (x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h) return { ok: true, far };
-        if (job.targets.some((t) => Math.hypot(x - t.x, y - t.y) < CFG.checkpointR)) return { ok: true, far };
+        if (!job.wholeLevel && job.targets.some((t) => Math.hypot(x - t.x, y - t.y) < CFG.checkpointR)) return { ok: true, far };
       }
     }
     return { ok: false, far };
@@ -103,15 +228,22 @@ if (!isMainThread) {
   const physics = await import(workerData.bundle);
   parentPort.on('message', async (job) => {
     let far = -Infinity;
+    let wins = 0;
+    let first = -1;
+    const stopWins = job.stopWins ?? 1;
     for (let k = job.from; k < job.to; k++) {
       const one = await attempt(physics, job, k);
       far = Math.max(far, one.far);
       if (one.ok) {
-        parentPort.postMessage({ first: k, far });
-        return;
+        if (first < 0) first = k;
+        wins++;
+        if (wins >= stopWins) {
+          parentPort.postMessage({ first, wins, far });
+          return;
+        }
       }
     }
-    parentPort.postMessage({ first: -1, far });
+    parentPort.postMessage({ first, wins, far });
   });
 }
 
@@ -152,30 +284,35 @@ function pool(size, bundle) {
   };
 }
 
-// 分成小份给各个线程，谁先过得去就不再发新的。first 是过得去的那一次（-1 = 一次都过不去），far 是最远到的 x
+// 分成小份给各个线程；maxWins 默认为 0（只要过 1 次就停，保持旧逻辑一致）
 async function probe(threads, task) {
   const chunk = 10;
+  const maxWins = task.maxWins ?? 0;
+  const countAll = task.countAll === true;
   let next = 0;
   let first = -1;
+  let wins = 0;
   let far = -Infinity;
   await Promise.all(
     Array.from({ length: threads.size }, async () => {
-      while (first < 0 && next < task.tries) {
+      while ((countAll || wins <= maxWins) && next < task.tries) {
         const from = next;
         next = Math.min(task.tries, next + chunk);
-        const got = await threads.run({ ...task, from, to: next });
+        const stopWins = countAll ? chunk + 1 : Math.max(1, maxWins + 1 - wins);
+        const got = await threads.run({ ...task, from, to: next, stopWins });
         far = Math.max(far, got.far);
+        wins += got.wins ?? (got.first >= 0 ? 1 : 0);
         if (got.first >= 0 && (first < 0 || got.first < first)) first = got.first;
       }
     }),
   );
-  return { first, far };
+  return { first, wins, far };
 }
 
-function fixedLayout(forPlayers, level, n) {
+function fixedLayout(forPlayers, level, n, keys = LISTS) {
   const laid = forPlayers(level, n);
   const out = { ...laid };
-  for (const key of LISTS) if (laid[key]) out[key] = laid[key].map(({ players, ...item }) => item);
+  for (const key of keys) if (laid[key]) out[key] = laid[key].map(({ players, ...item }) => item);
   return out;
 }
 
@@ -313,6 +450,168 @@ export function multiProbeFailure({ id, tier, blocked }) {
   return `${id}: only ${blocked.length} solo-blocked sections (${blocked.map(k => k + 1).join(',') || 'none'}); tier ${tier} needs ${need}${tier ? ', including one after the opening' : ''} on every 2/3/4-player layout`;
 }
 
+// ============================================================================
+// G2 — v2 关卡探针（门全开单人 0/300、四人关双人 0/300、单人困难关乱按 ≤ 5/200）
+// ============================================================================
+
+async function runSingleThreadTask(physics, task) {
+  const maxWins = task.maxWins ?? 0;
+  const countAll = task.countAll === true;
+  let first = -1;
+  let wins = 0;
+  let far = -Infinity;
+  for (let k = 0; k < task.tries; k++) {
+    const one = await attempt(physics, task, k);
+    far = Math.max(far, one.far);
+    if (one.ok) {
+      if (first < 0) first = k;
+      wins++;
+      if (!countAll && wins > maxWins) break;
+    }
+  }
+  return { first, wins, far };
+}
+
+async function runV2ProbeForLevel(runner, forPlayers, level, {
+  coopTries = V2_LIMITS.coopCounterProbeTries,
+  soloTries = V2_LIMITS.soloProbeTries,
+  soloMaxWins = V2_LIMITS.soloProbeMaxWins,
+  countAllSolo = false,
+  seconds = 60,
+} = {}) {
+  const [minP, maxP] = level.players ?? [1, 1];
+  const tier = v2TierOf(level);
+  const laid = fixedLayout(forPlayers, level, minP, V2_ALL_LISTS);
+  const cps = laid.checkpoints ?? [];
+  const starts = [{ ...laid.spawn, spread: 44 }, ...cps.map((c) => ({ ...c, spread: 30 }))];
+  const report = { id: level.id, soloMash: null, gatesOpenSolo: null, fourPlayerPair: null, errors: [] };
+
+  if (maxP === 1 && tier >= 2) {
+    const res = await runner({
+      level: laid,
+      wholeLevel: true,
+      goal: laid.goal,
+      seconds,
+      players: 1,
+      tries: soloTries,
+      maxWins: soloMaxWins,
+      countAll: countAllSolo,
+      key: `${level.id}|v2solo|1`,
+    });
+    report.soloMash = { ...res, tries: soloTries };
+  }
+
+  if (minP >= 2) {
+    const sections = [];
+    for (let s = 0; s < starts.length; s++) {
+      const res = await runner({
+        level: laid,
+        section: s,
+        start: starts[s],
+        spread: starts[s].spread,
+        targets: cps.slice(s),
+        goal: laid.goal,
+        seconds,
+        players: 1,
+        tries: coopTries,
+        maxWins: 0,
+        openAllGates: true,
+        key: `${level.id}|v2open1|${s}`,
+      });
+      sections.push({ index: s, ...res });
+    }
+    report.gatesOpenSolo = { tries: coopTries, sections };
+  }
+
+  if (minP >= 4) {
+    const sections = [];
+    for (let s = 0; s < starts.length; s++) {
+      const res = await runner({
+        level: laid,
+        section: s,
+        start: starts[s],
+        spread: starts[s].spread,
+        targets: cps.slice(s),
+        goal: laid.goal,
+        seconds,
+        players: 2,
+        tries: coopTries,
+        maxWins: 0,
+        openAllGates: true,
+        v2PairChain: true,
+        key: `${level.id}|v2pair2|${s}`,
+      });
+      sections.push({ index: s, ...res });
+    }
+    report.fourPlayerPair = { tries: coopTries, sections };
+  }
+
+  report.errors = evaluateV2ProbeResult(level, report);
+  return report;
+}
+
+/** 单进程内直接用传入的 physics 模块跑一关 v2 探针（供 vitest 小关 fixture 测试快速调用）。 */
+export async function probeV2WithPhysics(physics, level, options = {}) {
+  return runV2ProbeForLevel((task) => runSingleThreadTask(physics, task), physics.forPlayers, level, options);
+}
+
+/** 多线程 worker 池批量跑一组 v2 关卡探针（供 npm run levels 与 npm run probe 调用）。 */
+export async function probeV2Levels(levels, {
+  coopTries = V2_LIMITS.coopCounterProbeTries,
+  soloTries = V2_LIMITS.soloProbeTries,
+  soloMaxWins = V2_LIMITS.soloProbeMaxWins,
+  countAllSolo = false,
+  seconds = 60,
+  threads: size = Math.max(1, Math.min(8, availableParallelism())),
+  log = () => {},
+} = {}) {
+  if (!levels.length) return [];
+  const temporary = await mkdtemp(join(tmpdir(), 'hang-on-v2-probe-'));
+  let workers;
+  try {
+    const bundle = join(temporary, 'physics.mjs');
+    await build({
+      stdin: {
+        contents: "export {createSim} from './src/physics/world'; export {CFG} from './src/physics/config'; export {forPlayers} from './src/physics/level';",
+        resolveDir: root,
+      },
+      bundle: true,
+      platform: 'node',
+      format: 'esm',
+      outfile: bundle,
+      logLevel: 'silent',
+    });
+    const { forPlayers } = await import(pathToFileURL(bundle).href);
+    workers = pool(size, pathToFileURL(bundle).href);
+    log(`\nv2 levels probe (${levels.length} levels, ${size} threads)`);
+    const results = [];
+    for (const level of levels) {
+      const r = await runV2ProbeForLevel((task) => probe(workers, task), forPlayers, level, {
+        coopTries,
+        soloTries,
+        soloMaxWins,
+        countAllSolo,
+        seconds,
+      });
+      if (r.soloMash) log(`  ${level.id} (v2 solo): ${r.soloMash.wins}/${r.soloMash.tries} random clears`);
+      if (r.gatesOpenSolo) {
+        log(
+          `  ${level.id} (v2 gates-open 1P): ${r.gatesOpenSolo.sections.map((s) => `S${s.index + 1}=${s.wins}/${r.gatesOpenSolo.tries}`).join(', ')}`,
+        );
+      }
+      if (r.fourPlayerPair) {
+        log(
+          `  ${level.id} (v2 4P->2P): ${r.fourPlayerPair.sections.map((s) => `S${s.index + 1}=${s.wins}/${r.fourPlayerPair.tries}`).join(', ')}`,
+        );
+      }
+      results.push(r);
+    }
+    return results;
+  } finally {
+    await workers?.close();
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
 
 async function main() {
   const levelsDir = join(root, 'levels');
@@ -334,34 +633,62 @@ async function main() {
   const ids = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && args[i - 1] !== '--quick'));
   const entries = [];
   const multiEntries = [];
+  const v2Entries = [];
   const multiDir = join(levelsDir, 'multi');
   if (ids.length) {
     for (const id of ids) {
-      if (id.startsWith('multi-')) {
-        if (!multiProbeIds.includes(id)) throw new Error(`unexpected multi id ${id}`);
-        multiEntries.push({ level: JSON.parse(await readFile(join(multiDir, `${id}.json`), 'utf8')) });
-        continue;
+      for (const [dir, isTeam] of [[teamDir, true], [multiDir, false], [levelsDir, false]]) {
+        const text = await readFile(join(dir, `${id}.json`), 'utf8').catch(() => null);
+        if (!text) continue;
+        const parsed = JSON.parse(text);
+        if (parsed.v2) v2Entries.push(parsed);
+        else if (dir === multiDir) multiEntries.push({ level: parsed });
+        else entries.push({ level: parsed, team: isTeam });
+        break;
       }
-      const team = await readFile(join(teamDir, `${id}.json`), 'utf8').catch(() => null);
-      const text = team ?? (await readFile(join(levelsDir, `${id}.json`), 'utf8').catch(() => null));
-      if (!text) throw new Error(`没有这一关：${id}`);
-      entries.push({ level: JSON.parse(text), team: !!team });
+      if (!entries.some((e) => e.level.id === id) && !multiEntries.some((e) => e.level.id === id) && !v2Entries.some((l) => l.id === id)) {
+        throw new Error(`没有这一关：${id}`);
+      }
     }
   } else {
-    const files = (await readdir(teamDir).catch(() => [])).filter((f) => f.endsWith('.json')).sort();
-    for (const f of files) entries.push({ level: JSON.parse(await readFile(join(teamDir, f), 'utf8')), team: true });
-    for (const f of (await readdir(multiDir).catch(() => [])).filter(f => f.endsWith('.json')).sort()) multiEntries.push({ level: JSON.parse(await readFile(join(multiDir, f), 'utf8')) });
-    if (!entries.length && !multiEntries.length) {
+    for (const f of (await readdir(teamDir).catch(() => [])).filter((f) => f.endsWith('.json')).sort()) {
+      const lv = JSON.parse(await readFile(join(teamDir, f), 'utf8'));
+      if (lv.v2) v2Entries.push(lv);
+      else entries.push({ level: lv, team: true });
+    }
+    for (const f of (await readdir(multiDir).catch(() => [])).filter((f) => f.endsWith('.json')).sort()) {
+      const lv = JSON.parse(await readFile(join(multiDir, f), 'utf8'));
+      if (lv.v2) v2Entries.push(lv);
+      else multiEntries.push({ level: lv });
+    }
+    for (const f of (await readdir(levelsDir).catch(() => [])).filter((f) => f.endsWith('.json')).sort()) {
+      const lv = JSON.parse(await readFile(join(levelsDir, f), 'utf8'));
+      if (lv.v2) v2Entries.push(lv);
+    }
+    if (!entries.length && !multiEntries.length && !v2Entries.length) {
       console.log('probe: 还没有大关（levels/team），没东西可查');
       return;
     }
   }
   const started = Date.now();
-  const results = await probeLevels(entries, options);
-  const multiResults = await probeMultiLevels(multiEntries, options);
+  const results = entries.length ? await probeLevels(entries, options) : [];
+  const multiResults = multiEntries.length ? await probeMultiLevels(multiEntries, options) : [];
+  const v2Results = v2Entries.length
+    ? await probeV2Levels(v2Entries, {
+        coopTries: quick ? 60 : V2_LIMITS.coopCounterProbeTries,
+        soloTries: quick ? 60 : V2_LIMITS.soloProbeTries,
+        seconds: options.seconds,
+        threads: options.threads,
+        log: options.log,
+      })
+    : [];
   const took = `${((Date.now() - started) / 1000).toFixed(0)} 秒`;
   // 不点名的时候查大关的规则；点了名只报告
-  const failures = [...(ids.length ? [] : results.map(teamProbeFailure)), ...multiResults.map(multiProbeFailure)].filter(Boolean);
+  const failures = [
+    ...(ids.length ? [] : results.map(teamProbeFailure)),
+    ...multiResults.map(multiProbeFailure),
+    ...v2Results.flatMap((r) => r.errors),
+  ].filter(Boolean);
   if (multiResults.length) {
     const docs = await readFile(resolve(root, '../../docs/levels/multi/README.md'), 'utf8');
     const manifest = /<!-- C14_MULTI_SECTIONS (.+) -->/.exec(docs);
@@ -372,12 +699,12 @@ async function main() {
         failures.push(`${r.id}: declared cooperation section ${k} is solo-reachable on at least one 2/3/4-player layout`);
     }
   }
-  for (const r of multiResults) console.log(`${r.id}: solo-blocked sections (zero-based): ${r.blocked.join(",")}; ${multiProbeFailure(r) ?? "PASS"}`);
+  for (const r of multiResults) console.log(`${r.id}: solo-blocked sections (zero-based): ${r.blocked.join(',')}; ${multiProbeFailure(r) ?? 'PASS'}`);
   if (failures.length) {
     for (const f of failures) console.error(`probe: FAIL — ${f}`);
     console.error(`probe: FAIL（${failures.length}）；${took}`);
     process.exitCode = 1;
-  } else console.log(`probe: ${ids.length ? '只报告' : `${results.length} 个大关每关至少两段 1 个人和 2 个人乱按都过不去 PASS`}；${took}`);
+  } else console.log(`probe: ${ids.length ? '只报告' : `${results.length} 个大关${v2Results.length ? ` + ${v2Results.length} 个 v2 关` : ''}每关探针验收 PASS`}；${took}`);
 }
 
 if (isMainThread && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

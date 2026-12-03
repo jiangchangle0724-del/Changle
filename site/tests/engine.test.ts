@@ -36,7 +36,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
 import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
-import { awardsOf, deal, fold, leftIn } from "../src/shared/prompts";
+import { awardsOf, deal, fillWho, fold, hasWho, leftIn, pickWho } from "../src/shared/prompts";
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
@@ -1400,6 +1400,57 @@ test("draw: a guess that's nearly right says so, to the one who typed it and to 
   }),
 );
 
+test("draw: a lap: everyone draws once, then the podium, the awards and the lap's rounds; then another lap", () =>
+  keepSeed(() => {
+    type V = Extract<GameView, { id: "draw" }>;
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "draw" });
+    const s = t.eng.d.game!.s as { word: number };
+    const word = () => DRAW_WORDS[s.word];
+    // p0 draws 鲸鱼: p1 gets it first, after 5 seconds; p2 is close twice, then gets it
+    t.g("p0", "pick", { k: 0 });
+    s.word = DRAW_WORDS.findIndex((w) => w.zh === "鲸鱼");
+    t.advance(5000);
+    t.g("p2", "guess", { text: "鲨鱼" });
+    t.g("p2", "guess", { text: "鱼" });
+    t.g("p1", "guess", { text: "鲸鱼" });
+    t.g("p2", "guess", { text: "whale" });
+    let v = t.view<V>("p0");
+    ok(v.phase === "result" && v.upnext === "p1" && v.drew?.join() === "p0" && v.lap === 1, `after p0's round, p1 is up next (${v.upnext})`);
+    t.g("p0", "next");
+    // p1 draws: nobody gets it
+    t.g("p1", "pick", { k: 0 });
+    t.g("p1", "giveup");
+    t.advance(1000);
+    ok(t.view<V>("p1").upnext === "p2", "then p2");
+    t.g("p1", "next");
+    // p2 draws: p1 gets it first after 2 seconds, then p0
+    t.g("p2", "pick", { k: 0 });
+    t.advance(2000);
+    t.g("p1", "guess", { text: word().zh });
+    t.g("p0", "guess", { text: word().en });
+    v = t.view<V>("p2");
+    ok(v.phase === "result" && v.upnext === null, "the lap's last round: nobody up next");
+    t.g("p2", "next");
+    v = t.view<V>("p1");
+    ok(v.phase === "final" && v.rounds?.map((r) => r.drawer).join() === "p0,p1,p2" && v.rounds[0].word.zh === "鲸鱼" && v.rounds[0].solved.join() === "p1,p2", "the lap's end, with its three rounds");
+    const award = (id: string) => v.awards?.find((a) => a.id === id);
+    ok(award("artist")?.pid === "p0" && award("artist")?.n === 2, `神笔马良: p0 (two got theirs, as many as p2's, and p0 sits first) ${JSON.stringify(award("artist"))}`);
+    ok(award("eye")?.pid === "p1" && award("eye")?.n === 2, "火眼金睛: p1, first twice");
+    ok(award("fast")?.pid === "p1" && award("fast")?.n === 2, `闪电手: p1, in 2 seconds (${JSON.stringify(award("fast"))})`);
+    ok(award("close")?.pid === "p2" && award("close")?.n === 2, "差一点先生: p2, close twice");
+    ok(award("abstract")?.pid === "p1" && !!award("abstract")?.word, "抽象派大师: p1, whose drawing nobody got");
+    ok(t.view<V>("p0").awards?.length === 5 && t.view<V>("p2").rounds?.length === 3, "every phone sees them");
+    // only the host starts another lap, from the one after whoever drew last; the scores carry on
+    const scores = JSON.stringify(v.scores);
+    t.g("p1", "again");
+    ok(t.view<V>("p1").phase === "final", "only the host starts another lap");
+    t.g("p0", "again");
+    v = t.view<V>("p1");
+    ok(v.phase === "pick" && v.drawer === "p0" && v.lap === 2 && !v.drew?.length && JSON.stringify(v.scores) === scores && v.rounds === null && v.awards === null, "another lap, from p0, the scores carried on");
+  }),
+);
+
 test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, the turn goes on round the table", () =>
   keepSeed(() => {
     type V = Extract<GameView, { id: "draw" }>;
@@ -1431,10 +1482,14 @@ test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, t
     ok(v.phase === "pick" && v.drawer === "p3" && v.left === null && v.round === 4, "p3 picks next, not p0 again");
     ok(t.eng.d.strokes.length === 0, "a clean board");
 
-    // the drawer leaves while choosing a word: the turn passes on round the table (back to p0)
+    // the drawer leaves while choosing a word: the turn would pass on round the table, but everyone
+    // else has drawn this lap, so it's the lap's end; then another lap, from p0
     t.act("p3", { a: "leave" });
     v = t.view<V>("p0");
-    ok(v.phase === "pick" && v.drawer === "p0" && v.round === 4, `the turn passes on while choosing (${v.drawer})`);
+    ok(v.phase === "final", `everyone still here has drawn: the lap's end (${v.phase}, ${v.drawer})`);
+    t.g("p0", "again");
+    v = t.view<V>("p0");
+    ok(v.phase === "pick" && v.drawer === "p0" && v.round === 5 && v.lap === 2, `another lap, from p0 (${v.drawer}, round ${v.round})`);
 
     // a round ends as usual, then its drawer leaves before moving on: straight to the next one's pick
     t.g("p0", "pick", { d: 1 });
@@ -1443,7 +1498,7 @@ test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, t
     ok(v.phase === "result" && v.solved.join() === "p1", "p1 got it: the round is over");
     t.act("p0", { a: "leave" });
     v = t.view<V>("p1");
-    ok(v.phase === "pick" && v.drawer === "p1" && v.round === 5 && v.left === null, `on to the next drawer's pick (${v.phase}, ${v.drawer})`);
+    ok(v.phase === "pick" && v.drawer === "p1" && v.round === 6 && v.left === null, `on to the next drawer's pick (${v.phase}, ${v.drawer})`);
     ok(t.pens().length === pens, "still nobody drinks for anyone who left");
 
     // a guesser leaves and everyone still guessing has it: the round is done
@@ -1602,6 +1657,8 @@ function threeWords() {
   t.g("p2", "giveup");
   t.advance(2000);
   t.g("p2", "next");
+  ok(t.view<V>("p0").phase === "final", "all three have drawn: the lap's end");
+  t.g("p0", "again");
   const was = t.view<V>("p0").choices!.map((c) => c.zh);
   t.act("p0", { a: "leave" });
   v = t.view<V>("p1");
@@ -1631,6 +1688,8 @@ function nobodyLeft() {
   t.advance(1000);
   ok(!t.pens().length, "nobody drinks for it, then or when the minute would have run out");
   t.g("p0", "next");
+  ok(t.view<V>("p0").phase === "final", "p0 has drawn and nobody else is here: the lap's end");
+  t.g("p0", "again");
   v = t.view<V>("p0");
   ok(v.phase === "pick" && v.drawer === "p0" && !v.alone, "a new round, without the last one's 'nobody left'");
   // drawing with nobody to guess: the minute runs out, or the drawer ends it, and nobody drinks
@@ -1640,6 +1699,7 @@ function nobodyLeft() {
   v = t.view<V>("p0");
   ok(v.phase === "result" && v.alone && !t.pens().length, "the minute runs out: no penalty");
   t.g("p0", "next");
+  t.g("p0", "again");
   t.g("p0", "pick", { d: 1 });
   t.g("p0", "giveup");
   t.advance(1000);
@@ -1711,6 +1771,55 @@ test("prompts: never + likely", () => {
   ok(r2.top?.[0] === "p3", "most voted is top");
 });
 
+test("prompts: 点名卡 name someone at the table, who sits the card out", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  for (const m of ["never", "likely"] as const) {
+    const named = PROMPT_CARDS[m].filter((c) => hasWho(c));
+    ok(named.length >= 15, `${m}: ${named.length} 点名卡`);
+    ok(named.every((c) => c.zh.split("{who}").length === 2 && c.en.split("{who}").length === 2), `${m}: each names exactly one player, in both languages`);
+  }
+  ok(fillWho("被{who}放过鸽子", "Ann", "zh") === "被 Ann 放过鸽子" && fillWho("被{who}放过鸽子", "小明", "zh") === "被小明放过鸽子" && fillWho("{who}最有可能", "Ann", "zh") === "Ann 最有可能", "a Latin name gets spaces in Chinese, a Chinese one doesn't");
+  ok(pickWho(["a", "b"], "a") === "b" && pickWho(["a"], "a") === "a" && pickWho([], null) === null, "pickWho: not the one named last time, if anyone else will do");
+
+  const whoNever = PROMPT_CARDS.never.findIndex((c) => hasWho(c));
+  const plainNever = PROMPT_CARDS.never.findIndex((c, i) => i > 0 && !hasWho(c) && c.cat === PROMPT_CARDS.never[whoNever].cat);
+  const whoLikely = PROMPT_CARDS.likely.findIndex((c) => hasWho(c));
+  // two players: a 点名卡 waits in the pile; the plain card under it is dealt
+  const two = setup(2);
+  const v2 = () => two.view<PV>("p0");
+  two.act("p0", { a: "start", game: "prompts" });
+  const st2 = two.eng.d.game!.s as Record<string, unknown>;
+  Object.assign(st2, { packs: [PROMPT_CARDS.never[whoNever].cat], piles: { never: [plainNever, whoNever] } });
+  two.g("p0", "draw");
+  ok(v2().card?.zh === PROMPT_CARDS.never[plainNever].zh && v2().who === null, "two players: no 点名卡");
+
+  const t = setup(4);
+  const v = (pid = "p0") => t.view<PV>(pid);
+  t.act("p0", { a: "start", game: "prompts" });
+  const st = t.eng.d.game!.s as Record<string, unknown>;
+  Object.assign(st, { packs: [...PROMPT_CATS.map((k) => k.id)], piles: { never: [whoNever], likely: [whoLikely] } });
+  t.g(v().reader, "draw");
+  const named = v().who!;
+  ok(!!named && t.ids.includes(named) && v().card?.zh.includes("{who}"), "the card names a player");
+  t.g(named, "ans", { yes: true });
+  ok(!v().answered.includes(named), "the named player doesn't answer");
+  const rest = t.ids.filter((id) => id !== named);
+  for (const id of rest) t.g(id, "ans", { yes: true });
+  const r = v().result!;
+  ok(v().phase === "reveal" && r.yes?.length === 3 && !r.yes.includes(named) && "all" in r && r.all === true, "everyone else answering reveals it; all of them have: 全员沦陷");
+  t.g("p0", "next");
+  ok(v().who === null, "the next card names nobody yet");
+  t.g("p0", "mode", { mode: "likely" });
+  t.g(v().reader, "draw");
+  const named2 = v().who!;
+  ok(!!named2 && named2 !== named, "谁最有可能 names someone too, not the same player twice running");
+  const voter = t.ids.find((id) => id !== named2)!;
+  t.g(voter, "vote", { target: named2 });
+  ok(!v().answered.includes(voter), "nobody can vote for the named player");
+  t.g(named2, "vote", { target: voter });
+  ok(v().answered.includes(named2), "the named player votes like anyone");
+});
+
 test("prompts: 分类, 数手指, story time, the titles, and rooms from before them", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
   // the cards: every 分类 has plenty in both games, in both languages, reading on from the lead line, none twice
@@ -1744,6 +1853,10 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
   const t = setup(4);
   const v = (pid = "p0") => t.view<PV>(pid);
   t.act("p0", { a: "start", game: "prompts" });
+  // (点名卡 have a test of their own: this one deals none, so who answers stays fixed)
+  const plain = (m: "never" | "likely") => PROMPT_CARDS[m].map((_, i) => i).filter((i) => !hasWho(PROMPT_CARDS[m][i]));
+  const plainPiles = () => ({ never: plain("never"), likely: plain("likely") });
+  Object.assign(t.eng.d.game!.s as object, { piles: plainPiles() });
   ok(v().packs?.join() === PROMPT_MILD.join() && v().fingers === 0, "starts on every 分类 but 辣, not counting fingers");
   t.g("p1", "packs", { packs: ["spicy"] });
   t.g("p1", "fingers", { n: 5 });
@@ -1752,7 +1865,7 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
   t.g("p0", "packs", { packs: [] });
   t.g("p0", "fingers", { n: 5 });
   ok(v().packs?.join() === "spicy" && v().fingers === 5, "the host picks 辣 alone (an unknown one is dropped, an empty pick changes nothing) and five fingers");
-  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy").length;
+  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy" && !hasWho(c)).length;
   t.g("p0", "draw");
   ok(v().card?.cat === "spicy" && v().left === spicyCards - 1, "辣 deals a spicy card");
   t.g("p0", "fingers", { n: 10 });
@@ -1804,8 +1917,10 @@ test("prompts: 分类, 数手指, story time, the titles, and rooms from before 
   // one from before 尺度 and 数手指
   for (const k of ["packs", "heat", "fingers", "lost", "tally", "piles"]) delete st[k];
   Object.assign(st, { decks: { never: [3, 2, 1], likely: [1] }, phase: "draw", card: null, result: null, mode: "never" });
+  const kept = plainPiles();
   const old = v();
   ok(old.packs?.join() === PROMPT_MILD.join() && old.fingers === 0 && Object.keys(old.lost ?? {}).length === 0 && Object.keys(old.tally ?? {}).length === 0, "a room from before 尺度: every 分类 but 辣, not counting");
+  Object.assign(st, { piles: kept });
   t.g(old.reader, "draw");
   ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "it deals a mild card");
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
@@ -3783,6 +3898,32 @@ test("drama: scenes written at the table and from the public library", () => {
     seen = t.view<V>("p0").scene?.title.en === "Library cake";
   }
   ok(seen && t.view<V>("p0").credit?.name === "小雨", "the library's scene comes up, credited to its writer");
+});
+
+test("drama: 辣 (Steve on Dec 2: \"微辣一点感觉都没有\"): a spicy table gets the spicy ones first in every mode", () => {
+  type V = V<"drama">;
+  // the acting duel: two spicy styles
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "pk", level: "spicy" });
+  t.g("p0", "start");
+  const s = t.eng.d.game!.s as { cast: string[]; pk: { styles: Record<string, number> } };
+  ok(s.cast.every((c) => DRAMA_STYLES[s.pk.styles[c]].level === "spicy"), "a spicy duel deals spicy styles only");
+  // a reading and a famous scene: a spicy one while the set has one not played yet
+  for (const mode of ["read", "classic"] as const) {
+    for (const set of ["zh", "en", "both"] as const) {
+      if (mode === "classic" && set === "both") continue;
+      const u = setup(4);
+      u.act("p0", { a: "start", game: "drama" });
+      u.g("p0", "config", { mode, level: "spicy", ...(mode === "read" ? { rset: set } : { cset: set }) });
+      u.g("p0", "start");
+      const st = u.eng.d.game!.s as { read: number | null; classic: number | null };
+      const got = mode === "read" ? DRAMA_READINGS[st.read!] : DRAMA_CLASSICS[st.classic!];
+      const hot = mode === "read" ? DRAMA_READINGS.some((x) => x.set === set && x.level === "spicy") : DRAMA_CLASSICS.some((x) => x.set === set && x.level === "spicy");
+      ok(!!got && got.set === set && (got.level === "spicy" || !hot), `${mode} ${set}: ${hot ? "a spicy one first" : "no spicy one yet, so an all-ages one"}`);
+      ok(u.view<V>("p0").level === "spicy", `${mode} ${set}: the table stays spicy`);
+    }
+  }
 });
 
 test("drama: every acting style explains itself, in Chinese and in English, each written for its own audience", () => {
@@ -5925,6 +6066,66 @@ test("dj: 照片墙 (Steve on Dec 2): the speaker says a player's photo is on it
   sc("photo", { by: "p2" });
   ok(dv("p2").deck.photos.p2 === 2, "his second");
   ok(!sc("photo", { by: "nobody" }).took && !sc("photo", {}).took, "someone not at the table, or nobody: not taken");
+});
+
+test("dj: 导入歌单 from another app (Steve on Dec 2): songs by name, word-filtered for the whole table, their videos found by the speaker once each is up next (none in time: the DJ's remix)", () => {
+  const e = new RoomEngine(freshRoom("DJOT", clock), host);
+  e.screenHello("tv-ot", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const imp = (pid: string, rest: Record<string, unknown>) => {
+    e.act(pid, { a: "g", g: { x: "import", ...rest } });
+    return e.flush();
+  };
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct("tv-ot", { x, ...rest });
+    e.flush();
+    return took;
+  };
+  const advance = (ms: number) => {
+    clock += ms;
+    e.due();
+    e.flush();
+  };
+  ok(nothing(imp("p2", { names: [["晴天", "周杰伦"]] })) && nothing(imp("p2", { from: "xx", names: [["晴天", "周杰伦"]] })), "names without the app they're from, or another app: not taken");
+  imp("p2", { from: "ne", names: [["晴天", "周杰伦"], ["", "nobody"], ["稻香\n", "周杰伦"], "bad"] });
+  const theirs = dv("p1").deck.reqs.filter((r) => r.by === "p2");
+  ok(theirs.length === 2 && theirs[0].text === "晴天" && theirs[0].artist === "周杰伦" && theirs[0].from === "ne" && theirs[0].find === true && theirs[1].text === "稻香", `two songs, in order, the names the whole table reads (another phone: ${theirs.map((r) => r.text).join(", ")}); an empty one, or not a pair: left out`);
+  ok((e.view("tv-ot").game as V<"dj">).deck.reqs[0].text === "晴天", "the big screen reads them too (it finds their videos by them)");
+  // the night starts: the first is up next, and waits a moment for its video
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  const up = dv("p1").deck.up!;
+  ok(up.text === "晴天" && up.find === true, "up next, its video still to find");
+  advance(DECK.jukeWaitMs + 10);
+  ok(dv("p1").deck.drop === null, "a moment on, the switch waits for its video (not the usual 1.5 s)");
+  ok(!sc("found", { id: "other", yt: ["kJQP7kiw5Fk", "晴天 MV", "周杰倫 Jay Chou"] }) && !sc("found", { id: up.id, yt: ["bad", "", ""] }), "another song's, or a video that isn't one: not taken");
+  ok(sc("found", { id: up.id, yt: ["kJQP7kiw5Fk", "晴天 MV", "周杰倫 Jay Chou"] }) && dv("p1").deck.up?.yt === "kJQP7kiw5Fk" && dv("p1").deck.up?.find === undefined, "the speaker found it: it has its video");
+  advance(DECK.jukeWaitMs + 10);
+  const sw = dv("p1").deck.drop!;
+  ok(!!sw && sw.quiet === true, "and its switch starts as any other's");
+  advance(sw.at - clock + 5);
+  ok(dv("p1").deck.song?.yt === "kJQP7kiw5Fk", "it plays whole");
+  // the next: nothing found in time
+  sc("songdone", { id: dv("p1").deck.song!.id });
+  const next = dv("p1").deck.up!;
+  ok(next.text === "稻香" && next.find === true, "the next one up, its video to find");
+  advance(DECK.jukeWaitMs + 10);
+  ok(dv("p1").deck.drop === null, "it waits for its video too");
+  // (the DJ's remix: once the speaker's deck plays its style, as for any song by name)
+  sc("decks", { a: dv("p1").deck.a, b: dv("p1").deck.b });
+  advance(DECK.findMs);
+  const sw2 = dv("p1").deck.drop!;
+  ok(!!sw2, `no word from the speaker in ${DECK.findMs / 1000} s: it goes on without`);
+  advance(sw2.at - clock + 5);
+  ok(dv("p1").deck.song === null && dv("p1").deck.now?.text === "稻香" && dv("p1").deck.now?.find === undefined, "as the DJ's remix");
+  ok(!sc("found", { id: next.id }), "a late word: let go");
 });
 
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {

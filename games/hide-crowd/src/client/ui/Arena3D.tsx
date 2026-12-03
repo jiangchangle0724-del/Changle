@@ -12,7 +12,7 @@ import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/pro
 import { BASE } from "../base";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
-import { lookOf, peopleKit, Person, PERSON_SCALE, SCENE_PER_WORLD, type Mood, type PeopleKit } from "../people";
+import { lookOf, peopleKit, Person, PERSON_SCALE, SCENE_PER_WORLD, setRim, type Mood, type PeopleKit } from "../people";
 import { addEnvironmentalLandmarks } from "./landmarks";
 import { addBike } from "./bike";
 import { addCinema } from "./cinema";
@@ -340,6 +340,9 @@ function lightPlace(arena: ArenaId, palette: Palette, ambient: THREE.HemisphereL
     fill.intensity = 0.7;
   }
 }
+
+/** how strong the people's rim light is in each place (the night market's dark needs the most) */
+const RIM: Record<ArenaId, number> = { plaza: 0.28, metro: 0.32, gallery: 0.3, market: 0.46 };
 
 function lightTint(palette: Palette): string {
   const surface = new THREE.Color(palette.surface);
@@ -1188,6 +1191,8 @@ export function Arena3D(props: Props) {
     const people: Person[] = [];
     // (and the people beside the place, out of the crowd's reach: extras.ts)
     let extras: Extras | null = null;
+    // the people's rim light: the place's light, a touch of its colour, stronger in the night market
+    setRim("#" + new THREE.Color(lightTint(palette)).lerp(new THREE.Color(palette.me), 0.35).getHexString(), RIM[props.arena]);
     peopleKit()
       .then((loaded) => {
         if (disposed) return;

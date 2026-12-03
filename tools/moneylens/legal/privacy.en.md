@@ -1,6 +1,6 @@
 # MoneyLens Privacy Notice
 
-Draft for counsel's review, not reviewed by a lawyer. Version 1. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
+Draft for counsel's review, not reviewed by a lawyer. Version 2. This notice adds to the changle.ca Privacy Policy, which covers your changle.ca account. English is the authoritative text.
 
 ## What we do not hold
 
@@ -14,12 +14,14 @@ The app is code we serve to your browser each time you open it. If someone who t
 - Sessions: which devices are signed in, a short name for each made from the browser's description of itself (for example "Safari on iPhone"), and when each signed in and was last used. A session ends after 30 minutes unused, or after 12 hours.
 - Your vault, encrypted: the records, the vault key wrapped once for the passphrase, once for the recovery code and once for each passkey, and what is needed to check a passphrase without seeing it. For each passkey, its identifier and the short name of the device it was added on.
 - Technical records of the vault that are not encrypted: the size of each stored piece, its version and when it changed, how much was written each day, and the times of wrong passphrases in the last day; and, when someone asks to erase the vault, when, from which session and when it is due.
-- A security record: sign-ins, sign-outs and sessions ended; your account's email address changed, as the changle.ca account service tells us; the vault made, opened, erased, asked to be erased, or kept from being erased; wrong passphrases; a new passphrase or recovery code; passkeys added or removed; exports; and consents given; each with the time and the device's short name. Never the contents of your records. You can see it under Devices and record.
+- A security record: sign-ins, sign-outs and sessions ended; your account's email address changed, as the changle.ca account service tells us; the vault made, opened, erased, asked to be erased, or kept from being erased; wrong passphrases; a new passphrase or recovery code; passkeys added or removed; exports; and consents given; each with the time and the device's short name. Never the contents of your records. You can see it under Devices and activity.
 - Your consents: which document, which version, when, in which language and from which version of the app.
 
 On your own device, your browser keeps an encrypted copy of your records, so that the app opens faster, and your choice of language; neither is sent to us.
 
-We do not sell your information, show advertising, or use your financial information to train AI models. No AI provider receives it: MoneyLens does not use AI. MoneyLens sends no email.
+We do not sell your information, show advertising, or use your financial information to train AI models. No AI provider receives it: MoneyLens does not use AI.
+
+MoneyLens sends no email of its own. When someone asks for your vault to be erased, and again when it is erased, MoneyLens asks the changle.ca account service to email your account's address, and an address it changed from in the last 30 days. MoneyLens tells that service only the times and the short name of the device that asked; the letter has no link in it.
 
 ## Where it is kept
 
@@ -30,6 +32,8 @@ With Cloudflare, which runs the service. Its servers may be outside Canada, in p
 - Your vault: until you erase it, or your changle.ca account is deleted. With the vault open, erasing takes effect at once; without it, erasing waits 7 days, shown on every signed-in device, and opening the vault calls it off.
 - The security record: 12 months.
 - Your consents: while your account exists. [Counsel to advise how long to keep them after the account is deleted; today they are deleted with it.]
+- If your changle.ca account is deleted, everything MoneyLens holds for it is deleted too. A weekly check with the account service catches a deletion MoneyLens was not told of.
+- If MoneyLens closes, you will be told in the app at least 60 days before; export works until then, and then everything kept here is deleted.
 - Cloudflare can restore stored data to an earlier point for up to 30 days, so erased data can remain in that history for up to 30 days.
 
 ## Other people's information

@@ -10,9 +10,10 @@ import { cleanLines } from "./text";
 import type { ShopKind } from "./types";
 
 /**
- * The wording of the declaration a merchant ticks to apply (`applyDeclare` in src/client/i18n-my.ts),
- * named by the day it was written. Its record is this name: when the wording changes, so does this,
- * and an application sent with the old one is asked to tick the new one.
+ * The wording of the declaration a merchant ticks to apply (`applyDeclare` and `applyDeclareMore` in
+ * src/client/i18n-my.ts, read together: set as a line and its small print since 2026-12-02, the same
+ * words), named by the day it was written. Its record is this name: when the wording changes, so does
+ * this, and an application sent with the old one is asked to tick the new one.
  */
 export const DECLARATION = "2026-11-18";
 /** What a merchant may tell the site's owner, and what the owner may answer. */

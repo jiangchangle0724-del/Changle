@@ -8,7 +8,7 @@ import type { ComponentChildren } from "preact";
 import { MATCH_MS, SCORE_TO_WIN } from "../../engine";
 import type { EventView, RoomView } from "../../room/protocol";
 import { BASE, joinUrl, onChangle } from "../base";
-import { other, t } from "../i18n";
+import { currentLang, other, t } from "../i18n";
 import { Arena, preloadArena } from "./Arena";
 import { ArenaFallback } from "./ArenaFallback";
 import { ArenaVote, ARENA_RULE, matchLine, penaltyLine, PlayerChips } from "./Lobby";
@@ -38,6 +38,8 @@ import {
 } from "./roundFx";
 import { useLanded } from "./useLanded";
 import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
+import { openDemo } from "../practice";
+import { reducedNow } from "../prefs";
 import { installAudioUnlock, say, sfx, soundOn, unlockAudio } from "../sound";
 
 const STAGE_W = 1920;
@@ -106,13 +108,84 @@ function TvSoundHint() {
   );
 }
 
+/**
+ * While the big screen waits for players, four computer players play behind the lobby (practice.ts,
+ * run in the page; silent, dimmed), round after round round the places (none with reduced motion).
+ */
+function useDemo(): { view: RoomView; receivedAt: number } | null {
+  const [demo, setDemo] = useState<{ view: RoomView; receivedAt: number } | null>(null);
+  useEffect(() => {
+    if (reducedNow()) return;
+    return openDemo(currentLang(), (next) => setDemo({ view: next, receivedAt: Date.now() }));
+  }, []);
+  return demo;
+}
+
+/** The demo's crowd, behind the lobby; and which of the steps it is showing, lit for a moment. */
+function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
+  const game = props.demo.view.game;
+  if (!game) return null;
+  const shown = arenaEvents(game);
+  const arenaProps = {
+    avatars: game.avatars,
+    arena: game.arena,
+    drift: game.drift,
+    localVector: { x: 0, y: 0 },
+    maxSpeed: 0,
+    receivedAt: props.demo.receivedAt,
+    impactId: shown.impactId,
+    impactType: shown.impactType,
+    flash: shown.flash,
+    moment: game.moment,
+    glance: null,
+    lights: game.lights ?? null,
+    intro: false
+  } as const;
+  return (
+    <div class="tv-arena is-demo" aria-hidden="true">
+      <Arena {...arenaProps} label="" youLabel="" fallback={<ArenaFallback {...arenaProps} />} />
+    </div>
+  );
+}
+
+/** The step the demo is showing: walking like the crowd (a moment), or a punch (a tag or a passer-by hit); for a few seconds. */
+function useDemoStep(demo: { view: RoomView } | null): number {
+  const [step, setStep] = useState(-1);
+  const events = demo?.view.game?.events ?? [];
+  const latest = events.length ? events[events.length - 1].id : 0;
+  const moment = demo?.view.game?.moment?.kind ?? null;
+  const seen = useRef(latest);
+  useEffect(() => {
+    const fresh = events.filter((event) => event.id > seen.current);
+    seen.current = latest;
+    if (!fresh.some((event) => event.t === "tag" || event.t === "foul")) return;
+    setStep(1);
+    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [latest]);
+  useEffect(() => {
+    if (!moment) return;
+    setStep(0);
+    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [moment]);
+  return step;
+}
+
+/** how long a step stays lit as the demo shows it */
+const DEMO_STEP_MS = 3_000;
+
 function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
   useEffect(() => {
     if (!location.search.includes("flat=1")) void preloadArena().catch(() => undefined);
   }, []);
+  const demo = useDemo();
+  const lit = useDemoStep(demo);
   const link = joinUrl(view.code, table);
   const host = onChangle() ? "changle.ca" : location.host;
   return (
+    <>
+    {demo && <DemoBackdrop demo={demo} />}
     <Stage class="tv-lobby">
       <div class="tv-lobby-main">
         <h1 class="tv-title">
@@ -122,8 +195,8 @@ function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
         <p class="tv-tagline">{t("tagline")}</p>
         <ArenaVote view={view} big />
         <ol class="tv-steps">
-          <li>{t("tvStep1")}</li>
-          <li>{t("tvStep2")}</li>
+          <li class={lit === 0 ? "is-lit" : ""}>{t("tvStep1")}</li>
+          <li class={lit === 1 ? "is-lit" : ""}>{t("tvStep2")}</li>
           <li>
             {t(
               // (four or more with the whole match on: a knockout, its stages run their time)
@@ -170,7 +243,14 @@ function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
         </p>
         <TvSoundHint />
       </aside>
+      {demo && (
+        <p class="tv-demo-tag">
+          <Icon name="eye" size={22} />
+          {t("tvDemo")}
+        </p>
+      )}
     </Stage>
+    </>
   );
 }
 
@@ -242,7 +322,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: true, music: true });
+  useRoundSounds(game, seconds, { screen: true, music: true, final: !!view.knockout?.final });
   const shown = arenaEvents(game);
   const feasted = useFeast(game.events);
   const drill = useDrill(game, receivedAt);

@@ -217,6 +217,8 @@ function swapped(s: RoomState, api: Api) {
   d.ending = null;
   api.clear("end");
   if (d.up) {
+    // (导入歌单 from another app: no video found in time, it plays as the DJ's remix)
+    delete d.up.find;
     d.now = d.up;
     // its player's next song waits behind the others' for a while; the recap keeps it
     d.reqOn[d.up.by] = api.now;
@@ -357,7 +359,8 @@ function putUp(s: RoomState, r: SongReq, api: Api) {
   else d.a = r.style;
   d.votes = {};
   syncMix(s);
-  api.timer("req", api.now + (s.juke ? DECK.jukeWaitMs : DECK.reqWaitMs));
+  // (导入歌单 from another app: a moment more for the speaker to find its video)
+  api.timer("req", api.now + (s.juke ? (r.find ? DECK.findMs : DECK.jukeWaitMs) : DECK.reqWaitMs));
 }
 
 /**
@@ -527,6 +530,26 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   return true;
 }
 
+/**
+ * 导入歌单 from another app (网易云, QQ 音乐, Spotify): a song by its name and singer there, on `by`'s
+ * 歌单, its video to be found on YouTube when it's up next (`find`). Both word-filtered: the whole
+ * table reads them. Checked as a song asked for by name otherwise (room on the 歌单, theirs).
+ */
+function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp", api: Api): boolean {
+  if (!Array.isArray(one)) return false;
+  const text = maskDanmu(cleanAsk(one[0], REQ_CHARS.max));
+  const artist = maskDanmu(cleanAsk(one[1], 60));
+  if (Array.from(text).length < REQ_CHARS.min) return false;
+  const d = s.deck;
+  const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
+  if (s.phase === "end" || d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach) return false;
+  const r: SongReq = { id: trackId(s, api), by, text, ...(artist ? { artist } : {}), from, find: true, style: styleForRequest(`${text} ${artist}`), track: trackFor(text), at: api.now };
+  d.reqAt[by] = api.now;
+  d.reqs.push(r);
+  nextReq(s, api);
+  return true;
+}
+
 /** A song taken back off the 歌单, or from up next: `by`'s own, or any by the host. */
 function unask(s: RoomState, id: unknown, by: string, host: boolean, api: Api): boolean {
   const d = s.deck;
@@ -679,7 +702,9 @@ function stepBack(s: RoomState, api: Api): boolean {
  */
 function reqFor(r: SongReq, pid: string, host: boolean): ReqView {
   // (one picked on the big screen itself was typed on the screen everyone watches)
-  if ((r.song !== undefined && !r.ytT) || r.local !== undefined || r.by === pid || r.by === SHARED_BY || host) return r;
+  // (导入歌单 from another app: the app's name for it, word-filtered, for the whole table: the big
+  // screen finds its video by it)
+  if ((r.song !== undefined && !r.ytT) || r.local !== undefined || r.by === pid || r.by === SHARED_BY || host || r.from !== undefined) return r;
   const { artist: _artist, ytT: _ytT, ...rest } = r;
   return { ...rest, text: r.song !== undefined ? r.text : null };
 }
@@ -896,10 +921,13 @@ export const dj: GameDef<RoomState> = {
       case "import": {
         // 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌单 at once, in its order, as
         // many as the player has room for, each checked as one asked for by itself; one chip on the TV
-        const list = Array.isArray(g.yt) ? g.yt.slice(0, DECK.reqEach) : [];
+        // (another app's: each [name, singer], word-filtered for the whole table, their videos found
+        // on YouTube by the speaker once each is up next)
+        const from = g.from === "ne" || g.from === "qq" || g.from === "sp" ? g.from : null;
+        const list = Array.isArray(g.yt) ? g.yt.slice(0, DECK.reqEach) : from && Array.isArray(g.names) ? g.names.slice(0, DECK.reqEach) : [];
         if (!list.length || (s.deck.reqAt[pid] ?? -Infinity) > api.now - DECK.reqGapMs) return api.quiet();
         let n = 0;
-        for (const yt of list) if (ask(s, pid, { yt }, api, DECK.reqEach, false, false)) n++;
+        for (const one of list) if (from ? named(s, pid, one, from, api) : ask(s, pid, { yt: one }, api, DECK.reqEach, false, false)) n++;
         if (!n) return api.quiet();
         api.fx("req", pid);
         return;
@@ -1352,6 +1380,22 @@ export const dj: GameDef<RoomState> = {
       // its own 音效 too (Steve on Nov 14: "投屏的手机也可以发音效"), as the table's
       case "sfx":
         return fromSpeaker(s, sid, api) && sfx(s, SHARED_BY, g, api);
+      case "found": {
+        // 导入歌单 from another app: the video the speaker found on YouTube for the song up next (none:
+        // it plays as the DJ's remix); its switch then starts as any other's
+        const d = s.deck;
+        // (its switch on its way already, as the DJ's remix: too late)
+        if (!fromSpeaker(s, sid, api) || !d.up?.find || d.up.id !== g.id || d.drop) return false;
+        const yt = g.yt === undefined ? null : fromYt(g.yt);
+        if (g.yt !== undefined && !yt) return false;
+        delete d.up.find;
+        if (yt) {
+          d.up.yt = yt.id;
+          d.up.ytT = yt.t;
+        }
+        if (s.juke && !d.drop) api.timer("req", api.now + DECK.jukeWaitMs);
+        return true;
+      }
       case "photo": {
         // 照片墙 (Steve on Dec 2): a photo a player's phone sent is on the big screen's wall (the
         // photo stays there): counted for them, for the phones and the night's recap. Light

@@ -176,6 +176,8 @@ export function holds(l: Ledger, c: Change): boolean {
       return l.members.find((m) => m.id === c.member)?.name === tidy(c.name, NAME_MAX);
     case "pay":
       return (l.members.find((m) => m.id === c.member)?.pay ?? "") === tidy(c.pay, PAY_MAX);
+    case "code":
+      return (l.members.find((m) => m.id === c.member)?.code ?? "") === c.code.trim();
     case "remove":
       return !l.members.some((m) => m.id === c.member);
     case "title":

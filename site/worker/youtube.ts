@@ -18,6 +18,7 @@
  * change, and a search costs a hundredth of the key's daily allowance: the same song asked for again
  * costs nothing), a tempo's for a month (an hour when nothing was found).
  */
+import { otherList } from "./playlists";
 import { hitsOf, listHitsOf, songQueries, tracksOf, unescape, YT_ID, YT_LIST, type YtHit } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
@@ -28,6 +29,8 @@ type Env = { YOUTUBE_API_KEY?: string };
 export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionContext): Promise<Response | null> {
   if (path === "/yt/bpm") return bpmOf(url, ctx);
   if (path === "/yt/list") return listOf(url, env, ctx);
+  // (a playlist from 网易云, QQ 音乐 or Spotify: worker/playlists.ts)
+  if (path === "/yt/other") return otherList(url, ctx);
   if (path !== "/yt/info" && path !== "/yt/search") return null;
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(`https://rooms.changle.ca/__yt${path}?${path === "/yt/info" ? `id=${url.searchParams.get("id") ?? ""}` : `q=${encodeURIComponent((url.searchParams.get("q") ?? "").trim().toLowerCase())}`}`);

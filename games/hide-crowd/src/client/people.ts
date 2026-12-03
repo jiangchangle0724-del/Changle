@@ -477,6 +477,35 @@ function clipsOf(gltf: GLTF): Map<string, THREE.AnimationClip> {
   return clips;
 }
 
+/**
+ * A soft light round everyone's edges, as a stage's back light catches them (Steve, 2026-12-02: the look
+ * one step up): it lifts the people off the floor on a big screen and a phone alike. The same for every
+ * body, so it gives nobody away; its colour and strength are the place's (`setRim`, from the arena).
+ */
+const rim = { color: { value: new THREE.Color(1, 1, 1) }, strength: { value: 0 } };
+
+/** The people's rim light for this place: a colour, and how strong (0 to about 0.5). */
+export function setRim(color: string, strength: number): void {
+  rim.color.value.set(color);
+  rim.strength.value = strength;
+}
+
+/** A person's material with the rim light worked into its shader (one program for every look). */
+function withRim(material: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rimColor = rim.color;
+    shader.uniforms.rimStrength = rim.strength;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 rimColor;\nuniform float rimStrength;")
+      .replace(
+        "#include <opaque_fragment>",
+        "float rimEdge = 1.0 - saturate(dot(normalize(normal), normalize(vViewPosition)));\noutgoingLight += rimColor * (rimEdge * rimEdge * rimEdge) * rimStrength;\n#include <opaque_fragment>"
+      );
+  };
+  material.customProgramCacheKey = () => "people-rim";
+  return material;
+}
+
 /** The people from the two loaded files (the man's carries the clips; the woman moves with them too). */
 export function kitFrom(man: GLTF, woman: GLTF, moves?: GLTF): PeopleKit {
   const clips = clipsOf(man);
@@ -491,6 +520,7 @@ export function kitFrom(man: GLTF, woman: GLTF, moves?: GLTF): PeopleKit {
     flash.emissiveIntensity = 0.9;
     return flash;
   });
+  for (const material of materials) withRim(material);
   const sources = { m: man.scene, f: woman.scene };
   const shapes = LOOKS.map((look) => oneShape(sources[look.body], look));
   return { spawn: (index) => new Person(sources, clips, materials, shapes, index, flashes) };

@@ -14,7 +14,7 @@ import { weighed } from "../../engine/types";
 import { BASE } from "../../base";
 import { answerReview, ApiFail, getMy, getMyReviews, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
-import { ApplyPanel, Asked } from "./Apply";
+import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, TopBar, useLang, useTitle } from "./common";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
 import { IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
@@ -48,20 +48,22 @@ export function onReturn(again: () => void): () => void {
 export function TroublePanel({ trouble, onRetry, home = false }: { trouble: Trouble; onRetry: () => void; home?: boolean }) {
   if (trouble === "signin" || trouble === "stale") {
     return (
-      <section class="panel">
-        <h2 class="panel-title">{t("signInTitle")}</h2>
-        {trouble === "stale" && (
-          <p class="problem" role="alert">
-            {t("signInStale")}
-          </p>
-        )}
-        <p>{t("signInHere")}</p>
-        {home && <p class="hint">{t("signInApply")}</p>}
-        <SignInForm onIn={onRetry} />
-        <a class="link-btn" href="/login">
-          {t("signInElsewhere")}
-        </a>
-      </section>
+      <>
+        <section class="panel">
+          <h2 class="panel-title">{t("signInTitle")}</h2>
+          {trouble === "stale" && (
+            <p class="problem" role="alert">
+              {t("signInStale")}
+            </p>
+          )}
+          <p>{t("signInHere")}</p>
+          <SignInForm onIn={onRetry} />
+          <a class="link-btn" href="/login">
+            {t("signInElsewhere")}
+          </a>
+        </section>
+        {home && <ApplyAsk />}
+      </>
     );
   }
   return (
@@ -288,7 +290,7 @@ function ShopPanel({ shop, asked, email, owner, now, onChange }: { shop: MyShop;
         <h2 class="panel-title">{shop.name}</h2>
         {chip && <span class="chip chip-bad">{t(chip)}</span>}
       </div>
-      {asked && <Asked application={asked} email={email} onSent={onChange} />}
+      {asked && <Asked application={asked} email={email} />}
       {shop.status === "live" && <FirstSteps shop={shop} />}
       {shop.status !== "pending" && <PulseCard pulse={shop.pulse} />}
       {declined ? null : shop.offers.length === 0 ? (
@@ -430,7 +432,7 @@ export function My() {
       {trouble && (!home || shutOut(trouble)) ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <p class="loading">{t("loading")}</p>}
 
       {home?.applications && home.applications.length > 0 && <Review applications={home.applications} onChange={() => void load()} />}
-      {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyPanel onSent={() => void load()} />)}
+      {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyIntro />)}
       {home?.shops.map((shop) => (
         // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
         <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} onChange={() => void load()} />

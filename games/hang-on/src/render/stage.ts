@@ -26,6 +26,7 @@ import { Foreground } from './fore';
 import { FrameWatch } from './framewatch';
 import { Particles } from './fx';
 import { Terrain } from './terrain';
+import { drawMechanics } from './mechanics';
 import { fadePhoneControls, phoneCameraAxis, phoneZoom, readPhoneLayout } from '../pad/camera';
 
 export interface Camera {
@@ -107,6 +108,7 @@ export class Stage {
   /** 卷屏（11-26）：屏幕后面那条边追过来的那一片（盖在人前面）。 */
   private readonly scrollG = new Graphics();
   private readonly propsG = new Graphics();
+  private readonly mechanicsG = new Graphics();
   /** 红包（A9b）。 */
   private readonly envG = new Graphics();
   /** 外卖无人机（A9c）。 */
@@ -178,7 +180,7 @@ export class Stage {
       this.fx.cap = 150;
       this.screenFx.cap = 60;
     }
-    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.trailsG, this.playersC, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
+    this.world.addChild(this.abyssBody, this.propsG, this.envG, this.droneG, this.shadowsG, this.ropesG, this.mechanicsG, this.trailsG, this.playersC, this.holdG, this.fx.view, this.abyssTop, this.scrollG);
     this.root.addChild(this.screenFx.view, this.world, this.vignette, this.flash);
     app.stage.addChild(this.root);
   }
@@ -825,6 +827,7 @@ export class Stage {
     this.drawHold(sim);
     this.drawShadows(sim);
     this.drawRopes(sim);
+    drawMechanics(this.mechanicsG, sim, this.reduced);
     this.drawTrails(sim);
     this.syncPlayers(sim);
     // 结束时只有赢的（笑着的）一起跳；坐不住时手抓久了要抖

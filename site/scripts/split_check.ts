@@ -64,7 +64,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -4215,6 +4215,8 @@ async function itemizing() {
   }
   const a = await phone(390, 664, "zh");
   await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+  // (what the phone was asked to vibrate: as text, so the build's helpers stay out of the page)
+  await a.addInitScript({ content: `window.buzzed = []; Object.defineProperty(navigator, "vibrate", { configurable: true, value: function (p) { window.buzzed.push(p); return true; } });` });
   const pa = await open(a, true);
   await start(pa, "逐项", ["阿甲", "阿乙"]);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
@@ -4241,7 +4243,10 @@ async function itemizing() {
   );
   const line = (k: number) => lines.nth(k).locator(".split-claim-tap");
   const tapFor = (who: string) => sheet.locator(".split-claim-whos").getByRole("button", { name: who, exact: true }).click();
+  const ticks = async () => ((await pa.evaluate(() => (window as unknown as { buzzed: unknown[] }).buzzed)) as unknown[]).length;
+  const before = await ticks();
   await line(0).click();
+  ok((await ticks()) === before + 1, "a line tapped: a tick you feel");
   ok((await line(0).getAttribute("aria-pressed")) === "true" && (await youPay("$44.30")), "the poutine tapped: yours, and what you come to rolls to $44.30 (the rest still three ways)");
   await tapFor("阿甲");
   await line(1).click();
@@ -4423,6 +4428,14 @@ async function momenting() {
   await start(pa, "惠斯勒周末", ["阿甲", "阿乙"]);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
   await spend(pa, "90");
+  const buzz = async () => (await pa.evaluate(() => (window as unknown as { buzzed: unknown[] }).buzzed)) as unknown[];
+  ok((await buzz()).at(-1) === 12, "记好了: a tick you feel as it lands (12 ms)");
+  // the list: its card has its people's faces, and owing, no seal
+  await pa.goto(`${base}/split`);
+  const owing = pa.locator(".split-ledger", { hasText: "惠斯勒周末" });
+  await owing.waitFor();
+  ok((await owing.locator(".split-crew-pile .split-face").count()) === 3 && (await owing.locator(".split-ledger-seal").count()) === 0, "in the list, still owing: its three faces, no seal");
+  await owing.click();
   await pa.getByRole("tab", { name: t("settle") }).click();
   ok((await button(pa, "sendPicture").count()) === 1 && (await button(pa, "momentSend").count()) === 0, "still owing: the bar sends the plan");
   for (let i = 0; i < 4; i++) {
@@ -4434,7 +4447,8 @@ async function momenting() {
   }
   await pa.locator(".split-square.is-stamping").waitFor({ timeout: 2000 });
   await pa.waitForTimeout(700);
-  const buzzed = (await pa.evaluate(() => (window as unknown as { buzzed: unknown[] }).buzzed)) as unknown[];
+  const buzzed = await buzz();
+  ok(buzzed.filter((x) => x === 12).length === 2, `each of the two transfers marked ticks too (${JSON.stringify(buzzed.slice(-4))})`);
   const ink = await pa.locator(".split-seal").evaluate((e) => getComputedStyle(e).color);
   ok(JSON.stringify(buzzed.at(-1)) === JSON.stringify([24, 40, 12]) && ink === "rgb(255, 107, 94)", `the last one marked: the seal comes down in red ink (${ink}) and the phone thuds (${JSON.stringify(buzzed.at(-1))})`);
   await pa.screenshot({ path: join(out, "moment-stamped-zh-390x664.png") });
@@ -4488,6 +4502,85 @@ async function momenting() {
   await pa.screenshot({ path: join(out, "moment-sheet-en-320x568.png") });
   const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.closest(".ui-visually-hidden") || e.getBoundingClientRect().right <= window.innerWidth + 0.5));
   ok(en.alt.includes(say("en", "momentSpent", { amount: "$90.00" })) && fits, `in English (${en.alt.split("\n").slice(2, 4).join(" / ")}), and on a 320 phone it fits`);
+  // the list of ledgers: its card has its people's faces, and squared, the little red seal
+  await pa.getByRole("dialog").getByRole("button", { name: say("en", "ok"), exact: true }).click();
+  await closed(pa);
+  await pa.goto(`${base}/split`);
+  const card = pa.locator(".split-ledger", { hasText: "惠斯勒周末" });
+  await card.waitFor();
+  const look = await card.evaluate((e) => ({ faces: e.querySelectorAll(".split-crew-pile .split-face").length, seal: e.querySelector(".split-ledger-seal")?.textContent ?? "", wide: e.getBoundingClientRect().right <= window.innerWidth + 0.5 && [...e.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= window.innerWidth + 0.5) }));
+  ok(look.faces === 3 && look.seal === "两清" && look.wide, `its card in the list: the three faces, the seal (${look.seal}), and on a 320 phone it fits`);
+  await pa.screenshot({ path: join(out, "moment-ledgers-en-320x568.png") });
+  await a.close();
+}
+
+// ---------- graph: 结清关系图 ----------
+/**
+ * 结清关系图 (2026-12-02): over the plan's list, who pays whom as a picture: those who pay on the
+ * left, those paid on the right, a curve each with its amount, faint once paid; nothing crossing in
+ * a plan as plain as this one, every amount clear of the others; in English at 320 it fits.
+ */
+async function graphing() {
+  if (!local) {
+    console.log("graph: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "关系图", ["阿甲", "阿乙", "阿丙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "90");
+  // (阿甲 paid one too: said in a sentence)
+  await button(pa, "addExpense").click();
+  await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+  await pa.getByRole("dialog").locator("textarea").fill("午饭 60 阿甲付的 大家平分");
+  await pa.getByRole("dialog").locator("textarea").press("Enter");
+  await closed(pa);
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  const graph = pa.locator("svg.split-graph");
+  await graph.waitFor();
+  const drawn = await graph.evaluate((svg) => {
+    const box = svg.getBoundingClientRect();
+    const labels = [...svg.querySelectorAll(".split-graph-label rect")].map((r) => r.getBoundingClientRect());
+    let clash = 0;
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) if (labels[i].left < labels[j].right && labels[j].left < labels[i].right && labels[i].top < labels[j].bottom && labels[j].top < labels[i].bottom) clash++;
+    return {
+      nodes: [...svg.querySelectorAll(".split-graph-node")].map((g) => g.querySelector(".split-graph-name")?.textContent),
+      edges: svg.querySelectorAll(".split-graph-edge").length,
+      amounts: [...svg.querySelectorAll(".split-graph-label text")].map((t) => t.textContent),
+      clash,
+      inside: [...svg.querySelectorAll("*")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && e.getBoundingClientRect().left >= -0.5),
+      hidden: svg.getAttribute("aria-hidden"),
+      wide: Math.round(box.width),
+    };
+  });
+  const rows = await pa.locator(".split-rows").first().locator(".split-row").count();
+  ok(drawn.edges === rows && drawn.edges >= 2 && drawn.amounts.length === rows && drawn.clash === 0 && drawn.inside && drawn.hidden === "true", `over the list, the picture: ${drawn.nodes.join(", ")}; ${drawn.edges} curves (${drawn.amounts.join(", ")}), no amount on another, all inside the page (${drawn.wide}px), and not read out (the list says it)`);
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "graph-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `the settle page with its picture: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // one marked: its curve goes faint
+  await pa.locator(".split-rows").first().locator(".split-row").first().click();
+  await button(pa, "markPaid").click();
+  await closed(pa);
+  await pa.waitForTimeout(300);
+  ok((await graph.locator(".split-graph-edge.is-paid").count()) === 1 && (await graph.locator(".split-graph-label.is-paid").count()) === 1, "one marked paid: its curve and its amount go faint");
+  // in English, on the narrowest phone
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await graph.waitFor();
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "graph-en-320x568.png") });
+  const fits = await graph.evaluate((svg) => [...svg.querySelectorAll("*")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5 && e.getBoundingClientRect().left >= -0.5));
+  ok(fits, "in English on a 320 phone the picture fits");
   await a.close();
 }
 
@@ -4726,6 +4819,7 @@ if (what === "all" || what === "payers") await paying2();
 if (what === "all" || what === "items") await itemizing();
 if (what === "all" || what === "sentence") await sentencing();
 if (what === "all" || what === "moment") await momenting();
+if (what === "all" || what === "graph") await graphing();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");

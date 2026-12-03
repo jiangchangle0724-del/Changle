@@ -14,6 +14,7 @@
  * saved) and on ClaimSheet (the expense as the ledger has it, each tap sent at once).
  */
 import { Minus, Pencil, Plus } from "lucide-react";
+import { haptic } from "../lib/sound";
 import { useEffect, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
@@ -61,7 +62,16 @@ export function ClaimList({ lines, ledger, who, me, currency, lang, onSet }: { l
         const whose = them.map((m) => (it.by![m.id] > 1 ? say(lang, "claimTimes", { who: called(ledger, m.id, me, lang), n: it.by![m.id] }) : called(ledger, m.id, me, lang))).join(say(lang, "nameAnd"));
         return (
           <li key={it.id} className={`split-claim${had ? " is-mine" : ""}${had && onSet ? " is-counted" : ""}`}>
-            <button type="button" className="split-claim-tap" aria-pressed={had > 0} disabled={!onSet} onClick={() => onSet?.(it.id, had ? 0 : 1)}>
+            <button
+              type="button"
+              className="split-claim-tap"
+              aria-pressed={had > 0}
+              disabled={!onSet}
+              onClick={() => {
+                haptic();
+                onSet?.(it.id, had ? 0 : 1);
+              }}
+            >
               <span className="split-claim-head">
                 <strong>{it.name}</strong>
                 <span className="split-claim-amount">{money(it.amount, currency, lang)}</span>

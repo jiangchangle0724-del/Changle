@@ -229,6 +229,22 @@ export function useKeyboardUp(on: boolean): boolean {
   return up;
 }
 
+/**
+ * A ledger's people as their faces, overlapping, each ringed in the page's colour: the first few,
+ * then how many more (+3). Read out by whatever is beside it, never by the faces.
+ */
+export function FacePile({ ledger, most }: { ledger: Ledger; most: number }) {
+  const rest = ledger.members.length - most;
+  return (
+    <span className="split-crew-pile" aria-hidden="true">
+      {ledger.members.slice(0, rest > 0 ? most - 1 : most).map((m) => (
+        <Face key={m.id} name={m.name} ledger={ledger} id={m.id} />
+      ))}
+      {rest > 0 && <span className="split-face is-more">+{rest + 1}</span>}
+    </span>
+  );
+}
+
 /** The round mark of someone, as on the site's tables: their first letter (people.ts, markOf), on their own color in this ledger. */
 export function Face({ name, ledger, id }: { name: string; ledger?: Ledger; id?: string }) {
   const tone = ledger && id ? tonesOf(ledger.members)[id] : undefined;

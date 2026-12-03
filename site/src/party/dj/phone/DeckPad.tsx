@@ -10,7 +10,8 @@ import { dataUrl } from "../../../online/config";
 import type { CrateSong } from "../../../shared/dj/types";
 import { AUTO_BY, songName } from "../deck/words";
 import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
-import { ImportList } from "./ImportList";
+import { listLinkOf } from "../../../shared/dj/playlists";
+import { ImportList, type ListSource } from "./ImportList";
 import { SendPhotos } from "./SendPhotos";
 import { karaoke, keepSing, singKept, ytInfo, ytSearch } from "./youtube";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -209,8 +210,16 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   // song list has nothing for it (only once the owner has set YouTube's key; till then, links)
   const typed = q.trim();
   const link = ytIdOf(typed);
-  // 导入歌单 (Dec 2): a YouTube playlist's link: its songs to add, not a search
-  const listId = !d.local ? ytListOf(typed) : null;
+  // 导入歌单 (Dec 2): a playlist's link (YouTube's, or 网易云's, QQ 音乐's, Spotify's, a share text with it
+  // in it too): its songs to add, not a search
+  const listSrc: ListSource | null = useMemo(() => {
+    if (d.local) return null;
+    const id = ytListOf(typed);
+    if (id) return { kind: "yt", id };
+    const other = listLinkOf(typed);
+    return other ? { kind: "other", url: other.url, from: other.from } : null;
+  }, [d.local, typed]);
+  const listId = listSrc ? (listSrc.kind === "yt" ? listSrc.id : listSrc.url) : null;
   // 唱歌模式 (Dec 2): this phone sings its songs (kept on for the next ones): YouTube is searched
   // for their karaoke videos
   const [sing, setSing] = useState(singKept);
@@ -452,7 +461,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
           className="djk-req-input"
           type="text"
           value={q}
-          maxLength={REQ_CHARS.max * 2}
+          maxLength={REQ_CHARS.max * 8}
           placeholder={zh ? "歌名或歌手" : "Song or artist"}
           aria-label={zh ? "点歌：歌名或歌手" : "Ask for a song: a song or an artist"}
           enterKeyHint="send"
@@ -465,14 +474,15 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
           disabled={ended || enough}
         />
       )}
-      {listId && !need && (
+      {listSrc && listId && !need && (
         <ImportList
           key={listId}
-          id={listId}
+          src={listSrc}
           zh={zh}
           room={Math.max(0, each - mineN)}
-          send={(list) => {
-            g("import", { yt: list.map(ytReq) });
+          send={(p) => {
+            if ("yt" in p) g("import", { yt: p.yt.map(ytReq) });
+            else g("import", { from: p.from, names: p.names.map((x) => [x.t, x.a]) });
             sent();
           }}
           cancel={() => setQ("")}

@@ -226,7 +226,7 @@ export function Tags({ v }: { v: Pick<DramaView, "mode" | "level" | "diff" | "sc
       {classic && <span className="dm-tag">{zh ? CSET_NAME[v.cset ?? "zh"].zh : CSET_NAME[v.cset ?? "zh"].en}</span>}
       {read && <span className="dm-tag">{zh ? RSET_NAME[read.set].zh : RSET_NAME[read.set].en}</span>}
       {group && <span className="dm-tag">{zh ? group.name.zh : group.name.en}</span>}
-      <span className="dm-tag">{v.level === "spicy" ? (zh ? "微辣" : "Spicy") : zh ? "全年龄" : "All ages"}</span>
+      <span className="dm-tag">{v.level === "spicy" ? (zh ? "辣" : "Spicy") : zh ? "全年龄" : "All ages"}</span>
       {/* a famous scene is as hard as the original makes it, a reading as its words */}
       {v.mode === "show" && <span className="dm-tag">{diffName(v.diff, zh)}</span>}
     </div>
@@ -1238,8 +1238,15 @@ export function SetupPanel({ cfg, onChange, disabled }: { cfg: Config; onChange:
       <span className="field-label">{zh ? "尺度" : "Spice"}</span>
       {seg("level", [
         { value: "all", label: zh ? "全年龄" : "All ages" },
-        { value: "spicy", label: zh ? "微辣" : "Spicy" },
+        { value: "spicy", label: zh ? "辣" : "Spicy" },
       ])}
+      {cfg.level === "spicy" && (
+        <p className="dm-diff-note">
+          {zh
+            ? "辣：出轨、前任、暧昧和豪门狗血，玩笑带点颜色，只给成年人。有小孩在场就选全年龄。"
+            : "Spicy: affairs, exes, flirting and soap-opera scandal, with jokes that go there. Grown-ups only. Kids around? Pick All ages."}
+        </p>
+      )}
       {cfg.mode === "show" && (
         <>
           <span className="field-label">{zh ? "难度" : "Level"}</span>

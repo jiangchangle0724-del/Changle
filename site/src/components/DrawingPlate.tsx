@@ -8,7 +8,7 @@ import { BRUSHES, BRUSH_NAMES, INK_NAMES, PLATE_LABELS } from "./plateLabels";
 /** A line: its points as 0..1 of the plate (x, y, x, y, …) and its width as a fraction of the plate. */
 type Stroke = { color: string; width: number; points: number[] };
 
-export type DrawingPlateHandle = { clear: () => void };
+export type DrawingPlateHandle = { clear: () => void; /** a copy of the drawing's lines, to keep (replays, the lap's gallery) */ ink: () => { c: string; w: number; p: number[] }[] };
 
 /**
  * A dark board you draw on with a finger in bright inks. Strokes are kept in memory so undo works,
@@ -57,6 +57,7 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean 
   }, []);
 
   useImperativeHandle(ref, () => ({
+    ink: () => strokes.current.map((l) => ({ c: l.color, w: l.width, p: [...l.points] })),
     clear: () => {
       strokes.current = [];
       current.current = null;

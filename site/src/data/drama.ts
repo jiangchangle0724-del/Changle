@@ -22,8 +22,11 @@ import { GROUP_SCENES } from "./dramaGroups";
  * `secrets`: three things the actor might be hiding, the true one first; the actor's card
  * (`culpritCard`) says what to do so the audience can catch it, and which wrong one to point at.
  *
- * `level`: "all" is fine for any table (family, office, school); "spicy" (微辣) allows affairs,
- * exes, palace schemes, money and scandal, but nothing sexual, no slurs, no real people.
+ * `level`: "all" is fine for any table (family, office, school); "spicy" (辣, grown-ups only, since
+ * Dec 2: Steve found 微辣 tame) is soap-opera scandal: affairs, exes, love triangles, flirting,
+ * hookups and the morning after (implied, never described), drunk confessions, rich families, secret
+ * children, fake identities, revenge, palace schemes and money, with jokes that go there. Never: sex
+ * or bodies described, anyone under 18 in anything romantic, sexual violence, slurs, real people.
  * `diff`: "easy" scenes are obvious set-ups; "hard" ones have a subtler culprit and red herrings
  * that point several ways. The table gets scenes written for exactly as many actors as it puts up.
  *
@@ -847,7 +850,7 @@ export const SCENES: DramaScene[] = [
     twist: t("导演通知：本届所有奖都是“最会装作不想得奖奖”，摄像机已经对准四个人。", "The director announces that every category is actually “Best Performance of Not Wanting an Award.” All four of you are on camera."),
   },
 
-  // ---- 微辣 · who's the homewrecker: the wronged partner is never on stage, so any actor can be guilty
+  // ---- 辣 · who's the homewrecker: the wronged partner is never on stage, so any actor can be guilty
   {
     id: "family-lipstick-collar",
     kind: "family",
@@ -1862,6 +1865,63 @@ export const PK_STYLES: PkStyle[] = [
     t("外面下雨了！（对左边）所以我叫表妹来送伞，（对右边）……这位，也是表妹。", "It's raining! (to the left) So my cousin dropped by. (to the right) This is... also my cousin."),
     t("修罗场 名场面", "two dates same night sitcom scene"),
   ),
+  // ---- 辣 (Dec 2): a 辣 duel deals two of the spicy styles
+  style(
+    "spicy",
+    t("霸总壁咚", "The CEO wall pin"),
+    t("一只手撑在墙上，低头靠近，声音压得很低，嘴角带一点坏笑。", "One hand on the wall, lean in close, voice low, a crooked half-smile."),
+    t("外面下雨了。女人，今晚你哪儿也别想去。", "It's raining. You're not going anywhere tonight."),
+    t("霸道总裁 壁咚 名场面", "CEO wall pin drama scene"),
+  ),
+  style(
+    "spicy",
+    t("捉奸在场", "Catching them at it"),
+    t("推开门的那一刻愣住，倒吸一口凉气，然后手指发抖地指着对方，声音越说越尖。", "Freeze as the door swings open, gasp, then point with a shaking finger, your voice climbing higher and higher."),
+    t("外面下雨了……你们，你们居然躲在我的伞底下！", "It's raining... and you two... you're under MY umbrella?!"),
+    t("捉奸 名场面", "soap opera caught cheating scene"),
+  ),
+  style(
+    "spicy",
+    t("婚礼上喊「我反对」", "Objecting at the wedding"),
+    t("气喘吁吁地冲进来，扶着门框，一个字一个字地喊出来，喊完全场安静。", "Burst in out of breath, grab the door frame and shout it one word at a time. Then let the silence land."),
+    t("我反对！因为……外面下雨了！", "I object! Because... it's raining!"),
+    t("婚礼 我反对 抢婚 名场面", "wedding objection scene I object"),
+  ),
+  style(
+    "spicy",
+    t("喝醉了给前任打电话", "Drunk-dialling the ex"),
+    t("口齿不清，声音忽高忽低，说到一半突然哭，哭完又突然笑。", "Slurring, loud then soft, crying halfway through and then suddenly laughing."),
+    t("喂？是我……外面下雨了……你说过下雨天要给我送伞的……你说过的！", "Hey... it's me... it's raining... you said you'd always bring me an umbrella... you SAID!"),
+    t("喝醉 给前任打电话", "drunk call to ex scene"),
+  ),
+  style(
+    "spicy",
+    t("恋综的心动独白", "The dating-show confessional"),
+    t("侧身对着镜头，咬着嘴唇，眼神躲闪，像在说一个只有观众能听的秘密。", "Side-on to the camera, biting your lip, eyes darting, like a secret only the viewers get to hear."),
+    t("外面下雨了。他把外套给了我……我觉得，那不只是一件外套。", "It's raining. He gave me his jacket... and I don't think it's just a jacket."),
+    t("恋综 心动独白", "dating show confessional"),
+  ),
+  style(
+    "spicy",
+    t("绿茶式示弱", "The poor little innocent"),
+    t("声音又软又小，眼睛眨得很慢，一边道歉，一边轻轻把锅甩给别人。", "Soft, tiny voice, slow blinks, apologising while quietly pinning it on someone else."),
+    t("外面下雨了……哥哥你不用送我的，姐姐知道了会不会生气呀？", "It's raining... oh, you don't have to drive me. Won't your girlfriend mind?"),
+    t("绿茶 名场面", "pick me girl skit"),
+  ),
+  style(
+    "spicy",
+    t("拆开亲子鉴定", "Opening the paternity test"),
+    t("双手发抖地展开报告，看一眼，再看一眼，最后崩溃地喊出来。", "Unfold the results with shaking hands. Read. Read again. Then fall apart."),
+    t("外面下雨了……可这份报告，比外面的雨还冷！", "It's raining... but these results are colder than the rain!"),
+    t("亲子鉴定 结果 名场面", "paternity test results soap opera"),
+  ),
+  style(
+    "spicy",
+    t("第二天早上醒来", "The morning after"),
+    t("慢慢睁开眼，环顾四周，发现这不是自己家，然后假装非常镇定。", "Open your eyes slowly, look around, realise this is not your place, and act extremely calm."),
+    t("外面下雨了……这不是我家。这件衬衫，是谁的？", "It's raining... this isn't my place. Whose shirt is this?"),
+    t("醉酒醒来 陌生房间 名场面", "waking up in a stranger's apartment comedy scene"),
+  ),
 ];
 
 /** The style a card or a cast list names (found by its Chinese name, the same on every phone). */
@@ -1894,14 +1954,22 @@ export const PENALTIES: { move: Record<DramaDiff, T[]>; prank: Record<DramaLevel
       t("为桌上一件物品做 15 秒夸张广告", "Give a 15-second dramatic sales pitch for an object on the table"),
       t("面向想象中的镜头谢幕三次，每次换一种表情", "Take three bows to an imaginary camera, with a different expression each time"),
     ],
+    // 辣 (Dec 2): flirty and embarrassing, in the room and over in half a minute; no phones, no messages, no touching
     spicy: [
       t("对右边的人深情告白一句", "Make a heartfelt confession to the person on your right"),
-      t("用最妖娆的姿势走一圈", "Strut once around the room, full diva"),
-      t("让大家翻你手机相册的最后一张照片", "Let everyone see the last photo in your camera roll"),
-      t("对想象中的前任发表 15 秒体面分手声明", "Give a 15-second dignified breakup statement to an imaginary ex"),
-      t("对自己的钱包深情告白，再质问它为什么离你而去", "Confess your love to your wallet, then demand to know why it abandoned you"),
-      t("演一段发现自己不是遗产继承人的无声戏", "Silently act out discovering you’ve been left out of the will"),
-      t("对想象中的镜头解释一笔离谱的私人报销", "Explain an outrageous personal expense to an imaginary camera"),
+      t("用最撩人的语气，念三道外卖菜单上的菜", "Read three dishes off a takeout menu in your most seductive voice"),
+      t("给左边的人想一句土味情话，深情地念出来", "Come up with a cheesy pickup line for the person on your left and deliver it with feeling"),
+      t("演 15 秒：和新欢约会，前任刚好走进来", "Act out 15 seconds: on a date with someone new when your ex walks in"),
+      t("对着空气来一个霸总壁咚，台词自己想", "Pin thin air to the wall like a drama CEO, with a line of your own"),
+      t("娇羞地说三遍「讨厌啦，人家不是那种人」", "Say “Stop it, I'm not that kind of person” three times, all coy"),
+      t("选在场一个人，用相亲节目主持人的语气夸 TA 15 秒", "Pick someone here and sell them for 15 seconds like a dating-show host"),
+      t("演 10 秒：出轨被抓，手机偏偏没电了", "Act out 10 seconds of getting caught cheating, just as your phone dies"),
+      t("深情地盯着右边的人 10 秒，不许笑", "Gaze into the eyes of the person on your right for 10 seconds. No laughing"),
+      t("用最妖娆的姿势走一圈，走到门口回头抛个媚眼", "Strut once around the room, full diva, and wink over your shoulder at the door"),
+      t("用前任的口吻，给自己念一条深夜语音", "In your ex's voice, read out a late-night voice message to yourself"),
+      t("来一段恋综心动独白：「今晚我心动的是……」，然后指向一个杯子", "Do a dating-show confessional, “Tonight my heart beats for...”, then point at a cup"),
+      t("用撒娇的语气解释，为什么你的口红印在别人的杯子上", "In your sweetest voice, explain why your lipstick is on someone else's glass"),
+      t("冲进一场想象中的婚礼，大喊「我反对」", "Burst into an imaginary wedding and shout “I object!”"),
     ],
   },
 };

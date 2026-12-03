@@ -361,18 +361,26 @@ export function EmptyArt() {
 
 /** The bar at the top: the mark and the tool's name (home), and the language. */
 export function TopBar() {
-  const lang = useLang();
+  useLang();
   return (
     <header class="bar">
       <a class="bar-brand" href={`${BASE}/`}>
         <Mark size={28} />
         {t("brand")}
       </a>
-      <button type="button" class="bar-lang" lang={lang === "zh" ? "en" : "zh-CN"} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
-        <IconGlobe />
-        {t("switchLang")}
-      </button>
+      <LangSwitch />
     </header>
+  );
+}
+
+/** The other language, a quiet chip with a globe. */
+export function LangSwitch() {
+  const lang = useLang();
+  return (
+    <button type="button" class="bar-lang" lang={lang === "zh" ? "en" : "zh-CN"} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
+      <IconGlobe />
+      {t("switchLang")}
+    </button>
   );
 }
 

@@ -60,3 +60,89 @@
     padding: var(--space-6) var(--space-6);
   }
 }
+
+/* ---------- 3·2·1: the whole screen counts down, then everyone answers at once ---------- */
+.pd-count {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: color-mix(in oklab, var(--color-bg) 84%, transparent);
+  backdrop-filter: blur(var(--space-2));
+  -webkit-backdrop-filter: blur(var(--space-2));
+  font: inherit;
+  cursor: pointer;
+}
+.pd-count-n {
+  grid-area: 1 / 1;
+  color: var(--gel);
+  font-family: var(--font-display);
+  font-size: calc(var(--text-4xl) * 2.5);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-shadow: 0 0 var(--space-12) color-mix(in oklab, var(--gel) 55%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+/* the last word: the drink (or the point) everyone does at once */
+.pd-count-n.is-go {
+  max-width: 90vw;
+  color: var(--stop);
+  font-size: var(--text-3xl);
+  text-align: center;
+  text-shadow: 0 0 var(--space-12) color-mix(in oklab, var(--stop) 55%, transparent);
+}
+
+/* ---------- 颁奖: the titles once a game of 数手指 is over ---------- */
+.pd-awards {
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.pd-awards-title {
+  margin: 0;
+  color: var(--gel);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+/* the titles stand like a wall of little trophies, two to a row, and come up one after another */
+.pd-awards .pd-recap {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.pd-awards .pd-recap li {
+  align-content: start;
+  padding: var(--space-3);
+  border-radius: var(--r-tile);
+  background: var(--color-raised);
+  animation: pd-award-in var(--dur-enter) var(--ease-pop) both;
+  animation-delay: calc(var(--i, 0) * var(--dur-exit));
+}
+.pd-awards .pd-recap-title {
+  color: var(--gel);
+  font-weight: 700;
+}
+.pd-awards .pd-recap-n {
+  display: block;
+  font-size: var(--text-sm);
+}
+@keyframes pd-award-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3)) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pd-awards .pd-recap li {
+    animation-name: pd-award-fade;
+  }
+  @keyframes pd-award-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

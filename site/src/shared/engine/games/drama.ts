@@ -231,7 +231,7 @@ const isSolo = (sc: DramaScene | null) => !!sc && sc.roles.length === 1 && (sc.s
 /**
  * A scene for `lo` to `hi` actors: one not played yet at the table's difficulty, else at the other,
  * else one played before. Nothing written for that many (a last resort): the nearest in size. A
- * spicy table gets the spicy scenes first, then the rest. `k`: how many it is played with.
+ * spicy table plays every spicy scene before an all-ages one. `k`: how many it is played with.
  */
 function pickScene(s: S, lo: number, hi: number, api: Api): Option & { k: number } {
   // the host's groups' scenes and everyone's (another group's stay out)
@@ -257,12 +257,21 @@ function pickScene(s: S, lo: number, hi: number, api: Api): Option & { k: number
     return list;
   };
   let list: Option[] = [];
+  // a spicy table: a spicy scene not played yet, at any rank, before anything all-ages
+  const hot = (l: Option[]) => (s.level === "spicy" ? l.filter((o) => o.s.level === "spicy") : []);
   for (const tier of tiers) {
+    for (const r of ranks) {
+      list = hot(fresh(at(tier, r)));
+      if (list.length) break;
+    }
+    if (list.length) break;
+  }
+  for (const tier of tiers) {
+    if (list.length) break;
     for (const r of ranks) {
       list = fresh(at(tier, r));
       if (list.length) break;
     }
-    if (list.length) break;
   }
   for (const tier of tiers) {
     if (list.length) break;
@@ -278,10 +287,7 @@ function pickScene(s: S, lo: number, hi: number, api: Api): Option & { k: number
     const best = Math.min(...pool.map(gap));
     list = pool.filter((o) => gap(o) === best);
   }
-  if (s.level === "spicy") {
-    const hot = list.filter((o) => o.s.level === "spicy");
-    if (hot.length) list = hot;
-  }
+  if (hot(list).length) list = hot(list);
   const pick = list[api.int(list.length)];
   if (!s.used.includes(key(pick))) s.used.push(key(pick));
   // as many as the scene takes, within what the table offers (a last resort: fewer than it needs)
@@ -372,7 +378,10 @@ function classicPool(s: S): ClassicScene[] {
 function pickClassic(s: S, lo: number, hi: number, api: Api): { i: number; k: number } {
   const pool = classicPool(s).map((c) => ({ c, i: CLASSICS.indexOf(c) }));
   const fits = pool.filter(({ c }) => Math.min(c.min ?? c.roles.length, c.roles.length) <= hi && c.roles.length >= lo);
-  const list = fits.length ? fits : pool;
+  let list = fits.length ? fits : pool;
+  // a spicy table plays the spicy ones first
+  const hot = list.filter(({ c }) => s.level === "spicy" && c.level === "spicy" && !s.used.includes(c.id));
+  if (hot.length) list = hot;
   let fresh = list.filter(({ c }) => !s.used.includes(c.id));
   if (!fresh.length) {
     s.used = s.used.filter((id) => !list.some(({ c }) => c.id === id));
@@ -403,6 +412,9 @@ function pickReading(s: S, api: Api): number {
     s.used = s.used.filter((id) => !pool.some((r) => r.id === id));
     fresh = pool;
   }
+  // a spicy table reads the spicy pieces first
+  const hot = fresh.filter((r) => s.level === "spicy" && r.level === "spicy");
+  if (hot.length) fresh = hot;
   const read = (k: ReadKind) => s.used.filter((id) => pool.some((r) => r.id === id && r.kind === k)).length;
   const least = Math.min(...fresh.map((r) => read(r.kind)));
   const list = fresh.filter((r) => read(r.kind) === least);
@@ -466,7 +478,9 @@ function newRound(s: S, api: Api) {
     }
     const line = lines[api.int(lines.length)];
     s.pkUsed.push(line);
-    const styles = api.shuffle(PK_STYLES.map((x, i) => ({ x, i })).filter(({ x }) => s.level === "spicy" || x.level === "all")).slice(0, 2);
+    // a spicy table: two spicy styles (while there are two)
+    const ok = PK_STYLES.map((x, i) => ({ x, i })).filter(({ x }) => (s.level === "spicy" ? x.level === "spicy" : x.level === "all"));
+    const styles = api.shuffle(ok.length >= 2 ? ok : PK_STYLES.map((x, i) => ({ x, i })).filter(({ x }) => s.level === "spicy" || x.level === "all")).slice(0, 2);
     s.pk = { line, styles: Object.fromEntries(s.cast.map((pid, j) => [pid, styles[j % styles.length].i])) };
   } else {
     // a scene written here tonight goes first; else one for the volunteers, all of them (up to
@@ -570,7 +584,8 @@ function everyoneVoted(s: S, api: Api) {
 
 function penaltyText(s: S, api: Api): T | null {
   if (s.pen === "drink") return null;
-  const list = s.pen === "move" ? PENALTIES.move[sceneDiff(s)] : s.level === "spicy" ? [...PENALTIES.prank.all, ...PENALTIES.prank.spicy] : PENALTIES.prank.all;
+  // a spicy table's forfeits are the spicy ones
+  const list = s.pen === "move" ? PENALTIES.move[sceneDiff(s)] : s.level === "spicy" && PENALTIES.prank.spicy.length ? PENALTIES.prank.spicy : PENALTIES.prank.all;
   return list[api.int(list.length)];
 }
 

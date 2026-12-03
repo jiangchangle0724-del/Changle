@@ -2,7 +2,7 @@
 // preview, and the calendar file of one event or of the saved list. Hand-made events, no network.
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
-import { renderEventPage, renderPage, SCRIPT } from "../src/page";
+import { renderEventPage, renderPage, renderPlan, SCRIPT } from "../src/page";
 import { LIVE_KEY } from "../src/publish";
 import { calendarOf, SLUG_JS, slugOf } from "../src/share";
 import { addDays, vanParts } from "../src/time";
@@ -222,5 +222,67 @@ describe("GET /go/e/…", () => {
     const none = await get("/go/e/zzzzzzz.ics");
     expect(none.status).toBe(404);
     expect(await none.text()).toContain("这些活动已经不在清单上了");
+  });
+});
+
+describe("a saved list as a page (/go/s/<slug>,…, 3 December 2026)", () => {
+  const slugs = [slugOf("tm:1"), slugOf("vpl:s3"), slugOf("ubc:5"), "zzzzzzz"];
+
+  it("its events by day, each card with its heart; all to the calendar at once; sent on as this page", () => {
+    const { status, html } = renderPlan(pub, slugs, "zh", NOW, weather);
+    expect(status).toBe(200);
+    expect(html).toContain("<title>想去清单（3 个活动） · 玩什么</title>");
+    expect(html).toContain('<meta property="og:description" content="11/14 深夜演出；11/14 Lantern Walk；11/21 家庭故事时间">');
+    expect([...html.matchAll(/<section class="part"><h3>([^<]+)/g)].map((m) => m[1].trim())).toEqual(["今天 11月14日 周六", "11月21日 周六"]);
+    expect(html).toContain(`<a class="btn" href="/go/e/${slugs.join(",")}.ics?lang=zh">`);
+    expect(html).toContain(`data-u="/go/s/${slugs.join(",")}" data-t="想去清单（3 个活动）" data-w="" data-v="深夜演出、Lantern Walk、家庭故事时间">`);
+    expect((html.match(/class="save"/g) ?? []).length).toBe(3);
+    expect(html).toContain('<div id="saved"'.replace("div", "dialog"));
+    const none = renderPlan(pub, ["zzzzzzz"], "zh", NOW);
+    expect(none.status).toBe(404);
+    expect(none.html).toContain("这份清单里的活动都已经结束了");
+  });
+
+  it("the saved list sends its link, and its copied text ends with it", () => {
+    const html = renderPage(pub, new URLSearchParams(), "zh", NOW);
+    expect(html).toContain('<button type="button" class="share-plan" hidden>');
+    expect(html).toContain("发清单链接给朋友");
+    expect(html).toContain('function plan(){return location.origin+"/go/s/"+');
+    expect(html).toContain('(zh?"一起看：":"All of them: ")+plan()');
+    // a share button sends its own page when it names one
+    expect(html).toContain('location.origin+(c.getAttribute("data-u")||"/go/e/"+c.getAttribute("data-s"))');
+  });
+
+  it("served at /go/s/…; anything else there isn't a list", async () => {
+    const day = vanParts(Date.now()).date;
+    const live: Published = { ...pub, runId: day, from: day, to: addDays(day, 13), events: [ev({ id: "tm:soon", title: "Soon", start: `${addDays(day, 1)}T19:00:00-07:00` })] };
+    await env.CACHE.put(LIVE_KEY, JSON.stringify(live));
+    const get = (path: string) => worker.fetch(new Request(`https://changle.ca${path}`) as Request<unknown, IncomingRequestCfProperties>, env);
+    const res = await get(`/go/s/${slugOf("tm:soon")},zzzzzzz`);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("想去清单（1 个活动）");
+    expect((await get("/go/s/")).status).toBe(404);
+    expect((await get(`/go/s/${Array.from({ length: 31 }, () => "a").join(",")}`)).status).toBe(404);
+    await env.CACHE.delete(LIVE_KEY);
+  });
+});
+
+describe("the filters last used (3 December 2026)", () => {
+  it("offered back on a page without filters, by the script, in the page's language; not on a filtered one", () => {
+    const html = renderPage(pub, new URLSearchParams(), "zh", NOW);
+    const chip = html.match(/<p class="lastf" hidden data-labels="([^"]+)">/);
+    expect(chip).not.toBeNull();
+    const labels = JSON.parse(chip![1].replace(/&#34;/g, '"').replace(/&#38;/g, "&"));
+    expect(labels.cat.family).toBe("亲子家庭");
+    expect(labels.area.richmond).toBe("列治文");
+    expect(labels.price).toEqual({ free: "免费", "20": "$20 以内" });
+    expect(html).toContain('var K="changle.go.filters.v1"');
+    const filtered = renderPage(pub, new URLSearchParams("area=richmond"), "zh", NOW);
+    expect(filtered).not.toContain('class="lastf"');
+    // where they're kept: the script runs on every page with the filters
+    expect(filtered).toContain('var K="changle.go.filters.v1"');
+    // it still keeps them: its script runs where the chip is, and the filtered page's links lead back to one
+    const en = renderPage(pub, new URLSearchParams(), "en", NOW).match(/<p class="lastf" hidden data-labels="([^"]+)">/)![1];
+    expect(JSON.parse(en.replace(/&#34;/g, '"').replace(/&#38;/g, "&")).cat.social).toBe("Social & Meetups");
   });
 });
