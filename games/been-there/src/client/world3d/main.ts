@@ -178,6 +178,7 @@ const WALK_MPS = 1.35;
 const RUN_MPS = 3.4;
 
 const TMP_Q1 = new Quaternion();
+const TMP_V = new Vector3();
 const TMP_Q2 = new Quaternion();
 const TMP_Q3 = new Quaternion();
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
@@ -287,6 +288,10 @@ class Traveler {
   playing: AnimationAction | null = null;
   /** A gesture that waits for it to stop walking. */
   owed: string | null = null;
+  /** For tests: the highest its feet have come above its hips (board units; below zero, never), and
+   * how many gestures it has made. */
+  fold = -Infinity;
+  made = 0;
   /** When it next looks round, or nods, of its own accord, standing about (ms, the page's clock). */
   fidget = performance.now() + 5000 + Math.random() * 9000;
   /** What it holds in a hand (a flag, a suitcase, a globe): held upright as it was standing, whatever the
@@ -400,8 +405,10 @@ class Traveler {
       const src = clips.get(name);
       if (!src) continue;
       const own = name === "nod" || name === "shake";
+      // (a copy: making a clip additive changes its tracks in place, and the clips are every
+      // traveler's; made twice, the second traveler's gestures folded its legs over its head)
       const add = AnimationUtils.makeClipAdditive(
-        fit(src),
+        fit(src.clone()),
         0,
         own ? undefined : idle,
       );
@@ -421,6 +428,17 @@ class Traveler {
     a.fadeIn(0.2);
     a.play();
     this.playing = a;
+    this.made++;
+  }
+  /** For tests: how far its feet are above its hips now (a fold: its legs over its head). */
+  watchFold() {
+    const hips = this.body.getObjectByName("mixamorigHips");
+    if (!hips) return;
+    const y = hips.getWorldPosition(TMP_V).y;
+    for (const n of ["mixamorigLeftFoot", "mixamorigRightFoot"]) {
+      const foot = this.body.getObjectByName(n);
+      if (foot) this.fold = Math.max(this.fold, foot.getWorldPosition(TMP_V).y - y);
+    }
   }
   /** After the clips have posed it: what it holds, upright again. */
   holdUp() {
@@ -1113,6 +1131,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       tr.root.visible = true;
       tr.mixer.update(dt);
       tr.holdUp();
+      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) tr.watchFold();
     }
     town.update(f.buildings, now, dt);
     for (const [seat, tr] of travelers) {
@@ -1160,6 +1179,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
           Math.round(tr.root.position.y),
           Math.round(tr.root.position.z),
         ],
+        fold: +tr.fold.toFixed(0),
+        made: tr.made,
         top: (() => {
           const h = tr.body.getObjectByName("mixamorigHead");
           const hp = tr.body.getObjectByName("mixamorigHips");

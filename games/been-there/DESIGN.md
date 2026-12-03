@@ -580,6 +580,10 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   camera follows the runner from behind. A new mood plays its gesture once, standing: happy, both arms
   up and a hop; smug, hands on hips; sad, head down and a slow shake; shock, hands up and a step back;
   curious, a hand to the chin. A turn coming waves (the flag goes up with it). Rio's lesson: samba.
+  Each traveler makes its gestures from its own copy of the clips: making a clip additive changes its
+  tracks, and the clips are everyone's (shared, a second traveler's turned every gesture into legs
+  over the head). `tests/e2e/world3d.spec.ts` plays till each has made a gesture or two and checks
+  their feet never came above their hips (`fold` in the test readout).
 * **Buildings.** A city's houses and hotel stand on its space as little models facing out to the
   table's edge: green houses with a dark roof, a door and a lit window; a coral hotel of three lit
   floors with its owner's colour on the sign. They come up out of the board as they're built
