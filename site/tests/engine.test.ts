@@ -3900,6 +3900,32 @@ test("drama: scenes written at the table and from the public library", () => {
   ok(seen && t.view<V>("p0").credit?.name === "小雨", "the library's scene comes up, credited to its writer");
 });
 
+test("drama: 辣 (Steve on Dec 2: \"微辣一点感觉都没有\"): a spicy table gets the spicy ones first in every mode", () => {
+  type V = V<"drama">;
+  // the acting duel: two spicy styles
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "pk", level: "spicy" });
+  t.g("p0", "start");
+  const s = t.eng.d.game!.s as { cast: string[]; pk: { styles: Record<string, number> } };
+  ok(s.cast.every((c) => DRAMA_STYLES[s.pk.styles[c]].level === "spicy"), "a spicy duel deals spicy styles only");
+  // a reading and a famous scene: a spicy one while the set has one not played yet
+  for (const mode of ["read", "classic"] as const) {
+    for (const set of ["zh", "en", "both"] as const) {
+      if (mode === "classic" && set === "both") continue;
+      const u = setup(4);
+      u.act("p0", { a: "start", game: "drama" });
+      u.g("p0", "config", { mode, level: "spicy", ...(mode === "read" ? { rset: set } : { cset: set }) });
+      u.g("p0", "start");
+      const st = u.eng.d.game!.s as { read: number | null; classic: number | null };
+      const got = mode === "read" ? DRAMA_READINGS[st.read!] : DRAMA_CLASSICS[st.classic!];
+      const hot = mode === "read" ? DRAMA_READINGS.some((x) => x.set === set && x.level === "spicy") : DRAMA_CLASSICS.some((x) => x.set === set && x.level === "spicy");
+      ok(!!got && got.set === set && (got.level === "spicy" || !hot), `${mode} ${set}: ${hot ? "a spicy one first" : "no spicy one yet, so an all-ages one"}`);
+      ok(u.view<V>("p0").level === "spicy", `${mode} ${set}: the table stays spicy`);
+    }
+  }
+});
+
 test("drama: every acting style explains itself, in Chinese and in English, each written for its own audience", () => {
   type V = V<"drama">;
   const cjk = /[一-鿿]/;

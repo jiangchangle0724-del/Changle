@@ -25,10 +25,14 @@ Always:
 | [drama-C9](C9-scripts-all-ages.md) | 新手 scripts (a line to say and one to ask at each of the four steps) for the 23 easy all-ages scenes | `site/src/data/dramaScripts.ts` |
 | [drama-C10](C10-scripts-spicy.md) | The same for the 18 easy spicy scenes (after C9) | the same |
 | [drama-C11](C11-scripts-groups.md) | The same for the 24 community scenes (after C10) | the same |
+| [drama-C12](C12-spicy-readings.md) | 辣 (Dec 2): 24 spicy pieces to read aloud, 12 for the English set and 12 for the shared one (the Chinese set's 12 are done) | `site/src/data/dramaReadings{En,Both}.ts` |
+| [drama-C13](C13-spicy-classics.md) | 辣: 20 spicy famous scenes, 10 a set | `site/src/data/dramaClassics.ts`, `dramaMusic.ts` |
+| [drama-C14](C14-spicy-scenes.md) | 辣: 16 soap-opera scenes with their guides (the spicy duel styles and forfeits are done) | `site/src/data/drama.ts`, `dramaGuide.ts` |
 
 C2 to C7 need the game to ask for `scene-<id>` first; it does once the PR that brought these cards is
 merged. They all add names to `DRAWN_ART`, so send them one at a time: the next once the last is
-merged. Each card ends with what to send.
+merged. Each card ends with what to send. C12, C13 and C14 touch different files and can run side by
+side; each starts with a web search for what's hot (Steve asked for it on Dec 2).
 
 What to send Codex for C1 (done):
 
