@@ -110,6 +110,22 @@
   translate: -50% 0;
   z-index: 6;
 }
+/* once read, it moves up out of the actors' faces and stays, small, over the valance */
+.tvd .dm-twist {
+  transform-origin: 50% 0;
+  transition:
+    top var(--dur-emphasis) var(--ease-out),
+    scale var(--dur-emphasis) var(--ease-out);
+}
+.tvd .dm-twist.is-settled {
+  top: 8px;
+  scale: 0.56;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvd .dm-twist {
+    transition: none;
+  }
+}
 .tvd .dm-twist-label {
   font-size: 40px;
 }
