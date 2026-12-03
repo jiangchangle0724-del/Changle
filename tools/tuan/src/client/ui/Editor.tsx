@@ -14,6 +14,7 @@ import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
 import { amountText, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
+import { SALE_MAX_MS, type Sale } from "../../engine/sale";
 import { fromField, toField } from "../../engine/time";
 import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
@@ -41,6 +42,8 @@ interface ItemDraft {
   price: number;
   /** its price before, struck through for buyers (above the price), or none */
   compareAt?: number | null;
+  /** 限时特价 (src/engine/sale.ts), or none */
+  sale?: Sale | null;
   unit: Unit;
   step: number;
   least: number;
@@ -340,6 +343,8 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     detail: was?.detail ?? "",
     price: was ? centsText(was.price) : "",
     compareAt: was?.compareAt == null ? "" : centsText(was.compareAt),
+    // (a sale that's over starts empty here: kept, the good goes without it)
+    ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
     unit: was?.unit ?? ("each" as Unit),
     step: was && weighed(was.unit) ? was.step : 500,
     least: was && weighed(was.unit) && was.least !== was.step ? amountText(was.least) : "",
@@ -358,6 +363,11 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
   const sold = item?.sold ?? 0;
   const price = cents(typed.price);
   const compareAt = typed.compareAt.trim() ? cents(typed.compareAt) : null;
+  // 限时特价: its price, under the price, from a time to a later one not yet past, a month at most
+  const selling = typed.salePrice.trim() !== "";
+  const salePrice = selling ? cents(typed.salePrice) : null;
+  const saleFrom = fromField(typed.saleFrom);
+  const saleUntil = fromField(typed.saleUntil);
   // counted things come one at a time; a counted item that was made needing more keeps that
   const least = byWeight ? (typed.least.trim() ? amount(typed.least) : step) : item && !weighed(item.unit) ? item.least : MILLI;
   const stock = typed.stock.trim() ? amount(typed.stock) : null;
@@ -368,6 +378,8 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
     name: typed.name.trim() ? null : tried ? t("editErrName") : "",
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
     compareAt: !typed.compareAt.trim() || (compareAt !== null && price !== null && compareAt > price) ? null : compareAt === null ? t("editErrPrice") : t("editErrCompareAt"),
+    salePrice: !selling ? null : salePrice === null || salePrice < 1 ? t("editErrPrice") : price !== null && salePrice >= price ? t("editErrSale") : null,
+    saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= Date.now() ? t("editErrSalePast") : null,
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
     stock: !typed.stock.trim() ? null : stock === null || stock > STOCK_MAX || stock % step !== 0 ? inSteps : stock < sold ? t("editErrStockLow", { sold: amountText(sold) }) : null,
     perBuyer: !typed.perBuyer.trim() ? null : perBuyer === null || perBuyer > QTY_MAX || perBuyer % step !== 0 ? inSteps : least !== null && perBuyer < least ? t("editErrPerBuyerLow") : null,
@@ -381,7 +393,7 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       setTried(true);
       return null;
     }
-    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
+    return { ...(item?.id ? { id: item.id, used: item.used, sold: item.sold } : {}), section: typed.section.trim(), name: typed.name.trim(), variant: typed.variant.trim(), detail: typed.detail.trim(), photo, photos: more, price, compareAt, sale: selling && salePrice !== null && saleFrom !== null && saleUntil !== null ? { price: salePrice, from: saleFrom, until: saleUntil } : null, unit: typed.unit, step, least, stock, perBuyer, case: size, allergens: typed.allergens.trim() };
   }
   function done() {
     const one = kept();
@@ -419,6 +431,33 @@ function ItemSheet({ slug, item, from, sections, canUp, canDown, onSave, onAgain
       <Field label={t("editCompareAt")} problem={wrong.compareAt} hint={t("editCompareAtHint")}>
         <input type="text" name="item-compare" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.compareAt} aria-invalid={wrong.compareAt ? "true" : undefined} onInput={(event) => set({ compareAt: event.currentTarget.value })} />
       </Field>
+      {/* 限时特价: between its start and its end buyers order at it, the price struck through, the time left counting down (a day from now, to start with) */}
+      <Field label={t("editSale")} problem={wrong.salePrice} hint={t("editSaleHint")}>
+        <input
+          type="text"
+          name="item-sale"
+          inputMode="decimal"
+          maxLength={9}
+          autocomplete="off"
+          value={typed.salePrice}
+          aria-invalid={wrong.salePrice ? "true" : undefined}
+          onInput={(event) => {
+            const value = event.currentTarget.value;
+            const now = Date.now();
+            set({ salePrice: value, ...(value.trim() && !typed.saleFrom && !typed.saleUntil ? { saleFrom: toField(now), saleUntil: toField(now + DAY) } : {}) });
+          }}
+        />
+      </Field>
+      {selling && (
+        <>
+          <Field label={t("editSaleFrom")}>
+            <input type="datetime-local" name="item-sale-from" value={typed.saleFrom} aria-invalid={wrong.saleTimes ? "true" : undefined} onInput={(event) => set({ saleFrom: event.currentTarget.value })} />
+          </Field>
+          <Field label={t("editSaleUntil")} problem={wrong.saleTimes}>
+            <input type="datetime-local" name="item-sale-until" value={typed.saleUntil} aria-invalid={wrong.saleTimes ? "true" : undefined} onInput={(event) => set({ saleUntil: event.currentTarget.value })} />
+          </Field>
+        </>
+      )}
       <Field label={t("editUnit")} hint={byWeight ? t("editUnitWeighed") : undefined}>
         <select name="item-unit" value={typed.unit} disabled={item?.used} onChange={(event) => set({ unit: event.currentTarget.value as Unit })}>
           {UNITS.map((unit) => (
@@ -917,7 +956,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               <Rows
                 list={draft.items}
                 what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
+                more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountText(item.stock) }), item.case == null ? "" : t("editRowCase", { n: amountText(item.case) })].filter(Boolean).join(" · ")}
                 photo={(item) => item.photo}
                 empty={t("editNoItems")}
                 add={t("editAddItem")}

@@ -52,6 +52,7 @@ import { codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
+import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, starsOf } from "../engine/review";
@@ -177,14 +178,14 @@ const STATUS: Record<ApiErrorCode, number> = {
   forbidden: 403,
   notfound: 404,
   // fine as a request, but not as things stand
-  codeused: 409, codeonce: 409,
+  codeused: 409, codeonce: 409, price: 409,
   closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
   down: 503,
 };
 const refuse = (error: ApiErrorCode, more: Omit<ApiError, "error"> = {}) => json({ error, ...more } satisfies ApiError, STATUS[error]);
-const refused = ({ error, items, min }: Refused) => refuse(error, { ...(items ? { items } : {}), ...(min === undefined ? {} : { min }) });
+const refused = ({ error, items, min, prices }: Refused) => refuse(error, { ...(items ? { items } : {}), ...(min === undefined ? {} : { min }), ...(prices ? { prices } : {}) });
 
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
@@ -247,7 +248,7 @@ async function seeShop(db: D1Database, slug: string, now: number): Promise<Respo
   let store: ShopPage["store"] = null;
   if (own && own.status === "open") {
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
-    const [goods, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX), storeWays(db, own.id)]);
+    const [goods, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX, now), storeWays(db, own.id)]);
     const hot = hotRanks(goods, ways.orders);
     store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
   }
@@ -307,7 +308,7 @@ async function seeHome(db: D1Database, now: number): Promise<Response> {
   const shopOfStore = new Map(stores.map((store) => [store.id, { slug: store.slug, name: store.name }]));
   // (a good's options count as one good: home shows them as one tile)
   const named = new Map<string, Set<string>>();
-  const goods = (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX))
+  const goods = (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now))
     .filter((good) => {
       if (!good.photo || !good.left) return false;
       const names = named.get(good.offerId) ?? new Set<string>();
@@ -936,9 +937,10 @@ function storeData(shop: Shop, url: string, line: string, image: string | null):
   };
 }
 
-/** One of a shop's own goods as search engines read it (schema.org): its name, words, pictures, its price in dollars and whether it can be had; by weight, its price is a pound's. */
-function productData(shop: Shop, item: Item, url: string, images: string[], available: boolean): Record<string, unknown> {
-  const price = (item.price / 100).toFixed(2);
+/** One of a shop's own goods as search engines read it (schema.org): its name, words, pictures, its price in dollars and whether it can be had; by weight, its price is a pound's. On sale, its sale's price, good until the sale is over. */
+function productData(shop: Shop, item: Item, url: string, images: string[], available: boolean, now: number): Record<string, unknown> {
+  const on = onSale(item, now);
+  const price = (priceAt(item, now) / 100).toFixed(2);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -952,6 +954,7 @@ function productData(shop: Shop, item: Item, url: string, images: string[], avai
       url,
       price,
       priceCurrency: "CAD",
+      priceValidUntil: on ? new Date(item.sale!.until).toISOString().slice(0, 10) : undefined,
       priceSpecification: weighed(item.unit) ? { "@type": "UnitPriceSpecification", price, priceCurrency: "CAD", unitCode: "LBR" } : undefined,
       availability: `https://schema.org/${available ? "InStock" : "OutOfStock"}`,
       seller: { "@type": "Organization", name: shop.name },
@@ -1050,9 +1053,10 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     const first = book.items.find((one) => one.section === item.section && one.name === item.name) ?? item;
     const canonical = `${url.origin}${BASE}/t/${book.offer.id}/${first.id}`;
     const left = leftOf(item);
-    const available = stateOf(book, Date.now()) === "open" && (left === null || left >= item.least);
+    const now = Date.now();
+    const available = stateOf(book, now) === "open" && (left === null || left >= item.least);
     const images = item.photo ? [item.photo, ...item.photos].map((id) => `${url.origin}${BASE}/img/${id}`) : [];
-    const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available) } : undefined;
+    const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available, now) } : undefined;
     return shell(env, url, title, 200, listed, { goods: [], photo, line }, found);
   }
   return shell(env, url, null, 404);

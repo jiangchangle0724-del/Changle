@@ -97,6 +97,14 @@ export function ShopView({ slug }: { slug: string }) {
     }
   }
   useEffect(() => void load(), []);
+  // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
+  useEffect(() => {
+    const at = Date.now();
+    const next = Math.min(...(page?.store?.goods ?? []).flatMap((good) => (good.sale ? [good.sale.from > at ? good.sale.from : good.sale.until] : [])));
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => void load(), Math.min(Math.max(next - at + 1000, 2000), 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [page]);
 
   if (problem === "gone") {
     return (

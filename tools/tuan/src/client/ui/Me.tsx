@@ -139,8 +139,8 @@ export function Me() {
               if (now === null) return null;
               // (as kept until the look comes back; then as it is now, and cheaper than then, said so)
               const tile = now
-                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
-                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
+                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, sale: now.sale, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
+                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, sale: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
               return <Good key={`${one.offerId}:${one.itemId}`} good={tile} offerId={one.offerId} shop={now?.shop.name} note={now && now.price < one.price ? t("goodCheaper", { m: money(one.price - now.price) }) : undefined} />;
             })}
           </ul>

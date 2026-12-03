@@ -588,6 +588,7 @@ const chainWords = (page: MyOfferPage): ChainWords => ({
   caseSize: (n) => t("chainCaseSize", { n }),
   caseShort: (n) => t("chainCaseShort", { n }),
   deals: (steps) => t("chainDeals", { list: steps.map(spendText).join(t("chainAnd")) }),
+  sale: (was, until) => t("chainSale", { m: was, when: whenText(until) }),
   and: t("chainAnd"),
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,
 });
@@ -644,7 +645,7 @@ function ArriveSheet({ first, busy, onSend, onClose }: { first: string; busy: bo
 
 /** The text for a group chat (src/engine/chain.ts), in the merchant's language. */
 // (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
-const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page));
+const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), Date.now());
 
 /**
  * A picture of the group buy to send on (src/client/ui/poster.ts, fetched when first asked for):

@@ -16,6 +16,7 @@ import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, SpendNudge, SpendTags } from "./Deals";
 import { GoodGone, GoodPage } from "./GoodPage";
+import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
 import { ArrivedNote, Copyable, emailIn, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
@@ -98,6 +99,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     try {
       const got = await getOffer(offerId);
       skew.current = got.now - Date.now();
+      heardNow(got.now);
       setPage(got);
       setProblem(null);
       return got;
@@ -130,6 +132,16 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     if (goodId) getGood(offerId, goodId).then(setTalk, () => undefined);
     return () => clearInterval(timer);
   }, []);
+
+  // a sale starting or over while the page is open: its prices are read again just after (src/engine/sale.ts)
+  useEffect(() => {
+    if (!page) return;
+    const at = Date.now() + skew.current;
+    const next = Math.min(...page.items.flatMap((item) => (item.sale ? [item.sale.from > at ? item.sale.from : item.sale.until] : [])));
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(() => void load(), Math.min(Math.max(next - at + 1000, 2000), 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [page]);
 
   // what the cart holds is kept to what can be ordered now (something may have sold out since)
   useEffect(() => {
@@ -421,7 +433,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     // the rest of the group buy's goods, as tiles take them
     const others: ShopGood[] = page.items
       .filter((one) => goodOf(one) !== goodOf(item))
-      .map((one) => ({ id: one.id, name: one.name, variant: one.variant, section: one.section, price: one.price, compareAt: one.compareAt, unit: one.unit, photo: one.photo, left: most(one, heldOf(one)) >= one.least, step: one.step, least: one.least, most: most(one, heldOf(one)) }));
+      .map((one) => ({ id: one.id, name: one.name, variant: one.variant, section: one.section, price: one.price, compareAt: one.compareAt, sale: one.sale, unit: one.unit, photo: one.photo, left: most(one, heldOf(one)) >= one.least, step: one.step, least: one.least, most: most(one, heldOf(one)) }));
     return (
       <GoodPage
         page={page}
@@ -739,6 +751,7 @@ function ItemRow({ item, options, qtyOf, onChoose, qty, before, room, open, canM
           <strong>{money(item.price)}</strong>
           <span> / {unitName(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
+          {!gone && <SaleTag sale={item.sale} />}
           {item.least > item.step && <span class="item-tag">{t("leastLine", { n: qtyText(item.unit, item.least) })}</span>}
           {item.perBuyer !== null && <span class="item-tag">{t("perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
           {gone ? <span class="item-tag item-tag-warn">{t("soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
@@ -828,6 +841,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       )}
       {item.detail && <Lines class="look-detail" text={item.detail} />}
       {item.allergens && <p class="item-note">{t("allergens", { a: item.allergens })}</p>}
+      <SaleBand sale={item.sale} />
       <p class="item-price">
         <strong>{money(item.price)}</strong>
         <span> / {unitName(item.unit)}</span>
@@ -1066,7 +1080,7 @@ function Checkout({
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty })), code: code?.code ?? "" };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price })), code: code?.code ?? "" };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address });
@@ -1083,6 +1097,8 @@ function Checkout({
       if ((why === "soldout" || why === "perbuyer") && detail.items) return void onAdjust(detail.items, t(why === "soldout" ? "errSoldout" : "errPerbuyer"));
       if (why === "closed") return void onClosed();
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
+      // (a price that moved since the page was read: a sale started or over, or the merchant's change; read again, and said)
+      if (why === "price") return void onAdjust([], t("errPrice"));
       // (a code it can't have: said by it, and taken back unless it only needs more goods)
       if (why === "code" || why === "codeused" || why === "codeonce" || why === "codemin") {
         if (why !== "codemin") set({ code: null, codeSet: true });

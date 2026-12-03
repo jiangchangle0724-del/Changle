@@ -2,6 +2,7 @@ import { caseFill } from "./cases";
 import { spendSteps, type SpendDeal } from "./deals";
 import { amountText, dollars } from "./money";
 import { leftOf } from "./order";
+import { onSale } from "./sale";
 import { fullName, weighed, type OfferBook, type Order, type Unit } from "./types";
 
 /** The words the text is written in (the page gives them in the merchant's language, filled in). */
@@ -22,6 +23,8 @@ export interface ChainWords {
   caseSize: (amount: string) => string;
   /** …and some ordered: "这一箱还差 6 磅" */
   caseShort: (amount: string) => string;
+  /** an item on sale (src/engine/sale.ts), its price before and when the sale is over: "限时特价，原价 $12.00，12月5日 周五 20:00 截止" */
+  sale?: (was: string, until: number) => string;
   /** the 满减 in one line, from the least goods up: "满减：满 $50.00 减 $5.00、满 $100.00 减 $12.00" (without it, no line) */
   deals?: (steps: readonly SpendDeal[]) => string;
   /** Between the goods of one order: "、", ", ". */
@@ -38,7 +41,7 @@ const flat = (value: string): string => value.replace(/\s+/g, " ").trim();
  * when the group buy's own page does (`roster: "names"`); "anon" lists the orders without names,
  * and "off" leaves the list out.
  */
-export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pick<OfferBook, "deals">>, shop: string, orders: readonly Order[], link: string, words: ChainWords): string {
+export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pick<OfferBook, "deals">>, shop: string, orders: readonly Order[], link: string, words: ChainWords, now?: number): string {
   const { offer } = book;
   const steps = spendSteps(book.deals ?? []);
   const out = [`【${flat(shop)}】${flat(offer.title)}`, words.closes, ...(steps.length && words.deals ? [words.deals(steps)] : []), words.link(link), ""];
@@ -56,8 +59,10 @@ export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pic
       const fill = item.case === null ? null : caseFill(item.case, item.sold);
       const withUnit = (amount: number) => `${amountText(amount)} ${words.unit[item.unit]}`;
       const casing = !fill ? "" : fill.full === 0 && fill.part === 0 ? words.caseSize(withUnit(fill.size)) : fill.short > 0 ? words.caseShort(withUnit(fill.short)) : "";
-      const terms = [item.least > item.step ? words.least(qty(item.unit, item.least)) : "", item.perBuyer !== null ? words.perBuyer(qty(item.unit, item.perBuyer)) : "", casing].filter(Boolean);
-      out.push(`· ${flat(fullName(item))} ${dollars(item.price)}/${words.unit[item.unit]}${terms.length ? `（${terms.join(words.and)}）` : ""}`);
+      // (on sale as the text is made: its sale's price, and its price before and the sale's end first in what's said of it)
+      const on = now !== undefined && onSale(item, now);
+      const terms = [on && words.sale ? words.sale(dollars(item.price), item.sale!.until) : "", item.least > item.step ? words.least(qty(item.unit, item.least)) : "", item.perBuyer !== null ? words.perBuyer(qty(item.unit, item.perBuyer)) : "", casing].filter(Boolean);
+      out.push(`· ${flat(fullName(item))} ${dollars(on ? item.sale!.price : item.price)}/${words.unit[item.unit]}${terms.length ? `（${terms.join(words.and)}）` : ""}`);
     }
   }
 
