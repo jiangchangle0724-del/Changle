@@ -80,7 +80,7 @@ function sqlite() {
 type Store = ReturnType<typeof sqlite>;
 type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; getAlarm(): Promise<number | null>; setAlarm(at: number): Promise<void> };
 type Vault = { signIn(made: SignIn & { stamp: string }): Promise<string>; signEveryoneOut(): void; erase(): Promise<void>; fetch(request: Request): Promise<Response> };
-type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void };
+type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void> };
 type Internal = { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void>; count(): Promise<number> };
 type Shell = {
   default: { fetch(request: Request, env: object): Promise<Response> };
@@ -298,6 +298,11 @@ function harness(settings: Settings = {}) {
     },
     registered: (id: string) => registryStore.raw.prepare("SELECT 1 FROM accounts WHERE id = ?").all(id).length === 1,
     sweepWakes: () => alarms.get(registryStore) ?? null,
+    missingSince: (id: string) => (registryStore.raw.prepare("SELECT since FROM missing WHERE id = ?").get(id) as { since: number } | undefined)?.since ?? null,
+    /** As if the sweep had found the account missing `ms` earlier (the worker's clock is its own: time is moved here instead). */
+    ageMissing: (id: string, ms: number) => void registryStore.raw.prepare("UPDATE missing SET since = since - ? WHERE id = ?").run(ms, id),
+    /** The registry's alarm going off: the weekly sweep (sweep.ts). */
+    sweepNow: () => registry.alarm(),
     tablesOf: (id: string) => stores.get(id)?.tables() ?? 0,
     sessionsOf: (id: string) => (stores.get(id) && stores.get(id)!.tables() ? Number(stores.get(id)!.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()!.n) : 0),
     stamp: () => registry.stampNow(),
@@ -338,6 +343,55 @@ test("ARCH-10: the first account noted sets the weekly sweep waking a week later
     await h.login(B);
     await h.login(A);
     assert.equal(h.sweepWakes(), wakes);
+  } finally {
+    h.close();
+  }
+});
+
+test("ARCH-10: the registry's alarm sweeps, and wakes again a week later, or a day later when the accounts service gives no answer", async () => {
+  const WEEK = 7 * 24 * 3_600_000, DAY = 24 * 3_600_000;
+  const h = harness();
+  try {
+    await h.login(A);
+    await h.login(B);
+    let before = Date.now();
+    await h.sweepNow();
+    let wakes = h.sweepWakes()!;
+    assert.ok(wakes >= before + WEEK && wakes <= Date.now() + WEEK, "a week");
+    h.failExists();
+    before = Date.now();
+    await h.sweepNow();
+    wakes = h.sweepWakes()!;
+    assert.ok(wakes >= before + DAY && wakes <= Date.now() + DAY, "a day");
+    assert.ok(h.registered(A) && h.registered(B));
+  } finally {
+    h.close();
+  }
+});
+
+test("ARCH-10: an account deleted at changle.ca whose notice never came is erased by the second sweep after it went missing, as the notice erases it", async () => {
+  const h = harness();
+  try {
+    await h.login(A);
+    await h.login(B);
+    assert.ok(h.tablesOf(B) > 0);
+    // (deleted there; its notice lost)
+    h.deleteAccount(B);
+    const before = Date.now();
+    await h.sweepNow();
+    assert.ok(h.registered(B) && h.tablesOf(B) > 0, "erased at the first sweep that found it missing");
+    const since = h.missingSince(B);
+    assert.ok(since !== null && since >= before && since <= Date.now(), "not noted as missing at the first sweep");
+    assert.equal(h.missingSince(A), null);
+    // a week on
+    h.ageMissing(B, 7 * 24 * 3_600_000);
+    const stamp = h.stamp();
+    await h.sweepNow();
+    assert.ok(!h.registered(B), "still noted");
+    assert.equal(h.tablesOf(B), 0, "its database is not empty");
+    assert.equal(h.missingSince(B), null);
+    assert.notEqual(h.stamp(), stamp, "no new stamp before the erasing");
+    assert.ok(h.registered(A) && h.tablesOf(A) > 0, "the account still there was touched");
   } finally {
     h.close();
   }

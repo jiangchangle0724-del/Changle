@@ -45,10 +45,15 @@ export function setStamp(db: Db, stamp: unknown): void {
   db.sql.exec(`INSERT INTO fence (one, stamp) VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET stamp = excluded.stamp`, stamp);
 }
 
-/** Notes an account. True when it is noted, now or before; false for what is not an account's id. Writes only the first time. */
+/**
+ * Notes an account. True when it is noted, now or before; false for what is not an account's id. Writes only the first
+ * time. A sign-in is noted only once the accounts service has traded its code, which it does for an account that is
+ * there: so whatever the sweep noted of the account as missing goes, fresh proof of it beating an older absence.
+ */
 export function noteAccount(db: Db, id: unknown, now: number): boolean {
   if (!isAccount(id) || !Number.isSafeInteger(now) || now < 0) return false;
   if (!db.sql.exec(`SELECT 1 AS there FROM accounts WHERE id = ?`, id).toArray().length) db.sql.exec(`INSERT INTO accounts (id, first) VALUES (?, ?)`, id, now);
+  db.sql.exec(`DELETE FROM missing WHERE id = ?`, id);
   return true;
 }
 

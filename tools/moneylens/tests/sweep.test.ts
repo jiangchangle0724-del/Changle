@@ -110,9 +110,9 @@ test("most accounts missing at once is taken for a fault in the answer: nothing 
   const swept = await sweep(w.doors, T0);
   assert.deepEqual(swept, { asked: 10, missing: 6, noted: 0, erased: 0, left: 0, stopped: "too-many" });
   assert.equal(missingSince(w.db, id(5)), null);
-  // (an empty answer for everyone, the likeliest fault, the same)
+  // (an empty answer for a page, the likeliest fault, is no answer at all)
   w.answer(async () => []);
-  assert.equal((await sweep(w.doors, T0 + 7 * DAY)).stopped, "too-many");
+  assert.equal((await sweep(w.doors, T0 + 7 * DAY)).stopped, "service");
   assert.deepEqual(w.erased, []);
   // half missing is believed (not more than half)
   const half = world(10, (account) => Number(account.slice(1)) % 2 === 0);
@@ -148,4 +148,43 @@ test("at most so many are erased in one sweep, and an erasing that fails is left
   const next = await sweep(w.doors, T0 + CONFIRM + DAY);
   assert.deepEqual([next.erased, next.left], [6, 0]);
   assert.equal(countAccounts(w.db), many * 2);
+});
+
+test("signing in unnotes an account the sweep found missing: an older absence never outweighs fresh proof of it", async () => {
+  const w = world(5, (account) => account !== id(4));
+  await sweep(w.doors, T0);
+  assert.equal(missingSince(w.db, id(4)), T0);
+  // (a sign-in is noted only once its code was traded, which the accounts service does for an account that is there)
+  assert.ok(noteAccount(w.db, id(4), T0 + 3 * DAY));
+  assert.equal(missingSince(w.db, id(4)), null);
+  // wrongly missing again a week on: noted afresh, not erased
+  assert.deepEqual(await sweep(w.doors, T0 + 7 * DAY), { asked: 5, missing: 1, noted: 1, erased: 0, left: 0, stopped: null });
+  assert.deepEqual(w.erased, []);
+});
+
+test("the share is of the newly missing, from four asked: two of four is believed, three is not; those noted before do not count", async () => {
+  const four = (away: number[]) => world(4, (account) => !away.includes(Number(account.slice(1))));
+  assert.equal((await sweep(four([0, 1]).doors, T0)).stopped, null);
+  assert.equal((await sweep(four([0, 1, 2]).doors, T0)).stopped, "too-many");
+  // (three asked: the share is not looked at, but an empty answer still is no answer)
+  assert.equal((await sweep(world(3, (account) => account === id(0)).doors, T0)).noted, 2);
+  // three of six gone and noted; three days on, a fourth: four of six missing, but only one of them newly, so it is believed
+  const away = new Set([0, 1, 2]);
+  const w = world(6, (account) => !away.has(Number(account.slice(1))));
+  assert.equal((await sweep(w.doors, T0)).noted, 3);
+  away.add(3);
+  assert.deepEqual(await sweep(w.doors, T0 + 3 * DAY), { asked: 6, missing: 4, noted: 1, erased: 0, left: 0, stopped: null });
+  // a week after the first three were found missing, they go; the fourth waits its own week
+  assert.deepEqual(await sweep(w.doors, T0 + 7 * DAY), { asked: 6, missing: 4, noted: 0, erased: 3, left: 0, stopped: null });
+  assert.deepEqual(w.erased, [id(0), id(1), id(2)]);
+  assert.equal(missingSince(w.db, id(3)), T0 + 3 * DAY);
+});
+
+test("an answer with an account twice is believed as once; a page of a hundred and one asks twice", async () => {
+  const w = world(6, (account) => account !== id(5));
+  w.answer(async (ids) => [...ids.filter((account) => account !== id(5)), id(0), id(0)]);
+  assert.deepEqual(await sweep(w.doors, T0), { asked: 6, missing: 1, noted: 1, erased: 0, left: 0, stopped: null });
+  const odd = world(ASKED_AT_ONCE + 1);
+  await sweep(odd.doors, T0);
+  assert.deepEqual(odd.asked.map((page) => page.length), [ASKED_AT_ONCE, 1]);
 });
