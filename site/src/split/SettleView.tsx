@@ -26,7 +26,7 @@ import { GRAPH, graphOf } from "./graph";
 import { markOf, peopleOf, statementOf, tonesOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
 import { copyText, keepInSight, KindMark, SendLink, tokenMs, useKeyboardUp } from "./parts";
-import { PayCodeSet, PayCodeShow } from "./PayCode";
+import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { remindNet } from "./net";
 import { contactOf, isEmail, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref, type Contact } from "./remind";
 import { makeViewLink } from "./ViewLink";

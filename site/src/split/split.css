@@ -385,7 +385,7 @@
   height: auto;
   fill: var(--color-bg);
 }
-/* ---------- 收款码 (PayCode.tsx): someone's payment code, drawn again; and put on from a picture ---------- */
+/* ---------- 收款码 (PaymentCode.tsx): someone's payment code, drawn again; and put on from a picture ---------- */
 .split-code {
   display: grid;
   justify-items: center;

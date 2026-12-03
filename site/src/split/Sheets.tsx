@@ -13,7 +13,7 @@ import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import { Face } from "./parts";
-import { PayCodeSet } from "./PayCode";
+import { PayCodeSet } from "./PaymentCode";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { ExportSheet } from "./ExportSheet";
 import { HistorySheet } from "./HistorySheet";

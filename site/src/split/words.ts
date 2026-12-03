@@ -408,7 +408,7 @@ export const W = {
   historyPayOff: { zh: "去掉了{who}的收款方式", en: "Payment details removed: {who}" },
   historyCode: { zh: "放了{who}的收款码", en: "Payment code added: {who}" },
   historyCodeOff: { zh: "去掉了{who}的收款码", en: "Payment code removed: {who}" },
-  // 收款码 on the screens (PayCode.tsx): on a transfer to someone, and in 每个人
+  // 收款码 on the screens (PaymentCode.tsx): on a transfer to someone, and in 每个人
   codeWechat: { zh: "微信收款码", en: "WeChat code" },
   codeAlipay: { zh: "支付宝收款码", en: "Alipay code" },
   codeUnionpay: { zh: "云闪付收款码", en: "UnionPay code" },
