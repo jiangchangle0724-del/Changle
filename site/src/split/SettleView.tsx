@@ -8,7 +8,7 @@
  * came to (summary.ts).
  */
 import { Check, CircleAlert, Copy, ImageOff, Mail, MessageCircle, Scale } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { sfx } from "../lib/sfx";
@@ -22,7 +22,8 @@ import { money, percent } from "./format";
 import { byKind } from "./kinds";
 import { whenText } from "./history";
 import { CATEGORY_WORD, dayLabel, nameFor, paysLine, personLine, personStands, spentOn, summaryLines } from "./lines";
-import { peopleOf, statementOf } from "./people";
+import { GRAPH, graphOf } from "./graph";
+import { markOf, peopleOf, statementOf, tonesOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
 import { copyText, keepInSight, KindMark, SendLink, tokenMs, useKeyboardUp } from "./parts";
 import { remindNet } from "./net";
@@ -175,6 +176,7 @@ export function SettleView({
           <p>{left < plan.steps.length ? say(lang, "remaining", { n: left }) : say(lang, "fewest")}</p>
         </header>
       )}
+      {!plan.clear && <SettleGraph ledger={ledger} plan={plan} me={me} lang={lang} />}
       {plan.steps.length > 0 && <ul className="split-rows">{plan.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
       {plan.others.length > 0 && (
         <>
@@ -640,5 +642,57 @@ function Summary({ ledger, me, lang }: { ledger: Ledger; me: string | undefined;
         </>
       )}
     </>
+  );
+}
+
+/**
+ * 结清关系图 (graph.ts lays it out): who pays whom, as their faces and a curve from each one who pays
+ * to each one paid, how much on it, faint once paid. Shown over the list of transfers when there are
+ * two to eight (graphOf says); the list says the same in words, so the picture isn't read out.
+ */
+function SettleGraph({ ledger, plan, me, lang }: { ledger: Ledger; plan: Settlement; me: string | undefined; lang: Lang }) {
+  const arrow = useId();
+  const amounts = plan.steps.map((s) => money(s.amount, ledger.currency, lang));
+  // (an amount's pill as wide as its figures, in the picture's small bold type)
+  const g = graphOf(
+    plan,
+    ledger.members.map((m) => m.id),
+    (i) => 18 + [...amounts[i]].length * 7.2,
+  );
+  if (!g) return null;
+  const tones = tonesOf(ledger.members);
+  const member = (id: string) => ledger.members.find((m) => m.id === id);
+  // (a long name cut short under its face: the list says it whole)
+  const short = (s: string) => ([...s].length > 6 ? `${[...s].slice(0, 5).join("")}…` : s);
+  return (
+    <svg className="split-graph" viewBox={`0 0 ${g.width} ${g.height}`} aria-hidden="true">
+      <defs>
+        <marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 8 4 L 0 8 z" />
+        </marker>
+      </defs>
+      {g.edges.map((e) => (
+        <path key={`e${e.step}`} d={e.path} className={`split-graph-edge${e.paid ? " is-paid" : ""}`} markerEnd={`url(#${arrow})`} />
+      ))}
+      {g.nodes.map((n) => (
+        <g key={`${n.side}${n.id}`} className="split-graph-node">
+          <circle cx={n.x} cy={n.y} r={GRAPH.r} className={`split-graph-dot is-tone-${tones[n.id]}`} />
+          <text x={n.x} y={n.y} className="split-graph-mark">
+            {markOf(member(n.id)?.name ?? "")}
+          </text>
+          <text x={n.x} y={n.y + GRAPH.r + 12} className="split-graph-name">
+            {short(nameFor(ledger, n.id, me, lang))}
+          </text>
+        </g>
+      ))}
+      {g.edges.map((e) => (
+        <g key={`l${e.step}`} className={`split-graph-label${e.paid ? " is-paid" : ""}`}>
+          <rect x={e.label.x - e.label.w / 2} y={e.label.y - GRAPH.labelH / 2} width={e.label.w} height={GRAPH.labelH} rx={GRAPH.labelH / 2} />
+          <text x={e.label.x} y={e.label.y}>
+            {amounts[e.step]}
+          </text>
+        </g>
+      ))}
+    </svg>
   );
 }

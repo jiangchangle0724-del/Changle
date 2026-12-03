@@ -41,6 +41,7 @@ import { SESSION_KEY } from "../src/split/net";
 import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/history";
 import { dayText, isStale, pictureOf, stepsPrint, type Made } from "../src/split/picture";
 import { momentOf } from "../src/split/moment";
+import { GRAPH, graphOf } from "../src/split/graph";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
 import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
@@ -1921,6 +1922,64 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([momentOf(one, settlement(one), "zh", 2026).lines.slice(1), momentOf(one, settlement(one), "en", 2026).lines.slice(1), momentOf(one, settlement(one), "zh", 2026).days], [["3 个人，1 笔", "1 次转账就两清了"], ["3 people, one expense", "Squared in one transfer"], "11月14日"], "one expense, one transfer; one day: the day");
   const own = addExpense(startLedger("y", "自己的", "CAD", people), { id: "e1", at: 1, payer: "s", amount: 500, note: "", split: { how: "equal", among: ["s"] }, date: "2026-11-14" });
   eq([settlement(own).clear, momentOf(own, settlement(own), "zh", 2026).lines[2]], [true, "谁也不欠谁"], "nobody owing anybody says so");
+}
+
+// ---------- 32. 结清关系图: who pays whom, laid out ----------
+{
+  const roster = ["a", "b", "x", "y"];
+  const plan = (steps: { from: string; to: string; amount: number; paid?: string }[]) => ({ steps, others: [], clear: false });
+  const w = () => 70;
+  eq(
+    [graphOf(plan([]), roster, w), graphOf(plan([{ from: "a", to: "x", amount: 1 }]), roster, w), graphOf(plan(Array.from({ length: 9 }, (_, i) => ({ from: `p${i}`, to: "x", amount: 1 }))), roster, w)],
+    [null, null, null],
+    "nobody pays anybody, or one pays one (the line says it), or more than eight: no picture",
+  );
+  const g = graphOf(plan([{ from: "a", to: "x", amount: 3000 }, { from: "b", to: "x", amount: 2000 }, { from: "b", to: "y", amount: 1000, paid: "t1" }]), roster, w)!;
+  eq(
+    [g.width, g.height, g.nodes.map((n) => `${n.side}:${n.id}@${n.x},${n.y}`), g.edges.map((e) => [e.from.id, e.to.id, e.paid])],
+    [320, 166, ["from:a@40,40", "from:b@40,112", "to:x@280,40", "to:y@280,112"], [["a", "x", false], ["b", "x", false], ["b", "y", true]]],
+    "those who pay on the left, those paid on the right, each in the roster's order; a curve for each transfer, the paid one so marked",
+  );
+  eq(g.edges[0].path, "M 62 40 C 159 40, 159 40, 256 40", "a curve from the edge of one face to the edge of the other");
+  const boxes = (gr: NonNullable<ReturnType<typeof graphOf>>) => gr.edges.map((e) => e.label);
+  const clashes = (gr: NonNullable<ReturnType<typeof graphOf>>) => {
+    const b = boxes(gr);
+    let n = 0;
+    for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) if (Math.abs(b[i].x - b[j].x) < (b[i].w + b[j].w) / 2 && Math.abs(b[i].y - b[j].y) < GRAPH.labelH) n++;
+    return n;
+  };
+  const crossing = graphOf(plan([{ from: "a", to: "y", amount: 500 }, { from: "b", to: "x", amount: 700 }]), roster, w)!;
+  eq([crossing.nodes.filter((n) => n.side === "to").map((n) => n.id), crossing.edges.map((e) => e.from.y === e.to.y), clashes(crossing)], [["y", "x"], [true, true], 0], "two that would cross: the side paid turned round so they don't, each amount clear");
+  const crosses = (gr: NonNullable<ReturnType<typeof graphOf>>) => {
+    let n = 0;
+    for (const e of gr.edges) for (const f of gr.edges) if (e.step < f.step && (e.from.y - f.from.y) * (e.to.y - f.to.y) < 0) n++;
+    return n;
+  };
+  // (p pays a, b and c, and q pays c too: c, who goes on to q, comes after a and b, who don't go on)
+  const fan = graphOf(plan([{ from: "p", to: "a", amount: 1 }, { from: "p", to: "b", amount: 1 }, { from: "p", to: "c", amount: 1 }, { from: "q", to: "c", amount: 1 }]), ["p", "q", "c", "b", "a"], w)!;
+  eq([fan.nodes.filter((n) => n.side === "to").map((n) => n.id), crosses(fan)], [["b", "a", "c"], 0], "one who pays three, one of whom is paid by another too: that one last, so no curve crosses");
+  const lop = graphOf(plan([{ from: "a", to: "y", amount: 1 }, { from: "b", to: "y", amount: 1 }, { from: "x", to: "y", amount: 1 }]), roster, w)!;
+  const two = graphOf(plan([{ from: "a", to: "x", amount: 1 }, { from: "b", to: "x", amount: 1 }]), roster, w)!;
+  eq([lop.nodes.filter((n) => n.side === "to").map((n) => n.y), two.nodes.filter((n) => n.side === "to").map((n) => n.y)], [[112], [76]], "the shorter side sits in the middle of the taller: one paid by three level with the second, one paid by two halfway between them");
+  // the plans of 2,000 random ledgers: every face and curve inside the box, every transfer drawn, and amounts clear of each other
+  let bad = "";
+  let drawn = 0;
+  for (let seed = 1; seed <= 2000 && !bad; seed++) {
+    const l = randomLedger(seed);
+    const p = settlement(l);
+    const gr = graphOf(p, l.members.map((m) => m.id), (i) => 18 + String(p.steps[i].amount).length * 7.2);
+    if (p.steps.length < 2 || p.steps.length > GRAPH.most) {
+      if (gr) bad = `seed ${seed}: ${p.steps.length} transfers, yet a picture`;
+      continue;
+    }
+    drawn++;
+    if (!gr || gr.edges.length !== p.steps.length) bad = `seed ${seed}: a transfer not drawn`;
+    else if (gr.nodes.some((n) => n.x - GRAPH.r < 0 || n.x + GRAPH.r > gr.width || n.y - GRAPH.r < 0 || n.y + GRAPH.r + 14 > gr.height)) bad = `seed ${seed}: a face outside the picture`;
+    else if (gr.edges.some((e) => e.label.y < 0 || e.label.y > gr.height || e.label.x - e.label.w / 2 < 0 || e.label.x + e.label.w / 2 > gr.width)) bad = `seed ${seed}: an amount outside the picture`;
+    else if (p.steps.length <= 5 && crosses(gr)) bad = `seed ${seed}: two curves crossing (${p.steps.length} transfers)`;
+    else if (clashes(gr)) bad = `seed ${seed}: two amounts on each other (${p.steps.length} transfers)`;
+  }
+  eq(bad, "", `2,000 random ledgers' plans (${drawn} pictured): everything inside the picture, every transfer drawn, no curves crossing up to five transfers (past that some must), no amount on another`);
 }
 
 if (failed) {

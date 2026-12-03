@@ -2144,50 +2144,80 @@ button.split-person {
 .split-face[class*="is-tone-"] {
   color: var(--color-on-accent);
 }
-.split-face.is-tone-0 {
+.split-face.is-tone-0,
+.split-graph-dot.is-tone-0 {
   background: var(--gel-violet);
+  fill: var(--gel-violet);
 }
-.split-face.is-tone-1 {
+.split-face.is-tone-1,
+.split-graph-dot.is-tone-1 {
   background: var(--gel-mint);
+  fill: var(--gel-mint);
 }
-.split-face.is-tone-2 {
+.split-face.is-tone-2,
+.split-graph-dot.is-tone-2 {
   background: var(--gel-amber);
+  fill: var(--gel-amber);
 }
-.split-face.is-tone-3 {
+.split-face.is-tone-3,
+.split-graph-dot.is-tone-3 {
   background: var(--gel-cyan);
+  fill: var(--gel-cyan);
 }
-.split-face.is-tone-4 {
+.split-face.is-tone-4,
+.split-graph-dot.is-tone-4 {
   background: var(--gel-pink);
+  fill: var(--gel-pink);
 }
-.split-face.is-tone-5 {
+.split-face.is-tone-5,
+.split-graph-dot.is-tone-5 {
   background: var(--gel-lime);
+  fill: var(--gel-lime);
 }
-.split-face.is-tone-6 {
+.split-face.is-tone-6,
+.split-graph-dot.is-tone-6 {
   background: var(--gel-coral);
+  fill: var(--gel-coral);
 }
-.split-face.is-tone-7 {
+.split-face.is-tone-7,
+.split-graph-dot.is-tone-7 {
   background: var(--gel-periwinkle);
+  fill: var(--gel-periwinkle);
 }
-.split-face.is-tone-8 {
+.split-face.is-tone-8,
+.split-graph-dot.is-tone-8 {
   background: var(--gel-aqua);
+  fill: var(--gel-aqua);
 }
-.split-face.is-tone-9 {
+.split-face.is-tone-9,
+.split-graph-dot.is-tone-9 {
   background: var(--gel-tangerine);
+  fill: var(--gel-tangerine);
 }
-.split-face.is-tone-10 {
+.split-face.is-tone-10,
+.split-graph-dot.is-tone-10 {
   background: var(--gel-orchid);
+  fill: var(--gel-orchid);
 }
-.split-face.is-tone-11 {
+.split-face.is-tone-11,
+.split-graph-dot.is-tone-11 {
   background: var(--gel-blue);
+  fill: var(--gel-blue);
 }
-.split-face.is-tone-12 {
+.split-face.is-tone-12,
+.split-graph-dot.is-tone-12 {
   background: var(--gel-lemon);
+  fill: var(--gel-lemon);
 }
-.split-face.is-tone-13 {
+.split-face.is-tone-13,
+.split-graph-dot.is-tone-13 {
   background: var(--gel-jade);
+  fill: var(--gel-jade);
 }
-.split-face.is-tone-14 {
+.split-face.is-tone-14,
+.split-graph-dot.is-tone-14 {
   background: var(--gel-rose);
+  fill: var(--gel-rose);
 }
 .split-person-name {
   display: flex;
@@ -2537,4 +2567,66 @@ a.split-send-link {
   .split-sentence-parts li {
     animation: none;
   }
+}
+
+/* ---------- 结清关系图 (SettleView.tsx, SettleGraph; graph.ts): who pays whom, as a picture ---------- */
+.split-graph {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0 0 var(--space-4);
+  overflow: visible;
+}
+.split-graph-edge {
+  fill: none;
+  stroke: var(--gel);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.split-graph-edge.is-paid {
+  stroke: var(--color-line);
+  stroke-dasharray: 4 5;
+}
+.split-graph marker path {
+  fill: var(--gel);
+}
+.split-graph-node text {
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+/* (each text says its colour twice: fill paints it, color is what a contrast check reads; and a
+   face's dot and an amount's pill carry their fill as a background too, which SVG doesn't paint but
+   a contrast check does) */
+.split-graph-mark {
+  fill: var(--color-on-accent);
+  color: var(--color-on-accent);
+  font: 800 var(--text-sm) / 1 var(--font-text);
+}
+.split-graph-name {
+  fill: var(--color-text-2);
+  color: var(--color-text-2);
+  font: 600 var(--text-xs) / 1 var(--font-text);
+}
+.split-graph-label rect {
+  fill: var(--color-raised);
+  background: var(--color-raised);
+  stroke: var(--gel);
+  stroke-width: 1.5;
+}
+.split-graph-label text {
+  fill: var(--color-text);
+  color: var(--color-text);
+  font: 700 var(--text-xs) / 1 var(--font-text);
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.split-graph-label.is-paid rect {
+  stroke: var(--color-line);
+}
+/* (faint by its struck line and quieter colour: the fog of placeholders is too faint to read on a pill) */
+.split-graph-label.is-paid text {
+  fill: var(--color-text-2);
+  color: var(--color-text-2);
+  text-decoration: line-through;
 }
