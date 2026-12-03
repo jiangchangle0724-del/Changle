@@ -710,3 +710,10 @@ test("round 2, live: how many ticked each place, never who, and never the vetoes
   for (const id of ids) room.handle(id, { t: "ballot", approve: [b], veto: null, done: true });
   assert.deepEqual(room.view(ids[0]).heat, {}, "only in round 2");
 });
+
+test("each card says which way it lies, as rough as its distance: to the nearest 10°", () => {
+  const { room, ids } = round2();
+  const cards = room.view(ids[0]).cards;
+  assert.ok(cards.length > 0);
+  for (const c of cards) assert.ok(Number.isInteger(c.bearing / 10) && c.bearing >= 0 && c.bearing < 360, String(c.bearing));
+});

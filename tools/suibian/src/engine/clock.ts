@@ -44,6 +44,15 @@ export const NEIGHBOURHOODS: (Text & Center)[] = [
   { zh: "素里 Surrey Central", en: "Surrey Central", lat: 49.1897, lng: -122.849 },
 ];
 
+/** Which way b lies from a: degrees clockwise from north, 0 to 359. */
+export function bearingDegrees(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const rad = Math.PI / 180;
+  const dLng = (b.lng - a.lng) * rad;
+  const y = Math.sin(dLng) * Math.cos(b.lat * rad);
+  const x = Math.cos(a.lat * rad) * Math.sin(b.lat * rad) - Math.sin(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos(dLng);
+  return (Math.atan2(y, x) / rad + 360) % 360;
+}
+
 export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6371e3;
   const rad = Math.PI / 180;

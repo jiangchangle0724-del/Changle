@@ -16,6 +16,8 @@ import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, TableLimits, 
 import { DietCard } from "./DietCard";
 import { PlaceCard } from "./PlaceCard";
 import { RangePicker } from "./RangePicker";
+import { radarEdge } from "../radar";
+import { Radar } from "./Radar";
 import { RankedList } from "./RankedList";
 import { OccasionPicker } from "./OccasionPicker";
 import { WhenPicker } from "./WhenPicker";
@@ -143,7 +145,14 @@ function Lobby({ v, edit }: { v: RoomView; edit: () => void }) {
     }
     // Do not cancel arrivals when another member's state arrives during the animation.
   });
-  if (v.phase === "finding") return <p class="big center">{t("finding")}</p>;
+  if (v.phase === "finding") {
+    return (
+      <div class="finding">
+        <Radar cards={[]} edgeMeters={radarEdge([], RANGES[v.range].mode === "any" ? 5000 : RANGES[v.range].meters)} sweep />
+        <p class="big center">{t("finding")}</p>
+      </div>
+    );
+  }
   return (
     <>
       <section class="invite">
@@ -498,6 +507,7 @@ function Cards({ v }: { v: RoomView }) {
         cards={v.cards}
         matched={v.match}
         heat={heat}
+        radar={{ rangeMeters: RANGES[v.range].meters, mine: approve }}
         onOpen={(id) => send({ t: "open", id })}
         afterTop={lead && v.moreLeft > 0 ? <MoreBatch v={v} /> : undefined}
         top={TOP_COUNT}
