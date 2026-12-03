@@ -37,6 +37,8 @@ import { Bar, Face, FacePile, KindMark, Rolling } from "./parts";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
 import { PictureSheet } from "./PictureSheet";
+import { reviewOf } from "./review";
+import { ReviewPage } from "./ReviewPage";
 import { Receipts, RECEIPTS_MAX } from "./Receipts";
 import { paidInOf } from "./rates";
 import { SettleView } from "./SettleView";
@@ -91,6 +93,8 @@ export function LedgerPage({ id }: { id: string }) {
   /** 记一笔 is open: for a new expense (null), or to change the one with this id */
   // (a new one can start with someone else as the one who paid: 谁该付下一笔)
   const [entry, setEntry] = useState<{ edit: string | null; payer?: string } | null>(null);
+  // 账本回顾, taking the whole screen as 记一笔 does
+  const [reviewing, setReviewing] = useState(false);
   /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
   const [claiming, setClaiming] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -109,6 +113,7 @@ export function LedgerPage({ id }: { id: string }) {
   /** what you were owed (or owed) when 记一笔 opened: the figure rolls on from there when it closes */
   const [rollFrom, setRollFrom] = useState<number | null>(null);
   useBackCloses(!!entry, () => setEntry(null));
+  useBackCloses(reviewing, () => setReviewing(false));
   // 几张小票: the photos chosen, an expense each, on a page of their own (the phone's back closes it)
   const [receipts, setReceipts] = useState<File[] | null>(null);
   useBackCloses(!!receipts, () => setReceipts(null));
@@ -172,6 +177,20 @@ export function LedgerPage({ id }: { id: string }) {
           setReceipts(null);
           setView("list");
           setLanded(ids.at(-1) ?? null);
+        }}
+      />
+    );
+
+  if (reviewing)
+    return (
+      <ReviewPage
+        ledger={ledger}
+        me={me}
+        lang={lang}
+        onClose={() => setReviewing(false)}
+        onSettle={() => {
+          setReviewing(false);
+          setView("settle");
         }}
       />
     );
@@ -252,7 +271,7 @@ export function LedgerPage({ id }: { id: string }) {
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} />
+          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} made={saved.pictures?.[id]} ledgerKey={held.key} onServer={held.made && !held.next} signedIn={status === "in"} onReview={() => setReviewing(true)} />
         </section>
       )}
       {/* with nothing recorded there is no plan to send: both views lead to the first expense (and a locked ledger takes none: the page has no button then) */}
@@ -347,6 +366,7 @@ export function LedgerPage({ id }: { id: string }) {
         onInviting={setInviting}
         people={people}
         onPeople={setPeople}
+        onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
       />
     </div>
   );

@@ -9,6 +9,7 @@
  */
 import type { Moment } from "./moment";
 import type { Picture } from "./picture";
+import type { ReviewPicture } from "./review";
 import { W } from "./words";
 
 /** The page's colours and type, as the picture takes them. */
@@ -356,5 +357,84 @@ export async function paintMoment(m: Moment, look: Look): Promise<HTMLCanvasElem
   ctx.font = font(600, 13, look.body);
   ctx.fillStyle = look.text3;
   ctx.fillText(m.site, mid, MOMENT_HEIGHT - PAD);
+  return canvas;
+}
+
+/** 账本回顾's picture: 3 by 4, a little taller than 两清时刻's, for its four lines. */
+export const REVIEW_HEIGHT = 1440;
+
+/**
+ * 账本回顾's picture (review.ts, reviewPicture, says what is on it): the room's night with the tool's
+ * light at the top, as on 两清时刻's; the ledger's name and its days, what it all came to and each
+ * one's part, then four lines (where it went, the dearest day, the dearest thing, who paid most),
+ * each under a rule, how few transfers square it (in the seal's red ink once they are all made),
+ * and where 两清 lives.
+ */
+export async function paintReview(p: ReviewPicture, look: Look): Promise<HTMLCanvasElement> {
+  const faces = [font(700, 13, look.display), font(800, 26, look.display), font(800, 60, look.display), font(700, 20, look.display), font(500, 15, look.body), font(600, 12, look.body), font(700, 17, look.body), font(600, 13, look.body)];
+  const loading = Promise.all(faces.map((f) => document.fonts.load(f, `${p.name} ${p.spent} ${p.mark}`).catch(() => []))).then(() => document.fonts.ready);
+  await Promise.race([loading, new Promise((done) => setTimeout(done, 3000))]);
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = REVIEW_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.fillStyle = look.bg;
+  ctx.fillRect(0, 0, WIDTH, REVIEW_HEIGHT);
+  const glow = ctx.createRadialGradient(WIDTH / 2, -WIDTH * 0.2, 0, WIDTH / 2, -WIDTH * 0.2, WIDTH * 1.1);
+  glow.addColorStop(0, look.amber);
+  glow.addColorStop(1, look.bg);
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, WIDTH, REVIEW_HEIGHT);
+  ctx.globalAlpha = 1;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  const mid = WIDTH / 2;
+
+  // the mark, the ledger's name and its days
+  ctx.font = font(700, 13, look.display);
+  ctx.fillStyle = look.amber;
+  ctx.fillText(fit(ctx, p.mark, INNER), mid, PAD + 8 * U);
+  ctx.font = font(800, 26, look.display);
+  ctx.fillStyle = look.text;
+  ctx.fillText(fit(ctx, p.name, INNER), mid, PAD + 44 * U);
+  ctx.font = font(500, 15, look.body);
+  ctx.fillStyle = look.text2;
+  ctx.fillText(fit(ctx, p.days, INNER), mid, PAD + 72 * U);
+
+  // what it all came to (as big as fits), and each one's part
+  let size = 60;
+  ctx.font = font(800, size, look.display);
+  while (size > 30 && ctx.measureText(p.spent).width > INNER) ctx.font = font(800, (size -= 2), look.display);
+  ctx.fillStyle = look.text;
+  ctx.fillText(p.spent, mid, PAD + 126 * U);
+  ctx.font = font(500, 15, look.body);
+  ctx.fillStyle = look.text2;
+  ctx.fillText(fit(ctx, p.each, INNER), mid, PAD + 166 * U);
+
+  // four lines, each under a rule: what it is, small; then what it came to
+  ctx.textAlign = "left";
+  let y = PAD + 198 * U;
+  for (const row of p.rows) {
+    ctx.fillStyle = look.line;
+    ctx.fillRect(PAD, y, INNER, U);
+    ctx.font = font(600, 12, look.body);
+    ctx.fillStyle = look.text3;
+    ctx.fillText(fit(ctx, row.label, INNER), PAD, y + 14 * U);
+    ctx.font = font(700, 17, look.body);
+    ctx.fillStyle = look.text;
+    ctx.fillText(fit(ctx, row.value, INNER), PAD, y + 32 * U);
+    y += 46 * U;
+  }
+
+  // how few transfers square it, in the seal's ink once they are all made; and where 两清 lives
+  ctx.textAlign = "center";
+  ctx.font = font(700, 20, look.display);
+  ctx.fillStyle = p.square ? look.ink : look.text;
+  ctx.fillText(fit(ctx, p.end, INNER), mid, y + 26 * U);
+  ctx.font = font(600, 13, look.body);
+  ctx.fillStyle = look.text3;
+  ctx.fillText(p.site, mid, REVIEW_HEIGHT - 18 * U);
   return canvas;
 }

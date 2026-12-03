@@ -545,6 +545,205 @@
   display: flex;
   flex: none;
 }
+/* ---------- 账本回顾 (ReviewPage.tsx; review.ts): a ledger's story, a page at a time ---------- */
+/* in place of the ledger's page, over the room's light: its own scroll, settling a page at a time */
+.split-review {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  padding: var(--safe-top) var(--gutter) 0;
+}
+.split-review > .split-bar {
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+}
+.split-review-pages {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter) var(--safe-bottom);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+}
+.split-review-page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--page-max);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--space-6) 0;
+  scroll-snap-align: start;
+}
+.split-review-page.is-cover {
+  align-items: center;
+  text-align: center;
+}
+/* each page comes up into place the first time it is in view, a line after a line */
+.split-review-page > * {
+  opacity: 0;
+  transform: translateY(var(--space-4));
+  transition:
+    opacity var(--dur-enter) var(--ease-out),
+    transform var(--dur-emphasis) var(--ease-out);
+}
+.split-review-page.is-in > * {
+  opacity: 1;
+  transform: none;
+}
+.split-review-page.is-in > :nth-child(2) {
+  transition-delay: var(--dur-exit);
+}
+.split-review-page.is-in > :nth-child(3) {
+  transition-delay: calc(var(--dur-exit) * 2);
+}
+.split-review-page.is-in > :nth-child(n + 4) {
+  transition-delay: calc(var(--dur-exit) * 3);
+}
+.split-review-eyebrow {
+  margin: 0;
+  color: var(--gel);
+  font: 700 var(--text-sm) / var(--leading) var(--font-display);
+}
+.split-review-name {
+  margin: 0;
+  font: 800 var(--text-3xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.split-review-head {
+  margin: 0;
+  color: var(--color-text-2);
+  font: 700 var(--text-md) / var(--leading) var(--font-display);
+}
+.split-review-lead {
+  margin: 0;
+  font: 800 var(--text-2xl) / var(--leading-tight) var(--font-display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.split-review-sub {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  line-height: var(--leading);
+  font-variant-numeric: tabular-nums;
+}
+.split-review-on {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-8) 0 0;
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
+.split-review-on svg {
+  width: var(--text-md);
+  height: var(--text-md);
+}
+.split-review-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.split-review-list > li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.split-review-what {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.split-review-sum {
+  display: grid;
+  justify-items: end;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.split-review-sum small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+/* a bar as long as its share of the longest; it grows to that once its page is in view */
+.split-review-bar {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: var(--space-2);
+}
+.split-review-bar-track {
+  fill: var(--color-raised);
+}
+.split-review-bar-fill {
+  fill: var(--color-text-3);
+  transform: scaleX(0);
+  transform-box: fill-box;
+  transform-origin: left;
+  transition: transform var(--dur-emphasis) var(--ease-out) calc(var(--dur-exit) * 3);
+}
+.split-review-bar.is-top .split-review-bar-fill {
+  fill: var(--gel);
+}
+.is-in .split-review-bar-fill {
+  transform: none;
+}
+.split-review-chart {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+.split-review-chart svg {
+  display: block;
+  width: 100%;
+  height: calc(var(--space-12) * 3);
+}
+.split-review-chart rect {
+  fill: var(--color-text-3);
+  transform: scaleY(0);
+  transform-box: fill-box;
+  transform-origin: bottom;
+  transition: transform var(--dur-emphasis) var(--ease-out) calc(var(--dur-exit) * 2);
+}
+.split-review-chart rect.is-top {
+  fill: var(--gel);
+}
+.is-in .split-review-chart rect {
+  transform: none;
+}
+.split-review-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text-3);
+  font-size: var(--text-xs);
+}
+.split-review-end {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+  text-align: center;
+}
+.split-review-end .split-square {
+  padding: 0;
+}
+.split-review-end .split-seal {
+  margin: 0;
+}
+.split-review-acts {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
 /* ---------- 谁该付下一笔 (LedgerPage.tsx, NextPayer; next.ts): whoever owes the most, over the list ---------- */
 .split-next {
   display: flex;
@@ -2552,6 +2751,13 @@ a.split-send-link {
   }
   .split-square.is-stamping .split-seal::after {
     animation: none;
+  }
+  .split-review-page > *,
+  .split-review-bar-fill,
+  .split-review-chart rect {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
   .split-key:active:not(:disabled),
   .split-ledger:active,
