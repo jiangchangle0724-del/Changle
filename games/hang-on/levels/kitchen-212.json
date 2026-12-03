@@ -1,0 +1,146 @@
+{
+  "id": "kitchen-212",
+  "v2": true,
+  "stamina": true,
+  "tier": 2,
+  "players": [
+    1,
+    1
+  ],
+  "world": "kitchen",
+  "name": {
+    "zh": "颠勺弹板三连跳",
+    "en": "Wok Toss Triple"
+  },
+  "teaches": "combine",
+  "story": {
+    "zh": "打烊前最后一盘菜，借锅盖颠过滚烫的灶口。",
+    "en": "One last dish before closing: toss across the steaming stoves."
+  },
+  "w": 3500,
+  "h": 1400,
+  "spawn": {
+    "x": 140,
+    "y": 756
+  },
+  "goal": {
+    "x": 3320,
+    "y": 1060,
+    "w": 160,
+    "h": 150
+  },
+  "rects": [
+    {
+      "kind": "ground",
+      "x": 0,
+      "y": 800,
+      "w": 280,
+      "h": 40,
+      "material": "wood"
+    },
+    {
+      "kind": "peg",
+      "x": 950,
+      "y": 870,
+      "w": 24,
+      "h": 16,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 2780,
+      "y": 1210,
+      "w": 720,
+      "h": 40,
+      "material": "ceramic"
+    }
+  ],
+  "bouncers": [
+    {
+      "x": 600,
+      "y": 960,
+      "w": 150,
+      "angle": 30,
+      "power": 1200
+    },
+    {
+      "x": 1100,
+      "y": 960,
+      "w": 150,
+      "angle": 30,
+      "power": 1200
+    },
+    {
+      "x": 1600,
+      "y": 960,
+      "w": 150,
+      "angle": 30,
+      "power": 1200
+    },
+    {
+      "x": 2100,
+      "y": 960,
+      "w": 150,
+      "angle": 30,
+      "power": 1200
+    }
+  ],
+  "pendulums": [
+    {
+      "pivot": {
+        "x": 900,
+        "y": 600
+      },
+      "len": 90,
+      "amp": 0.3,
+      "period": 3,
+      "r": 22
+    },
+    {
+      "pivot": {
+        "x": 1400,
+        "y": 600
+      },
+      "len": 90,
+      "amp": 0.3,
+      "period": 3,
+      "r": 22
+    },
+    {
+      "pivot": {
+        "x": 1900,
+        "y": 600
+      },
+      "len": 90,
+      "amp": 0.3,
+      "period": 3,
+      "r": 22
+    },
+    {
+      "pivot": {
+        "x": 2400,
+        "y": 600
+      },
+      "len": 90,
+      "amp": 0.3,
+      "period": 3,
+      "r": 22
+    }
+  ],
+  "checkpoints": [],
+  "hazards": [
+    {
+      "kind": "hot",
+      "x": 280,
+      "y": 1280,
+      "w": 2500,
+      "h": 100
+    }
+  ],
+  "deathY": 1440,
+  "par": {
+    "seconds": 20,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/kitchen-212.json"
+}
