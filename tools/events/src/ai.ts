@@ -494,7 +494,7 @@ export async function catchUp(
   db: D1Database,
   runId: string | null,
   now = Date.now(),
-  opts: { rounds?: number; parallel?: number; maxMs?: number } = {},
+  opts: { rounds?: number; parallel?: number; maxMs?: number; also?: string } = {},
 ): Promise<{ wrote: number; settled: number; steps: number; published: boolean }> {
   // at most 30 steps and the publish: Cloudflare allows 32 calls a request (CONTRACTS.md)
   const { rounds = 10, parallel = 3, maxMs = 12 * 60_000 } = opts;
@@ -522,7 +522,9 @@ export async function catchUp(
   // the names just written, the commonest way
   if (wrote) settled += await settle(db, from, w.toMs);
   const today = await db.prepare("SELECT published_at FROM runs WHERE run_id = ?1").bind(vanParts(now).date).first<{ published_at: string | null }>();
-  if (!(wrote || settled) || (today && !today.published_at)) return { wrote, settled, steps, published: false };
-  await t.publish({ runId, note: `Chinese for ${wrote} events` + (settled ? `, ${settled} made like their twins or names` : "") });
+  // (also: something else the page needs again, the hour's places found: src/geo.ts)
+  if (!(wrote || settled || opts.also) || (today && !today.published_at)) return { wrote, settled, steps, published: false };
+  const chinese = wrote || settled ? `Chinese for ${wrote} events` + (settled ? `, ${settled} made like their twins or names` : "") : null;
+  await t.publish({ runId, note: [chinese, opts.also].filter(Boolean).join("; ") });
   return { wrote, settled, steps, published: true };
 }

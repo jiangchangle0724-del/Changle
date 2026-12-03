@@ -5,6 +5,7 @@
 // comes out with less than half of yesterday's is not published: yesterday's stays up and the log
 // says why. The page is never empty. One event listed by several sources is published once, with
 // the others' links (src/merge.ts).
+import { inRegion } from "./geo";
 import { mergeDuplicates } from "./merge";
 import { ensureSchema } from "./schema";
 import { SOURCE_BY_ID } from "./sources";
@@ -32,6 +33,8 @@ interface Row {
   venue_address: string | null;
   venue_area: Area | null;
   venue_area_check: number | null;
+  venue_lat: number | null;
+  venue_lon: number | null;
   category: Category | null;
   tags: string;
   price_min: number | null;
@@ -57,7 +60,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
   const w = windowOf(runId);
   const { results } = await env.DB.prepare(
     `SELECT e.id, e.source, e.title, e.title_zh, e.summary_zh, e.summary_en, e.start_at, e.end_at, e.all_day, e.time_tbd, e.status,
-            v.name AS venue_name, v.address AS venue_address, v.area AS venue_area, v.area_check AS venue_area_check,
+            v.name AS venue_name, v.address AS venue_address, v.area AS venue_area, v.area_check AS venue_area_check, v.lat AS venue_lat, v.lon AS venue_lon,
             e.category, e.tags, e.price_min, e.is_free, e.lang, e.url, e.image_url, e.featured, e.updated_at
        FROM events e
        LEFT JOIN venues v ON v.id = e.venue_id
@@ -94,6 +97,8 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     sourceName: SOURCE_BY_ID[r.source]?.name ?? r.source,
     featured: !!r.featured,
     updatedAt: r.updated_at,
+    // where it is, for the map: only a point inside the region (src/geo.ts)
+    ...(r.venue_lat != null && r.venue_lon != null && inRegion(r.venue_lat, r.venue_lon) ? { lat: r.venue_lat, lon: r.venue_lon } : {}),
   }));
   const { events, merges } = mergeDuplicates(listed);
   // how many the list that's up has: the last publish that was written (its log row; reading the

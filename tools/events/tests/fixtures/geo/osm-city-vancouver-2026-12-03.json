@@ -1,0 +1,23 @@
+[
+ {
+  "place_id": 377321827,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "relation",
+  "osm_id": 1852574,
+  "lat": "49.2608724",
+  "lon": "-123.1139520",
+  "category": "boundary",
+  "type": "administrative",
+  "place_rank": 16,
+  "importance": 0.7420155970406932,
+  "addresstype": "city",
+  "name": "Vancouver",
+  "display_name": "Vancouver, Metro Vancouver Regional District, British Columbia, Canada",
+  "boundingbox": [
+   "49.1989306",
+   "49.3161714",
+   "-123.2249611",
+   "-123.0232419"
+  ]
+ }
+]
