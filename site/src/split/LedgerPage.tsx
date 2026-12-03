@@ -32,7 +32,7 @@ import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { WhoStep } from "./Join";
 import { categoryOf } from "./kinds";
 import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, paidBy, sharedHow, syncLine } from "./lines";
-import { Bar, Face, KindMark, Rolling } from "./parts";
+import { Bar, FacePile, KindMark, Rolling } from "./parts";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
 import { PictureSheet } from "./PictureSheet";
@@ -438,16 +438,10 @@ const CREW_FACES = 4;
  * the faces and opens nothing (no `onPeople` either).
  */
 export function Crew({ ledger, lang, onPeople, onInvite }: { ledger: Ledger; lang: Lang; onPeople?: () => void; onInvite?: () => void }) {
-  const rest = ledger.members.length - CREW_FACES;
   const people = say(lang, "people", { n: ledger.members.length });
   const faces = (
     <>
-      <span className="split-crew-pile" aria-hidden="true">
-        {ledger.members.slice(0, rest > 0 ? CREW_FACES - 1 : CREW_FACES).map((m) => (
-          <Face key={m.id} name={m.name} ledger={ledger} id={m.id} />
-        ))}
-        {rest > 0 && <span className="split-face is-more">+{rest + 1}</span>}
-      </span>
+      <FacePile ledger={ledger} most={CREW_FACES} />
       <span className="split-crew-count">{people}</span>
     </>
   );

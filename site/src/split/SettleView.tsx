@@ -216,6 +216,8 @@ export function SettleView({
               onClick={() => {
                 // (the same id on the phone of the one who paid and of the one paid: marked on both, it counts once)
                 const done = record(ledger.id, { do: "transfer", transfer: { id: paidId(ledger, line), at: Date.now(), from: line.from, to: line.to, amount: line.amount } });
+                // (a tick you feel: it is marked; the last one's seal comes with a thud of its own)
+                if (done) haptic(12);
                 setOpen(null);
                 // (the sheet is closing, so the page can say it)
                 if (!done) toast(say(lang, "notSaved"), { tone: "warning" });
