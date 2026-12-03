@@ -2,6 +2,7 @@
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
 import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
+import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
 import { cleanLine, cleanLines } from "./text";
@@ -151,11 +152,12 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const moved = new Set<Item>();
   for (const line of raw.lines as unknown[]) {
     if (!line || typeof line !== "object") return refuse("bad");
-    const { itemId, qty, price } = line as Record<string, unknown>;
+    const { itemId, qty, price, multi } = line as Record<string, unknown>;
     if (typeof itemId !== "string") return refuse("bad");
     const item = byId.get(itemId);
     if (!item) return refuse("item");
-    if (price !== undefined && price !== priceAt(item, now)) moved.add(item);
+    // (and the 多件优惠 it showed: one the merchant has changed since is said the same way)
+    if ((price !== undefined && price !== priceAt(item, now)) || (typeof multi === "string" && multi !== multiKey(item.multi))) moved.add(item);
     if (typeof qty !== "number" || !Number.isInteger(qty) || qty <= 0 || qty % item.step !== 0) return refuse("qty");
     const sum = (wanted.get(itemId) ?? 0) + qty;
     if (sum > QTY_MAX) return refuse("qty");
@@ -180,21 +182,26 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const goods = goodsOf(lines);
   const weighedGoods = finalGoods(lines.map((line) => ({ ...line, actual: null })));
 
-  // ---- what comes off: the best 满减 the goods reach, and a code (src/engine/deals.ts) ----
+  // ---- what comes off: each good's 多件优惠 (src/engine/multi.ts), then on what's left the best 满减 it reaches and a code (src/engine/deals.ts) ----
+  const multi = multiFor(
+    ordered.map((item) => ({ id: item.id, name: fullName(item), price: priceAt(item, now), multi: item.multi })),
+    (id) => wanted.get(id) ?? 0,
+  );
+  const left = goods - centsOf(multi);
   const typed = typedCode(raw.code);
   let code: CodeDeal | null = null;
   if (typed !== null) {
     code = codeDeal(book.deals, typed);
     if (!code) return refuse("code");
-    if (goods < code.min) return refuse("codemin", { min: code.min });
+    if (left < code.min) return refuse("codemin", { min: code.min });
     const uses = had.code ?? { used: 0, mine: 0 };
     if (code.uses !== null && uses.used >= code.uses) return refuse("codeused");
     if (code.once && uses.mine > 0) return refuse("codeonce");
   }
-  const { off, applied } = dealsFor(book.deals, goods, code);
+  const { off, applied } = dealsFor(book.deals, left, code);
 
   // ---- how it gets to the buyer ----
-  const taken = { ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off, deals: applied, dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  const taken = { ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
   if (raw.how === "pickup") {
     const point = book.points.find((p) => p.id === raw.pickupId);
     if (!point) return refuse("how");

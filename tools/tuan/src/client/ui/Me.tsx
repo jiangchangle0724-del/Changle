@@ -8,6 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { LookPage, MineCard, OfferPage } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount, MILLI } from "../../engine/money";
+import { centsOf, multiFor } from "../../engine/multi";
 import { fullName, weighed } from "../../engine/types";
 import { allCarts, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, myOrders, photoUrl, saveCart, type Cart } from "../api";
 import { dayText, t } from "../i18n";
@@ -140,8 +141,8 @@ export function Me() {
               if (now === null) return null;
               // (as kept until the look comes back; then as it is now, and cheaper than then, said so)
               const tile = now
-                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, sale: now.sale, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
-                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, sale: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
+                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, sale: now.sale, multi: null, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
+                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, sale: null, multi: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
               return <Good key={`${one.offerId}:${one.itemId}`} good={tile} offerId={one.offerId} shop={now?.shop.name} note={now && now.price < one.price ? t("goodCheaper", { m: money(one.price - now.price) }) : undefined} />;
             })}
           </ul>
@@ -227,7 +228,8 @@ function CartCard({ offerId, cart, page, onEmpty }: { offerId: string; cart: Car
     );
   }
   const lines = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
-  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  // (after the goods' 多件优惠, as checkout will have it)
+  const total = lines.reduce((sum, line) => sum + line.amount, 0) - centsOf(multiFor(page.items, (id) => cart[id] ?? 0));
   const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
   const open = page.offer.state === "open";
   return (

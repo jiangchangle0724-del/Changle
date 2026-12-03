@@ -13,6 +13,7 @@ import type { ShopGood, ShopPage } from "../../api";
 import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
+import { centsOf, multiFor } from "../../engine/multi";
 import { weighed } from "../../engine/types";
 import { ApiFail, booted, getShop, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
@@ -168,7 +169,8 @@ export function ShopView({ slug }: { slug: string }) {
     put(good, qty < good.least ? 0 : qty);
   };
   const inCart = (store?.goods ?? []).filter((good) => (cart[good.id] ?? 0) > 0);
-  const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0);
+  // (after the goods' 多件优惠, as checkout will have it)
+  const cartTotal = inCart.reduce((sum, good) => sum + lineAmount(good.price, cart[good.id]), 0) - centsOf(multiFor(inCart, (id) => cart[id] ?? 0));
   const pieces = inCart.reduce((sum, good) => sum + (weighed(good.unit) ? 1 : cart[good.id] / MILLI), 0);
   const estimate = inCart.some((good) => weighed(good.unit));
   const tiles = store ? tilesOf(store.goods) : [];

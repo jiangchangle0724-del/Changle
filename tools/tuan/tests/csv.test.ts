@@ -129,7 +129,7 @@ describe("orders CSV", () => {
 
   it("writes what deals took off beside the fee, and what's to collect after it", () => {
     const book = sampleBook(NOW);
-    const saved = order(book, 1, [line(book, "rice", 2000)], { off: 1260, deals: [{ kind: "spend", code: "", min: 5000, off: 500, percent: 0, cents: 500 }, { kind: "code", code: "NEW10", min: 0, off: 0, percent: 10, cents: 760 }], dealCode: "NEW10" });
+    const saved = order(book, 1, [line(book, "rice", 2000)], { off: 1260, deals: [{ kind: "spend", code: "", name: "", min: 5000, off: 500, percent: 0, cents: 500 }, { kind: "code", code: "NEW10", name: "", min: 0, off: 0, percent: 10, cents: 760 }], dealCode: "NEW10" });
     expect(readCsv(ordersCsv(book, [saved], words))[1].slice(15, 19)).toEqual(["76.00", "0.00", "12.60", "63.40"]);
   });
 

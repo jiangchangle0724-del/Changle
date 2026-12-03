@@ -17,7 +17,7 @@ import { vancouverClock } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
 import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
 import { inWeChat, t, unitName, whenText } from "../i18n";
-import { DealLines, spendText } from "./Deals";
+import { DealLines, multiText, spendText } from "./Deals";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
@@ -589,6 +589,7 @@ const chainWords = (page: MyOfferPage): ChainWords => ({
   caseShort: (n) => t("chainCaseShort", { n }),
   deals: (steps) => t("chainDeals", { list: steps.map(spendText).join(t("chainAnd")) }),
   sale: (was, until) => t("chainSale", { m: was, when: whenText(until) }),
+  multi: (multi) => multiText(multi),
   and: t("chainAnd"),
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,
 });

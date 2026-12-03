@@ -1162,6 +1162,38 @@ describe("限时特价 (a sale for a while)", () => {
   });
 });
 
+describe("多件优惠 (every so-many-th one cheaper)", () => {
+  it("is kept with its good, shown wherever buyers see it, taken off an order before 满减, and kept with the order; one changed since is refused", async () => {
+    const now = Date.now();
+    // (the eggs: 第二件半价; the lamb by the pound: none, whatever was sent)
+    const items = offerDoc(now + DAY).items.map((item) => (item.name.startsWith("土鸡蛋") ? { ...item, multi: { n: 2, pct: 50 } } : item.unit === "lb" ? { ...item, multi: { n: 2, pct: 50 } } : item));
+    const at = await start({ items, deals: [{ kind: "spend", min: 3000, off: 300 }] });
+    const eggs = at.item("土鸡蛋");
+    expect((await sheets(at)).items.map((item) => item.multi)).toEqual([null, null, null, { n: 2, pct: 50 }, null]);
+    expect((await page(at)).items.find((item) => item.id === eggs)?.multi).toEqual({ n: 2, pct: 50 });
+    expect((await get<SearchPage>(`/search?q=${encodeURIComponent("土鸡蛋")}`)).data.goods.find((good) => good.id === eggs)?.multi).toEqual({ n: 2, pct: 50 });
+    // three boxes: one at half price; then the 满减 on what's left (4,050 − 675 = 3,375 reaches 满 $30)
+    const placed = await place(at, [["土鸡蛋", 3000]], { lines: [{ itemId: eggs, qty: 3000, price: 1350, multi: "2:50" }] });
+    expect(said(placed)).toBe("ok");
+    expect(placed.data.order).toMatchObject({ goods: 4050, off: 975 });
+    expect(placed.data.order.deals.map(({ kind, name, cents }) => [kind, name, cents])).toEqual([
+      ["multi", "土鸡蛋 30 枚", 675],
+      ["spend", "", 300],
+    ]);
+    // a phone showing no deal on it, where it has one now: refused as a moved price
+    const behind = await place(at, [["土鸡蛋", 2000]], { phone: "604-555-0177", lines: [{ itemId: eggs, qty: 2000, price: 1350, multi: "" }] });
+    expect(said(behind)).toBe("409 price");
+    // taken off it: gone from the page; the order keeps what it got
+    const doc = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data;
+    const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
+    const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items: doc.items.map(strip), points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
+    expect(said(await post(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item) => (item.id === eggs ? { ...item, multi: { n: 1, pct: 50 } } : item)) }, { session: SESSION.leader }))).toBe("400 item");
+    expect(said(await post<MyOfferDoc>(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item) => (item.id === eggs ? { ...item, multi: null } : item)) }, { session: SESSION.leader }))).toBe("ok");
+    expect((await page(at)).items.find((item) => item.id === eggs)?.multi).toBeNull();
+    expect((await sheets(at)).orders.find((order) => order.code === placed.data.order.code)?.deals[0]).toMatchObject({ kind: "multi", name: "土鸡蛋 30 枚", cents: 675 });
+  });
+});
+
 describe("a good's pictures", () => {
   it("keep their order after its first, and its page gives them all", async () => {
     const at = await start();

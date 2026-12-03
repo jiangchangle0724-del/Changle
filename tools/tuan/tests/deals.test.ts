@@ -45,7 +45,9 @@ describe("a group buy's deals as its merchant sends them", () => {
   it("reads back what was kept, leaving out what wouldn't pass", () => {
     expect(dealsIn(JSON.stringify([spend(5000, 500), { kind: "spend", min: 1, off: 5 }, code()]), MONEY_MAX)).toEqual([spend(5000, 500), code()]);
     expect(dealsIn("not json", MONEY_MAX)).toEqual([]);
-    expect(appliedIn(JSON.stringify([{ kind: "code", code: "NEW10", min: 0, off: 0, percent: 10, cents: 760 }]))).toEqual([{ kind: "code", code: "NEW10", min: 0, off: 0, percent: 10, cents: 760 }]);
+    expect(appliedIn(JSON.stringify([{ kind: "code", code: "NEW10", min: 0, off: 0, percent: 10, cents: 760 }]))).toEqual([{ kind: "code", code: "NEW10", name: "", min: 0, off: 0, percent: 10, cents: 760 }]);
+    // (a 多件优惠 keeps its good's name)
+    expect(appliedIn(JSON.stringify([{ kind: "multi", code: "", name: "土鸡蛋", min: 2, off: 0, percent: 50, cents: 450 }]))).toEqual([{ kind: "multi", code: "", name: "土鸡蛋", min: 2, off: 0, percent: 50, cents: 450 }]);
     expect(appliedIn("[")).toEqual([]);
   });
 
@@ -75,12 +77,12 @@ describe("what an order gets off", () => {
     expect(dealsFor(steps, 10000, code())).toEqual({
       off: 2200,
       applied: [
-        { kind: "spend", code: "", min: 10000, off: 1200, percent: 0, cents: 1200 },
-        { kind: "code", code: "NEW10", min: 0, off: 0, percent: 10, cents: 1000 },
+        { kind: "spend", code: "", name: "", min: 10000, off: 1200, percent: 0, cents: 1200 },
+        { kind: "code", code: "NEW10", name: "", min: 0, off: 0, percent: 10, cents: 1000 },
       ],
     });
     expect(codeCents(code({ percent: 15 }), 3333)).toBe(500);
-    expect(dealsFor([], 3000, code({ off: 5000, percent: 0 }))).toEqual({ off: 3000, applied: [{ kind: "code", code: "NEW10", min: 0, off: 5000, percent: 0, cents: 3000 }] });
+    expect(dealsFor([], 3000, code({ off: 5000, percent: 0 }))).toEqual({ off: 3000, applied: [{ kind: "code", code: "NEW10", name: "", min: 0, off: 5000, percent: 0, cents: 3000 }] });
     // (a code under its minimum gives nothing: taking the order says why first)
     expect(dealsFor([], 3000, code({ min: 5000 }))).toEqual({ off: 0, applied: [] });
     expect(dealsFor(steps, 4000, null)).toEqual({ off: 0, applied: [] });

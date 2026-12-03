@@ -9,6 +9,7 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
+import type { Multi } from "./engine/multi";
 import type { Sale } from "./engine/sale";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
@@ -88,6 +89,8 @@ export interface PublicItem {
   compareAt: number | null;
   /** 限时特价 to come or on (src/engine/sale.ts), or null: none, or over */
   sale: Sale | null;
+  /** 多件优惠 (src/engine/multi.ts), or null */
+  multi: Multi | null;
   unit: Unit;
   step: number;
   /** the least one order may take */
@@ -197,6 +200,8 @@ export interface ShopGood {
   compareAt: number | null;
   /** 限时特价 to come or on, or null */
   sale: Sale | null;
+  /** 多件优惠, or null */
+  multi: Multi | null;
   unit: Unit;
   photo: string | null;
   /** some left to order */
@@ -337,7 +342,8 @@ export interface OrderInput {
   address?: string;
   note?: string;
   /** `price`: what the phone showed for one unit; one that has moved since is refused ("price") rather than charged */
-  lines: { itemId: string; qty: number; price?: number }[];
+  /** `price` and `multi` (src/engine/multi.ts multiKey): what this phone showed for each, so a change since is said, not charged */
+  lines: { itemId: string; qty: number; price?: number; multi?: string }[];
   /** a code (src/engine/deals.ts): "" or none for none; changing an order, "" takes its code out */
   code?: string;
 }

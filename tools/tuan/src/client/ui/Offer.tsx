@@ -6,6 +6,7 @@ import type { CodeCheck, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem,
 import { BASE } from "../../base";
 import { bestCoupon, bestSpend, dealsFor, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
+import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
 import { phoneDigits } from "../../engine/phone";
@@ -14,7 +15,7 @@ import { fullName, weighed, type How } from "../../engine/types";
 import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
-import { CodeField, codeTrouble, Coupons, DealLines, SpendNudge, SpendTags } from "./Deals";
+import { CodeField, codeTrouble, Coupons, DealLines, multiText, SpendNudge, SpendTags } from "./Deals";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
@@ -275,8 +276,9 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const open = page.offer.state === "open" && now < page.offer.closesAt;
   const lines: Line[] = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
   const goods = lines.reduce((sum, line) => sum + line.amount, 0);
-  // (what the cart comes to after the 满减 it reaches: a code is checkout's)
-  const pay = goods - Math.min(goods, bestSpend(page?.deals ?? [], goods)?.off ?? 0);
+  // (what the cart comes to after its goods' 多件优惠, then the 满减 what's left reaches: a code is checkout's)
+  const left = goods - centsOf(multiFor(lines.map(({ item }) => ({ id: item.id, name: fullName(item), price: item.price, multi: item.multi })), (id) => cart[id] ?? 0));
+  const pay = left - Math.min(left, bestSpend(page?.deals ?? [], left)?.off ?? 0);
   const pieces = lines.reduce((sum, line) => sum + (weighed(line.item.unit) ? 1 : line.qty / MILLI), 0);
   const estimate = lines.some((line) => weighed(line.item.unit));
   const heldOf = (item: PublicItem) => held.get(item.id) ?? 0;
@@ -400,13 +402,14 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
                   <div class="cart-what">
                     <span class="cart-name">{fullName(item)}</span>
                     <span class="hint">{priceText(item.price, item.unit)}</span>
+                    {item.multi && <MultiNote multi={item.multi} price={item.price} qty={qty} />}
                   </div>
                   <Stepper text={qtyText(item.unit, qty)} lessLabel={t("less", { name: fullName(item) })} moreLabel={t("more", { name: fullName(item) })} onLess={() => less(item)} onMore={() => more(item)} canMore={canMore(item)} />
                   <span class="cart-amount">{money(amount)}</span>
                 </li>
               ))}
             </ul>
-            <SpendNudge deals={page.deals} goods={goods} />
+            <SpendNudge deals={page.deals} goods={left} />
             {estimate && <p class="hint">{t("weighNote")}</p>}
             <button
               type="button"
@@ -446,7 +449,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     // the rest of the group buy's goods, as tiles take them
     const others: ShopGood[] = page.items
       .filter((one) => goodOf(one) !== goodOf(item))
-      .map((one) => ({ id: one.id, name: one.name, variant: one.variant, section: one.section, price: one.price, compareAt: one.compareAt, sale: one.sale, unit: one.unit, photo: one.photo, left: most(one, heldOf(one)) >= one.least, step: one.step, least: one.least, most: most(one, heldOf(one)) }));
+      .map((one) => ({ id: one.id, name: one.name, variant: one.variant, section: one.section, price: one.price, compareAt: one.compareAt, sale: one.sale, multi: one.multi, unit: one.unit, photo: one.photo, left: most(one, heldOf(one)) >= one.least, step: one.step, least: one.least, most: most(one, heldOf(one)) }));
     return (
       <GoodPage
         page={page}
@@ -767,6 +770,7 @@ function ItemRow({ item, options, qtyOf, onChoose, qty, before, room, open, canM
           <span> / {unitName(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && <SaleTag sale={item.sale} />}
+          {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {item.least > item.step && <span class="item-tag">{t("leastLine", { n: qtyText(item.unit, item.least) })}</span>}
           {item.perBuyer !== null && <span class="item-tag">{t("perBuyer", { n: qtyText(item.unit, item.perBuyer) })}</span>}
           {gone ? <span class="item-tag item-tag-warn">{t("soldOut")}</span> : item.left !== null && item.left <= 5 * MILLI && <span class="item-tag item-tag-warn">{t("left", { n: qtyText(item.unit, item.left) })}</span>}
@@ -1038,7 +1042,13 @@ function Checkout({
   );
   const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
   // no code chosen: the best coupon this phone claimed that the goods reach, as they change
-  const auto = was || form.codeSet ? null : couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), goods));
+  // (each good's 多件优惠 comes off first: a coupon, the 满减 and a code then go by what's left)
+  const multi = multiFor(
+    lines.map(({ item }) => ({ id: item.id, name: fullName(item), price: item.price, multi: item.multi })),
+    (id) => lines.find((line) => line.item.id === id)?.qty ?? 0,
+  );
+  const left = goods - centsOf(multi);
+  const auto = was || form.codeSet ? null : couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), left));
   const code = was || form.codeSet ? form.code : auto;
   const [problems, setProblems] = useState<Problems>({});
   /** how many times sending it has been turned back */
@@ -1075,9 +1085,9 @@ function Checkout({
   const short = rule && goods < rule.min ? rule.min - goods : 0;
   const fee = rule ? deliveryFee(rule, goods) : 0;
   const toFree = rule && fee > 0 && rule.freeFrom !== null ? rule.freeFrom - goods : 0;
-  // what comes off: the 满减 the goods reach, and the code (from its minimum), as the server will reckon it
-  const priced = dealsFor(page.deals, goods, code && goods >= code.min ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
-  const total = goods + fee - priced.off;
+  // what comes off, as the server will reckon it: each good's 多件优惠 (above), then on what's left the 满减 it reaches and the code (from its minimum)
+  const priced = dealsFor(page.deals, left, code && left >= code.min ? { kind: "code", ...code, uses: null, once: false, shown: false } : null);
+  const total = left + fee - priced.off;
   // what the goods' prices before come to over their prices (an estimate for what's weighed)
   const saved = lines.reduce((sum, { item, qty }) => sum + (item.compareAt !== null && item.compareAt > item.price ? lineAmount(item.compareAt, qty) - lineAmount(item.price, qty) : 0), 0);
 
@@ -1089,7 +1099,7 @@ function Checkout({
     const digits = was ? "" : phoneDigits(phone);
     if (!was && !digits) found.phone = t("needPhone");
     if (how === "pickup" && !page.points.some((point) => point.id === pickupId)) found.where = t("needWhere");
-    if (code && goods < code.min) found.code = t("dealCodeMin", { m: money(code.min) });
+    if (code && left < code.min) found.code = t("dealCodeMin", { m: money(code.min) });
     if (how !== "pickup" && !rule) found.where = t(how === "post" ? "needPost" : "needArea");
     if (how !== "pickup" && rule && short > 0) found.where = t("short", { m: money(short) });
     if (how !== "pickup" && !address.trim()) found.address = t("needAddress");
@@ -1097,7 +1107,7 @@ function Checkout({
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price })), code: code?.code ?? "" };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "" };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address });
@@ -1237,8 +1247,8 @@ function Checkout({
           ))}
         </ul>
         {/* a code, where the group buy has codes (or the order being changed has one) */}
-        {(page.codes || code) && <CodeField offerId={page.offer.id} phone={was ? "" : phone} goods={goods} applied={code} auto={auto !== null} problem={problems.code ?? null} onApplied={(check) => set({ code: check, codeSet: true })} />}
-        <SpendNudge deals={page.deals} goods={goods} />
+        {(page.codes || code) && <CodeField offerId={page.offer.id} phone={was ? "" : phone} goods={left} applied={code} auto={auto !== null} problem={problems.code ?? null} onApplied={(check) => set({ code: check, codeSet: true })} />}
+        <SpendNudge deals={page.deals} goods={left} />
         <dl class="sums">
           <div>
             <dt>{t(estimate ? "goodsEstimate" : "goods")}</dt>
@@ -1251,7 +1261,7 @@ function Checkout({
               <dd>−{money(saved)}</dd>
             </div>
           )}
-          <DealLines deals={priced.applied} />
+          <DealLines deals={[...multi, ...priced.applied]} />
           {how !== "pickup" && rule && (
             <div>
               <dt>{t(how === "post" ? "postFee" : "fee")}</dt>
@@ -1281,4 +1291,10 @@ function Checkout({
       </div>
     </form>
   );
+}
+
+/** In the cart, under a good with a 多件优惠: what it saves now, or how many more for it. */
+function MultiNote({ multi, price, qty }: { multi: NonNullable<PublicItem["multi"]>; price: number; qty: number }) {
+  const cents = multiCents(multi, price, qty);
+  return <span class={cents > 0 ? "cart-multi cart-multi-got" : "cart-multi"}>{cents > 0 ? t("multiGot", { deal: multiText(multi), m: money(cents) }) : t("multiMore", { n: multiNeed(multi, qty), deal: multiText(multi) })}</span>;
 }

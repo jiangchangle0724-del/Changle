@@ -1,5 +1,6 @@
 import { caseFill } from "./cases";
 import { spendSteps, type SpendDeal } from "./deals";
+import type { Multi } from "./multi";
 import { amountText, dollars } from "./money";
 import { leftOf } from "./order";
 import { onSale } from "./sale";
@@ -27,6 +28,8 @@ export interface ChainWords {
   sale?: (was: string, until: number) => string;
   /** the 满减 in one line, from the least goods up: "满减：满 $50.00 减 $5.00、满 $100.00 减 $12.00" (without it, no line) */
   deals?: (steps: readonly SpendDeal[]) => string;
+  /** a good's 多件优惠 (src/engine/multi.ts), among what's said of it: "第二件半价" */
+  multi?: (multi: Multi) => string;
   /** Between the goods of one order: "、", ", ". */
   and: string;
   unit: Record<Unit, string>;
@@ -61,7 +64,7 @@ export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pic
       const casing = !fill ? "" : fill.full === 0 && fill.part === 0 ? words.caseSize(withUnit(fill.size)) : fill.short > 0 ? words.caseShort(withUnit(fill.short)) : "";
       // (on sale as the text is made: its sale's price, and its price before and the sale's end first in what's said of it)
       const on = now !== undefined && onSale(item, now);
-      const terms = [on && words.sale ? words.sale(dollars(item.price), item.sale!.until) : "", item.least > item.step ? words.least(qty(item.unit, item.least)) : "", item.perBuyer !== null ? words.perBuyer(qty(item.unit, item.perBuyer)) : "", casing].filter(Boolean);
+      const terms = [on && words.sale ? words.sale(dollars(item.price), item.sale!.until) : "", item.multi && words.multi ? words.multi(item.multi) : "", item.least > item.step ? words.least(qty(item.unit, item.least)) : "", item.perBuyer !== null ? words.perBuyer(qty(item.unit, item.perBuyer)) : "", casing].filter(Boolean);
       out.push(`· ${flat(fullName(item))} ${dollars(on ? item.sale!.price : item.price)}/${words.unit[item.unit]}${terms.length ? `（${terms.join(words.and)}）` : ""}`);
     }
   }

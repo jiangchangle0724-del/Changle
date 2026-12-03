@@ -163,6 +163,13 @@ const STRINGS = {
   dealPercent: { zh: "{n} 折", en: "{p}% off" },
   dealCents: { zh: "减 {m}", en: "{m} off" },
   dealSpendLine: { zh: "满减（{deal}）", en: "Spend and save ({deal})" },
+  // 多件优惠 (src/engine/multi.ts): every so-many-th one of a good cheaper
+  multiFree: { zh: "买{zh}送一", en: "Buy {n}, get 1 free" },
+  multiHalf: { zh: "第{zh}件半价", en: "Every {nth} half price" },
+  multiOff: { zh: "第{zh}件{zhe}折", en: "Every {nth} {pct}% off" },
+  dealMultiLine: { zh: "{deal}（{name}）", en: "{deal} ({name})" },
+  multiGot: { zh: "{deal} · 省 {m}", en: "{deal} · save {m}" },
+  multiMore: { zh: "再加 {n} 件 · {deal}", en: "{n} more: {deal}" },
   dealCodeLine: { zh: "优惠码 {code}（{terms}）", en: "Code {code} ({terms})" },
   dealGot: { zh: "已减 {m}", en: "{m} off" },
   dealMore: { zh: "再买 {m} 减 {off}", en: "Add {m} more to save {off}" },
