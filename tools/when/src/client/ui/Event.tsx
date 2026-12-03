@@ -184,7 +184,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   }, []);
   // 多人实时: the slots others just changed, with who; the time this phone just set, flying up from
   // where it was tapped; the time someone else just set, lit for a moment
-  const [pings, setPings] = useState<ReadonlyMap<SlotKey, Ping>>(() => new Map());
+  const pings = useRef<ReadonlyMap<SlotKey, Ping>>(new Map());
+  const pingsFor = useRef<number | null>(null);
+  const [, setPingsGone] = useState(0);
   const pingTimer = useRef<ReturnType<typeof setTimeout>>();
   const pingCount = useRef(0);
   const lastPeople = useRef<readonly Person[] | null>(null);
@@ -456,40 +458,41 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // 多人实时 (as people see each other in a shared document): a new state from the live line, and
   // someone else's answers in it changed. Each slot they changed shows a ring for a moment, and the
   // first of each person's carries their name. This phone's own row, and one it fills in for
-  // someone, show nothing: the person tapping knows.
-  useEffect(() => {
-    if (!snap) return;
+  // someone, show nothing: the person tapping knows. Worked out as the page draws the new state, so
+  // it costs no second drawing; only taking the rings away again does.
+  if (snap && pingsFor.current !== snap.state.v) {
+    pingsFor.current = snap.state.v;
     const now = snap.state.people;
     const before = lastPeople.current;
     lastPeople.current = now;
-    if (!before) return;
     const order = (slot: SlotKey) => {
       const at = parseSlot(slot);
       return at ? snap.state.days.indexOf(at.day) * 8 + partsOf(snap.state.grain).indexOf(at.part) : 0;
     };
-    const fresh: [Person, SlotKey[], Answers][] = [];
-    for (const p of now) {
+    const showing = pings.current;
+    let next: Map<SlotKey, Ping> | null = null;
+    for (const p of before ? now : []) {
       if (p.id === snap.me || p.id === proxy?.id) continue;
-      const was = before.find((b) => b.id === p.id)?.answers ?? {};
+      const was = before!.find((b) => b.id === p.id)?.answers ?? {};
       const changed = [...new Set([...Object.keys(was), ...Object.keys(p.answers)])].filter((slot) => (was[slot] ?? 0) !== (p.answers[slot] ?? 0)).sort((a, b) => order(a) - order(b));
-      if (changed.length > 0) fresh.push([p, changed, was]);
+      if (changed.length === 0) continue;
+      // changes coming in one after another add up, and each person's name shows once among them
+      next ??= new Map(showing);
+      const named = [...showing.values()].some((x) => x.id === p.id && x.tag);
+      changed.forEach((slot, i) => {
+        const kept = showing.get(slot);
+        next!.set(slot, { id: p.id, name: p.name, up: (p.answers[slot] ?? 0) > (was[slot] ?? 0), tag: (kept?.id === p.id && kept.tag) || (!named && i === 0), n: ++pingCount.current });
+      });
     }
-    if (fresh.length === 0) return;
-    // changes coming in one after another add up, and each person's name shows once among them
-    setPings((showing) => {
-      const next = new Map(showing);
-      for (const [p, changed, was] of fresh) {
-        const named = [...showing.values()].some((x) => x.id === p.id && x.tag);
-        changed.forEach((slot, i) => {
-          const kept = showing.get(slot);
-          next.set(slot, { id: p.id, name: p.name, up: (p.answers[slot] ?? 0) > (was[slot] ?? 0), tag: (kept?.id === p.id && kept.tag) || (!named && i === 0), n: ++pingCount.current });
-        });
-      }
-      return next;
-    });
-    clearTimeout(pingTimer.current);
-    pingTimer.current = setTimeout(() => setPings(new Map()), PING_MS);
-  }, [snap?.state.v]);
+    if (next) {
+      pings.current = next;
+      clearTimeout(pingTimer.current);
+      pingTimer.current = setTimeout(() => {
+        pings.current = new Map();
+        setPingsGone((n) => n + 1);
+      }, PING_MS);
+    }
+  }
 
   // 定下来: the time set from this phone flies up from the row it was tapped on into the card at the
   // top of the page, which comes into view; one set elsewhere while the page was open says so, and
@@ -1236,7 +1239,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                 const seenPeople = some ?? people;
                 // what the slot shows: my answer, or what a drag over it is painting
                 const painted = !!paintedSlots?.has(slot);
-                const ping = pings.get(slot);
+                const ping = pings.current.get(slot);
                 const answer = painted ? paint!.brush : mine[slot];
                 const rank = some ? 0 : rankOf(slot);
                 const range = partRange(state.grain, part);
