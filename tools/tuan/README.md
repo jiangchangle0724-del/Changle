@@ -113,6 +113,10 @@ its own page does. The merchant's pages (their home, a group buy's orders, the e
 shop) are grouped too, and what sits straight on the grey (the orders' search, the place to pick,
 the sheets' switch) has a white face.
 
+Coupons are tickets, as Chinese shopping apps have them: what it takes off and from how much on
+the left, a red stub on the right to claim it, notched where it would tear, in a row to swipe. A
+shop's card on home says its stars, its kind and how its goods reach you in one line.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and

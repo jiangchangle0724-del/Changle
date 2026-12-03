@@ -353,8 +353,8 @@ function Store({ shop, at, kept, onKeep }: { shop: HomeShop; at: number; kept: b
             <Rating stars={shop.stars} count={shop.reviews} />
             <span class="store-kind">{kindWord(shop.kind)}</span>
             {shop.open > 0 && <span class="store-open">{t("homeShopOpen", { n: shop.open })}</span>}
+            {shop.ways && <Ways ways={shop.ways} />}
           </span>
-          {shop.ways && <Ways ways={shop.ways} />}
         </span>
       </a>
       <Keep name={shop.name} kept={kept} onKeep={onKeep} class="keep-cover" />
