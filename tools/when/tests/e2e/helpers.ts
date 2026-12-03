@@ -8,6 +8,18 @@ export const KEY = "x-when-key";
 
 /** A new phone. `options` changes what kind (its size, what it says it is); the rest is in playwright.config.ts. */
 export async function phone(browser: Browser, options?: BrowserContextOptions): Promise<Page> {
+  const page = await newcomer(browser, options);
+  // it has had 教一下 (the first-time lesson in dragging), so nothing is drawn over the tests
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("when.taught", "1");
+    } catch {}
+  });
+  return page;
+}
+
+/** A phone that has never filled anything in: the first time it fills in, it's shown how to drag. */
+export async function newcomer(browser: Browser, options?: BrowserContextOptions): Promise<Page> {
   const context = await browser.newContext(options);
   return context.newPage();
 }

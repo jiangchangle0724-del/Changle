@@ -96,6 +96,7 @@ const STRINGS = {
   dockBest: { zh: "现在最好", en: "Best so far" },
   dockAll: { zh: "大家都有空", en: "Everyone's free" },
   dockGo: { zh: "现在最好的是{when}，{why}。看最佳前三", en: "Best so far: {when}, {why}. See the best three" },
+  lessonPaint: { zh: "按住拖，一次涂一片", en: "Hold and drag to fill many" },
   sayOpen: { zh: "一句话填", en: "Say it" },
   sayTitle: { zh: "一句话说你什么时候有空", en: "Say when you're free" },
   sayHint: { zh: "像在群里说话一样写。下面先说看懂了什么，你点了才填。", en: "Write it the way you'd tell the group. You'll see what was understood before anything is filled in." },

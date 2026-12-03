@@ -2,7 +2,7 @@
 // slot free, could-move-things, or not) and "everyone" (how many are free in each slot; a tap shows
 // who). Under it the best three with their reasons, and who's in. The host's phone also sets the
 // time, marks who must be there, and removes a duplicate row.
-import { MessageCircle } from "lucide-preact";
+import { MessageCircle, Pointer } from "lucide-preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { addDays, allFree, atTime, best, crewOf, dateLabel, dayLabel, dayNotes, deadlineAt, deadlineDays, deadlineLabel, hoursLabel, INVITED_MAX, inviteText, missing, nextAnswer, nudgeText, parseSlot, partHeading, partHeadingShort, partLabel, partRange, partsOf, quickFill, quickSlots, reason, sameName, shortDate, slotKey, slotLabel, slotsOf, spanLabel, splitNames, startWindow, tally, vancouverDay, vancouverMinutes, weatherAt, weekday, weekdayLabel, whenLabel, withNames } from "../../engine";
@@ -19,7 +19,7 @@ import { After } from "./After";
 import { AddToCalendar } from "./Calendar";
 import { CopyButton, glued, IconCheck, IconClock, IconClose, IconCopy, IconPicture, IconQr, IconStar, IconWave, Keep, Qr, Sheet, Toast, TopBar, useLang } from "./common";
 import { HereLine, useFinished } from "./Here";
-import { MovingList } from "./Moving";
+import { MovingList, tokenMs } from "./Moving";
 import { PictureSheet, daysLine, inviteLine, invitePicture } from "./Picture";
 import { field, minutesOf, TimeSheet } from "./Times";
 import { StartPoll, StartSheet } from "./Start";
@@ -199,6 +199,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // coming in above it mustn't push it away (not every browser keeps the view still by itself)
   const keepView = useRef<{ key: SlotKey; el: Element; top: number } | null>(null);
   const [justSet, setJustSet] = useState<SlotKey | null>(null);
+  // 教一下: the first lesson in dragging, shown once per phone (which slots, how many of them lit so
+  // far, and where the hand goes from and to, inside the grid)
+  const [lesson, setLesson] = useState<{ slots: SlotKey[]; lit: number; tip: { y: number; below: boolean }; from: { x: number; y: number }; to: { x: number; y: number } } | null>(null);
+  const hand = useRef<HTMLElement | null>(null);
   // a fill of many slots at once: when each of them lights up, from the top left
   const [wave, setWave] = useState<ReadonlyMap<SlotKey, number> | null>(null);
   const waveTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -212,10 +216,12 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const bestPanel = useRef<HTMLElement | null>(null);
   const seen = useRef({ grid: false, best: false });
   const [docked, setDocked] = useState(false);
+  // the grid has been scrolled to (the top 60% of the window): the dock, and the first lesson, wait for it
+  const [gridSeen, setGridSeen] = useState(false);
   const gridSight = useRef<IntersectionObserver | null>(null);
   const bestSight = useRef<IntersectionObserver | null>(null);
   if (!gridSight.current && typeof IntersectionObserver === "function") {
-    const judge = () => setDocked(seen.current.grid && !seen.current.best);
+    const judge = () => (setDocked(seen.current.grid && !seen.current.best), setGridSeen(seen.current.grid));
     gridSight.current = new IntersectionObserver((entries) => ((seen.current.grid = entries[entries.length - 1].isIntersecting), judge()), { rootMargin: "0px 0px -40% 0px" });
     bestSight.current = new IntersectionObserver((entries) => ((seen.current.best = entries[entries.length - 1].isIntersecting), judge()));
   }
@@ -529,7 +535,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       const card = document.querySelector<HTMLElement>(".set");
       if (!card || still || typeof card.animate !== "function") return;
       const to = card.getBoundingClientRect();
-      const ms = parseFloat(getComputedStyle(card).getPropertyValue("--dur-emphasis")) || 400;
+      const took = tokenMs(card, "--dur-emphasis") || 400;
       card.animate(
         [
           {
@@ -539,7 +545,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           },
           { transformOrigin: "top left", transform: "none", opacity: 1 },
         ],
-        { duration: ms, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+        { duration: took, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
       );
       return;
     }
@@ -550,6 +556,89 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       setTimeout(() => setJustSet(null), PING_MS);
     }
   }, [setKey, snap === null]);
+
+  // 教一下: the first time this phone fills in, once the grid is scrolled to and the page has come to
+  // rest, a hand presses the first of three slots in a row in view and drags over the other two, which
+  // show what they'd become; nothing is answered. Once per phone ("when.taught"), not with less motion,
+  // not over a sheet or while typing, and any tap, wheel or key stops it. (Dragging is the one way in
+  // that a hint alone doesn't teach.)
+  const filled = draft?.answers ?? snap?.state.people.find((p) => p.id === (proxy ? proxy.id : snap.me))?.answers ?? {};
+  const newcomer = !!snap && mode === "fill" && !minuteMode && !!(proxy || name.trim()) && Object.keys(filled).length === 0;
+  useEffect(() => {
+    if (!gridSeen || !newcomer || !snap) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    try {
+      if (localStorage.getItem("when.taught")) return;
+    } catch {
+      return;
+    }
+    const grid = gridRef.current;
+    if (!grid) return;
+    const beat = tokenMs(grid, "--dur-emphasis") || 400;
+    const kinds = partsOf(snap.state.grain);
+    const trios: SlotKey[][] =
+      snap.state.grain === "day"
+        ? snap.state.days.slice(0, -2).map((_, i) => snap.state.days.slice(i, i + 3).map((day) => slotKey(day, "day")))
+        : snap.state.days.map((day) => kinds.slice(-3).map((part) => slotKey(day, part)));
+    const boxes = (trio: SlotKey[]) => trio.map((slot) => grid.querySelector(`.cell[data-slot="${slot}"]`)?.getBoundingClientRect());
+    // three across (by part of the day) say what they do under the row, clear of its headings; three
+    // down (by the day) say it over the first, clear of the hand
+    const across = snap.state.grain !== "day";
+    const stops = ["pointerdown", "wheel", "keydown"];
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    let steps: ReturnType<typeof setTimeout>[] = [];
+    const quit = () => {
+      clearTimeout(rest);
+      steps.forEach(clearTimeout);
+      removeEventListener("scroll", settle);
+      stops.forEach((type) => removeEventListener(type, quit, true));
+      setLesson(null);
+    };
+    const begin = () => {
+      if (document.querySelector('[role="dialog"]') || document.activeElement?.matches("input, textarea")) return;
+      const under = Math.max(0, grid.querySelector(".grid-heads")?.getBoundingClientRect().bottom ?? 0);
+      const room = across ? { top: under + 4, bottom: innerHeight - 140 } : { top: under + 96, bottom: innerHeight - 96 };
+      const slots = trios.find((trio) => boxes(trio).every((box) => box && box.top >= room.top && box.bottom <= room.bottom));
+      if (!slots) return;
+      try {
+        localStorage.setItem("when.taught", "1");
+      } catch {
+        return;
+      }
+      removeEventListener("scroll", settle);
+      const [first, , last] = boxes(slots) as DOMRect[];
+      const g = grid.getBoundingClientRect();
+      const centre = (box: DOMRect) => ({ x: box.left + box.width / 2 - g.left, y: box.top + box.height / 2 - g.top });
+      setLesson({ slots, lit: 0, tip: across ? { y: last.bottom - g.top, below: true } : { y: first.top - g.top, below: false }, from: centre(first), to: centre(last) });
+      steps = [1, 2.2, 3.4].map((at, i) => setTimeout(() => setLesson((now) => now && { ...now, lit: i + 1 }), beat * at));
+      steps.push(setTimeout(quit, beat * 6.5));
+      stops.forEach((type) => addEventListener(type, quit, true));
+    };
+    // a flick goes on scrolling after the finger lifts: wait until the page is still
+    const settle = () => (clearTimeout(rest), (rest = setTimeout(begin, beat)));
+    settle();
+    addEventListener("scroll", settle, { passive: true });
+    return quit;
+  }, [gridSeen, newcomer]);
+  // the hand's way: in, press, across, lift, out
+  useEffect(() => {
+    const el = hand.current;
+    if (!lesson || !el || typeof el.animate !== "function") return;
+    const [dx, dy] = [lesson.to.x - lesson.from.x, lesson.to.y - lesson.from.y];
+    const beat = tokenMs(el, "--dur-emphasis") || 400;
+    el.animate(
+      [
+        { opacity: 0, transform: "translate(0, 0) scale(1.15)" },
+        { opacity: 1, transform: "translate(0, 0) scale(1.15)", offset: 0.1 },
+        { opacity: 1, transform: "translate(0, 0) scale(0.9)", offset: 0.17 },
+        { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(0.9)`, offset: 0.55 },
+        { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(1.1)`, offset: 0.65 },
+        { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(1.1)`, offset: 0.85 },
+        { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(1.1)` },
+      ],
+      { duration: beat * 6.5, easing: "ease-in-out", fill: "both" },
+    );
+  }, [lesson === null]);
 
   if (gone) {
     return (
@@ -1209,6 +1298,16 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onPointerDown={press}
           onContextMenu={mode === "fill" ? (e) => e.preventDefault() : undefined}
         >
+          {lesson && (
+            <>
+              <span class="lesson-tip" aria-hidden="true" data-below={lesson.tip.below ? "" : undefined} style={{ top: `${lesson.tip.y}px` }}>
+                {t("lessonPaint")}
+              </span>
+              <i class="lesson-hand" aria-hidden="true" ref={hand} style={{ left: `${lesson.from.x}px`, top: `${lesson.from.y}px` }}>
+                <Pointer size={30} strokeWidth={2} />
+              </i>
+            </>
+          )}
           {state.grain !== "day" && (
             <div class="grid-row grid-heads" aria-hidden="true">
               <span />
@@ -1276,6 +1375,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                     data-paint={painted ? "" : undefined}
                     data-wave={wave?.has(slot) ? "" : undefined}
                     data-just-set={slot === justSet ? "" : undefined}
+                    data-ghost={lesson && lesson.slots.indexOf(slot) >= 0 && lesson.slots.indexOf(slot) < lesson.lit ? "" : undefined}
                     style={wave?.has(slot) ? { "--wave": `${wave.get(slot)}ms` } : undefined}
                     aria-label={label}
                     aria-pressed={mode === "fill" ? answer !== undefined : undefined}

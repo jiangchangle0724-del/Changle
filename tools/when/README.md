@@ -251,6 +251,19 @@ finger let go without moving taps once. Not while "to the minute" is on (a tap o
 before a name is given. `press` in `src/client/ui/Event.tsx`; tests in `tests/e2e/paint.spec.ts`
 (a finger's tests send real touches through Chrome, so they run in Chrome only).
 
+### Shown once how to drag (教一下)
+
+Dragging is the one way in that a hint alone doesn't teach, so the first time a phone fills in (a
+name given, nothing answered yet, not "to the minute"), once the grid is scrolled to and the page
+has come to rest, a hand shows it (2026-12-03): it presses the first of three slots in a row in view
+(by part of the day, a day's last three; by the day, three days running), drags over the other two
+and lifts. The three light up dashed as the hand reaches each, showing what they'd become, while a
+line says "按住拖，一次涂一片" (under the row; over the first of three days); after about two and a
+half seconds it's gone. Nothing is answered. Once per phone (`when.taught` in local storage), not
+with reduced motion, not over a sheet or while typing; a tap, the wheel or a key stops it, and the
+tap counts as usual. The browser tests' `phone()` has had it; `newcomer()` hasn't. The lesson effect
+in `src/client/ui/Event.tsx`; tests in `tests/e2e/lesson.spec.ts`.
+
 ### Say it in a sentence (一句话填)
 
 The first chip above the grid, "一句话填", opens a sheet to say when you're free the way you'd
