@@ -111,6 +111,12 @@ Steve's report of 2026-11-04 also said the people moved crudely ("粗糙"): they
 pictures, four directions and four poses, that swapped as they walked. Since 2026-11-12 they are 3D
 bodies on a skeleton (`src/client/people.ts`), moved the way big animated games move theirs:
 
+* **A rim light, and a lens's corners** (2026-12-02, the look one step up). Everyone's edges catch a
+  soft light, as a stage's back light catches them (`setRim` in `people.ts`, worked into the people's
+  one shader): the place's light with a touch of its colour, 0.28 to 0.32 by day, 0.46 in the night
+  market. It lifts the crowd off the floor on a big screen and a phone, and since every body has it,
+  it gives nobody away. The arena's frame darkens a little towards its corners (a CSS vignette over
+  the canvas, free on a phone), so the eye goes to the middle and the scores and buttons read better.
 * **Two bodies, twelve looks.** A man's and a woman's (Quaternius's CC0 mannequins, rebuilt for the game
   by `tools/blender/build_crowd_people.py`: fingers merged, about 2,600 faces each, 23 bones). Each
   face knows which part of the clothes it is, and each look paints the parts from a 16-colour strip:
