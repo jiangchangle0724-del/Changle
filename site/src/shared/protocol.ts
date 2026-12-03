@@ -1083,4 +1083,7 @@ export type ServerMsg =
   /** this phone is a seat that dropped (its name or account): say hello again as that seat (RoomEngine.claim) */
   | { t: "adopt"; pid: string };
 
-export const INK_COLORS = ["#f5f4fd", "#ff5fa2", "#31b9ff", "#f5df3b", "#4be38f"];
+/** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
+export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];
+/** The eraser's "ink": a stroke drawn with it takes ink off the board instead of putting it on. */
+export const INK_ERASER = "erase";

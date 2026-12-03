@@ -1,6 +1,7 @@
 import type { T } from "../../i18n";
 import {
   INK_COLORS,
+  INK_ERASER,
   MAX_SEATS,
   ONLINE_GAMES,
   ONLINE_MIN,
@@ -568,7 +569,7 @@ export class RoomEngine {
     switch (op?.o) {
       case "b": {
         if (list.length >= 400 || full()) return;
-        const c = INK_COLORS.includes(op.c) ? op.c : INK_COLORS[0];
+        const c = INK_COLORS.includes(op.c) || op.c === INK_ERASER ? op.c : INK_COLORS[0];
         const w = num(op.w, 0.003, 0.06) ?? 0.012;
         const p = points(op.p, 2);
         if (!p.length || typeof op.id !== "string") return;

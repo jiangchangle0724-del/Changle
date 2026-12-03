@@ -1,6 +1,7 @@
-import { Eraser, Undo2 } from "lucide-react";
+import { Eraser, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
-import { INK_COLORS } from "../shared/protocol";
+import { INK_COLORS, INK_ERASER } from "../shared/protocol";
+import { drawLine, eraserWidth } from "../party/draw/ink";
 import { useStore } from "../store";
 import { BRUSHES, BRUSH_NAMES, INK_NAMES, PLATE_LABELS } from "./plateLabels";
 
@@ -14,12 +15,13 @@ export type DrawingPlateHandle = { clear: () => void };
  * as fractions of the board: turn the phone and the board changes size, the drawing with it.
  */
 export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean }>(function DrawingPlate({ disabled }, ref) {
-  const { ui, tr } = useStore();
+  const { tr } = useStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
   const current = useRef<Stroke | null>(null);
   const [color, setColor] = useState(INK_COLORS[0]);
   const [width, setWidth] = useState(BRUSHES[1]);
+  const [erasing, setErasing] = useState(false);
   const [, bump] = useState(0);
 
   const redraw = () => {
@@ -32,19 +34,9 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean 
     const h = c.height / dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    // (the board is square: one size for both directions)
     const all = current.current ? [...strokes.current, current.current] : strokes.current;
-    for (const s of all) {
-      if (s.points.length < 2) continue;
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = Math.max(1, s.width * w);
-      ctx.beginPath();
-      ctx.moveTo(s.points[0] * w, s.points[1] * h);
-      if (s.points.length === 2) ctx.lineTo(s.points[0] * w + 0.1, s.points[1] * h);
-      for (let i = 2; i + 1 < s.points.length; i += 2) ctx.lineTo(s.points[i] * w, s.points[i + 1] * h);
-      ctx.stroke();
-    }
+    for (const s of all) drawLine(ctx, s.points, s.color, s.width, w);
   };
 
   useEffect(() => {
@@ -88,12 +80,16 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean 
           onPointerDown={(e) => {
             if (disabled) return;
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-            current.current = { color, width, points: pos(e) };
+            current.current = erasing ? { color: INK_ERASER, width: eraserWidth(width), points: pos(e) } : { color, width, points: pos(e) };
             redraw();
           }}
           onPointerMove={(e) => {
             if (!current.current) return;
-            current.current.points.push(...pos(e));
+            // coalesced events keep a fast stroke smooth on phones that batch touch input
+            const list = typeof e.nativeEvent.getCoalescedEvents === "function" ? e.nativeEvent.getCoalescedEvents() : [];
+            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            if (list.length) for (const q of list) current.current.points.push(clamp((q.clientX - rect.left) / rect.width), clamp((q.clientY - rect.top) / rect.height));
+            else current.current.points.push(...pos(e));
             redraw();
           }}
           onPointerUp={() => {
@@ -117,11 +113,14 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean 
               key={ink}
               type="button"
               role="radio"
-              aria-checked={color === ink}
+              aria-checked={!erasing && color === ink}
               disabled={disabled}
-              className={`swatch ${color === ink ? "ink-on" : ""}`}
+              className={`swatch ${!erasing && color === ink ? "ink-on" : ""}`}
               style={{ "--swatch": ink } as React.CSSProperties}
-              onClick={() => setColor(ink)}
+              onClick={() => {
+                setColor(ink);
+                setErasing(false);
+              }}
               aria-label={tr(INK_NAMES[i])}
             />
           ))}
@@ -144,6 +143,9 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean 
             </button>
           ))}
         </div>
+        <button type="button" className={`icon-btn plate-eraser ${erasing ? "ink-on" : ""}`} aria-label={tr(PLATE_LABELS.eraser)} aria-pressed={erasing} disabled={disabled} onClick={() => setErasing((x) => !x)}>
+          <Eraser size={18} />
+        </button>
         <button
           type="button"
           className="icon-btn"
@@ -160,7 +162,7 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean 
         <button
           type="button"
           className="icon-btn"
-          aria-label={ui("reset")}
+          aria-label={tr(PLATE_LABELS.clear)}
           disabled={disabled}
           onClick={() => {
             strokes.current = [];
@@ -168,7 +170,7 @@ export const DrawingPlate = forwardRef<DrawingPlateHandle, { disabled?: boolean 
             bump((n) => n + 1);
           }}
         >
-          <Eraser size={18} />
+          <Trash2 size={18} />
         </button>
       </div>
     </div>
