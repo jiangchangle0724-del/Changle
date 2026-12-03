@@ -1,0 +1,126 @@
+/**
+ * 结清关系图 (2026-12-02, Steve's fifth of eight): the plan to square up as a picture of who pays
+ * whom. Those who pay on the left and those paid on the right, each as their face with their name
+ * under it; from each one who pays, a curve to each one they pay, with how much on it, faint and
+ * checked once it is paid. Worked out here as numbers in a box 320 wide (where each face sits, each
+ * curve, where its amount goes, nudged along its curve so no two amounts sit on each other);
+ * SettleGraph (SettleView.tsx) draws it in SVG, as wide as the page.
+ */
+import type { Settlement } from "./core";
+
+/**
+ * The box the picture is laid out in (SVG units: on a phone about one each to a pixel), its parts'
+ * sizes, and the most transfers it draws (past eight a picture says less than the list under it).
+ */
+export const GRAPH = { width: 320, row: 72, pad: 22, r: 18, labelH: 24, most: 8 };
+
+export type GraphNode = { id: string; side: "from" | "to"; x: number; y: number };
+export type GraphEdge = {
+  /** which of the plan's steps it is */
+  step: number;
+  from: GraphNode;
+  to: GraphNode;
+  /** the curve, from the edge of one face to the edge of the other (an SVG path) */
+  path: string;
+  /** where its amount sits (its middle), and how wide */
+  label: { x: number; y: number; w: number };
+  paid: boolean;
+};
+export type Graph = { width: number; height: number; nodes: GraphNode[]; edges: GraphEdge[] };
+
+/** A point on a cubic curve. */
+const at = (t: number, p0: number, p1: number, p2: number, p3: number) => (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;
+
+/**
+ * The picture of a plan, or null when it isn't worth one: one transfer (the line under it says it
+ * all) or none, or more than GRAPH.most. `roster` is the ledger's people in its order, which breaks
+ * ties in where they go; `labelWidth` says how wide an amount's pill is, for its text.
+ */
+export function graphOf(plan: Settlement, roster: string[], labelWidth: (step: number) => number): Graph | null {
+  const steps = plan.steps;
+  if (steps.length < 2 || steps.length > GRAPH.most) return null;
+  const { width, row, pad, r, labelH } = GRAPH;
+  const paying = new Set(steps.map((s) => s.from));
+  // Who pays whom makes one or more trees (the fewest transfers never go round in a circle). Each
+  // tree gets rows of its own, so no curve crosses into another's; within one, its people go down in
+  // the order a walk along it from one end of its longest path meets them, the near ones before the
+  // far, so a tree that is a line with people hanging off it (most plans) has no curve crossing.
+  const next = new Map<string, string[]>();
+  const join = (a: string, b: string) => next.set(a, [...(next.get(a) ?? []), ...(next.get(a)?.includes(b) ? [] : [b])]);
+  for (const st of steps) {
+    join(st.from, st.to);
+    join(st.to, st.from);
+  }
+  const rank = (id: string) => roster.indexOf(id);
+  // (each walk keeps to what it hasn't been through, so even a plan that did go round can't loop)
+  /** How far a tree goes on from `n` without going back through `been`: 0 for a leaf. */
+  const reach = (n: string, been: Set<string>): number => {
+    const on = (next.get(n) ?? []).filter((x) => !been.has(x));
+    return Math.max(0, ...on.map((x) => 1 + reach(x, new Set([...been, n]))));
+  };
+  /** The farthest from `n`, and how far. */
+  const farthest = (n: string, been = new Set<string>([n]), far = 0): [string, number] =>
+    (next.get(n) ?? [])
+      .filter((x) => !been.has(x))
+      .reduce<[string, number]>((best, x) => {
+        const got = farthest(x, new Set([...been, x]), far + 1);
+        return got[1] > best[1] || (got[1] === best[1] && rank(got[0]) < rank(best[0])) ? got : best;
+      }, [n, far]);
+  const seen = new Set<string>();
+  const blocks: { froms: string[]; tos: string[] }[] = [];
+  for (const id of roster) {
+    if (!next.has(id) || seen.has(id)) continue;
+    const order: string[] = [];
+    const walk = (n: string) => {
+      seen.add(n);
+      order.push(n);
+      const on = (next.get(n) ?? []).filter((x) => !seen.has(x)).sort((a, b) => reach(a, new Set([n])) - reach(b, new Set([n])) || rank(a) - rank(b));
+      for (const x of on) if (!seen.has(x)) walk(x);
+    };
+    walk(farthest(farthest(id)[0])[0]);
+    blocks.push({ froms: order.filter((n) => paying.has(n)), tos: order.filter((n) => !paying.has(n)) });
+  }
+  const rows = blocks.reduce((a, b) => a + Math.max(b.froms.length, b.tos.length), 0);
+  // (room under the lowest face for its name)
+  const height = 2 * pad + (rows - 1) * row + 2 * r + 14;
+  const nodes: GraphNode[] = [];
+  let first = 0;
+  for (const b of blocks) {
+    const tall = Math.max(b.froms.length, b.tos.length);
+    // (the shorter side in the middle of the taller: two who pay one fan in to halfway between them)
+    const put = (ids: string[], side: "from" | "to", x: number) => ids.forEach((id, i) => nodes.push({ id, side, x, y: pad + r + (first + (tall - ids.length) / 2 + i) * row }));
+    put(b.froms, "from", pad + r);
+    put(b.tos, "to", width - pad - r);
+    first += tall;
+  }
+  const node = (id: string, side: "from" | "to") => nodes.find((n) => n.id === id && n.side === side) ?? nodes.find((n) => n.id === id)!;
+  const edges: GraphEdge[] = steps.map((s, i) => {
+    const a = node(s.from, "from");
+    const b = node(s.to, "to");
+    const x0 = a.x + r + 4;
+    const x3 = b.x - r - 6;
+    const mid = (x0 + x3) / 2;
+    const path = `M ${x0} ${a.y} C ${mid} ${a.y}, ${mid} ${b.y}, ${x3} ${b.y}`;
+    return { step: i, from: a, to: b, path, label: { x: mid, y: (a.y + b.y) / 2, w: labelWidth(i) }, paid: !!s.paid };
+  });
+  // Each amount in the middle of its curve, or the nearest place along it clear of the others: the
+  // flattest curves first, as theirs can only move sideways, and where one has nowhere clear left,
+  // back to move an earlier one along. (A few thousand tries at most; past that, each in the first
+  // place clear of those before it, or its middle.)
+  type Box = { x: number; y: number; w: number };
+  const meet = (p: Box, q: Box) => Math.abs(p.x - q.x) < (p.w + q.w) / 2 + 4 && Math.abs(p.y - q.y) < labelH + 2;
+  const order = [...edges].sort((p, q) => Math.abs(p.to.y - p.from.y) - Math.abs(q.to.y - q.from.y) || p.step - q.step);
+  const spots = order.map((e) => {
+    const x0 = e.from.x + r + 4;
+    const x3 = e.to.x - r - 6;
+    const mid = (x0 + x3) / 2;
+    return [0.5, 0.4, 0.6, 0.32, 0.68, 0.25, 0.75, 0.19, 0.81].map((t) => ({ x: at(t, x0, mid, mid, x3), y: at(t, e.from.y, e.from.y, e.to.y, e.to.y), w: e.label.w }));
+  });
+  const chosen: Box[] = [];
+  let tries = 0;
+  const fit = (k: number): boolean =>
+    k === order.length || spots[k].some((spot) => ++tries < 4000 && chosen.slice(0, k).every((c) => !meet(c, spot)) && ((chosen[k] = spot), fit(k + 1)));
+  if (fit(0)) order.forEach((e, k) => (e.label = chosen[k]));
+  else order.forEach((e, k) => (e.label = spots[k].find((spot) => order.slice(0, k).every((o) => !meet(o.label, spot))) ?? e.label));
+  return { width, height, nodes, edges };
+}
