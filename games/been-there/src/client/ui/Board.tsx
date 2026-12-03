@@ -21,7 +21,8 @@ import { LandStamp, Ride, placeCamLayers, project, rest, viewBoard } from "./Rid
 import { moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
 import { globeWanted } from "./GlobeLayer";
-import { World3D, world3dWanted } from "./World3D";
+import { World3D } from "./World3D";
+import { world3dWanted } from "./want3d";
 import { useThrowing } from "./throwing";
 import { useWorldMoment } from "./World";
 import { aimOf, type Aim } from "./aim";
