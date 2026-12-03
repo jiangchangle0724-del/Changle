@@ -169,6 +169,8 @@ export type RogueView = {
   tally?: Record<string, number>;
   /** 每张牌可换玩法: the host's choice for each rank, by variant id (a rank left out plays the classic way) */
   house?: Partial<Record<Rank, string>>;
+  /** which deck of the night this is, from 1 */
+  deck?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   grab: { next: number; claimed: Record<string, number>; endsAt: number } | null;

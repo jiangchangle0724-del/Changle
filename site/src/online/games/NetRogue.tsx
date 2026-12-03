@@ -185,6 +185,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
           recap={recap}
           onShuffle={canDeal ? deal : undefined}
           recapExtra={<ShakeHint shake={shake} />}
+          deck={v.deck ?? 1}
         />
         {canDeal && <ShakeHint shake={shake} />}
 

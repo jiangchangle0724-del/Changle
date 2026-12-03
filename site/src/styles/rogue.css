@@ -545,6 +545,29 @@ button.rg-pile .rg-pile-count {
   display: flex;
   gap: var(--space-2);
 }
+.rg-recap .ui-button {
+  margin-top: var(--space-4);
+}
+/* the 战报, shown in the sheet before it is shared */
+.rg-report {
+  margin: 0;
+  text-align: center;
+}
+.rg-report img {
+  display: block;
+  width: min(100%, 360px);
+  margin: 0 auto;
+  border-radius: var(--r-field);
+  box-shadow: var(--shadow-float);
+  -webkit-user-select: auto;
+  user-select: auto;
+  -webkit-touch-callout: default;
+}
+.rg-report figcaption {
+  margin-top: var(--space-3);
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
 .rg-recap-actions > :last-child {
   flex: 1;
 }
