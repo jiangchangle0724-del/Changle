@@ -2,7 +2,7 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { Color, ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import type { How, ShopKind, Unit } from "../engine/types";
@@ -72,6 +72,10 @@ export interface KeptGood {
   price: number;
   unit: Unit;
   at: number;
+  /** sold out (or closed) when it was last looked at: its coming back is news */
+  out?: boolean;
+  /** when it was seen to be back, for 到货了 (BACK_MS) */
+  back?: number;
 }
 const GOODS_KEPT_MAX = 60;
 export const keptGoods = (): KeptGood[] =>
@@ -87,6 +91,25 @@ export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] 
 }
 /** The goods this phone kept, as they stand now. */
 export const lookGoods = (goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } });
+/** How long a good back in stock says 到货了: three days from when it was seen back. */
+export const BACK_MS = 3 * 86_400_000;
+/**
+ * The kept goods once looked at (`looked`: as lookGoods gave them, in the same order): one that was
+ * out and can be had now came back (noted when, for 到货了); one that can't be had now is out.
+ */
+export function markLooked(looked: LookPage["goods"], now = Date.now()): KeptGood[] {
+  const goods = keptGoods();
+  const marked = goods.map((good, at) => {
+    const seen = looked[at];
+    if (!seen) return good;
+    if (!seen.left) return { ...good, out: true, back: undefined };
+    return good.out ? { ...good, out: false, back: now } : good.back && now - good.back > BACK_MS ? { ...good, back: undefined } : good;
+  });
+  write("tuan.goods", JSON.stringify(marked));
+  return marked;
+}
+/** What's new at the shops this phone kept. */
+export const shopNews = (slugs: string[]): Promise<NewsPage> => ask("/shops/news", { method: "POST", body: { slugs } });
 
 export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug"> = {}): string[] {
   const kept = [...(keep ? [{ ...card, slug }] : []), ...keptCards().filter((one) => one.slug !== slug)].slice(0, 30);

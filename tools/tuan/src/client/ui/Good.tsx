@@ -59,7 +59,7 @@ function marked(name: string, words: string[]) {
   );
 }
 
-export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [], note }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; note?: string; onMore?: (from: Element | null) => void; onLess?: () => void }) {
+export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [], note, noteBack = false }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; note?: string; noteBack?: boolean; onMore?: (from: Element | null) => void; onLess?: () => void }) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -93,7 +93,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
         </span>
         {shop && <span class="good-shop">{shop}</span>}
         {/* (what's said of it: cheaper since it was kept; else its 多件优惠, where it can be had and its options share one) */}
-        {(note ?? (left && good.multi && all.every((one) => multiKey(one.multi) === multiKey(good.multi)) ? multiText(good.multi) : null)) && <span class="item-tag item-tag-deal good-note">{note ?? multiText(good.multi!)}</span>}
+        {(note ?? (left && good.multi && all.every((one) => multiKey(one.multi) === multiKey(good.multi)) ? multiText(good.multi) : null)) && <span class={noteBack ? "item-tag item-tag-back good-note" : "item-tag item-tag-deal good-note"}>{note ?? multiText(good.multi!)}</span>}
       </a>
       {onMore && onLess && left && good.most >= good.least && (
         <div class="good-buy">

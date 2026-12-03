@@ -588,3 +588,16 @@ one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
   the merchant changes it. A phone says which it showed (`lines[].multi`): one changed since is
   refused as a moved price is.
 * **Elsewhere**: the 接龙 text and the editor's list say it.
+
+## 补货和上新
+
+我的 says what's new for the buyer on this phone (Steve's "继续", 2026-12-03):
+
+* **New at the shops kept** (`POST /tuan/api/shops/news`, `shopNews` in `src/server/store.ts`): for
+  each shop kept on this phone that's open, its own goods put up in the last week (a row of tiles,
+  eight at most) and its group buys opened in the last week that still take orders, newest first;
+  a card a shop with news, at the top of 我的, its head the way to the shop. When a good was put up
+  is `items.created_at` (`0021_news.sql`; goods from before it have none, and are never new).
+* **Back in stock**: a kept good that was out (sold out or closed) the last time 我的 looked and
+  can be had now says "到货了" in green on its tile for three days (`markLooked` in
+  `src/client/api.ts`, kept on the phone with the good).

@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -792,12 +792,12 @@ describe("changing a group buy", () => {
     const { saveEdit } = await import("../src/server/store");
     await place(at, [["土鸡蛋", 1000]]);
     const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
-    expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true))).toBe(false);
+    expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true), Date.now())).toBe(false);
     expect((await page(at)).items).toHaveLength(5);
     // …and a limit set below what has just been ordered
     const eggs = doc.items.find((i) => i.name.startsWith("土鸡蛋"))!;
     const low = { ...plan, gone: { items: [], points: [], rules: [] }, items: [{ ...eggs, photo: null, stock: 0 }] };
-    expect(await saveEdit(env.DB, at.id, low, () => makeCode(rand, 10, true))).toBe(false);
+    expect(await saveEdit(env.DB, at.id, low, () => makeCode(rand, 10, true), Date.now())).toBe(false);
     expect((await page(at)).items.find((i) => i.name.startsWith("土鸡蛋"))?.left).toBe(9000);
   });
 });
@@ -1191,6 +1191,32 @@ describe("多件优惠 (every so-many-th one cheaper)", () => {
     expect(said(await post<MyOfferDoc>(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item) => (item.id === eggs ? { ...item, multi: null } : item)) }, { session: SESSION.leader }))).toBe("ok");
     expect((await page(at)).items.find((item) => item.id === eggs)?.multi).toBeNull();
     expect((await sheets(at)).orders.find((order) => order.code === placed.data.order.code)?.deals[0]).toMatchObject({ kind: "multi", name: "土鸡蛋 30 枚", cents: 675 });
+  });
+});
+
+describe("补货和上新 (what's new at shops a phone kept)", () => {
+  it("is a kept shop's goods put up and group buys opened in the last week; older ones, other shops' and closed ones aren't", async () => {
+    const at = await start();
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const doc = offerDoc(Date.now() + DAY);
+    expect(said(await post(`/my/offers/${store}/doc`, { ...doc, title: "店里的商品", open: true }, { session: SESSION.leader }))).toBe("ok");
+    // (the rice was put up a fortnight ago: not new)
+    await env.DB.prepare("UPDATE items SET created_at = ? WHERE offer_id = ? AND name LIKE '五常大米%'").bind(Date.now() - 14 * DAY, store).run();
+    const other = await start();
+    const news = (await post<NewsPage>("/shops/news", { slugs: [at.slug, "no-such-shop", other.slug] })).data;
+    expect(news.shops.map((shop) => shop.slug)).toEqual([at.slug, other.slug]);
+    const mine = news.shops[0];
+    expect(mine).toMatchObject({ name: "大米团（测试）", store, color: "amber", logo: null });
+    expect(mine.goods.map((good) => good.name).sort()).toEqual(doc.items.map((item) => item.name).filter((name) => !name.startsWith("五常大米")).sort());
+    expect(mine.offers).toEqual([{ id: at.id, title: doc.title, closesAt: expect.any(Number) }]);
+    // (the other shop has a group buy and no goods of its own)
+    expect(news.shops[1]).toMatchObject({ store: null, goods: [], offers: [{ id: other.id }] });
+    // a group buy that has closed isn't news
+    expect(said(await post(`/my/offers/${other.id}`, { do: "close" }, { session: SESSION.leader }))).toBe("ok");
+    expect((await post<NewsPage>("/shops/news", { slugs: [other.slug] })).data.shops).toEqual([]);
+    // asked wrongly
+    expect(said(await post("/shops/news", { slugs: "nope" }))).toBe("400 bad");
+    expect(said(await post("/shops/news", { slugs: ["BAD SLUG"] }))).toBe("400 bad");
   });
 });
 

@@ -281,6 +281,23 @@ export interface SearchPage {
   more: boolean;
 }
 
+/** What's new at the shops this phone kept (POST /shops/news): the last week's, only shops with some, in the order asked. */
+export interface NewsPage {
+  shops: ShopNews[];
+}
+export interface ShopNews {
+  slug: string;
+  name: string;
+  logo: string | null;
+  color: Color;
+  /** its own goods' group buy (to order any day), where it put new goods up: their tiles' way in; else null */
+  store: string | null;
+  /** its own goods put up lately, newest first */
+  goods: ShopGood[];
+  /** its group buys opened lately and taking orders, newest first */
+  offers: { id: string; title: string; closesAt: number }[];
+}
+
 /** Goods this phone kept, as they stand now (POST /goods/look): in the order asked, null for one that isn't there any more (or isn't public). */
 export interface LookPage {
   goods: (LookedGood | null)[];
