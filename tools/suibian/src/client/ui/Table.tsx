@@ -180,8 +180,10 @@ function Lobby({ v, edit }: { v: RoomView; edit: () => void }) {
 
       <section class="card settings">
         <p class="whenrow">
+          {/* Settings rows as on an iPhone: a tinted icon tile, the words, the change in amber at the end. */}
           <span>
-            {OCCASIONS[v.occasion].emoji} {t("lobbyOccasion", { what: tx(OCCASIONS[v.occasion]) })}
+            <i class="row-icon" aria-hidden="true">{OCCASIONS[v.occasion].emoji}</i>{" "}
+            {t("lobbyOccasion", { what: tx(OCCASIONS[v.occasion]) })}
           </span>
           {host && changing === null && (
             <Btn kind="quiet" class="change-occasion" onClick={() => (setOccasion(v.occasion), setChanging("occasion"))}>
@@ -198,7 +200,7 @@ function Lobby({ v, edit }: { v: RoomView; edit: () => void }) {
           </>
         )}
         <p class="whenrow">
-          <span>🕒 {t("lobbyWhen", { when: whenLabel(v.at) })}</span>
+          <span><i class="row-icon time" aria-hidden="true">🕒</i> {t("lobbyWhen", { when: whenLabel(v.at) })}</span>
           {host && changing === null && (
             <Btn kind="quiet" class="change-when" onClick={() => (setWhen(v.at), setChanging("when"))}>
               {t("changeWhen")}
