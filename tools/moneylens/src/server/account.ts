@@ -29,6 +29,7 @@ import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
 import { askErase, cancelErase, carrySpent, eraseVault, holdErase, pendingErase, settleErase, type Erasing } from "./erase";
+import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
 import { checkSession, crowded, endAllSessions, endSession, hashOf, listSessions, openSession, sessionTables, type Session } from "./sessions";
@@ -96,6 +97,9 @@ function whose(db: Db): { id: string; owner: boolean } | null {
   const row = db.sql.exec(`SELECT id, owner FROM account WHERE one = 1`).toArray()[0];
   return row && typeof row.id === "string" ? { id: row.id, owner: row.owner === 1 } : null;
 }
+
+/** Whose database this is, for the letters about an erasing (mail.ts), or null when nobody has signed in to it. */
+export const accountOf = (db: Db): string | null => (isSetUp(db) ? (whose(db)?.id ?? null) : null);
 
 /**
  * Writes a line about `who` (null: about the account as a whole), and lets go of the lines that are too old and of
@@ -169,13 +173,23 @@ export function dueErase(db: Db, now: number): number | null {
 
 /** `dueErase`'s work, inside a transaction already begun: "erased" when the vault went now. */
 function settleDue(db: Db, now: number): number | null | "erased" {
+  const asked = pendingErase(db);
   const settled = settleErase(db, now, () => vaultHeld(db));
   if ("due" in settled) return settled.due;
   if (settled.did === "erased") {
     note(db, "vault-erased", null, now);
+    // (and the letter that it was, to the account's address: mail.ts)
+    if (asked) queueMail(db, "erased", asked.asked, now, askedFrom(db, asked));
     return "erased";
   }
   return null;
+}
+
+/** The label of the device that asked for an erasing, from its line in the events log; "" once that line is gone. */
+function askedFrom(db: Db, erasing: Erasing): string {
+  eventShape(db);
+  const row = db.sql.exec(`SELECT label FROM events WHERE kind = 'erase-asked' AND at = ? ORDER BY n DESC LIMIT 1`, erasing.asked).toArray()[0];
+  return typeof row?.label === "string" ? row.label : "";
 }
 
 /**
@@ -532,6 +546,8 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
         const made = askErase(db, held, session.id, now);
         if (!made.made) return made.erasing;
         note(db, "erase-asked", session, now);
+        // (and a letter to the account's address, so that an owner who does not open MoneyLens that week knows: mail.ts)
+        queueMail(db, "asked", now, now, session.label);
         // (asked while proofs or sign-ins are being turned away: the seven days start once they are not, erase.ts)
         const out = Math.max(turnedAwayUntil(db, now) ?? 0, signInsFullUntil(db, now) ?? 0);
         if (out > now) holdErase(db, out);
