@@ -16,9 +16,11 @@ import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { potStep } from "../src/shared/engine/games/dice";
 import { PARTY_KINDS, TILT_SIDES, barAngleAt, steadyMs } from "../src/shared/engine/games/limbo";
-import { POSE_COUNT } from "../src/shared/engine/games/freeze";
+import { GROOVE_BPM, POSE_COUNT, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
 import { POSES } from "../src/party/freeze/poses";
-import { freezeJudge } from "../src/party/freeze/motion";
+import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
+import { pickSlow, slowGrid, slowSteps } from "../src/party/freeze/groove";
+import { camJudge, type Pt } from "../src/party/freeze/camjudge";
 import { GROUPS as DRAMA_GROUPS, PK_LINES as DRAMA_PK_LINES, PK_STYLES as DRAMA_STYLES, SCENES as DRAMA_SCENES, pkSeeUrl, pkStyle } from "../src/data/drama";
 import { castSize as dramaCastSize, MAX_CAST as DRAMA_MAX_CAST, sceneSizes as dramaSizes } from "../src/shared/engine/games/drama";
 import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GUIDES as DRAMA_GUIDES, roleGuide as dramaRoleGuide } from "../src/data/dramaGuide";
@@ -2358,6 +2360,138 @@ test("freeze: the next round's time, through a pause; everyone moved in knockout
   k.advance(4000);
   v = k.view<V<"freeze">>("p0");
   ok(v.phase === "result" && v.alive.length === 3 && v.out.length === 0 && v.moved.length === 3, "all moved: nobody out, all three marked");
+});
+
+test("freeze: slow motion: never round 1, on bar lines, fast movers caught only in it", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "freeze" });
+  let v = t.view<V<"freeze">>("p1");
+  ok(v.slowmo && v.slowAt === 0 && v.fast.length === 0, "on by default, nothing slow before a round");
+  t.g("p1", "slowmo", { on: false });
+  ok(t.view<V<"freeze">>("p1").slowmo, "only the host switches it");
+  t.g("p0", "mode", { mode: "drink" });
+  t.g("p0", "go");
+  let slowRounds = 0;
+  for (let r = 1; r <= 20 && slowRounds < 3; r++) {
+    v = t.view<V<"freeze">>("p1");
+    if (r === 1) ok(v.slowAt === 0, "never in the first round");
+    if (v.slowAt) {
+      slowRounds++;
+      const bar = (4 * 60000) / GROOVE_BPM[v.groove];
+      const into = (v.slowAt - v.musicAt) / bar;
+      const long = (v.slowEnd - v.slowAt) / bar;
+      ok(Math.abs(into - Math.round(into)) < 1e-6 && Math.round(into) >= 2 && Math.round(into) <= 3, `slows on a bar line, after 2 or 3 bars (${into})`);
+      ok(Math.abs(long - Math.round(long)) < 1e-6 && (Math.round(long) === 4 || Math.round(long) === 6), `2 or 3 bars at half speed (${long} bars of time)`);
+      ok(v.stopAt >= v.slowAt + 2500 && v.stopAt <= v.slowEnd + 7000, "the cut lands in the slow part or a few seconds after it");
+      // a held phone gets a moment to slow down; then moving fast gives it away
+      t.advance(v.slowAt + 200 - clock);
+      t.g("p1", "moved");
+      ok(t.view<V<"freeze">>("p1").moved.length === 0, "not while slowing down");
+      t.advance(v.slowAt + SLOW_GRACE_MS + 50 - clock);
+      t.g("p1", "moved");
+      let w = t.view<V<"freeze">>("p1");
+      ok(w.phase === "dance" && w.fast.includes("p1") && w.moved.includes("p1"), `too fast in the slow part: caught, still dancing (${w.phase} ${w.fast} ${w.moved} ${clock - v.slowAt} ${v.stopAt - v.slowAt})`);
+      if (v.stopAt > v.slowEnd + 1000) {
+        t.advance(v.slowEnd + 700 - clock);
+        t.g("p2", "moved");
+        w = t.view<V<"freeze">>("p1");
+        ok(!w.moved.includes("p2"), "back at full speed, moving is fine again");
+      }
+    }
+    t.advance(v.stopAt - clock + 10);
+    t.advance(4000);
+    v = t.view<V<"freeze">>("p1");
+    if (slowRounds && v.round === r) ok(v.phase === "result", "judged");
+    t.advance(5600);
+    ok(t.view<V<"freeze">>("p1").fast.length === 0, "a new round starts with nobody caught");
+  }
+  ok(slowRounds >= 1, `some rounds go slow (${slowRounds})`);
+  for (const [id, bpm] of Object.entries(GROOVE_BPM)) ok(GROOVES[id as keyof typeof GROOVES].bpm === bpm, `the server knows ${id}'s tempo`);
+  const u = setup(2);
+  u.act("p0", { a: "start", game: "freeze" });
+  u.g("p0", "slowmo", { on: false });
+  u.g("p0", "go");
+  for (let r = 0; r < 8; r++) {
+    v = u.view<V<"freeze">>("p1");
+    ok(v.slowAt === 0, "off: never slow");
+    u.advance(v.stopAt - clock + 10);
+    u.advance(4000);
+    u.advance(5600);
+    if (u.view<V<"freeze">>("p1").phase !== "dance") break;
+  }
+});
+
+test("freeze: the slow stretch's music grid, and the held phone's slow-motion judge", () => {
+  // 16 steps normal, 8 slow (16 steps of time), then normal again
+  const g = slowGrid(1, 16, 8);
+  ok(g.at(16) === 16 && g.at(17) === 18 && g.at(24) === 32 && g.at(25) === 33, "half speed from step 16 to 24, then full speed");
+  ok(!g.isSlow(15) && g.isSlow(16) && g.isSlow(23) && !g.isSlow(24), "which steps are slow");
+  for (const t of [0, 0.5, 15.9, 16, 16.1, 17.9, 31.9, 32, 32.2, 40]) {
+    const n = g.after(t);
+    ok(g.at(n) >= t - 1e-9 && (n === 0 || g.at(n - 1) < t), `a late phone joins on the next step (${t} → ${n})`);
+  }
+  ok(slowGrid(1, 16, 0).at(40) === 40, "no slow stretch: an even grid");
+  // the server's times, back to steps: 2 bars in, 2 bars long at half speed
+  const bar = (4 * 60000) / 118;
+  const st = slowSteps(118, 2 * bar, 2 * bar + 4 * bar);
+  ok(st.from === 32 && st.steps === 32, `in steps (${st.from}, ${st.steps})`);
+  const p = pickSlow(118, () => 0);
+  ok(Math.abs(p.slowAt - 2 * bar) < 1e-6 && Math.abs(p.slowEnd - 6 * bar) < 1e-6, "one phone picks on bar lines too");
+  const run = (strength: (i: number) => number, n = 120) => {
+    const j = slowJudge();
+    for (let i = 0; i < n; i++) if (j.feed(strength(i), i * (1000 / 60))) return i;
+    return -1;
+  };
+  ok(run(() => 1.6) === -1, "a slow-motion dance passes");
+  ok(run((i) => (i % 30 === 0 ? 6 : 1)) === -1, "a bump now and then passes");
+  const fast = run((i) => (i >= 30 ? 4 : 1));
+  ok(fast > 30 && fast < 50, `a full-speed move counts within about 300 ms (reading ${fast - 30})`);
+});
+
+test("freeze: the camera judge: still people pass, a moved arm is caught, near and far alike", () => {
+  // a body standing at (cx, cy hips), `h` its torso's length in the picture, an arm raised by `arm`
+  const body = (cx: number, cy: number, h: number, arm = 0, jit = 0, seed = 1): Pt[] => {
+    let r = seed;
+    const j = () => ((r = (r * 16807) % 2147483647) / 2147483647 - 0.5) * 2 * jit * h;
+    const p: Pt[] = Array.from({ length: 33 }, () => ({ x: cx + j(), y: cy - h * 0.5 + j(), visibility: 0.9 }));
+    const at = (i: number, dx: number, dy: number) => (p[i] = { x: cx + dx * h + j(), y: cy + dy * h + j(), visibility: 0.9 });
+    at(0, 0, -1.35);
+    at(11, -0.3, -1);
+    at(12, 0.3, -1);
+    at(13, -0.45, -0.6 - arm * 0.6);
+    at(14, 0.45, -0.6);
+    at(15, -0.5, -0.2 - arm * 1.4);
+    at(16, 0.5, -0.2);
+    at(23, -0.2, 0);
+    at(24, 0.2, 0);
+    at(25, -0.22, 0.6);
+    at(26, 0.22, 0.6);
+    at(27, -0.24, 1.2);
+    at(28, 0.24, 1.2);
+    return p;
+  };
+  const run = (frames: (i: number) => Pt[][], n = 90) => {
+    const jd = camJudge();
+    let seen = jd.feed(frames(0), 0);
+    jd.arm();
+    for (let i = 0; i < n; i++) seen = jd.feed(frames(i), (i + 1) * 33);
+    return seen;
+  };
+  // near (torso a quarter of the picture) and far (a twentieth), with the model's jitter
+  let seen = run((i) => [body(0.3, 0.6, 0.25, 0, 0.03, i + 1), body(0.75, 0.55, 0.05, 0, 0.03, i + 7)]);
+  ok(seen.length === 2 && seen.every((s) => !s.moved), "two people holding still: nobody caught");
+  seen = run((i) => [body(0.3, 0.6, 0.25, 0, 0.03, i + 1), body(0.75, 0.55, 0.05, i > 40 ? 0.5 : 0, 0.03, i + 7)]);
+  ok(seen.find((s) => s.box.x0 > 0.5)?.moved === true && seen.find((s) => s.box.x1 < 0.6)?.moved === false, "the far one raised an arm: caught; the near one wasn't");
+  seen = run((i) => [body(0.3, 0.6, 0.25, i === 50 ? 0.6 : 0, 0.02, i + 1)]);
+  ok(!seen[0]?.moved, "one jumpy frame doesn't count");
+  seen = run((i) => [body(0.3 + (i > 40 ? (i - 40) * 0.01 : 0), 0.6, 0.2, 0, 0.02, i + 1)]);
+  ok(!!seen[0]?.moved, "stepping sideways is caught (and still followed)");
+  seen = run((i) => [body(0.3, 0.6, 0.25, 0, i < 8 ? 0.12 : 0.03, i + 1)]);
+  ok(!seen[0]?.moved, "still settling in the first frames: the bar rises, holding still afterwards passes");
+  const jd = camJudge();
+  jd.feed([body(0.3, 0.6, 0.25)], 0);
+  for (let i = 1; i < 30; i++) jd.feed([body(0.3, 0.6, 0.25, i > 5 ? 0.8 : 0)], i * 33);
+  ok(jd.feed([body(0.3, 0.6, 0.25, 0.8)], 1000).every((s) => !s.moved), "before it's armed nobody is caught");
 });
 
 test("limbo: lean to pass, miss and drink, last one wins", () => {

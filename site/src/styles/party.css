@@ -1482,6 +1482,40 @@ button.pl-answer:disabled {
 .fz-stage.is-caught .fz-word.is-stop {
   text-shadow: 0 0 28px var(--stop);
 }
+/* slow motion (慢动作): the word stretches out and bounces at half speed */
+.fz-word.is-slow {
+  font-size: var(--text-2xl);
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: var(--moon);
+  text-shadow: 0 0 26px var(--gel-violet);
+}
+.fz-word small {
+  display: block;
+  margin-top: var(--space-1);
+  font-family: var(--font-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-shadow: none;
+  color: var(--color-text-2);
+}
+/* moved too fast in it */
+.fz-word.is-fast {
+  color: var(--moon);
+  text-shadow: 0 0 28px var(--stop);
+  animation: fz-stamp var(--dur-emphasis) var(--ease-pop) both;
+}
+/* the dancers leave a trail, as in a long exposure; the floor and the beams go cold */
+.fz-stage.is-slow .lineup-fig[data-pose="dance"] {
+  filter: drop-shadow(-9px 0 0 color-mix(in oklab, var(--gel-violet) 40%, transparent)) drop-shadow(-18px 0 0 color-mix(in oklab, var(--gel-violet) 18%, transparent));
+}
+.fz-lights.is-slow .fz-beams i {
+  --b: var(--gel-violet);
+}
+.fz-lights.is-slow .fz-beams i:nth-child(2) {
+  --b: var(--gel-blue);
+}
 @keyframes fz-stamp {
   from {
     scale: 1.7;
@@ -1745,7 +1779,7 @@ button.pl-answer:disabled {
   box-shadow: var(--shadow-flat);
   text-align: left;
 }
-.fz-option .pose-pic {
+.fz-option :is(.pose-pic, .fz-option-icon) {
   flex: none;
   width: 40px;
   height: 48px;
@@ -1753,6 +1787,9 @@ button.pl-answer:disabled {
   border-radius: 12px;
   background: color-mix(in oklab, var(--gel) 14%, var(--night));
   color: color-mix(in oklab, var(--gel) 60%, var(--moon));
+}
+.fz-option .fz-option-icon {
+  padding: 10px 7px;
 }
 .fz-option-text {
   flex: 1;
@@ -1800,7 +1837,122 @@ button.pl-answer:disabled {
 .fz-option:disabled {
   opacity: 1;
 }
+/* the camera judge: small in the stage's corner while they dance, big through the hold */
+.fz {
+  position: relative;
+}
+.fz-cam {
+  position: relative;
+  overflow: hidden;
+  background: var(--night);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.fz-cam.is-big {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 46svh;
+  border-radius: var(--r-tile);
+}
+.fz-cam.is-mini {
+  position: absolute;
+  z-index: 5;
+  top: 46px;
+  right: var(--space-3);
+  width: 88px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-small);
+  box-shadow: var(--shadow-float);
+}
+.fz-cam-view {
+  --cam-still: var(--moon);
+  --cam-moved: var(--stop);
+  --cam-ink: var(--night);
+  position: absolute;
+  inset: 0;
+}
+.fz-cam-view > :is(video, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.fz-cam-view.is-mirror > video {
+  transform: scaleX(-1);
+}
+.fz-cam-view .fz-cam-shot,
+.fz-cam-view.is-held > :is(video, canvas) {
+  display: none;
+}
+.fz-cam-view.is-held > .fz-cam-shot {
+  display: block;
+}
+.fz-cam-word {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-2);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  color: var(--moon);
+  text-shadow: 0 0 2px var(--night), 0 0 22px var(--gel);
+  animation: fz-stamp var(--dur-emphasis) var(--ease-pop) both;
+}
+.fz-cam-chips {
+  position: absolute;
+  z-index: 1;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.fz-cam.is-mini .fz-cam-chips {
+  left: var(--space-1);
+  bottom: var(--space-1);
+}
+.fz-cam.is-mini .fz-chip {
+  padding: 1px 6px;
+}
+.fz-chip.is-moved {
+  background: var(--stop);
+  color: var(--night);
+  box-shadow: none;
+}
+.fz-cam-flip {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 70%, transparent);
+  color: var(--moon);
+}
+.fz-cam-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-2);
+  text-align: center;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading);
+}
+.fz-cam.is-big .fz-cam-note {
+  font-size: var(--text-md);
+}
 @media (prefers-reduced-motion: reduce) {
+  .fz-cam-word {
+    animation: none;
+  }
   .fz-stage *,
   .fz-stage *::after,
   .fz-pose * {

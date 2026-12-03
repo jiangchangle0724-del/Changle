@@ -103,6 +103,47 @@ export function useFreezeWatch(on: boolean, onMove: () => void) {
 }
 
 /**
+ * In the slow stretch (慢动作) the phone in the hand may move, but slowly. Smoothed over 250 ms, a
+ * slow-motion dance (turning the hand under about 190°/s, pushing it under 4 m/s²) passes and an
+ * ordinary dance move doesn't. Kept apart from the sensor so the test can drive it.
+ */
+const FAST = 2.5;
+const FAST_SMOOTH_S = 0.25;
+export function slowJudge() {
+  let ema = 0;
+  let last = 0;
+  return {
+    /** true when this reading is too fast */
+    feed(strength: number, t: number) {
+      const dt = last ? Math.min(0.1, Math.max(0.001, (t - last) / 1000)) : 1 / 60;
+      last = t;
+      ema += (strength - ema) * (1 - Math.exp(-dt / FAST_SMOOTH_S));
+      return ema > FAST;
+    },
+  };
+}
+
+/** While `on`, calls `onFast` once when the phone in the hand moves too fast for slow motion. */
+export function useSlowWatch(on: boolean, onFast: () => void) {
+  const cb = useRef(onFast);
+  cb.current = onFast;
+  useEffect(() => {
+    if (!on) return;
+    const judge = slowJudge();
+    const prev = { p: null as Prev };
+    let fired = false;
+    const fn = (e: DeviceMotionEvent) => {
+      if (!fired && judge.feed(strengthOf(readingOf(e, prev)), performance.now())) {
+        fired = true;
+        cb.current();
+      }
+    };
+    window.addEventListener("devicemotion", fn);
+    return () => window.removeEventListener("devicemotion", fn);
+  }, [on]);
+}
+
+/**
  * While the music plays, whether the phone in the hand is dancing: false once it has stayed about
  * as still as a held phone for `quietMs` (for a nudge, 动起来, like Joust's music that keeps
  * everyone moving). True while off.
