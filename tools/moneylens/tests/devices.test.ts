@@ -19,7 +19,8 @@ import { sqlite } from "./sqlremote";
 
 const A = "uaaaaaa1";
 const T0 = Date.UTC(2026, 10, 27, 22, 0, 0);
-const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A })!;
+// (QUOTA_ACTS_PER_DAY raised: some tests here open the vault or export many times in a day, to see the log held to its number)
+const cfg = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_ACTS_PER_DAY: "10000" })!;
 
 /** One person's database, and devices that ask it the way a browser does: through JSON, with the proofs hashed first. */
 function server() {

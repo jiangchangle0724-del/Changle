@@ -20,7 +20,7 @@ import { isAccount } from "./request";
 export type Gate = { mode: "closed" } | { mode: "owner" | "list"; accounts: ReadonlySet<string> };
 
 /** The Worker's settings, as Cloudflare hands them over: text, or a number where one was written without quotes. */
-export type Settings = { ORIGIN?: unknown; MAIN_SITE?: unknown; GATE?: unknown; ALLOWED_ACCOUNTS?: unknown; QUOTA_VAULT_BYTES?: unknown; QUOTA_WRITES_PER_DAY?: unknown; CONSENT?: unknown; CLOSING?: unknown };
+export type Settings = { ORIGIN?: unknown; MAIN_SITE?: unknown; GATE?: unknown; ALLOWED_ACCOUNTS?: unknown; QUOTA_VAULT_BYTES?: unknown; QUOTA_WRITES_PER_DAY?: unknown; QUOTA_ACTS_PER_DAY?: unknown; CONSENT?: unknown; CLOSING?: unknown };
 
 export type Config = {
   /** The one origin requests may come from (SEC-4). It is a setting, never read off a request. */
@@ -29,6 +29,8 @@ export type Config = {
   home: string;
   gate: Gate;
   limits: Limits;
+  /** Writes a day besides chunks, for what only a holder of a way in can make succeed (account.ts, `ACTS_A_DAY`; LIM-2). */
+  actsPerDay: number;
   /**
    * Whether agreeing to what MoneyLens asks comes before a vault is made (CON-1; assessment 1.22). Always, unless
    * `CONSENT` says "off" in those words (the tests that make vaults without the screens): a setting left out or
@@ -61,7 +63,9 @@ export function closingOf(value: unknown): number | null {
 /** More accounts than a list holds: the first release is for 25 people (D4). */
 const LIST_MAX = 200;
 /** What the operator may set the quotas to (LIM-2). Outside these, the default stands. */
-export const QUOTA_BOUNDS = { vaultBytes: [1024 * 1024, 100 * 1024 * 1024], writesPerDay: [10, 5000] } as const;
+export const QUOTA_BOUNDS = { vaultBytes: [1024 * 1024, 100 * 1024 * 1024], writesPerDay: [10, 5000], actsPerDay: [50, 10000] } as const;
+/** Writes a day besides chunks, unless `QUOTA_ACTS_PER_DAY` says otherwise (account.ts, `act`; SEC-15, finding 2). */
+export const ACTS_A_DAY = 200;
 
 const isOrigin = (x: unknown): x is string => typeof x === "string" && /^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(x);
 
@@ -84,6 +88,7 @@ export function configOf(settings: Settings): Config | null {
     home: isOrigin(settings.MAIN_SITE) ? settings.MAIN_SITE : "https://changle.ca",
     gate: gateOf(settings),
     limits: { ...LIMITS, vaultBytes: within(settings.QUOTA_VAULT_BYTES, QUOTA_BOUNDS.vaultBytes, LIMITS.vaultBytes), writesPerDay: within(settings.QUOTA_WRITES_PER_DAY, QUOTA_BOUNDS.writesPerDay, LIMITS.writesPerDay) },
+    actsPerDay: within(settings.QUOTA_ACTS_PER_DAY, QUOTA_BOUNDS.actsPerDay, ACTS_A_DAY),
     consent: settings.CONSENT !== "off",
     closing: closingOf(settings.CLOSING),
   };

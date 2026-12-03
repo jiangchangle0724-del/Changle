@@ -501,7 +501,7 @@ test("second look: /enter begins a sign-in only from this origin's own page, or 
 
 test("second look, restated at C12 and after the erasing's review (finding 4): each kind of line keeps its own number, and no kind pushes another out", async () => {
   const db = sqlite();
-  const cfg = configOf({ CONSENT: "off", ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: OWNER })!;
+  const cfg = configOf({ CONSENT: "off", ORIGIN, GATE: "owner", ALLOWED_ACCOUNTS: OWNER, QUOTA_ACTS_PER_DAY: "10000" })!;
   let now = Date.UTC(2026, 10, 27, 9, 0, 0);
   const minute = 60_000;
   const session = async () => {

@@ -62,9 +62,12 @@ export async function start(port: number, vars: Record<string, string | undefine
   writeFileSync(file, JSON.stringify(settings));
   // (a server left behind by a run that was cut short would answer in this one's place, with its own storage and its own idea of the files)
   if (await listening(port)) throw new Error(`port ${port} is taken: a server of an earlier run may still be running (pkill -f "wrangler dev")`);
+  // (on Windows npx is a .cmd, which only a shell runs, and there are no process groups: SEC-15, finding 4)
+  const windows = process.platform === "win32";
   const child: ChildProcess = spawn("npx", ["wrangler", "dev", "-c", "tests/accounts/wrangler.jsonc", "-c", file, "--port", String(port), "--ip", "127.0.0.1", "--persist-to", join(kept, "state"), ...(secure ? ["--local-protocol", "https"] : [])], {
     stdio: "ignore",
-    detached: true,
+    detached: !windows,
+    shell: windows,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" },
   });
   const base = `${secure ? "https" : "http"}://127.0.0.1:${port}`;
@@ -84,6 +87,11 @@ export async function start(port: number, vars: Record<string, string | undefine
     port,
     kept,
     stop: async () => {
+      if (windows) {
+        // (the shell, wrangler and the runtime under it, as one tree)
+        await new Promise((done) => spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }).on("exit", done).on("error", done));
+        return;
+      }
       // wrangler and the runtime it started are one group: ask, then insist
       for (const signal of ["SIGTERM", "SIGKILL"] as const) {
         try {

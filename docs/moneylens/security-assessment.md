@@ -2540,7 +2540,9 @@ would make a vault (`npm run test:app`, three pictures, axe).
   and wrong proofs are counted for the account. Still open: the count is one for the whole
   account, so whoever holds the mailbox can lock the owner out by guessing wrong on purpose. A
   second count for devices that have opened the vault before (a device secret kept in the
-  browser, its hash on the server) would keep such a device out of the stranger's count.
+  browser, its hash on the server) would keep such a device out of the stranger's count. The
+  independent review before Phase 3 (SEC-15, `reviews/sec15-independent-gemini.md`, finding 1)
+  asks for it; card C35, before anyone but the owner is let in.
 - Signing a device out of MoneyLens and signing it out of changle.ca are two things (1.10,
   limits). The devices' screen tells the owner to do both. One press for both needs the
   accounts service: it could send MoneyLens a notice when it ends an account's other sessions,
@@ -2587,9 +2589,14 @@ would make a vault (`npm run test:app`, three pictures, axe).
   their most (1.8), but each is a write, and writes count toward the plan's daily number that
   all of changle.ca shares (LIM-1). So can whoever holds a way in by making a vault and erasing
   it at once, over and over, or by asking for an erasing and calling it off: about a dozen rows
-  a round, which no quota counts (the review of 1.11, finding 5c). To settle before anyone but
-  the owner is let in: a count of what a session may write in a day besides chunks, or no line
-  for a session that is already unlocked, and vault starts counted per day.
+  a round, which no quota counts (the review of 1.11, finding 5c). Settled on 3 December 2026
+  (SEC-15, finding 2): what only someone holding a way in can make succeed (opening the vault
+  with a right proof, erasing, calling an erasing off, recording an export, changing the ways
+  in, starting a vault) counts one when it succeeds, at most 200 a day per account
+  (`QUOTA_ACTS_PER_DAY`), then "slow-down" until the next day. Counted on success only, so that a
+  stranger's wrong proofs spend none of it; signing out and locking are never counted. What a
+  stranger can write was bounded already: wrong proofs, one erasing asked for at a time, each
+  agreement once per language.
 - What Cloudflare's logs keep of a request. The Worker's own lines carry no contents (OBS-1),
   and the line Cloudflare writes for each request is switched off in `wrangler.jsonc`, because
   it would carry the request's headers, the session's cookie among them. To look at once on

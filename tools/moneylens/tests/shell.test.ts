@@ -78,7 +78,7 @@ test("the gate: closed unless it is set open, and to whom", () => {
 test("the settings: an origin or nothing, and quotas within bounds", () => {
   for (const bad of [undefined, "", "http://money.changle.test", "https://money.changle.test/", "https://money.changle.test/app", "https://MONEY.changle.test", "money.changle.test", "https://a b", 5]) assert.equal(configOf({ ORIGIN: bad, GATE: "owner" }), null);
   const plain = configOf({ ORIGIN })!;
-  assert.deepEqual(plain, { origin: ORIGIN, home: "https://changle.ca", gate: { mode: "closed" }, limits: LIMITS, consent: true, closing: null });
+  assert.deepEqual(plain, { origin: ORIGIN, home: "https://changle.ca", gate: { mode: "closed" }, limits: LIMITS, actsPerDay: 200, consent: true, closing: null });
   // (agreeing first is asked for unless the setting says "off" in those words: left out or mistyped, it asks)
   for (const [said, asked] of [["off", false], ["required", true], ["Off", true], ["of", true], [false, true], ["", true], [undefined, true]] as const) assert.equal(configOf({ ORIGIN, CONSENT: said })!.consent, asked);
   assert.equal(configOf({ ORIGIN: "https://127.0.0.1:8795" })!.origin, "https://127.0.0.1:8795");

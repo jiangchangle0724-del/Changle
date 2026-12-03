@@ -17,6 +17,8 @@ export const MAX_PDF_PAGES = 100;
 export const MAX_PDF_MS = 30_000;
 /** More runs of text than any statement of a hundred pages has. */
 export const MAX_PDF_RUNS = 200_000;
+/** The most characters kept of one run of text: more than any line of a statement holds (the reader trims cells to 400). */
+export const MAX_RUN_CHARS = 2_000;
 
 /** The runs that stand on one line, left to right. */
 export type PdfLine = { y: number; h: number; runs: PdfRun[] };
