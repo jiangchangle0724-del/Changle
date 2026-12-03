@@ -12,7 +12,7 @@ import { useStore } from "../../store";
 import { joinLink, useQr, Wordmark } from "../../tv/parts";
 import { Floor, useFloorLoop, type Flame } from "./Floor";
 import { Floor3D } from "./Floor3D";
-import { Countdown, DropParty, HintLine, PadChips, UpNext, usePadEvents } from "./deck/TvDeck";
+import { Countdown, DropParty, HintLine, PadChips, SongSweep, UpNext, usePadEvents } from "./deck/TvDeck";
 import { LocalPanel } from "./local/LocalPanel";
 import { FloorGrid, phaseName, useHeardPhase, useHeat } from "./parts";
 import { RecapLines } from "./RecapLines";
@@ -395,6 +395,7 @@ export default function TvDj({ v }: { v: DjView }) {
       <PadChips chips={chips} />
       {v.deck && <Countdown v={v} />}
       {v.deck && <DropParty v={v} />}
+      {live && v.deck && <SongSweep v={v} />}
       {live && v.deck && <HintLine v={v} />}
 
       <footer className="dj-foot">
