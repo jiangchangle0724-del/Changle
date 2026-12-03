@@ -370,6 +370,18 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   are (the browser asks first), puts a dot there and says how far each place is; away from Greater
   Vancouver the map stays. With reduced motion nothing glides. Without script, the places are
   listed under the map.
+  玩什么 as an app on the phone (3 December, `src/pwa.ts`): every page links `/go/manifest.webmanifest?lang=`
+  (id and scope `/go/`, opening in the page's language, standalone, night-coloured; icons
+  `/go/icon-192.png`, `/go/icon-512.png`, `/go/icon-maskable-512.png`, and `/go/apple-touch-icon.png`
+  for the iPhone: the site's chess piece, 玩 on a tool's amber, `assets/app`, `npm run icons`) and
+  registers `/go/sw.js` (scope `/go/`; the site's own worker leaves /go alone). The worker asks the
+  network first for the list, an event's page, a saved list's and `/go/weekly`, and keeps each (40 at
+  most, the oldest going first); with no network, the copy of that page, else the last list opened,
+  else `/go/offline` (kept when it installs: says so, with the saved list there from the phone). A
+  page opened with no network says it's the copy kept. The map's library and the icons are kept
+  once. The footer's "装到手机桌面" button shows where it can be done: the browser's own prompt
+  (Android, desktop Chrome), what to tap in Safari on an iPhone or iPad; not in WeChat's browser, nor
+  once it's on the home screen.
   本周末去哪玩 (`/go/weekly`, 3 December, `src/weekly.ts`; linked under the weekend's list): this
   weekend's picks as pictures for a WeChat group and Xiaohongshu. `weeklyPicks` takes the weekend's
   own events (Friday's evening) and what runs through it from before (only lights, markets, art,

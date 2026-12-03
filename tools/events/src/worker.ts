@@ -25,7 +25,8 @@ import { toIcs } from "./ics";
 import { AREA_LABEL, CATEGORY_LABEL, TAG_LABEL } from "./labels";
 import { renderAdmin, renderSubmit } from "./forms";
 import { noticeOwner, ownerOf } from "./owner";
-import { pickLang, renderEventPage, renderPage, renderPlan } from "./page";
+import { pickLang, renderEventPage, renderOffline, renderPage, renderPlan, TOKENS } from "./page";
+import { ICON_PATH, iconOf, manifestOf, SERVICE_WORKER } from "./pwa";
 import { renderPreview } from "./preview";
 import { LIVE_KEY, MERGES_KEY, publish } from "./publish";
 import { filterEvents, readQuery } from "./query";
@@ -206,6 +207,13 @@ export default {
       return new Response(renderPage(await published(env), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" },
       });
+    // 玩什么 as an app on the phone (src/pwa.ts): its manifest, its service worker (scope /go/), its icons, its offline page
+    if (path === "/go/manifest.webmanifest")
+      return new Response(manifestOf(url.searchParams.get("lang") === "en" ? "en" : "zh", TOKENS["--night"]), { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" } });
+    if (path === "/go/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
+    const icon = ICON_PATH.exec(path);
+    if (icon) return iconOf(icon[1]) ?? new Response("not found", { status: 404 });
+    if (path === "/go/offline") return html(renderOffline(url.searchParams.get("lang") === "en" ? "en" : "zh", Date.now()), "public, max-age=86400");
     // the map's library, from here rather than another site (src/vendor/leaflet.ts): a new version has a new address
     if (path === `/go/assets/leaflet-${LEAFLET_VERSION}.js` || path === `/go/assets/leaflet-${LEAFLET_VERSION}.css`)
       return new Response(path.endsWith(".js") ? LEAFLET_JS : LEAFLET_CSS, {
