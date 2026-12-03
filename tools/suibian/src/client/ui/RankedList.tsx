@@ -34,6 +34,8 @@ export function RankedList(p: {
   matched?: string[];
   /** Under the full cards at the top, in best-match order (round 2's "换一批"). */
   afterTop?: ComponentChildren;
+  /** A short card opened: round 2 asks for its photos and reviews. */
+  onOpen?: (id: string) => void;
 }) {
   const [shown, setShown] = useState(p.top + STEP);
   const [order, setOrder] = useState<"best" | "near">("best");
@@ -55,7 +57,7 @@ export function RankedList(p: {
         {cards.slice(0, shown).map((c, i) => (
           <Fragment key={c.place.id}>
             {/* Nearest first, the rank numbers would jump about: they're the best-match order. */}
-            <PlaceCard c={c} ranked={order === "best"} compact={i >= p.top} occasion={p.occasion} vetoed={p.veto === c.place.id} matched={p.matched?.includes(c.place.id)} arrival={initial.current.get(c.place.id) ?? -1}>
+            <PlaceCard c={c} ranked={order === "best"} compact={i >= p.top} occasion={p.occasion} vetoed={p.veto === c.place.id} matched={p.matched?.includes(c.place.id)} arrival={initial.current.get(c.place.id) ?? -1} onOpen={p.onOpen && (() => p.onOpen!(c.place.id))}>
               {p.action(c, i < p.top)}
             </PlaceCard>
             {i === p.top - 1 && order === "best" && p.afterTop}
