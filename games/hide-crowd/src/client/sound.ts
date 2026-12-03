@@ -314,6 +314,14 @@ export const sfx = {
     [67, 71, 74, 79].forEach((note, index) => voice("triangle", midi(note), midi(note), t + index * 0.07, 0.16, 0.12));
     voice("sine", midi(91), midi(91), t + 0.3, 0.3, 0.05);
   },
+  /** the big screen's replay starts: a cymbal drawn backwards up into a low hit, and the tape slows */
+  replay(): void {
+    const t = now();
+    if (t === null) return;
+    hiss(t, 0.55, 0.13, 700, 7_500, 0.9);
+    voice("sine", 110, 42, t + 0.55, 0.5, 0.32);
+    voice("triangle", 330, 150, t + 0.55, 0.35, 0.06);
+  },
   /** you were spotted */
   spotted(): void {
     const t = now();
