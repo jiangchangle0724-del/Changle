@@ -497,7 +497,9 @@ test("truth: each heat deals only its own cards", () => {
     if (/亲|抱|摸|喂|吻|膝盖|脖子|耳朵|心口|背起|签/.test(p.zh.replace(/亲爱的|飞吻|最想亲的人/g, ""))) ok(/愿意/.test(p.zh), `an extreme dare that touches asks for someone willing (${p.zh})`);
     ok(!/前任|通讯录|朋友圈|发给|打电话|视频/.test(p.zh), `no extreme dare reaches anyone outside the table (${p.zh})`);
   }
-  ok(![...TRUTHS, ...DARES, ...SECRETS].some((p) => p.heat === 3 && /几岁|多大/.test(p.zh)), "no extreme card asks anyone's age");
+  ok(![...TRUTHS, ...DARES, ...SECRETS].some((p) => /几岁|多大|how old/i.test(p.zh + p.en)), "no card asks anyone's age");
+  // a willing partner can always back out without paying for it: only the one who drew the card is penalized
+  ok(!DARES.some((p) => p.heat === 3 && /谁先.{0,6}谁认罚|输的人认罚/.test(p.zh)), "no extreme dare penalizes the partner");
   // a whisper is answered with someone at the table, and no truth asks the same thing
   ok(SECRETS.every((p) => /谁/.test(p.zh) && /\b(who|whose)\b/i.test(p.en)), "every whisper asks who");
   ok(!SECRETS.some((p) => /喝|酒|干杯/.test(p.zh)), "no whisper mentions drinking");
