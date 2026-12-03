@@ -679,8 +679,9 @@ test("round 2's radar: the places around the start, a dot's place above it, and 
   await expect(page.locator(".radar-picked")).toContainText(names[1]);
   await three.focus({ timeout: 10_000 });
   await page.keyboard.press("Enter");
-  // Vote from the card under the radar: the dot gets its check.
-  await page.locator(".radar-view .place .approve").click({ timeout: 10_000 });
+  // Vote from the card under the radar: the dot gets its check. The folded card ends the page, by the
+  // dock, and the emulated phone's toolbar moves both while Playwright scrolls: the click goes straight in.
+  await page.locator(".radar-view .place .approve").dispatchEvent("click", undefined, { timeout: 10_000 });
   await expect(page.locator(".blip.selected .blip-mine")).toHaveCount(1);
   await page.locator(".radar-picked").click({ timeout: 10_000 });
   await expect(page.locator(".radar-view .place h3")).toBeInViewport();
