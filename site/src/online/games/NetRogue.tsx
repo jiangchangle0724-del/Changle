@@ -7,7 +7,7 @@ import { HeldCard, HouseContext, RogueTable, type LeaveTo } from "../../games/ro
 import { RogueRules } from "../../games/rogueHouse";
 import { RogueLog } from "../../games/rogueLog";
 import { ShakeHint, useShakeToShuffle } from "../../games/rogueShake";
-import { playPower } from "../../games/rogueSounds";
+import { playPower, playSting, stingOf } from "../../games/rogueSounds";
 import { UI, type T } from "../../i18n";
 import { haptic } from "../../lib/sfx";
 import type { RogueHolders, RogueView } from "../../shared/protocol";
@@ -112,10 +112,12 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const openedOn = useRef(cardKey);
   const table = useTable(v, cardKey, openedOn.current);
   useEffect(() => {
-    if (!cardKey || cardKey === openedOn.current) return;
-    const power = v.card ? ruleFor(v.card.rank, house).power : undefined;
-    if (!power) return;
-    const id = window.setTimeout(() => playPower(power), 480 + (v.reshuffled ? GATHER_MS + RIFFLE_MS : 0));
+    if (!cardKey || cardKey === openedOn.current || !v.card) return;
+    const rule = ruleFor(v.card.rank, house);
+    const sting = stingOf(rule);
+    const delay = 480 + (v.reshuffled ? GATHER_MS + RIFFLE_MS : 0);
+    // a power's card has its power's cue; any other its kind's sting and buzz
+    const id = window.setTimeout(() => (rule.power ? playPower(rule.power!) : sting && playSting(sting)), delay);
     return () => window.clearTimeout(id);
     // the card is what changes
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -6,7 +6,7 @@ import { useWakeLock } from "../party/sensors";
 import { ruleFor, ruleWords, SUIT_GLYPH, SUIT_RED, type Card, type House, type Power, type Rank, type Suit } from "../data/rogue13";
 import type { Lang } from "../i18n";
 import { usePenaltyText, useStore } from "../store";
-import { warmHi } from "./rogueSounds";
+import { stingOf, warmHi } from "./rogueSounds";
 import "../styles/rogue.css";
 
 /**
@@ -248,9 +248,9 @@ export const CardFace = memo(function CardFace({ rank, suit, lang, custom, mini 
         </>
       )}
 
-      {/* a power card wears its mark */}
+      {/* a power card wears its mark (it stamps on as the card turns up) */}
       {Mark && (
-        <g>
+        <g className="rg-mark">
           <circle cx="172" cy="30" r="17" fill="var(--gel)" />
           <Mark x={161} y={19} size={22} color="var(--on-gel)" strokeWidth={2.4} />
         </g>
@@ -366,9 +366,12 @@ export function RogueTable({
   const { lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const still = useReducedMotion();
+  const house = useHouse();
   // a whole deck's worth of edge while it riffles, however few are left
   const n = shuffling ? 3 : thickness(remaining);
   const empty = remaining === 0 && !card && !shuffling;
+  // the card's moment as it turns up (Steve, 12-02: 每张牌有自己的仪式): the king's gold and sparks, the ace's flash, a round's knock, everyone's ripples
+  const sting = card ? stingOf(ruleFor(card.rank, house)) : null;
   // the table is set: her voice fetched now, so the first 2 is not a built voice
   useEffect(() => warmHi(), []);
   // the screen stays on while the table is out (a phone passed around, or left on the table, shouldn't dim)
@@ -421,7 +424,7 @@ export function RogueTable({
           {card && (
             <motion.div
               key={`${card.rank}${card.suit}-${drawn}`}
-              className="rg-flyer"
+              className={`rg-flyer ${sting ? `is-${sting}` : "is-power"}`}
               custom={flight}
               variants={still ? FLYER_STILL : FLYER}
               initial="down"
@@ -438,6 +441,12 @@ export function RogueTable({
             </motion.div>
           )}
         </AnimatePresence>
+        {/* the moment's light, over the card: only while the card is up, and never with reduced motion */}
+        {card && !still && (sting === "king" || sting === "whip" || sting === "wave") && (
+          <div key={`${card.rank}${card.suit}-${drawn}`} className={`rg-moment is-${sting}`} aria-hidden="true">
+            {sting === "king" ? Array.from({ length: 10 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 36}deg`, ["--d" as string]: `${(i % 3) * 60}ms` }} />) : sting === "wave" ? [0, 1, 2].map((i) => <i key={i} style={{ ["--d" as string]: `${i * 160}ms` }} />) : <i />}
+          </div>
+        )}
       </div>
 
       <Pile drawn={drawn} lang={lang} onTap={onPile} />
