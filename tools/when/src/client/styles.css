@@ -1670,6 +1670,9 @@ html.has-sheet body {
   right: 0;
   bottom: 0;
   z-index: 20;
+  /* drawn on its own: the grid changing under it doesn't paint it again */
+  contain: layout paint;
+  will-change: transform, opacity;
   display: flex;
   justify-content: center;
   padding: 0 var(--gutter) calc(var(--safe-bottom) + var(--space-3));
