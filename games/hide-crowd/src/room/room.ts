@@ -72,13 +72,14 @@ export interface Opening {
  * For the browser tests only (the Worker accepts it with ALLOW_TEST_SETTINGS=1, never set on
  * changle.ca): a short round, the first two players starting face to face, the first player
  * starting at one of the side quest's spots (0 to 3: a night market stall, a view, a door, a lantern)
- * with nobody else near it, or by the transit hall's left light switch.
+ * with nobody else near it, or by the transit hall's left light switch; a shorter overtime.
  */
 export interface TestSettings {
   roundMs?: number;
   duel?: boolean;
   stall?: number;
   lights?: boolean;
+  overtimeMs?: number;
 }
 
 export interface Member {
@@ -99,6 +100,8 @@ export interface RoundResult {
   awards?: { owner: string; award: AwardKey }[];
   /** who spotted whom (engine MatchState.spottedBy; missing in a room saved before it existed) */
   spottedBy?: Record<string, Record<string, number>>;
+  /** it went to overtime (a knockout's dead tie at the cut) */
+  overtime?: boolean;
 }
 
 /** A player's match so far, added up over its rounds, for the match's titles. */
@@ -516,8 +519,13 @@ export class Room {
         this.st.knockout = null;
       }
     }
-    // (a knockout's stage runs its whole time: the best few go through, whatever their points)
-    this.st.game = createMatch(players.map((player) => ({ id: player.id, name: player.name })), now, this.st.seed, arena, { scoreToWin: knockout ? null : SCORE_TO_WIN });
+    // (a knockout's stage runs its whole time, the best few go through, whatever their points; it
+    // knows its cut: a dead tie across it when time's up plays overtime)
+    this.st.game = createMatch(players.map((player) => ({ id: player.id, name: player.name })), now, this.st.seed, arena, {
+      scoreToWin: knockout ? null : SCORE_TO_WIN,
+      ...(knockout ? { cut: knockoutCut(players.length) } : {}),
+      ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {})
+    });
     const test = this.st.test;
     if (test?.roundMs) this.st.game.endsAt = now + test.roundMs;
     if (test?.duel) {
@@ -567,7 +575,8 @@ export class Room {
         winnerId: next.winnerId,
         penalty: this.st.settings.penalties ? roundPenalty(next) : null,
         awards: roundAwards(next),
-        spottedBy: next.spottedBy ?? {}
+        spottedBy: next.spottedBy ?? {},
+        ...(next.overtimeAt !== undefined ? { overtime: true } : {})
       };
       // a match: the round's points and doings add up
       const match = this.st.match;
@@ -684,6 +693,7 @@ export class Room {
         remainingMs: game.phase === "playing" ? Math.max(0, game.endsAt - now) : 0,
         scoreToWin: game.scoreToWin === undefined ? SCORE_TO_WIN : game.scoreToWin,
         thinning: game.phase === "playing" && game.endsAt - game.startedAt >= THIN_MS * 2 && now >= game.endsAt - THIN_MS,
+        overtime: game.phase === "playing" && game.overtimeAt !== undefined ? { sinceMs: Math.max(0, now - game.overtimeAt) } : null,
         avatars: game.characters.map((character, index) => {
           const avatar: AvatarView = {
             x: r2(character.x),
@@ -793,6 +803,7 @@ export class Room {
             penalty: result.penalty
               ? { kind: result.penalty.kind, who: result.penalty.who.map((owner) => nameOf(owner) ?? "?"), times: result.penalty.times }
               : null,
+            overtime: !!result.overtime,
             awards: (result.awards ?? []).map((item) => ({ name: nameOf(item.owner) ?? "?", award: item.award, you: asPlayer && item.owner === id })),
             mine: asPlayer ? tallies(result.spottedBy ?? {}, id, nameOf) : null,
             match: match

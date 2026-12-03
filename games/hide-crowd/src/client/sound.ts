@@ -93,8 +93,21 @@ function now(): number | null {
  * stinger by tools/voice/make.py). Each file is the whole call, its stinger in it. Fetched and decoded
  * once the sound has been unlocked (a round's start asks), about 370 KB for the twelve.
  */
-export type VoiceLine = "first" | "double" | "triple" | "quadra" | "penta" | "spree" | "rampage" | "shutdown" | "final" | "qualified" | "eliminated" | "champion";
-const VOICE_LINES: readonly VoiceLine[] = ["first", "double", "triple", "quadra", "penta", "spree", "rampage", "shutdown", "final", "qualified", "eliminated", "champion"];
+export type VoiceLine =
+  | "first"
+  | "double"
+  | "triple"
+  | "quadra"
+  | "penta"
+  | "spree"
+  | "rampage"
+  | "shutdown"
+  | "final"
+  | "qualified"
+  | "eliminated"
+  | "champion"
+  | "overtime";
+const VOICE_LINES: readonly VoiceLine[] = ["first", "double", "triple", "quadra", "penta", "spree", "rampage", "shutdown", "final", "qualified", "eliminated", "champion", "overtime"];
 const voices = new Map<VoiceLine, AudioBuffer>();
 let voicesAsked = false;
 let speaking: AudioBufferSourceNode | null = null;

@@ -15,7 +15,7 @@ import { Controls } from "./Controls";
 import { BarsHint } from "./HomeScreen";
 import { Coach, COACH, useCoach } from "./Coach";
 import { QUESTS } from "./quest";
-import { arenaEvents, useFinalCall, CalloutBanner, DrillCall, INTRO_WINDOW_MS, MomentBanner, useCallout, useDrill, useRoundSounds } from "./roundFx";
+import { arenaEvents, useFinalCall, useOvertimeCall, OvertimeBanner, CalloutBanner, DrillCall, INTRO_WINDOW_MS, MomentBanner, useCallout, useDrill, useRoundSounds } from "./roundFx";
 
 const NOTICE: Partial<Record<EventView["t"], Key>> = { tag: "hit", foul: "foul", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
 const BAD: readonly Key[] = ["spotted", "spottedBy", "foul", "blasted", "biked"];
@@ -137,6 +137,8 @@ export function Scoreboard(props: { view: RoomView; target: number | null; compa
 /** Under the place's name: what the round is played to (first to 5, or a knockout's stage), and which of a match's places. */
 export function roundLine(view: RoomView, game: GameView): string {
   const knockout = view.knockout;
+  // (overtime: what ends it)
+  if (game.overtime) return t(knockout?.final ? "otFinal" : "otStage");
   const what =
     game.scoreToWin !== null ? t("firstTo", { n: game.scoreToWin }) : knockout?.final ? t("koFinal") : t("koStage", { i: knockout?.stage ?? 1, n: knockout?.through ?? 1 });
   return view.match ? `${what} · ${t("matchPlace", { i: view.match.index, n: view.match.of })}` : what;
@@ -204,6 +206,7 @@ export function Play(props: {
   const drill = useDrill(game, props.receivedAt);
   const callout = useCallout(game.events, { screen: false, screens: view.screens });
   useFinalCall(view, false);
+  const overtime = useOvertimeCall(game, !!view.knockout?.final, false);
   const meScore = view.players.find((player) => player.you);
   const coach = useCoach(game, !!props.coach && !!me);
   const pointing = coach.index >= 0 && !notice ? COACH[coach.index].point : undefined;
@@ -233,8 +236,12 @@ export function Play(props: {
           <strong>{t(game.arena)}</strong>
           <span>{roundLine(view, game)}</span>
         </div>
-        <div class={`hud-clock tabular${seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`} role="timer" aria-label={t("secondsLeft", { n: seconds })}>
-          {clockText(game.phase === "playing" ? seconds : 0)}
+        <div
+          class={`hud-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
+          role="timer"
+          aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
+        >
+          {game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}
         </div>
         {meScore && meScore.inRound && (
           <div class="hud-mine" aria-label={`${t("score")} ${meScore.score}`}>
@@ -254,6 +261,7 @@ export function Play(props: {
       {/* (a word about your own punch takes the count's place) */}
       {!notice && <DrillCall drill={drill} />}
       <CalloutBanner callout={callout} />
+      <OvertimeBanner shown={overtime} />
       {me && game.phase === "playing" && <Quest me={me} arena={game.arena} />}
       {props.fullGuide && game.phase === "playing" && <BarsHint onMore={props.fullGuide} />}
       {/* (a word about your own punch or fall comes first) */}

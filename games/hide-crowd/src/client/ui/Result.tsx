@@ -60,6 +60,12 @@ export function ranked(players: readonly PlayerView[], match = false, knockout =
 
 /** Above the result: which round this was (in a match, which of its places), or practice's. */
 export function resultLabel(view: RoomView, practice = false): string {
+  const label = plainLabel(view, practice);
+  // (it went to overtime: said beside it)
+  return view.result?.overtime ? t("otOver", { label }) : label;
+}
+
+function plainLabel(view: RoomView, practice: boolean): string {
   const result = view.result;
   if (!result) return "";
   if (result.knockout) return result.knockout.final ? t("koFinalOver") : t("koStageOver", { i: result.knockout.stage });
