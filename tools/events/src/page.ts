@@ -1076,7 +1076,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   // a phone: one row of menus; a wide screen: every choice shown in the side column
   // the filters last used, offered back by the script when this page has none (FILTERS_SCRIPT): the names it shows, in this language
   const names = { cat: Object.fromEntries(CATEGORIES.map((c) => [c, L(CATEGORY_LABEL[c])])), area: Object.fromEntries(AREAS.map((a) => [a, L(AREA_LABEL[a])])), price: { free: priceLabel("free"), "20": priceLabel("20") } };
-  const lastf = v.cat || v.area || v.price ? "" : `<p class="lastf" hidden data-labels="${esc(JSON.stringify(names))}"><a href="/go/"></a><button type="button" class="x" aria-label="${zh ? "不用了" : "Forget them"}">${X_ICON}</button></p>`;
+  const lastf = v.cat || v.area || v.price ? "" : `<p class="lastf" hidden data-labels="${esc(JSON.stringify(names))}"><a href="/go/?lang=${lang}"></a><button type="button" class="x" aria-label="${zh ? "不用了" : "Forget them"}">${X_ICON}</button></p>`;
   const filters = `<div class="filters">${groups.map(([name, chosen, chips]) => filterMenu(name, chosen, chips)).join("")}</div>${lastf}<div class="groups">${groups.map(([name, , chips]) => filterGroup(name, chips)).join("")}</div>`;
 
   const all = pick(pub.events, v, v.day);
