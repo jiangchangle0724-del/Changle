@@ -103,6 +103,8 @@ export function setWorld3d(on: boolean) {
 
 /** Frame times past this (ms, on average over a few seconds) and the 3D layer gives way to the 2D board. */
 const SLOW_MS = 48;
+/** A frame this long after the last is the browser pausing the page, not counted (ms). */
+const PAUSED_MS = 500;
 
 export function World3D({
   wrap,
@@ -164,11 +166,17 @@ export function World3D({
       }
       const now = performance.now();
       if (ready && lastT && !keep) {
-        spent += now - lastT;
-        frames++;
+        // (a gap of half a second or more is the browser holding the page's frames back, a window out of
+        // sight or a screen going off, which it may do without calling the page hidden: not the drawing
+        // being slow, so not counted; and too few frames counted is no verdict)
+        const gap = now - lastT;
+        if (gap < PAUSED_MS) {
+          spent += gap;
+          frames++;
+        }
         if (!since) since = now;
         if (now - since > 4000) {
-          if (spent / frames > SLOW_MS) {
+          if (frames >= 8 && spent / frames > SLOW_MS) {
             try {
               sessionStorage.setItem(SLOW_KEY, "1");
             } catch {
