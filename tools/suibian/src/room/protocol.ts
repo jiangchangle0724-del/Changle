@@ -32,7 +32,7 @@ export const MAX_SEARCHES = 4;
  * them without joining, or rated from a second browser. */
 export const RATING_SLACK = 2;
 
-export type Phase = "lobby" | "finding" | "mood" | "cards" | "spin" | "result";
+export type Phase = "lobby" | "finding" | "mood" | "cards" | "duel" | "spin" | "result";
 
 export type ClientMsg =
   | { t: "name"; name: string }
@@ -78,6 +78,13 @@ export type ClientMsg =
    * Google once per place per search, like the top cards; Steve 2026-12-02: 要照片).
    */
   | { t: "open"; id: string }
+  /**
+   * Host, in round 2 (对决, Steve 2026-12-02): the top places face off two at a time, a knockout.
+   * Offered when two are at the table; it works for more (the most picks win).
+   */
+  | { t: "duel" }
+  /** Anyone, in the duel: their pick in match number `match` (DuelView.match): a late one is dropped. */
+  | { t: "pick"; match: number; id: string }
   /** Host, in the lobby: when the table eats (ms since epoch), or null for now. */
   | { t: "when"; at: number | null }
   /** Host, in the lobby: what the meal is for. */
@@ -99,6 +106,39 @@ export interface MemberView {
   ready: boolean;
   /** Finished the current round. */
   done: boolean;
+}
+
+/** How a duel's match was decided: all the same pick, the most picks, two of you differing (whose turn it was), a tie (the better match). */
+export type DuelHow = "all" | "most" | "turn" | "rank";
+
+export interface DuelMatch {
+  a: string;
+  b: string;
+  winner?: string;
+  how?: DuelHow;
+  /** "turn": the member whose pick it went with. */
+  by?: string;
+  /** How many picked a and b. */
+  votes?: [number, number];
+}
+
+export interface DuelView {
+  /** The bracket so far: each stage's matches, the decided ones with their winners. */
+  stages: DuelMatch[][];
+  /** Stages in all: 3 for 8 places, 2 for 4, 1 for 2. */
+  total: number;
+  /** The match being played: its stage, its place in the stage, and its number (picks carry it). */
+  stage: number;
+  index: number;
+  match: number;
+  /** This phone's pick in it; how many at the table have picked, of how many. */
+  mine: string | null;
+  picked: number;
+  need: number;
+  /** Two of you: the member whose pick wins the next time you differ. */
+  nextTurn: string | null;
+  /** The match just decided, for its moment on screen. */
+  last: (DuelMatch & { winner: string }) | null;
 }
 
 export interface CardView {
@@ -226,6 +266,8 @@ export interface RoomView {
   heat: Record<string, number>;
   /** Which round 1 or round 2 this is: one more each time one starts (votes carry it back). */
   round: number;
+  /** The duel, while it's on. */
+  duel: DuelView | null;
   /** When the table eats (ms since epoch), or null for now. */
   at: number | null;
   /** What the meal is for. */

@@ -1305,6 +1305,129 @@ a.badge {
   font-weight: 800;
   white-space: nowrap;
 }
+/* 对决 (Steve, 2026-12-02): two places face off, left and right. */
+.duel-offer {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--gel) 12%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px var(--gel);
+}
+.duel-offer-icon { font-size: var(--text-2xl); }
+.duel-offer-text { display: grid; gap: var(--space-1); }
+.duel-bracket { display: flex; justify-content: center; gap: var(--space-6); }
+.duel-round { display: grid; justify-items: center; gap: var(--space-1); opacity: 0.45; }
+.duel-round.now, .duel-round.done { opacity: 1; }
+.duel-round-name { font-size: var(--text-xs); font-weight: 800; color: var(--color-text-2); }
+.duel-round.now .duel-round-name { color: var(--gel); }
+.duel-dots { display: flex; gap: var(--space-1); }
+.duel-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-text) 25%, transparent);
+}
+.duel-dot.won { background: var(--gel); }
+.duel-dot.live { background: var(--color-text); }
+.duel-last { text-align: center; font-weight: 800; overflow-wrap: anywhere; }
+.duel-last[data-anim="picked"] { animation: picked var(--dur-emphasis) var(--ease-pop); }
+.duel-stage { text-align: center; font-size: var(--text-sm); color: var(--color-text-2); }
+.duel-pair {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  align-items: stretch;
+}
+.duel-vs {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(var(--tap) * 1.6);
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--color-on-accent);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 900;
+  box-shadow: var(--glow);
+  transform: translate(-50%, -50%) rotate(-8deg);
+  pointer-events: none;
+}
+.duel-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) * 4);
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--r-tile);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: start;
+  font: inherit;
+  transition: transform var(--dur-enter) var(--ease-out), opacity var(--dur-enter) var(--ease-out);
+}
+.duel-card.mine { box-shadow: inset 0 0 0 2px var(--gel); transform: scale(1.02); }
+.duel-pair:has(.mine) .duel-card:not(.mine) { opacity: 0.6; }
+.duel-card.won { box-shadow: inset 0 0 0 2px var(--color-success); }
+.duel-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--gel) 22%, var(--color-surface));
+}
+.duel-photo img { width: 100%; height: 100%; object-fit: cover; }
+.duel-emoji { font-size: var(--text-4xl); }
+.duel-mine {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+.duel-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.duel-cuisine, .duel-info { font-size: var(--text-xs); color: var(--color-text-2); }
+/* The pair flies in from both sides and the VS stamps down; then the winner grows and the other falls away. */
+.duel-pair:not(.leaving) .side-a { animation: duel-in-a var(--dur-emphasis) var(--ease-out) backwards; }
+.duel-pair:not(.leaving) .side-b { animation: duel-in-b var(--dur-emphasis) var(--ease-out) backwards; }
+.duel-pair:not(.leaving) .duel-vs { animation: duel-vs var(--dur-emphasis) var(--ease-pop) var(--dur-exit) backwards; }
+.duel-card.won { animation: duel-won calc(var(--dur-emphasis) * 2) var(--ease-pop) forwards; }
+.duel-card.lost { animation: duel-lost calc(var(--dur-emphasis) * 2) var(--ease-out) forwards; }
+.duel-pair.leaving .duel-vs { opacity: 0; }
+@keyframes duel-in-a { from { opacity: 0; transform: translateX(-60%) rotate(-6deg); } to { opacity: 1; transform: none; } }
+@keyframes duel-in-b { from { opacity: 0; transform: translateX(60%) rotate(6deg); } to { opacity: 1; transform: none; } }
+@keyframes duel-vs {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(2.4); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg) scale(1); }
+}
+@keyframes duel-won { 0% { transform: none; } 40% { transform: scale(1.08); } 100% { transform: scale(1.04); } }
+@keyframes duel-lost { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(40%) rotate(10deg); } }
+
 /* The result poster (Steve, 2026-12-02): made on the phone, to send, save or press and hold. */
 .poster-sheet {
   position: fixed;
@@ -1708,6 +1831,8 @@ a.badge {
 
 @media (prefers-reduced-motion: reduce) {
   .radar.sweeping .radar-beam { animation: none; opacity: 0; }
+  .duel-pair .duel-card, .duel-pair .duel-vs { animation: fade var(--dur-enter) var(--ease-out) backwards !important; transition: opacity var(--dur-enter) var(--ease-out); }
+  .duel-card.mine { transform: none; }
   [data-anim], .member[data-anim="join"] .avatar::after,
   .mood[data-anim] .emoji, .mood[data-anim="mood-like"] .mark-like,
   .approve[data-anim] svg, .wheel-fade {

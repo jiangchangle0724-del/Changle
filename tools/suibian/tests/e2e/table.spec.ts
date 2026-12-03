@@ -710,3 +710,50 @@ test("the result's poster: made on the phone, to save or send, the words still t
   await expect(page.getByText("今天就吃这家！")).toBeVisible();
   expect(me.errors).toEqual([]);
 });
+
+test("对决 for two: the best places face off; the same pick goes through, a split goes to whose turn it is; the final's winner is the result (Steve, 2026-12-02)", async ({ browser }) => {
+  const me = await phone(browser, "duel");
+  const friend = await phone(browser, "duel-friend");
+  const page = me.page;
+  expect((await page.request.post("/eat/api/test/login", { data: { sub: `duel-${Date.now()}`, name: "小王" } })).ok()).toBeTruthy();
+  await page.goto("/eat/");
+  await page.getByRole("button", { name: "开一桌" }).click();
+  await expect(page).toHaveURL(/\/eat\/r\/\d{4}$/);
+  const room = page.url();
+  await page.locator(".diet .btn.primary").click();
+  await friend.page.goto(room);
+  await friend.page.locator(".diet .btn.primary").click();
+  await page.getByRole("button", { name: "开始！" }).click();
+  await page.getByRole("button", { name: "好了" }).click();
+  await friend.page.getByRole("button", { name: "好了" }).click();
+  await expect(page.locator(".duel-offer")).toBeVisible();
+  await expect(friend.page.locator(".duel-offer")).toContainText("等房主开打");
+  await page.getByRole("button", { name: "开打" }).click();
+  for (const p of [page, friend.page]) {
+    await expect(p.locator(".duel-stage")).toHaveText("八强 · 第 1/4 场");
+    await expect(p.locator(".duel-card")).toHaveCount(2);
+  }
+  // The same pick goes through.
+  const left = await page.locator(".duel-card.side-a .duel-name").innerText();
+  await page.locator(".duel-card.side-a").click();
+  await expect(page.locator(".duel-card.side-a")).toHaveAttribute("aria-pressed", "true");
+  await friend.page.locator(".duel-card.side-a").click();
+  await expect(page.locator(".duel-last")).toHaveText(`✅ 都选了「${left}」，晋级`);
+  await expect(page.locator(".duel-stage")).toHaveText("八强 · 第 2/4 场");
+  // A split: whose turn it is decides.
+  await page.locator(".duel-card.side-a").click();
+  await friend.page.locator(".duel-card.side-b").click();
+  await expect(page.locator(".duel-last")).toContainText("⚖️ 意见不一，这次听");
+  await expect(page.locator(".duel-stage")).toHaveText("八强 · 第 3/4 场");
+  await expect(page.locator(".duel-pair.leaving")).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: test.info().outputPath("duel.png") });
+  // The host moves the rest along; the final's winner is the result.
+  for (let n = 0; n < 5; n++) {
+    await page.getByRole("button", { name: "不等了，下一步" }).click();
+    if (n < 4) await expect(page.locator(".duel-dot.won")).toHaveCount(n + 3);
+  }
+  await expect(page.getByText("今天就吃这家！")).toBeVisible();
+  await expect(friend.page.getByText("今天就吃这家！")).toBeVisible();
+  expect([...me.errors, ...friend.errors]).toEqual([]);
+});
