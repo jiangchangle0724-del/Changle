@@ -95,7 +95,7 @@ export function ShopEdit({ slug }: { slug: string }) {
   const listedParts = [...look.parts, ...PARTS.filter((part) => !look.parts.includes(part))];
 
   return (
-    <div class="page">
+    <div class="page page-grouped">
       <header class="bar">
         <a class="bar-back" href={`${BASE}/my`}>
           <IconBack />

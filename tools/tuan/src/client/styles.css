@@ -460,14 +460,49 @@ html.has-sheet body {
   background: var(--color-sheet);
   box-shadow: var(--shadow-sheet);
   outline: none;
-  animation: rise var(--dur-enter) var(--ease-out);
+  animation: sheet-up var(--dur-emphasis) var(--ease-out);
+}
+/* a sheet comes up from the foot of the screen and goes back down it, as a phone's do */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+/* its top: a grip, and the part to pull it down by (common.tsx) */
+.sheet-top {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.sheet-grab {
+  align-self: center;
+  width: var(--space-8);
+  height: var(--space-1);
+  margin-top: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-line);
 }
 .sheet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2);
+}
+/* in a good's details, its price as large as on its own page */
+.sheet .item-price strong {
+  font-size: var(--text-xl);
+}
+.sheet .item-price .price-sign,
+.sheet .item-price .price-cents {
+  font-size: var(--text-sm);
 }
 .sheet-head h2 {
   font-family: var(--font-display);
@@ -509,17 +544,11 @@ html.has-sheet body {
   animation: fade-out var(--dur-exit) var(--ease-out) forwards;
 }
 .scrim-leaving .sheet {
-  animation: sink var(--dur-exit) var(--ease-out) forwards;
+  animation: sheet-down var(--dur-exit) var(--ease-out) forwards;
 }
 @keyframes fade-out {
   to {
     opacity: 0;
-  }
-}
-@keyframes sink {
-  to {
-    opacity: 0;
-    transform: translateY(var(--motion-shift));
   }
 }
 /* something small that has just appeared because of a tap */
@@ -2268,6 +2297,12 @@ a.shop-name {
   .tabbar-tab[aria-current="page"] .tabbar-icon {
     animation: none;
   }
+  .sheet {
+    animation-name: fade;
+  }
+  .scrim-leaving .sheet {
+    animation-name: fade-out;
+  }
   .case-fill {
     transition: none;
   }
@@ -2656,7 +2691,7 @@ a.shop-name {
 /* (opened from its picture: the sheet only fades in, holding still, and the picture flies into its
    place on a copy over everything, fly.ts growInto) */
 .sheet-grown {
-  animation-name: fade;
+  animation: fade var(--dur-enter) var(--ease-out);
 }
 /* (the small picture is a square from the middle of the large one: shown whole, it lands on the
    same part of the large one, which fills in around it as the copy fades) */
@@ -4523,7 +4558,10 @@ html:has(.page-grouped) {
 }
 .page-grouped .kept-card,
 .page-grouped .bar-lang,
-.page-grouped .btn-quiet {
+.page-grouped .btn-quiet,
+.page-grouped .seg:not(.panel .seg),
+.page-grouped .search:not(.panel .search),
+.page-grouped select:not(.panel select) {
   background: var(--color-sheet);
   box-shadow: var(--shadow-flat);
 }
