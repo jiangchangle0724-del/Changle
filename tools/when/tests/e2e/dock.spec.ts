@@ -30,6 +30,8 @@ test("the best time so far follows the grid, changes as people answer, and leads
 
   // "undo" comes up above it, not over it
   await host.locator(".quick button").filter({ hasText: "晚上都行" }).click();
+  await host.locator(".grid").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await expect(dock).toHaveAttribute("data-shown", "");
   const [toast, bar] = [await host.locator(".toast").boundingBox(), await dock.locator(".dock-btn").boundingBox()];
   expect(toast!.y + toast!.height).toBeLessThanOrEqual(bar!.y);
   await host.locator(".toast .link-btn").click();
@@ -44,6 +46,8 @@ test("the best time so far follows the grid, changes as people answer, and leads
   await expect(dock).toHaveAttribute("data-shown", "");
   await host.locator(".quick-say").click();
   await expect(dock).not.toHaveAttribute("data-shown", "");
+  // (once the sheet is ready: it takes Escape from when its field has focus)
+  await expect(host.locator(".sheet textarea")).toBeFocused();
   await host.keyboard.press("Escape");
   await expect(host.locator(".sheet")).toHaveCount(0);
   // (closing a sheet may bring the button that opened it back into view: look at the grid again)

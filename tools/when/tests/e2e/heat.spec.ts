@@ -80,9 +80,26 @@ test("on a computer, resting on a slot shows who's free there, and goes", async 
       ),
     )
     .toMatch(/^(gone|beside)$/);
-  expect((await card.boundingBox())?.y).not.toBe(before.top);
+  // (gone, or back beside the slot now under the mouse: never where it was; a browser that doesn't
+  // look again under a still mouse after a scroll leaves it gone)
+  expect((await card.count()) ? (await card.boundingBox())?.y : undefined).not.toBe(before.top);
   // only in "everyone"
   await desk.locator(".seg button").nth(0).click();
   await cell(desk, at(1, "eve")).hover();
   await expect(card).toHaveCount(0);
+});
+
+test("the fullest slots glow, and today's row says so", async ({ browser }) => {
+  const host = await phone(browser);
+  const { url } = await make(host, "周末火锅");
+  await join(host, url, "Steve");
+  await cell(host, at(1, "eve")).click();
+  await saved(host);
+  await expect(host.locator(".grid-row[data-today]")).toHaveCount(1);
+  await expect(host.locator(".grid-row[data-today] .grid-date b")).toHaveText("今天");
+  await host.locator(".seg button").nth(1).click();
+  await expect(cell(host, at(1, "eve"))).toHaveAttribute("data-heat", "4");
+  expect(await cell(host, at(1, "eve")).evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  await host.click(".bar-lang");
+  await expect(host.locator(".grid-row[data-today] .grid-date b")).toHaveText("Today");
 });

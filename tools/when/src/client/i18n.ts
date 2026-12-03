@@ -90,6 +90,7 @@ const STRINGS = {
   paintedClear: { zh: "去掉了 {n} 格。", en: "{n} slots cleared." },
   clearAll: { zh: "清空", en: "Clear all" },
   liveSet: { zh: "刚定了：{when}", en: "Just set: {when}" },
+  todayShort: { zh: "今天", en: "Today" },
   dockBest: { zh: "现在最好", en: "Best so far" },
   dockAll: { zh: "大家都有空", en: "Everyone's free" },
   dockGo: { zh: "现在最好的是{when}，{why}。看最佳前三", en: "Best so far: {when}, {why}. See the best three" },
