@@ -1,6 +1,6 @@
 import { Flame, Hand, Pointer } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Heat, Mode } from "../data/prompts";
+import { CATS, type Cat, type Mode } from "../data/prompts";
 import type { Lang, T } from "../i18n";
 import type { PromptsTally } from "../shared/protocol";
 import { awardsOf, FINGERS, fingersLeft, type Fingers } from "../shared/prompts";
@@ -9,7 +9,7 @@ import "./PromptCard.css";
 
 /*
  * 我从来没有's table, the same on one phone (PromptDecks.tsx) and every phone online
- * (online/games/NetPrompts.tsx): the deck, its cards, the 尺度 and 数手指 switches, everyone's
+ * (online/games/NetPrompts.tsx): the deck, its cards, the 分类 chips, the 数手指 switch, everyone's
  * fingers, the game-over line and the titles at the end.
  */
 
@@ -25,19 +25,23 @@ export function sayOf(mode: Mode, card: T, lang: Lang) {
   return lang === "zh" ? `在座谁最有可能${card.zh}` : `Who's most likely to ${card.en}`;
 }
 
-const pipOf = (mode: Mode, heat: Heat) => (heat === 2 ? Flame : mode === "never" ? Hand : Pointer);
+const pipOf = (mode: Mode, spicy: boolean) => (spicy ? Flame : mode === "never" ? Hand : Pointer);
+export const catName = (cat: Cat, lang: Lang) => {
+  const k = CATS.find((x) => x.id === cat);
+  return k ? (lang === "zh" ? k.zh : k.en) : "";
+};
 
 /** A short card reads bigger. */
 const isShort = (text: string, lang: Lang) => (lang === "zh" ? [...text].length <= 9 : text.length <= 26);
 
 /**
- * The deck on the table: the cards still under the top one (fewer as it runs out) and, on top,
- * `children`: a card face up, or the deck face down.
+ * The deck on the table: the cards still under the top one (fewer as it runs out; red backs when 辣
+ * is in the mix) and, on top, `children`: a card face up, or the deck face down.
  */
-export function PromptDeck({ heat, left, compact = false, children }: { heat: Heat; left: number; compact?: boolean; children: ReactNode }) {
+export function PromptDeck({ spicy, left, compact = false, children }: { spicy: boolean; left: number; compact?: boolean; children: ReactNode }) {
   const under = Math.min(2, Math.max(0, left));
   return (
-    <div className={`pd-deck${heat === 2 ? " is-spicy" : ""}${compact ? " is-compact" : ""}`}>
+    <div className={`pd-deck${spicy ? " is-spicy" : ""}${compact ? " is-compact" : ""}`}>
       {under > 1 && <span className="pd-back pd-under is-2" aria-hidden="true" />}
       {under > 0 && <span className="pd-back pd-under" aria-hidden="true" />}
       {children}
@@ -45,16 +49,21 @@ export function PromptDeck({ heat, left, compact = false, children }: { heat: He
   );
 }
 
-/** The card face up. It turns over when it arrives (`turn`); with reduced motion it fades in. */
-export function PromptCard({ mode, heat, card, lang, turn = true }: { mode: Mode; heat: Heat; card: T; lang: Lang; turn?: boolean }) {
+/**
+ * The card face up, its 分类 in the corner (辣 prints in Stop Red). It turns over when it arrives
+ * (`turn`); with reduced motion it fades in.
+ */
+export function PromptCard({ mode, card, lang, turn = true }: { mode: Mode; card: T & { cat?: Cat }; lang: Lang; turn?: boolean }) {
   const zh = lang === "zh";
-  const Pip = pipOf(mode, heat);
+  const spicy = card.cat === "spicy";
+  const Pip = pipOf(mode, spicy);
   const text = zh ? card.zh : card.en;
   return (
-    <div className="pd-card">
+    <div className={`pd-card${spicy ? " is-spicy" : ""}`}>
       <div className={`pd-turn${turn ? " is-new" : ""}`}>
         <div className="pd-face">
           <Pip className="pd-pip" aria-hidden="true" />
+          {card.cat && <span className="pd-cat">{catName(card.cat, lang)}</span>}
           <p className="pd-lead">{leadOf(mode, lang)}</p>
           <p className={`pd-text${isShort(text, lang) ? " is-short" : ""}`} lang={zh ? "zh-CN" : "en"}>
             {text}
@@ -79,8 +88,8 @@ export function PromptCard({ mode, heat, card, lang, turn = true }: { mode: Mode
  * button under it, which is the one a screen reader or a keyboard uses (so the deck stays out of
  * their way).
  */
-export function PromptBack({ mode, heat, hint, onDraw }: { mode: Mode; heat: Heat; hint: string; onDraw?: () => void }) {
-  const Pip = pipOf(mode, heat);
+export function PromptBack({ mode, spicy, hint, onDraw }: { mode: Mode; spicy: boolean; hint: string; onDraw?: () => void }) {
+  const Pip = pipOf(mode, spicy);
   return (
     <div className={`pd-back pd-down${onDraw ? " is-tap" : ""}`} onClick={onDraw}>
       <span className="pd-emblem" aria-hidden="true">
@@ -93,27 +102,50 @@ export function PromptBack({ mode, heat, hint, onDraw }: { mode: Mode; heat: Hea
   );
 }
 
-/** 尺度 and 数手指. */
-export function DeckSettings({ heat, fingers, onHeat, onFingers }: { heat: Heat; fingers: Fingers; onHeat: (h: Heat) => void; onFingers: (f: Fingers) => void }) {
-  const { ui, lang } = useStore();
+/**
+ * 分类: one chip each, 辣 first. With `strip` they stay on one line and scroll sideways (while a
+ * card is up, so it keeps the room); otherwise they wrap. The last chip on can't go off.
+ */
+export function CatChips({ packs, onToggle, disabled = false, strip = false }: { packs: readonly Cat[]; onToggle: (c: Cat) => void; disabled?: boolean; strip?: boolean }) {
+  const { lang } = useStore();
   const zh = lang === "zh";
-  const fingersLabel = zh ? "数手指" : "Fingers";
+  return (
+    <div className={`pd-cats${strip ? " is-strip" : ""}`} role="group" aria-label={zh ? "分类" : "Categories"}>
+      {CATS.map((k) => {
+        const on = packs.includes(k.id);
+        return (
+          <button
+            key={k.id}
+            type="button"
+            className={`pd-chip${k.id === "spicy" ? " is-spicy" : ""}`}
+            aria-pressed={on}
+            disabled={disabled}
+            onClick={() => {
+              if (!(on && packs.length === 1)) onToggle(k.id);
+            }}
+          >
+            {k.id === "spicy" && <Flame aria-hidden="true" />}
+            {zh ? k.zh : k.en}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The chosen 分类 with `c` turned on or off, in the chips' order. */
+export const toggled = (packs: readonly Cat[], c: Cat): Cat[] => CATS.map((k) => k.id).filter((id) => (id === c ? !packs.includes(c) : packs.includes(id)));
+
+/** 数手指. */
+export function FingersSwitch({ fingers, onFingers }: { fingers: Fingers; onFingers: (f: Fingers) => void }) {
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const label = zh ? "数手指" : "Fingers";
   return (
     <div className="pd-settings">
       <span className="pd-set">
-        <span className="hint">{ui("heat")}</span>
-        <span className="lang-tab heat-tab" role="group" aria-label={ui("heat")}>
-          <button type="button" aria-pressed={heat === 1} onClick={() => onHeat(1)}>
-            {ui("mild")}
-          </button>
-          <button type="button" aria-pressed={heat === 2} onClick={() => onHeat(2)} className="heat-spicy">
-            {ui("spicy")}
-          </button>
-        </span>
-      </span>
-      <span className="pd-set">
-        <span className="hint">{fingersLabel}</span>
-        <span className="lang-tab heat-tab" role="group" aria-label={fingersLabel}>
+        <span className="hint">{label}</span>
+        <span className="lang-tab heat-tab" role="group" aria-label={label}>
           {FINGERS.map((f) => (
             <button key={f} type="button" aria-pressed={fingers === f} onClick={() => onFingers(f)}>
               {f === 0 ? (zh ? "不数" : "Off") : f}

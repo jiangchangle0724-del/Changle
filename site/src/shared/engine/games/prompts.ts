@@ -1,17 +1,18 @@
-import { DECKS, type Heat, type Mode } from "../../../data/prompts";
+import { CARDS, CATS, isCat, MILD, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, counted, fold, type Fingers } from "../../prompts";
+import { asFingers, counted, deal, fold, leftIn, type Fingers } from "../../prompts";
 import { range, type Api, type GameDef } from "../api";
 
 /*
- * 我从来没有 and 谁最有可能 online. A room kept from before 尺度 and 数手指 has none of `heat`,
- * `fingers`, `lost` or `tally`, and its decks under the old names: it plays on mild, not counting,
- * from new decks.
+ * 我从来没有 and 谁最有可能 online. The host picks the 分类 (`packs`) the cards come from. A room
+ * kept from before 分类 has `heat` instead (2: 辣 only) and its decks under old names; one from
+ * before 尺度 and 数手指 has neither, nor `fingers`, `lost` or `tally`. Both play on (see norm).
  */
-type DeckKey = `${Mode}${Heat}`;
 type S = {
   mode: Mode;
-  heat?: Heat;
+  packs?: Cat[];
+  heat?: 1 | 2;
+  decks?: unknown;
   fingers?: Fingers;
   /** fingers folded, per player */
   lost?: Record<string, number>;
@@ -23,14 +24,30 @@ type S = {
   ans: Record<string, boolean>;
   votes: Record<string, string>;
   result: PromptsView["result"];
-  decks: Partial<Record<DeckKey, number[]>>;
+  /** the places (in CARDS) not dealt yet, per game: every category, dealt from the end */
+  piles?: Partial<Record<Mode, number[]>>;
 };
+type N = S & { packs: Cat[] };
+
+/**
+ * A room from before 分类 carries on: on 辣 it deals 辣 only (its card, kept by its place among the
+ * spicy ones, moves to its place in the one list), otherwise every category but 辣.
+ */
+function norm(s: S): N {
+  if (!s.packs) {
+    const hot = s.heat === 2;
+    s.packs = hot ? ["spicy"] : [...MILD];
+    if (hot && s.card !== null) s.card += SPICY_FROM[s.mode];
+    delete s.heat;
+    delete s.decks;
+  }
+  return s as N;
+}
 
 const ANSWER_MS = 30_000;
-const heatOf = (s: S): Heat => (s.heat === 2 ? 2 : 1);
-const keyOf = (s: S): DeckKey => `${s.mode}${heatOf(s)}`;
-const list = (s: S) => DECKS[s.mode][heatOf(s)];
-const cardOf = (s: S) => (s.card === null ? undefined : list(s)[s.card]);
+const cardOf = (s: S) => (s.card === null ? undefined : CARDS[s.mode][s.card]);
+/** in the order the switches show them */
+const ordered = (packs: Cat[]) => CATS.map((k) => k.id).filter((id) => packs.includes(id));
 
 function noteFor(s: S) {
   const c = cardOf(s);
@@ -100,7 +117,7 @@ export const prompts: GameDef<S> = {
   init(api) {
     return {
       mode: "never",
-      heat: 1,
+      packs: [...MILD],
       fingers: 0,
       lost: {},
       tally: {},
@@ -111,18 +128,19 @@ export const prompts: GameDef<S> = {
       ans: {},
       votes: {},
       result: null,
-      decks: {},
+      piles: {},
     };
   },
 
-  act(s, pid, g, api) {
+  act(st, pid, g, api) {
+    const s = norm(st);
     const host = api.isHost(pid);
     switch (g.x) {
       case "draw": {
         if (s.phase !== "draw" || (pid !== s.reader && !host)) return;
-        const key = keyOf(s);
-        if (!s.decks[key]?.length) s.decks[key] = api.shuffle(range(list(s).length));
-        s.card = s.decks[key]!.pop() ?? 0;
+        const piles = (s.piles ??= {});
+        const pile = (piles[s.mode] ??= api.shuffle(range(CARDS[s.mode].length)));
+        s.card = deal(pile, CARDS[s.mode], s.packs, (a) => api.shuffle([...a]));
         s.ans = {};
         s.votes = {};
         s.result = null;
@@ -169,12 +187,17 @@ export const prompts: GameDef<S> = {
         toDraw(s, api);
         return;
       }
+      case "packs": {
+        // any time: the card that's out stays, the next one comes from the new 分类
+        if (!host || !Array.isArray(g.packs)) return;
+        const packs = ordered((g.packs as unknown[]).filter(isCat));
+        if (packs.length) s.packs = packs;
+        return;
+      }
       case "heat": {
+        // (a phone still on the page from before 分类)
         if (!host) return;
-        const h: Heat = g.heat === 2 ? 2 : 1;
-        if (h === heatOf(s)) return;
-        s.heat = h;
-        toDraw(s, api);
+        s.packs = g.heat === 2 ? ["spicy"] : [...MILD];
         return;
       }
       case "fingers": {
@@ -187,31 +210,34 @@ export const prompts: GameDef<S> = {
     }
   },
 
-  timer(s, key, _d, api) {
-    if (key === "answer") reveal(s, api);
+  timer(st, key, _d, api) {
+    if (key === "answer") reveal(norm(st), api);
   },
 
-  leave(s, pid, api) {
+  leave(st, pid, api) {
+    const s = norm(st);
     delete s.ans[pid];
     delete s.votes[pid];
     if (s.reader === pid) s.reader = api.ids()[0] ?? "";
     if (s.phase === "answer" && everyoneIn(s, api)) reveal(s, api);
   },
 
-  view(s, pid): PromptsView {
+  view(st, pid): PromptsView {
+    const s = norm(st);
     const c = cardOf(s);
+    const pile = s.piles?.[s.mode];
     return {
       id: "prompts",
       mode: s.mode,
-      heat: heatOf(s),
+      packs: s.packs,
       phase: s.phase,
       reader: s.reader,
-      card: c ? { zh: c.zh, en: c.en } : null,
+      card: c ? { zh: c.zh, en: c.en, cat: c.cat } : null,
       endsAt: s.endsAt,
       answered: s.mode === "never" ? Object.keys(s.ans) : Object.keys(s.votes),
       mine: s.mode === "never" ? s.ans[pid] ?? null : s.votes[pid] ?? null,
       result: s.phase === "reveal" ? s.result : null,
-      left: s.decks[keyOf(s)]?.length ?? list(s).length,
+      left: pile ? leftIn(pile, CARDS[s.mode], s.packs) : CARDS[s.mode].filter((x) => s.packs.includes(x.cat)).length,
       fingers: s.fingers ?? 0,
       lost: s.lost ?? {},
       tally: s.tally ?? {},

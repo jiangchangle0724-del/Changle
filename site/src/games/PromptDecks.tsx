@@ -1,56 +1,46 @@
-import { SlidersHorizontal } from "lucide-react";
+import { Hand } from "lucide-react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { usePenaltyText, useStore } from "../store";
-import { Deck } from "../lib/random";
+import { shuffle } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
-import { DECKS, type Heat, type Mode } from "../data/prompts";
+import { CARDS, MILD, type Cat, type Mode } from "../data/prompts";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { PlayerPicker } from "../components/PlayerPicker";
-import { UI, type T } from "../i18n";
+import { UI } from "../i18n";
 import type { PromptsTally } from "../shared/protocol";
-import { counted, fold, type Fingers } from "../shared/prompts";
+import { counted, deal, fold, leftIn, type Fingers } from "../shared/prompts";
 import { Sheet } from "../ui";
 import { tokenMs } from "../ui/tokenTime";
-import { DeckSettings, Hands, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap, sayOf } from "./PromptCard";
+import { CatChips, FingersSwitch, Hands, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap, sayOf, toggled } from "./PromptCard";
 import { freshFirst, markSeen } from "./promptsRules";
 import "./PromptDecks.css";
 
-type DeckKey = `${Mode}${Heat}`;
-const KEYS: readonly DeckKey[] = ["never1", "never2", "likely1", "likely2"];
-const keyOf = (m: Mode, h: Heat): DeckKey => `${m}${h}`;
-const partsOf = (k: DeckKey): [Mode, Heat] => [k.startsWith("never") ? "never" : "likely", k.endsWith("2") ? 2 : 1];
-
-// `guilty`: who takes the penalty, picked after 谁做过 (everyone who has) or 指完了 (the most
-// pointed-at: on a tie, all of them). 数手指: `lost` is the fingers each has folded, `out` who folded
-// their last one (this game is over until 再来一局). `tally` is for the titles at the end.
+// `at`: the card that's up, by its place in CARDS[mode]. `piles`: per game, the places not dealt
+// yet (every 分类; dealt from the end). `guilty`: who takes the penalty, picked after 谁做过
+// (everyone who has) or 指完了 (the most pointed-at: on a tie, all of them). 数手指: `lost` is the
+// fingers each has folded, `out` who folded their last one (this game is over until 再来一局).
+// `tally` is for the titles at the end.
 type Kept = {
   mode: Mode;
-  heat: Heat;
+  packs: Cat[];
   fingers: Fingers;
-  card: T | null;
+  at: number | null;
   n: number;
   picking: boolean;
   guilty: string[];
-  decks: Partial<Record<DeckKey, number[]>>;
+  piles: Record<Mode, number[]>;
   lost: Record<string, number>;
   out: string[];
   tally: Record<string, PromptsTally>;
   paid: boolean;
 };
 
-/** One deck per game and 尺度, dealing on from where it was, or this phone's unseen cards first. */
-function dealer(saved: Kept | null): Record<DeckKey, Deck<T>> {
-  const decks = {} as Record<DeckKey, Deck<T>>;
-  for (const k of KEYS) {
-    const [m, h] = partsOf(k);
-    const d = new Deck<T>(DECKS[m][h]);
-    const kept = saved?.decks[k];
-    d.restore(kept?.length ? kept : freshFirst(m, DECKS[m][h]));
-    decks[k] = d;
-  }
-  return decks;
+/** Each game's pile: where it was, or this phone's unseen cards first. */
+function piled(saved: Kept | null): Record<Mode, number[]> {
+  const pile = (m: Mode) => (saved?.piles[m]?.length ? [...saved.piles[m]] : freshFirst(m, CARDS[m]));
+  return { never: pile("never"), likely: pile("likely") };
 }
 
 /** The box that scrolls the names: the game's column on a phone held sideways, the page otherwise. */
@@ -70,19 +60,24 @@ const THROW_SPEED = 600;
 
 export function PromptDecks({ onBack }: { onBack: () => void }) {
   return (
-    <Resume<Kept> game="prompts" version={2}>
+    <Resume<Kept> game="prompts" version={3}>
       {(saved) => <PromptGame onBack={onBack} saved={saved} />}
     </Resume>
   );
 }
 
-/** The card on top, thrown off sideways for the next one (`dir`: the side it leaves by). */
-function SwipeCard({ can, still, onThrow, children }: { can: boolean; still: boolean; onThrow: (dir: number) => void; children: ReactNode }) {
+/**
+ * The card on top, thrown off sideways for the next one (`dir`: the side it leaves by). It takes
+ * the ref AnimatePresence gives it: that is how a card on its way out leaves the layout at once,
+ * so the next one turns over in its place, not under it.
+ */
+function SwipeCard({ ref, can, still, onThrow, children }: { ref?: Ref<HTMLDivElement>; can: boolean; still: boolean; onThrow: (dir: number) => void; children: ReactNode }) {
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-240, 0, 240], [-9, 0, 9]);
   const [ms] = useState(() => ({ fling: tokenMs("--dur-emphasis") / 1000, fade: tokenMs("--dur-exit") / 1000 }));
   return (
     <motion.div
+      ref={ref}
       className="pd-swipe"
       style={{ x, rotate }}
       drag={can ? "x" : false}
@@ -107,22 +102,23 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const { players, ui, lang, sound } = useStore();
   const still = useReducedMotion() ?? false;
   const [first] = useState(() => {
-    const decks = dealer(saved);
+    const piles = piled(saved);
     // The stamp already counted its penalty: perform its pending draw once on return (unless it
     // ended the game).
     const pending = !!saved?.paid && !saved.out.length;
-    let card = saved?.card ?? null;
+    let at = saved?.at ?? null;
     if (saved && pending) {
-      card = decks[keyOf(saved.mode, saved.heat)].draw().card;
-      markSeen(saved.mode, card);
+      at = deal(piles[saved.mode], CARDS[saved.mode], saved.packs, shuffle, at);
+      markSeen(saved.mode, CARDS[saved.mode][at]);
     }
-    return { decks, card, pending };
+    return { piles, at, pending };
   });
-  const decks = useRef(first.decks);
+  const piles = useRef(first.piles);
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "never");
-  const [heat, setHeat] = useState<Heat>(saved?.heat ?? 1);
+  const [packs, setPacks] = useState<Cat[]>(saved?.packs?.length ? saved.packs : [...MILD]);
   const [fingers, setFingers] = useState<Fingers>(saved?.fingers ?? 0);
-  const [card, setCard] = useState<T | null>(first.card);
+  const [at, setAt] = useState<number | null>(first.at);
+  const card = at === null ? null : (CARDS[mode][at] ?? null);
   const [n, setN] = useState((saved?.n ?? 0) + (first.pending ? 1 : 0));
   const [picking, setPicking] = useState(!saved?.paid && (saved?.picking ?? false));
   const [guilty, setGuilty] = useState<string[]>(saved?.paid ? [] : saved?.guilty ?? []);
@@ -135,9 +131,12 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const [setOpen, setSetOpen] = useState(false);
   const penalty = usePenalty();
   const pen = usePenaltyText();
-  const deck = decks.current[keyOf(mode, heat)];
-  const keep = () => Object.fromEntries(KEYS.map((k) => [k, decks.current[k].keep()])) as Kept["decks"];
-  useKeepProgress<Kept>({ mode, heat, fingers, card, n, picking, guilty, decks: keep(), lost, out, tally, paid: !!penalty.call }, n > 0);
+  const left = leftIn(piles.current[mode], CARDS[mode], packs);
+  const spicy = packs.includes("spicy");
+  useKeepProgress<Kept>(
+    { mode, packs, fingers, at, n, picking, guilty, piles: { never: [...piles.current.never], likely: [...piles.current.likely] }, lost, out, tally, paid: !!penalty.call },
+    n > 0,
+  );
 
   // picking: once the card has stepped back, every name should sit above the bottom buttons. On a
   // big table or a short screen, scroll just enough to bring the last one up, and never so far that
@@ -162,10 +161,10 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   }, [picking, mode, still]);
 
   const draw = (side = -1) => {
-    const c = deck.draw().card;
-    markSeen(mode, c);
+    const next = deal(piles.current[mode], CARDS[mode], packs, shuffle, at);
+    markSeen(mode, CARDS[mode][next]);
     setDir(side);
-    setCard(c);
+    setAt(next);
     setN((k) => k + 1);
     setPicking(false);
     setGuilty([]);
@@ -178,7 +177,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   };
 
   const clear = () => {
-    setCard(null);
+    setAt(null);
     setPicking(false);
     setGuilty([]);
     setHot([]);
@@ -188,11 +187,8 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     setMode(m);
     clear();
   };
-  const switchHeat = (h: Heat) => {
-    if (h === heat) return;
-    setHeat(h);
-    clear();
-  };
+  // the card that's up stays; the next one comes from the new 分类
+  const togglePack = (c: Cat) => setPacks((p) => toggled(p, c));
   // a new count starts a new game: everyone's fingers come back up
   const switchFingers = (f: Fingers) => {
     if (f === fingers) return;
@@ -207,7 +203,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     draw();
   };
   // the deck face down deals the next card, or starts the next game once this one is over
-  const deal = () => (out.length ? again() : draw());
+  const dealNext = () => (out.length ? again() : draw());
 
   const nameOf = (ids: string[]) => players.filter((p) => ids.includes(p.id)).map((p) => p.name);
   const toggle = (id: string) => setGuilty((g) => (g.includes(id) ? g.filter((x) => x !== id) : [...g, id]));
@@ -311,12 +307,12 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
     <p>
       {pen.line(
         {
-          zh: "我从来没有：念出卡片，做过这件事的人都喝；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的喝，平手就一起喝。把卡片往左或往右滑，也能换下一张。数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。尺度选辣，题目更大胆。",
-          en: "Never Have I Ever: read the card. Anyone who has done it drinks; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at drinks. On a tie, they all drink. Swipe the card left or right for the next one. Fingers: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. Spicy deals bolder cards.",
+          zh: "我从来没有：念出卡片，做过这件事的人都喝；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的喝，平手就一起喝。把卡片往左或往右滑，也能换下一张。上面一排选分类，辣是大胆的成人题，点上才会出。数手指（右上角 ⋯ 里）：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it drinks; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at drinks. On a tie, they all drink. Swipe the card left or right for the next one. Pick the categories in the row at the top; Spicy is the bold, adults-only one, dealt only when it's on. Fingers (in the ⋯ menu): everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over.",
         },
         {
-          zh: "我从来没有：念出卡片，做过这件事的人都受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的受罚，平手就一起罚。把卡片往左或往右滑，也能换下一张。数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。尺度选辣，题目更大胆。",
-          en: "Never Have I Ever: read the card. Anyone who has done it takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at takes the penalty. On a tie, they all do. Swipe the card left or right for the next one. Fingers: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. Spicy deals bolder cards.",
+          zh: "我从来没有：念出卡片，做过这件事的人都受罚；只有一个人做过，就请 TA 讲讲。谁最有可能：念出卡片，数到三大家一起指人，被指最多的受罚，平手就一起罚。把卡片往左或往右滑，也能换下一张。上面一排选分类，辣是大胆的成人题，点上才会出。数手指（右上角 ⋯ 里）：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束。",
+          en: "Never Have I Ever: read the card. Anyone who has done it takes the penalty; if only one person has, they tell the story. Most Likely To: read the card, count to three, everyone points. The most pointed-at takes the penalty. On a tie, they all do. Swipe the card left or right for the next one. Pick the categories in the row at the top; Spicy is the bold, adults-only one, dealt only when it's on. Fingers (in the ⋯ menu): everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over.",
         },
       )}
     </p>
@@ -332,7 +328,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
       status={n > 0 ? { kind: "round", current: n } : undefined}
       roster={{}}
       actions={actions}
-      right={{ icon: SlidersHorizontal, label: zh ? "尺度和数手指" : "Heat and fingers", onClick: () => setSetOpen(true) }}
+      right={{ icon: Hand, label: zh ? "数手指" : "Fingers", onClick: () => setSetOpen(true) }}
       recap={<PromptsRecap lang={lang} people={players} tally={tally} />}
     >
       <div className={`deck-stage pd-stage${picking ? " is-picking" : ""}${fingers ? " has-hands" : ""}`}>
@@ -346,20 +342,21 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             </button>
           </div>
         </div>
-        {/* the switches sit on the table while the deck is face down; once cards are dealt they move
-            to the bar's button, so the card keeps the room */}
-        {!card && !picking && !out.length && <DeckSettings heat={heat} fingers={fingers} onHeat={switchHeat} onFingers={switchFingers} />}
+        {/* 分类 stay in view (on one line once a card is up, 辣 first); 数手指 sits on the table while
+            the deck is face down, then moves to the bar's ⋯ so the card keeps the room */}
+        {!picking && <CatChips packs={packs} onToggle={togglePack} strip={!!card} />}
+        {!card && !picking && !out.length && <FingersSwitch fingers={fingers} onFingers={switchFingers} />}
         {out.length > 0 && <OutLine names={nameOf(out)} fingers={fingers} lang={lang} />}
         {/* once the game is over the card steps back too: everyone's fingers are the news */}
-        <PromptDeck heat={heat} left={deck.remaining} compact={picking || out.length > 0}>
+        <PromptDeck spicy={spicy} left={left} compact={picking || out.length > 0}>
           <AnimatePresence mode="popLayout" initial={false} custom={dir}>
             {card ? (
               <SwipeCard key={n} can={!picking && !out.length && !penalty.call} still={still} onThrow={thrown}>
-                <PromptCard mode={mode} heat={heat} card={card} lang={lang} />
+                <PromptCard mode={mode} card={card} lang={lang} />
               </SwipeCard>
             ) : (
-              <motion.div key={`down-${mode}-${heat}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <PromptBack mode={mode} heat={heat} hint={zh ? "点一下抽一张，念出来" : "Tap to draw a card, then read it out"} onDraw={settle(deal)} />
+              <motion.div key={`down-${mode}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <PromptBack mode={mode} spicy={spicy} hint={zh ? "点一下抽一张，念出来" : "Tap to draw a card, then read it out"} onDraw={settle(dealNext)} />
               </motion.div>
             )}
           </AnimatePresence>
@@ -368,7 +365,7 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             with 数手指 everyone's fingers take its place */}
         {!picking && !fingers && (
           <p className="hint tabular pd-left" style={{ textAlign: "center" }}>
-            {ui("remaining", { n: deck.remaining })}
+            {ui("remaining", { n: left })}
             {/* the first cards say they can be thrown aside */}
             {card && !out.length && n <= 2 ? (zh ? " · 左右滑换下一张" : " · Swipe for the next one") : ""}
           </p>
@@ -392,18 +389,18 @@ function PromptGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           )}
         </AnimatePresence>
       </div>
-      <Sheet open={setOpen} onClose={() => setSetOpen(false)} lang={lang} title={zh ? "尺度和数手指" : "Heat and fingers"}>
+      <Sheet open={setOpen} onClose={() => setSetOpen(false)} lang={lang} title={zh ? "数手指" : "Fingers"}>
         <div className="pd-sheet">
-          <DeckSettings heat={heat} fingers={fingers} onHeat={switchHeat} onFingers={switchFingers} />
+          <FingersSwitch fingers={fingers} onFingers={switchFingers} />
           <p className="hint">
             {pen.line(
               {
-                zh: "辣：题目更大胆。数手指：每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯；换个数就重新开始。",
-                en: "Spicy deals bolder cards. Fingers: everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink. A new count starts a new game.",
+                zh: "每人五根或十根，喝一次弯一根，谁先弯完谁喝一杯，这局结束；换个数就重新开始。",
+                en: "Everyone starts with five or ten and folds one each time they drink. The first to run out finishes their drink and the game is over. A new count starts a new game.",
               },
               {
-                zh: "辣：题目更大胆。数手指：每人五根或十根，罚一次弯一根，谁先弯完谁受大罚；换个数就重新开始。",
-                en: "Spicy deals bolder cards. Fingers: everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one. A new count starts a new game.",
+                zh: "每人五根或十根，罚一次弯一根，谁先弯完谁受大罚，这局结束；换个数就重新开始。",
+                en: "Everyone starts with five or ten and folds one for each penalty. The first to run out takes the big one and the game is over. A new count starts a new game.",
               },
             )}
           </p>
