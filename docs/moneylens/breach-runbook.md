@@ -26,11 +26,12 @@ Written for `PRIV-9` in [`docs/moneylens.md`](../moneylens.md). It covers the en
 
 ## 1. Notice something
 
-Signs of a breach come from three places:
+Signs of a breach come from four places:
 
 1. **Cloudflare Worker error lines.** Request-level logging is switched off in `wrangler.jsonc` so headers and cookies are not stored (`security-assessment.md` 1.8). Error lines record the error kind only, with no transaction text or bodies (`OBS-1`). `sweep.ts` also logs errors when the weekly sweep sees an anomaly (such as `"the sweep did not believe the accounts service"` or `"the sweep found every account missing"`). Automated alerts on error spikes, sign-in failures, quota exhaustion, and unusual sync volume (`SEC-16`) are **to confirm** (not yet verified as wired in Cloudflare).
 2. **A user's message.** A user writes to `privacy@changle.ca` or support (for example, reporting unknown devices or unexpected wrong-passphrase attempts on the **Devices and record** screen, or missing/unexpected data).
-3. **A `security@changle.ca` report.** A researcher or user reports a bug via `/.well-known/security.txt` and the vulnerability disclosure policy (`SEC-14`; publication status **to confirm**). Acknowledge the report promptly (within 24 hours).
+3. **A `security@changle.ca` report.** A researcher or user reports a bug via `/.well-known/security.txt` and the vulnerability disclosure policy (`SEC-14`; published on money.changle.ca since 3 December 2026, and `security@changle.ca` forwards to the operator). Acknowledge the report promptly (within 24 hours).
+4. **A Cloudflare monitor.** Four monitors email the operator when money.changle.ca has more 5xx answers, refused sign-ins and wrong proofs (401, 403, 422), limits reached (429) or requests to `/api/` than usual (`SEC-16`; `runbooks.md`, "Set up outside the repository"). They count answers only.
 
 If a report is posted publicly (such as a GitHub Issue in this public repository), move the details to a private note outside the repository immediately and close or edit the public issue to remove sensitive details. Do not paste real user data, emails, or financial records into GitHub issues, pull requests, or AI chat tools (`SEC-12`, `AGENTS.md`).
 

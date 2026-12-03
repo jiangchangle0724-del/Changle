@@ -29,11 +29,13 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| `privacy@`、`security@` 两个邮箱（Cloudflare 邮件转发到你的邮箱） | 🔑 | 改 DNS。点头后 Claude 在后台设，随后加 `security.txt` 和漏洞报告说明（SEC-14） |
+| `privacy@`、`security@` 两个邮箱（Cloudflare 邮件转发到你的邮箱） | ✅ | 12-03 设好，转到 jiangchangle0724@gmail.com；其他地址的信丢弃。`security.txt` 和中英文的漏洞报告说明也上线了（SEC-14） |
 | 后台账号都用通行密钥（GitHub、Cloudflare、Resend、邮箱，SEC-8） | 👤 | 要你本人操作 |
-| GitHub：密钥扫描、推送保护、MoneyLens 路径必过检查、依赖更新 PR（SEC-7、SEC-9） | 🔑 | 免费。「必须有人审」那条会挡住 Claude 自己合并，要你定怎么设 |
-| Cloudflare：money.changle.ca 的限速规则、出错和猜错的告警（SEC-16） | 🔑 | 免费版就有 |
-| Cloudflare 往页面加的东西（Page Shield、Web Analytics、防机器人）对 money.changle.ca 关掉 | 🔑 | 「等 Steve 的事」第 8 条 |
+| GitHub：密钥扫描、推送保护（SEC-7） | 👤 | 你点了头；Claude 的 GitHub 连接不许改仓库设置，Claude 应用里的浏览器又没登录 GitHub。你在那个浏览器里登录一次 GitHub，Claude 就能打开；或者你自己在仓库 Settings → Advanced Security 里打开两个开关 |
+| GitHub：MoneyLens 路径必过检查、必须有人审、依赖更新 PR（SEC-9） | 先不开 | 「必须有人审」会挡住 AI 自己合并；必过检查要先让每个 PR 都跑一个检查，会影响别的对话 |
+| 出错、猜错、到上限、请求量异常的告警（SEC-16） | ✅ | Cloudflare 的四个监控，异常时发信到你的邮箱 |
+| 限速 | ✅ | 程序里本来就有（`TRADES`、`ASKS`）；免费版唯一的一条限速规则被 Cloudflare 的「泄露密码」规则占着，没动 |
+| Cloudflare 往页面加的东西 | ✅ / 留着 | Web Analytics、Zaraz、邮件地址混淆、Rocket Loader 对 money.changle.ca 关了（配置规则）。防机器人和脚本监控免费版只能整个 changle.ca 一起关，留着：防机器人的脚本被 MoneyLens 的 CSP 挡住，脚本监控只把地址报给 Cloudflare |
 | 第二个能关停的人（ADM-5） | 👤 | 关停的办法已做好（`server-shell.md`）；给谁、给 GitHub 还是 Cloudflare 的权限，你定 |
 | 关停、清空、删号 | ✅ | 每周清扫（#1103）、清空发信（#1117）、提前 60 天通知再关（#1159） |
 | 每天写入的上限（SEC-15 发现 2） | ✅ | #1193 |
