@@ -9,6 +9,7 @@ import { parseSent, type Sent, type Took } from "./changes";
 import type { Entry, Ledger, Member, Split } from "./core";
 import { isCategory, type Category } from "./categories";
 import { DETAILS, isDay } from "./ops";
+import { codeKind } from "./paycode";
 import type { Logged } from "./history";
 import type { Held, Pushed, Snapshot } from "./sync";
 
@@ -72,7 +73,13 @@ const knownKind = (e: Entry): Entry => {
 
 const isMember = (x: unknown): x is Member => isRecord(x) && isText(x.id) && isText(x.name);
 /** A member as kept: their id and name, and their 收款方式 when it is a line of words. */
-const asMember = (m: Member): Member => (typeof m.pay === "string" && m.pay ? { id: m.id, name: m.name, pay: m.pay } : { id: m.id, name: m.name });
+// (a 收款方式 that isn't words, or a 收款码 not of a kind taken, is let go, and the person kept)
+const asMember = (m: Member): Member => ({
+  id: m.id,
+  name: m.name,
+  ...(typeof m.pay === "string" && m.pay ? { pay: m.pay } : {}),
+  ...(typeof m.code === "string" && codeKind(m.code) ? { code: m.code } : {}),
+});
 
 /** A ledger, with anything that isn't the shape of a member or an entry left out; null when it isn't a ledger, or has nobody in it. */
 export function asLedger(x: unknown): Ledger | null {

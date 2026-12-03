@@ -22,6 +22,7 @@ import { balances, expensesOf, MAX_ITEMS, MAX_MEMBERS, nextRot, portionsOf, sett
 import { accept, applyChange, MAX_ENTRIES, MAX_FILES, MAX_LINES, parseSent, rebase, type Change, type Sent, type Took } from "../src/split/changes";
 import { holds } from "../src/split/sync";
 import { addExpense, PAY_MAX, removeMember, renameMember, startLedger } from "../src/split/ops";
+import { CODE_MAX, codeKind } from "../src/split/paycode";
 import { asLedger } from "../src/split/shape";
 import { randomLedger, rng } from "./split/ledgers";
 
@@ -581,6 +582,43 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   const good = { id: "c-pay", at: 1, change: { do: "pay", member: "s", pay: "x@y.z" } };
   eq(parseSent(good)?.change, { do: "pay", member: "s", pay: "x@y.z" }, "read off the network");
   eq([parseSent({ ...good, change: { do: "pay", member: "s" } }), parseSent({ ...good, change: { do: "pay", member: "s", pay: 5 } }), parseSent({ ...good, change: { do: "pay", member: "s s", pay: "x" } }), parseSent({ ...good, change: { do: "pay", member: "s", pay: "x".repeat(401) } })], [null, null, null, null], "not without one, not a number, not a made-up member id, not past what is read at all");
+}
+
+// ---------- 收款码: the text inside someone's payment QR code, set, changed, taken off ----------
+{
+  const start = startLedger("q", "周末", "CAD", [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }]);
+  const wx = "wxp://f2f0Ab3dEf-Gh_ij1KlMnOp2QrStUvWxYz";
+  const ali = "HTTPS://QR.ALIPAY.COM/FKX18208ABCDEFGHIJ";
+  eq(
+    [wx, ali, "https://qr.alipay.com/fkx12345abcde", "https://qr.95516.com/00010000/01116734", "https://paypal.me/stevej", "https://www.paypal.com/paypalme/stevej/25", "weixin://wxpay/bizpayurl?pr=abc", "https://evil.example/qr.alipay.com/fkx123456", "http://qr.alipay.com/fkx123456", "wxp://short", `wxp://${"a".repeat(CODE_MAX)}`, " wxp://f2f0Ab3dEf "].map(codeKind),
+    ["wechat", "alipay", "alipay", "unionpay", "paypal", "paypal", null, null, null, null, null, null],
+    "the kinds taken: WeChat's wxp://, Alipay's (in capitals too), UnionPay's, PayPal's; not another link, not plain http, not too short or too long, not with spaces round it",
+  );
+  const set = applyChange(start, { do: "code", member: "s", code: `  ${wx}  ` });
+  eq(set?.members[0], { id: "s", name: "Steve", code: wx }, "set for someone, as read (spaces round it dropped)");
+  eq(
+    [applyChange(set!, { do: "code", member: "s", code: wx }), applyChange(start, { do: "code", member: "zz", code: wx }), applyChange(start, { do: "code", member: "w", code: " " }), applyChange(start, { do: "code", member: "w", code: "https://evil.example/pay" }), applyChange(set!, { do: "code", member: "s", code: "not a code" })],
+    [null, null, null, null, null],
+    "nothing changes: the same again, someone who isn't there, nothing to take off, a link of another kind (and the one they had stays)",
+  );
+  const both = applyChange(applyChange(set!, { do: "pay", member: "s", pay: "steve@example.com" })!, { do: "code", member: "s", code: ali });
+  eq(both?.members[0], { id: "s", name: "Steve", code: ali, pay: "steve@example.com" }, "changed to Alipay's, beside a 收款方式");
+  const off = applyChange(both!, { do: "code", member: "s", code: "" });
+  eq([off?.members[0], applyChange(both!, { do: "pay", member: "s", pay: "" })?.members[0]], [{ id: "s", name: "Steve", pay: "steve@example.com" }, { id: "s", name: "Steve", code: ali }], "each taken off on its own leaves the other");
+  eq([renameMember(set!, "s", "Steve J").members[0].code, removeMember(set!, "s").members.map((m) => m.id), balances(set!)], [wx, ["w", "m"], balances(start)], "renamed, it stays with them; taken off the roster, it goes with them; it changes nobody's money");
+  // sent and taken by the server, and read back by a phone
+  const served = serve(start, [sent({ do: "code", member: "s", code: wx }), sent({ do: "code", member: "s", code: wx }), sent({ do: "code", member: "w", code: "https://evil.example/pay" })]);
+  eq([served.ledger.members.map((m) => m.code ?? null), served.took], [[wx, null, null], ["new", "nothing", "nothing"]], "the server takes it once; the same again, or a link of another kind, is nothing");
+  eq(asLedger(JSON.parse(JSON.stringify(served.ledger)))?.members[0], { id: "s", name: "Steve", code: wx }, "and a phone reads it back");
+  eq(
+    [asLedger({ ...served.ledger, members: [{ id: "s", name: "Steve", code: "https://evil.example/pay" }, ...served.ledger.members.slice(1)] })?.members[0], asLedger({ ...served.ledger, members: [{ id: "s", name: "Steve", code: 5 as unknown as string }, ...served.ledger.members.slice(1)] })?.members[0]],
+    [{ id: "s", name: "Steve" }, { id: "s", name: "Steve" }],
+    "a 收款码 not of a kind taken, or not words, is let go, and the person kept",
+  );
+  const good = { id: "c-code", at: 1, change: { do: "code", member: "s", code: wx } };
+  eq(parseSent(good)?.change, { do: "code", member: "s", code: wx }, "read off the network");
+  eq([parseSent({ ...good, change: { do: "code", member: "s" } }), parseSent({ ...good, change: { do: "code", member: "s", code: 5 } }), parseSent({ ...good, change: { do: "code", member: "s s", code: wx } })], [null, null, null], "not without one, not a number, not a made-up member id");
+  eq([holds(served.ledger, { do: "code", member: "s", code: ` ${wx}` }), holds(served.ledger, { do: "code", member: "w", code: wx }), holds(start, { do: "code", member: "w", code: "" })], [true, false, true], "a phone sees its change stuck when the ledger has it as it was sent (or has none, for one taken off)");
 }
 
 // ---------- 分类: an expense's kind, kept, changed, taken off ----------
