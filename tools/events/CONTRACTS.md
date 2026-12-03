@@ -79,9 +79,12 @@ an event is in it when its name says so (a job or career fair, a hiring event, a
 mock interview, job search, WorkBC, meet the employer, credential recognition, 招聘 求职 简历 面试
 就业…; a word that only looks like it isn't: "Interview with the author", "Career retrospective") or a
 label of its source does (VPL's "Career & Employment", RPL's "Business & Employment", ISSofBC's
-"Find Work"); that is decided when publishing and wins over the AI's choice, except `family`. The AI
-is told about `career` too, and to say in the sentence who may come when the text limits it (only
-permanent residents, only a service's registered clients). Other practical help (tax clinics, tech
+"Find Work"); that is decided when publishing and wins over the AI's choice, except `family`. Only
+the rule gives it: the AI isn't offered `career` and an answer that picks it is read as none (on its
+first morning it gave it to a citizenship class, a cancer-screening talk, a video-game workshop and
+a volunteer programme), and a `career` the AI chose before is published with none. The AI is told
+to say in the sentence who may come when the text limits it (only permanent residents, only a
+service's registered clients). Other practical help (tax clinics, tech
 help, citizenship tests) fits none. The weekend's picture (`/go/weekly`) never picks a `career` event.
 
 The area is the venue's municipality: `vancouver` the City and UBC's campus (温哥华市); `richmond`

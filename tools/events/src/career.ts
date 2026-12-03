@@ -1,8 +1,10 @@
 // 求职就业 (`career`), the ninth category (Steve, 2 December 2026: "local career development, career
 // fairs… WorkBC, MOSAIC"): job fairs and hiring events, help with résumés and interviews, job-search
 // workshops, career planning, employment services' sessions. Few sources say so in a category of
-// their own and the AI used to leave these with none, so a source's label or the event's name decides,
-// and that wins over what the AI chose (src/publish.ts). Something made for children stays `family`.
+// their own, so a source's label or the event's name decides, and that wins over what the AI chose
+// (src/publish.ts). Something made for children stays `family`. The AI doesn't choose it: on its
+// first morning (3 December) it gave it to a citizenship class, a cancer-screening talk, a video-game
+// workshop and a newcomers' volunteer programme; a `career` it chose then is published with none.
 import type { Category } from "./types";
 
 /** A source's label that says so: VPL's "Career & Employment", RPL's "Business & Employment", ISSofBC's "Find Work". */
@@ -32,9 +34,13 @@ export function isCareer(title: string, labels: readonly string[] = []): boolean
   return NAME.test(title) || labels.some((l) => LABEL.test(l));
 }
 
-/** The category an event is published in: `career` when it's about work (unless it's made for children), else the one it has. */
-export function withCareer(category: Category | null, title: string, labels: readonly string[] = []): Category | null {
-  return category !== "family" && isCareer(title, labels) ? "career" : category;
+/**
+ * The category an event is published in: `career` when it's about work (unless it's made for
+ * children), else the one it has; none for a `career` the AI chose on its own (`by` "ai").
+ */
+export function withCareer(category: Category | null, title: string, labels: readonly string[] = [], by: string | null = null): Category | null {
+  if (isCareer(title, labels)) return category === "family" ? "family" : "career";
+  return category === "career" && by === "ai" ? null : category;
 }
 
 /** The labels as stored (events.source_categories, a JSON list). */

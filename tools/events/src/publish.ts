@@ -39,6 +39,7 @@ interface Row {
   venue_lat: number | null;
   venue_lon: number | null;
   category: Category | null;
+  category_by: string | null;
   source_categories: string | null;
   tags: string;
   price_min: number | null;
@@ -65,7 +66,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
   const { results } = await env.DB.prepare(
     `SELECT e.id, e.source, e.title, e.title_zh, e.summary_zh, e.summary_en, e.start_at, e.end_at, e.all_day, e.time_tbd, e.status,
             v.name AS venue_name, v.address AS venue_address, v.area AS venue_area, v.area_check AS venue_area_check, v.lat AS venue_lat, v.lon AS venue_lon,
-            e.category, e.source_categories, e.tags, e.price_min, e.is_free, e.lang, e.url, e.image_url, e.featured, e.updated_at
+            e.category, e.category_by, e.source_categories, e.tags, e.price_min, e.is_free, e.lang, e.url, e.image_url, e.featured, e.updated_at
        FROM events e
        LEFT JOIN venues v ON v.id = e.venue_id
        LEFT JOIN sources s ON s.id = e.source
@@ -92,7 +93,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     area: r.venue_area,
     areaCheck: !!r.venue_area_check,
     // about work, by its name or its source's labels: 求职就业, whatever the AI chose (src/career.ts)
-    category: withCareer(r.category, r.title, storedLabels(r.source_categories)),
+    category: withCareer(r.category, r.title, storedLabels(r.source_categories), r.category_by),
     tags: JSON.parse(r.tags) as Tag[],
     priceMin: r.price_min,
     isFree: r.is_free == null ? null : !!r.is_free,
