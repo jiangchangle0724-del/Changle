@@ -423,6 +423,14 @@ deck B ┘                                                                 horn,
   the song box, 从手机传歌, the 歌单 and the sound board (音效, below; the twelve pads until Nov 13),
   🔥 and ❄️, 弹幕, the host's card (报幕, 弹幕 and the TV's dancer on or off; at the end, 再来一场: its stretches and
   结束这一场 gone on Nov 13); 跟着跳 at the very bottom until Nov 14.
+- **The look** (Steve on Dec 2: "在界面美观设计和动画交互上也进行升级"): the player has a record that
+  turns while the music plays (still while it's paused), the title coming in when it changes, and the
+  card's edge and a few bars lit on the music's beat (`phone/beat.ts`: the speaker's bars for the DJ;
+  a whole song's own tempo from its start, as the TV's dancer counts it), so every phone at the table
+  pulses with the TV. A song asked for comes into the 歌单 with a little rise; the one up next is lit
+  along its edge, a light running across it. On the TV the song up next drops in with its record
+  turning, and a song asked for coming on sends a band of the room's light across the screen (the
+  video too). With reduced motion: no turning, no pulse, no sweep, fades only.
 - **The screens:** the TV shows the song asked for that's up next (the two decks, the fader and the
   rest of the board round it went on Nov 14), who played which sound, and a line (`jukeText`: what
   comes next, 暂停 held, or a floor that's dragging between songs told to ask for a song everyone

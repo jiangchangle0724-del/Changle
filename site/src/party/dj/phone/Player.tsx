@@ -7,6 +7,7 @@ import type { DjView, ReqView } from "../../../shared/protocol";
 import { haptic } from "../../../lib/sfx";
 import { CHEERS, songName } from "../deck/words";
 import { mixLine } from "../parts";
+import { useBeat, useBeatStyle } from "./beat";
 
 /** What a phone tells the room: the game action `{ x, ...data }`. */
 export type G = (x: string, data?: Record<string, unknown>) => void;
@@ -36,6 +37,11 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
   const bday = live && aired?.bday ? aired : null;
   // 唱歌模式 (Dec 2): someone sings the song on now: the table cheers them on (the singer sees the count)
   const singing = live && song?.sing ? song : null;
+  // the look (Dec 2): a record turning while the music plays, and the card and its bars lit on the
+  // music's beat, every phone at the table with the TV
+  const beat = useBeat(v);
+  const { key: beatKey, style: beatStyle } = useBeatStyle(beat, song?.id ?? "dj");
+  const turning = live && !paused;
   const [pops, setPops] = useState<{ id: number; k: number }[]>([]);
   const popN = useRef(0);
   const cheer = (k: number) => {
@@ -70,7 +76,8 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
     g("seek", { by });
   };
   return (
-    <section className={`djk-player${paused ? " is-paused" : ""}`} aria-label={zh ? "播放" : "Player"}>
+    <section className={`djk-player${paused ? " is-paused" : ""}`} style={beatStyle} aria-label={zh ? "播放" : "Player"}>
+      {beat && <span key={beatKey} className="djk-player-glow" aria-hidden="true" />}
       {bday && (
         <p className="djk-bday" role="status">
           <span aria-hidden="true">🎂</span>
@@ -78,16 +85,31 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
         </p>
       )}
       <div className="djk-player-now" aria-live="polite">
-        <span className="djk-player-kicker">{kicker}</span>
-        <span className="djk-player-title">{title}</span>
-        {by && <span className="djk-player-by">{whose(by)}</span>}
-        {giftLine && (
-          <span className="djk-player-gift">
-            <span aria-hidden="true">🎁</span>
-            {giftLine}
+        <span className={`djk-disc${turning ? " is-on" : ""}`} aria-hidden="true">
+          <i />
+        </span>
+        <span className="djk-player-text">
+          <span className="djk-player-kicker">{kicker}</span>
+          <span key={title} className="djk-player-title">
+            {title}
+          </span>
+          {by && <span className="djk-player-by">{whose(by)}</span>}
+        </span>
+        {beat && (
+          <span key={beatKey} className="djk-eq" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
           </span>
         )}
       </div>
+      {giftLine && (
+        <span className="djk-player-gift">
+          <span aria-hidden="true">🎁</span>
+          {giftLine}
+        </span>
+      )}
       {singing &&
         (singing.by === me ? (
           <p className="djk-sing-you" role="status">
