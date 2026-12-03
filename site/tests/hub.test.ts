@@ -1226,6 +1226,80 @@ function fakeStripe(live: boolean) {
   ok("kept out: a deleted account's holds go with it");
 }
 
+// ---- MoneyLens's mail about a vault being emptied (eraseMail.ts, its request 6) ----
+{
+  const mails: Row[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+    mails.push(JSON.parse(String(init?.body ?? "{}")));
+    return new Response(JSON.stringify({ id: "fake" }), { status: 200 });
+  }) as typeof fetch;
+  const { hub, s } = await hubOn({ DEV_MAIL_URL: "http://mail.test/emails", MONEY: { accountGone: async () => {}, accountChanged: async () => {}, accountHeld: async () => {} } });
+  const to = (a: string) => mails.filter((x) => JSON.stringify(x.to) === JSON.stringify([a]));
+  const ann = await join(hub, "ann@example.test");
+  const asked = Date.UTC(2026, 11, 2, 4, 40); // (Dec 1 in the evening in Vancouver: 8:40 or 9:40 p.m., as the time zone data has it)
+  const facts = { asked, due: asked + 7 * 86_400_000, device: "Chrome on Windows" };
+  await s.settled();
+  mails.length = 0;
+
+  assert.equal(await hub.mailErase(ann.id, "asked", facts), true);
+  await s.settled();
+  const m = to("ann@example.test");
+  assert.equal(m.length, 1, "to the account's address");
+  const text = String(m[0].text);
+  assert.match(String(m[0].subject), /清空你的心里有数保险库.*MoneyLens vault/);
+  assert.match(text, /有人在 12月1日 2[01]:40 用 Chrome on Windows 要求清空你的心里有数保险库，12月8日 2[01]:40 会清空/);
+  assert.match(text, /用口令、恢复码或通行密钥打开保险库，就取消了。两样都丢了的话不用管/);
+  assert.match(text, /on December 1 at [89]:40 p\.m\., from Chrome on Windows, and it will be emptied on December 8 at [89]:40 p\.m\. unless/);
+  assert.doesNotMatch(String(m[0].html), /<a /, "no link to cancel it: that takes the passphrase, recovery code or passkey");
+  assert.doesNotMatch(text, /\.\./);
+  assert.ok(m[0].reply_to, "replies go to the site's contact");
+  ok("mailErase asked: the account's address hears when, from what device, and how only the vault cancels it (no link)");
+
+  assert.equal(await hub.mailErase(ann.id, "asked", facts), true, "MoneyLens calling again: true");
+  await s.settled();
+  assert.equal(to("ann@example.test").length, 1, "and no second mail");
+  assert.equal(await hub.mailErase(ann.id, "erased", facts), true);
+  await s.settled();
+  const done = to("ann@example.test")[1];
+  assert.match(String(done.subject), /清空了.*was emptied/);
+  assert.match(String(done.text), /你的心里有数保险库在 12月8日 2[01]:40 清空了（12月1日 2[01]:40 有人要求的）。/);
+  assert.match(String(done.text), /Your MoneyLens vault was emptied on December 8 at [89]:40 p\.m\. \(asked for on December 1 at [89]:40 p\.m\.\)\./);
+  ok("mailErase: once per kind and ask; erased says when it was emptied and when it was asked");
+
+  // moved to another address lately: the old one hears too
+  const ch = await req(hub, "POST", "/me/email", { email: "ann-new@example.test", lang: "zh" }, ann.token);
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: ch.json.dev, oldCode: ch.json.devNow }, ann.token)).status, 200);
+  await s.settled();
+  mails.length = 0;
+  assert.equal(await hub.mailErase(ann.id, "asked", { ...facts, asked: asked + 1000, device: "<b>Anything</b>" }), true);
+  await s.settled();
+  const now = to("ann-new@example.test")[0];
+  const old = to("ann@example.test")[0];
+  assert.ok(now && old, "the address it has now, and the one it moved off");
+  assert.match(String(old.text), /换走了，所以也告诉你/);
+  assert.match(String(old.text), /reply to this email right away/);
+  assert.doesNotMatch(String(now.text), /换走/);
+  assert.doesNotMatch(String(now.text), /Anything|<b>/, "a device name that isn't MoneyLens's own is left out");
+  assert.match(String(now.text), /有人在 12月1日 2[01]:40 要求清空/);
+  ok("mailErase: an address the account moved off in the last 30 days hears too; a strange device name is left out");
+
+  assert.equal(await hub.mailErase("uzzzzzzzzzzzz", "asked", facts), false, "no such account: false");
+  await assert.rejects(hub.mailErase("not an id", "asked", facts), /mailErase/);
+  await assert.rejects(hub.mailErase(ann.id, "asked", { ...facts, due: "soon" }), /mailErase/);
+  // (three sent already today: seven more make ten)
+  for (let i = 2; i < 9; i++) assert.equal(await hub.mailErase(ann.id, "asked", { ...facts, asked: asked + i * 1000 }), true);
+  await assert.rejects(hub.mailErase(ann.id, "asked", { ...facts, asked: asked + 99_000 }), /10 today/, "an 11th the same day throws (MoneyLens tries again later)");
+  ok("mailErase: no such account is false; a wrong call throws, and so does an account's 11th in a day");
+
+  await req(hub, "DELETE", "/me", {}, ann.token);
+  assert.deepEqual(Number((s.db.prepare("SELECT COUNT(*) AS n FROM erase_mails WHERE user_id = ?").get(ann.id) as Row).n), 0);
+  assert.equal(await hub.mailErase(ann.id, "erased", facts), false, "deleted: false");
+  ok("mailErase: a deleted account's rows go, and it's no such account after");
+  await s.settled();
+  globalThis.fetch = realFetch;
+}
+
 // ---- an email change drops waiting handoff codes, even with no other phone signed in ----
 {
   const { hub } = await hubOn();

@@ -28,7 +28,7 @@ export const NONCE = /^[A-Za-z0-9_-]{20,64}$/;
 /** a code: 32 bytes, base64url without padding */
 const CODE = /^[A-Za-z0-9_-]{43}$/;
 /** an account id (hub.ts randomId: "u" and lower-case letters and digits) */
-const ACCOUNT = /^u[a-z0-9]{6,24}$/;
+export const ACCOUNT = /^u[a-z0-9]{6,24}$/;
 
 type Value = string | number | null;
 /** the part of a Durable Object's SQL these use (Node's SQLite is wrapped to match in the test) */
