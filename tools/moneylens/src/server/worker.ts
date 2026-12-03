@@ -51,7 +51,8 @@ import { ACTIONS, act, heldElsewhere, proofsIn, sessionFor, signEveryoneOut, sig
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
 import { configOf, listed, type Config, type Settings } from "./gate";
-import { countAccounts, forgetAccount, noteAccount, registryTables, setStamp, stampOf } from "./registry";
+import { accountsAfter, countAccounts, forgetAccount, foundAgain, missingSince, noteAccount, noteMissing, registryTables, setStamp, stampOf } from "./registry";
+import { sweep, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
 import { HEAD_MAX } from "./wire";
@@ -371,6 +372,10 @@ export class VaultDO extends DurableObject<Env> {
   }
 }
 
+/** How often the weekly sweep wakes (sweep.ts), and how soon it tries again when it could not finish. */
+const SWEEP_EVERY = 7 * 24 * 3_600_000;
+const SWEEP_AGAIN = 24 * 3_600_000;
+
 /** The accounts that have signed in (registry.ts). One object for all of them, named "registry". */
 export class Registry extends DurableObject<Env> {
   private open(): Db {
@@ -378,8 +383,46 @@ export class Registry extends DurableObject<Env> {
     registryTables(db);
     return db;
   }
-  note(id: string): boolean {
-    return noteAccount(this.open(), id, Date.now());
+  /** Notes an account; and, from the first one on, keeps the weekly sweep waking (its alarm). */
+  async note(id: string): Promise<boolean> {
+    const noted = noteAccount(this.open(), id, Date.now());
+    if (noted && (await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_EVERY);
+    return noted;
+  }
+
+  /**
+   * The weekly sweep (ARCH-10, sweep.ts): the data of accounts no longer at changle.ca is erased. Said in the log by
+   * its counts alone. It wakes again a week later; a day later when the accounts service gave no answer, when not all
+   * that were due were erased, or when the sweep itself failed.
+   */
+  async alarm(): Promise<void> {
+    let swept: Swept | null = null;
+    try {
+      swept = await sweep(this.sweepDoors(), Date.now());
+      console.log(`moneylens: the sweep: ${swept.asked} asked, ${swept.missing} missing (${swept.noted} newly), ${swept.erased} erased, ${swept.left} left${swept.stopped ? `; stopped: ${swept.stopped}` : ""}`);
+      if (swept.stopped === "too-many") console.error("moneylens: the sweep did not believe the accounts service: most accounts newly missing at once; nothing noted or erased");
+      if (swept.all) console.error("moneylens: the sweep found every account missing: none is erased until missing four weeks");
+    } catch (e) {
+      console.error("moneylens: the sweep failed", e instanceof Error ? e.name : typeof e);
+    } finally {
+      const soon = swept === null || swept.stopped === "service" || swept.left > 0;
+      await this.ctx.storage.setAlarm(Date.now() + (soon ? SWEEP_AGAIN : SWEEP_EVERY));
+    }
+  }
+
+  /** The sweep's doors: this registry's own tables, the accounts service, each account's own object. */
+  private sweepDoors(): SweepDoors {
+    const db = this.open();
+    return {
+      ids: (after, n) => accountsAfter(db, after, n),
+      exists: (ids) => this.env.ACCOUNTS.exists(ids),
+      missingSince: (id) => missingSince(db, id),
+      noteMissing: (id, now) => noteMissing(db, id, now),
+      foundAgain: (id) => foundAgain(db, id),
+      newStamp: () => setStamp(db, newId()),
+      erase: (id) => this.env.VAULTS.get(this.env.VAULTS.idFromName(id)).erase(),
+      forget: (id) => forgetAccount(db, id),
+    };
   }
   forget(id: string): void {
     forgetAccount(this.open(), id);

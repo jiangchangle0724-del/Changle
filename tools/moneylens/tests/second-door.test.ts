@@ -33,23 +33,26 @@ const OWNER = "uinventedowner1";
 const PASSPHRASE = "eleven quiet herons fold maps";
 const FROM = "203.0.113.50";
 
-type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void> };
+type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; getAlarm(): Promise<number | null>; setAlarm(at: number): Promise<void> };
 type Vault = { signIn(made: unknown): Promise<string>; signEveryoneOut(): void; erase(): Promise<void>; fetch(request: Request): Promise<Response> };
 type Shell = {
   default: { fetch(request: Request, env: object): Promise<Response> };
   VaultDO: new (ctx: { storage: Storage }, env: object) => Vault;
-  Registry: new (ctx: { storage: Storage }, env: object) => { note(id: string): boolean; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void };
+  Registry: new (ctx: { storage: Storage }, env: object) => { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void };
   Internal: new (ctx: object, env: object) => { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void> };
 };
 const shell = workerModule() as Promise<Shell>;
 
 function storageOf(db: ReturnType<typeof sqlite>): Storage {
+  let alarm: number | null = null;
   return {
     sql: db.sql,
     transactionSync: (work) => db.atomically(work),
     async deleteAll() {
       for (const row of db.raw.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").all()) db.raw.exec(`DROP TABLE "${String((row as { name: string }).name)}"`);
     },
+    getAlarm: async () => alarm,
+    setAlarm: async (at) => void (alarm = at),
   };
 }
 

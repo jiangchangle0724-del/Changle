@@ -999,6 +999,38 @@ the account's sessions; `count()` says how many accounts are noted. All answer n
 account that was never here, and the first two throw when they fail, so that the caller tries
 again; a notice whose stamp could not be set does nothing else.
 
+**The weekly sweep (ARCH-10, `sweep.ts`; added 2 December 2026, the owner's go-ahead the same day).**
+The notice is the way an account's data goes when the account is deleted at changle.ca; the sweep
+is the net under it, for a notice that never came. Once a week the registry's alarm (set by the
+first account noted; a Durable Object alarm, so no Cloudflare setting changed) asks the accounts
+service, a hundred ids at a time, which accounts it still has (`Handoff.exists`), and does for an
+account it does not have what the notice does: a new stamp, the object emptied, the entry taken
+off the registry. Erasing cannot be undone, so the service's word is believed slowly:
+- an answer that is not one (it throws; it is not a list of ids; it names an account not asked
+  about) stops the sweep with nothing written, and the alarm wakes again a day later;
+- an account found missing is only noted, with when; it is erased by a sweep at least six days
+  later that still finds it missing, so a fault of a few days in the service erases nothing. Found
+  there again, or signing in meanwhile (a sign-in is noted only once the service traded its code),
+  it is unnoted;
+- if more than half of the accounts asked about are newly missing (from four up), the answer is
+  taken for a fault: nothing is noted or erased, and it is logged as an error ("the sweep did not
+  believe the accounts service"). Those noted at an earlier sweep are not counted, or a registry with many
+  of them could never be swept again;
+- an answer that every account asked about is missing is what a fault most likely looks like (a
+  service reading an empty store), and also the true answer once the last of a few accounts is
+  deleted. It is believed, but at such a sweep only an account missing for four weeks is erased,
+  and it is logged as an error each time ("the sweep found every account missing"). (Refusing an
+  empty answer outright, as first done after the review, would have left a registry of one
+  deleted account never swept: the reviewer's second look, finding 1.);
+- at most twenty-five are erased in one waking; the rest wait a day.
+Each erasing is done on its own, so one that fails is tried at the next sweep. The cost: one call
+to the service per hundred accounts, and up to twenty-five erasings, per waking; well within a
+Worker's limit on calls until tens of thousands of accounts. Reviewed by Claude Sonnet (SEC-9,
+`reviews/weekly-sweep-sonnet.md`). Tested on Node: the sweep's rules (`tests/sweep.test.ts`, with
+SQLite), and through the shell: the alarm set by the first account, waking a week later or a day
+later when the service gives no answer; a sign-in taking off a wrong mark; and an account whose
+notice was lost erased by the second sweep after it went missing (`tests/second-shell.test.ts`).
+
 **Decided here.** A restored database can bring back sessions that had been ended, up to
 twelve hours' worth: the restore runbook ends every session of a restored account
 (`accountChanged` does it). The device's `Remote` over HTTP (`web/remote.ts`) throws for every
@@ -1077,7 +1109,7 @@ that needs a phone or real use (the word sent as a page is left, the idle lock o
 passphrase's cost on a slow phone, a largest push's time on the Free plan).
 
 **Not in this.** Erasing a vault and its seven-day delay (VAULT-5, VAULT-7): it is 1.11. The weekly sweep
-(ARCH-10); the registry it will read exists. Consent and eligibility. The app's pages, and with
+(ARCH-10), added later: see "The weekly sweep" above. Consent and eligibility. The app's pages, and with
 them the page that finishes a sign-in and the content security policy of pages that load
 something (SEC-2). The main site's page that asks for the code. The limits of the platform at
 their real sizes, and what a call is billed, which only a deploy can show.

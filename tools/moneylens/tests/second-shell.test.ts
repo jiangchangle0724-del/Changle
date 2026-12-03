@@ -78,9 +78,9 @@ function sqlite() {
   return { db, raw, tables, snapshot: () => JSON.stringify(raw.prepare("SELECT * FROM sessions ORDER BY id").all()) };
 }
 type Store = ReturnType<typeof sqlite>;
-type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void> };
+type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; getAlarm(): Promise<number | null>; setAlarm(at: number): Promise<void> };
 type Vault = { signIn(made: SignIn & { stamp: string }): Promise<string>; signEveryoneOut(): void; erase(): Promise<void>; fetch(request: Request): Promise<Response> };
-type Registry = { note(id: string): boolean; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void };
+type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void> };
 type Internal = { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void>; count(): Promise<number> };
 type Shell = {
   default: { fetch(request: Request, env: object): Promise<Response> };
@@ -135,6 +135,8 @@ function harness(settings: Settings = {}) {
   let redeems = 0;
   let existsAsked = 0;
   let existsFails = false;
+  /** Accounts the accounts service wrongly leaves out of its answer to `exists` (their codes still trade). */
+  const hidden = new Set<string>();
   const gone = new Set<string>();
   const codes = new Map<string, { id: string; master: boolean; nonce: string }>();
   /** Counts the call, and waits there when a test holds this one. */
@@ -172,7 +174,7 @@ function harness(settings: Settings = {}) {
         existsAsked++;
         await pass("exists");
         if (existsFails) throw new Error("accounts service unavailable");
-        return ids.filter((id) => !gone.has(id));
+        return ids.filter((id) => !gone.has(id) && !hidden.has(id));
       },
     },
     REGISTRY: {
@@ -229,6 +231,8 @@ function harness(settings: Settings = {}) {
       }),
     },
   };
+  // (each object's alarm, as its storage keeps it: the registry's wakes the weekly sweep)
+  const alarms = new Map<Store, number | null>();
   function storage(store: Store): Storage {
     return {
       sql: store.db.sql,
@@ -238,6 +242,8 @@ function harness(settings: Settings = {}) {
           store.raw.exec(`DROP TABLE "${String(row.name).replace(/"/g, '""')}"`);
         }
       },
+      getAlarm: async () => alarms.get(store) ?? null,
+      setAlarm: async (at) => void alarms.set(store, at),
     };
   }
   const registry = new shell.Registry({ storage: storage(registryStore) }, env);
@@ -292,7 +298,16 @@ function harness(settings: Settings = {}) {
     failExists() {
       existsFails = true;
     },
+    hide(id: string) {
+      hidden.add(id);
+    },
     registered: (id: string) => registryStore.raw.prepare("SELECT 1 FROM accounts WHERE id = ?").all(id).length === 1,
+    sweepWakes: () => alarms.get(registryStore) ?? null,
+    missingSince: (id: string) => (registryStore.raw.prepare("SELECT since FROM missing WHERE id = ?").get(id) as { since: number } | undefined)?.since ?? null,
+    /** As if the sweep had found the account missing `ms` earlier (the worker's clock is its own: time is moved here instead). */
+    ageMissing: (id: string, ms: number) => void registryStore.raw.prepare("UPDATE missing SET since = since - ? WHERE id = ?").run(ms, id),
+    /** The registry's alarm going off: the weekly sweep (sweep.ts). */
+    sweepNow: () => registry.alarm(),
     tablesOf: (id: string) => stores.get(id)?.tables() ?? 0,
     sessionsOf: (id: string) => (stores.get(id) && stores.get(id)!.tables() ? Number(stores.get(id)!.raw.prepare("SELECT COUNT(*) AS n FROM sessions").get()!.n) : 0),
     stamp: () => registry.stampNow(),
@@ -321,6 +336,87 @@ const startBody = (vault: string) =>
 // =============================================================================================
 // The previous reviewer's tests (Codex, for 189ad559), with the stand-ins the new head needs
 // =============================================================================================
+
+test("ARCH-10: the first account noted sets the weekly sweep waking a week later, and the next sign-ins leave it where it is", async () => {
+  const h = harness();
+  try {
+    assert.equal(h.sweepWakes(), null);
+    const before = Date.now();
+    await h.login(A);
+    const wakes = h.sweepWakes();
+    assert.ok(wakes !== null && wakes >= before + 7 * 24 * 3_600_000 && wakes <= Date.now() + 7 * 24 * 3_600_000, String(wakes));
+    await h.login(B);
+    await h.login(A);
+    assert.equal(h.sweepWakes(), wakes);
+  } finally {
+    h.close();
+  }
+});
+
+test("ARCH-10: the registry's alarm sweeps, and wakes again a week later, or a day later when the accounts service gives no answer", async () => {
+  const WEEK = 7 * 24 * 3_600_000, DAY = 24 * 3_600_000;
+  const h = harness();
+  try {
+    await h.login(A);
+    await h.login(B);
+    let before = Date.now();
+    await h.sweepNow();
+    let wakes = h.sweepWakes()!;
+    assert.ok(wakes >= before + WEEK && wakes <= Date.now() + WEEK, "a week");
+    h.failExists();
+    before = Date.now();
+    await h.sweepNow();
+    wakes = h.sweepWakes()!;
+    assert.ok(wakes >= before + DAY && wakes <= Date.now() + DAY, "a day");
+    assert.ok(h.registered(A) && h.registered(B));
+  } finally {
+    h.close();
+  }
+});
+
+test("ARCH-10: signing in takes off the mark of an account the sweep was wrongly told is missing", async () => {
+  const h = harness();
+  try {
+    await h.login(A);
+    await h.login(B);
+    h.hide(B);
+    await h.sweepNow();
+    assert.notEqual(h.missingSince(B), null);
+    await h.login(B);
+    assert.equal(h.missingSince(B), null, "still marked after signing in");
+    assert.ok(h.registered(B) && h.tablesOf(B) > 0);
+  } finally {
+    h.close();
+  }
+});
+
+test("ARCH-10: an account deleted at changle.ca whose notice never came is erased by the second sweep after it went missing, as the notice erases it", async () => {
+  const h = harness();
+  try {
+    await h.login(A);
+    await h.login(B);
+    assert.ok(h.tablesOf(B) > 0);
+    // (deleted there; its notice lost)
+    h.deleteAccount(B);
+    const before = Date.now();
+    await h.sweepNow();
+    assert.ok(h.registered(B) && h.tablesOf(B) > 0, "erased at the first sweep that found it missing");
+    const since = h.missingSince(B);
+    assert.ok(since !== null && since >= before && since <= Date.now(), "not noted as missing at the first sweep");
+    assert.equal(h.missingSince(A), null);
+    // a week on
+    h.ageMissing(B, 7 * 24 * 3_600_000);
+    const stamp = h.stamp();
+    await h.sweepNow();
+    assert.ok(!h.registered(B), "still noted");
+    assert.equal(h.tablesOf(B), 0, "its database is not empty");
+    assert.equal(h.missingSince(B), null);
+    assert.notEqual(h.stamp(), stamp, "no new stamp before the erasing");
+    assert.ok(h.registered(A) && h.tablesOf(A) > 0, "the account still there was touched");
+  } finally {
+    h.close();
+  }
+});
 
 test("C9: shell ignores forged routing headers/body accounts and isolates every data route", async () => {
   const h = harness();
