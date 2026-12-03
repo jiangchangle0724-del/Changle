@@ -343,6 +343,12 @@ Pills, plain and firm.
 - While an erasing is asked for, under its notice: how long is left to call it off, as a line of its days (a 4px mark each, seven or as many as it was put off to, those gone by in warning) and in words at 14px ink 600 ("7 days left to call it off", or "Less than a day left").
 - The erase screen counts what goes, as the Privacy page counts what is stored (the same six tiles), before it offers the exports.
 
+### A month in review (`Review.tsx`)
+- A month gone by, told: reached from the home in a month's first week (a row like the quick sort's, the calendar's sign: "November in review", what it says under it) and from the overview's button for any month gone by ("See October in review"); a list of the months gone by chooses another. Read-only, like the overview.
+- The cover is the wallet's own card (paper, `--shadow-card`, its light the month's categories), the month's name at 14px Ink 2, "Spent in November" and the home's figure at 36px 800 with its cents smaller, the month before set against it in the home's chip (danger when more, success when less), and money in and left over on one line under it. It rises in as the wallet does, its light last.
+- Then sheets, coming in a moment after the cover: where the money went (the home's list, five at most, and how much the three largest took), what was unlike the three months before (each as an insight card: its swatch, how far off, the two amounts as bars, the words; or that every category was about as usual), its days (the home's rhythm calendar, no day marked today, then the busiest day and the days nothing was spent), the budgets as they are set now against it, and what is paid on a schedule.
+- With reduced motion nothing rises or fades.
+
 ### A statement saved (`Import.tsx`)
 - The import's last screen: a tick in a ring that draws itself, in success ink on success at 12% into paper; the counts as before; and a sheet of what came in by category, the largest first (five at most), each with its swatch, its name, how many lines, and the amount (money in in success ink). When the save is unsure or did not happen, only the words.
 

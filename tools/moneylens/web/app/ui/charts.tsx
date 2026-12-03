@@ -8,6 +8,8 @@ import { categoryClass } from "./category";
 import { Swatch } from "./glyphs";
 
 export const monthText = (month: string): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { year: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+/** A month's own name, without its year, as the days are named (meters.tsx `dayText`): "11 月", "November". */
+export const monthName = (month: string): string => getLang() === "zh" ? `${Number(month.slice(5, 7))} 月` : new Intl.DateTimeFormat("en-CA", { month: "long", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 const shortMonth = (month: string): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
 
 export { categoryClass };

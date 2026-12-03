@@ -9,15 +9,16 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
-import { Bars, monthText, Ring } from "./charts";
-import { addMonths, type Day } from "../../../src/core/dates";
+import { Bars, monthName, monthText, Ring } from "./charts";
+import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
 /** The month before `month` (YYYY-MM). */
 const monthBefore = (month: string): string => addMonths(`${month}-01` as Day, -1).slice(0, 7);
 
 const RHYTHM: Record<Rhythm, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
 
-export function Overview({ vault, back, report, locked, gone, signedOut }: { vault: OpenVault; back: () => void; report: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+/** `review`: the review of a month gone by (Review.tsx), offered when the month shown is one. */
+export function Overview({ vault, back, report, review, locked, gone, signedOut }: { vault: OpenVault; back: () => void; report: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -86,7 +87,10 @@ export function Overview({ vault, back, report, locked, gone, signedOut }: { vau
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {view.month === null ? <p class="lead">{t("overviewEmpty")}</p> : <>
-      <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
+      <div class="row overview-ways">
+        <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
+        {review && view.month < monthOf(todayHere()) && <button type="button" class="btn btn-quiet" onClick={() => review(view.month!)}>{t("reviewOpen", { month: monthName(view.month) })}</button>}
+      </div>
       {/* (the month, chosen from the list or stepped through one at a time, in the order of time whatever the list's) */}
       <div class="overview-pick">
         <button type="button" class="btn btn-quiet overview-step" aria-label={t("overviewMonthBefore")} disabled={earlier === undefined} onClick={() => setMonth(earlier)}>

@@ -33,6 +33,7 @@ import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
 import { Import } from "./Import";
 import { Ledger } from "./Ledger";
 import { Sort } from "./Sort";
+import { Review } from "./Review";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { openRoom } from "./room";
@@ -74,7 +75,7 @@ async function arrive(ask: Ask): Promise<View> {
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], sort: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], passphrase: ["open"], recovery: ["open"], passkeys: ["open"], erase: ["open"], reset: ["locked"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "locked", "open"], import: ["open"], ledger: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], report: ["open"], more: ["open"], passphrase: ["open"], recovery: ["open"], passkeys: ["open"], erase: ["open"], reset: ["locked"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -180,6 +181,12 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   // which account the transactions screen shows first (none: all of them); not a step of its own, so a page loaded
   // again on that screen shows all of them
   const [ledgerAccount, setLedgerAccount] = useState<string | null>(null);
+  // the month the review laid over tells first (none: the latest gone by)
+  const [reviewMonth, setReviewMonth] = useState<string | undefined>(undefined);
+  const review = (month?: string): void => {
+    setReviewMonth(month);
+    lay("review");
+  };
   // (and the card it was opened from in the wallet, which its screen keeps at its head: Wallet.tsx)
   const [ledgerCard, setLedgerCard] = useState<Lifted | null>(null);
   const lay = useCallback((what: Laid) => {
@@ -249,11 +256,11 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
   // (the quick sort files transactions: while it is shown, the transactions are the place it belongs to)
-  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over === "passphrase" || over === "recovery" || over === "passkeys" || over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : (over as Place);
+  const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null ? "home" : over === "passphrase" || over === "recovery" || over === "passkeys" || over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : (over as Place);
   const locks = (): void => lockUp();
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <div class={at ? "page page-nav" : "page"} data-at={over === "sort" ? "sort" : at ?? undefined}>
+    <div class={at ? "page page-nav" : "page"} data-at={over === "sort" || over === "review" ? over : at ?? undefined}>
       <TopBar />
       {at && <Nav at={at} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} />}
       <main class="main" key={over ? "devices" : view.at}>
@@ -265,7 +272,8 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} review={review} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} secrets={(what) => lay(what)} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "more" && view.at === "open" && <More back={unlay} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} erase={() => go("erase")} />}
         {(over === "passphrase" || over === "recovery") && view.at === "open" && <Secrets key={over} what={over} ask={ask} vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} passkeys={() => relay("passkeys")} />}
@@ -292,7 +300,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
           }, "opening");
         }} gone={startOver} signedOut={() => signedOut()} signOut={signOut} devices={() => lay("devices")} reset={() => lay("reset")} />}
         {/* (the server no longer counts this device as having the vault open: locked from another tab, or erased elsewhere; where things stand is asked again) */}
-        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} />}
+        {!over && view.at === "open" && <Home ask={ask} vault={view.vault} note={view.note} lock={() => lockUp()} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} importing={() => go("import")} ledger={(account, card) => moveTo(() => (go("ledger"), setLedgerAccount(account), setLedgerCard(card ?? null)))} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} review={review} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt">{t("licences")}</a>
@@ -623,7 +631,7 @@ function heldOf(store: Store): Held[] {
 }
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void }) {
+function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review }: { ask: Ask; vault: OpenVault; note?: Key; lock: () => void; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
@@ -694,7 +702,7 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, import
         <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
-      <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} />
+      <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} />
     </section>
   );
 }
