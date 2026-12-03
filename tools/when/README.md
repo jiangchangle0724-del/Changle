@@ -232,6 +232,25 @@ in one go is remembered only while the page is open.
 Every quick fill, and "clear all" under the grid, can be undone for six seconds, or until the
 next tap on a slot, from the line that comes up at the bottom of the screen.
 
+The slots a quick fill (or copying from another gathering) turns on light up one after another
+from the top left of the grid, a step of 24 ms apart and none later than 480 ms (`lightUp` in
+`Event.tsx`, `--wave` and `[data-wave]` in `styles.css`). With less motion they all just change.
+
+### Drag over many (拖着涂)
+
+In "my times", a press on a slot that moves on to others paints the block from it to where it is
+now, as When2meet, Crab Fit and Timeful let people do (2026-12-02): every slot in it becomes what a
+tap makes of the first (free; from a free one, could move things; from one of those, not free), so
+tapping and dragging follow one rule. While it paints, the block is ringed and shows what it will
+be, and the rest of the grid steps back. A mouse paints as soon as it moves to another slot. A
+finger first holds still on its slot for 280 ms (`HOLD_MS`); a finger that moves sooner is
+scrolling, as ever, and paints nothing. Once it holds, the page doesn't scroll under it, and near
+the top or bottom of the window the page scrolls along. Letting go answers it all at once and can be
+undone like a quick fill ("涂上了 12 格有空。"). A press that never leaves its slot is a tap; a held
+finger let go without moving taps once. Not while "to the minute" is on (a tap opens the slot), nor
+before a name is given. `press` in `src/client/ui/Event.tsx`; tests in `tests/e2e/paint.spec.ts`
+(a finger's tests send real touches through Chrome, so they run in Chrome only).
+
 ### Copy from another gathering (照别的聚会填)
 
 Someone answering several gatherings for the same weeks fills in once (2026-11-29; as Crab Fit

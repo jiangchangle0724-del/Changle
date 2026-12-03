@@ -2,7 +2,7 @@
 // slot free, could-move-things, or not) and "everyone" (how many are free in each slot; a tap shows
 // who). Under it the best three with their reasons, and who's in. The host's phone also sets the
 // time, marks who must be there, and removes a duplicate row.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { addDays, allFree, atTime, best, crewOf, dateLabel, dayLabel, dayNotes, deadlineAt, deadlineDays, deadlineLabel, hoursLabel, INVITED_MAX, inviteText, missing, nextAnswer, nudgeText, parseSlot, partHeading, partHeadingShort, partLabel, partRange, partsOf, quickFill, quickSlots, reason, sameName, shortDate, slotKey, slotLabel, slotsOf, spanLabel, splitNames, startWindow, tally, vancouverDay, vancouverMinutes, weatherAt, weekday, weekdayLabel, whenLabel, withNames } from "../../engine";
 import type { Answers, Day, EventState, Here, Lang, Part, Person, Quick, SlotKey, Span, Times, Weather } from "../../engine";
@@ -50,6 +50,36 @@ const RETRY_SAVE_MS = 3000;
 const UNDO_MS = 6000;
 /** How long "set its time" stays up after a slot is tapped. */
 const TAPPED_MS = 5000;
+/** 拖着涂: how long a finger holds still on a slot before a drag paints instead of scrolling. */
+const HOLD_MS = 280;
+/** 拖着涂: how far a finger may wander while holding, in pixels, and still be holding. */
+const HOLD_SLOP = 8;
+/** 拖着涂: how near the top or bottom of the window a drag scrolls the page, in pixels. */
+const EDGE = 56;
+/** A fill of many slots lights them one after another: this much later each step from the top left, up to the last. */
+const WAVE_STEP_MS = 24;
+const WAVE_LAST_MS = 480;
+/**
+ * 拖着涂 (When2meet, Crab Fit and Timeful let people drag over many slots): a press on a slot of
+ * "fill in" that moves on to others paints the rectangle from it to where it is now, everything in
+ * it becoming what a tap makes of the first. A mouse paints at once; a finger first holds still for
+ * HOLD_MS, so a swipe still scrolls the page.
+ */
+type Paint = {
+  pointer: number;
+  touch: boolean;
+  from: SlotKey;
+  to: SlotKey;
+  brush: Answers[string] | undefined;
+  /** painting (a finger held still long enough, or any mouse press) */
+  armed: boolean;
+  /** has been over another slot than the first */
+  moved: boolean;
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+};
 /** My row as this phone has it: my answers, and the part of a slot I gave where it isn't all of it. */
 type Row = { answers: Answers; times: Times };
 const same = (a: Row, b: Row) => {
@@ -119,7 +149,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // the slots a quick fill said "free" for and nobody has tapped since: one tap takes such a slot back
   const [quick, setQuick] = useState<ReadonlySet<SlotKey>>(() => new Set());
   // what the last quick fill replaced, while it can still be taken back
-  const [undo, setUndo] = useState<{ row: Row; quick: ReadonlySet<SlotKey>; said: Key } | null>(null);
+  const [undo, setUndo] = useState<{ row: Row; quick: ReadonlySet<SlotKey>; said: Key; vars?: Record<string, number> } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout>>();
   // by the period: tapping a slot opens its time to the minute instead of going round
   const [minuteMode, setMinuteMode] = useState(false);
@@ -129,6 +159,25 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // the slot just tapped, while "set its time" is offered for it
   const [tapped, setTapped] = useState<SlotKey | null>(null);
   const tappedTimer = useRef<ReturnType<typeof setTimeout>>();
+  // 拖着涂: the press painting now (also in a ref, for the listeners on the window), and the click
+  // a painting press ends with, which mustn't tap its slot again
+  const [paint, setPaint] = useState<Paint | null>(null);
+  const painting = useRef<Paint | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>();
+  const edgeFrame = useRef(0);
+  const noClickUntil = useRef(0);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  // a finger that is painting doesn't scroll the page (it can't be stopped once it has): the grid
+  // listens for that itself, whenever it is (re)drawn
+  const holdStill = useRef((e: TouchEvent) => void (painting.current?.armed && e.preventDefault())).current;
+  const gridEl = useCallback((el: HTMLDivElement | null) => {
+    gridRef.current?.removeEventListener("touchmove", holdStill);
+    el?.addEventListener("touchmove", holdStill, { passive: false });
+    gridRef.current = el;
+  }, []);
+  // a fill of many slots at once: when each of them lights up, from the top left
+  const [wave, setWave] = useState<ReadonlyMap<SlotKey, number> | null>(null);
+  const waveTimer = useRef<ReturnType<typeof setTimeout>>();
   const [nudge, setNudge] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const fillPanel = useRef<HTMLElement>(null);
@@ -354,7 +403,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
   };
-  useEffect(() => () => (clearTimeout(saveTimer.current), clearTimeout(undoTimer.current), clearTimeout(tappedTimer.current)), []);
+  useEffect(() => () => (clearTimeout(saveTimer.current), clearTimeout(undoTimer.current), clearTimeout(tappedTimer.current), clearTimeout(waveTimer.current)), []);
   // one of the others has just filled in: the line at the top says so for a moment
   const done = useFinished(snap?.state.people, [snap?.me, proxy?.id]);
   // Vancouver's forecast, when any of the days asked about is in the coming week
@@ -455,6 +504,8 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       return next;
     });
   const parts = partsOf(state.grain);
+  // 拖着涂: the slots a press is painting, once it shows (a finger that has held still, a mouse that has moved on)
+  const paintedSlots = mode === "fill" && paint?.armed && (paint.moved || paint.touch) ? new Set(block(paint.from, paint.to)) : null;
   const everySlot = quickSlots({ kind: "all" }, state.days, state.grain);
   const weekendSlots = quickSlots({ kind: "weekends" }, state.days, state.grain);
   const eveningSlots = quickSlots({ kind: "evenings" }, state.days, state.grain);
@@ -537,8 +588,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       return setOpen({ kind: "time", slot });
     }
     const next = { ...mine };
-    // a slot filled in one go and not touched since: one tap says "not this one"
-    const to = quick.has(slot) && next[slot] === 2 ? undefined : nextAnswer(next[slot]);
+    const to = nextFor(slot);
     if (to) next[slot] = to;
     else delete next[slot];
     if (quick.has(slot)) setQuick(new Set([...quick].filter((x) => x !== slot)));
@@ -550,6 +600,127 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       setTapped(slot);
       tappedTimer.current = setTimeout(() => setTapped(null), TAPPED_MS);
     }
+  }
+
+  /** What a tap makes of a slot: the next answer round; for one a quick fill gave and nobody has tapped since, "not this one". */
+  function nextFor(slot: SlotKey) {
+    return quick.has(slot) && mine[slot] === 2 ? undefined : nextAnswer(mine[slot]);
+  }
+
+  /** 拖着涂: every slot of the rectangle from one slot to another, along the days and the parts. */
+  function block(a: SlotKey, b: SlotKey): SlotKey[] {
+    const [one, two] = [parseSlot(a)!, parseSlot(b)!];
+    const [d0, d1] = [state.days.indexOf(one.day), state.days.indexOf(two.day)].sort((x, y) => x - y);
+    const [p0, p1] = [parts.indexOf(one.part), parts.indexOf(two.part)].sort((x, y) => x - y);
+    const out: SlotKey[] = [];
+    for (let d = d0; d <= d1; d++) for (let p = p0; p <= p1; p++) out.push(slotKey(state.days[d], parts[p]));
+    return out;
+  }
+
+  /** Many slots at once to one answer (or none), with a moment to take it back: a drag over them. */
+  function paintSlots(slots: readonly SlotKey[], brush: Answers[string] | undefined) {
+    const next = { ...mine };
+    for (const slot of slots) brush ? (next[slot] = brush) : delete next[slot];
+    clearTimeout(undoTimer.current);
+    forgetTapped();
+    setUndo({ row: { answers: mine, times: myTimes }, quick, said: brush === 2 ? "paintedFree" : brush === 1 ? "paintedMaybe" : "paintedClear", vars: { n: slots.length } });
+    undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
+    setQuick(new Set([...quick].filter((x) => !slots.includes(x))));
+    put(next);
+  }
+
+  /** Light these slots up one after another, from the top left of the grid: many filled at once. */
+  function lightUp(slots: Iterable<SlotKey>) {
+    const when = new Map<SlotKey, number>();
+    for (const slot of slots) {
+      const at = parseSlot(slot);
+      if (at) when.set(slot, Math.min(WAVE_LAST_MS, (state.days.indexOf(at.day) + parts.indexOf(at.part)) * WAVE_STEP_MS));
+    }
+    clearTimeout(waveTimer.current);
+    setWave(when);
+    waveTimer.current = setTimeout(() => setWave(null), WAVE_LAST_MS * 2 + 400);
+  }
+
+  /** 拖着涂: the slot of this grid under a point of the window, if any. */
+  function slotAt(x: number, y: number): SlotKey | null {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>(".cell[data-slot]");
+    return el && gridRef.current?.contains(el) ? (el.dataset.slot as SlotKey) : null;
+  }
+
+  /** 拖着涂: a press on the grid of "fill in". Answers what a click would, unless it moves on to other slots. */
+  function press(e: PointerEvent) {
+    if (mode !== "fill" || minuteMode || !(proxy || name.trim()) || painting.current) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const slot = (e.target as Element).closest<HTMLElement>(".cell[data-slot]")?.dataset.slot as SlotKey | undefined;
+    if (!slot) return;
+    const touch = e.pointerType === "touch";
+    const p: Paint = { pointer: e.pointerId, touch, from: slot, to: slot, brush: nextFor(slot), armed: !touch, moved: false, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+    painting.current = p;
+    const follow = () => {
+      const now = painting.current;
+      if (!now?.armed) return;
+      const slot = slotAt(now.x, now.y);
+      if (slot && slot !== now.to) {
+        now.to = slot;
+        now.moved ||= slot !== now.from;
+        setPaint({ ...now });
+      }
+    };
+    // near the top (under the sticky names of the periods) or the bottom of the window, the page
+    // scrolls along, faster the nearer the edge
+    const scrollAlong = () => {
+      edgeFrame.current = 0;
+      const now = painting.current;
+      if (!now?.armed) return;
+      const heads = gridRef.current?.querySelector(".grid-heads")?.getBoundingClientRect();
+      const top = heads && heads.top <= 1 ? heads.bottom : 0;
+      const by = now.y < top + EDGE ? -(top + EDGE - now.y) : now.y > innerHeight - EDGE ? now.y - (innerHeight - EDGE) : 0;
+      if (by === 0) return;
+      scrollBy(0, Math.max(-24, Math.min(24, Math.round(by / 3))));
+      follow();
+      edgeFrame.current = requestAnimationFrame(scrollAlong);
+    };
+    const move = (ev: PointerEvent) => {
+      const now = painting.current;
+      if (!now || ev.pointerId !== now.pointer) return;
+      now.x = ev.clientX;
+      now.y = ev.clientY;
+      // a finger that moves before it has held still is scrolling
+      if (!now.armed) return Math.hypot(now.x - now.x0, now.y - now.y0) > HOLD_SLOP && end(false);
+      follow();
+      if (!edgeFrame.current) scrollAlong();
+    };
+    const up = (ev: PointerEvent) => ev.pointerId === painting.current?.pointer && end(true);
+    const cancel = (ev: PointerEvent) => ev.pointerId === painting.current?.pointer && end(false);
+    const end = (keep: boolean) => {
+      clearTimeout(holdTimer.current);
+      cancelAnimationFrame(edgeFrame.current);
+      edgeFrame.current = 0;
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", cancel);
+      const done = painting.current;
+      painting.current = null;
+      setPaint(null);
+      if (!keep || !done?.armed) return;
+      // a mouse that never left its slot clicks it, as ever; anything else is answered here
+      if (!done.moved && !done.touch) return;
+      noClickUntil.current = performance.now() + 600;
+      const slots = block(done.from, done.to);
+      if (slots.length === 1) return tap(slots[0]);
+      paintSlots(slots, done.brush);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", cancel);
+    if (touch)
+      holdTimer.current = setTimeout(() => {
+        const now = painting.current;
+        if (!now || now.armed) return;
+        now.armed = true;
+        setPaint({ ...now });
+        navigator.vibrate?.(8);
+      }, HOLD_MS);
   }
 
   /** My answer to one slot, from its sheet: free, could move things, or not free (undefined). */
@@ -602,6 +773,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     setUndo({ row: { answers: mine, times: myTimes }, quick, said: filling ? (skipped ? "quickFilledDawn" : "quickFilled") : "quickCleared" });
     undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
     setQuick(marks);
+    if (filling) lightUp(slots.filter((slot) => mine[slot] !== 2));
     put(which.kind === "none" ? {} : quickFill(mine, slots));
   }
 
@@ -624,6 +796,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     setUndo({ row: { answers: mine, times: myTimes }, quick, said: "copyDone" });
     undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
     setQuick(marks);
+    lightUp(Object.keys(from.answers).filter((slot) => mine[slot] !== from.answers[slot]));
     put(answers, times);
   }
 
@@ -869,7 +1042,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           </div>
         )}
 
-        <div class={`grid grid-${state.grain} grid-${mode}`}>
+        <div
+          class={`grid grid-${state.grain} grid-${mode}`}
+          ref={gridEl}
+          data-painting={paintedSlots ? "" : undefined}
+          onPointerDown={press}
+          onContextMenu={mode === "fill" ? (e) => e.preventDefault() : undefined}
+        >
           {state.grain !== "day" && (
             <div class="grid-row grid-heads" aria-hidden="true">
               <span />
@@ -917,7 +1096,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                 // what "everyone" shows here: the people picked, or everyone
                 const seen = someTallies?.find((x) => x.slot === slot) ?? tl;
                 const seenPeople = some ?? people;
-                const answer = mine[slot];
+                // what the slot shows: my answer, or what a drag over it is painting
+                const painted = !!paintedSlots?.has(slot);
+                const answer = painted ? paint!.brush : mine[slot];
                 const rank = some ? 0 : rankOf(slot);
                 const range = partRange(state.grain, part);
                 const given = mode === "fill" && answer !== undefined && range && myTimes[slot] ? mySpan(slot, range) : null;
@@ -930,9 +1111,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                     data-heat={heat(seen.yes.length, most)}
                     data-mine={answer === 2 ? "yes" : answer === 1 ? "maybe" : "no"}
                     data-set={slot === settledSlot ? "" : undefined}
+                    data-slot={slot}
+                    data-paint={painted ? "" : undefined}
+                    data-wave={wave?.has(slot) ? "" : undefined}
+                    style={wave?.has(slot) ? { "--wave": `${wave.get(slot)}ms` } : undefined}
                     aria-label={label}
                     aria-pressed={mode === "fill" ? answer !== undefined : undefined}
-                    onClick={() => tap(slot)}
+                    onClick={() => performance.now() > noClickUntil.current && tap(slot)}
                     onMouseEnter={
                       canHover && mode === "all"
                         ? (e) => {
@@ -1285,7 +1470,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
       )}
       {/* "undo" and the slot just tapped belong to the grid: not over a sheet (what the page says still is) */}
       <Toast
-        text={toast ?? (open ? null : undo ? t(undo.said) : tapped ? tappedLine(tapped) : null)}
+        text={toast ?? (open ? null : undo ? t(undo.said, undo.vars) : tapped ? tappedLine(tapped) : null)}
         action={
           toast || open
             ? undefined
