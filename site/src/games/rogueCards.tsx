@@ -260,12 +260,14 @@ export const CardFace = memo(function CardFace({ rank, suit, lang, custom, mini 
       <rect x="14" y="230" width="172" height="40" rx="8" fill="var(--gel)" />
       {!mini && (
         <>
-          <text x="100" y="247" textAnchor="middle" dominantBaseline="central" fontSize={main.length > 12 ? 14 : 17} fontWeight="800" fill="var(--on-gel)" style={lang === "zh" ? ZH : DISPLAY}>
+          <text x="100" y={other !== main ? 247 : 250} textAnchor="middle" dominantBaseline="central" fontSize={main.length > 12 ? 14 : 17} fontWeight="800" fill="var(--on-gel)" style={lang === "zh" ? ZH : DISPLAY}>
             {main}
           </text>
-          <text x="100" y="262" textAnchor="middle" dominantBaseline="central" fontSize="9" fontWeight="700" fill="var(--on-gel)" opacity="0.8" style={lang === "zh" ? TEXT : ZH}>
-            {other}
-          </text>
+          {other !== main && (
+            <text x="100" y="262" textAnchor="middle" dominantBaseline="central" fontSize="9" fontWeight="700" fill="var(--on-gel)" opacity="0.8" style={lang === "zh" ? TEXT : ZH}>
+              {other}
+            </text>
+          )}
         </>
       )}
     </svg>

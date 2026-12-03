@@ -600,6 +600,34 @@ button.rg-pile .rg-pile-count {
   color: var(--color-text-3);
   font-size: var(--text-sm);
 }
+/* the form for a way of the table's own, under the choice */
+.rg-write {
+  display: block;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  font-weight: 400;
+}
+.rg-write .field-label {
+  margin-top: var(--space-2);
+}
+.rg-write .field-label:first-child {
+  margin-top: 0;
+}
+.rg-write .field {
+  background: var(--night);
+}
+.rg-write .ui-tabs-segmented {
+  margin-top: var(--space-1);
+  background: var(--night);
+}
+.rg-write-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
 
 /* shake to shuffle: the line under the empty deck and under the recap, or the tap that allows the sensor first */
 .rg-shake-hint {
