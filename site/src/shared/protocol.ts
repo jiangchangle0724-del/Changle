@@ -252,9 +252,13 @@ export type UndercoverView = {
   pair: { civ: T; uc: T } | null;
 };
 
+/** 你画我猜's awards at a lap's end: 神笔马良, 火眼金睛, 闪电手 (`n` seconds), 差一点先生, 抽象派大师 (`word` nobody got). */
+export type DrawAward = { id: "artist" | "eye" | "fast" | "close" | "abstract"; pid: string; n?: number; word?: T };
+
 export type DrawView = {
   id: "draw";
-  phase: "pick" | "draw" | "result";
+  /** "final": everyone has drawn once this lap: the podium, the awards and the lap's drawings. */
+  phase: "pick" | "draw" | "result" | "final";
   drawer: string;
   d: 1 | 2 | 3;
   endsAt: number;
@@ -281,6 +285,14 @@ export type DrawView = {
   choices: { zh: string; en: string; d: 1 | 2 | 3 }[] | null;
   /** The drawer has already asked for three other words this turn (once a turn). */
   rerolled: boolean;
+  /** The lap (everyone draws once a lap), and who has drawn in it (none from an older server). */
+  lap?: number;
+  drew?: string[];
+  /** After a round, who draws next (null: that was the lap's last round). */
+  upnext?: string | null;
+  /** At the lap's end: its rounds, in order, and its awards. */
+  rounds?: { round: number; drawer: string; word: T; solved: string[]; left: boolean }[] | null;
+  awards?: DrawAward[] | null;
 };
 
 /** 你画我猜: the longest guess a phone sends and the rooms server keeps (every answer fits, with room to spare). */

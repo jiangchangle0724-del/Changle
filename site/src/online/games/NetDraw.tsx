@@ -1,4 +1,4 @@
-import { Check, Lightbulb, RefreshCw, Send } from "lucide-react";
+import { Check, Lightbulb, RefreshCw, RotateCcw, Send } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
@@ -15,13 +15,16 @@ import { usePlayers, useWatching } from "../players";
 import { HostButton, HostRow, TurnLine, useYourTurn, Waiting } from "./common";
 import { hintBlanks, hintSay, hintZh, hintZhSay, hintZhShown } from "./drawHint";
 import { WordCards } from "../../party/draw/WordCards";
+import { LapEnd, type Piece } from "../../party/draw/LapEnd";
+import { keepInk, Replay, type Ink } from "../../party/draw/Replay";
+import { SeatFace } from "../People";
 import { Pill } from "../../ui";
 import "../../styles/draw.css";
 
 const ROUND_S = DRAW_ROUND_MS / 1000;
 
 export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf, offset, room } = useRoom();
+  const { me, isHost, g, act, nameOf, offset, room, strokes } = useRoom();
   const { ui, tr, lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const drawer = v.drawer === me;
@@ -52,6 +55,22 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
     feed.current?.scrollTo({ top: feed.current.scrollHeight, behavior: "smooth" });
   }, [newest]);
   useEffect(() => setGuess(""), [v.round]);
+
+  // each round's drawing, kept as the word goes up: drawn again then, and in the lap's gallery at its end
+  const gallery = useRef(new Map<number, Ink[]>());
+  const [replays, setReplays] = useState(0);
+  const shown = useMemo(() => {
+    if (v.phase !== "result") return null;
+    const ink = keepInk(strokes.list);
+    gallery.current.set(v.round, ink);
+    return ink;
+    // (once as each round's word goes up: strokes still holds the drawing then)
+  }, [v.phase, v.round]);
+  useEffect(() => setReplays(0), [v.round]);
+  // the lap's end: a burst of confetti on every phone
+  useEffect(() => {
+    if (v.phase === "final" && !reduced()) confetti(burst.current, { x: 0.5, y: 0.2, count: 180, spread: 120, power: 18 });
+  }, [v.phase]);
 
   const hint = v.hint ? (lang === "zh" ? (v.hint.zhShown ? hintZhShown(v.hint.zhShown) : hintZh(v.hint)) : hintBlanks(v.hint.en)) : "";
   const hintLabel = v.hint ? (lang === "zh" ? (v.hint.zhShown ? hintZhSay(v.hint.zhShown) : undefined) : hintSay(v.hint.en)) : undefined;
@@ -104,8 +123,8 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const rules = (
     <p>
       {lang === "zh"
-        ? `轮到的人从三个词里挑一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后在画板上画，一分钟。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上打字猜。过了一半时间会提示是哪一类（比如动物），最后 15 秒再亮出一个字；猜得接近，你自己的手机上会说「差一点」，别人看不到。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。`
-        : `The drawer picks one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw on the board for a minute and every stroke appears live on every phone. Everyone else types guesses on their own phone. Halfway through, everyone is told what kind of thing it is (an animal, say), and with 15 seconds left a letter shows too. A guess that's nearly right says "So close", on your phone only. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}.`}
+        ? `轮到的人从三个词里挑一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后在画板上画，一分钟。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上打字猜。过了一半时间会提示是哪一类（比如动物），最后 15 秒再亮出一个字；猜得接近，你自己的手机上会说「差一点」，别人看不到。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。每人画一次算一圈，一圈画完看领奖台、这一圈的奖和所有的画，画可以存成图片。`
+        : `The drawer picks one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw on the board for a minute and every stroke appears live on every phone. Everyone else types guesses on their own phone. Halfway through, everyone is told what kind of thing it is (an animal, say), and with 15 seconds left a letter shows too. A guess that's nearly right says "So close", on your phone only. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}. Once everyone has drawn, the lap ends with a podium, a few awards and all its drawings, which you can save as pictures.`}
     </p>
   );
 
@@ -278,15 +297,64 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
                       : `Nobody got it. ${nameOf(v.drawer)} ${custom ? "takes the penalty" : "drinks"}.`}
               </p>
             </div>
-            <NetPlate canDraw={false} />
+            {shown && shown.length > 0 ? (
+              <div className="stack" style={{ gap: 6 }}>
+                <Replay key={replays} ink={shown} label={v.word ? (lang === "zh" ? `「${v.word.zh}」这幅画，再画一遍` : `The drawing of "${v.word.en}", drawn again`) : undefined} />
+                <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: "center" }} onClick={() => setReplays((n) => n + 1)}>
+                  <RotateCcw size={15} aria-hidden="true" />
+                  {lang === "zh" ? "再看一遍怎么画的" : "Watch it drawn again"}
+                </button>
+              </div>
+            ) : (
+              <NetPlate canDraw={false} />
+            )}
             <Scores ranked={ranked} />
+            {v.upnext !== undefined && (
+              <p className="hint" style={{ textAlign: "center", margin: 0 }}>
+                {v.upnext
+                  ? lang === "zh"
+                    ? `下一位：${nameOf(v.upnext)}`
+                    : `Next: ${nameOf(v.upnext)}`
+                  : lang === "zh"
+                    ? "这一圈每人都画过了"
+                    : "Everyone has drawn this lap"}
+              </p>
+            )}
             {drawer || isHost ? (
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
-                {lang === "zh" ? "下一位画" : "Next drawer"}
+                {v.upnext === null ? (lang === "zh" ? "看这一圈的结果" : "See how the lap went") : lang === "zh" ? "下一位画" : "Next drawer"}
               </button>
             ) : (
               <Waiting>{ui("waitingFor", { name: nameOf(v.drawer) })}</Waiting>
             )}
+          </motion.div>
+        )}
+
+        {v.phase === "final" && (
+          <motion.div key={`final-${v.lap ?? 1}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <LapEnd
+              zh={lang === "zh"}
+              lap={v.lap ?? 1}
+              top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <SeatFace seat={room?.seats.find((x) => x.id === p.id)} size={52} /> }))}
+              awards={(v.awards ?? []).map((a) => ({ a, who: nameOf(a.pid) }))}
+              pieces={(v.rounds ?? []).map(
+                (r): Piece => ({ key: `${r.round}`, ink: gallery.current.get(r.round) ?? null, word: r.word, by: names.current.get(r.drawer) ?? nameOf(r.drawer), got: r.solved.map((pid) => names.current.get(pid) ?? nameOf(pid)) }),
+              )}
+              actions={
+                isHost ? (
+                  <>
+                    <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
+                      {lang === "zh" ? "再来一圈" : "Another lap"}
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-block" onClick={() => act({ a: "end" })}>
+                      {lang === "zh" ? "不玩了，回到桌上" : "Stop and go back to the table"}
+                    </button>
+                  </>
+                ) : (
+                  <Waiting>{lang === "zh" ? "等房主决定再来一圈还是不玩了" : "Waiting for the host: another lap, or stop"}</Waiting>
+                )
+              }
+            />
           </motion.div>
         )}
       </AnimatePresence>

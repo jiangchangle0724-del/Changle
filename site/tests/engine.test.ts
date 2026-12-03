@@ -1368,6 +1368,57 @@ test("draw: a guess that's nearly right says so, to the one who typed it and to 
   }),
 );
 
+test("draw: a lap: everyone draws once, then the podium, the awards and the lap's rounds; then another lap", () =>
+  keepSeed(() => {
+    type V = Extract<GameView, { id: "draw" }>;
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "draw" });
+    const s = t.eng.d.game!.s as { word: number };
+    const word = () => DRAW_WORDS[s.word];
+    // p0 draws 鲸鱼: p1 gets it first, after 5 seconds; p2 is close twice, then gets it
+    t.g("p0", "pick", { k: 0 });
+    s.word = DRAW_WORDS.findIndex((w) => w.zh === "鲸鱼");
+    t.advance(5000);
+    t.g("p2", "guess", { text: "鲨鱼" });
+    t.g("p2", "guess", { text: "鱼" });
+    t.g("p1", "guess", { text: "鲸鱼" });
+    t.g("p2", "guess", { text: "whale" });
+    let v = t.view<V>("p0");
+    ok(v.phase === "result" && v.upnext === "p1" && v.drew?.join() === "p0" && v.lap === 1, `after p0's round, p1 is up next (${v.upnext})`);
+    t.g("p0", "next");
+    // p1 draws: nobody gets it
+    t.g("p1", "pick", { k: 0 });
+    t.g("p1", "giveup");
+    t.advance(1000);
+    ok(t.view<V>("p1").upnext === "p2", "then p2");
+    t.g("p1", "next");
+    // p2 draws: p1 gets it first after 2 seconds, then p0
+    t.g("p2", "pick", { k: 0 });
+    t.advance(2000);
+    t.g("p1", "guess", { text: word().zh });
+    t.g("p0", "guess", { text: word().en });
+    v = t.view<V>("p2");
+    ok(v.phase === "result" && v.upnext === null, "the lap's last round: nobody up next");
+    t.g("p2", "next");
+    v = t.view<V>("p1");
+    ok(v.phase === "final" && v.rounds?.map((r) => r.drawer).join() === "p0,p1,p2" && v.rounds[0].word.zh === "鲸鱼" && v.rounds[0].solved.join() === "p1,p2", "the lap's end, with its three rounds");
+    const award = (id: string) => v.awards?.find((a) => a.id === id);
+    ok(award("artist")?.pid === "p0" && award("artist")?.n === 2, `神笔马良: p0 (two got theirs, as many as p2's, and p0 sits first) ${JSON.stringify(award("artist"))}`);
+    ok(award("eye")?.pid === "p1" && award("eye")?.n === 2, "火眼金睛: p1, first twice");
+    ok(award("fast")?.pid === "p1" && award("fast")?.n === 2, `闪电手: p1, in 2 seconds (${JSON.stringify(award("fast"))})`);
+    ok(award("close")?.pid === "p2" && award("close")?.n === 2, "差一点先生: p2, close twice");
+    ok(award("abstract")?.pid === "p1" && !!award("abstract")?.word, "抽象派大师: p1, whose drawing nobody got");
+    ok(t.view<V>("p0").awards?.length === 5 && t.view<V>("p2").rounds?.length === 3, "every phone sees them");
+    // only the host starts another lap, from the one after whoever drew last; the scores carry on
+    const scores = JSON.stringify(v.scores);
+    t.g("p1", "again");
+    ok(t.view<V>("p1").phase === "final", "only the host starts another lap");
+    t.g("p0", "again");
+    v = t.view<V>("p1");
+    ok(v.phase === "pick" && v.drawer === "p0" && v.lap === 2 && !v.drew?.length && JSON.stringify(v.scores) === scores && v.rounds === null && v.awards === null, "another lap, from p0, the scores carried on");
+  }),
+);
+
 test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, the turn goes on round the table", () =>
   keepSeed(() => {
     type V = Extract<GameView, { id: "draw" }>;
@@ -1399,10 +1450,14 @@ test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, t
     ok(v.phase === "pick" && v.drawer === "p3" && v.left === null && v.round === 4, "p3 picks next, not p0 again");
     ok(t.eng.d.strokes.length === 0, "a clean board");
 
-    // the drawer leaves while choosing a word: the turn passes on round the table (back to p0)
+    // the drawer leaves while choosing a word: the turn would pass on round the table, but everyone
+    // else has drawn this lap, so it's the lap's end; then another lap, from p0
     t.act("p3", { a: "leave" });
     v = t.view<V>("p0");
-    ok(v.phase === "pick" && v.drawer === "p0" && v.round === 4, `the turn passes on while choosing (${v.drawer})`);
+    ok(v.phase === "final", `everyone still here has drawn: the lap's end (${v.phase}, ${v.drawer})`);
+    t.g("p0", "again");
+    v = t.view<V>("p0");
+    ok(v.phase === "pick" && v.drawer === "p0" && v.round === 5 && v.lap === 2, `another lap, from p0 (${v.drawer}, round ${v.round})`);
 
     // a round ends as usual, then its drawer leaves before moving on: straight to the next one's pick
     t.g("p0", "pick", { d: 1 });
@@ -1411,7 +1466,7 @@ test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, t
     ok(v.phase === "result" && v.solved.join() === "p1", "p1 got it: the round is over");
     t.act("p0", { a: "leave" });
     v = t.view<V>("p1");
-    ok(v.phase === "pick" && v.drawer === "p1" && v.round === 5 && v.left === null, `on to the next drawer's pick (${v.phase}, ${v.drawer})`);
+    ok(v.phase === "pick" && v.drawer === "p1" && v.round === 6 && v.left === null, `on to the next drawer's pick (${v.phase}, ${v.drawer})`);
     ok(t.pens().length === pens, "still nobody drinks for anyone who left");
 
     // a guesser leaves and everyone still guessing has it: the round is done
@@ -1570,6 +1625,8 @@ function threeWords() {
   t.g("p2", "giveup");
   t.advance(2000);
   t.g("p2", "next");
+  ok(t.view<V>("p0").phase === "final", "all three have drawn: the lap's end");
+  t.g("p0", "again");
   const was = t.view<V>("p0").choices!.map((c) => c.zh);
   t.act("p0", { a: "leave" });
   v = t.view<V>("p1");
@@ -1599,6 +1656,8 @@ function nobodyLeft() {
   t.advance(1000);
   ok(!t.pens().length, "nobody drinks for it, then or when the minute would have run out");
   t.g("p0", "next");
+  ok(t.view<V>("p0").phase === "final", "p0 has drawn and nobody else is here: the lap's end");
+  t.g("p0", "again");
   v = t.view<V>("p0");
   ok(v.phase === "pick" && v.drawer === "p0" && !v.alone, "a new round, without the last one's 'nobody left'");
   // drawing with nobody to guess: the minute runs out, or the drawer ends it, and nobody drinks
@@ -1608,6 +1667,7 @@ function nobodyLeft() {
   v = t.view<V>("p0");
   ok(v.phase === "result" && v.alone && !t.pens().length, "the minute runs out: no penalty");
   t.g("p0", "next");
+  t.g("p0", "again");
   t.g("p0", "pick", { d: 1 });
   t.g("p0", "giveup");
   t.advance(1000);

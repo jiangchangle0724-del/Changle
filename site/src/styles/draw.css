@@ -258,3 +258,198 @@
     animation: none;
   }
 }
+
+/* the end of a lap: the podium, the awards, the lap's drawings */
+.lap-end {
+  gap: var(--space-6);
+}
+
+.lap-head {
+  text-align: center;
+}
+
+.lap-head h2 {
+  margin: 0;
+  color: var(--gel);
+  font-size: var(--text-3xl);
+  line-height: 1.15;
+}
+
+.lap-head .hint {
+  margin: var(--space-1) 0 0;
+}
+
+.lap-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lap-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lap-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--moon);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lap-pts {
+  color: var(--haze);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.lap-block {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: var(--space-12);
+  margin-top: var(--space-1);
+  border-radius: var(--r-tile) var(--r-tile) 0 0;
+  background: var(--dusk-3);
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 900;
+}
+
+.lap-step.is-1 .lap-block {
+  height: calc(var(--space-12) * 2);
+  background: var(--gel-amber);
+  color: var(--night);
+}
+
+.lap-step.is-2 .lap-block {
+  height: calc(var(--space-12) * 1.4);
+}
+
+.lap-awards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lap-award {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--dusk-2);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+
+.lap-award-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+}
+
+.lap-award-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lap-award-title {
+  color: var(--moon);
+  font-size: var(--text-lg);
+  font-weight: 900;
+}
+
+.lap-gallery h3 {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+
+.lap-pieces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lap-piece {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.lap-piece-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sheet);
+  background: none;
+  cursor: pointer;
+}
+
+.lap-piece-again {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  color: var(--haze);
+}
+
+.lap-piece-missing {
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  color: var(--haze);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.lap-piece-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline-end: calc(var(--tap) + var(--space-1));
+}
+
+.lap-piece-word {
+  color: var(--moon);
+  font-size: var(--text-lg);
+  line-height: 1.2;
+}
+
+.lap-piece-save {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+
+/* a round's drawing, drawn again when the word goes up */
+.draw-replay {
+  box-shadow:
+    inset 0 0 0 1.5px var(--line),
+    var(--shadow-flat);
+}
