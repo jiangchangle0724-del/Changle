@@ -116,3 +116,25 @@ export async function sweep(doors: SweepDoors, now: number): Promise<Swept> {
   }
   return { asked, missing: missing.length, noted: newly.length, erased, left: due.length - erased, stopped: null, all };
 }
+
+/**
+ * MoneyLens closing (ADM-5): every account's data erased, as the notice of an account's deletion erases it, at most
+ * `MOST_AT_ONCE` in one waking, the rest at the next. Called only once the closing is due (worker.ts, `Registry`):
+ * the day set has come, and everyone has been told for sixty days. One that fails is tried again at the next waking.
+ */
+export async function windDown(doors: Pick<SweepDoors, "ids" | "newStamp" | "erase" | "forget">): Promise<{ erased: number; left: boolean }> {
+  const ids = doors.ids("", MOST_AT_ONCE + 1);
+  let erased = 0;
+  for (const id of ids.slice(0, MOST_AT_ONCE)) {
+    try {
+      await doors.newStamp();
+      await doors.erase(id);
+      await doors.forget(id);
+      erased++;
+    } catch {
+      // (left: still in the registry, and tried again at the next waking)
+    }
+  }
+  return { erased, left: ids.length > erased };
+}
+

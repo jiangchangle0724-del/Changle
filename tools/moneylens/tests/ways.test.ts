@@ -143,7 +143,7 @@ test("a proof's parameters are for any session that asks; the wrapper is for the
   const fresh = newId();
   for (const ways of [[], [way(fresh, "passphrase")], [way(fresh, "passphrase"), way(newId(), "recovery")], [way(fresh, "passphrase"), { ...way(fresh, "recovery"), proof: "short" }]]) {
     assert.deepEqual(why(await ask(blank, first.hash, "vault/start", T0, { vault: fresh, ways })), [400, "bad-request"], JSON.stringify(ways));
-    assert.deepEqual((await ask(blank, first.hash, "vault", T0)).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: cfg.limits.vaultBytes, writesPerDay: cfg.limits.writesPerDay }, consent: [] });
+    assert.deepEqual((await ask(blank, first.hash, "vault", T0)).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: cfg.limits.vaultBytes, writesPerDay: cfg.limits.writesPerDay }, consent: [], closing: null });
     assert.deepEqual(await kinds(blank, first.hash, T0), ["sign-in"]);
   }
   assert.equal((await ask(blank, first.hash, "vault/start", T0, { vault: fresh, ways: pair(fresh) })).status, 200);

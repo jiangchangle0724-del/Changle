@@ -1345,9 +1345,11 @@ wrapper without a proof. A page the browser kept and brings back comes back lock
 over for this browser: it ended it, there was none, or the account is no longer let in (an
 answer that takes the cookie away). When nothing comes back it says so, and that the person
 is still signed in. With the gate shut the answer is "closed" and the screen says signed out
-as well: nothing is answered for that session while the gate stays shut. Its cookie is not
-taken away, though, so a gate opened again within the session's thirty quiet minutes finds it
-a session still. Shutting the gate is not yet a way of signing everyone out (section 3).
+as well: nothing is answered for that session while the gate stays shut. Since 2 December 2026
+(ADM-5) that answer also takes the session's cookie away, so a browser that comes by while the
+gate is shut is signed out for good; a session whose browser does not come by idles out within
+thirty minutes, so a gate shut longer than that has signed everyone out. (Until then the cookie
+stayed, and a gate opened again within the thirty minutes found the session still there.)
 
 **Told to slow down.** When the limiter of 1.8 turns a request away, the screen says there
 were too many requests and to try again in a minute. It does not say the server is at fault,
@@ -2394,6 +2396,55 @@ the vault; and the line in the record.
 Deletion Policy (a section of the Privacy Notice for now); counsel's review of every text; the
 operator's name (D3); stopping a vault's use after a change that matters is refused (section 3).
 
+### 1.23 Closing MoneyLens, and shutting it at once (ADM-5)
+
+Added 2 December 2026. Two ways to stop: shutting the gate, at once (a breach, an emergency), and
+closing, with notice (the service discontinued). The Terms (section 7) promise at least sixty
+days' notice and a working export until then; ADM-5 adds that everything is then deleted.
+
+**Shutting at once.** `GATE` set to `closed` (in `wrangler.jsonc`, merged; or in Cloudflare's
+settings for the Worker) answers every request "closed" before any object is reached, and the
+answer takes the session's cookie (1.10, "Signing out"). Nothing is erased.
+
+**Closing.** `CLOSING` set to a day, "YYYY-MM-DD" (gate.ts, `closingOf`: a real day from 2026 on,
+taken from midnight in Vancouver; anything else is no closing, so no day is guessed for erasing
+everyone's data). From the deploy that carries it:
+- every signed-in screen says from which day everything kept here is deleted, and how to export
+  first (with the vault open, a button to Privacy and data; without, that opening it is the way);
+  the day is shown as a day in Vancouver, wherever the device is (`web/app/ui/Closing.tsx`);
+- no new vault is begun (`vault/start` answers 410 "closing"), so the screen that would make one
+  says so instead, and asks for no agreement first; everything else works, export included;
+- the registry notes when it first saw that day set (`closingSeen`: at the first sign-in or its
+  next waking, a week at most), and everything is erased at the later of the day and sixty days
+  after that. So a day set too soon, or one already past, still gives everyone sixty days from
+  when the server first said so; the notice is shown from the deploy, never later than that.
+  The registry's alarm is kept no later than that time;
+- then every account's data is erased as its own deletion's notice erases it (a new stamp, the
+  object emptied, the account forgotten; sweep.ts, `windDown`), twenty-five at a waking, waking
+  again within the hour while any is left, then weekly, in case someone signs in before the gate
+  is shut. Logged by counts alone.
+Taking `CLOSING` out before the day calls it off: the registry forgets when it saw it, and a
+closing set later is told for sixty days afresh. Changing the day starts the sixty days again.
+
+**Who can do it.** Whoever can merge into `main` (GitHub) or change the Worker's settings
+(Cloudflare). ADM-5 asks the operator to name a second trusted person who can; that is the
+owner's to decide and to grant ("等 Steve 的事" in the brief). The steps are in
+`docs/moneylens/server-shell.md` ("Closing, or shutting at once").
+
+**Limits.** The Terms say sixty days' notice and export until then, not yet in so many words
+that everything is deleted after; to add with the lawyer's review before Phase 3 (changing the
+Terms asks everyone to agree again). Someone who never signs in during the sixty days is told
+only by the app (MoneyLens knows no address; a letter through the accounts service, as for an
+erasing, could be added). The notice is on signed-in screens only.
+
+**Tested.** On Node: the setting read (`tests/closing.test.ts`); when the registry first saw it,
+kept, changed and forgotten; everyone erased so many at a waking, one that fails left for the
+next; through the Worker, every signed-in device told, `vault/start` refused, nothing erased
+before the sixty days and everything after, the closing called off; a shut gate taking the
+cookie (`tests/second-shell.test.ts`, "ADM-5"). In the browser: the notice on the screen asking
+for the passphrase, on the open vault with its button to Privacy and data, and the screen that
+would make a vault (`npm run test:app`, three pictures, axe).
+
 ## 2. Limits (the reason for VAULT-6's wording)
 
 - **The code the site serves.** The browser runs what `money.changle.ca` sends. Whoever can change
@@ -2533,9 +2584,9 @@ operator's name (D3); stopping a vault's use after a change that matters is refu
   and the line Cloudflare writes for each request is switched off in `wrangler.jsonc`, because
   it would carry the request's headers, the session's cookie among them. To look at once on
   the first deployment: that nothing of a request is in the logs.
-- Shutting the gate ends no session and takes no cookie away (1.10, "Signing out"). When the
-  operator's way of stopping the service is built (ADM-5), it should end sessions as well, or
-  the answer "closed" should take the cookie.
+- Shutting the gate ended no session and took no cookie away (1.10, "Signing out"). Done on 2
+  December 2026 with ADM-5 (1.23): the answer "closed" takes the cookie, and sessions idle out
+  within thirty minutes.
 - The handoff, the allowlist, the Worker and the Durable Object: sections to add with the
   server (resetting a vault is 1.11). Sessions and the origin check are written (1.7). The server's side of the two sync calls, with its
   quotas, is written and passes the tests the one in memory passes (1.6, "The server's code").
