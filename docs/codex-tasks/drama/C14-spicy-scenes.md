@@ -1,9 +1,9 @@
-# drama-C14: 演戏猜坏人 · 辣 — 16 soap-opera scenes, 8 duel styles and 14 forfeits
+# drama-C14: 演戏猜坏人 · 辣 — 16 soap-opera scenes
 
 On Dec 2 Steve said the old 微辣 had no bite at all ("一点感觉都没有"). The choice is now 全年龄 / 辣, and a
 辣 table plays every spicy scene before an all-ages one, deals two spicy styles in a duel and only the
-spicy forfeits. The 47 spicy scenes there are cheat and scandal stories, but tame ones. This card adds
-16 that live up to the name, and more spicy styles and forfeits, since a 辣 table now uses only those.
+spicy forfeits (the 8 new styles and the 14 forfeits are done, Dec 2). The 47 spicy scenes there are
+cheat and scandal stories, but tame ones. This card adds 16 that live up to the name.
 
 ## What 辣 is (the same on C12, C13 and C14)
 
@@ -37,9 +37,6 @@ them as ideas. Never copy anyone's words. List the ten ideas you used most in th
 - `site/src/data/drama.ts`:
   - 16 new scenes in `SCENES`, `level: "spicy"`, after the existing spicy ones, under a comment
     `// ---- 辣 (Dec 2): soap-opera scandal`.
-  - 8 new `style("spicy", ...)` entries in `PK_STYLES`, after the spicy ones there.
-  - `PENALTIES.prank.spicy`: 14 forfeits in place of the 7 there (keep 对右边的人深情告白一句 and 用最
-    妖娆的姿势走一圈 if you like them; the wallet, the will and the expense claim aren't spicy).
 - `site/src/data/dramaGuide.ts`: a guide in `GUIDES` for each new scene (a test checks every scene
   has one, with a guide for each role).
 - Nothing else.
@@ -71,33 +68,20 @@ and their guides first. Then:
    English: no dashes (— or –).
 6. `id`: kebab-case, `<kind>-…`, new.
 
-## The duel styles
-
-A style is how to say one everyday sentence (外面下雨了 / It's raining) and two actors get one each.
-Eight new spicy ones in the same shape as the ones there (`s` the name, `how` what to do, `demo` the
-sentence said that way, `see` a video search): 霸总壁咚式表白, 捉奸在床式震惊 (the line, not the bed),
-婚礼上说「我反对」, 酒后给前任打电话, 恋综里的心动独白, 绿茶式示弱… Your own, or better ones.
-
-## The forfeits
-
-14 a 辣 table plays for: flirty, embarrassing, done in the room and over in 30 seconds. E.g. 用撩人的
-语气念一遍外卖菜单, 给左边的人写一句土味情话并当众念出来, 演 15 秒「被前任撞见和新欢约会」. Nothing that
-makes anyone show their phone, message anyone or touch anyone.
-
 ## Check
 
 In `site`: `npm ci`, then `npx tsc --noEmit`, `npx tsx tests/engine.test.ts` (it checks every scene
 and its guide: both languages, the roles, `min`, a monologue's secrets; a scene for every number of
-actors at every table; the duel styles; and that a 辣 table gets spicy ones first) and
+actors at every table; and that a 辣 table gets spicy ones first) and
 `npm run build`. Paste the output into the PR. Don't open a browser.
 
 ## Done when
 
-16 scenes with their guides, 8 styles and 14 forfeits, the checks pass, and the PR lists them and
+16 scenes with their guides, the checks pass, and the PR lists them and
 the ten ideas from the search.
 
 ## Send
 
 ```
-先把本机的 Changle 仓库更新到最新的 main，再从 main 开分支 codex/drama-c14-spicy-scenes。按 docs/codex-tasks/drama/C14-spicy-scenes.md 做：先上网搜一搜卡上说的那些狗血剧情（中文网站和英文网站都要），再读 drama.ts 里已经写好的辣剧本和 dramaGuide.ts 里它们的演法，照同样的写法加 16 个辣剧本和它们的演法、8 个辣的演技 PK 演法、14 个辣的整蛊。只改卡上写的两个文件，跑卡上的检查，通过后推分支、开 PR，PR 里用文字写加了什么、用了哪些搜到的点子、检查结果。不用开浏览器看网站效果。不要合并，不要推 main，不要部署；代码和提交里都不能出现任何密钥。
+先把本机的 Changle 仓库更新到最新的 main，再从 main 开分支 codex/drama-c14-spicy-scenes。按 docs/codex-tasks/drama/C14-spicy-scenes.md 做：先上网搜一搜卡上说的那些狗血剧情（中文网站和英文网站都要），再读 drama.ts 里已经写好的辣剧本和 dramaGuide.ts 里它们的演法，照同样的写法加 16 个辣剧本和它们的演法。只改卡上写的两个文件，跑卡上的检查，通过后推分支、开 PR，PR 里用文字写加了什么、用了哪些搜到的点子、检查结果。不用开浏览器看网站效果。不要合并，不要推 main，不要部署；代码和提交里都不能出现任何密钥。
 ```
