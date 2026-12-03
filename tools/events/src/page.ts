@@ -23,6 +23,8 @@ export interface View {
   price: Price | null;
   /** The words searched for (60 characters at most), over every day shown; null: one day's list. */
   q: string | null;
+  /** This weekend's days together (?day=weekend): Friday evening, Saturday and Sunday. */
+  weekend: boolean;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,8 +57,23 @@ export function readView(params: URLSearchParams, pub: Pick<Published, "from" | 
     area: (AREAS as readonly string[]).includes(area ?? "") ? (area as Area) : null,
     price: price === "free" || price === "20" ? price : null,
     q: (params.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null,
+    weekend: day === "weekend",
   };
 }
+
+/**
+ * This weekend from `today`: Friday (its evening), Saturday and Sunday; on a Saturday, it and Sunday;
+ * on a Sunday, Sunday. Only the days published (`to`).
+ */
+export function weekendOf(today: string, to: string): { friday: string | null; days: string[] } {
+  const wd = weekday(today);
+  const friday = wd >= 1 && wd <= 5 ? addDays(today, 5 - wd) : null;
+  const days = wd === 0 ? [today] : wd === 6 ? [today, addDays(today, 1)] : [friday!, addDays(friday!, 1), addDays(friday!, 2)];
+  return { friday, days: days.filter((d) => d <= to) };
+}
+
+/** Friday's part of the weekend: what starts at 17:00 or later, or lasts the day. */
+const fridayEvening = (e: PublicEvent) => e.allDay || e.timeTBD || e.start.slice(11, 13) >= "17";
 
 const isFree = (e: PublicEvent) => e.isFree === true || e.tags.includes("free");
 
@@ -91,7 +108,8 @@ function href(v: View, change: Partial<View>, first: string): string {
   const n = { ...v, ...change };
   const p = new URLSearchParams();
   p.set("lang", n.lang);
-  if (n.day !== first) p.set("day", n.day);
+  if (n.weekend) p.set("day", "weekend");
+  else if (n.day !== first) p.set("day", n.day);
   if (n.cat) p.set("cat", n.cat);
   if (n.area) p.set("area", n.area);
   if (n.price) p.set("price", n.price);
@@ -435,8 +453,16 @@ function dayStrip(pub: Published, v: View, first: string, today: string, weather
     const w = weather?.days[d];
     // the day's weather at a glance: its icon and the highest temperature; its words for a screen reader
     const wx = w ? `<span class="wx">${weatherIcon(kindOf(w.code))}${w.hi}°${hidden(zh ? `，${weatherWords(w, "zh")}` : `, ${weatherWords(w, "en")}`)}</span>` : "";
-    return `<li><a class="dayc${weekend ? " we" : ""}" href="${esc(href(v, { day: d, q: null }, first))}"${d === v.day && !v.q ? ' aria-current="date"' : ""}><span>${esc(top)}</span><span class="d">${esc(date)}</span>${wx}<span class="n">${pick(pub.events, v, d).length}${hidden(zh ? " 个活动" : " events")}</span></a></li>`;
+    return `<li><a class="dayc${weekend ? " we" : ""}" href="${esc(href(v, { day: d, q: null, weekend: false }, first))}"${d === v.day && !v.q && !v.weekend ? ' aria-current="date"' : ""}><span>${esc(top)}</span><span class="d">${esc(date)}</span>${wx}<span class="n">${pick(pub.events, v, d).length}${hidden(zh ? " 个活动" : " events")}</span></a></li>`;
   });
+  // this weekend, all of it at once: the first chip
+  const wk = weekendOf(today, pub.to);
+  if (wk.days.length) {
+    const a = wk.days[0];
+    const b = wk.days[wk.days.length - 1];
+    const span = zh ? `${+a.slice(5, 7)}/${+a.slice(8, 10)}${b !== a ? `–${+b.slice(8, 10)}` : ""}` : `${shortDate(a, "en")}${b !== a ? `–${+b.slice(8, 10)}` : ""}`;
+    items.unshift(`<li><a class="dayc wk" href="${esc(href(v, { q: null, weekend: true }, first))}"${v.weekend && !v.q ? ' aria-current="page"' : ""}><span>${zh ? "本周末" : "Weekend"}</span><span class="d">${esc(span)}</span></a></li>`);
+  }
   return `<nav class="days" aria-label="${zh ? "日期" : "Day"}"><ul>${items.join("")}</ul></nav>`;
 }
 
@@ -574,6 +600,12 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .dayc .d{color:var(--haze);font-size:var(--text-xs)}
 .dayc .n{color:var(--haze);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
 .dayc.we{border-color:var(--haze)}
+.dayc.wk{border-color:var(--gel);color:var(--gel);font-weight:600}
+.dayc.wk .d{color:var(--gel)}
+.dayc.wk[aria-current]{color:var(--on-gel)}
+.dayc.wk[aria-current] .d{color:var(--on-gel)}
+.part h3 .wx{display:inline-flex;align-items:center;gap:var(--space-1);margin-left:var(--space-2);color:var(--haze);font-size:var(--text-xs);font-weight:400}
+.part h3 .wx svg{width:var(--icon-sm);height:var(--icon-sm)}
 .dayc .wx{display:flex;align-items:center;gap:var(--space-1);color:var(--haze);font-size:var(--text-xs);font-variant-numeric:tabular-nums}
 .dayc .wx svg,.head .wx svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
 .dayc[aria-current] .wx{color:var(--on-gel)}
@@ -722,7 +754,14 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     filterEvents(pub.events, { from: first, to: pub.to, cats: v.cat && skip !== "cat" ? [v.cat] : [], areas: v.area && skip !== "area" ? [v.area] : [], tags: [] }).filter(
       (e) => priceOk(e, skip === "price" ? null : v.price) && !gone(e) && matches(textOf(e), terms),
     );
-  const onDay = (skip: "cat" | "area" | "price") => (searching ? found(skip) : pick(pub.events, v, v.day, skip));
+  // the weekend: each of its days' own events (Friday's evening), by the filters, without what's over
+  const wk = weekendOf(today, pub.to);
+  const weekending = v.weekend && !searching && wk.days.length > 0;
+  const ofWeekend = (skip: "cat" | "area" | "price" | null = null) =>
+    wk.days.flatMap((d) =>
+      pick(pub.events, v, d, skip).filter((e) => dayOf(e.start) === d && !gone(e) && (d !== wk.friday || fridayEvening(e))),
+    );
+  const onDay = (skip: "cat" | "area" | "price") => (searching ? found(skip) : weekending ? ofWeekend(skip) : pick(pub.events, v, v.day, skip));
   const forCat = onDay("cat");
   const forArea = onDay("area");
   const forPrice = onDay("price");
@@ -757,6 +796,30 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const head = `<div class="head"><h2>${esc(dayLabel)}</h2><p>${dayWeather ? `<span class="wx">${weatherIcon(kindOf(dayWeather.code))}${esc(weatherWords(dayWeather, lang))}</span> · ` : ""}${zh ? `${list.length} 个活动` : `${list.length} ${list.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
   const side = `<div class="side">${searchBox(v)}${dayStrip(pub, v, first, today, weather)}${filters}</div>`;
   if (searching) return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang, !!weather)}</div>`, today);
+  if (weekending) {
+    const mine = ofWeekend();
+    const on = (d: string) => mine.filter((e) => dayOf(e.start) === d).sort(byTime);
+    // what has run since before the weekend and still does: the row of those, as on a day
+    const before = pick(pub.events, v, wk.days[0]).filter((e) => dayOf(e.start) < wk.days[0] && !gone(e));
+    const a = wk.days[0];
+    const b = wk.days[wk.days.length - 1];
+    const span = zh ? `${shortDate(a, lang)}${b !== a ? `–${+b.slice(8, 10)}日` : ""}` : `${shortDate(a, lang)}${b !== a ? `–${shortDate(b, lang)}` : ""}`;
+    const wkHead = `<div class="head"><h2>${zh ? `本周末 ${esc(span)}` : `This weekend, ${esc(span)}`}</h2><p>${zh ? `${mine.length} 个活动` : `${mine.length} ${mine.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
+    const sections = wk.days
+      .map((d) => {
+        const list = on(d);
+        if (!list.length) return "";
+        const w = weather?.days[d];
+        const name = `${zh ? `${WEEKDAY.zh[weekday(d)]}${d === wk.friday ? "晚上" : ""} ${shortDate(d, lang)}` : `${WEEKDAY.en[weekday(d)]}${d === wk.friday ? " evening" : ""} ${shortDate(d, lang)}`}`;
+        const wx = w ? ` <span class="wx">${weatherIcon(kindOf(w.code))}${esc(weatherWords(w, lang))}</span>` : "";
+        return `<section class="part"><h3>${esc(name)}<span class="n">${list.length}${hidden(unit)}</span>${wx}</h3><ol class="events">${rowsOf(list).map((r) => rowItem(r, d, lang, shared)).join("")}</ol></section>`;
+      })
+      .join("");
+    const wkBody = mine.length
+      ? `${highlights(mine, shared, a, lang)}${ongoingRow(before, shared, a, lang)}${sections}`
+      : `<p class="empty">${zh ? "这个周末没有符合的活动。" : "Nothing matches this weekend."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
+    return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${wkHead}${wkBody}${footerOf(pub, v, lang, !!weather)}</div>`, today);
+  }
   const folded = running.length
     ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map(item).join("")}</ol></details>`
     : "";
