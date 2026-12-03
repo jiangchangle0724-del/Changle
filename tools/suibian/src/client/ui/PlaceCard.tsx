@@ -1,7 +1,8 @@
 // One restaurant on the list: its place on it, photo (with who took it), name, a short intro
 // (cuisine, what it mainly serves, price), how far on foot and by car, what speaks for it and why it
 // may be further down (with what can still be ordered), Google's descriptions, wait, call and map,
-// and ordering it in. Further down the list a card starts short (`compact`) and opens with "More".
+// and ordering it in. Round 2's cards start folded: photo, facts, wait and the votes, with the rest
+// one tap away under "More" (Steve, 2026-12-02); further down a card starts without its photo (`compact`).
 import { Camera, ChevronDown, ChevronUp, MapPin, Star, TriangleAlert } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -12,7 +13,7 @@ import { serverNow } from "../store";
 import { timeLabel } from "../when";
 import { Message, allergenWord } from "./common";
 import { Delivery } from "./Delivery";
-import { enter } from "../motion";
+import { enter, play } from "../motion";
 
 export function waitKey(level: number): Key {
   return level === 2 ? "wait2" : level === 1 ? "wait1" : "wait0";
@@ -90,11 +91,26 @@ function reasonText(r: Reason, c: CardView, occasion?: OccasionId): string {
 }
 
 export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, heat = 0, win, arrival, onOpen }: { c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; heat?: number; win?: boolean; arrival?: number; onOpen?: () => void }) {
-  const [open, setOpen] = useState(!compact);
+  // Only the result shows everything at once; round 2 keeps each card short enough to vote on.
+  const [open, setOpen] = useState(!!win);
   const article = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (article.current && arrival !== undefined) return enter(article.current, arrival, arrival >= 0);
   }, []);
+  // One-shot moves for what changes while the card is on screen; none when it first appears.
+  const heatEl = useRef<HTMLSpanElement>(null);
+  const tagEl = useRef<HTMLSpanElement>(null);
+  const stampEl = useRef<HTMLSpanElement>(null);
+  const detailsEl = useRef<HTMLDivElement>(null);
+  const was = useRef({ heat, matched, vetoed, open });
+  useLayoutEffect(() => {
+    const before = was.current;
+    if (heat > before.heat && heatEl.current) play(heatEl.current, "bump");
+    if (matched && !before.matched && tagEl.current) play(tagEl.current, "matched");
+    if (vetoed && !before.vetoed && stampEl.current) play(stampEl.current, "veto", undefined, "stamp-settle");
+    if (open && !before.open && detailsEl.current) play(detailsEl.current, "rise");
+    was.current = { heat, matched, vetoed, open };
+  }, [heat, matched, vetoed, open]);
   const p = c.place;
   const o = p.ours;
   const total = o ? o.up + o.mid + o.down : 0;
@@ -106,7 +122,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
   const lines = notes(c, occasion);
   return (
     <article ref={article} class={`place${compact ? " compact" : ""}${vetoed ? " vetoed" : ""}${matched ? " matched" : ""}${win ? " win" : ""}`} data-id={p.id} data-place={p.id} data-rank={c.rank} data-meters={c.meters}>
-      {open && p.photo && (
+      {(open || !compact) && p.photo && (
         <figure class="photo">
           <img src={p.photo} alt="" loading="lazy" referrerpolicy="no-referrer" />
           {p.photoBy && (
@@ -131,7 +147,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
             </span>
           )}
           <h3>{p.name}</h3>
-          {matched ? <span class="matched-tag">{t("matchTag")}</span> : heat > 0 && <span class="heat num">{t("heat", { n: heat })}</span>}
+          {matched ? <span class="matched-tag" ref={tagEl}>{t("matchTag")}</span> : heat > 0 && <span class="heat num" ref={heatEl}>{t("heat", { n: heat })}</span>}
         </div>
         {!!p.badges?.length && (
           <p class="badges">
@@ -160,6 +176,29 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
           <span>{c.drive ? drive : walk}</span>
           <span>{c.drive ? walk : drive}</span>
         </p>
+        <p class="wait">
+          {t(waitKey(c.wait.level))}
+          {c.wait.ours !== undefined && <small> {t("waitOurs", { n: c.wait.ours })}</small>}
+          {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join("、")}</small>}
+        </p>
+        {/* Hours and cautions stay out of the fold on the full cards, as before it existed. */}
+        {(open || !compact) && (
+          <>
+            {(last !== undefined || until !== undefined || p.reservable) && (
+              <p class="meta">
+                {last !== undefined && <span>{last > 180 ? t("closesLate") : t("lastOrder", { n: Math.max(0, last) })}</span>}
+                {until !== undefined && <span>{t("openUntil", { time: timeLabel(until) })}</span>}
+                {p.reservable && <span>{t("reservable")}</span>}
+              </p>
+            )}
+            {c.open === undefined && <Message class="small">{t(c.at !== undefined ? "hoursUnknownThen" : "hoursUnknown")}</Message>}
+            {c.warnings
+              .filter((w) => w.k !== "allergy" && w.k !== "custom")
+              .map((w, i) => (
+                <Message key={i} class="small">{t(`warn_${w.k}` as Key)}</Message>
+              ))}
+          </>
+        )}
         {!!c.reasons.length && (
           <p class="reasons">
             {c.reasons.map((r) => (
@@ -175,7 +214,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
           </p>
         ))}
         {open && (
-          <>
+          <div class="details" ref={detailsEl}>
             {p.about && <p class="about">{p.about}</p>}
             {p.summary && (
               <div class="summary">
@@ -194,11 +233,6 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
               </div>
             )}
             {o && total >= OURS_MIN && <p class="ours small">{t("oursRating", { pct: Math.round((100 * o.up) / total), n: total })}</p>}
-            <p class="wait">
-              {t(waitKey(c.wait.level))}
-              {c.wait.ours !== undefined && <small> {t("waitOurs", { n: c.wait.ours })}</small>}
-              {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join("、")}</small>}
-            </p>
             {p.waitQuote && (
               <blockquote class="quote">
                 “{p.waitQuote.text}” <cite>— {p.waitQuote.author}, Google</cite>
@@ -221,19 +255,6 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
                 )}
               </div>
             )}
-            {(last !== undefined || until !== undefined || p.reservable) && (
-              <p class="meta">
-                {last !== undefined && <span>{last > 180 ? t("closesLate") : t("lastOrder", { n: Math.max(0, last) })}</span>}
-                {until !== undefined && <span>{t("openUntil", { time: timeLabel(until) })}</span>}
-                {p.reservable && <span>{t("reservable")}</span>}
-              </p>
-            )}
-            {c.open === undefined && <Message class="small">{t(c.at !== undefined ? "hoursUnknownThen" : "hoursUnknown")}</Message>}
-            {c.warnings
-              .filter((w) => w.k !== "allergy" && w.k !== "custom")
-              .map((w, i) => (
-                <Message key={i} class="small">{t(`warn_${w.k}` as Key)}</Message>
-              ))}
             {!win && <p class="links">
               {p.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{t("call")}</a>}
               {p.mapsUrl && (
@@ -243,15 +264,21 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
               )}
             </p>}
             <Delivery name={p.name} />
-          </>
+          </div>
         )}
-        {compact && (
+        {!win && (
           <button type="button" class="btn quiet press more" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>
             {t(open ? "lessInfo" : "moreInfo")}{open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
         )}
         {children}
       </div>
+      {/* This phone's own veto, stamped on (Steve, 2026-12-02); nobody else's phone shows it. */}
+      {vetoed && (
+        <span class="veto-stamp" ref={stampEl} aria-hidden="true">
+          {t("veto")}
+        </span>
+      )}
     </article>
   );
 }

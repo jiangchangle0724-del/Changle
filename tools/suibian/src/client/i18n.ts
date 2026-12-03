@@ -169,10 +169,9 @@ const S = {
   skipAhead: ["不等了，下一步", "Don't wait, next"],
   // round 2
   round2: ["第 2 轮 · 抢卡", "Round 2 · Pick your cards"],
-  round2Hint: [
-    "大家想吃的排在最前面，其余按评价排。想去的都点 ✓，每人一张 🚫 否决卡，否决谁都不知道是你。",
-    "What you liked comes first, the rest by reviews. Tick ✓ every place you'd go. One 🚫 veto each; nobody will know it was you.",
-  ],
+  // Round 2's rules in two short lines (Steve, 2026-12-02: the paragraph pushed the first place halfway down).
+  rule2Tick: ["想去的都点 ✓", "Tick ✓ all you'd go to"],
+  rule2Veto: ["每人一张 🚫 否决卡，匿名", "One 🚫 veto each, anonymous"],
   approve: ["想去", "I'd go"],
   veto: ["否决", "Veto"],
   vetoUsed: ["否决卡已用", "Veto used"],

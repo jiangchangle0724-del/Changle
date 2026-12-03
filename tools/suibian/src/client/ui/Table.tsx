@@ -435,9 +435,9 @@ function RangeRow({ v }: { v: RoomView }) {
   return (
     <section class="range-row">
       <div class="range-now">
-        <span class="small">{t("rangeNow", { range: tx(RANGES[v.range]) })}</span>
+        <span class="small muted">{t("rangeNow", { range: tx(RANGES[v.range]) })}</span>
         {host && v.searchesLeft > 0 && !open && (
-          <Btn kind="quiet" class="small-btn" onClick={() => { setRange(v.range); setOpen(true); }}>
+          <Btn kind="quiet" class="link-btn" onClick={() => { setRange(v.range); setOpen(true); }}>
             {t("changeRange")}
           </Btn>
         )}
@@ -492,10 +492,16 @@ function Cards({ v }: { v: RoomView }) {
     .slice(0, 3);
   return (
     <>
-      <p class="muted small">{t("round2Hint")}</p>
+      {/* The rules and the range, close together: the first place shows high on the screen. */}
+      <section class="round-head">
+        <ul class="rules">
+          <li>{t("rule2Tick")}</li>
+          <li>{t("rule2Veto")}</li>
+        </ul>
+        <RangeRow v={v} />
+      </section>
       {v.at && <p class="planned small">{t("plannedFor", { when: whenLabel(v.at) })}</p>}
-      <TableLimits l={v.table} />
-      <RangeRow v={v} />
+      <TableLimits l={v.table} quiet />
       {v.members.filter((m) => m.online).length === 2 && v.cards.length >= 2 && <DuelOffer v={v} />}
       {leading.length > 0 && (
         <div class="leading" role="status">

@@ -1,12 +1,12 @@
 // Every place in range and budget, best first: the top as full cards with photos, then shorter
 // cards that open with "More", ten more at a time, so a long list stays quick to scroll.
 import { Fragment, type ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OccasionId } from "../../engine";
 import type { CardView } from "../../room/protocol";
 import { t } from "../i18n";
-import { reduced } from "../motion";
-import { Btn } from "./common";
+import { reduced, slideFrom } from "../motion";
+import { Btn, Segmented } from "./common";
 import { PlaceCard } from "./PlaceCard";
 import { radarEdge } from "../radar";
 import { Radar } from "./Radar";
@@ -50,19 +50,35 @@ export function RankedList(p: {
   const initial = useRef(new Map(p.cards.slice(0, shown).map((c, i) => [c.place.id, i])));
   const cards = order === "near" ? [...p.cards].sort((a, b) => a.meters - b.meters) : p.cards;
   const more = Math.min(STEP, cards.length - shown);
+  // Changing the order, the cards on screen slide to their new places instead of jumping there.
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef<Map<string, DOMRect> | null>(null);
+  const onScreen = () => Array.from(list.current?.querySelectorAll<HTMLElement>(":scope > .place") ?? []);
+  const sort = (o: typeof order) => {
+    before.current = new Map(onScreen().map((el) => [el.dataset.place ?? "", el.getBoundingClientRect()]));
+    setOrder(o);
+  };
+  useLayoutEffect(() => {
+    if (before.current) slideFrom(before.current, onScreen());
+    before.current = null;
+  }, [order]);
   return (
     <>
       {p.sortable && (
-        <div class="seg sort" role="group" aria-label={t("sortBy")}>
-          {(p.radar ? (["best", "near", "radar"] as const) : (["best", "near"] as const)).map((o) => (
-            <button key={o} type="button" class="press" data-sort={o} aria-pressed={order === o} onClick={() => setOrder(o)}>
-              {t(o === "best" ? "sortBest" : o === "near" ? "sortNear" : "sortRadar")}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          class="sort"
+          label={t("sortBy")}
+          value={order}
+          onChange={sort}
+          options={(p.radar ? (["best", "near", "radar"] as const) : (["best", "near"] as const)).map((o) => ({
+            id: o,
+            label: t(o === "best" ? "sortBest" : o === "near" ? "sortNear" : "sortRadar"),
+            data: { "data-sort": o },
+          }))}
+        />
       )}
       {order === "radar" && p.radar ? <RadarView {...p} radar={p.radar} picked={picked ?? p.cards[0]?.place.id ?? null} pick={setPicked} /> : <>
-      <div class="places">
+      <div class="places" ref={list}>
         {cards.slice(0, shown).map((c, i) => (
           <Fragment key={c.place.id}>
             {/* Nearest first, the rank numbers would jump about: they're the best-match order. */}

@@ -373,7 +373,11 @@ test("demo restaurants come in the host's language, and the made-up list doesn't
   await host.locator("[data-cuisine=cantonese]").click();
   await host.getByRole("button", { name: "Done", exact: true }).click();
   await expect(host.locator(".place h3").first()).toHaveText("Demo · Golden Bowl Dim Sum");
-  await expect(host.locator(".place", { hasText: "Golden Bowl Dim Sum" }).locator(".about")).toHaveText("Demo: dim sum from carts, full early at weekends");
+  // Cards start folded (Steve, 2026-12-02): "More" opens Google's words, hours, call and map.
+  const golden = host.locator(".place", { hasText: "Golden Bowl Dim Sum" });
+  await expect(golden.locator(".about")).toHaveCount(0);
+  await golden.getByRole("button", { name: "More" }).click();
+  await expect(golden.locator(".about")).toHaveText("Demo: dim sum from carts, full early at weekends");
   await expect(host.locator(".demo")).toBeVisible();
   await expect(host.locator(".google")).toHaveCount(0);
 });

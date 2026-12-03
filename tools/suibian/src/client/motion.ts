@@ -71,3 +71,22 @@ export function fillFrom(el: HTMLButtonElement, event: MouseEvent) {
   animation.onfinish = clean;
   animation.oncancel = clean;
 }
+
+/**
+ * Elements that moved slide from where they were (a FLIP). Only those on screen before or after
+ * move, and from no further than one screen away, so a long list stays quick.
+ */
+export function slideFrom(before: Map<string, DOMRect>, els: HTMLElement[]) {
+  if (reduced() || !before.size) return;
+  const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-out").trim();
+  const height = innerHeight;
+  const seen = (r: DOMRect) => r.bottom > 0 && r.top < height;
+  for (const el of els) {
+    const from = before.get(el.dataset.place ?? "");
+    if (!from) continue;
+    const to = el.getBoundingClientRect();
+    const dy = Math.max(-height, Math.min(height, from.top - to.top));
+    if (Math.abs(dy) < 1 || !(seen(from) || seen(to))) continue;
+    el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: duration("emphasis"), easing });
+  }
+}

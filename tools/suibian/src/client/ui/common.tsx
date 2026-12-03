@@ -28,6 +28,24 @@ export function Btn(p: { kind?: "primary" | "quiet" | "danger"; wide?: boolean; 
   );
 }
 
+/**
+ * Two to four choices in one track; the lit part slides to the one picked (Steve, 2026-12-02: the
+ * design and motion pass). Each button keeps aria-pressed and its own data attribute.
+ */
+export function Segmented<T extends string>(p: { value: T; options: { id: T; label: ComponentChildren; data?: Record<string, string> }[]; onChange: (id: T) => void; label?: string; class?: string }) {
+  const i = p.options.findIndex((o) => o.id === p.value);
+  return (
+    <div class={`segmented ${p.class ?? ""}`} role="group" aria-label={p.label} style={`--n:${p.options.length};--i:${Math.max(0, i)}`}>
+      {i >= 0 && <span class="segmented-thumb" aria-hidden="true" />}
+      {p.options.map((o) => (
+        <button key={o.id} type="button" class="press" {...o.data} aria-pressed={o.id === p.value} onClick={() => o.id !== p.value && p.onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** A phase (or a menu path) enters once. Fixed chrome is never part of the stagger. */
 export function MotionScreen({ scene, children }: { scene: string; children: ComponentChildren }) {
   const content = useRef<HTMLDivElement>(null);
@@ -192,7 +210,8 @@ const EN_IN_SENTENCE: Record<AllergenId, string> = {
 export const allergenWord = (a: AllergenId) => (getLang() === "en" ? EN_IN_SENTENCE[a] : tx(ALLERGENS[a]));
 
 /** "This table: someone doesn't eat peanuts · halal · up to $35" — no names. */
-export function TableLimits({ l }: { l: Limits }) {
+/** `quiet`: nothing at all when nobody has a restriction (round 2, where every line counts). */
+export function TableLimits({ l, quiet }: { l: Limits; quiet?: boolean }) {
   const items: string[] = [];
   for (const [a, level] of Object.entries(l.allergies) as [AllergenId, string][]) items.push(t(level === "severe" ? "someoneSevere" : "someoneAvoids", { what: allergenWord(a) }));
   const custom = new Map<string, string>();
@@ -206,6 +225,7 @@ export function TableLimits({ l }: { l: Limits }) {
   if (l.halal) items.push(t("halal"));
   if (l.vegetarian) items.push(t("vegetarian"));
   if (l.budget) items.push(t("budgetUpTo", { n: l.budget }));
+  if (quiet && !items.length) return null;
   return (
     <p class="tablelimits">
       <b>{t("tableLimits")}</b> {items.length ? items.join(" · ") : t("noLimits")}
