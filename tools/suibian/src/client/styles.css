@@ -1082,7 +1082,6 @@ select {
 .intro {
   color: var(--color-text-2);
   font-size: var(--text-sm);
-  font-weight: 600;
 }
 .note svg.lucide {
   vertical-align: middle;
@@ -1183,11 +1182,12 @@ a.badge {
   font-size: var(--text-xl);
 }
 
+/* Little messages come out of the top as an ink capsule, the way an iPhone's Dynamic Island grows. */
 .toasts {
   position: fixed;
   left: var(--gutter);
   right: var(--gutter);
-  bottom: calc(var(--dock-h) + var(--safe-bottom) + var(--space-12) * 2);
+  top: calc(var(--safe-top) + var(--space-2));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1196,12 +1196,19 @@ a.badge {
   z-index: 20;
 }
 .toast {
-  background: var(--color-raised);
-  color: var(--color-text);
-  padding: var(--space-3) var(--space-4);
+  background: var(--color-text);
+  color: var(--color-surface);
+  padding: var(--space-3) var(--space-6);
   border-radius: var(--r-pill);
   max-width: 100%;
+  font-weight: 600;
   box-shadow: var(--shadow-float);
+  transform-origin: top center;
+  animation: island var(--dur-emphasis) var(--ease-pop) backwards;
+}
+@keyframes island {
+  from { opacity: 0; transform: translateY(calc(var(--space-4) * -1)) scale(0.4, 0.3); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Privacy and terms pages (privacy.html, terms.html): plain reading pages, both languages. */
@@ -1489,20 +1496,50 @@ a.badge {
 .vote .approve[aria-pressed="false"] svg {
   opacity: 0.35;
 }
-.facts {
-  align-items: center;
-  color: var(--color-text-2);
-  font-variant-numeric: tabular-nums;
+/* The card's strip: rating, how far, the wait; big numbers over small words, hairlines between. */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: var(--space-2);
+  border-block: var(--hairline);
 }
-.facts > span {
+.stat {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding-inline: var(--space-1);
+  text-align: center;
+}
+.stat + .stat { border-left: var(--hairline); }
+.stat b {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 2px;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
 }
-.facts svg {
-  width: calc(var(--space-6) - var(--space-1));
-  height: calc(var(--space-6) - var(--space-1));
+.stat b svg {
+  width: calc(var(--space-4) - 2px);
+  height: calc(var(--space-4) - 2px);
+  color: var(--color-text-2);
 }
+.stat b svg.lucide-star { fill: currentColor; }
+.stat small {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat.wait-0 b { color: var(--color-success-ink); }
+.stat.wait-1 b { color: var(--color-warning-ink); }
+.stat.wait-2 b { color: var(--color-danger-ink); }
 .winner-card {
   position: relative;
   isolation: isolate;
@@ -1657,18 +1694,42 @@ a.badge {
 @keyframes duel-lost { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(40%) rotate(10deg); } }
 
 /* The result poster (Steve, 2026-12-02): made on the phone, to send, save or press and hold. */
-.poster-sheet {
+/* The poster comes up as an iOS sheet: rounded at the top, a grabber, the page dimmed behind it. */
+.sheet-scrim {
   position: fixed;
   inset: 0;
+  z-index: 29;
+  background: var(--color-scrim);
+  animation: fade var(--dur-enter) var(--ease-out) backwards;
+}
+.poster-sheet {
+  position: fixed;
+  inset: calc(var(--safe-top) + var(--space-6)) 0 0;
   z-index: 30;
   display: grid;
   align-content: center;
   justify-items: center;
   gap: var(--space-4);
-  padding: var(--gutter);
+  padding: var(--space-8) var(--gutter) calc(var(--safe-bottom) + var(--gutter));
   overflow-y: auto;
+  border-top-left-radius: var(--r-sheet);
+  border-top-right-radius: var(--r-sheet);
   background: var(--color-bg);
+  box-shadow: var(--shadow-sheet);
+  animation: sheet-up var(--dur-emphasis) var(--ease-out) backwards;
 }
+.poster-sheet::before {
+  content: "";
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  width: calc(var(--space-8) + var(--space-1));
+  height: var(--space-1);
+  margin-left: calc((var(--space-8) + var(--space-1)) / -2);
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 .poster-img {
   width: 100%;
   max-width: calc(var(--tap) * 9);
@@ -1883,16 +1944,6 @@ a.badge {
   .people { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-.tapper {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
 
 /* A new phase pushes in from the right as on an iPhone, back slides it away; the bar and the dock stay
    (store.ts sets html[data-nav]). */
@@ -2135,6 +2186,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
   .press:active:not(:disabled) { transform: none; }
   .segmented-thumb { transition: opacity var(--dur-enter) var(--ease-out); }
   .topbar.large .topbar-title { transform: none; transition: opacity var(--dur-enter) var(--ease-out); }
+  .toast, .poster-sheet { animation: fade var(--dur-enter) var(--ease-out) backwards; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   .wheel-in, .wheel-out { animation: none; }
   .wheel-out, .spark-burst { display: none; }

@@ -46,6 +46,12 @@ export function update(patch: Partial<AppState>) {
   for (const fn of subs) fn();
 }
 
+/** The state as it will be once anything held has gone through: what a new message builds on. */
+const pending = (): AppState => (held ? held.reduce<AppState>((s, p) => ({ ...s, ...p }), state) : state);
+
+/** Which push is the latest: an older one's timer or end must not touch a newer one. */
+let pushes = 0;
+
 /** The order of a table's screens: a later one comes in from the right, an earlier one from the left. */
 const SCREENS = ["lobby", "mood", "finding", "cards", "duel", "spin", "result"];
 
@@ -59,10 +65,13 @@ function push(from: string, to: string, patch: Partial<AppState>) {
   const doc = document as Document & { startViewTransition?: (update: () => void) => { finished: Promise<void>; ready: Promise<void> } };
   if (held || to === "result" || to === "spin" || !doc.startViewTransition || reduced() || document.hidden) return update(patch);
   const root = document.documentElement;
+  const mine = ++pushes;
   root.dataset.nav = SCREENS.indexOf(to) < SCREENS.indexOf(from) ? "back" : "forward";
   held = [patch];
+  let timer = 0;
   const flush = () => {
-    if (!held) return;
+    clearTimeout(timer);
+    if (!held || mine !== pushes) return;
     const queued = held;
     held = null;
     // The browser takes its picture of the new screen right after this: render it now, not later.
@@ -74,7 +83,9 @@ function push(from: string, to: string, patch: Partial<AppState>) {
       options.debounceRendering = later;
     }
   };
-  const clear = () => delete root.dataset.nav;
+  const clear = () => {
+    if (mine === pushes) delete root.dataset.nav;
+  };
   try {
     const move = doc.startViewTransition(flush);
     // A transition the browser drops (the window resized, the phone turned) still shows the new screen.
@@ -85,7 +96,7 @@ function push(from: string, to: string, patch: Partial<AppState>) {
     clear();
   }
   // Never hold the table back, whatever the browser does.
-  setTimeout(flush, 1000);
+  timer = window.setTimeout(flush, 1000);
 }
 
 export function useApp(): AppState {
@@ -117,7 +128,8 @@ export function onServer(msg: ServerMsg) {
   if (msg.t === "view") {
     const w = msg.view;
     // The list comes only when it changes (see cardsRev): otherwise it's the one this phone has.
-    const prev = state.view;
+    // Built on what's held too: a message can arrive while a new screen is still being pushed in.
+    const prev = pending().view;
     const cards = w.cards ?? (prev?.code === w.code ? prev.cards : []);
     const patch = { view: { ...w, cards }, offset: w.now - Date.now() };
     if (prev && prev.code === w.code && prev.phase !== w.phase) push(prev.phase, w.phase, patch);

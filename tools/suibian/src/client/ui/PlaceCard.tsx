@@ -166,21 +166,22 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
           </p>
         )}
         <p class="intro">{intro(c)}</p>
-        <p class="meta facts">
-          {p.rating !== undefined && (
-            <span>
-              <Star aria-hidden="true" /> {p.rating.toFixed(1)} <small class="muted">({t("ratings", { n: p.ratings ?? 0 })})</small>
-            </span>
-          )}
-          <span><MapPin aria-hidden="true" /> {distance(c.meters)}</span>
-          <span>{c.drive ? drive : walk}</span>
-          <span>{c.drive ? walk : drive}</span>
-        </p>
-        <p class="wait">
-          {t(waitKey(c.wait.level))}
-          {c.wait.ours !== undefined && <small> {t("waitOurs", { n: c.wait.ours })}</small>}
-          {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join("、")}</small>}
-        </p>
+        {/* Three numbers in a strip, as the App Store and Maps show them: rating, how far, the wait. */}
+        <div class="facts stats">
+          <p class="stat">
+            <b class="num">{p.rating !== undefined ? <>{p.rating.toFixed(1)}<Star aria-hidden="true" /></> : "—"}</b>
+            <small>{p.rating !== undefined ? t("ratings", { n: p.ratings ?? 0 }) : t("noRating")}</small>
+          </p>
+          <p class="stat">
+            <b class="num"><MapPin aria-hidden="true" />{distance(c.meters)}</b>
+            <small>{c.drive ? drive : walk}</small>
+            <small>{c.drive ? walk : drive}</small>
+          </p>
+          <p class={`stat wait-${c.wait.level}`}>
+            <b>{t(`waitShort${c.wait.level}` as Key)}</b>
+            <small>{t("waitLabel")}</small>
+          </p>
+        </div>
         {/* Hours and cautions stay out of the fold on the full cards, as before it existed. */}
         {(open || !compact) && (
           <>
@@ -215,6 +216,11 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
         ))}
         {open && (
           <div class="details" ref={detailsEl}>
+            <p class="wait">
+              {t(waitKey(c.wait.level))}
+              {c.wait.ours !== undefined && <small> {t("waitOurs", { n: c.wait.ours })}</small>}
+              {c.wait.reasons.length > 0 && <small class="muted"> · {c.wait.reasons.map((r) => t(`waitWhy_${r}` as Key)).join("、")}</small>}
+            </p>
             {p.about && <p class="about">{p.about}</p>}
             {p.summary && (
               <div class="summary">
