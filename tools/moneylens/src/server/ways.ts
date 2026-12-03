@@ -11,12 +11,11 @@
  * can sign in to the account (which takes the mailbox and nothing else) gets the parameters, and
  * has to put every guess at the passphrase to this code.
  *
- * Guesses are counted for the account, not for the session or the way in: ten wrong in an hour,
- * thirty in a day, and then every proof is turned away unlooked at, the right one too, until
- * time has passed. Counting only what was wrong and answering what was right would be counting
- * nothing. So someone who holds the mailbox can keep the owner out for as long as they keep at
- * it, by guessing wrong on purpose thirty times a day. They could already do worse with the
- * mailbox (start the vault's erasing, sign the owner out); what they cannot do is read. Each
+ * Guesses are counted for strangers together and for each known device apart: ten wrong in an
+ * hour, thirty in a day, then every proof in that count is turned away unlooked at, the right
+ * one too, until time has passed. A device becomes known only after a right proof: the server
+ * keeps only the hash of its random token, at most sixteen per account. Someone with only the
+ * mailbox cannot fill that device's count. Each
  * wrong proof is a line in the events log (SEC-17), and the newest of them are shown to the
  * owner whatever lines came after (account.ts, "events").
  *
@@ -37,7 +36,7 @@
 import { fromBase64url, isId } from "../core/ids";
 import type { Db } from "./chunks";
 
-/** Wrong proofs an account may show in an hour, and in a day. */
+/** Wrong proofs each count may show in an hour, and in a day. */
 export const TRIES_PER_HOUR = 10;
 export const TRIES_PER_DAY = 30;
 const HOUR = 3_600_000;
@@ -64,8 +63,33 @@ const isLabel = (x: unknown): x is string => typeof x === "string" && x.length <
 
 export function wayTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS ways (id TEXT PRIMARY KEY, kind TEXT NOT NULL, wrapper TEXT NOT NULL, params TEXT NOT NULL, verifier TEXT NOT NULL, made INTEGER NOT NULL)`);
-  db.sql.exec(`CREATE TABLE IF NOT EXISTS tries (n INTEGER PRIMARY KEY, at INTEGER NOT NULL)`);
+  countTables(db);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS unlocked (session TEXT PRIMARY KEY, at INTEGER NOT NULL)`);
+}
+
+/** Also reached by old accounts, whose tables were made at their first sign-in. Old tries belong to strangers. */
+function countTables(db: Db): void {
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS known (hash TEXT PRIMARY KEY, made INTEGER NOT NULL, seen INTEGER NOT NULL)`);
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS tries (n INTEGER PRIMARY KEY, at INTEGER NOT NULL, known TEXT NOT NULL DEFAULT '')`);
+  if (db.sql.exec(`SELECT name FROM pragma_table_info('tries') WHERE name = 'known'`).toArray().length === 0) db.sql.exec(`ALTER TABLE tries ADD COLUMN known TEXT NOT NULL DEFAULT ''`);
+}
+
+/** A recognized token names its own count; any other token shares the strangers' count. Only hashes arrive here. */
+function countOf(db: Db, hash: unknown, now: number): string {
+  if (!isHash(hash) || db.sql.exec(`SELECT hash FROM known WHERE hash = ?`, hash).toArray().length === 0) return "";
+  db.sql.exec(`UPDATE known SET seen = ? WHERE hash = ?`, now, hash);
+  return hash;
+}
+
+/** After a right unlocking, remember a prepared token's hash unless the request already showed a known device. */
+export function rememberDevice(db: Db, shown: unknown, hash: string, now: number): boolean {
+  countTables(db);
+  if (isHash(shown) && db.sql.exec(`SELECT hash FROM known WHERE hash = ?`, shown).toArray().length > 0) return false;
+  if (!isHash(hash) || !isTime(now)) throw new Error("known device");
+  // Make room first so a newly issued token survives even when several devices have the same time.
+  db.sql.exec(`DELETE FROM known WHERE hash IN (SELECT hash FROM known ORDER BY seen DESC, made DESC, rowid DESC LIMIT -1 OFFSET 15)`);
+  db.sql.exec(`INSERT INTO known (hash, made, seen) VALUES (?, ?, ?)`, hash, now, now);
+  return true;
 }
 
 /**
@@ -193,37 +217,43 @@ function waitOf(tries: number[], now: number): number {
   return Math.max(0, ...waits);
 }
 
-/** Until when every proof is turned away, from what is stored and without writing: null when one may be shown now. */
+/** The latest wait across all counts, even an evicted device's: anyone kept out still holds an erasing. */
 export function turnedAwayUntil(db: Db, now: number): number | null {
   if (!isTime(now)) throw new Error("turned away");
-  const tries = db.sql
-    .exec(`SELECT at FROM tries WHERE at > ?`, now - DAY)
-    .toArray()
-    .map((row) => Number(row.at));
-  const wait = waitOf(tries, now);
+  countTables(db);
+  const counts = new Map<string, number[]>();
+  for (const row of db.sql.exec(`SELECT at, known FROM tries WHERE at > ?`, now - DAY).toArray()) {
+    const count = String(row.known);
+    const tries = counts.get(count) ?? [];
+    tries.push(Number(row.at));
+    counts.set(count, tries);
+  }
+  const wait = Math.max(0, ...[...counts.values()].map((tries) => waitOf(tries, now)));
   return wait > 0 ? now + wait : null;
 }
 
 type Proved = { ok: true } | Extract<Unlock, { why: "wrong-secret" | "too-many" }>;
 
 /**
- * Checks a proof shown for a way in whose verifier is `kept`, against the account's count. Right: nothing is counted.
+ * Checks a proof shown for a way in whose verifier is `kept`, against this device's count. Right: nothing is counted.
  * Wrong: counted, with how many more may be wrong this hour and today (`left`), and how long from now every proof is
  * turned away because of it (`held`, 0 when the count is not full: an erasing asked for waits for that, erase.ts).
  * Past the count: turned away unlooked at, with how long until one more may be shown (`again`, milliseconds).
  */
-function prove(db: Db, kept: string, verifier: unknown, now: number): Proved {
+function prove(db: Db, kept: string, verifier: unknown, now: number, known: unknown): Proved {
+  countTables(db);
+  const count = countOf(db, known, now);
   // (a try made under a clock that has since gone back counts for as long as it reads as later than now, and a day more)
   db.sql.exec(`DELETE FROM tries WHERE at <= ?`, now - DAY);
   const tries = db.sql
-    .exec(`SELECT at FROM tries ORDER BY at DESC, n DESC`)
+    .exec(`SELECT at FROM tries WHERE known = ? ORDER BY at DESC, n DESC`, count)
     .toArray()
     .map((row) => Number(row.at));
   const hour = tries.filter((at) => at > now - HOUR);
   const wait = waitOf(tries, now);
   if (wait > 0) return { ok: false, why: "too-many", again: Math.max(1, wait) };
   if (!isHash(verifier) || !same(kept, verifier)) {
-    db.sql.exec(`INSERT INTO tries (at) VALUES (?)`, now);
+    db.sql.exec(`INSERT INTO tries (at, known) VALUES (?, ?)`, now, count);
     return { ok: false, why: "wrong-secret", left: Math.min(TRIES_PER_HOUR - hour.length, TRIES_PER_DAY - tries.length) - 1, held: waitOf([now, ...tries], now) };
   }
   return { ok: true };
@@ -241,11 +271,11 @@ function unlockSession(db: Db, session: string, now: number): void {
  * Right: the session is unlocked, and the wrapper is the answer. Wrong, or past the count: as `prove` says. A way in
  * that is not there is not a guess, and is not counted.
  */
-export function tryUnlock(db: Db, id: unknown, verifier: unknown, session: string, now: number): Unlock {
+export function tryUnlock(db: Db, id: unknown, verifier: unknown, session: string, now: number, known: unknown = ""): Unlock {
   if (!isTime(now) || !isId(session)) throw new Error("unlock");
   const way = isId(id) ? db.sql.exec(`SELECT wrapper, verifier FROM ways WHERE id = ?`, id).toArray()[0] : undefined;
   if (!way || typeof way.wrapper !== "string" || !isHash(way.verifier)) return { ok: false, why: "no-way" };
-  const proved = prove(db, way.verifier, verifier, now);
+  const proved = prove(db, way.verifier, verifier, now, known);
   if (!proved.ok) return proved;
   unlockSession(db, session, now);
   return { ok: true, wrapper: JSON.parse(way.wrapper) as unknown };
@@ -269,13 +299,13 @@ export type Replaced = { ok: true; kind: Kind } | { ok: false; why: "no-way" | "
  * and the sessions that had opened the vault are noted as having done so before the change (`opened_before`); the
  * session that asks holds the vault open, as after any right proof. All of it in the caller's transaction.
  */
-export function replaceWay(db: Db, vault: string, shownId: unknown, verifier: unknown, way: NewWay, session: string, now: number): Replaced {
+export function replaceWay(db: Db, vault: string, shownId: unknown, verifier: unknown, way: NewWay, session: string, now: number, known: unknown = ""): Replaced {
   if (!isTime(now) || !isId(session) || !isId(vault)) throw new Error("replace");
   const shown = shownFor(db, shownId);
   if (!shown) return { ok: false, why: "no-way" };
   const next = fits(vault, way);
   if (!next || !isKind(next.kind) || db.sql.exec(`SELECT id FROM ways WHERE id = ?`, next.id).toArray().length > 0) return { ok: false, why: "bad-way" };
-  const proved = prove(db, shown.verifier, verifier, now);
+  const proved = prove(db, shown.verifier, verifier, now, known);
   if (!proved.ok) return proved;
   db.sql.exec(`DELETE FROM ways WHERE kind = ?`, next.kind);
   db.sql.exec(`INSERT INTO ways (id, kind, wrapper, params, verifier, made) VALUES (?, ?, ?, ?, ?, ?)`, next.id, next.kind, next.wrapper, next.params, next.verifier, now);
@@ -318,7 +348,7 @@ export type Added = { ok: true } | { ok: false; why: "no-way" | "bad-way" | "tak
  * changes: the other sessions keep what they hold, since nothing they proved with has changed. All of it in the
  * caller's transaction.
  */
-export function addWay(db: Db, vault: string, shownId: unknown, verifier: unknown, way: NewWay, session: string, now: number): Added {
+export function addWay(db: Db, vault: string, shownId: unknown, verifier: unknown, way: NewWay, session: string, now: number, known: unknown = ""): Added {
   if (!isTime(now) || !isId(session) || !isId(vault)) throw new Error("add");
   const shown = shownFor(db, shownId);
   if (!shown) return { ok: false, why: "no-way" };
@@ -327,7 +357,7 @@ export function addWay(db: Db, vault: string, shownId: unknown, verifier: unknow
   const passkeys = passkeysOf(db);
   if (passkeys.some((one) => one.credential === next.credential)) return { ok: false, why: "taken" };
   if (passkeys.length >= PASSKEYS_MOST) return { ok: false, why: "full" };
-  const proved = prove(db, shown.verifier, verifier, now);
+  const proved = prove(db, shown.verifier, verifier, now, known);
   if (!proved.ok) return proved;
   db.sql.exec(`INSERT INTO ways (id, kind, wrapper, params, verifier, made) VALUES (?, ?, ?, ?, ?, ?)`, next.id, "passkey", next.wrapper, next.params, next.verifier, now);
   unlockSession(db, session, now);
@@ -343,13 +373,13 @@ export type Removed = { ok: true } | { ok: false; why: "no-way" | "no-passkey" }
  * replaced, every other session's unlocking ends, the one on a lost phone included, and the sessions that had opened
  * the vault are noted as having done so before the change. All of it in the caller's transaction.
  */
-export function removeWay(db: Db, vault: string, shownId: unknown, verifier: unknown, removeId: unknown, session: string, now: number): Removed {
+export function removeWay(db: Db, vault: string, shownId: unknown, verifier: unknown, removeId: unknown, session: string, now: number, known: unknown = ""): Removed {
   if (!isTime(now) || !isId(session) || !isId(vault)) throw new Error("remove");
   const shown = shownFor(db, shownId);
   if (!shown) return { ok: false, why: "no-way" };
   const gone = isId(removeId) ? db.sql.exec(`SELECT id FROM ways WHERE id = ? AND kind = 'passkey'`, removeId).toArray()[0] : undefined;
   if (!gone) return { ok: false, why: "no-passkey" };
-  const proved = prove(db, shown.verifier, verifier, now);
+  const proved = prove(db, shown.verifier, verifier, now, known);
   if (!proved.ok) return proved;
   db.sql.exec(`DELETE FROM ways WHERE id = ?`, String(gone.id));
   relockOthers(db, session, now);
@@ -402,6 +432,8 @@ export function lock(db: Db, session: unknown): void {
  * sessions hold the vault open and which have opened it. The vault is erased (erase.ts).
  */
 export function forgetWays(db: Db): void {
+  countTables(db);
+  db.sql.exec(`DELETE FROM known`);
   db.sql.exec(`DELETE FROM ways`);
   db.sql.exec(`DELETE FROM tries`);
   db.sql.exec(`DELETE FROM unlocked`);

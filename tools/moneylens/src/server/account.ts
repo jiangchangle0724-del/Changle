@@ -32,8 +32,8 @@ import { askErase, cancelErase, carrySpent, eraseVault, holdErase, pendingErase,
 import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
-import { checkSession, crowded, endAllSessions, endSession, hashOf, listSessions, openSession, sessionTables, type Session } from "./sessions";
-import { addWay, isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, paramsOf, removeWay, replaceWay, startWays, tidyUnlocked, tryUnlock, turnedAwayUntil, unlockedSessions, unlockMaker, wayTables, TRIES_PER_DAY } from "./ways";
+import { checkSession, crowded, endAllSessions, endSession, hashOf, listSessions, newToken, openSession, sessionTables, type Session } from "./sessions";
+import { addWay, isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, paramsOf, rememberDevice, removeWay, replaceWay, startWays, tidyUnlocked, tryUnlock, turnedAwayUntil, unlockedSessions, unlockMaker, wayTables, TRIES_PER_DAY } from "./ways";
 import { packPulled, packPushed, unpackPush } from "./wire";
 
 /** Sign-ins one account may make in an hour. Eight sessions are kept, so signing in over and over pushes other devices out. */
@@ -370,8 +370,13 @@ function said(body: Uint8Array): Record<string, unknown> | null {
  * and `vault/remove`; one for each way in for `vault/start`; for `vault/replace` and `vault/add`, the one shown and the
  * new way's. Null when
  * a proof is missing or is not 43 characters of base64url. Done before `act`, because hashing waits; `act` goes by these
- * and never sees a proof.
+ * and never sees a proof. The known-device token's hash follows those proofs (empty for no token or an odd one).
  */
+// Hashing waits; the authorization transaction must not. Prepare a fresh token here, attached only to this request's
+// hashes by identity. The Worker passes that list unchanged. Only a right unlocking can keep its hash and return it;
+// failed requests leave no database entry, and the WeakMap lets their unused candidates go with the request.
+const freshKnown = new WeakMap<readonly string[], { token: string; hash: string }>();
+
 export async function proofsIn(action: string, body: Uint8Array): Promise<readonly string[] | null> {
   if (action !== "vault/unlock" && action !== "vault/start" && action !== "vault/replace" && action !== "vault/add" && action !== "vault/remove") return [];
   const read = said(body);
@@ -384,7 +389,13 @@ export async function proofsIn(action: string, body: Uint8Array): Promise<readon
           ? read.ways.map((way: unknown) => (way as { proof?: unknown } | null)?.proof)
           : [undefined];
   const hashes = await Promise.all(shown.map((proof) => hashOf(proof)));
-  return hashes.every((hash): hash is string => hash !== null) ? hashes : null;
+  if (!hashes.every((hash): hash is string => hash !== null)) return null;
+  if (action !== "vault/start") hashes.push((await hashOf(read?.known)) ?? "");
+  if (action === "vault/unlock") {
+    const token = newToken();
+    freshKnown.set(hashes, { token, hash: (await hashOf(token))! });
+  }
+  return hashes;
 }
 
 /** The server's day (UTC), and never an earlier one than the last day this vault was written on: a clock set back does not hand out a second day's writes. */
@@ -548,14 +559,17 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       if (!body) return no(400, "bad-request");
       // counted, noted and answered in one piece: a wrong proof that was counted is in the log, and one that is in the log was counted
       return db.atomically((): Answer => {
-        const tried = tryUnlock(db, body.id, asked.proofs?.[0], session.id, now);
+        const fresh = asked.proofs && freshKnown.get(asked.proofs);
+        if (asked.proofs) freshKnown.delete(asked.proofs);
+        const tried = tryUnlock(db, body.id, asked.proofs?.[0], session.id, now, asked.proofs?.[1]);
         if (tried.ok) {
+          const known = fresh && rememberDevice(db, asked.proofs?.[1], fresh.hash, now) ? fresh.token : undefined;
           note(db, "unlocked", session, now);
           tidyUnlocked(db);
           // (whoever shows a way in calls off an erasing asked for: they could erase the vault at once, and could read it; erase.ts)
           const kept = cancelErase(db);
           if (kept) note(db, "erase-cancelled", session, now);
-          return { status: 200, json: { ok: true, wrapper: tried.wrapper, ...(kept ? { erasing: "called-off" } : {}) } };
+          return { status: 200, json: { ok: true, wrapper: tried.wrapper, ...(known ? { known } : {}), ...(kept ? { erasing: "called-off" } : {}) } };
         }
         // (not a right proof: an erasing that is due is done now, as before any other request, and the vault is gone)
         if (isTime(now) && settleDue(db, now) === "erased") return no(404, "no-way");
@@ -635,7 +649,7 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       if (!isUnlocked(db, session.id)) return no(423, "locked");
       const way = body.way as { wrapper?: unknown; params?: unknown } | null | undefined;
       return db.atomically((): Answer => {
-        const done = replaceWay(db, held, body.id, asked.proofs?.[0], { wrapper: way?.wrapper, params: way?.params, verifier: asked.proofs?.[1] }, session.id, now);
+        const done = replaceWay(db, held, body.id, asked.proofs?.[0], { wrapper: way?.wrapper, params: way?.params, verifier: asked.proofs?.[1] }, session.id, now, asked.proofs?.[2]);
         if (done.ok) {
           note(db, done.kind === "passphrase" ? "passphrase-changed" : "recovery-changed", session, now);
           const kept = cancelErase(db);
@@ -666,7 +680,7 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       const way = body.way as { wrapper?: unknown; params?: unknown } | null | undefined;
       const adding = asked.action === "vault/add";
       return db.atomically((): Answer => {
-        const done = adding ? addWay(db, held, body.id, asked.proofs?.[0], { wrapper: way?.wrapper, params: way?.params, verifier: asked.proofs?.[1] }, session.id, now) : removeWay(db, held, body.id, asked.proofs?.[0], body.remove, session.id, now);
+        const done = adding ? addWay(db, held, body.id, asked.proofs?.[0], { wrapper: way?.wrapper, params: way?.params, verifier: asked.proofs?.[1] }, session.id, now, asked.proofs?.[2]) : removeWay(db, held, body.id, asked.proofs?.[0], body.remove, session.id, now, asked.proofs?.[1]);
         if (done.ok) {
           note(db, adding ? "passkey-added" : "passkey-removed", session, now);
           const kept = cancelErase(db);

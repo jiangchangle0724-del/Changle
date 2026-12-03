@@ -214,7 +214,7 @@ test("only a session that holds this vault open may replace a way in", async () 
 test("the request's two proofs are hashed before it is acted on; one missing, and it is refused", async () => {
   const body = (proof: unknown, next: unknown) => new TextEncoder().encode(JSON.stringify({ vault: newId(), id: newId(), proof, way: { wrapper: {}, params: {}, proof: next } }));
   const [a, b] = [newToken(), newToken()];
-  assert.deepEqual(await proofsIn("vault/replace", body(a, b)), [await hashOf(a), await hashOf(b)]);
+  assert.deepEqual(await proofsIn("vault/replace", body(a, b)), [await hashOf(a), await hashOf(b), ""]);
   assert.equal(await proofsIn("vault/replace", body(a, undefined)), null);
   assert.equal(await proofsIn("vault/replace", body(undefined, b)), null);
   assert.equal(await proofsIn("vault/replace", body(a, "short")), null);

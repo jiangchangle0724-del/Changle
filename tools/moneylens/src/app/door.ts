@@ -200,6 +200,16 @@ export type Opened =
 /** A proof shown and taken: the way in's id, the proof, the wrapper that came back (checked as a wrapper, of the secret's kind, not yet opened). */
 type Shown = { ok: true; id: string; proof: string; wrapper: Wrapper; calledOff: boolean } | Exclude<Opened, { ok: true }>;
 
+/** Storage may be disabled, unavailable or empty: that device simply asks as a stranger. */
+function knownFor(vault: string): { known?: string } {
+  try {
+    const known = localStorage.getItem(`moneylens.known.${vault}`);
+    return typeof known === "string" && /^[A-Za-z0-9_-]{43}$/.test(known) ? { known } : {};
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Asks for the proof's parameters of the secret's way in, and shows the proof: the server gives back the wrapper, and
  * counts the session as unlocked. A passkey's way in is named by its id (`passkey`), the others by their kind.
@@ -217,7 +227,7 @@ async function showProof(ask: Ask, vault: string, secret: Secret, passkey?: stri
   const proof = await proofOf(vault, params, secret);
   if (proof === null) return { ok: false, why: "no-secret" };
 
-  const shown = await ask("vault/unlock", { id: way.json.id, proof });
+  const shown = await ask("vault/unlock", { id: way.json.id, proof, ...knownFor(vault) });
   if (!shown) return { ok: false, why: "offline" };
   if (shown.status === 401 || shown.status === 403) return { ok: false, why: "signed-out" };
   if (shown.status === 422) return { ok: false, why: "wrong-secret", left: typeof shown.json.left === "number" ? shown.json.left : null };
@@ -229,6 +239,11 @@ async function showProof(ask: Ask, vault: string, secret: Secret, passkey?: stri
   const wrapper = shown.json.wrapper;
   if (!isWrapper(wrapper)) return { ok: false, why: "unsupported" };
   if (wrapper.kind !== secret.kind) return { ok: false, why: "changed" };
+  try {
+    if (typeof shown.json.known === "string" && /^[A-Za-z0-9_-]{43}$/.test(shown.json.known)) localStorage.setItem(`moneylens.known.${vault}`, shown.json.known);
+  } catch {
+    // The proof still opened the vault when storage is unavailable.
+  }
   return { ok: true, id: way.json.id, proof, wrapper, calledOff: shown.json.erasing === "called-off" };
 }
 
@@ -306,7 +321,7 @@ export type ReplaceResult =
  * Sending the same replacement again is safe, then: done once, it is not done twice.
  */
 export async function replace(ask: Ask, made: Replacement): Promise<ReplaceResult> {
-  const answer = await ask("vault/replace", { vault: made.vault, id: made.shown.id, proof: made.shown.proof, way: made.way });
+  const answer = await ask("vault/replace", { vault: made.vault, id: made.shown.id, proof: made.shown.proof, way: made.way, ...knownFor(made.vault) });
   /** Which way in of the new one's kind the vault holds now: this one, another, or not known (no answer). */
   const inPlace = async (): Promise<"ours" | "other" | "unknown"> => {
     const now = await ask("vault/way", { kind: made.way.wrapper.kind });
@@ -410,7 +425,7 @@ function sharedAnswer(answer: { status: number; json: Record<string, unknown> })
  * asks whether the vault lists the new way: it does, and it is done. Sending the same addition again is safe.
  */
 export async function add(ask: Ask, made: Addition): Promise<PasskeyResult> {
-  const answer = await ask("vault/add", { vault: made.vault, id: made.shown.id, proof: made.shown.proof, way: made.way });
+  const answer = await ask("vault/add", { vault: made.vault, id: made.shown.id, proof: made.shown.proof, way: made.way, ...knownFor(made.vault) });
   const shared = answer && sharedAnswer(answer);
   if (shared && shared.ok) return shared;
   // (locked, or the way proved with gone: by a change elsewhere, or after this addition was done and its answer lost)
@@ -444,7 +459,7 @@ export async function removePasskey(ask: Ask, vault: string, by: Secret, passkey
   if (!isProofParams(params) || params.kind !== by.kind) return { ok: false, why: "unsupported" };
   const proof = await proofOf(vault, params, by);
   if (proof === null) return { ok: false, why: "no-secret" };
-  const answer = await ask("vault/remove", { vault, id: way.json.id, proof, remove: passkey });
+  const answer = await ask("vault/remove", { vault, id: way.json.id, proof, remove: passkey, ...knownFor(vault) });
   const shared = answer && sharedAnswer(answer);
   if (shared && (shared.ok || shared.why !== "locked")) return shared;
   if (answer && answer.status === 404 && answer.json.why === "no-passkey") return { ok: true };
