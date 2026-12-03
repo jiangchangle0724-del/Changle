@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Dices, Ear, Flame, PenLine, RefreshCw, ShieldCheck } from "lucide-react";
+import { Dices, Ear, Flame, MessageCircleQuestionMark, PenLine, RefreshCw, ShieldCheck, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { pick } from "../lib/random";
@@ -21,6 +21,9 @@ import { TruthLimits, readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
 import { TruthRecap } from "./TruthRecap";
 import { WhisperCoin, WhisperNames } from "./TruthWhisper";
+import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
+import { FateTag, TruthReveal } from "./TruthReveal";
+import { truthSfx } from "./truthSound";
 import { fairSeats, freshFirst, markSeen, readOwn, writeOwn, type OwnCard } from "./truthRules";
 import "./TruthDare.css";
 
@@ -99,7 +102,7 @@ export function TruthDare({ onBack }: { onBack: () => void }) {
 }
 
 function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, ui, tr, lang, sound } = useStore();
+  const { players, ui, tr, lang, sound, music } = useStore();
   const zh = lang === "zh";
   const [heat, setHeat] = useState<Heat>(saved?.heat ?? 1);
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? "spin");
@@ -123,6 +126,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const [flipping, setFlipping] = useState(false);
   const [tally, setTally] = useState<Record<string, TruthTally>>(saved?.tally ?? {});
   const [nudged, setNudged] = useState(0);
+  /** the room flashes each time the bottle lands on someone */
+  const [flash, setFlash] = useState(0);
   /** each card drawn gets a fresh countdown and a fresh lid */
   const [drawn, setDrawn] = useState(0);
   const penalty = usePenalty();
@@ -163,8 +168,16 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   // the coin in the air, then how it landed; heads opens the lid for everyone
   useEffect(() => {
     if (!flipping) return;
-    const id = window.setTimeout(() => setFlipping(false), reduced() ? 300 : TRUTH_FLIP_MS);
+    if (sound) truthSfx.coinUp();
+    const id = window.setTimeout(
+      () => {
+        setFlipping(false);
+        if (sound) truthSfx.coinDown();
+      },
+      reduced() ? 300 : TRUTH_FLIP_MS,
+    );
     return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flipping]);
   useEffect(() => {
     if (kind === "secret" && coin === "open" && !flipping) setLidOpen(true);
@@ -210,14 +223,15 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         setPicked((p) => ({ ...p, [id]: (p[id] ?? 0) + 1 }));
         setLast(id);
       }
-      if (sound) {
-        sfx.settle();
-        window.setTimeout(() => sfx.yourTurn(), 220);
-      }
-      haptic([12, 40, 18]);
+      if (sound) truthSfx.landed(heat);
+      haptic(heat === 3 ? [24, 50, 40] : [12, 40, 18]);
+      setFlash((n) => n + 1);
     },
   });
   useSpinSound(table.rotation);
+  // while it crawls toward its last seat, a heartbeat; the soundtrack sits back while it spins
+  const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(heat));
+  useTruthBed(music && sound, heat, phase === "spin" && spinMood !== "still");
 
   const who = chosen !== null ? players[chosen] : null;
 
@@ -264,6 +278,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
 
   const choose = (choice: Kind | "random") => {
     setRand(choice === "random");
+    if (sound) {
+      if (choice === "random") sfx.dice(0.6, 0.7);
+      else truthSfx.picked(choice);
+    }
     deal(choice === "random" ? (Math.random() < 0.5 ? "truth" : "dare") : choice);
   };
 
@@ -306,6 +324,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const namedName = named ? (players.find((p) => p.id === named)?.name ?? "") : "";
   const swap = () => {
     if (!who) return;
+    if (sound) sfx.shuffle();
     setSwapped((s) => [...s, who.id]);
     deal(kind);
   };
@@ -315,6 +334,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     penalty.show({ who: [who.name], kind: "sip" }, nextRound);
   };
 
+  // the room: dark at the edges while the bottle spins, a flash when it lands, dimmer for a whisper
+  const roomMood: RoomMood = phase === "spin" ? spinMood : phase === "choose" ? "picked" : kind === "secret" && !named ? "secret" : "card";
+
   // each moment's buttons, at the bottom by the thumb (the main one on the right)
   const actions =
     phase === "spin" ? (
@@ -323,10 +345,12 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       </button>
     ) : phase === "choose" && who ? (
       <>
-        <button type="button" className="btn btn-porcelain btn-lg" onClick={() => choose("truth")}>
+        <button type="button" className="btn btn-porcelain btn-lg truth-pick-btn" onClick={() => choose("truth")}>
+          <MessageCircleQuestionMark aria-hidden="true" />
           {kindName("truth")}
         </button>
-        <button type="button" className="btn btn-gold btn-lg" onClick={() => choose("dare")}>
+        <button type="button" className="btn btn-gold btn-lg truth-pick-btn" onClick={() => choose("dare")}>
+          <Zap aria-hidden="true" />
           {kindName("dare")}
         </button>
       </>
@@ -378,6 +402,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           className="btn btn-jade btn-lg"
           onClick={() => {
             count(who.id, kind === "truth" ? "t" : "d");
+            if (sound) truthSfx.done();
             nextRound();
           }}
         >
@@ -423,6 +448,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       right={{ icon: ShieldCheck, label: zh ? "每人底线" : "Limits", onClick: () => setLimitsOpen(true) }}
       recap={<TruthRecap lang={lang} people={players} picked={picked} tally={tally} />}
     >
+      <TruthRoom heat={heat} mood={roomMood} flash={flash} />
       <AnimatePresence mode="wait">
         {phase !== "card" && (
           <motion.div key="bottle" className="bottle-stage" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
@@ -459,6 +485,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               rotation={table.rotation}
               lit={(id) => phase === "choose" && who?.id === id}
               grab={phase === "spin"}
+              heat={heat}
+              mood={spinMood}
               handlers={table.handlers}
             />
 
@@ -471,7 +499,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               {phase === "choose" && who && (
                 <motion.div ref={chooseBox} className="choose-box" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
                   <p className="choose-who">
-                    <span className="turn-name">{who.name}</span>
+                    <span className="turn-name truth-callout">{who.name}</span>
                   </p>
                   <div className="choose-more">
                     <Button tone="quiet" size="sm" icon={Ear} onClick={() => choose("secret")}>
@@ -491,7 +519,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           <motion.div key={`card-${drawn}`} className="card-flow truth-flow" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <p className="turn-line">
               <span className="turn-name">{who.name}</span>
-              <span className={`kind-tag ${kind}`}>{kindName(kind)}</span>
+              <FateTag kind={kind} spin={rand} name={kindName} />
               {rand && (
                 <Pill icon={Dices} tone="neutral">
                   {zh ? "听天由命" : "Left to chance"}
@@ -516,16 +544,18 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             )}
             {/* a whisper, once covered, opens again only by the coin or by paying to see it (a fresh
                 lid then, so the cover drops back on however fast it was closed) */}
-            <Cloche
-              key={kind === "secret" && asked ? "covered" : "reading"}
-              open={lidOpen}
-              onOpen={() => (kind !== "secret" || !asked) && setLidOpen(true)}
-              label={kind !== "secret" ? undefined : asked ? (zh ? "问题保密中" : "Kept secret") : zh ? `只给 ${who.name} 看` : `Eyes only: ${who.name}`}
-            >
-              <div className="prompt-card">
-                <p className="prompt-text">{own ? own.text : tr(card)}</p>
-              </div>
-            </Cloche>
+            <TruthReveal open={lidOpen} kind={kind} heat={heat}>
+              <Cloche
+                key={kind === "secret" && asked ? "covered" : "reading"}
+                open={lidOpen}
+                onOpen={() => (kind !== "secret" || !asked) && setLidOpen(true)}
+                label={kind !== "secret" ? undefined : asked ? (zh ? "问题保密中" : "Kept secret") : zh ? `只给 ${who.name} 看` : `Eyes only: ${who.name}`}
+              >
+                <div className="prompt-card">
+                  <p className="prompt-text">{own ? own.text : tr(card)}</p>
+                </div>
+              </Cloche>
+            </TruthReveal>
             <div className="truth-side" ref={side}>
               {kind === "secret" && asked && !named && (
                 <WhisperNames

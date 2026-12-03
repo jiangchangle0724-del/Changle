@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Dices, Ear, Flame, PenLine, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
+import { Dices, Ear, Flame, MessageCircleQuestionMark, PenLine, RefreshCw, ShieldCheck, Trophy, Zap } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Cloche } from "../../components/Cloche";
 import { DareTimer } from "../../components/DareTimer";
@@ -16,6 +16,10 @@ import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
 import { WhisperCoin, WhisperNames } from "../../games/TruthWhisper";
 import { fairSeats } from "../../games/truthRules";
+import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
+import { FateTag, TruthReveal } from "../../games/TruthReveal";
+import { truthSfx } from "../../games/truthSound";
+import { sfx } from "../../lib/sfx";
 import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
@@ -28,7 +32,7 @@ type Kind = NonNullable<TruthView["kind"]>;
 
 export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) {
   const { me, isHost, g, nameOf } = useRoom();
-  const { ui, tr, lang } = useStore();
+  const { ui, tr, lang, sound } = useStore();
   const zh = lang === "zh";
   // the ring is the players, slot for slot as the server counts them (someone just watching isn't on it)
   const seats = usePlayers();
@@ -113,6 +117,43 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   };
 
   const lit = (pid: string) => pid === v.chosen && (v.phase !== "choose" || landed);
+
+  // the room and the sounds round the table: a heartbeat as the bottle crawls, a flash and the heat's
+  // sting when it lands, the choice for everyone to hear, applause when a truth is told or a dare done
+  const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(v.heat));
+  const [flash, setFlash] = useState(0);
+  const landedNow = v.phase === "choose" && landed;
+  useEffect(() => {
+    if (!landedNow) return;
+    setFlash((n) => n + 1);
+    if (sound) truthSfx.landed(v.heat, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landedNow]);
+  const phaseWas = useRef(v.phase);
+  useEffect(() => {
+    const was = phaseWas.current;
+    phaseWas.current = v.phase;
+    if (v.phase !== "card" || was === "card" || !sound || !v.kind) return;
+    if (v.rand) sfx.dice(0.6, 0.7);
+    else truthSfx.picked(v.kind);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.phase]);
+  const done = Object.values(v.tally ?? {}).reduce((n, t) => n + (t.t ?? 0) + (t.d ?? 0), 0);
+  const doneWas = useRef(done);
+  useEffect(() => {
+    if (done > doneWas.current && sound) truthSfx.done();
+    doneWas.current = done;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+  useEffect(() => {
+    if (v.named && !coinDown && sound) truthSfx.coinUp();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.named]);
+  useEffect(() => {
+    if (coin && sound) truthSfx.coinDown();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coin]);
+  const roomMood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : secret && !v.named ? "secret" : "card";
   const kindName = (k: Kind | null) => (k === "dare" ? (zh ? "大冒险" : "Dare") : k === "secret" ? (zh ? "悄悄话" : "Whisper") : zh ? "真心话" : "Truth");
   const seconds = v.prompt && !secret ? durationOf(v.prompt) : null;
   const people = seats.map((s) => ({ id: s.id, name: s.name }));
@@ -144,6 +185,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
 
   return (
     <NetFrame title={UI.gameTruth} rules={rules} onLeave={onLeave}>
+      <TruthRoom heat={v.heat} mood={roomMood} flash={flash} />
       <div className="segmented-row truth-top">
         <span className="heat-group">
           <span className="hint">{ui("heat")}</span>
@@ -181,7 +223,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       <AnimatePresence mode="wait" initial={false}>
         {v.phase !== "card" ? (
           <motion.div key="bottle" className="bottle-stage" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-            <TruthBottle seats={seats} count={count} rotation={table.rotation} lit={lit} me={me} grab={mySpin} handlers={table.handlers} />
+            <TruthBottle seats={seats} count={count} rotation={table.rotation} lit={lit} me={me} grab={mySpin} handlers={table.handlers} heat={v.heat} mood={spinMood} />
 
             <div className="bottle-actions">
               {v.phase === "spin" &&
@@ -207,13 +249,15 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                   <motion.div ref={chooseBox} className="choose-box" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
                     {chosenSeat && <Moment seat={chosenSeat} kind="picked" small />}
                     <p className="choose-who">
-                      <span className="turn-name">{ui("yourTurnNow")}</span>
+                      <span className="turn-name truth-callout">{ui("yourTurnNow")}</span>
                     </p>
-                    <div className="row" style={{ gap: 10, width: "100%" }}>
-                      <button type="button" className="btn btn-porcelain btn-lg btn-block" onClick={() => g("pick", { kind: "truth" })}>
+                    <div className="truth-pick">
+                      <button type="button" className="btn btn-porcelain btn-lg btn-block truth-pick-btn" onClick={() => g("pick", { kind: "truth" })}>
+                        <MessageCircleQuestionMark aria-hidden="true" />
                         {kindName("truth")}
                       </button>
-                      <button type="button" className="btn btn-gold btn-lg btn-block" onClick={() => g("pick", { kind: "dare" })}>
+                      <button type="button" className="btn btn-gold btn-lg btn-block truth-pick-btn" onClick={() => g("pick", { kind: "dare" })}>
+                        <Zap aria-hidden="true" />
                         {kindName("dare")}
                       </button>
                     </div>
@@ -234,7 +278,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                   <motion.div className="choose-box" initial={{ y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
                     {chosenSeat && <Moment seat={chosenSeat} kind="picked" small />}
                     <p className="choose-who">
-                      <span className="turn-name">{nameOf(v.chosen)}</span>
+                      <span className="turn-name truth-callout">{nameOf(v.chosen)}</span>
                     </p>
                     <Waiting>{zh ? "正在选真心话还是大冒险" : "is choosing truth or dare"}</Waiting>
                   </motion.div>
@@ -252,7 +296,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
             >
               <p className="turn-line">
                 <span className="turn-name">{chosenMe ? ui("yourTurnNow") : nameOf(v.chosen)}</span>
-                <span className={`kind-tag ${v.kind}`}>{kindName(v.kind)}</span>
+                {v.kind && <FateTag kind={v.kind} spin={!!v.rand} name={kindName} />}
                 {v.rand && (
                   <Pill icon={Dices} tone="neutral">
                     {zh ? "听天由命" : "Left to chance"}
@@ -264,11 +308,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               {secret ? (
                 v.named ? (
                   // named: every phone the same, the coin and then the question or its secret
-                  coin === "open" && v.prompt ? (
-                    <div className="prompt-card porcelain">
-                      <p className="prompt-text">{tr(v.prompt)}</p>
-                    </div>
-                  ) : null
+                  <TruthReveal open={coin === "open" && !!v.prompt} kind="secret" heat={v.heat}>
+                    {coin === "open" && v.prompt ? (
+                      <div className="prompt-card porcelain">
+                        <p className="prompt-text">{tr(v.prompt)}</p>
+                      </div>
+                    ) : null}
+                  </TruthReveal>
                 ) : chosenMe && v.prompt ? (
                   <>
                     <p className="whisper-hint">
@@ -280,11 +326,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                           ? "一个关于在座的人的问题，只有你看得到。"
                           : "A question about the people here. Only you will see it."}
                     </p>
-                    <Cloche open={lid} onOpen={() => setLid(true)} label={zh ? "只给你看" : "Eyes only: you"}>
-                      <div className="prompt-card">
-                        <p className="prompt-text">{tr(v.prompt)}</p>
-                      </div>
-                    </Cloche>
+                    <TruthReveal open={lid} kind="secret" heat={v.heat}>
+                      <Cloche open={lid} onOpen={() => setLid(true)} label={zh ? "只给你看" : "Eyes only: you"}>
+                        <div className="prompt-card">
+                          <p className="prompt-text">{tr(v.prompt)}</p>
+                        </div>
+                      </Cloche>
+                    </TruthReveal>
                   </>
                 ) : (
                   <Waiting>
@@ -293,11 +341,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 )
               ) : (
                 v.prompt && (
-                  <Cloche open={lid} onOpen={() => setLid(true)}>
-                    <div className="prompt-card">
-                      <p className="prompt-text">{v.own ? v.prompt.zh : tr(v.prompt)}</p>
-                    </div>
-                  </Cloche>
+                  <TruthReveal open={lid} kind={v.kind ?? "truth"} heat={v.heat}>
+                    <Cloche open={lid} onOpen={() => setLid(true)}>
+                      <div className="prompt-card">
+                        <p className="prompt-text">{v.own ? v.prompt.zh : tr(v.prompt)}</p>
+                      </div>
+                    </Cloche>
+                  </TruthReveal>
                 )
               )}
 
