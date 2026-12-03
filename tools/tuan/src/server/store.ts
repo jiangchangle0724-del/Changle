@@ -555,6 +555,30 @@ export async function insertStore(db: D1Database, shopId: string, id: string, no
   return (await storeOf(db, shopId))?.id ?? id;
 }
 
+/** An item's row as a shop's good: what a tap adds, the least and the most one buyer can take now, whether it can be had. */
+function shopGoodOf(row: Row): ShopGood {
+  const step = Math.max(1, num(row.step));
+  // the most one buyer can take now, in whole steps (as the goods' page works it out)
+  let most = QTY_MAX;
+  if (row.stock !== null && row.stock !== undefined) most = Math.min(most, num(row.stock) - num(row.sold));
+  if (row.per_buyer !== null && row.per_buyer !== undefined) most = Math.min(most, num(row.per_buyer));
+  return {
+    id: text(row.id),
+    name: text(row.name),
+    variant: text(row.variant),
+    section: text(row.section),
+    price: num(row.price),
+    compareAt: numOrNull(row.compare_at),
+    unit: row.unit as Unit,
+    photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
+    // (sold out: what's left is less than one may take)
+    left: row.stock === null || row.stock === undefined || num(row.stock) - num(row.sold) >= num(row.least),
+    step,
+    least: num(row.least),
+    most: Math.max(0, Math.floor(most / step) * step),
+  };
+}
+
 /** The goods of these group buys (a shop's own: its page and home show them as a grid), each with its picture, price and unit, in their order. */
 export async function goodsOf(db: D1Database, offerIds: string[], limit: number): Promise<({ offerId: string } & ShopGood)[]> {
   if (!offerIds.length) return [];
@@ -562,29 +586,29 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number)
     .prepare(`SELECT offer_id, id, name, variant, section, price, compare_at, unit, photo, step, least, stock, sold, per_buyer FROM items WHERE offer_id IN (${offerIds.map(() => "?").join(", ")}) ORDER BY offer_id, pos LIMIT ?`)
     .bind(...offerIds, limit)
     .all<Row>();
-  return results.map((row) => {
-    const step = Math.max(1, num(row.step));
-    // the most one buyer can take now, in whole steps (as the goods' page works it out)
-    let most = QTY_MAX;
-    if (row.stock !== null && row.stock !== undefined) most = Math.min(most, num(row.stock) - num(row.sold));
-    if (row.per_buyer !== null && row.per_buyer !== undefined) most = Math.min(most, num(row.per_buyer));
-    return {
-      offerId: text(row.offer_id),
-      id: text(row.id),
-      name: text(row.name),
-      variant: text(row.variant),
-      section: text(row.section),
-      price: num(row.price),
-      compareAt: numOrNull(row.compare_at),
-      unit: row.unit as Unit,
-      photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
-      // (sold out: what's left is less than one may take)
-      left: row.stock === null || row.stock === undefined || num(row.stock) - num(row.sold) >= num(row.least),
-      step,
-      least: num(row.least),
-      most: Math.max(0, Math.floor(most / step) * step),
-    };
-  });
+  return results.map((row) => ({ offerId: text(row.offer_id), ...shopGoodOf(row) }));
+}
+
+/**
+ * Goods taking orders now at the shops shown on home, found by what's typed: each of its words
+ * somewhere in the good's name, option, part of the list or words, or its shop's name. The best
+ * first: its name starting with all that's typed, then holding it; what can be had before what
+ * can't; then the most sold.
+ */
+export async function findGoods(db: D1Database, words: string[], whole: string, now: number, limit: number): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
+  const like = (typed: string) => typed.replace(/[\\%_]/g, (char) => `\\${char}`);
+  const where = "(i.name || ' ' || COALESCE(i.variant, '') || ' ' || COALESCE(i.section, '') || ' ' || COALESCE(i.detail, '') || ' ' || s.name) LIKE ? ESCAPE '\\'";
+  const { results } = await db
+    .prepare(
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, s.slug, s.name AS shop_name
+       FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?) AND ${words.map(() => where).join(" AND ")}
+       ORDER BY CASE WHEN i.name LIKE ? ESCAPE '\\' THEN 0 WHEN i.name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, (i.stock IS NOT NULL AND i.stock - i.sold < i.least), i.sold DESC, s.created_at DESC, i.pos
+       LIMIT ?`,
+    )
+    .bind(now, ...words.map((word) => `%${like(word)}%`), `${like(whole)}%`, `%${like(whole)}%`, limit)
+    .all<Row>();
+  return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name) }, ...shopGoodOf(row) }));
 }
 
 /** The shops' own goods taking orders at the live shops shown on home: their ids, the newest shops first, and each shop's slug and name. */

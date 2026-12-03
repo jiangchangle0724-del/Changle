@@ -22,6 +22,12 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   // (the cards come once the page's data does, and rise in: the scan waits for both)
   await expect(buyer.locator("ul.deck > li").first()).toBeVisible();
   await scan("home");
+  // searching: the goods found, what was typed marked
+  const search = buyer.getByRole("searchbox", { name: "搜店、商品或者团购" });
+  await search.fill("五常");
+  await expect(buyer.locator("section[aria-labelledby='home-goods'] .good-mark").first()).toBeVisible();
+  await scan("home, searching");
+  await search.fill("");
   await buyer.goto(`/tuan/s/${at.slug}`);
   await expect(buyer.locator(".shop-head")).toBeVisible();
   await buyer.locator(".good-buy button.add").first().click();

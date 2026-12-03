@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type GoodTalk, type HomePage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -871,6 +871,49 @@ describe("a good's own page", () => {
     // a good that isn't in that group buy, one that isn't there, a group buy that isn't public
     const draft = await start({ open: false });
     for (const path of [`/offers/${at.id}/goods/${long.id}`, `/offers/${id}/goods/zzzzzzzzzz`, `/offers/${draft.id}/goods/${draft.item("五常大米")}`]) expect([path, said(await get(path))]).toEqual([path, "404 notfound"]);
+  });
+});
+
+describe("searching home for goods", () => {
+  it("finds goods taking orders at the shops shown on home, by any of their words, the best first", async () => {
+    // (a word no other test's goods have)
+    const mark = `zq${makeCode(rand, 6, true)}`;
+    const at = await start({ items: [{ section: "米面", name: `${mark} 五常大米`, price: 3800, unit: "bag" }, { section: "蛋肉", name: "土鸡蛋", detail: `散养 ${mark}`, price: 1350, unit: "box" }] });
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, { session: SESSION.leader })).data.offer.title;
+    const items = [
+      { section: "首饰", name: `淡水珍珠项链 ${mark}`, variant: "40cm", price: 5800, unit: "each" },
+      { section: "首饰", name: `淡水珍珠项链 ${mark}`, variant: "45cm", price: 6200, unit: "each", stock: 0 },
+      { section: mark, name: "手工皂", price: 1200, unit: "each" },
+    ];
+    expect(said(await post(`/my/offers/${store}/doc`, { ...offerDoc(Date.now() + DAY), items, title, open: true }, { session: SESSION.leader }))).toBe("ok");
+    const find = async (q: string) => (await get<SearchPage>(`/search?q=${encodeURIComponent(q)}`)).data;
+    const names = (page: SearchPage) => page.goods.map((good) => [good.name, good.variant, good.store, good.left]);
+    // its name starting with it, then holding it (what can be had first), then its part of the list or its words
+    const all = await find(mark);
+    expect(names(all)).toEqual([
+      [`${mark} 五常大米`, "", false, true],
+      [`淡水珍珠项链 ${mark}`, "40cm", true, true],
+      [`淡水珍珠项链 ${mark}`, "45cm", true, false],
+      ["土鸡蛋", "", false, true],
+      ["手工皂", "", true, true],
+    ]);
+    expect(all.more).toBe(false);
+    expect(all.goods[0]).toMatchObject({ offerId: at.id, shop: { slug: at.slug, name: "大米团（测试）" }, price: 3800, unit: "bag" });
+    // every word somewhere: the good's, or its shop's name
+    expect(names(await find(`${mark} 项链`)).map(([name, variant]) => `${name} ${variant}`)).toEqual([`淡水珍珠项链 ${mark} 40cm`, `淡水珍珠项链 ${mark} 45cm`]);
+    expect((await find(`大米团 ${mark}`)).goods).toHaveLength(5);
+    expect((await find(`${mark} 没有这个`)).goods).toEqual([]);
+    // as a buyer types: capitals, full width
+    const wide = [...mark.toUpperCase()].map((char) => String.fromCharCode(char.charCodeAt(0) + 0xfee0)).join("");
+    expect(names(await find(`  ${wide}  `))).toEqual(names(all));
+    // a shop kept off home isn't searched
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    expect(said(await post(`/my/shops/${at.slug}`, { ...mine.shop, listed: false }, { session: SESSION.leader }))).toBe("ok");
+    expect((await find(mark)).goods).toEqual([]);
+    // nothing typed
+    expect(said(await get("/search?q=%20%20"))).toBe("400 bad");
+    expect(said(await get("/search"))).toBe("400 bad");
   });
 });
 

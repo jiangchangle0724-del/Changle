@@ -253,6 +253,13 @@ export interface GoodTalk {
   sold: number;
 }
 
+/** Goods found by what's typed on home (GET /search?q=): taking orders now at the shops shown on home, the best matches first. */
+export interface SearchPage {
+  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
+  /** more were found than are listed */
+  more: boolean;
+}
+
 export interface ReviewsPage {
   reviews: PublicReview[];
   more: boolean;
