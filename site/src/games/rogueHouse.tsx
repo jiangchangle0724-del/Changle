@@ -126,6 +126,7 @@ export function RogueRules({
                         {onWrite && (writing === rank || rule.id === "custom") && (
                           <WriteWay
                             key={rank}
+                            rank={rank}
                             was={typeof house[rank] === "object" ? (house[rank] as CustomWay) : null}
                             onDone={(way) => {
                               setWriting(null);
@@ -148,7 +149,9 @@ export function RogueRules({
 }
 
 /** The form for a way of the table's own: a name for the card's band, the rule in a line, and who pays. */
-function WriteWay({ was, onDone, onCancel }: { was: CustomWay | null; onDone: (way: CustomWay) => void; onCancel: () => void }) {
+function WriteWay({ rank, was, onDone, onCancel }: { rank: Rank; was: CustomWay | null; onDone: (way: CustomWay) => void; onCancel: () => void }) {
+  const idTitle = `rg-write-title-${rank}`;
+  const idRule = `rg-write-rule-${rank}`;
   const { lang } = useStore();
   const zh = lang === "zh";
   const [title, setTitle] = useState(was?.title ?? "");
@@ -166,17 +169,17 @@ function WriteWay({ was, onDone, onCancel }: { was: CustomWay | null; onDone: (w
         if (way) onDone(way);
       }}
     >
-      <label className="field-label" htmlFor="rg-write-title">
+      <label className="field-label" htmlFor={idTitle}>
         {zh ? "叫什么" : "Its name"}
       </label>
       <div className="field">
-        <input id="rg-write-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={CUSTOM_TITLE_MAX} placeholder={zh ? "比如：讲个笑话" : "Tell a joke, say"} enterKeyHint="next" />
+        <input id={idTitle} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={CUSTOM_TITLE_MAX} placeholder={zh ? "比如：讲个笑话" : "Tell a joke, say"} enterKeyHint="next" />
       </div>
-      <label className="field-label" htmlFor="rg-write-rule">
+      <label className="field-label" htmlFor={idRule}>
         {zh ? "怎么玩" : "The rule"}
       </label>
       <div className="field">
-        <textarea id="rg-write-rule" rows={2} value={rule} onChange={(e) => setRule(e.target.value)} maxLength={CUSTOM_RULE_MAX} placeholder={zh ? "一句话说清楚，比如：讲个笑话，没人笑就喝。" : "One line, like: tell a joke; nobody laughs, you drink."} />
+        <textarea id={idRule} rows={2} value={rule} onChange={(e) => setRule(e.target.value)} maxLength={CUSTOM_RULE_MAX} placeholder={zh ? "一句话说清楚，比如：讲个笑话，没人笑就喝。" : "One line, like: tell a joke; nobody laughs, you drink."} />
       </div>
       <span className="field-label">{zh ? "谁受罚" : "Who pays"}</span>
       <Tabs variant="segmented" label={zh ? "谁受罚" : "Who pays"} items={CUSTOM_KINDS.map((k) => ({ key: k, label: PAYS[k] }))} value={kind} onChange={(k) => setKind(k as CustomWay["kind"])} />
