@@ -1939,17 +1939,33 @@ a.badge {
   gap: var(--space-1);
   text-align: center;
 }
+/* The result is a Wallet pass (Steve, 2026-12-02: Apple's style): the tools' amber all over with ink
+   words, and a perforation across it before the details. Inside it the roles turn: second words and
+   lines are ink, fills are paper over the amber, links are ink. */
 .place.win {
+  --color-text-2: color-mix(in oklab, var(--night) 72%, transparent);
+  --color-line: color-mix(in oklab, var(--night) 22%, transparent);
+  --hairline: 0.5px solid color-mix(in oklab, var(--night) 22%, transparent);
+  --color-raised: color-mix(in oklab, var(--color-paper) 45%, transparent);
+  --color-gel-ink: var(--night);
+  --color-pass-edge: color-mix(in oklab, var(--color-paper) 40%, transparent);
   position: relative;
   border-color: transparent;
+  background: linear-gradient(160deg, var(--gel), color-mix(in oklab, var(--gel) 70%, var(--gel-tangerine)));
+  color: var(--night);
 }
 .place.win::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: var(--r-tile);
-  box-shadow: inset 0 0 0 2px var(--gel);
+  box-shadow: inset 0 0 0 1px var(--color-pass-edge);
   pointer-events: none;
+}
+.place.win .details {
+  margin-inline: calc(var(--pad-card) * -1);
+  padding: var(--space-4) var(--pad-card) 0;
+  border-top: 2px dashed color-mix(in oklab, var(--night) 28%, transparent);
 }
 .stamp {
   /* at the card's foot, right: the name and the photo at the top stay readable */
@@ -2127,13 +2143,61 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
 .picked[data-anim="picked"], .match-line[data-anim="match"] { animation: picked var(--dur-emphasis) var(--ease-pop); }
 @keyframes picked { 0%, 100% { transform: none; } 40% { transform: scale(1.15); } }
 
-.spin-window { position: relative; height: 3.2em; overflow: hidden; font-size: var(--text-2xl); }
-.spinname { min-height: 0; overflow-wrap: anywhere; }
-.wheel-step, .wheel-step .spinname { position: absolute; inset: 0; display: grid; place-items: center; }
-.wheel-in { animation: wheel-in var(--wheel-step) var(--ease-out) backwards; }
-.wheel-out { animation: wheel-out var(--wheel-step) var(--ease-out) forwards; }
-@keyframes wheel-in { from { transform: translateY(100%); } to { transform: none; } }
-@keyframes wheel-out { from { transform: none; } to { transform: translateY(-100%); } }
+/* The tie's wheel is an iPhone picker: names on a cylinder seen through a band, fading away above
+   and below; each step turns the cylinder by one name (--row apart, --turn degrees). */
+.spin-window {
+  --row: 1.5em;
+  --turn: 22deg;
+  --radius: 3.9em;
+  position: relative;
+  height: calc(var(--row) * 5);
+  overflow: hidden;
+  font-size: var(--text-xl);
+  perspective: calc(var(--radius) * 4);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+}
+.spin-window::before {
+  content: "";
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  top: 50%;
+  height: var(--row);
+  margin-top: calc(var(--row) / -2);
+  border-radius: var(--r-small);
+  background: var(--color-raised);
+}
+.wheel-drum {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(var(--radius) * -1));
+}
+.wheel-drum.turning { animation: drum var(--wheel-step) var(--ease-out) backwards; }
+@keyframes drum {
+  from { transform: translateZ(calc(var(--radius) * -1)) rotateX(calc(var(--turn) * -1)); }
+  to { transform: translateZ(calc(var(--radius) * -1)); }
+}
+.wheel-drum .spinname {
+  position: absolute;
+  left: var(--space-4);
+  right: var(--space-4);
+  top: 50%;
+  min-height: 0;
+  height: var(--row);
+  margin-top: calc(var(--row) / -2);
+  overflow: hidden;
+  font-size: var(--text-xl);
+  line-height: var(--row);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: calc(1 - var(--far) * 0.3);
+  transform: rotateX(calc(var(--d) * var(--turn) * -1)) translateZ(var(--radius));
+  backface-visibility: hidden;
+}
+.wheel-drum .spinname.on { font-weight: 800; }
+.spin-window > .spinname { position: absolute; inset: 0; display: grid; place-items: center; min-height: 0; }
 .wheel-fade { animation: fade var(--dur-enter) var(--ease-out); }
 
 .reveal-scrim {
@@ -2239,7 +2303,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
   .switch::after { transition: opacity var(--dur-enter) var(--ease-out); }
   .toast, .poster-sheet { animation: fade var(--dur-enter) var(--ease-out) backwards; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  .wheel-in, .wheel-out { animation: none; }
+  .wheel-in, .wheel-out, .wheel-drum.turning { animation: none; }
   .wheel-out, .spark-burst { display: none; }
   .place .head h3::after { transform: none; opacity: 0; transition: opacity var(--dur-enter) var(--ease-out); }
   .place.vetoed .head h3::after { opacity: 1; }
