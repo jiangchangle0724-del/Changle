@@ -344,6 +344,8 @@ export interface MyShopPage {
   status: ShopStatus;
   /** Shown on the tool's home. */
   listed: boolean;
+  /** Its people get yesterday's business by mail each morning (每日小结; off unless they turn it on). */
+  summary: boolean;
 }
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */

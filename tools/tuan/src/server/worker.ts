@@ -125,6 +125,8 @@ import {
   markReviewsNoticed,
   knownPhotos,
   setShopListed,
+  setShopSummary,
+  shopSummary,
   shopBySlug,
   listedShops,
   shopListed,
@@ -702,7 +704,7 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
-  return json({ shop: cardOf(shop), status: shop.status, listed: await shopListed(db, shop.id) } satisfies MyShopPage);
+  return json({ shop: cardOf(shop), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id) } satisfies MyShopPage);
 }
 
 async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
@@ -720,6 +722,8 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   if (look?.ok) await saveShopLook(db, shop.id, look.look);
   // (shown on the tool's home or not: only when it's said, as a yes or a no)
   if (typeof raw?.listed === "boolean") await setShopListed(db, shop.id, raw.listed);
+  // (the 每日小结 by mail each morning, the same way)
+  if (typeof raw?.summary === "boolean") await setShopSummary(db, shop.id, raw.summary);
   return myShop(db, who, slug);
 }
 

@@ -11,7 +11,7 @@ import { JPEG_BASE64 } from "./photo";
 import { makeCode, SLUG_RE } from "../src/engine/ids";
 import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
-import { vancouverDay } from "../src/engine/time";
+import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -505,10 +505,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true, summary: false });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true, summary: false });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -1849,6 +1849,44 @@ describe("telling the merchant by mail", () => {
     await nextDay();
     await timer();
     expect(await mails()).toEqual([]);
+  });
+
+  it("sends a shop that asked for it yesterday's business each morning from 8, once a day; nothing unasked, nothing on a quiet day", async () => {
+    const { sendSummaries } = await import("../src/server/notify");
+    const at = await start();
+    await place(at, [["五常大米", 2000]]);
+    await mails();
+    // tomorrow on Vancouver's clock, today's order is yesterday's
+    const tomorrow = new Date(Date.parse(`${vancouverDay(Date.now())}T12:00:00Z`) + DAY).toISOString().slice(0, 10);
+    const early = vancouverTime(tomorrow, 7, 59);
+    const morning = vancouverTime(tomorrow, 9);
+    await sendSummaries(env, morning);
+    expect(await mails(), "not asked for").toEqual([]);
+    // asked for, in the shop's settings (off until then)
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    expect(mine.summary).toBe(false);
+    expect((await post<MyShopPage>(`/my/shops/${at.slug}`, { ...mine.shop, summary: true }, { session: SESSION.leader })).data).toMatchObject({ summary: true, listed: true });
+    expect(await sendSummaries(env, early)).toBe("wait");
+    expect(await mails()).toEqual([]);
+    expect(await sendSummaries(env, morning)).toBe("sent");
+    const sent = await mails();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ app: "tuan", to: "leader@example.com", lang: "zh", link: "https://changle.ca/tuan/my" });
+    expect(sent[0].subject).toContain("每日小结");
+    expect(sent[0].text).toContain("1 单，收入 $76.00。");
+    expect(sent[0].text).toContain("要处理：待确认 1 单、未收款 1 单、未交货 1 单。");
+    expect(sent[0].text).not.toContain("604");
+    // once a day
+    await sendSummaries(env, morning + 3_600_000);
+    expect(await mails()).toEqual([]);
+    // a quiet day (nothing ordered, nothing waiting, nothing low) sends nothing, and is done
+    const quiet = await start();
+    const theirs = (await get<MyShopPage>(`/my/shops/${quiet.slug}`, { session: SESSION.leader })).data;
+    await post(`/my/shops/${quiet.slug}`, { ...theirs.shop, summary: true }, { session: SESSION.leader });
+    await env.DB.prepare("UPDATE shops SET summary_day = ? WHERE slug = ?").bind(tomorrow, at.slug).run();
+    await sendSummaries(env, morning + 7_200_000);
+    expect(await mails()).toEqual([]);
+    expect((await env.DB.prepare("SELECT summary_day FROM shops WHERE slug = ?").bind(quiet.slug).first<{ summary_day: string }>())?.summary_day).toBe(tomorrow);
   });
 
   it("keeps most of the day's mails for orders: reviews stop at 20 mails a day", async () => {

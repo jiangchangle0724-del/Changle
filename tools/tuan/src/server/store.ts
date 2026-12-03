@@ -13,7 +13,7 @@ import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
-import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type PulseOrder, type StockedGood } from "../engine/pulse";
+import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
 import { reviewGoods, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
@@ -679,6 +679,46 @@ const applicationOf = (r: Row): Application => ({
   sentAt: num(r.a_sent_at),
 });
 
+/** A shop's pulse, read (src/engine/pulse.ts): the window's orders that stand, its goods by orders, and goods with a limit on lists taking orders that are running low. */
+function pulseReads(db: D1Database, shopId: string, since: number, now: number): D1PreparedStatement[] {
+  return [
+    db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.off, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(shopId, since),
+    db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(shopId, since),
+    // (lowOf picks the ones running low)
+    db.prepare(`SELECT i.name, i.variant, i.unit, i.stock, i.sold, i.least, i.step FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.status = 'open' AND f.closes_at > ? AND i.stock IS NOT NULL AND i.stock - i.sold <= ${LOW_STEPS} * i.step ORDER BY i.stock - i.sold LIMIT 50`).bind(shopId, now),
+  ];
+}
+/** …and worked out. */
+function pulseFrom([orders, best, low]: D1Result<Row>[], now: number): Pulse {
+  return pulseOf(
+    orders.results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
+    best.results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
+    now,
+    low.results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
+  );
+}
+/** One shop's pulse, as its home shows it (for its 每日小结). */
+export const shopPulse = async (db: D1Database, shopId: string, now: number): Promise<Pulse> => pulseFrom(await db.batch<Row>(pulseReads(db, shopId, pulseSince(now), now)), now);
+
+// ---------- 每日小结: yesterday's business, each morning, for the shops that ask ----------
+
+/** Whether a shop's people asked for the 每日小结 (off unless they turn it on). */
+export async function shopSummary(db: D1Database, shopId: string): Promise<boolean> {
+  return num((await db.prepare("SELECT summary FROM shops WHERE id = ?").bind(shopId).first<Row>())?.summary ?? 0) === 1;
+}
+export async function setShopSummary(db: D1Database, shopId: string, on: boolean): Promise<void> {
+  await db.prepare("UPDATE shops SET summary = ? WHERE id = ?").bind(on ? 1 : 0, shopId).run();
+}
+/** Open shops that asked for it and haven't had today's yet (`today`: Vancouver's day). */
+export async function summaryDue(db: D1Database, today: string, limit: number): Promise<{ id: string; name: string }[]> {
+  const { results } = await db.prepare("SELECT id, name FROM shops WHERE summary = 1 AND status = 'live' AND (summary_day IS NULL OR summary_day < ?) ORDER BY id LIMIT ?").bind(today, limit).all<Row>();
+  return results.map((row) => ({ id: text(row.id), name: text(row.name) }));
+}
+/** Today's is done (sent, or nothing to say). */
+export async function markSummary(db: D1Database, shopId: string, today: string): Promise<void> {
+  await db.prepare("UPDATE shops SET summary_day = ? WHERE id = ?").bind(today, shopId).run();
+}
+
 export async function shopsOf(db: D1Database, email: string, all: boolean, now: number): Promise<MyShop[]> {
   const shops = (
     await (all
@@ -700,22 +740,12 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
            FROM offers f WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),
-      db.prepare("SELECT o.status, o.goods, o.fee, o.final, o.off, o.paid_at, o.picked_at, o.created_at FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' LIMIT 5000").bind(text(shop.id), since),
-      db.prepare(`SELECT l.name, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ? AND o.created_at >= ? AND o.status != 'cancelled' GROUP BY l.name ORDER BY n DESC, l.name LIMIT ${PULSE_BEST}`).bind(text(shop.id), since),
-      // (goods with a limit on lists taking orders, running low: src/engine/pulse.ts lowOf picks them)
-      db.prepare(`SELECT i.name, i.variant, i.unit, i.stock, i.sold, i.least, i.step FROM offers f JOIN items i ON i.offer_id = f.id WHERE f.shop_id = ? AND f.status = 'open' AND f.closes_at > ? AND i.stock IS NOT NULL AND i.stock - i.sold <= ${LOW_STEPS} * i.step ORDER BY i.stock - i.sold LIMIT 50`).bind(text(shop.id), now),
+      ...pulseReads(db, text(shop.id), since, now),
     ]),
   );
   const offers = shops.map((_, at) => read[at * 4]);
   const said = await reviewSums(db, shops.map((shop) => text(shop.id)));
-  const pulses = shops.map((_, at) =>
-    pulseOf(
-      read[at * 4 + 1].results.map((r): PulseOrder => ({ status: r.status as PulseOrder["status"], goods: num(r.goods), fee: num(r.fee), final: numOrNull(r.final), off: num(r.off), paidAt: numOrNull(r.paid_at), pickedAt: numOrNull(r.picked_at), createdAt: num(r.created_at) })),
-      read[at * 4 + 2].results.map((r) => ({ name: text(r.name), orders: num(r.n) })),
-      now,
-      read[at * 4 + 3].results.map((r): StockedGood => ({ name: text(r.name), variant: text(r.variant), unit: r.unit as Unit, stock: num(r.stock), sold: num(r.sold), least: num(r.least), step: Math.max(1, num(r.step)) })),
-    ),
-  );
+  const pulses = shops.map((_, at) => pulseFrom(read.slice(at * 4 + 1, at * 4 + 4), now));
   return shops.map((shop, at) => ({
     slug: text(shop.slug),
     name: text(shop.name),
