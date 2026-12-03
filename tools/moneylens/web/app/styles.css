@@ -1882,23 +1882,23 @@ label.btn {
   color: var(--gel-periwinkle);
 }
 /* (the light is each category's own gel, bright, rather than its ink: soft and clear on paper, never muddy) */
-:is(.wallet-light, .door-light) .category-0 { color: var(--gel-coral); }
-:is(.wallet-light, .door-light) .category-1 { color: var(--gel-violet); }
-:is(.wallet-light, .door-light) .category-2 { color: var(--gel-lime); }
-:is(.wallet-light, .door-light) .category-3 { color: var(--gel-aqua); }
-:is(.wallet-light, .door-light) .category-4 { color: var(--gel-amber); }
-:is(.wallet-light, .door-light) .category-5 { color: var(--gel-mint); }
-:is(.wallet-light, .door-light) .category-6 { color: var(--gel-pink); }
-:is(.wallet-light, .door-light) .category-7 { color: var(--gel-tangerine); }
-:is(.wallet-light, .door-light) .category-8 { color: var(--gel-lemon); }
-:is(.wallet-light, .door-light) .category-9 { color: var(--gel-jade); }
-:is(.wallet-light, .door-light) .category-10 { color: var(--gel-cyan); }
-:is(.wallet-light, .door-light) .category-11 { color: var(--gel-blue); }
-:is(.wallet-light, .door-light) .category-12 { color: var(--gel-periwinkle); }
-:is(.wallet-light, .door-light) .category-13 { color: var(--gel-orchid); }
-:is(.wallet-light, .door-light) .category-14 { color: var(--gel-rose); }
-:is(.wallet-light, .door-light) .category-15 { color: var(--gel-vermilion); }
-:is(.wallet-light, .door-light) .category-16 { color: var(--gel-honey); }
+:is(.wallet-light, .door-light, .sort-light) .category-0 { color: var(--gel-coral); }
+:is(.wallet-light, .door-light, .sort-light) .category-1 { color: var(--gel-violet); }
+:is(.wallet-light, .door-light, .sort-light) .category-2 { color: var(--gel-lime); }
+:is(.wallet-light, .door-light, .sort-light) .category-3 { color: var(--gel-aqua); }
+:is(.wallet-light, .door-light, .sort-light) .category-4 { color: var(--gel-amber); }
+:is(.wallet-light, .door-light, .sort-light) .category-5 { color: var(--gel-mint); }
+:is(.wallet-light, .door-light, .sort-light) .category-6 { color: var(--gel-pink); }
+:is(.wallet-light, .door-light, .sort-light) .category-7 { color: var(--gel-tangerine); }
+:is(.wallet-light, .door-light, .sort-light) .category-8 { color: var(--gel-lemon); }
+:is(.wallet-light, .door-light, .sort-light) .category-9 { color: var(--gel-jade); }
+:is(.wallet-light, .door-light, .sort-light) .category-10 { color: var(--gel-cyan); }
+:is(.wallet-light, .door-light, .sort-light) .category-11 { color: var(--gel-blue); }
+:is(.wallet-light, .door-light, .sort-light) .category-12 { color: var(--gel-periwinkle); }
+:is(.wallet-light, .door-light, .sort-light) .category-13 { color: var(--gel-orchid); }
+:is(.wallet-light, .door-light, .sort-light) .category-14 { color: var(--gel-rose); }
+:is(.wallet-light, .door-light, .sort-light) .category-15 { color: var(--gel-vermilion); }
+:is(.wallet-light, .door-light, .sort-light) .category-16 { color: var(--gel-honey); }
 .wallet-head {
   display: flex;
   flex-wrap: wrap;
@@ -2408,6 +2408,231 @@ html.moving-step::view-transition-new(first-steps) {
 .swatch-plain.is-danger {
   color: var(--danger-ink);
   background: color-mix(in oklab, var(--danger-ink) 10%, var(--color-paper));
+}
+
+/* ---------- quick sort (Sort.tsx): what nothing has filed, one line at a time ---------- */
+/* how many are left, said, and a line filled as far as the filing has come */
+.sort-progress {
+  display: grid;
+  gap: var(--space-2);
+}
+.sort-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+.sort-status > span:first-child:not(:last-child) {
+  color: var(--color-text);
+  font-weight: 600;
+}
+.sort-bar {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: var(--space-1);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+  color: var(--cobalt);
+}
+.sort-bar::-webkit-progress-bar {
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.sort-bar::-webkit-progress-value {
+  border-radius: var(--r-pill);
+  background: var(--cobalt);
+}
+.sort-bar::-moz-progress-bar {
+  border-radius: var(--r-pill);
+  background: var(--cobalt);
+}
+/* the line, on a card of its own with the wallet's soft light: neutral, then its category's gel once it is filed */
+.sort-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--space-1);
+  overflow: hidden;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  border-radius: var(--r-tile);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+  view-transition-name: sort-card;
+}
+.sort-light {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: 0.42;
+  filter: blur(var(--space-6));
+  pointer-events: none;
+}
+.sort-light circle {
+  fill: currentColor;
+}
+.sort-light .is-plain {
+  color: var(--gel-periwinkle);
+}
+.sort-when {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.sort-what {
+  margin-top: var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.sort-what:focus {
+  outline: none;
+}
+.sort-words {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.sort-amount {
+  margin-top: var(--space-3);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+}
+.sort-amount.is-in {
+  color: var(--success-ink);
+}
+.sort-chosen {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+/* the categories, in groups by kind, the likeliest first */
+.sort-choices {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sort-choices > legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+.sort-group {
+  display: grid;
+  gap: var(--space-2);
+}
+.sort-group-name {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.sort-changes {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.sort-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-top: calc(-1 * var(--space-2));
+}
+.sort-ways:empty {
+  display: none;
+}
+.sort-done {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.sort-done .sub:focus,
+.sort-rule .sub:focus {
+  outline: none;
+}
+/* from one line to the next: this card leaves to the left, the next comes in from the right */
+html.moving-sort::view-transition-old(sort-card) {
+  animation: sort-leave var(--dur-enter) var(--ease-out) both;
+}
+html.moving-sort::view-transition-new(sort-card) {
+  animation: sort-enter var(--dur-enter) var(--ease-out) both;
+}
+@keyframes sort-leave {
+  to {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--space-8)));
+  }
+}
+@keyframes sort-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--space-8));
+  }
+}
+/* on the home and in the transactions: how many nothing has filed yet, a way into the quick sort */
+.sort-prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-sheet);
+  color: var(--color-text);
+  text-align: left;
+}
+.sort-prompt-text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.sort-prompt-text > :first-child {
+  font-weight: 700;
+}
+.sort-prompt-text > :last-child {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+}
+.sort-prompt-on {
+  display: inline-grid;
+  flex: none;
+  color: var(--color-text-2);
+}
+.sort-prompt-on svg {
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* ---------- a category's key (glyphs.tsx): its sign in its ink, on a round swatch of the same ink, faint ---------- */
@@ -3041,6 +3266,8 @@ html.moving-step::view-transition-new(first-steps) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*),
+  html.moving-sort::view-transition-old(sort-card),
+  html.moving-sort::view-transition-new(sort-card),
   html.moving-step::view-transition-old(root),
   html.moving-step::view-transition-new(root),
   html.moving-step::view-transition-new(first-steps),

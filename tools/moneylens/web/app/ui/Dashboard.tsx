@@ -12,6 +12,7 @@ import { getLang, t } from "../i18n";
 import { amountText, moneyText, todayHere, useLang } from "./common";
 import { isDemo } from "./room";
 import { reminderOf } from "../../../src/app/exports";
+import { unsorted } from "../../../src/app/sorting";
 import { Bars, Spend } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
 import { BudgetMeter, budgetWords, GoalMeter, goalWords, dayText, percent } from "./meters";
@@ -48,6 +49,29 @@ export function walletDrawn(ms: number): Promise<void> {
 /** How long the coming together takes, all of it (styles.css: `.dash-arrive`), after which it is taken away. */
 const ARRIVAL = 1600;
 
+
+/**
+ * How many lines nothing has filed yet, and a way into the quick sort: the tray's swatch, the count, why it matters,
+ * and a sign that it leads on. Why it matters is the button's description, kept out of its name.
+ */
+export function SortPrompt({ n, sort, inert = false }: { n: number; sort: () => void; inert?: boolean }) {
+  return (
+    <button type="button" class="sort-prompt" onClick={sort} inert={inert} aria-describedby="sort-prompt-why">
+      <Swatch category={null} />
+      <span class="sort-prompt-text">
+        <span>{t("sortPrompt", { n })}</span>
+        <span id="sort-prompt-why" aria-hidden="true">
+          {t("sortPromptWhy")}
+        </span>
+      </span>
+      <span class="sort-prompt-on" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M9.5 6 15.5 12l-6 6" />
+        </svg>
+      </span>
+    </button>
+  );
+}
 
 function insightText(i: Insight, categoryText: (id: string | null) => string): string {
   const amount = (n: number): string => amountText(n, i.currency);
@@ -103,9 +127,9 @@ function InsightLook({ i, card }: { i: Insight; card: MonthCard | undefined }) {
   }
 }
 
-export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals }: {
+export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, sort }: {
   store: Store | null; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
-  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void;
+  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void;
 }) {
   useLang();
   // the first time the home is drawn since the page was opened, the wallet comes together; then that is taken away
@@ -161,6 +185,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
     return data ? paceOf(data.entries, data.kindOf, currency, start, end) : [];
   };
   const done = store ? imports(store) : [];
+  // the lines nothing has filed yet: a way into the quick sort (Sort.tsx)
+  const unfiled = store && sort ? unsorted(store).length : 0;
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = store && lines.length > 0 && !isDemo() ? reminderOf(store) : null;
   // this month in each currency, day by day against last month (set against it only when last month had spending)
@@ -198,6 +224,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <p class="hint">{reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days })}</p>
         <button type="button" class="btn btn-quiet" onClick={privacy}>{t("exportRemindButton")}</button>
       </div>}
+      {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} inert={fanned} />}
       {currencies.map((currency) => <section class="panel dashboard-spend" key={currency} aria-labelledby={`spend-${currency}`} inert={fanned}>
         <h2 class="sub" id={`spend-${currency}`}>{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>
         <Spend rows={shares(currency)} total={totals[currency]?.spending ?? 0} currency={currency} categoryText={categoryText} />

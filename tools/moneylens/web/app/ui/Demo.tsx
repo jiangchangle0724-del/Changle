@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { IconOpen, Title, TopBar, useLang } from "./common";
 import { Import } from "./Import";
 import { Ledger } from "./Ledger";
+import { Sort } from "./Sort";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { Budgets } from "./Budgets";
@@ -16,7 +17,7 @@ import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 
-const LAID = ["import", "ledger", "overview", "privacy", "budgets", "goals", "report", "more"] as const;
+const LAID = ["import", "ledger", "sort", "overview", "privacy", "budgets", "goals", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
 const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "overview", "report", "privacy"];
 type Laid = typeof LAID[number];
@@ -55,14 +56,15 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const props = { vault, back, locked: stay, gone: stay, signedOut: stay };
   return <div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar />
-    <Nav at={laid ?? "home"} go={moving} places={PLACES} />
+    <Nav at={laid === "sort" ? "ledger" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
       <aside class="demo-notice" aria-label={t("demoAbout")}>
         <p>{t("demoNotice")}</p>
         <a href="https://changle.ca/tools/finance">{t("demoAbout")}</a>
       </aside>
       {laid === "import" ? <Import {...props} ask={noServer} />
-        : laid === "ledger" ? <Ledger {...props} account={account} card={card} />
+        : laid === "ledger" ? <Ledger {...props} account={account} card={card} sort={() => lay("sort")} />
+        : laid === "sort" ? <Sort {...props} />
         : laid === "budgets" ? <Budgets {...props} />
         : laid === "goals" ? <Goals {...props} />
         : laid === "report" ? <Report {...props} />
@@ -71,7 +73,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "more" ? <More back={back} go={moving} places={PLACES} />
         : <section class="hero">
           <Title quiet><IconOpen />{t("homeTitle")}</Title>
-          <Dashboard store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} />
+          <Dashboard store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt">{t("licences")}</a></footer>

@@ -1059,6 +1059,21 @@ try {
   const sealed = (await page.evaluate(STORED)) as Stored;
   assert.ok(sealed.entries > 0 && !sealed.text.includes("NORTH SHORE") && !sealed.text.includes("PAYROLL MAPLE"), "the statement's words are kept in the clear");
   assert.deepEqual([Object.keys(sealed.local), Object.keys(sealed.session)], [["moneylens.lang"], []]);
+  // ---- the quick sort (Sort.tsx): the lines nothing has filed, offered from the home, newest first, money out with
+  // spending's categories first; one looked at and skipped, and the screen left with nothing changed (filing them all
+  // is gone through in the demo, below)
+  await page.getByRole("button", { name: "有 2 笔还没分类", exact: true }).click();
+  await title(page, "分一分").waitFor();
+  await page.getByText("还剩 2 笔没分", { exact: true }).waitFor();
+  assert.equal(await page.locator("#sort-what").innerText(), "NORTH SHORE GROCER");
+  assert.equal(await page.locator(".sort-group-name").first().innerText(), "花出去的");
+  await page.getByRole("button", { name: "跳过", exact: true }).click();
+  await page.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+  assert.equal(await page.locator("#sort-what").innerText(), "CAFE MAPLE");
+  await screen(page, "sort");
+  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await title(page, "保险库打开了").waitFor();
+  await page.getByRole("button", { name: "有 2 笔还没分类", exact: true }).waitFor();
   // the same file again, into the same account: read with the layout kept with it (nothing to ask), and nothing new
   await page.getByRole("button", { name: "导入账单" }).click();
   await page.setInputFiles("#statement-file", file("statement.csv", OPEN_CSV));
@@ -2303,6 +2318,43 @@ try {
     await demo.getByText("已记在这个演示页面里，关掉或刷新就没了。", { exact: true }).waitFor();
     await banner();
     await demo.getByRole("button", { name: "好了", exact: true }).click();
+    // ---- the quick sort, all the way, on the sample's two lines: one filed and made a rule, shown first for what it
+    // would change (CLS-2); both steps undone, the line back first; then both filed, one at a time, and the end
+    await demo.getByRole("button", { name: "有 2 笔还没分类", exact: true }).click();
+    await title(demo, "分一分").waitFor();
+    await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
+    const firstSorted = await demo.locator("#sort-what").innerText();
+    // (both are today's: money in has income's categories first, money out spending's)
+    assert.equal(await demo.locator(".sort-group-name").first().innerText(), firstSorted.includes("退款") ? "进来的" : "花出去的");
+    await demo.getByRole("button", { name: "购物", exact: true }).click();
+    await demo.getByText("分到了「购物」。", { exact: true }).waitFor();
+    await demo.locator(".sort-chosen").getByText("购物", { exact: true }).waitFor();
+    await demo.getByText("以前的交易一笔都不会改，以后的会按这条分。", { exact: true }).waitFor();
+    assert.match(await demo.locator("#sort-rule-ask").innerText(), /^以后描述里有「.*LANTERNSEED.*」的，都分到「购物」？$/);
+    await banner();
+    await screen(demo, "demo-sort-rule");
+    await demo.getByRole("button", { name: "以后都这样分", exact: true }).click();
+    await demo.getByText("记住了，以后的会按这条分。", { exact: true }).waitFor();
+    await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+    assert.notEqual(await demo.locator("#sort-what").innerText(), firstSorted);
+    // undone: the rule taken back, then the line given back to the rules, and shown again first
+    await demo.getByRole("button", { name: "撤销", exact: true }).click();
+    await demo.getByText("撤销了。", { exact: true }).waitFor();
+    await demo.getByRole("button", { name: "撤销", exact: true }).click();
+    await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
+    assert.equal(await demo.locator("#sort-what").innerText(), firstSorted);
+    assert.equal(await demo.getByRole("button", { name: "撤销", exact: true }).count(), 0);
+    for (let n = 2; n > 0; n--) {
+      await demo.getByRole("button", { name: "购物", exact: true }).click();
+      await demo.getByRole("button", { name: "只分这一笔", exact: true }).click();
+    }
+    await demo.getByRole("heading", { name: "都分好了", exact: true }).waitFor();
+    await demo.getByText("这次分了 2 笔。", { exact: true }).waitFor();
+    await banner();
+    await screen(demo, "demo-sort-done");
+    await demo.getByRole("button", { name: "好了", exact: true }).click();
+    await title(demo, "保险库打开了").waitFor();
+    assert.equal(await demo.locator(".sort-prompt").count(), 0);
     await place(demo, "隐私和数据");
     await demoCount("交易").getByText(String(beforeSample + 2), { exact: true }).waitFor();
     await demo.goBack();
