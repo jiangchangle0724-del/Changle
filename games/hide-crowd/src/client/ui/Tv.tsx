@@ -16,7 +16,7 @@ import { Icon } from "./chrome";
 import { QUESTS } from "./quest";
 import { PenaltyStamp } from "./Penalty";
 import { clockText, roundLine, Scoreboard, useClock } from "./Play";
-import { NextLine, ResultTable, resultLabel, resultTitle } from "./Result";
+import { NextLine, ResultTable, resultLabel, resultTitle, TricksterResult, TricksterRow } from "./Result";
 import {
   arenaEvents,
   Awards,
@@ -26,9 +26,12 @@ import {
   LotCall,
   MomentBanner,
   OvertimeBanner,
+  FooledBanner,
+  named,
   useCallout,
   useDrill,
   useFinalCall,
+  useFooledCall,
   useOvertimeCall,
   useRoundSounds
 } from "./roundFx";
@@ -202,6 +205,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
   const callout = useCallout(game.events, { screen: true, screens: view.screens });
   useFinalCall(view, true);
   const overtime = useOvertimeCall(game, !!view.knockout?.final, true);
+  const fooled = useFooledCall(game.events, { screen: true, screens: view.screens });
   const intro = game.phase === "playing" && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS;
   // the penalty takes the screen first, then the results
   const [stampDone, setStampDone] = useState(false);
@@ -213,7 +217,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
     return () => window.clearTimeout(timer);
   }, [round, !!view.result?.penalty]);
   const arenaProps = {
-    avatars: game.avatars,
+    avatars: named(game.avatars),
     arena: game.arena,
     drift: game.drift,
     localVector: { x: 0, y: 0 },
@@ -253,12 +257,14 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
         </div>
         <div class="tv-hud-right">
           <Scoreboard view={view} target={game.scoreToWin} />
+          <TricksterRow view={view} />
         </div>
         {/* (the crowd's moment takes the hint's place while it lasts) */}
         {game.phase === "playing" && <MomentBanner game={game} tv idle={<p class="tv-hint">{t("nobodyMarked")}</p>} />}
         <DrillCall drill={drill} tv />
         <CalloutBanner callout={callout} tv />
         <OvertimeBanner shown={overtime} tv />
+        <FooledBanner shown={fooled} tv />
         {feasted && game.phase === "playing" && (
           <p class="tv-feast" role="status" key={feasted}>
             <Icon name="firework" size={30} />
@@ -274,6 +280,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
                 <p class="result-round">{resultLabel(view)}</p>
                 <h2 class="tv-result-title">{resultTitle(view)}</h2>
                 <ResultTable view={view} />
+                <TricksterResult view={view} />
                 <Awards
                   awards={tvAwards(view)}
                   label={view.result!.knockout?.done ? "koTitles" : view.result!.match?.done ? "matchTitles" : "awards"}

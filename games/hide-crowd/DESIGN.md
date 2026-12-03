@@ -644,9 +644,27 @@ wins. With the whole-match switch on and four or more players at the start, the 
   under the last one through, no titles (who's through is the news), 下一关：温哥华交通站厅，5 人 (决赛：
   ... in front of the final), and the host's 下一关 / 开始决赛. The stage's crown is its best, if they
   scored.
-* **Out** means watching: a phone that went out sees the rest on its own screen (你在第 1 关被淘汰了，看他们打完);
-  one that joined during the knockout plays the next one (晋级赛进行中，下一场你再上). One who leaves is out;
-  if one is left, they win it.
+* **Out** means playing on as a trickster (below); one that joined during the knockout is a trickster
+  from the next stage too. One who leaves is out; if one is left, they win it.
+* **Tricksters (捣蛋鬼)** (Steve, 2026-12-02: "大胆一点"; out players used to watch for six minutes): from
+  the second stage, everyone here who isn't in it plays it in a passer-by's body (`createMatch`'s
+  `tricksters`, kind `"trickster"`; they take passers-by's places, so the floor is no fuller, leaving at
+  least `MIN_CROWD_LEFT` passers-by). They steer like players (a player's pace, Blend in), but their punch
+  is a feint: it lands on nobody, and on every screen it looks like any punch at nothing. They score by
+  drawing punches: one that lands on a trickster knocks it down as it would a passer-by, the puncher is
+  stunned as for a passer-by, and the trickster gets a point (`fooled`) and gets up in another body far
+  away, as a tagged player does. They're never ranked or in a tie, never walk off, and stay through
+  overtime (the passers-by go; the tricksters are what's left to fool you). In the final, half the
+  crowd can be tricksters.
+  On screen: the trickster's phone opens on 你是捣蛋鬼 (what to do, six seconds), its punch button says
+  假出拳 in orchid, its pill says 骗到 n, no distractions or light switches; the title's line says
+  捣蛋鬼 · 骗他们打你. A drawn punch: 骗到 Steve 了！+1 on the trickster's phone, 那是捣蛋鬼 Ann！ on the
+  puncher's (each named on the two phones it concerns, as a tag is), and on the big screen 被骗了！ with
+  the trickster's name, never the puncher's, over a sad trombone. The big screen lists the tricksters
+  and their points under the standings; the results list what each drew (捣蛋鬼骗到的拳); at the end
+  their bodies' names say 捣蛋鬼 Ann. The next stage's line says how many tricksters (· 2 个捣蛋鬼), and a
+  phone that just went out reads 下一关你当捣蛋鬼. The knockout's titles crown whoever drew the most:
+  捣蛋鬼王 (`trickster`, after the multi-kills).
 * **After the final**: 冠军：Ann (你是冠军！ on hers), the crown and a 冠军 stamp, the knockout's titles
   (worked out over every stage, `matchAwards`), and 再来一场晋级赛.
 * **The announcer**: "Final round!" as the final starts (the big screen and the finalists' phones);
