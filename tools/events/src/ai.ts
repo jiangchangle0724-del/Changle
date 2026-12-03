@@ -57,7 +57,7 @@ export const AI_TRIES = 3;
  * league's game called professional; and everything written again by Gemma 4 (Qwen 3 is gone),
  * so the names come from one model under one set of rules.
  */
-export const AI_VERSION = "v4";
+export const AI_VERSION = "v5";
 
 /** What the AI is given about an event. */
 export interface ToWrite {
@@ -79,15 +79,18 @@ export interface ToWrite {
 export interface Written {
   titleZh: string;
   summaryZh: string;
+  /** The same sentence for the English page (v5, 3 December): null when it's missing or can't be used. */
+  summaryEn: string | null;
   category: Category | null;
 }
 
 export const INSTRUCTIONS = `你是温哥华中文活动网站「玩什么」的编辑。输入是一组本地活动，信息多是英文：名字（title）、场地（venue）、来源给的分类标签（labels）和说明（about），有的没有说明。为每个活动写：
 1. "t"：活动名的简体中文译名，简短自然，像中文海报上的活动名，最多 20 个字。艺人、乐队、DJ、球队、巡演、剧名、书名、品牌、场馆、俱乐部等名字保留英文原文，不要音译或意译，只翻译其余部分；名字看起来像普通词也一样，比如乐队 Pooh 不要译成小熊维尼。作品名有通行中文名的可以用中文加书名号，比如《美女与野兽》。下面这些本地球队例外，用通行的中文名：Vancouver Canucks 温哥华加人队，Abbotsford Canucks 阿伯茨福德加人队，Vancouver Whitecaps 温哥华白帽队，BC Lions 卑诗雄狮队，Vancouver Giants 温哥华巨人队，Vancouver Warriors 温哥华勇士队。
 2. "s"：一句简体中文介绍，15 到 45 个字，说清楚这是什么样的活动、去了做什么、适合谁。只用给出的信息：没有说明的，只按名字和标签说是什么类型的活动（比如「电子音乐现场演出」「冰球比赛」），不介绍艺人的国籍、风格和来历，不用「知名」「著名」「世界级」这类词，拿不准适合谁就不写；不写日期、时间、地点和价格，页面上另有。大学、学院、中学、青少年和业余球队的比赛不是职业比赛，不要写「职业」。
-3. "c"：从这些分类代码里选一个：social（社交聚会：语言交换、聊天角、桌游、行业和技术聚会）、shows（演出音乐：音乐会、戏剧、音乐剧、喜剧、舞蹈、歌剧）、food（吃喝市集：夜市、美食节、农夫市集、品鉴）、outdoors（户外运动：徒步、滑雪、跑步、看球赛、运动）、arts（文化展览：博物馆、展览、讲座、作者活动、读书会、电影）、festivals（节日庆典：烟花、灯会、农历新年、圣诞市集）、family（亲子家庭：专为儿童、婴幼儿或家庭办的，比如故事时间、婴儿活动、儿童手工、儿童演出）、nightlife（夜生活派对：酒吧活动、夜店、DJ 之夜、派对）。专为儿童或婴幼儿的选 family；都不合适（比如报税、求职、电脑辅导、专业培训）填 null。
+3. "e"：同一句介绍的英文（English），8 到 25 个词，说的和 "s" 一样，规矩也一样：只用给出的信息，不写日期、时间、地点和价格，不用 famous、renowned、world-class、legendary、iconic 这类词，不写艺人的国籍和来历；平实的英文，不用感叹号。
+4. "c"：从这些分类代码里选一个：social（社交聚会：语言交换、聊天角、桌游、行业和技术聚会）、shows（演出音乐：音乐会、戏剧、音乐剧、喜剧、舞蹈、歌剧）、food（吃喝市集：夜市、美食节、农夫市集、品鉴）、outdoors（户外运动：徒步、滑雪、跑步、看球赛、运动）、arts（文化展览：博物馆、展览、讲座、作者活动、读书会、电影）、festivals（节日庆典：烟花、灯会、农历新年、圣诞市集）、family（亲子家庭：专为儿童、婴幼儿或家庭办的，比如故事时间、婴儿活动、儿童手工、儿童演出）、nightlife（夜生活派对：酒吧活动、夜店、DJ 之夜、派对）。专为儿童或婴幼儿的选 family；都不合适（比如报税、求职、电脑辅导、专业培训）填 null。
 只用简体字，不用繁体字。Hockey 在加拿大指冰球，Field Hockey 才是曲棍球。
-只输出一个 JSON 数组，每个活动一个对象 {"n": 序号, "t": "...", "s": "...", "c": "..."}，顺序和输入相同，不要输出任何别的文字。`;
+只输出一个 JSON 数组，每个活动一个对象 {"n": 序号, "t": "...", "s": "...", "e": "...", "c": "..."}，顺序和输入相同，不要输出任何别的文字。`;
 
 const CJK = /[㐀-鿿]/;
 
@@ -167,15 +170,21 @@ export const TITLE_ZH_MAX = 24;
 /** A name too long to be one (a sentence, a translation that rambles). */
 export const tooLong = (name: string) => name.length > TITLE_MAX || (name.match(/[㐀-鿿]/g)?.length ?? 0) > TITLE_ZH_MAX;
 
-/** One answer item, checked: a name, a Chinese sentence, a known category or none. */
+/** An English sentence as the page can show it: English (no Chinese in it), a few words to a line or two, or none. */
+function english(e: unknown): string | null {
+  const text = typeof e === "string" ? e.replace(/\s+/g, " ").trim() : "";
+  return text.length >= 12 && text.length <= 220 && /[a-z]{3}/i.test(text) && !CJK.test(text) ? text : null;
+}
+
+/** One answer item, checked: a name, a Chinese sentence, the English one if it's usable, a known category or none. */
 function checked(item: unknown): Written | null {
-  const o = item as { t?: unknown; s?: unknown; c?: unknown } | null;
+  const o = item as { t?: unknown; s?: unknown; e?: unknown; c?: unknown } | null;
   const t = typeof o?.t === "string" ? simplified(unwrap(o.t.trim())) : "";
   const s = typeof o?.s === "string" ? simplified(o.s.trim()) : "";
   // (a sentence can be short: "职业冰球比赛" is all an event with only a name and labels gets)
   if (!t || !s || !CJK.test(s) || s.length < 4 || s.length > 90) return null;
   const c = typeof o?.c === "string" && (CATEGORIES as readonly string[]).includes(o.c) ? (o.c as Category) : null;
-  return { titleZh: t, summaryZh: s, category: c };
+  return { titleZh: t, summaryZh: s, summaryEn: english(o?.e), category: c };
 }
 
 /**
@@ -261,7 +270,7 @@ export async function keepWritten(db: D1Database, events: ToWrite[], written: (W
     // a long name is a bad one, unless it's the source's (the AI keeps "2Dead Boyz x The
     // Underachievers - NO1LIVESFOREVER Tour" whole, as told, and the sentence was turned down with it)
     const keep = KEEP_TITLE.has(e.source ?? "");
-    const w = got && corrected(keep ? { ...got, titleZh: e.title } : got, e);
+    const w = got && groundedEn(corrected(keep ? { ...got, titleZh: e.title } : got, e), e);
     const no = !w ? "unreadable" : !keep && tooLong(w.titleZh) ? "long name" : ungrounded(w, e);
     if (!w || no) {
       failed++;
@@ -272,7 +281,7 @@ export async function keepWritten(db: D1Database, events: ToWrite[], written: (W
       return void stmts.push(
         db
           .prepare(
-            `UPDATE events SET title_zh = NULL, summary_zh = NULL, summary_by = NULL,
+            `UPDATE events SET title_zh = NULL, summary_zh = NULL, summary_en = NULL, summary_by = NULL,
                ai_tries = ?3, ai_hash = '!' || coalesce(text_hash, '') || ':' || ?2
              WHERE ${twinsOf(1, 4, 5)}`,
           )
@@ -282,12 +291,12 @@ export async function keepWritten(db: D1Database, events: ToWrite[], written: (W
     stmts.push(
       db
         .prepare(
-          `UPDATE events SET title_zh = ?2, summary_zh = ?3, summary_by = 'ai', ai_hash = coalesce(text_hash, '') || ':' || ?5, ai_tries = 0,
+          `UPDATE events SET title_zh = ?2, summary_zh = ?3, summary_en = ?8, summary_by = 'ai', ai_hash = coalesce(text_hash, '') || ':' || ?5, ai_tries = 0,
              category = CASE WHEN ?4 IS NOT NULL AND (category IS NULL OR category_by = 'ai') THEN ?4 ELSE category END,
              category_by = CASE WHEN ?4 IS NOT NULL AND (category IS NULL OR category_by = 'ai') THEN 'ai' ELSE category_by END
            WHERE ${twinsOf(1, 6, 7)}`,
         )
-        .bind(e.id, w.titleZh, w.summaryZh, w.category, AI_VERSION, ...twins),
+        .bind(e.id, w.titleZh, w.summaryZh, w.category, AI_VERSION, ...twins, w.summaryEn),
     );
   });
   if (stmts.length) await db.batch(stmts);
@@ -309,14 +318,14 @@ export async function settle(db: D1Database, fromMs: number, toMs: number): Prom
            SELECT source, text_hash, count(*) AS n, min(id) AS first FROM events
             WHERE text_hash IS NOT NULL AND summary_by = 'ai' AND title_zh IS NOT NULL AND ai_hash = text_hash || ':' || ?3
               AND start_utc < ?2 AND end_utc >= ?1
-            GROUP BY source, text_hash, title_zh, summary_zh
+            GROUP BY source, text_hash, title_zh, summary_zh, summary_en
          ), best AS MATERIALIZED (
-           SELECT d.source, d.text_hash, c.title_zh, c.summary_zh, c.category, c.category_by
+           SELECT d.source, d.text_hash, c.title_zh, c.summary_zh, c.summary_en, c.category, c.category_by
              FROM (SELECT *, row_number() OVER (PARTITION BY source, text_hash ORDER BY n DESC, first) AS r FROM done) d
              JOIN events c ON c.id = d.first
             WHERE d.r = 1
          )
-         UPDATE events SET title_zh = best.title_zh, summary_zh = best.summary_zh, summary_by = 'ai',
+         UPDATE events SET title_zh = best.title_zh, summary_zh = best.summary_zh, summary_en = best.summary_en, summary_by = 'ai',
                 ai_hash = events.text_hash || ':' || ?3, ai_tries = 0,
                 category = CASE WHEN best.category_by = 'ai' AND (events.category IS NULL OR events.category_by = 'ai') THEN best.category ELSE events.category END,
                 category_by = CASE WHEN best.category_by = 'ai' AND (events.category IS NULL OR events.category_by = 'ai') THEN 'ai' ELSE events.category_by END
@@ -324,7 +333,7 @@ export async function settle(db: D1Database, fromMs: number, toMs: number): Prom
           WHERE events.source = best.source AND events.text_hash = best.text_hash
             AND events.start_utc < ?2 AND events.end_utc >= ?1
             AND (events.summary_by IS NULL OR events.summary_by = 'ai')
-            AND (events.title_zh IS NOT best.title_zh OR events.summary_zh IS NOT best.summary_zh
+            AND (events.title_zh IS NOT best.title_zh OR events.summary_zh IS NOT best.summary_zh OR events.summary_en IS NOT best.summary_en
                  OR events.ai_hash IS NOT events.text_hash || ':' || ?3
                  OR (best.category_by = 'ai' AND (events.category IS NULL OR events.category_by = 'ai') AND events.category IS NOT best.category))`,
       )
@@ -400,6 +409,23 @@ export function ungrounded(w: Written, e: ToWrite): "praise" | "origin" | null {
   const wrote = `${w.titleZh} ${w.summaryZh}`;
   if (PRAISE.test(wrote) && !PRAISE.test(said)) return "praise";
   return ORIGINS.every(([zh, cue]) => !zh.test(wrote) || cue.test(said)) ? null : "origin";
+}
+
+/** Praise in English, and a people or a country, that the English sentence may not add (the Chinese one's rules). */
+const PRAISE_EN = /\b(famous|renowned|world[- ]class|legendary|iconic|acclaimed|celebrated|award[- ]winning|superstars?|beloved|must[- ]see|best[- ]selling|chart[- ]topping|internationally)\b/i;
+const ORIGIN_EN =
+  /\b(chinese|mandarin|cantonese|taiwanese|korean|japanese|vietnamese|filipino|indian|punjabi|persian|iranian|arab|arabic|mexican|latin[oa]?|brazilian|african|nigerian|jamaican|irish|scottish|german|french|italian|spanish|russian|ukrainian|australian)\b/gi;
+
+/**
+ * The English sentence, kept only within what the source said: none with praise or a people or
+ * country nothing in the source backs (the Chinese is kept all the same: the English page shows the
+ * source's words without a sentence, as before).
+ */
+export function groundedEn(w: Written, e: ToWrite): Written {
+  if (!w.summaryEn) return w;
+  const said = [e.title, e.venue, e.description, labelsOf(e.labels)].filter(Boolean).join(" ");
+  const added = (w.summaryEn.match(ORIGIN_EN) ?? []).some((word) => !new RegExp(`\\b${word}\\b`, "i").test(said));
+  return (PRAISE_EN.test(w.summaryEn) && !PRAISE_EN.test(said)) || added ? { ...w, summaryEn: null } : w;
 }
 
 /** A sport, a game or a player after 职业: where 职业 says "professional" (职业顾问, a careers adviser, stays). */
