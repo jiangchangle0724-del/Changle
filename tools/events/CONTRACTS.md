@@ -37,7 +37,8 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
   retired that day), three steps at a time,
   each handed its own 15 by id (with offsets they took the same ones, one step's writes shifting the next's),
   at most 10 rounds (30 steps and the publish) or 12 minutes; then it publishes again, unless the
-  morning's run is under way. Workers AI's free allowance is 10,000 neurons a day: the first pass
+  morning's run is under way. Since 3 December, 9 rounds: first, where the list's places are
+  (below), at most 2 steps of 8 venues; a publish then also when places were found. Workers AI's free allowance is 10,000 neurons a day: the first pass
   over ~650 events takes about a quarter of it, a day's new events a few percent. When it's used up
   the AI answers with an error and the next hour tries again; nothing breaks.
 
@@ -107,6 +108,18 @@ Meadows, the Fraser Valley (兰里及菲沙河谷).
 
 D1 (`migrations/`; the Worker applies new migration files itself, `src/schema.ts`): `events`,
 `venues`, `sources`, `fetch_log`, `review_queue`, and `runs` (how far each morning's run has got).
+Where a venue is (0013, 3 December, `src/geo.ts`), for the map: a source's own coordinates stay
+(`geo_by` NULL); every other place the published list uses is asked once by the :05 cron, the most
+used first: a street address of the BC Address Geocoder (the province's, open data under the Open
+Government Licence - British Columbia; the street with its town, then alone; only a building or
+block, score 80 or more), otherwise its name, then the name alone, then an address that names a
+building of OpenStreetMap's Nominatim (ODbL; one request a second, our user agent, bounded to the
+region; not a town, a road or a room). An answer counts only inside the region and in the venue's
+own area when that's known (a point in no area only for the Langley area, which reaches into the
+Fraser Valley). `geo_by` 'bc', 'osm' or 'none' (asked again after 30 days), `geo_at`. A published
+event carries `lat`/`lon` when its place has them and they're inside the region (a merged event
+takes another listing's when it has none); `/go/api/status` counts `places` (used, located,
+notFound). On 3 December's list: 160 of 174 places found (131 by street, 29 by name).
 An event's Chinese (0004): `title_zh` and `summary_zh` (`summary_by` "ai"), `text_hash` (what the AI
 reads: title, description, venue), `ai_hash` (the text it wrote from and the instructions' version,
 `<text_hash>:<AI_VERSION>`: a new version in `src/ai.ts` writes every event again; `!` before it when
