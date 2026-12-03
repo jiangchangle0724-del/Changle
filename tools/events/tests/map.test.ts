@@ -89,6 +89,21 @@ describe("between the list and the map", () => {
   });
 });
 
+describe("the map's style and the cards' address links", () => {
+  // 3 December 2026 (Steve's screenshot): the map's ".map{height:min(68vh,640px)}" also took each
+  // card's address link (a.map), a tall dark box under every address on every list
+  it("the map has a class of its own; no rule of the map's reaches a card's a.map", () => {
+    const map = render("view=map");
+    expect(map).toContain('<div id="map" class="mapview" role="region"');
+    const list = render("");
+    expect(list).toContain('<a class="map" href="https://www.google.com/maps/search/');
+    const css = list.match(/<style>([\s\S]*?)<\/style>/)![1];
+    // a rule whose selector starts with ".map" (".map{", ".map.leaflet-…", ".map .leaflet-…"), not .map-off, .map-note, .mapwrap
+    expect(css.match(/(^|[\n,{}])\.map(?=[{.\s])/g)).toBeNull();
+    expect(css).toContain(".mapview{height:min(68vh,640px);background:var(--dusk)}");
+  });
+});
+
 describe("the map's page", () => {
   it("the day's events by place, what's over by now left out; how many name no place", () => {
     const html = render("view=map");

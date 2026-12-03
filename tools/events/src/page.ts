@@ -631,20 +631,20 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 main{padding-bottom:calc(var(--space-12) + var(--space-12))}
 .toast{bottom:calc(max(var(--space-6),env(safe-area-inset-bottom,0px)) + var(--tap-crowded) + var(--space-3))}
 .mapwrap{position:relative;margin:var(--space-3) calc(-1 * var(--space-4)) 0}
-.map{height:min(68vh,640px);background:var(--dusk)}
+.mapview{height:min(68vh,640px);background:var(--dusk)}
 .map-off{margin:0;padding:var(--space-4);color:var(--haze)}
-.map.leaflet-container{font:inherit;font-size:var(--text-sm);background:var(--dusk)}
-.map .leaflet-tile{filter:invert(1) hue-rotate(180deg) grayscale(.75) brightness(.75) contrast(1.1) sepia(.25) hue-rotate(190deg) saturate(1.4)}
-.map .leaflet-bar{border:1px solid var(--line);border-radius:var(--r-small);box-shadow:none;overflow:hidden}
-.map .leaflet-bar a,.map.leaflet-touch .leaflet-bar a{width:var(--tap);height:var(--tap);line-height:var(--tap);font-size:var(--text-lg);background:var(--dusk-2);color:var(--moon);border-bottom-color:var(--line)}
-.map .leaflet-bar a:hover,.map .leaflet-bar a:focus-visible{background:var(--dusk);color:var(--gel)}
-.map .leaflet-bar a.leaflet-disabled{color:var(--fog);background:var(--dusk-2)}
-.map .locate{display:flex;align-items:center;justify-content:center;width:var(--tap);height:var(--tap);padding:0;border:1px solid var(--line);border-radius:var(--r-small);background:var(--dusk-2);color:var(--moon);cursor:pointer}
-.map .locate svg{width:var(--icon-sm);height:var(--icon-sm)}
-.map .locate.busy{color:var(--gel)}
-.map .locate:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
-.map .leaflet-control-attribution{background:color-mix(in srgb,var(--night) 78%,transparent);color:var(--haze);font-size:var(--text-xs);padding:0 var(--space-1)}
-.map .leaflet-control-attribution a{color:var(--haze)}
+.mapview.leaflet-container{font:inherit;font-size:var(--text-sm);background:var(--dusk)}
+.mapview .leaflet-tile{filter:invert(1) hue-rotate(180deg) grayscale(.75) brightness(.75) contrast(1.1) sepia(.25) hue-rotate(190deg) saturate(1.4)}
+.mapview .leaflet-bar{border:1px solid var(--line);border-radius:var(--r-small);box-shadow:none;overflow:hidden}
+.mapview .leaflet-bar a,.mapview.leaflet-touch .leaflet-bar a{width:var(--tap);height:var(--tap);line-height:var(--tap);font-size:var(--text-lg);background:var(--dusk-2);color:var(--moon);border-bottom-color:var(--line)}
+.mapview .leaflet-bar a:hover,.mapview .leaflet-bar a:focus-visible{background:var(--dusk);color:var(--gel)}
+.mapview .leaflet-bar a.leaflet-disabled{color:var(--fog);background:var(--dusk-2)}
+.mapview .locate{display:flex;align-items:center;justify-content:center;width:var(--tap);height:var(--tap);padding:0;border:1px solid var(--line);border-radius:var(--r-small);background:var(--dusk-2);color:var(--moon);cursor:pointer}
+.mapview .locate svg{width:var(--icon-sm);height:var(--icon-sm)}
+.mapview .locate.busy{color:var(--gel)}
+.mapview .locate:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.mapview .leaflet-control-attribution{background:color-mix(in srgb,var(--night) 78%,transparent);color:var(--haze);font-size:var(--text-xs);padding:0 var(--space-1)}
+.mapview .leaflet-control-attribution a{color:var(--haze)}
 .pin{display:flex;align-items:center;justify-content:center}
 .pin span{display:flex;align-items:center;justify-content:center;min-width:calc(var(--space-6) + var(--space-1));height:calc(var(--space-6) + var(--space-1));padding:0 var(--space-1);border:2px solid var(--night);border-radius:var(--r-pill);background:var(--gel);color:var(--on-gel);font-size:var(--text-xs);font-weight:700;font-variant-numeric:tabular-nums;box-shadow:var(--shadow-sheet)}
 .pin-c span{min-width:var(--space-8);height:var(--space-8);border-color:var(--gel);background:var(--night);color:var(--gel)}
@@ -676,7 +676,7 @@ main{padding-bottom:calc(var(--space-12) + var(--space-12))}
 .pl-list ul{list-style:none;margin:0;padding:0}
 .pl-list ul a{color:var(--moon);text-decoration:none}
 @media (prefers-reduced-motion:reduce){.mapcard{animation:none}}
-@media (min-width:720px){.mapwrap{margin-inline:0}.map{border-radius:var(--r-field);overflow:hidden}}
+@media (min-width:720px){.mapwrap{margin-inline:0}.mapview{border-radius:var(--r-field);overflow:hidden}}
 .sheet{width:100%;max-width:var(--page-max);max-height:85vh;margin:auto auto 0;padding:0;border:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;background:var(--dusk);color:var(--moon);box-shadow:var(--shadow-sheet)}
 .sheet[open]{animation:sheet-in var(--dur-enter) var(--ease-out)}
 .sheet::backdrop{background:var(--color-scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
@@ -933,7 +933,7 @@ function mapBody(places: MapPlace[], without: number, v: View): string {
   // (in a script tag: no "<" left in it to close the tag early)
   const data = JSON.stringify({ places, locate: LOCATE_ICON }).replace(/</g, "\\u003c");
   return (
-    `<div class="mapwrap"><div id="map" class="map" role="region" aria-label="${zh ? "地图" : "Map"}"><p class="map-off">${zh ? "地图要打开 JavaScript 才能看，下面按地点列出。" : "The map needs JavaScript: the places are listed below."}</p></div>${card}</div>${note}` +
+    `<div class="mapwrap"><div id="map" class="mapview" role="region" aria-label="${zh ? "地图" : "Map"}"><p class="map-off">${zh ? "地图要打开 JavaScript 才能看，下面按地点列出。" : "The map needs JavaScript: the places are listed below."}</p></div>${card}</div>${note}` +
     (places.length ? `<details class="more pl"><summary>${zh ? `按地点看（${places.length} 个地方）` : `By place (${places.length})`}</summary><ol class="pl-list">${listed}</ol></details>` : "") +
     `<script type="application/json" id="map-data">${data}</script>`
   );
