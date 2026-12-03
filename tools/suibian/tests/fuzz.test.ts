@@ -19,7 +19,7 @@ function seeded(seed: number) {
   };
 }
 
-const PHASES: Phase[] = ["lobby", "finding", "mood", "cards", "spin", "result"];
+const PHASES: Phase[] = ["lobby", "finding", "mood", "cards", "duel", "spin", "result"];
 const RANGE_IDS = Object.keys(RANGES) as RangeId[];
 const center = { lat: 49.2827, lng: -123.1207 };
 
@@ -70,6 +70,10 @@ function play(seed: number, steps: number) {
       { t: "more", batch: room.st.batch ?? 0 },
       { t: "more", batch: -1 },
       { t: "open", id: cards.length ? pick(cards) : "not-a-card" },
+      { t: "duel" },
+      { t: "pick", match: room.st.duel?.match ?? 0, id: cards.length ? pick(cards) : "not-a-card" },
+      { t: "next", phase: "duel" },
+      { t: "back", phase: "duel" },
     ]);
   };
 
@@ -80,6 +84,7 @@ function play(seed: number, steps: number) {
     const cards0 = [...room.st.cards].sort();
     const ballots0 = JSON.stringify(Object.values(room.st.members).map((m) => m.ballot));
     const batch0 = room.st.batch ?? 0;
+    const duel0 = room.view(ids[0]).duel;
     const searches0 = room.st.searches ?? 0;
     const key0 = (room as unknown as { searchKey(): string }).searchKey();
     const a = r();
@@ -123,7 +128,12 @@ function play(seed: number, steps: number) {
       const ph = room.st.phase;
       if (ph === "lobby") room.handle(ids[0], { t: "start" });
       else if (ph === "mood") for (const id of at) room.handle(id, { t: "mood", picks: r() < 0.5 ? {} : { [pick(MENU)]: "like" }, done: true });
-      else if (ph === "cards" && r() < 0.3) room.handle(ids[0], (sent = { t: "more", batch: room.st.batch ?? 0 }));
+      else if (ph === "cards" && r() < 0.15) room.handle(ids[0], (sent = { t: "duel" }));
+      else if (ph === "duel") {
+        const d = room.view(ids[0]).duel;
+        const g = d && d.stages[d.stage][d.index];
+        if (g) for (const id of at) room.handle(id, { t: "pick", match: d.match, id: r() < 0.5 ? g.a : g.b });
+      } else if (ph === "cards" && r() < 0.3) room.handle(ids[0], (sent = { t: "more", batch: room.st.batch ?? 0 }));
       else if (ph === "cards" && r() < 0.3) room.handle(pick(at), (sent = { t: "match" }));
       else if (ph === "cards") for (const id of at) room.handle(id, { t: "ballot", approve: room.st.cards.slice(0, 1 + Math.floor(r() * 2)), veto: r() < 0.2 ? pick(room.st.cards) : null, done: r() < 0.2 });
       else if (ph === "result") room.handle(ids[0], { t: "again" });
@@ -172,6 +182,15 @@ function play(seed: number, steps: number) {
       const done = here.length > 0 && here.every((m) => (st.phase === "mood" ? m.moodDone : m.ballotDone));
       assert.ok(!done, `everyone at the table is done but the round waits: ${where()}`);
     }
+    // The duel: always a match being played, between two places of round 2; every winner one of its two.
+    if (st.phase === "duel") {
+      const d = room.view(ids[0]).duel;
+      assert.ok(d, `a duel with no match: ${where()}`);
+      const g = d.stages[d.stage][d.index];
+      assert.ok(g.a !== g.b && st.places.some((p) => p.id === g.a) && st.places.some((p) => p.id === g.b), where());
+      for (const stage of d.stages) for (const m of stage) if (m.winner) assert.ok(m.winner === m.a || m.winner === m.b, `a winner from outside its match: ${where()}`);
+    }
+    if (before === "duel" && st.phase === "result") assert.equal(st.result!.winner, duel0?.stages.at(-1)?.[0]?.a === st.result!.winner || duel0?.stages.at(-1)?.[0]?.b === st.result!.winner ? st.result!.winner : "the final's", where());
     // A vote from an older round changes nothing.
     if ((sent?.t === "mood" || sent?.t === "ballot") && sent.round !== undefined && sent.round !== (room.st.round ?? 0) && st.phase === before) {
       assert.equal(JSON.stringify(Object.values(st.members).map((m) => m.ballot)), ballots0, `a stale vote counted: ${where()}`);

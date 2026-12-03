@@ -2,7 +2,7 @@
 // (server/worker.ts) passes messages in, fetches places when `want` asks, calls tick() when
 // nextWake() comes due, and sends each person their view().
 import * as E from "../engine";
-import { MAX_MEMBERS, MAX_SEARCHES, RATING_SLACK, TIMING, cardView, type CardView, type ClientMsg, type Lang, type Phase, type RoomView, type ServerMsg } from "./protocol";
+import { MAX_MEMBERS, MAX_SEARCHES, RATING_SLACK, TIMING, cardView, type CardView, type ClientMsg, type DuelMatch, type DuelView, type Lang, type Phase, type RoomView, type ServerMsg } from "./protocol";
 
 /** Cards are sent again at least this often, so a wait estimate follows the clock. */
 const CARDS_REFRESH = 10 * 60_000;
@@ -33,6 +33,22 @@ interface Member {
   ballotDone: boolean;
   /** When the last of this person's phones dropped off (see TIMING.awayGrace). */
   leftAt?: number;
+}
+
+/** A duel's match as kept: everyone's pick in it (by member), until it's decided. */
+interface DuelGame extends DuelMatch {
+  picks: Record<string, string>;
+}
+
+interface Duel {
+  stages: DuelGame[][];
+  total: number;
+  /** Matches decided so far: the number of the one being played (picks carry it). */
+  match: number;
+  /** Two at the table when it started: their ids, in the order they take turns deciding a split. */
+  pair: string[] | null;
+  turn: number;
+  last: (DuelMatch & { winner: string }) | null;
 }
 
 export interface RoomState {
@@ -78,6 +94,8 @@ export interface RoomState {
   batch?: number;
   /** One more each time a round 1 or round 2 starts (RoomView.round): older votes are dropped. */
   round?: number;
+  /** 对决 (Steve, 2026-12-02): round 2 as a knockout, two places at a time. */
+  duel?: Duel | null;
   error: RoomView["error"];
 }
 
@@ -149,7 +167,7 @@ export class Room {
       delete m.leftAt;
     } else {
       if (this.full(id)) return false;
-      const late = this.st.phase === "cards" || this.st.phase === "spin" || this.st.phase === "result";
+      const late = this.st.phase === "cards" || this.st.phase === "duel" || this.st.phase === "spin" || this.st.phase === "result";
       this.st.members[id] = {
         id,
         key,
@@ -293,12 +311,40 @@ export class Room {
         if (ph !== "cards" || typeof msg.id !== "string" || !this.liveCards().includes(msg.id)) return;
         this.askDetails([msg.id]);
         break;
+      case "duel": {
+        // 对决: the best 8 (or 4, or 2) of round 2 face off two at a time, 1 against 8, 4 against 5…
+        if (ph !== "cards" || !this.isHost(id)) return;
+        const live = this.liveCards();
+        const size = live.length >= 8 ? 8 : live.length >= 4 ? 4 : live.length >= 2 ? 2 : 0;
+        if (!size) return;
+        const seeds = live.slice(0, size);
+        const order = size === 8 ? [0, 7, 3, 4, 1, 6, 2, 5] : size === 4 ? [0, 3, 1, 2] : [0, 1];
+        const first: DuelGame[] = [];
+        for (let i = 0; i < size; i += 2) first.push({ a: seeds[order[i]], b: seeds[order[i + 1]], picks: {} });
+        // Two of you: when your picks differ, you take turns deciding; who goes first is a coin toss.
+        const here = Object.values(this.st.members).filter((x) => this.present(x)).map((x) => x.id);
+        const pair = here.length === 2 ? (this.env.random() < 0.5 ? here : [...here].reverse()) : null;
+        this.st.duel = { stages: [first], total: Math.log2(size), match: 0, pair, turn: 0, last: null };
+        this.st.phase = "duel";
+        this.newRound();
+        this.askDetails(seeds);
+        this.bump();
+        break;
+      }
+      case "pick": {
+        const d = this.st.duel;
+        const now = this.duelNow();
+        if (ph !== "duel" || !d || !now || msg.match !== d.match || (msg.id !== now.game.a && msg.id !== now.game.b)) return;
+        now.game.picks[id] = msg.id;
+        break;
+      }
       case "back":
         // One step back (Steve, 2026-11-26). A tap meant for another screen (two quick taps on the
         // same corner) must not go back twice.
         if (!this.isHost(id) || (msg.phase !== undefined && msg.phase !== ph)) return;
         if (ph === "mood") this.toLobby({ keepMoods: true });
         else if (ph === "cards") this.backToMood();
+        else if (ph === "duel") this.backFromDuel();
         // The result, back to round 2's cards: the same places, everyone votes again. Not once
         // someone has rated the meal (the ratings belong to this winner).
         else if (ph === "result" && !Object.keys(this.st.ratings).length) this.backToCards();
@@ -324,6 +370,7 @@ export class Room {
         if (msg.phase !== undefined && msg.phase !== ph) return;
         if (ph === "mood") this.search();
         else if (ph === "cards") this.count();
+        else if (ph === "duel") this.decideMatch();
         else return;
         break;
       default:
@@ -465,13 +512,13 @@ export class Room {
   /** From the result back to round 2: the same cards, no votes yet. */
   private backToCards() {
     this.newRound();
-    Object.assign(this.st, { phase: "cards", phaseEnds: null, result: null, error: null });
+    Object.assign(this.st, { phase: "cards", phaseEnds: null, result: null, error: null, duel: null });
     for (const m of Object.values(this.st.members)) Object.assign(m, { ballot: { approve: [], veto: null }, ballotDone: false });
     this.bump();
   }
 
   private toLobby(o: { keepMoods?: boolean } = {}) {
-    Object.assign(this.st, { phase: "lobby", phaseEnds: null, places: [], detailed: [], cards: [], result: null, ratings: {}, error: null });
+    Object.assign(this.st, { phase: "lobby", phaseEnds: null, places: [], detailed: [], cards: [], result: null, ratings: {}, error: null, duel: null });
     for (const m of Object.values(this.st.members)) Object.assign(m, { mood: o.keepMoods ? m.mood : {}, moodDone: false, ballot: { approve: [], veto: null }, ballotDone: false });
     this.bump();
   }
@@ -614,6 +661,100 @@ export class Room {
     if (!here.length) return;
     if (this.st.phase === "mood" && here.every((m) => m.moodDone)) this.search();
     else if (this.st.phase === "cards" && here.every((m) => m.ballotDone)) this.count();
+    else if (this.st.phase === "duel") {
+      const now = this.duelNow();
+      if (now && here.every((m) => now.game.picks[m.id])) this.decideMatch();
+    }
+  }
+
+  /** The duel's match being played: the first undecided one of the last stage. */
+  private duelNow(): { stage: number; index: number; game: DuelGame } | null {
+    const d = this.st.duel;
+    if (!d) return null;
+    const stage = d.stages.length - 1;
+    const index = d.stages[stage].findIndex((g) => !g.winner);
+    return index < 0 ? null : { stage, index, game: d.stages[stage][index] };
+  }
+
+  /**
+   * A match decided: everyone picked the same; or the most picks; or, two of you differing, the
+   * pick of whose turn it is (then it's the other's); or a tie, the better match of round 2.
+   */
+  private decideMatch() {
+    const d = this.st.duel;
+    const now = this.duelNow();
+    if (!d || !now) return;
+    const g = now.game;
+    const picks = Object.values(g.picks);
+    const va = picks.filter((p) => p === g.a).length;
+    const vb = picks.filter((p) => p === g.b).length;
+    let winner: string;
+    let how: DuelMatch["how"];
+    let by: string | undefined;
+    if (va !== vb) {
+      winner = va > vb ? g.a : g.b;
+      how = va && vb ? "most" : picks.length >= 2 ? "all" : "most"; // one pick alone isn't everyone
+    } else if (d.pair && va === 1 && g.picks[d.pair[d.turn % 2]]) {
+      by = d.pair[d.turn % 2];
+      winner = g.picks[by];
+      how = "turn";
+      d.turn += 1;
+    } else {
+      winner = this.st.cards.indexOf(g.a) <= this.st.cards.indexOf(g.b) || !this.st.cards.includes(g.b) ? g.a : g.b;
+      how = "rank";
+    }
+    Object.assign(g, { winner, how, by, votes: [va, vb] as [number, number] });
+    d.last = { a: g.a, b: g.b, winner, how, by, votes: [va, vb] };
+    d.match += 1;
+    const stage = d.stages[now.stage];
+    if (stage.every((x) => x.winner)) {
+      if (stage.length === 1) return this.finishDuel(g);
+      const next: DuelGame[] = [];
+      for (let i = 0; i < stage.length; i += 2) next.push({ a: stage[i].winner!, b: stage[i + 1].winner!, picks: {} });
+      d.stages.push(next);
+    }
+    this.bump();
+  }
+
+  /** The final decided: its winner is where they eat. */
+  private finishDuel(final: DuelGame) {
+    const [ya, yb] = final.votes ?? [0, 0];
+    this.st.result = { winner: final.winner!, tied: [final.winner!], scores: [{ id: final.a, yes: ya, vetoes: 0 }, { id: final.b, yes: yb, vetoes: 0 }] };
+    this.st.last = null;
+    for (const m of Object.values(this.st.members)) m.ballotDone = true;
+    this.st.phase = "result";
+    this.st.phaseEnds = null;
+    this.askDetails([final.winner!]);
+    this.bump();
+  }
+
+  /** From the duel back to round 2's list: everyone's ticks are still there; the duel is off. */
+  private backFromDuel() {
+    this.st.duel = null;
+    this.st.phase = "cards";
+    for (const m of Object.values(this.st.members)) m.ballotDone = false;
+    this.newRound();
+    this.bump();
+  }
+
+  /** What the duel shows this phone. */
+  private duelView(id: string): DuelView | null {
+    const d = this.st.duel;
+    const now = this.duelNow();
+    if (this.st.phase !== "duel" || !d || !now) return null;
+    const here = Object.values(this.st.members).filter((m) => this.present(m));
+    return {
+      stages: d.stages.map((stage) => stage.map(({ a, b, winner, how, by, votes }) => ({ a, b, winner, how, by, votes }))),
+      total: d.total,
+      stage: now.stage,
+      index: now.index,
+      match: d.match,
+      mine: now.game.picks[id] ?? null,
+      picked: here.filter((m) => now.game.picks[m.id]).length,
+      need: here.length,
+      nextTurn: d.pair ? d.pair[d.turn % 2] : null,
+      last: d.last,
+    };
   }
 
   tick() {
@@ -707,7 +848,8 @@ export class Room {
     const showCounts = st.phase !== "mood";
     const list = this.cardList(table, now);
     const rs = Object.values(st.ratings);
-    const phaseDone = (m: Member) => (st.phase === "mood" ? m.moodDone : st.phase === "cards" ? m.ballotDone : false);
+    const playing = this.duelNow();
+    const phaseDone = (m: Member) => (st.phase === "mood" ? m.moodDone : st.phase === "cards" ? m.ballotDone : st.phase === "duel" ? !!playing?.game.picks[m.id] : false);
     const won = (st.phase === "result" || st.phase === "spin") && st.result ? st.places.find((x) => x.id === st.result!.winner) : undefined;
     return {
       code: st.code,
@@ -734,6 +876,7 @@ export class Room {
       batch: st.batch ?? 0,
       heat: this.heat(),
       round: st.round ?? 0,
+      duel: this.duelView(id),
       // Planned and still ahead; a time that has come (or passed) is "now".
       at: this.when(now) === now ? null : this.when(now),
       occasion: st.occasion ?? "casual",

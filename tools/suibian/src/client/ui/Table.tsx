@@ -16,6 +16,7 @@ import { send, serverNow, toast, useApp } from "../store";
 import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
 import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
+import { Duel, DuelOffer } from "./Duel";
 import { PlaceCard, price } from "./PlaceCard";
 import { RangePicker } from "./RangePicker";
 import { radarEdge } from "../radar";
@@ -64,12 +65,12 @@ export function Table({ home }: { home: () => void }) {
   // In the rounds, the top bar's back is the step before, for the whole table (Steve, 2026-11-26);
   // only the host (or anyone once the host's phone is gone) moves the table.
   const lead = v.you.host || !v.members.find((m) => m.host)?.online;
-  const step = !showDiet && !edit && (v.phase === "mood" || v.phase === "cards");
+  const step = !showDiet && !edit && (v.phase === "mood" || v.phase === "cards" || v.phase === "duel");
   const back = () => (lead ? send({ t: "back", phase: v.phase }) : toast(t("backHostOnly")));
   return (
     <main class={`page phase-${v.phase}`}>
       <TopBar
-        title={showDiet || edit ? "table" : v.phase === "mood" ? "round1" : v.phase === "cards" ? "round2" : v.phase === "result" || v.phase === "spin" ? "pickTitle" : "table"}
+        title={showDiet || edit ? "table" : v.phase === "mood" ? "round1" : v.phase === "cards" ? "round2" : v.phase === "duel" ? "duelTitle" : v.phase === "result" || v.phase === "spin" ? "pickTitle" : "table"}
         vars={{ code: v.code }} home={home} back={step ? back : undefined}
         noBack={v.phase === "result" || v.phase === "spin" || v.phase === "finding"}
       />
@@ -92,6 +93,8 @@ export function Table({ home }: { home: () => void }) {
           <Lobby v={v} edit={() => setEditing(true)} />
         ) : v.phase === "mood" ? (
           <Mood v={v} />
+        ) : v.phase === "duel" && v.duel ? (
+          <Duel v={v} dock={<Dock status={<Progress v={v} />}><NextRound v={v} /></Dock>} />
         ) : v.phase === "cards" ? (
           <Cards v={v} />
         ) : (
@@ -493,6 +496,7 @@ function Cards({ v }: { v: RoomView }) {
       {v.at && <p class="planned small">{t("plannedFor", { when: whenLabel(v.at) })}</p>}
       <TableLimits l={v.table} />
       <RangeRow v={v} />
+      {v.members.filter((m) => m.online).length === 2 && v.cards.length >= 2 && <DuelOffer v={v} />}
       {leading.length > 0 && (
         <div class="leading" role="status">
           <span class="muted small">🔥 {t("leading")}</span>

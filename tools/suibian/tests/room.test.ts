@@ -736,3 +736,106 @@ test("a vote from an older round (a phone sending again what it kept while offli
   room.handle(ids[1], { t: "mood", picks: { ramen: "like" }, done: true, round: room.view(ids[0]).round });
   assert.equal(room.st.members[ids[1]].moodDone, true);
 });
+
+/** Round 2 with two at the table: the third one's phone gone for good. */
+function twoOfUs() {
+  const s = round2();
+  s.room.leave(s.ids[2]);
+  s.advance(TIMING.awayGrace + 1);
+  s.room.tick();
+  return s;
+}
+
+test("对决: the host starts it; the best 8 face off, 1 against 8, 4 against 5, 2 against 7, 3 against 6 (Steve, 2026-12-02)", () => {
+  const { room, ids } = twoOfUs();
+  const top = room.st.cards.slice(0, 8);
+  room.handle(ids[1], { t: "duel" });
+  assert.equal(room.st.phase, "cards", "only the host");
+  room.handle(ids[0], { t: "duel" });
+  assert.equal(room.st.phase, "duel");
+  const v = room.view(ids[0]).duel!;
+  assert.equal(v.total, 3);
+  assert.deepEqual(v.stages[0].map((m) => [m.a, m.b]), [[top[0], top[7]], [top[3], top[4]], [top[1], top[6]], [top[2], top[5]]]);
+  assert.equal(v.need, 2);
+  assert.deepEqual((room.flush().want as { k: string; ids: string[] }).ids.sort(), top.slice(TOP_COUNT).sort(), "photos for 7 and 8 too");
+});
+
+test("对决: the same pick goes through; two of you differing take turns deciding; a late pick is dropped", () => {
+  const { room, ids } = twoOfUs();
+  room.handle(ids[0], { t: "duel" });
+  const pick = (who: string, side: "a" | "b") => {
+    const d = room.view(who).duel!;
+    const g = d.stages[d.stage][d.index];
+    room.handle(who, { t: "pick", match: d.match, id: g[side] });
+  };
+  const first = room.view(ids[0]).duel!.stages[0][0];
+  pick(ids[0], "a");
+  assert.equal(room.view(ids[1]).duel!.mine, null, "not shown to the other");
+  assert.equal(room.view(ids[1]).duel!.picked, 1);
+  pick(ids[1], "a");
+  let d = room.view(ids[0]).duel!;
+  assert.deepEqual(d.last, { a: first.a, b: first.b, winner: first.a, how: "all", by: undefined, votes: [2, 0] });
+  assert.equal(d.index, 1);
+  // Two of you differ: whose turn it is decides, and then it's the other's.
+  const turn = d.nextTurn!;
+  const other = turn === ids[0] ? ids[1] : ids[0];
+  pick(turn, "b");
+  pick(other, "a");
+  d = room.view(ids[0]).duel!;
+  assert.equal(d.last!.how, "turn");
+  assert.equal(d.last!.by, turn);
+  assert.equal(d.last!.winner, d.last!.b);
+  assert.equal(d.nextTurn, other);
+  pick(turn, "a");
+  pick(other, "b");
+  assert.equal(room.view(ids[0]).duel!.last!.by, other);
+  // A pick for a match already decided changes nothing.
+  room.handle(ids[0], { t: "pick", match: 0, id: first.b });
+  assert.equal(room.view(ids[0]).duel!.stages[0][0].winner, first.a);
+});
+
+test("对决: the winners meet until the final; its winner is the result", () => {
+  const { room, ids } = twoOfUs();
+  room.handle(ids[0], { t: "duel" });
+  for (let n = 0; n < 7; n++) {
+    const d = room.view(ids[0]).duel!;
+    const g = d.stages[d.stage][d.index];
+    for (const who of [ids[0], ids[1]]) room.handle(who, { t: "pick", match: d.match, id: g.b });
+    if (n < 6) assert.equal(room.st.phase, "duel");
+  }
+  assert.equal(room.st.phase, "result");
+  const top = room.st.cards.slice(0, 8);
+  // b every time: 8 beats 1, 5 beats 4, 7 beats 2, 6 beats 3; then 5 beats 8, 6 beats 7; then 6 beats 5.
+  assert.equal(room.st.result!.winner, top[5]);
+  assert.equal(room.view(ids[0]).duel, null);
+});
+
+test("对决: the host moves it on with the picks in (none: the better match goes through), or goes back to round 2's list", () => {
+  const { room, ids } = twoOfUs();
+  room.handle(ids[0], { t: "duel" });
+  const g = room.view(ids[0]).duel!.stages[0][0];
+  room.handle(ids[0], { t: "next", phase: "duel" });
+  assert.equal(room.view(ids[0]).duel!.last!.how, "rank");
+  assert.equal(room.view(ids[0]).duel!.last!.winner, g.a, "1 is a better match than 8");
+  room.handle(ids[0], { t: "back", phase: "duel" });
+  assert.equal(room.st.phase, "cards");
+  assert.equal(room.view(ids[0]).duel, null);
+});
+
+test("对决 with three: the most picks win; a tie goes to the better match", () => {
+  const { room, ids } = round2();
+  room.handle(ids[0], { t: "duel" });
+  let d = room.view(ids[0]).duel!;
+  let g = d.stages[0][0];
+  room.handle(ids[0], { t: "pick", match: d.match, id: g.b });
+  room.handle(ids[1], { t: "pick", match: d.match, id: g.b });
+  room.handle(ids[2], { t: "pick", match: d.match, id: g.a });
+  d = room.view(ids[0]).duel!;
+  assert.deepEqual([d.last!.winner, d.last!.how, d.last!.votes], [g.b, "most", [1, 2]]);
+  assert.equal(d.nextTurn, null, "no turns with three");
+  g = d.stages[0][1];
+  room.handle(ids[0], { t: "pick", match: d.match, id: g.b });
+  room.handle(ids[1], { t: "pick", match: d.match, id: g.a });
+  room.handle(ids[0], { t: "next", phase: "duel" });
+  assert.deepEqual([room.view(ids[0]).duel!.last!.winner, room.view(ids[0]).duel!.last!.how], [g.a, "rank"]);
+});
