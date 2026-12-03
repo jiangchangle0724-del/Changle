@@ -95,6 +95,12 @@ instead, `site/src/party/dj/`.)
   gold move, and a glow on the floor that grows with the floor's streak. A canvas behind everything
   (the page's colour is on the body only, so it shows over it); the warm-up dimmer, off before the
   dance's first beat and in the cool-down; with reduced motion the beams stand still.
+- **The results' highlight** (本场高光): while a dance plays the TV keeps each camera player's joints
+  and ratings as they come (`coach/clip.ts`: at most `TAKE_FRAMES`, cleared as the next dance
+  starts); the results pick the best eight beats in a row anyone danced with their camera (PERFECT 4
+  down to MISS 0, a gold move got one more) and play them back in slow motion as they were danced,
+  the words popping over the figure (`coach/replay.ts`), under 本场高光：Ann，连续 8 拍完美. With
+  reduced motion, their best moment stands still. Nobody with a camera: no highlight.
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
@@ -224,7 +230,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges: 129 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight: 132 tests
 npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
@@ -273,7 +279,7 @@ coach's moves and Bob standing still; Cat's is Chromium's fake camera playing `C
 picture of someone, e.g. the coach from /party/moves mirrored, made a .y4m with ffmpeg) through the
 real pose model, opened from the button. Checked: Ann on at least 80% of the beats, Bob moved on at
 most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob from their own joints
-with a word over Ann, no page errors. Screenshots of the phones in the folder
+with a word over Ann, the results' highlight is Ann's (played back), no page errors. Screenshots of the phones in the folder
 given. About a minute.
 
 ## Live

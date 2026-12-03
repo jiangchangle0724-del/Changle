@@ -19,13 +19,15 @@ import { goldOk } from "../shared/taps";
 import { SONGS, type Song } from "../shared/songs";
 import { ClockSync, PAGE_ORIGIN, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, pageClock, setLang, tableUrl, tr, wsUrl } from "./common";
 import { anyGl, canCoach, doingAt, glowOf } from "./coach/index";
-import { Crowd, PLAYER_COLORS, type Dancer } from "./coach/crowd";
+import { Crowd, PLAYER_COLORS, RATED, type Dancer } from "./coach/crowd";
 import { StageLights, type LightCue } from "./coach/lights";
+import { TAKE_FRAMES, bestClip, type Take } from "./coach/clip";
+import { playClip } from "./coach/replay";
 import { CoachStage } from "./coach/stage";
 import { Synth, playBeat } from "./synth";
 import { Tube, tapFirst } from "./tube";
 import { tuneFor } from "./tunes";
-import { awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
+import { awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, highlightText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
 const CAL_CLICKS = 8;
@@ -82,6 +84,15 @@ const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: n
 const lives = new Map<string, { p: number[]; at: number }>();
 /** A camera player's joints this old (ms) and they're drawn from the coach's move again */
 const LIVE_MS = 700;
+/** What the TV keeps of each camera player's dance, for the results' highlight (coach/replay.ts): cleared as a new dance starts. */
+const takes = new Map<string, Take>();
+/** The kept dance's beat (ms): the results have no show playing to ask. */
+let takeBeatMs = 500;
+const takeOf = (id: string): Take => {
+  let t = takes.get(id);
+  if (!t) takes.set(id, (t = { frames: [], rated: [] }));
+  return t;
+};
 /**
  * The gold move just danced (show.ts isGoldBeat): when the speaker played it, who has said how they
  * did on it (their phones' pulses with g) and who got it; the floor's cheer once they've all said.
@@ -339,6 +350,8 @@ function onMsg(m: ServerMsg) {
   switch (m.t) {
     case "state": {
       const before = state?.phase;
+      // (a new dance: the last one's takes go)
+      if (m.state.phase === "learning" && before !== "learning") takes.clear();
       state = m.state;
       routine = m.routine;
       results = m.results;
@@ -405,6 +418,7 @@ function onMsg(m: ServerMsg) {
       const rated = m.v && m.r !== undefined ? { r: m.r, gold, at: local } : was?.rated;
       const wrong = m.v ? { mask: m.o ?? 0, at: local } : was?.wrong;
       pulses.set(m.playerId, { e: m.e, at: local, hitAt: hit ? local : (was?.hitAt ?? 0), goldAt: gold ? local : (was?.goldAt ?? 0), shown: was?.shown ?? 0, shownAt: was?.shownAt ?? local, rated, wrong });
+      if (m.v && m.r !== undefined && state?.phase === "dancing" && takes.has(m.playerId)) takeOf(m.playerId).rated.push({ at: local, r: m.r, gold });
       if (hit && local - popAt > 90) {
         popStep = local - popAt < 700 ? popStep + 1 : 0;
         popAt = local;
@@ -412,9 +426,18 @@ function onMsg(m: ServerMsg) {
       }
       return;
     }
-    case "pose":
-      lives.set(m.playerId, { p: m.p, at: performance.now() });
+    case "pose": {
+      const local = performance.now();
+      lives.set(m.playerId, { p: m.p, at: local });
+      // (kept while the dance plays, for the results' highlight)
+      if (state?.phase === "dancing") {
+        if (playing.show) takeBeatMs = playing.show.beatMs;
+        const f = takeOf(m.playerId).frames;
+        f.push({ at: local, p: m.p });
+        if (f.length > TAKE_FRAMES) f.splice(0, f.length - TAKE_FRAMES);
+      }
       return;
+    }
     case "fatal":
       // from a changle.ca table: a room that's over or gone sends this stage back there
       if (TABLE && (m.key === "noRoom" || m.key === "ended")) {
@@ -838,6 +861,18 @@ function resultsCard(r: Results): HTMLElement {
   box.append(el("p", "lead", bits.join(" · ")));
   // the gold moves each one got (when anyone did)
   if (r.golds && r.players.some((p) => p.gold)) box.append(el("p", "results-gold", `${tr(`金色动作（共 ${r.golds} 个）：`, `Gold moves (${r.golds}): `)}${r.players.map((p) => `${p.name} ${p.gold}`).join(" · ")}`));
+  // the best eight beats danced with a camera, played back as they were danced (coach/replay.ts)
+  const clip = bestClip(takes, takeBeatMs);
+  const star = clip && r.players.find((p) => p.id === clip.id);
+  if (clip && star) {
+    const hl = el("div", "highlight");
+    const cv = document.createElement("canvas");
+    cv.className = "highlight-canvas";
+    hl.append(el("p", "highlight-title", highlightText(star.name, clip.perfect, clip.beats)), cv);
+    box.append(hl);
+    const i = state?.players.findIndex((p) => p.id === clip.id) ?? 0;
+    requestAnimationFrame(() => playClip(cv, clip, PLAYER_COLORS[Math.max(0, i) % PLAYER_COLORS.length]!, ratingWords(), RATED, reducedMotion));
+  }
   // easy: no ranking, only the awards; medium and hard: the scores
   if (r.difficulty !== "easy") {
     const board = el("ol", "board");
@@ -1156,6 +1191,10 @@ setInterval(() => {
 Object.assign(window, {
   partyDebug: {
     /** each dancer on the floor: drawn from their own joints now (a camera), and their last beat's rating */
+    highlight: () => {
+      const c = bestClip(takes, takeBeatMs);
+      return c ? { name: state?.players.find((p) => p.id === c.id)?.name ?? null, perfect: c.perfect, beats: c.beats, frames: c.frames.length, shown: !!document.querySelector(".highlight-canvas") } : null;
+    },
     crowd: () => (state?.players ?? []).map((p) => ({ name: p.name, live: performance.now() - (lives.get(p.id)?.at ?? -1e9) < LIVE_MS, rated: pulses.get(p.id)?.rated?.r ?? null, wrong: pulses.get(p.id)?.wrong?.mask ?? 0 })),
     cal: () => cal,
     grid: danceGrid,

@@ -3,7 +3,8 @@
 // (camera.ts pretend: no camera, no pose model): Ann dances the coach's moves, Bob stands still.
 // Cat's is a real camera as far as the page knows: Chromium's fake camera, playing CAMERA_Y4M
 // (a picture of the coach, mirrored as a player following it stands), through the real pose model.
-// The TV has to draw Ann and Bob from their own joints and put a word over Ann for her last beat.
+// The TV has to draw Ann and Bob from their own joints and put a word over Ann for her last beat,
+// and in the results play back Ann's best eight beats (the highlight).
 //   node scripts/camera-check.cjs [screenshot folder]      (CAMERA_Y4M=… for Cat's camera)
 const { chromium, devices } = require("playwright");
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
@@ -60,18 +61,23 @@ const Y4M = process.env.CAMERA_Y4M || "";
   await tv.screenshot({ path: `${OUT}/camera-tv-dance.png` });
   await tv.waitForFunction(() => window.partyDebug.state()?.phase === "results" && window.partyDebug.results(), null, { timeout: 120000, polling: 200 });
   const results = await tv.evaluate(() => window.partyDebug.results());
+  // the results' highlight: Ann's best eight beats, played back
+  await tv.waitForTimeout(1500);
+  const highlight = await tv.evaluate(() => window.partyDebug.highlight());
+  await tv.screenshot({ path: `${OUT}/camera-tv-results.png` });
   await ann.waitForSelector(".my-results");
   await ann.screenshot({ path: `${OUT}/camera-ann-results.png` });
   const by = Object.fromEntries(results.players.map((p) => [p.name, { participation: p.participation, hitRate: p.hitRate, movedRate: p.movedRate }]));
 
   await ann.evaluate(() => window.partyDebug.act({ type: "END_ROOM" }));
-  const result = { code, annSees, alikeMid, catCamera, floor, players: by, errors };
+  const result = { code, annSees, alikeMid, catCamera, floor, highlight, players: by, errors };
   console.log(JSON.stringify(result, null, 1));
   const ok =
     by.Ann && by.Ann.hitRate >= 0.8 &&
     by.Bob && by.Bob.movedRate <= 0.35 &&
     floor.find((f) => f.name === "Ann")?.live && floor.find((f) => f.name === "Bob")?.live &&
     floor.find((f) => f.name === "Ann")?.rated !== null &&
+    highlight && highlight.name === "Ann" && highlight.shown &&
     (!Y4M || catCamera === "ok") &&
     errors.length === 0;
   console.log(ok ? "OK" : "FAILED");

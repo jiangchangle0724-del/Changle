@@ -542,6 +542,25 @@ body.fireworks {
   display: grid;
   gap: 14px;
 }
+/* the results' highlight (coach/replay.ts): the best eight beats danced with a camera, in slow motion */
+.highlight {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.highlight-title {
+  margin: 0;
+  font-size: clamp(1.1rem, 2vw, 1.6rem);
+  font-weight: 800;
+  color: var(--gold);
+}
+.highlight-canvas {
+  width: min(42vw, 640px);
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: radial-gradient(ellipse at 50% 100%, rgba(122, 215, 255, 0.18), rgba(14, 12, 34, 0.6) 70%);
+}
 /* every few dances, with the results (Results.remind): have some water, or a rest; the word on
    its own line, then what to do (words.ts remindBox) */
 .remind {
