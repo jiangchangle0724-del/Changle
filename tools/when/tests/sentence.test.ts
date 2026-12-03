@@ -2,7 +2,7 @@
 // Run with `npx tsx --test tests/sentence.test.ts`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyReading, heardLine, readSentence, type SentenceContext } from "../src/engine/sentence";
+import { applyReading, daysSaid, heardLine, readSentence, sayDays, type SentenceContext } from "../src/engine/sentence";
 import { addDays } from "../src/engine/time";
 import type { Answers, Times } from "../src/engine/types";
 
@@ -155,4 +155,48 @@ test("除了 after what it takes from, or before", () => {
   );
   assert.deepEqual(marked(fill("everything works except sunday").answers, 2), slots(notSun, DAYTIME));
   assert.deepEqual(marked(fill("除了周日").answers, 2), slots(notSun, DAYTIME));
+});
+
+test("a date with 前 or 以后 runs to the first or last day", () => {
+  assert.deepEqual(
+    marked(fill("12月10号以后都行").answers, 2),
+    slots(
+      days.filter((d) => d >= "2026-12-10"),
+      DAYTIME,
+    ),
+  );
+  assert.deepEqual(marked(fill("5号前晚上可以").answers, 2), slots(["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"], ["eve"]));
+  assert.deepEqual(marked(fill("after Dec 13").answers, 2), slots(["2026-12-13", "2026-12-14", "2026-12-15"], DAYTIME));
+  assert.deepEqual(lines("12月10号以后都行"), ["yes 12月10日到12月15日"]);
+});
+
+test("the days a title names, to ask about just those", () => {
+  // the next eight weeks from Thursday 3 December, as the page that makes a gathering offers
+  const ahead: SentenceContext = { days: Array.from({ length: 56 }, (_, i) => addDays("2026-12-03", i)), grain: "day", today: "2026-12-03" };
+  assert.deepEqual(daysSaid("下周末去徒步", ahead), ["2026-12-12", "2026-12-13"]);
+  assert.deepEqual(daysSaid("这周五或周六晚上唱K", ahead), ["2026-12-04", "2026-12-05"]);
+  assert.deepEqual(
+    daysSaid("12月20号前打羽毛球", ahead),
+    ahead.days.filter((d) => d <= "2026-12-20"),
+  );
+  assert.equal(daysSaid("周五火锅局", ahead).length, 8);
+  assert.deepEqual(daysSaid("Hike next weekend", ahead), ["2026-12-12", "2026-12-13"]);
+  assert.deepEqual(
+    daysSaid("badminton before Dec 20", ahead),
+    ahead.days.filter((d) => d <= "2026-12-20"),
+  );
+  // no days named: nothing to offer
+  assert.deepEqual(daysSaid("吃火锅", ahead), []);
+  assert.deepEqual(daysSaid("晚上吃饭", ahead), []);
+  assert.deepEqual(daysSaid("随时都行", ahead), []);
+  assert.equal(sayDays(["2026-12-12", "2026-12-13"], ahead, "zh"), "12月12日周六、12月13日周日");
+  assert.equal(sayDays(["2026-12-12", "2026-12-13"], ahead, "en"), "Sat Dec 12, Sun Dec 13");
+});
+
+test("这周五或周六: the week said once goes for both", () => {
+  assert.deepEqual(marked(fill("这周五或周六晚上可以").answers, 2), slots(["2026-12-04", "2026-12-05"], ["eve"]));
+  assert.deepEqual(marked(fill("下周一和周三").answers, 2), slots(["2026-12-07", "2026-12-09"], DAYTIME));
+  assert.deepEqual(marked(fill("this fri or sat").answers, 2), slots(["2026-12-04", "2026-12-05"], DAYTIME));
+  // a weekday with words between is every week's again
+  assert.deepEqual(marked(fill("这周五可以，周六晚上也行").answers, 2), [...slots(["2026-12-04"], DAYTIME), ...slots(["2026-12-05", "2026-12-12"], ["eve"])].sort());
 });

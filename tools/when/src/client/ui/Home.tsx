@@ -2,7 +2,7 @@
 // day or by the day. Nothing else: the link is ready in under a minute.
 import { useMemo, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { addDays, dateLabel, dayLabel, MAX_DAYS, vancouverDay, weekday } from "../../engine";
+import { addDays, dateLabel, dayLabel, daysSaid, MAX_DAYS, sayDays, vancouverDay, weekday } from "../../engine";
 import type { Day, Grain } from "../../engine";
 import { adoptKey, api, ApiFail, crews, newKey, recents, remember, type Crew } from "../api";
 import { t, type Key } from "../i18n";
@@ -34,6 +34,21 @@ export function Home() {
   const first = addDays(today, -((weekday(today) + 6) % 7));
   const cells: Day[] = [];
   for (let day = first; day <= addDays(last, (7 - weekday(last)) % 7); day = addDays(day, 1)) cells.push(day);
+
+  // 一句话选日子: a title that names days ("下周末去徒步", "这周五或周六唱K", "12月20号前打羽毛球")
+  // offers to ask about just those; they light up one after another when taken
+  const ahead = useMemo(() => ({ days: Array.from({ length: SPAN_MAX }, (_, i) => addDays(today, i)), grain: "day" as const, today }), [today]);
+  const named = useMemo(() => daysSaid(title, ahead), [title, ahead]);
+  const offered = named.length > 0 && named.length <= MAX_DAYS && !(named.length === picked.size && named.every((day) => picked.has(day)));
+  const [lit, setLit] = useState<ReadonlyMap<Day, number> | null>(null);
+  const takeNamed = () => {
+    const reach = Math.round((Date.parse(named[named.length - 1]) - Date.parse(today)) / 86_400_000) + 1;
+    setSpan(Math.max(span, Math.min(SPAN_MAX, Math.ceil(reach / SPAN_STEP) * SPAN_STEP)));
+    setPicked(new Set(named));
+    setProblem(null);
+    setLit(new Map(named.map((day, i) => [day, Math.min(480, i * 40)])));
+    setTimeout(() => setLit(null), 1400);
+  };
 
   const toggle = (day: Day) => {
     setProblem(null);
@@ -90,8 +105,25 @@ export function Home() {
 
         <label class="field">
           <span class="field-label">{t("titleLabel")}</span>
-          <input type="text" name="title" value={title} maxLength={40} placeholder={t("titlePlaceholder")} autocomplete="off" enterkeyhint="done" onInput={(event) => (setTitle(event.currentTarget.value), setProblem(null))} />
+          <input
+            type="text"
+            name="title"
+            value={title}
+            maxLength={40}
+            placeholder={t("titlePlaceholder")}
+            autocomplete="off"
+            enterkeyhint="done"
+            onInput={(event) => (setTitle(event.currentTarget.value), setProblem(null))}
+          />
         </label>
+        {offered && (
+          <div class="title-days" role="status">
+            <span>{t("titleDays", { days: sayDays(named, ahead, lang) })}</span>
+            <button type="button" class="link-btn" onClick={takeNamed}>
+              {t("titleDaysPick")}
+            </button>
+          </div>
+        )}
 
         <div class="field">
           <span class="field-label" id="days-label">
@@ -111,7 +143,16 @@ export function Home() {
               return out ? (
                 <span class="cal-gap" key={day} />
               ) : (
-                <button type="button" class="cal-day" key={day} aria-pressed={on} aria-label={dayLabel(day, lang)} onClick={() => toggle(day)}>
+                <button
+                  type="button"
+                  class="cal-day"
+                  key={day}
+                  aria-pressed={on}
+                  aria-label={dayLabel(day, lang)}
+                  data-lit={lit?.has(day) ? "" : undefined}
+                  style={lit?.has(day) ? { "--lit": `${lit.get(day)}ms` } : undefined}
+                  onClick={() => toggle(day)}
+                >
                   {(date === 1 || day === today) && <small>{lang === "zh" ? `${Number(day.slice(5, 7))}月` : dateLabel(day, "en").slice(0, 3)}</small>}
                   <b>{date}</b>
                 </button>
