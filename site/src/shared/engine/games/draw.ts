@@ -26,6 +26,10 @@ type S = {
   alone?: boolean;
   /** The last number a guess was given (they count up all game, never again from 1). */
   seq?: number;
+  /** The drawer's three words to choose from this turn, one of each difficulty (places in DRAW_WORDS). */
+  choices?: number[];
+  /** Three other words already asked for this turn (once a turn). */
+  rerolled?: boolean;
 };
 
 const ROUND_MS = DRAW_ROUND_MS;
@@ -81,6 +85,21 @@ function deckOf(d: D, api: Api) {
   return api.shuffle(range(DRAW_WORDS.length).filter((i) => DRAW_WORDS[i].d === d));
 }
 
+/** The words dealt but not chosen go back under their decks, to come round again much later. */
+function putBack(s: S, chosen?: number) {
+  for (const i of s.choices ?? []) if (i !== chosen && DRAW_WORDS[i]) s.decks[DRAW_WORDS[i].d as D].unshift(i);
+  s.choices = [];
+}
+
+/** Three words for the drawer to choose from: an easy one, a medium one and a hard one. */
+function deal(s: S, api: Api) {
+  putBack(s);
+  s.choices = ([1, 2, 3] as D[]).map((d) => {
+    if (!s.decks[d].length) s.decks[d] = deckOf(d, api);
+    return s.decks[d].pop() ?? 0;
+  });
+}
+
 /** Who comes after `pid` round the table among the players still here (`pid`'s seat may be gone already). */
 function after(s: S, pid: string, api: Api) {
   const was = s.order?.length ? s.order : api.ids();
@@ -102,7 +121,9 @@ function nextRound(s: S, drawer: string, api: Api) {
   s.left = null;
   s.close = [];
   s.alone = false;
+  s.rerolled = false;
   api.resetStrokes();
+  deal(s, api);
 }
 
 function endRound(s: S, api: Api, timedOut: boolean) {
@@ -126,7 +147,7 @@ export const draw: GameDef<S> = {
   id: "draw",
   min: 2,
   init(api) {
-    return {
+    const s: S = {
       phase: "pick",
       drawer: api.ids()[0],
       d: 1,
@@ -139,18 +160,37 @@ export const draw: GameDef<S> = {
       decks: { 1: deckOf(1, api), 2: deckOf(2, api), 3: deckOf(3, api) },
       order: api.ids(),
       left: null,
+      rerolled: false,
     };
+    deal(s, api);
+    return s;
   },
 
   act(s, pid, g, api) {
     const host = api.isHost(pid);
     switch (g.x) {
       case "pick": {
+        if (s.phase !== "pick" || (pid !== s.drawer && !host)) return;
+        const choices = s.choices ?? [];
+        // (one of the three, or nothing: a number out of range isn't rounded into one)
+        const k = typeof g.k === "number" && Number.isInteger(g.k) && g.k >= 0 && g.k < choices.length ? g.k : null;
         const d = intIn(g.d, 1, 3) as D | null;
-        if (s.phase !== "pick" || (pid !== s.drawer && !host) || d === null) return;
-        if (!s.decks[d].length) s.decks[d] = deckOf(d, api);
-        s.word = s.decks[d].pop() ?? 0;
-        s.d = d;
+        let word: number | null = null;
+        // the drawer's choice of the three; the host, for a drawer who's away, takes any of them
+        // unseen; a phone from before the three words picks a difficulty, as it used to
+        if (k !== null && pid === s.drawer && choices[k] !== undefined) word = choices[k];
+        else if (g.any === true && choices.length) word = choices[api.int(choices.length)];
+        else if (d !== null) {
+          word = choices.find((i) => DRAW_WORDS[i]?.d === d) ?? null;
+          if (word === null) {
+            if (!s.decks[d].length) s.decks[d] = deckOf(d, api);
+            word = s.decks[d].pop() ?? null;
+          }
+        }
+        if (word === null || !DRAW_WORDS[word]) return;
+        putBack(s, word);
+        s.word = word;
+        s.d = DRAW_WORDS[word].d as D;
         s.phase = "draw";
         s.endsAt = api.now + ROUND_MS;
         s.guesses = [];
@@ -203,6 +243,13 @@ export const draw: GameDef<S> = {
         for (const who of now) if (s.phase === "draw") solve(s, who, api);
         return;
       }
+      case "reroll": {
+        // three other words, once a turn
+        if (s.phase !== "pick" || pid !== s.drawer || s.rerolled) return;
+        deal(s, api);
+        s.rerolled = true;
+        return;
+      }
       case "giveup": {
         if (s.phase !== "draw" || (pid !== s.drawer && !host)) return;
         endRound(s, api, false);
@@ -239,8 +286,13 @@ export const draw: GameDef<S> = {
         // their round was over (and its penalty given): the one who'd move the game on is gone, so move on
         nextRound(s, next, api);
       } else {
-        // choosing a word, or the one due to draw next after a drawer left: the turn passes on
+        // choosing a word, or the one due to draw next after a drawer left: the turn passes on,
+        // with three words of their own
         s.drawer = next;
+        if (s.phase === "pick") {
+          deal(s, api);
+          s.rerolled = false;
+        }
       }
     } else if (s.phase === "draw") {
       // a guesser left: if everyone still guessing has got it, or nobody is left to guess, the round
@@ -273,6 +325,11 @@ export const draw: GameDef<S> = {
       round: s.round,
       left: s.left ?? null,
       alone: !!s.alone,
+      choices:
+        s.phase === "pick" && pid === s.drawer
+          ? (s.choices ?? []).flatMap((i) => (DRAW_WORDS[i] ? [{ zh: DRAW_WORDS[i].zh, en: DRAW_WORDS[i].en, d: DRAW_WORDS[i].d }] : []))
+          : null,
+      rerolled: !!s.rerolled,
     };
   },
 };
