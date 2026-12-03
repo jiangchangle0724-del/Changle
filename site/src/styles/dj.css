@@ -835,6 +835,11 @@
   /* (slid along the stage when she walks it: moved, not redrawn) */
   will-change: transform;
 }
+/* her canvas goes on below her feet to the TV's floor, for the glossy floor she's mirrored in
+   (dancer/stage.ts, Dec 2): she stays the same size, in the same place */
+.dj-coach-3d.is-her {
+  bottom: -200px;
+}
 .dj-coach-3d canvas {
   display: block;
   width: 100% !important;
