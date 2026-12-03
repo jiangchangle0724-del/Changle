@@ -554,8 +554,15 @@ body.fireworks {
   font-weight: 800;
   color: var(--gold);
 }
+/* the stars and the highlight side by side */
+.results-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 24px;
+  align-items: start;
+}
 .highlight-canvas {
-  width: min(42vw, 640px);
+  width: min(100%, 640px);
   aspect-ratio: 16 / 9;
   border-radius: 16px;
   border: 1px solid var(--line);
@@ -613,22 +620,87 @@ body.fireworks {
 .award-why {
   color: var(--muted);
 }
-.board {
+/* everyone's stars with the results (shared/stars.ts), lit a star at a time; again shown, all at once */
+.stars {
   margin: 0;
-  padding-left: 1.6em;
+  padding: 0;
+  list-style: none;
   display: grid;
   gap: 6px;
   font-size: clamp(1.1rem, 2vw, 1.6rem);
 }
-.board-row {
+.star-row {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 520px;
+  align-items: center;
+  gap: 14px;
 }
-.board-score {
+.star-name {
+  min-width: 6em;
+  font-weight: 700;
+}
+.star-marks {
+  display: inline-flex;
+  gap: 2px;
+}
+.star {
+  color: var(--line);
+}
+.star.is-on,
+.star-badge {
+  color: var(--gold);
+  animation: star-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+.star.is-on {
+  text-shadow: 0 0 12px rgba(255, 216, 74, 0.7);
+}
+.stars.is-seen .star.is-on,
+.stars.is-seen .star-badge {
+  animation: none;
+}
+.star-score {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+.star-badge {
+  font-size: 0.7em;
+  font-weight: 900;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+@keyframes star-pop {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+/* the phone's own stars */
+.my-stars {
+  margin: 0;
+  font-size: 2.4rem;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-shadow: 0 0 14px rgba(255, 216, 74, 0.6);
+}
+.my-superstar {
+  margin: 0;
+  font-weight: 900;
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: reduce) {
+  .star.is-on,
+  .star-badge {
+    animation: none;
+  }
 }
 
 /* ---------- a dance on a phone: the move, the count, the big button */

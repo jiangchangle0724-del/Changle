@@ -101,6 +101,12 @@ instead, `site/src/party/dj/`.)
   down to MISS 0, a gold move got one more) and play them back in slow motion as they were danced,
   the words popping over the figure (`coach/replay.ts`), under 本场高光：Ann，连续 8 拍完美. With
   reduced motion, their best moment stands still. Nobody with a camera: no highlight.
+- **Stars** (as the dance games): with the results everyone gets 0 to 5 stars from their score
+  (`src/shared/stars.ts`: 15, 35, 55, 75 and 90 take a star; 95 and up is 超级巨星 SUPERSTAR). The TV
+  lights them a star at a time with a rising pop each (all at once when the results come back on
+  screen, or with reduced motion), on easy in the order the players came and without scores (no
+  ranking), on medium and hard best first with the score; beside the highlight when there is one.
+  Each phone shows its own stars.
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
@@ -230,7 +236,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight: 132 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars: 133 tests
 npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
@@ -279,7 +285,7 @@ coach's moves and Bob standing still; Cat's is Chromium's fake camera playing `C
 picture of someone, e.g. the coach from /party/moves mirrored, made a .y4m with ffmpeg) through the
 real pose model, opened from the button. Checked: Ann on at least 80% of the beats, Bob moved on at
 most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob from their own joints
-with a word over Ann, the results' highlight is Ann's (played back), no page errors. Screenshots of the phones in the folder
+with a word over Ann, the results' highlight is Ann's (played back), Ann's five stars lit, no page errors. Screenshots of the phones in the folder
 given. About a minute.
 
 ## Live
