@@ -135,6 +135,8 @@ function harness(settings: Settings = {}) {
   let redeems = 0;
   let existsAsked = 0;
   let existsFails = false;
+  /** Accounts the accounts service wrongly leaves out of its answer to `exists` (their codes still trade). */
+  const hidden = new Set<string>();
   const gone = new Set<string>();
   const codes = new Map<string, { id: string; master: boolean; nonce: string }>();
   /** Counts the call, and waits there when a test holds this one. */
@@ -172,7 +174,7 @@ function harness(settings: Settings = {}) {
         existsAsked++;
         await pass("exists");
         if (existsFails) throw new Error("accounts service unavailable");
-        return ids.filter((id) => !gone.has(id));
+        return ids.filter((id) => !gone.has(id) && !hidden.has(id));
       },
     },
     REGISTRY: {
@@ -296,6 +298,9 @@ function harness(settings: Settings = {}) {
     failExists() {
       existsFails = true;
     },
+    hide(id: string) {
+      hidden.add(id);
+    },
     registered: (id: string) => registryStore.raw.prepare("SELECT 1 FROM accounts WHERE id = ?").all(id).length === 1,
     sweepWakes: () => alarms.get(registryStore) ?? null,
     missingSince: (id: string) => (registryStore.raw.prepare("SELECT since FROM missing WHERE id = ?").get(id) as { since: number } | undefined)?.since ?? null,
@@ -364,6 +369,22 @@ test("ARCH-10: the registry's alarm sweeps, and wakes again a week later, or a d
     wakes = h.sweepWakes()!;
     assert.ok(wakes >= before + DAY && wakes <= Date.now() + DAY, "a day");
     assert.ok(h.registered(A) && h.registered(B));
+  } finally {
+    h.close();
+  }
+});
+
+test("ARCH-10: signing in takes off the mark of an account the sweep was wrongly told is missing", async () => {
+  const h = harness();
+  try {
+    await h.login(A);
+    await h.login(B);
+    h.hide(B);
+    await h.sweepNow();
+    assert.notEqual(h.missingSince(B), null);
+    await h.login(B);
+    assert.equal(h.missingSince(B), null, "still marked after signing in");
+    assert.ok(h.registered(B) && h.tablesOf(B) > 0);
   } finally {
     h.close();
   }

@@ -401,6 +401,7 @@ export class Registry extends DurableObject<Env> {
       swept = await sweep(this.sweepDoors(), Date.now());
       console.log(`moneylens: the sweep: ${swept.asked} asked, ${swept.missing} missing (${swept.noted} newly), ${swept.erased} erased, ${swept.left} left${swept.stopped ? `; stopped: ${swept.stopped}` : ""}`);
       if (swept.stopped === "too-many") console.error("moneylens: the sweep did not believe the accounts service: most accounts newly missing at once; nothing noted or erased");
+      if (swept.all) console.error("moneylens: the sweep found every account missing: none is erased until missing four weeks");
     } catch (e) {
       console.error("moneylens: the sweep failed", e instanceof Error ? e.name : typeof e);
     } finally {
