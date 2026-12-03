@@ -349,6 +349,23 @@ test("收款方式: set by the ledger's people, kept, and never read through a �
   assert.ok(off.ok && !("pay" in room.snapshot()!.ledger.members[0]), "nothing left once tidied: taken off");
 });
 
+test("收款码: set by the ledger's people when it is a kind taken, kept, and never read through a 查看链接", () => {
+  const { room, store } = make();
+  const wx = "wxp://f2f0Ab3dEf-Gh_ij1KlMnOp2Qr";
+  const code = (id: string, member: string, to: string): Sent => ({ id, at: NOW, change: { do: "code", member, code: to } });
+  const set = room.push("key", [code("c1", "s", ` ${wx} `), code("c2", "nobody", wx), code("c3", "w", "https://evil.example/pay")], NOW + 1);
+  assert.ok(set.ok && set.took.join() === "new,nothing,nothing", "set for someone in the ledger; not for someone who isn't, nor a link of another kind");
+  const mine = room.read("key");
+  assert.ok(mine.ok && mine.ledger.members.find((m) => m.id === "s")?.code === wx && !("code" in mine.ledger.members[1]), "the ledger's people read it, as read off the picture");
+  room.view("key", "view");
+  const seen = room.look("view");
+  assert.ok(seen.ok && seen.ledger.members.length === 3 && seen.ledger.members.every((m) => !("code" in m)), "a 查看链接 reads the people, and nobody's 收款码");
+  assert.deepEqual(room.push("view", [code("c4", "s", "https://qr.alipay.com/fkxthief123")], NOW + 2), { ok: false, error: "key" }, "a 查看链接 can't change it");
+  assert.ok(new LedgerRoom(store).read("key").ok && new LedgerRoom(store).snapshot()!.ledger.members[0].code === wx, "it survives a restart");
+  const off = room.push("key", [code("c5", "s", "")], NOW + 3);
+  assert.ok(off.ok && !("code" in room.snapshot()!.ledger.members[0]), "nothing: taken off");
+});
+
 test("a locked ledger with its key changed: both hold", () => {
   const { room } = make({ ownerHash: "owner" });
   room.lock("owner", true, NOW + 1);

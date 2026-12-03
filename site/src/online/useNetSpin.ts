@@ -20,6 +20,7 @@ export function useNetSpin({
   friction,
   tick = 0.6,
   allow,
+  still = false,
 }: {
   scope: SpinScope;
   count: number;
@@ -30,6 +31,8 @@ export function useNetSpin({
   tick?: number;
   /** The slots a spin may land on (useTurntable's `allow`). */
   allow?: (index: number) => boolean;
+  /** Reduced motion: once a spin is planned (here or on another phone), go straight to its slot instead of running for seconds. */
+  still?: boolean;
 }) {
   const { me, act } = useRoom();
   const [weak, setWeak] = useState(0);
@@ -52,12 +55,16 @@ export function useNetSpin({
         return;
       }
       act({ a: "spin", scope, index: p.index, delta: p.delta, duration: p.duration });
+      if (still) window.setTimeout(() => table.jump(p.index), 0);
     },
   });
   useSpinSound(table.rotation);
 
   useRoomEvent((e) => {
-    if (e.k === "spin" && e.scope === scope && e.by !== me) table.play(e);
+    if (e.k === "spin" && e.scope === scope && e.by !== me) {
+      if (still) table.jump(e.index);
+      else table.play(e);
+    }
   });
 
   // settle on the server's slot once nothing is moving: on arrival, and when the table changes size

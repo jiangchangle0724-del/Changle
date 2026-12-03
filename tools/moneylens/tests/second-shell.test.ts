@@ -80,7 +80,7 @@ function sqlite() {
 type Store = ReturnType<typeof sqlite>;
 type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; getAlarm(): Promise<number | null>; setAlarm(at: number): Promise<void> };
 type Vault = { signIn(made: SignIn & { stamp: string }): Promise<string>; signEveryoneOut(): void; erase(): Promise<void>; fetch(request: Request): Promise<Response> };
-type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void> };
+type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void>; closingAt(): number | null };
 type Internal = { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void>; count(): Promise<number> };
 type Shell = {
   default: { fetch(request: Request, env: object): Promise<Response> };
@@ -117,7 +117,7 @@ runInNewContext(output, {
   crypto,
   Date,
   // Test failures must never print request text, cookies, codes or tokens.
-  console: { error() {} },
+  console: { error() {}, log() {} },
 });
 const shell = loaded.exports as Shell;
 
@@ -194,6 +194,9 @@ function harness(settings: Settings = {}) {
           },
           async count() {
             return registry.count();
+          },
+          async closingAt() {
+            return registry.closingAt();
           },
           async stampNow() {
             const read = registry.stampNow();
@@ -303,6 +306,10 @@ function harness(settings: Settings = {}) {
     },
     registered: (id: string) => registryStore.raw.prepare("SELECT 1 FROM accounts WHERE id = ?").all(id).length === 1,
     sweepWakes: () => alarms.get(registryStore) ?? null,
+    /** What the registry noted of MoneyLens closing (ADM-5): the day set, and when it was first seen. */
+    closingRow: () => (registryStore.raw.prepare("SELECT at, seen FROM closing").get() as { at: number; seen: number } | undefined) ?? null,
+    /** As if the registry had first seen the closing day `ms` earlier. */
+    ageClosing: (ms: number) => void registryStore.raw.prepare("UPDATE closing SET seen = seen - ?").run(ms),
     missingSince: (id: string) => (registryStore.raw.prepare("SELECT since FROM missing WHERE id = ?").get(id) as { since: number } | undefined)?.since ?? null,
     /** As if the sweep had found the account missing `ms` earlier (the worker's clock is its own: time is moved here instead). */
     ageMissing: (id: string, ms: number) => void registryStore.raw.prepare("UPDATE missing SET since = since - ? WHERE id = ?").run(ms, id),
@@ -441,6 +448,68 @@ test("C9: shell ignores forged routing headers/body accounts and isolates every 
     assert.equal((await h.send("/api/sessions", a)).status, 401);
     assert.equal((await h.send("/api/sessions", b)).status, 200);
     for (const path of ["/Internal/accountGone", "/api/accountGone", "/Internal/accountHeld", "/api/accountHeld", "/api/hold", "/api/registry", "/api/signIn", "/api/stampNow", "/api/erase"]) assert.equal((await h.send(path, b)).status, 404);
+  } finally {
+    h.close();
+  }
+});
+
+test("ADM-5: a gate shut while a browser is signed in takes its session's cookie at its next request", async () => {
+  const h = harness();
+  try {
+    const cookie = await h.login(A);
+    assert.equal((await h.send("/api/vault", cookie)).status, 200);
+    h.env.GATE = "closed";
+    const response = await h.send("/api/vault", cookie);
+    assert.equal(response.status, 403);
+    assert.equal(h.cookieOf(response), "__Host-ml=");
+  } finally {
+    h.close();
+  }
+});
+
+test("ADM-5: MoneyLens closing: every signed-in device is told the day, no new vault is begun, and everything goes at that day but never sooner than sixty days after the server first saw it set", async () => {
+  const DAY = 24 * 3_600_000, WEEK = 7 * DAY;
+  // (a day already past: everything still waits sixty days from when the server first sees it)
+  const h = harness({ CLOSING: "2026-01-01" });
+  try {
+    const cookie = await h.login(A);
+    await h.login(B);
+    const seen = h.closingRow();
+    assert.ok(seen && seen.at === Date.UTC(2026, 0, 1, 8), "the day was not noted at the first sign-in");
+    const wakes = h.sweepWakes()!;
+    assert.ok(wakes <= Date.now() + WEEK && wakes > Date.now() + WEEK - 60_000, "the registry's alarm");
+    // told, on every signed-in device, the day everything really goes: sixty days from the first sight, to the next
+    // midnight in Vancouver, the day set being past; and no vault is begun
+    const midnight = (at: number): number => Math.ceil((at - 8 * 3_600_000) / DAY) * DAY + 8 * 3_600_000;
+    const stands = (await (await h.send("/api/vault", cookie)).json()) as { closing: number | null };
+    assert.equal(stands.closing, midnight(seen.seen + 60 * DAY));
+    assert.equal(new Date(stands.closing!).getUTCHours(), 8);
+    const refused = await h.send("/api/vault/start", cookie, startBody(newId()));
+    assert.equal(refused.status, 410);
+    assert.equal(((await refused.json()) as { why: string }).why, "closing");
+    // woken before the sixty days: nothing erased, and woken again no later than when everything goes
+    await h.sweepNow();
+    assert.ok(h.registered(A) && h.registered(B) && h.tablesOf(A) > 0);
+    assert.equal(h.closingRow()!.seen, seen.seen);
+    // sixty days on (and the midnight after), but the gate shut meanwhile: nobody could export, so nothing is erased
+    h.ageClosing(61 * DAY);
+    h.env.GATE = "closed";
+    await h.sweepNow();
+    assert.ok(h.registered(A) && h.tablesOf(A) > 0, "erased while the gate was shut");
+    const dayLater = h.sweepWakes()!;
+    assert.ok(dayLater > Date.now() + DAY - 60_000 && dayLater <= Date.now() + DAY, "looked at again a day later");
+    // open again: everything erased, each as its own deletion's notice erases it; then woken weekly, in case anyone
+    // signs in before the gate is shut
+    h.env.GATE = "list";
+    const stamp = h.stamp();
+    await h.sweepNow();
+    assert.deepEqual([h.registered(A), h.registered(B), h.tablesOf(A), h.tablesOf(B)], [false, false, 0, 0]);
+    assert.notEqual(h.stamp(), stamp);
+    assert.ok(h.sweepWakes()! > Date.now() + WEEK - 60_000, `woken again in ${(h.sweepWakes()! - Date.now()) / 3_600_000} hours`);
+    // the closing called off (the setting taken out): what was noted of it is forgotten, so that one set later is told for sixty days afresh
+    h.env.CLOSING = undefined;
+    await h.sweepNow();
+    assert.equal(h.closingRow(), null);
   } finally {
     h.close();
   }

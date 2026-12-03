@@ -22,8 +22,9 @@ dressed the Apple way (Steve: 「我想要苹果的设计美感和风格」): th
 hairlines and no borders, choices as grey capsules with the one picked solid amber, a round's large
 title under a clear bar that turns to glass and takes the small title once the large one has scrolled
 under (`TopBar large`), and new phases pushed in from the right as an iPhone does (the View Transitions
-API, `push()` in `src/client/store.ts`; back slides out to the right; the bar and the dock stay). On
-iPhones, `buzz()` taps the Taptic Engine by flipping a hidden iOS 18 switch. Every
+API, `push()` in `src/client/store.ts`; back slides out to the right; the bar and the dock stay). Little
+messages come out of the top as an ink capsule, the way the Dynamic Island grows; the poster comes up as
+an iOS sheet (rounded top, grabber, the page dimmed behind; a tap on the page closes it). Every
 color, type size, space, corner, shadow and timing comes from `src/client/tokens.css`, copied unchanged
 from `site/src/styles/tokens.css` and checked by `tests/design.test.ts`. Figtree and Unbounded (below)
 are no longer used by these pages, so phones don't download them. Both web fonts and

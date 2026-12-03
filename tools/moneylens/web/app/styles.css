@@ -857,10 +857,15 @@ ul {
   color: var(--color-text-3);
 }
 /* an erasing asked for, and what can be done about it here */
-.erasing {
+.erasing,
+.closing {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+/* MoneyLens closing (ADM-5): above the screen it is shown on, apart from it */
+.closing {
+  margin-block-end: var(--space-4);
 }
 /* how long is left to call an erasing off: a mark for each of its days, those gone by in warning, and the words */
 .erase-days {

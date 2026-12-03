@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
-import { fullDeck, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIANTS, type Card, type Power, type Rank, type Rule } from "../data/rogue13";
+import { fullDeck, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIANTS, type Card, type CustomWay, type Power, type Rank, type Rule } from "../data/rogue13";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { HeldCard, HouseContext, RogueTable, type LeaveTo } from "./rogueCards";
@@ -55,6 +55,8 @@ type Kept = {
   log?: LogLine[];
   /** this deck's penalties by name, the powers' included (the recap when the deck runs out) */
   tally?: Record<string, number>;
+  /** which deck of the night this is, from 1 */
+  decks?: number;
 };
 
 /** The cards, in the order a Deck keeps them by (its kept places point into this). */
@@ -87,6 +89,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the 牌谱 (Steve, 11-26): each card of this deck as it came, who drew it, who it landed on; and what is left of each rank
   const [log, setLog] = useState<LogLine[]>(saved?.log ?? []);
   const [tally, setTally] = useState<Record<string, number>>(saved?.tally ?? {});
+  const [decks, setDecks] = useState(saved?.decks ?? 1);
   const [logOpen, setLogOpen] = useState(false);
   // (the kept places change exactly when the count does)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,6 +113,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     turn: ending ? (turn.index + 1) % Math.max(1, players.length) : turn.index,
     log,
     tally,
+    decks,
   }, played);
 
   // 每张牌可换玩法: the table's house rules, kept on this phone between games
@@ -153,7 +157,10 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     // a new line in the log (a fresh deck starts a fresh log and a fresh tally)
     const by = turn.current?.name ?? "";
     setLog((l) => [...(r ? [] : l), { rank: c.rank, suit: c.suit, by, hit: [] }]);
-    if (r) setTally({});
+    if (r) {
+      setTally({});
+      setDecks((d) => d + 1);
+    }
     // the card's moment once it has turned over: a power's own cue, or the kind's sting and buzz
     const rule = ruleFor(c.rank, house);
     const sting = stingOf(rule);
@@ -424,7 +431,13 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       return n;
     });
   };
-  const rules = <RogueRules house={house} onPick={pickWay} locked={card?.rank ?? null} how={howOnOnePhone} />;
+  /** A way of the table's own for a rank (the same housekeeping as a pick). */
+  const writeWay = (rank: Rank, way: CustomWay) => {
+    const was = ruleFor(rank, house);
+    if (was.power) setHolders((h) => (h[rank] ? { ...h, [rank]: undefined } : h));
+    setHouse((h) => ({ ...h, [rank]: way }));
+  };
+  const rules = <RogueRules house={house} onPick={pickWay} onWrite={writeWay} locked={card?.rank ?? null} how={howOnOnePhone} />;
 
   // the pile: every card dealt from this deck but the one up on the table (none while it gathers back)
   const drawn = gathering ? 0 : Math.max(0, deck.current.total - remaining - (card ? 1 : 0));
@@ -448,7 +461,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           <RogueTable card={card} remaining={remaining} drawn={drawn} canDraw={!card && !gathering && !shuffling} onDraw={draw} drawLabel={zh ? "下滑抽牌" : "Swipe down"} shuffling={shuffling} leaveTo={leaveTo} onPile={() => setLogOpen(true)} />
         </div>
         {out && <ShakeHint shake={shake} />}
-        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={stock} log={log} recap={recap} onShuffle={out ? draw : undefined} recapExtra={<ShakeHint shake={shake} />} />
+        <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={stock} log={log} recap={recap} onShuffle={out ? draw : undefined} recapExtra={<ShakeHint shake={shake} />} deck={decks} />
 
         <AnimatePresence mode="wait">
           {card && rule && words && phase === "revealed" && (

@@ -64,7 +64,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -4404,6 +4404,93 @@ async function sentencing() {
   await a.close();
 }
 
+// ---------- moment: 两清时刻 ----------
+/**
+ * 两清时刻 (2026-12-02): the last transfer marked, the seal comes down in red ink with a thud the
+ * phone can feel; the bar's button is then 发两清图, and the picture it opens is a poster: the seal,
+ * the ledger's name, what it came to. In English on the narrowest phone too.
+ */
+async function momenting() {
+  if (!local) {
+    console.log("moment: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  // (what the phone was asked to vibrate)
+  // (as text: a function written here would carry the build's helpers into the page)
+  await a.addInitScript({ content: `window.buzzed = []; Object.defineProperty(navigator, "vibrate", { configurable: true, value: function (p) { window.buzzed.push(p); return true; } });` });
+  const pa = await open(a, true);
+  await start(pa, "惠斯勒周末", ["阿甲", "阿乙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  await spend(pa, "90");
+  await pa.getByRole("tab", { name: t("settle") }).click();
+  ok((await button(pa, "sendPicture").count()) === 1 && (await button(pa, "momentSend").count()) === 0, "still owing: the bar sends the plan");
+  for (let i = 0; i < 4; i++) {
+    const next = pa.locator(".split-rows").first().locator(".split-row", { hasNotText: t("paid") });
+    if (!(await next.count())) break;
+    await next.first().click();
+    await button(pa, "markPaid").click();
+    await closed(pa);
+  }
+  await pa.locator(".split-square.is-stamping").waitFor({ timeout: 2000 });
+  await pa.waitForTimeout(700);
+  const buzzed = (await pa.evaluate(() => (window as unknown as { buzzed: unknown[] }).buzzed)) as unknown[];
+  const ink = await pa.locator(".split-seal").evaluate((e) => getComputedStyle(e).color);
+  ok(JSON.stringify(buzzed.at(-1)) === JSON.stringify([24, 40, 12]) && ink === "rgb(255, 107, 94)", `the last one marked: the seal comes down in red ink (${ink}) and the phone thuds (${JSON.stringify(buzzed.at(-1))})`);
+  await pa.screenshot({ path: join(out, "moment-stamped-zh-390x664.png") });
+  await button(pa, "momentSend").click();
+  const sheet = pa.getByRole("dialog");
+  const img = sheet.locator(".split-picture img");
+  await img.waitFor({ timeout: 15_000 });
+  const poster = await img.evaluate((e) => ({ w: (e as HTMLImageElement).naturalWidth, h: (e as HTMLImageElement).naturalHeight, alt: (e as HTMLImageElement).alt, src: (e as HTMLImageElement).src }));
+  ok(poster.w === 1080 && poster.h === 1350 && poster.alt.split("\n")[0] === "惠斯勒周末" && poster.alt.includes(say("zh", "momentSpent", { amount: "$90.00" })) && poster.alt.includes(say("zh", "momentTransfers", { n: 2 })), `发两清图: a poster, 1080 by 1350, that says the ledger, what it came to and how few transfers (${poster.alt.split("\n").join(" / ")})`);
+  writeFileSync(join(out, "moment-poster-zh.png"), Buffer.from(poster.src.split(",")[1], "base64"));
+  // (on the poster: the seal's red ink in its upper half, and light text under it)
+  // (no functions of its own inside: the build would carry its helpers into the page)
+  const inked = await img.evaluate((e) => {
+    const c = document.createElement("canvas");
+    c.width = 1080;
+    c.height = 1350;
+    const x = c.getContext("2d")!;
+    x.drawImage(e as HTMLImageElement, 0, 0);
+    const top = x.getImageData(0, 150, 1080, 600).data;
+    const name = x.getImageData(0, 770, 1080, 44).data;
+    const sum = x.getImageData(0, 880, 1080, 40).data;
+    let red = 0;
+    let named = 0;
+    let summed = 0;
+    for (let i = 0; i < top.length; i += 4) if (top[i] > 200 && top[i + 1] < 140 && top[i + 2] < 130) red++;
+    for (let i = 0; i < name.length; i += 4) if (name[i] > 200 && name[i + 1] > 200 && name[i + 2] > 200) named++;
+    for (let i = 0; i < sum.length; i += 4) if (sum[i] > 200 && sum[i + 1] > 200 && sum[i + 2] > 200) summed++;
+    return { red: red / (top.length / 4), name: named / (name.length / 4), sum: summed / (sum.length / 4) };
+  });
+  ok(inked.red > 0.04 && inked.name > 0.02 && inked.sum > 0.02, `and it is painted so: red ink where the seal is (${(inked.red * 100).toFixed(1)}%), the name under it (${(inked.name * 100).toFixed(1)}%), then what it came to (${(inked.sum * 100).toFixed(1)}%)`);
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "moment-sheet-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `两清图's sheet: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await sheet.getByRole("button", { name: t("ok"), exact: true }).click();
+  await closed(pa);
+  // in English, on the narrowest phone
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  ok((await pa.locator(".split-square.is-stamping").count()) === 0, "opened again already square: the seal is simply there");
+  await pa.getByRole("button", { name: say("en", "momentSend"), exact: true }).click();
+  await img.waitFor({ timeout: 15_000 });
+  const en = await img.evaluate((e) => ({ alt: (e as HTMLImageElement).alt, src: (e as HTMLImageElement).src }));
+  writeFileSync(join(out, "moment-poster-en.png"), Buffer.from(en.src.split(",")[1], "base64"));
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "moment-sheet-en-320x568.png") });
+  const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.closest(".ui-visually-hidden") || e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(en.alt.includes(say("en", "momentSpent", { amount: "$90.00" })) && fits, `in English (${en.alt.split("\n").slice(2, 4).join(" / ")}), and on a 320 phone it fits`);
+  await a.close();
+}
+
 // ---------- remind: 催一下 ----------
 /**
  * 催一下 (2026-11-27): on a transfer still to come to you, a friendly reminder: what it says (your
@@ -4638,6 +4725,7 @@ if (what === "all" || what === "refund") await refunding();
 if (what === "all" || what === "payers") await paying2();
 if (what === "all" || what === "items") await itemizing();
 if (what === "all" || what === "sentence") await sentencing();
+if (what === "all" || what === "moment") await momenting();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");

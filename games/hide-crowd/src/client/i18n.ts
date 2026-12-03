@@ -182,6 +182,8 @@ const S = {
   koWatching: ["你在第 {i} 关被淘汰了，看他们打完", "You went out in stage {i}. Watch the rest"],
   koLate: ["晋级赛进行中，下一场你再上", "A knockout is on. You're in the next one"],
   koTitles: ["晋级赛称号", "The knockout's titles"],
+  // the big screen's replay of the round's best moment (Steve, 2026-12-02: bold)
+  replay: ["精彩回放", "Replay"],
   // tricksters (Steve, 2026-12-02: bold): out of a knockout, you play on in a passer-by's body
   trickster: ["捣蛋鬼", "Trickster"],
   tricksterName: ["捣蛋鬼 {name}", "Trickster {name}"],

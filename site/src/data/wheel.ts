@@ -30,7 +30,17 @@ const CUSTOM_LABELS: Record<string, T> = {
   all: { zh: "全桌罚", en: "Everyone" },
 };
 
-/** What a slice says: a built-in drinking slice reads as the table's own penalty when there is one. */
+/**
+ * A slice whose words are still the built-in ones. Rewording a built-in slice keeps its id and kind
+ * (so 喝一杯 renamed 喝一杯啤酒 still costs a glass, 指定一人喝 still asks who, 真心话 still deals a card);
+ * only its words are the table's own from then on.
+ */
+export function untouched(slice: Pick<Slice, "id" | "label">): boolean {
+  const d = DEFAULT_SLICES.find((x) => x.id === slice.id);
+  return !!d && d.label.zh === slice.label.zh && d.label.en === slice.label.en;
+}
+
+/** What a slice says: an untouched built-in drinking slice reads as the table's own penalty when there is one. */
 export function sliceLabel(slice: Pick<Slice, "id" | "kind" | "label">, custom: boolean): T {
-  return custom && slice.kind === "drink" ? CUSTOM_LABELS[slice.id] ?? slice.label : slice.label;
+  return custom && slice.kind === "drink" && untouched(slice) ? CUSTOM_LABELS[slice.id] ?? slice.label : slice.label;
 }

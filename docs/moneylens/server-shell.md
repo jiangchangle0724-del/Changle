@@ -92,6 +92,36 @@ taking an id off takes effect at once.
 
 Opening the gate is Steve changing that setting, recorded with the date in the brief.
 
+## Closing, or shutting at once (ADM-5)
+
+For whoever stops MoneyLens: Steve, or the second person he names (ADM-5). Either needs one of two
+things: the right to merge into `main` on GitHub (then the change deploys itself), or the right
+to change the `moneylens` Worker's settings in Cloudflare (Workers and Pages → moneylens →
+Settings → Variables). Security assessment 1.23 says what each does and why.
+
+**Shut it at once** (a breach, an emergency): set `GATE` to `closed`. In `wrangler.jsonc` and
+merged, or in Cloudflare's settings. From the next request, nobody gets anything but "closed",
+the browsers that come by are signed out, and every session has idled out within half an hour.
+Nothing is erased. To open again, set it back.
+
+**Close it, with notice** (the service discontinued):
+1. Pick a day at least 60 days away. Set `CLOSING` to it, written `YYYY-MM-DD` (for example
+   `"CLOSING": "2027-03-01"` beside `GATE` in `wrangler.jsonc`), and merge.
+2. After the deploy, open money.changle.ca and check the notice is on the screen: it names the day
+   everything goes (a later one than set, if the day set was under 60 days away). No notice means
+   the day was not read (a typo): nothing will be erased; fix it.
+3. Until the day, everything works but making a new vault; people export from Privacy and data.
+   Keep the gate open meanwhile: while it is shut nothing is erased, but nobody can export either,
+   and the days still count (to give people time again, set a later day).
+4. On the day (and never sooner than 60 days after the server first saw it), everyone's data is
+   erased on its own, within the hour. Cloudflare's logs for the Worker say
+   `moneylens: closed: N erased, none left`.
+5. Then set `GATE` to `closed` and leave `CLOSING` in place (the registry keeps waking weekly to
+   erase anyone who signed in before the gate was shut).
+
+To call a closing off before the day: take `CLOSING` out and merge. Changing the day starts the 60
+days again from when the server first sees the new one.
+
 ## Sync over HTTP
 
 Blobs are not put into JSON (base64 of 8 MB and parsing it would cost more CPU than there is).

@@ -8,6 +8,9 @@
 # main, run by its schedule or by hand. No secret anywhere: nothing to set. The run then reads those
 # pages; when nothing was handed over it asks the libraries itself, as before, and its log says why.
 # Only on its schedule or by hand (Actions > events-libraries > Run workflow), never on pull requests.
+# GitHub starts scheduled jobs 8 to 10 hours late most days (25 November to 2 December 2026): the
+# 18:00 one usually starts in the small hours, in time for the run; started at 18:00, it hands over
+# tomorrow's pages, which the Worker keeps for that run (tools/events/src/handoff.ts, handoffDates).
 # It fails, red, when a library can't be read to the end or the Worker refuses a page.
 name: events-libraries
 
@@ -17,6 +20,8 @@ on:
     # Vancouver, ten minutes before the run. (Were B.C. ever back on UTC-8 in winter, this would be
     # 04:50: still before the run, on the same day.)
     - cron: "50 12 * * *"
+    # 01:00 UTC is 18:00 in Vancouver the evening before
+    - cron: "0 1 * * *"
   workflow_dispatch:
 
 permissions:

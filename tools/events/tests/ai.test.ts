@@ -17,6 +17,7 @@ import {
   catchUp,
   corrected,
   grounded,
+  groundedEn,
   simplified,
   messages,
   readAnswer,
@@ -66,7 +67,7 @@ function model(answer?: (items: { n: number; title: string }[]) => unknown): { r
     const user = (input.messages as { role: string; content: string }[])[1].content;
     const items = JSON.parse(user.replace(/\n\/no_think$/, "")) as { n: number; title: string; about?: string }[];
     asked.push(items);
-    return { response: JSON.stringify(answer ? answer(items) : items.map((i) => ({ n: i.n, t: `中文名${i.n}`, s: "一句中文介绍，说说这是什么样的活动。", c: "arts" }))) };
+    return { response: JSON.stringify(answer ? answer(items) : items.map((i) => ({ n: i.n, t: `中文名${i.n}`, s: "一句中文介绍，说说这是什么样的活动。", e: `An English line about event ${i.n}.`, c: "arts" }))) };
   };
   return { run, asked };
 }
@@ -163,8 +164,8 @@ describe("reading the answer", () => {
  {"n": 1, "t": "温哥华加人队对阵卡尔加里火焰队", "s": "看一场职业冰球比赛，感受现场气氛。", "c": "outdoors"}]
 \`\`\``;
     expect(readAnswer(text, 2)).toEqual([
-      { titleZh: "温哥华加人队对阵卡尔加里火焰队", summaryZh: "看一场职业冰球比赛，感受现场气氛。", category: "outdoors" },
-      { titleZh: "乐高积木派对", summaryZh: "孩子们在图书馆一起搭乐高，认识新朋友。", category: "family" },
+      { titleZh: "温哥华加人队对阵卡尔加里火焰队", summaryZh: "看一场职业冰球比赛，感受现场气氛。", summaryEn: null, category: "outdoors" },
+      { titleZh: "乐高积木派对", summaryZh: "孩子们在图书馆一起搭乐高，认识新朋友。", summaryEn: null, category: "family" },
     ]);
   });
 
@@ -180,23 +181,23 @@ describe("reading the answer", () => {
     expect(readAnswer(answer, 5)).toEqual([
       null,
       // a long name is turned down when it's kept, where the source is known (keepWritten)
-      { titleZh: "很长".repeat(30), summaryZh: "一句中文介绍，说说这是什么样的活动。", category: "arts" },
-      { titleZh: "读书会", summaryZh: "大家一起读一本书，聊聊各自的感受。", category: null },
+      { titleZh: "很长".repeat(30), summaryZh: "一句中文介绍，说说这是什么样的活动。", summaryEn: null, category: "arts" },
+      { titleZh: "读书会", summaryZh: "大家一起读一本书，聊聊各自的感受。", summaryEn: null, category: null },
       null,
-      { titleZh: "《美女与野兽》巡演", summaryZh: "音乐剧演出", category: "shows" },
+      { titleZh: "《美女与野兽》巡演", summaryZh: "音乐剧演出", summaryEn: null, category: "shows" },
     ]);
   });
 
   it("an answer cut off at its length loses only the event it was writing", () => {
     const cut = `[{"n":1,"t":"英语对话练习","s":"和其他英语学习者一起轻松练习口语。","c":"social"},{"n":2,"t":"婴儿社交","s":"带宝宝来认识`;
-    expect(readAnswer(cut, 2)).toEqual([{ titleZh: "英语对话练习", summaryZh: "和其他英语学习者一起轻松练习口语。", category: "social" }, null]);
+    expect(readAnswer(cut, 2)).toEqual([{ titleZh: "英语对话练习", summaryZh: "和其他英语学习者一起轻松练习口语。", summaryEn: null, category: "social" }, null]);
     expect(readAnswer("I can't help with that.", 2)).toEqual([null, null]);
   });
 });
 
 describe("what it may say", () => {
   const e = { id: "x", title: "Saliah in Vancouver", venue: "Celebrities Nightclub", description: null, labels: '["Music","Dance/Electronic"]' };
-  const w = (summaryZh: string, titleZh = "Saliah 温哥华演出") => ({ titleZh, summaryZh, category: null });
+  const w = (summaryZh: string, titleZh = "Saliah 温哥华演出") => ({ titleZh, summaryZh, summaryEn: null, category: null });
 
   it("no professional game unless the source says pro, and Canada's hockey on ice: put right, not asked again", () => {
     const game = (title: string, description: string | null = null) => ({ ...e, title, venue: "Doug Mitchell Thunderbird Sports Centre", description, labels: null });
@@ -226,7 +227,7 @@ describe("what it may say", () => {
     expect(simplified("UBC 女子冰球對陣 Trinity Western University")).toBe("UBC 女子冰球对阵 Trinity Western University");
     expect(simplified("與家人一起欣賞節日音樂會")).toBe("与家人一起欣赏节日音乐会");
     expect(simplified("温哥华加人队对阵卡尔加里火焰队")).toBe("温哥华加人队对阵卡尔加里火焰队");
-    expect(readAnswer('[{"n":1,"t":"UBC 女子冰球對陣 TWU","s":"大學女子冰球比賽，歡迎觀看。","c":"outdoors"}]', 1)).toEqual([{ titleZh: "UBC 女子冰球对阵 TWU", summaryZh: "大学女子冰球比赛，欢迎观看。", category: "outdoors" }]);
+    expect(readAnswer('[{"n":1,"t":"UBC 女子冰球對陣 TWU","s":"大學女子冰球比賽，歡迎觀看。","c":"outdoors"}]', 1)).toEqual([{ titleZh: "UBC 女子冰球对阵 TWU", summaryZh: "大学女子冰球比赛，欢迎观看。", summaryEn: null, category: "outdoors" }]);
     expect(INSTRUCTIONS).toContain("只用简体字");
     expect(INSTRUCTIONS).toContain("Field Hockey 才是曲棍球");
     expect(INSTRUCTIONS).not.toContain("职业冰球比赛");
@@ -425,7 +426,44 @@ describe("writing and keeping it", () => {
     await writeSome(env.DB, model().run, RUN, NOW, W.toMs);
     await publish(env, RUN);
     const pub = await env.CACHE.get<Published>(LIVE_KEY, "json");
-    expect(pub?.events[0]).toMatchObject({ title: "Event 1", titleZh: "中文名1", summaryZh: "一句中文介绍，说说这是什么样的活动。", category: "arts" });
+    expect(pub?.events[0]).toMatchObject({ title: "Event 1", titleZh: "中文名1", summaryZh: "一句中文介绍，说说这是什么样的活动。", summaryEn: "An English line about event 1.", category: "arts" });
+  });
+});
+
+describe("the English sentence (v5, 3 December 2026)", () => {
+  const e = { id: "x", title: "Saliah in Vancouver", venue: "Celebrities Nightclub", description: null, labels: '["Music","Dance/Electronic"]' };
+  const w = (summaryEn: string | null) => ({ titleZh: "Saliah 温哥华演出", summaryZh: "电子音乐现场演出。", summaryEn, category: null });
+
+  it("asked with the Chinese, in the same answer; kept when it's English and a line or two", () => {
+    expect(INSTRUCTIONS).toContain('"e"：同一句介绍的英文');
+    expect(INSTRUCTIONS).toContain('{"n": 序号, "t": "...", "s": "...", "e": "...", "c": "..."}');
+    const answer = JSON.stringify([
+      { n: 1, t: "读书会", s: "大家一起读一本书，聊聊各自的感受。", e: "  A book club:   read one book together and talk it over.  ", c: "arts" },
+      { n: 2, t: "读书会", s: "大家一起读一本书，聊聊各自的感受。", e: "读书会", c: "arts" },
+      { n: 3, t: "读书会", s: "大家一起读一本书，聊聊各自的感受。", e: "Hi", c: "arts" },
+      { n: 4, t: "读书会", s: "大家一起读一本书，聊聊各自的感受。", c: "arts" },
+    ]);
+    expect(readAnswer(answer, 4).map((x) => x?.summaryEn)).toEqual(["A book club: read one book together and talk it over.", null, null, null]);
+  });
+
+  it("no praise and no people or country the source doesn't say; the Chinese is kept all the same", () => {
+    expect(groundedEn(w("A live electronic music night."), e).summaryEn).toBe("A live electronic music night.");
+    expect(groundedEn(w("A night with the legendary DJ Saliah."), e).summaryEn).toBeNull();
+    expect(groundedEn(w("A Korean DJ plays a dance set."), e).summaryEn).toBeNull();
+    expect(groundedEn(w("A Korean DJ plays a dance set."), { ...e, description: "Korean DJ Saliah's first Vancouver show" }).summaryEn).toBe("A Korean DJ plays a dance set.");
+    expect(groundedEn(w("A night with the legendary DJ Saliah."), e).summaryZh).toBe("电子音乐现场演出。");
+  });
+
+  it("written, kept for the event and its twins, and taken by a twin asked later", async () => {
+    await ensureSchema(env.DB);
+    await storeEvents(env.DB, RUN, [event(1)]);
+    await writeSome(env.DB, model().run, RUN, NOW, W.toMs);
+    expect(await env.DB.prepare("SELECT summary_en FROM events WHERE id = 'vpl:e1'").first()).toEqual({ summary_en: "An English line about event 1." });
+    // an answer that can't be used takes the old English with the old Chinese
+    const bad: RunModel = async () => ({ response: '[{"n":1,"t":"","s":"","c":null}]' });
+    await env.DB.prepare("UPDATE events SET ai_hash = 'old'").run();
+    await writeSome(env.DB, bad, RUN, NOW, W.toMs);
+    expect(await env.DB.prepare("SELECT summary_en FROM events WHERE id = 'vpl:e1'").first()).toEqual({ summary_en: null });
   });
 });
 

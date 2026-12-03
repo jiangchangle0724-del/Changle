@@ -1,0 +1,92 @@
+/*
+ * 命运转盘 Wheel of Fate: the disc (WheelDisc in wheelUi.tsx), its landing, and the editor's own rows.
+ * Loaded with the game's code, never with the home page (the home download has a CSS budget).
+ * The sideways layout's rules for `.wheel-svg` stay in styles/landscape.css with every other stage.
+ */
+
+.wheel-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.wheel-result {
+  font-size: var(--text-2xl);
+  color: var(--gel);
+  text-align: center;
+}
+/* the slice that landed under the flapper lights up, with a bright edge */
+.wheel-wedge {
+  transition: filter var(--dur-emphasis) var(--ease-out);
+}
+.wheel-wedge.is-hit {
+  filter: brightness(1.2) saturate(1.12);
+}
+.wheel-hit-ring {
+  animation: wheel-hit-ring var(--dur-emphasis) var(--ease-out) both;
+}
+@keyframes wheel-hit-ring {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* a short wash of the landed slice's colour over the whole disc (game choreography, longer than a token) */
+.wheel-flash {
+  opacity: 0;
+  animation: wheel-flash 700ms var(--ease-out) both;
+}
+@keyframes wheel-flash {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-flash,
+  .wheel-hit-ring {
+    animation: none;
+  }
+  .wheel-wedge {
+    transition: none;
+  }
+}
+.wedge-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+}
+/* the editor: the ready-made wheels in a row, the heat switch on its own line */
+.wheel-presets {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.wheel-heat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 2px 0 4px;
+}
+.wheel-heat .lang-tab button {
+  font-size: var(--text-sm);
+  padding: 0 14px;
+}
+/* by the turn line when the cards are spicy */
+.wheel-heat-mark {
+  align-self: center;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  background: var(--stop);
+  color: var(--color-on-danger);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}

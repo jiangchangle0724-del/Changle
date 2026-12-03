@@ -49,8 +49,38 @@ export type Rule = {
   custom?: { title?: T; rule: T; badge?: T };
 };
 
-/** 每张牌可换玩法 (Steve, 11-26): the table's choice for each rank, by the variant's id; a rank left out plays the classic way. */
-export type House = Partial<Record<Rank, string>>;
+/** A way the table wrote itself (Steve, 12-02): its own words, and who pays. */
+export type CustomWay = { id: "custom"; title: string; rule: string; kind: "pick" | "self-sip" | "all" | "judge" };
+export const CUSTOM_KINDS: CustomWay["kind"][] = ["pick", "self-sip", "all", "judge"];
+/** How long the table's own words may be: a name that fits the card's band (a Chinese character counts double), a rule that fits a card's text. */
+export const CUSTOM_TITLE_MAX = 20;
+export const CUSTOM_RULE_MAX = 80;
+/** Cut `text` to `units`, a Chinese (or other wide) character counting two. */
+export function cutWide(text: string, units: number) {
+  let used = 0;
+  let out = "";
+  for (const ch of text) {
+    used += ch.codePointAt(0)! > 0x2e7f ? 2 : 1;
+    if (used > units) break;
+    out += ch;
+  }
+  return out;
+}
+
+/** 每张牌可换玩法 (Steve, 11-26): the table's choice for each rank, by the variant's id, or a way of the table's own writing; a rank left out plays the classic way. */
+export type House = Partial<Record<Rank, string | CustomWay>>;
+
+/** A written way out of anything (a message, a saved file): trimmed and cut to size, or null when it isn't one. */
+export function customWay(x: unknown): CustomWay | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  if (o.id !== "custom" || typeof o.title !== "string" || typeof o.rule !== "string") return null;
+  const kind = CUSTOM_KINDS.find((k) => k === o.kind);
+  const title = cutWide(o.title.trim(), CUSTOM_TITLE_MAX);
+  const rule = o.rule.trim().slice(0, CUSTOM_RULE_MAX);
+  if (!kind || !title || !rule) return null;
+  return { id: "custom", title, rule, kind };
+}
 
 /** Where one phone keeps the table's house rules between games. */
 export const HOUSE_KEY = "changle.rogue.house";
@@ -378,8 +408,13 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
 
 /** The rule a rank plays by at this table: the house's choice, or the classic one. */
 export function ruleFor(rank: Rank, house?: House | null): Rule {
-  const id = house?.[rank];
-  return (id && VARIANTS[rank].find((r) => r.id === id)) || RULE_BY_RANK[rank];
+  const way = house?.[rank];
+  if (way && typeof way === "object") {
+    // the table's own words, the same in both languages (they are whatever was typed)
+    const t = { zh: way.title, en: way.title };
+    return { id: "custom", rank, kind: way.kind, title: t, rule: { zh: way.rule, en: way.rule } };
+  }
+  return (way && VARIANTS[rank].find((r) => r.id === way)) || RULE_BY_RANK[rank];
 }
 
 /** The rank that hands out a power (powers stay with their classic rank). */

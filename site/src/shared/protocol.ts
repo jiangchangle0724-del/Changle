@@ -3,7 +3,7 @@
  * Every text a phone shows comes as a bilingual T so each phone renders its own language.
  */
 import type { T } from "../i18n";
-import type { Rank, Suit } from "../data/rogue13";
+import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
@@ -167,8 +167,10 @@ export type RogueView = {
   log?: { rank: Rank; suit: Suit; by: string; hit: string[] }[];
   /** this deck's penalties by player, the powers' included (the recap when the deck runs out) */
   tally?: Record<string, number>;
-  /** 每张牌可换玩法: the host's choice for each rank, by variant id (a rank left out plays the classic way) */
-  house?: Partial<Record<Rank, string>>;
+  /** 每张牌可换玩法: the host's choice for each rank, by variant id or in the table's own words (a rank left out plays the classic way) */
+  house?: House;
+  /** which deck of the night this is, from 1 */
+  deck?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   grab: { next: number; claimed: Record<string, number>; endsAt: number } | null;
@@ -182,7 +184,8 @@ export const TRUTH_FLIP_MS = 1600;
 export type TruthTally = { t?: number; d?: number; s?: number; p?: number; n?: number };
 export type TruthView = {
   id: "truth";
-  heat: 1 | 2;
+  /** 1 mild, 2 spicy, 3 extreme (特辣) */
+  heat: 1 | 2 | 3;
   phase: "spin" | "choose" | "card";
   spinner: string;
   chosen: string | null;
@@ -206,7 +209,7 @@ export type TruthView = {
   coin?: "open" | "hidden" | null;
   flipAt?: number;
   /** this phone's own limits (每人底线); nobody else's */
-  limits?: ("touch" | "phone" | "love" | "mild")[];
+  limits?: ("touch" | "phone" | "love" | "mild" | "hot")[];
   /** this game so far, by player */
   tally?: Record<string, TruthTally>;
 };
@@ -254,17 +257,28 @@ export type UndercoverView = {
   pair: { civ: T; uc: T } | null;
 };
 
+/** 你画我猜's awards at a lap's end: 神笔马良, 火眼金睛, 闪电手 (`n` seconds), 差一点先生, 抽象派大师 (`word` nobody got). */
+export type DrawAward = { id: "artist" | "eye" | "fast" | "close" | "abstract"; pid: string; n?: number; word?: T };
+
 export type DrawView = {
   id: "draw";
-  phase: "pick" | "draw" | "result";
+  /** "final": everyone has drawn once this lap: the podium, the awards and the lap's drawings. */
+  phase: "pick" | "draw" | "result" | "final";
   drawer: string;
   d: 1 | 2 | 3;
   endsAt: number;
-  /** How long the word is: its Chinese characters and any letters in it (深夜emo is 2 and 3), the English as blanks. */
-  hint: { zh: number; latin: number; en: string } | null;
+  /**
+   * The hint: how long the word is, its Chinese characters and any letters in it (深夜emo is 2 and 3),
+   * the English as blanks. More goes up as the round runs down (`step`, none from an older server):
+   * from halfway the word's kind (动物) and, in a long English word, a letter in place of its blank;
+   * for the last quarter the Chinese with one character shown (`zhShown`: "_鱼"; none for a word of
+   * one character) and another letter.
+   */
+  hint: { zh: number; latin: number; en: string; step?: number; kind?: T | null; zhShown?: string | null } | null;
   word: T | null;
-  /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server). */
-  guesses: { pid: string; text: string; ok: boolean; n?: number }[];
+  /** `n`: each guess's own number, for the screens to tell guesses apart (none from a game begun on an older server).
+   * `near`: a wrong guess that's nearly right, on the phones of the one who typed it and the drawer only. */
+  guesses: { pid: string; text: string; ok: boolean; n?: number; near?: boolean }[];
   solved: string[];
   scores: Record<string, number>;
   round: number;
@@ -276,6 +290,14 @@ export type DrawView = {
   choices: { zh: string; en: string; d: 1 | 2 | 3 }[] | null;
   /** The drawer has already asked for three other words this turn (once a turn). */
   rerolled: boolean;
+  /** The lap (everyone draws once a lap), and who has drawn in it (none from an older server). */
+  lap?: number;
+  drew?: string[];
+  /** After a round, who draws next (null: that was the lap's last round). */
+  upnext?: string | null;
+  /** At the lap's end: its rounds, in order, and its awards. */
+  rounds?: { round: number; drawer: string; word: T; solved: string[]; left: boolean }[] | null;
+  awards?: DrawAward[] | null;
 };
 
 /** 你画我猜: the longest guess a phone sends and the rooms server keeps (every answer fits, with room to spare). */
@@ -354,6 +376,8 @@ export type WheelView = {
   revealAt: number;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
+  /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
+  heat: 1 | 2;
 };
 
 export type SuperView = {
