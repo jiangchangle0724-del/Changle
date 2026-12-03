@@ -34,6 +34,18 @@
   /* room underneath for the story's steps */
   height: 580px;
 }
+/* the lines from the house, a screen's size (toss.tsx) */
+.tvd .dm-says {
+  font-size: 34px;
+}
+.tvd .dm-say {
+  top: calc(4% + var(--lane) * 11%);
+  gap: 12px;
+  padding: 4px 24px 4px 4px;
+}
+.tvd .dm-say-who {
+  font-size: 24px;
+}
 .tvd .dm-backdrop {
   aspect-ratio: auto;
   height: 100%;

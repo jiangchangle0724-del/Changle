@@ -21,6 +21,7 @@ import { StageCall } from "./StageCall";
 import { CallBanner, FromTheHouse, lockedText, moodTags, useLiveCalls } from "./calls";
 import { Prompter, ScriptBook, scriptFor } from "./script";
 import { dramaSfx } from "./sound";
+import { CheerPill, TossLayer, TossPad } from "./toss";
 
 export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf, now } = useRoom();
@@ -123,10 +124,16 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
   // the audience votes; with nobody watching, the actors do, on each other
   const voter = player && (v.peer ? acting : !acting);
   const voters = v.peer ? v.cast.length : audience;
+  // 台下送花、扔番茄、飘弹幕: anyone watching, at whoever is still on stage
+  const on = actors.filter((a) => !!seat(a.pid));
+  const toss = (kind: "rose" | "tomato", to: string) => g("toss", { kind, to });
+  const say = (line: { p: number } | { t: string }) => g("say", line);
+  const house = player && !acting && on.length > 0 && <TossPad v={v} actors={on} onToss={toss} onSay={say} />;
   const stage = (open: boolean, lit: boolean, extra?: ReactNode) => (
     <div className="dm-stagebox">
       <Backdrop {...stageOf(v)} live={lit}>
         <Cast actors={actors} tags={v.phase === "act" ? moodTags(live, zh) : undefined} />
+        {v.phase === "act" && <TossLayer v={v} sound={sound && !screen} zh={zh} />}
         <Curtain open={open} />
         {extra}
         {v.phase === "act" && <CallBanner call={fresh} nameOf={nameOf} me={me} acting={acting} sound={sound && !screen} />}
@@ -260,8 +267,10 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
                 {stage(true, true, <SceneClock endsAt={v.endsAt} total={v.actMs} now={now} />)}
                 <ReadingHead r={v.read} />
                 <ReadingText r={v.read} />
+                {house}
               </>
             )}
+            {acting && <CheerPill v={v} me={me} />}
             {(acting || isHost) && (
               <button type="button" className="btn btn-primary btn-lg btn-block" onClick={settle(() => g("cut"))}>
                 {v.crowd ? (zh ? "读完了" : "Done") : acting ? (zh ? "读完了，开始打星" : "Done: on to the stars") : zh ? "读完了，开始打星" : "They're done: on to the stars"}
@@ -284,6 +293,8 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
               </>
             ))}
             <TwistBanner twist={v.twist} />
+            {house}
+            {acting && <CheerPill v={v} me={me} />}
             {v.mode === "show" && player && !acting && (
               <FromTheHouse v={v} actors={actors.filter((a) => !!seat(a.pid))} me={me} now={now} onCall={(c) => g("call", c)} onLock={(guess) => g("lock", { guess })} />
             )}
@@ -377,6 +388,7 @@ export function NetDrama({ v, onLeave }: { v: DramaView; onLeave: () => void }) 
         {v.phase === "reveal" && v.result && (
           <>
             <Reveal v={v} actors={actors} me={me} face={face} nameOf={nameOf} />
+            {player && !acting && on.length > 0 && <TossPad v={v} actors={on} bows onToss={toss} onSay={say} />}
             {isHost ? (
               <>
                 <button type="button" className="btn btn-primary btn-lg btn-block" disabled={(v.round < v.total && blocked) || stampDue} onClick={settle(() => g("next"))}>

@@ -3747,6 +3747,84 @@ test("drama: from the audience: calls out mid-scene, twice each and not on top o
   }
 });
 
+test("drama: from the house: roses, tomatoes and lines fly at the stage, from someone watching, not too fast; the act's counts and the night's", () => {
+  type V = V<"drama">;
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "drama" });
+  t.g("p0", "config", { mode: "show", total: 2 });
+  // two on stage, three watching
+  for (const id of t.ids) t.g(id, "want", { want: id === "p1" || id === "p2" ? "act" : "watch" });
+  t.g("p0", "start");
+  const s = t.eng.d.game!.s as { cast: string[]; culprit: string | null };
+  const actors = [...s.cast];
+  const watchers = t.ids.filter((id) => !actors.includes(id));
+  const tosses = () => t.events.filter((e): e is Extract<RoomEvent, { k: "fx" }> => e.k === "fx" && e.fx === "toss");
+  const last = () => tosses()[tosses().length - 1]?.data ?? [];
+  t.g(watchers[0], "toss", { kind: "rose", to: actors[0] });
+  t.g(watchers[0], "say", { p: 0 });
+  ok(!tosses().length && !t.view<V>("p0").says?.length, "nothing flies while the cards are read");
+  for (const a of actors) t.g(a, "ready");
+  ok(t.view<V>("p0").phase === "act", "the scene plays");
+
+  // 送花、扔番茄
+  let o = t.g(watchers[0], "toss", { kind: "rose", to: actors[0] });
+  ok(o.light && !o.changed && tosses().length === 1, "a throw goes out as an event, the view with it (it's been a while)");
+  ok(tosses()[0].pid === watchers[0] && last().join() === "0,0,1,0", "a rose at the first actor on stage, with their count this act");
+  t.g(watchers[0], "toss", { kind: "tomato", to: actors[1] });
+  ok(tosses().length === 1, "one throw a moment, no faster");
+  t.advance(500);
+  o = t.g(watchers[0], "toss", { kind: "tomato", to: actors[1] });
+  ok(last().join() === "1,1,0,1", "a tomato at the second");
+  ok(!o.light && !o.changed, "the next throws go out alone (a party throws lots)");
+  t.advance(500);
+  t.g(actors[0], "toss", { kind: "tomato", to: actors[1] });
+  t.g(watchers[1], "toss", { kind: "rose", to: watchers[2] });
+  t.g(watchers[1], "toss", { kind: "kiss", to: actors[0] });
+  t.g(watchers[1], "toss", { kind: "rose" });
+  ok(tosses().length === 2, "only someone watching throws, only a rose or a tomato, only at someone on stage");
+  for (let n = 0; n < 15; n++) {
+    t.advance(500);
+    t.g(watchers[1], "toss", { kind: "rose", to: actors[1] });
+  }
+  ok(tosses().length === 17 && last().join() === "0,1,12,1", "one person's roses at one actor count twelve times an act; the rest still fly");
+
+  // 飘弹幕
+  t.g(watchers[2], "say", { p: 1 });
+  let v = t.view<V>(actors[0]);
+  ok(v.says?.length === 1 && v.says[0].p === 1 && v.says[0].by === watchers[2] && v.says[0].n > 0, "a ready line reaches every phone, numbered");
+  t.g(watchers[2], "say", { p: 2 });
+  ok(t.view<V>("p0").says?.length === 1, "one line every few seconds");
+  t.advance(2_600);
+  t.g(watchers[2], "say", { t: "  演得好  fuck \n" });
+  v = t.view<V>("p0");
+  ok(v.says?.length === 2 && v.says[1].t === "演得好 ****" && v.says[1].p === undefined, "a line of one's own, on one line, the worst words starred out");
+  t.advance(2_600);
+  t.g(watchers[2], "say", { t: " \u200b " });
+  t.g(watchers[2], "say", { p: 99 });
+  t.g(actors[0], "say", { p: 0 });
+  ok(t.view<V>("p0").says?.length === 2, "an empty line, one that isn't there, or one from the stage is turned away");
+  t.g(watchers[0], "say", { t: "这一句写得特别特别长，长到一行都放不下，还要再长一点点才行" });
+  ok(Array.from(t.view<V>("p0").says?.[2]?.t ?? "").length === 24, "a line of one's own is cut to fit the stage");
+
+  // the counts go out with the next change; the reveal shows the act's, the night keeps them all
+  t.g(actors[0], "cut");
+  v = t.view<V>("p0");
+  ok(v.phase === "vote" && !Object.keys(v.cheer ?? {}).length && !v.says?.length, "the curtain's down for the vote: nothing flies");
+  ok(v.night?.[actors[0]]?.join() === "1,0" && v.night?.[actors[1]]?.join() === "12,1", "the night's counts so far");
+  t.g(watchers[0], "toss", { kind: "rose", to: actors[0] });
+  ok(tosses().length === 17, "no throwing at a closed curtain");
+  for (const w of watchers) t.g(w, "vote", { guess: actors[0], stars: Object.fromEntries(actors.map((a) => [a, 4])) });
+  v = t.view<V>("p0");
+  ok(v.phase === "reveal" && v.cheer?.[actors[1]]?.join() === "12,1", "the reveal shows the act's counts");
+  t.advance(500);
+  t.g(watchers[0], "toss", { kind: "rose", to: actors[0] });
+  ok(last().join() === "0,0,2,0" && t.view<V>("p0").night?.[actors[0]]?.join() === "2,0", "roses for the bows count too");
+  t.advance(10_000);
+  t.g("p0", "next");
+  v = t.view<V>("p0");
+  ok(v.phase === "brief" && !Object.keys(v.cheer ?? {}).length && !v.says?.length && v.night?.[actors[1]]?.join() === "12,1", "a new act starts clean; the night keeps its counts");
+});
+
 test("drama: 新手 scripts: one per role, four steps each, both languages, short enough to read mid-scene, and never naming a role that may be off stage", () => {
   const cjk = /[一-鿿]/;
   const fine = (x: { zh: string; en: string }, most: number) => !!x.zh.trim() && !!x.en.trim() && cjk.test(x.zh) && !cjk.test(x.en) && [...x.zh].length <= most && x.en.length <= most * 3;

@@ -100,6 +100,33 @@ export const dramaSfx = {
     note(b, "bell", { f: midiHz(72 + [0, 2, 4, 7, 9, 12][Math.max(0, Math.min(5, n))]), peak: 0.09 * vol });
   },
 
+  /** A rose from the house lands: a rustle of petals and a little sparkle, never twice the same. */
+  rose(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.14, attack: 0.01, type: "bandpass", f: 3400, f2: 1800, q: 1.2, peak: 0.05 * vol, wet: 0.3 });
+    const m = 84 + [0, 2, 4, 7, 9][Math.floor(Math.random() * 5)];
+    note(b, "bell", { f: midiHz(m), at: 0.03, peak: 0.05 * vol });
+    note(b, "bell", { f: midiHz(m + 7), at: 0.09, peak: 0.03 * vol });
+  },
+
+  /** A tomato hits: a wet slap, a squelch, a drip or two. */
+  splat(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    kick(b, { peak: 0.3 * vol, tone: 0.35 });
+    burst(b, { dur: 0.004, decay: 0.09, type: "lowpass", f: 2400, f2: 500, q: 0.9, peak: 0.32 * vol, wet: 0.15 });
+    burst(b, { at: 0.02, dur: 0.18, attack: 0.005, type: "bandpass", f: 720, f2: 240, q: 2.5, peak: 0.12 * vol, wet: 0.2 });
+    for (const at of [0.24 + Math.random() * 0.08, 0.42 + Math.random() * 0.12]) tone(b, { at, f: 1500, f2: 700, glide: 0.05, peak: 0.025 * vol, attack: 0.002, decay: 0.06, wet: 0.3 });
+  },
+
+  /** A line from the house flies onto the stage: a quick swish. */
+  swish(vol = 1) {
+    const b = bus();
+    if (!b) return;
+    burst(b, { dur: 0.24, attack: 0.05, type: "bandpass", f: 900, f2: 3200, q: 1.4, peak: 0.035 * vol, wet: 0.3 });
+  },
+
   /** Last seconds of a scene. */
   tick(last: boolean) {
     sfx.clock(last);

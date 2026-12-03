@@ -1,8 +1,9 @@
-import { ANY_SECRETS, ANY_TWISTS, GROUPS, MOODS, PENALTIES, PK_LINES, PK_STYLES, SCENES, TASKS, type DramaDiff, type DramaGroup, type DramaLevel, type DramaScene } from "../../../data/drama";
+import { ANY_SECRETS, ANY_TWISTS, GROUPS, MOODS, PENALTIES, PK_LINES, PK_STYLES, SAYS, SCENES, TASKS, type DramaDiff, type DramaGroup, type DramaLevel, type DramaScene } from "../../../data/drama";
 import { CLASSICS, type ClassicScene, type ClassicSet } from "../../../data/dramaClassics";
 import { hasScript } from "../../../data/dramaScripts";
 import { READ_KINDS, READ_PASS, READINGS, readKind, type ReadKind, type ReadPiece, type ReadSet } from "../../../data/dramaReadings";
 import type { T } from "../../../i18n";
+import { DANMU, maskDanmu } from "../../dj/danmu";
 import { cleanScene, hasText } from "../../dramaScene";
 import type { DramaCard, DramaView, PenaltyKind } from "../../protocol";
 import { clean, intIn, t, type Api, type GameDef } from "../api";
@@ -129,6 +130,20 @@ type S = {
   calls: Call[];
   /** 当场识破: guesses locked in during the act (`at`: how far into it), binding at the vote */
   locks: Record<string, { guess: string; at: number }>;
+  /**
+   * 台下送花、扔番茄: the roses and tomatoes each actor has caught ([roses, tomatoes]), this act and
+   * all night; how many of one person's throws at one actor have counted this act (`by>to>kind`);
+   * when each person watching last threw and last sent a line
+   */
+  cheer: Record<string, [number, number]>;
+  night: Record<string, [number, number]>;
+  given: Record<string, number>;
+  tossAt: Record<string, [number, number]>;
+  /** when a throw last went out with the view (and so was stored) */
+  tossSent: number;
+  /** 飘弹幕: the act's latest lines from the house, numbered so a screen flies each one once */
+  says: Say[];
+  sayN: number;
   result: DramaView["result"];
   scores: Record<string, number>;
   acted: Record<string, number>;
@@ -154,6 +169,29 @@ const VOTE_MS = 50_000;
 /** 台下喊一嗓子: each person watching calls out this many times an act, never on top of the last call */
 export const CALLS_EACH = 2;
 export const CALL_GAP = 8_000;
+/**
+ * 台下送花、扔番茄、飘弹幕: each person watching throws once every TOSS_GAP and sends a line once
+ * every SAY_GAP. One person's roses (or tomatoes) at one actor count TOSS_COUNTS times an act; more
+ * still fly. The act keeps its latest SAY_KEEP lines; a screen flies one only while it's SAY_FRESH.
+ */
+export const TOSS_GAP = 450;
+export const SAY_GAP = 2_500;
+const TOSS_COUNTS = 12;
+/** a throw goes out with the view at least this often, so the counts are stored if the room sleeps */
+const TOSS_KEEP = 10_000;
+const SAY_KEEP = 12;
+export const SAY_FRESH = 5_000;
+type Say = NonNullable<DramaView["says"]>[number];
+
+/** Someone watching the scene on now, or its reveal: at the table, not on stage. */
+const inHouse = (s: S, pid: string, api: Api) => (s.phase === "act" || s.phase === "reveal") && api.has(pid) && !s.cast.includes(pid);
+
+/** A line of one's own for the stage: one line, no invisible marks, the worst words starred out. */
+function ownWords(text: unknown): string {
+  const raw = typeof text === "string" ? text.replace(/[\r\n\t]+/g, " ") : "";
+  const line = clean(raw, DANMU.chars * 4).replace(/[​-‏‪-‮⁠-⁩﻿]/g, "");
+  return maskDanmu(Array.from(line).slice(0, DANMU.chars).join("").trim());
+}
 /** the most on stage at once */
 export const MAX_CAST = 8;
 
@@ -379,6 +417,10 @@ function newRound(s: S, api: Api) {
   s.votes = {};
   s.calls = [];
   s.locks = {};
+  s.cheer = {};
+  s.given = {};
+  s.tossAt = {};
+  s.says = [];
   s.ready = [];
   s.result = null;
   s.twisted = false;
@@ -736,6 +778,13 @@ export const drama: GameDef<S> = {
       votes: {},
       calls: [],
       locks: {},
+      cheer: {},
+      night: {},
+      given: {},
+      tossAt: {},
+      tossSent: 0,
+      says: [],
+      sayN: 0,
       result: null,
       stamp: null,
       scores: {},
@@ -759,6 +808,13 @@ export const drama: GameDef<S> = {
     s.stamp ??= null;
     s.calls ??= [];
     s.locks ??= {};
+    s.cheer ??= {};
+    s.night ??= {};
+    s.given ??= {};
+    s.tossAt ??= {};
+    s.tossSent ??= 0;
+    s.says ??= [];
+    s.sayN ??= 0;
     switch (g.x) {
       case "config": {
         if (!host || s.phase !== "setup") return;
@@ -847,6 +903,48 @@ export const drama: GameDef<S> = {
         api.light();
         return;
       }
+      case "toss": {
+        // 台下送花、扔番茄: someone watching throws a rose or a tomato at an actor, during the scene
+        // or its reveal. It flies as an event, with the actor's count this act. A party throws
+        // lots: the view goes with one every so often (stored, should the room sleep), and what
+        // the rest counted goes out with the next change
+        if (!inHouse(s, pid, api)) return api.quiet();
+        const at = (s.tossAt[pid] ??= [0, 0]);
+        const k = g.kind === "rose" ? 0 : g.kind === "tomato" ? 1 : null;
+        const i = typeof g.to === "string" ? s.cast.indexOf(g.to) : -1;
+        if (k === null || i < 0 || !api.has(s.cast[i]) || api.now - at[0] < TOSS_GAP) return api.quiet();
+        at[0] = api.now;
+        const to = s.cast[i];
+        const key = `${pid}>${to}>${k}`;
+        s.given[key] = (s.given[key] ?? 0) + 1;
+        const caught = (s.cheer[to] ??= [0, 0]);
+        if (s.given[key] <= TOSS_COUNTS) {
+          caught[k] += 1;
+          (s.night[to] ??= [0, 0])[k] += 1;
+        }
+        api.fx("toss", pid, [k, i, caught[0], caught[1]]);
+        if (api.now - s.tossSent >= TOSS_KEEP) {
+          s.tossSent = api.now;
+          api.light();
+        } else api.quiet();
+        return;
+      }
+      case "say": {
+        // 飘弹幕: a line across the stage from someone watching, a ready one (`p`) or a few words of
+        // their own (`t`, the worst starred out, as on the DJ booth's screen). Light: sent now,
+        // stored with the next save
+        if (!inHouse(s, pid, api)) return api.quiet();
+        const at = (s.tossAt[pid] ??= [0, 0]);
+        if (api.now - at[1] < SAY_GAP) return api.quiet();
+        const p = typeof g.p === "number" && Number.isInteger(g.p) && g.p >= 0 && g.p < SAYS.length ? g.p : null;
+        const t = p === null ? ownWords(g.t) : "";
+        if (p === null && !t) return api.quiet();
+        at[1] = api.now;
+        s.sayN += 1;
+        s.says = [...s.says, { n: s.sayN, by: pid, at: api.now, ...(p !== null ? { p } : { t }) }].slice(-SAY_KEEP);
+        api.light();
+        return;
+      }
       case "lock": {
         // 当场识破: someone watching names the culprit (a monologue: the real secret) before the
         // scene is over, once; it becomes their vote's guess
@@ -899,7 +997,7 @@ export const drama: GameDef<S> = {
         // acts count again from the number the host picks
         if (!host || (s.phase !== "reveal" && s.phase !== "end") || !stampSettled(s, api)) return;
         for (const k of ["brief", "act", "twist", "vote"]) api.clear(k);
-        Object.assign(s, { phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, votes: {}, calls: [], locks: {}, result: null } satisfies Partial<S>);
+        Object.assign(s, { phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
         return;
       }
       case "write": {
@@ -1027,6 +1125,10 @@ export const drama: GameDef<S> = {
       stampAt: s.stamp ? s.stamp.at : 0,
       scores: s.scores,
       awards: s.awards,
+      // 台下送花、扔番茄、飘弹幕: the act's counts and lines, the night's counts
+      cheer: s.phase === "act" || s.phase === "reveal" ? s.cheer : {},
+      night: s.night,
+      says: s.phase === "act" || s.phase === "reveal" ? s.says : [],
       credit: live && s.cur ? { pid: s.cur.by, name: s.cur.credit } : null,
       // what's been written here: titles only, the cards stay secret until played
       mine: s.mine.map((w) => ({ id: w.id, title: w.scene.title, by: w.by, played: s.used.includes(w.id) })),

@@ -18,6 +18,7 @@ import { Backdrop, Cast, clockText, Curtain, diffName, eagleLine, MaskArt, MiniM
 import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { stepAt } from "./script";
+import { TossLayer } from "./toss";
 import { dramaSfx } from "./sound";
 import "../../styles/drama.css";
 import "../../styles/tv-drama.css";
@@ -138,6 +139,8 @@ function Theatre({ v, actors, sound }: { v: DramaView; actors: Actor[]; sound: b
       <Backdrop {...stageOf(v)} live={acting || reveal}>
         {reveal && <div className={`dm-spot-culprit ${step >= 1 && show ? "is-on" : ""}`} aria-hidden="true" />}
         <Cast actors={actors} culprit={reveal && step >= 1 && show ? r!.culprit : null} best={reveal && step >= 3 ? r!.best : []} tags={acting ? moodTags(live, zh) : undefined} />
+        {/* 台下送花、扔番茄、飘弹幕: the scene's, then the bows' (a fresh stage for them) */}
+        {(acting || reveal) && <TossLayer key={v.phase} v={v} sound={sound} zh={zh} big />}
         <Curtain open={open} sound={sound} />
         {acting && <Slate key={v.round} sound={sound} />}
         {acting && <TwistBanner twist={v.twist} sound={sound} />}

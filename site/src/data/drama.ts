@@ -1956,3 +1956,28 @@ export const MOODS: T[] = [
   t("喝高了", "Tipsy"),
   t("慢动作", "Slow motion"),
 ];
+
+/**
+ * 弹幕: the lines someone watching can send flying across the stage (a set list, so nothing rude
+ * reaches the big screen). Short, so one reads at a glance as it flies past.
+ */
+export const SAYS: T[] = [
+  t("好！", "Bravo!"),
+  t("演技炸裂", "Acting on fire"),
+  t("奥斯卡欠你一座小金人", "Give them the Oscar"),
+  t("这段能进预告片", "Trailer material"),
+  t("眼神戏满分", "Those eyes!"),
+  t("台词功底了得", "What a delivery"),
+  t("前方高能", "Big moment coming"),
+  t("剧情反转了", "Plot twist!"),
+  t("就是你！", "It's you!"),
+  t("我不信！", "I don't buy it!"),
+  t("坏人藏不住了", "Culprit's showing"),
+  t("尬住了", "So awkward"),
+  t("笑死", "I'm dying"),
+  t("绷不住了", "Can't keep a straight face"),
+  t("心疼主角", "Poor thing"),
+  t("你在演我？", "Are you playing me?"),
+  t("编剧出来挨打", "Who wrote this?!"),
+  t("再来一遍！", "Encore!"),
+];

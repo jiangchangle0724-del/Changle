@@ -142,7 +142,7 @@ export function Cast({ actors, culprit, best, tags }: { actors: Actor[]; culprit
         const isCulprit = culprit === a.pid;
         const isBest = best?.includes(a.pid);
         return (
-          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""}`} style={{ ["--i" as string]: i }}>
+          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
               {a.body}
@@ -1382,6 +1382,7 @@ export function Rules() {
       <p>演到一半会弹出一个剧情反转。演完以后，观众先猜谁是坏人，再给每个演员的演技打 1 到 5 星。没人当观众时，演员互相猜、互相打星，不能投自己。</p>
       <p>台下也有事做：演的时候，每个观众每一幕能喊两次。「换个说法！」：刚才说话的人把那句话换个说法再来一遍；「换情绪」：点一个演员和一种情绪（哭着演、突然暴怒、喝高了……），他接下来 20 秒就这样演。大屏和手机上都看得到是谁喊的。</p>
       <p>当场识破：觉得已经看出谁是坏人，可以在演完之前就锁定，锁了就不能改，投票时就是它。猜对了除了 +1，再多 +1；大屏只显示有几个人锁定了，不显示锁的是谁。</p>
+      <p>送花、扔番茄：演的时候和谢幕时，台下的人挑一个演员，点「送花」或「扔番茄」，大屏和每台手机的小舞台上都看得到它飞过去：玫瑰落在演员脚边越堆越多，番茄糊在脸上。还能飘一句弹幕，现成的或者自己写一句，带着你的名字从台上飘过。每个演员收到多少花、多少番茄，都记着。</p>
       <p>人少也能玩：桌上不到三个人时，每一幕都是独角戏，一个人演，其他人猜。只有一个人时只演独角戏和朗读，屋里的人一起喊答案，主人点揭晓，不计分。</p>
       <p>计分：猜对 +1（当场识破再 +1）；没被多数人认出来的坏人 +3；每个演员加平均星数。受罚：星最少的演员；坏人被认出来就一起罚，没被认出来，被他骗了的观众受罚。星最多的拿下本幕最佳演员。</p>
       <p>演技 PK：两个人用不同的状态说同一句台词，观众打分，分低的受罚。</p>
@@ -1396,6 +1397,7 @@ export function Rules() {
       <p>Halfway through, a plot twist lands. When the scene ends, the audience guesses the culprit, then gives every actor 1 to 5 stars. With nobody watching, the actors guess and rate each other, never themselves.</p>
       <p>The audience joins in too: while a scene plays, everyone watching can call out twice an act. “New choice!”: whoever just spoke says that line again, another way. “Change a mood”: pick an actor and a mood (in tears, suddenly furious, tipsy...), and they play the next 20 seconds that way. The big screen and every phone show who called it.</p>
       <p>Call it early: if you think you know the culprit before the scene ends, lock it in. It can't change after that and becomes your vote's guess. Right, and it's +1 more on top of the usual point. The big screen only shows how many have locked in, never whom.</p>
+      <p>Roses and tomatoes: while a scene plays and at its bows, anyone watching can pick an actor and tap Rose or Tomato, and it flies at them on the big screen and on every phone's little stage. Roses pile up at their feet; tomatoes splat in their face. You can also send a line across the stage, a ready one or your own, with your name on it. Every actor's roses and tomatoes are counted.</p>
       <p>A small table works too: with fewer than three, every act is a monologue, one acting and the rest guessing. On your own you play monologues and readings: the room shouts its guesses, the host reveals the answer, and nobody scores.</p>
       <p>Points: a right guess +1 (+1 more if locked in early); a culprit most people miss +3; every actor gets their average stars. Penalty: the actor with the fewest stars, plus the culprit if caught, or everyone the culprit fooled if not. Most stars wins best actor.</p>
       <p>Acting duel: two players say the same line in two different states; the audience scores, and the lower score pays.</p>
