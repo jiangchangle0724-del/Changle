@@ -122,10 +122,20 @@ export async function sweep(doors: SweepDoors, now: number): Promise<Swept> {
  * `MOST_AT_ONCE` in one waking, the rest at the next. Called only once the closing is due (worker.ts, `Registry`):
  * the day set has come, and everyone has been told for sixty days. One that fails is tried again at the next waking.
  */
-export async function windDown(doors: Pick<SweepDoors, "ids" | "newStamp" | "erase" | "forget">): Promise<{ erased: number; left: boolean }> {
-  const ids = doors.ids("", MOST_AT_ONCE + 1);
+export async function windDown(doors: Pick<SweepDoors, "ids" | "newStamp" | "erase" | "forget">, start: (n: number) => number = (n) => Math.floor(Math.random() * n)): Promise<{ erased: number; left: boolean }> {
+  // every account (a few hundred at most), begun at a different one each waking, so that one whose erasing keeps
+  // failing never keeps the others waiting (the review of the closing, finding 3)
+  const ids: string[] = [];
+  for (let after = ""; ; ) {
+    const page = doors.ids(after, ASKED_AT_ONCE);
+    ids.push(...page);
+    if (page.length < ASKED_AT_ONCE) break;
+    after = page[page.length - 1]!;
+  }
+  if (ids.length === 0) return { erased: 0, left: false };
+  const from = Math.min(ids.length - 1, Math.max(0, start(ids.length)));
   let erased = 0;
-  for (const id of ids.slice(0, MOST_AT_ONCE)) {
+  for (const id of [...ids.slice(from), ...ids.slice(0, from)].slice(0, MOST_AT_ONCE)) {
     try {
       await doors.newStamp();
       await doors.erase(id);

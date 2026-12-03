@@ -80,7 +80,7 @@ function sqlite() {
 type Store = ReturnType<typeof sqlite>;
 type Storage = { sql: Db["sql"]; transactionSync: Db["atomically"]; deleteAll(): Promise<void>; getAlarm(): Promise<number | null>; setAlarm(at: number): Promise<void> };
 type Vault = { signIn(made: SignIn & { stamp: string }): Promise<string>; signEveryoneOut(): void; erase(): Promise<void>; fetch(request: Request): Promise<Response> };
-type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void> };
+type Registry = { note(id: string): Promise<boolean>; forget(id: string): void; count(): number; stampNow(): string; newStamp(): void; alarm(): Promise<void>; closingAt(): number | null };
 type Internal = { accountGone(id: string): Promise<void>; accountChanged(id: string): Promise<void>; count(): Promise<number> };
 type Shell = {
   default: { fetch(request: Request, env: object): Promise<Response> };
@@ -117,7 +117,7 @@ runInNewContext(output, {
   crypto,
   Date,
   // Test failures must never print request text, cookies, codes or tokens.
-  console: { error() {} },
+  console: { error() {}, log() {} },
 });
 const shell = loaded.exports as Shell;
 
@@ -194,6 +194,9 @@ function harness(settings: Settings = {}) {
           },
           async count() {
             return registry.count();
+          },
+          async closingAt() {
+            return registry.closingAt();
           },
           async stampNow() {
             const read = registry.stampNow();
@@ -475,9 +478,12 @@ test("ADM-5: MoneyLens closing: every signed-in device is told the day, no new v
     assert.ok(seen && seen.at === Date.UTC(2026, 0, 1, 8), "the day was not noted at the first sign-in");
     const wakes = h.sweepWakes()!;
     assert.ok(wakes <= Date.now() + WEEK && wakes > Date.now() + WEEK - 60_000, "the registry's alarm");
-    // told, on every signed-in device; and no vault is begun
+    // told, on every signed-in device, the day everything really goes: sixty days from the first sight, to the next
+    // midnight in Vancouver, the day set being past; and no vault is begun
+    const midnight = (at: number): number => Math.ceil((at - 8 * 3_600_000) / DAY) * DAY + 8 * 3_600_000;
     const stands = (await (await h.send("/api/vault", cookie)).json()) as { closing: number | null };
-    assert.equal(stands.closing, Date.UTC(2026, 0, 1, 8));
+    assert.equal(stands.closing, midnight(seen.seen + 60 * DAY));
+    assert.equal(new Date(stands.closing!).getUTCHours(), 8);
     const refused = await h.send("/api/vault/start", cookie, startBody(newId()));
     assert.equal(refused.status, 410);
     assert.equal(((await refused.json()) as { why: string }).why, "closing");
@@ -485,13 +491,21 @@ test("ADM-5: MoneyLens closing: every signed-in device is told the day, no new v
     await h.sweepNow();
     assert.ok(h.registered(A) && h.registered(B) && h.tablesOf(A) > 0);
     assert.equal(h.closingRow()!.seen, seen.seen);
-    // sixty days on: everything erased, each as its own deletion's notice erases it; then woken weekly, in case anyone signs in before the gate is shut
-    h.ageClosing(60 * DAY);
+    // sixty days on (and the midnight after), but the gate shut meanwhile: nobody could export, so nothing is erased
+    h.ageClosing(61 * DAY);
+    h.env.GATE = "closed";
+    await h.sweepNow();
+    assert.ok(h.registered(A) && h.tablesOf(A) > 0, "erased while the gate was shut");
+    const dayLater = h.sweepWakes()!;
+    assert.ok(dayLater > Date.now() + DAY - 60_000 && dayLater <= Date.now() + DAY, "looked at again a day later");
+    // open again: everything erased, each as its own deletion's notice erases it; then woken weekly, in case anyone
+    // signs in before the gate is shut
+    h.env.GATE = "list";
     const stamp = h.stamp();
     await h.sweepNow();
     assert.deepEqual([h.registered(A), h.registered(B), h.tablesOf(A), h.tablesOf(B)], [false, false, 0, 0]);
     assert.notEqual(h.stamp(), stamp);
-    assert.ok(h.sweepWakes()! > Date.now() + WEEK - 60_000);
+    assert.ok(h.sweepWakes()! > Date.now() + WEEK - 60_000, `woken again in ${(h.sweepWakes()! - Date.now()) / 3_600_000} hours`);
     // the closing called off (the setting taken out): what was noted of it is forgotten, so that one set later is told for sixty days afresh
     h.env.CLOSING = undefined;
     await h.sweepNow();

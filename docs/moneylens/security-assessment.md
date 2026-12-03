@@ -2411,20 +2411,28 @@ taken from midnight in Vancouver; anything else is no closing, so no day is gues
 everyone's data). From the deploy that carries it:
 - every signed-in screen says from which day everything kept here is deleted, and how to export
   first (with the vault open, a button to Privacy and data; without, that opening it is the way);
-  the day is shown as a day in Vancouver, wherever the device is (`web/app/ui/Closing.tsx`);
+  the day is the real one, as the registry has it (below; asked of it by the vault's object when a
+  screen asks where it stands, and the day set when the registry cannot say, never a later one),
+  shown as a day in Vancouver wherever the device is (`web/app/ui/Closing.tsx`);
 - no new vault is begun (`vault/start` answers 410 "closing"), so the screen that would make one
   says so instead, and asks for no agreement first; everything else works, export included;
-- the registry notes when it first saw that day set (`closingSeen`: at the first sign-in or its
-  next waking, a week at most), and everything is erased at the later of the day and sixty days
-  after that. So a day set too soon, or one already past, still gives everyone sixty days from
-  when the server first said so; the notice is shown from the deploy, never later than that.
-  The registry's alarm is kept no later than that time;
+- the registry notes when it first saw that day set (`closingSeen`: at the first screen that asks
+  where it stands, the first sign-in, or its next waking), and everything is erased at the later
+  of the day and sixty days after that, taken to the next midnight in Vancouver. So a day set too
+  soon, or one already past, still gives everyone sixty days from when the server first said so,
+  and the day on the screen is that later day. The registry's alarm is kept no later than it;
 - then every account's data is erased as its own deletion's notice erases it (a new stamp, the
-  object emptied, the account forgotten; sweep.ts, `windDown`), twenty-five at a waking, waking
+  object emptied, the account forgotten; sweep.ts, `windDown`), twenty-five at a waking, begun at
+  a different account each time so that one whose erasing keeps failing holds up no other, waking
   again within the hour while any is left, then weekly, in case someone signs in before the gate
-  is shut. Logged by counts alone.
-Taking `CLOSING` out before the day calls it off: the registry forgets when it saw it, and a
-closing set later is told for sixty days afresh. Changing the day starts the sixty days again.
+  is shut. Logged by counts alone;
+- but nothing is erased while the gate is shut: nobody could export (the review, finding 2). The
+  registry looks again daily while anyone's data is left, and stops once nobody's is. The days the
+  gate was shut still count: to give people time again, set a later day (sixty days afresh).
+Taking `CLOSING` out before the day calls it off: the registry forgets when it saw it at its next
+sign-in or waking, and a closing set later is told for sixty days afresh. Changing the day starts
+the sixty days again. (Taken out and put back with the same day before the registry was reached
+keeps the first sight: that notice was shown. The review, finding 5.)
 
 **Who can do it.** Whoever can merge into `main` (GitHub) or change the Worker's settings
 (Cloudflare). ADM-5 asks the operator to name a second trusted person who can; that is the
@@ -2439,9 +2447,11 @@ erasing, could be added). The notice is on signed-in screens only.
 
 **Tested.** On Node: the setting read (`tests/closing.test.ts`); when the registry first saw it,
 kept, changed and forgotten; everyone erased so many at a waking, one that fails left for the
-next; through the Worker, every signed-in device told, `vault/start` refused, nothing erased
-before the sixty days and everything after, the closing called off; a shut gate taking the
-cookie (`tests/second-shell.test.ts`, "ADM-5"). In the browser: the notice on the screen asking
+next, failures at the start holding up no other; through the Worker, every signed-in device told
+the real day, `vault/start` refused, nothing erased before the sixty days nor while the gate is
+shut, everything after, the closing called off; a shut gate taking the cookie
+(`tests/second-shell.test.ts`, "ADM-5"). Reviewed by Claude Sonnet (SEC-9,
+`reviews/closing-sonnet.md`). In the browser: the notice on the screen asking
 for the passphrase, on the open vault with its button to Privacy and data, and the screen that
 would make a vault (`npm run test:app`, three pictures, axe).
 

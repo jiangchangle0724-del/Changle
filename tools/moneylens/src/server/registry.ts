@@ -107,7 +107,8 @@ export function closingSeen(db: Db, at: number, now: number): number {
 
 /** MoneyLens is not closing, or no more: a closing set again later is told for sixty days afresh. */
 export function forgetClosing(db: Db): void {
-  db.sql.exec(`DELETE FROM closing`);
+  // (read first: every sign-in asks, and writes nothing when there is nothing to forget)
+  if (db.sql.exec(`SELECT one FROM closing`).toArray().length > 0) db.sql.exec(`DELETE FROM closing`);
 }
 
 export const countAccounts = (db: Db): number => Number(db.sql.exec(`SELECT COUNT(*) AS n FROM accounts`).toArray()[0]?.n ?? 0);

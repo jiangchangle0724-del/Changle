@@ -56,11 +56,35 @@ test("closing erases every account's data as its deletion's notice does, so many
     },
     forget: (account: string) => (order.push(`forget ${account}`), forgetAccount(db, account)),
   };
-  assert.deepEqual(await windDown(doors), { erased: MOST_AT_ONCE - 1, left: true });
+  const first = () => 0;
+  assert.deepEqual(await windDown(doors, first), { erased: MOST_AT_ONCE - 1, left: true });
   assert.deepEqual(order.slice(0, 3), ["stamp", `erase ${id(0)}`, `forget ${id(0)}`]);
   assert.equal(countAccounts(db), 4);
   failing.clear();
-  assert.deepEqual(await windDown(doors), { erased: 4, left: false });
+  assert.deepEqual(await windDown(doors, first), { erased: 4, left: false });
   assert.equal(countAccounts(db), 0);
-  assert.deepEqual(await windDown(doors), { erased: 0, left: false });
+  assert.deepEqual(await windDown(doors, first), { erased: 0, left: false });
+});
+
+test("closing begins at a different account each waking, so that accounts whose erasing keeps failing never keep the others waiting", async () => {
+  const db = sqlite();
+  registryTables(db);
+  const n = MOST_AT_ONCE + 5;
+  for (let i = 0; i < n; i++) assert.ok(noteAccount(db, id(i), T0));
+  const failing = new Set(Array.from({ length: MOST_AT_ONCE }, (_, i) => id(i)));
+  const doors = {
+    ids: (after: string, most: number) => (db.sql.exec(`SELECT id FROM accounts WHERE id > ? ORDER BY id LIMIT ?`, after, most).toArray() as { id: string }[]).map((row) => row.id),
+    newStamp: () => undefined,
+    erase: async (account: string) => {
+      if (failing.has(account)) throw new Error("erase failed");
+    },
+    forget: (account: string) => forgetAccount(db, account),
+  };
+  // begun at the first: the twenty-five that fail are all it reaches
+  assert.deepEqual(await windDown(doors, () => 0), { erased: 0, left: true });
+  // begun past them: the other five go
+  assert.deepEqual(await windDown(doors, () => MOST_AT_ONCE), { erased: 5, left: true });
+  assert.equal(countAccounts(db), MOST_AT_ONCE);
+  // (a start out of range is brought within it)
+  assert.deepEqual(await windDown(doors, () => 10 * n), { erased: 0, left: true });
 });

@@ -107,9 +107,12 @@ Nothing is erased. To open again, set it back.
 **Close it, with notice** (the service discontinued):
 1. Pick a day at least 60 days away. Set `CLOSING` to it, written `YYYY-MM-DD` (for example
    `"CLOSING": "2027-03-01"` beside `GATE` in `wrangler.jsonc`), and merge.
-2. After the deploy, open money.changle.ca and check the notice is on the screen: it names the day.
-   No notice means the day was not read (a typo): nothing will be erased; fix it.
+2. After the deploy, open money.changle.ca and check the notice is on the screen: it names the day
+   everything goes (a later one than set, if the day set was under 60 days away). No notice means
+   the day was not read (a typo): nothing will be erased; fix it.
 3. Until the day, everything works but making a new vault; people export from Privacy and data.
+   Keep the gate open meanwhile: while it is shut nothing is erased, but nobody can export either,
+   and the days still count (to give people time again, set a later day).
 4. On the day (and never sooner than 60 days after the server first saw it), everyone's data is
    erased on its own, within the hour. Cloudflare's logs for the Worker say
    `moneylens: closed: N erased, none left`.
