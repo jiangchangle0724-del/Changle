@@ -97,7 +97,10 @@ export const WHO_MIN = 3;
 export function fillWho(text: string, name: string, lang: "zh" | "en"): string {
   if (!text.includes(WHO)) return text;
   const spaced = lang === "zh" && /^[\x20-\x7e]/.test(name) && /[\x20-\x7e]$/.test(name);
-  return text.replace(WHO, spaced ? ` ${name} ` : name).replace(/^ | $/g, "").replace(/ {2,}/g, " ");
+  return text
+    .replace(WHO, spaced ? ` ${name} ` : name)
+    .replace(/^ | $/g, "")
+    .replace(/ {2,}/g, " ");
 }
 
 /** A player to name, not the one named last time if anyone else will do. */

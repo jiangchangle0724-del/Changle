@@ -1,10 +1,11 @@
 import { Check, Trophy } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { MILD } from "../../data/prompts";
 import { CatChips, FingersSwitch, Hands, leadOf, OutLine, PromptBack, PromptCard, PromptDeck, PromptsRecap, toggled } from "../../games/PromptCard";
 import { UI } from "../../i18n";
+import { confetti } from "../../lib/confetti";
 import { haptic, sfx } from "../../lib/sfx";
 import type { PromptsView } from "../../shared/protocol";
 import { asFingers } from "../../shared/prompts";
@@ -36,6 +37,12 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
   useCue(v.phase === "answer", () => {
     sfx.pop();
     haptic(10);
+  });
+  // 全员沦陷: every phone throws confetti as the answers flip (with reduced motion it never fires)
+  const burst = useRef<HTMLCanvasElement>(null);
+  const still = useReducedMotion();
+  useCue(v.phase === "reveal" && !!v.result && "all" in v.result && !!v.result.all, () => {
+    if (!still) confetti(burst.current, { x: 0.5, y: 0.3, count: 160, spread: 120, power: 18 });
   });
 
   const rules = (
@@ -231,6 +238,7 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
       <Sheet open={recapOpen} onClose={() => setRecapOpen(false)} lang={lang} title={zh ? "这局小结" : "This game so far"}>
         <PromptsRecap lang={lang} people={people} tally={v.tally ?? {}} />
       </Sheet>
+      <canvas ref={burst} className="pd-confetti" aria-hidden="true" />
     </NetFrame>
   );
 }

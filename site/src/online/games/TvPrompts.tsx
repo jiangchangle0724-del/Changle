@@ -51,7 +51,7 @@ export default function TvPrompts({ v, sound }: TvViewProps<PromptsView>) {
     return (
       <>
         {text.slice(0, at)}
-        <span className="tvpr-who">{whoName || tx("TA", "them")}</span>
+        <span className="tvpr-lit">{whoName || tx("TA", "them")}</span>
         {text.slice(at + WHO.length)}
       </>
     );
