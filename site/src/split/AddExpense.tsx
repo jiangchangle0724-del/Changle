@@ -287,7 +287,7 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
     const to = saying(draft, ledger);
     if (!to || sending) return;
     const id = editing ? editing.id : newId();
-    const { paidIn, files: _unsaid, tip, tax, date, merchant, place, payment, category, refund, payers, ...said } = to;
+    const { paidIn, files: _unsaid, tip, tax, date, merchant, place, payment, category, refund, payers, items: _lines, ...said } = to;
     // a new expense goes as it is recorded here, its turn for the odd cents included: the parts shown are the parts everyone gets
     const done = editing
       ? record(ledger.id, { do: "edit", entry: id, to: { ...to, files: files.length ? files : null } })

@@ -1,7 +1,7 @@
 import { balances, portionsOf, settle } from "../src/split/core";
 import type { Expense, Ledger } from "../src/split/core/types";
-import { randomLedger } from "./split/ledgers";
-import { fewest, parts, standing } from "./split/second";
+import { randomLedger, rng } from "./split/ledgers";
+import { fewest, itemizedParts, parts, standing } from "./split/second";
 
 function check(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -116,3 +116,41 @@ for (const ledger of [minimal, removedTransfer]) {
 }
 check(disagreements === 0, `${disagreements} core disagreements on hand-checked gone: 0 examples`);
 console.log("ok gone: 0: 2 hand-checked ledgers");
+
+// 一起认领: itemized expenses, made up apart from randomLedger (whose ledgers are pinned in
+// tests/split.test.ts), compared with the core's parts. Some lines claimed by one, some shared by
+// portions, some by nobody; split equally or by shares; any amount around what the lines add up to.
+{
+  let compared = 0;
+  for (let seed = 1; seed <= 5000; seed++) {
+    const r = rng(seed * 7919);
+    const int = (lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+    const ids = Array.from({ length: int(2, 9) }, (_, i) => `p${i}`);
+    const ledger: Ledger = { id: "i", name: "", currency: "CAD", members: ids.map((id) => ({ id, name: id })), entries: [] };
+    const items = Array.from({ length: int(1, 14) }, (_, i) => {
+      const claimers = ids.filter(() => r() < (r() < 0.3 ? 0 : 0.35));
+      const by = Object.fromEntries(claimers.map((id) => [id, int(1, r() < 0.8 ? 1 : 12)]));
+      return { id: `i${i}`, name: `line ${i}`, amount: int(1, r() < 0.9 ? 9000 : 2_000_000), ...(claimers.length ? { by } : {}) };
+    });
+    const lines = items.reduce((sum, it) => sum + it.amount, 0);
+    const among = ids.filter(() => r() < 0.7);
+    const split = r() < 0.75 ? { how: "equal" as const, among: among.length ? among : [ids[0]] } : { how: "shares" as const, shares: Object.fromEntries(ids.map((id) => [id, int(0, 5)]).filter(([, n]) => n)) };
+    if (split.how === "shares" && !Object.keys(split.shares).length) split.shares[ids[0]] = 1;
+    const amount = Math.max(1, Math.round(lines * (0.7 + r() * 0.6)) + int(-3, 3));
+    const expense: Expense = { kind: "expense", id: `e${seed}`, at: 1, payer: ids[0], amount, note: "", split, rot: int(0, 40), items };
+    ledger.entries.push(expense);
+    const core = portionsOf(expense, ledger);
+    compare(itemizedParts(expense, ledger), core, { seed, expense });
+    check(Object.values(core).reduce((a, n) => a + n, 0) === amount, `seed ${seed}: the parts come to the amount`);
+    compared += 1;
+  }
+  // by hand: $69 of hot pot, $60 of lines; 小王 the beef ($30) and two of three dumplings; 阿美 the beer; Steve one dumpling
+  const hand: Ledger = { id: "h", name: "", currency: "CAD", members: ["s", "w", "m"].map((id) => ({ id, name: id })), entries: [] };
+  const hotpot: Expense = {
+    kind: "expense", id: "h", at: 1, payer: "s", amount: 6900, note: "", rot: 0, split: { how: "equal", among: ["s", "w", "m"] },
+    items: [{ id: "a", name: "beef", amount: 3000, by: { w: 1 } }, { id: "b", name: "beer", amount: 1200, by: { m: 1 } }, { id: "c", name: "dumplings", amount: 1800, by: { s: 1, w: 2 } }],
+  };
+  compare(itemizedParts(hotpot, hand), { s: 690, w: 4830, m: 1380 }, "hand: everything claimed, tax and tip in proportion");
+  compare(itemizedParts({ ...hotpot, items: hotpot.items!.map(({ by: _by, ...it }) => it) }, hand), { s: 2300, w: 2300, m: 2300 }, "hand: nothing claimed, three ways");
+  console.log(`ok itemized expenses: ${compared} compared with the core, and 2 by hand`);
+}

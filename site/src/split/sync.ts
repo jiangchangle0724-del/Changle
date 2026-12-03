@@ -10,8 +10,8 @@
  * and when, is syncer.ts. Tests: tests/split-sync.test.ts.
  */
 import { applyChange, rebase, type Change, type Sent, type Took } from "./changes";
-import type { Ledger, Member } from "./core";
-import { LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, tidy } from "./ops";
+import type { Item, Ledger, Member } from "./core";
+import { keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, tidy } from "./ops";
 
 /** The server's ledger and the number of its last change. */
 export type Snapshot = { seq: number; ledger: Ledger };
@@ -157,7 +157,9 @@ export function holds(l: Ledger, c: Change): boolean {
         (c.to.date === undefined || (e.date ?? null) === (c.to.date ?? null)) &&
         (c.to.category === undefined || (e.category ?? null) === (c.to.category ?? null)) &&
         (c.to.refund === undefined || (e.refund ?? null) === (c.to.refund ?? null)) &&
-        (c.to.payers === undefined || samePaid(e.payers, c.to.payers))
+        (c.to.payers === undefined || samePaid(e.payers, c.to.payers)) &&
+        // (the lines, not who had them: an edit leaves claims as they are)
+        (c.to.items === undefined || same(linesOf(e.items), linesOf(c.to.items ?? undefined)))
       );
     }
     case "out": {
@@ -178,8 +180,16 @@ export function holds(l: Ledger, c: Change): boolean {
       return !l.members.some((m) => m.id === c.member);
     case "title":
       return l.name === tidy(c.name, LEDGER_NAME_MAX);
+    case "claim": {
+      const e = entry(c.entry);
+      const line = e?.kind === "expense" && e.gone === undefined ? e.items?.find((it) => it.id === c.item) : undefined;
+      return !!line && (line.by?.[c.member] ?? 0) === c.portion;
+    }
   }
 }
+
+/** A receipt's lines as an edit says them: what each is and what it came to, not who had it (none: none). */
+const linesOf = (items: Item[] | undefined) => (items?.length ? keptLines(items).map(({ id, name, amount }) => ({ id, name, amount })) : null);
 
 /**
  * The server's answer to what was sent. Those changes stop waiting, whatever became of them. One

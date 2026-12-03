@@ -16,9 +16,11 @@
  * 11. Tip and tax: kept to show, in the currency paid in, never more than was paid, never part of
  *     anyone's share; a change that doesn't mention them keeps them while what was paid stays.
  * 12. The day an expense was spent: a day the calendar has; a change that doesn't mention it leaves it.
+ * 一起认领: an expense kept with its receipt's lines; claims made on several phones at once all count.
  */
-import { balances, expensesOf, MAX_MEMBERS, nextRot, portionsOf, settlement, spent, type Entry, type Expense, type Ledger, type Split } from "../src/split/core";
-import { accept, applyChange, MAX_ENTRIES, MAX_FILES, parseSent, rebase, type Change, type Sent, type Took } from "../src/split/changes";
+import { balances, expensesOf, MAX_ITEMS, MAX_MEMBERS, nextRot, portionsOf, settlement, spent, type Entry, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
+import { accept, applyChange, MAX_ENTRIES, MAX_FILES, MAX_LINES, parseSent, rebase, type Change, type Sent, type Took } from "../src/split/changes";
+import { holds } from "../src/split/sync";
 import { addExpense, PAY_MAX, removeMember, renameMember, startLedger } from "../src/split/ops";
 import { asLedger } from "../src/split/shape";
 import { randomLedger, rng } from "./split/ledgers";
@@ -672,6 +674,91 @@ const count = (took: Took[], what: Took) => took.filter((t) => t === what).lengt
   eq([(sentEdit({ s: 9000, w: 9600 })?.change as { to: Record<string, unknown> }).to.payers, (sentEdit(null)?.change as { to: Record<string, unknown> }).to.payers === null, sentEdit([1, 2])], [{ s: 9000, w: 9600 }, true, null], "an edit: payers or null come through; anything else isn't a change");
   const served = serve(start, [sent({ do: "expense", expense: dinner })]);
   eq(balances(asLedger(JSON.parse(JSON.stringify(served.ledger)))!), balances(l), "the server keeps them, and a phone reads them back the same");
+}
+
+// ---------- 一起认领: an expense kept with its receipt's lines, each claimed on its own phone ----------
+{
+  const start = startLedger("c", "火锅", "CAD", [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }]);
+  const three = { how: "equal" as const, among: ["s", "w", "m"] };
+  // $60 of lines, $69 paid with tax and tip
+  const lines: Item[] = [
+    { id: "a", name: "牛肉", amount: 3000 },
+    { id: "b", name: "啤酒", amount: 1200 },
+    { id: "c", name: "饺子", amount: 1800 },
+  ];
+  const hotpot: Expense = { kind: "expense", id: "h", at: 1, payer: "s", amount: 6900, note: "火锅", split: three, rot: 0, items: lines };
+  const l0 = applyChange(start, { do: "expense", expense: hotpot })!;
+  const parts = (l: Ledger) => portionsOf(l.entries.find((e) => e.id === "h") as Expense, l);
+  eq([(l0.entries[0] as Expense).items, parts(l0)], [lines, { s: 2300, w: 2300, m: 2300 }], "kept with its lines; nobody has claimed anything yet: shared three ways, as its split says");
+  const claim = (l: Ledger, item: string, member: string, portion: number) => applyChange(l, { do: "claim", entry: "h", item, member, portion });
+  const one = claim(l0, "a", "w", 1)!;
+  eq(parts(one), { s: 1150, w: 4600, m: 1150 }, "小王 had the beef: he bears it and his part of the rest; the lines nobody claimed are still shared three ways");
+  let l = claim(claim(claim(one, "b", "m", 1)!, "c", "s", 1)!, "c", "w", 2)!;
+  eq([parts(l), balances(l)], [{ s: 690, w: 4830, m: 1380 }, { s: 6210, w: -4830, m: -1380 }], "everything claimed (the dumplings two to one): each bears what they had, and tax and tip in proportion");
+  eq(claim(l, "c", "w", 2), null, "the same claim again changes nothing");
+  l = claim(l, "c", "w", 0)!;
+  eq([(l.entries[0] as Expense).items![2].by, parts(l)], [{ s: 1 }, { s: 2070, w: 3450, m: 1380 }], "0: 小王 had none of the dumplings after all, and Steve had them all");
+  const off: [string, Ledger | null][] = [
+    ["a line it hasn't", claim(l, "z", "w", 1)],
+    ["an expense there isn't", applyChange(l, { do: "claim", entry: "x", item: "a", member: "w", portion: 1 })],
+    ["someone not in the ledger", claim(l, "a", "x", 1)],
+    ["a hundred portions", claim(l, "a", "m", 100)],
+    ["half a portion", claim(l, "a", "m", 1.5)],
+    ["less than none", claim(l, "a", "m", -1)],
+    ["an expense taken out", applyChange(applyChange(l, { do: "out", entry: "h", at: 5 })!, { do: "claim", entry: "h", item: "a", member: "m", portion: 1 })],
+  ];
+  eq(off.filter(([, got]) => got !== null).map(([why]) => why), [], "no claim: on a line it hasn't, an expense there isn't, for someone not in it, a hundred or half a portion or less than none, on an expense taken out");
+  // several phones at once: whatever order they arrive in, every claim counts
+  const claims: Sent[] = [
+    { id: "k1", at: 2, change: { do: "claim", entry: "h", item: "a", member: "w", portion: 1 }, by: "w" },
+    { id: "k2", at: 2, change: { do: "claim", entry: "h", item: "b", member: "m", portion: 1 }, by: "m" },
+    { id: "k3", at: 2, change: { do: "claim", entry: "h", item: "c", member: "s", portion: 1 }, by: "s" },
+    { id: "k4", at: 3, change: { do: "claim", entry: "h", item: "c", member: "w", portion: 2 }, by: "w" },
+  ];
+  const orders = [[0, 1, 2, 3], [3, 2, 1, 0], [1, 3, 0, 2], [2, 0, 3, 1, 0, 3]];
+  eq(orders.map((order) => parts(serve(l0, order.map((i) => claims[i])).ledger)), orders.map(() => ({ s: 690, w: 4830, m: 1380 })), "four claims from three phones, in any order, twice over: all of them count, once");
+  // an edit to the lines keeps whoever had a line it still has, whatever the editing phone thought
+  const said = { payer: "s", amount: 6900, note: "火锅", split: three };
+  const fixed: Item[] = [{ id: "a", name: "肥牛", amount: 3200 }, { id: "b", name: "啤酒", amount: 1000, by: { s: 1 } }, { id: "d", name: "可乐", amount: 600, by: { m: 1 } }];
+  const edited = applyChange(l, { do: "edit", entry: "h", to: { ...said, items: fixed } })!;
+  eq((edited.entries[0] as Expense).items, [{ id: "a", name: "肥牛", amount: 3200, by: { w: 1 } }, { id: "b", name: "啤酒", amount: 1000, by: { m: 1 } }, { id: "d", name: "可乐", amount: 600, by: { m: 1 } }], "lines edited: a line it had keeps who had it (the editing phone's say is passed by), a new line comes with whoever it says, a line taken off goes");
+  eq((applyChange(l, { do: "edit", entry: "h", to: { ...said, note: "涮锅" } })!.entries[0] as Expense).items, (l.entries[0] as Expense).items, "an edit that doesn't say: the lines stay, claims and all");
+  const plain = applyChange(l, { do: "edit", entry: "h", to: { ...said, items: null } })!;
+  eq(["items" in plain.entries[0], parts(plain)], [false, { s: 2300, w: 2300, m: 2300 }], "null: not split by lines any more, shared as its split says");
+  // what holds
+  eq([holds(l, claims[1].change), holds(l0, claims[1].change), holds(edited, { do: "edit", entry: "h", to: { ...said, items: fixed } })], [true, false, true], "a claim holds when the ledger says that much; an edit to the lines holds whoever had them");
+  // not taken
+  const bad: [string, Partial<Expense>][] = [
+    ["split by amounts", { split: { how: "exact", amounts: { s: 6900 } } }],
+    ["a refund", { refund: true }],
+    ["no lines", { items: [] }],
+    ["two lines with one id", { items: [lines[0], { ...lines[1], id: "a" }] }],
+    ["a line with no name", { items: [{ ...lines[0], name: "  " }] }],
+    ["a line of nothing", { items: [{ ...lines[0], amount: 0 }] }],
+    ["a line with an id that isn't one", { items: [{ ...lines[0], id: "a b" }] }],
+    ["someone not in the ledger had one", { items: [{ ...lines[0], by: { x: 1 } }] }],
+    ["a portion of a hundred", { items: [{ ...lines[0], by: { w: 100 } }] }],
+    ["too many lines", { items: Array.from({ length: MAX_ITEMS + 1 }, (_, i) => ({ id: `i${i}`, name: "x", amount: 1 })) }],
+  ];
+  eq(bad.filter(([, more]) => applyChange(start, { do: "expense", expense: { ...hotpot, ...more } }) !== null).map(([why]) => why), [], "not taken: split by amounts, a refund, no lines, one id twice, a line with no name or of nothing or a bad id, someone not in it, a hundred portions, too many lines");
+  eq((applyChange(start, { do: "expense", expense: { ...hotpot, items: [{ id: "a", name: `  ${"牛".repeat(70)}  `, amount: 100 }] } })!.entries[0] as Expense).items![0].name, "牛".repeat(60), "a long name is cut to 60, as kept");
+  // someone who had something can't be taken off; a ledger holds MAX_LINES lines in all
+  eq(applyChange(applyChange(start, { do: "expense", expense: { ...hotpot, split: { how: "equal", among: ["s", "w"] }, items: [{ ...lines[0], by: { m: 1 } }] } })!, { do: "remove", member: "m" }), null, "阿美 had a line, though the split doesn't name her: she can't be taken off");
+  const many = (n: number, id: string): Expense => ({ ...hotpot, id, items: Array.from({ length: n }, (_, i) => ({ id: `i${i}`, name: "x", amount: 1 })) });
+  let full = start;
+  for (let n = 0, i = 0; n < MAX_LINES; n += Math.min(MAX_ITEMS, MAX_LINES - n), i++) full = applyChange(full, { do: "expense", expense: many(Math.min(MAX_ITEMS, MAX_LINES - n), `f${i}`) })!;
+  const most = applyChange(full, { do: "edit", entry: "f0", to: { ...said, items: Array.from({ length: MAX_ITEMS - 1 }, (_, i) => ({ id: `i${i}`, name: "x", amount: 1 })) } });
+  eq([full.entries.reduce((n, e) => n + ((e as Expense).items?.length ?? 0), 0), applyChange(full, { do: "expense", expense: many(1, "g") }), applyChange(full, { do: "expense", expense: { ...hotpot, id: "g", items: undefined } }) !== null, most !== null && applyChange(most, { do: "edit", entry: "f0", to: { ...said, items: (full.entries[0] as Expense).items! } }) !== null, applyChange(full, { do: "edit", entry: "f37", to: { ...said, items: Array.from({ length: MAX_ITEMS }, (_, i) => ({ id: `i${i}`, name: "x", amount: 1 })) } })], [MAX_LINES, null, true, true, null], `a ledger with ${MAX_LINES} lines takes no more: no expense with lines (one without, yes), no edit adding lines (one taking some off and putting them back, yes)`);
+  // over the network
+  const sentClaim = (c: Record<string, unknown>) => parseSent({ id: "k", at: 1, change: { do: "claim", entry: "h", item: "a", member: "w", portion: 1, ...c } });
+  eq([sentClaim({})?.change, sentClaim({ item: "a b" }), sentClaim({ portion: "1" }), sentClaim({ member: undefined }), sentClaim({ extra: 1 })?.change], [{ do: "claim", entry: "h", item: "a", member: "w", portion: 1 }, null, null, null, { do: "claim", entry: "h", item: "a", member: "w", portion: 1 }], "a claim comes through as itself; a bad line id, a portion in words or nobody isn't one; nothing extra rides in");
+  const sentNew = (items: unknown) => parseSent({ id: "c-i", at: 1, change: { do: "expense", expense: { ...hotpot, items } } });
+  eq([(sentNew(lines)?.change as { expense: Expense }).expense.items, sentNew("牛肉"), sentNew([{ id: "a", name: "牛肉" }]), sentNew([{ ...lines[0], by: { w: "1" } }]), sentNew([{ ...lines[0], extra: 1 }]) && (sentNew([{ ...lines[0], extra: 1 }])!.change as { expense: Expense }).expense.items], [lines, null, null, null, [lines[0]]], "lines come through; words, a line with no amount or a portion in words make it no change; nothing extra rides in");
+  const served = serve(start, [sent({ do: "expense", expense: hotpot }), ...claims]);
+  const read = asLedger(JSON.parse(JSON.stringify(served.ledger)))!;
+  eq([balances(read), balances(served.ledger)], [{ s: 6210, w: -4830, m: -1380 }, { s: 6210, w: -4830, m: -1380 }], "the server keeps the lines and the claims, and a phone reads them back the same");
+  const damaged = asLedger({ ...read, entries: [{ ...read.entries[0], items: [{ id: "a", name: 7 }] }] })!;
+  eq(["items" in damaged.entries[0], parts(damaged)], [false, { s: 2300, w: 2300, m: 2300 }], "lines damaged in storage: left out, and the expense is shared as its split says");
 }
 
 if (failed) {

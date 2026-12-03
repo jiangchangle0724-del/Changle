@@ -49,9 +49,17 @@ function isEntry(x: unknown): x is Entry {
   return x.kind === "expense" && isText(x.payer) && isText(x.note) && isCount(x.rot) && isSplit(x.split);
 }
 
-/** An expense of a kind this phone doesn't know (one a later page added) is kept, without the kind. */
+/** Receipt lines (一起认领) in the shape of them: each an id, a name, an amount, and who had it (numbers by id) or nobody. */
+const isLines = (x: unknown): boolean =>
+  Array.isArray(x) && x.every((it) => isRecord(it) && isText(it.id) && isText(it.name) && isCount(it.amount) && (it.by === undefined || (isRecord(it.by) && Object.values(it.by).every(isCount))));
+
+/** An expense of a kind this phone doesn't know (one a later page added) is kept, without the kind; receipt lines out of shape are left out, and it is shared as its split says. */
 const knownKind = (e: Entry): Entry => {
   if (e.kind !== "expense") return e;
+  if (e.items !== undefined && !isLines(e.items)) {
+    const { items: _bad, ...rest } = e;
+    return knownKind(rest);
+  }
   // (a refund is said by true alone; anything else in its place is as good as nothing)
   if (e.refund !== undefined && e.refund !== true) {
     const { refund: _unknown, ...rest } = e;

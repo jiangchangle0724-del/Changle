@@ -23,6 +23,15 @@ export type Split =
   /** what each one owes, in smallest units; they add up to the expense */
   | { how: "exact"; amounts: Record<string, number> };
 
+/**
+ * A line of a receipt kept on an expense, for each one to claim what they had (一起认领,
+ * Expense.items). `amount` is in smallest units of what was paid (`paidIn`'s currency when there is
+ * one, else the ledger's), above zero. `by` is who had it and how much of it: a whole number for
+ * each (1 to MAX_PORTION, core/items.ts), the line shared in proportion (1 and 1, half each; 2 and
+ * 1, two thirds and a third). A line nobody has claimed has no `by`.
+ */
+export type Item = { id: string; name: string; amount: number; by?: Record<string, number> };
+
 /** Something one member paid for, shared between some of them. */
 export type Expense = {
   kind: "expense";
@@ -91,6 +100,16 @@ export type Expense = {
    * whoever got it holds it for them (ledger.ts, netsOf). Never with a tip or tax.
    */
   refund?: true;
+  /**
+   * 一起认领 (2026-12-02, as Splitwise's Itemize and the live bill splitters, Tab and Fygit): its
+   * receipt's lines, each claimed by whoever had it, on their own phones. It is then shared by what
+   * each had (core/items.ts): a line by whoever claimed it, in proportion to their portions; a line
+   * nobody has claimed yet by everyone `split` says it is for, as if it weren't itemized; and what
+   * no line says (tax, tip, a fee, a discount) in proportion to all that, so the parts come to
+   * `amount`. Only with a split equally or by shares, and never on a refund. One without lines has
+   * no `items`.
+   */
+  items?: Item[];
   /** when it was taken out, if it was: any number here means taken out (0 too), and it counts for nothing */
   gone?: number;
 };

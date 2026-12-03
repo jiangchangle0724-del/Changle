@@ -890,7 +890,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(lines.map((l) => l.who), ["开账本的人", "开账本的人", "有人", "有人", "你", "小王", "美美", "小王", "你", "小王", "美美", "小王", "你"], "who: you, by today's names; whoever started it for a lock; someone for a phone that didn't say, or a person no longer in the ledger");
   eq(lines.find((l) => l.text.startsWith("改了一笔"))?.detail, "金额 $186.00 改成 $200.00，改成你付，备注改成 晚饭和酒", "an edit says what it changed");
   const edit = lines.find((l) => l.text.startsWith("改了一笔"))?.action;
-  eq(edit, { word: "revert", change: { do: "edit", entry: "e1", to: { payer: "w", amount: 18600, note: "晚饭", split: dinner.split, paidIn: null, files: null, tip: null, tax: null, date: null, merchant: null, place: null, payment: null, category: null, refund: null, payers: null } } }, "the latest edit of an expense still in the ledger offers to change it back to what it was");
+  eq(edit, { word: "revert", change: { do: "edit", entry: "e1", to: { payer: "w", amount: 18600, note: "晚饭", split: dinner.split, paidIn: null, files: null, tip: null, tax: null, date: null, merchant: null, place: null, payment: null, category: null, refund: null, payers: null, items: null } } }, "the latest edit of an expense still in the ledger offers to change it back to what it was");
   const backAgain = applyChange(now, edit!.change)!;
   const { rot: _r1, ...was } = dinner;
   const { rot: _r2, ...isNow } = backAgain.entries.find((e) => e.id === "e1") as Expense;
@@ -1043,6 +1043,37 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   const read = asSince({ seq: 3, changes: [{ seq: 1, at: 5, sent: { id: "c1", at: 4, by: "w", change: { do: "title", name: "x" }, extra: 1 } }, { seq: 2, at: 6, lock: true }, { seq: 3, at: 7, sent: { id: "c3" } }, null, { seq: -1, at: 1, lock: false }, { seq: 4, at: "8", lock: true }] });
   eq(read, { seq: 3, changes: [{ seq: 1, at: 5, sent: { id: "c1", at: 4, change: { do: "title", name: "x" }, by: "w" } }, { seq: 2, at: 6, lock: true }] }, "the server's record is read line by line: a change as any change is read, a lock; what is neither is left out");
   for (const x of [null, [], { seq: 1 }, { seq: "1", changes: [] }, { changes: [] }]) ok(asSince(x) === null, `${JSON.stringify(x)} is no record`);
+
+  // 一起认领: one person's claims on one expense in a row are one line; for someone else, they're named
+  {
+    const hotpot: Expense = { kind: "expense", id: "h", at: 1, payer: "s", amount: 6900, note: "火锅", split: { how: "equal", among: ["s", "w", "m"] }, rot: 0, items: [{ id: "a", name: "牛肉", amount: 3000 }, { id: "b", name: "啤酒", amount: 1200 }, { id: "c", name: "饺子", amount: 1800 }] };
+    const claim = (item: string, member: string, portion: number): Change => ({ do: "claim", entry: "h", item, member, portion });
+    const steps2: [Change, string][] = [
+      [{ do: "expense", expense: hotpot }, "s"],
+      [claim("a", "w", 1), "w"],
+      [claim("c", "w", 1), "w"],
+      [claim("b", "m", 1), "s"],
+      [claim("c", "w", 2), "w"],
+      [claim("a", "w", 0), "w"],
+      [{ do: "edit", entry: "h", to: { payer: "s", amount: 6900, note: "火锅", split: hotpot.split, items: [...hotpot.items!, { id: "d", name: "可乐", amount: 600 }] } }, "s"],
+    ];
+    let l = start;
+    const lg: Logged[] = steps2.map(([change, by], i) => {
+      l = applyChange(l, change) ?? l;
+      return { seq: i + 1, at: clock + i, sent: { id: `h${i}`, at: clock + i, change, by } };
+    });
+    const said = historyOf(l, lg, [], "s", "zh", clock + 10);
+    eq(said.map((x) => [x.who, x.text, x.detail ?? ""]), [
+      ["你", "改了一笔：火锅 $69.00", "小票明细改了"],
+      ["小王", "不要 牛肉 了", ""],
+      ["小王", "改了 饺子 2 份", ""],
+      ["你", "替阿美认领了 啤酒", ""],
+      ["小王", "认领了 牛肉、饺子", ""],
+      ["你", "记了一笔：火锅 $69.00", ""],
+    ], "claims: 小王's two in a row are one line; Steve claiming for 阿美 names her; 2 portions said; unclaiming said; an edit to the lines says so");
+    eq(historyOf(l, lg, [], "s", "en", clock + 10).slice(1, 5).map((x) => x.text), ["Unclaimed 牛肉", "Changed 饺子 ×2", "Claimed 啤酒 for 阿美", "Claimed 牛肉, 饺子"], "and in English");
+    eq(said.filter((x) => x.text.includes("认领") || x.text.includes("份")).some((x) => x.action), false, "a claim offers nothing to undo: it is undone by claiming again");
+  }
 }
 
 // ---------- 13. the picture of the plan (结清图) ----------

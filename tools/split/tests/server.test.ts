@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, before } from "node:test";
 import type { Sent } from "../../../site/src/split/changes";
+import { balances, type Expense } from "../../../site/src/split/core";
 import { viewKeyOf } from "../../../site/src/split/viewKey";
 import { FILE_MAX, KEY_HEADER, LIVE_PROTOCOL, NEXT_HEADER, OWNER_HEADER, VIEW_HEADER, type Files, type InviteSent, type MineBody, type MyFiles, type MyInvites, type MyLedgers, type ItemsReply, type Push, type Pushed, type ReadReply, type Reminded, type Since, type Snapshot, type Stored } from "../src/room/protocol";
 import { SESSION, STRANGER } from "./accounts";
@@ -827,3 +828,26 @@ test("催一下 by mail: the day's allowances, and what didn't go out gives back
   }
   assert.equal((await mailsSent()).length, 13, "three to 小王's address, one to another, and Amy's ten");
 });
+
+test("一起认领: an expense kept with its receipt's lines; claims sent from several phones at once all count", async () => {
+  const { id, key } = await make();
+  const lines = [{ id: "a", name: "牛肉", amount: 3000 }, { id: "b", name: "啤酒", amount: 1200 }, { id: "c", name: "饺子", amount: 1800 }];
+  const hotpot = expense("h", 6900);
+  (hotpot.change as { expense: Record<string, unknown> }).expense.items = lines;
+  assert.deepEqual((await call<Pushed>("POST", `/ledgers/${id}/changes`, key, { changes: [hotpot] })).data.took, ["new"]);
+  const claim = (item: string, member: string, portion: number): Sent => ({ id: `k${++n}-${randomUUID()}`, at: Date.now(), change: { do: "claim", entry: "h", item, member, portion }, by: member });
+  // four phones at the table, each sending as it taps, all at once
+  const answers = await Promise.all([claim("a", "w", 1), claim("b", "m", 1), claim("c", "s", 1), claim("c", "w", 2)].map((c) => call<Pushed>("POST", `/ledgers/${id}/changes`, key, { changes: [c] })));
+  assert.deepEqual(answers.map((a) => a.data.took), [["new"], ["new"], ["new"], ["new"]]);
+  const got = (await call<Snapshot>("GET", `/ledgers/${id}`, key)).data.ledger;
+  const kept = got.entries.find((e) => e.id === "h") as Expense;
+  assert.deepEqual(kept.items, [{ id: "a", name: "牛肉", amount: 3000, by: { w: 1 } }, { id: "b", name: "啤酒", amount: 1200, by: { m: 1 } }, { id: "c", name: "饺子", amount: 1800, by: { s: 1, w: 2 } }]);
+  assert.deepEqual(balances(got), { s: 6210, w: -4830, m: -1380 }, "each bears what they had, tax and tip in proportion");
+  // a claim that changes nothing, or on a line it hasn't: nothing
+  const nothing = await call<Pushed>("POST", `/ledgers/${id}/changes`, key, { changes: [claim("c", "w", 2), claim("z", "w", 1)] });
+  assert.deepEqual(nothing.data.took, ["nothing", "nothing"]);
+  // a 查看链接 can't claim
+  const look = await call("POST", `/ledgers/${id}/changes`, await viewKeyOf(key), { changes: [claim("a", "m", 1)] });
+  assert.equal(look.status, 403);
+});
+
