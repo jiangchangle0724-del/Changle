@@ -1,10 +1,11 @@
-import { FastForward, Hand, Maximize2, Minimize2, Pause, Play, Rewind, SkipBack, SkipForward } from "lucide-react";
+import { FastForward, Hand, Maximize2, Mic, Minimize2, Pause, Play, Rewind, SkipBack, SkipForward } from "lucide-react";
+import { useRef, useState } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { onAir, reqOrder } from "../../../shared/dj/deck";
 import { DECK } from "../../../shared/dj/types";
 import type { DjView, ReqView } from "../../../shared/protocol";
 import { haptic } from "../../../lib/sfx";
-import { songName } from "../deck/words";
+import { CHEERS, songName } from "../deck/words";
 import { mixLine } from "../parts";
 
 /** What a phone tells the room: the game action `{ x, ...data }`. */
@@ -33,6 +34,17 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
   const gift = aired && (aired.to || aired.note) ? aired : null;
   const giftLine = gift ? (zh ? `${gift.to ? `点给 ${gift.to}` : ""}${gift.to && gift.note ? "：" : ""}${gift.note ?? ""}` : `${gift.to ? `For ${gift.to}` : ""}${gift.to && gift.note ? ": " : ""}${gift.note ?? ""}`) : null;
   const bday = live && aired?.bday ? aired : null;
+  // 唱歌模式 (Dec 2): someone sings the song on now: the table cheers them on (the singer sees the count)
+  const singing = live && song?.sing ? song : null;
+  const [pops, setPops] = useState<{ id: number; k: number }[]>([]);
+  const popN = useRef(0);
+  const cheer = (k: number) => {
+    haptic(8);
+    g("cheer", { k });
+    const id = ++popN.current;
+    setPops((list) => [...list.slice(-11), { id, k }]);
+    window.setTimeout(() => setPops((list) => list.filter((p) => p.id !== id)), 800);
+  };
   const by = song?.by ?? coming?.by ?? null;
   const nameIn = (r: ReqView | null) => (r ? (songName(r, zh) ?? (r.yt ? (zh ? "一首 YouTube 上的歌" : "A song from YouTube") : zh ? "一首歌" : "A song")) : null);
   const whose = (pid: string) => (pid === me ? (zh ? "你点的" : "Yours") : zh ? `${nameOf(pid)} 点的` : `${nameOf(pid)}'s`);
@@ -76,6 +88,39 @@ export function Player({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; 
           </span>
         )}
       </div>
+      {singing &&
+        (singing.by === me ? (
+          <p className="djk-sing-you" role="status">
+            <Mic size={20} aria-hidden="true" />
+            <span>{zh ? "你在唱！歌词在电视上" : "You're singing! The lyrics are on the TV"}</span>
+            {(singing.cheers ?? 0) > 0 && <b className="tabular">{`${CHEERS[0].face} ${singing.cheers}`}</b>}
+          </p>
+        ) : (
+          <div className="djk-cheer" role="group" aria-label={zh ? `给 ${nameOf(singing.by)} 喝彩` : `Cheer ${nameOf(singing.by)} on`}>
+            <span className="djk-cheer-head">
+              <Mic size={18} aria-hidden="true" />
+              <span>{zh ? `${nameOf(singing.by)} 在唱，给 TA 喝彩` : `${nameOf(singing.by)} is singing. Cheer them on`}</span>
+              {(singing.cheers ?? 0) > 0 && <b className="tabular">{`${CHEERS[0].face} ${singing.cheers}`}</b>}
+            </span>
+            <span className="djk-cheer-keys">
+              {CHEERS.map((c, k) => (
+                <button key={c.face} type="button" className="djk-cheer-key" onClick={() => cheer(k)}>
+                  <span className="djk-cheer-face" aria-hidden="true">
+                    {c.face}
+                  </span>
+                  {zh ? c.zh : c.en}
+                  {pops
+                    .filter((p) => p.k === k)
+                    .map((p) => (
+                      <span key={p.id} className="djk-cheer-pop" aria-hidden="true">
+                        {c.face}
+                      </span>
+                    ))}
+                </button>
+              ))}
+            </span>
+          </div>
+        ))}
       <div className="djk-player-keys" role="group" aria-label={zh ? "播放控制" : "Playback"}>
         <button type="button" className="djk-key" disabled={!live || moving || !before} onClick={() => press("prev")}>
           <SkipBack size={24} aria-hidden="true" />

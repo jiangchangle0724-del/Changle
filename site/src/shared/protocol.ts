@@ -117,6 +117,8 @@ export type Fx =
   | "song"
   | "mix"
   | "sfx"
+  /** 打碟's 唱歌模式: a cheer for the singer (data [kind]) */
+  | "cheer"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
   | "toss";
 

@@ -30,6 +30,7 @@ import {
   PAD_IDS,
   QUEUE_MAX,
   REQ_CHARS,
+  CHEER,
   GIFT,
   BDAY_WORDS,
   SET_PHASES,
@@ -97,6 +98,7 @@ function fresh(set: number): RoomState {
     dancer: true,
     sfxAt: {},
     sfxLast: [],
+    cheerAt: {},
   };
 }
 
@@ -129,6 +131,7 @@ function norm(s: RoomState): RoomState {
   s.dancer ??= true;
   s.sfxAt ??= {};
   s.sfxLast ??= [];
+  s.cheerAt ??= {};
   // a deck saved before a field existed gets it fresh
   s.deck = { ...freshDeck(), ...s.deck };
   return s;
@@ -222,6 +225,14 @@ function swapped(s: RoomState, api: Api) {
     const whole = d.up.yt ? { yt: d.up.yt } : d.up.local && !d.local ? { local: d.up.local } : null;
     if (whole) {
       d.song = { id: d.up.id, ...whole, by: d.up.by, at: api.now };
+      // 唱歌模式: a karaoke video sung along to, its lyrics over the whole TV
+      if (d.up.sing && whole.yt) {
+        d.song.sing = true;
+        if (!s.full) {
+          s.full = true;
+          d.song.full = true;
+        }
+      }
       // (a switch that landed while the room was paused: its time starts with 播放)
       if (!d.paused) api.timer("song", d.song.at + DECK.songMaxMs);
     }
@@ -243,6 +254,10 @@ function swapped(s: RoomState, api: Api) {
  */
 function songOver(s: RoomState, api: Api, soon = false) {
   const d = s.deck;
+  // 唱歌模式: the big screen's 唱完了 (who sang, the cheers); the video back in its corner
+  const was = d.song;
+  if (was?.sing) d.sung = { id: was.id, by: was.by, n: was.cheers ?? 0, at: api.now };
+  if (was?.full && s.full) s.full = false;
   d.song = null;
   d.tap = false;
   api.clear("song");
@@ -483,6 +498,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   if (to) r.to = to;
   if (note) r.note = note;
   if (g.bday === true || (note && BDAY_WORDS.test(note))) r.bday = true;
+  if (g.sing === true) r.sing = true;
   d.reqAt[by] = now;
   d.reqs.push(r);
   api.fx("req", by);
@@ -657,8 +673,10 @@ function calm(s: RoomState, api: Api) {
   d.up = null;
   d.now = null;
   d.ending = null;
-  // and the mixer as the music plays; the recap notes the music stopped; no whole song
+  // and the mixer as the music plays; the recap notes the music stopped; no whole song (a sung
+  // one's video back in its corner)
   d.mixer = freshMixer();
+  if (d.song?.full && s.full) s.full = false;
   d.song = null;
   d.paused = 0;
   d.tap = false;
@@ -1076,10 +1094,24 @@ export const dj: GameDef<RoomState> = {
         return;
       }
       case "full": {
-        // anyone at the table: the song's video over the whole TV, or back in its corner
+        // anyone at the table: the song's video over the whole TV, or back in its corner (a
+        // phone's choice stays after a sung song: the room no longer puts it back)
         const on = g.on === true;
         if (s.full === on) return api.quiet();
         s.full = on;
+        if (s.deck.song?.full) delete s.deck.song.full;
+        return;
+      }
+      case "cheer": {
+        // 唱歌模式: a cheer for whoever sings (👏 🔥 ❤️ 🎉), counted for them, flying up the big
+        // screen; one per CHEER.gapMs a phone. Light: a party sends lots
+        const k = typeof g.k === "number" && Number.isInteger(g.k) && g.k >= 0 && g.k < CHEER.kinds ? g.k : -1;
+        const song = s.deck.song;
+        if (k < 0 || !song?.sing || s.deck.paused || (s.cheerAt[pid] ?? -Infinity) > api.now - CHEER.gapMs) return api.quiet();
+        s.cheerAt[pid] = api.now;
+        song.cheers = (song.cheers ?? 0) + 1;
+        api.fx("cheer", pid, [k]);
+        api.light();
         return;
       }
       case "say": {

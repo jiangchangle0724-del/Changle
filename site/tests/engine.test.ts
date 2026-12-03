@@ -6,7 +6,7 @@ import { coaching } from "../src/party/limbo/coach";
 import { limboLift, limboStyle } from "../src/party/limbo/music";
 import { GROOVES } from "../src/lib/music";
 import { styleForRequest, trackFor } from "../src/shared/dj/requests";
-import { DECK, GIFT, MIX_FX, MIXER, SHARED_BY, SONG_SENT } from "../src/shared/dj/types";
+import { CHEER, DECK, GIFT, MIX_FX, MIXER, SHARED_BY, SONG_SENT } from "../src/shared/dj/types";
 import { DANMU, DANMU_READY } from "../src/shared/dj/danmu";
 import { SFX, SFX_CATS, SFX_TIMES } from "../src/shared/dj/sfx";
 import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
@@ -5343,6 +5343,81 @@ test("dj: 点给谁 (Steve on Dec 2): who a song is for and a line to them, cut 
   g("p2", "req", { text: "稻香", to: "", note: "   ", bday: "yes" });
   r = dv("p2").deck.reqs[3];
   ok(r.to === undefined && r.note === undefined && r.bday === undefined, "left empty (or not a yes): a song like any other");
+});
+
+test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke video over the whole TV while it plays (back in its corner after), the table's cheers counted, and who sang with how many", () => {
+  const e = new RoomEngine(freshRoom("DJSG", clock), host);
+  e.screenHello("tv-sg", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+    ["p3", "Cat"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const g = (pid: string, x: string, rest: Record<string, unknown> = {}) => {
+    e.act(pid, { a: "g", g: { x, ...rest } });
+    return e.flush();
+  };
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct("tv-sg", { x, ...rest });
+    e.flush();
+    return took;
+  };
+  const advance = (ms: number) => {
+    clock += ms;
+    e.due();
+    e.flush();
+  };
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const onAir = () => {
+    advance(DECK.jukeWaitMs + 10);
+    const sw = dv("p1").deck.drop!;
+    advance(sw.at - clock + 5);
+  };
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  ok(nothing(g("p3", "cheer", { k: 0 })), "nobody sings: a cheer goes nowhere");
+  g("p2", "req", { yt: ["kJQP7kiw5Fk", "晴天 KTV", "KTV Channel"], sing: true });
+  ok(dv("p3").deck.up?.sing === true, "Ben's song, to sing: the whole room knows");
+  onAir();
+  let song = dv("p1").deck.song;
+  ok(song?.by === "p2" && song.sing === true && dv("p1").full === true, "it plays whole, sung: its video over the whole TV");
+  ok(nothing(g("p3", "cheer", { k: 4 })) && nothing(g("p3", "cheer", { k: 1.5 })) && nothing(g("p3", "cheer", {})), "a cheer that isn't one of the four: not taken");
+  const o = g("p3", "cheer", { k: 0 });
+  ok(o.light && o.events.some((ev) => ev.k === "fx" && ev.fx === "cheer" && ev.pid === "p3" && ev.data?.[0] === 0), "Cat's 👏: flies up the big screen (light: a party sends lots)");
+  ok(nothing(g("p3", "cheer", { k: 1 })), "a second one at once from the same phone: not taken");
+  clock += CHEER.gapMs;
+  g("p3", "cheer", { k: 1 });
+  g("p1", "cheer", { k: 3 });
+  g("p2", "cheer", { k: 2 });
+  ok(dv("p1").deck.song?.cheers === 4, "a moment later it is; and everyone's counts, the singer's own too (4)");
+  g("p1", "pause");
+  clock += CHEER.gapMs;
+  ok(nothing(g("p3", "cheer", { k: 0 })), "暂停: no cheers");
+  g("p1", "play");
+  ok(sc("songdone", { id: song!.id }) && dv("p1").deck.song === null, "it ends");
+  const sung = dv("p3").deck.sung;
+  ok(sung?.by === "p2" && sung.n === 4 && sung.at === clock && dv("p1").full === false, "who sang it, with how many cheers, for the big screen's 唱完了; the video back in its corner");
+  // a phone that put the video in its corner while someone sang: it stays there after
+  g("p3", "req", { yt: ["abcdefghijk", "Yellow karaoke", "Sing King"], sing: true });
+  advance(DECK.jukeGapMs + 10);
+  onAir();
+  song = dv("p1").deck.song;
+  ok(song?.sing === true && dv("p1").full === true, "Cat sings next: over the whole TV");
+  g("p2", "full", { on: false });
+  g("p2", "full", { on: true });
+  ok(sc("songdone", { id: song!.id }) && dv("p1").full === true, "Ben put it back over the whole TV himself: it stays there after");
+  // a song not to sing, and one asked to sing that only has the DJ's remix
+  g("p1", "full", { on: false });
+  g("p1", "req", { yt: ["zyxwvutsrqp", "Song", "Chan"] });
+  advance(DECK.jukeGapMs + 10);
+  onAir();
+  ok(dv("p1").deck.song?.sing === undefined && dv("p1").full === false, "a song not to sing: in its corner, as before");
+  ok(nothing(g("p2", "cheer", { k: 0 })), "and no cheers for it");
+  g("p2", "req", { text: "稻香", sing: "yes" });
+  ok(dv("p2").deck.reqs.at(-1)?.sing === undefined, "a sing that isn't a yes: not taken");
 });
 
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {

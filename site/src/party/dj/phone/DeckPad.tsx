@@ -1,4 +1,4 @@
-import { ClipboardPaste, ListMusic, ListOrdered, Search, Shuffle, X } from "lucide-react";
+import { ClipboardPaste, ListMusic, ListOrdered, Mic, Search, Shuffle, X } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRoom, useTicker } from "../../../online/RoomContext";
 import { reqOrder, rested } from "../../../shared/dj/deck";
@@ -10,7 +10,7 @@ import { dataUrl } from "../../../online/config";
 import type { CrateSong } from "../../../shared/dj/types";
 import { songName } from "../deck/words";
 import { ytIdOf, type YtHit } from "../../../shared/dj/youtube";
-import { ytInfo, ytSearch } from "./youtube";
+import { karaoke, keepSing, singKept, ytInfo, ytSearch } from "./youtube";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Skeleton } from "../../../ui/Skeleton";
 import { Player, type G } from "./Player";
@@ -205,6 +205,10 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   // song list has nothing for it (only once the owner has set YouTube's key; till then, links)
   const typed = q.trim();
   const link = ytIdOf(typed);
+  // 唱歌模式 (Dec 2): this phone sings its songs (kept on for the next ones): YouTube is searched
+  // for their karaoke videos
+  const [sing, setSing] = useState(singKept);
+  const asked = sing && !link ? karaoke(typed) : typed;
   const [found, setFound] = useState<{ q: string; hits: YtHit[] } | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
@@ -222,11 +226,11 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
     let gone = false;
     const id = window.setTimeout(
       () => {
-        const ask = link ? ytInfo(link).then((h) => (h ? [h] : [])) : ytSearch(typed);
+        const ask = link ? ytInfo(link).then((h) => (h ? [h] : [])) : ytSearch(asked);
         void ask.then((list) => {
           if (gone) return;
           if (list === "nokey" || list === "quota") setNoTube(list);
-          else setFound({ q: typed, hits: list });
+          else setFound({ q: asked, hits: list });
         }).catch(() => { if (!gone) setSearchFailed(true); }).finally(() => { if (!gone) setSearching(false); });
       },
       link ? 50 : 900,
@@ -235,13 +239,13 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       gone = true;
       window.clearTimeout(id);
     };
-  }, [d.local, pick, need, typed, link, noTube, hits.length, searchAttempt]);
+  }, [d.local, pick, need, typed, asked, link, noTube, hits.length, searchAttempt]);
   const fold = b?.fold ?? ((x: string) => x.toLowerCase());
   const onTube: Entry[] = useMemo(() => {
-    if (d.local || pick || !found || found.q !== typed) return [];
+    if (d.local || pick || !found || found.q !== asked) return [];
     return found.hits.slice(0, hits.length ? 3 : 6).map((h, i) => ({ id: -1 - i, t: h.t, a: h.a, c: 0, tk: fold(h.t), key: fold(`${h.t} ${h.a}`), yt: h }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d.local, pick, found, typed, hits, b]);
+  }, [d.local, pick, found, asked, hits, b]);
   // where this player's songs stand, in the order the room plays them (one player's two songs 10
   // minutes apart: theirs waits behind the others' for a while; the host's 随机: any of them next)
   const order = reqOrder(d.reqs, d.reqOn ?? {}, now());
@@ -286,8 +290,10 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   };
   /** A song in: with its video (the whole song plays on the TV), or the DJ's remix alone. */
   const ask = (s: { song?: number; text: string }, yt?: YtHit) => {
-    if (s.song !== undefined) g("req", { song: s.song, text: s.text, ...(yt ? { yt: ytReq(yt) } : {}), ...giftOf(gift) });
-    else g("req", { ...(yt ? { yt: ytReq(yt) } : { text: s.text }), ...giftOf(gift) });
+    // (唱歌模式 only with a video: the DJ's remix has no words on it)
+    const also = { ...giftOf(gift), ...(sing && yt ? { sing: true } : {}) };
+    if (s.song !== undefined) g("req", { song: s.song, text: s.text, ...(yt ? { yt: ytReq(yt) } : {}), ...also });
+    else g("req", { ...(yt ? { yt: ytReq(yt) } : { text: s.text }), ...also });
     sent();
   };
   /** YouTube's video for some words (a link: its own), within 3 seconds; or why there's none. */
@@ -313,7 +319,8 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   const withTube = (s: { song?: number; text: string; artist?: string }) => {
     if (finding) return;
     setFinding(true);
-    void lookup(s.artist ? `${s.text} ${s.artist}` : s.text).then((r) => {
+    const words = s.artist ? `${s.text} ${s.artist}` : s.text;
+    void lookup(sing ? karaoke(words) : words).then((r) => {
       setFinding(false);
       if (r.hit) return ask(s, r.hit);
       setNeed({ ...s, why: r.why ?? "none" });
@@ -338,7 +345,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       return;
     }
     if (pick?.yt) {
-      g("req", { yt: ytReq(pick.yt), ...giftOf(gift) });
+      g("req", { yt: ytReq(pick.yt), ...giftOf(gift), ...(sing ? { sing: true } : {}) });
       return sent();
     }
     // one from the song list: its video on YouTube too
@@ -425,7 +432,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
         </span>
       )}
       {need ? (
-        <NeedLink need={need} zh={zh} pasted={pasted} hit={pastedHit} setPasted={setPasted} retry={() => withTube(need)} retryPaste={() => setPasteAttempt((n) => n + 1)} remix={() => ask(need)} drop={() => setNeed(null)} />
+        <NeedLink need={need} zh={zh} sing={sing} pasted={pasted} hit={pastedHit} setPasted={setPasted} retry={() => withTube(need)} retryPaste={() => setPasteAttempt((n) => n + 1)} remix={() => ask(need)} drop={() => setNeed(null)} />
       ) : pick ? (
         <span className="djk-req-pick">
           <span>{pick.yt ? `${pick.t} · YouTube` : zh ? `${pick.a}《${pick.t}》` : `${pick.t} (${pick.a})`}</span>
@@ -474,10 +481,31 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       )}
       {(searching || finding) && <Skeleton lang={zh ? "zh" : "en"} lines={3} height="var(--tap)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />}
       {!need && searchFailed && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => setSearchAttempt((n) => n + 1) }} />}
-      {!need && !searching && !searchFailed && found?.q === typed && !hits.length && !found.hits.length && <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />}
+      {!need && !searching && !searchFailed && found?.q === asked && !hits.length && !found.hits.length && <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />}
       {failed && !using && <span className="djk-req-note">{d.local ? (zh ? "歌单没加载出来，等一下再点" : "The song list didn't load. Try again in a moment") : zh ? "曲库没加载出来，直接输入歌名也行" : "The song list didn't load. Typing the name works too"}</span>}
       {!need && (
         <>
+          {!d.local && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sing}
+              className="djk-sing"
+              disabled={ended}
+              onClick={() => {
+                haptic(10);
+                keepSing(!sing);
+                setSing(!sing);
+              }}
+            >
+              <Mic size={18} aria-hidden="true" />
+              <span className="djk-sing-t">
+                {zh ? "我要唱" : "I'll sing it"}
+                <small>{zh ? "找带歌词的 KTV 版，电视上全屏放" : "A karaoke version, lyrics over the whole TV"}</small>
+              </span>
+              <span className="djk-sing-knob" aria-hidden="true" />
+            </button>
+          )}
           <GiftFields gift={gift} set={setGift} zh={zh} disabled={ended || enough} />
           <button type="submit" className="djk-req-send" disabled={ended || full || enough || finding || (!pick && !q.trim())}>
             {finding ? (zh ? "在 YouTube 上找这首…" : "Finding it on YouTube…") : zh ? "点这首" : "Ask for it"}
@@ -494,8 +522,10 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
  * the link copied there is pasted back (a button reads it off the clipboard where the browser
  * lets it). Or it goes in as the DJ's remix alone, or is taken back.
  */
-function NeedLink({ need, zh, pasted, hit, setPasted, retry, retryPaste, remix, drop }: { need: Need; zh: boolean; pasted: string; hit: YtHit | "none" | "finding" | "offline" | null; setPasted: (s: string) => void; retry: () => void; retryPaste: () => void; remix: () => void; drop: () => void }) {
-  const words = need.artist ? `${need.artist} ${need.text}` : need.text;
+function NeedLink({ need, zh, sing, pasted, hit, setPasted, retry, retryPaste, remix, drop }: { need: Need; zh: boolean; sing: boolean; pasted: string; hit: YtHit | "none" | "finding" | "offline" | null; setPasted: (s: string) => void; retry: () => void; retryPaste: () => void; remix: () => void; drop: () => void }) {
+  const said = need.artist ? `${need.artist} ${need.text}` : need.text;
+  // (唱歌模式: YouTube's own search finds its karaoke videos)
+  const words = sing ? karaoke(said) : said;
   const name = need.artist ? (zh ? `${need.artist}《${need.text}》` : `${need.text} (${need.artist})`) : zh ? `《${need.text}》` : `"${need.text}"`;
   const canPaste = typeof navigator !== "undefined" && !!navigator.clipboard?.readText;
   const paste = () => {

@@ -15,12 +15,16 @@ import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
 import type { Speaker } from "./speaker/speaker";
 
-/** What the screen says; a song dedicated (点给谁, Dec 2) says who it's for, a birthday song says so. */
-export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true } = {}): string {
-  const { to, bday } = gift;
-  if (zh) return `下面这首来自 ${name}${bday ? (to ? `，祝 ${to} 生日快乐` : "，一首生日歌") : to ? `，点给 ${to}` : ""}`;
-  if (bday) return `Next up, from ${name}: ${to ? `happy birthday, ${to}!` : "a birthday song!"}`;
-  return `Next up, a request from ${name}${to ? `, for ${to}` : ""}`;
+/**
+ * What the screen says; a song dedicated (点给谁, Dec 2) says who it's for, a birthday song says so,
+ * and one its player sings (唱歌模式, Dec 2) calls them up, as a KTV host would.
+ */
+export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true; sing?: true } = {}): string {
+  const { to, bday, sing } = gift;
+  if (zh) return `${sing ? `下面有请 ${name} 演唱` : `下面这首来自 ${name}`}${bday ? (to ? `，祝 ${to} 生日快乐` : "，一首生日歌") : to ? `，点给 ${to}` : ""}`;
+  const who = sing ? `Next up, ${name} sings` : `Next up, a request from ${name}`;
+  if (bday) return `${who}: ${to ? `happy birthday, ${to}!` : "a birthday song!"}`;
+  return `${who}${to ? `, for ${to}` : ""}${sing ? "!" : ""}`;
 }
 /** How long the words stay on the floor. */
 const SHOWN_MS = 3200;
