@@ -13,7 +13,7 @@ import type { ExportKind } from "../../../src/app/exports";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { t, type Key } from "../i18n";
 import { IconBack, Note, Title, dateText, sentences, useLang } from "./common";
-import { ExportButtons, makeExport } from "./Privacy";
+import { ExportButtons, makeExport, Stored } from "./Privacy";
 import { openRoom, roomRemote, type Room } from "./room";
 
 const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", server: "endServer" };
@@ -21,18 +21,36 @@ const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", 
 /** What an erasing asked for is, in a line: when it will be, and when and from where it was asked for. */
 const sayPending = (pending: Pending): string => sentences(t("erasingDue", { due: dateText(pending.due) }), t("erasingAsked", { asked: dateText(pending.asked), who: t(pending.here ? "whoHere" : "whoOther") }));
 
+const DAY = 24 * 3_600_000;
 /** How long an erasing asked for waits when nobody is kept out meanwhile (VAULT-7; the server's `ERASE_DELAY`). */
-const DELAY = 7 * 24 * 3_600_000;
+const DELAY = 7 * DAY;
+/** At most this many days are drawn (an erasing put off for longer is drawn as this many). */
+const DRAWN = 31;
 
 /**
- * An erasing asked for, said: when it is due and who asked; and, when it was put off because someone was kept out
- * meanwhile (here, or at changle.ca), the day it was first to be, so that a day that moved is not a puzzle.
+ * An erasing asked for, said: when it is due and who asked; how long is left to call it off, in words and as a line of
+ * its days, those gone by in warning; and, when it was put off because someone was kept out meanwhile (here, or at
+ * changle.ca), the day it was first to be, so that a day that moved is not a puzzle.
  */
 function PendingNote({ pending }: { pending: Pending }) {
   const first = pending.asked + DELAY;
+  const now = Date.now();
+  const days = Math.min(DRAWN, Math.max(1, Math.round((pending.due - pending.asked) / DAY)));
+  const gone = Math.min(days, Math.max(0, Math.floor(((now - pending.asked) / (pending.due - pending.asked)) * days)));
+  const left = pending.due - now;
   return (
     <>
       <Note tone="warn">{sayPending(pending)}</Note>
+      {left > 0 && (
+        <div class="erase-days">
+          <span class="erase-track" aria-hidden="true">
+            {Array.from({ length: days }, (_, i) => (
+              <span key={i} class={i < gone ? "is-gone" : ""} />
+            ))}
+          </span>
+          <span class="erase-left">{left <= DAY ? t("erasingUnderDay") : t("erasingDaysLeft", { n: Math.ceil(left / DAY) })}</span>
+        </div>
+      )}
       {pending.due > first && <p class="hint">{t("erasingPutOff", { was: dateText(first) })}</p>}
     </>
   );
@@ -163,6 +181,10 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut 
       <Title>{t("eraseTitle")}</Title>
       <p class="lead">{t("eraseLead")}</p>
       <p class="hint">{t("eraseAfter")}</p>
+      {room && <section class="panel privacy-section erase-what" aria-labelledby="erase-what">
+        <h2 class="sub" id="erase-what">{t("eraseWhat")}</h2>
+        <Stored store={room.store} />
+      </section>}
       {room && <section class="panel privacy-section" aria-labelledby="erase-export">
         <h2 class="sub" id="erase-export">{t("eraseExportFirst")}</h2>
         <ExportButtons onExport={exportFile} />

@@ -339,6 +339,10 @@ Pills, plain and firm.
 - From one line to the next the card leaves to the left and the next comes in from the right (32px, faded, `--dur-enter`; View Transitions, none with reduced motion), and the next line's name takes the focus.
 - At the end, the saved screen's tick that draws itself, "All filed" and how many were filed and rules kept; what was skipped can be gone over again.
 
+### Erasing (`Erase.tsx`)
+- While an erasing is asked for, under its notice: how long is left to call it off, as a line of its days (a 4px mark each, seven or as many as it was put off to, those gone by in warning) and in words at 14px ink 600 ("7 days left to call it off", or "Less than a day left").
+- The erase screen counts what goes, as the Privacy page counts what is stored (the same six tiles), before it offers the exports.
+
 ### A statement saved (`Import.tsx`)
 - The import's last screen: a tick in a ring that draws itself, in success ink on success at 12% into paper; the counts as before; and a sheet of what came in by category, the largest first (five at most), each with its swatch, its name, how many lines, and the amount (money in in success ink). When the save is unsure or did not happen, only the words.
 

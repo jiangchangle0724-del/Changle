@@ -862,6 +862,30 @@ ul {
   flex-direction: column;
   gap: var(--space-3);
 }
+/* how long is left to call an erasing off: a mark for each of its days, those gone by in warning, and the words */
+.erase-days {
+  display: grid;
+  gap: var(--space-2);
+}
+.erase-track {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  column-gap: var(--space-1);
+  height: var(--space-1);
+}
+.erase-track span {
+  border-radius: var(--r-pill);
+  background: var(--color-line);
+}
+.erase-track .is-gone {
+  background: var(--color-warning);
+}
+.erase-left {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
 /* back to the screen behind this one */
 .link-btn.back {
   align-self: flex-start;
