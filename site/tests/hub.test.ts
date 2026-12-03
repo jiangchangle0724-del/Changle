@@ -1300,6 +1300,96 @@ function fakeStripe(live: boolean) {
   globalThis.fetch = realFetch;
 }
 
+// ---- the back office: what waits on accounts, recent email changes, putting an address back ----
+{
+  const mails: Row[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
+    mails.push(JSON.parse(String(init?.body ?? "{}")));
+    return new Response(JSON.stringify({ id: "fake" }), { status: 200 });
+  }) as typeof fetch;
+  const changed: string[] = [];
+  const { hub, s } = await hubOn({ DEV_MAIL_URL: "http://mail.test/emails", MONEY: { accountGone: async () => {}, accountChanged: async (id: string) => void changed.push(id), accountHeld: async () => {} } });
+  const boss = await join(hub, "boss@example.test", "boss-phone-0001");
+  const ann = await join(hub, "ann@example.test");
+  await hub.redeemHandoff(String((await codeFor(hub, ann.token)).json.code), "moneylens");
+  const ben = await join(hub, "ben@example.test", "ben-phone-0001");
+  const admin = (path: string, body: unknown, token = boss.token, device = "boss-phone-0001") => req(hub, "POST", path, body, token, device);
+  const overview = async () => (await req(hub, "GET", "/admin/overview", undefined, boss.token, "boss-phone-0001")).json as { waiting: Record<string, Row[]>; mails: Row[] };
+  const ids = (rows: Row[]) => rows.map((r) => (r.p as Row).id);
+
+  await req(hub, "DELETE", "/me", {}, ann.token);
+  assert.deepEqual(ids((await overview()).waiting.deleting), [ann.id], "a waiting deletion shows, with who");
+  assert.equal((await admin("/admin/delete/cancel", { uid: ann.id }, ben.token, "ben-phone-0001")).status, 403, "only the owner of the site");
+  assert.equal((await admin("/admin/delete/cancel", { uid: ann.id })).status, 200);
+  assert.equal(((await req(hub, "GET", "/me", undefined, ann.token)).json.user as Row).deletePending, null);
+  assert.deepEqual((await overview()).waiting.deleting, []);
+  ok("back office: a waiting deletion shows and can be cancelled from there (only by the site's owner)");
+
+  // taken over: someone holding Ann's session and a mailbox of their own moves her to it
+  const ch = await req(hub, "POST", "/me/email", { email: "thief@example.test", lang: "zh" }, ann.token);
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: ch.json.dev, oldCode: ch.json.devNow }, ann.token)).status, 200);
+  await s.settled();
+  const moved = (await overview()).waiting.moved;
+  assert.deepEqual(
+    moved.map((r) => [(r.p as Row).id, r.from, r.to, r.admin]),
+    [[ann.id, "ann@example.test", "thief@example.test", false]],
+  );
+  assert.equal((await admin("/admin/email/revert", { uid: ann.id, to: "nobody@example.test" })).status, 400, "only to an address the account had");
+  assert.equal((await admin("/admin/email/revert", { uid: ann.id, to: "ann@example.test" }, ben.token, "ben-phone-0001")).status, 403, "only by the site's owner");
+  assert.equal((await admin("/admin/email/revert", { uid: boss.id, to: "x@example.test" })).status, 400, "not the owner's own");
+  mails.length = 0;
+  changed.length = 0;
+  assert.equal((await admin("/admin/email/revert", { uid: ann.id, to: "ann@example.test" })).status, 200);
+  await s.settled();
+  assert.equal(String((s.db.prepare("SELECT email FROM users WHERE id = ?").get(ann.id) as Row).email), "ann@example.test", "back on her address");
+  assert.equal((await req(hub, "GET", "/me", undefined, ann.token)).status, 401, "every phone signed out (the taker's too)");
+  const to = (a: string) => mails.find((x) => JSON.stringify(x.to) === JSON.stringify([a]));
+  assert.match(String(to("ann@example.test")?.text), /改回了这个邮箱/);
+  assert.match(String(to("thief@example.test")?.text), /登不进那个账号了/);
+  assert.deepEqual(changed, [ann.id], "MoneyLens told the email changed");
+  const after = (await overview()).waiting.moved;
+  assert.deepEqual([after[0].from, after[0].to, after[0].admin], ["thief@example.test", "ann@example.test", true], "the put-back shows as made from here");
+  assert.deepEqual((await admin("/admin/email/revert", { uid: ann.id, to: "thief@example.test" })).json, { error: "not-before" }, "a second tap doesn't send it back to the taker");
+  const code = (await req(hub, "POST", "/auth/code", { email: "ann@example.test", lang: "zh" }, "", "ann-new-phone-0001")).json.dev;
+  assert.ok((await req(hub, "POST", "/auth/verify", { email: "ann@example.test", code }, "", "ann-new-phone-0001")).json.token, "Ann signs in with her address again");
+  ok("back office: an email change shows, and can be put back: every phone out, both addresses and MoneyLens told");
+
+  // the address taken by another account meanwhile: not put back
+  const c2 = await req(hub, "POST", "/me/email", { email: "ben-new@example.test", lang: "zh" }, ben.token, "ben-phone-0001");
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: c2.json.dev, oldCode: c2.json.devNow }, ben.token, "ben-phone-0001")).status, 200);
+  const eve = await join(hub, "ben@example.test", "eve-phone-0001");
+  assert.ok(eve.id);
+  assert.deepEqual((await admin("/admin/email/revert", { uid: ben.id, to: "ben@example.test" })).json, { error: "taken" });
+  ok("back office: an address another account has now isn't given back");
+
+  // an address shut out here since: not given back either
+  const fay = await join(hub, "fay@example.test", "fay-phone-0001");
+  const c4 = await req(hub, "POST", "/me/email", { email: "fay-new@example.test", lang: "zh" }, fay.token, "fay-phone-0001");
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: c4.json.dev, oldCode: c4.json.devNow }, fay.token, "fay-phone-0001")).status, 200);
+  s.db.prepare("INSERT INTO bans (k, note, at) VALUES ('e:fay@example.test', 'test', ?)").run(Date.now());
+  assert.deepEqual((await admin("/admin/email/revert", { uid: fay.id, to: "fay@example.test" })).json, { error: "unusable" });
+  ok("back office: nor to an address shut out here since");
+
+  const c3 = await req(hub, "POST", "/me/email", { email: "eve-new@example.test", lang: "zh" }, eve.token, "eve-phone-0001");
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: c3.json.dev, lost: true }, eve.token, "eve-phone-0001")).status, 200);
+  assert.deepEqual(
+    (await overview()).waiting.moving.map((r) => [(r.p as Row).id, r.to]),
+    [[eve.id, "eve-new@example.test"]],
+    "a change waiting its three days shows, with where to",
+  );
+  assert.equal((await admin("/admin/email/cancel", { uid: eve.id })).status, 200);
+  assert.deepEqual((await overview()).waiting.moving, []);
+  assert.equal(((await req(hub, "GET", "/me", undefined, eve.token, "eve-phone-0001")).json.user as Row).emailPending, null);
+  ok("back office: a waiting email change shows and can be cancelled from there");
+
+  s.db.prepare("INSERT INTO mails (k, day, n) VALUES ('tuan', ?, 3)").run(new Date().toISOString().slice(0, 10));
+  assert.deepEqual((await overview()).mails, [{ app: "tuan", n: 3 }]);
+  ok("back office: today's mail for the tools, by tool");
+  await s.settled();
+  globalThis.fetch = realFetch;
+}
+
 // ---- an email change drops waiting handoff codes, even with no other phone signed in ----
 {
   const { hub } = await hubOn();

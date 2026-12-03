@@ -60,6 +60,12 @@ export function ranked(players: readonly PlayerView[], match = false, knockout =
 
 /** Above the result: which round this was (in a match, which of its places), or practice's. */
 export function resultLabel(view: RoomView, practice = false): string {
+  const label = plainLabel(view, practice);
+  // (it went to overtime: said beside it)
+  return view.result?.overtime ? t("otOver", { label }) : label;
+}
+
+function plainLabel(view: RoomView, practice: boolean): string {
   const result = view.result;
   if (!result) return "";
   if (result.knockout) return result.knockout.final ? t("koFinalOver") : t("koStageOver", { i: result.knockout.stage });
@@ -155,10 +161,56 @@ export function NextLine(props: { view: RoomView }) {
   const knockout = result?.knockout;
   if (knockout?.next) {
     const vars = { place: t(knockout.next), n: knockout.nextPlayers };
-    return <p class="result-next">{t(knockout.nextPlayers <= 3 ? "koNextFinal" : "koNext", vars)}</p>;
+    const line = t(knockout.nextPlayers <= 3 ? "koNextFinal" : "koNext", vars);
+    // (and how many play it as tricksters; a phone that's one hears it's theirs)
+    const tricksters = knockout.nextTricksters ?? 0;
+    const mine = props.view.knockout?.out !== null && props.view.knockout?.out !== undefined;
+    return (
+      <>
+        <p class="result-next">{tricksters > 0 ? t("koNextTricksters", { line, k: tricksters }) : line}</p>
+        {mine && tricksters > 0 && <p class="result-trick-next">{t("koYouTrickNext")}</p>}
+      </>
+    );
   }
   if (result?.match?.next) return <p class="result-next">{t("matchNext", { place: t(result.match.next) })}</p>;
   return null;
+}
+
+/**
+ * A knockout's stage just played: the punches its tricksters (捣蛋鬼) drew, most first (theirs in the
+ * light on their own phone).
+ */
+export function TricksterResult(props: { view: RoomView }) {
+  const list = props.view.result?.tricksters ?? [];
+  if (!list.length) return null;
+  return (
+    <p class="result-tricksters">
+      <span class="result-tricksters-label">{t("trickResult")}</span>
+      {list.map((item) => (
+        <span key={item.name} class={`result-trickster${item.you ? " is-you" : ""}`}>
+          {item.name}
+          <b class="tabular">{item.n}</b>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** While a knockout's stage is on, under the big screen's standings: the tricksters and the punches each has drawn. */
+export function TricksterRow(props: { view: RoomView }) {
+  const list = props.view.players.filter((player) => player.trickster !== undefined);
+  if (!list.length || props.view.game?.phase !== "playing") return null;
+  return (
+    <p class="trick-row" aria-label={t("trickRow")}>
+      <span class="trick-row-label">{t("trickRow")}</span>
+      {list.map((player) => (
+        <span key={player.name} class="trick-row-who">
+          {player.name}
+          <b class="tabular">{player.trickster}</b>
+        </span>
+      ))}
+    </p>
+  );
 }
 
 /** A phone's own round in tags: who spotted them and whom they spotted (names, and how often when more than once). */
@@ -219,6 +271,7 @@ export function Result(props: { view: RoomView; send: (message: ClientMsg) => vo
             {resultTitle(view)}
           </h2>
           <ResultTable view={view} now={now} />
+          <TricksterResult view={view} />
         </div>
         <div class="result-side">
           {mine && <Mine mine={mine} />}

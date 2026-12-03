@@ -137,10 +137,9 @@ const S = {
   wider: ["换范围再找", "Search again"],
   // round 1
   round1: ["第 1 轮 · 想吃什么", "Round 1 · What do you feel like"],
-  round1Hint: [
-    "点一下 👍 想吃，点两下 🚫 不想吃。点大类就是一整类，想细挑点「细分」。👍 的会多找一些、排在最前面；🚫 的排在后面。",
-    "Tap once 👍 for yes, twice 🚫 for no. A big group counts all of it; tap “More” to choose inside. 👍 gets searched for and goes first; 🚫 goes further down.",
-  ],
+  // Round 1's rules as two chips (Steve, 2026-12-02); 细分 on each group says the rest.
+  rule1Like: ["点一下 👍 想吃", "Tap once 👍 yes"],
+  rule1Ban: ["点两下 🚫 不想吃", "Twice 🚫 no"],
   pathAsk: ["先从哪儿挑？", "Where do you want to start?"],
   rangeNow: ["范围：{range}", "Range: {range}"],
   changeRange: ["换范围重新搜", "Change the range"],

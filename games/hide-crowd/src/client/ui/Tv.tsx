@@ -16,8 +16,25 @@ import { Icon } from "./chrome";
 import { QUESTS } from "./quest";
 import { PenaltyStamp } from "./Penalty";
 import { clockText, roundLine, Scoreboard, useClock } from "./Play";
-import { NextLine, ResultTable, resultLabel, resultTitle } from "./Result";
-import { arenaEvents, Awards, CalloutBanner, DrillCall, INTRO_WINDOW_MS, LotCall, MomentBanner, useCallout, useDrill, useFinalCall, useRoundSounds } from "./roundFx";
+import { NextLine, ResultTable, resultLabel, resultTitle, TricksterResult, TricksterRow } from "./Result";
+import {
+  arenaEvents,
+  Awards,
+  CalloutBanner,
+  DrillCall,
+  INTRO_WINDOW_MS,
+  LotCall,
+  MomentBanner,
+  OvertimeBanner,
+  FooledBanner,
+  named,
+  useCallout,
+  useDrill,
+  useFinalCall,
+  useFooledCall,
+  useOvertimeCall,
+  useRoundSounds
+} from "./roundFx";
 import { useLanded } from "./useLanded";
 import { installAudioUnlock, soundOn, unlockAudio } from "../sound";
 
@@ -187,6 +204,8 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
   const drill = useDrill(game, receivedAt);
   const callout = useCallout(game.events, { screen: true, screens: view.screens });
   useFinalCall(view, true);
+  const overtime = useOvertimeCall(game, !!view.knockout?.final, true);
+  const fooled = useFooledCall(game.events, { screen: true, screens: view.screens });
   const intro = game.phase === "playing" && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS;
   // the penalty takes the screen first, then the results
   const [stampDone, setStampDone] = useState(false);
@@ -198,7 +217,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
     return () => window.clearTimeout(timer);
   }, [round, !!view.result?.penalty]);
   const arenaProps = {
-    avatars: game.avatars,
+    avatars: named(game.avatars),
     arena: game.arena,
     drift: game.drift,
     localVector: { x: 0, y: 0 },
@@ -228,17 +247,24 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
             <span>{t(ARENA_RULE[game.arena])}</span>
           </div>
         </div>
-        <div class={`tv-clock tabular${seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`} role="timer" aria-label={t("secondsLeft", { n: seconds })}>
-          <b>{clockText(game.phase === "playing" ? seconds : 0)}</b>
+        <div
+          class={`tv-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
+          role="timer"
+          aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
+        >
+          <b>{game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}</b>
           <span>{roundLine(view, game)}</span>
         </div>
         <div class="tv-hud-right">
           <Scoreboard view={view} target={game.scoreToWin} />
+          <TricksterRow view={view} />
         </div>
         {/* (the crowd's moment takes the hint's place while it lasts) */}
         {game.phase === "playing" && <MomentBanner game={game} tv idle={<p class="tv-hint">{t("nobodyMarked")}</p>} />}
         <DrillCall drill={drill} tv />
         <CalloutBanner callout={callout} tv />
+        <OvertimeBanner shown={overtime} tv />
+        <FooledBanner shown={fooled} tv />
         {feasted && game.phase === "playing" && (
           <p class="tv-feast" role="status" key={feasted}>
             <Icon name="firework" size={30} />
@@ -254,6 +280,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
                 <p class="result-round">{resultLabel(view)}</p>
                 <h2 class="tv-result-title">{resultTitle(view)}</h2>
                 <ResultTable view={view} />
+                <TricksterResult view={view} />
                 <Awards
                   awards={tvAwards(view)}
                   label={view.result!.knockout?.done ? "koTitles" : view.result!.match?.done ? "matchTitles" : "awards"}

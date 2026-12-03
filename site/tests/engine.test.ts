@@ -35,8 +35,8 @@ import type { DramaReadKind, DramaReadSet } from "../src/shared/protocol";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMANDS as KING_COMMANDS, commandText } from "../src/data/king";
-import { DECKS as PROMPT_DECKS } from "../src/data/prompts";
-import { awardsOf, fold } from "../src/shared/prompts";
+import { CARDS as PROMPT_CARDS, CATS as PROMPT_CATS, MILD as PROMPT_MILD, SPICY_FROM as PROMPT_SPICY_FROM } from "../src/data/prompts";
+import { awardsOf, deal, fold, leftIn } from "../src/shared/prompts";
 import { guessMatches } from "../src/data/postit";
 import { deckFor, TITLES as SUPER_TITLES } from "../src/data/superlatives";
 import { RANKS as ROGUE_RANKS, RULES as ROGUE_RULES, ruleWords, type Rank } from "../src/data/rogue13";
@@ -51,10 +51,11 @@ import { challengeCode, challengeScore, challengeUrl, readChallenge, seeded } fr
 import { canPlay, DECK_SIZE, FACES, faceOf, type LcColor, type LcKind } from "../src/shared/lastcard/cards";
 import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
+import { INK_NAMES } from "../src/components/plateLabels";
 import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
 import { sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches } from "../src/shared/engine/games/draw";
-import { DRAW_GUESS_MAX, DRAW_ROUND_MS } from "../src/shared/protocol";
+import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
 import { hintBlanks, hintSay, hintZh } from "../src/online/games/drawHint";
 
 let clock = 1_000_000;
@@ -1149,187 +1150,215 @@ ucTest("undercover: what other tables taught us (the blank never opens, ties go 
   }
 });
 
-test("draw: word only for drawer, guess scoring, timeout penalty", () => {
-  const t = setup(3);
-  t.act("p0", { a: "start", game: "draw" });
-  t.g("p0", "pick", { d: 1 });
-  const dv = t.view<Extract<GameView, { id: "draw" }>>("p0");
-  const gv = t.view<Extract<GameView, { id: "draw" }>>("p1");
-  ok(dv.word && !gv.word, "word only visible to drawer");
-  ok(!JSON.stringify(t.eng.view("p1")).includes(dv.word!.zh), "guesser payload has no word");
-  t.eng.stroke("p1", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
-  ok(t.eng.flush().relay.length === 0, "only the drawer may draw");
-  t.eng.stroke("p0", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
-  ok(t.eng.flush().relay.length === 1, "drawer stroke relayed");
-  t.g("p1", "guess", { text: "not it" });
-  t.g("p1", "guess", { text: dv.word!.en.toUpperCase() });
-  const after = t.view<Extract<GameView, { id: "draw" }>>("p2");
-  ok(after.solved.includes("p1") && after.scores.p1 > 0 && after.scores.p0 > 0, "correct guess scores both");
-  ok(after.guesses.some((x) => x.ok && x.text === ""), "correct guess text hidden");
-  t.g("p0", "next");
-  ok(t.view<Extract<GameView, { id: "draw" }>>("p0").phase === "draw", "cannot skip mid-round");
-  t.advance(81_000);
-  ok(t.view<Extract<GameView, { id: "draw" }>>("p0").phase === "result", "round times out");
-  t.g("p0", "next");
-  ok(t.view<Extract<GameView, { id: "draw" }>>("p0").drawer === "p1", "next drawer");
-  t.g("p1", "pick", { d: 2 });
-  t.advance(81_000);
-  t.advance(1000);
-  ok(t.pens().some((p) => p.who.includes("p1")), "nobody guessed: drawer drinks");
-});
-
-test("draw: guesses as people type them: Traditional characters, a or the, a plural; every answer fits the box", () => {
-  const word = (zh: string) => DRAW_WORDS.find((w) => w.zh === zh)!;
-  const right: [string, string][] = [
-    ["汽车", "汽车"],
-    ["汽车", "汽車"],
-    ["雨伞", "雨傘"],
-    ["暧昧", "曖昧"],
-    ["钟表", "Clock!"],
-    ["钟表", "a clock"],
-    ["钟表", "the clocks"],
-    ["汽车", "cars"],
-    ["筷子", "chopstick"],
-    ["眼镜", "glass"],
-    ["蝴蝶", "butterflies"],
-    ["钥匙", "keys"],
-    ["感冒", "A cold"],
-    ["感冒", "the cold"],
-    ["感冒", "cold"],
-    ["深夜emo", "深夜 EMO"],
-    ["深夜emo", "late night blues"],
-    ["熬夜", "all nighter"],
-    ["月光族", "Living paycheck to paycheck"],
-    ["猫", "ＣＡＴ"],
-  ];
-  for (const [zh, guess] of right) ok(drawMatches(guess, word(zh)), `${zh} / ${word(zh).en}: "${guess}" is right`);
-  const wrong: [string, string][] = [
-    ["汽车", "车"],
-    ["钟表", "clo"],
-    ["钟表", "the"],
-    ["汽车", "a"],
-    ["猫", "cats and dogs"],
-    ["帽子", "hates"],
-    ["电视", "tvs"],
-    ["感冒", "a"],
-    ["汽车", ""],
-  ];
-  for (const [zh, guess] of wrong) ok(!drawMatches(guess, word(zh)), `${zh} / ${word(zh).en}: "${guess}" is not`);
-  const long = DRAW_WORDS.filter((w) => w.en.length > DRAW_GUESS_MAX || [...w.zh].length > DRAW_GUESS_MAX);
-  ok(!long.length, `every answer fits in a guess (${long.map((w) => w.en).join(", ") || "all do"})`);
-
-  // the longest answer, typed in full, through the room
-  const t = setup(3);
-  t.act("p0", { a: "start", game: "draw" });
-  t.g("p0", "pick", { d: 3 });
-  (t.eng.d.game!.s as { word: number }).word = DRAW_WORDS.findIndex((w) => w.zh === "月光族");
-  t.g("p1", "guess", { text: "Living paycheck to paycheck" });
-  t.g("p2", "guess", { text: "月光族" });
-  const v = t.view<Extract<GameView, { id: "draw" }>>("p0");
-  ok(v.solved.join() === "p1,p2" && v.phase === "result", "the longest English answer counts in full, and the round is over");
-});
-
-test("draw: the hint: in English each word's blanks, and hyphens; in Chinese the characters, and any letters", () => {
-  const t = setup(3);
-  t.act("p0", { a: "start", game: "draw" });
-  t.g("p0", "pick", { d: 3 });
-  const s = t.eng.d.game!.s as { word: number };
-  const hintOf = (zh: string) => {
-    s.word = DRAW_WORDS.findIndex((w) => w.zh === zh);
-    return t.view<Extract<GameView, { id: "draw" }>>("p1").hint!;
-  };
-  const pay = hintOf("月光族");
-  ok(pay.en === "______ ________ __ ________" && pay.zh === 3, `four words of blanks (${pay.en})`);
-  ok(hintOf("熬夜").en === "___-_______", "a hyphen shows as it is");
-  // on the phone: a wide break between words, never one inside a word
-  const shown = hintBlanks(pay.en);
-  ok(shown.split(" ").length === 4 && !/ /.test(shown), `the phone's hint keeps the four words apart (${JSON.stringify(shown)})`);
-  ok(shown.split(" ").every((w) => /^_(?: _)*$/.test(w)), "and each word's blanks together");
-  ok(hintSay(pay.en) === "4 words: 6, 8, 2 and 8 letters" && hintSay("___") === "3 letters", `what a screen reader says (${hintSay(pay.en)})`);
-  ok(hintSay(hintOf("熬夜").en) === "10 letters", "a hyphenated word is one word");
-  // in Chinese: how many characters, and the letters as letters (深夜emo is not five characters)
-  ok(pay.latin === 0 && hintZh(pay) === "3 个字", `月光族: three characters (${hintZh(pay)})`);
-  const emo = hintOf("深夜emo");
-  ok(emo.zh === 2 && emo.latin === 3 && hintZh(emo) === "2 个字加 3 个字母", `深夜emo: two characters and three letters (${hintZh(emo)})`);
-  ok(hintZh({ zh: 5 }) === "5 个字", "from a rooms server that doesn't count the letters yet: characters only");
-});
-
-test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, the turn goes on round the table", () => {
-  type V = Extract<GameView, { id: "draw" }>;
-  const t = setup(4);
-  t.act("p0", { a: "start", game: "draw" });
-  // p0 and p1 draw a round each (nobody gets it), so p2 is drawing when they leave
-  for (const d of ["p0", "p1"]) {
-    t.g(d, "pick", { d: 1 });
-    t.g(d, "giveup");
-    t.advance(1000);
-    t.g(d, "next");
+/**
+ * Runs a draw test and then hands back the random numbers it used: the tests after it draw the same
+ * ones whatever the draw rules do (a bigger word list shuffles longer decks).
+ */
+function keepSeed(fn: () => void) {
+  const keep = seed;
+  try {
+    fn();
+  } finally {
+    seed = keep;
   }
-  ok(t.view<V>("p0").drawer === "p2", "p2 draws the third round");
-  t.g("p2", "pick", { d: 1 });
-  t.eng.stroke("p2", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
-  t.eng.flush();
-  const pens = t.pens().length;
-  t.act("p2", { a: "leave" });
-  let v = t.view<V>("p1");
-  ok(v.phase === "result" && v.left === "p2" && !!v.word && !v.solved.length, "the round is over: the word goes up and says who left");
-  ok(v.drawer === "p3", `the next one round the table is up (${v.drawer})`);
-  t.advance(82_000);
-  ok(t.pens().length === pens, "nobody drinks for it, and the round's clock is gone");
-  ok(t.eng.d.strokes.length === 1, "the drawing stays up with the word");
-  t.g("p1", "next");
-  ok(t.view<V>("p1").phase === "result", "only p3 or the host moves on");
-  t.g("p3", "next");
-  v = t.view<V>("p1");
-  ok(v.phase === "pick" && v.drawer === "p3" && v.left === null && v.round === 4, "p3 picks next, not p0 again");
-  ok(t.eng.d.strokes.length === 0, "a clean board");
+}
 
-  // the drawer leaves while choosing a word: the turn passes on round the table (back to p0)
-  t.act("p3", { a: "leave" });
-  v = t.view<V>("p0");
-  ok(v.phase === "pick" && v.drawer === "p0" && v.round === 4, `the turn passes on while choosing (${v.drawer})`);
+test("draw: word only for drawer, guess scoring, timeout penalty", () =>
+  keepSeed(() => {
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "draw" });
+    t.g("p0", "pick", { d: 1 });
+    const dv = t.view<Extract<GameView, { id: "draw" }>>("p0");
+    const gv = t.view<Extract<GameView, { id: "draw" }>>("p1");
+    ok(dv.word && !gv.word, "word only visible to drawer");
+    ok(!JSON.stringify(t.eng.view("p1")).includes(dv.word!.zh), "guesser payload has no word");
+    t.eng.stroke("p1", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
+    ok(t.eng.flush().relay.length === 0, "only the drawer may draw");
+    t.eng.stroke("p0", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
+    let relay = t.eng.flush().relay;
+    ok(relay.length === 1 && (relay[0].op as { c: string }).c === INK_COLORS[0], "drawer stroke relayed (an ink that isn't one of the plate's is white)");
+    // the eraser: a stroke that takes ink off, as wide as the board allows
+    t.eng.stroke("p0", { o: "b", id: "s2", c: INK_ERASER, w: 0.5, p: [0.2, 0.2, 0.3, 0.3] });
+    relay = t.eng.flush().relay;
+    const rub = relay[0]?.op as { c: string; w: number } | undefined;
+    ok(rub?.c === INK_ERASER && rub.w === 0.06, `the eraser's stroke goes through, no wider than the widest brush (${JSON.stringify(rub)})`);
+    ok(INK_COLORS.length === 6 && INK_NAMES.length === INK_COLORS.length, "every ink has a name for a screen reader");
+    t.g("p1", "guess", { text: "not it" });
+    t.g("p1", "guess", { text: dv.word!.en.toUpperCase() });
+    const after = t.view<Extract<GameView, { id: "draw" }>>("p2");
+    ok(after.solved.includes("p1") && after.scores.p1 > 0 && after.scores.p0 > 0, "correct guess scores both");
+    ok(after.guesses.some((x) => x.ok && x.text === ""), "correct guess text hidden");
+    t.g("p0", "next");
+    ok(t.view<Extract<GameView, { id: "draw" }>>("p0").phase === "draw", "cannot skip mid-round");
+    t.advance(81_000);
+    ok(t.view<Extract<GameView, { id: "draw" }>>("p0").phase === "result", "round times out");
+    t.g("p0", "next");
+    ok(t.view<Extract<GameView, { id: "draw" }>>("p0").drawer === "p1", "next drawer");
+    t.g("p1", "pick", { d: 2 });
+    t.advance(81_000);
+    t.advance(1000);
+    ok(t.pens().some((p) => p.who.includes("p1")), "nobody guessed: drawer drinks");
+  }),
+);
 
-  // a round ends as usual, then its drawer leaves before moving on: straight to the next one's pick
-  t.g("p0", "pick", { d: 1 });
-  t.g("p1", "guess", { text: DRAW_WORDS[(t.eng.d.game!.s as { word: number }).word].zh });
-  v = t.view<V>("p1");
-  ok(v.phase === "result" && v.solved.join() === "p1", "p1 got it: the round is over");
-  t.act("p0", { a: "leave" });
-  v = t.view<V>("p1");
-  ok(v.phase === "pick" && v.drawer === "p1" && v.round === 5 && v.left === null, `on to the next drawer's pick (${v.phase}, ${v.drawer})`);
-  ok(t.pens().length === pens, "still nobody drinks for anyone who left");
+test("draw: guesses as people type them: Traditional characters, a or the, a plural; every answer fits the box", () =>
+  keepSeed(() => {
+    const word = (zh: string) => DRAW_WORDS.find((w) => w.zh === zh)!;
+    const right: [string, string][] = [
+      ["汽车", "汽车"],
+      ["汽车", "汽車"],
+      ["雨伞", "雨傘"],
+      ["暧昧", "曖昧"],
+      ["钟表", "Clock!"],
+      ["钟表", "a clock"],
+      ["钟表", "the clocks"],
+      ["汽车", "cars"],
+      ["筷子", "chopstick"],
+      ["眼镜", "glass"],
+      ["蝴蝶", "butterflies"],
+      ["钥匙", "keys"],
+      ["感冒", "A cold"],
+      ["感冒", "the cold"],
+      ["感冒", "cold"],
+      ["深夜emo", "深夜 EMO"],
+      ["深夜emo", "late night blues"],
+      ["熬夜", "all nighter"],
+      ["月光族", "Living paycheck to paycheck"],
+      ["猫", "ＣＡＴ"],
+    ];
+    for (const [zh, guess] of right) ok(drawMatches(guess, word(zh)), `${zh} / ${word(zh).en}: "${guess}" is right`);
+    const wrong: [string, string][] = [
+      ["汽车", "车"],
+      ["钟表", "clo"],
+      ["钟表", "the"],
+      ["汽车", "a"],
+      ["猫", "cats and dogs"],
+      ["帽子", "hates"],
+      ["电视", "tvs"],
+      ["感冒", "a"],
+      ["汽车", ""],
+    ];
+    for (const [zh, guess] of wrong) ok(!drawMatches(guess, word(zh)), `${zh} / ${word(zh).en}: "${guess}" is not`);
+    const long = DRAW_WORDS.filter((w) => w.en.length > DRAW_GUESS_MAX || [...w.zh].length > DRAW_GUESS_MAX);
+    ok(!long.length, `every answer fits in a guess (${long.map((w) => w.en).join(", ") || "all do"})`);
 
-  // a guesser leaves and everyone still guessing has it: the round is done
-  const u = setup(4);
-  u.act("p0", { a: "start", game: "draw" });
-  u.g("p0", "pick", { d: 1 });
-  const zh = DRAW_WORDS[(u.eng.d.game!.s as { word: number }).word].zh;
-  u.g("p1", "guess", { text: zh });
-  u.g("p2", "guess", { text: zh });
-  ok(u.view<V>("p0").phase === "draw", "p3 is still guessing");
-  u.act("p3", { a: "leave" });
-  ok(u.view<V>("p0").phase === "result", "p3 left: the two still here both got it, the round is over");
-  ok(!u.pens().length, "no penalty: they got it");
+    // the longest answer, typed in full, through the room
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "draw" });
+    t.g("p0", "pick", { d: 3 });
+    (t.eng.d.game!.s as { word: number }).word = DRAW_WORDS.findIndex((w) => w.zh === "月光族");
+    t.g("p1", "guess", { text: "Living paycheck to paycheck" });
+    t.g("p2", "guess", { text: "月光族" });
+    const v = t.view<Extract<GameView, { id: "draw" }>>("p0");
+    ok(v.solved.join() === "p1,p2" && v.phase === "result", "the longest English answer counts in full, and the round is over");
+  }),
+);
 
-  // the drawer sits out to watch mid-round: the same as leaving
-  const w = setup(3);
-  w.act("p0", { a: "start", game: "draw" });
-  w.g("p0", "pick", { d: 1 });
-  w.act("p0", { a: "watch", on: true });
-  const wv = w.view<V>("p1");
-  ok(wv.phase === "result" && wv.left === "p0" && wv.drawer === "p1", "the drawer who sits out to watch ends the round, and p1 is next");
+test("draw: the hint: in English each word's blanks, and hyphens; in Chinese the characters, and any letters", () =>
+  keepSeed(() => {
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "draw" });
+    t.g("p0", "pick", { d: 3 });
+    const s = t.eng.d.game!.s as { word: number };
+    const hintOf = (zh: string) => {
+      s.word = DRAW_WORDS.findIndex((w) => w.zh === zh);
+      return t.view<Extract<GameView, { id: "draw" }>>("p1").hint!;
+    };
+    const pay = hintOf("月光族");
+    ok(pay.en === "______ ________ __ ________" && pay.zh === 3, `four words of blanks (${pay.en})`);
+    ok(hintOf("熬夜").en === "___-_______", "a hyphen shows as it is");
+    // on the phone: a wide break between words, never one inside a word
+    const shown = hintBlanks(pay.en);
+    ok(shown.split(" ").length === 4 && !/ /.test(shown), `the phone's hint keeps the four words apart (${JSON.stringify(shown)})`);
+    ok(shown.split(" ").every((w) => /^_(?: _)*$/.test(w)), "and each word's blanks together");
+    ok(hintSay(pay.en) === "4 words: 6, 8, 2 and 8 letters" && hintSay("___") === "3 letters", `what a screen reader says (${hintSay(pay.en)})`);
+    ok(hintSay(hintOf("熬夜").en) === "10 letters", "a hyphenated word is one word");
+    // in Chinese: how many characters, and the letters as letters (深夜emo is not five characters)
+    ok(pay.latin === 0 && hintZh(pay) === "3 个字", `月光族: three characters (${hintZh(pay)})`);
+    const emo = hintOf("深夜emo");
+    ok(emo.zh === 2 && emo.latin === 3 && hintZh(emo) === "2 个字加 3 个字母", `深夜emo: two characters and three letters (${hintZh(emo)})`);
+    ok(hintZh({ zh: 5 }) === "5 个字", "from a rooms server that doesn't count the letters yet: characters only");
+  }),
+);
 
-  // a table saved before this change (no seat order kept) still moves on
-  const o = setup(3);
-  o.act("p0", { a: "start", game: "draw" });
-  const os = o.eng.d.game!.s as { order?: string[]; left?: string | null };
-  delete os.order;
-  delete os.left;
-  o.g("p0", "pick", { d: 1 });
-  o.act("p0", { a: "leave" });
-  const ov = o.view<V>("p1");
-  ok(ov.phase === "result" && ov.left === "p0" && o.eng.d.game !== null && ["p1", "p2"].includes(ov.drawer), "an older saved table: no crash, someone still here is next");
-});
+test("draw: a drawer who leaves: no penalty for anyone else, the word goes up, the turn goes on round the table", () =>
+  keepSeed(() => {
+    type V = Extract<GameView, { id: "draw" }>;
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "draw" });
+    // p0 and p1 draw a round each (nobody gets it), so p2 is drawing when they leave
+    for (const d of ["p0", "p1"]) {
+      t.g(d, "pick", { d: 1 });
+      t.g(d, "giveup");
+      t.advance(1000);
+      t.g(d, "next");
+    }
+    ok(t.view<V>("p0").drawer === "p2", "p2 draws the third round");
+    t.g("p2", "pick", { d: 1 });
+    t.eng.stroke("p2", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
+    t.eng.flush();
+    const pens = t.pens().length;
+    t.act("p2", { a: "leave" });
+    let v = t.view<V>("p1");
+    ok(v.phase === "result" && v.left === "p2" && !!v.word && !v.solved.length, "the round is over: the word goes up and says who left");
+    ok(v.drawer === "p3", `the next one round the table is up (${v.drawer})`);
+    t.advance(82_000);
+    ok(t.pens().length === pens, "nobody drinks for it, and the round's clock is gone");
+    ok(t.eng.d.strokes.length === 1, "the drawing stays up with the word");
+    t.g("p1", "next");
+    ok(t.view<V>("p1").phase === "result", "only p3 or the host moves on");
+    t.g("p3", "next");
+    v = t.view<V>("p1");
+    ok(v.phase === "pick" && v.drawer === "p3" && v.left === null && v.round === 4, "p3 picks next, not p0 again");
+    ok(t.eng.d.strokes.length === 0, "a clean board");
+
+    // the drawer leaves while choosing a word: the turn passes on round the table (back to p0)
+    t.act("p3", { a: "leave" });
+    v = t.view<V>("p0");
+    ok(v.phase === "pick" && v.drawer === "p0" && v.round === 4, `the turn passes on while choosing (${v.drawer})`);
+
+    // a round ends as usual, then its drawer leaves before moving on: straight to the next one's pick
+    t.g("p0", "pick", { d: 1 });
+    t.g("p1", "guess", { text: DRAW_WORDS[(t.eng.d.game!.s as { word: number }).word].zh });
+    v = t.view<V>("p1");
+    ok(v.phase === "result" && v.solved.join() === "p1", "p1 got it: the round is over");
+    t.act("p0", { a: "leave" });
+    v = t.view<V>("p1");
+    ok(v.phase === "pick" && v.drawer === "p1" && v.round === 5 && v.left === null, `on to the next drawer's pick (${v.phase}, ${v.drawer})`);
+    ok(t.pens().length === pens, "still nobody drinks for anyone who left");
+
+    // a guesser leaves and everyone still guessing has it: the round is done
+    const u = setup(4);
+    u.act("p0", { a: "start", game: "draw" });
+    u.g("p0", "pick", { d: 1 });
+    const zh = DRAW_WORDS[(u.eng.d.game!.s as { word: number }).word].zh;
+    u.g("p1", "guess", { text: zh });
+    u.g("p2", "guess", { text: zh });
+    ok(u.view<V>("p0").phase === "draw", "p3 is still guessing");
+    u.act("p3", { a: "leave" });
+    ok(u.view<V>("p0").phase === "result", "p3 left: the two still here both got it, the round is over");
+    ok(!u.pens().length, "no penalty: they got it");
+
+    // the drawer sits out to watch mid-round: the same as leaving
+    const w = setup(3);
+    w.act("p0", { a: "start", game: "draw" });
+    w.g("p0", "pick", { d: 1 });
+    w.act("p0", { a: "watch", on: true });
+    const wv = w.view<V>("p1");
+    ok(wv.phase === "result" && wv.left === "p0" && wv.drawer === "p1", "the drawer who sits out to watch ends the round, and p1 is next");
+
+    // a table saved before this change (no seat order kept) still moves on
+    const o = setup(3);
+    o.act("p0", { a: "start", game: "draw" });
+    const os = o.eng.d.game!.s as { order?: string[]; left?: string | null };
+    delete os.order;
+    delete os.left;
+    o.g("p0", "pick", { d: 1 });
+    o.act("p0", { a: "leave" });
+    const ov = o.view<V>("p1");
+    ok(ov.phase === "result" && ov.left === "p0" && o.eng.d.game !== null && ["p1", "p2"].includes(ov.drawer), "an older saved table: no crash, someone still here is next");
+  }),
+);
 
 test("draw: the drawer taps a guess that's close enough, and it counts; a round is a minute", () => {
   // (the random numbers this test uses are handed back afterwards: the games tested after it, drama's
@@ -1395,6 +1424,69 @@ function closeEnough() {
   for (let i = 0; i < 45; i++) u.g("p2", "guess", { text: `猜${i}` });
   const ns = u.view<V>("p0").guesses.map((x) => x.n ?? 0);
   ok(ns.length === 40 && ns[0] === 9 && ns[39] === 48 && ns.every((n, i) => !i || n === ns[i - 1] + 1), `the last 40, each with its number (${ns[0]}..${ns[39]}, ${ns.length})`);
+}
+
+test("draw: the drawer picks one of three words, one of each difficulty, and can ask for three others once", () => {
+  // (hands back the random numbers it uses, as the tests around it do)
+  const keep = seed;
+  try {
+    threeWords();
+  } finally {
+    seed = keep;
+  }
+});
+
+function threeWords() {
+  type V = Extract<GameView, { id: "draw" }>;
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "draw" });
+  let v = t.view<V>("p0");
+  ok(v.phase === "pick" && v.choices?.map((c) => c.d).join() === "1,2,3", `the drawer sees three words, easy, medium and hard (${JSON.stringify(v.choices)})`);
+  ok(t.view<V>("p1").choices === null && t.view<V>("p2").choices === null, "nobody else sees them");
+  const first = v.choices!.map((c) => c.zh);
+  // someone else can't choose; a choice out of range is nothing
+  t.g("p1", "pick", { k: 0 });
+  t.g("p0", "pick", { k: 7 });
+  ok(t.view<V>("p0").phase === "pick", "only the drawer chooses, and only one of the three");
+  // three others, once
+  t.g("p0", "reroll");
+  v = t.view<V>("p0");
+  const second = v.choices!.map((c) => c.zh);
+  ok(v.rerolled && second.every((w) => !first.includes(w)) && v.choices!.map((c) => c.d).join() === "1,2,3", `three other words, one of each difficulty (${first} -> ${second})`);
+  t.g("p0", "reroll");
+  ok(t.view<V>("p0").choices!.map((c) => c.zh).join() === second.join(), "and only once a turn");
+  t.g("p0", "pick", { k: 2 });
+  v = t.view<V>("p0");
+  ok(v.phase === "draw" && v.d === 3 && v.word?.zh === second[2] && v.choices === null, `the hard one it is (${v.word?.zh}), worth 3`);
+  ok(t.view<V>("p1").word === null && t.view<V>("p1").hint !== null, "the others get the hint, not the word");
+  // the words not chosen go back under their decks: they come round again, much later
+  const st = t.eng.d.game!.s as { decks: Record<number, number[]> };
+  ok([1, 2, 3].every((d) => DRAW_WORDS[st.decks[d][0]]?.d === d) && DRAW_WORDS[st.decks[1][0]].zh === second[0] && DRAW_WORDS[st.decks[2][0]].zh === second[1], "the two not chosen went back to the bottom of their decks");
+  // next round: the next drawer, three new words, and a new chance for three others
+  t.g("p0", "giveup");
+  t.advance(2000);
+  t.g("p0", "next");
+  v = t.view<V>("p1");
+  ok(v.phase === "pick" && v.drawer === "p1" && v.choices?.length === 3 && !v.rerolled && t.view<V>("p0").choices === null, "the next drawer gets three words of their own");
+  // the host, for a drawer who's away, takes any of the three, unseen
+  t.g("p0", "pick", { any: true });
+  v = t.view<V>("p1");
+  ok(v.phase === "draw" && v.drawer === "p1" && v.word !== null, `the host picked one for p1 (${v.word?.zh})`);
+  // a phone from before the three words picks a difficulty: it gets that one of the three
+  t.g("p1", "giveup");
+  t.advance(2000);
+  t.g("p1", "next");
+  const dealt = t.view<V>("p2").choices!;
+  t.g("p2", "pick", { d: 2 });
+  ok(t.view<V>("p2").word?.zh === dealt[1].zh, "picking a difficulty takes the word of that difficulty");
+  // the drawer leaves while choosing: the next one gets three fresh words
+  t.g("p2", "giveup");
+  t.advance(2000);
+  t.g("p2", "next");
+  const was = t.view<V>("p0").choices!.map((c) => c.zh);
+  t.act("p0", { a: "leave" });
+  v = t.view<V>("p1");
+  ok(v.phase === "pick" && v.drawer === "p1" && v.choices?.length === 3 && v.choices.every((c) => !was.includes(c.zh)), "a drawer who leaves while choosing: the next one gets three words of their own");
 }
 
 test("draw: nobody left to guess: the round ends, and the drawer doesn't drink for it", () => {
@@ -1500,15 +1592,18 @@ test("prompts: never + likely", () => {
   ok(r2.top?.[0] === "p3", "most voted is top");
 });
 
-test("prompts: 尺度, 数手指, story time, the titles, and a room from before them", () => {
+test("prompts: 分类, 数手指, story time, the titles, and rooms from before them", () => {
   type PV = Extract<GameView, { id: "prompts" }>;
-  // the cards: every deck has plenty, in both languages, reading on from its lead line, none twice
+  // the cards: every 分类 has plenty in both games, in both languages, reading on from the lead line, none twice
   for (const m of ["never", "likely"] as const) {
-    const [mild, spicy] = [PROMPT_DECKS[m][1], PROMPT_DECKS[m][2]];
-    const all = [...mild, ...spicy];
-    ok(mild.length >= 70 && spicy.length >= 30, `${m}: ${mild.length} mild and ${spicy.length} spicy cards`);
+    const all = PROMPT_CARDS[m];
+    for (const k of PROMPT_CATS) {
+      const n = all.filter((c) => c.cat === k.id).length;
+      ok(n >= 20, `${m} ${k.zh}: ${n} cards`);
+    }
     ok(all.every((c) => c.zh.trim() && c.en.trim() && !/^(我曾经|在座)/.test(c.zh) && !/^[A-Z]/.test(c.en)), `${m}: every card in both languages, reading on from its lead line`);
     ok(new Set(all.map((c) => c.zh)).size === all.length && new Set(all.map((c) => c.en)).size === all.length, `${m}: no card twice`);
+    ok(all.slice(PROMPT_SPICY_FROM[m]).findIndex((c) => c.cat !== "spicy") >= 30, `${m}: the spicy cards of before 分类 still sit where the rooms kept them`);
   }
   // the titles at the end
   const aw = awardsOf(["a", "b", "c"], { a: { y: 3, o: 1 }, b: { y: 1, v: 2 }, c: { y: 1, v: 2 } });
@@ -1518,21 +1613,33 @@ test("prompts: 尺度, 数手指, story time, the titles, and a room from before
   ok(awardsOf(["a", "b"], {}).length === 0, "nothing happened yet: no titles");
   const f = fold({ a: 4 }, ["a", "b"], 5);
   ok(f.out.join() === "a" && f.lost.b === 1 && fold({}, ["a"], 0).out.length === 0, "fold: the fifth finger is out; not counting, nobody is");
+  // dealing: only the picked 分类, each of their cards once, then they come back (not the one just up)
+  const toy = [{ cat: "a" }, { cat: "b" }, { cat: "a" }, { cat: "b" }, { cat: "a" }];
+  const same = <X,>(a: readonly X[]) => [...a];
+  const pile = [0, 1, 2, 3, 4];
+  const got = [deal(pile, toy, ["a"], same), deal(pile, toy, ["a"], same), deal(pile, toy, ["a"], same)];
+  ok(got.join() === "4,2,0" && pile.join() === "1,3" && leftIn(pile, toy, ["a"]) === 0, "deal: only 分类 a, each card once");
+  const back = deal(pile, toy, ["a"], same, 0);
+  ok(back !== 0 && toy[back].cat === "a" && leftIn(pile, toy, ["a"]) === 1, "then a's cards come back, but not the one just up");
 
   const t = setup(4);
   const v = (pid = "p0") => t.view<PV>(pid);
   t.act("p0", { a: "start", game: "prompts" });
-  ok(v().heat === 1 && v().fingers === 0, "starts mild, not counting fingers");
-  t.g("p1", "heat", { heat: 2 });
+  ok(v().packs?.join() === PROMPT_MILD.join() && v().fingers === 0, "starts on every 分类 but 辣, not counting fingers");
+  t.g("p1", "packs", { packs: ["spicy"] });
   t.g("p1", "fingers", { n: 5 });
-  ok(v().heat === 1 && v().fingers === 0, "only the host sets 尺度 and 数手指");
-  t.g("p0", "heat", { heat: 2 });
+  ok(v().packs?.join() === PROMPT_MILD.join() && v().fingers === 0, "only the host sets 分类 and 数手指");
+  t.g("p0", "packs", { packs: ["spicy", "nope"] });
+  t.g("p0", "packs", { packs: [] });
   t.g("p0", "fingers", { n: 5 });
-  ok(v().heat === 2 && v().fingers === 5, "the host sets 辣 and five fingers");
+  ok(v().packs?.join() === "spicy" && v().fingers === 5, "the host picks 辣 alone (an unknown one is dropped, an empty pick changes nothing) and five fingers");
+  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy").length;
   t.g("p0", "draw");
-  ok(PROMPT_DECKS.never[2].some((c) => c.zh === v().card?.zh) && v().left === PROMPT_DECKS.never[2].length - 1, "辣 deals from the spicy deck");
+  ok(v().card?.cat === "spicy" && v().left === spicyCards - 1, "辣 deals a spicy card");
   t.g("p0", "fingers", { n: 10 });
   ok(v().fingers === 5 && v().phase === "answer", "the count can't change while a card is out");
+  t.g("p0", "packs", { packs: ["love", "spicy"] });
+  ok(v().card?.cat === "spicy" && v().packs?.join() === "spicy,love", "a new 分类 leaves the card that's up alone");
 
   // only one has: story time
   const others = ["p1", "p2", "p3"];
@@ -1544,6 +1651,7 @@ test("prompts: 尺度, 数手指, story time, the titles, and a room from before
   // everyone has
   t.g("p0", "next");
   t.g(v().reader, "draw");
+  ok(["spicy", "love"].includes(v().card?.cat ?? ""), "the next card comes from the new 分类");
   for (const id of t.ids) t.g(id, "ans", { yes: true });
   r = v().result!;
   ok("all" in r && r.all === true && !("only" in r && r.only), "everyone has");
@@ -1567,15 +1675,20 @@ test("prompts: 尺度, 数手指, story time, the titles, and a room from before
   t.g(v().reader, "draw");
   for (const id of t.ids) t.g(id, "vote", { target: id === "p2" ? "p3" : "p2" });
   ok(v().result?.top?.join() === "p2" && v().lost?.p2 === 1 && v().tally?.p2?.v === 1, "谁最有可能: the table's pick folds a finger");
+  t.g("p0", "next");
 
-  // a room kept from before 尺度 and 数手指
+  // a room kept from before 分类, on 辣: its card moves to its place in the one list, and it stays on 辣
   const st = t.eng.d.game!.s as Record<string, unknown>;
-  for (const k of ["heat", "fingers", "lost", "tally"]) delete st[k];
+  for (const k of ["packs", "piles"]) delete st[k];
+  Object.assign(st, { heat: 2, decks: { never2: [1, 2] }, mode: "never", phase: "draw", card: 3, result: null });
+  ok(v().card?.zh === PROMPT_CARDS.never[PROMPT_SPICY_FROM.never + 3].zh && v().packs?.join() === "spicy" && !("heat" in st), "a 辣 room from before keeps its card and stays on 辣");
+  // one from before 尺度 and 数手指
+  for (const k of ["packs", "heat", "fingers", "lost", "tally", "piles"]) delete st[k];
   Object.assign(st, { decks: { never: [3, 2, 1], likely: [1] }, phase: "draw", card: null, result: null, mode: "never" });
   const old = v();
-  ok(old.heat === 1 && old.fingers === 0 && Object.keys(old.lost ?? {}).length === 0 && Object.keys(old.tally ?? {}).length === 0, "a room from before: mild, not counting");
+  ok(old.packs?.join() === PROMPT_MILD.join() && old.fingers === 0 && Object.keys(old.lost ?? {}).length === 0 && Object.keys(old.tally ?? {}).length === 0, "a room from before 尺度: every 分类 but 辣, not counting");
   t.g(old.reader, "draw");
-  ok(PROMPT_DECKS.never[1].some((c) => c.zh === v().card?.zh), "it deals on from the mild deck");
+  ok(PROMPT_MILD.includes(v().card?.cat ?? "spicy"), "it deals a mild card");
   for (const id of t.ids) t.g(id, "ans", { yes: id === "p1" });
   ok(v().result?.yes?.join() === "p1" && v().result?.out?.length === 0 && v().tally?.p1?.y === 1, "and plays as before");
 });
@@ -5511,6 +5624,92 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   ok(nothing(g("p2", "cheer", { k: 0 })), "and no cheers for it");
   g("p2", "req", { text: "稻香", sing: "yes" });
   ok(dv("p2").deck.reqs.at(-1)?.sing === undefined, "a sing that isn't a yes: not taken");
+});
+
+test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the 歌单 runs out, one at a time, with its video, after every song asked for; the host's switch", () => {
+  const e = new RoomEngine(freshRoom("DJAN", clock), host);
+  e.screenHello("tv-an", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const g = (pid: string, x: string, rest: Record<string, unknown> = {}) => {
+    e.act(pid, { a: "g", g: { x, ...rest } });
+    return e.flush();
+  };
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct("tv-an", { x, ...rest });
+    e.flush();
+    return took;
+  };
+  const advance = (ms: number) => {
+    clock += ms;
+    e.due();
+    e.flush();
+  };
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  ok(dv("p1").autoNext === true, "on from the start");
+  const YT1: [string, string, string] = ["kJQP7kiw5Fk", "稻香 MV", "周杰伦"];
+  const YT2: [string, string, string] = ["abcdefghijk", "晴天 MV", "周杰伦"];
+  ok(nothing(g("p2", "req", { yt: YT1, auto: true })), "a phone's pick: not taken (only the speaker picks)");
+  ok(!sc("req", { text: "稻香", auto: true }), "the speaker's pick without its video: not taken");
+  const took = e.screenAct("tv-an", { x: "req", yt: YT1, auto: true });
+  const said = e.flush();
+  ok(took && !said.events.some((ev) => ev.k === "fx" && ev.fx === "req"), "the speaker's pick, with its video: taken, without the TV's \"点了一首歌\" chip");
+  ok(dv("p1").deck.up?.auto === true && dv("p1").deck.up?.by === SHARED_BY, "up next, the table's");
+  ok(!sc("req", { yt: YT2, auto: true }), "one at a time");
+  // a song asked for goes before it
+  advance(1100);
+  g("p2", "req", { yt: ["zyxwvutsrqp", "Song", "Chan"] });
+  ok(dv("p1").deck.up?.by === "p2" && dv("p1").deck.reqs.length === 1 && dv("p1").deck.reqs[0].auto === true, "Ben's song goes up next; the pick waits after it");
+  advance(1100);
+  g("p1", "req", { yt: ["mnopqrstuvw", "Other", "Chan"] });
+  const order = () => reqOrder(dv("p1").deck.reqs, dv("p1").deck.reqOn, clock).map((r) => (r.auto ? "auto" : r.by)).join(",");
+  ok(order() === "p1,auto", `a later song asked for waits before the pick too, on every phone's 歌单 (${order()})`);
+  g("p1", "shuffle", { on: true });
+  g("p1", "unreq", { id: dv("p1").deck.up!.id });
+  ok(dv("p1").deck.up?.by === "p1" && dv("p1").deck.reqs.length === 1 && dv("p1").deck.reqs[0].auto === true, "随机 on, Ben's taken back: Amy's goes up next, never the pick before a song asked for");
+  // the host's switch: only the host's; off, the pick waiting goes
+  ok(nothing(g("p2", "autonext", { on: false })), "not the host: not taken");
+  g("p1", "autonext", { on: false });
+  ok(dv("p2").autoNext === false && !dv("p1").deck.reqs.some((r) => r.auto), "the host turns it off: the pick waiting goes");
+  ok(!sc("req", { yt: YT2, auto: true }), "and the speaker can't pick while it's off");
+  g("p1", "autonext", { on: true });
+  ok(dv("p2").autoNext === true, "back on");
+});
+
+test("dj: 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌单 at once, in its order, as many as the player has room for, one chip on the TV", () => {
+  const e = new RoomEngine(freshRoom("DJIM", clock), host);
+  e.screenHello("tv-im", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const imp = (pid: string, yt: unknown) => {
+    e.act(pid, { a: "g", g: { x: "import", yt } });
+    return e.flush();
+  };
+  const vid = (i: number) => `vid${String(i).padStart(8, "0")}`;
+  const list = (n: number, from = 0) => Array.from({ length: n }, (_, i) => [vid(from + i), `Song ${from + i}`, "Chan"]);
+  ok(nothing(imp("p2", [])) && nothing(imp("p2", "nope")), "nothing to import: nothing");
+  const o = imp("p2", [...list(3), ["bad", "x", "y"], [vid(9), "", "Chan"]]);
+  const mine = dv("p2").deck.reqs.filter((r) => r.by === "p2");
+  ok(mine.length === 3 && mine.map((r) => r.yt).join() === [vid(0), vid(1), vid(2)].join() && mine.every((r) => r.text === "Song " + mine.indexOf(r)), `the good ones, in the playlist's order (${mine.map((r) => r.yt).join(", ")}); one that isn't a video, or has no title: left out`);
+  ok(o.events.filter((ev) => ev.k === "fx" && ev.fx === "req").length === 1, "one chip on the TV for the whole playlist");
+  ok(nothing(imp("p2", list(2, 20))), "another import at once: not taken (one a second, as for a song)");
+  clock += DECK.reqGapMs;
+  imp("p2", list(DECK.reqEach + 5, 40));
+  const theirs = dv("p2").deck.reqs.filter((r) => r.by === "p2").length + (dv("p2").deck.up?.by === "p2" ? 1 : 0);
+  ok(theirs === DECK.reqEach, `as many as they have room for (${theirs} of ${DECK.reqEach})`);
 });
 
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {

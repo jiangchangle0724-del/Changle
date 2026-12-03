@@ -84,6 +84,7 @@ MoneyLens 里没打开保险库的人可以要求「7 天后清空」（口令�
   - `device` 只收你们 `labelOf` 那种字母、数字、空格（比如 "Chrome on Windows"、"iPhone"、"Browser"），别的内容不放进信里（不报错，信里就不提设备）。
   - 信照上面写的：中英文一封，温哥华时间，发到账号现在的邮箱和最近 30 天换走的旧邮箱（旧邮箱那封多一句「这个账号最近把登录邮箱从这个邮箱换走了」，并让登不进来的人回信告诉我们）。信里没有任何链接按钮，只提了一句 money.changle.ca。回信到网站的联系邮箱。
   - 测试：`site/tests/erase-mail.test.ts`、`site/tests/hub.test.ts`（mailErase 那几条）；本地在 Cloudflare 的运行环境里经服务绑定调过一遍（true、重复 true、erased、不认识 false、参数错抛错，信里没有链接）。
+- **MoneyLens：接上了（12-02）**。要求清空的那个请求回话之前调 `asked`，`due` 是那时候算的清空时间（被推后了就填推后的）；真清空的那一刻调 `erased`，`due` 填真正清空的时间，`device` 是要求清空的那台设备的名字。回 `true` 或 `false` 就算送到；抛错就留着，每小时再试，`erased` 那封试 30 天。要求被取消、或者已经清空了，还没送到的 `asked` 就不再发。设备名都是 `labelOf` 的几个词。
 
 ## 不需要你们做的
 

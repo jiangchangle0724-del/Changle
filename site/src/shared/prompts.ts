@@ -54,3 +54,24 @@ export function awardsOf(people: readonly string[], tally: Readonly<Record<strin
     ...top("x", "手指最先弯完", "Out of fingers first"),
   ];
 }
+
+/**
+ * 分类: the next card for the categories in `packs`. `pile` holds the places (in `cards`) not dealt
+ * yet, of every category, dealt from the end; the card comes out of it. Once it holds none of
+ * `packs`, those cards are shuffled back in first (all but `current`, unless that's the only one).
+ */
+export function deal(pile: number[], cards: readonly { cat: string }[], packs: readonly string[], shuffle: <X>(a: readonly X[]) => X[], current: number | null = null): number {
+  const fits = (i: number) => packs.includes(cards[i]?.cat ?? "");
+  let at = pile.length - 1;
+  while (at >= 0 && !fits(pile[at])) at--;
+  if (at < 0) {
+    const all = cards.map((_, i) => i).filter((i) => fits(i) && !pile.includes(i));
+    const back = all.filter((i) => i !== current);
+    pile.push(...shuffle(back.length ? back : all));
+    at = pile.length - 1;
+  }
+  return pile.splice(at, 1)[0];
+}
+
+/** How many of `packs`' cards are still in `pile`. */
+export const leftIn = (pile: readonly number[], cards: readonly { cat: string }[], packs: readonly string[]) => pile.filter((i) => packs.includes(cards[i]?.cat ?? "")).length;

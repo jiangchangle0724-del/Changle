@@ -1,0 +1,23 @@
+[
+ {
+  "place_id": 378217194,
+  "licence": "Data © OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright",
+  "osm_type": "way",
+  "osm_id": 118933484,
+  "lat": "49.3305970",
+  "lon": "-123.0715986",
+  "category": "amenity",
+  "type": "theatre",
+  "place_rank": 30,
+  "importance": 5.6121919584909095e-05,
+  "addresstype": "amenity",
+  "name": "Centennial Theatre",
+  "display_name": "Centennial Theatre, 2300, Lonsdale Avenue, Lower Lonsdale, North Vancouver, Metro Vancouver Regional District, British Columbia, V7L 3E2, Canada",
+  "boundingbox": [
+   "49.3303511",
+   "49.3307972",
+   "-123.0718703",
+   "-123.0712681"
+  ]
+ }
+]

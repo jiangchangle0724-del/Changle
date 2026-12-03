@@ -55,6 +55,11 @@ export interface PlayerView {
   through?: boolean;
   /** in a knockout: the stage they went out in */
   out?: number;
+  /**
+   * a knockout's trickster (捣蛋鬼) this round: out of it (or come during it), in a passer-by's body;
+   * the punches they've drawn
+   */
+  trickster?: number;
 }
 
 /**
@@ -82,22 +87,30 @@ export interface AvatarView {
   by?: string;
   /** a passer-by that has walked off at the end of the round (engine THIN_MS): drawn no more */
   o?: 1;
+  /** once the round is over: the name (n) is a trickster's (捣蛋鬼) */
+  k?: 1;
 }
 
 export interface EventView {
   id: number;
-  t: "tag" | "foul" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "over";
+  t: "tag" | "foul" | "fooled" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
   /** bite: the night market's stall that was tasted (everyone sees which; only the taster's phone sees byYou) */
   stall?: number;
   /** this phone did it (a tag, a foul, a miss) or it happened to this phone's player (slipped away) */
   byYou: boolean;
   /** this phone's player was tagged (or, a blast or the bike: knocked down by it) */
   onYou: boolean;
-  /** a tag, on the two phones it concerns: who tagged this phone's player, or whom they tagged */
+  /**
+   * a tag, on the two phones it concerns: who tagged this phone's player, or whom they tagged (a
+   * punch a trickster drew, likewise: who threw it, or which trickster it was)
+   */
   name?: string;
   /** a tag the announcer calls out (engine TagCall), on every screen */
   call?: TagCall;
-  /** with a call: who made it (every screen sees it, as every screen sees the score go up) */
+  /**
+   * with a call: who made it (every screen sees it, as every screen sees the score go up); a punch a
+   * trickster drew: the trickster (never who threw it)
+   */
   who?: string;
 }
 
@@ -135,6 +148,8 @@ export interface CrackerView {
 }
 
 export interface MeView {
+  /** this phone plays the round as a knockout's trickster (捣蛋鬼): its punches are feints, it scores by drawing them */
+  trickster?: true;
   punchReadyAt: number;
   blendReadyAt: number;
   /** top speed now, for predicting your own body between frames */
@@ -158,6 +173,8 @@ export interface GameView {
   remainingMs: number;
   /** the points that end the round early (null: it runs its whole time, a knockout's stage) */
   scoreToWin: number | null;
+  /** a knockout's stage in overtime (a dead tie at its cut when time ran out): since how long */
+  overtime: { sinceMs: number } | null;
   /** the crowd is thinning now: the round's last THIN_MS, in a round long enough (engine leavesAt) */
   thinning: boolean;
   avatars: AvatarView[];
@@ -203,6 +220,10 @@ export interface ResultView {
   youWon: boolean;
   /** null when the host turned penalties off */
   penalty: PenaltyView | null;
+  /** it went to overtime (a knockout's stage, tied at its cut) */
+  overtime?: boolean;
+  /** a knockout's stage: its tricksters (捣蛋鬼), by name, and the punches each drew, most first */
+  tricksters?: { name: string; n: number; you: boolean }[];
   awards: AwardView[];
   /** a player's own round: who spotted them and whom they spotted, most first (a big screen: null) */
   mine?: { by: TallyView[]; got: TallyView[] } | null;
@@ -220,6 +241,8 @@ export interface ResultView {
     you: "through" | "out" | "champion" | null;
     next: ArenaId | null;
     nextPlayers: number;
+    /** how many will play the next stage as tricksters (everyone here who's out) */
+    nextTricksters?: number;
     done: boolean;
     champion: string | null;
     awards: AwardView[];

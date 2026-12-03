@@ -12,15 +12,13 @@ import type { HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
 import { BASE } from "../../base";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { forgetSearches, getHome, keepShop, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
+import { booted, forgetSearches, getHome, keepShop, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
 import { leftText, t, whenText } from "../i18n";
-import { brandStyle, IconSearch, Keep, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { spendText } from "./Deals";
 import { Good, tilesOf } from "./Good";
 import { Rating } from "./Reviews";
 
-/** Each kind's picture on its tile (the phone's own emoji: in color everywhere, nothing to download). */
-const KIND_ICONS: Record<ShopKind, string> = { kitchen: "🍲", bakery: "🥐", handmade: "💍", care: "🧼", farm: "🌱", leader: "🧺", other: "✨" };
 const DAY = 24 * 60 * 60 * 1000;
 
 /** How long typing rests before the server is asked for goods. */
@@ -31,7 +29,8 @@ const has = (query: string, ...words: string[]) => words.some((word) => word.nor
 
 export function Home() {
   useLang();
-  const [page, setPage] = useState<HomePage | null>(null);
+  // (sent inside the page itself, it's drawn whole at once; else asked for)
+  const [page, setPage] = useState<HomePage | null>(() => booted<HomePage>("/home"));
   const [failed, setFailed] = useState(false);
   // (what was being searched for comes back with the address: back from a good, a reload)
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
@@ -53,7 +52,7 @@ export function Home() {
   };
 
   useEffect(() => {
-    getHome().then(setPage, () => setFailed(true));
+    if (!page) getHome().then(setPage, () => setFailed(true));
   }, []);
 
   const q = query.normalize("NFKC").trim().toLowerCase();
@@ -167,7 +166,7 @@ export function Home() {
                 }}
               >
                 <span class="cat-icon" aria-hidden="true">
-                  🛍️
+                  <KindIcon kind="all" />
                 </span>
                 {t("homeAll")}
               </button>
@@ -176,6 +175,7 @@ export function Home() {
                   key={each}
                   type="button"
                   class="tab cat"
+                  data-kind={each}
                   aria-pressed={kind === each}
                   onClick={() => {
                     toFound();
@@ -183,7 +183,7 @@ export function Home() {
                   }}
                 >
                   <span class="cat-icon" aria-hidden="true">
-                    {KIND_ICONS[each]}
+                    <KindIcon kind={each} />
                   </span>
                   {kindWord(each)}
                 </button>
@@ -354,8 +354,8 @@ function Store({ shop, at, kept, onKeep }: { shop: HomeShop; at: number; kept: b
             <Rating stars={shop.stars} count={shop.reviews} />
             <span class="store-kind">{kindWord(shop.kind)}</span>
             {shop.open > 0 && <span class="store-open">{t("homeShopOpen", { n: shop.open })}</span>}
+            {shop.ways && <Ways ways={shop.ways} />}
           </span>
-          {shop.ways && <Ways ways={shop.ways} />}
         </span>
       </a>
       <Keep name={shop.name} kept={kept} onKeep={onKeep} class="keep-cover" />

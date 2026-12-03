@@ -15,11 +15,26 @@ import { Controls } from "./Controls";
 import { BarsHint } from "./HomeScreen";
 import { Coach, COACH, useCoach } from "./Coach";
 import { QUESTS } from "./quest";
-import { arenaEvents, useFinalCall, CalloutBanner, DrillCall, INTRO_WINDOW_MS, MomentBanner, useCallout, useDrill, useRoundSounds } from "./roundFx";
+import {
+  arenaEvents,
+  useFinalCall,
+  useOvertimeCall,
+  useFooledCall,
+  FooledBanner,
+  OvertimeBanner,
+  CalloutBanner,
+  DrillCall,
+  INTRO_WINDOW_MS,
+  MomentBanner,
+  named,
+  useCallout,
+  useDrill,
+  useRoundSounds
+} from "./roundFx";
 
-const NOTICE: Partial<Record<EventView["t"], Key>> = { tag: "hit", foul: "foul", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
-const BAD: readonly Key[] = ["spotted", "spottedBy", "foul", "blasted", "biked"];
-const GOOD: readonly Key[] = ["hit", "hitName", ...ARENAS.map((arena) => QUESTS[arena].feast)];
+const NOTICE: Partial<Record<EventView["t"], Key>> = { tag: "hit", foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
+const BAD: readonly Key[] = ["spotted", "spottedBy", "foul", "fooledYou", "blasted", "biked"];
+const GOOD: readonly Key[] = ["hit", "hitName", "fooledThem", ...ARENAS.map((arena) => QUESTS[arena].feast)];
 const tastedCount = (bites: number) => [0, 1, 2, 3].filter((stall) => bites & (1 << stall)).length;
 
 interface Notice {
@@ -47,6 +62,9 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
     // (the side quest's words are the place's own: a snack tasted, a view snapped, a door, a lantern)
     const quest = QUESTS[arena];
     let key = mine.onYou && mine.t === "tag" ? "spotted" : mine.t === "bite" ? quest.done : mine.t === "feast" ? quest.feast : NOTICE[mine.t];
+    // (a trickster: their punch is a feint; a punch they drew is theirs to crow about)
+    if (me?.trickster && mine.t === "swing") key = "feinted";
+    if (mine.t === "fooled") key = mine.onYou ? "fooledThem" : "fooledYou";
     if (!key) return;
     let vars: Notice["vars"] = mine.t === "bite" ? { snack: t(quest.spots[mine.stall ?? 0].name), n: 4 - tastedCount(me?.bites ?? 0) } : undefined;
     // a tag names the other player: who spotted you, or whom you got
@@ -54,6 +72,7 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
       key = mine.onYou ? "spottedBy" : "hitName";
       vars = { name: mine.name };
     }
+    if (mine.t === "fooled") vars = { name: mine.name ?? "?" };
     // getting up in another body after a tag: who it was stays on screen, under it
     const tagged = mine.t === "hide" ? [...events].reverse().find((event) => event.t === "tag" && event.onYou && event.id < mine.id) : undefined;
     const sub = tagged?.name ? t("spottedByAfter", { name: tagged.name }) : undefined;
@@ -137,10 +156,35 @@ export function Scoreboard(props: { view: RoomView; target: number | null; compa
 /** Under the place's name: what the round is played to (first to 5, or a knockout's stage), and which of a match's places. */
 export function roundLine(view: RoomView, game: GameView): string {
   const knockout = view.knockout;
+  // (overtime: what ends it)
+  if (game.overtime) return t(knockout?.final ? "otFinal" : "otStage");
   const what =
     game.scoreToWin !== null ? t("firstTo", { n: game.scoreToWin }) : knockout?.final ? t("koFinal") : t("koStage", { i: knockout?.stage ?? 1, n: knockout?.through ?? 1 });
   return view.match ? `${what} · ${t("matchPlace", { i: view.match.index, n: view.match.of })}` : what;
 }
+
+/**
+ * A trickster's round starts with who they are now and what to do, in the middle, for a few seconds
+ * (each stage they play as one).
+ */
+function TricksterIntro(props: { round: number }) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    setShown(true);
+    const timer = window.setTimeout(() => setShown(false), TRICK_INTRO_MS);
+    return () => window.clearTimeout(timer);
+  }, [props.round]);
+  if (!shown) return null;
+  return (
+    <div class="trick-intro" role="status">
+      <strong>{t("trickIntro")}</strong>
+      <span>{t("trickIntroWhy")}</span>
+    </div>
+  );
+}
+
+/** How long a trickster's round opens with what they are. */
+const TRICK_INTRO_MS = 6_000;
 
 /** A phone that isn't in the round: why (out of the knockout, or joined while one is on), or just watching. */
 function watchingLine(view: RoomView): string {
@@ -204,11 +248,14 @@ export function Play(props: {
   const drill = useDrill(game, props.receivedAt);
   const callout = useCallout(game.events, { screen: false, screens: view.screens });
   useFinalCall(view, false);
+  const overtime = useOvertimeCall(game, !!view.knockout?.final, false);
+  const fooled = useFooledCall(game.events, { screen: false, screens: view.screens });
   const meScore = view.players.find((player) => player.you);
+  const trickster = !!me?.trickster;
   const coach = useCoach(game, !!props.coach && !!me);
   const pointing = coach.index >= 0 && !notice ? COACH[coach.index].point : undefined;
   const arenaProps = {
-    avatars: game.avatars,
+    avatars: named(game.avatars),
     arena: game.arena,
     drift: game.drift,
     localVector: me ? vector : { x: 0, y: 0 },
@@ -223,7 +270,7 @@ export function Play(props: {
     intro
   } as const;
   return (
-    <section class={`play${me ? " is-playing" : " is-watching"}${pointing ? ` is-coach-${pointing}` : ""}`}>
+    <section class={`play${me ? " is-playing" : " is-watching"}${trickster ? " is-trickster" : ""}${pointing ? ` is-coach-${pointing}` : ""}`}>
       <div class="play-arena">
         <Arena {...arenaProps} label={t(game.arena)} youLabel={t("marker")} fallback={<ArenaFallback {...arenaProps} />} />
       </div>
@@ -231,16 +278,26 @@ export function Play(props: {
         <IconButton icon="more" label={t("menu")} onClick={props.onMenu} class="hud-btn" />
         <div class="hud-what">
           <strong>{t(game.arena)}</strong>
-          <span>{roundLine(view, game)}</span>
+          <span>{trickster && !game.overtime ? t("trickLine") : roundLine(view, game)}</span>
         </div>
-        <div class={`hud-clock tabular${seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`} role="timer" aria-label={t("secondsLeft", { n: seconds })}>
-          {clockText(game.phase === "playing" ? seconds : 0)}
+        <div
+          class={`hud-clock tabular${game.overtime ? " is-overtime" : seconds <= 10 && game.phase === "playing" ? " is-last" : ""}`}
+          role="timer"
+          aria-label={game.overtime ? t("otLabel") : t("secondsLeft", { n: seconds })}
+        >
+          {game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}
         </div>
         {meScore && meScore.inRound && (
           <div class="hud-mine" aria-label={`${t("score")} ${meScore.score}`}>
             <span>{t("you")}</span>
             {/* (keyed by the score: a new point pops in) */}
             <b key={meScore.score} class="tabular">{meScore.score}</b>
+          </div>
+        )}
+        {meScore && meScore.trickster !== undefined && (
+          <div class="hud-mine is-trickster" aria-label={`${t("trickFooled")} ${meScore.trickster}`}>
+            <span>{t("trickFooled")}</span>
+            <b key={meScore.trickster} class="tabular">{meScore.trickster}</b>
           </div>
         )}
         {props.fullscreen && (
@@ -254,7 +311,10 @@ export function Play(props: {
       {/* (a word about your own punch takes the count's place) */}
       {!notice && <DrillCall drill={drill} />}
       <CalloutBanner callout={callout} />
-      {me && game.phase === "playing" && <Quest me={me} arena={game.arena} />}
+      <OvertimeBanner shown={overtime} />
+      <FooledBanner shown={fooled} />
+      {trickster && game.phase === "playing" && <TricksterIntro round={view.round} />}
+      {me && !trickster && game.phase === "playing" && <Quest me={me} arena={game.arena} />}
       {props.fullGuide && game.phase === "playing" && <BarsHint onMore={props.fullGuide} />}
       {/* (a word about your own punch or fall comes first) */}
       {!notice && <Coach index={coach.index} onDismiss={coach.dismiss} />}

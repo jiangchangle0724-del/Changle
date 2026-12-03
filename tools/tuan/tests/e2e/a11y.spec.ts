@@ -42,7 +42,8 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await buyer.keyboard.press("Escape");
   await buyer.locator(".item .add").first().click();
   await buyer.locator(".dock-cart").click();
-  await expect(buyer.locator(".sheet")).toBeVisible();
+  // (by its name: the details just closed may still be sinking away as a copy)
+  await expect(buyer.getByRole("dialog", { name: "购物车" })).toBeVisible();
   await scan("the cart");
   await buyer.keyboard.press("Escape");
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();

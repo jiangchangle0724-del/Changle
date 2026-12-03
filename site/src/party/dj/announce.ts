@@ -17,10 +17,13 @@ import type { Speaker } from "./speaker/speaker";
 
 /**
  * What the screen says; a song dedicated (点给谁, Dec 2) says who it's for, a birthday song says so,
- * and one its player sings (唱歌模式, Dec 2) calls them up, as a KTV host would.
+ * one its player sings (唱歌模式, Dec 2) calls them up, as a KTV host would, and the speaker's own
+ * pick when the 歌单 ran out (Dec 2) says so.
  */
-export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true; sing?: true } = {}): string {
-  const { to, bday, sing } = gift;
+export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true; sing?: true; auto?: true } = {}): string {
+  const { to, bday, sing, auto } = gift;
+  // (歌单空了自动续歌: the speaker's own pick)
+  if (auto) return zh ? "下面这首，DJ 猜你们会喜欢" : "Next up, one the DJ thinks you'll like";
   if (zh) return `${sing ? `下面有请 ${name} 演唱` : `下面这首来自 ${name}`}${bday ? (to ? `，祝 ${to} 生日快乐` : "，一首生日歌") : to ? `，点给 ${to}` : ""}`;
   const who = sing ? `Next up, ${name} sings` : `Next up, a request from ${name}`;
   if (bday) return `${who}: ${to ? `happy birthday, ${to}!` : "a birthday song!"}`;

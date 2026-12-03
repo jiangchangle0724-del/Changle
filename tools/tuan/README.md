@@ -79,6 +79,54 @@ on paper (`--gel-ink`, and the same for success and danger). Headings are in the
 pickup code is paper and ink whatever the page is. Depth on paper is a hairline at rest
 (`--shadow-flat`) and a soft shadow mixed from ink when something is lifted.
 
+The look's second round (Steve, 2026-12-02: the design, motion and type "还需要百分之200的提升"),
+first the type and the marks: 温村好物 has a mark, the sun over the water in amber on ink (`Mark`,
+`ui/common.tsx`), beside its name at the top of every page; the language is a quiet chip with a
+globe. Home's kinds of shop are drawn (lucide's lines, `KindIcon`), each in its own light (no emoji,
+as the site's rules say), the one chosen in ink. A price is set out as a shop prints it, the dollars
+large and the sign and cents a step down (`Price`; it reads and copies as written). A good without
+a picture is its shop's color, softly, with its first character; a picture has a hairline edge.
+The tab bar's drawing fills in on the page you're on. A weight the face hasn't got is never put on
+by the browser (`font-synthesis`): an iPhone's Chinese stays crisp at its own semibold.
+
+Then motion and waiting. Each address is a page of its own; going from one to the next, the new one
+comes up as the old one fades (a cross-document view transition, where the browser has it: Safari
+18.2 and Chrome 126 on), and the tab bar stays where it is, its new tab settling with a small
+spring. While a page's data comes, it shows the shapes it will have with a light passing over them
+(`Ghosts`: a group buy's or a good's, a shop's, a list), not a word. A picture fades in once it has
+come (`main.tsx` marks it), rather than drawing in line by line. With reduced motion: no rising, no
+light, no spring.
+
+Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
+soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
+Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water
+(`EmptyArt`), and the way to go looking. A good's page has its pictures up under the bar, edge to
+edge, and its words on a card with round shoulders over them, as a shop's and a group buy's pages
+do. A shop's stars and how its goods reach you are one card of two lines. Home's search is filled
+in grey, the way a phone app's is.
+
+Then the sheets and the merchant's pages. A sheet comes up from the foot of the screen and goes back
+down it; it has a grip at its top, and pulled down by its top it follows the finger and goes once
+pulled past a fifth of its height or flicked (`Sheet`, `ui/common.tsx`; let go short of that, it
+settles back; a tap on its close button stays a tap). A good's details show its price as large as
+its own page does. The merchant's pages (their home, a group buy's orders, the editor, dressing a
+shop) are grouped too, and what sits straight on the grey (the orders' search, the place to pick,
+the sheets' switch) has a white face.
+
+Coupons are tickets, as Chinese shopping apps have them: what it takes off and from how much on
+the left, a red stub on the right to claim it, notched where it would tear, in a row to swipe. A
+shop's card on home says its stars, its kind and how its goods reach you in one line.
+
+Pages open whole. Home, a group buy, a good's page and a shop's page carry what they show inside the
+page itself (`boot`, a JSON data block the Worker writes into the head: exactly what the API would
+give for that path, `<` written as `\u003c`), so the page is drawn complete on its first frame
+instead of asking and waiting (`booted` in `api.ts`, read once; anything else, or a page it can't be
+worked out for, asks as before). The page's script holds the first drawing where the browser can
+(`blocking="render"`), so going from page to page, the new one arrives drawn. The tab's icon is the
+mark. And a good's tile tapped (a shop's page, home): its picture grows into the good's page, where
+its pictures are, as the rest of the page comes up around it (`view-transition-name: good-pic` on
+the tile tapped, `Good.tsx`, and on the good page's pictures).
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and

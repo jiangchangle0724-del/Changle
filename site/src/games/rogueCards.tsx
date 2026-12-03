@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, Crown, DoorOpen, Feather, Gem, Hand, MessageCircle, Wine, type LucideIcon } from "lucide-react";
+import { Camera, ChevronDown, DoorOpen, Hand, MessageCircle, Wine, type LucideIcon } from "lucide-react";
 import { animate, AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo, type Variants } from "motion/react";
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { haptic } from "../lib/sfx";
@@ -6,7 +6,7 @@ import { useWakeLock } from "../party/sensors";
 import { ruleFor, ruleWords, SUIT_GLYPH, SUIT_RED, type Card, type House, type Power, type Rank, type Suit } from "../data/rogue13";
 import type { Lang } from "../i18n";
 import { usePenaltyText, useStore } from "../store";
-import { warmHi } from "./rogueSounds";
+import { stingOf, warmHi } from "./rogueSounds";
 import "../styles/rogue.css";
 
 /**
@@ -23,7 +23,72 @@ export const HouseContext = createContext<House>({});
 export const useHouse = () => useContext(HouseContext);
 /** The rule a rank plays by at this table. */
 export const useRule = (rank: Rank) => ruleFor(rank, useHouse());
-const COURT_ICON: Partial<Record<Rank, LucideIcon>> = { J: Feather, Q: Gem, K: Crown };
+/*
+ * The court cards (J, Q, K) wear emblems of their own instead of faces, drawn once in the top half
+ * and turned over for the bottom half, as on a real deck: the knave's cap and bells and his
+ * harlequin diamonds, the queen's tiara and her rose, the king's crown and crossed scepters. Each
+ * is drawn in a 124 by 78 half (x 38 to 162, y 66 to 144) in the suit's ink with the game's
+ * color for the jewels.
+ */
+function CourtHalf({ rank, ink }: { rank: Rank; ink: string }) {
+  const gel = "var(--gel)";
+  const paper = "var(--rg-paper)";
+  if (rank === "K")
+    return (
+      <g>
+        {/* the scepters, crossed behind the crown */}
+        <g stroke={ink} strokeWidth="3.5" strokeLinecap="round">
+          <line x1="60" y1="140" x2="140" y2="86" />
+          <line x1="140" y1="140" x2="60" y2="86" />
+        </g>
+        <circle cx="60" cy="86" r="5" fill={gel} />
+        <circle cx="140" cy="86" r="5" fill={gel} />
+        {/* the crown */}
+        <path d="M54 124 L54 88 L72 106 L100 72 L128 106 L146 88 L146 124 Z" fill={ink} />
+        <rect x="54" y="120" width="92" height="14" rx="2" fill={ink} />
+        <circle cx="100" cy="72" r="6" fill={gel} />
+        <circle cx="54" cy="88" r="4.5" fill={gel} />
+        <circle cx="146" cy="88" r="4.5" fill={gel} />
+        <circle cx="74" cy="127" r="3.2" fill={paper} />
+        <circle cx="100" cy="127" r="3.2" fill={gel} />
+        <circle cx="126" cy="127" r="3.2" fill={paper} />
+      </g>
+    );
+  if (rank === "Q")
+    return (
+      <g>
+        {/* the tiara: three peaks on a low band, the great jewel at the middle */}
+        <path d="M58 118 L62 100 L80 108 L92 84 L100 94 L108 84 L120 108 L138 100 L142 118 Z" fill={ink} />
+        <rect x="58" y="114" width="84" height="8" rx="2" fill={ink} />
+        <circle cx="100" cy="106" r="6.5" fill={gel} />
+        <circle cx="92" cy="84" r="3" fill={gel} />
+        <circle cx="108" cy="84" r="3" fill={gel} />
+        <circle cx="62" cy="100" r="2.6" fill={paper} />
+        <circle cx="138" cy="100" r="2.6" fill={paper} />
+        {/* the rose beneath: five petals about a heart */}
+        <g transform="translate(100 134)">
+          {[0, 72, 144, 216, 288].map((a) => (
+            <ellipse key={a} cx="0" cy="-5.5" rx="4.4" ry="6.2" fill={ink} transform={`rotate(${a})`} />
+          ))}
+          <circle cx="0" cy="0" r="3" fill={gel} />
+        </g>
+      </g>
+    );
+  // the knave: a cap with three horns that curl out to their bells, and his harlequin diamonds
+  return (
+    <g>
+      <path d="M68 118 Q60 104 50 94 Q78 92 88 116 Z" fill={ink} />
+      <path d="M86 116 Q90 86 100 74 Q110 86 114 116 Z" fill={ink} />
+      <path d="M132 118 Q140 104 150 94 Q122 92 112 116 Z" fill={ink} />
+      <path d="M64 116 Q100 126 136 116 L136 126 L64 126 Z" fill={ink} />
+      <circle cx="50" cy="94" r="5" fill={gel} />
+      <circle cx="100" cy="74" r="5" fill={gel} />
+      <circle cx="150" cy="94" r="5" fill={gel} />
+      <path d="M82 140 L91 129 L100 140 L91 151 Z" fill={gel} />
+      <path d="M100 140 L109 129 L118 140 L109 151 Z" fill={ink} />
+    </g>
+  );
+}
 
 /* the face is drawn in a 200 by 280 box: the index top left, the pips in the middle, the band along the bottom */
 const XL = 66;
@@ -97,12 +162,22 @@ export const CardFace = memo(function CardFace({ rank, suit, lang, custom, mini 
   const ink = red ? "var(--rg-red)" : "var(--rg-ink)";
   const glyph = suit ? SUIT_GLYPH[suit] : "";
   const Mark = rule.power ? POWER_ICON[rule.power] : null;
-  const Court = COURT_ICON[rank];
+  const court = rank === "J" || rank === "Q" || rank === "K";
   const main = lang === "zh" ? words.title.zh : words.title.en;
   const other = lang === "zh" ? words.title.en : words.title.zh;
   return (
     <svg viewBox="0 0 200 280" aria-hidden="true">
+      {!mini && (
+        <defs>
+          {/* the paper's tooth: a faint grain over the whole face */}
+          <filter id="rg-grain" x="0" y="0" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" stitchTiles="stitch" />
+            <feColorMatrix type="matrix" values="0 0 0 0 0.2  0 0 0 0 0.16  0 0 0 0 0.1  0 0 0 0.5 0" />
+          </filter>
+        </defs>
+      )}
       <rect x="2" y="2" width="196" height="276" rx="14" fill="var(--rg-paper)" />
+      {!mini && <rect x="2" y="2" width="196" height="276" rx="14" filter="url(#rg-grain)" opacity="0.16" />}
       <rect x="9" y="9" width="182" height="262" rx="10" fill="none" stroke="var(--rg-edge)" strokeWidth="1.2" />
 
       {mini ? (
@@ -128,19 +203,30 @@ export const CardFace = memo(function CardFace({ rank, suit, lang, custom, mini 
             </text>
           )}
 
-          {/* the middle: one big pip, the classic pips, or a court frame */}
+          {/* the middle: the ace's one great pip in its halo, a court's emblem turned over for the lower half, or the classic pips */}
           {rank === "A" ? (
-            <text x="100" y="146" textAnchor="middle" dominantBaseline="central" fontSize="118" fill={ink}>
-              {glyph || "A"}
-            </text>
-          ) : Court ? (
             <g>
-              <rect x="38" y="66" width="124" height="156" rx="10" fill={ink} opacity="0.07" />
-              <rect x="38" y="66" width="124" height="156" rx="10" fill="none" stroke={ink} strokeWidth="1.5" opacity="0.6" />
-              <text x="100" y="130" textAnchor="middle" dominantBaseline="central" fontSize="84" fontWeight="800" fill={ink} style={DISPLAY}>
-                {rank}
+              <circle cx="100" cy="146" r="66" fill="none" stroke={ink} strokeWidth="1.2" opacity="0.55" />
+              <circle cx="100" cy="146" r="60" fill="none" stroke={ink} strokeWidth="2.2" />
+              {Array.from({ length: 24 }, (_, i) => {
+                const a = (i / 24) * Math.PI * 2;
+                const long = i % 6 === 0;
+                const r1 = long ? 70 : 73;
+                return <line key={i} x1={100 + Math.cos(a) * r1} y1={146 + Math.sin(a) * r1} x2={100 + Math.cos(a) * 78} y2={146 + Math.sin(a) * 78} stroke={long ? "var(--gel)" : ink} strokeWidth={long ? 3 : 1.5} strokeLinecap="round" />;
+              })}
+              <text x="100" y="148" textAnchor="middle" dominantBaseline="central" fontSize="96" fill={ink}>
+                {glyph || "A"}
               </text>
-              <Court x={85} y={180} size={30} color={ink} strokeWidth={2} />
+            </g>
+          ) : court ? (
+            <g>
+              <rect x="38" y="66" width="124" height="156" rx="10" fill={ink} opacity="0.06" />
+              <rect x="38" y="66" width="124" height="156" rx="10" fill="none" stroke={ink} strokeWidth="1.5" opacity="0.7" />
+              <line x1="42" y1="144" x2="158" y2="144" stroke={ink} strokeWidth="1" opacity="0.35" />
+              <CourtHalf rank={rank} ink={ink} />
+              <g transform="rotate(180 100 144)">
+                <CourtHalf rank={rank} ink={ink} />
+              </g>
               {suit && (
                 <>
                   <text x="46" y="88" fontSize="17" fill={ink}>
@@ -162,9 +248,9 @@ export const CardFace = memo(function CardFace({ rank, suit, lang, custom, mini 
         </>
       )}
 
-      {/* a power card wears its mark */}
+      {/* a power card wears its mark (it stamps on as the card turns up) */}
       {Mark && (
-        <g>
+        <g className="rg-mark">
           <circle cx="172" cy="30" r="17" fill="var(--gel)" />
           <Mark x={161} y={19} size={22} color="var(--on-gel)" strokeWidth={2.4} />
         </g>
@@ -280,9 +366,12 @@ export function RogueTable({
   const { lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const still = useReducedMotion();
+  const house = useHouse();
   // a whole deck's worth of edge while it riffles, however few are left
   const n = shuffling ? 3 : thickness(remaining);
   const empty = remaining === 0 && !card && !shuffling;
+  // the card's moment as it turns up (Steve, 12-02: 每张牌有自己的仪式): the king's gold and sparks, the ace's flash, a round's knock, everyone's ripples
+  const sting = card ? stingOf(ruleFor(card.rank, house)) : null;
   // the table is set: her voice fetched now, so the first 2 is not a built voice
   useEffect(() => warmHi(), []);
   // the screen stays on while the table is out (a phone passed around, or left on the table, shouldn't dim)
@@ -335,7 +424,7 @@ export function RogueTable({
           {card && (
             <motion.div
               key={`${card.rank}${card.suit}-${drawn}`}
-              className="rg-flyer"
+              className={`rg-flyer ${sting ? `is-${sting}` : "is-power"}`}
               custom={flight}
               variants={still ? FLYER_STILL : FLYER}
               initial="down"
@@ -347,10 +436,17 @@ export function RogueTable({
               </div>
               <div className="rg-side rg-side-front">
                 <CardFace rank={card.rank} suit={card.suit} lang={lang} custom={custom} />
+                <span className="rg-sheen" aria-hidden="true" />
               </div>
             </motion.div>
           )}
         </AnimatePresence>
+        {/* the moment's light, over the card: only while the card is up, and never with reduced motion */}
+        {card && !still && (sting === "king" || sting === "whip" || sting === "wave") && (
+          <div key={`${card.rank}${card.suit}-${drawn}`} className={`rg-moment is-${sting}`} aria-hidden="true">
+            {sting === "king" ? Array.from({ length: 10 }, (_, i) => <i key={i} style={{ ["--a" as string]: `${i * 36}deg`, ["--d" as string]: `${(i % 3) * 60}ms` }} />) : sting === "wave" ? [0, 1, 2].map((i) => <i key={i} style={{ ["--d" as string]: `${i * 160}ms` }} />) : <i />}
+          </div>
+        )}
       </div>
 
       <Pile drawn={drawn} lang={lang} onTap={onPile} />

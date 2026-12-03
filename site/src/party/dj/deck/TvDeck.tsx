@@ -8,7 +8,7 @@ import type { DjView } from "../../../shared/protocol";
 import { confetti } from "../../../lib/confetti";
 import { useStore } from "../../../store";
 import { STYLE_NAMES } from "../parts";
-import { CLIP_CREDIT, giftTag, hintText, singTag, jukeText, MIX_EFFECTS, mixSaid, PADS, reqLine } from "./words";
+import { AUTO_BY, CLIP_CREDIT, giftTag, hintText, singTag, songName, jukeText, MIX_EFFECTS, mixSaid, PADS, reqLine } from "./words";
 // the design tokens (docs/DESIGN.md) aren't loaded site-wide yet: the deck brings them (same values as global.css)
 import "../../../styles/tokens.css";
 import "../../../styles/dj-deck.css";
@@ -33,10 +33,15 @@ export function UpNext({ v, clip = false }: { v: DjView; clip?: boolean }) {
   return (
     <div className="dk-up">
       {d.up && (
-        <span className="dk-req is-up">
-          <ListMusic size={26} aria-hidden="true" />
+        // (the look, Dec 2: a song coming up drops in, its record turning)
+        <span key={d.up.id} className="dk-req is-up">
+          <Disc3 className="dk-up-disc" size={30} aria-hidden="true" />
           <span>
-            {zh ? `下一首：${reqLine(d.up, nameOf(d.up.by), zh)}` : `Up next: ${reqLine(d.up, nameOf(d.up.by), zh)}`}
+            {d.up.auto
+              ? `${zh ? "下一首" : "Up next"}${zh ? "：" : ": "}${songName(d.up, zh) ?? (zh ? "一首歌" : "a song")} · ${L(AUTO_BY, zh)}`
+              : zh
+                ? `下一首：${reqLine(d.up, nameOf(d.up.by), zh)}`
+                : `Up next: ${reqLine(d.up, nameOf(d.up.by), zh)}`}
             {d.up.sing && <span className="dk-up-gift is-sing">{singTag(nameOf(d.up.by), zh)}</span>}
             {(d.up.to || d.up.bday) && <span className="dk-up-gift">{giftTag(d.up, zh)}</span>}
             {d.reqs.length > 0 && <small>{zh ? ` · 歌单里还有 ${d.reqs.length} 首${v.shuffle ? "，随机放" : ""}` : ` · ${d.reqs.length} more on the playlist${v.shuffle ? ", shuffled" : ""}`}</small>}
@@ -46,6 +51,24 @@ export function UpNext({ v, clip = false }: { v: DjView; clip?: boolean }) {
       {clip && <small className="dk-up-credit">{L(CLIP_CREDIT, zh)}</small>}
     </div>
   );
+}
+
+/**
+ * (the look, Dec 2) A song asked for coming on the air: a band of the room's light sweeps across
+ * the screen, the video too. Not for the one already on when the screen opened.
+ */
+export function SongSweep({ v }: { v: DjView }) {
+  const id = v.deck.now?.id ?? null;
+  const seen = useRef(id);
+  const [on, setOn] = useState<string | null>(null);
+  useEffect(() => {
+    if (!id || id === seen.current) return;
+    seen.current = id;
+    setOn(id);
+    const t = window.setTimeout(() => setOn((x) => (x === id ? null : x)), 1400);
+    return () => window.clearTimeout(t);
+  }, [id]);
+  return on ? <div key={on} className="dk-sweep" aria-hidden="true" /> : null;
 }
 
 /** The countdown to the drop, big, on the beat. */

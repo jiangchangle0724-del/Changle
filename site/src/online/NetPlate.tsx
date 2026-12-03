@@ -1,7 +1,8 @@
-import { Eraser, Undo2 } from "lucide-react";
+import { Eraser, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BRUSHES, BRUSH_NAMES, INK_NAMES, PLATE_LABELS } from "../components/plateLabels";
-import { INK_COLORS, type Stroke } from "../shared/protocol";
+import { INK_COLORS, INK_ERASER, type Stroke } from "../shared/protocol";
+import { drawLine, eraserWidth } from "../party/draw/ink";
 import { useStore } from "../store";
 import { useRoom } from "./RoomContext";
 
@@ -14,10 +15,11 @@ const FLUSH_MS = 45;
  */
 export function NetPlate({ canDraw }: { canDraw: boolean }) {
   const { strokes, stroke, sendStroke } = useRoom();
-  const { ui, tr } = useStore();
+  const { tr } = useStore();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [color, setColor] = useState(INK_COLORS[0]);
   const [width, setWidth] = useState(BRUSHES[1]);
+  const [erasing, setErasing] = useState(false);
   const drawing = useRef<{ id: string; pending: number[]; timer: number | null } | null>(null);
 
   // draw whatever the store holds, at most once a frame
@@ -98,7 +100,7 @@ export function NetPlate({ canDraw }: { canDraw: boolean }) {
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
             const id = Math.random().toString(36).slice(2, 10);
             drawing.current = { id, pending: [], timer: null };
-            stroke({ o: "b", id, c: color, w: width, p: at(e) });
+            stroke({ o: "b", id, c: erasing ? INK_ERASER : color, w: erasing ? eraserWidth(width) : width, p: at(e) });
           }}
           onPointerMove={(e) => {
             const d = drawing.current;
@@ -125,10 +127,13 @@ export function NetPlate({ canDraw }: { canDraw: boolean }) {
                 key={ink}
                 type="button"
                 role="radio"
-                aria-checked={color === ink}
-                className={`swatch ${color === ink ? "ink-on" : ""}`}
+                aria-checked={!erasing && color === ink}
+                className={`swatch ${!erasing && color === ink ? "ink-on" : ""}`}
                 style={{ "--swatch": ink } as React.CSSProperties}
-                onClick={() => setColor(ink)}
+                onClick={() => {
+                  setColor(ink);
+                  setErasing(false);
+                }}
                 aria-label={tr(INK_NAMES[i])}
               />
             ))}
@@ -142,11 +147,14 @@ export function NetPlate({ canDraw }: { canDraw: boolean }) {
               </button>
             ))}
           </div>
+          <button type="button" className={`icon-btn plate-eraser ${erasing ? "ink-on" : ""}`} aria-label={tr(PLATE_LABELS.eraser)} aria-pressed={erasing} onClick={() => setErasing((x) => !x)}>
+            <Eraser size={18} />
+          </button>
           <button type="button" className="icon-btn" aria-label={tr(PLATE_LABELS.undo)} onClick={() => stroke({ o: "u" })}>
             <Undo2 size={18} />
           </button>
-          <button type="button" className="icon-btn" aria-label={ui("reset")} onClick={() => stroke({ o: "c" })}>
-            <Eraser size={18} />
+          <button type="button" className="icon-btn" aria-label={tr(PLATE_LABELS.clear)} onClick={() => stroke({ o: "c" })}>
+            <Trash2 size={18} />
           </button>
         </div>
       )}
@@ -155,14 +163,7 @@ export function NetPlate({ canDraw }: { canDraw: boolean }) {
 }
 
 function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke, size: number) {
-  if (s.p.length < 2) return;
-  ctx.strokeStyle = s.c;
-  ctx.lineWidth = Math.max(1, s.w * size);
-  ctx.beginPath();
-  ctx.moveTo(s.p[0] * size, s.p[1] * size);
-  if (s.p.length === 2) ctx.lineTo(s.p[0] * size + 0.1, s.p[1] * size);
-  for (let i = 2; i + 1 < s.p.length; i += 2) ctx.lineTo(s.p[i] * size, s.p[i + 1] * size);
-  ctx.stroke();
+  drawLine(ctx, s.p, s.c, s.w, size);
 }
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));

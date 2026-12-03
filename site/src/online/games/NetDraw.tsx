@@ -1,4 +1,4 @@
-import { Check, Send } from "lucide-react";
+import { Check, RefreshCw, Send } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
@@ -11,6 +11,7 @@ import { useRoom } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, HostRow, TurnLine, useYourTurn, Waiting } from "./common";
 import { hintBlanks, hintSay, hintZh } from "./drawHint";
+import { WordCards } from "../../party/draw/WordCards";
 import "../../styles/draw.css";
 
 const ROUND_S = DRAW_ROUND_MS / 1000;
@@ -53,8 +54,8 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const rules = (
     <p>
       {lang === "zh"
-        ? `轮到的人选难度，只有他的手机能看到词，然后在画板上画，一分钟。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上打字猜。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。`
-        : `The drawer picks a difficulty; only their phone shows the word. They draw on the board for a minute and every stroke appears live on every phone. Everyone else types guesses on their own phone. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}.`}
+        ? `轮到的人从三个词里挑一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后在画板上画，一分钟。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上打字猜。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。`
+        : `The drawer picks one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw on the board for a minute and every stroke appears live on every phone. Everyone else types guesses on their own phone. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}.`}
     </p>
   );
 
@@ -64,10 +65,22 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
         {v.phase === "pick" && (
           <motion.div key={`pick-${v.round}`} className="stack" style={{ gap: 16 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <TurnLine pid={v.drawer} lead={lang === "zh" ? "这轮画画的是" : "Drawing this round"} />
-            {drawer || isHost ? (
+            {drawer && v.choices?.length ? (
+              <div className="draw-pick">
+                <p className="hint">{lang === "zh" ? "挑一个词来画，点一下就开始，只有你看得到" : "Tap a word to start drawing it. Only you can see these."}</p>
+                <WordCards choices={v.choices} onChoose={(k) => g("pick", { k })} worth={worth} />
+                {!v.rerolled && (
+                  <button type="button" className="btn btn-ghost btn-sm draw-reroll" onClick={() => g("reroll")}>
+                    <RefreshCw size={16} aria-hidden="true" />
+                    {lang === "zh" ? "换一批（一次）" : "Three other words (once)"}
+                  </button>
+                )}
+              </div>
+            ) : drawer ? (
+              // (a rooms server from before the three words: pick a difficulty, as it used to be)
               <div className="porcelain setup-card">
                 <p className="hint-ink" style={{ margin: "10px 0 12px" }}>
-                  {drawer ? (lang === "zh" ? "选个难度，分数不一样。词只有你能看到。" : "Pick a difficulty. Harder words score more. Only you will see the word.") : lang === "zh" ? `替 ${nameOf(v.drawer)} 选难度` : `Pick for ${nameOf(v.drawer)}`}
+                  {lang === "zh" ? "选个难度，分数不一样。词只有你能看到。" : "Pick a difficulty. Harder words score more. Only you will see the word."}
                 </p>
                 <div className="stack" style={{ gap: 10 }}>
                   {([1, 2, 3] as const).map((d) => (
@@ -219,7 +232,11 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
         )}
       </AnimatePresence>
 
-      <HostRow>{v.phase === "draw" && !drawer && <HostButton onClick={() => g("giveup")}>{lang === "zh" ? "结束这轮" : "End round"}</HostButton>}</HostRow>
+      <HostRow>
+        {v.phase === "draw" && !drawer && <HostButton onClick={() => g("giveup")}>{lang === "zh" ? "结束这轮" : "End round"}</HostButton>}
+        {/* a drawer who's away: the host takes one of their three words for them, unseen */}
+        {v.phase === "pick" && !drawer && <HostButton onClick={() => g("pick", { any: true })}>{lang === "zh" ? `替 ${nameOf(v.drawer)} 随便挑一个` : `Pick any word for ${nameOf(v.drawer)}`}</HostButton>}
+      </HostRow>
     </NetFrame>
   );
 }

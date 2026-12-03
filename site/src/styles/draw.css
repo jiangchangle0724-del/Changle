@@ -53,3 +53,134 @@
   outline: 2px solid var(--gel);
   outline-offset: 2px;
 }
+
+/* the drawer's three words to choose from (one phone and online): one easy, one medium, one hard */
+.draw-choices {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.draw-choice {
+  --kind: var(--go);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--dusk-3);
+  color: var(--moon);
+  box-shadow: var(--shadow-flat);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    transform var(--dur-exit) var(--ease-out),
+    box-shadow var(--dur-enter);
+  -webkit-tap-highlight-color: transparent;
+}
+.draw-choice.is-d2 {
+  --kind: var(--gel-amber);
+}
+.draw-choice.is-d3 {
+  --kind: var(--gel-orchid);
+}
+.draw-choice:active {
+  transform: scale(0.98);
+}
+.draw-choice.is-on {
+  box-shadow:
+    inset 0 0 0 2px var(--kind),
+    0 10px 30px -12px color-mix(in oklab, var(--kind) 70%, transparent);
+}
+.draw-choice:focus-visible {
+  outline: 2px solid var(--gel);
+  outline-offset: 2px;
+}
+
+.draw-choice-word {
+  grid-column: 1;
+  font-size: var(--text-xl);
+  overflow-wrap: anywhere;
+}
+
+.draw-choice-other {
+  grid-column: 1;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.draw-choice-tag {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--kind);
+  color: var(--night);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.draw-pick {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.draw-reroll {
+  justify-self: center;
+}
+
+/* a burst of confetti when someone gets it, over the whole screen */
+.draw-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* the answer, once someone has got it (one phone) */
+.draw-reveal {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--dusk-2);
+  box-shadow:
+    inset 0 0 0 2px var(--go),
+    0 10px 30px -12px color-mix(in oklab, var(--go) 70%, transparent);
+  text-align: center;
+}
+.draw-reveal p {
+  margin: 0;
+}
+.draw-reveal-word {
+  color: var(--go);
+  font-size: var(--text-2xl);
+}
+.draw-reveal-other {
+  color: var(--haze);
+  font-size: var(--text-sm);
+}
+.draw-reveal-who {
+  font-weight: 700;
+  line-height: var(--leading);
+}
+.cloche-content .draw-pick {
+  padding: var(--space-3) var(--space-3) var(--space-4);
+}
+
+/* the eraser on the plate's tools: on, it takes ink off with each stroke */
+.plate-eraser.ink-on {
+  background: var(--dusk-3);
+  box-shadow: inset 0 0 0 2px var(--moon);
+}

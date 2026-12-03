@@ -50,6 +50,11 @@ import {
   knockoutCut,
   knockoutPath,
   stageRanking,
+  deadTie,
+  nextMatchWake,
+  OVERTIME_CLEAR_MS,
+  MIN_CROWD_LEFT,
+  NPC_FOUL_STUN_MS,
   LIGHT_SWITCHES,
   SWITCHES,
   SWITCH_DELAY_MS,
@@ -255,6 +260,93 @@ test("hitting a passer-by causes a short stun and does not award a tag", () => {
   assert.equal(punched.pose, "stunned");
   assert.equal(punched.stunnedUntil, 160 + STUN_MS);
   assert.equal(result.characters.find((character) => character.ownerId === "player-one")?.fouls, 1);
+});
+
+const tricksters = [{ id: "trick-one", name: "Tess" }, { id: "trick-two", name: "Tom" }];
+
+/** A player and a trickster face to face, a passer-by beside, everyone else far away. */
+function faceOff(match: MatchState, attacker: string, target: string) {
+  const actor = characterForOwner(match, attacker)!;
+  const victim = characterForOwner(match, target)!;
+  Object.assign(actor, { x: 40, y: 28, facing: 0 });
+  Object.assign(victim, { x: 45, y: 28 });
+  for (const other of match.characters) if (other !== actor && other !== victim) Object.assign(other, { x: 8, y: 8 });
+}
+
+test("tricksters take passers-by's places, run at a player's pace on their phone's stick, and their punches land on nobody", () => {
+  const match = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1, tricksters });
+  assert.equal(match.characters.length, players.length + crowdFor(players.length), "the floor is no fuller");
+  const tricky = match.characters.filter((body) => body.kind === "trickster");
+  assert.deepEqual(tricky.map((body) => [body.ownerId, body.name]).sort(), [["trick-one", "Tess"], ["trick-two", "Tom"]]);
+  assert.equal(match.characters.filter((body) => body.kind === "npc").length, crowdFor(players.length) - 2);
+  assert.ok(tricky.every((body) => body.distracts === 0 && body.switches === 0), "no distractions, no light switches");
+  // steered like a player
+  const start = characterForOwner(match, "trick-one")!.x;
+  let moved = match;
+  for (let at = 50; at <= 1_000; at += 50) moved = advanceMatch(moved, at, { "trick-one": { x: 1, y: 0 } });
+  const ran = characterForOwner(moved, "trick-one")!.x - start;
+  assert.ok(ran > NPC_SPEED * 0.95, `ran ${ran}`);
+  // a feint: a passer-by right in front stays up, nobody's stunned, it reads as a punch at nothing
+  const feint = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1, tricksters });
+  const npc = feint.characters.find((body) => body.kind === "npc")!;
+  faceOff(feint, "trick-one", "player-one");
+  Object.assign(npc, { x: 43, y: 28 });
+  const after = advanceMatch(startPunch(feint, "trick-one", 0), 170, {});
+  assert.equal(after.characters.find((body) => body.id === npc.id)!.pose === "stunned", false);
+  assert.equal(characterForOwner(after, "player-one")!.pose === "stunned", false, "a player in reach isn't knocked down either");
+  assert.equal(characterForOwner(after, "trick-one")!.stunnedUntil, 0);
+  assert.equal(after.events.at(-1)?.t, "swing");
+  assert.equal(after.events.at(-1)?.actor, "trick-one");
+  // never more tricksters than leave the crowd most of its passers-by
+  const crowded = createMatch(players, 0, 9, "plaza", { tricksters: Array.from({ length: 12 }, (_, index) => ({ id: `trick-${index}`, name: `T${index}` })) });
+  assert.equal(crowded.characters.filter((body) => body.kind === "trickster").length, crowdFor(players.length) - MIN_CROWD_LEFT);
+});
+
+test("a punch a trickster draws: it goes down like a passer-by, the puncher's stunned, the trickster scores and slips away", () => {
+  const match = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1, tricksters });
+  faceOff(match, "player-one", "trick-one");
+  let after = advanceMatch(startPunch(match, "player-one", 0), 160, {});
+  const puncher = characterForOwner(after, "player-one")!;
+  const trick = characterForOwner(after, "trick-one")!;
+  assert.equal(after.events.at(-1)?.t, "fooled");
+  assert.equal(after.events.at(-1)?.actor, "player-one");
+  assert.equal(after.events.at(-1)?.target, "trick-one");
+  assert.equal(trick.fooled, 1);
+  assert.equal(trick.pose, "stunned");
+  assert.equal(puncher.score, 0, "no point for the puncher");
+  assert.equal(puncher.fouls, 1);
+  assert.equal(puncher.stunnedUntil, 160 + NPC_FOUL_STUN_MS);
+  // it gets up in another body, far away; the body it leaves is a passer-by's
+  const lying = after.characters.indexOf(trick);
+  for (let at = 200; at <= 160 + STUN_MS + 100; at += 50) after = advanceMatch(after, at, {});
+  const away = characterForOwner(after, "trick-one")!;
+  assert.notEqual(after.characters.indexOf(away), lying);
+  assert.equal(after.characters[lying].kind, "npc");
+  assert.equal(away.fooled, 1, "the point goes with them");
+  assert.ok(after.events.some((event) => event.t === "hide" && event.actor === "trick-one"));
+});
+
+test("tricksters aren't ranked or in a tie, never walk off, and stay on through overtime", () => {
+  let match = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1, tricksters });
+  Object.assign(characterForOwner(match, "trick-one")!, { fooled: 3 });
+  assert.deepEqual([...stageRanking(match)].sort(), ["player-one", "player-two"]);
+  // nothing each: a dead tie in the final, whatever the tricksters drew; overtime clears the crowd but not them
+  match = advanceMatch(match, match.endsAt, {});
+  assert.notEqual(match.overtimeAt, undefined);
+  for (let at = match.endsAt + 50; at <= match.endsAt + 14_000; at += 50) match = advanceMatch(match, at, {});
+  assert.equal(match.phase, "playing");
+  assert.ok(match.characters.filter((body) => body.kind === "trickster").every((body) => !body.gone), "the tricksters stay");
+  const npcs = match.characters.filter((body) => body.kind === "npc");
+  assert.ok(npcs.filter((body) => body.gone).length >= npcs.length * 0.8, "the passers-by have nearly all gone");
+  // and a whole match's titles: the trickster who drew the most
+  const awards = roundAwards({
+    characters: [
+      { kind: "player", ownerId: "a", score: 2, feasts: 0, tagged: 0, fouls: 0, swings: 0, snacks: 0, fooled: 0 },
+      { kind: "player", ownerId: "b", score: 0, feasts: 0, tagged: 1, fouls: 0, swings: 0, snacks: 0, fooled: 2 }
+    ] as unknown as MatchState["characters"],
+    runs: {}
+  });
+  assert.deepEqual(awards.find((item) => item.owner === "b")?.award, "trickster");
 });
 
 test("blending has a timed cooldown and does not alter score", () => {
@@ -625,6 +717,51 @@ test("a knockout's stage runs its whole time, and ranks by points, then the leas
   assert.equal(match.phase, "over");
   // a plain round still ends at five
   assert.equal(createMatch(four, 0, 5).scoreToWin, 5);
+});
+
+test("overtime: a knockout's stage tied at its cut when time's up plays on, the crowd rushes off, and the tie's end ends it", () => {
+  const three = [
+    { id: "player-one", name: "One" },
+    { id: "player-two", name: "Two" },
+    { id: "player-three", name: "Three" }
+  ];
+  let match: MatchState = createMatch(three, 0, 9, "plaza", { scoreToWin: null, cut: 1 });
+  // nobody scored: the final's top is a dead tie
+  assert.equal(deadTie(match, 1), true);
+  match = advanceMatch(match, match.endsAt, {});
+  assert.equal(match.phase, "playing");
+  assert.equal(match.overtimeAt, match.endsAt);
+  assert.equal(match.events.at(-1)?.t, "overtime");
+  assert.equal(momentAt(match, match.endsAt + 100), null, "the place's moments are over");
+  for (const npc of match.characters.filter((body) => body.kind === "npc")) {
+    const at = leavesAt(match, npc.id);
+    assert.ok(at !== null && at <= match.overtimeAt! + OVERTIME_CLEAR_MS, "every passer-by sets off at once");
+  }
+  assert.ok(nextMatchWake(match)! > match.endsAt, "the next wake is ahead, not the clock's end behind");
+  for (let now = match.endsAt + 50; now < match.endsAt + 14_000; now += 50) match = advanceMatch(match, now, {});
+  assert.equal(match.phase, "playing", "still tied: still overtime");
+  const npcs = match.characters.filter((body) => body.kind === "npc");
+  assert.ok(npcs.filter((body) => body.gone).length >= npcs.length * 0.8, "the crowd has nearly gone: only the players are left");
+  Object.assign(characterForOwner(match, "player-two")!, { score: 1, scoredAt: match.endsAt + 14_000 });
+  match = advanceMatch(match, match.endsAt + 14_050, {});
+  assert.equal(match.phase, "over");
+  assert.equal(stageRanking(match)[0], "player-two");
+});
+
+test("overtime has a cap (then the coin flips), and only a knockout's stage tied at its cut plays it", () => {
+  let capped: MatchState = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1, overtimeMs: 3_000 });
+  capped = advanceMatch(capped, capped.endsAt, {});
+  assert.equal(capped.phase, "playing");
+  capped = advanceMatch(capped, capped.endsAt + 3_000, {});
+  assert.equal(capped.phase, "over");
+  let plain: MatchState = createMatch(players, 0, 9);
+  plain = advanceMatch(plain, plain.endsAt, {});
+  assert.equal(plain.phase, "over");
+  assert.equal(plain.overtimeAt, undefined);
+  let clean: MatchState = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1 });
+  Object.assign(characterForOwner(clean, "player-one")!, { score: 1, scoredAt: 10 });
+  clean = advanceMatch(clean, clean.endsAt, {});
+  assert.equal(clean.phase, "over", "a clean cut ends on time");
 });
 
 test("the round's penalty lands on whoever was spotted most, or on everyone when nobody was", () => {

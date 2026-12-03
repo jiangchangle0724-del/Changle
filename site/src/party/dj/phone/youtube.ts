@@ -59,6 +59,21 @@ export async function ytSearch(q: string): Promise<YtHit[] | "nokey" | "quota"> 
   return Array.isArray(d.hits) ? d.hits : [];
 }
 
+/**
+ * 导入歌单 (Dec 2): a YouTube playlist's name and its videos that can play on the TV, in its order (the
+ * first 50); "none" for one that's private or gone; "nokey" and "quota" as for a search. Network
+ * failures reject.
+ */
+export async function ytList(id: string): Promise<{ name: string; hits: YtHit[] } | "none" | "nokey" | "quota"> {
+  const r = await fetch(`${base()}/api/yt/list?id=${encodeURIComponent(id)}`);
+  if (r.status === 404) return "none";
+  if (!r.ok) throw new Error("YouTube playlist unavailable");
+  const d = (await r.json()) as { name?: string; hits?: YtHit[]; nokey?: boolean; quota?: boolean };
+  if (d.nokey) return "nokey";
+  if (d.quota) return "quota";
+  return { name: typeof d.name === "string" ? d.name : "", hits: Array.isArray(d.hits) ? d.hits : [] };
+}
+
 const tempos = new Map<string, Promise<number | null>>();
 
 /**

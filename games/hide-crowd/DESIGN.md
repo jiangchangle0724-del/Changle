@@ -623,6 +623,16 @@ wins. With the whole-match switch on and four or more players at the start, the 
   first to five), points from zero, the rules as ever (tags, the side quest, the penalty). Its order
   (`stageRanking`): the most points, then the least spotted, then whoever got their last point first,
   then a coin flip from the round's seed. Steve picked points over hiding (2026-11-26).
+* **Overtime (加时赛)** (Steve, 2026-12-02, instead of the coin): when time's up and the last one
+  through and the first one out are a dead tie (the same points, as often spotted, no point between
+  them: `deadTie`, most often a final at nothing each), the stage plays on. Every passer-by heads for
+  an edge at once (`leavesAt`: all gone within `OVERTIME_CLEAR_MS`, 4 s, walking faster), the place's
+  moments and switches are over, and it ends the moment the tie breaks, a tag either way. With nobody
+  left to hide among, the next tag comes soon; if a minute passes (`OVERTIME_MS`) the coin decides as
+  before. On screen: 加时赛！ in the middle for three seconds (打平了！路人都散了，下一分定冠军 in a final),
+  the clock says 加时 in red, breathing (OT in English; still with reduced motion), the title's second
+  line says 加时 · 下一分定冠军 (or 打破晋级线上的平局为止), the results label 决赛结束 · 加时, and the
+  announcer says "Overtime!" on the big screen and the phones still playing.
 * **The floor stays the size it is** (Steve's pick): a full room has fewer passers-by instead
   (`crowdFor`: 18 up to four players, 14 with eight), in every round, knockout or not.
 * **On screen while it's on**: the title's second line says 第 1 关 · 前 5 名晋级 (决赛 · 只有一人胜出
@@ -634,9 +644,27 @@ wins. With the whole-match switch on and four or more players at the start, the 
   under the last one through, no titles (who's through is the news), 下一关：温哥华交通站厅，5 人 (决赛：
   ... in front of the final), and the host's 下一关 / 开始决赛. The stage's crown is its best, if they
   scored.
-* **Out** means watching: a phone that went out sees the rest on its own screen (你在第 1 关被淘汰了，看他们打完);
-  one that joined during the knockout plays the next one (晋级赛进行中，下一场你再上). One who leaves is out;
-  if one is left, they win it.
+* **Out** means playing on as a trickster (below); one that joined during the knockout is a trickster
+  from the next stage too. One who leaves is out; if one is left, they win it.
+* **Tricksters (捣蛋鬼)** (Steve, 2026-12-02: "大胆一点"; out players used to watch for six minutes): from
+  the second stage, everyone here who isn't in it plays it in a passer-by's body (`createMatch`'s
+  `tricksters`, kind `"trickster"`; they take passers-by's places, so the floor is no fuller, leaving at
+  least `MIN_CROWD_LEFT` passers-by). They steer like players (a player's pace, Blend in), but their punch
+  is a feint: it lands on nobody, and on every screen it looks like any punch at nothing. They score by
+  drawing punches: one that lands on a trickster knocks it down as it would a passer-by, the puncher is
+  stunned as for a passer-by, and the trickster gets a point (`fooled`) and gets up in another body far
+  away, as a tagged player does. They're never ranked or in a tie, never walk off, and stay through
+  overtime (the passers-by go; the tricksters are what's left to fool you). In the final, half the
+  crowd can be tricksters.
+  On screen: the trickster's phone opens on 你是捣蛋鬼 (what to do, six seconds), its punch button says
+  假出拳 in orchid, its pill says 骗到 n, no distractions or light switches; the title's line says
+  捣蛋鬼 · 骗他们打你. A drawn punch: 骗到 Steve 了！+1 on the trickster's phone, 那是捣蛋鬼 Ann！ on the
+  puncher's (each named on the two phones it concerns, as a tag is), and on the big screen 被骗了！ with
+  the trickster's name, never the puncher's, over a sad trombone. The big screen lists the tricksters
+  and their points under the standings; the results list what each drew (捣蛋鬼骗到的拳); at the end
+  their bodies' names say 捣蛋鬼 Ann. The next stage's line says how many tricksters (· 2 个捣蛋鬼), and a
+  phone that just went out reads 下一关你当捣蛋鬼. The knockout's titles crown whoever drew the most:
+  捣蛋鬼王 (`trickster`, after the multi-kills).
 * **After the final**: 冠军：Ann (你是冠军！ on hers), the crown and a 冠军 stamp, the knockout's titles
   (worked out over every stage, `matchAwards`), and 再来一场晋级赛.
 * **The announcer**: "Final round!" as the final starts (the big screen and the finalists' phones);
@@ -665,8 +693,8 @@ said by an announcer: an original English line spoken by the open Kokoro speech 
 voice am_onyx, the deep one Steve picked, pitched down a semitone), compressed, doubled and echoed round a stadium, over a
 stinger made with it (a riser, a hit, a sub drop, a brass stab whose chord climbs with the tier, a choir
 and a crash at the top), the stinger ducking under the words. `tools/voice/make.py` makes them (the
-model is downloaded beside it, never committed); they ship as `art/voice/*.mp3` (twelve, about 370 KB:
-the eight calls, and Final Round, Qualified, Eliminated, Champion for the knockout), fetched once the
+model is downloaded beside it, never committed); they ship as `art/voice/*.mp3` (thirteen, about 400 KB:
+the eight calls, and Final Round, Qualified, Eliminated, Champion and Overtime for the knockout), fetched once the
 sound is unlocked (`loadVoices`, `say`). The big screen says every call; a phone says the calls about
 it (its tags, or a tag on it), or every call when the room has no big screen. Until the files have
 loaded, the synthesised stab plays instead.
@@ -733,7 +761,7 @@ Every round ends in a penalty moment, as on the rest of changle.ca:
 | `seawall-dressing.glb` | 390 KB | The seawall's 3D set: cedars, benches, railing, lamps, signs | Made from scratch by `tools/blender/generate_arena_dressing.py` (Blender 5.2), no outside models or textures | ours |
 | `transit-dressing.glb` | 262 KB | The transit hall's 3D set: carriage, canopy, platform edge | The same script | ours |
 | `courtyard-dressing.glb` | 354 KB | The courtyard's 3D set: stage, pavilion, curtains, lanterns | The same script | ours |
-| `voice/*.mp3` | 26 to 33 KB each, 370 KB in all | The announcer's twelve English calls, each with its stinger | **AI-made**: spoken by the open Kokoro speech model (kokoro-v1.0, voice am_onyx), then pitched, echoed and given stingers synthesised by `tools/voice/make.py`; no recordings from any game | Kokoro is Apache 2.0; the calls are ours |
+| `voice/*.mp3` | 26 to 33 KB each, 400 KB in all | The announcer's thirteen English calls, each with its stinger | **AI-made**: spoken by the open Kokoro speech model (kokoro-v1.0, voice am_onyx), then pitched, echoed and given stingers synthesised by `tools/voice/make.py`; no recordings from any game | Kokoro is Apache 2.0; the calls are ours |
 | `market-dressing.glb` | 100 KB | The night market's 3D set: four stalls and their snacks, string lights, lanterns, tables | The same script (as the `bpy` module, which can't compress meshes: glTF-Transform's meshopt does, through npx) | ours |
 | `fonts/unbounded.woff2`, `fonts/figtree.woff2` | 30 KB, 23 KB | Unbounded and Figtree, Latin subsets | Google Fonts, via `games/been-there` | SIL Open Font License 1.1 |
 

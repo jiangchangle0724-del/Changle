@@ -669,6 +669,14 @@ export function TwistBanner({ twist, sound = true }: { twist: T | null; sound?: 
   const { lang } = useStore();
   const ref = useRef<HTMLDivElement>(null);
   const shown = useRef<string | null>(null);
+  // once it's been read, it moves up out of the actors' faces (on the big screen, where it lies over the set)
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!twist) return;
+    setSettled(false);
+    const id = window.setTimeout(() => setSettled(true), 9000);
+    return () => window.clearTimeout(id);
+  }, [twist?.zh]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!twist || shown.current === twist.zh) return;
     shown.current = twist.zh;
@@ -679,11 +687,13 @@ export function TwistBanner({ twist, sound = true }: { twist: T | null; sound?: 
     }
     if (!ref.current || reduced()) return;
     gsap.fromTo(ref.current, { scale: 1.6, rotate: -6, opacity: 0 }, { scale: 1, rotate: -1.5, opacity: 1, duration: 0.55, ease: "back.out(2)" });
-    gsap.fromTo(ref.current, { x: -8 }, { x: 0, duration: 0.6, ease: "elastic.out(1.4, 0.2)", delay: 0.2 });
+    const el = ref.current;
+    // once it's down, it hands its look back to the style sheet (where it later settles)
+    gsap.fromTo(el, { x: -8 }, { x: 0, duration: 0.6, ease: "elastic.out(1.4, 0.2)", delay: 0.2, onComplete: () => void gsap.set(el, { clearProps: "all" }) });
   }, [twist, sound]);
   if (!twist) return null;
   return (
-    <div className="dm-twist" ref={ref} role="status">
+    <div className={`dm-twist ${settled ? "is-settled" : ""}`} ref={ref} role="status">
       <span className="dm-twist-label">{lang === "zh" ? "剧情反转！" : "Plot twist!"}</span>
       <p>{lang === "zh" ? twist.zh : twist.en}</p>
     </div>

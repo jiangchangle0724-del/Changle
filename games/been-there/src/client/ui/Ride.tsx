@@ -23,6 +23,7 @@ import { serverNow } from "../store";
 import { reducedMotion } from "../motion";
 import { keepIn, mapCam, type MapHand } from "./mapView";
 import { BEAT, noteStamp, type RidePlan } from "./ridePlan";
+import { stage } from "./stage3d";
 import { DoublesCall, doublesKind } from "./Doubles";
 
 const N = BOARD.length;
@@ -227,6 +228,8 @@ export function placeCamLayers(layers: HTMLElement[], c: Cam, size: number) {
  * has already painted, frame after frame. Written only when it changes. `size`: the board's width.
  */
 export function viewBoard(svg: HTMLElement | SVGElement, c: Cam, drawn: number, size: number) {
+  // (the 3D layer's camera is this one: ui/World3D.tsx)
+  stage.cam = { c, size, el: svg };
   const k = size / 1000;
   const turn = c.rot - drawn;
   const mz = c.mz ?? 1;
@@ -525,6 +528,7 @@ export function Ride({
     const finish = (r: Rig | null) => {
       if (over) return;
       over = true;
+      if (stage.ride?.seat === plan.seat) stage.ride = null;
       if (r) giveBack(r);
       if (phone) holdShake(false);
       cb.current.onDone(plan.key);
@@ -737,6 +741,7 @@ export function Ride({
 
       // The token, standing upright where its space is on screen.
       const [bx, by] = xy(angleOf(pos), TOKEN_R);
+      stage.ride = { seat: plan.seat, x: bx, y: by };
       const pt = project(bx, by, c, size);
       const sc = pt.s * scale;
       const at = `translate(${(pt.x - 60).toFixed(1)}px, ${(pt.y - 70).toFixed(1)}px) scale(${sc.toFixed(4)})`;
@@ -786,6 +791,7 @@ export function Ride({
     return () => {
       cancelAnimationFrame(raf);
       sized.disconnect();
+      if (stage.ride?.seat === plan.seat) stage.ride = null;
       wrapEl?.removeEventListener("pointerdown", skip);
       if (phone) holdShake(false);
       const r = rig.current;

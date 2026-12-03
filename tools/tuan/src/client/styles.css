@@ -57,6 +57,11 @@ html {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-text);
+  /* a weight the face hasn't got is never smeared on: iPhone's Chinese (PingFang) is crisp at its own semibold */
+  font-synthesis: style;
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -91,6 +96,16 @@ ul,
 ol {
   margin: 0;
   padding: 0;
+}
+/* headings break where the sense does, and tighten as they grow */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+h1,
+h2 {
+  letter-spacing: -0.02em;
 }
 ul,
 ol {
@@ -169,20 +184,37 @@ input {
 .bar-brand {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-2);
   min-height: var(--tap);
   font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: 700;
+  font-size: var(--text-lg);
+  font-weight: 800;
   letter-spacing: -0.02em;
 }
+/* 温村好物's mark (common.tsx): the sun over the water, amber on ink */
+.mark {
+  flex-shrink: 0;
+}
+.mark-ground {
+  fill: var(--night);
+}
+.mark-sun {
+  fill: var(--type-tool);
+}
+.mark-sea {
+  stroke: var(--color-paper);
+}
 .bar-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   min-height: var(--tap);
   padding: 0 var(--space-3);
   border-radius: var(--r-pill);
-  box-shadow: var(--shadow-flat);
+  background: var(--color-surface);
   color: var(--color-text-2);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* ---------- words ---------- */
@@ -428,14 +460,49 @@ html.has-sheet body {
   background: var(--color-sheet);
   box-shadow: var(--shadow-sheet);
   outline: none;
-  animation: rise var(--dur-enter) var(--ease-out);
+  animation: sheet-up var(--dur-emphasis) var(--ease-out);
+}
+/* a sheet comes up from the foot of the screen and goes back down it, as a phone's do */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+/* its top: a grip, and the part to pull it down by (common.tsx) */
+.sheet-top {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.sheet-grab {
+  align-self: center;
+  width: var(--space-8);
+  height: var(--space-1);
+  margin-top: var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-line);
 }
 .sheet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2);
+}
+/* in a good's details, its price as large as on its own page */
+.sheet .item-price strong {
+  font-size: var(--text-xl);
+}
+.sheet .item-price .price-sign,
+.sheet .item-price .price-cents {
+  font-size: var(--text-sm);
 }
 .sheet-head h2 {
   font-family: var(--font-display);
@@ -477,17 +544,11 @@ html.has-sheet body {
   animation: fade-out var(--dur-exit) var(--ease-out) forwards;
 }
 .scrim-leaving .sheet {
-  animation: sink var(--dur-exit) var(--ease-out) forwards;
+  animation: sheet-down var(--dur-exit) var(--ease-out) forwards;
 }
 @keyframes fade-out {
   to {
     opacity: 0;
-  }
-}
-@keyframes sink {
-  to {
-    opacity: 0;
-    transform: translateY(var(--motion-shift));
   }
 }
 /* something small that has just appeared because of a tap */
@@ -704,6 +765,18 @@ a.shop-name {
   flex-shrink: 0;
   color: var(--color-text-2);
 }
+/* two in a row (a shop's stars, then how its goods reach you) are one card of two lines, as a
+   phone's grouped list is: no gap, one hairline between */
+.how-chip:has(+ .how-chip) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.how-chip + .how-chip {
+  margin-top: calc(var(--space-2) * -1);
+  border-top: 1px solid var(--line-soft);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
 
 /* ---------- the goods ---------- */
 .tabs {
@@ -836,8 +909,7 @@ a.shop-name {
   min-height: var(--tap-crowded);
   padding: 0 var(--space-4);
   border-radius: var(--r-pill);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-flat);
+  background: var(--color-surface);
   color: var(--color-text-2);
 }
 .search:focus-within {
@@ -2219,8 +2291,17 @@ a.shop-name {
   .roll {
     animation-name: fade;
   }
-  .deal-ghost {
+  .deal-ghost,
+  .ghost,
+  .ghost-cover,
+  .tabbar-tab[aria-current="page"] .tabbar-icon {
     animation: none;
+  }
+  .sheet {
+    animation-name: fade;
+  }
+  .scrim-leaving .sheet {
+    animation-name: fade-out;
   }
   .case-fill {
     transition: none;
@@ -2610,7 +2691,7 @@ a.shop-name {
 /* (opened from its picture: the sheet only fades in, holding still, and the picture flies into its
    place on a copy over everything, fly.ts growInto) */
 .sheet-grown {
-  animation-name: fade;
+  animation: fade var(--dur-enter) var(--ease-out);
 }
 /* (the small picture is a square from the middle of the large one: shown whole, it lands on the
    same part of the large one, which fills in around it as the copy fades) */
@@ -3069,6 +3150,29 @@ a.shop-name {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+/* a price (Price, common.tsx): the dollars large, the sign and the cents a step down, as a shop prints them */
+.price {
+  white-space: nowrap;
+  font-variant-numeric: lining-nums;
+}
+.price-sign,
+.price-cents {
+  font-size: var(--text-xs);
+}
+.detail-price .price-sign,
+.detail-price .price-cents {
+  font-size: var(--text-md);
+}
+.good-amount {
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.good-unit {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
 /* a good's price before (划线价): quieter than its price, struck through */
 .was {
   margin-left: var(--space-1);
@@ -3179,24 +3283,52 @@ a.shop-name {
   font-size: var(--text-xs);
   font-weight: 700;
 }
+/* each kind in its own light, drawn in a deeper shade of it; the one chosen turns to ink */
+.home-kinds .cat {
+  --kind: var(--night);
+}
+.home-kinds .cat[data-kind="kitchen"] {
+  --kind: var(--gel-tangerine);
+}
+.home-kinds .cat[data-kind="bakery"] {
+  --kind: var(--gel-honey);
+}
+.home-kinds .cat[data-kind="handmade"] {
+  --kind: var(--gel-violet);
+}
+.home-kinds .cat[data-kind="care"] {
+  --kind: var(--gel-aqua);
+}
+.home-kinds .cat[data-kind="farm"] {
+  --kind: var(--gel-lime);
+}
+.home-kinds .cat[data-kind="leader"] {
+  --kind: var(--type-tool);
+}
+.home-kinds .cat[data-kind="other"] {
+  --kind: var(--gel-rose);
+}
 .cat-icon {
   display: grid;
   place-items: center;
   width: 56px;
   height: 56px;
   border-radius: var(--r-pill);
-  background: var(--color-surface);
-  font-size: var(--text-2xl);
+  background: color-mix(in oklab, var(--kind) 16%, var(--color-paper));
+  color: color-mix(in oklab, var(--kind) 58%, var(--night));
   line-height: 1;
-  transition: transform var(--dur-exit) var(--ease-out);
+  transition:
+    transform var(--dur-exit) var(--ease-out),
+    background-color var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
 }
 .home-kinds .cat[aria-pressed="true"] {
   background: none;
   color: var(--color-text);
 }
 .home-kinds .cat[aria-pressed="true"] .cat-icon {
-  background: color-mix(in oklab, var(--type-tool) 35%, var(--color-paper));
-  box-shadow: inset 0 0 0 2px var(--color-text);
+  background: var(--press);
+  color: var(--on-press);
 }
 .cat:active .cat-icon {
   transform: scale(0.92);
@@ -3242,6 +3374,16 @@ a.shop-name {
 }
 .tabbar-tab[aria-current="page"] {
   color: var(--color-text);
+}
+.tab-fill,
+.tab-cut {
+  transition: fill var(--dur-enter) var(--ease-out);
+}
+.tabbar-tab[aria-current="page"] .tab-fill {
+  fill: currentColor;
+}
+.tabbar-tab[aria-current="page"] .tab-cut {
+  fill: var(--color-bg);
 }
 .tabbar-icon {
   position: relative;
@@ -3456,6 +3598,10 @@ a.shop-name {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 700;
+}
+/* (how its goods reach you, in the same line as its stars and its kind) */
+.store-meta .deal-tags {
+  display: contents;
 }
 .store-kind,
 .shop-kind-chip {
@@ -3962,9 +4108,24 @@ a.shop-name {
   object-fit: cover;
 }
 .good-initial {
-  color: var(--color-text-3);
+  display: grid;
+  place-items: center;
+  place-self: stretch;
+  background:
+    radial-gradient(circle at 28% 22%, color-mix(in oklab, var(--brand, var(--type-tool)) 22%, var(--color-paper)), transparent 70%),
+    color-mix(in oklab, var(--brand, var(--type-tool)) 9%, var(--color-paper));
+  color: color-mix(in oklab, var(--brand, var(--type-tool)) 48%, var(--night));
   font-size: var(--text-3xl);
   font-weight: 800;
+}
+/* a picture's edge: a hairline, so a white photo doesn't run into the page */
+.good-pic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  pointer-events: none;
 }
 .good-name {
   display: -webkit-box;
@@ -4106,7 +4267,8 @@ a.shop-name {
   line-height: 1.2;
 }
 .detail-price strong {
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
+  letter-spacing: -0.02em;
 }
 .detail-meta {
   display: flex;
@@ -4215,42 +4377,75 @@ a.shop-name {
 .good-note {
   align-self: flex-start;
 }
-/* ---------- coupons to claim (Deals.tsx Coupons): tickets, 公开领券 ---------- */
+/* ---------- coupons to claim (Deals.tsx Coupons): tickets in a row to swipe, 公开领券, as Chinese
+   shopping apps show them: what it takes off and from how much on the left, a red stub to tear off
+   on the right, notched where it tears ---------- */
 .coupons {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  margin: 0 calc(var(--side) * -1);
+  padding: 0 var(--side);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+}
+.coupons::-webkit-scrollbar {
+  display: none;
 }
 .coupon {
-  display: flex;
-  flex: 1 1 auto;
+  --tear: calc(100% - 4.5rem);
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1fr) 4.5rem;
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
-  border: 1px dashed color-mix(in oklab, var(--stop) 45%, transparent);
+  column-gap: var(--space-3);
+  min-width: 13rem;
+  padding-left: var(--space-3);
+  overflow: hidden;
   border-radius: var(--r-small);
-  background: color-mix(in oklab, var(--stop) 8%, var(--color-surface));
+  background: color-mix(in oklab, var(--stop) 10%, var(--color-paper));
   color: var(--danger-ink);
+  scroll-snap-align: start;
+  /* (the notches: a round bite out of the top and the bottom edge where the stub tears off) */
+  -webkit-mask:
+    radial-gradient(circle at var(--tear) 0, transparent var(--space-2), var(--night) calc(var(--space-2) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--tear) 100%, transparent var(--space-2), var(--night) calc(var(--space-2) + 0.5px)) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at var(--tear) 0, transparent var(--space-2), var(--night) calc(var(--space-2) + 0.5px)) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--tear) 100%, transparent var(--space-2), var(--night) calc(var(--space-2) + 0.5px)) bottom / 100% 51% no-repeat;
 }
 .coupon-gone {
   opacity: 0.6;
 }
 .coupon-off {
+  grid-row: 1;
+  align-self: end;
+  padding-top: var(--space-2);
   font-family: var(--font-display);
-  font-size: var(--text-lg);
+  font-size: var(--text-xl);
   font-weight: 800;
+  line-height: var(--leading-tight);
   white-space: nowrap;
 }
 .coupon-terms {
-  flex: 1 1 auto;
-  font-size: var(--text-sm);
+  grid-row: 2;
+  align-self: start;
+  padding-bottom: var(--space-2);
+  font-size: var(--text-xs);
   font-weight: 600;
+  white-space: nowrap;
 }
 .coupon-take {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: stretch;
   min-height: var(--tap);
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--r-pill);
+  border-left: 1px dashed color-mix(in oklab, var(--stop) 45%, transparent);
   background: var(--stop);
   color: var(--color-on-danger);
   font: inherit;
@@ -4258,15 +4453,212 @@ a.shop-name {
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform var(--dur-exit) var(--ease-out);
+  transition:
+    background-color var(--dur-enter) var(--ease-out),
+    color var(--dur-enter) var(--ease-out);
 }
 .coupon-take:active:not(:disabled) {
-  transform: scale(0.96);
+  background: color-mix(in oklab, var(--stop) 82%, var(--night));
 }
 .coupon-take:disabled {
   cursor: default;
 }
+/* claimed: the stub stays on, quietly */
 .coupon-have {
   background: none;
   color: var(--danger-ink);
+}
+
+/* ---------- from page to page: each address is a page of its own, and the new one comes up as the
+   old one fades, as an app's screens follow each other; the tab bar stays where it is ---------- */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: fade-out var(--dur-exit) var(--ease-out) both;
+}
+::view-transition-new(root) {
+  animation: rise var(--dur-enter) var(--ease-out) both;
+}
+.tabbar {
+  view-transition-name: tabbar;
+}
+/* a good's tile tapped (Good.tsx): its picture grows into the good's page, where its pictures are */
+.page-good .detail-media {
+  view-transition-name: good-pic;
+}
+::view-transition-group(good-pic) {
+  animation-duration: var(--dur-emphasis);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(good-pic),
+::view-transition-new(good-pic) {
+  height: 100%;
+  object-fit: cover;
+}
+/* the tab of the page you've come to settles in with a small spring */
+.tabbar-tab[aria-current="page"] .tabbar-icon {
+  animation: tab-settle var(--dur-emphasis) var(--ease-pop) both;
+}
+@keyframes tab-settle {
+  from {
+    transform: scale(0.8);
+  }
+}
+/* a picture shows once it has come (main.tsx marks it), rather than drawing in line by line */
+img {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+img:not([data-in]) {
+  opacity: 0;
+}
+
+/* ---------- a page while it comes (Ghosts, common.tsx): the shapes it will have, a light passing over them ---------- */
+.ghosts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0;
+  text-align: start;
+}
+.ghost,
+.ghost-cover {
+  display: block;
+  background: linear-gradient(100deg, var(--color-surface) 35%, color-mix(in oklab, var(--color-surface) 30%, var(--color-paper)) 50%, var(--color-surface) 65%) var(--color-surface);
+  background-size: 300% 100%;
+  animation: shimmer calc(var(--dur-emphasis) * 4) linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.ghost {
+  border-radius: var(--r-small);
+}
+.ghost-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ghost-title {
+  width: 72%;
+  height: var(--space-8);
+}
+.ghost-line {
+  width: 56%;
+  height: var(--space-4);
+}
+.ghost-short {
+  width: 32%;
+  height: var(--space-4);
+}
+.ghost-pill {
+  width: 100%;
+  height: var(--tap);
+  border-radius: var(--r-pill);
+}
+.ghost-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+.ghost-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ghost-words .ghost-line {
+  width: 80%;
+}
+.ghost-thumb {
+  flex-shrink: 0;
+  width: 112px;
+  height: 112px;
+  border-radius: var(--r-field);
+}
+.ghost-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.ghost-tile {
+  aspect-ratio: 1;
+  border-radius: var(--r-field);
+}
+.ghost-logo {
+  width: 88px;
+  height: 88px;
+  margin-top: calc(var(--space-12) * -1 - var(--space-4));
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-float);
+}
+.ghost-card {
+  height: 120px;
+  border-radius: var(--r-panel);
+}
+
+/* ---------- grouped pages (checkout, an order, 我的, the carts): white cards on a soft grey, the way a
+   phone's own settings and payment sheets are, so each part reads as one ---------- */
+html:has(.page-grouped) {
+  background: var(--color-surface);
+}
+.page-grouped .kept-card,
+.page-grouped .bar-lang,
+.page-grouped .btn-quiet,
+.page-grouped .seg:not(.panel .seg),
+.page-grouped .search:not(.panel .search),
+.page-grouped select:not(.panel select) {
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+/* a page of its own that only goes back and has a name (checkout): its name in the middle, as a phone's are */
+.page-grouped .bar:has(.bar-back):has(.bar-brand) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.page-grouped .bar:has(.bar-back):has(.bar-brand) .bar-brand {
+  grid-column: 2;
+  justify-self: center;
+}
+/* nothing here yet: a bag with the sun over its water, drawn in lines */
+.empty-art {
+  align-self: center;
+}
+.empty-art-ground {
+  fill: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
+}
+.empty-art-line {
+  stroke: var(--color-text);
+}
+.empty-art-sun {
+  fill: var(--type-tool);
+}
+.me-none {
+  align-items: center;
+  padding: var(--space-6) 0;
+  text-align: center;
+}
+
+/* ---------- a good's page: its pictures up under the bar, edge to edge, and its words on a card with
+   round shoulders over their lower edge, as a shop's and a group buy's pages are ---------- */
+.page-good .detail-media {
+  margin-top: calc((var(--safe-top) + var(--space-2)) * -1);
+}
+.page-good .detail-info {
+  position: relative;
+  z-index: 1;
+  margin: calc(var(--space-8) * -1) calc(var(--side) * -1) 0;
+  padding: var(--space-6) var(--side) 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--color-bg);
+}
+.page-good .gallery-count {
+  bottom: calc(var(--space-8) + var(--space-2));
 }

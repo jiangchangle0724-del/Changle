@@ -12,6 +12,7 @@ import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { SONGS } from "../shared/songs";
 import type { HostAction, Results, RoutineInfo, ServerMsg } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runEnd, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
+import { starsOf } from "../shared/stars";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
 import type { PhoneCamera } from "./camera";
@@ -676,6 +677,13 @@ function myResults(r: Results): HTMLElement {
   if (!me) {
     box.append(el("p", "lead", tr("这一首你没有动手机。下一首拿着手机跳，或者每一拍点一下，就能上榜。", "Your phone didn't move this time. Dance with it in hand, or tap on every beat, to get on the board.")));
   } else {
+    // (your stars, as the TV lights them: shared/stars.ts)
+    const { stars, superstar } = starsOf(me.participation);
+    const st = el("p", "my-stars", `${"★".repeat(stars)}${"☆".repeat(5 - stars)}`);
+    st.setAttribute("role", "img");
+    st.setAttribute("aria-label", tr(`${stars} 颗星`, `${stars} of 5 stars`));
+    box.append(st);
+    if (superstar) box.append(el("p", "my-superstar", tr("超级巨星！", "SUPERSTAR!")));
     box.append(el("p", "my-score", r.difficulty === "easy" ? tr(`你跟上了 ${me.participation}% 的拍子`, `You moved on ${me.participation}% of the beats`) : tr(`得分 ${me.participation}`, `Score ${me.participation}`)));
     const mine = (["steady", "hype", "effort"] as const).filter((k) => r.awards[k] === myId);
     if (mine.length) box.append(el("p", "my-award", `${tr("你拿到：", "You won: ")}${mine.map(awardName).join(" · ")}`));

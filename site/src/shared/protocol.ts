@@ -4,6 +4,7 @@
  */
 import type { T } from "../i18n";
 import type { Rank, Suit } from "../data/rogue13";
+import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
@@ -269,6 +270,10 @@ export type DrawView = {
   left: string | null;
   /** Nobody got it because nobody was left to guess (everyone else left): no penalty. */
   alone: boolean;
+  /** The drawer's three words to choose from, one of each difficulty (only on the drawer's phone, while choosing). */
+  choices: { zh: string; en: string; d: 1 | 2 | 3 }[] | null;
+  /** The drawer has already asked for three other words this turn (once a turn). */
+  rerolled: boolean;
 };
 
 /** 你画我猜: the longest guess a phone sends and the rooms server keeps (every answer fits, with room to spare). */
@@ -297,11 +302,11 @@ export type PromptsTally = { y?: number; o?: number; v?: number; x?: number };
 export type PromptsView = {
   id: "prompts";
   mode: "never" | "likely";
-  /** 尺度: 1 mild, 2 spicy (a room from before 尺度 has none: mild) */
-  heat?: 1 | 2;
+  /** 分类 the cards come from (12-02; a room's view from before has none: every one but 辣) */
+  packs?: Cat[];
   phase: "draw" | "answer" | "reveal";
   reader: string;
-  card: T | null;
+  card: (T & { cat?: Cat }) | null;
   endsAt: number;
   answered: string[];
   mine: boolean | string | null;
@@ -971,6 +976,8 @@ export type DjView = {
   danmuOn?: boolean;
   /** the dancer on the big screen (the host's switch; none from a rooms server before Nov 19: on) */
   dancer?: boolean;
+  /** 歌单空了自动续歌 (the host's switch; none from a rooms server before Dec 2: on) */
+  autoNext?: boolean;
 };
 
 /** The beginner deck as every phone and screen sees it (CONTRACTS.md, "The beginner deck"). */
@@ -1079,4 +1086,7 @@ export type ServerMsg =
   /** this phone is a seat that dropped (its name or account): say hello again as that seat (RoomEngine.claim) */
   | { t: "adopt"; pid: string };
 
-export const INK_COLORS = ["#f5f4fd", "#ff5fa2", "#31b9ff", "#f5df3b", "#4be38f"];
+/** 你画我猜's inks, in the order the plate shows them: white, red, yellow, green, blue, pink. */
+export const INK_COLORS = ["#f5f4fd", "#ff4d6d", "#f5df3b", "#4be38f", "#31b9ff", "#ff5fa2"];
+/** The eraser's "ink": a stroke drawn with it takes ink off the board instead of putting it on. */
+export const INK_ERASER = "erase";

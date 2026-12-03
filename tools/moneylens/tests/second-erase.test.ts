@@ -254,9 +254,32 @@ type VaultObject = { fetch(request: Request): Promise<Response>; alarm(): Promis
 type Internal = { accountHeld(id: string, until: number): Promise<void> };
 const classes = workerModule() as Promise<{ VaultDO: new (ctx: { storage: Storage }, env: object) => VaultObject; Internal: new (ctx: object, env: object) => Internal }>;
 
+/** A stand-in for the accounts service's `mailErase` (item 6): every letter it was given, and whether it takes them. */
+function postbox() {
+  const letters: { account: string; what: string; facts: { asked: number; due: number; device: string } }[] = [];
+  let refuse = false;
+  let hang = false;
+  let calls = 0;
+  return {
+    letters,
+    refuse: (yes: boolean) => (refuse = yes),
+    /** The service takes the call and never answers. */
+    hang: (yes: boolean) => (hang = yes),
+    calls: () => calls,
+    mailErase: async (account: string, what: string, facts: { asked: number; due: number; device: string }) => {
+      calls++;
+      if (hang) return new Promise<boolean>(() => undefined);
+      if (refuse) throw new Error("mail refused");
+      letters.push({ account, what, facts });
+      return true;
+    },
+  };
+}
+
 async function object() {
   const { VaultDO } = await classes;
   const db = sqlite();
+  const post = postbox();
   /** Every time the alarm was set, and the one set now (null: none; the platform clears it when it runs). */
   const alarms: number[] = [];
   let current: number | null = null;
@@ -272,7 +295,7 @@ async function object() {
       current = at;
     },
   };
-  const vaultObject = new VaultDO({ storage }, { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A });
+  const vaultObject = new VaultDO({ storage }, { CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, ACCOUNTS: post });
   const send = (hash: string, action: string, body: unknown = {}) => {
     const bytes = new TextEncoder().encode(JSON.stringify(body));
     return vaultObject.fetch(new Request(`https://vault.internal/${action}`, { method: "POST", headers: { "x-ml-account": A, "x-ml-hash": hash, "Content-Length": String(bytes.length) }, body: bytes }));
@@ -282,7 +305,7 @@ async function object() {
     current = null;
     await vaultObject.alarm();
   };
-  return { db, alarms, now: () => current, vaultObject, send, fire, failAlarms: (yes: boolean) => (failAlarm = yes), loseAlarm: () => (current = null) };
+  return { db, alarms, now: () => current, vaultObject, send, fire, failAlarms: (yes: boolean) => (failAlarm = yes), loseAlarm: () => (current = null), post };
 }
 
 test("the object's alarm: set once when an erasing is asked for, within the hour; again when lost; woken, set for the hour after, or the due time if sooner; due erases; and a refused one is no failure (since the review of the fixes, finding 1, the object wakes every hour while an erasing is pending, to look at the gate)", async () => {
@@ -703,3 +726,130 @@ test("the main site's notice that it kept the account out (`Internal.accountHeld
     Date.now = realNow;
   }
 });
+
+// ---------------------------------------------------------------------------------------------
+// The letters about an erasing (item 6, mail.ts): through the object, with a stand-in for the accounts service
+// ---------------------------------------------------------------------------------------------
+
+test("item 6: asking for an erasing writes to the account's addresses before the answer, with when it is due and from which device; asked again, nothing more; done, a second letter with when it was done", async () => {
+  const realNow = Date.now;
+  let clock = T0;
+  Date.now = () => clock;
+  try {
+    const o = await object();
+    const maker = await device(o.db, clock, "Safari on iPhone");
+    const vault = newId();
+    assert.equal((await o.send(maker.hash, "vault/start", { vault, ways: [way(vault, "passphrase"), way(vault, "recovery")] })).status, 200);
+    const asker = await device(o.db, ++clock, "Chrome on Windows");
+    const asked = ++clock;
+    assert.equal((await o.send(asker.hash, "vault/erase-later", { vault })).status, 200);
+    assert.deepEqual(o.post.letters, [{ account: A, what: "asked", facts: { asked, due: asked + ERASE_DELAY, device: "Chrome on Windows" } }]);
+    clock += MINUTE;
+    assert.equal((await o.send(maker.hash, "vault/erase-later", { vault })).status, 200);
+    assert.equal(o.post.letters.length, 1);
+    // woken every hour to the due time: erased, a letter that it was, and the alarm not set again
+    for (let n = 0; o.now() !== null && n < 24 * 8; n++) {
+      clock = Math.max(clock, o.now()!);
+      await o.fire();
+    }
+    assert.equal(count(o.db, "vault"), 0);
+    assert.deepEqual(o.post.letters.slice(1), [{ account: A, what: "erased", facts: { asked, due: asked + ERASE_DELAY, device: "Chrome on Windows" } }]);
+    assert.equal(o.now(), null);
+    assert.equal(count(o.db, "mail"), 0);
+    // asked for again, its alarm lost, and done by the first request after it fell due, two hours late: the letter has
+    // the time it was really done, and goes before that request is answered
+    const again = await device(o.db, ++clock, "Chrome on Windows");
+    const vault2 = newId();
+    assert.equal((await o.send(again.hash, "vault/start", { vault: vault2, ways: [way(vault2, "passphrase"), way(vault2, "recovery")] })).status, 200);
+    const asked2 = ++clock;
+    assert.equal((await o.send(again.hash, "vault/erase-later", { vault: vault2 })).status, 200);
+    o.loseAlarm();
+    clock = asked2 + ERASE_DELAY + 2 * HOUR;
+    const late = await device(o.db, clock, "Edge on Windows");
+    await o.send(late.hash, "vault");
+    assert.equal(count(o.db, "vault"), 0);
+    assert.deepEqual(o.post.letters.slice(3), [{ account: A, what: "erased", facts: { asked: asked2, due: clock, device: "Chrome on Windows" } }]);
+    assert.equal(count(o.db, "mail"), 0);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test("item 6: a letter the service does not take is kept, tried every hour by the alarm until it is taken; one about an erasing called off meanwhile goes no more", async () => {
+  const realNow = Date.now;
+  let clock = T0;
+  Date.now = () => clock;
+  try {
+    const o = await object();
+    const owner = await device(o.db, clock);
+    const vault = newId();
+    const ways = [way(vault, "passphrase"), way(vault, "recovery")];
+    assert.equal((await o.send(owner.hash, "vault/start", { vault, ways })).status, 200);
+    const asker = await device(o.db, ++clock);
+    o.post.refuse(true);
+    const asked = ++clock;
+    assert.equal((await o.send(asker.hash, "vault/erase-later", { vault })).status, 200, "a letter not taken is no failure of the request");
+    assert.deepEqual([o.post.letters.length, count(o.db, "mail"), o.now()], [0, 1, asked + HOUR]);
+    // an hour on, still not taken: within the hour again
+    clock = o.now()!;
+    await o.fire();
+    assert.deepEqual([o.post.letters.length, o.now()], [0, clock + HOUR]);
+    // taken: with the due time as it stands
+    o.post.refuse(false);
+    clock = o.now()!;
+    await o.fire();
+    assert.deepEqual(o.post.letters, [{ account: A, what: "asked", facts: { asked, due: pendingErase(o.db)!.due, device: "Firefox on Linux" } }]);
+    assert.equal(count(o.db, "mail"), 0);
+    // called off by the owner, back (the sessions above have idled out); asked again, and not taken; called off again
+    // before it is: never sent
+    const back = await device(o.db, ++clock);
+    assert.equal((await o.send(back.hash, "vault/unlock", { id: ways[0]!.wrapper.id, proof: ways[0]!.proof })).status, 200);
+    assert.equal(pendingErase(o.db), null);
+    const again = await device(o.db, ++clock);
+    o.post.refuse(true);
+    clock += MINUTE;
+    assert.equal((await o.send(again.hash, "vault/erase-later", { vault })).status, 200);
+    assert.equal(count(o.db, "mail"), 1);
+    clock += MINUTE;
+    assert.equal((await o.send(back.hash, "vault/erase-cancel", { vault })).status, 200);
+    o.post.refuse(false);
+    clock = Math.max(clock, o.now() ?? clock);
+    await o.fire();
+    assert.equal(o.post.letters.length, 1);
+    assert.equal(count(o.db, "mail"), 0);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test("item 6: a service that does not answer holds the request back five seconds at most; the erasing's alarm is set before the letter goes, and the letter is tried again within the hour", async (t) => {
+  const realNow = Date.now;
+  let clock = T0;
+  Date.now = () => clock;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const o = await object();
+    const owner = await device(o.db, clock);
+    const vault = newId();
+    assert.equal((await o.send(owner.hash, "vault/start", { vault, ways: [way(vault, "passphrase"), way(vault, "recovery")] })).status, 200);
+    const asker = await device(o.db, ++clock);
+    o.post.hang(true);
+    const asked = ++clock;
+    const answer = o.send(asker.hash, "vault/erase-later", { vault });
+    for (let i = 0; i < 100 && o.post.calls() === 0; i++) await new Promise((done) => setImmediate(done));
+    assert.equal(o.post.calls(), 1);
+    assert.deepEqual(o.alarms, [asked + HOUR], "the erasing's alarm, set before the letter went");
+    t.mock.timers.tick(5_000);
+    assert.equal((await answer).status, 200);
+    assert.equal(count(o.db, "mail"), 1);
+    // the alarm, an hour on: the service answers this time
+    o.post.hang(false);
+    clock = o.now()!;
+    await o.fire();
+    assert.deepEqual(o.post.letters.map((letter) => letter.what), ["asked"]);
+    assert.equal(count(o.db, "mail"), 0);
+  } finally {
+    Date.now = realNow;
+  }
+});
+

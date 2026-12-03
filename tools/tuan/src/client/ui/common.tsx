@@ -39,6 +39,100 @@ export const qtyText = (unit: Unit, qty: number): string => (weighed(unit) ? `${
 /** "$38.00 / 袋" */
 export const priceText = (price: number, unit: Unit): string => `${dollars(price)} / ${unitName(unit)}`;
 
+/** A price as a shop sets it out: the dollars large, the sign and the cents smaller ("$12.50"); it reads as written. */
+export function Price({ cents }: { cents: number }) {
+  const text = dollars(cents);
+  const sign = text.indexOf("$") + 1;
+  const point = text.lastIndexOf(".");
+  return (
+    <span class="price">
+      <span class="price-sign">{text.slice(0, sign)}</span>
+      {text.slice(sign, point)}
+      <span class="price-cents">{text.slice(point)}</span>
+    </span>
+  );
+}
+
+/** 温村好物's mark: the sun over the water, amber on ink (a warm place by the sea). */
+export function Mark({ size = 24 }: { size?: number }) {
+  return (
+    <svg class="mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect class="mark-ground" width="24" height="24" rx="7" />
+      <path class="mark-sun" d="M7 14.2a5 5 0 0 1 10 0z" />
+      <path class="mark-sea" d="M5 17.200c2.330-1.200 4.670-1.200 7 0s4.670 1.200 7 0" fill="none" stroke-width="1.800" stroke-linecap="round" />
+    </svg>
+  );
+}
+
+/** Each kind of shop as a drawing (lucide's line set, as the site's icons are), and "all" as a bag. */
+const KIND_DRAWINGS: Record<ShopKind | "all", ComponentChildren> = {
+  all: (
+    <>
+      <path d="M16 10a4 4 0 0 1-8 0" />
+      <path d="M3.103 6.034h17.794" />
+      <path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z" />
+    </>
+  ),
+  kitchen: (
+    <>
+      <path d="M2 12h20" />
+      <path d="M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" />
+      <path d="m4 8 16-4" />
+      <path d="m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8" />
+    </>
+  ),
+  bakery: (
+    <>
+      <path d="m4.6 13.11 5.79-3.21c1.89-1.05 4.79 1.78 3.71 3.71l-3.22 5.81C8.8 23.16.79 15.23 4.6 13.11Z" />
+      <path d="m10.5 9.5-1-2.29C9.2 6.48 8.8 6 8 6H4.5C2.79 6 2 6.5 2 8.5a7.71 7.71 0 0 0 2 4.83" />
+      <path d="M8 6c0-1.55.24-4-2-4-2 0-2.5 2.17-2.5 4" />
+      <path d="m14.5 13.5 2.29 1c.73.3 1.21.7 1.21 1.5v3.5c0 1.71-.5 2.5-2.5 2.5a7.71 7.71 0 0 1-4.83-2" />
+      <path d="M18 16c1.55 0 4-.24 4 2 0 2-2.17 2.5-4 2.5" />
+    </>
+  ),
+  handmade: (
+    <>
+      <path d="M6 3h12l4 6-10 13L2 9Z" />
+      <path d="M11 3 8 9l4 13 4-13-3-6" />
+      <path d="M2 9h20" />
+    </>
+  ),
+  care: (
+    <>
+      <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" />
+      <path d="M12.56 6.6A10.970 10.970 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.980 6.980 0 0 1-11.91 4.97" />
+    </>
+  ),
+  farm: (
+    <>
+      <path d="M7 20h10" />
+      <path d="M10 20c5.5-2.5.8-6.4 3-10" />
+      <path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z" />
+      <path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z" />
+    </>
+  ),
+  leader: (
+    <>
+      <path d="m15 11-1 9" />
+      <path d="m19 11-4-7" />
+      <path d="M2 11h20" />
+      <path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4" />
+      <path d="M4.5 15.5h15" />
+      <path d="m5 11 4-7" />
+      <path d="m9 11 1 9" />
+    </>
+  ),
+  other: (
+    <>
+      <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+      <path d="M20 3v4" />
+      <path d="M22 5h-4" />
+    </>
+  ),
+};
+/** A kind of shop's drawing, in the text's color. */
+export const KindIcon = ({ kind, size = 26 }: { kind: ShopKind | "all"; size?: number }) => svg(size, KIND_DRAWINGS[kind] ?? KIND_DRAWINGS.other, 1.8);
+
 type IconProps = { size?: number };
 /** A line icon on a 24 grid, in the text's color. */
 export const svg = (size: number, children: ComponentChildren, strokeWidth = 2.4) => (
@@ -83,30 +177,31 @@ export function Was({ price, compareAt, tag = false }: { price: number; compareA
     </>
   );
 }
+// (the tab bar's drawings: lines at rest; the page you're on fills its shape in, as a phone app's does)
 const IconHome = () =>
   svg(
-    22,
+    24,
     <>
-      <path d="M4 10.5L12 4l8 6.5V19a1.500 1.500 0 0 1-1.500 1.500H5.500A1.500 1.500 0 0 1 4 19z" />
-      <path d="M9.500 20.500V14h5v6.500" />
+      <path class="tab-fill" d="M4 10.5L12 4l8 6.5V19a1.500 1.500 0 0 1-1.500 1.500H5.500A1.500 1.500 0 0 1 4 19z" />
+      <path class="tab-cut" d="M9.500 20.500V14h5v6.500" />
     </>,
     2,
   );
 const IconBag = () =>
   svg(
-    22,
+    24,
     <>
-      <path d="M5 8h14l-1 12H6z" />
+      <path class="tab-fill" d="M5 8h14l-1 12H6z" />
       <path d="M9 8V6.500a3 3 0 0 1 6 0V8" />
     </>,
     2,
   );
 const IconMe = () =>
   svg(
-    22,
+    24,
     <>
-      <circle cx="12" cy="8.500" r="3.500" />
-      <path d="M5 20c.800-3.500 3.600-5.500 7-5.500s6.200 2 7 5.500" />
+      <circle class="tab-fill" cx="12" cy="8.500" r="3.500" />
+      <path class="tab-fill" d="M5 20c.800-3.500 3.600-5.500 7-5.500s6.200 2 7 5.500z" />
     </>,
     2,
   );
@@ -195,15 +290,86 @@ export const IconCopy = ({ size = 18 }: IconProps) =>
     2,
   );
 
-/** The bar at the top: the tool's name (home), and the language. */
+const IconGlobe = () =>
+  svg(
+    16,
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3a13 13 0 0 0 0 18 13 13 0 0 0 0-18" />
+      <path d="M3 12h18" />
+    </>,
+    2,
+  );
+/**
+ * A page while it comes: the shapes it will have, shimmering, and "opening" to a screen reader.
+ * `offer`: a group buy or a good, its picture across the top and its menu; `shop`: a shop, its
+ * cover, its logo and its goods; `list`: cards one under another.
+ */
+export function Ghosts({ kind }: { kind: "offer" | "shop" | "list" }) {
+  const rows = [0, 1, 2];
+  return (
+    <div class="loading ghosts" role="status" aria-label={t("loading")}>
+      {kind !== "list" && <span class="cover ghost-cover" />}
+      {kind === "list" ? (
+        <>
+          <span class="ghost ghost-title" />
+          {rows.map((at) => (
+            <span key={at} class="ghost ghost-card" />
+          ))}
+        </>
+      ) : (
+        <div class="hero-offer ghost-sheet">
+          {kind === "shop" && <span class="ghost ghost-logo" />}
+          <span class="ghost ghost-title" />
+          <span class="ghost ghost-line" />
+          <span class="ghost ghost-pill" />
+          {kind === "shop" ? (
+            <span class="ghost-tiles">
+              {[0, 1, 2, 3].map((at) => (
+                <span key={at} class="ghost ghost-tile" />
+              ))}
+            </span>
+          ) : (
+            rows.map((at) => (
+              <span key={at} class="ghost-row">
+                <span class="ghost-words">
+                  <span class="ghost ghost-line" />
+                  <span class="ghost ghost-short" />
+                </span>
+                <span class="ghost ghost-thumb" />
+              </span>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Nothing here yet: a bag with the mark's sun over its water, drawn in lines (an empty cart, no orders). */
+export function EmptyArt() {
+  return (
+    <svg class="empty-art" width="112" height="112" viewBox="0 0 112 112" fill="none" aria-hidden="true" focusable="false">
+      <circle class="empty-art-ground" cx="56" cy="56" r="52" />
+      <path class="empty-art-line" d="M32 42h48l-4 42a6 6 0 0 1-6 5.4H42a6 6 0 0 1-6-5.4z" stroke-width="3" stroke-linejoin="round" />
+      <path class="empty-art-line" d="M44 42v-4a12 12 0 0 1 24 0v4" stroke-width="3" stroke-linecap="round" />
+      <path class="empty-art-sun" d="M46 69a10 10 0 0 1 20 0z" />
+      <path class="empty-art-line" d="M41 74c3.300-1.700 6.700-1.700 10 0s6.700 1.700 10 0 6.700-1.700 10 0" stroke-width="3" stroke-linecap="round" />
+    </svg>
+  );
+}
+
+/** The bar at the top: the mark and the tool's name (home), and the language. */
 export function TopBar() {
   const lang = useLang();
   return (
     <header class="bar">
       <a class="bar-brand" href={`${BASE}/`}>
+        <Mark size={28} />
         {t("brand")}
       </a>
       <button type="button" class="bar-lang" lang={lang === "zh" ? "en" : "zh-CN"} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
+        <IconGlobe />
         {t("switchLang")}
       </button>
     </header>
@@ -287,6 +453,39 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
   const close = useRef(onClose);
   close.current = onClose;
   const shut = useRef(() => {});
+  // pulled down by its top, as a phone's sheets are: past a fifth of its height, or flicked, it goes;
+  // let go short of that, it settles back (a tap on its close button stays a tap: the pull starts
+  // only once it has moved)
+  const pull = useRef<{ y: number; dy: number; at: number; speed: number; on: boolean } | null>(null);
+  const onPullStart = (event: PointerEvent) => {
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    pull.current = { y: event.clientY, dy: 0, at: event.timeStamp, speed: 0, on: false };
+  };
+  const onPullMove = (event: PointerEvent) => {
+    const now = pull.current;
+    const el = panel.current;
+    if (!now || !el) return;
+    const dy = Math.max(0, event.clientY - now.y);
+    if (!now.on) {
+      if (dy < 6) return;
+      now.on = true;
+      (event.currentTarget as Element).setPointerCapture(event.pointerId);
+      el.style.transition = "none";
+    }
+    now.speed = (dy - now.dy) / Math.max(1, event.timeStamp - now.at);
+    now.dy = dy;
+    now.at = event.timeStamp;
+    el.style.transform = `translateY(${dy}px)`;
+  };
+  const onPullEnd = () => {
+    const now = pull.current;
+    const el = panel.current;
+    pull.current = null;
+    if (!now?.on || !el) return;
+    if (now.dy > el.offsetHeight / 5 || (now.speed > 0.6 && now.dy > 24)) return shut.current();
+    el.style.transition = "transform var(--dur-enter) var(--ease-out)";
+    el.style.transform = "";
+  };
 
   useLayoutEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -322,11 +521,14 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
   return (
     <div class="scrim" ref={scrim} onClick={(event) => event.target === event.currentTarget && shut.current()}>
       <div class={grown ? "sheet sheet-grown" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={panel}>
-        <div class="sheet-head">
-          <h2>{title}</h2>
-          <button type="button" class="icon-btn" aria-label={t("close")} onClick={() => shut.current()}>
-            <IconClose />
-          </button>
+        <div class="sheet-top" onPointerDown={onPullStart} onPointerMove={onPullMove} onPointerUp={onPullEnd} onPointerCancel={onPullEnd}>
+          <span class="sheet-grab" aria-hidden="true" />
+          <div class="sheet-head">
+            <h2>{title}</h2>
+            <button type="button" class="icon-btn" aria-label={t("close")} onClick={() => shut.current()}>
+              <IconClose />
+            </button>
+          </div>
         </div>
         <div class="sheet-body">{children}</div>
         {footer && <div class="sheet-foot">{footer}</div>}

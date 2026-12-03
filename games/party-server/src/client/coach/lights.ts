@@ -29,12 +29,18 @@ export class StageLights {
   private on = false;
   private fade = 0;
   private last = 0;
+  private flashAt = -1e9;
 
   constructor(private readonly reduced: boolean) {
     this.canvas = document.createElement("canvas");
     this.canvas.className = "stage-lights";
     this.canvas.setAttribute("aria-hidden", "true");
     this.g = this.canvas.getContext("2d")!;
+  }
+
+  /** A moment of light all over (the whole floor PERFECT together): brighter a third of a second, no strobing. */
+  flash(local: number) {
+    this.flashAt = local;
   }
 
   /** Each frame: the cue while a dance plays, null otherwise (the lights fade out). */
@@ -62,6 +68,7 @@ export class StageLights {
     g.globalCompositeOperation = "lighter";
     const c = cue ?? { beat: 0, frac: 0.5, gold: false, dancing: false, hype: 0 };
     const kick = this.reduced ? 0.4 : Math.exp(-c.frac * 4);
+    const flash = Math.exp(-Math.max(0, local - this.flashAt) / 300);
     const level = this.fade * (c.dancing ? 1 : 0.55);
     // the beams: from above the top edge, each swaying on its own over eight beats
     const t = (c.beat + c.frac) / 8;
@@ -69,11 +76,11 @@ export class StageLights {
       const x = this.w * (0.14 + 0.24 * k);
       const sway = this.reduced ? 0 : Math.sin(2 * Math.PI * (t + k * 0.27)) * 0.38;
       const ink = c.gold ? GOLD : color;
-      const a = level * (0.1 + 0.16 * kick + 0.1 * c.hype);
+      const a = level * (0.1 + 0.16 * kick + 0.1 * c.hype + 0.25 * flash);
       this.beam(x, sway + (k - 1.5) * 0.08, ink, a);
     });
     // the floor's glow: bigger and brighter as the streak goes on, a kick on the beat
-    const glow = level * (0.08 + 0.3 * c.hype) * (0.75 + 0.25 * kick);
+    const glow = level * ((0.08 + 0.3 * c.hype) * (0.75 + 0.25 * kick) + 0.3 * flash);
     const fg = g.createRadialGradient(this.w / 2, this.h * 1.05, 0, this.w / 2, this.h * 1.05, this.w * (0.35 + 0.25 * c.hype));
     fg.addColorStop(0, alpha(c.gold ? GOLD : "#7ad7ff", glow));
     fg.addColorStop(1, alpha("#7ad7ff", 0));

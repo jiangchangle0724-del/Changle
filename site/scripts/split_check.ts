@@ -64,7 +64,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -470,7 +470,7 @@ async function walk(lang: Lang, width: number, height: number) {
 
   // a new expense with nothing typed: the line saying a receipt fills it in, and the screen still whole
   await button("addExpense").click();
-  await page.locator(".split-add-hint").waitFor({ timeout: 8000 });
+  await page.locator(".split-add-hint", { hasText: t("readHint") }).waitFor({ timeout: 8000 });
   const fit = (await page.evaluate(`(() => ({ scrolls: document.scrollingElement.scrollHeight - innerHeight, key: document.querySelector(".split-key").getBoundingClientRect().height }))()`)) as { scrolls: number; key: number };
   // (shorter than 535 the page scrolls on purpose: split.css)
   ok(height < 535 || (fit.scrolls <= 0 && fit.key >= 44), `${lang} ${width}x${height}: a new expense says a receipt fills it in, and nothing scrolls, keys ${Math.round(fit.key)}px`);
@@ -1419,7 +1419,7 @@ async function photos() {
   await button(pb, "addExpense").click();
   await pb.locator(".split-keys").waitFor();
   await pb.waitForTimeout(300);
-  ok((await pb.locator(".split-add-hint").count()) === 0, "a friend's phone, signed out: a new expense doesn't say a receipt fills it in (reading one needs a sign-in)");
+  ok((await pb.locator(".split-add-hint", { hasText: t("readHint") }).count()) === 0 && (await pb.locator(".split-add-hint", { hasText: t("sentenceOpen") }).count()) === 1, "a friend's phone, signed out: a new expense doesn't offer a receipt's photo (reading one needs a sign-in), only 一句话记一笔");
   await button(pb, "close").first().click();
   await pb.locator(".split-keys").waitFor({ state: "hidden" });
   await pb.locator("button.split-row:has(.lucide-paperclip)").click();
@@ -3081,7 +3081,7 @@ async function reading() {
   const amount = () => pa.locator(".split-add-amount output").textContent();
   const line = pa.locator(".split-add-read");
   const attach = (text: string) => pa.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf(text) });
-  const hint = pa.locator(".split-add-hint");
+  const hint = pa.locator(".split-add-hint", { hasText: t("readHint") });
 
   // a new expense with nothing typed says a receipt can fill it in; the line opens the camera
   await button(pa, "addExpense").click();
@@ -4332,6 +4332,78 @@ async function itemizing() {
   await a.close();
 }
 
+// ---------- sentence: 一句话记账 ----------
+/**
+ * 一句话记账 (2026-12-02): under an empty amount, 拍张小票 and 一句话记一笔 side by side; the sheet,
+ * ready to type into; a sentence read into pills as it is typed; 填上 (or Enter) puts it into 记一笔
+ * and it saves as any other; in English on the narrowest phone it all fits.
+ */
+async function sentencing() {
+  if (!local) {
+    console.log("sentence: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "一句话", ["阿甲", "阿乙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  const sheet = pa.getByRole("dialog");
+  await button(pa, "addExpense").click();
+  const hints = pa.locator(".split-add-hints .split-add-hint");
+  await hints.first().waitFor();
+  const sizes = await hints.evaluateAll((els) => els.map((e) => [e.textContent, Math.round(e.getBoundingClientRect().height)]));
+  ok(sizes.length === 2 && sizes[0][0] === t("readHint") && sizes[1][0] === t("sentenceOpen") && sizes.every((x) => Number(x[1]) >= 44), `under the empty amount, side by side: ${sizes.map((x) => `${x[0]} (${x[1]}px)`).join(", ")}`);
+  await pa.screenshot({ path: join(out, "sentence-hints-zh-390x664.png") });
+  await hints.nth(1).click();
+  const field = sheet.locator(".split-sentence-field textarea");
+  await field.waitFor();
+  ok(await field.evaluate((e) => e === document.activeElement), "一句话记一笔 opens ready to type into");
+  ok((await sheet.locator(".split-sentence-none").innerText()) === t("sentenceNothing") && (await sheet.getByRole("button", { name: t("sentenceFill") }).isDisabled()), "nothing typed: nothing read, and 填上 can't be pressed");
+  await field.pressSequentially("昨天 晚饭 186 阿甲付的 我和阿乙平分", { delay: 15 });
+  const pills = () => sheet.locator(".split-sentence-parts li").allInnerTexts();
+  const read = await pills();
+  ok(JSON.stringify(read) === JSON.stringify(["$186", "阿甲付", "你、阿乙平分", "昨天", "晚饭"]), `read as it is typed: ${read.join(" · ")}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "sentence-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `the sentence sheet: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  await field.press("Enter");
+  await closed(pa);
+  const rows = await pa.locator(".split-fields .split-field strong").allInnerTexts();
+  ok(
+    (await pa.locator(".split-add-amount output").textContent()) === "$186" && rows[0] === "阿甲" && rows[1] === say("zh", "someEven", { n: 2 }) && rows[2].startsWith("昨天") && rows[2].includes("晚饭"),
+    `Enter fills it in: $186, 阿甲 paid, 2 people evenly, yesterday · 晚饭 (${rows.join(" / ")})`,
+  );
+  await button(pa, "done").click();
+  await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  ok((await pa.locator("#split-list .split-row", { hasText: "晚饭" }).count()) === 1 && (await pa.locator(".split-standing").innerText()).includes("$93"), "saved as any other: its row, and I owe 阿甲 $93 (half of $186)");
+  // in English, on the narrowest phone, and paid in yen
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.getByRole("button", { name: say("en", "addExpense"), exact: true }).click();
+  await hints.first().waitFor();
+  const line = await pa.evaluate(() => [...document.querySelectorAll(".split-add-hints .split-add-hint")].map((e) => e.getBoundingClientRect()).map((r) => [Math.round(r.left), Math.round(r.right), Math.round(r.top)]));
+  ok(line.length === 2 && line.every((r) => r[0] >= 0 && r[1] <= 320) && line[0][2] === line[1][2], `in English at 320 the two sit on one line, inside the screen (${JSON.stringify(line)})`);
+  await pa.screenshot({ path: join(out, "sentence-hints-en-320x568.png") });
+  await hints.nth(1).click();
+  await field.waitFor();
+  await field.pressSequentially("Ramen 1500 yen, 阿乙 paid, split with 阿甲", { delay: 10 });
+  const en = await pills();
+  ok(en.join("|") === ["JP¥1,500", "Japanese yen", "阿乙 paid", "You, 阿甲, evenly", "Ramen"].join("|"), `read in English: ${en.join(" · ")}`);
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "sentence-en-320x568.png") });
+  const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.closest(".ui-visually-hidden") || e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(fits, "in English on a 320 phone, the sheet and its pills fit");
+  await sheet.getByRole("button", { name: say("en", "sentenceFill") }).click();
+  await closed(pa);
+  ok((await pa.locator(".split-add-amount output").textContent()) === "JP¥1,500" && (await pa.locator(".split-currency").innerText()).includes("JPY"), "填上 in yen: the amount in yen, and the currency picked as if by hand");
+  await a.close();
+}
+
 // ---------- remind: 催一下 ----------
 /**
  * 催一下 (2026-11-27): on a transfer still to come to you, a friendly reminder: what it says (your
@@ -4565,6 +4637,7 @@ if (what === "all" || what === "kinds") await kinding();
 if (what === "all" || what === "refund") await refunding();
 if (what === "all" || what === "payers") await paying2();
 if (what === "all" || what === "items") await itemizing();
+if (what === "all" || what === "sentence") await sentencing();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");

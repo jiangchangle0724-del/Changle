@@ -8,6 +8,7 @@ import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, SOURCE_ZH, STATUS_LA
 import { dayOf, filterEvents } from "./query";
 import { haystack, matches, searchTerms, SUGGESTIONS } from "./search";
 import { SLUG_JS, slugOf } from "./share";
+import { LEAFLET_VERSION } from "./vendor/leaflet";
 import { kindOf, WEATHER_LABEL, weatherIcon, type DayWeather, type Weather } from "./weather";
 import { addDays, vanParts } from "./time";
 import { AREAS, CATEGORIES, type Area, type Category, type PublicEvent, type Published } from "./types";
@@ -26,6 +27,8 @@ export interface View {
   q: string | null;
   /** This weekend's days together (?day=weekend): Friday evening, Saturday and Sunday. */
   weekend: boolean;
+  /** The same on a map (?view=map), by place. */
+  map: boolean;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -59,6 +62,7 @@ export function readView(params: URLSearchParams, pub: Pick<Published, "from" | 
     price: price === "free" || price === "20" ? price : null,
     q: (params.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null,
     weekend: day === "weekend",
+    map: params.get("view") === "map",
   };
 }
 
@@ -74,9 +78,9 @@ export function weekendOf(today: string, to: string): { friday: string | null; d
 }
 
 /** Friday's part of the weekend: what starts at 17:00 or later, or lasts the day. */
-const fridayEvening = (e: PublicEvent) => e.allDay || e.timeTBD || e.start.slice(11, 13) >= "17";
+export const fridayEvening = (e: PublicEvent) => e.allDay || e.timeTBD || e.start.slice(11, 13) >= "17";
 
-const isFree = (e: PublicEvent) => e.isFree === true || e.tags.includes("free");
+export const isFree = (e: PublicEvent) => e.isFree === true || e.tags.includes("free");
 
 const priceOk = (e: PublicEvent, price: Price | null) =>
   price === null || isFree(e) || (price === "20" && e.priceMin !== null && e.priceMin <= 20);
@@ -96,7 +100,7 @@ function pick(events: PublicEvent[], v: View, day: string, skip: "cat" | "area" 
 }
 
 /** A source by the name people use in the page's language. */
-const sourceName = (name: string, lang: Lang) => (lang === "zh" ? (SOURCE_ZH[name] ?? name) : name);
+export const sourceName = (name: string, lang: Lang) => (lang === "zh" ? (SOURCE_ZH[name] ?? name) : name);
 
 /**
  * A link to the page with the view changed. The language always goes in (otherwise the browser's own
@@ -115,17 +119,18 @@ function href(v: View, change: Partial<View>, first: string): string {
   if (n.area) p.set("area", n.area);
   if (n.price) p.set("price", n.price);
   if (n.q) p.set("q", n.q);
+  if (n.map) p.set("view", "map");
   return `/go/?${p}`;
 }
 
 /** "$15" or "$14.86" */
-const dollars = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+export const dollars = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
 /** "11/24" / "24 Nov": short enough for the time column. */
 const until = (date: string, lang: Lang) => (lang === "zh" ? `至 ${+date.slice(5, 7)}/${+date.slice(8, 10)}` : `until ${shortDate(date, lang)}`);
 
 /** The time column: when it starts (and ends, the same day), and the last day if it runs on. */
-function whenLines(e: PublicEvent, day: string, lang: Lang): string[] {
+export function whenLines(e: PublicEvent, day: string, lang: Lang): string[] {
   const zh = lang === "zh";
   const start = dayOf(e.start);
   const end = e.end ? dayOf(e.end) : start;
@@ -144,10 +149,10 @@ function whenLines(e: PublicEvent, day: string, lang: Lang): string[] {
 }
 
 /** Within a day: by time, then all day, then time to be announced. */
-const order = (e: PublicEvent) => (e.timeTBD ? 2 : e.allDay ? 1 : 0);
+export const order = (e: PublicEvent) => (e.timeTBD ? 2 : e.allDay ? 1 : 0);
 
 /** Plain comparison: the same order as localeCompare for these ISO times, without building a collator. */
-const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** A title's own language, so a screen reader reads an English title in an English voice on the Chinese page. */
 const titleLang = (title: string): Lang => (/[\u3400-\u9fff]/.test(title) ? "zh" : "en");
@@ -293,7 +298,7 @@ interface Row {
 }
 
 /** An event's name to group by: case, punctuation and spacing aside ("Baby Stay & Play" is one name). */
-const nameKey = (e: PublicEvent) => e.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const nameKey = (e: PublicEvent) => e.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /**
  * A day's events (in time order) with one name's several listings as one row: the libraries'
@@ -384,13 +389,13 @@ const PARTS: { label: Pair; has: (e: PublicEvent) => boolean }[] = [
 ];
 
 /** The libraries' programs: many, alike, and with the same banners. Not the ones to show first. */
-const LIBRARY = /^(vpl|rpl|bpl):/;
+export const LIBRARY = /^(vpl|rpl|bpl):/;
 const OUT_FOR = new Set(["shows", "festivals", "nightlife", "food", "arts"]);
 
 /** The kinds that make a season's big draws (the lights, the markets) before shows and art. */
 const DRAW: Record<string, number> = { festivals: 0, shows: 1, arts: 2, food: 3, outdoors: 3, family: 4, social: 5, nightlife: 5 };
 /** A season pass, a subscription or a course of classes: on for months, but not something to go to. */
-const PASS = /\b(pass(es)?|season|subscriptions?|memberships?|series|course|classes|workshops?)\b/i;
+export const PASS = /\b(pass(es)?|season|subscriptions?|memberships?|series|course|classes|workshops?)\b/i;
 
 /** A row of cards: a picture each (its own), the name, and when and where in one line. */
 function cardRow(cls: string, title: string, picks: PublicEvent[], day: string, lang: Lang): string {
@@ -443,7 +448,7 @@ function ongoingRow(running: PublicEvent[], shared: Set<string>, day: string, la
 }
 
 /** A day's weather in words: "有雨 4–8°" (with how likely the rain is, when it may rain). */
-function weatherWords(w: DayWeather, lang: Lang): string {
+export function weatherWords(w: DayWeather, lang: Lang): string {
   const zh = lang === "zh";
   const kind = kindOf(w.code);
   const label = WEATHER_LABEL[kind][zh ? 0 : 1];
@@ -482,7 +487,8 @@ const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 /** The search box: a plain form (GET /go/?q=), keeping the language and the filters chosen. */
 function searchBox(v: View): string {
   const zh = v.lang === "zh";
-  const keep = [["lang", v.lang], ["cat", v.cat], ["area", v.area], ["price", v.price]]
+  // (searching from the map keeps the map)
+  const keep = [["lang", v.lang], ["cat", v.cat], ["area", v.area], ["price", v.price], ["view", v.map ? "map" : null]]
     .filter((kv): kv is [string, string] => !!kv[1])
     .map(([k, val]) => `<input type="hidden" name="${k}" value="${esc(val)}">`)
     .join("");
@@ -601,6 +607,58 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 .btn:focus-visible,.btn2:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
 .also-days,.day-all{margin:var(--space-3) 0 0;font-size:var(--text-sm)}
 .also-days a,.day-all a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--gel)}
+.fab{position:fixed;left:50%;bottom:max(var(--space-6),env(safe-area-inset-bottom,0px));z-index:4;display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap-crowded);padding:0 var(--space-6);border-radius:var(--r-pill);background:var(--gel);color:var(--on-gel);font-weight:600;text-decoration:none;box-shadow:var(--shadow-sheet);transform:translateX(-50%)}
+.fab svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.fab:focus-visible{outline:2px solid var(--moon);outline-offset:2px}
+main{padding-bottom:calc(var(--space-12) + var(--space-12))}
+.toast{bottom:calc(max(var(--space-6),env(safe-area-inset-bottom,0px)) + var(--tap-crowded) + var(--space-3))}
+.mapwrap{position:relative;margin:var(--space-3) calc(-1 * var(--space-4)) 0}
+.map{height:min(68vh,640px);background:var(--dusk)}
+.map-off{margin:0;padding:var(--space-4);color:var(--haze)}
+.map.leaflet-container{font:inherit;font-size:var(--text-sm);background:var(--dusk)}
+.map .leaflet-tile{filter:invert(1) hue-rotate(180deg) grayscale(.75) brightness(.75) contrast(1.1) sepia(.25) hue-rotate(190deg) saturate(1.4)}
+.map .leaflet-bar{border:1px solid var(--line);border-radius:var(--r-small);box-shadow:none;overflow:hidden}
+.map .leaflet-bar a,.map.leaflet-touch .leaflet-bar a{width:var(--tap);height:var(--tap);line-height:var(--tap);font-size:var(--text-lg);background:var(--dusk-2);color:var(--moon);border-bottom-color:var(--line)}
+.map .leaflet-bar a:hover,.map .leaflet-bar a:focus-visible{background:var(--dusk);color:var(--gel)}
+.map .leaflet-bar a.leaflet-disabled{color:var(--fog);background:var(--dusk-2)}
+.map .locate{display:flex;align-items:center;justify-content:center;width:var(--tap);height:var(--tap);padding:0;border:1px solid var(--line);border-radius:var(--r-small);background:var(--dusk-2);color:var(--moon);cursor:pointer}
+.map .locate svg{width:var(--icon-sm);height:var(--icon-sm)}
+.map .locate.busy{color:var(--gel)}
+.map .locate:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.map .leaflet-control-attribution{background:color-mix(in srgb,var(--night) 78%,transparent);color:var(--haze);font-size:var(--text-xs);padding:0 var(--space-1)}
+.map .leaflet-control-attribution a{color:var(--haze)}
+.pin{display:flex;align-items:center;justify-content:center}
+.pin span{display:flex;align-items:center;justify-content:center;min-width:calc(var(--space-6) + var(--space-1));height:calc(var(--space-6) + var(--space-1));padding:0 var(--space-1);border:2px solid var(--night);border-radius:var(--r-pill);background:var(--gel);color:var(--on-gel);font-size:var(--text-xs);font-weight:700;font-variant-numeric:tabular-nums;box-shadow:var(--shadow-sheet)}
+.pin-c span{min-width:var(--space-8);height:var(--space-8);border-color:var(--gel);background:var(--night);color:var(--gel)}
+.pin-on span{background:var(--moon);border-color:var(--night);color:var(--night)}
+.pin:focus-visible{outline:none}
+.pin:focus-visible span{outline:2px solid var(--moon);outline-offset:2px}
+.me{border:3px solid var(--night);border-radius:var(--r-pill);background:var(--gel-mint);box-shadow:0 0 0 var(--space-2) color-mix(in srgb,var(--gel-mint) 30%,transparent)}
+.mapcard{position:absolute;left:var(--space-3);right:var(--space-3);bottom:var(--space-3);z-index:1001;display:flex;flex-direction:column;max-height:58%;padding:var(--space-3) var(--space-4) var(--space-3);border:1px solid var(--line);border-radius:var(--r-field);background:var(--dusk);box-shadow:var(--shadow-sheet);animation:sheet-in var(--dur-enter) var(--ease-out)}
+.mapcard[hidden]{display:none}
+.mapcard-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-2)}
+.mapcard-head h3{margin:var(--space-1) 0 0;font-size:var(--text-md);line-height:var(--leading-tight)}
+.mapcard .addr{margin:var(--space-1) 0 0;color:var(--haze);font-size:var(--text-sm)}
+.mapcard .x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--tap);height:var(--tap);margin:calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0 0;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--haze);cursor:pointer}
+.mapcard .x svg{width:var(--icon-sm);height:var(--icon-sm)}
+.mapcard-list{flex:1 1 auto;min-height:0;overflow-y:auto;list-style:none;margin:var(--space-2) 0 0;padding:0;overscroll-behavior:contain}
+.mapcard-list a{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--space-2);min-height:var(--tap);padding:var(--space-2) 0;border-top:1px solid var(--line-soft);color:var(--moon);text-decoration:none}
+.mapcard-list .w{color:var(--haze);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+.mapcard-list .t{font-weight:600;overflow-wrap:anywhere}
+.mapcard-list .free{padding:0 var(--space-2);border-radius:var(--r-pill);background:var(--color-success);color:var(--night);font-size:var(--text-xs);font-weight:600}
+.mapcard .go{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap);margin-top:var(--space-1);color:var(--gel);font-size:var(--text-sm);text-decoration:none}
+.mapcard .go svg{width:var(--icon-sm);height:var(--icon-sm)}
+.mapcard a:focus-visible,.mapcard button:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.map-note{margin:var(--space-3) 0 0;color:var(--haze);font-size:var(--text-sm)}
+.pl-list{list-style:none;margin:var(--space-2) 0 0;padding:0}
+.pl-list>li{padding:var(--space-3) 0;border-bottom:1px solid var(--line-soft)}
+.pl-name{margin:0;font-weight:600}
+.pl-where{margin:var(--space-1) 0 0;color:var(--haze);font-size:var(--text-sm)}
+.pl-where a,.pl-list ul a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--gel)}
+.pl-list ul{list-style:none;margin:0;padding:0}
+.pl-list ul a{color:var(--moon);text-decoration:none}
+@media (prefers-reduced-motion:reduce){.mapcard{animation:none}}
+@media (min-width:720px){.mapwrap{margin-inline:0}.map{border-radius:var(--r-field);overflow:hidden}}
 .sheet{width:100%;max-width:var(--page-max);max-height:85vh;margin:auto auto 0;padding:0;border:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;background:var(--dusk);color:var(--moon);box-shadow:var(--shadow-sheet)}
 .sheet[open]{animation:sheet-in var(--dur-enter) var(--ease-out)}
 .sheet::backdrop{background:var(--color-scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
@@ -756,6 +814,159 @@ export const SCRIPT = `document.documentElement.addEventListener("click",functio
 
 // (at the end of the page: the day chosen is scrolled into the middle of the strip, and a filter's
 // menu closes on a tap anywhere else)
+/** Lucide's "map", "list", "locate-fixed" and "navigation" (ISC licence): the map and the way back to the list. */
+const MAP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>';
+const LIST_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg>';
+const LOCATE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/></svg>';
+const NAV_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>';
+
+/** The button at the foot of the screen between the list and the map, the same day, filters and search (a link: it works without script). */
+function fab(v: View, first: string): string {
+  const zh = v.lang === "zh";
+  return v.map
+    ? `<a class="fab" href="${esc(href(v, { map: false }, first))}">${LIST_ICON}<span>${zh ? "看清单" : "List"}</span></a>`
+    : `<a class="fab" href="${esc(href(v, { map: true }, first))}">${MAP_ICON}<span>${zh ? "看地图" : "Map"}</span></a>`;
+}
+
+/** A place on the map: its events in the view, where it is, a link to open it in a maps app. */
+interface MapPlace {
+  lat: number;
+  lon: number;
+  name: string;
+  where: string;
+  map: string;
+  /** slug, name, time, its day (a weekend or a search: several days), free */
+  events: { s: string; t: string; w: string; d: string; f: boolean }[];
+}
+
+/** Opens the place in a maps app: by its name and address, as the cards' addresses do. */
+const mapsLink = (e: PublicEvent) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.venue, e.address].filter(Boolean).join(", ") || `${e.lat},${e.lon}`)}`;
+
+/**
+ * The view's events by place (their coordinates, src/geo.ts; points within 30 m of each other are
+ * one place: a hall in the cathedral's building), the busiest first, each event shown on the day
+ * it's on from `from`; and how many name no place.
+ */
+function placesOf(events: PublicEvent[], v: View, from: string): { places: MapPlace[]; without: number } {
+  const zh = v.lang === "zh";
+  const L = (p: Pair) => (zh ? p[0] : p[1]);
+  const several = v.weekend || v.q !== null;
+  const all: { place: MapPlace; names: Map<string, number> }[] = [];
+  // a grid of cells about 55 m a side: a point's place is in its cell or the eight around it
+  const cells = new Map<string, number[]>();
+  const cell = (lat: number, lon: number) => [Math.floor(lat * 2000), Math.floor(lon * 1400)];
+  const near = (a: MapPlace, lat: number, lon: number) => ((a.lat - lat) * 111_320) ** 2 + ((a.lon - lon) * 72_700) ** 2 < 900;
+  let without = 0;
+  const byTime = (a: PublicEvent, b: PublicEvent) => cmp(dayOf(a.start) < from ? from : dayOf(a.start), dayOf(b.start) < from ? from : dayOf(b.start)) || order(a) - order(b) || cmp(a.start, b.start) || cmp(a.title, b.title);
+  for (const e of [...events].sort(byTime)) {
+    if (e.lat === undefined || e.lon === undefined) {
+      without++;
+      continue;
+    }
+    const [y, x] = cell(e.lat, e.lon);
+    let found = -1;
+    for (let dy = -1; dy <= 1 && found < 0; dy++)
+      for (let dx = -1; dx <= 1 && found < 0; dx++) for (const i of cells.get(`${y + dy},${x + dx}`) ?? []) if (near(all[i].place, e.lat, e.lon)) found = i;
+    let at = found >= 0 ? all[found] : undefined;
+    if (!at) {
+      const street = e.address ? e.address.split(",")[0].trim() : "";
+      at = { place: { lat: e.lat, lon: e.lon, name: "", where: [street, e.area ? L(AREA_LABEL[e.area]) : null].filter(Boolean).join(" · "), map: mapsLink(e), events: [] }, names: new Map() };
+      all.push(at);
+      cells.set(`${y},${x}`, [...(cells.get(`${y},${x}`) ?? []), all.length - 1]);
+    }
+    if (e.venue) at.names.set(e.venue, (at.names.get(e.venue) ?? 0) + 1);
+    const day = dayOf(e.start) < from ? from : dayOf(e.start);
+    at.place.events.push({
+      s: slugOf(e.id),
+      t: zh && e.titleZh ? e.titleZh : e.title,
+      w: whenLines(e, day, v.lang)[0] ?? "",
+      d: several ? (zh ? `${+day.slice(5, 7)}/${+day.slice(8, 10)} ${WEEKDAY.zh[weekday(day)]}` : `${WEEKDAY.en[weekday(day)]} ${shortDate(day, v.lang)}`) : "",
+      f: isFree(e),
+    });
+  }
+  const places = all.map(({ place, names }) => ({
+    ...place,
+    // the name most of its events give it
+    name: [...names].sort((a, b) => b[1] - a[1] || cmp(a[0], b[0]))[0]?.[0] ?? (zh ? "地点" : "Place"),
+  }));
+  places.sort((a, b) => b.events.length - a.events.length || cmp(a.name, b.name));
+  return { places, without };
+}
+
+/** The map, its card, a line on how many it shows, and the places listed (what works without script). */
+function mapBody(places: MapPlace[], without: number, v: View): string {
+  const zh = v.lang === "zh";
+  const total = places.reduce((k, p) => k + p.events.length, 0);
+  const note = `<p class="map-note">${
+    zh
+      ? `地图上 ${total} 个活动，在 ${places.length} 个地方${without ? `；另有 ${without} 个没写地点，清单里有` : ""}。`
+      : `${total} ${total === 1 ? "event" : "events"} at ${places.length} ${places.length === 1 ? "place" : "places"} on the map${without ? `; ${without} more name no place: they're in the list` : ""}.`
+  }</p>`;
+  const card = `<div class="mapcard" hidden role="dialog" aria-labelledby="mapcard-h"><div class="mapcard-head"><div><h3 id="mapcard-h"></h3><p class="addr"></p></div><button type="button" class="x" aria-label="${zh ? "关上" : "Close"}">${X_ICON}</button></div><ol class="mapcard-list"></ol><a class="go" href="#" target="_blank" rel="noopener noreferrer">${NAV_ICON}<span>${zh ? "在地图应用里打开" : "Open in a maps app"}</span></a></div>`;
+  const listed = places
+    .map(
+      (p) =>
+        `<li><p class="pl-name">${esc(p.name)}</p><p class="pl-where">${p.where ? `${esc(p.where)} · ` : ""}<a href="${esc(p.map)}" target="_blank" rel="noopener noreferrer">${zh ? "地图" : "Map"}</a></p><ul>${p.events
+          .map((e) => `<li><a href="/go/e/${e.s}?lang=${v.lang}">${esc([e.d, e.w].filter(Boolean).join(" "))} ${esc(e.t)}</a></li>`)
+          .join("")}</ul></li>`,
+    )
+    .join("");
+  // (in a script tag: no "<" left in it to close the tag early)
+  const data = JSON.stringify({ places, locate: LOCATE_ICON }).replace(/</g, "\\u003c");
+  return (
+    `<div class="mapwrap"><div id="map" class="map" role="region" aria-label="${zh ? "地图" : "Map"}"><p class="map-off">${zh ? "地图要打开 JavaScript 才能看，下面按地点列出。" : "The map needs JavaScript: the places are listed below."}</p></div>${card}</div>${note}` +
+    (places.length ? `<details class="more pl"><summary>${zh ? `按地点看（${places.length} 个地方）` : `By place (${places.length})`}</summary><ol class="pl-list">${listed}</ol></details>` : "") +
+    `<script type="application/json" id="map-data">${data}</script>`
+  );
+}
+
+/** What the map's page loads besides: Leaflet, from this Worker (src/vendor/leaflet.ts). */
+const LEAFLET_HEAD = `<link rel="preconnect" href="https://tile.openstreetmap.org"><link rel="stylesheet" href="/go/assets/leaflet-${LEAFLET_VERSION}.css"><script src="/go/assets/leaflet-${LEAFLET_VERSION}.js" defer></script>`;
+/**
+ * The map (?view=map): Leaflet (src/vendor/leaflet.ts) with OpenStreetMap's tiles, tinted to the
+ * night colours, a pin a place with how many events, places close together as one ring at a zoom
+ * where they'd overlap (a tap zooms in); it opens on the places that hold most of the events (the
+ * nearest to their middle, four fifths of them: one in Chilliwack doesn't zoom it out to Bellingham);
+ * a tap on a pin opens its card over the map's foot (each
+ * event links to its own page; the phone's back button, Esc, a tap on the map or × closes it), and
+ * a button that finds where you are (the browser asks first) and says how far each place is. With
+ * reduced motion nothing glides. Without script, the places are listed under the map.
+ */
+const MAP_SCRIPT = String.raw`document.addEventListener("DOMContentLoaded",function(){var el=document.getElementById("map"),raw=document.getElementById("map-data"),card=document.querySelector(".mapcard"),L=window.L;if(!el||!raw||!card||!L)return;var data;try{data=JSON.parse(raw.textContent)}catch(_){return}
+var zh=document.documentElement.getAttribute("data-lang")!=="en",still=!!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches),note=document.querySelector(".toast"),tm=0;
+function say(m){if(!note)return;note.textContent=m;note.classList.add("on");clearTimeout(tm);tm=setTimeout(function(){note.classList.remove("on")},3200)}
+el.textContent="";el.classList.add("on");
+var map=L.map(el,{zoomControl:false,zoomAnimation:!still,fadeAnimation:!still,markerZoomAnimation:!still,inertia:!still,minZoom:9,maxBounds:[[48.6,-124.2],[49.9,-121.0]],maxBoundsViscosity:0.8});
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener noreferrer">Leaflet</a>');
+L.control.zoom({position:"topright",zoomInTitle:zh?"放大":"Zoom in",zoomOutTitle:zh?"缩小":"Zoom out"}).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'}).addTo(map);
+var places=data.places||[],pins=L.layerGroup().addTo(map),open=-1,me=null,dot=null,pushed=false;
+function n(i){return places[i].events.length}
+function count(k){return zh?k+" 个活动":k+(k===1?" event":" events")}
+function far(p){var r=Math.PI/180,a=Math.sin((p.lat-me.lat)*r/2),b=Math.sin((p.lon-me.lon)*r/2),h=a*a+Math.cos(me.lat*r)*Math.cos(p.lat*r)*b*b,d=12742*Math.asin(Math.sqrt(h)),s=d<1?Math.round(d*100)*10+(zh?" 米":" m"):(d<10?d.toFixed(1):Math.round(d))+(zh?" 公里":" km");return zh?"离你 "+s:s+" away"}
+function draw(){pins.clearLayers();var z=map.getZoom(),pts=places.map(function(p){return map.project([p.lat,p.lon],z)}),order=places.map(function(_,i){return i}).sort(function(a,b){return n(b)-n(a)}),taken={};
+order.forEach(function(i){if(taken[i])return;var group=[i];taken[i]=1;if(z<17)order.forEach(function(j){if(!taken[j]&&pts[i].distanceTo(pts[j])<44){group.push(j);taken[j]=1}});
+var k=group.reduce(function(s,g){return s+n(g)},0),many=group.length>1,on=group.indexOf(open)>=0;
+var m=L.marker([places[i].lat,places[i].lon],{icon:L.divIcon({className:"pin"+(many?" pin-c":"")+(on?" pin-on":""),html:"<span>"+k+"</span>",iconSize:[44,44]}),title:many?(zh?group.length+" 个地方，"+count(k):group.length+" places, "+count(k)):places[i].name+(zh?"，":", ")+count(k),keyboard:true,riseOnHover:true,zIndexOffset:on?1000:k});
+m.on("click",function(){if(!many)return show(i);var b=L.latLngBounds(group.map(function(g){return[places[g].lat,places[g].lon]}));if(b.getNorthEast().equals(b.getSouthWest()))map.setView(b.getCenter(),Math.min(z+2,18));else map.fitBounds(b,{padding:[56,56],maxZoom:18})});
+pins.addLayer(m)})}
+function show(i){open=i;var p=places[i],ol=card.querySelector("ol");card.querySelector("h3").textContent=p.name;card.querySelector(".addr").textContent=[p.where,me?far(p):""].filter(Boolean).join(" · ");ol.textContent="";
+p.events.forEach(function(e){var li=document.createElement("li"),a=document.createElement("a"),w=document.createElement("span"),t=document.createElement("span");a.href="/go/e/"+e.s+"?lang="+(zh?"zh":"en");w.className="w";w.textContent=[e.d,e.w].filter(Boolean).join(" ");t.className="t";t.textContent=e.t;a.appendChild(w);a.appendChild(t);if(e.f){var f=document.createElement("span");f.className="free";f.textContent=zh?"免费":"Free";a.appendChild(f)}li.appendChild(a);ol.appendChild(li)});
+card.querySelector(".go").href=p.map;card.hidden=false;ol.scrollTop=0;if(!pushed){try{history.pushState({mapcard:1},"");pushed=true}catch(_){}}draw();map.panInside([p.lat,p.lon],{paddingTopLeft:[16,16],paddingBottomRight:[16,card.offsetHeight+24],animate:!still})}
+function hide(fromBack){if(card.hidden)return;card.hidden=true;open=-1;draw();if(pushed){pushed=false;if(!fromBack)history.back()}}
+card.querySelector(".x").addEventListener("click",function(){hide(false)});map.on("click",function(){hide(false)});addEventListener("popstate",function(){if(!card.hidden){pushed=false;hide(true)}});document.addEventListener("keydown",function(e){if(e.key==="Escape")hide(false)});
+var Locate=L.Control.extend({options:{position:"topright"},onAdd:function(){var b=L.DomUtil.create("button","locate");b.type="button";b.title=zh?"我在哪":"Where am I";b.setAttribute("aria-label",b.title);b.innerHTML=data.locate;L.DomEvent.disableClickPropagation(b);
+L.DomEvent.on(b,"click",function(){if(!navigator.geolocation)return say(zh?"这个浏览器找不到你在哪":"This browser can't tell where you are");b.classList.add("busy");
+navigator.geolocation.getCurrentPosition(function(pos){b.classList.remove("busy");me={lat:pos.coords.latitude,lon:pos.coords.longitude};if(dot)dot.setLatLng([me.lat,me.lon]);else dot=L.marker([me.lat,me.lon],{icon:L.divIcon({className:"me",iconSize:[20,20]}),keyboard:false,interactive:false,zIndexOffset:2000}).addTo(map);
+if(me.lat<48.9||me.lat>49.6||me.lon<-123.6||me.lon>-121.6)return say(zh?"你好像不在大温，地图没有挪过去":"You seem to be away from Greater Vancouver: the map stays here");map.setView([me.lat,me.lon],Math.max(map.getZoom(),14),{animate:!still});if(open>=0)show(open)},
+function(){b.classList.remove("busy");say(zh?"没拿到你的位置：在手机设置里允许浏览器定位，再点一次":"Couldn't get your location: allow it for the browser in your phone's settings, then tap again")},{enableHighAccuracy:false,timeout:10000,maximumAge:60000})});return b}});
+new Locate().addTo(map);
+function core(){var ev=[];places.forEach(function(p){p.events.forEach(function(){ev.push(p)})});var la=ev.map(function(p){return p.lat}).sort(function(a,b){return a-b}),lo=ev.map(function(p){return p.lon}).sort(function(a,b){return a-b}),m=[la[la.length>>1],lo[lo.length>>1]];
+function d(p){var y=p.lat-m[0],x=(p.lon-m[1])*0.65;return x*x+y*y}var near=places.slice().sort(function(a,b){return d(a)-d(b)}),need=Math.ceil(ev.length*0.8),got=0,keep=[];for(var i=0;i<near.length&&got<need;i++){keep.push(near[i]);got+=near[i].events.length}return L.latLngBounds(keep.map(function(p){return[p.lat,p.lon]}))}
+if(places.length)map.fitBounds(core(),{padding:[40,40],maxZoom:14,animate:false});else map.setView([49.25,-123.1],11);
+map.on("zoomend",draw);draw()});`;
+
 /**
  * The cards' share buttons (shown only with script): the phone's own share sheet where there is one,
  * with the event's name, day, time and place and its own page's address (/go/e/<slug>); in WeChat,
@@ -777,7 +988,7 @@ const SHARE_SCRIPT =
 const OG_DEFAULT = "https://changle.ca/og/default.png";
 
 /** What a page says of itself when it isn't the list: an event's own page (renderEventPage). */
-interface Head {
+export interface Head {
   /** The tab's title, and the link preview's. */
   title?: string;
   description?: string;
@@ -787,9 +998,12 @@ interface Head {
   image?: string | null;
   /** Where ‹ at the top goes, and what it says. */
   back?: [href: string, label: string];
+  /** More in the head (the map's Leaflet), and a script at the end (the map's). */
+  more?: string;
+  script?: string;
 }
 
-function shell(lang: Lang, langLink: string, body: string, today = "", head: Head = {}): string {
+export function shell(lang: Lang, langLink: string, body: string, today = "", head: Head = {}): string {
   const zh = lang === "zh";
   const saved = `<button type="button" class="saved-open" aria-haspopup="dialog" hidden>${HEART}<span>${zh ? "想去" : "Saved"}</span><span class="n">0</span></button>`;
   const title = head.title ?? (zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver");
@@ -798,7 +1012,7 @@ function shell(lang: Lang, langLink: string, body: string, today = "", head: Hea
   const preview = head.url
     ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="${head.image ? "summary_large_image" : "summary"}">`
     : "";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${preview}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${preview}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}<script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
 }
 
 /** The whole page for the published events (null before the first run), a query and a language. */
@@ -872,7 +1086,21 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const dayWeather = weather?.days[v.day];
   const head = `<div class="head"><h2>${esc(dayLabel)}</h2><p>${dayWeather ? `<span class="wx">${weatherIcon(kindOf(dayWeather.code))}${esc(weatherWords(dayWeather, lang))}</span> · ` : ""}${zh ? `${list.length} 个活动` : `${list.length} ${list.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
   const side = `<div class="side">${searchBox(v)}${dayStrip(pub, v, first, today, weather)}${filters}</div>`;
-  if (searching) return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang, !!weather)}</div>`, today);
+  const other = href(v, { lang: zh ? "en" : "zh" }, first);
+  if (v.map) {
+    // the same events as the list (what's over by now left out), by place
+    const wkBefore = weekending ? pick(pub.events, v, wk.days[0]).filter((e) => dayOf(e.start) < wk.days[0] && !gone(e)) : [];
+    const onMap = searching ? found() : weekending ? [...ofWeekend(), ...wkBefore] : [...starting, ...running];
+    const from = searching ? first : weekending ? wk.days[0] : v.day;
+    const { places, without } = placesOf(onMap, v, from);
+    const span = weekending ? (zh ? `本周末 ${shortDate(wk.days[0], lang)}${wk.days.length > 1 ? `–${+wk.days[wk.days.length - 1].slice(8, 10)}日` : ""}` : `This weekend, ${shortDate(wk.days[0], lang)}${wk.days.length > 1 ? `–${shortDate(wk.days[wk.days.length - 1], lang)}` : ""}`) : "";
+    const title = searching ? (zh ? `搜索「${v.q}」` : `Search: \u201c${v.q}\u201d`) : weekending ? span : dayLabel;
+    const leave = searching ? ` · <a href="${esc(href(v, { q: null }, first))}">${zh ? "清除搜索" : "Clear search"}</a>` : "";
+    const wx = !searching && !weekending && dayWeather ? `<span class="wx">${weatherIcon(kindOf(dayWeather.code))}${esc(weatherWords(dayWeather, lang))}</span> · ` : "";
+    const mapHead = `<div class="head"><h2>${esc(title)}</h2><p>${wx}${zh ? `${onMap.length} 个活动` : `${onMap.length} ${onMap.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}${leave}</p></div>`;
+    return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${mapHead}${mapBody(places, without, v)}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today, { more: LEAFLET_HEAD, script: MAP_SCRIPT });
+  }
+  if (searching) return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today);
   if (weekending) {
     const mine = ofWeekend();
     const on = (d: string) => mine.filter((e) => dayOf(e.start) === d).sort(byTime);
@@ -895,7 +1123,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     const wkBody = mine.length
       ? `${highlights(mine, shared, a, lang)}${ongoingRow(before, shared, a, lang)}${sections}`
       : `<p class="empty">${zh ? "这个周末没有符合的活动。" : "Nothing matches this weekend."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
-    return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${wkHead}${wkBody}${footerOf(pub, v, lang, !!weather)}</div>`, today);
+    return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${wkHead}${wkBody}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today);
   }
   const folded = running.length
     ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map(item).join("")}</ol></details>`
@@ -914,7 +1142,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
-  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>`, today);
+  return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today);
 }
 
 /**
@@ -986,7 +1214,13 @@ function footerOf(pub: Published, v: View, lang: Lang, weather: boolean): string
   const from = sources.length ? (zh ? `活动来自 ${sources.map(esc).join("、")}。` : `From ${sources.map(esc).join(", ")}. `) : "";
   // Open-Meteo's weather is CC BY 4.0: said where it's from
   const sky = weather ? (zh ? ` 天气预报来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>。` : ` Weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.`) : "";
-  return `<footer>${feedLinks(v)}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}${sky}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
+  // the map's tiles and the places' coordinates: OpenStreetMap (ODbL) and the BC Address Geocoder (OGL-BC), said where they're from
+  const ground = v.map
+    ? `<p>${zh ? `地图 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 贡献者。地点由 OpenStreetMap 和 BC Address Geocoder 查到（含 Open Government Licence – British Columbia 授权的信息），可能有偏差，以主办方写的地址为准。` : `Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors. Places found with OpenStreetMap and the BC Address Geocoder (contains information licensed under the Open Government Licence – British Columbia); they may be off, so go by the organiser's address.`}</p>`
+    : "";
+  // the weekend's picks as pictures to post (src/weekly.ts), under the weekend's list
+  const weekly = v.weekend ? `<p><a href="/go/weekly?lang=${lang}">${zh ? "把本周末的精选做成图，发微信群、小红书" : "This weekend's picks as pictures to post"}</a></p>` : "";
+  return `<footer>${feedLinks(v)}${ground}${weekly}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}${sky}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
 }
 
 /** Results shown at most: past these, a word more narrows them. */

@@ -204,6 +204,8 @@ const S = {
   vibrationIphone: ["iPhone 不让网页震动，轮到你们时屏幕边会亮起来，并有提示音", "iPhones don't let web pages vibrate: on your turn the screen's edge lights up, with a chime"],
   rideSetting: ["第一视角走棋", "First-person moves"],
   rideHint: ["你们掷完骰子，镜头跟着棋子走，看得到路过哪几座城市", "After your throw, the camera follows your token so you see every city it passes"],
+  world3dSetting: ["立体棋盘和真人旅行者", "3D board and real travellers"],
+  world3dHint: ["棋子变成会走会跑、会开心也会难过的真人，有光有影。旧手机关掉更省电", "Tokens become people who walk, wave and react, in real light and shadow. Turn it off on older phones to save battery"],
   mapSize: ["地图大小", "Map size"],
   mapSizeHint: ["小：整张地图都在屏幕上。中、大：画得更大，用手指拖着看", "Small fits the whole board. Medium and large draw it bigger: drag it to look around"],
   map_s: ["小", "Small"],

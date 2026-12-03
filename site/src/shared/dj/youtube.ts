@@ -31,6 +31,47 @@ export function ytIdOf(text: string): string | null {
   return id && YT_ID.test(id) ? id : null;
 }
 
+/** A YouTube playlist's id (导入歌单, Steve on Dec 2). */
+export const YT_LIST = /^[A-Za-z0-9_-]{12,64}$/;
+
+/**
+ * The playlist in a YouTube link: …/playlist?list=, or a link with `list=` and no video in it
+ * (music.youtube.com too); null for anything else, and for a mix YouTube makes for one person (RD…:
+ * nobody else can read it).
+ */
+export function ytListOf(text: string): string | null {
+  const s = text.trim();
+  let u: URL;
+  try {
+    u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^(www|m|music)\./, "");
+  if (host !== "youtube.com" || u.searchParams.get("v")) return null;
+  const id = u.searchParams.get("list");
+  return id && YT_LIST.test(id) && !/^RD/.test(id) ? id : null;
+}
+
+/**
+ * A playlist's videos from YouTube's playlistItems answer, in its order: the ones anyone can still
+ * watch (not private, not deleted), each with its title and the channel it's from.
+ */
+export function listHitsOf(data: unknown): YtHit[] {
+  const items = (data as { items?: unknown[] })?.items;
+  if (!Array.isArray(items)) return [];
+  const out: YtHit[] = [];
+  for (const it of items) {
+    const x = it as { snippet?: { title?: unknown; videoOwnerChannelTitle?: unknown; resourceId?: { videoId?: unknown } }; status?: { privacyStatus?: unknown } };
+    const id = x.snippet?.resourceId?.videoId;
+    const t = clip(x.snippet?.title, 120);
+    const open = x.status?.privacyStatus === undefined || x.status.privacyStatus === "public" || x.status.privacyStatus === "unlisted";
+    if (typeof id !== "string" || !YT_ID.test(id) || !t || !open || /^(private|deleted) video$/i.test(t)) continue;
+    out.push({ id, t, a: clip(x.snippet?.videoOwnerChannelTitle, 80) });
+  }
+  return out;
+}
+
 /** YouTube's titles come with HTML's escapes (&amp;, &#39;, &quot;). */
 export function unescape(s: string): string {
   return s

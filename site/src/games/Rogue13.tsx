@@ -9,9 +9,10 @@ import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { HeldCard, HouseContext, RogueTable, type LeaveTo } from "./rogueCards";
 import { RogueRules, useHouseStorage } from "./rogueHouse";
+import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "./rogueCamera";
 import { RogueLog, stockOf, type LogLine } from "./rogueLog";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
-import { playPower } from "./rogueSounds";
+import { playPower, playSting, stingOf } from "./rogueSounds";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { TimerArc } from "../components/TimerArc";
 import type { PenaltyCall } from "../components/PenaltyStamp";
@@ -153,14 +154,16 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     const by = turn.current?.name ?? "";
     setLog((l) => [...(r ? [] : l), { rank: c.rank, suit: c.suit, by, hit: [] }]);
     if (r) setTally({});
+    // the card's moment once it has turned over: a power's own cue, or the kind's sting and buzz
+    const rule = ruleFor(c.rank, house);
+    const sting = stingOf(rule);
     if (sound) {
       sfx.cardSlide();
       window.setTimeout(() => sfx.flip(), 180);
-      // a power's card: its own sound once the card has turned over
-      const power = ruleFor(c.rank, house).power;
-      if (power) window.setTimeout(() => playPower(power), 520);
+      if (rule.power) window.setTimeout(() => playPower(rule.power!), 520);
     }
-    haptic(10);
+    if (sting) window.setTimeout(() => playSting(sting), 460);
+    else haptic(10);
   };
 
   const draw = () => {
@@ -298,13 +301,29 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the power on screen, by its card (none if its card has gone back into the deck)
   const usingCard = using ? held.find(([, , p]) => p === using.power) : undefined;
 
+  // the camera card takes a real photo (rogueCamera.tsx): the phone's camera opens for the freeze, the shutter goes at its end
+  const vf = useViewfinder(using?.power === "camera" && using.step === "freeze");
+  const [shot, setShot] = useState<Shot | null>(null);
+  const shotRef = useRef<Shot | null>(null);
+  shotRef.current = shot;
+  useEffect(() => () => releaseShot(shotRef.current), []);
   const useCamera = () => {
     if (!camera || using || used.camera) return;
     setUsed((u) => ({ ...u, camera: true }));
     setUsing({ power: "camera", step: "freeze" });
+    haptic(30);
+  };
+  /** The freeze is over: the shutter (the still, if the camera is on), and the holder looks at the photo. */
+  const shoot = async () => {
+    const taken = await vf.snap();
     setFlash(Date.now());
     if (sound) playPower("camera");
     haptic(30);
+    setShot((old) => {
+      releaseShot(old);
+      return taken;
+    });
+    setUsing((u) => (u?.power === "camera" ? { power: "camera", step: "judge" } : u));
   };
   const useNose = () => {
     if (!nose || using || used.nose) return;
@@ -492,28 +511,41 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
               {using.power === "camera" && camera ? (
                 using.step === "freeze" ? (
                   <div className="interrupt-stage">
-                    {/* the photo, developing: the table holds still until it is done */}
+                    {/* the camera's picture in the frame while the table holds still; the shutter goes when the seconds run out */}
                     <div className="rg-photo">
                       <div className="rg-photo-pic">
-                        <p className={`interrupt-big ${zh ? "zh-display" : "en-display"}`}>{zh ? "定格" : "Freeze"}</p>
-                        <TimerArc seconds={ROGUE_MS.freeze / 1000} running size={64} ticking={false} onEnd={() => setUsing((u) => (u?.power === "camera" ? { power: "camera", step: "judge" } : u))} />
+                        {vf.status !== "on" && <p className={`interrupt-big ${zh ? "zh-display" : "en-display"}`}>{zh ? "定格" : "Freeze"}</p>}
+                        <Viewfinder vf={vf} />
+                        <div className={vf.status === "on" ? "rg-pic-timer" : undefined}>
+                          <TimerArc seconds={ROGUE_MS.freeze / 1000} running size={vf.status === "on" ? 48 : 64} ticking={false} onEnd={() => void shoot()} />
+                        </div>
                       </div>
-                      <p className="rg-photo-line">{zh ? `${camera.name} 拍照了，别动` : `${camera.name} took a photo. Don't move.`}</p>
+                      <p className="rg-photo-line">{zh ? `${camera.name} 要拍了，别动` : `${camera.name} is taking the photo. Don't move.`}</p>
                     </div>
+                    {vf.status === "on" && <p className="hint">{zh ? "照片只留在这部手机上" : "The photo stays on this phone"}</p>}
                   </div>
                 ) : (
                   <div className="interrupt-stage">
                     <div className="rg-photo">
                       <div className="rg-photo-pic">
-                        <Camera size={44} />
-                        <p className="interrupt-sub">{zh ? "谁动了？" : "Who moved?"}</p>
+                        {shot ? (
+                          <Snapshot shot={shot} />
+                        ) : (
+                          <>
+                            <Camera size={44} />
+                            <p className="interrupt-sub">{zh ? "谁动了？" : "Who moved?"}</p>
+                          </>
+                        )}
                       </div>
-                      <p className="rg-photo-line">{zh ? `${camera.name} 看照片` : `${camera.name} checks the photo`}</p>
+                      <p className="rg-photo-line">{shot ? (zh ? "谁动了？" : "Who moved?") : zh ? `${camera.name} 看照片` : `${camera.name} checks the photo`}</p>
                     </div>
                     <PlayerPicker players={players} exclude={[camera.id]} onPick={(p) => powerPenalty(p, ROGUE_NOTES.camera)} />
-                    <button type="button" className="btn btn-ghost" onClick={() => setUsing(null)}>
-                      {zh ? "没人动" : "Nobody moved"}
-                    </button>
+                    <div className="rg-photo-actions">
+                      <button type="button" className="btn btn-ghost" onClick={() => setUsing(null)}>
+                        {zh ? "没人动" : "Nobody moved"}
+                      </button>
+                      {shot && <SavePhoto shot={shot} name={`changle-rogue-${Date.now()}`} />}
+                    </div>
                   </div>
                 )
               ) : using.power === "nose" && nose ? (
@@ -594,7 +626,7 @@ const ONE_PHONE_HOW_BY_ID: Record<string, { zh: string; en: string }> = {
 /** How each power is used when the table shares one phone (under the card, and in the rules). */
 const ONE_PHONE_HOW: Partial<Record<Power, { zh: string; en: string }>> = {
   buddy: { zh: "以后谁被罚，罚单上会提醒喊陪酒。", en: "From now on every penalty reminds the table to call the buddy." },
-  camera: { zh: "照相机牌摆在下面，只能用一次。你喊照相机，谁拿着手机谁点那张牌，定格几秒后点出动了的人。", en: "The camera card sits below, good for one shot. Shout it, whoever holds the phone taps the card, and after the freeze tap whoever moved." },
+  camera: { zh: "照相机牌摆在下面，只能用一次。你喊照相机，谁拿着手机谁点那张牌：手机的摄像头打开，大家定住几秒，咔嚓一下，看照片点出动了的人。", en: "The camera card sits below, good for one shot. Shout it, whoever holds the phone taps the card: the phone's camera opens, everyone holds still, click, and the photo tells who moved." },
   nose: { zh: "摸鼻子牌摆在下面，只能用一次。你喊摸鼻子，点那张牌，点出最后一个摸到的。", en: "The nose card sits below, good for one call. Shout it, tap the card, then tap whoever touched theirs last." },
   wc: { zh: "WC 票摆在下面。谁要去厕所，点那张牌，点自己。", en: "The pass sits below. Whoever needs to go taps it and picks their name." },
   trouble: { zh: "神经病牌摆在下面。谁接了你的话，点那张牌，点他。", en: "The troublemaker card sits below. Tap it and pick whoever answered you." },

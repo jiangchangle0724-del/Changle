@@ -7,10 +7,11 @@ import type { Rendered } from "../src/party/dj/fake/render";
 import { beatFrames, SECTIONS, sectionFrames, type Section } from "../src/party/dj/fake/sections";
 import { ALL_SECTIONS, ANY_SECTION, BED, KITS, sectionById, sectionOf } from "../src/party/dj/fake/styles";
 import { CLIP_DB, ClipDeck, clipOf, loadClip, type Clip } from "../src/party/dj/clip/clip";
-import { danceBpm, hitsOf, songQueries, songQuery, trackOf, tracksOf, unescape, ytIdOf } from "../src/shared/dj/youtube";
+import { danceBpm, hitsOf, listHitsOf, songQueries, songQuery, trackOf, tracksOf, unescape, ytIdOf, ytListOf } from "../src/shared/dj/youtube";
 import { readdirSync, statSync } from "node:fs";
 import { SFX, SFX_CATS, sfxOf, sfxUrl } from "../src/shared/dj/sfx";
-import { previewOk } from "../src/shared/songs";
+import { previewOk, type SongRow } from "../src/shared/songs";
+import { pickNext } from "../src/shared/dj/autonext";
 import { decodePiece, encodePiece, fileNumber, PIECE_BYTES, SONG_BYTES } from "../src/shared/dj/songwire";
 import { eqDb, filterOf, GATE_STEPS } from "../src/party/dj/speaker/mixer";
 import { line } from "../src/lib/music";
@@ -1524,6 +1525,83 @@ await test("tube: a browser that wants a tap: one tap on it while it waits ready
   b.t.dispose();
   delete gw.__tubeTapFirst;
   FakeYt.conf.sound = true;
+});
+
+await test("导入歌单 (Steve on Dec 2): a YouTube playlist's link, its videos, and the rooms server's /yt/list against a stand-in YouTube", async () => {
+  const PL = "PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG";
+  ok(ytListOf(`https://www.youtube.com/playlist?list=${PL}`) === PL && ytListOf(`music.youtube.com/playlist?list=${PL}&si=abc`) === PL && ytListOf(`https://m.youtube.com/playlist?list=${PL}`) === PL, "a playlist's link, any of YouTube's");
+  ok(ytListOf(`https://www.youtube.com/watch?v=kJQP7kiw5Fk&list=${PL}`) === null, "a link to one video in a playlist: that video (as before), not the playlist");
+  ok(ytListOf("https://www.youtube.com/playlist?list=RDkJQP7kiw5Fk") === null && ytListOf("https://example.com/playlist?list=" + PL) === null && ytListOf("晴天") === null, "a mix made for one person, another site, words: none");
+  const item = (id: string, title: string, ch: string, privacy = "public") => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: id } }, status: { privacyStatus: privacy } });
+  const items = { items: [item("kJQP7kiw5Fk", "Despacito &amp; more", "Luis Fonsi"), item("aaaaaaaaaaa", "Private video", ""), item("bbbbbbbbbbb", "Deleted video", ""), item("ccccccccccc", "Mine", "Me", "private"), item("dddddddddd!", "Bad id", "X"), item("eeeeeeeeeee", "Song 2", "Chan")] };
+  const hits = listHitsOf(items);
+  ok(hits.length === 2 && hits[0].t === "Despacito & more" && hits[0].a === "Luis Fonsi" && hits[1].id === "eeeeeeeeeee", `only the ones anyone can watch, in order, titles unescaped (${hits.map((h) => h.t).join(", ")})`);
+  const ask = async (id: string, key: string | undefined, answer: (what: string, u: URL) => Response) => {
+    const asked: string[] = [];
+    const real = globalThis.fetch;
+    const g = globalThis as unknown as { caches?: unknown };
+    const realCaches = g.caches;
+    g.caches = { default: { match: async () => undefined, put: async () => undefined } };
+    globalThis.fetch = (async (u: string) => {
+      const url = new URL(String(u));
+      const what = url.pathname.split("/").pop()!;
+      asked.push(what);
+      return answer(what, url);
+    }) as typeof fetch;
+    try {
+      const res = await youtube("/yt/list", new URL(`https://rooms.changle.ca/api/yt/list?id=${id}`), key ? { YOUTUBE_API_KEY: key } : {}, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+      return { status: res?.status ?? 0, body: res ? ((await res.json()) as { name?: string; hits?: { id: string }[]; nokey?: true; quota?: true; error?: string }) : null, asked };
+    } finally {
+      globalThis.fetch = real;
+      g.caches = realCaches;
+    }
+  };
+  const fine = (what: string, u: URL) =>
+    what === "playlists"
+      ? Response.json({ items: [{ snippet: { title: "Party mix" } }] })
+      : what === "playlistItems"
+        ? Response.json(u.searchParams.get("maxResults") === "50" ? items : { items: [] })
+        : Response.json({ items: [{ id: "kJQP7kiw5Fk", status: { embeddable: true } }, { id: "eeeeeeeeeee", status: { embeddable: false } }] });
+  const a = await ask(PL, "k", fine);
+  ok(a.status === 200 && a.body?.name === "Party mix" && a.body.hits?.length === 1 && a.body.hits[0].id === "kJQP7kiw5Fk", `its name and the videos that can play on the TV, the first 50 (${JSON.stringify(a.body)})`);
+  ok(a.asked.sort().join() === "playlistItems,playlists,videos", `three calls, a unit each (${a.asked.join(", ")})`);
+  const b = await ask(PL, undefined, fine);
+  ok(b.body?.nokey === true && b.asked.length === 0, "no key yet: says so, asks nothing");
+  const c = await ask(PL, "k", (what) => (what === "playlists" ? Response.json({ items: [] }) : Response.json({ error: { errors: [{ reason: "playlistNotFound" }] } }, { status: 404 })));
+  ok(c.status === 404 && c.body?.error === "none", "a playlist that's private or gone: none");
+  const d = await ask(PL, "k", () => Response.json({ error: { errors: [{ reason: "quotaExceeded" }] } }, { status: 403 }));
+  ok(d.body?.quota === true, "the key's day used up: says so");
+  const e = await ask("not a list!", "k", fine);
+  ok(e.status === 400 && e.asked.length === 0, "not a playlist's id: nothing asked");
+});
+
+await test("歌单空了自动续歌 (Steve on Dec 2): the next song like tonight's, never one heard, not the same singer twice in a row", () => {
+  // [id, title, artist, artist in English, language (0 华语, 1 English), year, preview, artwork, storefront, chart, kinds, voice]
+  const row = (id: number, t: string, a: string, lang: number, year: number, chart: 0 | 1, cats = 2): SongRow => [id, t, a, "", lang, year, "", "", "cn", chart, cats, 1];
+  const rows: SongRow[] = [
+    row(1, "晴天", "周杰伦", 0, 2003, 1),
+    row(2, "稻香", "周杰伦", 0, 2008, 1),
+    row(3, "七里香", "周杰伦", 0, 2004, 1),
+    row(4, "小幸运", "田馥甄", 0, 2015, 1),
+    row(5, "孤勇者", "陈奕迅", 0, 2021, 1),
+    row(6, "十年", "陈奕迅", 0, 2003, 1),
+    row(7, "Yellow", "Coldplay", 1, 2000, 1),
+    row(8, "Shape of You", "Ed Sheeran", 1, 2017, 1),
+  ];
+  const seq = (...xs: number[]) => {
+    let i = 0;
+    return () => xs[i++ % xs.length];
+  };
+  for (let k = 0; k < 40; k++) {
+    const r = pickNext(rows, [{ song: 1, artist: "周杰伦" }, { song: 6, artist: "陈奕迅" }], 1, Math.random);
+    ok(!!r && r[4] === 0, `华语, as tonight's songs were (${r?.[1]})`);
+    ok(r![0] !== 1 && r![0] !== 6, "never one heard tonight");
+    ok(r![2] !== "陈奕迅", "not the singer just heard, back to back");
+  }
+  const top = pickNext(rows, [{ song: 5, artist: "陈奕迅" }, { song: 4, artist: "田馥甄" }], 0, seq(0));
+  ok(top?.[2] === "陈奕迅", `a singer heard lately first (${top?.[1]}), never the one just heard`);
+  ok(pickNext(rows, [{ artist: "Some channel" }], 1, Math.random)?.[4] === 1, "nothing tonight from the song list: the screen's language");
+  ok(pickNext(rows, [{ song: 7 }, { song: 8 }], 0) === null, "every English song heard: none (the DJ plays on)");
 });
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passed");

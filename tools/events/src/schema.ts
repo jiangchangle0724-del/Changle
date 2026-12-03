@@ -12,6 +12,7 @@ import m0009 from "../migrations/0009_ai_retry_names.sql";
 import m0010 from "../migrations/0010_meetup.sql";
 import m0011 from "../migrations/0011_eventbrite_venues.sql";
 import m0012 from "../migrations/0012_ai_reads.sql";
+import m0013 from "../migrations/0013_venue_geo.sql";
 
 const MIGRATIONS: [name: string, sql: string][] = [
   ["0001_init", m0001],
@@ -26,6 +27,7 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0010_meetup", m0010],
   ["0011_eventbrite_venues", m0011],
   ["0012_ai_reads", m0012],
+  ["0013_venue_geo", m0013],
 ];
 
 /** The statements in a migration file (comments dropped, split at the semicolons). */

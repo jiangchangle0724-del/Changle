@@ -1457,7 +1457,7 @@ describe("the pages", () => {
       expect([path, res.status]).toEqual([path, 200]);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);
       expect(res.html).toContain('<div id="app"></div>');
-      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js"><\/script>/);
+      expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js" blocking="render"><\/script>/);
       expect(res.html).toMatch(/<link rel="modulepreload" href="\/tuan\/assets\/chunk-[A-Z0-9]+\.js" \/>/);
       expect(res.html).toMatch(/<link rel="stylesheet" href="\/tuan\/assets\/app-[A-Z0-9]+\.css" \/>/);
       expect(res.headers.get("cache-control")).toBe("no-store");
@@ -1517,6 +1517,23 @@ describe("the pages", () => {
     expect(page.html).not.toContain("<script>alert(1)</script>");
     expect(titleOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; \"米\" &amp; 面 · 大米团（测试） · 温村好物 Van Finds");
     expect(cardOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; &quot;米&quot; &amp; 面 · 大米团（测试） · 温村好物 Van Finds");
+  });
+
+  it("carries what home, a group buy, a good's and a shop's page show, as the API gives it, so they're drawn at once; an order's and a merchant's carry nothing", async () => {
+    const at = await start();
+    const bootOf = (html: string): { path: string; data: Record<string, unknown> } | null => {
+      const sent = /<script id="boot" type="application\/json">([^<]*)<\/script>/.exec(html)?.[1];
+      return sent ? JSON.parse(sent) : null;
+    };
+    const same = (sent: { path: string; data: Record<string, unknown> } | null, path: string, api: Record<string, unknown>) => {
+      expect(sent?.path).toBe(path);
+      expect({ ...sent?.data, now: 0 }).toEqual({ ...api, now: 0 });
+    };
+    same(bootOf((await open(`/tuan/t/${at.id}`)).html), `/offers/${at.id}`, (await get<OfferPage>(`/offers/${at.id}`)).data as unknown as Record<string, unknown>);
+    same(bootOf((await open(`/tuan/t/${at.id}/${at.item("五常大米")}`)).html), `/offers/${at.id}`, (await get<OfferPage>(`/offers/${at.id}`)).data as unknown as Record<string, unknown>);
+    same(bootOf((await open(`/tuan/s/${at.slug}`)).html), `/shops/${at.slug}`, (await get<ShopPage>(`/shops/${at.slug}`)).data as unknown as Record<string, unknown>);
+    same(bootOf((await open("/tuan/")).html), "/home", (await get<HomePage>("/home")).data as unknown as Record<string, unknown>);
+    for (const path of ["/tuan/o/K7M2PQ", "/tuan/my", `/tuan/my/t/${at.id}`, "/tuan/me", "/tuan/cart"]) expect([path, bootOf((await open(path)).html)]).toEqual([path, null]);
   });
 
   it("gives each good a page of its own: named for it and its shop, its price and words on its card; search engines find a shown shop's own goods, not a group buy's", async () => {

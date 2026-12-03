@@ -16,9 +16,10 @@ export const rested = (reqOn: Record<string, number>, by: string, now: number) =
  * player whose song came on the air in the last 10 minutes waits behind the others (the plan: one
  * person's two songs 10 minutes apart; alone, theirs still plays). Songs 上一曲 put back go first.
  */
-export function reqOrder<R extends { by: string; back?: true }>(reqs: R[], reqOn: Record<string, number>, now: number): R[] {
-  const rest = reqs.filter((r) => !r.back);
-  return [...reqs.filter((r) => r.back), ...rest.filter((r) => rested(reqOn, r.by, now)), ...rest.filter((r) => !rested(reqOn, r.by, now))];
+export function reqOrder<R extends { by: string; back?: true; auto?: true }>(reqs: R[], reqOn: Record<string, number>, now: number): R[] {
+  // (歌单空了自动续歌: the speaker's pick after every song asked for)
+  const rest = reqs.filter((r) => !r.back && !r.auto);
+  return [...reqs.filter((r) => r.back), ...rest.filter((r) => rested(reqOn, r.by, now)), ...rest.filter((r) => !rested(reqOn, r.by, now)), ...reqs.filter((r) => r.auto && !r.back)];
 }
 
 export function freshDeck(): DeckState {
