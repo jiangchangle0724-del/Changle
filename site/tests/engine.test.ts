@@ -7929,6 +7929,7 @@ test("rogue: 牌谱和剩牌 (Steve, 11-26): the deck's log says who drew each c
   ok(rv().reshuffled && rv().log!.length === 1 && rv().log![0].by === d4, "a new deck's log starts with its first card");
   ok(Object.keys(rv().tally!).length <= 1 && Object.values(rv().tally!).every((n) => n === 1), "and a new tally (at most the first card's own penalty)");
   ok(sum(rv().stock!) === 51, "and the stock is a full deck less the card up");
+  ok(rv().deck === 2, "the night's second deck");
 });
 
 test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; the card then plays that way (everyone, both sides, a judged round, the 10's cousins); the card up waits; a held power goes back when its rank changes; the classic choice clears the entry", () => {

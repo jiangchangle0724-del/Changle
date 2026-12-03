@@ -73,6 +73,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-02 Rogue Thirteen: a deck's recap draws a picture to share: the tally, the crown, a code to scan
 - 2026-12-02 Rogue Thirteen: the camera card takes a real photo on the holder's phone, kept only there
 - 2026-12-02 Rogue Thirteen: each kind of card has its moment as it turns up: the king's horns and gold, the ace's crack and ring, a round's drum roll and knock, everyone's wave and ripples, a power's stamp
 - 2026-12-02 Rogue Thirteen: the court cards wear emblems, the ace its halo, the paper its grain, the turn its sheen
@@ -113,5 +114,6 @@
 - 2026-11-26 摇一摇洗牌做了（第四个 PR）。本地用合成的 devicemotion 事件试的（Playwright 的 Chromium 没有真感应器）：牌没发完摇了没事、一下短促的磕不算、持续摇才洗；真机的手感 Steve 得试，门槛在 `rogueShake.tsx` 开头（`SHAKES`、`WINDOW_MS`、`SPAN_MS`，和 `useMotionWatch` 的灵敏度 0.25）。顺带发现 Chromium 153 起 `DeviceMotionEvent.requestPermission` 不从点击里调会回 `prompt`，`sensors.ts` 的 `enableSensors` 会把它当拒绝——蹦迪、Limbo 都是从按钮里调的，不受影响，但谁想「自动开」会踩到。#858 合了。
 - 2026-12-02 Steve：「对整个游戏继续进行深度的优化，我希望这是你见过最优质经验的游戏作品，大胆一点」。排了六步：牌面重画 → 每张牌的仪式（声、光、震）→ 照相机真的拍照 → 一键战报长图 → 自己写玩法 → 小屏横屏省动效体检。第一步：J、Q、K 不再是框里一个大字母加小图标，改成自己画的徽记，上半张画一次、转过来当下半张（小丑帽三只角带铃铛加菱形、冠冕加玫瑰、王冠加交叉权杖，珠宝用游戏色）；A 是一枚大花加光环；纸面加了一层极淡的颗粒（SVG feTurbulence，只在大牌上，小牌不加）；翻牌时一道光从牌面扫过（`.rg-sheen`，省动效时不动）。#1122 合了。
 - 2026-12-02 第二步，每张牌的仪式（`rogueSounds.ts` 的 `stingOf`、`playSting`，`rogueCards.tsx` 的 `.rg-moment`）：按牌问的事分五种——国王三声铜管加金光和金色火星、A 一声鞭响加一圈白光、3/4/7 和判输的牌一段渐快的鼓点收在一记通鼓加牌敲两下、全场喝一阵上扬的风加三圈涟漪、普通罚一口两声木头轻响；技能牌还是各自的音效，牌角的徽章盖章式弹出。每种配一组震动（安卓才有）。单机和联机的手机都放（翻过来 0.46 秒时），大屏只有画面没有声（大屏的声音归大屏对话）。省动效时只有声音。#1132 合了。
-- 2026-12-02 第三步，照相机真的拍照（`rogueCamera.tsx`）：点「拍照」，这部手机的摄像头（先后置，角上按钮换前置）在拍立得框里打开，定格的 3.5 秒就是摆姿势的时间，到点快门响、闪一下，把框里那个正方形存成 1080 的 JPEG 显影出来，拿着牌的人看着照片点谁动了，还能「存这张照片」（有分享面板走分享，没有就下载）。照片不上传、不进房间状态，别的手机只看到「定格」；没有摄像头或不给权限就是原来的玩法。联机里快门声和闪光改到定格结束时响（`useTableSounds.ts` 和 `Interrupts` 里延后 `ROGUE_MS.freeze`），大屏那边还是开头闪，差 3.5 秒，写在交给别的对话里。拍立得框现在是真的纸白（`.rg-photo` 以前没拿到 `--rg-paper`，一直是透明的）。本地用 Chromium 的假摄像头跑过单机和联机。
+- 2026-12-02 第三步，照相机真的拍照（`rogueCamera.tsx`）：点「拍照」，这部手机的摄像头（先后置，角上按钮换前置）在拍立得框里打开，定格的 3.5 秒就是摆姿势的时间，到点快门响、闪一下，把框里那个正方形存成 1080 的 JPEG 显影出来，拿着牌的人看着照片点谁动了，还能「存这张照片」（有分享面板走分享，没有就下载）。照片不上传、不进房间状态，别的手机只看到「定格」；没有摄像头或不给权限就是原来的玩法。联机里快门声和闪光改到定格结束时响（`useTableSounds.ts` 和 `Interrupts` 里延后 `ROGUE_MS.freeze`），大屏那边还是开头闪，差 3.5 秒，写在交给别的对话里。拍立得框现在是真的纸白（`.rg-photo` 以前没拿到 `--rg-paper`，一直是透明的）。本地用 Chromium 的假摄像头跑过单机和联机。#1145 合了。
+- 2026-12-02 第四步，一键战报（`rogueReport.ts`）：结算页上多一个「生成战报，发给大家」，手机上用 canvas 画一张 1080×1920 的图（夜色、花色暗纹、「战报」、日期和第几副牌、金王冠下这副牌喝得最多的人、每人一条横条、一次没中的人、底下一个扫了就到 changle.ca/g/rogue-thirteen 的二维码，用的是仓库里已有的 `qr` 包），画好了在同一张单子里预览，「分享或保存」走手机的分享面板（能直接发微信），没有分享面板就下载；长按图也能存。字体等 `document.fonts` 加载完再画。引擎和单机都多记了第几副牌（`decks`，视图 `deck`）。图完全在手机上生成，不经过服务器。
 - 2026-11-26 每张牌可换玩法做了（第五个 PR，四样齐了）。规矩数据加了 `id`、`play`、`action`、`note` 字段和 `VARIANTS`、`ruleFor`、`POWER_RANK`；引擎加了 `house`（主人的 `house` 动作）、`judge`、`all`、`sides` 三种 kind，`group` 按 `play` 分流而不是按点数；所有 `RULE_BY_RANK[rank]` 的查法换成 `ruleFor(rank, house)`（牌面、小牌、牌谱走 `HouseContext`）。共用文件：`protocol.ts` 的 `RoguePhase` 加 `judge`、`RogueView` 加 `house`；`TvRogue.tsx` 加了外层的 context 和一行 `ruleFor`（大屏那边的文件）。单机、联机各跑了一遍：瀑布全场喝、押韵判输、问题大师／定规矩的牌、刷新还在、恢复经典、客人只读、正在玩的牌锁着、大屏的字跟着变。
