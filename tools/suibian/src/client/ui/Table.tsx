@@ -14,6 +14,7 @@ import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, serverNow, toast, useApp } from "../store";
 import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
+import { AVATAR_GELS } from "./colors";
 import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, Segmented, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
 import { Duel, DuelOffer } from "./Duel";
@@ -732,12 +733,13 @@ function Result({ v }: { v: RoomView }) {
     : null;
   return (
     <Reveal key={r.winner}>
-      <h2 class="center" data-reveal-move="tail">{v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
+      <h2 class="center winner-title" data-reveal-move="headline">{v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
       <div class="winner-card" data-reveal-move="winner">
         <PlaceCard c={win} occasion={v.occasion} win />
         <span class="spark-burst" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} class="spark" data-reveal-move="spark" style={{ "--a": `${i * 30}deg`, "--spark-color": SPARK_GELS[i % SPARK_GELS.length] }} />)}</span>
         <span class="stamp" data-reveal-move="stamp" aria-hidden="true">{t("stamp")}</span>
       </div>
+      <Diners v={v} />
       <div class="reveal-tail" data-reveal-move="tail">
         <p class="muted small center">{t("votes", { yes: s.yes, veto: s.vetoes })}</p>
         <p class="links winner-links">
@@ -790,6 +792,24 @@ function Result({ v }: { v: RoomView }) {
       <Dock><Btn kind="primary" wide reveal onClick={() => setPoster(true)}><Share2 aria-hidden="true" />{t("share")}</Btn></Dock>
       {poster && <PosterSheet v={v} win={win} close={() => setPoster(false)} words={() => void share()} />}
     </Reveal>
+  );
+}
+
+/** Who's eating: the table's faces in a row, popping in once the stamp is down (Steve, 2026-12-02). */
+function Diners({ v }: { v: RoomView }) {
+  const names = v.members.map((m) => memberName(v, m));
+  const shown = v.members.slice(0, 8);
+  return (
+    <div class="diners" data-reveal-move="diners">
+      <span class="diner-faces" aria-hidden="true">
+        {shown.map((m, i) => (
+          <span key={m.id} class="diner" style={`--i:${i};background:${AVATAR_GELS[i % AVATAR_GELS.length]}`}>
+            {Array.from(names[i])[0]}
+          </span>
+        ))}
+      </span>
+      <span class="small muted">{t("posterTogether", { names: names.slice(0, 6).join(t("listSep")) + (names.length > 6 ? "…" : "") })}</span>
+    </div>
   );
 }
 
