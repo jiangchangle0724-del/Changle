@@ -1,4 +1,4 @@
-import { Crown, Flame, Megaphone, MessageSquareText, MonitorSpeaker, PersonStanding, Play, Snowflake } from "lucide-react";
+import { Crown, Flame, Megaphone, MessageSquareText, MonitorSpeaker, PersonStanding, Play, Repeat, Snowflake } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
@@ -211,6 +211,11 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
             <button type="button" className="djp-dancer-switch" aria-pressed={v.dancer !== false} onClick={() => g("dancer", { on: v.dancer === false })}>
               <PersonStanding size={16} strokeWidth={2.4} />
               {v.dancer !== false ? (zh ? "电视上的舞者：开" : "The dancer on the TV: on") : zh ? "电视上的舞者：关" : "The dancer on the TV: off"}
+            </button>
+            {/* 歌单空了自动续歌 (Steve on Dec 2): the TV picks a song like tonight's when the 歌单 runs out */}
+            <button type="button" className="djp-auto-switch" aria-pressed={v.autoNext !== false} onClick={() => g("autonext", { on: v.autoNext === false })}>
+              <Repeat size={16} strokeWidth={2.4} />
+              {v.autoNext !== false ? (zh ? "歌单空了自动续歌：开" : "Keep the songs coming: on") : zh ? "歌单空了自动续歌：关" : "Keep the songs coming: off"}
             </button>
             {v.phase === "end" && (
               <button type="button" className="btn btn-primary btn-block" onClick={() => g("again")}>
