@@ -480,6 +480,12 @@ describe("the API", () => {
     expect(ids).toEqual(SOURCES.map((s) => s.id).sort());
     expect(status.body.sources).toContainEqual({ id: "vpl", name: "Vancouver Public Library", enabled: 1, lastOkRun: "2026-10-31", lastError: null });
     expect(status.body.history).toEqual([{ run: "2026-10-31", count: all.body.count }]);
+    // and how many each source found in each run, its parts added up (VPL's two pages; not the publish row)
+    const counts = status.body.counts as { run: string; source: string; found: number }[];
+    expect(counts.find((c) => c.source === "vpl")).toMatchObject({ run: "2026-10-31" });
+    expect(counts.find((c) => c.source === "vpl")!.found).toBeGreaterThan(0);
+    expect(counts.some((c) => c.source === "publish")).toBe(false);
+    expect(new Set(counts.map((c) => `${c.run}:${c.source}`)).size).toBe(counts.length);
   });
   it("is honest before the first run", async () => {
     expect((await api("/go/api/events")).status).toBe(503);

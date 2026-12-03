@@ -281,6 +281,12 @@ listed before stands). A source is read to the end once its last page is read an
 before it was (`sources.last_ok_run`, set by the step of its last page, `src/run.ts`): when page 3
 of 12 fails, the events of pages 3 to 12 stay up from yesterday, not just pages 1 and 2. If a run
 has under half of yesterday's events, yesterday's stay up and the log says so.
+The last look (3 December 2026, `src/quality.ts`): held back are a pass, a pack of tickets, a
+package or a subscription running more than 31 days ("6 Ticket Flex Pack - 2026-2027 Season", "ALL
+SPORTS PASS 2026-27", "Ballet Vancouver's 2026/27 Season"; a market's or the lights' season is kept),
+anything running more than 366 days (Showpass's "Candlelight" listings from 2025 to 2027), and a
+name with no letter or digit; an end before its start is dropped and the event kept. The publish
+row's note says how many ("held back 10: 8 passes or packages, 2 over a year").
 
 ## The API
 
@@ -429,7 +435,10 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   `sources` (each source in the code's list: `id`, `name`, `enabled`, `lastOkRun`, the last run it was
   read to the end, and `lastError`) and `history` (the last 8 runs, newest first: `run`, `count`
   published) for the daily health check (`src/health.ts`), which reads it on the Worker's own address;
-  and `merged` (the last publish's merges, below, each with why).
+  `counts` (for those runs, each source's events found, its parts added up: `run`, `source`, `found`),
+  which the check sets against the source's own usual: one read to the end that usually finds 8 or
+  more and found under a quarter of its median of the 7 runs before is named ("few:<id>"; at least 3
+  runs before it are needed); and `merged` (the last publish's merges, below, each with why).
 - `GET /go/preview`: what's published, day by day, with the same filters as links (`?lang=en` for
   English). Not linked from anywhere, `noindex`: for checking the run, with what the page leaves out
   (areas to check, uncategorised events, every source's count).

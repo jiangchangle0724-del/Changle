@@ -50,6 +50,27 @@ describe("the daily check", () => {
     expect(checkHealth(s, NOW).problems[1]).toEqual({ key: "source:ticketmaster", text: "Ticketmaster（ticketmaster）11月18日没读完，还从来没读完过。" });
   });
 
+  it("names a source read to the end that found next to nothing against its own usual; not one that usually finds a few", () => {
+    const s = fine();
+    const runs = ["2026-11-18", "2026-11-17", "2026-11-16", "2026-11-15", "2026-11-14"];
+    // Luma: 150 a day, then 6 (its site changed); VPL: 4, 5, 3, then 0 (a quiet week); Ticketmaster: as usual
+    s.counts = runs.flatMap((run, i) => [
+      { run, source: "luma-vancouver", found: i === 0 ? 6 : 150 },
+      { run, source: "vpl", found: i === 0 ? 0 : 4 },
+      { run, source: "ticketmaster", found: 80 + i },
+    ]);
+    expect(checkHealth(s, NOW).problems).toEqual([
+      { key: "few:luma-vancouver", text: "Luma Vancouver（luma-vancouver）11月18日读完了，但只有 6 个活动，前几天一般有 150 个：可能是它的网站改了。" },
+    ]);
+    // a source not read to the end is said once, as that
+    s.sources[0] = { ...s.sources[0], lastOkRun: "2026-11-16", lastError: "HTTP 500" };
+    expect(checkHealth(s, NOW).problems.map((p) => p.key)).toEqual(["source:luma-vancouver"]);
+    // a new source, with fewer than three days before: not judged yet
+    const fresh = fine();
+    fresh.counts = [{ run: DAY, source: "ticketmaster", found: 0 }, { run: "2026-11-17", source: "ticketmaster", found: 90 }];
+    expect(checkHealth(fresh, NOW).ok).toBe(true);
+  });
+
   it("a source waiting for its key (Eventbrite until Steve adds the token) isn't a problem", () => {
     const s = fine();
     s.sources.push({ id: "eventbrite", name: "Eventbrite", enabled: 1, lastOkRun: null, lastError: "skipped: EVENTBRITE_TOKEN is not set" });
