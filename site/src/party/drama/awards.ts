@@ -1,0 +1,158 @@
+import type { T } from "../../i18n";
+import type { DramaView } from "../../shared/protocol";
+
+/*
+ * 谢幕颁奖典礼 (Steve on Dec 2): the night's awards, worked out from its acts and the roses and
+ * tomatoes thrown at the stage. Pure, so the big screen, the phones and the tests agree.
+ */
+
+export type AwardKey = "busy" | "writer" | "tomato" | "detective" | "eagle" | "liar" | "fans" | "best";
+export type Award = {
+  key: AwardKey;
+  title: T;
+  /** what it's for, a line under the title */
+  why: T;
+  /** who takes it (a tie shares it) */
+  winners: string[];
+  /** the winners' number, and up to three in the running for it, best first */
+  n: number;
+  nominees: string[];
+  /** the number in words, in a screen's language */
+  stat: (zh: boolean) => string;
+};
+
+type ActLog = NonNullable<DramaView["acts"]>[number];
+
+const t = (zh: string, en: string): T => ({ zh, en });
+const times = (n: number, zh: string, one: string, many: string) => (zh_: boolean) => (zh_ ? zh.replace("#", String(n)) : (n === 1 ? one : many).replace("#", String(n)));
+
+/**
+ * The highest count (at least `min`), level ones split by `tie` when there is one: who has it, and
+ * up to three in the running, best first. More than three level: nobody stands out, no award.
+ */
+function top(counts: Record<string, number>, min: number, tie?: Record<string, number>): { winners: string[]; n: number; nominees: string[] } | null {
+  const by = (pid: string) => tie?.[pid] ?? 0;
+  const ranked = Object.entries(counts)
+    .filter(([, n]) => n >= min)
+    .sort((a, b) => b[1] - a[1] || by(b[0]) - by(a[0]));
+  if (!ranked.length) return null;
+  const [first, n] = ranked[0];
+  const winners = ranked.filter(([pid, k]) => k === n && by(pid) === by(first)).map(([pid]) => pid);
+  if (winners.length > 3) return null;
+  return { winners, n, nominees: ranked.slice(0, 3).map(([pid]) => pid) };
+}
+
+function tally(acts: ActLog[], pick: (a: ActLog) => string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const a of acts) for (const pid of pick(a)) out[pid] = (out[pid] ?? 0) + 1;
+  return out;
+}
+
+/** The most awards handed out in one night (the ceremony is a few seconds each). */
+export const AWARDS_MAX = 6;
+
+/**
+ * The night's awards, each only when someone earned it, ties shared, in the order they're handed
+ * out: the lighter ones first, best actor last. Only those still at the table can win (`ids`).
+ */
+export function nightAwards(v: Pick<DramaView, "acts" | "night">, ids: string[]): Award[] {
+  const here = new Set(ids);
+  const acts = v.acts ?? [];
+  const counted = acts.filter((a) => !a.quiet);
+  const keep = (c: Record<string, number>) => Object.fromEntries(Object.entries(c).filter(([pid]) => here.has(pid)));
+  const out: Award[] = [];
+  const add = (key: AwardKey, title: T, why: T, counts: Record<string, number>, min: number, stat: (n: number) => (zh: boolean) => string, tie?: Record<string, number>) => {
+    const w = top(keep(counts), min, tie);
+    if (w) out.push({ key, title, why, ...w, stat: stat(w.n) });
+  };
+
+  add("busy", t("劳模", "Hardest Working"), t("今晚上台次数最多", "On stage more than anyone tonight"), tally(acts, (a) => a.cast.map((c) => c.pid)), 2, (n) => times(n, "上台 # 次", "On stage once", "On stage # times"));
+  add("writer", t("金牌编剧", "Star Writer"), t("今晚演的戏是 TA 写的", "Wrote the scenes we played tonight"), tally(acts, (a) => (a.by ? [a.by] : [])), 1, (n) => times(n, "写的戏演了 # 场", "One scene played", "# scenes played"));
+  const roses: Record<string, number> = {};
+  const tomatoes: Record<string, number> = {};
+  for (const [pid, [r, tm]] of Object.entries(v.night ?? {})) {
+    roses[pid] = r;
+    tomatoes[pid] = tm;
+  }
+  add("tomato", t("番茄收割机", "Tomato Magnet"), t("台下的番茄，挨得最多的就是 TA", "Caught the most tomatoes"), tomatoes, 1, (n) => times(n, "挨了 # 个番茄", "One tomato", "# tomatoes"));
+  add("detective", t("神探", "Top Detective"), t("猜坏人猜得最准", "Named the culprit most often"), tally(counted, (a) => a.right), 2, (n) => times(n, "猜中 # 次", "Right once", "Right # times"));
+  add("eagle", t("火眼金睛", "Eagle Eye"), t("戏还没演完，就把坏人看穿了", "Saw through it before the scene was over"), tally(counted, (a) => a.early), 1, (n) => times(n, "当场识破 # 次", "Called it early once", "Called it early # times"));
+  // the culprit who got away: ranked by how many they fooled
+  const fooled: Record<string, number> = {};
+  for (const a of counted) if (a.culprit && !a.caught && a.fooled > 0) fooled[a.culprit] = (fooled[a.culprit] ?? 0) + a.fooled;
+  add("liar", t("最佳骗子", "Master of Deception"), t("当了坏人，还把大家骗得团团转", "Played the culprit and fooled the room"), fooled, 1, (n) => times(n, "骗过了 # 个人", "Fooled one", "Fooled # people"));
+  add("fans", t("人气王", "Crowd Favourite"), t("台下的玫瑰，最多扔给了 TA", "The house threw the most roses"), roses, 1, (n) => times(n, "收到 # 朵玫瑰", "One rose", "# roses"));
+  // level on trophies: the more stars all night
+  const stars: Record<string, number> = {};
+  for (const a of counted) for (const [pid, st] of Object.entries(a.stars)) stars[pid] = (stars[pid] ?? 0) + st;
+  add("best", t("最佳演员", "Best Actor"), t("一幕又一幕，拿下的小金人最多", "Took the trophy most often"), tally(counted, (a) => a.best), 1, (n) => times(n, "拿下 # 座小金人", "One trophy", "# trophies"), stars);
+
+  // too many for one ceremony: the detective goes first (the eagle eye says much the same), then the hardest working
+  for (const key of ["detective", "busy", "writer"] as AwardKey[]) {
+    if (out.length <= AWARDS_MAX) break;
+    const i = out.findIndex((a) => a.key === key);
+    if (i >= 0) out.splice(i, 1);
+  }
+  return out;
+}
+
+/** The night in numbers, for the credits and the poster. */
+export function nightNumbers(v: Pick<DramaView, "acts" | "night">) {
+  const acts = v.acts ?? [];
+  let roses = 0;
+  let tomatoes = 0;
+  for (const [r, tm] of Object.values(v.night ?? {})) {
+    roses += r;
+    tomatoes += tm;
+  }
+  const actors = new Set(acts.flatMap((a) => a.cast.map((c) => c.pid)));
+  return { acts: acts.length, roses, tomatoes, actors: actors.size };
+}
+
+/**
+ * A moment of the curtain call: the curtain coming down (while last place pays), the ceremony's
+ * opening, each award (named, then opened), the podium, the credits, the end.
+ */
+export type CerStep = { k: "pre" } | { k: "intro" } | { k: "award"; i: number; open: boolean } | { k: "podium" } | { k: "credits" } | { k: "done" };
+
+/**
+ * seconds: the curtain coming down (last place's stamp lands 3 s into the curtain call and stays
+ * about five: the ceremony waits for it), the opening, an award's nominees, its winner, the podium
+ */
+const PRE_S = 8;
+const INTRO_S = 3.6;
+const NOMINATE_S = 2.4;
+const WIN_S = 4.6;
+const PODIUM_S = 8;
+/** the credits roll: longer for a longer night */
+export const creditsSeconds = (acts: number) => 8 + 2.8 * Math.min(acts, 24);
+
+/**
+ * The ceremony, from when the curtain call began (`from`, seconds): every screen and phone at the
+ * table runs it on the room's clock, so each award opens everywhere at once.
+ */
+export function ceremonySteps(awards: number, acts: number): { s: CerStep; from: number }[] {
+  const out: { s: CerStep; from: number }[] = [];
+  let at = 0;
+  const push = (s: CerStep, d: number) => {
+    out.push({ s, from: at });
+    at += d;
+  };
+  push({ k: "pre" }, PRE_S);
+  push({ k: "intro" }, INTRO_S);
+  for (let i = 0; i < awards; i++) {
+    push({ k: "award", i, open: false }, NOMINATE_S);
+    push({ k: "award", i, open: true }, WIN_S);
+  }
+  push({ k: "podium" }, PODIUM_S);
+  push({ k: "credits" }, creditsSeconds(acts));
+  push({ k: "done" }, 0);
+  return out;
+}
+
+/** Which moment `seconds` into the ceremony falls in. */
+export function ceremonyAt(steps: { from: number }[], seconds: number): number {
+  let i = 0;
+  while (i + 1 < steps.length && steps[i + 1].from <= seconds) i++;
+  return i;
+}

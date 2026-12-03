@@ -144,6 +144,8 @@ type S = {
   /** 飘弹幕: the act's latest lines from the house, numbered so a screen flies each one once */
   says: Say[];
   sayN: number;
+  /** 谢幕: the night's acts, as they were revealed (the awards and the credits) */
+  acts: ActLog[];
   result: DramaView["result"];
   scores: Record<string, number>;
   acted: Record<string, number>;
@@ -182,6 +184,9 @@ const TOSS_KEEP = 10_000;
 const SAY_KEEP = 12;
 export const SAY_FRESH = 5_000;
 type Say = NonNullable<DramaView["says"]>[number];
+type ActLog = NonNullable<DramaView["acts"]>[number];
+/** the most acts a night keeps for the credits (a long night: the first ones go) */
+const ACTS_KEPT = 40;
 
 /** Someone watching the scene on now, or its reveal: at the table, not on stage. */
 const inHouse = (s: S, pid: string, api: Api) => (s.phase === "act" || s.phase === "reveal") && api.has(pid) && !s.cast.includes(pid);
@@ -414,6 +419,7 @@ function rolesForClassic(c: ClassicScene, k: number, api: Api): number[] {
 }
 
 function newRound(s: S, api: Api) {
+  closeAct(s);
   s.votes = {};
   s.calls = [];
   s.locks = {};
@@ -598,6 +604,47 @@ function written(raw: unknown, id: string, by: string | null, credit: string): W
 /** A monologue's answer: where the true secret sits in the order the audience saw. */
 const answerOf = (s: S) => (s.order?.length ? s.order.indexOf(0) : null);
 
+/** The act on now, by name: the scene, the famous scene, the piece read, or the duel's line. */
+function actTitle(s: S): T {
+  const sc = current(s);
+  if (s.mode === "show" && sc) return sc.title;
+  if (s.mode === "classic" && s.classic !== null) return CLASSICS[s.classic].title;
+  if (s.mode === "read" && s.read !== null) return READINGS[s.read].title;
+  return PK_LINES[s.pk?.line ?? 0];
+}
+
+/** Who plays whom in the act on now (the view's cast, without the directions). */
+function parts(s: S): { pid: string; role: T }[] {
+  const sc = current(s);
+  const cl = s.mode === "classic" && s.classic !== null ? CLASSICS[s.classic] : null;
+  const rd = s.mode === "read" && s.read !== null ? READINGS[s.read] : null;
+  return s.cast.map((pid, j) => ({
+    pid,
+    role: sc ? sc.roles[s.roles[j]].name : cl ? cl.roles[s.roles[j]].name : rd ? (readKind(rd.kind)?.name ?? t("朗读", "Reading")) : s.pk ? PK_STYLES[s.pk.styles[pid]].s : t("", ""),
+  }));
+}
+
+/** The act just revealed goes into the night's log, for the curtain call. */
+function logAct(s: S, entry: Omit<ActLog, "mode" | "title" | "cast" | "culprit" | "cheer" | "by" | "credit">) {
+  s.acts.push({
+    mode: s.mode,
+    title: actTitle(s),
+    cast: parts(s),
+    culprit: s.mode === "show" ? s.culprit : null,
+    cheer: s.cheer,
+    by: s.cur?.by ?? null,
+    credit: s.cur && !s.cur.by ? s.cur.credit : null,
+    ...entry,
+  });
+  if (s.acts.length > ACTS_KEPT) s.acts.splice(0, s.acts.length - ACTS_KEPT);
+}
+
+/** The bows are over: the roses and tomatoes thrown at them go into the act's log too. */
+function closeAct(s: S) {
+  const last = s.acts[s.acts.length - 1];
+  if (last && s.phase === "reveal") last.cheer = { ...s.cheer };
+}
+
 function reveal(s: S, api: Api) {
   api.clear("vote");
   const vs = voters(s, api);
@@ -670,6 +717,9 @@ function reveal(s: S, api: Api) {
   }
   const say = losers.size ? penaltyText(s, api) : null;
   s.result = { culprit: s.culprit, caught, counts, stars, cards, best, losers: [...losers], right, penalty: say, gained, answer: answerOf(s), ...(early.length ? { early } : {}) };
+  const target = s.mode === "show" && s.culprit ? (solo ? String(answerOf(s)) : s.culprit) : null;
+  const fooled = target === null ? 0 : vs.filter((pid) => pid !== s.culprit && s.votes[pid]?.guess && s.votes[pid].guess !== target).length;
+  logAct(s, { caught, fooled, best, stars, right, early: early.map((e) => e.pid) });
   s.phase = "reveal";
   api.fx(caught || s.mode !== "show" ? "reveal" : "wrong", s.culprit ?? undefined);
   if (best.length) api.fx("award", best[0]);
@@ -694,6 +744,7 @@ function quietReveal(s: S, api: Api, left = false) {
     if (c) cards[pid] = c;
   }
   s.result = { culprit: s.culprit, caught: false, counts: {}, stars: {}, cards, best: [], losers: [], right: [], penalty: null, gained: {}, answer: answerOf(s), quiet: true, ...(left ? { left: true } : {}) };
+  logAct(s, { caught: false, fooled: 0, best: [], stars: {}, right: [], early: [], quiet: true });
   s.phase = "reveal";
   api.fx("reveal");
 }
@@ -723,7 +774,10 @@ function stampSettled(s: S, api: Api): boolean {
 }
 
 function finish(s: S, api: Api) {
+  closeAct(s);
   s.phase = "end";
+  // the curtain call's ceremony runs from here, on every screen at once
+  s.endsAt = api.now;
   api.fx("win");
   const ids = api.ids();
   const lo = Math.min(...ids.map((pid) => s.scores[pid] ?? 0));
@@ -785,6 +839,7 @@ export const drama: GameDef<S> = {
       tossSent: 0,
       says: [],
       sayN: 0,
+      acts: [],
       result: null,
       stamp: null,
       scores: {},
@@ -815,6 +870,7 @@ export const drama: GameDef<S> = {
     s.tossSent ??= 0;
     s.says ??= [];
     s.sayN ??= 0;
+    s.acts ??= [];
     switch (g.x) {
       case "config": {
         if (!host || s.phase !== "setup") return;
@@ -997,6 +1053,7 @@ export const drama: GameDef<S> = {
         // acts count again from the number the host picks
         if (!host || (s.phase !== "reveal" && s.phase !== "end") || !stampSettled(s, api)) return;
         for (const k of ["brief", "act", "twist", "vote"]) api.clear(k);
+        closeAct(s);
         Object.assign(s, { phase: "setup", round: 0, total: s.plan, scene: null, cur: null, cast: [], roles: [], order: [], classic: null, read: null, culprit: null, tasks: {}, pk: null, ready: [], endsAt: 0, actMs: 0, twistAt: 0, twisted: false, votes: {}, calls: [], locks: {}, cheer: {}, given: {}, tossAt: {}, says: [], result: null } satisfies Partial<S>);
         return;
       }
@@ -1128,6 +1185,8 @@ export const drama: GameDef<S> = {
       // 台下送花、扔番茄、飘弹幕: the act's counts and lines, the night's counts
       cheer: s.phase === "act" || s.phase === "reveal" ? s.cheer : {},
       night: s.night,
+      // 谢幕: the night's acts, for the awards and the credits
+      acts: s.phase === "end" ? s.acts : [],
       says: s.phase === "act" || s.phase === "reveal" ? s.says : [],
       credit: live && s.cur ? { pid: s.cur.by, name: s.cur.credit } : null,
       // what's been written here: titles only, the cards stay secret until played

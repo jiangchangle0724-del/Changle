@@ -19,6 +19,7 @@ import { useDramaMusic } from "./score";
 import { CallBanner, lockedText, moodTags, useLiveCalls } from "./calls";
 import { stepAt } from "./script";
 import { TossLayer } from "./toss";
+import { TvCeremony } from "./TvCeremony";
 import { dramaSfx } from "./sound";
 import "../../styles/drama.css";
 import "../../styles/tv-drama.css";
@@ -85,7 +86,7 @@ export default function TvDrama({ v, sound }: TvViewProps<DramaView>) {
       {v.phase === "act" && (v.pk ? <Caption v={v} /> : v.read ? <ReadingNow v={v} /> : <Script v={v} />)}
       {v.phase === "vote" && <Vote v={v} sound={sound} />}
       {v.phase === "reveal" && v.result && <Truths v={v} actors={actors} />}
-      {v.phase === "end" && <Finale v={v} sound={sound} />}
+      {v.phase === "end" && <TvCeremony v={v} sound={sound} podium={<Finale v={v} sound={sound} />} />}
     </TvShow>
   );
 }
