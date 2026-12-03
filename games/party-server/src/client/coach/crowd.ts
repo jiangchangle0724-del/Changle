@@ -1,7 +1,11 @@
 // Everyone on the TV: each player a neon stick figure in their own colour, along the bottom of the
 // screen, dancing the coach's move as hard as they are moving (their phone's pulse: the motion
-// sensor, or their taps), lighting up and throwing sparks on each beat they hit. So a player sees
-// themselves on the TV. Drawn in 2D (no graphics chip needed), from the same poses as the coach.
+// sensor, or their taps), lighting up and throwing sparks on each beat they hit. A player whose
+// phone's camera watches them (the camera mode) dances as they really do: their own joints, a dozen
+// times a second, smoothed, the parts the last beat got wrong red a moment (as Dance Central shows
+// what to fix). Over each dancer, a word for each beat as the dance games say it: PERFECT, SUPER,
+// GOOD, OK, MISS (shared/taps.ts ratingOf). So a player sees themselves on the TV. Drawn in 2D (no
+// graphics chip needed), from the same poses as the coach.
 import { poseOf, type Doing } from "./moves";
 import { BASE, groove, mix, over, type Pose } from "./pose";
 
@@ -17,7 +21,35 @@ export interface Dancer {
   hitAt: number;
   /** when they last got a gold move (page clock, ms): a gold ring under them, gold sparks */
   goldAt?: number;
+  /** their own joints, when their camera watches them (client/camera/body.ts liveJoints) */
+  live?: readonly number[];
+  /** their last beat's rating (0 to 4), whether it was a gold move got, and when it came */
+  rated?: { r: number; gold: boolean; at: number };
+  /** the parts their camera saw wrong on their last beat (a bit each, body.ts PARTS), and when */
+  wrong?: { mask: number; at: number };
 }
+
+/** The ratings' colours (MISS to PERFECT), and how long a word stays over a dancer (ms). */
+const RATED = ["#ff6b8b", "#b49bff", "#63d39f", "#7ad7ff", "#fff3a8"];
+const WORD_MS = 900;
+/** A part got wrong, and how long it stays red (ms) */
+const WRONG = "#ff4d6d";
+const WRONG_MS = 600;
+/** A camera player's bones (liveJoints' joints: 0 head, then right and left of shoulders, elbows, wrists, hips, knees, ankles, toes) and each one's part in body.ts PARTS */
+const BONES: [number, number, number][] = [
+  [1, 3, 0],
+  [3, 5, 1],
+  [2, 4, 2],
+  [4, 6, 3],
+  [7, 9, 4],
+  [9, 11, 5],
+  [8, 10, 6],
+  [10, 12, 7],
+  [11, 13, 8],
+  [12, 14, 9],
+  [1, 2, -1],
+  [7, 8, -1],
+];
 
 /** A gold move's colour, and how long a dancer glows with it (ms). */
 const GOLD = "#ffd84a";
@@ -83,6 +115,11 @@ export class Crowd {
   }
 
   /** One frame: everyone dancing `doing` at beat position `p` (local: this page's clock, for the fades). */
+  /** The rating words, MISS to PERFECT, then a gold move's (words.ts ratingWords: the TV's language). */
+  words: readonly string[] = ["MISS", "OK", "GOOD", "SUPER", "PERFECT", "GOLD!"];
+  /** Each camera player's joints as drawn: eased towards the newest, so a dozen a second look smooth. */
+  private readonly eased = new Map<string, Float32Array>();
+
   frame(doing: Doing, p: number, secs: number, local: number, dancers: readonly Dancer[]) {
     this.resize();
     const g = this.g;
@@ -90,9 +127,9 @@ export class Crowd {
     g.clearRect(0, 0, this.w, this.h);
     const n = dancers.length;
     if (!n) return;
-    // one row; each figure as tall as fits, with room for the name under it
+    // one row; each figure as tall as fits, with room for the name under it and a word over it
     const slot = this.w / n;
-    const tall = Math.min(this.h * 0.74, slot * 1.5);
+    const tall = Math.min(this.h * 0.64, slot * 1.5);
     const scale = tall / 2.15;
     const moving = poseOf(doing, p, secs);
     const still = groove(over(BASE, {}), p - Math.floor(p), 0.25);
@@ -133,7 +170,17 @@ export class Crowd {
         g.shadowBlur = 0;
         g.globalAlpha = 1;
       }
-      this.figure(pose, cx, floorY, scale * (1 + 0.06 * lit), d.color, quiet ? 0.28 : 0.45 + 0.55 * Math.max(e, lit), lit);
+      const alpha = quiet ? 0.28 : 0.45 + 0.55 * Math.max(e, lit);
+      if (d.live) {
+        const wrongAge = local - (d.wrong?.at ?? -1e9);
+        this.liveFigure(this.ease(d.id, d.live), cx, floorY, scale * (1 + 0.06 * lit), d.color, Math.max(alpha, 0.8), lit, wrongAge >= 0 && wrongAge < WRONG_MS ? (d.wrong?.mask ?? 0) : 0);
+      } else {
+        this.eased.delete(d.id);
+        this.figure(pose, cx, floorY, scale * (1 + 0.06 * lit), d.color, alpha, lit);
+      }
+      // the word for their last beat, over their head
+      const wordAge = local - (d.rated?.at ?? -1e9);
+      if (d.rated && wordAge >= 0 && wordAge < WORD_MS) this.word(d.rated.gold ? this.words[5]! : this.words[d.rated.r]!, d.rated.gold ? GOLD : RATED[d.rated.r]!, cx, floorY - 2.02 * scale, slot, wordAge);
       // the name
       g.shadowBlur = 0;
       g.globalAlpha = quiet ? 0.5 : 1;
@@ -145,6 +192,72 @@ export class Crowd {
       g.globalAlpha = 1;
     }
     this.sparkFrame(local);
+  }
+
+  /** A camera player's joints, eased towards the newest (about a tenth of a second behind them). */
+  private ease(id: string, to: readonly number[]): Float32Array {
+    let e = this.eased.get(id);
+    if (!e || e.length !== to.length) {
+      e = Float32Array.from(to);
+      this.eased.set(id, e);
+      return e;
+    }
+    for (let k = 0; k < to.length; k++) e[k]! += (to[k]! - e[k]!) * 0.35;
+    return e;
+  }
+
+  /** A camera player as they are: their joints (cm), the floor at (cx, floorY), `scale` pixels a metre; the parts in `wrong` red. */
+  private liveFigure(j: Float32Array, cx: number, floorY: number, scale: number, color: string, alpha: number, lit: number, wrong: number) {
+    const g = this.g;
+    const X = (k: number) => cx + (j[2 * k]! / 100) * scale;
+    const Y = (k: number) => floorY - (j[2 * k + 1]! / 100) * scale;
+    const ink = lit > 0 ? mixWhite(color, lit * 0.7) : color;
+    g.globalAlpha = alpha;
+    g.shadowBlur = this.reduced ? 6 : 10 + 16 * lit;
+    g.lineWidth = Math.max(3, scale * 0.075);
+    const bone = (a: number, b: number, red: boolean) => {
+      g.strokeStyle = red ? WRONG : ink;
+      g.shadowColor = red ? WRONG : color;
+      g.beginPath();
+      g.moveTo(X(a), Y(a));
+      g.lineTo(X(b), Y(b));
+      g.stroke();
+    };
+    // the back: from between the hips to between the shoulders
+    g.strokeStyle = wrong & (1 << 10) ? WRONG : ink;
+    g.shadowColor = color;
+    g.beginPath();
+    g.moveTo((X(7) + X(8)) / 2, (Y(7) + Y(8)) / 2);
+    g.lineTo((X(1) + X(2)) / 2, (Y(1) + Y(2)) / 2);
+    g.stroke();
+    for (const [a, b, part] of BONES) bone(a, b, part >= 0 && (wrong & (1 << part)) !== 0);
+    // the head
+    g.fillStyle = ink;
+    g.shadowColor = color;
+    g.beginPath();
+    g.arc(X(0), Y(0), 0.12 * scale, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 1;
+  }
+
+  /** A beat's word over a dancer: it pops in, rises a little and fades (still, with reduced motion). */
+  private word(text: string, color: string, x: number, y: number, slot: number, age: number) {
+    const g = this.g;
+    const t = age / WORD_MS;
+    const pop = this.reduced ? 1 : 1 + 0.35 * Math.max(0, 1 - age / 160) ** 2;
+    const size = Math.max(12, Math.min(30, slot * 0.2, this.h * 0.17)) * pop;
+    // (inside the canvas: under its top edge, however tall the dancers)
+    y = Math.max(y, size * 0.95 + (this.reduced ? 0 : 10 * t));
+    g.save();
+    g.globalAlpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+    g.font = `900 ${Math.round(size)}px system-ui, -apple-system, "PingFang SC", sans-serif`;
+    g.textAlign = "center";
+    g.textBaseline = "bottom";
+    g.fillStyle = color;
+    g.shadowColor = color;
+    g.shadowBlur = this.reduced ? 4 : 14;
+    g.fillText(text, x, y - (this.reduced ? 0 : 10 * t), slot - 6);
+    g.restore();
   }
 
   /** A stick figure from a pose, the floor at (cx, floorY), `scale` pixels a metre. */

@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Euler, Object3D, Quaternion, Vector3 } from "three";
 import type { Difficulty } from "../../party-base/src/index";
-import { coachBody, coachJoints, coachLandmarks, likeness, playerBody, type Landmark } from "../src/client/camera/body";
+import { coachBody, coachJoints, coachLandmarks, likeness, liveJoints, offParts, playerBody, type Landmark } from "../src/client/camera/body";
 import { ALIKE, CameraJudge, decidedAfter, targetOf } from "../src/client/camera/match";
 import { poseOf, type Doing } from "../src/client/coach/moves";
 import { BASE, type Pose } from "../src/client/coach/pose";
 import { ANKLE_Y, CHEST_Y, HIP_W, HIP_Y, SHOULDER_W, SHOULDER_Y, SPINE_Y } from "../src/client/coach/sizes";
 import { buildShow, planRun, runEnd, spotAt, type RunBeat } from "../src/shared/show";
-import { BeatJudge, type Verdict } from "../src/shared/taps";
+import { BeatJudge, ratingOf, type Verdict } from "../src/shared/taps";
 
 function random(seed: number) {
   let s = seed >>> 0;
@@ -167,6 +167,49 @@ describe("camera: bodies", () => {
     // (PARTS: the arms 0 to 3, the legs 4 to 7)
     assert.ok(steps[5]! > arms[5]!, "shins count more in a step");
     assert.ok(arms[0]! > arms[5]!, "upper arms more than shins in raise-arms");
+  });
+});
+
+describe("camera: on the TV", () => {
+  it("a player's joints for the TV: the coach's size, on the floor, right on the TV's right", () => {
+    const sizes: number[][] = [];
+    for (const scale of [1, 0.6]) {
+      const lm = coachLandmarks(poseOf({ kind: "move", id: "raise-arms" }, 0, 0)).map((l) => ({ ...l, x: l.x * scale, y: l.y * scale, z: l.z * scale }));
+      const j = liveJoints(lm)!;
+      assert.equal(j.length, 30);
+      assert.ok(j.every((n) => Number.isInteger(n)));
+      // (shoulders right then left: x of 1 > x of 2; the ankles on the floor, the wrists over the head)
+      assert.ok(j[2]! > j[4]!, "the right shoulder on the TV's right");
+      assert.ok(Math.abs(Math.min(j[23]!, j[25]!) - 7.5) <= 0.5, "the lower ankle at the coach's ankle height");
+      assert.ok(j[1]! > j[3]!, "the head over the shoulders");
+      assert.ok(j[15]! > 60 && j[15]! < 95, `the hips at a person's height (${j[15]})`);
+      assert.ok(j[11]! > j[1]!, "the wrists over the head in raise-arms");
+      sizes.push(j);
+    }
+    assert.deepEqual(sizes[0], sizes[1], "a child the same size as a grown-up");
+    // nobody's shoulders: nothing to draw
+    assert.equal(liveJoints(coachLandmarks(BASE).map((l, i) => (i === 11 ? { ...l, visibility: 0.1 } : l))), null);
+  });
+
+  it("the parts got wrong: the wrong arm for a one-arm move, nothing for the right one", () => {
+    const pose = poseOf({ kind: "move", id: "alternating-reach" }, 0, 0);
+    const { weight } = targetOf({ move: { id: "alternating-reach" } as RunBeat["move"], count: 1 });
+    let lm = coachLandmarks(pose).map((l) => ({ ...l, x: -l.x }));
+    for (const [a, c] of SWAP) [lm[a], lm[c]] = [lm[c]!, lm[a]!];
+    assert.equal(offParts(playerBody(coachLandmarks(pose))!, coachBody(pose), weight), 0);
+    const off = offParts(playerBody(lm)!, coachBody(pose), weight);
+    assert.ok(off & 0b1111, `arms flagged (${off.toString(2)})`);
+  });
+
+  it("ratings: missed 0, near 1, on the beat 2 to 4 by timing, and with a camera by likeness too", () => {
+    assert.equal(ratingOf("miss", null, "easy"), 0);
+    assert.equal(ratingOf("close", 200, "easy"), 1);
+    assert.equal(ratingOf("hit", 10, "easy"), 4);
+    assert.equal(ratingOf("hit", -80, "easy"), 3);
+    assert.equal(ratingOf("hit", 140, "easy"), 2);
+    assert.equal(ratingOf("hit", 10, "easy", 0.95), 4);
+    assert.equal(ratingOf("hit", 10, "easy", 0.75), 3);
+    assert.equal(ratingOf("hit", 10, "easy", 0.6), 2);
   });
 });
 

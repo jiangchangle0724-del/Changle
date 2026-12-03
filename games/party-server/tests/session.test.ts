@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { METRONOME_ID } from "../src/shared/catalog";
 import type { ServerMsg } from "../src/shared/protocol";
 import { anchorsOf, buildShow, cachedShows, danceStart } from "../src/shared/show";
-import { COUNT_LEAD_MS, IDLE_MS, LEAD_IN_MS, PLAYER_GRACE_MS, PULSE_GAP_MS, RESUME_LEAD_MS, SPEAKER_GRACE_MS, Session, cleanName, makeCode, validPlayerId, type From, type Out } from "../src/server/session";
+import { COUNT_LEAD_MS, IDLE_MS, LEAD_IN_MS, PLAYER_GRACE_MS, POSE_GAP_MS, POSE_LEN, PULSE_GAP_MS, RESUME_LEAD_MS, SPEAKER_GRACE_MS, Session, cleanName, makeCode, validPlayerId, type From, type Out } from "../src/server/session";
 
 const SPEAKER: From = { role: "speaker", playerId: null };
 const ANN: From = { role: "player", playerId: "ann-000001" };
@@ -232,6 +232,49 @@ describe("the host's actions", () => {
     s.handle({ role: "player", playerId: "cat-000003" }, { t: "pulse", e: 0.5 });
     s.handle(ANN, { t: "pulse", e: Number.NaN });
     s.handle(ANN, { t: "pulse", e: "1" as never });
+    assert.deepEqual(s.flush().out, []);
+  });
+
+  it("a pulse with a verdict carries how well it was danced and the parts a camera saw wrong", () => {
+    const { s, clock } = ready();
+    s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: "square-easy" } });
+    s.flush();
+    s.handle(BOB, { t: "pulse", e: 0.5, v: "hit", r: 4, o: 0b101 });
+    assert.deepEqual(s.flush().out, [{ to: "speaker", msg: { t: "pulse", playerId: "bob-000002", e: 0.5, v: "hit", r: 4, o: 5 } }]);
+    // (a rating out of its range, a mask with too many parts, or either without a verdict: left out)
+    clock.advance(PULSE_GAP_MS);
+    s.handle(BOB, { t: "pulse", e: 0.5, v: "close", r: 7, o: 1 << 11 });
+    assert.deepEqual(s.flush().out, [{ to: "speaker", msg: { t: "pulse", playerId: "bob-000002", e: 0.5, v: "close" } }]);
+    clock.advance(PULSE_GAP_MS);
+    s.handle(BOB, { t: "pulse", e: 0.5, r: 3, o: 2 });
+    assert.deepEqual(s.flush().out, [{ to: "speaker", msg: { t: "pulse", playerId: "bob-000002", e: 0.5, v: null } }]);
+  });
+
+  it("a camera player's joints go to the speaker while a dance plays, not too often, and aren't kept", () => {
+    const { s, clock } = ready();
+    const p = Array.from({ length: POSE_LEN }, (_, i) => i * 5 - 60);
+    s.handle(BOB, { t: "pose", p });
+    assert.deepEqual(s.flush().out, [], "not in the lobby");
+    s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: "square-easy" } });
+    s.flush();
+    s.handle(BOB, { t: "pose", p });
+    const { out, changed } = s.flush();
+    assert.deepEqual(out, [{ to: "speaker", msg: { t: "pose", playerId: "bob-000002", p } }]);
+    assert.equal(changed, false, "nothing stored");
+    clock.advance(POSE_GAP_MS - 10);
+    s.handle(BOB, { t: "pose", p });
+    assert.deepEqual(s.flush().out, [], "too soon");
+    clock.advance(10);
+    s.handle(BOB, { t: "pose", p });
+    assert.equal(s.flush().out.length, 1);
+    // not from the speaker or a stranger, nor the wrong length, fractions, or too far out
+    clock.advance(POSE_GAP_MS);
+    s.handle(SPEAKER, { t: "pose", p });
+    s.handle({ role: "player", playerId: "cat-000003" }, { t: "pose", p });
+    s.handle(BOB, { t: "pose", p: p.slice(1) });
+    s.handle(BOB, { t: "pose", p: p.map((n, i) => (i === 3 ? n + 0.5 : n)) });
+    s.handle(BOB, { t: "pose", p: p.map((n, i) => (i === 3 ? 999 : n)) });
+    s.handle(BOB, { t: "pose", p: "x" as never });
     assert.deepEqual(s.flush().out, []);
   });
 });

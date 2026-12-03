@@ -8,7 +8,7 @@
 
 import type { Difficulty } from "../../../party-base/src/index";
 import { spotAt, type RunBeat } from "../shared/show";
-import { coachLandmarks, type Landmark } from "./camera/body";
+import { coachLandmarks, liveJoints, type Landmark } from "./camera/body";
 import { CameraJudge, decidedAfter } from "./camera/match";
 import { CameraSense, type CamStatus } from "./camera/sense";
 import { poseOf, type Doing } from "./coach/moves";
@@ -19,9 +19,14 @@ export interface CameraHooks {
   speakerNow(local: number): number | null;
   /** the beats as the room hears them and the room's difficulty, while a dance plays (else null) */
   heard(): { run: readonly RunBeat[]; difficulty: Difficulty } | null;
-  /** beat i of that run was danced at speaker time t, or not (null) */
-  decide(i: number, t: number | null): void;
+  /** beat i of that run was danced at speaker time t, or not (null); how alike to the coach, and the parts wrong */
+  decide(i: number, t: number | null, how: { alike: number; off: number }): void;
+  /** the player's joints for the TV (body.ts liveJoints), a dozen times a second */
+  pose(joints: number[]): void;
 }
+
+/** How often the player's joints go to the TV (ms) */
+const POSE_MS = 80;
 
 /** From a frame being taken to the camera's judge having it (ms): the pose model's time, roughly. */
 const LAG_MS = 150;
@@ -31,14 +36,27 @@ export class PhoneCamera {
   private readonly judge: CameraJudge;
   private pretending = 0;
 
+  private posedAt = -1e9;
+
   constructor(private readonly hooks: CameraHooks) {
-    this.judge = new CameraJudge((i, t) => hooks.decide(i, t));
-    this.sense = new CameraSense((local, body) => {
+    this.judge = new CameraJudge((i, t, how) => {
+      // (the parts it got wrong: red on the preview a moment, as on the TV)
+      this.sense.wrong = { mask: how.off, at: performance.now() };
+      hooks.decide(i, t, how);
+    });
+    this.sense = new CameraSense((local, body, world) => {
       const t = hooks.speakerNow(local);
       if (t === null) return;
       this.judge.push(t, body);
       const h = hooks.heard();
       if (h) this.judge.decide(h.run, h.difficulty);
+      if (world && local - this.posedAt >= POSE_MS) {
+        const j = liveJoints(world);
+        if (j) {
+          this.posedAt = local;
+          hooks.pose(j);
+        }
+      }
     });
   }
 

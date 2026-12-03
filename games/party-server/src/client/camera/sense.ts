@@ -14,24 +14,30 @@ const CAPTURE_MS = 50;
 
 export type CamStatus = "off" | "loading" | "denied" | "noCamera" | "failed" | "nobody" | "feet" | "ok";
 
-/** The skeleton drawn on the picture: arms, legs, the back and shoulders and hips (image landmarks). */
-const LINES: [number, number, string][] = [
-  [11, 13, "arm"],
-  [13, 15, "arm"],
-  [12, 14, "arm"],
-  [14, 16, "arm"],
-  [23, 25, "leg"],
-  [25, 27, "leg"],
-  [24, 26, "leg"],
-  [26, 28, "leg"],
-  [27, 31, "leg"],
-  [28, 32, "leg"],
-  [11, 12, "back"],
-  [23, 24, "back"],
-  [11, 23, "back"],
-  [12, 24, "back"],
+/**
+ * The skeleton drawn on the picture (image landmarks): arms, legs, the back, the shoulders and hips,
+ * each with its part in body.ts PARTS (-1: none), which turns red a moment when the beat got it wrong.
+ */
+const LINES: [number, number, string, number][] = [
+  [12, 14, "arm", 0],
+  [14, 16, "arm", 1],
+  [11, 13, "arm", 2],
+  [13, 15, "arm", 3],
+  [24, 26, "leg", 4],
+  [26, 28, "leg", 5],
+  [23, 25, "leg", 6],
+  [25, 27, "leg", 7],
+  [28, 32, "leg", 8],
+  [27, 31, "leg", 9],
+  [11, 23, "back", 10],
+  [12, 24, "back", 10],
+  [11, 12, "back", -1],
+  [23, 24, "back", -1],
 ];
 const INK: Record<string, string> = { arm: "#5cf2ff", leg: "#ff5fd2", back: "#ffffff" };
+/** A part the last beat got wrong, and for how long it shows (ms) */
+const WRONG = "#ff4d6d";
+const WRONG_MS = 600;
 
 export class CameraSense {
   status: CamStatus = "off";
@@ -49,8 +55,14 @@ export class CameraSense {
   private prev: { body: Body; at: number } | null = null;
   private energy = { v: 0, at: 0 };
 
-  /** `onFrame(local, body)`: a frame taken at this page's time `local` (performance.now()), and the player's body in it (null: not seen). */
-  constructor(private readonly onFrame: (local: number, body: Body | null) => void) {
+  /** The parts the last beat got wrong (body.ts offParts) and when it was judged: red on the preview a moment. */
+  wrong = { mask: 0, at: -1e9 };
+
+  /**
+   * `onFrame(local, body, world)`: a frame taken at this page's time `local` (performance.now()), the
+   * player's body in it (null: not seen) and the landmarks it came from.
+   */
+  constructor(private readonly onFrame: (local: number, body: Body | null, world: readonly Landmark[] | null) => void) {
     this.view = document.createElement("div");
     this.view.className = "cam-view";
     this.video = document.createElement("video");
@@ -143,7 +155,7 @@ export class CameraSense {
       this.energy = { v: Math.max(v, this.level(local)), at: local };
     }
     this.prev = body ? { body, at: local } : null;
-    this.onFrame(local, body);
+    this.onFrame(local, body, body ? world : null);
   }
 
   private stopStream() {
@@ -215,11 +227,12 @@ export class CameraSense {
     if (!lm) return;
     g.lineWidth = Math.max(4, w / 90);
     g.lineCap = "round";
-    for (const [a, b, kind] of LINES) {
+    const wrong = performance.now() - this.wrong.at < WRONG_MS ? this.wrong.mask : 0;
+    for (const [a, b, kind, part] of LINES) {
       const p = lm[a]!;
       const q = lm[b]!;
       if ((p.visibility ?? 1) < 0.4 || (q.visibility ?? 1) < 0.4) continue;
-      g.strokeStyle = INK[kind]!;
+      g.strokeStyle = part >= 0 && wrong & (1 << part) ? WRONG : INK[kind]!;
       g.beginPath();
       g.moveTo(p.x * w, p.y * h);
       g.lineTo(q.x * w, q.y * h);

@@ -130,6 +130,9 @@ export function goldCheerText(n: number, of: number): string {
 /** A phone's verdict on a gold move it got. */
 export const goldVerdictText = () => tr("金色！", "Gold!");
 
+/** The TV's words over a dancer for how well they danced a beat (shared/taps.ts ratingOf: 0 to 4), then a gold move got. */
+export const ratingWords = (): readonly string[] => [tr("错过", "MISS"), tr("还行", "OK"), tr("不错", "GOOD"), tr("超棒", "SUPER"), tr("完美", "PERFECT"), tr("金色！", "GOLD!")];
+
 /** "about 5 min" for a whole show: lead, count-in, dance and cool-down. */
 export function showMinutes(show: Show): string {
   const ms = show.leadMs + show.countIn * show.beatMs + show.danceMs + show.tailMs;
