@@ -337,7 +337,28 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   maps app; the phone's back button, Esc, a tap on the map or × close it. A button finds where you
   are (the browser asks first), puts a dot there and says how far each place is; away from Greater
   Vancouver the map stays. With reduced motion nothing glides. Without script, the places are
-  listed under the map. Events that started on an earlier day are folded under the day's
+  listed under the map.
+  本周末去哪玩 (`/go/weekly`, 3 December, `src/weekly.ts`; linked under the weekend's list): this
+  weekend's picks as pictures for a WeChat group and Xiaohongshu. `weeklyPicks` takes the weekend's
+  own events (Friday's evening) and what runs through it from before (only lights, markets, art,
+  family and outdoor things running 92 days at most, or a season Showpass sells as one ticket: a
+  concert "until February" is a series of dates), not over, cancelled or postponed, not a pass, a
+  pack of tickets or a course; one name once ("等 2 场"); ranked by Steve's featured (+20), its own
+  picture (+6), its kind (festivals 6 … social 1), the season's draws by name (+2), Showpass's season
+  (+2), in Chinese (+3), a Chinese name, free, Saturday or Sunday (+1 each), a library's program
+  (−4), a talk (−5), a time to be announced (−2); eight at most, three of the festivals' kind and two
+  of any other, three from Vancouver and two from any other area, one per building, three that run
+  through it; sixteen more to tick in. The page draws the pictures itself (canvas, 1080×1440, 3:4,
+  the site's colours read from its tokens): a cover with the best-ranked four with pictures (words
+  under each photo: a poster's own words fought them on it), pages of four, and a last one with a QR
+  code to `/go/?day=weekend` (`QR_WEEKEND`, made with python-qrcode and read back with OpenCV; for
+  WeChat: Xiaohongshu may not take a QR code, so it's the last). Each shows as a picture to
+  long-press and save (`-webkit-touch-callout` allowed on them only); "全部存到相册" shares the
+  files where the phone can. A picture that didn't come shows its kind. Ticking picks in or out
+  draws them again and changes the caption (the picks in lines, the tags), which has a copy button.
+  The events' pictures come through `/go/img/<slug>` (`pictureOf`: a listed event's own JPEG, PNG,
+  WebP, GIF or AVIF, never an SVG, 8 MB at most, kept a day), since a canvas with another site's
+  picture can't be saved. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
