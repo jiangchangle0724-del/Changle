@@ -280,7 +280,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {over === "sort" && view.at === "open" && <Sort vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "report" && view.at === "open" && <Report vault={view.vault} back={unlay} review={review} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} back={unlay} report={() => lay("report")} review={review} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} back={unlay} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} secrets={(what) => lay(what)} locked={() => (lockUp(), startOver())} gone={startOver} signedOut={() => signedOut()} />}

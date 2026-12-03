@@ -56,6 +56,7 @@ Always:
 | [C31](C31-year-report.md) | A year's report: categories by month for a year, per currency, printable, exported as CSV | new `src/app/report.ts`, `web/app/ui/Report.tsx`, `tests/report.test.ts`; `App.tsx`, `Demo.tsx`, `Overview.tsx`, `i18n.ts`, `styles.css`, `scripts/check-app.ts` | 2026-11-29, with WorkBuddy |
 | [C32](C32-site-privacy-drafts.md) | The site's data inventory, vendor list, Privacy Policy and Terms as drafts for counsel (PRIV-4, PRIV-5); docs only | new `docs/legal/` | 2026-11-29, with Antigravity |
 | [C33](C33-fixture-balances.md) | Invented CSV copies whose balances follow from their amounts (IMP-9) | `src/fixture/`, its tests, `web/check/main.ts` words, README | 2026-11-29, with WorkBuddy |
+| [C34](C34-passkeys-empty-report-months.md) | A passkeys empty state and the year's months opening their reviews | `web/app/ui/Passkeys.tsx`, `Report.tsx`, `App.tsx` (one prop), `i18n.ts`, `styles.css`, `scripts/check-app.ts`, this card and table row | 2026-12-02, with Codex |
 
 **Since 2026-11-25 the app is different.** After its update, a task in the app's Work tab cannot
 write to the old checkout of the repository, and its shell cannot reach the network (no
