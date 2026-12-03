@@ -5,6 +5,7 @@
 // phone and a filtered view or a search can be shared. The few lines of script only keep the language
 // in step with the rest of changle.ca.
 import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, SOURCE_ZH, STATUS_LABEL, TAG_LABEL, two, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
+import { APP_SCRIPT, appHead } from "./pwa";
 import { dayOf, filterEvents } from "./query";
 import { haystack, matches, searchTerms, SUGGESTIONS } from "./search";
 import { SLUG_JS, slugOf } from "./share";
@@ -193,6 +194,8 @@ const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 /** Lucide's "share" and "calendar-plus" (ISC licence): sharing an event, adding it to a phone's calendar. */
 const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg>';
+/** lucide "smartphone": the footer's "put it on the home screen". */
+const PHONE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>';
 const CAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M16 19h6"/><path d="M19 16v6"/></svg>';
 /** A card's share button, next to its heart: shown by the page's script (SHARE_SCRIPT), which does what it says. */
 const shareButton = (zh: boolean) => `<button type="button" class="share" aria-label="${zh ? "分享" : "Share"}" hidden>${SHARE_ICON}</button>`;
@@ -601,6 +604,10 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 .sheet .share-plan svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
 .lastf{display:flex;align-items:center;gap:var(--space-1);margin:var(--space-2) 0 0}
 .lastf[hidden]{display:none}
+.install[hidden]{display:none}
+.install button{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap);padding:0;border:0;background:none;color:var(--gel);font:inherit;cursor:pointer;text-align:start}
+.install svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.offline{color:var(--moon);line-height:var(--leading)}
 .lastf a{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 var(--space-3);border:1px dashed var(--line);border-radius:var(--r-pill);color:var(--gel);font-size:var(--text-sm);text-decoration:none}
 .lastf .x{display:inline-flex;align-items:center;justify-content:center;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--haze);cursor:pointer}
 .lastf .x svg{width:var(--icon-sm);height:var(--icon-sm)}
@@ -1023,7 +1030,19 @@ export function shell(lang: Lang, langLink: string, body: string, today = "", he
   const preview = head.url
     ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="${head.image ? "summary_large_image" : "summary"}">`
     : "";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${preview}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(lang)}${preview}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>${APP_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+}
+
+/**
+ * With no network and no copy of the page asked for (src/pwa.ts: the service worker keeps it from when
+ * it installs): says so, and the saved list (想去) is still there from the phone. Its day is the day
+ * it's shown, not the day it was kept: the saved list leaves out what's over by it.
+ */
+export function renderOffline(lang: Lang, now: number): string {
+  const zh = lang === "zh";
+  const day = '<script>try{document.documentElement.setAttribute("data-today",new Intl.DateTimeFormat("en-CA",{timeZone:"America/Vancouver"}).format(new Date()))}catch(_){}</script>';
+  const body = `<p class="lead">${zh ? "没有网络，这一页还没存在手机上。" : "No network, and this page isn't kept on your phone yet."}</p><div class="list"><p class="offline">${zh ? "连上网再打开就好。打开过的页面都会存在手机上，没网的时候也能看；存过「想去」的话，点右上角就能看。" : "Open it again once you're online. The pages you open are kept on your phone to read with no network; anything you saved is under Saved, top right."}</p></div>`;
+  return shell(lang, `/go/offline?lang=${zh ? "en" : "zh"}`, body, vanParts(now).date, { title: zh ? "没有网络 · 玩什么" : "Offline · What's On", more: day });
 }
 
 /** The whole page for the published events (null before the first run), a query and a language. */
@@ -1299,7 +1318,7 @@ function footerOf(pub: Published, v: View, lang: Lang, weather: boolean): string
     : "";
   // the weekend's picks as pictures to post (src/weekly.ts), under the weekend's list
   const weekly = v.weekend ? `<p><a href="/go/weekly?lang=${lang}">${zh ? "把本周末的精选做成图，发微信群、小红书" : "This weekend's picks as pictures to post"}</a></p>` : "";
-  return `<footer>${feedLinks(v)}${ground}${weekly}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}${sky}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
+  return `<footer>${feedLinks(v)}${ground}${weekly}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}${sky}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p class="install" hidden><button type="button">${PHONE_ICON}<span>${zh ? "装到手机桌面，像 App 一样打开" : "Add it to your home screen, open it like an app"}</span></button></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
 }
 
 /** Results shown at most: past these, a word more narrows them. */
