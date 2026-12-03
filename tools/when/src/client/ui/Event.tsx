@@ -3,7 +3,7 @@
 // who). Under it the best three with their reasons, and who's in. The host's phone also sets the
 // time, marks who must be there, and removes a duplicate row.
 import { MessageCircle } from "lucide-preact";
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { addDays, allFree, atTime, best, crewOf, dateLabel, dayLabel, dayNotes, deadlineAt, deadlineDays, deadlineLabel, hoursLabel, INVITED_MAX, inviteText, missing, nextAnswer, nudgeText, parseSlot, partHeading, partHeadingShort, partLabel, partRange, partsOf, quickFill, quickSlots, reason, sameName, shortDate, slotKey, slotLabel, slotsOf, spanLabel, splitNames, startWindow, tally, vancouverDay, vancouverMinutes, weatherAt, weekday, weekdayLabel, whenLabel, withNames } from "../../engine";
 import { applyReading, heardLine, readSentence } from "../../engine";
@@ -178,8 +178,11 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // listens for that itself, whenever it is (re)drawn
   const holdStill = useRef((e: TouchEvent) => void (painting.current?.armed && e.preventDefault())).current;
   const gridEl = useCallback((el: HTMLDivElement | null) => {
+    if (gridRef.current === el) return;
     gridRef.current?.removeEventListener("touchmove", holdStill);
+    if (gridRef.current) gridSight.current?.unobserve(gridRef.current);
     el?.addEventListener("touchmove", holdStill, { passive: false });
+    if (el) gridSight.current?.observe(el);
     gridRef.current = el;
   }, []);
   // 多人实时: the slots others just changed, with who; the time this phone just set, flying up from
@@ -192,6 +195,9 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const lastPeople = useRef<readonly Person[] | null>(null);
   const flight = useRef<{ slot: SlotKey; from: DOMRect } | null>(null);
   const lastSet = useRef<SlotKey | null | undefined>(undefined);
+  // what was in the middle of the window when a time set elsewhere came in, and where: the card
+  // coming in above it mustn't push it away (not every browser keeps the view still by itself)
+  const keepView = useRef<{ key: SlotKey; el: Element; top: number } | null>(null);
   const [justSet, setJustSet] = useState<SlotKey | null>(null);
   // a fill of many slots at once: when each of them lights up, from the top left
   const [wave, setWave] = useState<ReadonlyMap<SlotKey, number> | null>(null);
@@ -199,28 +205,27 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   const [nudge, setNudge] = useState(false);
   const nameField = useRef<HTMLInputElement>(null);
   const fillPanel = useRef<HTMLElement | null>(null);
-  // 底部的最佳时间: the best time so far stays at the bottom of the window while the grid is on the
-  // screen and the best three aren't, changing as anyone answers, this phone's own taps included
+  // 底部的最佳时间: the best time so far stays at the bottom of the window once the grid reaches into
+  // the top 60% of it (scrolled to, not just peeking in at the bottom, where the dock would cover
+  // its first row), until the best three come into view; it changes as anyone answers, this
+  // phone's own taps included
   const bestPanel = useRef<HTMLElement | null>(null);
-  const seen = useRef(new Map<Element, boolean>());
+  const seen = useRef({ grid: false, best: false });
   const [docked, setDocked] = useState(false);
-  const sight = useRef<IntersectionObserver | null>(null);
-  if (!sight.current && typeof IntersectionObserver === "function")
-    sight.current = new IntersectionObserver((entries) => {
-      for (const e of entries) seen.current.set(e.target, e.isIntersecting);
-      const [grid, best] = [fillPanel.current, bestPanel.current];
-      setDocked(!!grid && !!seen.current.get(grid) && !(best && seen.current.get(best)));
-    });
-  useEffect(() => () => sight.current?.disconnect(), []);
-  /** A section the dock watches for: drawn again, it is watched again. */
-  const watched = (ref: { current: HTMLElement | null }) => (el: HTMLElement | null) => {
-    if (ref.current === el) return;
-    if (ref.current) sight.current?.unobserve(ref.current);
-    ref.current = el;
-    if (el) sight.current?.observe(el);
-  };
-  const fillPanelEl = useCallback(watched(fillPanel), []);
-  const bestPanelEl = useCallback(watched(bestPanel), []);
+  const gridSight = useRef<IntersectionObserver | null>(null);
+  const bestSight = useRef<IntersectionObserver | null>(null);
+  if (!gridSight.current && typeof IntersectionObserver === "function") {
+    const judge = () => setDocked(seen.current.grid && !seen.current.best);
+    gridSight.current = new IntersectionObserver((entries) => ((seen.current.grid = entries[entries.length - 1].isIntersecting), judge()), { rootMargin: "0px 0px -40% 0px" });
+    bestSight.current = new IntersectionObserver((entries) => ((seen.current.best = entries[entries.length - 1].isIntersecting), judge()));
+  }
+  useEffect(() => () => (gridSight.current?.disconnect(), bestSight.current?.disconnect()), []);
+  const bestPanelEl = useCallback((el: HTMLElement | null) => {
+    if (bestPanel.current === el) return;
+    if (bestPanel.current) bestSight.current?.unobserve(bestPanel.current);
+    if (el) bestSight.current?.observe(el);
+    bestPanel.current = el;
+  }, []);
   // a host filling in for someone (代填): the grid then fills in that row, not this phone's own
   const [proxy, setProxy] = useState<{ id: string } | null>(null);
   // whose row the draft is: a draft always goes to the row it was made for
@@ -498,6 +503,18 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
   // top of the page, which comes into view; one set elsewhere while the page was open says so, and
   // its slot lights for a moment. A page opened on a time already set shows it, plainly.
   const setKey = snap?.state.settled ? slotKey(snap.state.settled.day, snap.state.settled.part) : null;
+  if (setKey && lastSet.current === null && flight.current?.slot !== setKey && keepView.current?.key !== setKey) {
+    const el = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    if (el) keepView.current = { key: setKey, el, top: el.getBoundingClientRect().top };
+  }
+  useLayoutEffect(() => {
+    const kept = keepView.current;
+    if (!kept || kept.key !== setKey) return;
+    keepView.current = null;
+    if (!kept.el.isConnected) return;
+    const by = kept.el.getBoundingClientRect().top - kept.top;
+    if (Math.abs(by) > 1) scrollBy(0, by);
+  }, [setKey]);
   useEffect(() => {
     if (!snap) return;
     const now = setKey;
@@ -1072,7 +1089,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
 
       {state.settled && settledTally && <After state={state} tally={settledTally} people={people} host={host} link={link} weather={settledWeather} />}
 
-      <section class="panel" ref={fillPanelEl} data-proxy={proxyRow ? "" : undefined}>
+      <section class="panel" ref={fillPanel} data-proxy={proxyRow ? "" : undefined}>
         {proxyRow ? (
           <div class="row-between proxy-bar">
             <p class="you">

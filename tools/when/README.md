@@ -307,8 +307,9 @@ that job. `HoverCard` in `src/client/ui/Event.tsx`; tests in `tests/e2e/heat.spe
 
 ### The best time so far (底部的最佳时间)
 
-While the grid is on the screen and the best three aren't, the best time so far stays at the
-bottom of the window (2026-12-02): "现在最好 · 12月5日 周六 晚上 · 2/3", changing as answers come
+Once the grid reaches into the top 60% of the window (scrolled to, not just peeking in at the
+bottom, where the dock would cover its first row), and until the best three come into view, the
+best time so far stays at the bottom of the window (2026-12-02): "现在最好 · 12月5日 周六 晚上 · 2/3", changing as answers come
 in, this phone's own taps included, so whoever is filling in sees what each tap does. When everyone
 who has answered can make it, it says "大家都有空" and glows. A tap brings the best three into view;
 it steps aside there, over a sheet, and once the time is set (the top of the page says it then).
@@ -316,7 +317,7 @@ it steps aside there, over a sheet, and once the time is set (the top of the pag
 browser keeping a guest's view still as the "定了" card comes in above.) Its count just
 changes, without a pop: animating inside it would paint its soft shadow again every frame, which
 the nine pages of the WebKit crowd test can't afford. Two `IntersectionObserver`s on the grid's and the best three's
-sections decide when it shows (`BestDock` in `src/client/ui/Event.tsx`); with less motion it fades
+sections decide when it shows, the grid's with a bottom margin of -40% (`BestDock` in `src/client/ui/Event.tsx`); with less motion it fades
 in where it stays. Tests in `tests/e2e/dock.spec.ts`.
 
 ### Together, live (多人实时)
@@ -330,7 +331,8 @@ ring on their own page, nor a row the host is filling in for someone. When the h
 the row they tapped flies up into the "定了" card at the top of the page, which comes into view
 (a FLIP with the Web Animations API, from the row's place to the card's). Everyone else who has the
 page open is told ("刚定了：12月5日 周六 晚上") and the slot lights up twice, without their page
-moving. A page opened on a time already set just shows it. With less motion the ring stays still,
+moving: what was in the middle of their window stays where it was as the card comes in above it
+(kept by hand, `keepView`, since not every browser does it by itself). A page opened on a time already set just shows it. With less motion the ring stays still,
 the slot is lit without pulsing, and nothing flies. Tests in `tests/e2e/together.spec.ts`.
 
 ### Who's still to answer, and the words for the group chat
