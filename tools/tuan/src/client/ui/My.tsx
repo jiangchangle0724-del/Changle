@@ -124,22 +124,14 @@ function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
       </div>
       <ol class="setup-steps">
         {steps.map((step, at) => {
-          // (a step is named by its title alone; its line says more)
-          const id = `setup-${shop.slug}-${step.key}`;
           const inside = (
             <>
               <span class="setup-icon" aria-hidden="true">
                 {step.done ? <IconCheck size={16} /> : step.icon}
               </span>
               <span class="setup-words">
-                <strong id={id}>{t(step.key)}</strong>
-                {step.done ? (
-                  <span class="first-said">{t("firstDone")}</span>
-                ) : (
-                  <span class="hint" id={`${id}-line`}>
-                    {t(step.line)}
-                  </span>
-                )}
+                <strong>{t(step.key)}</strong>
+                {step.done ? <span class="first-said">{t("firstDone")}</span> : <span class="hint">{t(step.line)}</span>}
               </span>
               {!step.done && <IconNext size={18} />}
             </>
@@ -151,11 +143,11 @@ function FirstSteps({ shop, onShare }: { shop: MyShop; onShare: () => void }) {
                   {inside}
                 </div>
               ) : step.href ? (
-                <a class="setup-step" href={step.href} data-next={at === next ? "" : undefined} aria-labelledby={id} aria-describedby={`${id}-line`}>
+                <a class="setup-step" href={step.href} data-next={at === next ? "" : undefined}>
                   {inside}
                 </a>
               ) : (
-                <button type="button" class="setup-step" data-next={at === next ? "" : undefined} aria-labelledby={id} aria-describedby={`${id}-line`} onClick={onShare}>
+                <button type="button" class="setup-step" data-next={at === next ? "" : undefined} onClick={onShare}>
                   {inside}
                 </button>
               )}

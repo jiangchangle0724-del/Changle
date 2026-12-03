@@ -392,8 +392,8 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   const setup = shop.locator(".setup");
   await expect(setup.locator(".setup-count")).toHaveText("做好 0/3");
   await expect(setup.getByRole("progressbar", { name: "开店准备" })).toHaveAttribute("aria-valuenow", "0");
-  await expect(setup.getByRole("link", { name: /装修店铺/ })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
-  await expect(setup.getByRole("link", { name: /装修店铺/ })).toHaveAttribute("data-next", "");
+  await expect(setup.getByRole("link", { name: /装修门面/ })).toHaveAttribute("href", `/tuan/my/s/${slug}`);
+  await expect(setup.getByRole("link", { name: /装修门面/ })).toHaveAttribute("data-next", "");
   await expect(setup.getByRole("link", { name: /上架商品/ })).toHaveAttribute("href", `/tuan/my/new/${slug}`);
   // the last, taking a first order: the shop's poster to send on
   await setup.getByRole("button", { name: /接到第一单/ }).click();
