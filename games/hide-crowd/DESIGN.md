@@ -222,7 +222,13 @@ them (PR #5 studied its trailer). What makes that game work, and what this one d
   and a little fanfare at the end. A phone plays only its own player's moments (and the horn, the
   busker, the gong, the count, the clock), so a table of phones doesn't become a din; the big screen
   plays the whole room (one whoosh however many punch at once) and a light loop for the place (a
-  stroll by the bay, a busy concourse, a woodblock at the theatre), as does a phone in practice. The menu's Sound switch turns it all off (it is remembered, and a phone sent in from a
+  stroll by the bay, a busy concourse, a woodblock at the theatre), as does a phone in practice. The
+  loop follows the round (`setMusicMood`; Steve, 2026-12-02: bold): in the round's last half minute
+  it tenses (8% faster, a crash coming in, the hats on every step, the bass pulsing an octave up, an
+  extra kick, a riser into every fourth bar); in overtime it drops to a heartbeat (lub-dub twice a
+  bar), a clock ticking and a low drone; in a knockout's final it's bigger throughout (a crash every
+  eight bars, a tom fill into every fourth, the tune doubled an octave up). A change comes in on the
+  next bar (overtime on the next beat). The menu's Sound switch turns it all off (it is remembered, and a phone sent in from a
   table brings the site's own sound setting with it), and its Music switch the loop alone; the game
   plays the same without them. Being spotted also buzzes an Android phone.
 * **Titles at the end** (`roundAwards`): each player gets one at most, the first that fits: 火眼金睛
