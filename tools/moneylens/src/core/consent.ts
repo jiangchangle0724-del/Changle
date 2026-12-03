@@ -35,7 +35,7 @@ export const HASHES: Readonly<Record<string, readonly string[]>> = {
   "terms/1/zh": ["f0937d659bc3278cd569975bd7946ff18c3496f987f24d118f15dc57584a2fa9"],
   "privacy/1/en": ["2c693ef7f6f95bfb6d8f36fd44f6ef8f196fcc46b5b70df0ec2b093ea95404f8"],
   "privacy/1/zh": ["0f95fc2f2818a8798fb8021d9234ad8916ea47667f8772e2f787c70d6bcffc5e"],
-  "privacy/2/en": ["4ebf7bb260a438a7fa37613359f2327e9eb12a7583ffcdff61fc838aa9f331a8"],
+  "privacy/2/en": ["5c976f14f1fa59cd1e559ebc2a0a26fc7c03d17466f145dba4fb89e98791c82d"],
   "privacy/2/zh": ["aa2f56dad494dc64ffca259b4f00da097859d168a2c950319c0e0a0b3f41fd36"],
   "disclaimers/1/en": ["c197c76609bbea3f89b66d54aea1f2b8dfeba24801c7652fd08eb4020be1b2d9"],
   "disclaimers/1/zh": ["8d94db2b3a7980a530d91fd517ed37fb8607f162a7da8795a1194532e518c54d"],

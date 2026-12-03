@@ -44,6 +44,7 @@ If an active breach is suspected, shut the gate immediately (`server-shell.md`, 
    - **Cloudflare dashboard:** Workers and Pages → `moneylens` → Settings → Variables → set `GATE` to `closed` and save.
    - **GitHub:** Set `GATE` to `closed` in `tools/moneylens/wrangler.jsonc` and merge to `main` (Cloudflare builds and deploys automatically).
 2. Confirm `https://money.changle.ca` returns the closed-gate page and `/api/*` returns `"closed"`.
+3. If the gate was shut in the Cloudflare dashboard, also set it in `wrangler.jsonc` and merge as soon as you can: every deploy from `main` (any merged change under `tools/moneylens`) puts the variables back to what `wrangler.jsonc` says, which would open the gate again (`keep_vars` is not set).
 
 **What shutting the gate does:**
 - From the next request, every route answers `"closed"` before any `VaultDO` object is reached.
