@@ -21,6 +21,8 @@ import { CardHead, type Lifted } from "./Wallet";
 import { monthText } from "./charts";
 import { kindText } from "./Import";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
+import { SortPrompt } from "./Dashboard";
+import { unsorted } from "../../../src/app/sorting";
 
 /** How many lines are drawn at first, and added at each "more". */
 const PAGE = 100;
@@ -31,7 +33,8 @@ const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "s
 type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
-export function Ledger({ vault, account, card = null, back, locked, gone, signedOut }: { vault: OpenVault; account: string | null; card?: Lifted | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+/** `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). */
+export function Ledger({ vault, account, card = null, back, locked, gone, signedOut, sort }: { vault: OpenVault; account: string | null; card?: Lifted | null; back: () => void; locked: () => void; gone: () => void; signedOut: () => void; sort?: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
@@ -99,6 +102,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
 
   // Hook stays before loading/error returns; a search changes neither the account nor the vault.
   const duplicates = useMemo(() => room && typeof room === "object" ? twice(room.store, filter || undefined) : [], [room, filter, version]);
+  const unfiled = useMemo(() => (room && typeof room === "object" && sort ? unsorted(room.store).length : 0), [room, version, sort]);
 
   // (opened from its card in the wallet: that card at the head, from the first moment, while the lines are read)
   const head = card && filter === card.id ? <CardHead card={card} /> : null;
@@ -196,6 +200,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       <p class="hint" id="ledger-count" role="status">
         {shown.total === 0 ? t(search ? "ledgerNoMatch" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
       </p>
+      {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {undo && (
         <div class="row">
@@ -272,7 +277,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
 }
 
 /** A day as the heading over its lines, with its day of the week: "11 月 28 日 周六", "Saturday, November 28". */
-function dayName(day: string): string {
+export function dayName(day: string): string {
   const date = new Date(`${day}T00:00:00Z`);
   const zh = getLang() === "zh";
   const weekday = new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { weekday: zh ? "short" : "long", timeZone: "UTC" }).format(date);
