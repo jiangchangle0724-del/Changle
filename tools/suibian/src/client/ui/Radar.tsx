@@ -134,3 +134,36 @@ export function Radar(p: RadarProps) {
     </div>
   );
 }
+
+/** The home page's mark: a small radar that finds a few places once, as a table's search will. Decoration only. */
+export function HeroRadar() {
+  const beam = useRef<HTMLDivElement>(null);
+  const dots = useRef<SVGGElement>(null);
+  useLayoutEffect(() => {
+    if (reduced()) return;
+    if (beam.current) play(beam.current, "sweep-once");
+    if (dots.current) play(dots.current as unknown as HTMLElement, "blips");
+  }, []);
+  const blips: [string, number, number][] = [["🍜", 58, -66], ["🍣", -82, -26], ["🌶️", 34, 84], ["🍔", -46, 72]];
+  return (
+    <div class="hero-radar" aria-hidden="true">
+      <div class="radar-scope">
+        <svg viewBox="-160 -160 320 320">
+          <circle class="radar-disc" r={EDGE + 14} />
+          <circle class="radar-ring" r={EDGE / 3} />
+          <circle class="radar-ring" r={(EDGE * 2) / 3} />
+          <circle class="radar-ring edge" r={EDGE} />
+          <line class="radar-axis" x1="0" y1={-EDGE} x2="0" y2={EDGE} />
+          <line class="radar-axis" x1={-EDGE} y1="0" x2={EDGE} y2="0" />
+          <g class="hero-blips" ref={dots}>
+            {blips.map(([emoji, x, y], i) => (
+              <text key={emoji} class="hero-blip" x={x} y={y} style={{ "--i": String(i) }}>{emoji}</text>
+            ))}
+          </g>
+          <circle class="radar-here-dot" r="7" />
+        </svg>
+        <div class="radar-beam" ref={beam} />
+      </div>
+    </div>
+  );
+}

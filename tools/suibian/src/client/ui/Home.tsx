@@ -9,6 +9,7 @@ import { Btn, DemoBanner, Dock, Message, TopBar } from "./common";
 import { OccasionPicker } from "./OccasionPicker";
 import { WhenPicker } from "./WhenPicker";
 import { WhereFields, useWhere } from "./Where";
+import { HeroRadar } from "./Radar";
 
 export function Home({ go }: { go: (path: string) => void }) {
   const { me } = useApp();
@@ -53,7 +54,10 @@ export function Home({ go }: { go: (path: string) => void }) {
   return (
     <main class="home">
       <TopBar title="title" tools />
-      <p class="tagline">{t("tagline")}</p>
+      <div class="hero">
+        <HeroRadar />
+        <p class="tagline">{t("tagline")}</p>
+      </div>
       {me && <DemoBanner demo={me.demo} />}
 
       {askRating && (
