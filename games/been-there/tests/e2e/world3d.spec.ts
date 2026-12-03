@@ -122,6 +122,8 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 15_000 });
+  // (the travelers in first: reloaded while their pictures still load, WebKit says so in the console)
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 45_000 });
   // (as tests/e2e/board.spec.ts: our team owns Cairo and Cape Town, a computer team Mexico City)
   await p.page.evaluate(() => {
     const st = JSON.parse(localStorage.getItem("bt.demo.room")!);
