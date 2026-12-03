@@ -912,7 +912,8 @@ button.grid-date b {
   box-shadow: var(--shadow-flat);
   transition:
     background-color var(--dur-exit) var(--ease-out),
-    transform var(--dur-exit) var(--ease-out);
+    transform var(--dur-exit) var(--ease-out),
+    opacity var(--dur-exit) var(--ease-out);
 }
 .cell:active {
   transform: scale(0.96);
@@ -920,6 +921,26 @@ button.grid-date b {
 /* a tap answered: its sign comes in small and settles, the way Rallly's vote icons grow in */
 .grid-fill .cell svg {
   animation: pop var(--dur-emphasis) var(--ease-pop);
+}
+/* many filled at once light up one after another from the top left: each waits its --wave */
+.grid-fill .cell[data-wave] {
+  transition-delay: var(--wave);
+}
+.grid-fill .cell[data-wave] svg {
+  animation-delay: var(--wave);
+  animation-fill-mode: both;
+}
+.grid-fill .cell {
+  -webkit-touch-callout: none;
+}
+/* 拖着涂: while a press paints, the rest of the grid steps back and the slots it paints are
+   ringed, showing what they will be */
+.grid[data-painting] .cell:not([data-paint]) {
+  opacity: 0.55;
+}
+.grid-fill .cell[data-paint] {
+  outline: 2px solid var(--gel);
+  outline-offset: 1px;
 }
 /* a count that changed while the page was open rolls in from the way it went: up when it grew,
    down when it fell (Rallly's scores); with less motion it only fades in */
@@ -1570,10 +1591,13 @@ html.has-sheet body {
   .cell:active {
     transform: none;
   }
-  /* the tick of 填好了 and a tapped slot's sign just appear */
+  /* the tick of 填好了 and a tapped slot's sign just appear, all at once after a fill */
   .here-done svg,
   .grid-fill .cell svg {
     animation: none;
+  }
+  .grid-fill .cell[data-wave] {
+    transition-delay: initial;
   }
 }
 
