@@ -14,7 +14,8 @@ import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, serverNow, toast, useApp } from "../store";
 import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
-import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, TableLimits, TopBar, memberName, useBackCloses } from "./common";
+import { AVATAR_GELS } from "./colors";
+import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, Segmented, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
 import { Duel, DuelOffer } from "./Duel";
 import { PlaceCard, price } from "./PlaceCard";
@@ -299,6 +300,8 @@ function Progress({ v }: { v: RoomView }) {
 }
 
 const cycleMood = { none: "like", like: "ban", ban: "none" } as const;
+/** A taste of each way in, on its big button. */
+const PATH_EMOJI: Record<PathId, string> = { cuisine: "🥢 🍣 🍝", dish: "🍢 🍲 🍜" };
 
 /**
  * Round 1. First the way in: by cuisine or by what you feel like eating (Steve, 2026-11-19). Then a
@@ -321,13 +324,17 @@ function Mood({ v }: { v: RoomView }) {
   const opened = groups.find((g) => g.id === open);
   return (
     <>
-      <p class="muted small">{t("round1Hint")}</p>
+      <ul class="rules">
+        <li>{t("rule1Like")}</li>
+        <li>{t("rule1Ban")}</li>
+      </ul>
       <MotionScreen scene={`${path}:${open}`}>
         {!path ? (
           <section class="menu paths">
             <h3>{t("pathAsk")}</h3>
             {(["cuisine", "dish"] as const).map((p) => (
               <button key={p} type="button" class="choice press" data-path={p} onClick={() => setPath(p)}>
+                <span class="emoji" aria-hidden="true">{PATH_EMOJI[p]}</span>
                 <span class="label">{t(p === "cuisine" ? "byCuisine" : "byDish")}</span>
                 <span class="hint">{t(p === "cuisine" ? "byCuisineEg" : "byDishEg")}</span>
               </button>
@@ -346,13 +353,12 @@ function Mood({ v }: { v: RoomView }) {
           </section>
         ) : (
           <section class="menu">
-            <div class="seg path-switch">
-              {(["cuisine", "dish"] as const).map((p) => (
-                <button key={p} type="button" class="press" data-path={p} aria-pressed={path === p} onClick={() => setPath(p)}>
-                  {t(p === "cuisine" ? "byCuisine" : "byDish")}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              class="path-switch"
+              value={path}
+              onChange={setPath}
+              options={(["cuisine", "dish"] as const).map((p) => ({ id: p, label: t(p === "cuisine" ? "byCuisine" : "byDish"), data: { "data-path": p } }))}
+            />
             <div class="moods">
               {groups.map((g) =>
                 g.leaves.length === 1 ? (
@@ -727,12 +733,13 @@ function Result({ v }: { v: RoomView }) {
     : null;
   return (
     <Reveal key={r.winner}>
-      <h2 class="center" data-reveal-move="tail">{v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
+      <h2 class="center winner-title" data-reveal-move="headline">{v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
       <div class="winner-card" data-reveal-move="winner">
         <PlaceCard c={win} occasion={v.occasion} win />
         <span class="spark-burst" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} class="spark" data-reveal-move="spark" style={{ "--a": `${i * 30}deg`, "--spark-color": SPARK_GELS[i % SPARK_GELS.length] }} />)}</span>
         <span class="stamp" data-reveal-move="stamp" aria-hidden="true">{t("stamp")}</span>
       </div>
+      <Diners v={v} />
       <div class="reveal-tail" data-reveal-move="tail">
         <p class="muted small center">{t("votes", { yes: s.yes, veto: s.vetoes })}</p>
         <p class="links winner-links">
@@ -785,6 +792,24 @@ function Result({ v }: { v: RoomView }) {
       <Dock><Btn kind="primary" wide reveal onClick={() => setPoster(true)}><Share2 aria-hidden="true" />{t("share")}</Btn></Dock>
       {poster && <PosterSheet v={v} win={win} close={() => setPoster(false)} words={() => void share()} />}
     </Reveal>
+  );
+}
+
+/** Who's eating: the table's faces in a row, popping in once the stamp is down (Steve, 2026-12-02). */
+function Diners({ v }: { v: RoomView }) {
+  const names = v.members.map((m) => memberName(v, m));
+  const shown = v.members.slice(0, 8);
+  return (
+    <div class="diners" data-reveal-move="diners">
+      <span class="diner-faces" aria-hidden="true">
+        {shown.map((m, i) => (
+          <span key={m.id} class="diner" style={`--i:${i};background:${AVATAR_GELS[i % AVATAR_GELS.length]}`}>
+            {Array.from(names[i])[0]}
+          </span>
+        ))}
+      </span>
+      <span class="small muted">{t("posterTogether", { names: names.slice(0, 6).join(t("listSep")) + (names.length > 6 ? "…" : "") })}</span>
+    </div>
   );
 }
 

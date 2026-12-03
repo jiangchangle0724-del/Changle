@@ -2,6 +2,7 @@
 // searching again.
 import { RANGES, RANGE_MODES, type RangeId, type RangeMode } from "../../engine";
 import { t, tx, type Key } from "../i18n";
+import { Segmented } from "./common";
 
 const MODES: [RangeMode, Key][] = [
   ["walk", "rangeWalk"],
@@ -15,13 +16,7 @@ export function RangePicker({ value, onChange }: { value: RangeId; onChange: (r:
   const mode = RANGES[value].mode;
   return (
     <div class="range">
-      <div class="seg tabs" role="group" aria-label={t("range")}>
-        {MODES.map(([m, label]) => (
-          <button class="press" key={m} type="button" aria-pressed={mode === m} onClick={() => m !== mode && onChange(DEFAULT[m])}>
-            {t(label)}
-          </button>
-        ))}
-      </div>
+      <Segmented class="tabs" label={t("range")} value={mode} onChange={(m) => onChange(DEFAULT[m])} options={MODES.map(([m, label]) => ({ id: m, label: t(label) }))} />
       {mode === "any" ? (
         <p class="muted small">{t("rangeAnyHint")}</p>
       ) : (
