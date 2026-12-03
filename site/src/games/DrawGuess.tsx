@@ -175,6 +175,8 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
               <span className="hint">{zh ? "能看" : "may look"}</span>
             </p>
             <Cloche
+              // (what it says is what a screen reader says: the same words)
+              label={zh ? "点一下看词" : "Tap to see the words"}
               open={lidOpen}
               onOpen={() => {
                 setLidOpen(true);
