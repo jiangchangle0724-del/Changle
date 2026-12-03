@@ -316,6 +316,19 @@ it steps aside there, over a sheet, and once the time is set (the top of the pag
 sections decide when it shows (`BestDock` in `src/client/ui/Event.tsx`); with less motion it fades
 in where it stays. Tests in `tests/e2e/dock.spec.ts`.
 
+### Together, live (多人实时)
+
+Everyone with the page open sees the others at work (2026-12-02), as people see each other in a
+shared document. A slot someone else just changed rings once, lit when they said yes and grey when
+they took it back, and the first slot of theirs shows their name above it for a moment (2.4 s,
+`PING_MS`); changes coming in one after another add up, with each name once. Nobody's own taps
+ring on their own page, nor a row the host is filling in for someone. When the host sets the time,
+the row they tapped flies up into the "定了" card at the top of the page, which comes into view
+(a FLIP with the Web Animations API, from the row's place to the card's). Everyone else who has the
+page open is told ("刚定了：12月5日 周六 晚上") and the slot lights up twice, without their page
+moving. A page opened on a time already set just shows it. With less motion the ring stays still,
+the slot is lit without pulsing, and nothing flies. Tests in `tests/e2e/together.spec.ts`.
+
 ### Who's still to answer, and the words for the group chat
 
 A page in WeChat can't send anyone a notification, so the page gives words to paste into the

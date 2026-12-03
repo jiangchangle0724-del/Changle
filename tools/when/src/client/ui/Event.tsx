@@ -59,6 +59,10 @@ const HOLD_MS = 280;
 const HOLD_SLOP = 8;
 /** 拖着涂: how near the top or bottom of the window a drag scrolls the page, in pixels. */
 const EDGE = 56;
+/** How long a slot someone else just changed shows it (a ring, and their name on the first of theirs). */
+const PING_MS = 2400;
+/** One slot someone else just changed, while the page shows it. `n` restarts its ring when it changes again. */
+type Ping = { id: string; name: string; up: boolean; tag: boolean; n: number };
 /** A fill of many slots lights them one after another: this much later each step from the top left, up to the last. */
 const WAVE_STEP_MS = 24;
 const WAVE_LAST_MS = 480;
@@ -178,6 +182,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     el?.addEventListener("touchmove", holdStill, { passive: false });
     gridRef.current = el;
   }, []);
+  // 多人实时: the slots others just changed, with who; the time this phone just set, flying up from
+  // where it was tapped; the time someone else just set, lit for a moment
+  const [pings, setPings] = useState<ReadonlyMap<SlotKey, Ping>>(() => new Map());
+  const pingTimer = useRef<ReturnType<typeof setTimeout>>();
+  const pingCount = useRef(0);
+  const lastPeople = useRef<readonly Person[] | null>(null);
+  const flight = useRef<{ slot: SlotKey; from: DOMRect } | null>(null);
+  const lastSet = useRef<SlotKey | null | undefined>(undefined);
+  const [justSet, setJustSet] = useState<SlotKey | null>(null);
   // a fill of many slots at once: when each of them lights up, from the top left
   const [wave, setWave] = useState<ReadonlyMap<SlotKey, number> | null>(null);
   const waveTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -428,7 +441,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
   };
-  useEffect(() => () => (clearTimeout(saveTimer.current), clearTimeout(undoTimer.current), clearTimeout(tappedTimer.current), clearTimeout(waveTimer.current)), []);
+  useEffect(() => () => (clearTimeout(saveTimer.current), clearTimeout(undoTimer.current), clearTimeout(tappedTimer.current), clearTimeout(waveTimer.current), clearTimeout(pingTimer.current)), []);
   // one of the others has just filled in: the line at the top says so for a moment
   const done = useFinished(snap?.state.people, [snap?.me, proxy?.id]);
   // Vancouver's forecast, when any of the days asked about is in the coming week
@@ -439,6 +452,84 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     const self = snap.state.people.find((p) => p.id === snap.me)?.name ?? null;
     rememberCrew({ code, title: snap.state.title, names: crewOf(snap.state.invited, snap.state.people, self), at: Date.now() });
   }, [snap?.host, snap?.state.v]);
+
+  // 多人实时 (as people see each other in a shared document): a new state from the live line, and
+  // someone else's answers in it changed. Each slot they changed shows a ring for a moment, and the
+  // first of each person's carries their name. This phone's own row, and one it fills in for
+  // someone, show nothing: the person tapping knows.
+  useEffect(() => {
+    if (!snap) return;
+    const now = snap.state.people;
+    const before = lastPeople.current;
+    lastPeople.current = now;
+    if (!before) return;
+    const order = (slot: SlotKey) => {
+      const at = parseSlot(slot);
+      return at ? snap.state.days.indexOf(at.day) * 8 + partsOf(snap.state.grain).indexOf(at.part) : 0;
+    };
+    const fresh: [Person, SlotKey[], Answers][] = [];
+    for (const p of now) {
+      if (p.id === snap.me || p.id === proxy?.id) continue;
+      const was = before.find((b) => b.id === p.id)?.answers ?? {};
+      const changed = [...new Set([...Object.keys(was), ...Object.keys(p.answers)])].filter((slot) => (was[slot] ?? 0) !== (p.answers[slot] ?? 0)).sort((a, b) => order(a) - order(b));
+      if (changed.length > 0) fresh.push([p, changed, was]);
+    }
+    if (fresh.length === 0) return;
+    // changes coming in one after another add up, and each person's name shows once among them
+    setPings((showing) => {
+      const next = new Map(showing);
+      for (const [p, changed, was] of fresh) {
+        const named = [...showing.values()].some((x) => x.id === p.id && x.tag);
+        changed.forEach((slot, i) => {
+          const kept = showing.get(slot);
+          next.set(slot, { id: p.id, name: p.name, up: (p.answers[slot] ?? 0) > (was[slot] ?? 0), tag: (kept?.id === p.id && kept.tag) || (!named && i === 0), n: ++pingCount.current });
+        });
+      }
+      return next;
+    });
+    clearTimeout(pingTimer.current);
+    pingTimer.current = setTimeout(() => setPings(new Map()), PING_MS);
+  }, [snap?.state.v]);
+
+  // 定下来: the time set from this phone flies up from the row it was tapped on into the card at the
+  // top of the page, which comes into view; one set elsewhere while the page was open says so, and
+  // its slot lights for a moment. A page opened on a time already set shows it, plainly.
+  const setKey = snap?.state.settled ? slotKey(snap.state.settled.day, snap.state.settled.part) : null;
+  useEffect(() => {
+    if (!snap) return;
+    const now = setKey;
+    const was = lastSet.current;
+    lastSet.current = now;
+    if (was === undefined || now === was || now === null) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mine = flight.current?.slot === now ? flight.current : null;
+    flight.current = null;
+    if (mine) {
+      scrollTo({ top: 0 });
+      const card = document.querySelector<HTMLElement>(".set");
+      if (!card || still || typeof card.animate !== "function") return;
+      const to = card.getBoundingClientRect();
+      const ms = parseFloat(getComputedStyle(card).getPropertyValue("--dur-emphasis")) || 400;
+      card.animate(
+        [
+          {
+            transformOrigin: "top left",
+            transform: `translate(${mine.from.left - to.left}px, ${mine.from.top - to.top}px) scale(${mine.from.width / to.width}, ${mine.from.height / to.height})`,
+            opacity: 0.5,
+          },
+          { transformOrigin: "top left", transform: "none", opacity: 1 },
+        ],
+        { duration: ms, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      );
+      return;
+    }
+    const set = snap.state.settled;
+    if (was === null && set) {
+      say("liveSet", { when: whenLabel(set.day, set.part, lang, set.from, set.to) });
+      setJustSet(now);
+      setTimeout(() => setJustSet(null), PING_MS);
+    }
+  }, [setKey, snap === null]);
 
   if (gone) {
     return (
@@ -556,7 +647,13 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     return given ? whenLabel(day, part, lang, given[0], given[1]) : t("timeTapped", { when: slotLabel(day, part, lang) });
   };
   /** Settle a slot: at the stretch that suits the most, by the period, when that's narrower than the whole of it. */
-  const settle = (x: Tally) => act({ do: "settle", slot: x.slot, ...(x.meet ? { from: x.meet.from, to: x.meet.to } : {}) });
+  const settle = (x: Tally) => {
+    // where it was tapped, for it to fly up from once it's set
+    const from = document.querySelector(`.best li[data-key="${x.slot}"]`)?.getBoundingClientRect();
+    flight.current = from && !state.settled ? { slot: x.slot, from } : null;
+    return act({ do: "settle", slot: x.slot, ...(x.meet ? { from: x.meet.from, to: x.meet.to } : {}) });
+  };
+
   // when to answer by, and who on the host's list is still to answer
   const late = state.deadline !== null && Date.now() >= state.deadline;
   const waiting = missing(state.invited, people);
@@ -1139,6 +1236,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                 const seenPeople = some ?? people;
                 // what the slot shows: my answer, or what a drag over it is painting
                 const painted = !!paintedSlots?.has(slot);
+                const ping = pings.get(slot);
                 const answer = painted ? paint!.brush : mine[slot];
                 const rank = some ? 0 : rankOf(slot);
                 const range = partRange(state.grain, part);
@@ -1155,6 +1253,7 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                     data-slot={slot}
                     data-paint={painted ? "" : undefined}
                     data-wave={wave?.has(slot) ? "" : undefined}
+                    data-just-set={slot === justSet ? "" : undefined}
                     style={wave?.has(slot) ? { "--wave": `${wave.get(slot)}ms` } : undefined}
                     aria-label={label}
                     aria-pressed={mode === "fill" ? answer !== undefined : undefined}
@@ -1192,6 +1291,11 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
                         {seen.maybe.length > 0 && <small>+{seen.maybe.length}</small>}
                         {rank > 0 && <i class="cell-rank">{rank}</i>}
                       </>
+                    )}
+                    {ping && (
+                      <i class="cell-ping" key={ping.n} data-up={ping.up ? "" : undefined} aria-hidden="true">
+                        {ping.tag && <span>{ping.name}</span>}
+                      </i>
                     )}
                   </button>
                 );
