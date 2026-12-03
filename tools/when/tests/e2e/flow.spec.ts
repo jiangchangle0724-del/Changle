@@ -439,6 +439,8 @@ test("nothing is wider than a small phone, and every button can be pressed", asy
     // and with the time set, when the page asks what's next
     await page.locator(".best li").first().locator(".btn").click();
     await expect(page.locator(".after")).toBeVisible();
+    // the time just set flies up into its card: measure it once it has landed
+    await page.locator(".set").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     await fits();
     const small = await page.evaluate(() => [...document.querySelectorAll("button, a.btn")].filter((el) => el.getBoundingClientRect().height > 0 && el.getBoundingClientRect().height < 43.5).map((el) => el.className + ":" + el.textContent));
     expect(small).toEqual([]);
