@@ -1,5 +1,5 @@
 import { DEFAULT_SLICES, sliceLabel } from "../../../data/wheel";
-import { DARES, TRUTHS } from "../../../data/truthDare";
+import { DARES, promptText, TRUTHS, type Heat } from "../../../data/truthDare";
 import type { WheelSliceKind, WheelSliceView, WheelView } from "../../protocol";
 import { clean, intIn, num, range, type Api, type GameDef } from "../api";
 
@@ -13,6 +13,8 @@ type S = {
   promptKind: "truth" | "dare" | null;
   tDeck: number[];
   dDeck: number[];
+  /** the cards' heat: 1 mild, 2 spicy; the decks are of that heat (older rooms: mild) */
+  heat?: Heat;
 };
 
 const KINDS: WheelSliceKind[] = ["drink", "safe", "truth", "dare", "again", "custom"];
@@ -34,7 +36,9 @@ function apply(s: S, api: Api) {
     case "truth":
     case "dare": {
       const key = slice.kind === "truth" ? "tDeck" : "dDeck";
-      if (!s[key].length) s[key] = api.shuffle(range((slice.kind === "truth" ? TRUTHS : DARES).length).filter((i) => (slice.kind === "truth" ? TRUTHS : DARES)[i].heat === 1));
+      const list = slice.kind === "truth" ? TRUTHS : DARES;
+      const heat = s.heat ?? 1;
+      if (!s[key].length) s[key] = api.shuffle(range(list.length).filter((i) => list[i].heat === heat));
       s.prompt = s[key].pop() ?? 0;
       s.promptKind = slice.kind;
       s.phase = "prompt";
@@ -45,7 +49,8 @@ function apply(s: S, api: Api) {
       s.result = null;
       return;
     case "custom":
-      api.penalty([me], "sip", note);
+      // a slice the table wrote itself is a thing to do: the stamp says it, in its own words
+      api.penalty([me], "sip", undefined, { say: note });
       return;
     case "drink":
       switch (slice.id) {
@@ -55,12 +60,20 @@ function apply(s: S, api: Api) {
         case "two":
           api.penalty([me], "two", note);
           return;
-        case "pick":
+        case "pick": {
+          // alone at the table there is nobody to point at, so it's the spinner's
+          if (api.ids().length < 2) {
+            api.penalty([me], "sip", note);
+            return;
+          }
           s.phase = "pick";
           return;
-        case "neighbors":
-          api.penalty([api.prev(me), api.next(me)].filter((id) => id !== me), "sip", note);
+        }
+        case "neighbors": {
+          const who = [api.prev(me), api.next(me)].filter((id, i, a) => id !== me && a.indexOf(id) === i);
+          api.penalty(who.length ? who : [me], "sip", note);
           return;
+        }
         case "all":
           api.penalty(api.ids(), "everyone", note);
           return;
@@ -75,7 +88,7 @@ export const wheel: GameDef<S> = {
   id: "wheel",
   min: 1,
   init(api) {
-    return { turn: api.ids()[0], slices: defaults(), phase: "spin", result: null, revealAt: 0, prompt: null, promptKind: null, tDeck: [], dDeck: [] };
+    return { turn: api.ids()[0], slices: defaults(), phase: "spin", result: null, revealAt: 0, prompt: null, promptKind: null, tDeck: [], dDeck: [], heat: 1 };
   },
 
   act(s, pid, g, api) {
@@ -145,10 +158,22 @@ export const wheel: GameDef<S> = {
         if (s.phase === "result") s.phase = "spin";
         return;
       }
+      case "heat": {
+        // the host turns the truth and dare cards mild or spicy; the decks refill at that heat
+        if (!host) return;
+        const heat: Heat = g.heat === 2 ? 2 : 1;
+        if (heat === (s.heat ?? 1)) return;
+        s.heat = heat;
+        s.tDeck = [];
+        s.dDeck = [];
+        return;
+      }
       case "reset": {
+        // (like "slices": a result on the screen is of the old wheel, so that turn spins again)
         if (!host || s.phase === "spinning") return;
         s.slices = defaults();
         s.result = null;
+        if (s.phase === "result") s.phase = "spin";
         return;
       }
     }
@@ -167,7 +192,7 @@ export const wheel: GameDef<S> = {
     }
   },
 
-  view(s): WheelView {
+  view(s, _pid, api): WheelView {
     const list = s.promptKind === "dare" ? DARES : TRUTHS;
     const p = s.prompt !== null ? list[s.prompt] : null;
     return {
@@ -177,8 +202,10 @@ export const wheel: GameDef<S> = {
       phase: s.phase,
       result: s.result,
       revealAt: s.revealAt,
-      prompt: p ? { zh: p.zh, en: p.en } : null,
+      // a spicy card has its own words for a table that plays for its own penalty
+      prompt: p ? promptText(p, api.customPenalty) : null,
       promptKind: s.promptKind,
+      heat: s.heat ?? 1,
     };
   },
 };

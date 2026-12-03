@@ -5,9 +5,9 @@ import { env } from "cloudflare:workers";
 import vpl from "./fixtures/bibliocommons/vpl-2026-10-31-p1.json?raw";
 import rpl from "./fixtures/bibliocommons/rpl-2026-11-01-p1.json?raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchPages, handOver, HANDOFF_MAX_BYTES, HANDOFF_SOURCES, handoffKey, takeHandoff, whatCameOf, type Get, type Page } from "../src/handoff";
+import { fetchPages, handOver, HANDOFF_MAX_BYTES, HANDOFF_SOURCES, handoffDates, handoffKey, takeHandoff, whatCameOf, type Get, type Page } from "../src/handoff";
 import { fetchStep } from "../src/run";
-import { vanParts } from "../src/time";
+import { addDays, vanParts } from "../src/time";
 import worker from "../src/worker";
 
 /** A stand-in for the Worker's secret, in these tests only. */
@@ -122,8 +122,9 @@ describe("POST /go/api/handoff", () => {
       [`source=luma-vancouver&date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
       [`source=constructor&date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
       [`date=${d}&part=0`, vpl, "source: one of vpl, rpl"],
-      [`source=vpl&date=2026-10-31&part=0`, vpl, `date: today in Vancouver, ${d}`],
-      [`source=vpl&part=0`, vpl, `date: today in Vancouver, ${d}`],
+      [`source=vpl&date=2026-10-31&part=0`, vpl, `date: today or tomorrow in Vancouver, ${d} or ${addDays(d, 1)}`],
+      [`source=vpl&date=${addDays(d, 2)}&part=0`, vpl, `date: today or tomorrow in Vancouver, ${d} or ${addDays(d, 1)}`],
+      [`source=vpl&part=0`, vpl, `date: today or tomorrow in Vancouver, ${d} or ${addDays(d, 1)}`],
       [`source=vpl&date=${d}&part=24`, vpl, "part: 0 to 23"],
       [`source=vpl&date=${d}&part=-1`, vpl, "part: 0 to 23"],
       [`source=vpl&date=${d}&part=1.5`, vpl, "part: 0 to 23"],
@@ -135,6 +136,23 @@ describe("POST /go/api/handoff", () => {
       expect(await res.json(), query).toEqual({ error });
     }
     expect((await env.CACHE.list({ prefix: "handoff:" })).keys).toEqual([]);
+  });
+
+  it("tomorrow's pages (a job started the evening before) are kept for tomorrow's run, not read now", async () => {
+    const d = addDays(today(), 1);
+    const res = await post(`source=vpl&date=${d}&part=0`, vpl);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, source: "vpl", date: d, part: 0, read: false });
+    expect((await takeHandoff(env.CACHE, d, "vpl", 0))?.raw).toBe(vpl);
+  });
+
+  it("a job hands over the run still to come: before 06:00 today's, late in the morning today's and tomorrow's, in the evening tomorrow's", () => {
+    // (B.C. keeps UTC-7: 12:50 UTC is 05:50, 20:00 UTC is 13:00, 01:00 UTC the next day is 18:00)
+    expect(handoffDates(Date.parse("2026-12-03T12:50:00Z"))).toEqual(["2026-12-03"]);
+    expect(handoffDates(Date.parse("2026-12-03T20:00:00Z"))).toEqual(["2026-12-03", "2026-12-04"]);
+    expect(handoffDates(Date.parse("2026-12-04T01:00:00Z"))).toEqual(["2026-12-04"]);
+    // started at 18:00 as set, or in the small hours as GitHub does: either way, the 06:00 run's
+    expect(handoffDates(Date.parse("2026-12-04T10:30:00Z"))).toEqual(["2026-12-04"]);
   });
 
   it("answers POST only, with the key; the rest of the API is unchanged", async () => {

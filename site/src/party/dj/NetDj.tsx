@@ -11,6 +11,7 @@ import type { DjView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { TIMES_MIN, useHeat } from "./parts";
 import { RecapLines } from "./RecapLines";
+import { PosterSave } from "./phone/PosterSave";
 import { DanmuPad } from "./phone/DanmuPad";
 import { DeckPad } from "./phone/DeckPad";
 import "../../styles/dj.css";
@@ -128,6 +129,8 @@ export function NetDj({ v, onLeave }: { v: DjView; onLeave: () => void }) {
                 : `You: 🔥 ${mine} · perfect drops ${v.deck?.perfects?.[me] ?? 0} · your songs played ${(v.deck?.heard ?? []).filter((r) => r.by === me).length}`}
             </p>
             <RecapLines v={v} zh={zh} line="djp-recap-line" note="djp-recap-note" />
+            {/* 今晚回顾海报 (Dec 2): the night's poster as a picture to keep */}
+            <PosterSave v={v} zh={zh} />
           </section>
         )}
 

@@ -182,6 +182,8 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
   const distracts = props.me.distracts ?? 0;
   // (the transit hall: standing by a light switch, with a pull left, the switches ready)
   const canPull = !!props.me.canPull;
+  // (a trickster: their punch is a feint; no distractions, no light switches)
+  const trickster = !!props.me.trickster;
   const drill = punchReady ? props.drill : null;
   const cue = drill ? (drill.cue ? " is-cue" : drill.beat < 3 ? " is-drill" : "") : "";
   return (
@@ -206,7 +208,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
       </div>
       <div class="moves">
         <div class="moves-side">
-          {canPull && (
+          {canPull && !trickster && (
             <button
               type="button"
               class="move-btn move-lights"
@@ -227,6 +229,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
               </b>
             </button>
           )}
+          {!trickster && (
           <button
             type="button"
             class={`move-btn move-distract${distracts > 0 ? "" : " is-waiting"}`}
@@ -245,6 +248,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
               {distracts}
             </b>
           </button>
+          )}
           <button
             type="button"
             class={`move-btn move-blend${blendReady ? "" : " is-waiting"}`}
@@ -264,7 +268,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
           type="button"
           class={`move-btn move-punch${punchReady ? "" : " is-waiting"}${cue}`}
           aria-disabled={!punchReady}
-          aria-label={t("punch")}
+          aria-label={t(trickster ? "feint" : "punch")}
           onPointerDown={(event) => {
             event.preventDefault();
             if (!punchReady) return;
@@ -275,7 +279,7 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
             if (event.detail === 0 && punchReady) send({ t: "punch" });
           }}
         >
-          {t(punchReady ? "punch" : "wait")}
+          {t(punchReady ? (trickster ? "feint" : "punch") : "wait")}
         </button>
       </div>
     </div>

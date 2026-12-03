@@ -17,6 +17,10 @@ const GLANCE_PULL = 0.36;
 const GLANCE_DOLLY = 0.08;
 const GLANCE_IN_MS = 420;
 const GLANCE_OUT_MS = 600;
+/** the replay's camera: how far from the blow, how long it takes to get there and to go back */
+const REPLAY_DISTANCE = 9.5;
+const REPLAY_IN_MS = 700;
+const REPLAY_OUT_MS = 650;
 
 export interface Cinema {
   /**
@@ -32,6 +36,11 @@ export interface Cinema {
   pop: (time: number, x: number, z: number, reduced: boolean) => void;
   /** the confetti flies, flutters and falls */
   update: (time: number, delta: number) => void;
+  /**
+   * the big screen's replay (every frame while it plays: where the blow was; null once it's over): the
+   * camera comes down low to it and drifts round it, then goes back to whatever it was showing
+   */
+  replay: (time: number, focus: { x: number; z: number } | null) => void;
   /** the next round on the same arena (the arena stays up between rounds): the opening shot again */
   restart: () => void;
   dispose: () => void;
@@ -99,48 +108,108 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
   const startLook = new THREE.Vector3();
   const closeEye = new THREE.Vector3();
   const closeLook = new THREE.Vector3();
+  // the replay: where it looks, since when, and once it's over, the shot it leaves from
+  const replayAt = new THREE.Vector3();
+  let replayFrom: number | null = null;
+  let replayLeft: number | null = null;
+  const replayEye = new THREE.Vector3();
+  const replayLook = new THREE.Vector3();
+  const shotEye = new THREE.Vector3();
+  const shotLook = new THREE.Vector3();
+  // (the shot as it was last frame: a replay eases in from wherever the camera was)
+  const lastEye = new THREE.Vector3();
+  const lastLook = new THREE.Vector3();
+  const fromEye = new THREE.Vector3();
+  const fromLook = new THREE.Vector3();
+  /** the replay's shot: low, near, a slow drift round the blow, eased in from the game's view */
+  const replayShot = (time: number) => {
+    const since = time - (replayFrom ?? time);
+    const c = ease(since / REPLAY_IN_MS);
+    const around = -0.42 + (since / 1000) * 0.07;
+    const pitch = THREE.MathUtils.degToRad(27);
+    replayLook.set(replayAt.x, 1.0, replayAt.z);
+    replayEye.set(
+      replayLook.x + Math.sin(around) * Math.cos(pitch) * REPLAY_DISTANCE,
+      replayLook.y + Math.sin(pitch) * REPLAY_DISTANCE,
+      replayLook.z + Math.cos(around) * Math.cos(pitch) * REPLAY_DISTANCE
+    );
+    replayEye.lerpVectors(fromEye, replayEye, c);
+    replayLook.lerpVectors(fromLook, replayLook, c);
+  };
+  /** the shot without the replay: the opening sweep, a distraction's glance, the move to the winner */
+  const baseShot = (time: number, eye: THREE.Vector3, look: THREE.Vector3, outEye: THREE.Vector3, outLook: THREE.Vector3) => {
+    outEye.copy(eye);
+    outLook.copy(look);
+    if (introAt === null) introAt = time;
+    const k = ease((time - introAt) / INTRO_MS);
+    if (k < 1) {
+      offset.subVectors(eye, look);
+      const distance = offset.length();
+      const pitch = Math.asin(offset.y / distance);
+      const yaw = Math.atan2(offset.x, offset.z);
+      const r = distance * (1.22 - 0.22 * k);
+      const p = THREE.MathUtils.lerp(THREE.MathUtils.degToRad(20), pitch, k);
+      const y = THREE.MathUtils.lerp(-0.62, yaw, k);
+      startLook.set(look.x, look.y + 1.5, look.z - 3.4);
+      outLook.lerpVectors(startLook, look, k);
+      outEye.set(outLook.x + Math.sin(y) * Math.cos(p) * r, outLook.y + Math.sin(p) * r, outLook.z + Math.cos(y) * Math.cos(p) * r);
+      return;
+    }
+    if (endedAt === null) {
+      // a distraction: the camera turns part of the way to the swing and moves in a little, then back
+      if (time < glanceUntil) {
+        const g = Math.min(ease((time - glanceFrom) / GLANCE_IN_MS), ease((glanceUntil - time) / GLANCE_OUT_MS));
+        outLook.lerp(glanceAt, GLANCE_PULL * g);
+        outEye.lerp(outLook, GLANCE_DOLLY * g);
+      }
+      return;
+    }
+    if (!hasWinner) return;
+    // the winner: down to them, a little to the side, and a slow drift round while they dance
+    const since = time - endedAt - CLOSE_AFTER_MS;
+    if (since <= 0) return;
+    const c = ease(since / CLOSE_MS);
+    const drift = Math.max(0, since - CLOSE_MS) / 1000;
+    const around = 0.18 + drift * 0.05;
+    closeLook.set(winnerAt.x, 1.15, winnerAt.z);
+    const distance = 10.5;
+    const pitch = THREE.MathUtils.degToRad(36);
+    closeEye.set(closeLook.x + Math.sin(around) * Math.cos(pitch) * distance, closeLook.y + Math.sin(pitch) * distance, closeLook.z + Math.cos(around) * Math.cos(pitch) * distance);
+    outEye.lerpVectors(eye, closeEye, c);
+    outLook.lerpVectors(look, closeLook, c);
+  };
   return {
     shot(time, eye, look, reduced, outEye, outLook) {
       outEye.copy(eye);
       outLook.copy(look);
       if (reduced) return;
-      if (introAt === null) introAt = time;
-      const k = ease((time - introAt) / INTRO_MS);
-      if (k < 1) {
-        offset.subVectors(eye, look);
-        const distance = offset.length();
-        const pitch = Math.asin(offset.y / distance);
-        const yaw = Math.atan2(offset.x, offset.z);
-        const r = distance * (1.22 - 0.22 * k);
-        const p = THREE.MathUtils.lerp(THREE.MathUtils.degToRad(20), pitch, k);
-        const y = THREE.MathUtils.lerp(-0.62, yaw, k);
-        startLook.set(look.x, look.y + 1.5, look.z - 3.4);
-        outLook.lerpVectors(startLook, look, k);
-        outEye.set(outLook.x + Math.sin(y) * Math.cos(p) * r, outLook.y + Math.sin(p) * r, outLook.z + Math.cos(y) * Math.cos(p) * r);
-        return;
-      }
-      if (endedAt === null) {
-        // a distraction: the camera turns part of the way to the swing and moves in a little, then back
-        if (time < glanceUntil) {
-          const g = Math.min(ease((time - glanceFrom) / GLANCE_IN_MS), ease((glanceUntil - time) / GLANCE_OUT_MS));
-          outLook.lerp(glanceAt, GLANCE_PULL * g);
-          outEye.lerp(outLook, GLANCE_DOLLY * g);
+      if (replayFrom !== null) {
+        replayShot(time);
+        outEye.copy(replayEye);
+        outLook.copy(replayLook);
+      } else if (replayLeft !== null && time - replayLeft < REPLAY_OUT_MS) {
+        // (just after a replay: from where it left off, back to whatever the shot is now)
+        baseShot(time, eye, look, shotEye, shotLook);
+        const c = ease((time - replayLeft) / REPLAY_OUT_MS);
+        outEye.lerpVectors(replayEye, shotEye, c);
+        outLook.lerpVectors(replayLook, shotLook, c);
+      } else baseShot(time, eye, look, outEye, outLook);
+      lastEye.copy(outEye);
+      lastLook.copy(outLook);
+    },
+    replay(time, focus) {
+      if (focus) {
+        if (replayFrom === null) {
+          replayFrom = time;
+          fromEye.copy(lastEye);
+          fromLook.copy(lastLook);
         }
-        return;
+        replayAt.set(focus.x, 0, focus.z);
+        replayLeft = null;
+      } else if (replayFrom !== null) {
+        replayFrom = null;
+        replayLeft = time;
       }
-      if (!hasWinner) return;
-      // the winner: down to them, a little to the side, and a slow drift round while they dance
-      const since = time - endedAt - CLOSE_AFTER_MS;
-      if (since <= 0) return;
-      const c = ease(since / CLOSE_MS);
-      const drift = Math.max(0, since - CLOSE_MS) / 1000;
-      const around = 0.18 + drift * 0.05;
-      closeLook.set(winnerAt.x, 1.15, winnerAt.z);
-      const distance = 10.5;
-      const pitch = THREE.MathUtils.degToRad(36);
-      closeEye.set(closeLook.x + Math.sin(around) * Math.cos(pitch) * distance, closeLook.y + Math.sin(pitch) * distance, closeLook.z + Math.cos(around) * Math.cos(pitch) * distance);
-      outEye.lerpVectors(eye, closeEye, c);
-      outLook.lerpVectors(look, closeLook, c);
     },
     glance(time, x, z, lastsMs) {
       glanceAt.set(x, 0.9, z);
@@ -165,6 +234,8 @@ export function addCinema(scene: THREE.Scene, colors: readonly string[], intro: 
       }
     },
     restart() {
+      replayFrom = null;
+      replayLeft = null;
       introAt = null;
       endedAt = null;
       glanceUntil = 0;

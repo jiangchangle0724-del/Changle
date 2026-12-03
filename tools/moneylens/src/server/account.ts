@@ -461,7 +461,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       const erasing = pendingErase(db);
       return {
         status: 200,
-        json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id), consent: config.consent ? consentNeeded(db) : [] },
+        json: { ok: true, vault: vaultHeld(db), unlocked: isUnlocked(db, session.id), ways: listWays(db), limits: { vaultBytes: config.limits.vaultBytes, writesPerDay: config.limits.writesPerDay }, erasing: erasing && shownErase(erasing, session.id), consent: config.consent ? consentNeeded(db) : [], closing: config.closing },
         ...(erasing ? { wake: nextWake(erasing.due, now) } : {}),
       };
     }
@@ -470,6 +470,8 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
       if (!body || typeof body.vault !== "string" || !Array.isArray(body.ways)) return no(400, "bad-request");
       const vault = body.vault;
       const before = vaultHeld(db);
+      // (MoneyLens is closing: nothing new is begun, ADM-5)
+      if (before === null && config.closing !== null) return no(410, "closing");
       // (nobody starts using MoneyLens before agreeing to what it asks: CON-1, CON-5; assessment 1.22)
       if (before === null && config.consent && consentNeeded(db).length > 0) return no(428, "consent");
       // The same vault again is the same answer, and nothing more: its ways in stay as they are, and the session that

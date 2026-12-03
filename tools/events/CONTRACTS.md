@@ -38,7 +38,10 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
   each handed its own 15 by id (with offsets they took the same ones, one step's writes shifting the next's),
   at most 10 rounds (30 steps and the publish) or 12 minutes; then it publishes again, unless the
   morning's run is under way. Since 3 December, 9 rounds: first, where the list's places are
-  (below), at most 2 steps of 8 venues; a publish then also when places were found. Workers AI's free allowance is 10,000 neurons a day: the first pass
+  (below), at most 2 steps of 8 venues; a publish then also when places were found. Since 3 December
+  (v5) the same answer has an English sentence too (`"e"`, `summary_en`: the English page had none),
+  with the Chinese one's rules (`groundedEn`: no praise, no people or country the source doesn't say;
+  when it breaks one, or isn't English, only the English is left out). Workers AI's free allowance is 10,000 neurons a day: the first pass
   over ~650 events takes about a quarter of it, a day's new events a few percent. When it's used up
   the AI answers with an error and the next hour tries again; nothing breaks.
 
@@ -223,6 +226,12 @@ source reads today's page from KV and parses it like a fetched one; only for a p
 does it fetch, and its `note` says so. One page a request, as one page is one step: the free plan's
 10 ms. The code for both ends is `src/handoff.ts`.
 
+Since 3 December the job is also set for 18:00 the evening before (GitHub started its scheduled jobs
+8 to 10 hours late every day from 25 November to 2 December: the 05:50 one came in the afternoon, and
+every morning's list had yesterday's library events). Whenever it starts it hands over the run still to
+come (`handoffDates`: before 06:00 today's; 06:00 to 15:00 today's and tomorrow's; later tomorrow's),
+and the Worker takes a page for today's run or tomorrow's (kept for it, not read now).
+
 GitHub starts the job hours late most days, so a page that comes after the run went past its library
 (table `runs`: published, or its cursor beyond that source) is read when it comes (`src/arrival.ts`):
 the same step, through the same loopback binding, a request of its own; its `note` ends `read when it
@@ -337,7 +346,28 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   maps app; the phone's back button, Esc, a tap on the map or × close it. A button finds where you
   are (the browser asks first), puts a dot there and says how far each place is; away from Greater
   Vancouver the map stays. With reduced motion nothing glides. Without script, the places are
-  listed under the map. Events that started on an earlier day are folded under the day's
+  listed under the map.
+  本周末去哪玩 (`/go/weekly`, 3 December, `src/weekly.ts`; linked under the weekend's list): this
+  weekend's picks as pictures for a WeChat group and Xiaohongshu. `weeklyPicks` takes the weekend's
+  own events (Friday's evening) and what runs through it from before (only lights, markets, art,
+  family and outdoor things running 92 days at most, or a season Showpass sells as one ticket: a
+  concert "until February" is a series of dates), not over, cancelled or postponed, not a pass, a
+  pack of tickets or a course; one name once ("等 2 场"); ranked by Steve's featured (+20), its own
+  picture (+6), its kind (festivals 6 … social 1), the season's draws by name (+2), Showpass's season
+  (+2), in Chinese (+3), a Chinese name, free, Saturday or Sunday (+1 each), a library's program
+  (−4), a talk (−5), a time to be announced (−2); eight at most, three of the festivals' kind and two
+  of any other, three from Vancouver and two from any other area, one per building, three that run
+  through it; sixteen more to tick in. The page draws the pictures itself (canvas, 1080×1440, 3:4,
+  the site's colours read from its tokens): a cover with the best-ranked four with pictures (words
+  under each photo: a poster's own words fought them on it), pages of four, and a last one with a QR
+  code to `/go/?day=weekend` (`QR_WEEKEND`, made with python-qrcode and read back with OpenCV; for
+  WeChat: Xiaohongshu may not take a QR code, so it's the last). Each shows as a picture to
+  long-press and save (`-webkit-touch-callout` allowed on them only); "全部存到相册" shares the
+  files where the phone can. A picture that didn't come shows its kind. Ticking picks in or out
+  draws them again and changes the caption (the picks in lines, the tags), which has a copy button.
+  The events' pictures come through `/go/img/<slug>` (`pictureOf`: a listed event's own JPEG, PNG,
+  WebP, GIF or AVIF, never an SVG, 8 MB at most, kept a day), since a canvas with another site's
+  picture can't be saved. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come

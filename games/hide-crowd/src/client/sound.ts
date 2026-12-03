@@ -290,6 +290,38 @@ export const sfx = {
     voice("square", 392, 370, t, 0.13, 0.09);
     voice("square", 294, 262, t + 0.14, 0.22, 0.09);
   },
+  /**
+   * a trickster drew a punch: the sad trombone, three notes down and the last one wobbling (the big
+   * screen and the one who threw it); the trickster hears `fooledThem`
+   */
+  fooled(): void {
+    const t = now();
+    if (t === null) return;
+    duck(t, 1.2);
+    voice("sawtooth", midi(58), midi(57.6), t + 0.12, 0.2, 0.07);
+    voice("sawtooth", midi(57), midi(56.6), t + 0.34, 0.2, 0.07);
+    voice("sawtooth", midi(56), midi(55.6), t + 0.56, 0.2, 0.07);
+    // (the last one long, sliding down a little, with a slow wobble)
+    for (let index = 0; index < 6; index++) {
+      const at = t + 0.78 + index * 0.1;
+      voice("sawtooth", midi(55 - index * 0.12 + (index % 2 ? -0.25 : 0.25)), midi(55 - (index + 1) * 0.12), at, 0.12, 0.07);
+    }
+  },
+  /** a trickster's punch drawn, on the trickster's own phone: a sly little run up */
+  fooledThem(): void {
+    const t = now();
+    if (t === null) return;
+    [67, 71, 74, 79].forEach((note, index) => voice("triangle", midi(note), midi(note), t + index * 0.07, 0.16, 0.12));
+    voice("sine", midi(91), midi(91), t + 0.3, 0.3, 0.05);
+  },
+  /** the big screen's replay starts: a cymbal drawn backwards up into a low hit, and the tape slows */
+  replay(): void {
+    const t = now();
+    if (t === null) return;
+    hiss(t, 0.55, 0.13, 700, 7_500, 0.9);
+    voice("sine", 110, 42, t + 0.55, 0.5, 0.32);
+    voice("triangle", 330, 150, t + 0.55, 0.35, 0.06);
+  },
   /** you were spotted */
   spotted(): void {
     const t = now();

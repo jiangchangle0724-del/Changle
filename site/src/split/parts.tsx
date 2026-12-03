@@ -44,7 +44,7 @@ export function Bar({ title, onBack, close, right, lang }: { title: ReactNode; o
 }
 
 /** A token's value as the page computes it (a duration in ms, or 0 when it isn't one). */
-function tokenMs(name: string): number {
+export function tokenMs(name: string): number {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return v.endsWith("ms") ? parseFloat(v) : v.endsWith("s") ? parseFloat(v) * 1000 : 0;
 }

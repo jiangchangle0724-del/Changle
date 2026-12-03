@@ -95,7 +95,7 @@ test("the deployed server asks for agreement first: wrangler.jsonc says so", () 
 test("a vault is not made before everything is agreed to; then it is, and the record says what, which version, in which language", async () => {
   const s = server();
   const phone = await s.device();
-  assert.deepEqual(await standing(phone), { at: "no-vault", consent: [...CONSENT_ITEMS] });
+  assert.deepEqual(await standing(phone), { at: "no-vault", consent: [...CONSENT_ITEMS], closing: null });
   const made = await draft("seven tidal marmots in a canoe");
   assert.ok(made.ok);
   assert.equal(await keep(phone, made.draft), "consent");
@@ -190,12 +190,12 @@ test("erasing the vault leaves what was agreed to; a server set not to ask asks 
   const made = await draft("seven tidal marmots in a canoe");
   assert.ok(made.ok && (await keep(phone, made.draft)) === "ok");
   assert.equal((await phone("vault/erase", { vault: made.draft.vault.id, confirm: "erase" }))?.status, 200);
-  assert.deepEqual(await standing(phone), { at: "no-vault", consent: [] });
+  assert.deepEqual(await standing(phone), { at: "no-vault", consent: [], closing: null });
   assert.equal(s.rows().length, 5);
   // with CONSENT "off", nothing is asked and a vault is made at once; what is agreed to is still recorded
   const plain = server(configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, CONSENT: "off" })!);
   const laptop = await plain.device();
-  assert.deepEqual(await standing(laptop), { at: "no-vault", consent: [] });
+  assert.deepEqual(await standing(laptop), { at: "no-vault", consent: [], closing: null });
   const other = await draft("seven tidal marmots in a canoe");
   assert.ok(other.ok);
   assert.equal(await keep(laptop, other.draft), "ok");

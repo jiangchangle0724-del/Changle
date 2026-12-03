@@ -1819,3 +1819,269 @@
     display: none;
   }
 }
+
+/* 照片墙 on the big screen (PhotoWall.tsx, Dec 2): a new photo big, as a polaroid with a flash and
+   its sender's name; then a little fanned stack of the latest ones on the right */
+.dj-polaroid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 14px 16px;
+  border-radius: var(--r-small);
+  background: var(--color-paper);
+  box-shadow: 0 24px 60px color-mix(in oklab, var(--night) 70%, transparent);
+}
+.dj-polaroid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--dusk);
+}
+.dj-polaroid figcaption {
+  overflow: hidden;
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dj-photo-pop {
+  position: absolute;
+  top: 200px;
+  right: 96px;
+  z-index: 43;
+  width: 360px;
+  margin: 0;
+  pointer-events: none;
+  rotate: 4deg;
+  animation:
+    dj-photo-in var(--dur-emphasis) var(--ease-pop) both,
+    dj-gift-out var(--dur-emphasis) var(--ease-out) calc(var(--big-ms) - var(--dur-emphasis)) forwards;
+}
+.dj-photo-pop.is-small {
+  top: auto;
+  right: 32px;
+  bottom: 32px;
+  width: 230px;
+}
+.dj-photo-pop.is-small figcaption {
+  font-size: 22px;
+}
+.dj-photo-flash {
+  position: absolute;
+  inset: -24px;
+  border-radius: var(--r-panel);
+  background: var(--color-paper);
+  opacity: 0;
+  pointer-events: none;
+  animation: dj-photo-flash 600ms var(--ease-out);
+}
+.dj-photo-stack {
+  position: absolute;
+  right: 130px;
+  bottom: 150px;
+  z-index: 5;
+  width: 140px;
+  height: 185px;
+  pointer-events: none;
+}
+.dj-photo-stack .dj-polaroid {
+  position: absolute;
+  inset: 0;
+  gap: 0;
+  padding: 7px 7px 20px;
+  rotate: calc(var(--i) * 8deg + 3deg);
+  translate: calc(var(--i) * 16px) 0;
+  animation: dj-gift-fade var(--dur-emphasis) var(--ease-out);
+}
+@keyframes dj-photo-in {
+  from {
+    opacity: 0;
+    transform: scale(1.5) rotate(-12deg);
+  }
+}
+@keyframes dj-photo-flash {
+  from {
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-photo-pop {
+    animation:
+      dj-gift-fade var(--dur-enter) linear both,
+      dj-gift-out var(--dur-emphasis) linear calc(var(--big-ms) - var(--dur-emphasis)) forwards;
+  }
+  .dj-photo-flash {
+    display: none;
+  }
+}
+
+/* 今晚回顾海报 on the big screen (Poster.tsx, Dec 2): the night as a poster when the set is over, the
+   wall's photos as polaroids dropping in one by one */
+.dj-end.dj-poster {
+  top: 80px;
+  display: grid;
+  grid-template-columns: 1fr 500px;
+  gap: 40px;
+  align-items: stretch;
+  width: 1380px;
+  min-width: 0;
+  min-height: 700px;
+  padding: 48px 56px;
+  border-radius: 40px;
+  background:
+    radial-gradient(90% 70% at 0% 0%, color-mix(in oklab, var(--gel) 26%, transparent), transparent 70%),
+    radial-gradient(70% 60% at 100% 100%, color-mix(in oklab, var(--gel) 16%, transparent), transparent 70%),
+    var(--night);
+  text-align: left;
+  animation: dj-gift-in var(--dur-emphasis) var(--ease-pop) both;
+}
+.dj-poster-side {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+.dj-poster-kicker {
+  color: var(--gel);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+}
+.dj-poster-title {
+  margin: 0;
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-size: 76px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.dj-poster-tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 16px;
+}
+.dj-poster-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: 24px;
+  background: color-mix(in oklab, var(--moon) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gel) 35%, transparent);
+  color: var(--haze);
+  font-size: 24px;
+  font-weight: 700;
+}
+.dj-poster-tile b {
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-size: 60px;
+  font-weight: 900;
+  line-height: 1;
+}
+.dj-poster-honors {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dj-poster-honors li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-size: 38px;
+  font-weight: 900;
+}
+.dj-poster-honors em {
+  padding: 4px 16px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 800;
+}
+.dj-poster-honors small {
+  color: var(--haze);
+  font-size: 26px;
+  font-weight: 800;
+}
+.dj-poster .dj-end-note {
+  margin-top: auto;
+}
+.dj-poster-wall {
+  position: relative;
+  min-height: 600px;
+}
+.dj-poster-wall.is-lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.dj-poster-wall .dj-polaroid {
+  position: absolute;
+  width: 250px;
+  padding: 10px 10px 12px;
+  gap: 6px;
+  animation: dj-photo-in var(--dur-emphasis) var(--ease-pop) both;
+  animation-delay: calc(var(--i) * 140ms + 300ms);
+}
+.dj-poster-wall .dj-polaroid figcaption {
+  font-size: 20px;
+}
+.dj-poster-wall .dj-polaroid:nth-child(1) {
+  top: 0;
+  left: 10px;
+  rotate: -7deg;
+}
+.dj-poster-wall .dj-polaroid:nth-child(2) {
+  top: 30px;
+  right: 0;
+  rotate: 6deg;
+}
+.dj-poster-wall .dj-polaroid:nth-child(3) {
+  top: 270px;
+  left: 0;
+  rotate: 4deg;
+}
+.dj-poster-wall .dj-polaroid:nth-child(4) {
+  top: 300px;
+  right: 10px;
+  rotate: -5deg;
+}
+.dj-poster-wall .dj-polaroid:nth-child(5) {
+  top: 160px;
+  left: 120px;
+  rotate: -2deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-end.dj-poster,
+  .dj-poster-wall .dj-polaroid {
+    animation: dj-gift-fade var(--dur-enter) linear both;
+  }
+}
+/* (the poster up: the logo and the card to scan step aside; the poster says where it's from) */
+.dj-stage:has(.dj-poster) .dj-head,
+.dj-stage:has(.dj-poster) .dj-join,
+.dj-stage:has(.dj-poster) .dj-local-btn {
+  visibility: hidden;
+}
+.dj-poster-brand {
+  color: var(--haze);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+}

@@ -78,7 +78,7 @@ test("the gate: closed unless it is set open, and to whom", () => {
 test("the settings: an origin or nothing, and quotas within bounds", () => {
   for (const bad of [undefined, "", "http://money.changle.test", "https://money.changle.test/", "https://money.changle.test/app", "https://MONEY.changle.test", "money.changle.test", "https://a b", 5]) assert.equal(configOf({ ORIGIN: bad, GATE: "owner" }), null);
   const plain = configOf({ ORIGIN })!;
-  assert.deepEqual(plain, { origin: ORIGIN, home: "https://changle.ca", gate: { mode: "closed" }, limits: LIMITS, consent: true });
+  assert.deepEqual(plain, { origin: ORIGIN, home: "https://changle.ca", gate: { mode: "closed" }, limits: LIMITS, consent: true, closing: null });
   // (agreeing first is asked for unless the setting says "off" in those words: left out or mistyped, it asks)
   for (const [said, asked] of [["off", false], ["required", true], ["Off", true], ["of", true], [false, true], ["", true], [undefined, true]] as const) assert.equal(configOf({ ORIGIN, CONSENT: said })!.consent, asked);
   assert.equal(configOf({ ORIGIN: "https://127.0.0.1:8795" })!.origin, "https://127.0.0.1:8795");
@@ -497,7 +497,7 @@ test("the vault and its chunks: started once, and synced through the frames", as
   const me = await enter(db, A, T0, cfg);
   const now = T0 + 1000;
   const [vault, other] = [newId(), newId()];
-  assert.deepEqual(ask(db, A, me.hash, "vault", now, cfg).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: LIMITS.vaultBytes, writesPerDay: 10 }, consent: [] });
+  assert.deepEqual(ask(db, A, me.hash, "vault", now, cfg).json, { ok: true, vault: null, unlocked: false, ways: [], erasing: null, limits: { vaultBytes: LIMITS.vaultBytes, writesPerDay: 10 }, consent: [], closing: null });
   const made = waysFor(vault);
   const start = (id: unknown, ways: unknown = made.ways): Promise<Answer> => asking(db, A, me.hash, "vault/start", now, cfg, json(JSON.stringify({ vault: id, ways })));
   for (const body of ["", "{}", "[]", `{"vault":5}`, `{"vault":"short"}`, JSON.stringify({ vault })]) assert.deepEqual(why(await asking(db, A, me.hash, "vault/start", now, cfg, json(body))), [400, "bad-request"], body);

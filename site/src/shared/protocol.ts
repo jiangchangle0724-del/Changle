@@ -120,6 +120,8 @@ export type Fx =
   | "sfx"
   /** 打碟's 唱歌模式: a cheer for the singer (data [kind]) */
   | "cheer"
+  /** 打碟's 照片墙: a player's photo is on the big screen's wall */
+  | "photo"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
   | "toss";
 
@@ -167,6 +169,8 @@ export type RogueView = {
   tally?: Record<string, number>;
   /** 每张牌可换玩法: the host's choice for each rank, by variant id (a rank left out plays the classic way) */
   house?: Partial<Record<Rank, string>>;
+  /** which deck of the night this is, from 1 */
+  deck?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   grab: { next: number; claimed: Record<string, number>; endsAt: number } | null;
@@ -369,6 +373,8 @@ export type WheelView = {
   revealAt: number;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
+  /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
+  heat: 1 | 2;
 };
 
 export type SuperView = {

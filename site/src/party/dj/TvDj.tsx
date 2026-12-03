@@ -15,7 +15,6 @@ import { Floor3D } from "./Floor3D";
 import { Countdown, DropParty, HintLine, PadChips, SongSweep, UpNext, usePadEvents } from "./deck/TvDeck";
 import { LocalPanel } from "./local/LocalPanel";
 import { FloorGrid, phaseName, useHeardPhase, useHeat } from "./parts";
-import { RecapLines } from "./RecapLines";
 import { SharedPhone } from "./SharedPhone";
 import { useBooth } from "./useBooth";
 import { takePrimed } from "../../lib/primeAudio";
@@ -30,6 +29,8 @@ import { ytBpm } from "./phone/youtube";
 import { DanmuLayer } from "./DanmuLayer";
 import { GiftCard } from "./GiftCard";
 import { SingLayer } from "./SingLayer";
+import { PhotoWall, usePhotos } from "./PhotoWall";
+import { PosterCard } from "./Poster";
 import { useAutoNext } from "./autonext";
 import { PhoneSong } from "./PhoneSong";
 import { SfxPlayer } from "./sfx/player";
@@ -76,13 +77,22 @@ export default function TvDj({ v }: { v: DjView }) {
   // together here, listened to like this computer's own, and the phone told how it went
   const { onBytes } = useRoom();
   const take = booth.takeSongPiece;
+  // 照片墙 (Dec 2): a photo comes in pieces the same way: kept on this page, on the wall, counted
+  const wall = usePhotos();
+  const takePhoto = wall.take;
   useEffect(
     () =>
       onBytes((data) => {
         const piece = decodePiece(data);
-        if (piece) take(piece, (by, id, r, song) => g("song", { by, id, code: SONG_SENT.indexOf(r), ...(r === "there" && song ? { local: song } : {}) }));
+        if (!piece) return;
+        if (piece.h.type.startsWith("image/")) {
+          const photo = takePhoto(piece);
+          if (photo) g("photo", { by: photo.by });
+          return;
+        }
+        take(piece, (by, id, r, song) => g("song", { by, id, code: SONG_SENT.indexOf(r), ...(r === "there" && song ? { local: song } : {}) }));
       }),
-    [onBytes, take, g],
+    [onBytes, take, takePhoto, g],
   );
   // the host's songs on this computer, by name, for the room (said again until it has them all)
   const crateN = useRef(v.crateN);
@@ -384,6 +394,8 @@ export default function TvDj({ v }: { v: DjView }) {
       {!dancers.length && <p className="dj-empty">{zh ? "舞池空着，扫码上来" : "The floor's empty. Scan in."}</p>}
       {/* 弹幕 from the phones, across everything (the video too) */}
       <DanmuLayer v={v} zh={zh} />
+      {/* 照片墙: the phones' photos, each big for a moment, then a little stack */}
+      {live && v.phase !== "end" && <PhotoWall photos={wall.photos} nameOf={nameOf} covered={covered} zh={zh} />}
       {/* 唱歌模式: who sings, the cheers flying up; 唱完了 after */}
       {live && v.deck && <SingLayer v={v} zh={zh} nameOf={nameOf} />}
       {/* 点给谁: a dedicated song coming on, big over everything for a few seconds */}
@@ -440,7 +452,8 @@ export default function TvDj({ v }: { v: DjView }) {
         </div>
       )}
 
-      {v.phase === "end" && <EndCard v={v} />}
+      {/* 今晚回顾海报 (Dec 2): the night as a poster, the wall's photos on it */}
+      {v.phase === "end" && <PosterCard v={v} photos={wall.photos} />}
 
       <LocalPanel booth={booth} v={v} />
       {!live && (
@@ -552,16 +565,3 @@ function StartCard({ status, midSet, onStart }: { status: string; midSet: boolea
   );
 }
 
-/** The set is over: the night's recap (今晚回顾). */
-function EndCard({ v }: { v: DjView }) {
-  const { lang } = useStore();
-  const zh = lang === "zh";
-  return (
-    <div className="dj-end" role="status">
-      <h2 className="dj-end-title">{phaseName("end", zh)}</h2>
-      <span className="dj-end-kicker">{zh ? "今晚回顾" : "Tonight's recap"}</span>
-      <RecapLines v={v} zh={zh} line="dj-end-line" note="dj-end-note" />
-      <p className="dj-end-note">{zh ? "主人在手机上可以再来一场" : "The host can start another set from their phone"}</p>
-    </div>
-  );
-}

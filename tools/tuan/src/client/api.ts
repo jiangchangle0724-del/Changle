@@ -233,6 +233,21 @@ async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unkn
 export const photoUrl = (id: string, small: boolean): string => `${BASE}/img/${id}${small ? "/s" : ""}`;
 
 export const getOffer = (offerId: string): Promise<OfferPage> => ask(`/offers/${offerId}`);
+/**
+ * What the server sent inside the page itself (src/server/worker.ts `boot`), if it's what `path`
+ * would answer: read once, so the page is drawn whole the moment it opens; null to ask as before.
+ */
+export function booted<T>(path: string): T | null {
+  const el = document.getElementById("boot");
+  if (!el) return null;
+  el.remove();
+  try {
+    const sent = JSON.parse(el.textContent ?? "") as { path?: unknown; data?: unknown };
+    return sent.path === path && sent.data && typeof sent.data === "object" ? (sent.data as T) : null;
+  } catch {
+    return null;
+  }
+}
 /** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it. */
 export const getGood = (offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}`);
 /** A shop's own page. */

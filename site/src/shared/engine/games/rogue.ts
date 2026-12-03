@@ -30,6 +30,8 @@ type S = {
   tally?: Record<string, number>;
   /** 每张牌可换玩法: the host's choice for each rank (a rank left out plays the classic way) */
   house?: House;
+  /** which deck of the night this is, from 1 */
+  decks?: number;
 };
 
 /** The rule a rank plays by at this table. */
@@ -170,6 +172,7 @@ export const rogue: GameDef<S> = {
           s.used = {};
           s.log = [];
           s.tally = {};
+          s.decks = (s.decks ?? 1) + 1;
           s.reshuffled = true;
           api.fx("shuffle");
         }
@@ -493,6 +496,7 @@ export const rogue: GameDef<S> = {
       log: (s.log ?? []).map((e) => ({ rank: DECK[e.c].rank, suit: DECK[e.c].suit, by: e.by, hit: e.hit })),
       tally: s.tally ?? {},
       house: s.house ?? {},
+      deck: s.decks ?? 1,
       garden: s.garden,
       grab: s.grab ? { next: s.grab.next, claimed: s.grab.claimed, endsAt: s.grab.endsAt } : null,
       sevens: s.sevens ? { n: s.sevens.n, speaker: s.sevens.speaker, endsAt: s.sevens.endsAt, log: s.sevens.log } : null,

@@ -86,8 +86,8 @@ export async function enter(ask: Ask, code: string): Promise<Entered> {
 
 export type Standing =
   | { at: "signed-out"; why: "no-session" | "not-admitted" | "closed" }
-  | { at: "no-vault"; consent: ConsentItem[] }
-  | { at: "vault"; vault: string; kinds: string[]; passkeys: Passkey[]; unlocked: boolean; consent: ConsentItem[] }
+  | { at: "no-vault"; consent: ConsentItem[]; closing: number | null }
+  | { at: "vault"; vault: string; kinds: string[]; passkeys: Passkey[]; unlocked: boolean; consent: ConsentItem[]; closing: number | null }
   | { at: "trouble"; why: "offline" | "server" | "busy" };
 
 /** A passkey of the vault, as any signed-in device is told of it: its way in's id, its credential's id, its label, when it was added. */
@@ -114,10 +114,12 @@ export async function standing(ask: Ask): Promise<Standing> {
   const { vault, ways, unlocked } = answer.json;
   // (what the account has still to agree to: CON-1, 1.22; a server that does not say is taken as asking for nothing)
   const consent = Array.isArray(answer.json.consent) ? CONSENT_ITEMS.filter((item) => (answer.json.consent as unknown[]).includes(item)) : [];
-  if (vault === null) return { at: "no-vault", consent };
+  // (MoneyLens is closing, from when: ADM-5; a server that does not say is not closing)
+  const closing = typeof answer.json.closing === "number" && Number.isSafeInteger(answer.json.closing) && answer.json.closing > 0 ? answer.json.closing : null;
+  if (vault === null) return { at: "no-vault", consent, closing };
   if (typeof vault !== "string" || !Array.isArray(ways)) return { at: "trouble", why: "server" };
   const kinds = ways.map((way: unknown) => (isRecord(way) && typeof way.kind === "string" ? way.kind : "")).filter(Boolean);
-  return { at: "vault", vault, kinds, passkeys: passkeysIn(ways), unlocked: unlocked === true, consent };
+  return { at: "vault", vault, kinds, passkeys: passkeysIn(ways), unlocked: unlocked === true, consent, closing };
 }
 
 // ---------------------------------------------------------------------------------------------

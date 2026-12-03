@@ -79,7 +79,7 @@ export function SingLayer({ v, zh, nameOf }: { v: DjView; zh: boolean; nameOf: (
           ))}
         </div>
       )}
-      {done && !song && (
+      {done && !song && v.phase !== "end" && (
         <div className="dj-sung" role="status" style={{ ["--done-ms" as string]: `${done.left}ms` }}>
           <span className="dj-sung-card">
             <span className="dj-sung-mic" aria-hidden="true">

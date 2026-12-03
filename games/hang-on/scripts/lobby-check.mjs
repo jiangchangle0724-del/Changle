@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8787';
+// 大屏都带 fest=none：节日那几天（12 月的圣诞）节日关排到闯关最前，关卡的顺序就不是测试写的那样了。
 assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname), 'Use the local npm run dev server.');
 const pw = await import(process.env.PLAYWRIGHT ?? 'playwright');
 const { chromium } = pw.default ?? pw;
@@ -47,7 +48,7 @@ console.log(`Screenshots: ${out}`);
 try {
   ({ page: host } = await context({ viewport: { width: 1280, height: 720 } }));
   // Same render=0 escape hatch as link-check: CI tests the real DOM and physics without GPU work.
-  await host.goto(`${BASE}/hang-on/?render=0&lang=zh&level=table-01`);
+  await host.goto(`${BASE}/hang-on/?render=0&lang=zh&level=table-01&fest=none`);
   await host.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''));
   const code = await host.locator('#code').textContent();
   check('主机开房并显示大厅', await host.locator('#lobby').isVisible(), code);
@@ -182,7 +183,7 @@ try {
   check('再按一下回到大厅', (await phase('lobby')) >= 0);
   // 手机投屏到电视时用电视局：横着的手机只有 393 高，开始键不用滚就看得见、点得到，底下的键盘说明不出来
   const tvPhone = await context({ viewport: { width: 852, height: 393 }, isMobile: true, hasTouch: true });
-  await tvPhone.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=0`);
+  await tvPhone.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=0&fest=none`);
   await tvPhone.page.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''));
   const startSpot = await tvPhone.page.evaluate(() => {
     const r = document.getElementById('startBtn').getBoundingClientRect();
@@ -203,7 +204,7 @@ try {
     }, id);
   const safari = { viewport: { width: 750, height: 342 }, isMobile: true, hasTouch: true };
   const hostPhone = await context(safari);
-  await hostPhone.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=1`);
+  await hostPhone.page.goto(`${BASE}/hang-on/?render=0&lang=zh&phone=1&fest=none`);
   await hostPhone.page.waitForFunction(() => /^[A-Z2-9]{4}$/.test(document.getElementById('code')?.textContent ?? ''));
   const phoneStart = await spot(hostPhone.page, 'startBtn');
   check('手机局房主（Safari 横着 750×342）：开始键贴在底下，看得见、点得到', phoneStart.top >= 0 && phoneStart.bottom <= phoneStart.height && phoneStart.hit === 'startBtn', JSON.stringify(phoneStart));

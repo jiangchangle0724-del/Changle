@@ -7,11 +7,12 @@
  *
  * Checked in a browser (scripts/split_check.ts): the picture is saved beside the screens it is shown on.
  */
+import type { Moment } from "./moment";
 import type { Picture } from "./picture";
 import { W } from "./words";
 
 /** The page's colours and type, as the picture takes them. */
-export type Look = { bg: string; text: string; text2: string; text3: string; line: string; amber: string; success: string; display: string; body: string };
+export type Look = { bg: string; text: string; text2: string; text3: string; line: string; amber: string; success: string; ink: string; display: string; body: string };
 
 const TOKENS: Record<keyof Look, string> = {
   bg: "--color-bg",
@@ -21,6 +22,8 @@ const TOKENS: Record<keyof Look, string> = {
   line: "--color-line-soft",
   amber: "--type-tool",
   success: "--color-success",
+  // (the 两清 seal's red ink, on the page as on 两清时刻's picture)
+  ink: "--gel-coral",
   display: "--font-display",
   body: "--font-text",
 };
@@ -244,3 +247,114 @@ export async function paint(p: Picture, look: Look): Promise<HTMLCanvasElement> 
 
 /** The canvas as a PNG. */
 export const pngOf = (canvas: HTMLCanvasElement): Promise<Blob> => new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error("no picture"))), "image/png"));
+
+/** 两清时刻's picture: a poster, 4 by 5, the size a chat shows a photo at its best. */
+export const MOMENT_HEIGHT = 1350;
+
+/**
+ * 两清时刻's picture (moment.ts says what is on it), on a canvas of its own: the room's night and
+ * light as on 结清图, the 两清 seal in the middle in red ink, tilted as a hand stamps it, the ink
+ * uneven the way a seal leaves it (the grain from the ledger's id, so a ledger's seal is always the
+ * same), then the ledger's name, what it came to, the days it ran, and where 两清 lives.
+ */
+export async function paintMoment(m: Moment, look: Look): Promise<HTMLCanvasElement> {
+  const faces = [font(700, 13, look.display), font(800, 26, look.display), font(800, 76, look.display), font(700, 19, look.display), font(700, 18, look.body), font(500, 16, look.body), font(600, 13, look.body)];
+  const loading = Promise.all(faces.map((f) => document.fonts.load(f, `${m.seal.zh} ${m.seal.en} ${m.name} $0.`).catch(() => []))).then(() => document.fonts.ready);
+  await Promise.race([loading, new Promise((done) => setTimeout(done, 3000))]);
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = MOMENT_HEIGHT;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("no canvas");
+  ctx.fillStyle = look.bg;
+  ctx.fillRect(0, 0, WIDTH, MOMENT_HEIGHT);
+  const glow = ctx.createRadialGradient(WIDTH / 2, -WIDTH * 0.2, 0, WIDTH / 2, -WIDTH * 0.2, WIDTH * 1.1);
+  glow.addColorStop(0, look.amber);
+  glow.addColorStop(1, look.bg);
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, WIDTH, MOMENT_HEIGHT);
+  ctx.globalAlpha = 1;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  const mid = WIDTH / 2;
+
+  // the mark, in the tool's light
+  ctx.font = font(700, 13, look.display);
+  ctx.fillStyle = look.amber;
+  ctx.fillText(m.mark, mid, PAD + 8 * U);
+
+  // the seal, on a canvas of its own so its ink can be made uneven, then set down tilted
+  const R = 88 * U;
+  const seal = document.createElement("canvas");
+  seal.width = seal.height = 2 * R + 8 * U;
+  const s = seal.getContext("2d");
+  if (!s) throw new Error("no canvas");
+  const c = seal.width / 2;
+  s.strokeStyle = look.ink;
+  s.fillStyle = look.ink;
+  s.lineWidth = 5 * U;
+  s.beginPath();
+  s.arc(c, c, R - 2.5 * U, 0, Math.PI * 2);
+  s.stroke();
+  s.lineWidth = 1.5 * U;
+  s.beginPath();
+  s.arc(c, c, R - 11 * U, 0, Math.PI * 2);
+  s.stroke();
+  s.textAlign = "center";
+  s.textBaseline = "middle";
+  // (两清 as big as the inner ring takes, whatever face the phone draws Chinese in)
+  let size = 70;
+  s.font = font(800, size, look.display);
+  while (size > 30 && s.measureText(m.seal.zh).width > 1.45 * R) s.font = font(800, (size -= 2), look.display);
+  s.fillText(m.seal.zh, c, c - 10 * U);
+  s.font = font(700, 17, look.display);
+  s.fillText(fit(s, m.seal.en, 1.3 * R), c, c + 46 * U);
+  // (the grain: specks the ink didn't reach, more of them toward the edge, as a seal pressed by hand)
+  let seed = m.grain || 1;
+  const next = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
+  s.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 420; i++) {
+    const a = next() * Math.PI * 2;
+    const r = Math.sqrt(next()) * R;
+    s.globalAlpha = 0.12 + next() * 0.5 * (r / R) ** 2;
+    s.beginPath();
+    s.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, (0.25 + next() * 0.75) * U, 0, Math.PI * 2);
+    s.fill();
+  }
+  s.globalAlpha = 1;
+  s.globalCompositeOperation = "source-over";
+  const sealY = PAD + 30 * U + R;
+  ctx.save();
+  ctx.translate(mid, sealY);
+  ctx.rotate((-9 * Math.PI) / 180);
+  ctx.globalAlpha = 0.94;
+  ctx.drawImage(seal, -c, -c);
+  ctx.restore();
+
+  // the ledger's name, and what it came to
+  let y = sealY + R + 30 * U;
+  ctx.font = font(800, 26, look.display);
+  ctx.fillStyle = look.text;
+  ctx.fillText(fit(ctx, m.name, INNER), mid, y);
+  y += 36 * U;
+  ctx.font = font(700, 18, look.body);
+  ctx.fillText(fit(ctx, m.lines[0], INNER), mid, y);
+  y += 28 * U;
+  ctx.font = font(500, 16, look.body);
+  ctx.fillStyle = look.text2;
+  for (const line of m.lines.slice(1)) {
+    ctx.fillText(fit(ctx, line, INNER), mid, y);
+    y += 24 * U;
+  }
+  if (m.days) {
+    ctx.fillStyle = look.text3;
+    ctx.fillText(fit(ctx, m.days, INNER), mid, y);
+  }
+
+  // where 两清 lives, at the foot
+  ctx.font = font(600, 13, look.body);
+  ctx.fillStyle = look.text3;
+  ctx.fillText(m.site, mid, MOMENT_HEIGHT - PAD);
+  return canvas;
+}

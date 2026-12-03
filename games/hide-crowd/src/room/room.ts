@@ -102,6 +102,8 @@ export interface RoundResult {
   spottedBy?: Record<string, Record<string, number>>;
   /** it went to overtime (a knockout's dead tie at the cut) */
   overtime?: boolean;
+  /** a knockout's stage: its tricksters (捣蛋鬼) and the punches each drew, most first */
+  tricksters?: { owner: string; fooled: number }[];
 }
 
 /** A player's match so far, added up over its rounds, for the match's titles. */
@@ -114,6 +116,8 @@ export interface MatchStats {
   snacks: number;
   /** the best row of tags in any of its rounds */
   best: number;
+  /** a knockout: punches drawn as a trickster (捣蛋鬼), after going out */
+  fooled?: number;
 }
 
 /** A match under way: its places in order, how many have been played, everyone's points and stats so far. */
@@ -152,13 +156,18 @@ export interface Knockout {
 /** A knockout starts with this many players or more; fewer play a match of places. */
 export const KNOCKOUT_FROM = 4;
 
-/** A player's round added to their match or knockout so far. */
+/** A player's round added to their match or knockout so far (a trickster's: the punches they drew). */
 function addUp(stats: Record<string, MatchStats>, game: MatchState): void {
   for (const player of game.characters) {
-    if (player.kind !== "player" || !player.ownerId) continue;
+    if (player.kind === "npc" || !player.ownerId) continue;
     const id = player.ownerId;
     const so = stats[id] ?? { score: 0, feasts: 0, tagged: 0, fouls: 0, swings: 0, snacks: 0, best: 0 };
+    if (player.kind === "trickster") {
+      stats[id] = { ...so, fooled: (so.fooled ?? 0) + (player.fooled ?? 0) };
+      continue;
+    }
     stats[id] = {
+      ...(so.fooled ? { fooled: so.fooled } : {}),
       score: so.score + player.score,
       feasts: so.feasts + (player.feasts ?? 0),
       tagged: so.tagged + player.tagged,
@@ -172,7 +181,7 @@ function addUp(stats: Record<string, MatchStats>, game: MatchState): void {
 
 /** The match's titles: the round's titles, worked out over everything its players did in it. */
 export function matchAwards(stats: Record<string, MatchStats>): { owner: string; award: AwardKey }[] {
-  const characters = Object.entries(stats).map(([owner, item]) => ({ kind: "player", ownerId: owner, score: item.score, feasts: item.feasts, tagged: item.tagged, fouls: item.fouls, swings: item.swings, snacks: item.snacks }) as unknown as Character);
+  const characters = Object.entries(stats).map(([owner, item]) => ({ kind: "player", ownerId: owner, score: item.score, feasts: item.feasts, tagged: item.tagged, fouls: item.fouls, swings: item.swings, snacks: item.snacks, fooled: item.fooled ?? 0 }) as unknown as Character);
   const runs = Object.fromEntries(Object.entries(stats).map(([owner, item]) => [owner, { streak: 0, chain: 0, until: 0, best: item.best }]));
   return roundAwards({ characters, runs });
 }
@@ -521,9 +530,12 @@ export class Room {
     }
     // (a knockout's stage runs its whole time, the best few go through, whatever their points; it
     // knows its cut: a dead tie across it when time's up plays overtime)
+    // (and everyone here who isn't in it, out or come too late, plays it as a trickster: Steve, 2026-12-02)
+    const tricksters = knockout ? online.filter((member) => !players.includes(member)) : [];
     this.st.game = createMatch(players.map((player) => ({ id: player.id, name: player.name })), now, this.st.seed, arena, {
       scoreToWin: knockout ? null : SCORE_TO_WIN,
       ...(knockout ? { cut: knockoutCut(players.length) } : {}),
+      ...(tricksters.length ? { tricksters: tricksters.map((member) => ({ id: member.id, name: member.name })) } : {}),
       ...(this.st.test?.overtimeMs ? { overtimeMs: this.st.test.overtimeMs } : {})
     });
     const test = this.st.test;
@@ -576,7 +588,15 @@ export class Room {
         penalty: this.st.settings.penalties ? roundPenalty(next) : null,
         awards: roundAwards(next),
         spottedBy: next.spottedBy ?? {},
-        ...(next.overtimeAt !== undefined ? { overtime: true } : {})
+        ...(next.overtimeAt !== undefined ? { overtime: true } : {}),
+        ...(next.characters.some((body) => body.kind === "trickster")
+          ? {
+              tricksters: next.characters
+                .filter((body) => body.kind === "trickster" && body.ownerId)
+                .map((body) => ({ owner: body.ownerId!, fooled: body.fooled ?? 0 }))
+                .sort((a, b) => b.fooled - a.fooled)
+            }
+          : {})
       };
       // a match: the round's points and doings add up
       const match = this.st.match;
@@ -631,10 +651,11 @@ export class Room {
         return {
           ...(rank >= 0 ? { rank: rank + 1, through: rank < cut } : {}),
           ...(out !== undefined ? { out } : {}),
+          ...(body?.kind === "trickster" ? { trickster: body.fooled ?? 0 } : {}),
           name: member.name,
           online: member.online,
           host: member.id === this.st.hostId,
-          inRound: !!body,
+          inRound: body?.kind === "player",
           you: asPlayer && member.id === id,
           score: body?.score ?? 0,
           tagged: body?.tagged ?? 0,
@@ -708,8 +729,9 @@ export class Room {
           if (character.gone) avatar.o = 1;
           // the round is over: every screen finds out who was who (the next round shuffles the crowd
           // again), and the winner dances
-          if (game.phase === "over" && character.kind === "player") {
+          if (game.phase === "over" && character.kind !== "npc") {
             avatar.n = nameOf(character.ownerId) ?? character.name;
+            if (character.kind === "trickster") avatar.k = 1;
             if (character.ownerId === game.winnerId) {
               avatar.w = 1;
               avatar.p = "dance";
@@ -723,10 +745,15 @@ export class Room {
           // (a blast tells each phone only whether it knocked down this phone's player)
           const onYou = !!mine && (event.target === id || (event.targets ?? []).includes(id));
           const item: EventView = { id: event.id, t: event.t, byYou: !!mine && event.actor === id, onYou };
-          // (a tag names the other player on the two phones it concerns: who did it, whom it was)
-          if (event.t === "tag" && (item.onYou || item.byYou)) {
+          // (a tag names the other player on the two phones it concerns: who did it, whom it was; so
+          // does a punch a trickster drew, and every screen hears which trickster drew it)
+          if ((event.t === "tag" || event.t === "fooled") && (item.onYou || item.byYou)) {
             const other = nameOf(item.onYou ? event.actor : event.target);
             if (other) item.name = other;
+          }
+          if (event.t === "fooled") {
+            const who = nameOf(event.target);
+            if (who) item.who = who;
           }
           // (the announcer: every screen, with who it was, as everyone sees the score go up anyway)
           if (event.call) {
@@ -740,6 +767,7 @@ export class Room {
         }),
         me: mine
           ? {
+              ...(mine.kind === "trickster" ? { trickster: true } : {}),
               punchReadyAt: mine.cooldownUntil,
               blendReadyAt: mine.blendCooldownUntil,
               maxSpeed: r2(characterMaxSpeed(mine, game.arena, now)),
@@ -804,6 +832,7 @@ export class Room {
               ? { kind: result.penalty.kind, who: result.penalty.who.map((owner) => nameOf(owner) ?? "?"), times: result.penalty.times }
               : null,
             overtime: !!result.overtime,
+            ...(result.tricksters ? { tricksters: result.tricksters.map((item) => ({ name: nameOf(item.owner) ?? "?", n: item.fooled, you: asPlayer && item.owner === id })) } : {}),
             awards: (result.awards ?? []).map((item) => ({ name: nameOf(item.owner) ?? "?", award: item.award, you: asPlayer && item.owner === id })),
             mine: asPlayer ? tallies(result.spottedBy ?? {}, id, nameOf) : null,
             match: match
@@ -826,6 +855,13 @@ export class Room {
                     you: koYou(),
                     next: knockout.done ? null : knockout.places[knockout.played] ?? null,
                     nextPlayers: knockout.done ? 0 : knockout.alive.length,
+                    // (everyone else here plays the next stage as a trickster)
+                    nextTricksters: knockout.done
+                      ? 0
+                      : Math.min(
+                          this.st.members.filter((member) => member.role === "player" && member.online && !knockout.alive.includes(member.id)).length,
+                          Math.max(0, MAX_PLAYERS - knockout.alive.length)
+                        ),
                     done: knockout.done,
                     champion: nameOf(knockout.champion),
                     awards: knockout.done ? matchAwards(knockout.stats).map((item) => ({ name: nameOf(item.owner) ?? "?", award: item.award, you: asPlayer && item.owner === id })) : []

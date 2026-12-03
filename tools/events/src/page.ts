@@ -78,9 +78,9 @@ export function weekendOf(today: string, to: string): { friday: string | null; d
 }
 
 /** Friday's part of the weekend: what starts at 17:00 or later, or lasts the day. */
-const fridayEvening = (e: PublicEvent) => e.allDay || e.timeTBD || e.start.slice(11, 13) >= "17";
+export const fridayEvening = (e: PublicEvent) => e.allDay || e.timeTBD || e.start.slice(11, 13) >= "17";
 
-const isFree = (e: PublicEvent) => e.isFree === true || e.tags.includes("free");
+export const isFree = (e: PublicEvent) => e.isFree === true || e.tags.includes("free");
 
 const priceOk = (e: PublicEvent, price: Price | null) =>
   price === null || isFree(e) || (price === "20" && e.priceMin !== null && e.priceMin <= 20);
@@ -100,7 +100,7 @@ function pick(events: PublicEvent[], v: View, day: string, skip: "cat" | "area" 
 }
 
 /** A source by the name people use in the page's language. */
-const sourceName = (name: string, lang: Lang) => (lang === "zh" ? (SOURCE_ZH[name] ?? name) : name);
+export const sourceName = (name: string, lang: Lang) => (lang === "zh" ? (SOURCE_ZH[name] ?? name) : name);
 
 /**
  * A link to the page with the view changed. The language always goes in (otherwise the browser's own
@@ -124,13 +124,13 @@ function href(v: View, change: Partial<View>, first: string): string {
 }
 
 /** "$15" or "$14.86" */
-const dollars = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+export const dollars = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
 /** "11/24" / "24 Nov": short enough for the time column. */
 const until = (date: string, lang: Lang) => (lang === "zh" ? `至 ${+date.slice(5, 7)}/${+date.slice(8, 10)}` : `until ${shortDate(date, lang)}`);
 
 /** The time column: when it starts (and ends, the same day), and the last day if it runs on. */
-function whenLines(e: PublicEvent, day: string, lang: Lang): string[] {
+export function whenLines(e: PublicEvent, day: string, lang: Lang): string[] {
   const zh = lang === "zh";
   const start = dayOf(e.start);
   const end = e.end ? dayOf(e.end) : start;
@@ -149,10 +149,10 @@ function whenLines(e: PublicEvent, day: string, lang: Lang): string[] {
 }
 
 /** Within a day: by time, then all day, then time to be announced. */
-const order = (e: PublicEvent) => (e.timeTBD ? 2 : e.allDay ? 1 : 0);
+export const order = (e: PublicEvent) => (e.timeTBD ? 2 : e.allDay ? 1 : 0);
 
 /** Plain comparison: the same order as localeCompare for these ISO times, without building a collator. */
-const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+export const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** A title's own language, so a screen reader reads an English title in an English voice on the Chinese page. */
 const titleLang = (title: string): Lang => (/[\u3400-\u9fff]/.test(title) ? "zh" : "en");
@@ -298,7 +298,7 @@ interface Row {
 }
 
 /** An event's name to group by: case, punctuation and spacing aside ("Baby Stay & Play" is one name). */
-const nameKey = (e: PublicEvent) => e.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const nameKey = (e: PublicEvent) => e.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 /**
  * A day's events (in time order) with one name's several listings as one row: the libraries'
@@ -389,13 +389,13 @@ const PARTS: { label: Pair; has: (e: PublicEvent) => boolean }[] = [
 ];
 
 /** The libraries' programs: many, alike, and with the same banners. Not the ones to show first. */
-const LIBRARY = /^(vpl|rpl|bpl):/;
+export const LIBRARY = /^(vpl|rpl|bpl):/;
 const OUT_FOR = new Set(["shows", "festivals", "nightlife", "food", "arts"]);
 
 /** The kinds that make a season's big draws (the lights, the markets) before shows and art. */
 const DRAW: Record<string, number> = { festivals: 0, shows: 1, arts: 2, food: 3, outdoors: 3, family: 4, social: 5, nightlife: 5 };
 /** A season pass, a subscription or a course of classes: on for months, but not something to go to. */
-const PASS = /\b(pass(es)?|season|subscriptions?|memberships?|series|course|classes|workshops?)\b/i;
+export const PASS = /\b(pass(es)?|season|subscriptions?|memberships?|series|course|classes|workshops?)\b/i;
 
 /** A row of cards: a picture each (its own), the name, and when and where in one line. */
 function cardRow(cls: string, title: string, picks: PublicEvent[], day: string, lang: Lang): string {
@@ -448,7 +448,7 @@ function ongoingRow(running: PublicEvent[], shared: Set<string>, day: string, la
 }
 
 /** A day's weather in words: "有雨 4–8°" (with how likely the rain is, when it may rain). */
-function weatherWords(w: DayWeather, lang: Lang): string {
+export function weatherWords(w: DayWeather, lang: Lang): string {
   const zh = lang === "zh";
   const kind = kindOf(w.code);
   const label = WEATHER_LABEL[kind][zh ? 0 : 1];
@@ -988,7 +988,7 @@ const SHARE_SCRIPT =
 const OG_DEFAULT = "https://changle.ca/og/default.png";
 
 /** What a page says of itself when it isn't the list: an event's own page (renderEventPage). */
-interface Head {
+export interface Head {
   /** The tab's title, and the link preview's. */
   title?: string;
   description?: string;
@@ -1003,7 +1003,7 @@ interface Head {
   script?: string;
 }
 
-function shell(lang: Lang, langLink: string, body: string, today = "", head: Head = {}): string {
+export function shell(lang: Lang, langLink: string, body: string, today = "", head: Head = {}): string {
   const zh = lang === "zh";
   const saved = `<button type="button" class="saved-open" aria-haspopup="dialog" hidden>${HEART}<span>${zh ? "想去" : "Saved"}</span><span class="n">0</span></button>`;
   const title = head.title ?? (zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver");
@@ -1218,7 +1218,9 @@ function footerOf(pub: Published, v: View, lang: Lang, weather: boolean): string
   const ground = v.map
     ? `<p>${zh ? `地图 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> 贡献者。地点由 OpenStreetMap 和 BC Address Geocoder 查到（含 Open Government Licence – British Columbia 授权的信息），可能有偏差，以主办方写的地址为准。` : `Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors. Places found with OpenStreetMap and the BC Address Geocoder (contains information licensed under the Open Government Licence – British Columbia); they may be off, so go by the organiser's address.`}</p>`
     : "";
-  return `<footer>${feedLinks(v)}${ground}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}${sky}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
+  // the weekend's picks as pictures to post (src/weekly.ts), under the weekend's list
+  const weekly = v.weekend ? `<p><a href="/go/weekly?lang=${lang}">${zh ? "把本周末的精选做成图，发微信群、小红书" : "This weekend's picks as pictures to post"}</a></p>` : "";
+  return `<footer>${feedLinks(v)}${ground}${weekly}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}${sky}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
 }
 
 /** Results shown at most: past these, a word more narrows them. */

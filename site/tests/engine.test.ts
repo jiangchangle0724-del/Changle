@@ -1859,6 +1859,78 @@ test("dice + wheel", () => {
   ok(last && last.kind === "everyone" && last.who.length === 3, "everyone drinks slice");
 });
 
+test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
+  // (the decks shuffle with the shared dice: left as found, so the tests after this one don't feel it)
+  const diceWere = seed;
+  // alone, 指定一人喝 and 左右两人喝 have nobody to point at: the spinner takes the sip, and nothing waits for a pick
+  const one = setup(1);
+  one.act("p0", { a: "start", game: "wheel" });
+  const wv = () => one.view<V<"wheel">>("p0");
+  const pick = wv().slices.findIndex((x) => x.id === "pick");
+  one.act("p0", { a: "spin", scope: "wheel", index: pick, delta: 720, duration: 1 });
+  one.advance(1500);
+  ok(wv().phase === "result" && one.pens().slice(-1)[0]?.who.join() === "p0", `wheel alone: pick one is the spinner's sip (${wv().phase})`);
+  one.g("p0", "next");
+  const nb = wv().slices.findIndex((x) => x.id === "neighbors");
+  one.act("p0", { a: "spin", scope: "wheel", index: nb, delta: 720, duration: 1 });
+  one.advance(1500);
+  ok(wv().phase === "result" && one.pens().slice(-1)[0]?.who.join() === "p0", "wheel alone: neighbours is the spinner's sip");
+
+  // the host rewords 喝一杯 and 真心话: the words change, what the slices do doesn't
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "wheel" });
+  const v = () => t.view<V<"wheel">>("p1");
+  const reworded = v().slices.map((x) => (x.id === "full" ? { ...x, label: { zh: "喝一杯啤酒", en: "喝一杯啤酒" } } : x.id === "truth" ? { ...x, label: { zh: "说实话", en: "说实话" } } : x));
+  t.g("p0", "slices", { slices: reworded });
+  const full = v().slices.findIndex((x) => x.id === "full");
+  ok(full >= 0 && v().slices[full].kind === "drink" && v().slices[full].label.zh === "喝一杯啤酒", "wheel: the reworded glass keeps its id and kind");
+  t.act("p0", { a: "spin", scope: "wheel", index: full, delta: 720, duration: 1 });
+  t.advance(1500);
+  const glass = t.pens().slice(-1)[0];
+  ok(glass?.kind === "full" && glass.who.join() === "p0" && glass.note?.zh === "喝一杯啤酒", `wheel: 喝一杯啤酒 still costs the glass, in the table's words (${glass?.kind} ${glass?.note?.zh})`);
+  t.g("p0", "next");
+  const truth = v().slices.findIndex((x) => x.id === "truth");
+  t.act("p1", { a: "spin", scope: "wheel", index: truth, delta: 720, duration: 1 });
+  t.advance(1500);
+  ok(v().phase === "prompt" && v().promptKind === "truth" && !!v().prompt, "wheel: 说实话 still deals a truth card");
+  t.g("p1", "done");
+  t.g("p1", "next");
+
+  // 重置 while a result is on the screen: back to the spin, not an empty result
+  t.act("p2", { a: "spin", scope: "wheel", index: 0, delta: 720, duration: 1 });
+  t.advance(1500);
+  ok(v().phase === "result", "wheel: a sip shows as a result");
+  t.g("p0", "reset");
+  ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[1].label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
+
+  // the heat of the cards: mild until the host says spicy; only the host; the decks refill at the new heat
+  ok(v().heat === 1, "wheel: the cards start mild");
+  t.g("p1", "heat", { heat: 2 });
+  ok(v().heat === 1, "wheel: a guest can't turn the cards spicy");
+  t.g("p0", "heat", { heat: 2 });
+  ok(v().heat === 2, "wheel: the host can");
+  const dare = v().slices.findIndex((x) => x.id === "dare");
+  const spicyDares = new Set(DARES.filter((p) => p.heat === 2).map((p) => p.zh));
+  for (let n = 0; n < 4; n++) {
+    t.act("p2", { a: "spin", scope: "wheel", index: dare, delta: 720, duration: 1 });
+    t.advance(1500);
+    ok(v().phase === "prompt" && !!v().prompt && spicyDares.has(v().prompt!.zh), `wheel: spicy deals a spicy dare (${v().prompt?.zh})`);
+    t.g("p2", "done");
+    t.g("p2", "next");
+    // (the turn moved on: whoever it is spins)
+    t.eng.d.game!.s = { ...(t.eng.d.game!.s as object), turn: "p2" } as never;
+  }
+
+  // a slice the table wrote itself is a thing to do: its stamp says it, not 喝一口
+  t.g("p0", "slices", { slices: [...v().slices, { id: "task", kind: "custom", label: { zh: "学猫叫三声", en: "Meow three times" } }] });
+  const task = v().slices.findIndex((x) => x.id === "task");
+  t.act("p2", { a: "spin", scope: "wheel", index: task, delta: 720, duration: 1 });
+  t.advance(1500);
+  const said = t.pens().slice(-1)[0];
+  ok(task >= 0 && said?.say?.zh === "学猫叫三声" && said.who.join() === "p2" && !said.note, `wheel: a written slice lands as its own words (${said?.say?.zh})`);
+  seed = diceWere;
+});
+
 test("buddy: penalized player calls the 2-holder", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "rogue" });
@@ -5753,6 +5825,7 @@ test("dj: 唱歌模式 (Steve on Dec 2): a song its player sings, its karaoke vi
   ok(sc("songdone", { id: song!.id }) && dv("p1").deck.song === null, "it ends");
   const sung = dv("p3").deck.sung;
   ok(sung?.by === "p2" && sung.n === 4 && sung.at === clock && dv("p1").full === false, "who sang it, with how many cheers, for the big screen's 唱完了; the video back in its corner");
+  ok(dv("p3").deck.heard.find((h) => h.id === sung?.id)?.cheers === 4, "and the cheers kept on the night's list, for the poster");
   // a phone that put the video in its corner while someone sang: it stays there after
   g("p3", "req", { yt: ["abcdefghijk", "Yellow karaoke", "Sing King"], sing: true });
   advance(DECK.jukeGapMs + 10);
@@ -5828,6 +5901,58 @@ test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the
   ok(!sc("req", { yt: YT2, auto: true }), "and the speaker can't pick while it's off");
   g("p1", "autonext", { on: true });
   ok(dv("p2").autoNext === true, "back on");
+});
+
+test("dj: 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌单 at once, in its order, as many as the player has room for, one chip on the TV", () => {
+  const e = new RoomEngine(freshRoom("DJIM", clock), host);
+  e.screenHello("tv-im", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const imp = (pid: string, yt: unknown) => {
+    e.act(pid, { a: "g", g: { x: "import", yt } });
+    return e.flush();
+  };
+  const vid = (i: number) => `vid${String(i).padStart(8, "0")}`;
+  const list = (n: number, from = 0) => Array.from({ length: n }, (_, i) => [vid(from + i), `Song ${from + i}`, "Chan"]);
+  ok(nothing(imp("p2", [])) && nothing(imp("p2", "nope")), "nothing to import: nothing");
+  const o = imp("p2", [...list(3), ["bad", "x", "y"], [vid(9), "", "Chan"]]);
+  const mine = dv("p2").deck.reqs.filter((r) => r.by === "p2");
+  ok(mine.length === 3 && mine.map((r) => r.yt).join() === [vid(0), vid(1), vid(2)].join() && mine.every((r) => r.text === "Song " + mine.indexOf(r)), `the good ones, in the playlist's order (${mine.map((r) => r.yt).join(", ")}); one that isn't a video, or has no title: left out`);
+  ok(o.events.filter((ev) => ev.k === "fx" && ev.fx === "req").length === 1, "one chip on the TV for the whole playlist");
+  ok(nothing(imp("p2", list(2, 20))), "another import at once: not taken (one a second, as for a song)");
+  clock += DECK.reqGapMs;
+  imp("p2", list(DECK.reqEach + 5, 40));
+  const theirs = dv("p2").deck.reqs.filter((r) => r.by === "p2").length + (dv("p2").deck.up?.by === "p2" ? 1 : 0);
+  ok(theirs === DECK.reqEach, `as many as they have room for (${theirs} of ${DECK.reqEach})`);
+});
+
+test("dj: 照片墙 (Steve on Dec 2): the speaker says a player's photo is on its wall: counted for them (the photo stays on the big screen)", () => {
+  const e = new RoomEngine(freshRoom("DJPH", clock), host);
+  e.screenHello("tv-ph", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const sc = (x: string, rest: Record<string, unknown> = {}) => {
+    const took = e.screenAct("tv-ph", { x, ...rest });
+    return { took, out: e.flush() };
+  };
+  sc("live", { source: "fake" });
+  sc("grid", { at: clock, bar: 0, bpm: 125 });
+  const a = sc("photo", { by: "p2" });
+  ok(a.took && dv("p1").deck.photos.p2 === 1 && a.out.events.some((ev) => ev.k === "fx" && ev.fx === "photo" && ev.pid === "p2"), "Ben's photo: counted, and the phones hear of it");
+  sc("photo", { by: "p2" });
+  ok(dv("p2").deck.photos.p2 === 2, "his second");
+  ok(!sc("photo", { by: "nobody" }).took && !sc("photo", {}).took, "someone not at the table, or nobody: not taken");
 });
 
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {
@@ -8047,6 +8172,7 @@ test("rogue: 牌谱和剩牌 (Steve, 11-26): the deck's log says who drew each c
   ok(rv().reshuffled && rv().log!.length === 1 && rv().log![0].by === d4, "a new deck's log starts with its first card");
   ok(Object.keys(rv().tally!).length <= 1 && Object.values(rv().tally!).every((n) => n === 1), "and a new tally (at most the first card's own penalty)");
   ok(sum(rv().stock!) === 51, "and the stock is a full deck less the card up");
+  ok(rv().deck === 2, "the night's second deck");
 });
 
 test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; the card then plays that way (everyone, both sides, a judged round, the 10's cousins); the card up waits; a held power goes back when its rank changes; the classic choice clears the entry", () => {
