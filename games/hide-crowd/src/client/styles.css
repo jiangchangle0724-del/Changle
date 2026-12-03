@@ -2347,6 +2347,32 @@ html.is-tv body::before {
   position: absolute;
   inset: 0;
 }
+/* the lobby's demo (practice.ts openDemo): four computers playing behind it, dimmed, the lobby over it */
+.tv-arena.is-demo {
+  opacity: 0.42;
+  pointer-events: none;
+}
+.tv-arena.is-demo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, color-mix(in oklab, var(--color-bg) 55%, transparent), transparent 50%, color-mix(in oklab, var(--color-bg) 55%, transparent));
+}
+.tv-demo-tag {
+  position: absolute;
+  left: 80px;
+  bottom: 40px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-text-2);
+  font: 600 var(--text-lg) / var(--leading-tight) var(--font-text);
+}
+.tv-steps li.is-lit {
+  color: var(--gel);
+  transition: color var(--dur-enter) var(--ease-out);
+}
 .tv-hud {
   pointer-events: none;
 }
