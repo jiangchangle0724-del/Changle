@@ -96,13 +96,16 @@ export function DietCard({ initial, onDone, saved }: { initial: Limits | null; o
       </section>
       <section class="card">
         <div class="toggles">
-          <label class={`check press${l.halal ? " selected" : ""}`}>
+          {/* iOS rows, each with a switch at its end (Steve, 2026-12-02: Apple's style). */}
+          <label class={`check${l.halal ? " selected" : ""}`}>
+            <span>{t("halal")}</span>
             <input type="checkbox" checked={l.halal} onChange={(e) => setL({ ...l, halal: (e.target as HTMLInputElement).checked })} />
-            {t("halal")}
+            <span class="switch" aria-hidden="true" />
           </label>
-          <label class={`check press${l.vegetarian ? " selected" : ""}`}>
+          <label class={`check${l.vegetarian ? " selected" : ""}`}>
+            <span>{t("vegetarian")}</span>
             <input type="checkbox" checked={l.vegetarian} onChange={(e) => setL({ ...l, vegetarian: (e.target as HTMLInputElement).checked })} />
-            {t("vegetarian")}
+            <span class="switch" aria-hidden="true" />
           </label>
         </div>
       </section>
