@@ -247,6 +247,8 @@
 .dm-actor-figure {
   position: relative;
   display: grid;
+  /* a tomato in the face rocks the actor back on their heels (toss.tsx) */
+  transform-origin: 50% 100%;
   /* one row exactly the figure's height: an auto row grew to a drawn figure's own size (1216px
      tall on the big screen) and the picture spilled over the plaque */
   grid-template-rows: minmax(0, 1fr);
@@ -2349,4 +2351,367 @@ li.is-ready .dm-roster-state {
 .dm-prompt-cast span {
   font-size: var(--text-md);
   font-weight: 700;
+}
+
+/* ---------- 台下送花、扔番茄、飘弹幕 (toss.tsx) ---------- */
+
+/* the props, drawn */
+.dm-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.dm-art-rose .p0 {
+  fill: color-mix(in oklab, var(--stop) 72%, var(--night));
+}
+.dm-art-rose .p1 {
+  fill: color-mix(in oklab, var(--stop) 80%, var(--gel-pink));
+}
+.dm-art-rose .p2 {
+  fill: color-mix(in oklab, var(--stop) 45%, var(--gel-pink));
+}
+.dm-art-rose .p3 {
+  fill: color-mix(in oklab, var(--gel-pink) 60%, var(--gel-rose));
+}
+.dm-art-rose .ln {
+  fill: none;
+  stroke: color-mix(in oklab, var(--stop) 50%, var(--night));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.dm-art-rose .st {
+  fill: none;
+  stroke: color-mix(in oklab, var(--gel-jade) 70%, var(--night));
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+.dm-art-rose .lf {
+  fill: color-mix(in oklab, var(--gel-jade) 80%, var(--gel-lime));
+}
+.dm-art-rose .lf2 {
+  fill: color-mix(in oklab, var(--gel-jade) 60%, var(--night));
+}
+.dm-art-rose .sh,
+.dm-art-tomato .sh {
+  fill: var(--moon);
+  opacity: 0.6;
+}
+.dm-art-tomato .b {
+  fill: color-mix(in oklab, var(--stop) 70%, var(--gel-coral));
+}
+.dm-art-tomato .d {
+  fill: color-mix(in oklab, var(--stop) 60%, var(--night));
+  opacity: 0.55;
+}
+.dm-art-tomato .c {
+  fill: none;
+  stroke: color-mix(in oklab, var(--stop) 55%, var(--night));
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.dm-art-tomato .k {
+  fill: color-mix(in oklab, var(--gel-jade) 75%, var(--gel-lime));
+}
+.dm-art-tomato .kd {
+  fill: none;
+  stroke: color-mix(in oklab, var(--gel-jade) 55%, var(--night));
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.dm-art-tomato .sh2 {
+  fill: var(--moon);
+  opacity: 0.35;
+}
+.dm-art-splat .s {
+  fill: color-mix(in oklab, var(--stop) 72%, var(--gel-coral));
+}
+/* the pulp, lighter and orange, with its seeds */
+.dm-art-splat .d {
+  fill: color-mix(in oklab, var(--gel-coral) 62%, var(--gel-tangerine));
+}
+.dm-art-splat .e {
+  fill: var(--gel-lemon);
+  opacity: 0.9;
+}
+.dm-art-splat .sh {
+  fill: var(--moon);
+  opacity: 0.45;
+}
+.dm-art-petal .p {
+  fill: color-mix(in oklab, var(--stop) 50%, var(--gel-pink));
+}
+.dm-art-petal .sh {
+  fill: var(--gel-rose);
+  opacity: 0.6;
+}
+
+/* what flies at the stage: over the actors, under the clock and the banners */
+.dm-toss,
+.dm-says {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dm-fly,
+.dm-petal,
+.dm-splat,
+.dm-drip,
+.dm-juice,
+.dm-toss-glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+}
+.dm-drip {
+  border-radius: 0 0 var(--r-pill) var(--r-pill);
+  background: color-mix(in oklab, var(--stop) 72%, var(--gel-coral));
+}
+.dm-juice {
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--stop) 72%, var(--gel-coral));
+}
+.dm-toss-glow {
+  border-radius: var(--r-pill);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel-rose) 75%, transparent), transparent);
+}
+
+/* the lines from the house: in rows across the top, clear of the actors' heads */
+.dm-says {
+  font-size: var(--text-sm);
+}
+.dm-say {
+  position: absolute;
+  top: calc(5% + var(--lane) * 13%);
+  left: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 62%, transparent);
+  white-space: nowrap;
+  animation: dm-say-fly var(--dur) linear var(--wait) both;
+}
+.dm-say-who {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+.dm-say-text {
+  color: var(--moon);
+  font-weight: 900;
+  line-height: var(--leading-tight);
+}
+@keyframes dm-say-fly {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-1 * var(--span) - 100%));
+  }
+}
+@keyframes dm-say-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
+  }
+}
+
+/* someone watching: whom, a rose, a tomato, a line */
+.dm-toss-pad {
+  gap: var(--space-3);
+}
+.dm-toss-art {
+  display: inline-block;
+  flex: none;
+}
+.dm-toss-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.dm-toss-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3) 0 var(--space-1);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-pill);
+  background: var(--dusk-3);
+  color: var(--moon);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.dm-toss-chip.is-on {
+  border-color: var(--gel);
+  background: color-mix(in oklab, var(--gel) 20%, var(--dusk-3));
+}
+.dm-toss-chip-name {
+  max-width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-toss-tally {
+  display: inline-flex;
+  gap: var(--space-2);
+  color: var(--haze);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.dm-toss-tally > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dm-toss-tally .dm-toss-art {
+  width: 1.4em;
+  height: 1.4em;
+}
+.dm-toss-one {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dm-toss-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.dm-toss-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: calc(var(--tap) * 1.5);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--r-tile);
+  color: var(--moon);
+  font: inherit;
+  font-size: var(--text-lg);
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.dm-toss-btn .dm-toss-art {
+  width: 2.2em;
+  height: 2.2em;
+}
+.dm-toss-btn.is-rose {
+  background: color-mix(in oklab, var(--gel-pink) 24%, var(--dusk-3));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gel-pink) 55%, transparent);
+}
+.dm-toss-btn.is-tomato {
+  background: color-mix(in oklab, var(--stop) 22%, var(--dusk-3));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stop) 55%, transparent);
+}
+.dm-toss-btn:active {
+  transform: scale(0.94);
+}
+.dm-launch {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.dm-say-pad {
+  display: grid;
+  gap: var(--space-2);
+}
+.dm-say-chips {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-columns: max-content;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: var(--space-1);
+  scrollbar-width: none;
+}
+.dm-say-chip {
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-pill);
+  background: var(--dusk-3);
+  color: var(--moon);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dm-say-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dm-say-own {
+  padding-right: var(--space-1);
+}
+.dm-say-send {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+}
+
+/* on an actor's phone: what the house has thrown at them */
+.dm-cheer-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--dusk-2);
+  color: var(--haze);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.dm-cheer-n {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--moon);
+  font-variant-numeric: tabular-nums;
+  animation: dm-bump var(--dur-emphasis) var(--ease-pop);
+}
+.dm-cheer-n .dm-toss-art {
+  width: 1.5em;
+  height: 1.5em;
+}
+@keyframes dm-bump {
+  from {
+    transform: scale(1.35);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dm-say {
+    left: var(--space-3);
+    animation-name: dm-say-still;
+  }
+  .dm-toss-btn:active {
+    transform: none;
+  }
+  .dm-cheer-n {
+    animation: none;
+  }
 }

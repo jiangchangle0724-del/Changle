@@ -142,7 +142,7 @@ export function Cast({ actors, culprit, best, tags }: { actors: Actor[]; culprit
         const isCulprit = culprit === a.pid;
         const isBest = best?.includes(a.pid);
         return (
-          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""}`} style={{ ["--i" as string]: i }}>
+          <div key={a.pid} className={`dm-actor ${isCulprit ? "is-culprit" : ""} ${isBest ? "is-best" : ""}`} style={{ ["--i" as string]: i }} data-pid={a.pid}>
             <span className="dm-actor-spot" aria-hidden="true" />
             <span className="dm-actor-figure">
               {a.body}

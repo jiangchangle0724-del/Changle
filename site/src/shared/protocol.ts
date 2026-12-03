@@ -116,7 +116,9 @@ export type Fx =
   | "pad"
   | "song"
   | "mix"
-  | "sfx";
+  | "sfx"
+  /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
+  | "toss";
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
@@ -820,6 +822,17 @@ export type DramaView = {
   /** 当场识破: how many watching have locked in their guess (never whom), and this phone's own */
   locked?: number;
   myLock?: string | null;
+  /**
+   * 台下送花、扔番茄: the roses and tomatoes each actor has caught, this act and the whole night:
+   * [roses, tomatoes]. A throw itself flies as the room's `toss` event, with the act's count then.
+   */
+  cheer?: Record<string, [number, number]>;
+  night?: Record<string, [number, number]>;
+  /**
+   * 飘弹幕: the act's latest lines from the house, numbered (`n`) so a screen flies each once: a
+   * ready one (`p`, `SAYS` in data/drama.ts) or a few words of the sender's own (`t`).
+   */
+  says?: { n: number; by: string; at: number; p?: number; t?: string }[];
   scores: Record<string, number>;
   /** best-actor awards so far */
   awards: Record<string, number>;
