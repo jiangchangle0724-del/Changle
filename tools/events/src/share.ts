@@ -25,6 +25,8 @@ export const SLUG_JS = "function slug(id){var h=2166136261;for(var i=0;i<id.leng
 
 /** An event's own page. */
 export const EVENT_PATH = /^\/go\/e\/([0-9a-z]{1,7})$/;
+/** A saved list as a page (src/page.ts renderPlan): up to 30 events. */
+export const PLAN_PATH = /^\/go\/s\/([0-9a-z]{1,7}(?:,[0-9a-z]{1,7}){0,29})$/;
 /** The calendar file of one event, or of up to 50 (the saved list's). */
 export const CALENDAR_PATH = /^\/go\/e\/([0-9a-z]{1,7}(?:,[0-9a-z]{1,7}){0,49})\.ics$/;
 

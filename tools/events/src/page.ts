@@ -205,7 +205,7 @@ const shareButton = (zh: boolean) => `<button type="button" class="share" aria-l
  */
 const SAVED_SHEET = (lang: Lang) => {
   const zh = lang === "zh";
-  return `<dialog id="saved" class="sheet" aria-labelledby="saved-h"><div class="sheet-in"><div class="sheet-head"><h2 id="saved-h">${zh ? "想去" : "Saved"}</h2><button type="button" class="x" aria-label="${zh ? "关上" : "Close"}">${X_ICON}</button></div><ol class="saved-list"></ol><p class="saved-empty">${zh ? "还没有想去的。点活动时间下面的心，就放到这里。" : "Nothing saved yet. Tap the heart under an event's time to keep it here."}</p><button type="button" class="copy">${zh ? "复制清单，发给朋友" : "Copy the list to send"}</button><a class="cal-all" hidden>${CAL_ICON}<span>${zh ? "全部加到手机日历" : "Add them to my calendar"}</span></a></div></dialog>`;
+  return `<dialog id="saved" class="sheet" aria-labelledby="saved-h"><div class="sheet-in"><div class="sheet-head"><h2 id="saved-h">${zh ? "想去" : "Saved"}</h2><button type="button" class="x" aria-label="${zh ? "关上" : "Close"}">${X_ICON}</button></div><ol class="saved-list"></ol><p class="saved-empty">${zh ? "还没有想去的。点活动时间下面的心，就放到这里。" : "Nothing saved yet. Tap the heart under an event's time to keep it here."}</p><button type="button" class="copy">${zh ? "复制清单，发给朋友" : "Copy the list to send"}</button><button type="button" class="share-plan" hidden>${SHARE_ICON}<span>${zh ? "发清单链接给朋友" : "Send the list as a link"}</span></button><a class="cal-all" hidden>${CAL_ICON}<span>${zh ? "全部加到手机日历" : "Add them to my calendar"}</span></a></div></dialog>`;
 };
 
 const SAVED_SCRIPT =
@@ -222,13 +222,15 @@ const SAVED_SCRIPT =
   'function label(s){var p=(s.d||"").split("-");if(p.length<3)return s.w||"";var w=W[new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()];return(zh?(+p[1])+"/"+(+p[2])+" "+w:w+" "+(+p[2])+"/"+(+p[1]))+(s.w?" · "+s.w:"")}' +
   'function sorted(){return list.slice().sort(function(a,b){var x=a.d+" "+a.w,y=b.d+" "+b.w;return x<y?-1:x>y?1:0})}' +
   'function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}' +
-  'function render(){var ol=dlg.querySelector(".saved-list");ol.textContent="";sorted().forEach(function(s){var li=el("li"),box=el("div"),a=el(s.u?"a":"span","t",s.t);box.appendChild(el("p","when",label(s)));if(s.u){a.href=s.u;a.target="_blank";a.rel="noopener noreferrer"}box.appendChild(a);if(s.v)box.appendChild(el("p","place",s.v));var x=el("button","rm");x.type="button";x.setAttribute("data-id",s.id);x.setAttribute("aria-label",(zh?"拿掉 ":"Remove ")+s.t);x.innerHTML=X;li.appendChild(box);li.appendChild(x);ol.appendChild(li)});dlg.querySelector(".saved-empty").hidden=list.length>0;dlg.querySelector(".copy").hidden=!list.length;var cal=dlg.querySelector(".cal-all");cal.hidden=!list.length;cal.setAttribute("href","/go/e/"+sorted().slice(0,50).map(function(s){return slug(s.id)}).join(",")+".ics?lang="+(zh?"zh":"en"))}' +
+  'function render(){var ol=dlg.querySelector(".saved-list");ol.textContent="";sorted().forEach(function(s){var li=el("li"),box=el("div"),a=el(s.u?"a":"span","t",s.t);box.appendChild(el("p","when",label(s)));if(s.u){a.href=s.u;a.target="_blank";a.rel="noopener noreferrer"}box.appendChild(a);if(s.v)box.appendChild(el("p","place",s.v));var x=el("button","rm");x.type="button";x.setAttribute("data-id",s.id);x.setAttribute("aria-label",(zh?"拿掉 ":"Remove ")+s.t);x.innerHTML=X;li.appendChild(box);li.appendChild(x);ol.appendChild(li)});dlg.querySelector(".saved-empty").hidden=list.length>0;dlg.querySelector(".copy").hidden=!list.length;var sp=dlg.querySelector(".share-plan");if(sp)sp.hidden=!list.length;var cal=dlg.querySelector(".cal-all");cal.hidden=!list.length;cal.setAttribute("href","/go/e/"+sorted().slice(0,50).map(function(s){return slug(s.id)}).join(",")+".ics?lang="+(zh?"zh":"en"))}' +
+  'function plan(){return location.origin+"/go/s/"+sorted().slice(0,30).map(function(s){return slug(s.id)}).join(",")}' +
   'function shut(){if(dlg.open)dlg.close()}' +
   'document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var b=t.closest(".save");if(b){e.preventDefault();var li=b.closest("li.ev"),id=li.getAttribute("data-id");if(has(id))list=list.filter(function(s){return s.id!==id});else{var a=li.querySelector(".title a")||li.querySelector("a.go");list.push({id:id,d:li.getAttribute("data-d"),e:li.getAttribute("data-e"),w:txt(li,".when span"),t:li.getAttribute("data-t")||txt(li,".title"),v:li.getAttribute("data-v")||"",u:a?a.href:""})}store();sync();return}' +
   'if(t.closest(".saved-open")){render();if(!dlg.open){dlg.showModal();try{history.pushState({saved:1},"")}catch(_){}}return}' +
   'var r=t.closest(".rm");if(r){var rid=r.getAttribute("data-id");list=list.filter(function(s){return s.id!==rid});store();sync();render();return}' +
+  'var sp=t.closest(".share-plan");if(sp){var link=plan(),said=sp.querySelector("span"),was=said.textContent,ok=function(){said.textContent=zh?"链接已复制，去微信粘贴":"Link copied";setTimeout(function(){said.textContent=was},2000)};if(navigator.share&&!/MicroMessenger/i.test(navigator.userAgent))navigator.share({title:zh?"想去的活动":"Saved events",url:link}).catch(function(){});else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(link).then(ok,function(){});return}' +
   'if(t.closest(".x")||t===dlg){shut();return}' +
-  'var c=t.closest(".copy");if(c){var text=(zh?"想去的活动（changle.ca/go）":"Saved events (changle.ca/go)")+"\\n\\n"+sorted().map(function(s){return label(s)+"  "+s.t+(s.v?(zh?"｜":" | ")+s.v:"")+(s.u?"\\n"+s.u:"")}).join("\\n\\n"),o=c.textContent,done=function(){c.textContent=zh?"已复制，去微信粘贴":"Copied";setTimeout(function(){c.textContent=o},2000)};' +
+  'var c=t.closest(".copy");if(c){var text=(zh?"想去的活动（changle.ca/go）":"Saved events (changle.ca/go)")+"\\n\\n"+sorted().map(function(s){return label(s)+"  "+s.t+(s.v?(zh?"｜":" | ")+s.v:"")+(s.u?"\\n"+s.u:"")}).join("\\n\\n")+"\\n\\n"+(zh?"一起看：":"All of them: ")+plan(),o=c.textContent,done=function(){c.textContent=zh?"已复制，去微信粘贴":"Copied";setTimeout(function(){c.textContent=o},2000)};' +
   'if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,function(){});else{var ta=el("textarea");ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(_){}ta.remove()}}});' +
   'dlg.addEventListener("close",function(){if(history.state&&history.state.saved)history.back()});addEventListener("popstate",shut);sync()}catch(_){}})();';
 
@@ -594,6 +596,15 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 .share:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
 .toast{position:fixed;left:50%;bottom:max(var(--space-6),env(safe-area-inset-bottom,0px));z-index:5;margin:0;max-width:calc(100% - 2 * var(--space-4));padding:var(--space-2) var(--space-4);border:1px solid var(--line);border-radius:var(--r-pill);background:var(--dusk-2);color:var(--moon);font-size:var(--text-sm);box-shadow:var(--shadow-sheet);opacity:0;pointer-events:none;transform:translate(-50%,var(--motion-shift));transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+.sheet .share-plan{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-crowded);margin:var(--space-2) 0 0;border:1px solid var(--line);border-radius:var(--r-pill);background:transparent;color:var(--moon);font:inherit;font-weight:600;cursor:pointer}
+.sheet .share-plan[hidden]{display:none}
+.sheet .share-plan svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.lastf{display:flex;align-items:center;gap:var(--space-1);margin:var(--space-2) 0 0}
+.lastf[hidden]{display:none}
+.lastf a{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 var(--space-3);border:1px dashed var(--line);border-radius:var(--r-pill);color:var(--gel);font-size:var(--text-sm);text-decoration:none}
+.lastf .x{display:inline-flex;align-items:center;justify-content:center;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--haze);cursor:pointer}
+.lastf .x svg{width:var(--icon-sm);height:var(--icon-sm)}
+.lastf a:focus-visible,.lastf .x:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
 .sheet .cal-all{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-crowded);margin:var(--space-2) 0 0;border:1px solid var(--line);border-radius:var(--r-pill);color:var(--moon);text-decoration:none;font-weight:600}
 .sheet .cal-all[hidden]{display:none}
 .sheet .cal-all svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
@@ -603,7 +614,7 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 .btn{flex:1 1 100%;border:0;background:var(--gel);color:var(--on-gel)}
 .btn2{flex:1 1 0;border:1px solid var(--line);background:transparent;color:var(--moon);white-space:nowrap}
 .btn2[hidden]{display:none}
-.btn2 svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.btn svg,.btn2 svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
 .btn:focus-visible,.btn2:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
 .also-days,.day-all{margin:var(--space-3) 0 0;font-size:var(--text-sm)}
 .also-days a,.day-all a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--gel)}
@@ -793,7 +804,7 @@ footer a{color:var(--gel)}
 @media (min-width:720px){.days,.row{margin-inline:0;overflow:visible}.days ul,.chips{flex-wrap:wrap;width:auto;padding:0}.hl ul{margin-inline:0;padding-inline:0;scroll-padding-inline:0}
 main{max-width:calc(var(--page-max) * 2);display:grid;grid-template-columns:calc(var(--page-max) / 2) minmax(0,1fr);column-gap:var(--space-8);align-items:start}
 main>.bar,main>h1,main>.lead,main>.stale{grid-column:1/-1}
-main>.evp{grid-column:1/-1;width:100%;max-width:var(--page-max)}
+main>.evp,main>.plan{grid-column:1/-1;width:100%;max-width:var(--page-max)}
 .side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding-bottom:var(--space-6);scrollbar-width:thin}
 .filters{display:none}.groups{display:block}
 .list{min-width:0}.list>.head{margin-top:var(--space-4)}}
@@ -979,9 +990,9 @@ const SHARE_SCRIPT =
   'function copy(text){var ok=function(){say(zh?"已复制，去微信粘贴":"Copied: paste it in a chat")},old=function(){var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(_){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok,old);else old()}' +
   'function txt(el,sel){var n=el.querySelector(sel);return n?n.textContent.replace(/\\s+/g," ").trim():""}' +
   'document.addEventListener("click",function(e){var t=e.target,s=t&&t.closest&&t.closest(".share");if(!s)return;var c=s.closest("[data-s]");if(!c)return;e.preventDefault();' +
-  'var url=location.origin+"/go/e/"+c.getAttribute("data-s"),name=c.getAttribute("data-t")||txt(c,".title"),p=(c.getAttribute("data-d")||"").split("-"),w=c.getAttribute("data-w")||txt(c,".when span"),day="";' +
+  'var url=location.origin+(c.getAttribute("data-u")||"/go/e/"+c.getAttribute("data-s")),name=c.getAttribute("data-t")||txt(c,".title"),p=(c.getAttribute("data-d")||"").split("-"),w=c.getAttribute("data-w")||txt(c,".when span"),day="";' +
   'if(p.length===3){var wd=W[new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()];day=zh?(+p[1])+"/"+(+p[2])+" "+wd:wd+" "+(+p[2])+" "+M[+p[1]-1]}' +
-  'var v=c.getAttribute("data-v")||"",body=name+"\\n"+[day,w].filter(Boolean).join(" ")+(v?(zh?"｜":" | ")+v:"");' +
+  'var v=c.getAttribute("data-v")||"",line=[[day,w].filter(Boolean).join(" "),v].filter(Boolean).join(zh?"｜":" | "),body=name+(line?"\\n"+line:"");' +
   'if(navigator.share&&!/MicroMessenger/i.test(navigator.userAgent))navigator.share({title:name,text:body,url:url}).catch(function(err){if(!err||err.name!=="AbortError")copy(body+"\\n"+url)});else copy(body+"\\n"+url)})}catch(_){}})();';
 
 /** A link preview's picture when the event has none of its own: the site's. */
@@ -1012,7 +1023,7 @@ export function shell(lang: Lang, langLink: string, body: string, today = "", he
   const preview = head.url
     ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="${head.image ? "summary_large_image" : "summary"}">`
     : "";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${preview}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}<script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${preview}${head.more ?? ""}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script>${head.script ? `<script>${head.script}</script>` : ""}${body.includes('<div class="filters">') ? `<script>${FILTERS_SCRIPT}</script>` : ""}<script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
 }
 
 /** The whole page for the published events (null before the first run), a query and a language. */
@@ -1063,7 +1074,10 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     [zh ? "价格" : "Price", v.price && priceLabel(v.price), chipList<Price>(["free", "20"], priceLabel, (p) => forPrice.filter((e) => priceOk(e, p)).length, v.price, (p) => href(v, { price: p }, first), zh ? "价格不限" : "Any price", unit)],
   ];
   // a phone: one row of menus; a wide screen: every choice shown in the side column
-  const filters = `<div class="filters">${groups.map(([name, chosen, chips]) => filterMenu(name, chosen, chips)).join("")}</div><div class="groups">${groups.map(([name, , chips]) => filterGroup(name, chips)).join("")}</div>`;
+  // the filters last used, offered back by the script when this page has none (FILTERS_SCRIPT): the names it shows, in this language
+  const names = { cat: Object.fromEntries(CATEGORIES.map((c) => [c, L(CATEGORY_LABEL[c])])), area: Object.fromEntries(AREAS.map((a) => [a, L(AREA_LABEL[a])])), price: { free: priceLabel("free"), "20": priceLabel("20") } };
+  const lastf = v.cat || v.area || v.price ? "" : `<p class="lastf" hidden data-labels="${esc(JSON.stringify(names))}"><a href="/go/"></a><button type="button" class="x" aria-label="${zh ? "不用了" : "Forget them"}">${X_ICON}</button></p>`;
+  const filters = `<div class="filters">${groups.map(([name, chosen, chips]) => filterMenu(name, chosen, chips)).join("")}</div>${lastf}<div class="groups">${groups.map(([name, , chips]) => filterGroup(name, chips)).join("")}</div>`;
 
   const all = pick(pub.events, v, v.day);
   const byTime = (a: PublicEvent, b: PublicEvent) => order(a) - order(b) || cmp(a.start, b.start) || cmp(a.title, b.title);
@@ -1206,6 +1220,71 @@ export function renderEventPage(pub: Published | null, slug: string, lang: Lang,
   const body = `${lead}<div class="list evp">${head}<ol class="events">${rowItem(row, day, lang, shared)}</ol>${acts}${alsoDays}${dayAll}${foot}</div>`;
   return { status: 200, html: shell(lang, other, body, today, { back, title: `${name} · ${zh ? "玩什么" : "What's On"}`, description, url: `https://changle.ca/go/e/${slug}`, image: picture }) };
 }
+
+/**
+ * A saved list as a page, /go/s/<slug>,… (30 at most, src/share.ts): what "发清单链接给朋友" in the
+ * saved list (想去) sends. Its events by day, each card as the list shows it (its heart adds it to
+ * the reader's own 想去), with a button that adds them all to the phone's calendar and one that
+ * sends the page on; its first picture and names are a chat app's link preview. All of them gone from
+ * the list: a 404 that says so, with the way to what's on.
+ */
+export function renderPlan(pub: Published | null, slugs: string[], lang: Lang, now = Date.now(), weather: Weather | null = null): { status: number; html: string } {
+  const zh = lang === "zh";
+  const today = vanParts(now).date;
+  const path = `/go/s/${slugs.join(",")}`;
+  const other = `${path}?lang=${zh ? "en" : "zh"}`;
+  const back: [string, string] = [`/go/?lang=${lang}`, zh ? "玩什么" : "What's On"];
+  const first = pub ? readView(new URLSearchParams(), pub, lang, now).day : today;
+  const want = new Set(slugs);
+  const found = (pub?.events ?? []).filter((e) => want.has(slugOf(e.id)) && dayOf(e.end ?? e.start) >= first);
+  if (!pub || !found.length) {
+    const body = `<p class="lead">${zh ? "这份清单里的活动都已经结束了，或者主办方改了它们的信息。" : "Everything on this list is over, or its organisers changed it."}</p><div class="acts"><a class="btn" href="${esc(back[0])}">${zh ? "看看大温这两周还有什么" : "See what else is on"}</a></div>`;
+    return { status: 404, html: shell(lang, other, body, pub ? today : "", { back, title: zh ? "清单过期了 · 玩什么" : "List over · What's On" }) };
+  }
+  const shared = sharedPictures(pub.events);
+  const shownOn = (e: PublicEvent) => (dayOf(e.start) < first ? first : dayOf(e.start));
+  const sorted = [...found].sort((a, b) => cmp(shownOn(a), shownOn(b)) || order(a) - order(b) || cmp(a.start, b.start) || cmp(a.title, b.title));
+  const dayName = (d: string) =>
+    `${d === today ? (zh ? "今天 " : "Today, ") : d === addDays(today, 1) ? (zh ? "明天 " : "Tomorrow, ") : ""}${zh ? `${shortDate(d, lang)} ${WEEKDAY.zh[weekday(d)]}` : `${WEEKDAY.en[weekday(d)]} ${shortDate(d, lang)}`}`;
+  const sections = [...new Set(sorted.map(shownOn))]
+    .map((d) => {
+      const w = weather?.days[d];
+      const wx = w ? ` <span class="wx">${weatherIcon(kindOf(w.code))}${esc(weatherWords(w, lang))}</span>` : "";
+      return `<section class="part"><h3>${esc(dayName(d))}${wx}</h3><ol class="events">${sorted.filter((e) => shownOn(e) === d).map((e) => eventItem(e, d, lang, shared)).join("")}</ol></section>`;
+    })
+    .join("");
+  const names = sorted.map((e) => (zh && e.titleZh ? e.titleZh : e.title));
+  const title = zh ? `想去清单（${found.length} 个活动）` : `A list of ${found.length} ${found.length === 1 ? "event" : "events"} to go to`;
+  const listed = names.slice(0, 3).join(zh ? "、" : ", ") + (names.length > 3 ? (zh ? " 等" : "…") : "");
+  // the share button sends this page (data-u), with the list's first names
+  const acts =
+    `<div class="acts" data-s="${slugOf(sorted[0].id)}" data-u="${esc(path)}" data-t="${esc(title)}" data-w="" data-v="${esc(listed)}">` +
+    `<a class="btn" href="/go/e/${slugs.join(",")}.ics?lang=${lang}">${CAL_ICON}<span>${zh ? "全部加到手机日历" : "Add them all to my calendar"}</span></a>` +
+    `<button type="button" class="btn2 share" hidden>${SHARE_ICON}<span>${zh ? "发给朋友" : "Send it on"}</span></button></div>`;
+  const lead = `<p class="lead">${zh ? "一份想去清单。点活动时间下面的心，加到你自己的想去。" : "A list of events to go to. Tap the heart under an event's time to save it to your own list."}</p>`;
+  const foot = `<footer><p>${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}</p><p><a href="${esc(back[0])}">${zh ? "大温这两周还有什么" : "What else is on"}</a> · <a href="https://changle.ca">changle.ca</a></p></footer>`;
+  const picture = sorted.map((e) => (e.imageUrl && !shared.has(e.imageUrl) ? webUrl(e.imageUrl.replace(/^http:\/\//i, "https://")) : null)).find(Boolean) ?? null;
+  const description = sorted
+    .slice(0, 4)
+    .map((e) => `${zh ? `${+shownOn(e).slice(5, 7)}/${+shownOn(e).slice(8, 10)}` : shortDate(shownOn(e), lang)} ${zh && e.titleZh ? e.titleZh : e.title}`)
+    .join(zh ? "；" : "; ");
+  const body = `${lead}<div class="list plan"><div class="head"><h2>${esc(title)}</h2></div>${acts}${sections}${foot}</div>`;
+  return { status: 200, html: shell(lang, other, body, today, { back, title: `${title} · ${zh ? "玩什么" : "What's On"}`, description, url: `https://changle.ca${path}`, image: picture }) };
+}
+
+/**
+ * The filters last used, offered back on a page without them (one tap; × forgets them), and kept
+ * whenever a page has some (localStorage "changle.go.filters.v1"). Left from a filtered page to an
+ * unfiltered one (clearing them), they're forgotten rather than offered straight back.
+ */
+const FILTERS_SCRIPT =
+  '(function(){try{var K="changle.go.filters.v1",u=new URL(location.href),p=u.searchParams,el=document.querySelector(".lastf"),zh=document.documentElement.getAttribute("data-lang")!=="en",keys=["cat","area","price"],now={},any=false;' +
+  'keys.forEach(function(k){var v=p.get(k);if(v){now[k]=v;any=true}});if(any){localStorage.setItem(K,JSON.stringify(now));return}' +
+  'var r=document.referrer?new URL(document.referrer):null;if(r&&r.origin===location.origin&&r.pathname.indexOf("/go")===0&&keys.some(function(k){return r.searchParams.get(k)})){localStorage.removeItem(K);return}' +
+  'if(!el)return;var s=JSON.parse(localStorage.getItem(K)||"null");if(!s)return;var L=JSON.parse(el.getAttribute("data-labels")),names=[],q=new URLSearchParams(p);q.delete("view");' +
+  'keys.forEach(function(k){if(s[k]&&L[k]&&L[k][s[k]]){names.push(L[k][s[k]]);q.set(k,s[k])}});if(p.get("view"))q.set("view",p.get("view"));if(!names.length)return;' +
+  'var a=el.querySelector("a");a.textContent=(zh?"上次的筛选：":"Last filters: ")+names.join(" · ");a.href="/go/?"+q.toString();el.hidden=false;' +
+  'el.querySelector(".x").addEventListener("click",function(){localStorage.removeItem(K);el.hidden=true})}catch(_){}})();';
 
 /** The page's foot: the calendar feeds, where the events and the weather come from, sending one in. */
 function footerOf(pub: Published, v: View, lang: Lang, weather: boolean): string {
