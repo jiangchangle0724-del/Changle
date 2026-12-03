@@ -8196,6 +8196,31 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   ok(rv().house?.["3"] === undefined, "the 3's way waits for the round to end");
   t.g("p0", "house", { rank: "4", id: "floor" });
   ok(rv().house?.["4"] === "floor", "another rank's way changes any time");
+  // a way of the table's own: its words travel, cut to size; a half one is ignored; it plays by its kind
+  t.g("p0", "house", { rank: "J", id: "custom", title: "  讲个笑话  ", rule: "讲个笑话，没人笑就喝。", kind: "judge" });
+  const way = rv().house?.J;
+  ok(typeof way === "object" && way.title === "讲个笑话" && way.kind === "judge", "the host's own way, trimmed");
+  t.g("p0", "house", { rank: "Q", id: "custom", title: "", rule: "x", kind: "judge" });
+  ok(rv().house?.Q === undefined, "no name, no way");
+  t.g("p0", "house", { rank: "Q", id: "custom", title: "x", rule: "y", kind: "sides" });
+  ok(rv().house?.Q === undefined, "a kind the form doesn't offer is ignored");
+  t.g("p0", "house", { rank: "K", id: "custom", title: "国王请客", rule: "全场喝一口", kind: "all" });
+  ok(typeof rv().house?.K === "object", "a written king");
+  // (still in the 3's garden: the host closes the round, the drawer passes the turn)
+  t.g("p0", "skip", {});
+  t.g(rv().drawer, "next");
+  s.deck.push(10); // the jack of spades
+  let dj = rv().turn;
+  t.g(dj, "draw");
+  ok(rv().phase === "judge" && rv().card?.rank === "J", "the written jack is a judged round");
+  t.g(dj, "judge", {});
+  t.g(dj, "next");
+  s.deck.push(12); // the king of spades
+  dj = rv().turn;
+  const pk = t.pens().length;
+  t.g(dj, "draw");
+  t.advance(1200);
+  ok(t.pens().length === pk + 1 && t.pens()[t.pens().length - 1].kind === "everyone" && t.pens()[t.pens().length - 1].note?.zh === "国王请客", "the written king: everyone, under its own name");
 });
 
 test("dj: 弹幕 (Steve on Nov 13: \"玩家可以发弹幕…推荐几个弹幕表情之类的，也可以自定义\"): a ready line or one's own words for every screen, the worst masked, one a second and a half a phone, fresh ones only in the view, the host's switch", () => {

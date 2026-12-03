@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck } from "../lib/random";
 import { haptic, sfx } from "../lib/sfx";
-import { fullDeck, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIANTS, type Card, type Power, type Rank, type Rule } from "../data/rogue13";
+import { fullDeck, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIANTS, type Card, type CustomWay, type Power, type Rank, type Rule } from "../data/rogue13";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { HeldCard, HouseContext, RogueTable, type LeaveTo } from "./rogueCards";
@@ -431,7 +431,13 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       return n;
     });
   };
-  const rules = <RogueRules house={house} onPick={pickWay} locked={card?.rank ?? null} how={howOnOnePhone} />;
+  /** A way of the table's own for a rank (the same housekeeping as a pick). */
+  const writeWay = (rank: Rank, way: CustomWay) => {
+    const was = ruleFor(rank, house);
+    if (was.power) setHolders((h) => (h[rank] ? { ...h, [rank]: undefined } : h));
+    setHouse((h) => ({ ...h, [rank]: way }));
+  };
+  const rules = <RogueRules house={house} onPick={pickWay} onWrite={writeWay} locked={card?.rank ?? null} how={howOnOnePhone} />;
 
   // the pile: every card dealt from this deck but the one up on the table (none while it gathers back)
   const drawn = gathering ? 0 : Math.max(0, deck.current.total - remaining - (card ? 1 : 0));

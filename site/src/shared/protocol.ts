@@ -3,7 +3,7 @@
  * Every text a phone shows comes as a bilingual T so each phone renders its own language.
  */
 import type { T } from "../i18n";
-import type { Rank, Suit } from "../data/rogue13";
+import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat } from "../data/prompts";
 import type { DanmuLine } from "./dj/danmu";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
@@ -167,8 +167,8 @@ export type RogueView = {
   log?: { rank: Rank; suit: Suit; by: string; hit: string[] }[];
   /** this deck's penalties by player, the powers' included (the recap when the deck runs out) */
   tally?: Record<string, number>;
-  /** 每张牌可换玩法: the host's choice for each rank, by variant id (a rank left out plays the classic way) */
-  house?: Partial<Record<Rank, string>>;
+  /** 每张牌可换玩法: the host's choice for each rank, by variant id or in the table's own words (a rank left out plays the classic way) */
+  house?: House;
   /** which deck of the night this is, from 1 */
   deck?: number;
   /** `last`: who finished just before `speaker` (the word the judge may be reacting to) */
