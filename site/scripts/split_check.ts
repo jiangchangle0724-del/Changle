@@ -470,7 +470,7 @@ async function walk(lang: Lang, width: number, height: number) {
 
   // a new expense with nothing typed: the line saying a receipt fills it in, and the screen still whole
   await button("addExpense").click();
-  await page.locator(".split-add-hint").waitFor({ timeout: 8000 });
+  await page.locator(".split-add-hint", { hasText: t("readHint") }).waitFor({ timeout: 8000 });
   const fit = (await page.evaluate(`(() => ({ scrolls: document.scrollingElement.scrollHeight - innerHeight, key: document.querySelector(".split-key").getBoundingClientRect().height }))()`)) as { scrolls: number; key: number };
   // (shorter than 535 the page scrolls on purpose: split.css)
   ok(height < 535 || (fit.scrolls <= 0 && fit.key >= 44), `${lang} ${width}x${height}: a new expense says a receipt fills it in, and nothing scrolls, keys ${Math.round(fit.key)}px`);
@@ -1419,7 +1419,7 @@ async function photos() {
   await button(pb, "addExpense").click();
   await pb.locator(".split-keys").waitFor();
   await pb.waitForTimeout(300);
-  ok((await pb.locator(".split-add-hint").count()) === 0, "a friend's phone, signed out: a new expense doesn't say a receipt fills it in (reading one needs a sign-in)");
+  ok((await pb.locator(".split-add-hint", { hasText: t("readHint") }).count()) === 0 && (await pb.locator(".split-add-hint", { hasText: t("sentenceOpen") }).count()) === 1, "a friend's phone, signed out: a new expense doesn't offer a receipt's photo (reading one needs a sign-in), only 一句话记一笔");
   await button(pb, "close").first().click();
   await pb.locator(".split-keys").waitFor({ state: "hidden" });
   await pb.locator("button.split-row:has(.lucide-paperclip)").click();
@@ -3081,7 +3081,7 @@ async function reading() {
   const amount = () => pa.locator(".split-add-amount output").textContent();
   const line = pa.locator(".split-add-read");
   const attach = (text: string) => pa.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf(text) });
-  const hint = pa.locator(".split-add-hint");
+  const hint = pa.locator(".split-add-hint", { hasText: t("readHint") });
 
   // a new expense with nothing typed says a receipt can fill it in; the line opens the camera
   await button(pa, "addExpense").click();
