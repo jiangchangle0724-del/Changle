@@ -812,6 +812,10 @@ try {
   assert.equal(await page.getByRole("button", { name: "7 天后清空这个保险库" }).count(), 0);
   const erasingAsked = (await page.evaluate(`fetch("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then((r) => r.json())`)) as { erasing: { asked: number; due: number; here: boolean } | null };
   assert.ok(erasingAsked.erasing && erasingAsked.erasing.here && erasingAsked.erasing.due - erasingAsked.erasing.asked === 7 * 24 * 3_600_000, JSON.stringify(erasingAsked.erasing));
+  // how long is left to call it off: in words, and as a line of its seven days, none gone by yet
+  await page.getByText("还有 7 天，在这之前都能取消。", { exact: true }).waitFor();
+  assert.equal(await page.locator(".erase-track span").count(), 7);
+  assert.equal(await page.locator(".erase-track .is-gone").count(), 0);
   await screen(page, "reset-asked");
   // back on the screen that asks for the passphrase, and on the list of devices, it is said: when, from where, and how to call it off
   await back(page);
@@ -842,6 +846,9 @@ try {
   await page.reload();
   await title(page, "打开你的账").waitFor();
   await page.getByText(/^原定 .+ 清空；期间有人被挡在门外，所以往后推了。$/).waitFor();
+  // (a day longer: eight days, eight left)
+  await page.getByText("还有 8 天，在这之前都能取消。", { exact: true }).waitFor();
+  assert.equal(await page.locator(".erase-track span").count(), 8);
   await page.unroute("**/api/vault");
   await page.reload();
   await title(page, "打开你的账").waitFor();
@@ -1891,6 +1898,10 @@ try {
   assert.equal(await page.evaluate("history.state?.moneylens"), "erase");
   // C26: before the word is typed, the same two export buttons; each records its export (sent with the rest) and makes its file
   await title(page, "清空保险库").waitFor();
+  // what goes, counted as the Privacy page counts it
+  const eraseWhat = page.locator(".erase-what");
+  await eraseWhat.getByRole("heading", { name: "会清掉这些", exact: true }).waitFor();
+  assert.ok(Number(await eraseWhat.locator("div").filter({ hasText: "交易" }).first().locator("dd").innerText()) > 0);
   const eraseExport = page.locator("#erase-export");
   await eraseExport.getByText("清空之前，先导出一份？", { exact: true }).waitFor();
   await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).waitFor();

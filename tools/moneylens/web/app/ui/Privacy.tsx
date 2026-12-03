@@ -137,9 +137,7 @@ export function Privacy({ vault, ask, read, back, erase, secrets, locked, gone, 
     {problem && <Note tone="error">{t(problem)}</Note>}
     <section class="panel privacy-section" aria-labelledby="privacy-stored">
       <h2 class="sub" id="privacy-stored">{t("privacyStored")}</h2>
-      <dl class="privacy-counts" aria-live="polite">
-        {([["privacyAccounts", held.length], ["privacyTransactions", lines.length], ["privacyManual", lines.filter((l) => l.importId === undefined).length], ["privacyImports", history.length], ["privacyRules", book.rules.length], ["privacyAliases", book.aliases.length]] as const).map(([key, n]) => <div key={key}><dt>{t(key)}</dt><dd>{n}</dd></div>)}
-      </dl>
+      <Stored store={store} live />
       {!isDemo() && <p>{t("privacyStorageCopy")}</p>}
     </section>
     <section class="panel privacy-section" aria-labelledby="privacy-export">
@@ -201,4 +199,32 @@ export function Privacy({ vault, ask, read, back, erase, secrets, locked, gone, 
       <p>{t("privacyEraseCopy")}</p>
     </section>}
   </Shell>;
+}
+
+/**
+ * What the vault holds, counted: accounts, transactions (and of them, those entered by hand), imports, rules and
+ * names. On this page; and on the erasing screen, as what goes. `live`: said again when it changes (an import taken
+ * out, here).
+ */
+export function Stored({ store, live = false }: { store: Store; live?: boolean }) {
+  const lines = txns(store);
+  const book = bookOf(store);
+  const counted = [
+    ["privacyAccounts", accounts(store).length],
+    ["privacyTransactions", lines.length],
+    ["privacyManual", lines.filter((l) => l.importId === undefined).length],
+    ["privacyImports", imports(store).length],
+    ["privacyRules", book.rules.length],
+    ["privacyAliases", book.aliases.length],
+  ] as const;
+  return (
+    <dl class="privacy-counts" aria-live={live ? "polite" : undefined}>
+      {counted.map(([key, n]) => (
+        <div key={key}>
+          <dt>{t(key)}</dt>
+          <dd>{n}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
