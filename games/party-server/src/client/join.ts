@@ -12,7 +12,7 @@ import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { SONGS } from "../shared/songs";
 import type { HostAction, Results, RoutineInfo, ServerMsg } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runEnd, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
-import { BeatJudge, goldOk, type Batch, type Judged, type Verdict } from "../shared/taps";
+import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
 import type { PhoneCamera } from "./camera";
 import { MotionSense } from "./motion";
@@ -71,6 +71,8 @@ let tappedAt = -1e9;
 let cam: PhoneCamera | null = null;
 let camLoad: Promise<PhoneCamera | null> | null = null;
 let camOpening = false;
+/** What the camera made of each beat of the run it judged (its index there): how alike, the parts wrong. */
+let camHow = { run: null as readonly RunBeat[] | null, beats: new Map<number, { alike: number; off: number }>() };
 function loadCamera(): Promise<PhoneCamera | null> {
   if (cam) return Promise.resolve(cam);
   camLoad ??= new Promise((resolve) => {
@@ -82,7 +84,15 @@ function loadCamera(): Promise<PhoneCamera | null> {
         ? new m.PhoneCamera({
             speakerNow: (local: number) => speakerNow(local),
             heard: () => (tracking.judge && running() && state?.difficulty ? { run: tracking.heard, difficulty: state.difficulty } : null),
-            decide: (i: number, t: number | null) => tracking.judge?.decide(i, t),
+            decide: (i: number, t: number | null, how: { alike: number; off: number }) => {
+              if (camHow.run !== tracking.heard) camHow = { run: tracking.heard, beats: new Map() };
+              camHow.beats.set(i, how);
+              tracking.judge?.decide(i, t);
+            },
+            // (the player's joints, for their dancer on the TV to move as they do)
+            pose: (p: number[]) => {
+              if (running() && sock?.isOpen) sock.send({ t: "pose", p });
+            },
           })
         : null;
       resolve(cam);
@@ -1003,7 +1013,10 @@ setInterval(() => {
   }
   // (nothing new: one now and then, so the TV sees a player who stopped)
   if (!fresh && Math.abs(e - pulse.e) < 0.04 && now - pulse.at < 600) return;
-  sock.send({ t: "pulse", e, v: fresh ? fresh.verdict : null, ...(fresh?.beat.gold ? { g: true as const } : {}) });
+  // (a beat judged: how well, for the TV's word over this player, and the parts a camera saw wrong)
+  const how = fresh && camHow.run === tracking.heard ? camHow.beats.get(fresh.i) : undefined;
+  const r = fresh && state?.difficulty ? ratingOf(fresh.verdict, fresh.off, state.difficulty, how ? how.alike : null) : null;
+  sock.send({ t: "pulse", e, v: fresh ? fresh.verdict : null, ...(fresh?.beat.gold ? { g: true as const } : {}), ...(r !== null ? { r } : {}), ...(how?.off ? { o: how.off } : {}) });
   pulse = { at: now, e, judged: fresh ? fresh.i : pulse.judged };
 }, 125);
 

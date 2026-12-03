@@ -38,7 +38,7 @@ export interface Landmark {
 }
 
 /** MediaPipe's landmarks the camera uses, by the player's own left and right */
-export const LM = { shoulderL: 11, shoulderR: 12, elbowL: 13, elbowR: 14, wristL: 15, wristR: 16, hipL: 23, hipR: 24, kneeL: 25, kneeR: 26, ankleL: 27, ankleR: 28, toesL: 31, toesR: 32 } as const;
+export const LM = { nose: 0, shoulderL: 11, shoulderR: 12, elbowL: 13, elbowR: 14, wristL: 15, wristR: 16, hipL: 23, hipR: 24, kneeL: 25, kneeR: 26, ankleL: 27, ankleR: 28, toesL: 31, toesR: 32 } as const;
 type Joint = keyof typeof LM;
 type P3 = [number, number, number];
 type Joints = Record<Joint, P3>;
@@ -169,6 +169,8 @@ export function coachJoints(p: Pose): Joints {
     return [ankle[0] + v[0], ankle[1] + v[1], ankle[2] + v[2]];
   };
   return {
+    // (the face: the middle of the head, a little forward)
+    nose: at(chest, 0, SHOULDER_Y + 0.24, 0.1),
     shoulderR: sR,
     shoulderL: sL,
     elbowR: armR.mid,
@@ -222,12 +224,62 @@ export function playerBody(lm: readonly Landmark[]): Body | null {
   return b.sure[N - 1]! > 0.2 ? b : null;
 }
 
+// ---------- a player on the TV
+
+/** The joints the TV draws a camera player with (coach/crowd.ts): the head, then each pair right before left. */
+export const LIVE_JOINTS = ["head", "shoulderR", "shoulderL", "elbowR", "elbowL", "wristR", "wristL", "hipR", "hipL", "kneeR", "kneeL", "ankleR", "ankleL", "toesR", "toesL"] as const;
+const LIVE_LM = [LM.nose, LM.shoulderR, LM.shoulderL, LM.elbowR, LM.elbowL, LM.wristR, LM.wristL, LM.hipR, LM.hipL, LM.kneeR, LM.kneeL, LM.ankleR, LM.ankleL, LM.toesR, LM.toesL];
+/** The coach's back (the middle of the hips to the middle of the shoulders) and how high its ankles and hips are (metres) */
+const COACH_BACK = SPINE_Y + CHEST_Y + SHOULDER_Y;
+
+/**
+ * A player as the TV draws them: each of LIVE_JOINTS across and up (the coach's sides; towards the
+ * camera left out), in centimetres, scaled so their back is as long as the coach's (a child and a
+ * tall uncle the same size) and standing on the floor (their lower ankle as high as the coach's).
+ * Null when their shoulders and hips don't show.
+ */
+export function liveJoints(lm: readonly Landmark[]): number[] | null {
+  if (lm.length < 33) return null;
+  for (const i of [LM.shoulderR, LM.shoulderL, LM.hipR, LM.hipL]) if ((lm[i]!.visibility ?? 1) < 0.5) return null;
+  const x = (i: number) => -lm[i]!.x;
+  const y = (i: number) => -lm[i]!.y;
+  const hx = (x(LM.hipR) + x(LM.hipL)) / 2;
+  const hy = (y(LM.hipR) + y(LM.hipL)) / 2;
+  const back = Math.hypot((x(LM.shoulderR) + x(LM.shoulderL)) / 2 - hx, (y(LM.shoulderR) + y(LM.shoulderL)) / 2 - hy);
+  if (back < 1e-3) return null;
+  const k = COACH_BACK / back;
+  const seen = (i: number) => (lm[i]!.visibility ?? 1) >= 0.5;
+  // (the floor under the lower ankle seen; neither seen: the hips at the coach's height)
+  const ankles = [LM.ankleR, LM.ankleL].filter(seen).map((i) => (y(i) - hy) * k);
+  const up = ankles.length ? ANKLE_Y - Math.min(...ankles) : HIP_Y;
+  const out: number[] = [];
+  for (const i of LIVE_LM) out.push(Math.round((x(i) - hx) * k * 100), Math.round(((y(i) - hy) * k + up) * 100));
+  return out;
+}
+
 // ---------- how alike
 
 /** How far each part may turn from the coach's before it stops counting (radians) */
 const SIGMA = [0.5, 0.6, 0.5, 0.6, 0.35, 0.4, 0.35, 0.4, 0.5, 0.5, 0.25];
 /** how much each part counts before the move says which parts it is about */
 export const BASE_WEIGHT = new Float32Array([0.8, 0.8, 0.8, 0.8, 0.7, 0.7, 0.7, 0.7, 0.4, 0.4, 0.5]);
+
+/** How alike part k of two bodies is, 0 to 1 (its angle against how far it may turn). */
+export const partLikeness = (a: Body, b: Body, k: number): number => Math.exp(-((angleOf(a, b, k) / SIGMA[k]!) ** 2));
+
+/**
+ * The parts a move is about that the player got wrong (a bit for each, in PARTS order): those the
+ * move weighs at least half as much as its main one and that are less than OFF_BELOW alike. For the
+ * red limbs on the TV and the phone (Dance Central's way of showing what to fix).
+ */
+export function offParts(player: Body, coach: Body, weight: Float32Array): number {
+  let top = 0;
+  for (let k = 0; k < N; k++) top = Math.max(top, weight[k]!);
+  let mask = 0;
+  for (let k = 0; k < N; k++) if (player.sure[k]! > 0.5 && weight[k]! >= 0.5 * top && partLikeness(player, coach, k) < OFF_BELOW) mask |= 1 << k;
+  return mask;
+}
+const OFF_BELOW = 0.4;
 
 /** The angle between part k of two bodies (radians). */
 export function angleOf(a: Body, b: Body, k: number): number {

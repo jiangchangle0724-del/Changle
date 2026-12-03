@@ -57,7 +57,9 @@ export type ClientMsg =
    * Passed on to the speaker (each player's little dancer on the TV, the gold moves' cheer) and not
    * kept: the beats above are what counts.
    */
-  | { t: "pulse"; e: number; v?: Verdict | null; g?: true }
+  | { t: "pulse"; e: number; v?: Verdict | null; g?: true; r?: number; o?: number }
+  /** A camera player's joints for the TV, a dozen times a second (client/camera/body.ts liveJoints: 15 joints, x then y, cm). */
+  | { t: "pose"; p: number[] }
   /**
    * The speaker, while a song plays from YouTube: when the dance's first beat is (speaker time), as
    * its video is really playing. The room moves the beat there if it's off.
@@ -89,8 +91,14 @@ export type ServerMsg =
   | { t: "pong"; id: number; serverAt: number; speakerAt: number | null }
   | { t: "tap"; at: number; playerId: string }
   | { t: "here"; playerId: string }
-  /** To the speaker: a phone's pulse (its player's movement now, a beat's verdict, g: on a gold move). */
-  | { t: "pulse"; playerId: string; e: number; v: Verdict | null; g?: true }
+  /**
+   * To the speaker: a phone's pulse (its player's movement now, a beat's verdict, g: on a gold move,
+   * r: how well it was danced (shared/taps.ts ratingOf), o: the parts a camera saw wrong (a bit each,
+   * client/camera/body.ts PARTS)).
+   */
+  | { t: "pulse"; playerId: string; e: number; v: Verdict | null; g?: true; r?: number; o?: number }
+  /** To the speaker: a camera player's joints, to draw them on the floor as they dance. */
+  | { t: "pose"; playerId: string; p: number[] }
   /** To the speaker, each time a phone's beats come in: the floor so far. */
   | ({ t: "floor" } & Floor)
   | { t: "error"; code: string; message: string }

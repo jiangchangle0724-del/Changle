@@ -8,7 +8,7 @@ import type { Difficulty } from "../../../../party-base/src/index";
 import { spotAt, type RunBeat } from "../../shared/show";
 import { movedWindowMs } from "../../shared/taps";
 import { moveAnim, poseOf, type Doing } from "../coach/moves";
-import { coachBody, likeness, moveWeights, type Body } from "./body";
+import { coachBody, likeness, moveWeights, offParts, type Body } from "./body";
 
 /** How alike (0 to 1) a moment has to be to count as doing the move, by difficulty. */
 export const ALIKE: Record<Difficulty, number> = { easy: 0.55, medium: 0.62, hard: 0.7 };
@@ -165,12 +165,12 @@ export const decidedAfter = (d: Difficulty, beatMs: number) => movedWindowMs(d) 
  * each frame near the beat, the best fit winning (a nearer one when two fit about as well). The moves
  * around the beat say when it was danced; a pose held still, as alike all round, falls on the beat.
  */
-export function bestMoment(frames: readonly Frame[], run: readonly RunBeat[], i: number, win: number): { t: number; alike: number } | null {
+export function bestMoment(frames: readonly Frame[], run: readonly RunBeat[], i: number, win: number): { t: number; alike: number; off: number } | null {
   const b = run[i]!;
   const step = b.ms / 4;
   const coach = STEPS.map((k) => coachAt(run, b.t + k * step));
   const { weight } = targetOf(b);
-  let best: { t: number; alike: number; score: number } | null = null;
+  let best: { t: number; alike: number; score: number; body: Body } | null = null;
   let from = 0;
   for (let n = 0; n < frames.length; n++) {
     const f = frames[n]!;
@@ -182,9 +182,11 @@ export function bestMoment(frames: readonly Frame[], run: readonly RunBeat[], i:
     const alike = fit(seen, coach, weight);
     if (alike === null) continue;
     const score = alike - (NEAR * Math.abs(lag)) / win;
-    if (!best || score > best.score) best = { t: f.t, alike, score };
+    if (!best || score > best.score) best = { t: f.t, alike, score, body: f.body };
   }
-  return best && { t: best.t, alike: best.alike };
+  // (and which parts were wrong then, against the coach on the beat)
+  const onBeat = coach[STEPS.indexOf(0)];
+  return best && { t: best.t, alike: best.alike, off: onBeat ? offParts(best.body, onBeat, weight) : 0 };
 }
 
 export class CameraJudge {
@@ -193,8 +195,11 @@ export class CameraJudge {
   private next = 0;
   /** How alike the player has looked on the last beats (0 to 1): the phone's meter. */
   alike = 0;
-  /** `onBeat(i, t)`: beat i of the run was danced at speaker time t, or not (null). */
-  constructor(private readonly onBeat: (i: number, t: number | null) => void) {}
+  /**
+   * `onBeat(i, t, how)`: beat i of the run was danced at speaker time t, or not (null); how alike to
+   * the coach it was, and the parts that were wrong (offParts).
+   */
+  constructor(private readonly onBeat: (i: number, t: number | null, how: { alike: number; off: number }) => void) {}
 
   /** A camera frame at speaker time `t` (body null: nobody seen). */
   push(t: number, body: Body | null): void {
@@ -224,7 +229,7 @@ export class CameraJudge {
       const best = bestMoment(this.frames, run, i, win);
       const alike = best?.alike ?? 0;
       this.alike += 0.3 * (alike - this.alike);
-      this.onBeat(i, best && alike >= ALIKE[d] ? best.t : null);
+      this.onBeat(i, best && alike >= ALIKE[d] ? best.t : null, { alike, off: best?.off ?? 0 });
     }
   }
 

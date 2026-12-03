@@ -24,7 +24,7 @@ import { CoachStage } from "./coach/stage";
 import { Synth, playBeat } from "./synth";
 import { Tube, tapFirst } from "./tube";
 import { tuneFor } from "./tunes";
-import { awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, litCount, moveHow, moveName, moveOther, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
+import { awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
 const CAL_CLICKS = 8;
@@ -74,7 +74,11 @@ let fireworksUntil = 0;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Everyone's little dancer along the bottom of the TV (2D: every device draws it), and their pulses. */
 const crowd = new Crowd(reducedMotion);
-const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: number; shown: number; shownAt: number }>();
+const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: number; shown: number; shownAt: number; rated?: { r: number; gold: boolean; at: number }; wrong?: { mask: number; at: number } }>();
+/** Camera players' joints as they last came (client/camera/body.ts liveJoints), and when (page clock). */
+const lives = new Map<string, { p: number[]; at: number }>();
+/** A camera player's joints this old (ms) and they're drawn from the coach's move again */
+const LIVE_MS = 700;
 /**
  * The gold move just danced (show.ts isGoldBeat): when the speaker played it, who has said how they
  * did on it (their phones' pulses with g) and who got it; the floor's cheer once they've all said.
@@ -394,7 +398,10 @@ function onMsg(m: ServerMsg) {
         goldTally.seen.add(m.playerId);
         if (gold) goldTally.ok.add(m.playerId);
       }
-      pulses.set(m.playerId, { e: m.e, at: local, hitAt: hit ? local : (was?.hitAt ?? 0), goldAt: gold ? local : (was?.goldAt ?? 0), shown: was?.shown ?? 0, shownAt: was?.shownAt ?? local });
+      // (a beat judged: the word over them, and the parts their camera saw wrong, red a moment)
+      const rated = m.v && m.r !== undefined ? { r: m.r, gold, at: local } : was?.rated;
+      const wrong = m.v ? { mask: m.o ?? 0, at: local } : was?.wrong;
+      pulses.set(m.playerId, { e: m.e, at: local, hitAt: hit ? local : (was?.hitAt ?? 0), goldAt: gold ? local : (was?.goldAt ?? 0), shown: was?.shown ?? 0, shownAt: was?.shownAt ?? local, rated, wrong });
       if (hit && local - popAt > 90) {
         popStep = local - popAt < 700 ? popStep + 1 : 0;
         popAt = local;
@@ -402,6 +409,9 @@ function onMsg(m: ServerMsg) {
       }
       return;
     }
+    case "pose":
+      lives.set(m.playerId, { p: m.p, at: performance.now() });
+      return;
     case "fatal":
       // from a changle.ca table: a room that's over or gone sends this stage back there
       if (TABLE && (m.key === "noRoom" || m.key === "ended")) {
@@ -1005,8 +1015,21 @@ function frameCrowd(now: number) {
       pu.shown = Math.max(pu.e, pu.shown * Math.exp(-Math.max(0, local - pu.shownAt) / CALM_MS));
       pu.shownAt = local;
     }
-    return { id: pl.id, name: pl.name, color: PLAYER_COLORS[i % PLAYER_COLORS.length]!, e: pu?.shown ?? 0, at: pu?.at ?? -1e9, hitAt: pu?.hitAt ?? 0, goldAt: pu?.goldAt ?? 0 };
+    const live = lives.get(pl.id);
+    return {
+      id: pl.id,
+      name: pl.name,
+      color: PLAYER_COLORS[i % PLAYER_COLORS.length]!,
+      e: pu?.shown ?? 0,
+      at: Math.max(pu?.at ?? -1e9, live?.at ?? -1e9),
+      hitAt: pu?.hitAt ?? 0,
+      goldAt: pu?.goldAt ?? 0,
+      live: live && local - live.at < LIVE_MS ? live.p : undefined,
+      rated: pu?.rated,
+      wrong: pu?.wrong,
+    };
   });
+  crowd.words = ratingWords();
   crowd.frame(doing, pos, now / 1000, local, list);
 }
 
@@ -1119,6 +1142,8 @@ setInterval(() => {
 // for scripts/timing-check.cjs and scripts/song-check.cjs: what this page plays and shows
 Object.assign(window, {
   partyDebug: {
+    /** each dancer on the floor: drawn from their own joints now (a camera), and their last beat's rating */
+    crowd: () => (state?.players ?? []).map((p) => ({ name: p.name, live: performance.now() - (lives.get(p.id)?.at ?? -1e9) < LIVE_MS, rated: pulses.get(p.id)?.rated?.r ?? null, wrong: pulses.get(p.id)?.wrong?.mask ?? 0 })),
     cal: () => cal,
     grid: danceGrid,
     run: () => playing.run.map((b) => ({ t: b.t, ms: b.ms, stage: b.stage, move: b.move?.id ?? null, count: b.count, score: b.score, danceBeat: b.danceBeat, ...(b.gold ? { gold: true } : {}) })),

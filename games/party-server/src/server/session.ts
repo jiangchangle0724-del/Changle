@@ -20,6 +20,11 @@ export const IDLE_MS = 12 * 3_600_000;
 export const LEAD_IN_MS = 3_000;
 /** The speaker gets a phone's movement at most this often (a little dancer on the TV needs no more). */
 export const PULSE_GAP_MS = 80;
+/** A camera player's joints go on to the speaker at most this often (ms): a dozen a second is plenty. */
+export const POSE_GAP_MS = 60;
+/** How many numbers a pose has (15 joints, x and y), and how far from the middle of the floor one may be (cm) */
+export const POSE_LEN = 30;
+const POSE_MAX = 300;
 /** 继续 after a pause: the run picks up this long after the tap, its last moments before the pause played again first. */
 export const RESUME_LEAD_MS = 1_500;
 export { SONG_SYNC_MS };
@@ -201,7 +206,10 @@ export class Session {
         this.beats(from, msg.from, msg.offs);
         return;
       case "pulse":
-        this.pulse(from, msg.e, msg.v, msg.g);
+        this.pulse(from, msg.e, msg.v, msg.g, msg.r, msg.o);
+        return;
+      case "pose":
+        this.pose(from, msg.p);
         return;
       case "songAt":
         this.songAt(from, msg.startAt);
@@ -309,7 +317,7 @@ export class Session {
    * A phone's pulse, while a dance plays: on to the speaker, at most one movement-only pulse every
    * PULSE_GAP_MS from a phone (one with a verdict always goes: there's one a beat).
    */
-  private pulse(from: From, e: unknown, v: unknown, g: unknown): void {
+  private pulse(from: From, e: unknown, v: unknown, g: unknown, r: unknown, o: unknown): void {
     const st = this.d.state;
     if (from.role !== "player" || !from.playerId || (st.phase !== "learning" && st.phase !== "dancing")) return;
     if (!st.players.some((p) => p.id === from.playerId) || typeof e !== "number" || !Number.isFinite(e)) return;
@@ -318,7 +326,29 @@ export class Session {
     const before = this.pulsedAt.get(from.playerId);
     if (!verdict && before !== undefined && now - before < PULSE_GAP_MS) return;
     this.pulsedAt.set(from.playerId, now);
-    this.out.push({ to: "speaker", msg: { t: "pulse", playerId: from.playerId, e: Math.round(Math.min(1, Math.max(0, e)) * 100) / 100, v: verdict, ...(verdict && g === true ? { g: true as const } : {}) } });
+    // (with a verdict: how well it was danced, and the parts a camera saw wrong)
+    const rating = verdict && Number.isInteger(r) && (r as number) >= 0 && (r as number) <= 4 ? (r as number) : null;
+    const wrong = verdict && Number.isInteger(o) && (o as number) > 0 && (o as number) < 1 << 11 ? (o as number) : null;
+    this.out.push({
+      to: "speaker",
+      msg: { t: "pulse", playerId: from.playerId, e: Math.round(Math.min(1, Math.max(0, e)) * 100) / 100, v: verdict, ...(verdict && g === true ? { g: true as const } : {}), ...(rating !== null ? { r: rating } : {}), ...(wrong !== null ? { o: wrong } : {}) },
+    });
+  }
+
+  /** When each camera player's last pose went on to the speaker. */
+  private readonly posedAt = new Map<string, number>();
+
+  /** A camera player's joints, while a dance plays: on to the speaker (not kept), at most one every POSE_GAP_MS. */
+  private pose(from: From, p: unknown): void {
+    const st = this.d.state;
+    if (from.role !== "player" || !from.playerId || (st.phase !== "learning" && st.phase !== "dancing")) return;
+    if (!st.players.some((pl) => pl.id === from.playerId)) return;
+    if (!Array.isArray(p) || p.length !== POSE_LEN || !p.every((n) => Number.isInteger(n) && Math.abs(n) <= POSE_MAX)) return;
+    const now = this.now();
+    const before = this.posedAt.get(from.playerId);
+    if (before !== undefined && now - before < POSE_GAP_MS) return;
+    this.posedAt.set(from.playerId, now);
+    this.out.push({ to: "speaker", msg: { t: "pose", playerId: from.playerId, p: p as number[] } });
   }
 
   /** A phone's beats of the dance being danced: kept, and the floor so far goes to the speaker. */

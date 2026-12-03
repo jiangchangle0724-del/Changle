@@ -35,6 +35,22 @@ export const movedWindowMs = (d: Difficulty) => Math.min(300, WINDOW_MS[d] * 2);
 export const goldOk = (v: Verdict | null, d: Difficulty): boolean => v === "hit" || (v === "close" && d === "easy");
 /** The same from the beat's offset as the room keeps it (ms; null: no move near it). */
 export const goldHit = (off: number | null, d: Difficulty): boolean => off !== null && Math.abs(off) <= (d === "easy" ? movedWindowMs(d) : WINDOW_MS[d]);
+
+/**
+ * How well a beat was danced, as the dance games say it over each dancer: 0 missed, 1 OK (near the
+ * beat), 2 GOOD, 3 SUPER, 4 PERFECT (on it). Only for the show (the TV's words over the dancers):
+ * the scores and awards go by the verdicts. A hit is rated by how near the beat it was (`off`, ms) and,
+ * when the camera judged it, by how like the coach it looked too (`alike`, 0 to 1).
+ */
+export type Rating = 0 | 1 | 2 | 3 | 4;
+export function ratingOf(v: Verdict, off: number | null, d: Difficulty, alike: number | null = null): Rating {
+  if (v === "miss") return 0;
+  if (v === "close") return 1;
+  const timing = Math.min(1, Math.abs(off ?? 0) / WINDOW_MS[d]);
+  if (alike === null) return timing <= 0.35 ? 4 : timing <= 0.7 ? 3 : 2;
+  const q = alike - 0.2 * timing;
+  return q >= 0.82 ? 4 : q >= 0.7 ? 3 : 2;
+}
 /** A batch holds at most this many beats (a bar is 4; protocol.ts lets the room take 16). */
 const MAX_BATCH = 8;
 

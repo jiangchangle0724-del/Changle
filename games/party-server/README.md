@@ -83,6 +83,18 @@ instead, `site/src/party/dj/`.)
   is as with the motion sensor: the verdicts, the bars, the TV's floor, the results. The phone shows
   像老师 N% while a dance plays. In WeChat the camera may not open: the page says to open it in
   the browser.
+- **On the TV as they really dance** (the camera mode): a camera player's phone sends their joints
+  a dozen times a second (`{t:"pose"}`: 15 joints across and up in cm, `camera/body.ts liveJoints`,
+  scaled to the coach's size and stood on the floor; the room passes them to the speaker at most
+  every `POSE_GAP_MS`, keeps none), and the TV draws their little dancer from them, eased, instead
+  of from the coach's move. The parts a beat got wrong (`offParts`: those the move is about, less
+  than 0.4 alike) go red a moment, on the TV and on the phone's preview, as Dance Central shows
+  what to fix.
+- **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
+  还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
+  near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
+  verdict carries it (`r`) and the parts wrong (`o`). Only for the show: scores and awards go by the
+  verdicts.
 - **`/party/screen`**, the speaker (`src/client/screen.ts`): it opens its room as it loads (a
   reload goes back into its own: the code is in the address) and has nothing to press (Steve,
   12 Nov: the phones pick the songs and start them; the TV speaks the host's phone's language,
@@ -207,7 +219,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges: 124 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges: 129 tests
 npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
@@ -255,7 +267,8 @@ and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), A
 coach's moves and Bob standing still; Cat's is Chromium's fake camera playing `CAMERA_Y4M` (a
 picture of someone, e.g. the coach from /party/moves mirrored, made a .y4m with ffmpeg) through the
 real pose model, opened from the button. Checked: Ann on at least 80% of the beats, Bob moved on at
-most 35%, Cat's camera sees head to toe, no page errors. Screenshots of the phones in the folder
+most 35%, Cat's camera sees head to toe, the TV (1920×1080) draws Ann and Bob from their own joints
+with a word over Ann, no page errors. Screenshots of the phones in the folder
 given. About a minute.
 
 ## Live
