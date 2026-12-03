@@ -14,7 +14,7 @@ import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, serverNow, toast, useApp } from "../store";
 import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
-import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, TableLimits, TopBar, memberName, useBackCloses } from "./common";
+import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, Segmented, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
 import { Duel, DuelOffer } from "./Duel";
 import { PlaceCard, price } from "./PlaceCard";
@@ -299,6 +299,8 @@ function Progress({ v }: { v: RoomView }) {
 }
 
 const cycleMood = { none: "like", like: "ban", ban: "none" } as const;
+/** A taste of each way in, on its big button. */
+const PATH_EMOJI: Record<PathId, string> = { cuisine: "🥢 🍣 🍝", dish: "🍢 🍲 🍜" };
 
 /**
  * Round 1. First the way in: by cuisine or by what you feel like eating (Steve, 2026-11-19). Then a
@@ -321,13 +323,17 @@ function Mood({ v }: { v: RoomView }) {
   const opened = groups.find((g) => g.id === open);
   return (
     <>
-      <p class="muted small">{t("round1Hint")}</p>
+      <ul class="rules">
+        <li>{t("rule1Like")}</li>
+        <li>{t("rule1Ban")}</li>
+      </ul>
       <MotionScreen scene={`${path}:${open}`}>
         {!path ? (
           <section class="menu paths">
             <h3>{t("pathAsk")}</h3>
             {(["cuisine", "dish"] as const).map((p) => (
               <button key={p} type="button" class="choice press" data-path={p} onClick={() => setPath(p)}>
+                <span class="emoji" aria-hidden="true">{PATH_EMOJI[p]}</span>
                 <span class="label">{t(p === "cuisine" ? "byCuisine" : "byDish")}</span>
                 <span class="hint">{t(p === "cuisine" ? "byCuisineEg" : "byDishEg")}</span>
               </button>
@@ -346,13 +352,12 @@ function Mood({ v }: { v: RoomView }) {
           </section>
         ) : (
           <section class="menu">
-            <div class="seg path-switch">
-              {(["cuisine", "dish"] as const).map((p) => (
-                <button key={p} type="button" class="press" data-path={p} aria-pressed={path === p} onClick={() => setPath(p)}>
-                  {t(p === "cuisine" ? "byCuisine" : "byDish")}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              class="path-switch"
+              value={path}
+              onChange={setPath}
+              options={(["cuisine", "dish"] as const).map((p) => ({ id: p, label: t(p === "cuisine" ? "byCuisine" : "byDish"), data: { "data-path": p } }))}
+            />
             <div class="moods">
               {groups.map((g) =>
                 g.leaves.length === 1 ? (

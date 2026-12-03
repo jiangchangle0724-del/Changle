@@ -415,6 +415,28 @@ select {
 .seg.big button {
   font-size: var(--text-2xl);
 }
+/* What it's for: nine tiles, three by three, the emoji over the words. */
+.seg.occasions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.seg.occasions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: calc(var(--tap) * 1.5);
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--r-tile);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+}
+.seg.occasions .emoji {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
 /* Two to four choices in one track; the lit part slides under the one picked (Segmented). */
 .segmented {
   position: relative;
@@ -517,9 +539,21 @@ select {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  justify-content: center;
+  gap: 0 var(--space-2);
   color: var(--color-text-2);
   font-size: var(--text-sm);
+}
+/* Signing out and forgetting me are quiet words at the foot, not buttons beside the main ones. */
+.account .btn {
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 /* diet card */
@@ -733,7 +767,6 @@ select {
   font-weight: 700;
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
-  margin-top: auto;
   /* A long English word ("Mediterranean") breaks inside the chip instead of running past it. */
   overflow-wrap: break-word;
   -webkit-hyphens: auto;
@@ -767,9 +800,18 @@ select {
 .mood.some {
   border: 2px dashed var(--color-success);
 }
-/* round 1's two ways in, before the groups */
+/* round 1's two ways in, before the groups: a tile each, a taste of it first */
 .paths .choice {
   min-height: var(--dock-h);
+  gap: var(--space-1);
+  border-radius: var(--r-tile);
+  box-shadow: var(--shadow-flat);
+}
+.paths .choice .emoji {
+  letter-spacing: 0.1em;
+}
+.paths .choice .label {
+  font-size: var(--text-lg);
 }
 /* round 2: how far the table looks, and the host's way to search again */
 .range-now {
@@ -791,9 +833,6 @@ select {
 .research-actions .btn {
   white-space: nowrap;
 }
-.path-switch {
-  flex-wrap: nowrap;
-}
 /* a group: the tile likes or refuses all of it; 细分 at its foot opens it */
 .group {
   position: relative;
@@ -803,19 +842,22 @@ select {
   flex: 1;
   min-width: 0;
   min-height: calc(var(--tap) * 2 + var(--tap-crowded) + var(--space-2));
-  padding-bottom: calc(var(--tap-crowded) + var(--space-3));
+  padding-bottom: calc(var(--tap-crowded) + var(--space-2));
 }
+/* 细分: the tile's foot, under a hairline, so every name in a row lines up at the top. */
 .group .inside {
   font: inherit;
   position: absolute;
-  left: var(--space-2);
-  right: var(--space-2);
-  bottom: var(--space-2);
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
   min-height: var(--tap-crowded);
   border: 0;
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  color: var(--color-text);
+  border-top: 1px solid var(--color-line-soft);
+  border-bottom-left-radius: var(--r-tile);
+  border-bottom-right-radius: var(--r-tile);
+  background: transparent;
+  color: var(--color-text-2);
   font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
