@@ -7,7 +7,7 @@
 - 这份文件：规则，和为什么。
 
 `site/DESIGN.md` 写的是现在线上的样子和创意方向：夜里的一个房间，每个游戏一盏色灯。这个方向不变。
-例外：跟一单（`tools/tuan`）的页面从 2026-11-26 起是亮色的（Steve 定的：像 Uber Eats 那样干净明亮），只在它自己的 `styles.css` 里把语义颜色换成白底黑字，tokens 还是这一份。心里有数（`tools/moneylens`）从 2026-11-29 起也是亮色（Steve 定的：简洁明亮），做法一样，在它的 `web/app/styles.css` 里换。
+例外：跟一单（`tools/tuan`）的页面从 2026-11-26 起是亮色的（Steve 定的：像 Uber Eats 那样干净明亮），只在它自己的 `styles.css` 里把语义颜色换成白底黑字，tokens 还是这一份。心里有数（`tools/moneylens`）从 2026-11-29 起也是亮色（Steve 定的：简洁明亮），做法一样，在它的 `web/app/styles.css` 里换。随便（`tools/suibian`）从 2026-12-02 起也是亮色（Steve 定的：和跟一单、心里有数一样的白底），在它的 `src/client/styles.css` 里换；琥珀色当字和描边时调深（`--color-gel-ink`、`--color-gel-ring`），结果页的章是红色的印章。
 迁移做完之前，看现状读它，写新东西按这份。旧值怎么换成新 token，见 [ui-inventory.md](ui-inventory.md)。
 整体方案在 [ui-plan.md](ui-plan.md)。
 

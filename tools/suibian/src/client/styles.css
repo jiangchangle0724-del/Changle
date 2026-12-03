@@ -1,9 +1,35 @@
-/* 随便 · Whatever's Fine: changle's night room, lit amber for a tool.
+/* 随便 · Whatever's Fine: a tool, lit the tools' amber.
  * Shared values come from tokens.css, checked by tests/design.test.ts.
  * One-shot motion answers events, with fades when the phone requests less movement.
  */
 :root {
   --gel: var(--type-tool);
+  /* Bright, unlike the site's night (Steve, 2026-12-02: 「界面的设计和颜色风格我想要亮一点的」; he chose
+     white, as 跟一单 and 心里有数 are): a light grey page, white cards, ink for words, and the amber for
+     what to press and what wants noticing. Everything below reads these roles. */
+  --color-bg: color-mix(in oklab, var(--night) 5%, var(--color-paper));
+  --color-sheet: color-mix(in oklab, var(--night) 4%, var(--color-paper));
+  --color-surface: var(--color-paper);
+  --color-raised: color-mix(in oklab, var(--night) 8%, var(--color-paper));
+  --color-text: var(--night);
+  --color-text-2: color-mix(in oklab, var(--night) 64%, var(--color-paper));
+  --color-text-3: color-mix(in oklab, var(--night) 44%, var(--color-paper));
+  --color-line: color-mix(in oklab, var(--night) 13%, var(--color-paper));
+  --line-soft: color-mix(in oklab, var(--night) 8%, var(--color-paper));
+  --color-accent: var(--night);
+  --color-scrim: color-mix(in oklab, var(--night) 44%, transparent);
+  /* the amber and the signals, deep enough to read on white: words (5:1 and more), rings (3:1 and more),
+     and the result's seal, red as a 印章 */
+  --color-gel-ink: color-mix(in oklab, var(--type-tool) 55%, var(--night));
+  --color-gel-ring: color-mix(in oklab, var(--type-tool) 70%, var(--night));
+  --color-seal: color-mix(in oklab, var(--gel-coral) 85%, var(--night));
+  --color-success-ink: color-mix(in oklab, var(--gel-mint) 52%, var(--night));
+  --color-warning-ink: color-mix(in oklab, var(--gel-amber) 52%, var(--night));
+  --color-danger-ink: color-mix(in oklab, var(--stop) 78%, var(--night));
+  /* depth on white: a soft edge at rest, a soft shadow from ink when lifted */
+  --shadow-flat: 0 1px 2px color-mix(in oklab, var(--night) 7%, transparent);
+  --shadow-float: 0 1px 2px color-mix(in oklab, var(--night) 8%, transparent), 0 14px 32px -10px color-mix(in oklab, var(--night) 28%, transparent);
+  --shadow-sheet: 0 -10px 40px color-mix(in oklab, var(--night) 16%, transparent);
 }
 * {
   box-sizing: border-box;
@@ -17,7 +43,7 @@ body {
 }
 html {
   background: var(--color-bg);
-  color-scheme: dark;
+  color-scheme: light;
 }
 body {
   position: relative;
@@ -55,7 +81,7 @@ textarea::placeholder {
   color: var(--color-text-3);
 }
 :focus-visible {
-  outline: 2px solid var(--gel);
+  outline: 2px solid var(--color-gel-ring);
   outline-offset: 2px;
 }
 h1,
@@ -86,7 +112,7 @@ h3 {
   margin-top: var(--space-1);
 }
 a {
-  color: var(--gel);
+  color: var(--color-gel-ink);
 }
 .num {
   font-family: var(--font-display);
@@ -329,7 +355,7 @@ svg.lucide {
   padding: 0 var(--space-2);
   background: transparent;
   border-color: transparent;
-  color: var(--gel);
+  color: var(--color-gel-ink);
   font-weight: 700;
 }
 .btn.danger {
@@ -351,7 +377,7 @@ svg.lucide {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--gel);
+  outline: 2px solid var(--color-gel-ring);
   outline-offset: 2px;
 }
 
@@ -410,7 +436,7 @@ select {
   background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
   border-color: transparent;
   color: var(--color-text);
-  box-shadow: inset 0 0 0 2px var(--gel);
+  box-shadow: inset 0 0 0 2px var(--color-gel-ring);
 }
 .seg.big button {
   font-size: var(--text-2xl);
@@ -446,8 +472,7 @@ select {
   grid-auto-columns: minmax(0, 1fr);
   padding: 2px;
   border-radius: var(--r-pill);
-  background: var(--color-sheet);
-  box-shadow: inset 0 0 0 1px var(--color-line);
+  background: var(--color-raised);
 }
 .segmented-thumb {
   position: absolute;
@@ -457,8 +482,8 @@ select {
   left: 2px;
   width: calc((100% - 4px) / var(--n));
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, var(--gel) 18%, var(--color-raised));
-  box-shadow: inset 0 0 0 2px var(--gel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
   transform: translateX(calc(100% * var(--i)));
   transition: transform var(--dur-enter) var(--ease-pop);
 }
@@ -512,13 +537,13 @@ select {
   min-width: 0;
 }
 .error {
-  color: var(--color-danger);
+  color: var(--color-danger-ink);
   background: color-mix(in oklab, var(--color-danger) 14%, var(--color-surface));
   padding: var(--space-3) var(--space-3);
   border-radius: var(--r-panel);
 }
 .warn {
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
   background: color-mix(in oklab, var(--color-warning) 14%, var(--color-surface));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--r-small);
@@ -532,7 +557,7 @@ select {
   margin-top: calc(-1 * var(--space-4));
 }
 .ok {
-  color: var(--color-success);
+  color: var(--color-success-ink);
 }
 
 .account {
@@ -582,18 +607,18 @@ select {
   background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
   border-color: transparent;
   color: var(--color-text);
-  box-shadow: inset 0 0 0 2px var(--gel);
+  box-shadow: inset 0 0 0 2px var(--color-gel-ring);
 }
 .chip.severe {
   background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
   border-color: transparent;
   color: var(--color-text-2);
   font-weight: 700;
-  box-shadow: inset 0 0 0 2px var(--gel);
+  box-shadow: inset 0 0 0 2px var(--color-gel-ring);
 }
 .check.selected {
   background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
-  box-shadow: inset 0 0 0 2px var(--gel);
+  box-shadow: inset 0 0 0 2px var(--color-gel-ring);
 }
 .chip.suggest {
   color: var(--color-text-2);
@@ -698,7 +723,7 @@ select {
   color: var(--color-on-accent);
 }
 .avatar.host {
-  outline: 2px solid var(--gel);
+  outline: 2px solid var(--color-gel-ring);
   outline-offset: 2px;
 }
 .ready-badge {
@@ -798,7 +823,7 @@ select {
   font-weight: 700;
 }
 .mood.some {
-  border: 2px dashed var(--color-success);
+  border: 2px dashed var(--color-success-ink);
 }
 /* round 1's two ways in, before the groups: a tile each, a taste of it first */
 .paths .choice {
@@ -917,14 +942,14 @@ select {
   padding: 2px var(--space-2);
   border-radius: var(--r-pill);
   background: var(--color-scrim);
-  color: var(--color-text);
+  color: var(--color-paper);
   font-size: var(--text-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .place figcaption a {
-  color: var(--color-text);
+  color: var(--color-paper);
 }
 .place .body {
   padding: var(--pad-card);
@@ -1030,7 +1055,7 @@ select {
   margin-right: var(--space-1);
 }
 .note {
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
   background: color-mix(in oklab, var(--color-warning) 14%, var(--color-surface));
   padding: var(--space-2) var(--space-3);
   border-radius: var(--r-small);
@@ -1204,7 +1229,7 @@ a.badge {
   background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
   border-color: transparent;
   color: var(--color-text);
-  box-shadow: inset 0 0 0 2px var(--gel);
+  box-shadow: inset 0 0 0 2px var(--color-gel-ring);
   font-weight: 700;
 }
 
@@ -1223,7 +1248,7 @@ a.badge {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--gel) 14%, var(--color-surface));
-  color: var(--gel);
+  color: var(--color-gel-ink);
   font-size: var(--text-xs);
   font-weight: 600;
   text-decoration: none;
@@ -1237,11 +1262,11 @@ a.badge {
 }
 .reason.liked {
   background: color-mix(in oklab, var(--color-success) 16%, var(--color-surface));
-  color: var(--color-success);
+  color: var(--color-success-ink);
 }
 .reason.fits {
   background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
-  color: var(--gel);
+  color: var(--color-gel-ink);
 }
 .about {
   margin: 0;
@@ -1251,7 +1276,7 @@ a.badge {
 }
 .ours {
   margin: 0;
-  color: var(--color-success);
+  color: var(--color-success-ink);
 }
 .recommend {
   padding: var(--space-3) var(--space-3);
@@ -1331,7 +1356,7 @@ a.badge {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--r-small);
   background: color-mix(in oklab, var(--color-warning) 14%, var(--color-surface));
-  color: var(--color-warning);
+  color: var(--color-warning-ink);
   font-size: var(--text-sm);
 }
 .budget-low .btn {
@@ -1376,7 +1401,7 @@ a.badge {
   background: var(--color-raised);
 }
 .progress-dot.done {
-  background: var(--color-success);
+  background: var(--color-success-ink);
 }
 /* This phone's veto dims the card under its stamp. */
 .place.vetoed > .photo,
@@ -1437,7 +1462,7 @@ a.badge {
   position: absolute;
   inset: 0;
   border-radius: var(--r-tile);
-  box-shadow: inset 0 0 0 2px var(--color-success);
+  box-shadow: inset 0 0 0 2px var(--color-success-ink);
   pointer-events: none;
 }
 .matched-tag {
@@ -1460,7 +1485,7 @@ a.badge {
   padding: var(--space-4);
   border-radius: var(--r-panel);
   background: color-mix(in oklab, var(--gel) 12%, var(--color-surface));
-  box-shadow: inset 0 0 0 1px var(--gel);
+  box-shadow: inset 0 0 0 1px var(--color-gel-ring);
 }
 .duel-offer-icon { font-size: var(--text-2xl); }
 .duel-offer-text { display: grid; gap: var(--space-1); }
@@ -1468,7 +1493,7 @@ a.badge {
 .duel-round { display: grid; justify-items: center; gap: var(--space-1); opacity: 0.45; }
 .duel-round.now, .duel-round.done { opacity: 1; }
 .duel-round-name { font-size: var(--text-xs); font-weight: 800; color: var(--color-text-2); }
-.duel-round.now .duel-round-name { color: var(--gel); }
+.duel-round.now .duel-round-name { color: var(--color-gel-ink); }
 .duel-dots { display: flex; gap: var(--space-1); }
 .duel-dot {
   width: var(--space-2);
@@ -1521,9 +1546,9 @@ a.badge {
   font: inherit;
   transition: transform var(--dur-enter) var(--ease-out), opacity var(--dur-enter) var(--ease-out);
 }
-.duel-card.mine { box-shadow: inset 0 0 0 2px var(--gel); transform: scale(1.02); }
+.duel-card.mine { box-shadow: inset 0 0 0 2px var(--color-gel-ring); transform: scale(1.02); }
 .duel-pair:has(.mine) .duel-card:not(.mine) { opacity: 0.6; }
-.duel-card.won { box-shadow: inset 0 0 0 2px var(--color-success); }
+.duel-card.won { box-shadow: inset 0 0 0 2px var(--color-success-ink); }
 .duel-photo {
   position: relative;
   display: grid;
@@ -1624,8 +1649,8 @@ a.badge {
   overflow: visible;
 }
 .radar-disc { fill: color-mix(in oklab, var(--gel) 7%, var(--color-surface)); }
-.radar-ring { fill: none; stroke: color-mix(in oklab, var(--gel) 20%, transparent); stroke-width: 1; }
-.radar-ring.edge { stroke: color-mix(in oklab, var(--gel) 50%, transparent); stroke-width: 1.5; }
+.radar-ring { fill: none; stroke: color-mix(in oklab, var(--color-gel-ring) 30%, transparent); stroke-width: 1; }
+.radar-ring.edge { stroke: color-mix(in oklab, var(--color-gel-ring) 70%, transparent); stroke-width: 1.5; }
 .radar-axis { stroke: color-mix(in oklab, var(--color-text) 10%, transparent); stroke-width: 1; }
 .radar-north, .radar-edge-label {
   fill: var(--color-text-2);
@@ -1732,7 +1757,7 @@ a.badge {
 }
 .place[data-anim="wink"] { animation: picked var(--dur-emphasis) var(--ease-pop); }
 .match-line {
-  color: var(--color-success);
+  color: var(--color-success-ink);
   font-size: var(--text-md);
   font-weight: 800;
   overflow-wrap: anywhere;
@@ -1766,10 +1791,10 @@ a.badge {
   bottom: var(--space-3);
   max-width: calc(100% - var(--space-8));
   padding: var(--space-2) var(--space-3);
-  border: 3px solid var(--gel);
+  border: 3px solid var(--color-seal);
   border-radius: var(--r-small);
   background: color-mix(in oklab, var(--color-bg) 80%, transparent);
-  color: var(--gel);
+  color: var(--color-seal);
   font-family: var(--font-display);
   font-size: var(--text-2xl);
   font-weight: 800;
@@ -1847,7 +1872,7 @@ a.badge {
   inset: -2px;
   border-radius: var(--r-tile);
   background: color-mix(in oklab, var(--color-success) 16%, transparent);
-  box-shadow: inset 0 0 0 2px var(--color-success);
+  box-shadow: inset 0 0 0 2px var(--color-success-ink);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-enter) var(--ease-out);
