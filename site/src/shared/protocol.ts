@@ -120,6 +120,8 @@ export type Fx =
   | "sfx"
   /** 打碟's 唱歌模式: a cheer for the singer (data [kind]) */
   | "cheer"
+  /** 打碟's 照片墙: a player's photo is on the big screen's wall */
+  | "photo"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
   | "toss";
 

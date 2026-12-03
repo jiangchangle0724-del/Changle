@@ -373,6 +373,9 @@ export type DeckState = {
   } | null;
   /** 唱歌模式: the last song sung, as it ended (who sang it, the cheers): the big screen's 唱完了 */
   sung: { id: string; by: string; n: number; at: number } | null;
+  /** 照片墙 (Steve on Dec 2): the photos each player's phone sent the big screen tonight, as it got
+   *  them (the photos stay on the big screen's page, never on the rooms server) */
+  photos: Record<string, number>;
   /** 暂停 (the phones' player, Steve on Nov 12: "一键播放，切歌，暂停，上一曲"): the room's music held
    *  since this server time, 0 while it plays. The song's video stops where it is and the DJ goes
    *  quiet; nothing comes up next until 播放 */
@@ -559,6 +562,8 @@ export type DjCommand =
   | { x: "autonext"; on: boolean }
   /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel] */
   | { x: "import"; yt: [string, string, string][] }
+  /** the speaker: a photo from player `by` is on the wall */
+  | { x: "photo"; by: string }
   /** 唱歌模式: a cheer (CHEER's kind `k`) for whoever sings now */
   | { x: "cheer"; k: number }
   /** the player (anyone at the table, and the speaker: the shared phone): 播放 (carry on after 暂停),

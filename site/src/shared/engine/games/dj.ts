@@ -1347,6 +1347,16 @@ export const dj: GameDef<RoomState> = {
       // its own 音效 too (Steve on Nov 14: "投屏的手机也可以发音效"), as the table's
       case "sfx":
         return fromSpeaker(s, sid, api) && sfx(s, SHARED_BY, g, api);
+      case "photo": {
+        // 照片墙 (Steve on Dec 2): a photo a player's phone sent is on the big screen's wall (the
+        // photo stays there): counted for them, for the phones and the night's recap. Light
+        if (!fromSpeaker(s, sid, api) || typeof g.by !== "string" || !api.online(g.by) || s.phase === "end") return false;
+        const d = s.deck;
+        d.photos[g.by] = (d.photos[g.by] ?? 0) + 1;
+        api.fx("photo", g.by);
+        api.light();
+        return true;
+      }
       case "unreq":
         return fromSpeaker(s, sid, api) && unask(s, g.id, SHARED_BY, false, api);
       case "play":

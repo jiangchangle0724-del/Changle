@@ -1819,3 +1819,104 @@
     display: none;
   }
 }
+
+/* 照片墙 on the big screen (PhotoWall.tsx, Dec 2): a new photo big, as a polaroid with a flash and
+   its sender's name; then a little fanned stack of the latest ones on the right */
+.dj-polaroid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 14px 16px;
+  border-radius: var(--r-small);
+  background: var(--color-paper);
+  box-shadow: 0 24px 60px color-mix(in oklab, var(--night) 70%, transparent);
+}
+.dj-polaroid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--dusk);
+}
+.dj-polaroid figcaption {
+  overflow: hidden;
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dj-photo-pop {
+  position: absolute;
+  top: 200px;
+  right: 96px;
+  z-index: 43;
+  width: 360px;
+  margin: 0;
+  pointer-events: none;
+  rotate: 4deg;
+  animation:
+    dj-photo-in var(--dur-emphasis) var(--ease-pop) both,
+    dj-gift-out var(--dur-emphasis) var(--ease-out) calc(var(--big-ms) - var(--dur-emphasis)) forwards;
+}
+.dj-photo-pop.is-small {
+  top: auto;
+  right: 32px;
+  bottom: 32px;
+  width: 230px;
+}
+.dj-photo-pop.is-small figcaption {
+  font-size: 22px;
+}
+.dj-photo-flash {
+  position: absolute;
+  inset: -24px;
+  border-radius: var(--r-panel);
+  background: var(--color-paper);
+  opacity: 0;
+  pointer-events: none;
+  animation: dj-photo-flash 600ms var(--ease-out);
+}
+.dj-photo-stack {
+  position: absolute;
+  right: 130px;
+  bottom: 150px;
+  z-index: 5;
+  width: 140px;
+  height: 185px;
+  pointer-events: none;
+}
+.dj-photo-stack .dj-polaroid {
+  position: absolute;
+  inset: 0;
+  gap: 0;
+  padding: 7px 7px 20px;
+  rotate: calc(var(--i) * 8deg + 3deg);
+  translate: calc(var(--i) * 16px) 0;
+  animation: dj-gift-fade var(--dur-emphasis) var(--ease-out);
+}
+@keyframes dj-photo-in {
+  from {
+    opacity: 0;
+    transform: scale(1.5) rotate(-12deg);
+  }
+}
+@keyframes dj-photo-flash {
+  from {
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-photo-pop {
+    animation:
+      dj-gift-fade var(--dur-enter) linear both,
+      dj-gift-out var(--dur-emphasis) linear calc(var(--big-ms) - var(--dur-emphasis)) forwards;
+  }
+  .dj-photo-flash {
+    display: none;
+  }
+}

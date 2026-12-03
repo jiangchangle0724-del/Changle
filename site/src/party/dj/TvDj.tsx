@@ -30,6 +30,7 @@ import { ytBpm } from "./phone/youtube";
 import { DanmuLayer } from "./DanmuLayer";
 import { GiftCard } from "./GiftCard";
 import { SingLayer } from "./SingLayer";
+import { PhotoWall, usePhotos } from "./PhotoWall";
 import { useAutoNext } from "./autonext";
 import { PhoneSong } from "./PhoneSong";
 import { SfxPlayer } from "./sfx/player";
@@ -76,13 +77,22 @@ export default function TvDj({ v }: { v: DjView }) {
   // together here, listened to like this computer's own, and the phone told how it went
   const { onBytes } = useRoom();
   const take = booth.takeSongPiece;
+  // 照片墙 (Dec 2): a photo comes in pieces the same way: kept on this page, on the wall, counted
+  const wall = usePhotos();
+  const takePhoto = wall.take;
   useEffect(
     () =>
       onBytes((data) => {
         const piece = decodePiece(data);
-        if (piece) take(piece, (by, id, r, song) => g("song", { by, id, code: SONG_SENT.indexOf(r), ...(r === "there" && song ? { local: song } : {}) }));
+        if (!piece) return;
+        if (piece.h.type.startsWith("image/")) {
+          const photo = takePhoto(piece);
+          if (photo) g("photo", { by: photo.by });
+          return;
+        }
+        take(piece, (by, id, r, song) => g("song", { by, id, code: SONG_SENT.indexOf(r), ...(r === "there" && song ? { local: song } : {}) }));
       }),
-    [onBytes, take, g],
+    [onBytes, take, takePhoto, g],
   );
   // the host's songs on this computer, by name, for the room (said again until it has them all)
   const crateN = useRef(v.crateN);
@@ -384,6 +394,8 @@ export default function TvDj({ v }: { v: DjView }) {
       {!dancers.length && <p className="dj-empty">{zh ? "舞池空着，扫码上来" : "The floor's empty. Scan in."}</p>}
       {/* 弹幕 from the phones, across everything (the video too) */}
       <DanmuLayer v={v} zh={zh} />
+      {/* 照片墙: the phones' photos, each big for a moment, then a little stack */}
+      {live && <PhotoWall photos={wall.photos} nameOf={nameOf} covered={covered} zh={zh} />}
       {/* 唱歌模式: who sings, the cheers flying up; 唱完了 after */}
       {live && v.deck && <SingLayer v={v} zh={zh} nameOf={nameOf} />}
       {/* 点给谁: a dedicated song coming on, big over everything for a few seconds */}

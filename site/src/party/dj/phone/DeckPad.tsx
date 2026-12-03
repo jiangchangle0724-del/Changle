@@ -11,6 +11,7 @@ import type { CrateSong } from "../../../shared/dj/types";
 import { AUTO_BY, songName } from "../deck/words";
 import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
 import { ImportList } from "./ImportList";
+import { SendPhotos } from "./SendPhotos";
 import { karaoke, keepSing, singKept, ytInfo, ytSearch } from "./youtube";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Skeleton } from "../../../ui/Skeleton";
@@ -47,6 +48,8 @@ export function DeckPad({ v }: { v: DjView }) {
       <Requests v={v} me={me} g={g} zh={zh} />
       {/* a song file from this phone onto the 歌单 (anyone, Steve on Nov 13) */}
       <SendSongs v={v} zh={zh} />
+      {/* 照片墙: photos from this phone onto the TV (Dec 2) */}
+      <SendPhotos v={v} zh={zh} />
       <Playlist v={v} me={me} g={g} zh={zh} />
       {/* the sound board: categories, then their sounds, on the TV at once (Steve's own, Nov 13); with
           no TV on, on this phone (Nov 14) */}
