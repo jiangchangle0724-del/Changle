@@ -28,7 +28,7 @@ export function distance(m: number): string {
 }
 
 /** "人均 $15–25", "人均 $100 起", or Google's "$$" when it gives no numbers. */
-function price(p: Place): string | undefined {
+export function price(p: Place): string | undefined {
   if (p.price !== undefined && p.priceTo !== undefined) return t("priceRange", { a: p.price, b: p.priceTo });
   if (p.priceLabel) return p.priceLabel;
   if (p.price !== undefined) return t("priceFrom", { a: p.price });

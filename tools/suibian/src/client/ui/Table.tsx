@@ -5,16 +5,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { CUISINES, OCCASIONS, RANGES, TOP_COUNT, type Limits, type MoodPick, type OccasionId, type RangeId } from "../../engine";
 import { PATHS, groupState, leafText, setAll, type Group, type Leaf, type PathId, type Picks } from "../paths";
-import { TIMING, type RoomView } from "../../room/protocol";
+import { TIMING, type CardView, type RoomView } from "../../room/protocol";
 import { t, tx, type Key } from "../i18n";
 import { copyText } from "../copy";
+import { googleCalendarUrl, ics, opensIcs, type MealEvent } from "../calendar";
+import { drawPoster, posterBlob, type PosterInput } from "../poster";
 import { api } from "../net";
 import { prefs } from "../prefs";
 import { send, serverNow, toast, useApp } from "../store";
 import { buzz, duration, fillFrom, moodTap, play, reduced } from "../motion";
 import { Avatar, Btn, DemoBanner, Dock, Message, MotionScreen, Qr, TableLimits, TopBar, memberName, useBackCloses } from "./common";
 import { DietCard } from "./DietCard";
-import { PlaceCard } from "./PlaceCard";
+import { PlaceCard, price } from "./PlaceCard";
 import { RangePicker } from "./RangePicker";
 import { radarEdge } from "../radar";
 import { Radar } from "./Radar";
@@ -687,6 +689,7 @@ function Result({ v }: { v: RoomView }) {
   const { me } = useApp();
   const r = v.result;
   const win = v.winner ?? v.cards.find((c) => c.place.id === r?.winner);
+  const [poster, setPoster] = useState(false);
   useEffect(() => {
     if (v.phase === "result" && win && me?.user) void api("/api/me/last", { method: "POST", body: JSON.stringify({ code: v.code, name: win.place.name }) });
   }, [v.phase, win?.place.id]);
@@ -709,6 +712,9 @@ function Result({ v }: { v: RoomView }) {
     }
     toast(t((await copyText(text)) ? "copied" : "copyFailed"));
   };
+  const meal: MealEvent | null = v.at
+    ? { uid: `${v.code}-${v.at}@changle.ca`, title: t("calendarTitle", { name: win.place.name }), at: v.at, minutes: 90, address: win.place.address, url: win.place.mapsUrl, note: t("table", { code: v.code }) }
+    : null;
   return (
     <Reveal key={r.winner}>
       <h2 class="center" data-reveal-move="tail">{v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner")}</h2>
@@ -722,6 +728,22 @@ function Result({ v }: { v: RoomView }) {
         <p class="links winner-links">
           {win.place.mapsUrl && <a class="btn quiet press" href={win.place.mapsUrl} target="_blank" rel="noopener">{t("map")}</a>}
           {win.place.phone && <a class="btn quiet press" href={`tel:${win.place.phone.replace(/[^\d+]/g, "")}`}>{t("call")}</a>}
+          {meal && (
+            // A planned meal into the calendar: iPhone and Mac open the .ics themselves, the rest get Google's page.
+            <a
+              class="btn quiet press"
+              href={googleCalendarUrl(meal)}
+              target="_blank"
+              rel="noopener"
+              onClick={(e) => {
+                if (!opensIcs()) return;
+                e.preventDefault();
+                location.href = URL.createObjectURL(new Blob([ics(meal)], { type: "text/calendar" }));
+              }}
+            >
+              {t("calendarAdd")}
+            </a>
+          )}
         </p>
         {v.winner?.unsafe && <Message>{t(v.winner.unsafe === "budget" ? "winnerOverBudget" : "winnerUnsafe")}</Message>}
         {needsServer(v) && (
@@ -750,7 +772,87 @@ function Result({ v }: { v: RoomView }) {
           </>
         )}
       </div>
-      <Dock><Btn kind="primary" wide reveal onClick={() => void share()}><Share2 aria-hidden="true" />{t("share")}</Btn></Dock>
+      <Dock><Btn kind="primary" wide reveal onClick={() => setPoster(true)}><Share2 aria-hidden="true" />{t("share")}</Btn></Dock>
+      {poster && <PosterSheet v={v} win={win} close={() => setPoster(false)} words={() => void share()} />}
     </Reveal>
+  );
+}
+
+/** What the poster says, from the table and its winner. */
+function posterInput(v: RoomView, win: CardView): PosterInput {
+  const c = CUISINES[win.place.cuisine];
+  const names = v.members.map((m) => memberName(v, m));
+  const shown = names.slice(0, 6);
+  return {
+    title: v.at ? t("winnerAt", { when: whenLabel(v.at) }) : t("winner"),
+    table: t("table", { code: v.code }),
+    brand: t("posterBrand"),
+    name: win.place.name,
+    emoji: c.emoji,
+    info: [`${c.emoji} ${tx(c)}`, price(win.place), win.place.rating ? `★ ${win.place.rating.toFixed(1)}` : "", win.drive ? t("driveMin", { n: win.driveMin }) : t("walkMin", { n: win.walkMin })].filter(Boolean).join(" · "),
+    address: win.place.address,
+    members: names,
+    together: t("posterTogether", { names: shown.join(t("listSep")) + (names.length > shown.length ? "…" : "") }),
+    photo: win.place.photo ? `${BASE}/api/photo?u=${encodeURIComponent(win.place.photo)}` : undefined,
+    photoBy: win.place.photo && win.place.photoBy?.name ? t("posterPhotoBy", { name: win.place.photoBy.name }) : undefined,
+    credit: v.demo ? t("posterDemo") : t("google"),
+    qr: win.place.mapsUrl,
+    qrLabel: t("posterScan"),
+    stamp: t("stamp"),
+  };
+}
+
+/**
+ * The poster (Steve, 2026-12-02): one picture of where the table eats, made on this phone, to send
+ * (where the phone can share pictures), save, or press and hold in WeChat. The words alone still go too.
+ */
+function PosterSheet({ v, win, close, words }: { v: RoomView; win: CardView; close: () => void; words: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [failed, setFailed] = useState(false);
+  useBackCloses(true, close);
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      try {
+        const canvas = await drawPoster(posterInput(v, win));
+        const blob = await posterBlob(canvas);
+        if (gone) return;
+        if (!blob) return setFailed(true);
+        setFile(new File([blob], `suibian-${v.code}.png`, { type: "image/png" }));
+        // A data address, not a blob one: WeChat's press-and-hold saves only pictures it can read.
+        setUrl(canvas.toDataURL("image/png"));
+      } catch {
+        if (!gone) setFailed(true);
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const canSend = !!file && !!navigator.canShare?.({ files: [file] });
+  return (
+    <div class="poster-sheet" role="dialog" aria-modal="true" aria-label={t("share")}>
+      {url ? (
+        <img class="poster-img" src={url} alt={t("posterAlt", { name: win.place.name })} />
+      ) : (
+        <p class="center big">{t(failed ? "posterFailed" : "posterMaking")}</p>
+      )}
+      <div class="poster-actions">
+        {canSend && (
+          <Btn kind="primary" wide onClick={() => void navigator.share({ files: [file!], text: win.place.name }).catch(() => {})}>
+            {t("posterSend")}
+          </Btn>
+        )}
+        {url && (
+          <a class={`btn press wide ${canSend ? "quiet" : "primary"}`} href={url} download={`suibian-${v.code}.png`}>
+            {t("posterSave")}
+          </a>
+        )}
+        {url && <p class="muted small center">{t("posterHold")}</p>}
+        <Btn kind="quiet" wide onClick={words}>{t("posterWords")}</Btn>
+        <Btn kind="quiet" wide onClick={close}>{t("posterClose")}</Btn>
+      </div>
+    </div>
   );
 }

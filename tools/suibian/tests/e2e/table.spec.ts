@@ -681,3 +681,31 @@ test("round 2's radar: the places around the start, a dot's place above it, and 
   await expect(page.locator(".radar-view .place h3")).toBeInViewport();
   expect(me.errors).toEqual([]);
 });
+
+test("the result's poster: made on the phone, to save or send, the words still there (Steve, 2026-12-02)", async ({ browser }) => {
+  const me = await phone(browser, "poster");
+  const page = me.page;
+  expect((await page.request.post("/eat/api/test/login", { data: { sub: `poster-${Date.now()}`, name: "小王" } })).ok()).toBeTruthy();
+  await page.goto("/eat/");
+  await page.getByRole("button", { name: "开一桌" }).click();
+  await expect(page).toHaveURL(/\/eat\/r\/\d{4}$/);
+  await page.locator(".diet .btn.primary").click();
+  await page.getByRole("button", { name: "开始！" }).click();
+  await page.getByRole("button", { name: "好了" }).click();
+  await page.locator(".place").first().locator(".approve").click();
+  await page.getByRole("button", { name: "好了" }).click();
+  await expect(page.getByText("今天就吃这家！")).toBeVisible();
+  await page.getByRole("button", { name: "发到群里" }).click();
+  const img = page.locator(".poster-sheet img.poster-img");
+  await expect(img).toBeVisible();
+  expect(await img.getAttribute("src")).toMatch(/^data:image\/png;base64,/);
+  const size = await img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight]);
+  expect(size).toEqual([1080, 1440]);
+  await expect(page.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", /^suibian-\d{4}\.png$/);
+  await page.screenshot({ path: test.info().outputPath("poster-sheet.png") });
+  // The phone's back button closes it, and the page stays where it was.
+  await page.goBack();
+  await expect(page.locator(".poster-sheet")).toHaveCount(0);
+  await expect(page.getByText("今天就吃这家！")).toBeVisible();
+  expect(me.errors).toEqual([]);
+});
