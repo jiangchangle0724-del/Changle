@@ -22,6 +22,7 @@ import { type ClientMsg, type WireView } from "../room/protocol";
 import { Room, cleanRating, type RoomEnv, type RoomState, type Want } from "../room/room";
 import { currentUser, finishLogin, loginEnabled, logout, startLogin, testSession } from "./auth";
 import { demoPlaces, detailsGoogle, keepAbout, searchGoogle } from "./places";
+import { placePhoto } from "./photo";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomDO>;
@@ -81,6 +82,7 @@ export default {
 
     const parts = path.split("/").filter(Boolean);
     if (parts[0] !== "api") return env.ASSETS.fetch(req);
+    if (parts[1] === "photo" && parts.length === 2 && req.method === "GET") return placePhoto(url.searchParams.get("u"));
     const me = await currentUser(req, env);
 
     if (parts[1] === "test" && parts[2] === "login" && req.method === "POST" && env.ALLOW_TEST_SETTINGS === "1" && env.SESSION_SECRET) {

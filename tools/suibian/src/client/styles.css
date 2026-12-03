@@ -1285,6 +1285,38 @@ a.badge {
   font-weight: 800;
   white-space: nowrap;
 }
+/* The result poster (Steve, 2026-12-02): made on the phone, to send, save or press and hold. */
+.poster-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--gutter);
+  overflow-y: auto;
+  background: var(--color-bg);
+}
+.poster-img {
+  width: 100%;
+  max-width: calc(var(--tap) * 9);
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-sheet);
+  /* The one thing on the page that may be pressed and held: it's there to be saved. */
+  -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+.poster-actions {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: calc(var(--tap) * 9);
+}
+
 /* The radar (Steve, 2026-12-02): round 2's places around the starting point, and the sweep while searching. */
 .radar {
   display: grid;
