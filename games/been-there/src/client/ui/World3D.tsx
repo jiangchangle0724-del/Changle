@@ -14,6 +14,7 @@ import type {
   mountWorld,
 } from "../world3d/main";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
+import { BOARD, CITY_AT } from "../../engine";
 import { lightDevice } from "../art/satellite";
 import { BASE } from "../base";
 import { reducedMotion } from "../motion";
@@ -103,6 +104,11 @@ export function setWorld3d(on: boolean) {
       // (nothing kept)
     }
 }
+
+/** How far out on its space a city's landmark stands (board units), and how big it's drawn: past the end
+ * of its name (which reaches about 446 out, read across a space at the side of the board) and just in
+ * from its set's sign (475), small enough to stand clear of both. */
+const LANDMARK = { r: 462, scale: 0.72 };
 
 /** Frame times past this (ms, on average over a few seconds) and the 3D layer gives way to the 2D board. */
 const SLOW_MS = 48;
@@ -300,6 +306,35 @@ export function World3D({
           assets: `${BASE}/3d/`,
           read,
           light: lightDevice(),
+          // (each city's landmark between its name and its set's sign, out on its space)
+          landmarks: BOARD.flatMap((sp, at) => {
+            const city = CITY_AT[at];
+            const a = angleOf(at);
+            const [x, y] = xy(a, LANDMARK.r);
+            if (city)
+              return [
+                {
+                  id: city.id,
+                  x,
+                  y,
+                  angle: (a * Math.PI) / 180,
+                  scale: LANDMARK.scale,
+                },
+              ];
+            // (a route's space: an airliner, nose along the ring the way the tokens go)
+            if (sp.k === "route")
+              return [
+                {
+                  id: "plane",
+                  x,
+                  y,
+                  angle: (a * Math.PI) / 180,
+                  scale: LANDMARK.scale,
+                  along: true,
+                },
+              ];
+            return [];
+          }),
           colors: (() => {
             const css = getComputedStyle(
               rig.current?.svg ?? document.documentElement,
