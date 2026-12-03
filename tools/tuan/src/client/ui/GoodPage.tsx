@@ -10,13 +10,13 @@ import type { GoodTalk, OfferPage, PublicItem, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
-import { photoUrl } from "../api";
+import { keepGood, keptGoods, photoUrl } from "../api";
 import { t, unitName } from "../i18n";
 import { SpendTags } from "./Deals";
 import { Good, tilesOf } from "./Good";
 import { Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
-import { CopyButton, IconClock, IconNext, Lines, money, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
+import { CopyButton, IconClock, IconNext, Keep, Lines, money, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -71,6 +71,10 @@ export function GoodPage(props: GoodPageProps) {
   const { page, item, talk, open, gone, qty } = props;
   const [seen, setSeen] = useState(0);
   const name = fullName(item);
+  // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
+  const keptAs = () => keptGoods().find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
+  const [kept, setKept] = useState(keptAs);
+  const cheaper = kept && item.price < kept.price ? kept.price - item.price : 0;
   const pictures = item.photo ? [item.photo, ...item.photos] : [];
   const store = page.offer.kind === "store";
   const shopHref = `${BASE}/s/${page.shop.slug}`;
@@ -119,14 +123,25 @@ export function GoodPage(props: GoodPageProps) {
             {page.shop.name}
             <IconNext size={14} />
           </a>
-          {canShare ? (
-            <button type="button" class="btn btn-quiet btn-sm" onClick={() => void share()}>
-              <IconShare />
-              {t("goodShare")}
-            </button>
-          ) : (
-            <CopyButton text={link} label={t("goodCopyLink")} />
-          )}
+          <div class="detail-acts">
+            <Keep
+              name={name}
+              kept={kept !== null}
+              label={t("keepGood", { name })}
+              onKeep={(keep) => {
+                keepGood({ offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit }, keep);
+                setKept(keptAs());
+              }}
+            />
+            {canShare ? (
+              <button type="button" class="btn btn-quiet btn-sm" onClick={() => void share()}>
+                <IconShare />
+                {t("goodShare")}
+              </button>
+            ) : (
+              <CopyButton text={link} label={t("goodCopyLink")} />
+            )}
+          </div>
         </div>
         <h1 class="detail-name">{item.name}</h1>
         <p class="item-price detail-price">
@@ -136,6 +151,7 @@ export function GoodPage(props: GoodPageProps) {
           {gone && <span class="item-tag item-tag-warn">{t("soldOut")}</span>}
         </p>
         <SpendTags deals={page.deals} />
+        {cheaper > 0 && <p class="save-nudge">{t("goodCheaper", { m: money(cheaper) })}</p>}
         {talk && (talk.count > 0 || talk.sold >= SOLD_FROM) && (
           <p class="detail-meta">
             {talk.count > 0 &&

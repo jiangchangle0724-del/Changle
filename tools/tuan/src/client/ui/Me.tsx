@@ -5,12 +5,13 @@
 // stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
-import type { MineCard, OfferPage } from "../../api";
+import type { LookPage, MineCard, OfferPage } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount, MILLI } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
-import { allCarts, getOffer, keptCards, lookMine, myOrders, photoUrl, saveCart, type Cart } from "../api";
+import { allCarts, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, myOrders, photoUrl, saveCart, type Cart } from "../api";
 import { dayText, t } from "../i18n";
+import { Good } from "./Good";
 import { brandStyle, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
 
@@ -34,6 +35,17 @@ export function Me() {
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "going" | "review">("all");
   const kept = keptCards();
+  // the goods kept, and how they stand now (a gone one: null)
+  const [goods, setGoods] = useState(keptGoods);
+  const [looked, setLooked] = useState<LookPage | null>(null);
+  useEffect(() => {
+    if (goods.length)
+      lookGoods(goods.map(({ offerId, itemId }) => ({ offerId, itemId }))).then(
+        (got) => setLooked(got),
+        () => undefined,
+      );
+  }, []);
+  const gone = looked ? goods.filter((_, at) => looked.goods[at] === null) : [];
   useEffect(() => {
     if (!mine.length) return;
     lookMine(mine.map(({ code, tail }) => ({ code, tail }))).then(
@@ -115,6 +127,41 @@ export function Me() {
           </>
         )}
       </section>
+
+      {goods.length > 0 && (
+        <section class="home-block" aria-labelledby="me-goods">
+          <h2 class="home-title" id="me-goods">
+            {t("meGoods")}
+          </h2>
+          <ul class={goods.length > gone.length ? "goods" : "hidden-words"}>
+            {goods.map((one, at) => {
+              const now = looked?.goods[at];
+              if (now === null) return null;
+              // (as kept until the look comes back; then as it is now, and cheaper than then, said so)
+              const tile = now
+                ? { id: now.itemId, name: now.variant ? `${now.name} · ${now.variant}` : now.name, variant: "", section: "", price: now.price, compareAt: now.compareAt, unit: now.unit, photo: now.photo, left: now.left, step: 1, least: 1, most: 0 }
+                : { id: one.itemId, name: one.name, variant: "", section: "", price: one.price, compareAt: null, unit: one.unit, photo: one.photo, left: true, step: 1, least: 1, most: 0 };
+              return <Good key={`${one.offerId}:${one.itemId}`} good={tile} offerId={one.offerId} shop={now?.shop.name} note={now && now.price < one.price ? t("goodCheaper", { m: money(one.price - now.price) }) : undefined} />;
+            })}
+          </ul>
+          {gone.length > 0 && (
+            <p class="hint">
+              {t("meGoodsGone", { n: gone.length })}{" "}
+              <button
+                type="button"
+                class="link-btn"
+                onClick={() => {
+                  for (const one of gone) keepGood(one, false);
+                  setGoods(keptGoods());
+                  setLooked((was) => was && { goods: was.goods.filter((good) => good !== null) });
+                }}
+              >
+                {t("meGoodsClear")}
+              </button>
+            </p>
+          )}
+        </section>
+      )}
 
       {kept.length > 0 && (
         <section class="home-block" aria-labelledby="me-kept">

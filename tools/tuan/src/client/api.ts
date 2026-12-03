@@ -2,10 +2,10 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { Color, ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
-import type { How, ShopKind } from "../engine/types";
+import type { How, ShopKind, Unit } from "../engine/types";
 
 const memory = new Map<string, string>();
 const read = (name: string): string | null => {
@@ -50,6 +50,31 @@ export const keptCards = (): KeptShop[] =>
     .filter((one): one is KeptShop => one !== null)
     .slice(0, 30);
 /** Keep a shop (with what its card shows), or let it go: what's kept now. */
+/** A good this phone kept: where it is, and what it was called and cost then (to say when it gets cheaper). */
+export interface KeptGood {
+  offerId: string;
+  itemId: string;
+  name: string;
+  photo: string | null;
+  price: number;
+  unit: Unit;
+  at: number;
+}
+const GOODS_KEPT_MAX = 60;
+export const keptGoods = (): KeptGood[] =>
+  readJson<unknown[]>("tuan.goods", [])
+    .filter((one): one is KeptGood => !!one && typeof one === "object" && typeof (one as KeptGood).offerId === "string" && typeof (one as KeptGood).itemId === "string" && typeof (one as KeptGood).price === "number" && typeof (one as KeptGood).name === "string")
+    .slice(0, GOODS_KEPT_MAX);
+/** Keep a good on this phone, newest first, or let it go. */
+export function keepGood(good: Omit<KeptGood, "at">, keep: boolean): KeptGood[] {
+  const others = keptGoods().filter((one) => !(one.offerId === good.offerId && one.itemId === good.itemId));
+  const kept = [...(keep ? [{ ...good, at: Date.now() }] : []), ...others].slice(0, GOODS_KEPT_MAX);
+  write("tuan.goods", JSON.stringify(kept));
+  return kept;
+}
+/** The goods this phone kept, as they stand now. */
+export const lookGoods = (goods: { offerId: string; itemId: string }[]): Promise<LookPage> => ask("/goods/look", { method: "POST", body: { goods } });
+
 export function keepShop(slug: string, keep: boolean, card: Omit<KeptShop, "slug"> = {}): string[] {
   const kept = [...(keep ? [{ ...card, slug }] : []), ...keptCards().filter((one) => one.slug !== slug)].slice(0, 30);
   write("tuan.kept", JSON.stringify(kept));

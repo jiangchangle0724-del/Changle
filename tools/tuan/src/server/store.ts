@@ -6,7 +6,7 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, dealsIn, spendSteps, type CodeDeal } from "../engine/deals";
-import type { Application, ApplicationState, HomeOffer, HomeShop, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
+import type { Application, ApplicationState, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -1035,6 +1035,40 @@ export async function listedGoods(db: D1Database, limit: number): Promise<{ offe
     .bind(limit)
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), itemId: text(row.id) }));
+}
+
+/**
+ * Goods as they stand now, by their group buy and id (what a phone kept): public ones only (not a
+ * draft's, not a shop's still waiting), each with whether it can be had now. The rest aren't there.
+ */
+export async function lookGoods(db: D1Database, wanted: { offerId: string; itemId: string }[], now: number): Promise<Map<string, LookedGood>> {
+  if (!wanted.length) return new Map();
+  const { results } = await db
+    .prepare(
+      `SELECT i.id, i.offer_id, i.name, i.variant, i.photo, i.price, i.compare_at, i.unit, i.stock, i.sold, i.least, f.status AS offer_status, f.kind AS offer_kind, f.closes_at, s.slug, s.name AS shop_name, s.status AS shop_status
+       FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+       WHERE i.id IN (${wanted.map(() => "?").join(", ")}) AND f.status != 'draft' AND s.status != 'pending'`,
+    )
+    .bind(...wanted.map((good) => good.itemId))
+    .all<Row>();
+  const found = new Map<string, LookedGood>();
+  for (const row of results) {
+    const open = row.shop_status === "live" && row.offer_status === "open" && (row.offer_kind === "store" || num(row.closes_at) > now);
+    const stocked = row.stock === null || row.stock === undefined || num(row.stock) - num(row.sold) >= num(row.least);
+    found.set(`${text(row.offer_id)}:${text(row.id)}`, {
+      offerId: text(row.offer_id),
+      itemId: text(row.id),
+      name: text(row.name),
+      variant: text(row.variant),
+      photo: typeof row.photo === "string" && PHOTO_RE.test(row.photo) ? row.photo : null,
+      price: num(row.price),
+      compareAt: numOrNull(row.compare_at),
+      unit: row.unit as Unit,
+      left: open && stocked,
+      shop: { slug: text(row.slug), name: text(row.shop_name) },
+    });
+  }
+  return found;
 }
 
 /** The site's owner takes a review down, or puts it back. */
