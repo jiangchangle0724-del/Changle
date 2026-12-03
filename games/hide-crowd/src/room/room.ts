@@ -118,6 +118,8 @@ export interface MatchStats {
   best: number;
   /** a knockout: punches drawn as a trickster (捣蛋鬼), after going out */
   fooled?: number;
+  /** a knockout: only ever played it as a trickster (came during it): no player's titles for them */
+  tricksterOnly?: boolean;
 }
 
 /** A match under way: its places in order, how many have been played, everyone's points and stats so far. */
@@ -163,7 +165,7 @@ function addUp(stats: Record<string, MatchStats>, game: MatchState): void {
     const id = player.ownerId;
     const so = stats[id] ?? { score: 0, feasts: 0, tagged: 0, fouls: 0, swings: 0, snacks: 0, best: 0 };
     if (player.kind === "trickster") {
-      stats[id] = { ...so, fooled: (so.fooled ?? 0) + (player.fooled ?? 0) };
+      stats[id] = { ...so, fooled: (so.fooled ?? 0) + (player.fooled ?? 0), ...(!stats[id] || stats[id].tricksterOnly ? { tricksterOnly: true } : {}) };
       continue;
     }
     stats[id] = {
@@ -181,7 +183,11 @@ function addUp(stats: Record<string, MatchStats>, game: MatchState): void {
 
 /** The match's titles: the round's titles, worked out over everything its players did in it. */
 export function matchAwards(stats: Record<string, MatchStats>): { owner: string; award: AwardKey }[] {
-  const characters = Object.entries(stats).map(([owner, item]) => ({ kind: "player", ownerId: owner, score: item.score, feasts: item.feasts, tagged: item.tagged, fouls: item.fouls, swings: item.swings, snacks: item.snacks, fooled: item.fooled ?? 0 }) as unknown as Character);
+  // (one who only ever played as a trickster can have the trickster's title, and no player's)
+  const characters = Object.entries(stats).map(
+    ([owner, item]) =>
+      ({ kind: item.tricksterOnly ? "trickster" : "player", ownerId: owner, score: item.score, feasts: item.feasts, tagged: item.tagged, fouls: item.fouls, swings: item.swings, snacks: item.snacks, fooled: item.fooled ?? 0 }) as unknown as Character
+  );
   const runs = Object.fromEntries(Object.entries(stats).map(([owner, item]) => [owner, { streak: 0, chain: 0, until: 0, best: item.best }]));
   return roundAwards({ characters, runs });
 }
