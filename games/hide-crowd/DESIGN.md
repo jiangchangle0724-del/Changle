@@ -222,7 +222,13 @@ them (PR #5 studied its trailer). What makes that game work, and what this one d
   and a little fanfare at the end. A phone plays only its own player's moments (and the horn, the
   busker, the gong, the count, the clock), so a table of phones doesn't become a din; the big screen
   plays the whole room (one whoosh however many punch at once) and a light loop for the place (a
-  stroll by the bay, a busy concourse, a woodblock at the theatre), as does a phone in practice. The menu's Sound switch turns it all off (it is remembered, and a phone sent in from a
+  stroll by the bay, a busy concourse, a woodblock at the theatre), as does a phone in practice. The
+  loop follows the round (`setMusicMood`; Steve, 2026-12-02: bold): in the round's last half minute
+  it tenses (8% faster, a crash coming in, the hats on every step, the bass pulsing an octave up, an
+  extra kick, a riser into every fourth bar); in overtime it drops to a heartbeat (lub-dub twice a
+  bar), a clock ticking and a low drone; in a knockout's final it's bigger throughout (a crash every
+  eight bars, a tom fill into every fourth, the tune doubled an octave up). A change comes in on the
+  next bar (overtime on the next beat). The menu's Sound switch turns it all off (it is remembered, and a phone sent in from a
   table brings the site's own sound setting with it), and its Music switch the loop alone; the game
   plays the same without them. Being spotted also buzzes an Android phone.
 * **Titles at the end** (`roundAwards`): each player gets one at most, the first that fits: 火眼金睛
@@ -310,6 +316,19 @@ game's does at the start and the end of a round, and players get the Steam origi
   them while confetti in the room's colours bursts over their head and flutters down. The names keep
   their size on screen as the camera comes in, the winner's on top. The penalty and the results wait
   for it (`useLanded`: 3.4 s with a winner, 1.4 s without).
+* **The replay** (精彩回放, `ui/replay.ts`; Steve, 2026-12-02: "大胆一点"). Then the big screen plays
+  the round's best moment again, before the penalty and the results. While a round is on it keeps the
+  last few seconds of the crowd as they came (every update, twenty a second); a called tag (first
+  blood, a double kill and up, a shutdown), a punch a trickster drew, or a tag in overtime keeps the
+  2.6 s before it and the 1.4 s after as the round's clip, if it beats the clip kept so far (penta,
+  quadra, rampage, triple, shutdown, spree, double, a trickster's, first blood; overtime's above its
+  call; a tie goes to the later one). Played back at half speed, about eight seconds: a flash, bars
+  top and bottom, 精彩回放 / REPLAY with a blinking red light, the HUD gone; the arena slows its
+  animation to match and the camera eases down low and near to the blow (halfway between the one who
+  threw it and the one it hit, `focusOf`), drifting slowly round it; as it lands again the hit-stop,
+  the kick and the confetti come back, the call is said again ("First blood!"; a trickster's gets the
+  sad trombone) and the call shows big in the lower third with whose it was. Phones go straight to
+  their results; with reduced motion, or a round with no tag, there's no replay.
 * **Distract** (分心, `startDistract` in `src/engine`): twice a round, a player can draw every eye
   elsewhere. A passer-by at least 22 from them throws a punch at nothing (the wind-up, the punch, a
   beat standing), exactly as a player's punch looks, so whoever is watching for punches looks there.

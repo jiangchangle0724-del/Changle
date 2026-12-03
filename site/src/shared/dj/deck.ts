@@ -50,6 +50,7 @@ export function freshDeck(): DeckState {
     reqOn: {},
     song: null,
     sung: null,
+    photos: {},
     aired: [],
     heard: [],
     reqAt: {},

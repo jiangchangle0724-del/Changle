@@ -34,8 +34,8 @@ const harness = vi.hoisted(() => {
     addPad: (_id: string): void => {},
     deferSim: false,
     pendingSims: [] as (() => void)[],
-    /** 页面地址的 ?…（手机局的测试改它）。 */
-    search: '?level=table-01',
+    /** 页面地址的 ?…（手机局的测试改它）。fest=none：不管今天是不是节日（12 月测试会撞上圣诞，节日关排到最前），测试结果都一样。 */
+    search: '?level=table-01&fest=none',
     /** openRoom 收到的选项。 */
     opened: null as { hostPlays?: boolean } | null,
     bodyClasses: new Set<string>(),

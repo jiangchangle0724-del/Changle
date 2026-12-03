@@ -255,9 +255,14 @@
   .tn-avatar {
     height: min(58vh, 236px);
   }
-  .game-body > .wheel-svg,
+  /* the wheel fills the height left under the top bar (online, above the reactions row too): at 100%
+     it ran 46px past the bottom and the flapper under the disc was cut off */
+  .game-body > .wheel-svg {
+    height: calc(100% - 46px);
+    max-height: 100%;
+  }
   .net-body > .wheel-svg {
-    height: 100%;
+    height: calc(100% - 106px);
     max-height: 100%;
   }
   .bottle-svg {

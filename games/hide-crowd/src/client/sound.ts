@@ -314,6 +314,14 @@ export const sfx = {
     [67, 71, 74, 79].forEach((note, index) => voice("triangle", midi(note), midi(note), t + index * 0.07, 0.16, 0.12));
     voice("sine", midi(91), midi(91), t + 0.3, 0.3, 0.05);
   },
+  /** the big screen's replay starts: a cymbal drawn backwards up into a low hit, and the tape slows */
+  replay(): void {
+    const t = now();
+    if (t === null) return;
+    hiss(t, 0.55, 0.13, 700, 7_500, 0.9);
+    voice("sine", 110, 42, t + 0.55, 0.5, 0.32);
+    voice("triangle", 330, 150, t + 0.55, 0.35, 0.06);
+  },
   /** you were spotted */
   spotted(): void {
     const t = now();
@@ -661,14 +669,46 @@ const GROOVES: Record<ArenaId, Groove> = {
   market: { bpm: 112, bass: [41, 45, 46, 48], scale: [72, 74, 77, 79, 81, 84], lead: "triangle", block: false }
 };
 
-let loop: { timer: number; arena: ArenaId; step: number; at: number; seed: number } | null = null;
+/**
+ * How the place's loop plays (Steve, 2026-12-02: bold): as ever (calm); the round's last half minute
+ * (tense: a little faster, the hats doubled, the bass pulsing, an extra kick, a riser every four bars);
+ * overtime (only a heartbeat, a clock ticking and a low drone under it). `big` (a knockout's final)
+ * adds a crash every eight bars, a tom fill every four and the tune doubled an octave up. A change
+ * comes in on the next bar (overtime on the next beat).
+ */
+export type MusicMood = "calm" | "tense" | "overtime";
+
+let loop: {
+  timer: number;
+  arena: ArenaId;
+  step: number;
+  at: number;
+  seed: number;
+  /** the mood asked for, and the one this bar plays */
+  mood: MusicMood;
+  big: boolean;
+  playing: MusicMood;
+  playingBig: boolean;
+} | null = null;
+
+/** The loop's mood from the next bar (see MusicMood); nothing if no loop is playing. */
+export function setMusicMood(mood: MusicMood, big = false): void {
+  if (!loop) return;
+  loop.mood = mood;
+  loop.big = big;
+}
+
+/** A crash cymbal: a wash of bright noise. */
+function crash(start: number, level: number, out: AudioNode): void {
+  hiss(start, 1.3, level, 9_500, 4_800, 0.5, out);
+  hiss(start, 0.25, level * 0.8, 5_000, 3_000, 0.9, out);
+}
 
 export function startMusic(arena: ArenaId): void {
   if (loop?.arena === arena) return;
   stopMusic();
-  loop = { timer: 0, arena, step: 0, at: 0, seed: (Math.random() * 1e9) | 0 };
+  loop = { timer: 0, arena, step: 0, at: 0, seed: (Math.random() * 1e9) | 0, mood: "calm", big: false, playing: "calm", playingBig: false };
   const groove = GROOVES[arena];
-  const beat = 60 / groove.bpm / 2; // eighth notes
   const pattern = Array.from({ length: 16 }, (_, index) => {
     // the same little tune for the whole round, made up once
     const value = Math.sin((index + 1) * 12.9898 + loop!.seed) * 43758.5453;
@@ -681,18 +721,50 @@ export function startMusic(arena: ArenaId): void {
     if (current.at < ctx.currentTime) current.at = ctx.currentTime + 0.05;
     while (current.at < ctx.currentTime + 0.25) {
       const step = current.step % 16;
-      const bar = Math.floor(current.step / 16) % groove.bass.length;
+      const bars = Math.floor(current.step / 16);
+      const bar = bars % groove.bass.length;
       const t = current.at;
+      // a new mood comes in on the bar (overtime at once); into the last half minute with a crash
+      if (step === 0 || (current.mood === "overtime" && current.playing !== "overtime")) {
+        if (step === 0 && current.playing === "calm" && current.mood === "tense") crash(t, 0.16, musicBus);
+        current.playing = current.mood;
+        current.playingBig = current.big;
+      }
+      const mood = current.playing;
+      const big = current.playingBig;
+      const beat = 60 / (groove.bpm * (mood === "tense" ? 1.08 : 1)) / 2; // eighth notes
+      if (mood === "overtime") {
+        // a heartbeat (lub-dub, twice a bar), a clock ticking on the beat, a low drone under it
+        if (step % 8 === 0) voice("sine", 96, 40, t, 0.24, 0.6, musicBus);
+        if (step % 8 === 1) voice("sine", 84, 38, t, 0.2, 0.36, musicBus);
+        if (step % 4 === 2) voice("sine", 1_900, 1_850, t, 0.025, 0.08, musicBus);
+        if (step === 0) voice("triangle", midi(groove.bass[0] - 12), midi(groove.bass[0] - 12.3), t, beat * 16, 0.22, musicBus, 0.5);
+        current.step++;
+        current.at += beat;
+        continue;
+      }
       // kick on the beat, a light snare on 2 and 4, hats (or the woodblock) on the off-beats
-      if (step % 4 === 0) voice("sine", 140, 45, t, 0.16, 0.5, musicBus);
-      if (step % 8 === 4) hiss(t, 0.09, 0.22, 2_200, 1_400, 0.8, musicBus);
-      if (step % 2 === 1) {
-        if (groove.block) voice("sine", 1_050, 980, t, 0.05, 0.16, musicBus);
-        else hiss(t, 0.035, 0.1, 8_000, 7_000, 1.5, musicBus);
+      if (step % 4 === 0 || (mood === "tense" && step === 14)) voice("sine", 140, 45, t, 0.16, 0.5, musicBus);
+      if (step % 8 === 4 || (mood === "tense" && step === 15)) hiss(t, 0.09, step === 15 ? 0.12 : 0.22, 2_200, 1_400, 0.8, musicBus);
+      // (the last half minute: the hats on every step, the off-beats louder)
+      if (step % 2 === 1 || mood === "tense") {
+        const level = step % 2 === 1 ? 1 : 0.55;
+        if (groove.block) voice("sine", 1_050, 980, t, 0.05, 0.16 * level, musicBus);
+        else hiss(t, 0.035, 0.1 * level, 8_000, 7_000, 1.5, musicBus);
       }
       if (step % 4 === 0 || step === 6 || step === 14) voice("triangle", midi(groove.bass[bar]), midi(groove.bass[bar]), t, beat * 1.6, 0.28, musicBus);
+      // (tense: the bass pulses an octave up between its notes)
+      if (mood === "tense" && step % 2 === 1) voice("triangle", midi(groove.bass[bar] + 12), midi(groove.bass[bar] + 12), t, beat * 0.6, 0.12, musicBus);
+      // (tense: a riser up into every fourth bar)
+      if (mood === "tense" && bars % 4 === 3 && step === 8) hiss(t, beat * 8, 0.09, 500, 7_000, 1.4, musicBus);
       const note = pattern[step];
-      if (note) voice(groove.lead, midi(note), midi(note) * (groove.block ? 0.995 : 1), t, beat * 1.3, groove.lead === "square" ? 0.05 : 0.12, musicBus);
+      if (note) {
+        voice(groove.lead, midi(note), midi(note) * (groove.block ? 0.995 : 1), t, beat * 1.3, groove.lead === "square" ? 0.05 : 0.12, musicBus);
+        if (big) voice(groove.lead, midi(note + 12), midi(note + 12), t, beat * 1.1, groove.lead === "square" ? 0.025 : 0.06, musicBus);
+      }
+      // a knockout's final: a crash every eight bars and a tom fill down into every fourth
+      if (big && step === 0 && bars % 8 === 0) crash(t, 0.13, musicBus);
+      if (big && bars % 4 === 3 && step >= 12) voice("sine", [210, 175, 145, 120][step - 12], [150, 125, 105, 85][step - 12], t, 0.2, 0.42, musicBus);
       current.step++;
       current.at += beat;
     }

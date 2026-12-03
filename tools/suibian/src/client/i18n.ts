@@ -207,6 +207,12 @@ const S = {
   note_banN: ["{n} 人第 1 轮不想吃这类，排在后面。", "{n} people said no to this in round 1, so it's further down."],
   lastOrder: ["约 {n} 分钟后停止点餐", "Last orders in about {n} min"],
   closesLate: ["今晚开到很晚", "Open late"],
+  // The card's strip (Steve, 2026-12-02: Apple's style): short words under the numbers.
+  noRating: ["暂无评分", "No rating"],
+  waitShort0: ["不用等", "No wait"],
+  waitShort1: ["15–30 分", "15–30 min"],
+  waitShort2: ["要排队", "Queue"],
+  waitLabel: ["估计等位", "Est. wait"],
   wait0: ["🟢 估计不用等", "🟢 Probably no wait"],
   wait1: ["🟡 估计等 15–30 分钟", "🟡 Maybe 15–30 min wait"],
   wait2: ["🔴 估计要排队", "🔴 Likely a queue"],

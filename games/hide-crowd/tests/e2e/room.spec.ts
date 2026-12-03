@@ -55,6 +55,11 @@ test("two phones join, vote and play a round: a tag scores, the most spotted tak
   await expect(stamp.locator(".stamp-seal")).toHaveText("喝");
   await expect(stamp.locator(".stamp-detail")).toHaveText("喝一口");
   await expect(mia.locator("dialog.stamp .stamp-seal")).toHaveText("Drink");
+  // the big screen plays the round's best moment again first (first blood), then the penalty
+  await expect(tv.locator(".replay-tag")).toContainText("精彩回放");
+  await expect(tv.locator(".replay-call")).toContainText("第一滴血");
+  await expect(tv.locator(".replay-who")).toHaveText("Steve");
+  await shot(tv, "tv-replay");
   await expect(tv.locator(".stamp-tv .stamp-names")).toHaveText("Mia");
   await shot(steve, "phone-stamp");
   await shot(tv, "tv-stamp");

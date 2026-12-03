@@ -40,6 +40,7 @@ import { asRateText, lastPaidIn, paidInOf, rateText, RECENT, settled, startingRa
 import { SESSION_KEY } from "../src/split/net";
 import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/history";
 import { dayText, isStale, pictureOf, stepsPrint, type Made } from "../src/split/picture";
+import { momentOf } from "../src/split/moment";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
 import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
@@ -1530,6 +1531,15 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(historyOf(now, log, [], "s", "en", 5000).map((l) => l.text), ["Payment details removed: Steve", "Payment details set: Steve"], "in English");
   eq(historyOf(now, log, [], "s", "zh", 5000).some((l) => l.action), false, "and offers nothing to change back");
   eq([lostLine(start, { id: "x", at: 1, change: steps[0] }, "zh"), lostLine(start, { id: "x", at: 1, change: { do: "pay", member: "zz", pay: "x" } }, "en")], ["收款方式：Steve", "Another change"], "one that didn't stick: whose it was");
+  // 收款码, the same: the record says it was put on and taken off, and not what it was
+  const codes: Change[] = [{ do: "code", member: "w", code: "wxp://f2f0Ab3dEf-Gh_ij1KlMn" }, { do: "code", member: "w", code: "" }];
+  let coded = start;
+  const codeLog: Logged[] = codes.map((change, i) => {
+    coded = applyChange(coded, change) ?? coded;
+    return { seq: i + 1, at: 1000 + i, sent: { id: `c${i}`, at: 1000 + i, change, by: "s" } };
+  });
+  eq([historyOf(coded, codeLog, [], "s", "zh", 5000).map((l) => l.text), historyOf(coded, codeLog, [], "s", "en", 5000).map((l) => l.text)], [["去掉了小王的收款码", "放了小王的收款码"], ["Payment code removed: 小王", "Payment code added: 小王"]], "收款码 in the record: put on, taken off, and not what it was");
+  eq([lostLine(start, { id: "x", at: 1, change: codes[0] }, "zh"), lostLine(start, { id: "x", at: 1, change: { do: "code", member: "zz", code: "" } }, "en")], ["收款码：小王", "Another change"], "one that didn't stick: whose code it was");
 }
 
 // ---------- 24. 分类: what an expense's words say it was, and the record ----------
@@ -1888,6 +1898,29 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // and saved, it is an expense like any other
   const kept = saying(filled, l)!;
   eq([kept.amount, kept.payer, kept.split, kept.date, kept.note], [18600, "w", { how: "equal", among: ["s", "m"] }, dayBefore(localDay(now)), "晚饭"], "saved as any other");
+}
+
+// ---------- 31. 两清时刻: what the picture of a squared ledger says ----------
+{
+  const people = [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }];
+  let l = startLedger("trip7", "惠斯勒周末", "CAD", people);
+  l = addExpense(l, { id: "e1", at: Date.UTC(2026, 10, 14, 20), payer: "s", amount: 6000, note: "晚饭", split: { how: "equal", among: ["s", "w", "m"] }, date: "2026-11-14" });
+  l = addExpense(l, { id: "e2", at: Date.UTC(2026, 10, 16, 20), payer: "s", amount: 3000, note: "早饭", split: { how: "equal", among: ["s", "w", "m"] }, date: "2026-11-16" });
+  const owing = settlement(l);
+  for (const [i, s] of owing.steps.entries()) l = addTransfer(l, { id: `t${i}`, at: Date.UTC(2026, 10, 17), from: s.from, to: s.to, amount: s.amount });
+  const plan = settlement(l);
+  const m = momentOf(l, plan, "zh", 2026);
+  eq([plan.clear, m.name, m.seal, m.lines, m.days, m.site], [true, "惠斯勒周末", { zh: "两清", en: "All Square" }, ["一共花了 $90.00", "3 个人，2 笔", "2 次转账就两清了"], "11月14日 至 11月16日", "changle.ca/split"], "squared: its name, the seal, what it came to, how few transfers squared it, the days it ran");
+  eq(momentOf(l, plan, "en", 2026).lines.concat(momentOf(l, plan, "en", 2026).days), ["$90.00 spent in all", "3 people, 2 expenses", "Squared in 2 transfers", "Nov 14 to Nov 16"], "in English");
+  eq(momentOf(l, plan, "zh", 2027).days, "2026年11月14日 至 2026年11月16日", "another year: with the year");
+  eq([m.text.split("\n"), m.grain === momentOf(l, plan, "en", 2026).grain, m.grain !== momentOf({ ...l, id: "trip8" }, plan, "zh", 2026).grain], [["惠斯勒周末", "全部两清", "一共花了 $90.00", "3 个人，2 笔", "2 次转账就两清了", "11月14日 至 11月16日"], true, true], "read out whole; the ink's grain the same for a ledger, another for another");
+  // one transfer; nobody owing anybody; one day
+  let one = addExpense(startLedger("x", "咖啡", "CAD", people), { id: "e1", at: Date.UTC(2026, 10, 14), payer: "s", amount: 900, note: "", split: { how: "equal", among: ["s", "w"] }, date: "2026-11-14" });
+  const step = settlement(one).steps[0];
+  one = addTransfer(one, { id: "t", at: Date.UTC(2026, 10, 15), from: step.from, to: step.to, amount: step.amount });
+  eq([momentOf(one, settlement(one), "zh", 2026).lines.slice(1), momentOf(one, settlement(one), "en", 2026).lines.slice(1), momentOf(one, settlement(one), "zh", 2026).days], [["3 个人，1 笔", "1 次转账就两清了"], ["3 people, one expense", "Squared in one transfer"], "11月14日"], "one expense, one transfer; one day: the day");
+  const own = addExpense(startLedger("y", "自己的", "CAD", people), { id: "e1", at: 1, payer: "s", amount: 500, note: "", split: { how: "equal", among: ["s"] }, date: "2026-11-14" });
+  eq([settlement(own).clear, momentOf(own, settlement(own), "zh", 2026).lines[2]], [true, "谁也不欠谁"], "nobody owing anybody says so");
 }
 
 if (failed) {

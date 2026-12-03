@@ -739,26 +739,7 @@
   text-wrap: balance;
 }
 
-/* ---------- wheel ---------- */
-.wheel-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: grab;
-}
-.wheel-result {
-  font-size: var(--text-2xl);
-  color: var(--gel);
-  text-align: center;
-}
-.wedge-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  flex: none;
-}
+/* ---------- wheel: in games/wheel.css, loaded with the game, not the home page ---------- */
 
 /* ---------- waiting / bad news ---------- */
 .notice-ring.is-spinning .notice-arc {

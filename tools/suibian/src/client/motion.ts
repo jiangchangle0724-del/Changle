@@ -6,6 +6,11 @@ export function duration(token: "enter" | "exit" | "emphasis"): number {
   return parseFloat(value) * (value.endsWith("ms") ? 1 : 1000);
 }
 
+/**
+ * A buzz where the phone allows it (Android; it needs a tap on the page first). iPhones have no
+ * vibrate(): the iOS 18 switch trick was tried on 2026-12-02 and left out, since Apple closed it in
+ * iOS 26.5 and it could take the focus from a text field (ChatGPT's review).
+ */
 export function buzz(pattern: number | number[]) {
   try { navigator.vibrate?.(pattern); } catch { /* Unsupported or blocked by the phone. */ }
 }

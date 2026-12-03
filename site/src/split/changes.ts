@@ -41,7 +41,7 @@
  */
 import { isCategory } from "./categories";
 import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, type Expense, type Item, type Ledger, type Member, type Split, type Transfer } from "./core";
-import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setPay, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
+import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setPay, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
 
 /** The most entries (expenses and transfers, taken out or not) one ledger holds. */
 export const MAX_ENTRIES = 2000;
@@ -76,6 +76,8 @@ export type Change =
   | { do: "rename"; member: string; name: string }
   /** someone's 收款方式 set, or taken off (nothing) */
   | { do: "pay"; member: string; pay: string }
+  /** someone's 收款码 set (the text inside it), or taken off (nothing) */
+  | { do: "code"; member: string; code: string }
   /** someone no entry names taken off the roster */
   | { do: "remove"; member: string }
   /** the ledger renamed */
@@ -157,6 +159,11 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
     case "pay": {
       const was = l.members.find((m) => m.id === c.member);
       return was && tidy(c.pay, PAY_MAX) !== (was.pay ?? "") ? moved(setPay(l, c.member, c.pay)) : null;
+    }
+    case "code": {
+      // (one of a kind not taken is no change, setCode says: the person keeps the one they had)
+      const was = l.members.find((m) => m.id === c.member);
+      return was && c.code.trim() !== (was.code ?? "") ? moved(setCode(l, c.member, c.code)) : null;
     }
     case "remove":
       return l.members.some((m) => m.id === c.member) ? moved(removeMember(l, c.member)) : null;
@@ -410,6 +417,8 @@ function asChange(x: Record<string, unknown>): Change | null {
       return isId(x.member) && isText(x.name) ? { do: "rename", member: x.member, name: x.name } : null;
     case "pay":
       return isId(x.member) && isText(x.pay) ? { do: "pay", member: x.member, pay: x.pay } : null;
+    case "code":
+      return isId(x.member) && isText(x.code) ? { do: "code", member: x.member, code: x.code } : null;
     case "remove":
       return isId(x.member) ? { do: "remove", member: x.member } : null;
     case "title":

@@ -8,8 +8,10 @@
  * the most this deck, everyone's count (the powers' penalties included), then the whole log, and
  * the button that deals the next deck for whoever may.
  */
-import type { ReactNode } from "react";
+import { Image as ImageIcon, Share2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RANKS, ruleFor, ruleWords, SUIT_GLYPH, SUIT_RED, type Rank, type Suit } from "../data/rogue13";
+import { haptic } from "../lib/sfx";
 import { GAME_BY_ID } from "./registry";
 import { useHouse } from "./rogueCards";
 import { usePenaltyText, useStore } from "../store";
@@ -39,6 +41,7 @@ export function RogueLog({
   recap = null,
   onShuffle,
   recapExtra,
+  deck = 1,
 }: {
   open: boolean;
   onClose: () => void;
@@ -54,6 +57,8 @@ export function RogueLog({
   onShuffle?: () => void;
   /** a line under the recap (the shake-to-shuffle hint) */
   recapExtra?: ReactNode;
+  /** which deck of the night this is, from 1 (the 战报 says) */
+  deck?: number;
 }) {
   const { lang, tr } = useStore();
   const zh = lang === "zh";
@@ -63,15 +68,57 @@ export function RogueLog({
   const took = zh ? (custom ? "受罚" : "喝了") : custom ? "took it" : "drank";
   const and = zh ? "、" : ", ";
   const gel = GAME_BY_ID.rogue.gel;
+  // the 战报 (rogueReport.ts): drawn when asked, shown in this sheet in place of the log, shared from there
+  const [report, setReport] = useState<{ url: string; blob: Blob } | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  useEffect(() => {
+    if (!open && report) {
+      URL.revokeObjectURL(report.url);
+      setReport(null);
+    }
+  }, [open, report]);
+  const makeReport = async () => {
+    if (!recap || drawing) return;
+    haptic(10);
+    setDrawing(true);
+    try {
+      const { renderReport } = await import("./rogueReport");
+      const blob = await renderReport({ lang, rows: recap, deck, custom });
+      setReport({ url: URL.createObjectURL(blob), blob });
+    } catch {
+      /* no canvas, no picture: the sheet stays as it was */
+    } finally {
+      setDrawing(false);
+    }
+  };
+  const shareReport = async () => {
+    if (!report) return;
+    haptic(10);
+    const { sharePicture } = await import("./rogueReport");
+    await sharePicture(report.blob, `changle-rogue-${deck}`);
+  };
+  const closeReport = () => {
+    if (report) URL.revokeObjectURL(report.url);
+    setReport(null);
+  };
   return (
     <Sheet
       open={open}
       onClose={onClose}
       lang={lang}
       gel={gel}
-      title={recap ? (zh ? "这副牌打完了" : "That's the deck") : zh ? "牌谱" : "Card log"}
+      title={report ? (zh ? "战报" : "The tally") : recap ? (zh ? "这副牌打完了" : "That's the deck") : zh ? "牌谱" : "Card log"}
       footer={
-        recap ? (
+        report ? (
+          <div className="rg-recap-actions">
+            <Button tone="quiet" onClick={closeReport}>
+              {zh ? "返回" : "Back"}
+            </Button>
+            <Button tone="primary" block icon={Share2} onClick={() => void shareReport()}>
+              {zh ? "分享或保存" : "Share or save"}
+            </Button>
+          </div>
+        ) : recap ? (
           <div className="rg-recap-actions">
             <Button tone="quiet" onClick={onClose}>
               {zh ? "知道了" : "Got it"}
@@ -92,8 +139,31 @@ export function RogueLog({
         ) : undefined
       }
     >
-      {recap && <Recap rows={recap} zh={zh} custom={custom} lang={lang} and={and} extra={recapExtra} />}
-      {stock.length > 0 && !recap && (
+      {report ? (
+        <figure className="rg-report">
+          <img src={report.url} alt={zh ? "这副牌的战报" : "This deck's tally"} />
+          <figcaption>{zh ? "长按也能存图" : "Long-press the picture to save it too"}</figcaption>
+        </figure>
+      ) : (
+        recap && (
+          <Recap
+            rows={recap}
+            zh={zh}
+            custom={custom}
+            lang={lang}
+            and={and}
+            extra={
+              <>
+                <Button tone="quiet" block icon={ImageIcon} onClick={() => void makeReport()} disabled={drawing}>
+                  {drawing ? (zh ? "正在画…" : "Drawing…") : zh ? "生成战报，发给大家" : "Make the picture to share"}
+                </Button>
+                {recapExtra}
+              </>
+            }
+          />
+        )
+      )}
+      {stock.length > 0 && !recap && !report && (
         <section className="rg-log-section" aria-labelledby="rg-stock-h">
           <h3 id="rg-stock-h" className="rg-log-h">
             {zh ? `牌堆里还剩 ${left} 张` : `${left} still in the deck`}
@@ -115,6 +185,7 @@ export function RogueLog({
           </ul>
         </section>
       )}
+      {!report && (
       <section className="rg-log-section" aria-labelledby="rg-played-h">
         <h3 id="rg-played-h" className="rg-log-h">
           {zh ? `翻过的牌 · ${log.length} 张` : `Played · ${log.length}`}
@@ -145,6 +216,7 @@ export function RogueLog({
           </ol>
         )}
       </section>
+      )}
     </Sheet>
   );
 }

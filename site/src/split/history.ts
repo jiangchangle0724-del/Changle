@@ -161,6 +161,11 @@ export function historyOf(now: Ledger, log: Logged[], waiting: Sent[], me: strin
         lines.push(line(say(lang, tidy(c.pay, PAY_MAX) ? "historyPay" : "historyPayOff", { who: name })));
         break;
       }
+      case "code": {
+        const name = nameOf(c.member) || say(lang, "someone");
+        lines.push(line(say(lang, c.code.trim() ? "historyCode" : "historyCodeOff", { who: name })));
+        break;
+      }
       case "remove": {
         const name = nameOf(c.member);
         lines.push(line(name ? say(lang, "historyRemove", { who: name }) : say(lang, "historyRemoveSomeone")));

@@ -168,3 +168,209 @@
     animation: none;
   }
 }
+
+/* the hint's kind, up from halfway through the round (提示：动物) */
+.tvdr-kind {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 24px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+  font-size: 34px;
+  font-weight: 900;
+}
+
+/* a right guess, big over the drawing */
+.tvdr-pop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--night) 55%, transparent);
+  color: var(--moon);
+  text-align: center;
+  pointer-events: none;
+}
+.tvdr-pop-name {
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.tvdr-pop-pts {
+  padding: 6px 30px;
+  border-radius: var(--r-pill);
+  background: var(--go);
+  color: var(--night);
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 900;
+}
+
+/* the lap's end (on the 1600x900 stage): its drawings on the wall, drawn again one after another;
+   the podium and the awards beside them, clear of the join code in the corner */
+.tvdr-wall {
+  position: absolute;
+  top: 150px;
+  left: 60px;
+  display: grid;
+  grid-template-columns: repeat(2, 300px);
+  gap: 18px 24px;
+}
+.tvdr-wall.is-six {
+  grid-template-columns: repeat(3, 260px);
+}
+.tvdr-wall.is-many {
+  grid-template-columns: repeat(4, 190px);
+  gap: 14px 18px;
+}
+.tvdr-wall.is-lots {
+  grid-template-columns: repeat(4, 170px);
+  gap: 10px 18px;
+}
+.tvdr-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  animation: tvx-enter 0.45s var(--ease-out) both;
+}
+.tvdr-frame figcaption {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  overflow: hidden;
+  color: var(--haze);
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.tvdr-frame figcaption b {
+  color: var(--moon);
+  font-size: 28px;
+  font-weight: 900;
+}
+.tvdr-wall.is-many .tvdr-frame figcaption b,
+.tvdr-wall.is-lots .tvdr-frame figcaption b {
+  font-size: 22px;
+}
+.tvdr-final-side {
+  position: absolute;
+  top: 140px;
+  right: 60px;
+  bottom: 130px;
+  left: 940px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.tvdr-final-head {
+  margin: 0;
+  color: var(--gel);
+  font-size: 48px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.tvdr-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvdr-podium li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  color: var(--moon);
+  font-size: 24px;
+  font-weight: 800;
+  animation: tvx-enter 0.5s var(--ease-pop) both;
+}
+.tvdr-podium li b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvdr-podium li span {
+  color: var(--haze);
+  font-size: 20px;
+}
+.tvdr-podium-block {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 34px;
+  margin-top: 6px;
+  border-radius: 16px 16px 0 0;
+  background: var(--dusk-3);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 900;
+}
+.tvdr-podium .is-1 .tvdr-podium-block {
+  height: 60px;
+  background: var(--gel-amber);
+  color: var(--night);
+}
+.tvdr-podium .is-2 .tvdr-podium-block {
+  height: 46px;
+}
+.tvdr-awards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvdr-awards li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 18px 5px 5px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--dusk-2) 90%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+}
+.tvdr-award-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--r-pill);
+  background: var(--gel);
+  color: var(--night);
+}
+.tvdr-award-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--haze);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.tvdr-award-text b {
+  color: var(--moon);
+  font-size: 24px;
+  font-weight: 900;
+}

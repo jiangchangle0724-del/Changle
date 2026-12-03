@@ -8,6 +8,7 @@
  */
 import { isPortion, ITEM_NAME_MAX, MAX_MEMBERS, nextRot, problem, soundTransfer, type Entry, type Expense, type Item, type Ledger, type Member, type Transfer } from "./core";
 import { isCategory } from "./categories";
+import { codeKind } from "./paycode";
 
 /** The longest a person's name, a ledger's name and a note can be. */
 export const NAME_MAX = 20;
@@ -281,8 +282,21 @@ export function renameMember(l: Ledger, id: string, to: string): Ledger {
 export function setPay(l: Ledger, id: string, to: string): Ledger {
   if (!l.members.some((m) => m.id === id)) return l;
   const pay = tidy(to, PAY_MAX);
-  return { ...l, members: l.members.map((m) => (m.id !== id ? m : pay ? { ...m, pay } : { id: m.id, name: m.name })) };
+  return { ...l, members: l.members.map((m) => (m.id !== id ? m : pay ? { ...m, pay } : without(m, "pay"))) };
 }
+
+/**
+ * Someone's 收款码 set (the text inside it, as read, when it is a kind paycode.ts takes), or taken
+ * off (nothing). Any other text, or someone not in the ledger, changes nothing.
+ */
+export function setCode(l: Ledger, id: string, to: string): Ledger {
+  const code = to.trim();
+  if (!l.members.some((m) => m.id === id) || (code && !codeKind(code))) return l;
+  return { ...l, members: l.members.map((m) => (m.id !== id ? m : code ? { ...m, code } : without(m, "code"))) };
+}
+
+/** A member without one of their own ways to be paid. */
+const without = (m: Member, what: "pay" | "code"): Member => Object.fromEntries(Object.entries(m).filter(([k]) => k !== what)) as Member;
 
 /** Does any entry, even one taken out, name this person? */
 export function inAnyEntry(l: Ledger, id: string): boolean {

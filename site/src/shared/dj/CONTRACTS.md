@@ -566,6 +566,29 @@ keeps who sang it and the count (`sung`), and the big screen says 唱完了 for 
 our own would need a paid licence (Steve's to decide); the karaoke videos carry their own. With
 reduced motion the cheers don't fly (the count goes up), and nothing slides.
 
+**照片墙** (Steve on Dec 2). A phone's 照片上墙 (`phone/SendPhotos.tsx`, under 从手机传歌; while a big
+screen is on) takes a photo or picks a few (six at once), makes each smaller there (1280 px at most,
+a JPEG) and sends it in pieces through the table like a song file (songwire.ts, `type` image/jpeg:
+the rooms server checks it, says whose it is and keeps nothing). The big screen puts it back
+together (`PhotoWall.tsx`), keeps it on its page for the night (40 at most, never anywhere else),
+shows it big as a polaroid with a flash and its sender's name for 7 s (over a song's video filling
+the TV: smaller, in the corner), then in a little fanned stack of the latest three on the right, and
+tells the room (`photo` `{ by }`, from the speaker, for a player at the table): `deck.photos` counts
+each player's, and their phone says how many of theirs are on the wall. With reduced motion: no
+flash, no flight, a fade.
+
+**今晚回顾海报** (Steve on Dec 2). When the set is over the TV's end card is the night as a poster
+(`Poster.tsx`, numbers from `poster.ts` `posterOf`): the day, the songs that played and the minutes of
+music, 🔥, the cheers (or the photos, with no singing), tonight's 麦霸 (the singer the table cheered
+most, all they sang together: the room keeps each sung song's cheers on the night's list as it ends,
+`heard[].cheers`), the 点歌王 (the most songs asked for that played, two or more; the TV's own picks
+not counted) and who had a birthday song; on its right the wall's latest five photos as polaroids
+dropping in one by one (with none, the recap's lines). The logo, the card to scan and 我的歌 step
+aside while it's up. Every phone's recap has 存下今晚的海报 (`phone/PosterSave.tsx`): the same
+numbers drawn as a picture (1080 × 1350) on the phone, with the photos that phone put on the wall
+(kept on its page, never anywhere else), shared with the phone's own share sheet where it has one,
+else downloaded. With reduced motion: fades only.
+
 **导入歌单** (Steve on Dec 2). A YouTube playlist's link pasted in the 点歌 box (…/playlist?list=, or a
 link with `list=` and no video in it; not a mix YouTube made for one person) shows its songs that can
 play on the TV instead of a search (`phone/ImportList.tsx`; the rooms server's `/yt/list`: the

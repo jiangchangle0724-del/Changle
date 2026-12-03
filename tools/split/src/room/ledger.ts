@@ -207,7 +207,7 @@ export class LedgerRoom {
     if (!this.meta) return fail("gone");
     if (this.opens(keyHash)) return { ok: true, ...this.snapshot()! };
     if (!this.shows(keyHash)) return fail("key");
-    // a 查看链接 sees the ledger as its people do, but nobody's 收款方式: that is for the people paying them
+    // a 查看链接 sees the ledger as its people do, but nobody's 收款方式 or 收款码: those are for the people paying them
     const { seq, ledger } = this.snapshot()!;
     return { ok: true, seq, ledger: { ...ledger, members: ledger.members.map((m) => ({ id: m.id, name: m.name })) } };
   }

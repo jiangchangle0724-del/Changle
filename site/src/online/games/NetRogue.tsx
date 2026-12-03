@@ -145,6 +145,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     <RogueRules
       house={house}
       onPick={isHost ? (rank, id) => g("house", { rank, id }) : undefined}
+      onWrite={isHost ? (rank, way) => g("house", { rank, ...way }) : undefined}
       locked={v.card && v.phase !== "draw" && v.phase !== "done" ? v.card.rank : null}
       how={(r) => onlineHow(r, custom)}
     />
@@ -185,6 +186,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
           recap={recap}
           onShuffle={canDeal ? deal : undefined}
           recapExtra={<ShakeHint shake={shake} />}
+          deck={v.deck ?? 1}
         />
         {canDeal && <ShakeHint shake={shake} />}
 

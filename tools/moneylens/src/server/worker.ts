@@ -51,9 +51,9 @@ import { ACTIONS, accountOf, act, heldElsewhere, proofsIn, sessionFor, signEvery
 import { mailSent, mailToSend, mailWaiting, type Facts, type What } from "./mail";
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
-import { configOf, listed, type Config, type Settings } from "./gate";
-import { accountsAfter, countAccounts, forgetAccount, foundAgain, missingSince, noteAccount, noteMissing, registryTables, setStamp, stampOf } from "./registry";
-import { sweep, type SweepDoors, type Swept } from "./sweep";
+import { configOf, listed, NOTICE, type Config, type Settings } from "./gate";
+import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, missingSince, noteAccount, noteMissing, registryTables, setStamp, stampOf } from "./registry";
+import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
 import { HEAD_MAX } from "./wire";
@@ -179,7 +179,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (!path.startsWith("/api/")) return page(request, env, config, path);
   if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
   if (!fromOurOrigin(request.headers, config.origin)) return refuse(403, "origin");
-  if (config.gate.mode === "closed") return refuse(403, "closed");
+  // (shut: and the session's cookie goes, so that a browser that comes by meanwhile is signed out when it opens again;
+  // the sessions themselves idle out within half an hour: ADM-5, assessment 1.10)
+  if (config.gate.mode === "closed") return refuse(403, "closed", [noCookie(SESSION_COOKIE)]);
   // (open, and nothing to count by: the server is not set up to be open)
   if (!isLimiter(env.TRADES) || !isLimiter(env.ASKS)) return refuse(503, "not-set-up");
   const action = path.slice("/api/".length);
@@ -339,6 +341,20 @@ export class VaultDO extends DurableObject<Env> {
   }
 
   /**
+   * When everything goes, MoneyLens closing on `day` (ADM-5), as the registry has it: later than the day when the
+   * server first saw it set less than sixty days before. The day itself when the registry cannot say: never a later
+   * time than the real one, which would have people wait too long to export.
+   */
+  private async closingAt(day: number): Promise<number> {
+    try {
+      const at: unknown = await this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).closingAt();
+      return typeof at === "number" && Number.isSafeInteger(at) && at >= day ? at : day;
+    } catch {
+      return day;
+    }
+  }
+
+  /**
    * Sends the letters about an erasing that wait (mail.ts) to the accounts service. True when one is left, to be tried
    * again. Never throws: a letter not sent is no failure of the request or the alarm that sends it.
    */
@@ -390,8 +406,10 @@ export class VaultDO extends DurableObject<Env> {
           if (!fits) answer = { status: 413, json: { ok: false, why: "too-big" } };
           else if (!proofs) answer = { status: 400, json: { ok: false, why: "bad-request" } };
           else {
+            // (MoneyLens closing: the time everything goes, as the registry has it, is what every signed-in screen is told: ADM-5)
+            const told = config.closing !== null && action === "vault" ? { ...config, closing: await this.closingAt(config.closing) } : config;
             const waited = mailWaiting(db);
-            answer = act(db, { account, hash, action, body, proofs }, Date.now(), config);
+            answer = act(db, { account, hash, action, body, proofs }, Date.now(), told);
             queued = mailWaiting(db) > waited;
           }
           // An erasing asked for wakes this object every hour, and when it is due (account.ts, `nextWake`). An alarm
@@ -427,6 +445,11 @@ export class VaultDO extends DurableObject<Env> {
   }
 }
 
+/** How soon the registry wakes again while MoneyLens is closed and someone's data is still there (ADM-5). */
+const CLOSE_AGAIN = 3_600_000;
+/** The first midnight in Vancouver (08:00 UTC) at or after `at`. */
+const nextMidnight = (at: number): number => Math.ceil((at - 8 * 3_600_000) / 86_400_000) * 86_400_000 + 8 * 3_600_000;
+
 /** How soon a letter about an erasing that the accounts service did not take is tried again (mail.ts). */
 const MAIL_AGAIN = 3_600_000;
 /** How long a request or an alarm waits for the accounts service to take a letter: an answer later than this is "not taken". */
@@ -453,11 +476,42 @@ export class Registry extends DurableObject<Env> {
     registryTables(db);
     return db;
   }
-  /** Notes an account; and, from the first one on, keeps the weekly sweep waking (its alarm). */
+  /**
+   * Notes an account; and, from the first one on, keeps the weekly sweep waking (its alarm), and no later than when
+   * everything is to be erased, should MoneyLens be closing (ADM-5).
+   */
   async note(id: string): Promise<boolean> {
-    const noted = noteAccount(this.open(), id, Date.now());
-    if (noted && (await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_EVERY);
+    const db = this.open();
+    const noted = noteAccount(db, id, Date.now());
+    if (noted) {
+      const closes = this.closesAt(db);
+      const set = await this.ctx.storage.getAlarm();
+      if (set === null) await this.ctx.storage.setAlarm(Math.min(Date.now() + SWEEP_EVERY, closes ?? Number.MAX_SAFE_INTEGER));
+      else if (closes !== null && set > closes) await this.ctx.storage.setAlarm(closes);
+    }
     return noted;
+  }
+
+  /**
+   * When everything is erased, MoneyLens closing (ADM-5; gate.ts, `closing`): the later of the day set and sixty days
+   * after this server first saw it set. Null when it is not closing, and what was noted of a closing is forgotten.
+   */
+  private closesAt(db: Db): number | null {
+    const closing = configOf(this.env)?.closing ?? null;
+    if (closing === null) {
+      forgetClosing(db);
+      return null;
+    }
+    // (sixty days on from the first sight, taken to the next midnight in Vancouver, so that the day shown is the day)
+    return Math.max(closing, nextMidnight(closingSeen(db, closing, Date.now()) + NOTICE));
+  }
+
+  /**
+   * When everything is erased, MoneyLens closing (ADM-5), as every signed-in screen is told it (`VaultDO`): the day
+   * set, or later when the server first saw it set less than sixty days before. Null when it is not closing.
+   */
+  closingAt(): number | null {
+    return this.closesAt(this.open());
   }
 
   /**
@@ -467,7 +521,14 @@ export class Registry extends DurableObject<Env> {
    */
   async alarm(): Promise<void> {
     let swept: Swept | null = null;
+    let closes: number | null = null;
+    let closed = false;
     try {
+      closes = this.closesAt(this.open());
+      if (closes !== null && Date.now() >= closes) {
+        closed = true;
+        return await this.closeDown();
+      }
       swept = await sweep(this.sweepDoors(), Date.now());
       console.log(`moneylens: the sweep: ${swept.asked} asked, ${swept.missing} missing (${swept.noted} newly), ${swept.erased} erased, ${swept.left} left${swept.stopped ? `; stopped: ${swept.stopped}` : ""}`);
       if (swept.stopped === "too-many") console.error("moneylens: the sweep did not believe the accounts service: most accounts newly missing at once; nothing noted or erased");
@@ -475,8 +536,39 @@ export class Registry extends DurableObject<Env> {
     } catch (e) {
       console.error("moneylens: the sweep failed", e instanceof Error ? e.name : typeof e);
     } finally {
-      const soon = swept === null || swept.stopped === "service" || swept.left > 0;
-      await this.ctx.storage.setAlarm(Date.now() + (soon ? SWEEP_AGAIN : SWEEP_EVERY));
+      // (when MoneyLens closed, `closeDown` set the next waking itself; a sweep that ran past the time sets it for
+      // then, which is now: the review of the closing, finding 4)
+      if (!closed) {
+        const soon = swept === null || swept.stopped === "service" || swept.left > 0;
+        await this.ctx.storage.setAlarm(Math.min(Date.now() + (soon ? SWEEP_AGAIN : SWEEP_EVERY), closes ?? Number.MAX_SAFE_INTEGER));
+      }
+    }
+  }
+
+  /**
+   * MoneyLens has closed (ADM-5): everyone's data is erased, so many at a waking (sweep.ts, `windDown`), waking again
+   * within the hour while any is left, and then every week, in case someone signs in again before the gate is shut.
+   */
+  private async closeDown(): Promise<void> {
+    let wake: number | null = Date.now() + CLOSE_AGAIN;
+    try {
+      const gate = configOf(this.env)?.gate ?? { mode: "closed" };
+      if (gate.mode === "closed") {
+        // Shut: nobody can export meanwhile, so nothing is erased while it is (the review of the closing, finding 2);
+        // looked at again daily while anyone's data is left, and not at all once nobody's is (a sign-in, which the gate
+        // must be open for, sets the alarm again).
+        const left = countAccounts(this.open()) > 0;
+        if (left) console.error("moneylens: closed, but the gate is shut: nothing erased until it opens");
+        wake = left ? Date.now() + SWEEP_AGAIN : null;
+        return;
+      }
+      const done = await windDown(this.sweepDoors());
+      wake = Date.now() + (done.left ? CLOSE_AGAIN : SWEEP_EVERY);
+      console.log(`moneylens: closed: ${done.erased} erased${done.left ? ", some left" : ", none left"}`);
+    } catch (e) {
+      console.error("moneylens: closing failed", e instanceof Error ? e.name : typeof e);
+    } finally {
+      if (wake !== null) await this.ctx.storage.setAlarm(wake);
     }
   }
 
