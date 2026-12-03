@@ -10,6 +10,7 @@ export * from "./invited";
 export * from "./quick";
 export * from "./minutes";
 export * from "./rank";
+export * from "./sentence";
 export * from "./slots";
 export * from "./start";
 export * from "./text";

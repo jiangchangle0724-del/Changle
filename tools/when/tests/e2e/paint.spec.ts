@@ -75,7 +75,7 @@ test("a mouse drags a block free, again to could-move, and it can be taken back"
   await saved(page);
   // and all of it is what the server has after a reload
   await page.reload();
-  expect(await marked(page, "yes")).toEqual([...block([0, 1, 2], ["noon", "afternoon", "eve"]), at(4, "morning")].sort((a, b) => a - b));
+  await expect.poll(() => marked(page, "yes")).toEqual([...block([0, 1, 2], ["noon", "afternoon", "eve"]), at(4, "morning")].sort((a, b) => a - b));
 });
 
 test("a quick fill lights its slots up one after another", async ({ browser }) => {

@@ -2,10 +2,12 @@
 // slot free, could-move-things, or not) and "everyone" (how many are free in each slot; a tap shows
 // who). Under it the best three with their reasons, and who's in. The host's phone also sets the
 // time, marks who must be there, and removes a duplicate row.
+import { MessageCircle } from "lucide-preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { addDays, allFree, atTime, best, crewOf, dateLabel, dayLabel, dayNotes, deadlineAt, deadlineDays, deadlineLabel, hoursLabel, INVITED_MAX, inviteText, missing, nextAnswer, nudgeText, parseSlot, partHeading, partHeadingShort, partLabel, partRange, partsOf, quickFill, quickSlots, reason, sameName, shortDate, slotKey, slotLabel, slotsOf, spanLabel, splitNames, startWindow, tally, vancouverDay, vancouverMinutes, weatherAt, weekday, weekdayLabel, whenLabel, withNames } from "../../engine";
-import type { Answers, Day, EventState, Here, Lang, Part, Person, Quick, SlotKey, Span, Times, Weather } from "../../engine";
+import { applyReading, heardLine, readSentence } from "../../engine";
+import type { Answers, Day, EventState, Here, Lang, Part, Person, Quick, SentenceContext, SlotKey, Span, Times, Weather } from "../../engine";
 import type { Tally } from "../../engine";
 import type { HostAction } from "../../room/event";
 import type { Snapshot } from "../../room/protocol";
@@ -15,7 +17,7 @@ import { t, type Key } from "../i18n";
 import { watch } from "../live";
 import { After } from "./After";
 import { AddToCalendar } from "./Calendar";
-import { CopyButton, glued, IconCheck, IconClock, IconCopy, IconPicture, IconQr, IconStar, IconWave, Keep, Qr, Sheet, Toast, TopBar, useLang } from "./common";
+import { CopyButton, glued, IconCheck, IconClock, IconClose, IconCopy, IconPicture, IconQr, IconStar, IconWave, Keep, Qr, Sheet, Toast, TopBar, useLang } from "./common";
 import { HereLine, useFinished } from "./Here";
 import { MovingList } from "./Moving";
 import { PictureSheet, daysLine, inviteLine, invitePicture } from "./Picture";
@@ -31,6 +33,7 @@ type Open =
   | { kind: "person"; id: string }
   | { kind: "move" }
   | { kind: "copy" }
+  | { kind: "say" }
   | { kind: "moveAsk"; key: string; here: string; there: string }
   | { kind: "claim" }
   | { kind: "qr" }
@@ -800,6 +803,18 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
     put(answers, times);
   }
 
+  /** 一句话填: my answers as a sentence said them, all at once, and a moment to take it back. */
+  function sayFill(next: { answers: Answers; times: Times }) {
+    const changed = Object.keys({ ...mine, ...next.answers }).filter((slot) => mine[slot] !== next.answers[slot] || myTimes[slot]?.join() !== next.times[slot]?.join());
+    clearTimeout(undoTimer.current);
+    forgetTapped();
+    setUndo({ row: { answers: mine, times: myTimes }, quick, said: "sayDone" });
+    undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
+    setQuick(new Set([...quick].filter((slot) => !changed.includes(slot))));
+    lightUp(changed.filter((slot) => next.answers[slot] && next.answers[slot] !== mine[slot]));
+    put(next.answers, next.times);
+  }
+
   function takeBack() {
     if (!undo) return;
     setQuick(undo.quick);
@@ -1014,6 +1029,10 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           ))}
         {mode === "fill" && (
           <div class="quick" role="group" aria-label={t("quickLabel")}>
+            <button type="button" class="quick-say" onClick={() => !nameless() && setOpen({ kind: "say" })}>
+              <MessageCircle size={18} strokeWidth={2.4} aria-hidden="true" />
+              {t("sayOpen")}
+            </button>
             <button type="button" aria-pressed={allFree(mine, everySlot)} onClick={() => fill({ kind: "all" })}>
               {t("quickAll")}
             </button>
@@ -1438,6 +1457,15 @@ export function EventPage({ code, moving = null }: { code: string; moving?: stri
           onClose={() => setOpen(null)}
         />
       )}
+      {open?.kind === "say" && (
+        <SentenceSheet
+          ctx={{ days: state.days, grain: state.grain, today: vancouverDay(Date.now()) }}
+          mine={mine}
+          myTimes={myTimes}
+          onFill={(next) => (setOpen(null), sayFill(next))}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {open?.kind === "copy" && <CopySheet others={others} slots={slotsOf(state.days, state.grain)} onCopy={(from) => (setOpen(null), copyFrom(from))} onClose={() => setOpen(null)} />}
       {open?.kind === "move" && <MoveSheet link={moveLink(link, code)} host={host} onClose={() => setOpen(null)} />}
       {open?.kind === "moveAsk" && <MoveAskSheet here={open.here} there={open.there} onYes={() => (setOpen(null), switchTo(open.key, open.there))} onClose={() => setOpen(null)} />}
@@ -1688,6 +1716,84 @@ function HoverCard({ at, tally, people, lang }: { at: { x: number; top: number; 
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * 一句话填: say when you're free as you would in the group chat ("周末都行，工作日晚上可以，周三不行").
+ * As it's written, the sheet says back what it understood, a line each, and how many slots that
+ * makes; nothing changes until "fill it in". The chips under the field add a phrase, for a phone.
+ */
+function SentenceSheet({
+  ctx,
+  mine,
+  myTimes,
+  onFill,
+  onClose,
+}: {
+  ctx: SentenceContext;
+  mine: Answers;
+  myTimes: Times;
+  onFill: (next: { answers: Answers; times: Times }) => void;
+  onClose: () => void;
+}) {
+  const lang = useLang();
+  const [text, setText] = useState("");
+  const reading = readSentence(text, ctx);
+  const next = applyReading(reading, ctx, mine, myTimes);
+  const count = (as: number) => Object.values(next.answers).filter((x) => x === as).length;
+  const changes = Object.keys({ ...mine, ...next.answers }).some((slot) => mine[slot] !== next.answers[slot] || myTimes[slot]?.join() !== next.times[slot]?.join());
+  const field = useRef<HTMLTextAreaElement>(null);
+  const add = (phrase: string) => {
+    const was = text.trim().replace(/[，,。.\s]+$/, "");
+    setText(was ? `${was}${lang === "zh" ? "，" : ", "}${phrase}` : phrase);
+    field.current?.focus();
+  };
+  return (
+    <Sheet
+      title={t("sayTitle")}
+      onClose={onClose}
+      footer={
+        <button type="button" class="btn btn-primary btn-block" disabled={!changes} onClick={() => onFill(next)}>
+          {t("sayFill")}
+        </button>
+      }
+    >
+      <p class="hint">{t("sayHint")}</p>
+      <label class="field">
+        <span class="sr-only">{t("sayLabel")}</span>
+        <textarea ref={field} data-autofocus rows={2} maxLength={200} placeholder={t("sayExample")} value={text} onInput={(e) => setText(e.currentTarget.value)} />
+      </label>
+      <div class="quick say-chips" role="group" aria-label={t("sayChipsLabel")}>
+        {(["sayChip1", "sayChip2", "sayChip3", "sayChip4"] as const).map((key) => (
+          <button type="button" key={key} onClick={() => add(t(key))}>
+            + {t(key)}
+          </button>
+        ))}
+      </div>
+      {text.trim() !== "" && (
+        <div class="say-heard" role="status">
+          {reading.heard.length === 0 ? (
+            <p class="hint">{t("sayNothing")}</p>
+          ) : (
+            <>
+              <ul>
+                {reading.heard.map((h, i) => (
+                  <li key={i} data-said={h.said}>
+                    <i aria-hidden="true">{h.said === "yes" ? <IconCheck size={16} /> : h.said === "maybe" ? <IconWave size={16} /> : <IconClose size={16} />}</i>
+                    <span>
+                      <b>{heardLine(h, ctx, lang)}</b>
+                      <small>{t(h.said === "yes" ? "legendFree" : h.said === "maybe" ? "legendMaybe" : "legendNo")}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p class="hint">{!changes ? t("saySame") : count(1) > 0 ? t("saySumMaybe", { free: count(2), maybe: count(1) }) : t("saySum", { free: count(2) })}</p>
+            </>
+          )}
+        </div>
+      )}
+    </Sheet>
   );
 }
 
