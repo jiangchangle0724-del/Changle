@@ -1,12 +1,14 @@
 import { DRAW_WORDS } from "../../../data/drawGuess";
 import { KIND_NAMES, kindOf } from "../../../data/drawKinds";
 import { toSimplified } from "../../../data/t2s";
-import { DRAW_GUESS_MAX, DRAW_ROUND_MS, type DrawView } from "../../protocol";
+import { DRAW_GUESS_MAX, DRAW_ROUND_MS, type DrawAward, type DrawView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
 
 type D = 1 | 2 | 3;
+/** A round of this lap, for the lap's end: who drew what, who got it, how fast the first one did. */
+type Log = { round: number; drawer: string; word: number; solved: string[]; first: number | null; left?: boolean; alone?: boolean };
 type S = {
-  phase: "pick" | "draw" | "result";
+  phase: "pick" | "draw" | "result" | "final";
   drawer: string;
   d: D;
   word: number | null;
@@ -37,6 +39,21 @@ type S = {
   /** How much of the hint is up: 0 at first, 1 from halfway (the kind, and a letter of a long English
    * word), 2 for the last quarter (a Chinese character, and another letter). */
   hints?: number;
+  /** The lap: everyone draws once, then the lap's end (podium, awards, the drawings), then another. */
+  lap?: number;
+  /** Who has drawn this lap. */
+  drew?: string[];
+  /** This lap's rounds, as they ended. */
+  log?: Log[];
+  /** When this round's drawing began, and how long the first right guess took. */
+  began?: number;
+  first?: number | null;
+  /** This lap's nearly-right guesses, by who typed them. */
+  nearBy?: Record<string, number>;
+  /** Who draws next, as it looked when the round ended (null: the lap is over). */
+  upnext?: string | null;
+  /** The lap's awards, at its end. */
+  awards?: DrawAward[];
 };
 
 const ROUND_MS = DRAW_ROUND_MS;
@@ -135,6 +152,7 @@ function blanks(word: string, shown: number[]) {
 function solve(s: S, pid: string, api: Api) {
   s.solved.push(pid);
   const first = s.solved.length === 1;
+  if (first) s.first = Math.max(0, api.now - (s.began ?? api.now));
   s.scores[pid] = (s.scores[pid] ?? 0) + (first ? 2 * s.d : s.d);
   s.scores[s.drawer] = (s.scores[s.drawer] ?? 0) + (first ? s.d : 1);
   api.fx("correct", pid);
@@ -171,6 +189,78 @@ function after(s: S, pid: string, api: Api) {
   return round.find((id) => api.online(id)) ?? round[0] ?? api.ids()[0] ?? "";
 }
 
+/**
+ * Who draws next this lap: round the table from `from` (whose seat may be gone), the first player still
+ * here and on their phone who hasn't drawn yet. Null when everyone has: the lap is over. (Phones that
+ * are away are passed over, as api.next does, so one that never comes back doesn't hold the lap up.)
+ */
+function upNext(s: S, from: string, api: Api): string | null {
+  const seats = api.ids();
+  const was = s.order?.length ? s.order : seats;
+  const at = was.indexOf(from);
+  const ring = at < 0 ? seats : [...was.slice(at + 1), ...was.slice(0, at + 1), ...seats.filter((id) => !was.includes(id))];
+  const drew = s.drew ?? [];
+  return ring.find((id) => api.has(id) && api.online(id) && !drew.includes(id)) ?? null;
+}
+
+/** The round that just ended goes into the lap's log. */
+function logRound(s: S, left: boolean) {
+  if (s.word === null) return;
+  const drawer = left && s.left ? s.left : s.drawer;
+  (s.log ??= []).push({ round: s.round, drawer, word: s.word, solved: [...s.solved], first: s.first ?? null, ...(left ? { left: true } : {}), ...(s.alone ? { alone: true } : {}) });
+}
+
+/** The one with the most of something (at least `least`); a tie goes to the one who got there first in seat order. */
+function most(counts: Map<string, number>, order: string[], least = 1) {
+  let best: [string, number] | null = null;
+  for (const [pid, n] of [...counts].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))) if (n >= least && (!best || n > best[1])) best = [pid, n];
+  return best;
+}
+
+/**
+ * The lap's awards, for the players still here: 神笔马良 (the drawer whose drawings most people got),
+ * 火眼金睛 (the most first right guesses), 闪电手 (the fastest first right guess), 差一点先生 (the most
+ * nearly-right guesses), 抽象派大师 (a drawing nobody got). Each only if someone earned it.
+ */
+function awardsOf(s: S, api: Api): DrawAward[] {
+  const log = (s.log ?? []).filter((r) => !r.left);
+  const order = s.order?.length ? s.order : api.ids();
+  const here = (pid: string) => api.has(pid);
+  const out: DrawAward[] = [];
+  const art = new Map<string, number>();
+  const eye = new Map<string, number>();
+  for (const r of log) {
+    if (r.solved.length && here(r.drawer)) art.set(r.drawer, (art.get(r.drawer) ?? 0) + r.solved.length);
+    if (r.solved[0] && here(r.solved[0])) eye.set(r.solved[0], (eye.get(r.solved[0]) ?? 0) + 1);
+  }
+  const a = most(art, order);
+  if (a) out.push({ id: "artist", pid: a[0], n: a[1] });
+  const e = most(eye, order);
+  if (e) out.push({ id: "eye", pid: e[0], n: e[1] });
+  const fast = log.filter((r) => r.first !== null && r.solved[0] && here(r.solved[0])).sort((x, y) => (x.first ?? 0) - (y.first ?? 0))[0];
+  if (fast) out.push({ id: "fast", pid: fast.solved[0], n: Math.max(1, Math.round((fast.first ?? 0) / 1000)), word: DRAW_WORDS[fast.word] ? { zh: DRAW_WORDS[fast.word].zh, en: DRAW_WORDS[fast.word].en } : undefined });
+  const c = most(new Map(Object.entries(s.nearBy ?? {}).filter(([pid]) => here(pid))), order, 2);
+  if (c) out.push({ id: "close", pid: c[0], n: c[1] });
+  const lost = log.find((r) => !r.solved.length && !r.alone && here(r.drawer));
+  if (lost && DRAW_WORDS[lost.word]) out.push({ id: "abstract", pid: lost.drawer, word: { zh: DRAW_WORDS[lost.word].zh, en: DRAW_WORDS[lost.word].en } });
+  return out;
+}
+
+/** The lap is over: the podium, the awards and the drawings, until someone starts another. */
+function finish(s: S, api: Api) {
+  s.phase = "final";
+  s.awards = awardsOf(s, api);
+  s.upnext = null;
+  api.fx("win");
+}
+
+/** After the round that `from` drew: the next one this lap, or the lap's end. */
+function onward(s: S, from: string, api: Api) {
+  const who = upNext(s, from, api);
+  if (who === null) finish(s, api);
+  else nextRound(s, who, api);
+}
+
 /** On to the next round: `drawer` picks a difficulty. */
 function nextRound(s: S, drawer: string, api: Api) {
   s.drawer = drawer;
@@ -183,6 +273,8 @@ function nextRound(s: S, drawer: string, api: Api) {
   s.close = [];
   s.alone = false;
   s.rerolled = false;
+  s.first = null;
+  s.upnext = null;
   api.resetStrokes();
   deal(s, api);
 }
@@ -192,10 +284,13 @@ function endRound(s: S, api: Api, timedOut: boolean) {
   s.phase = "result";
   for (const key of CLOCKS) api.clear(key);
   if (timedOut) api.fx("timeup");
-  if (s.solved.length || s.word === null) return;
-  // nobody got it: the drawer drinks, unless nobody was left to guess (the others all left the table)
-  if (api.ids().some((id) => id !== s.drawer)) api.penalty([s.drawer], "sip", NOBODY(DRAW_WORDS[s.word]), { delay: 600 });
-  else s.alone = true;
+  if (!s.solved.length && s.word !== null) {
+    // nobody got it: the drawer drinks, unless nobody was left to guess (the others all left the table)
+    if (api.ids().some((id) => id !== s.drawer)) api.penalty([s.drawer], "sip", NOBODY(DRAW_WORDS[s.word]), { delay: 600 });
+    else s.alone = true;
+  }
+  logRound(s, false);
+  s.upnext = upNext(s, s.drawer, api);
 }
 
 /** How long the word is, in Chinese: its characters, and the letters among them (深夜emo: 2 and 3). */
@@ -241,6 +336,10 @@ export const draw: GameDef<S> = {
       order: api.ids(),
       left: null,
       rerolled: false,
+      lap: 1,
+      drew: [],
+      log: [],
+      nearBy: {},
     };
     deal(s, api);
     return s;
@@ -280,6 +379,9 @@ export const draw: GameDef<S> = {
         s.alone = false;
         s.reveal = reveals(DRAW_WORDS[word], api);
         s.hints = 0;
+        s.began = api.now;
+        s.first = null;
+        if (!(s.drew ??= []).includes(s.drawer)) s.drew.push(s.drawer);
         api.resetStrokes();
         api.timer("draw", s.endsAt);
         api.timer("hint1", s.endsAt - ROUND_MS / 2);
@@ -299,7 +401,9 @@ export const draw: GameDef<S> = {
           s.guesses.push({ pid, text: "", ok: true, n });
           solve(s, pid, api);
         } else {
-          s.guesses.push({ pid, text, ok: false, n, ...(drawNear(text, w) ? { near: true } : {}) });
+          const near = drawNear(text, w);
+          s.guesses.push({ pid, text, ok: false, n, ...(near ? { near: true } : {}) });
+          if (near) (s.nearBy ??= {})[pid] = (s.nearBy[pid] ?? 0) + 1;
         }
         if (s.guesses.length > 40) s.guesses = s.guesses.slice(-40);
         return;
@@ -341,8 +445,22 @@ export const draw: GameDef<S> = {
       }
       case "next": {
         if (s.phase !== "result" || (pid !== s.drawer && !host)) return;
-        // (when the drawer left mid-round, `drawer` already holds whoever draws next)
-        nextRound(s, s.left ? s.drawer : api.next(s.drawer), api);
+        // on round the table from whoever drew this round (when they left mid-round, `drawer` already
+        // holds who'd move the game on); everyone has drawn: the lap's end
+        onward(s, s.left ?? s.drawer, api);
+        return;
+      }
+      case "again": {
+        // another lap, the scores carried on: from the one after whoever drew last
+        if (s.phase !== "final" || !host) return;
+        const last = s.log?.[s.log.length - 1]?.drawer ?? s.drawer;
+        s.lap = (s.lap ?? 1) + 1;
+        s.drew = [];
+        s.log = [];
+        s.nearBy = {};
+        s.awards = [];
+        const who = upNext(s, last, api) ?? api.ids()[0];
+        if (who) nextRound(s, who, api);
         return;
       }
     }
@@ -370,18 +488,25 @@ export const draw: GameDef<S> = {
         s.phase = "result";
         for (const key of CLOCKS) api.clear(key);
         s.left = pid;
-        s.drawer = next;
+        logRound(s, true);
+        s.upnext = upNext(s, pid, api);
+        s.drawer = s.upnext ?? next;
       } else if (s.phase === "result" && !s.left) {
         // their round was over (and its penalty given): the one who'd move the game on is gone, so move on
-        nextRound(s, next, api);
-      } else {
-        // choosing a word, or the one due to draw next after a drawer left: the turn passes on,
-        // with three words of their own
-        s.drawer = next;
-        if (s.phase === "pick") {
+        onward(s, pid, api);
+      } else if (s.phase === "pick") {
+        // choosing a word: the turn passes on, with three words of their own (or, everyone else has
+        // drawn this lap, the lap's end)
+        const who = upNext(s, pid, api);
+        if (who === null) finish(s, api);
+        else {
+          s.drawer = who;
           deal(s, api);
           s.rerolled = false;
         }
+      } else {
+        // the one due to move the game on after a drawer left, or the lap's end: someone else does
+        s.drawer = next;
       }
     } else if (s.phase === "draw") {
       // a guesser left: if everyone still guessing has got it, or nobody is left to guess, the round
@@ -420,6 +545,14 @@ export const draw: GameDef<S> = {
           ? (s.choices ?? []).flatMap((i) => (DRAW_WORDS[i] ? [{ zh: DRAW_WORDS[i].zh, en: DRAW_WORDS[i].en, d: DRAW_WORDS[i].d }] : []))
           : null,
       rerolled: !!s.rerolled,
+      lap: s.lap ?? 1,
+      drew: s.drew ?? [],
+      upnext: s.phase === "result" ? (s.upnext ?? null) : null,
+      rounds:
+        s.phase === "final"
+          ? (s.log ?? []).flatMap((r) => (DRAW_WORDS[r.word] ? [{ round: r.round, drawer: r.drawer, word: { zh: DRAW_WORDS[r.word].zh, en: DRAW_WORDS[r.word].en }, solved: r.solved, left: !!r.left }] : []))
+          : null,
+      awards: s.phase === "final" ? (s.awards ?? []) : null,
     };
   },
 };
