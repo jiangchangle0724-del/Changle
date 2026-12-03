@@ -238,6 +238,21 @@ export interface PublicReview {
 }
 
 /** More of a shop's reviews, older than the last shown. */
+/**
+ * What a good's own page shows besides its group buy (GET /offers/<group buy>/goods/<good>): what
+ * buyers who had it say, how many orders had it, the shop's stars. A good is known by its name, so
+ * every option of it counts, in every one of the shop's group buys.
+ */
+export interface GoodTalk {
+  /** the shop's: from three reviews (null before), and how many it has */
+  stars: number | null;
+  count: number;
+  /** the latest of the reviews of orders that had it, newest first */
+  reviews: PublicReview[];
+  /** how many orders had it, cancelled ones aside */
+  sold: number;
+}
+
 export interface ReviewsPage {
   reviews: PublicReview[];
   more: boolean;

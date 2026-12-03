@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -825,6 +825,55 @@ describe("a good's options", () => {
   });
 });
 
+describe("a good's own page", () => {
+  it("says what buyers who had it said, every option of it in any of the shop's group buys, and how many orders had it", async () => {
+    const at = await start();
+    const doc = offerDoc(Date.now() + DAY);
+    const items = [{ name: "淡水珍珠项链", variant: "40cm", price: 5800, unit: "each" }, { name: "淡水珍珠项链", variant: "45cm", price: 6200, unit: "each" }, ...doc.items];
+    const made = await post<Made>(`/my/shops/${at.slug}/offers`, { ...doc, items }, { session: SESSION.leader });
+    const id = made.data.id;
+    const shown = (await get<OfferPage>(`/offers/${id}`)).data;
+    const [short, long] = shown.items;
+    const eggs = shown.items.find((item) => item.name.startsWith("土鸡蛋"))!;
+    const talk = (item: string, offer = id) => get<GoodTalk>(`/offers/${offer}/goods/${item}`);
+    expect((await talk(long.id)).data).toEqual({ stars: null, count: 0, reviews: [], sold: 0 });
+    const buy = async (lines: { itemId: string; qty: number }[], name: string, phone: string, offer = id) => {
+      const points = offer === id ? shown.points : (await get<OfferPage>(`/offers/${offer}`)).data.points;
+      const placed = await post<OrderPage>(`/offers/${offer}/orders`, { key: key(), name, phone, how: "pickup", pickupId: points[0].id, lines });
+      expect(said(placed)).toBe("ok");
+      return placed.data.order.code;
+    };
+    // the short one with eggs, the long one alone, eggs alone, and one taken back
+    const both = await buy([{ itemId: short.id, qty: 1000 }, { itemId: eggs.id, qty: 1000 }], "王小美", "604-555-0121");
+    const alone = await buy([{ itemId: long.id, qty: 1000 }], "李先生", "604-555-0122");
+    const other = await buy([{ itemId: eggs.id, qty: 1000 }], "Amy Lee", "604-555-0123");
+    const back = await buy([{ itemId: long.id, qty: 1000 }], "陈太", "604-555-0124");
+    expect((await move(back, { do: "cancel" })).data.order.status).toBe("cancelled");
+    // and one in the shop's other group buy
+    const elsewhere = await buy([{ itemId: at.item("五常大米"), qty: 1000 }, { itemId: at.item("土鸡蛋"), qty: 1000 }], "赵姐", "604-555-0125", at.id);
+    for (const code of [both, alone, other, elsewhere]) await move(code, { do: "picked", on: true });
+    const tails: Record<string, string> = { [both]: "0121", [alone]: "0122", [other]: "0123", [elsewhere]: "0125" };
+    for (const [code, stars, words] of [[both, 5, "项链很亮"], [alone, 4, "长度刚好"], [other, 3, "蛋不错"], [elsewhere, 2, ""]] as const) {
+      expect(said(await post(`/orders/${code}/review`, { stars, words }, { tail: tails[code] }))).toBe("ok");
+    }
+    // the necklace: both its options' orders, newest first, and only theirs; the shop's stars from all four
+    const necklace = (await talk(short.id)).data;
+    expect(necklace.reviews.map((review) => [review.name, review.stars, review.words])).toEqual([["李*生", 4, "长度刚好"], ["王*美", 5, "项链很亮"]]);
+    expect(necklace).toMatchObject({ stars: 3.5, count: 4, sold: 2 });
+    expect((await talk(long.id)).data).toEqual(necklace);
+    // eggs: in both group buys
+    const egg = (await talk(eggs.id)).data;
+    expect(egg.reviews.map((review) => review.name)).toEqual(["赵*", "A*e", "王*美"]);
+    expect(egg.sold).toBe(3);
+    // a review taken down isn't said
+    expect(said(await post(`/my/reviews/${other}`, { hidden: true }, { session: SESSION.owner }))).toBe("ok");
+    expect((await talk(eggs.id)).data.reviews.map((review) => review.name)).toEqual(["赵*", "王*美"]);
+    // a good that isn't in that group buy, one that isn't there, a group buy that isn't public
+    const draft = await start({ open: false });
+    for (const path of [`/offers/${at.id}/goods/${long.id}`, `/offers/${id}/goods/zzzzzzzzzz`, `/offers/${draft.id}/goods/${draft.item("五常大米")}`]) expect([path, said(await get(path))]).toEqual([path, "404 notfound"]);
+  });
+});
+
 describe("this phone's orders on its 我的 page", () => {
   it("say where each stands, each opened with its last four; a wrong one is left out", async () => {
     const at = await start();
@@ -1265,6 +1314,53 @@ describe("the pages", () => {
     expect(page.html).not.toContain("<script>alert(1)</script>");
     expect(titleOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; \"米\" &amp; 面 · 大米团（测试） · 温村好物 Van Finds");
     expect(cardOf(page.html)).toBe("&lt;script&gt;alert(1)&lt;/script&gt; &quot;米&quot; &amp; 面 · 大米团（测试） · 温村好物 Van Finds");
+  });
+
+  it("gives each good a page of its own: named for it and its shop, its price and words on its card; search engines find a shown shop's own goods, not a group buy's", async () => {
+    const line = (html: string) => /<meta property="og:description" content="([^"]*)"/.exec(html)?.[1];
+    const at = await start();
+    const rice = at.item("五常大米");
+    const page = await open(`/tuan/t/${at.id}/${rice}`);
+    expect(page.status).toBe(200);
+    expect(page.html).toContain('<div id="app"></div>');
+    expect(titleOf(page.html)).toBe("五常大米 10kg · 大米团（测试） · 温村好物 Van Finds");
+    expect(cardOf(page.html)).toBe("五常大米 10kg · 大米团（测试） · 温村好物 Van Finds");
+    expect(line(page.html)).toBe("$38.00 · 当季新米");
+    expect(line((await open(`/tuan/t/${at.id}/${at.item("手切羊肉片")}`)).html)).toBe("$16.99 / lb · 按磅称重");
+    // a group buy's goods are for the people it's sent to
+    expect(page.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(page.html).not.toContain("application/ld+json");
+    // one that isn't there; one in another group buy
+    const other = await start();
+    for (const path of [`/tuan/t/${at.id}/zzzzzzzzzz`, `/tuan/t/${other.id}/${rice}`, `/tuan/t/${at.id}/${rice}/more`]) expect([path, (await open(path)).status]).toEqual([path, 404]);
+
+    // a shown shop's own goods: found, with what they are as data, and on the list search engines read
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, { session: SESSION.leader })).data.offer.title;
+    const doc = offerDoc(Date.now() + DAY);
+    const items = [{ section: "首饰", name: "淡水珍珠项链", variant: "40cm", detail: "手工串珠", price: 5800, compareAt: 6800, unit: "each" }, { section: "首饰", name: "淡水珍珠项链", variant: "45cm", price: 6200, unit: "each", stock: 0 }, ...doc.items];
+    const saved = await post<MyOfferDoc>(`/my/offers/${store}/doc`, { ...doc, items, title, open: true }, { session: SESSION.leader });
+    expect(said(saved)).toBe("ok");
+    const [first, second] = saved.data.items;
+    const good = await open(`/tuan/t/${store}/${second.id}`);
+    expect(good.headers.get("x-robots-tag")).toBeNull();
+    // (a good with options is one good: its first option's page is its one address)
+    expect(/<link rel="canonical" href="([^"]*)"/.exec(good.html)?.[1]).toBe(`https://changle.ca/tuan/t/${store}/${first.id}`);
+    const data = JSON.parse(/<script type="application\/ld\+json">([^<]*)<\/script>/.exec(good.html)?.[1] ?? "{}");
+    expect(data).toEqual({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "淡水珍珠项链 · 45cm",
+      url: `https://changle.ca/tuan/t/${store}/${first.id}`,
+      brand: { "@type": "Brand", name: "大米团（测试）" },
+      offers: { "@type": "Offer", url: `https://changle.ca/tuan/t/${store}/${first.id}`, price: "62.00", priceCurrency: "CAD", availability: "https://schema.org/OutOfStock", seller: { "@type": "Organization", name: "大米团（测试）" } },
+    });
+    const lamb = JSON.parse(/<script type="application\/ld\+json">([^<]*)<\/script>/.exec((await open(`/tuan/t/${store}/${saved.data.items.find((item) => item.name === "手切羊肉片")!.id}`)).html)?.[1] ?? "{}");
+    expect(lamb.offers).toMatchObject({ price: "16.99", availability: "https://schema.org/InStock", priceSpecification: { "@type": "UnitPriceSpecification", price: "16.99", priceCurrency: "CAD", unitCode: "LBR" } });
+    const map = await (await worker.fetch(new Request("https://changle.ca/tuan/sitemap.xml"), env)).text();
+    expect(map).toContain(`<loc>https://changle.ca/tuan/t/${store}/${first.id}</loc>`);
+    expect(map).not.toContain(second.id);
+    expect(map).not.toContain(`/tuan/t/${at.id}/`);
   });
 
   it("gives a group buy's card its first goods, and its first picture where it has one", async () => {

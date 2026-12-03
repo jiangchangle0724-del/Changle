@@ -12,7 +12,7 @@ async function serious(page: Page): Promise<string[]> {
   return found.violations.filter((one) => one.impact === "serious" || one.impact === "critical").flatMap((one) => one.nodes.map((node) => `${one.id}: ${node.target.join(" ")} — ${node.html.slice(0, 80)}`));
 }
 
-test("a buyer's screens: home, a shop, a group buy, a good's details and kinds, the cart, checkout and an order", async ({ browser, request }) => {
+test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and own page, the cart, checkout and an order", async ({ browser, request }) => {
   const at = await start(request);
   const id = await storeOf(request, at.slug);
   const buyer = await phone(browser);
@@ -74,6 +74,10 @@ test("a buyer's screens: home, a shop, a group buy, a good's details and kinds, 
   await buyer.goto(`/tuan/s/${at.slug}`);
   await expect(buyer.locator("#reviews .review")).toHaveCount(1);
   await scan("a shop's page with a review");
+  // the good's own page, with what its buyer said
+  await buyer.goto(`/tuan/t/${at.id}/${placed.order.lines[0].itemId}`);
+  await expect(buyer.locator("#good-reviews .review")).toHaveCount(1);
+  await scan("a good's own page");
   // the app's other two places: 我的, the carts
   await buyer.goto("/tuan/me");
   await expect(buyer.locator(".me-order").first()).toBeVisible();

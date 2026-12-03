@@ -1,5 +1,6 @@
-// One of a shop's own goods as a tile (a shop's page, Shop.tsx; home, Home.tsx): its picture, its name
-// and price, and its shop on home; the tile opens its details on its shop's goods page. A good with
+// One of a shop's own goods as a tile (a shop's page, Shop.tsx; home, Home.tsx; the foot of another
+// good's page, GoodPage.tsx): its picture, its name and price, and its shop on home; the tile opens
+// the good's own page. A good with
 // options is one tile (tilesOf): its lowest price, "起" where they differ. On the shop's page it also
 // goes into the cart from its picture's corner, as on the goods' page: a paper +, then a pill of ink
 // with − and + (goods sold by weight, and goods with options: the + opens their details, where the
@@ -30,7 +31,8 @@ export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string
 
 export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; onMore?: (from: Element | null) => void; onLess?: () => void }) {
   const drawn = useDrawn();
-  const details = `${BASE}/t/${offerId}?item=${good.id}`;
+  // (its own page: src/client/ui/GoodPage.tsx)
+  const details = `${BASE}/t/${offerId}/${good.id}`;
   const canMore = Math.max(good.least, qty + good.step) <= good.most;
   const all = options ?? [good];
   const low = Math.min(...all.map((one) => one.price));

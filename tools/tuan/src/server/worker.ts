@@ -42,22 +42,22 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type ApiErrorCode, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type ApiErrorCode, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
-import { makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
+import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { hotRanks } from "../engine/hot";
-import { finalGoods, MILLI } from "../engine/money";
+import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
-import { isOpen, KEY_RE, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
+import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, starsOf } from "../engine/review";
 import { readShop, readShopWords } from "../engine/shop";
 import { summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
-import { weighed, type OfferBook, type Order, type Shop } from "../engine/types";
+import { weighed, type Item, type OfferBook, type Order, type Shop } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
@@ -110,6 +110,9 @@ import {
   hideReview,
   orderReview,
   reviewSums,
+  goodTalk,
+  listedGoods,
+  sumsOf,
   shopReviews,
   mineCards,
   markReviewsNoticed,
@@ -295,6 +298,19 @@ async function seeOffer(db: D1Database, offerId: string, now: number): Promise<R
   const book = await publicBook(db, offerId);
   if (!book) return refuse("notfound");
   return json(offerPage(book, await rosterOf(db, offerId), now) satisfies OfferPage);
+}
+
+/** The latest reviews a good's page shows. */
+const GOOD_REVIEWS = 6;
+
+/** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it, the shop's stars. */
+async function seeGood(db: D1Database, offerId: string, itemId: string): Promise<Response> {
+  const book = await publicBook(db, offerId);
+  const item = book?.items.find((one) => one.id === itemId);
+  if (!book || !item) return refuse("notfound");
+  const [talk, sums] = await Promise.all([goodTalk(db, book.shop.id, item.name, GOOD_REVIEWS), reviewSums(db, [book.shop.id])]);
+  const { stars, reviews: count } = sumsOf(sums.get(book.shop.id));
+  return json({ stars, count, reviews: talk.reviews, sold: talk.sold } satisfies GoodTalk);
 }
 
 async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, offerId: string, now: number): Promise<Response> {
@@ -841,11 +857,35 @@ function storeData(shop: Shop, url: string, line: string, image: string | null):
   };
 }
 
+/** One of a shop's own goods as search engines read it (schema.org): its name, words, pictures, its price in dollars and whether it can be had; by weight, its price is a pound's. */
+function productData(shop: Shop, item: Item, url: string, images: string[], available: boolean): Record<string, unknown> {
+  const price = (item.price / 100).toFixed(2);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: item.variant ? `${item.name} · ${item.variant}` : item.name,
+    description: item.detail || undefined,
+    image: images.length ? images : undefined,
+    url,
+    brand: { "@type": "Brand", name: shop.name },
+    offers: {
+      "@type": "Offer",
+      url,
+      price,
+      priceCurrency: "CAD",
+      priceSpecification: weighed(item.unit) ? { "@type": "UnitPriceSpecification", price, priceCurrency: "CAD", unitCode: "LBR" } : undefined,
+      availability: `https://schema.org/${available ? "InStock" : "OutOfStock"}`,
+      seller: { "@type": "Organization", name: shop.name },
+    },
+  };
+}
+
 /** The shops search engines may find (shown on home, taking orders): their pages, for robots.txt to point at. */
 async function sitemap(env: Env, url: URL): Promise<Response> {
   await ensureSchema(env.DB);
-  const slugs = await listedShops(env.DB, 1000);
-  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slugs.map((slug) => `  <url><loc>${url.origin}${BASE}/s/${slug}</loc></url>`).join("\n")}\n</urlset>\n`;
+  const [slugs, goods] = await Promise.all([listedShops(env.DB, 1000), listedGoods(env.DB, 4000)]);
+  const pages = [...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
+  const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((page) => `  <url><loc>${url.origin}${page}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
 }
 
@@ -907,6 +947,35 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     // (a shop's own goods: the shop's name is its title)
     return head ? shell(env, url, head.store ? head.shop : `${head.title} · ${head.shop}`, 200, false, head) : shell(env, url, null, 404);
   }
+  // one of a group buy's goods, on a page of its own
+  if (n === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) {
+    let book: OfferBook | null;
+    let listed = false;
+    try {
+      await ensureSchema(env.DB);
+      book = await publicBook(env.DB, b);
+      // a shown shop's own goods may be found by search engines, as its page may; a group buy's are for the people it's sent to
+      if (book?.offer.kind === "store" && book.shop.status === "live") listed = await shopListed(env.DB, book.shop.id);
+    } catch (e) {
+      console.error("tuan page", url.pathname, e);
+      return shell(env, url, null, 200);
+    }
+    const item = book?.items.find((one) => one.id === parts[2]);
+    if (!book || !item) return shell(env, url, null, 404);
+    // (sent on, its link's card has its price and its words' first line, and its first picture, or the shop's)
+    const words = item.detail.split("\n").find((one) => one.trim()) ?? "";
+    const line = `${dollars(item.price)}${weighed(item.unit) ? " / lb" : ""}${words ? ` · ${words}` : ""}`;
+    const photo = item.photo ?? book.shop.look.cover ?? book.shop.look.logo;
+    const title = `${item.variant ? `${item.name} · ${item.variant}` : item.name} · ${book.shop.name}`;
+    // (a good with options is one good: its first option's page is the one address)
+    const first = book.items.find((one) => one.section === item.section && one.name === item.name) ?? item;
+    const canonical = `${url.origin}${BASE}/t/${book.offer.id}/${first.id}`;
+    const left = leftOf(item);
+    const available = stateOf(book, Date.now()) === "open" && (left === null || left >= item.least);
+    const images = item.photo ? [item.photo, ...item.photos].map((id) => `${url.origin}${BASE}/img/${id}`) : [];
+    const found = listed ? { canonical, data: productData(book.shop, item, canonical, images, available) } : undefined;
+    return shell(env, url, title, 200, listed, { goods: [], photo, line }, found);
+  }
   return shell(env, url, null, 404);
 }
 
@@ -931,6 +1000,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (a === "offers" && OFFER_RE.test(b ?? "")) {
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
+    if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, b, d);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
   if (a === "orders" && b) {

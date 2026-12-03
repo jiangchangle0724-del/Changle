@@ -16,6 +16,8 @@ export const ORDER_RE = /^[2-9A-HJKMNP-Z]{6}$/;
 export const OFFER_LENGTH = 8;
 export const OFFER_RE = /^[2-9a-hjkmnp-z]{8}$/;
 /** A shop's address /tuan/s/<slug>: lower-case letters, digits and hyphens. */
+/** One of a group buy's goods (its page: /tuan/t/<group buy>/<good>). */
+export const ITEM_RE = /^[0-9a-z]{4,24}$/;
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 /** A picture of the goods: the first 128 bits of its SHA-256, in hex (src/server/photos.ts). */
 export const PHOTO_RE = /^[0-9a-f]{32}$/;

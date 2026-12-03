@@ -5,7 +5,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { toField, vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
+import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
+import { offerDoc } from "../sample.ts";
 import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, sheets, shopOnly, start, storeOf } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
@@ -421,14 +423,13 @@ test("a shop lists its own goods to order any day: started from its card, no nam
   await buyer.goto(`/tuan/s/${slug}`);
   await expect(buyer.locator(".shop-part-title").first()).toHaveText("店里的商品");
   await buyer.locator(".goods .good", { hasText: "薰衣草手工皂" }).click();
-  // its details open on the goods' page, which says it takes orders any day
-  await expect(buyer.getByRole("dialog", { name: "薰衣草手工皂" })).toBeVisible();
-  await expect(buyer).toHaveURL(/\/tuan\/t\/[a-z0-9]{8}$/);
-  await buyer.getByRole("dialog").getByRole("button", { name: /^加入/ }).click();
-  await expect(buyer.locator(".hero h1")).toHaveText("店里的商品");
+  // its own page, which says it takes orders any day; added there, it's in the cart along the bottom
+  await expect(buyer).toHaveURL(/\/tuan\/t\/[a-z0-9]{8}\/[a-z0-9]+$/);
+  await expect(buyer.locator(".detail-name")).toHaveText("薰衣草手工皂");
   await expect(buyer.locator(".state")).toHaveText("随时下单");
+  await buyer.locator(".dock").getByRole("button", { name: /^加入/ }).click();
   await expect(buyer.locator(".dock-count")).toHaveText("1 件");
-  await fits(buyer, "a shop's own goods");
+  await fits(buyer, "a shop's own good");
 });
 
 test("on a shop's page its goods go into the cart from their tiles and the cart goes to checkout; its merchant's sheets count what's still to hand over", async ({ browser, request, baseURL }) => {
@@ -444,7 +445,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await expect(buyer.locator(".dock-count")).toHaveText("2 件");
   await expect(buyer.locator(".dock-total")).toHaveText("$76.00");
   // sold by weight: its + opens its details on their page, where the weight is chosen
-  await expect(buyer.locator(".good-cell", { hasText: "手切羊肉片" }).getByRole("link", { name: "选重量：手切羊肉片" })).toHaveAttribute("href", `/tuan/t/${id}?item=${(await offerOf(request, id)).items.find((item) => item.name === "手切羊肉片")?.id}`);
+  await expect(buyer.locator(".good-cell", { hasText: "手切羊肉片" }).getByRole("link", { name: "选重量：手切羊肉片" })).toHaveAttribute("href", `/tuan/t/${id}/${(await offerOf(request, id)).items.find((item) => item.name === "手切羊肉片")?.id}`);
   await fits(buyer, "a shop's page with a cart");
   // the cart is the goods' page's own: checkout opens there; back is the goods, then the shop, the cart as it was
   await buyer.locator(".dock").getByRole("link", { name: "去结算" }).click();
@@ -654,6 +655,67 @@ test("a good's pictures: the merchant adds more after its first; buyers swipe th
   await buyer.locator(".sheet .gallery-track").evaluate((track) => track.scrollTo({ left: track.clientWidth, behavior: "instant" }));
   await expect(buyer.locator(".sheet .gallery-count")).toHaveText("2/3");
   await fits(buyer, "a good's details with three pictures");
+});
+
+test("a good's own page: its price, options and what buyers say; added there it's in its shop's cart, and its link can be sent on", async ({ browser, request, baseURL }) => {
+  const { slug, name } = await shopOnly(request);
+  // a shop's own goods, a necklace in two lengths first
+  const made = await request.post(`/tuan/api/my/shops/${slug}/store`, { headers: as(SESSION.leader), data: {} });
+  const { id } = (await made.json()) as Made;
+  const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
+  const sample = offerDoc(Date.now() + DAY);
+  const items = [{ section: "首饰", name: "淡水珍珠项链", variant: "40cm", detail: "手工串珠\n每条附收纳袋", price: 5800, compareAt: 6800, unit: "each" }, { section: "首饰", name: "淡水珍珠项链", variant: "45cm", price: 6200, unit: "each" }, ...sample.items];
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { ...sample, items, title: doc.offer.title, open: true } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const [short, long] = (await offerOf(request, id)).items;
+  // what a buyer who had the long one said
+  const placed = await order(request, id, { name: "王小美", phone: "604 555 0101" }, [], { lines: [{ itemId: long.id, qty: 1000 }] });
+  await request.post(`/tuan/api/my/orders/${placed.order.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } });
+  const said = await request.post(`/tuan/api/orders/${placed.order.code}/review`, { headers: { [TAIL_HEADER]: "0101" }, data: { stars: 5, words: "长度刚好" } });
+  expect(said.ok(), await said.text()).toBe(true);
+
+  const buyer = await phone(browser);
+  await catchCopies(buyer);
+  // (a phone that can't share by itself: its link is copied)
+  await buyer.addInitScript(() => Object.defineProperty(navigator, "share", { configurable: true, value: undefined }));
+  await buyer.goto(`/tuan/s/${slug}`);
+  await buyer.locator(".goods .good", { hasText: "淡水珍珠项链" }).click();
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${id}/${short.id}$`));
+  await expect(buyer).toHaveTitle(`淡水珍珠项链 · 40cm · ${name} · 温村好物`);
+  await expect(buyer.locator(".detail-name")).toHaveText("淡水珍珠项链");
+  await expect(buyer.locator(".detail-price strong")).toHaveText("$58.00");
+  await expect(buyer.locator(".detail-price .was")).toHaveText("原价 $68.00");
+  await expect(buyer.locator(".panel", { hasText: "商品介绍" })).toContainText("每条附收纳袋");
+  await expect(buyer.locator(".detail-meta")).toHaveText("1 条评价");
+  await expect(buyer.locator("#good-reviews .review-words")).toHaveText("长度刚好");
+  // the other length: chosen, its price, and the address follows it
+  await buyer.getByRole("radio", { name: "45cm" }).click();
+  await expect(buyer.locator(".detail-price strong")).toHaveText("$62.00");
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${id}/${long.id}$`));
+  // into the cart from the bar along the bottom; then its amount changes here
+  await buyer.locator(".dock").getByRole("button", { name: "加入 · $62.00" }).click();
+  await expect(buyer.locator(".dock-count")).toHaveText("1 件");
+  await buyer.locator(".detail-buy").getByRole("button", { name: "增加 淡水珍珠项链 · 45cm" }).click();
+  await expect(buyer.locator(".dock-total")).toHaveText("$124.00");
+  // the rest of the shop's goods along the foot, each to its own page
+  const eggs = (await offerOf(request, id)).items.find((item) => item.name === "土鸡蛋 30 枚")!;
+  await expect(buyer.locator(".detail-more .good", { hasText: "土鸡蛋 30 枚" })).toHaveAttribute("href", `/tuan/t/${id}/${eggs.id}`);
+  // its link, to send on
+  await buyer.getByRole("button", { name: "复制链接" }).click();
+  expect(await copied(buyer)).toBe(`${baseURL}/tuan/t/${id}/${long.id}`);
+  await fits(buyer, "a good's own page");
+  // checkout from here; back is the good again
+  await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
+  await expect(buyer.locator(".bar-brand")).toHaveText("确认订单");
+  await buyer.goBack();
+  await expect(buyer.locator(".detail-name")).toHaveText("淡水珍珠项链");
+  // the shop's page has the same cart
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".dock-count")).toHaveText("2 件");
+  // a good that's gone: where to look instead
+  await buyer.goto(`/tuan/t/${id}/zzzzzzzzzz`);
+  await expect(buyer.locator("h1")).toHaveText("这样商品没有了");
+  await expect(buyer.getByRole("link", { name: "去店里看看" })).toHaveAttribute("href", `/tuan/s/${slug}`);
 });
 
 test("prices and stock together: the merchant changes them in one list, what's wrong is said, and the group buy keeps them", async ({ browser, request }) => {
