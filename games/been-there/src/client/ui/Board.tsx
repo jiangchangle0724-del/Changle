@@ -383,6 +383,10 @@ export function Board({
       news: news && city && news.item.cities.includes(city.id) ? newsTag(news.item) : undefined,
     };
   });
+  // (for the 3D board's globe, as the flat map: the cities the teams have been to, and the cities with
+  // buildings, their windows lit, a hotel's brighter)
+  const visited = [...new Set(s.ps.flatMap((p) => p.stamps ?? []))];
+  const cityGlows = s.deeds.flatMap((d, at) => (d?.houses && CITY_AT[at] ? [{ city: CITY_AT[at]!.id, hotel: d.houses >= 5 }] : []));
   const tokens: TokenMark[] = s.ps.flatMap((p, seat) => {
     if (p.out && !walking(seat)) return [];
     const team = teamOf(v, seat);
@@ -463,7 +467,7 @@ export function Board({
       lang={getLang()}
       lit={litSets(v, sets)}
       fallen={fallen}
-      visited={[...new Set(s.ps.flatMap((p) => p.stamps ?? []))]}
+      visited={visited}
       aim={aim}
       straight={straight}
       turnAfter={ownFlight ? ownFlight + STRAIGHT_MS + 120 : 0}
@@ -586,7 +590,7 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v) }} onShown={setW3d} onGlobe={setGlobe3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} onShown={setW3d} onGlobe={setGlobe3d} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
         <div class="board-cam">

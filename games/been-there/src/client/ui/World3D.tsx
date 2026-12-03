@@ -84,7 +84,7 @@ export function World3D({
   dance: DanceView | null;
   /** The globe in the middle (a phone's; not the big screen, which has its own): the team on turn's
    * city and the latest flight. Null: no globe. */
-  globe: { focus: string | null; flight: Flight | null } | null;
+  globe: { focus: string | null; flight: Flight | null; glows: { city: string; hotel: boolean }[]; visited: string[] } | null;
   onShown: (on: boolean) => void;
   /** The globe has come up: the flat map steps aside. */
   onGlobe: (on: boolean) => void;
@@ -258,6 +258,8 @@ export function World3D({
                 flight: gl.flight && gl.flight.kind !== undefined ? { ...gl.flight, kind: gl.flight.kind } : null,
                 rest: r.focusRotation(),
                 lean: r.lean,
+                glows: gl.glows,
+                visited: gl.visited,
               }
             : null,
       };

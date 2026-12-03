@@ -113,7 +113,7 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   expect(p.errors).toEqual([]);
 });
 
-test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上；再盖一栋马上升起来", async ({
+test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -142,6 +142,8 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
       [8, 1, 5],
     ])
       Object.assign(d[at], { owner, houses, mort: false });
+    // (and it has been to Cairo, Istanbul and Dubai: the globe's planes fly between them)
+    st.game.s.ps[0].stamps = ["cairo", "istanbul", "dubai"];
     localStorage.setItem("bt.demo.room", JSON.stringify(st));
   });
   await p.page.reload();
@@ -149,6 +151,11 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({
     timeout: 45_000,
   });
+  // On the globe in the middle, the three cities built on glow; now and then a little airliner flies
+  // between two of the cities been to.
+  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { glows: number; ambients: number } }).__w3dGlobe ?? null);
+  await expect.poll(async () => (await globe())?.glows, { timeout: 30_000 }).toBe(3);
+  await expect.poll(async () => (await globe())?.ambients, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
   // The 2D buildings step aside; the town has the same ones standing.
   await expect(p.page.locator('.roundboard .bldg[data-at="1"]')).toBeHidden();
   const town = () =>

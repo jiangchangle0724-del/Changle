@@ -43,6 +43,9 @@ const SINK = 36;
 export const GLOBE_R = Math.hypot(HOLE, SINK);
 /** How long it takes to come up out of the board (ms). */
 const RISE_MS = 1500;
+/** A plane between two cities been to: how long it flies, and the wait before the next (ms; at random
+ * between the two), as on the flat map (art/MapLife.tsx FLY, GAP). */
+const AMBIENT = { fly: 7600, gap: [5000, 11000] as [number, number] };
 /** How quickly it turns toward where it's going (s): at rest, and following a flight. */
 const SETTLE = { rest: 0.45, fly: 0.16 };
 
@@ -76,6 +79,11 @@ export interface GlobeIn {
   flight: { from: string; to: string; key: string | number; kind: number; at?: number } | null;
   /** Where the table rests this turn (degrees) and how far it leans back: the view the globe faces. */
   rest: number;
+  /** The cities with buildings on the ring (their windows lit at night, a hotel's brighter), and the
+   * cities the teams have been to (between turns a little airliner flies between two of them): as on
+   * the flat map (art/MapLife.tsx). */
+  glows?: { city: string; hotel: boolean }[];
+  visited?: string[];
   lean: number;
 }
 
@@ -256,6 +264,14 @@ export class Globe {
   private haloAt = 0;
   private sunWas = -1;
   private flights = 0;
+  private glows: InstancedMesh;
+  private glowKey = "";
+  /** The plane flying between two cities been to, between turns (art/MapLife.tsx: one at a time). */
+  private ambient: { a: Vector3; b: Vector3; start: number; pts: Vector3[]; trail: Mesh; tm: MeshBasicMaterial; plane: Group } | null = null;
+  private ambientNext = 0;
+  private ambients = 0;
+  /** From its middle toward the viewer, as the table rests this turn (world). */
+  private facing = new Vector3(0, 1, 0);
   private o: GlobeOptions;
 
   private teams: string[];
@@ -338,6 +354,15 @@ export class Globe {
       if ((m as Mesh).isMesh) m.castShadow = true;
     });
     this.world.add(this.plane);
+
+    // The cities with buildings: a warm glow round the dot, a hotel's bigger (art/MapLife.tsx).
+    this.glows = new InstancedMesh(
+      new CircleGeometry(1, 32),
+      new MeshBasicMaterial({ map: earthshine(0.18), color: "#ffc86b", transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, blending: AdditiveBlending }),
+      ids.length,
+    );
+    this.glows.count = 0;
+    this.world.add(this.glows);
 
     Promise.all([loadTexture(o.day, !!o.light, anisotropy), loadTexture(o.night, !!o.light, anisotropy)])
       .then(([day, night]) => {
@@ -482,6 +507,12 @@ export class Globe {
     this.world.quaternion.slerp(this.target, 1 - Math.exp(-dt / settle));
     if (this.world.quaternion.angleTo(this.target) > 0.002) busy = true;
 
+    const ra = g.rest * RAD;
+    const rt = g.lean * RAD;
+    this.facing.set(Math.sin(ra) * Math.sin(rt), Math.cos(rt), Math.cos(ra) * Math.sin(rt));
+    this.updateGlows(g.glows ?? []);
+    this.updateAmbient(g.visited ?? [], now, fl && p < 1.25);
+
     // The ring of light pulses twice as the city comes round, then stays.
     const h = (now - this.haloAt) / 1000;
     if (this.halo.visible && h < 1.6) {
@@ -496,10 +527,110 @@ export class Globe {
     return busy;
   }
 
-  /** For tests: whether it's up, the city it faces, and whether a flight is flying. */
+  /** The cities with buildings, glowing (laid out again only when they change). */
+  private updateGlows(glows: { city: string; hotel: boolean }[]) {
+    const key = glows.map((x) => `${x.city}${x.hotel ? "+" : ""}`).join(",");
+    if (key === this.glowKey) return;
+    this.glowKey = key;
+    const put = new Object3D();
+    const z = new Vector3(0, 0, 1);
+    let n = 0;
+    for (const x of glows) {
+      const c = this.o.cities[x.city];
+      if (!c) continue;
+      const p = toVec(...c);
+      put.quaternion.setFromUnitVectors(z, p);
+      put.position.copy(p).multiplyScalar(GLOBE_R + 0.6);
+      put.scale.setScalar(x.hotel ? 24 : 17);
+      put.updateMatrix();
+      this.glows.setMatrixAt(n++, put.matrix);
+    }
+    this.glows.count = n;
+    this.glows.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Between turns, now and then, a little airliner between two cities been to, the long way round
+   * (its contrail fading behind it); only the side of the world facing the viewer, never during a
+   * team's own flight, one at a time (art/MapLife.tsx's pace). */
+  private updateAmbient(visited: string[], now: number, flying: boolean | null) {
+    const am = this.ambient;
+    if (am) {
+      const p = (now - am.start) / AMBIENT.fly;
+      if (p >= 1 || flying) {
+        this.world.remove(am.trail, am.plane);
+        am.trail.geometry.dispose();
+        am.tm.dispose();
+        this.ambient = null;
+        this.ambientNext = now + AMBIENT.gap[0] + Math.random() * (AMBIENT.gap[1] - AMBIENT.gap[0]);
+        return;
+      }
+      const n = am.pts.length - 1;
+      const e = p;
+      const i = Math.min(n - 1, Math.floor(e * n));
+      const pos = am.pts[i].clone().lerp(am.pts[i + 1], e * n - i);
+      const fwd = am.pts[Math.min(n, i + 2)].clone().sub(am.pts[Math.max(0, i - 1)]).normalize();
+      const up = pos.clone().normalize();
+      up.addScaledVector(fwd, -up.dot(fwd)).normalize();
+      am.plane.position.copy(pos);
+      am.plane.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(fwd, up, new Vector3().crossVectors(fwd, up)));
+      // (its contrail: the last part of the way behind it, fading at both ends of the flight)
+      const tail = Math.max(0, Math.floor((e - 0.35) * n));
+      am.trail.geometry.setDrawRange(tail * 4 * 6, Math.max(0, Math.ceil(e * n) - tail) * 4 * 6);
+      am.tm.opacity = 0.5 * Math.min(1, p / 0.12, (1 - p) / 0.15);
+      return;
+    }
+    if (flying || visited.length < 2 || now < this.ambientNext) return;
+    if (!this.ambientNext) {
+      this.ambientNext = now + AMBIENT.gap[0];
+      return;
+    }
+    // two cities been to, both on the side facing the viewer, not too near each other
+    const q = this.world.quaternion;
+    const toward = this.facing;
+    const seen = visited
+      .filter((c) => this.o.cities[c])
+      .map((c) => ({ c, v: toVec(...this.o.cities[c]) }))
+      .filter((x) => x.v.clone().applyQuaternion(q).dot(toward) > 0.25);
+    const pairs: [Vector3, Vector3][] = [];
+    for (const x of seen) for (const y of seen) if (x.c < y.c && x.v.angleTo(y.v) > 0.35) pairs.push([x.v, y.v]);
+    if (!pairs.length) {
+      this.ambientNext = now + AMBIENT.gap[0];
+      return;
+    }
+    const [a0, b0] = pairs[Math.floor(Math.random() * pairs.length)];
+    const [a, b] = Math.random() < 0.5 ? [a0, b0] : [b0, a0];
+    const angle = a.angleTo(b);
+    const lift = 5 + 26 * (angle / Math.PI);
+    const pts: Vector3[] = [];
+    for (let i = 0; i <= 64; i++) {
+      const t = i / 64;
+      pts.push(slerpUnit(a, b, t).multiplyScalar(GLOBE_R + 3 + lift * Math.sin(Math.PI * t)));
+    }
+    const tm = new MeshBasicMaterial({ color: "#f4f1ea", transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+    const trail = new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 64, 0.9, 4, false), tm);
+    trail.geometry.setDrawRange(0, 0);
+    const plane = airliner(true);
+    plane.scale.setScalar(1.25);
+    this.world.add(trail, plane);
+    this.ambient = { a, b, start: now, pts, trail, tm, plane };
+    this.ambients++;
+  }
+
+  /** For tests: whether it's up, the city it faces, whether a flight is flying, how many cities glow and
+   * how many planes have flown between cities been to. */
   debug(now: number) {
     const fl = this.flight;
     const p = fl ? (now - fl.start) / this.o.flyMs : 2;
-    return { up: this.up === 2, risen: this.world.position.y > -SINK - 1, facing: this.focus, flying: p >= 0 && p < 1, flights: this.flights, plane: this.plane.visible };
+    return {
+      up: this.up === 2,
+      risen: this.world.position.y > -SINK - 1,
+      facing: this.focus,
+      flying: p >= 0 && p < 1,
+      flights: this.flights,
+      plane: this.plane.visible,
+      glows: this.glows.count,
+      ambients: this.ambients,
+      ambient: !!this.ambient,
+    };
   }
 }
