@@ -78,6 +78,13 @@ export interface MapViewOptions {
    * which a move's camera takes over from): the view may go past the board's bottom edge by as much, so
    * a city at the bottom of the board still shows above it. */
   past?: boolean;
+  /** Two fingers on the board (a phone): pinched, the map zooms (and the size nearest when they let go is
+   * picked: `onSize`; without it, two fingers do nothing here); twisted, the table turns (`onTurn`:
+   * degrees past where it rests, and `done` when they let go); both moved up or down together, the board
+   * leans back more or less (`onLean`: degrees more than it leans now, `done` when they let go). */
+  onSize?: (size: MapSize) => void;
+  onTurn?: (deg: number, done: boolean) => void;
+  onLean?: (deg: number, done: boolean) => void;
 }
 
 /** How this phone's own move takes the view over, and gives it back (ui/Ride.tsx). */
@@ -123,12 +130,15 @@ interface View {
   raf: number;
   last: number;
   shown: string;
+  /** The zoom while two fingers pinch it (null: none), and when a pinch last picked a size. */
+  pinch: number | null;
+  pinched: number;
 }
 
 export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLDivElement>, rig: RefObject<Rig | null>, o: MapViewOptions): MapView {
   const opts = useRef(o);
   opts.current = o;
-  const view = useRef<View>({ cx: 0, cy: 0, z: Math.max(1, o.zoom), held: false, ridden: false, w: 0, h: 0, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, past: 0, raf: 0, last: 0, shown: "" });
+  const view = useRef<View>({ cx: 0, cy: 0, z: Math.max(1, o.zoom), held: false, ridden: false, w: 0, h: 0, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, past: 0, raf: 0, last: 0, shown: "", pinch: null, pinched: 0 });
   const kick = useRef<(watch?: number) => void>(() => {});
   const write = useRef<() => void>(() => {});
 
@@ -142,7 +152,7 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     /** Looking at a city now (`look`). */
     const looking = (now = performance.now()) => v.lookAt !== null && now >= v.lookFrom && now < v.lookUntil;
     /** The zoom the view eases to: the size picked, or more while it pushes in on a city (or a question's). */
-    const goal = () => Math.max(1, opts.current.zoom, looking() ? v.lookPush : 1, opts.current.aim?.push ?? 1);
+    const goal = () => (v.pinch !== null ? v.pinch : Math.max(1, opts.current.zoom, looking() ? v.lookPush : 1, opts.current.aim?.push ?? 1));
     /** How far past the board's bottom edge the view may go at zoom `z`: as far as a half sheet covers. */
     const pastGoal = (z: number) => {
       const o = opts.current;
@@ -269,7 +279,128 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     });
     sized.observe(box);
 
+    // Two fingers (a phone): pinch to zoom (and pan with them), twist to turn the table, both up or
+    // down together to lean the board back more or less. The rest of the gesture is the board's.
+    const fingers = new Map<number, { x: number; y: number }>();
+    const two = {
+      on: false,
+      mode: "" as "" | "pinch" | "lean",
+      ids: [0, 0],
+      d0: 1,
+      a0: 0,
+      mx0: 0,
+      my0: 0,
+      z0: 1,
+      bx: 0,
+      by: 0,
+      left: 0,
+      top: 0,
+      turn: 0,
+      lean: 0,
+      twisting: false,
+      after: false,
+    };
+    /** The two fingers now: how far apart (px), at what angle (degrees), and their middle in the box. */
+    const pair = () => {
+      const [p, q] = two.ids.map((id) => fingers.get(id)!);
+      return {
+        d: Math.max(1, Math.hypot(q.x - p.x, q.y - p.y)),
+        a: (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI,
+        mx: (p.x + q.x) / 2 - two.left,
+        my: (p.y + q.y) / 2 - two.top,
+      };
+    };
+    /** The size nearest zoom `z`. */
+    const nearest = (z: number) =>
+      (Object.keys(ZOOM) as MapSize[]).reduce((a, b) => (Math.abs(ZOOM[b] - z) < Math.abs(ZOOM[a] - z) ? b : a));
+    const startTwo = () => {
+      if (drag.on) box.classList.remove("dragging");
+      drag.id = -1;
+      drag.on = false;
+      Object.assign(two, { on: true, after: true, mode: "", twisting: false, turn: 0, lean: 0 });
+      two.ids = Array.from(fingers.keys()).slice(0, 2);
+      const r = box.getBoundingClientRect();
+      two.left = r.left;
+      two.top = r.top;
+      const g = pair();
+      two.d0 = g.d;
+      two.a0 = g.a;
+      two.mx0 = g.mx;
+      two.my0 = g.my;
+      two.z0 = v.z;
+      // (the point of the board between the fingers, which stays between them as they pinch)
+      two.bx = keepIn(v.cx, v.z) + ((g.mx - v.w / 2) * 1000) / (v.z * Math.max(1, v.w));
+      two.by = keepY(v.cy, v.z) + ((g.my - v.h / 2) * 1000) / (v.z * Math.max(1, v.h));
+      v.vx = v.vy = 0;
+      v.held = true;
+      for (const id of two.ids)
+        try {
+          box.setPointerCapture(id);
+        } catch {
+          // (a pointer that's already gone)
+        }
+    };
+    const moveTwo = () => {
+      const g = pair();
+      const o = opts.current;
+      const da = ((g.a - two.a0 + 540) % 360) - 180;
+      if (!two.mode) {
+        // (apart or round: a pinch; both along: the map goes with them; both up or down: the lean)
+        if (Math.abs(g.d - two.d0) > 14 || Math.abs(da) > 10 || Math.abs(g.mx - two.mx0) > 16) two.mode = "pinch";
+        else if (Math.abs(g.my - two.my0) > 16) two.mode = o.onLean ? "lean" : "pinch";
+        else return;
+      }
+      if (two.mode === "lean") {
+        // (up the screen, the board leans back further: seen from lower down)
+        two.lean = -(g.my - two.my0) * 0.12;
+        o.onLean?.(two.lean, false);
+        return;
+      }
+      const z = Math.max(1, Math.min(ZOOM.l + 0.4, (two.z0 * g.d) / two.d0));
+      v.pinch = z;
+      v.z = z;
+      v.cx = keepIn(two.bx - ((g.mx - v.w / 2) * 1000) / (z * Math.max(1, v.w)), z);
+      v.cy = keepY(two.by - ((g.my - v.h / 2) * 1000) / (z * Math.max(1, v.h)), z);
+      // (a twist turns the table once it's clearly meant: past 12 degrees)
+      if (!two.twisting && Math.abs(da) > 12) two.twisting = true;
+      if (two.twisting && o.onTurn) {
+        two.turn = da - Math.sign(da) * 12;
+        o.onTurn(two.turn, false);
+      }
+      write.current();
+      layer.classList.toggle("moving", z > 1.0005);
+    };
+    const endTwo = () => {
+      two.on = false;
+      const o = opts.current;
+      if (two.mode === "lean") o.onLean?.(two.lean, true);
+      if (two.mode === "pinch") {
+        // the size nearest where the pinch left it, picked (the view stays where the fingers left it)
+        const size = nearest(v.pinch ?? v.z);
+        v.pinch = null;
+        v.pinched = performance.now();
+        o.onSize?.(size);
+        if (two.twisting) o.onTurn?.(two.turn, true);
+      }
+      swallowUntil = performance.now() + 400;
+      kick.current();
+    };
+
     const down = (e: PointerEvent) => {
+      if (e.pointerType === "touch" && !v.ridden && opts.current.onSize) {
+        // (a first finger starts afresh: none of an earlier touch is still down)
+        if (e.isPrimary) {
+          fingers.clear();
+          two.after = false;
+        }
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (fingers.size === 2 && !two.on && !(e.target as Element | null)?.closest?.("button, a, input, select, .sheet-bg")) {
+          startTwo();
+          return;
+        }
+      }
+      // (one finger still down after two doesn't start a drag)
+      if (two.on || two.after) return;
       if (v.ridden || goal() <= 1 || drag.id !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
       if ((e.target as Element | null)?.closest?.("button, a, input, select, .sheet-bg")) return;
       drag.id = e.pointerId;
@@ -281,6 +412,15 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       v.vx = v.vy = 0;
     };
     const move = (e: PointerEvent) => {
+      const f = fingers.get(e.pointerId);
+      if (f) {
+        f.x = e.clientX;
+        f.y = e.clientY;
+        if (two.on && two.ids.includes(e.pointerId) && !v.ridden) {
+          moveTwo();
+          return;
+        }
+      }
       if (e.pointerId !== drag.id || v.ridden) return;
       if (!drag.on) {
         if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < SLOP) return;
@@ -312,6 +452,10 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       write.current();
     };
     const up = (e: PointerEvent) => {
+      if (fingers.delete(e.pointerId)) {
+        if (two.on && two.ids.includes(e.pointerId)) endTwo();
+        if (!fingers.size) two.after = false;
+      }
       if (e.pointerId !== drag.id) return;
       drag.id = -1;
       if (!drag.on) return;
@@ -335,6 +479,39 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       e.stopPropagation();
       e.preventDefault();
     };
+    // Ctrl and the wheel (a laptop's two-finger pinch on its pad): zoom about the pointer, then the
+    // nearest size is picked.
+    let wheelEnd = 0;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey || v.ridden || !opts.current.onSize) return;
+      e.preventDefault();
+      const r = box.getBoundingClientRect();
+      const mx = e.clientX - r.left;
+      const my = e.clientY - r.top;
+      const z0 = v.z;
+      const bx = keepIn(v.cx, z0) + ((mx - v.w / 2) * 1000) / (z0 * Math.max(1, v.w));
+      const by = keepY(v.cy, z0) + ((my - v.h / 2) * 1000) / (z0 * Math.max(1, v.h));
+      const z = Math.max(1, Math.min(ZOOM.l + 0.4, z0 * Math.exp(-e.deltaY * 0.01)));
+      v.pinch = z;
+      v.z = z;
+      v.held = true;
+      v.cx = keepIn(bx - ((mx - v.w / 2) * 1000) / (z * Math.max(1, v.w)), z);
+      v.cy = keepY(by - ((my - v.h / 2) * 1000) / (z * Math.max(1, v.h)), z);
+      write.current();
+      clearTimeout(wheelEnd);
+      wheelEnd = window.setTimeout(() => {
+        v.pinch = null;
+        v.pinched = performance.now();
+        opts.current.onSize?.(nearest(z));
+        kick.current();
+      }, 260);
+    };
+    // (Safari zooms the page on its own pinch whatever the board says: on the board, the map's pinch)
+    const gesture = (e: Event) => {
+      if (opts.current.onSize) e.preventDefault();
+    };
+    box.addEventListener("gesturestart", gesture);
+    box.addEventListener("wheel", wheel, { passive: false });
     box.addEventListener("pointerdown", down);
     box.addEventListener("pointermove", move);
     box.addEventListener("pointerup", up);
@@ -345,6 +522,9 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       sized.disconnect();
       cancelAnimationFrame(v.raf);
       v.raf = 0;
+      clearTimeout(wheelEnd);
+      box.removeEventListener("gesturestart", gesture);
+      box.removeEventListener("wheel", wheel);
       box.removeEventListener("pointerdown", down);
       box.removeEventListener("pointermove", move);
       box.removeEventListener("pointerup", up);
@@ -353,9 +533,13 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     };
   }, []);
 
-  // The turn passes, or a size is picked: follow the team on turn again, whatever the player looked at.
+  // The turn passes, or a size is picked: follow the team on turn again, whatever the player looked at
+  // (not a size a pinch picked: the view stays where the fingers left it).
+  const turnWas = useRef(o.turnKey);
   useEffect(() => {
-    view.current.held = false;
+    const v = view.current;
+    if (o.turnKey !== turnWas.current || performance.now() - v.pinched > 1000) v.held = false;
+    turnWas.current = o.turnKey;
     kick.current(WATCH_MS);
   }, [o.turnKey, o.zoom]);
   // The token moves on: ease along with it. (The play window comes up or goes: make room.)

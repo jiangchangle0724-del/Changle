@@ -1642,6 +1642,10 @@ button.trivia-opt:active {
   overflow: hidden;
   border-radius: 18px;
 }
+/* (at the size that shows the whole board, one finger still scrolls the page; two pinch the map) */
+.boardwrap.zoomable {
+  touch-action: pan-y;
+}
 .boardwrap.zoomed {
   touch-action: none;
   cursor: grab;

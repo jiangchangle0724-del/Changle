@@ -115,6 +115,15 @@ export const prefs = {
   set world3d(v: boolean | null) {
     set("bt.w3d", v === null ? "" : v ? "1" : "0");
   },
+  /** How far this phone's board leans back, as two fingers last set it (degrees), or null: the
+   * layout's own (ui/Board.tsx LEAN). */
+  get tilt(): number | null {
+    const v = Number(get("bt.tilt"));
+    return get("bt.tilt") && Number.isFinite(v) && v > 0 ? v : null;
+  },
+  set tilt(v: number | null) {
+    set("bt.tilt", v === null ? "" : v.toFixed(1));
+  },
   /** The speed test's readout (frame times, tap to screen). Off unless turned on. */
   get speed() {
     return get("bt.speed") === "1";

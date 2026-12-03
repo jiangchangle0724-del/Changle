@@ -166,3 +166,61 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   await expect.poll(town, { timeout: 15_000 }).toEqual({ 1: 3, 3: 3, 8: 1 });
   expect(p.errors).toEqual([]);
 });
+
+test("两个手指：捏合放大缩小地图（停在最近的一档），转动转桌子，一起往上推棋盘斜得更多，记在这台手机上", async ({ browser, browserName }) => {
+  test.skip(browserName !== "chromium", "several fingers at once: Chromium's touch events");
+  test.setTimeout(120_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "手指", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 };
+    try { localStorage.setItem("bt.map", "m"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 15_000 });
+  await p.page.locator(".playwin-x").click().catch(() => {});
+  const wrap = p.page.locator(".boardwrap");
+  await expect(wrap).toHaveAttribute("data-map", "m");
+  const box = (await wrap.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height * 0.45;
+  const cdp = await p.ctx.newCDPSession(p.page);
+  /** Two fingers from a to b (each [[x1, y1], [x2, y2]] round the board's middle), in steps. */
+  const fingers = async (a: number[][], b: number[][], steps = 12) => {
+    const at = (t: number) => a.map((q, i) => ({ x: cx + q[0] + (b[i][0] - q[0]) * t, y: cy + q[1] + (b[i][1] - q[1]) * t, id: i }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (let k = 1; k <= steps; k++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(k / steps) });
+      await p.page.waitForTimeout(16);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await p.page.waitForTimeout(300);
+  };
+  // Pinched out: the largest size; pinched in: the whole board.
+  await fingers([[-30, 0], [30, 0]], [[-75, 0], [75, 0]]);
+  await expect(wrap).toHaveAttribute("data-map", "l");
+  await fingers([[-90, 0], [90, 0]], [[-25, 0], [25, 0]]);
+  await expect(wrap).toHaveAttribute("data-map", "s");
+  expect(await p.page.evaluate(() => localStorage.getItem("bt.map"))).toBe("s");
+  // Both up together: the board leans back further, remembered.
+  const leanNow = () =>
+    p.page.evaluate(() => Number(/rotateX\((-?[\d.]+)deg\)/.exec(document.querySelector<HTMLElement>(".board-view")!.style.transform)?.[1] ?? 0));
+  const before = await leanNow();
+  await fingers([[-40, 60], [40, 60]], [[-40, -40], [40, -40]]);
+  await expect.poll(leanNow).toBeGreaterThan(before + 6);
+  expect(Number(await p.page.evaluate(() => localStorage.getItem("bt.tilt")))).toBeGreaterThan(before + 6);
+  // Twisted: the table turns.
+  const turnNow = () =>
+    p.page.evaluate(() => Number(/rotate\((-?[\d.]+)\)/.exec(document.querySelector(".roundboard g[transform^='rotate(']")?.getAttribute("transform") ?? "")?.[1] ?? 0));
+  const was = await turnNow();
+  await fingers([[-60, 0], [60, 0]], [[-52, -30], [52, 30]]);
+  await expect.poll(async () => Math.abs((await turnNow()) - was)).toBeGreaterThan(5);
+  // Both along together, the bigger map goes with them.
+  await fingers([[-30, 0], [30, 0]], [[-45, 0], [45, 0]]);
+  await expect(wrap).toHaveAttribute("data-map", "m");
+  const panNow = () => p.page.evaluate(() => document.querySelector<HTMLElement>(".board-pan")!.style.transform);
+  const panWas = await panNow();
+  await fingers([[-40, 0], [40, 0]], [[-100, 0], [-20, 0]]);
+  expect(await panNow()).not.toBe(panWas);
+  await expect(wrap).toHaveAttribute("data-map", "m");
+  expect(p.errors).toEqual([]);
+});
