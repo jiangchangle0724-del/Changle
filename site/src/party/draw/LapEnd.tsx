@@ -28,6 +28,36 @@ export function awardText(a: DrawAward, zh: boolean): { title: string; why: stri
   }
 }
 
+/** A round on one phone, for the lap's end: who drew what, who got it (nobody: null) and how fast. */
+export type SoloRound = { word: T; drawer: string; got: string | null; ms: number | null };
+
+/**
+ * The lap's awards on one phone, as the rooms server gives them online (without 差一点先生: nobody types
+ * their guesses there): 神笔马良, 火眼金睛, 闪电手, 抽象派大师. A tie goes to whoever sits first.
+ */
+export function soloAwards(log: readonly SoloRound[], order: readonly string[]): DrawAward[] {
+  const out: DrawAward[] = [];
+  const most = (pick: (r: SoloRound) => string | null) => {
+    const n = new Map<string, number>();
+    for (const r of log) {
+      const id = pick(r);
+      if (id && order.includes(id)) n.set(id, (n.get(id) ?? 0) + 1);
+    }
+    let best: [string, number] | null = null;
+    for (const id of order) if ((n.get(id) ?? 0) > (best?.[1] ?? 0)) best = [id, n.get(id)!];
+    return best;
+  };
+  const art = most((r) => (r.got ? r.drawer : null));
+  if (art) out.push({ id: "artist", pid: art[0], n: art[1] });
+  const eye = most((r) => r.got);
+  if (eye) out.push({ id: "eye", pid: eye[0], n: eye[1] });
+  const fast = log.filter((r) => r.got && r.ms !== null && order.includes(r.got)).sort((a, b) => (a.ms ?? 0) - (b.ms ?? 0))[0];
+  if (fast?.got) out.push({ id: "fast", pid: fast.got, n: Math.max(1, Math.round((fast.ms ?? 0) / 1000)), word: fast.word });
+  const lost = log.find((r) => !r.got && order.includes(r.drawer));
+  if (lost) out.push({ id: "abstract", pid: lost.drawer, word: lost.word });
+  return out;
+}
+
 /** The podium: second, first and third side by side, first standing tallest. */
 function Podium({ top, zh }: { top: Placing[]; zh: boolean }) {
   const order = [top[1], top[0], top[2]];
@@ -70,7 +100,7 @@ function PieceCard({ p, zh }: { p: Piece; zh: boolean }) {
           <RotateCcw className="lap-piece-again" size={18} aria-hidden="true" />
         </button>
       ) : (
-        <div className="plate-surface lap-piece-missing">{zh ? "这幅这台手机没看到" : "Not seen on this phone"}</div>
+        <div className="plate-surface lap-piece-missing">{zh ? "这幅画没留下来" : "This drawing wasn't kept"}</div>
       )}
       <div className="lap-piece-meta">
         <span className={`lap-piece-word ${zh ? "zh-display" : "en-display"}`}>{word}</span>

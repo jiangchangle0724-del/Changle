@@ -11,13 +11,16 @@ import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Cloche } from "../components/Cloche";
 import { DrawingPlate, type DrawingPlateHandle } from "../components/DrawingPlate";
+import { Avatar, colorFor } from "../account/Avatar";
+import { LapEnd, soloAwards, type Piece, type SoloRound } from "../party/draw/LapEnd";
+import type { Ink } from "../party/draw/Replay";
 import { TimerArc } from "../components/TimerArc";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { WordCards } from "../party/draw/WordCards";
 import { UI } from "../i18n";
 import "../styles/draw.css";
 
-type Phase = "word" | "draw" | "who" | "result";
+type Phase = "word" | "draw" | "who" | "result" | "lap";
 const SECONDS = 60;
 type Kept = {
   phase: Phase;
@@ -28,6 +31,8 @@ type Kept = {
   scores: Record<string, number>;
   turn: number;
   cards: Record<Difficulty, number[]>;
+  /** this lap's rounds so far (everyone draws once a lap) */
+  log?: SoloRound[];
 };
 
 export function DrawGuess({ onBack }: { onBack: () => void }) {
@@ -64,6 +69,21 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   const [timerKey, setTimerKey] = useState(0);
   const [scores, setScores] = useState<Record<string, number>>(saved?.scores ?? {});
   const [result, setResult] = useState<{ name: string; pts: number } | null>(null);
+  // this lap's rounds, and their drawings (kept on this phone only while it's open)
+  const [log, setLog] = useState<SoloRound[]>(saved?.log ?? []);
+  const logRef = useRef(log);
+  logRef.current = log;
+  const gallery = useRef(new Map<number, Ink[]>());
+  const [lapNo, setLapNo] = useState(1);
+  const began = useRef(0);
+  const gotAt = useRef(0);
+  const keepRound = (got: string | null) => {
+    if (!word || !drawer) return;
+    gallery.current.set(logRef.current.length, plate.current?.ink() ?? []);
+    const next = [...logRef.current, { word: { zh: word.zh, en: word.en }, drawer: drawer.id, got, ms: got && began.current ? gotAt.current - began.current : null }];
+    logRef.current = next;
+    setLog(next);
+  };
   const plate = useRef<DrawingPlateHandle>(null);
   const who = useRef<HTMLDivElement>(null);
   const burst = useRef<HTMLCanvasElement>(null);
@@ -75,15 +95,17 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   // picked, with a fresh minute. A turn that's over (someone got it, or the penalty stamp has
   // counted) returns to the next drawer's lid with three new words.
   const over = !!penalty.call || phase === "result";
+  const lapOver = phase === "lap" || (over && log.length >= players.length);
   useKeepProgress<Kept>(
     {
-      phase: over ? "word" : phase === "draw" ? "word" : phase,
+      phase: lapOver ? "lap" : over ? "word" : phase === "draw" ? "word" : phase,
       choices: over ? [] : choices,
       chosen: over ? null : chosen,
       rerolled: over ? false : rerolled,
       scores,
       turn: over ? (turn.index + 1) % Math.max(1, players.length) : turn.index,
       cards: { 1: decks.current[1].keep(), 2: decks.current[2].keep(), 3: decks.current[3].keep() },
+      log,
     },
     played,
   );
@@ -98,6 +120,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
   }, [phase]);
 
   const startDrawing = () => {
+    began.current = Date.now();
     setTimeUp(false);
     setTimerKey((k) => k + 1);
     setPhase("draw");
@@ -123,8 +146,20 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
     setRerolled(false);
     setLidOpen(false);
     setResult(null);
-    setPhase("word");
     turn.next();
+    // everyone has drawn this lap: the lap's end, before the next drawer's lid
+    if (logRef.current.length >= players.length) {
+      setPhase("lap");
+      if (!reduced()) window.setTimeout(() => confetti(burst.current, { x: 0.5, y: 0.2, count: 180, spread: 120, power: 18 }), 300);
+    } else setPhase("word");
+  };
+
+  const anotherLap = () => {
+    gallery.current.clear();
+    logRef.current = [];
+    setLog([]);
+    setLapNo((n) => n + 1);
+    setPhase("word");
   };
 
   const ranked = useMemo(() => players.map((p) => ({ ...p, pts: scores[p.id] ?? 0 })).sort((a, b) => b.pts - a.pts), [players, scores]);
@@ -137,10 +172,24 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       </motion.button>
     ) : phase === "draw" && word ? (
       <>
-        <button type="button" className="btn btn-lg btn-penalty" onClick={() => penalty.show({ who: [drawer.name], kind: "sip", note: tr(word) }, nextTurn)}>
+        <button
+          type="button"
+          className="btn btn-lg btn-penalty"
+          onClick={() => {
+            keepRound(null);
+            penalty.show({ who: [drawer.name], kind: "sip", note: tr(word) }, nextTurn);
+          }}
+        >
           {zh ? "没人猜到" : "Nobody got it"}
         </button>
-        <button type="button" className="btn btn-lg btn-jade" onClick={() => setPhase("who")}>
+        <button
+          type="button"
+          className="btn btn-lg btn-jade"
+          onClick={() => {
+            gotAt.current = Date.now();
+            setPhase("who");
+          }}
+        >
           {zh ? "猜中了" : "Someone got it"}
         </button>
       </>
@@ -151,15 +200,19 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
       </button>
     ) : phase === "result" ? (
       <button type="button" className="btn btn-lg btn-primary" onClick={nextTurn}>
-        {nextDrawer ? (zh ? `下一位：${nextDrawer.name}` : `Next: ${nextDrawer.name}`) : zh ? "下一位" : "Next"}
+        {log.length >= players.length ? (zh ? "看这一圈的结果" : "See how the lap went") : nextDrawer ? (zh ? `下一位：${nextDrawer.name}` : `Next: ${nextDrawer.name}`) : zh ? "下一位" : "Next"}
+      </button>
+    ) : phase === "lap" ? (
+      <button type="button" className="btn btn-lg btn-primary" onClick={anotherLap}>
+        {zh ? "再来一圈" : "Another lap"}
       </button>
     ) : undefined;
 
   const rules = (
     <p>
       {zh
-        ? `轮到的人掀开盖子，从三个词里挑一个（简单 1 分、中等 2 分、困难 3 分），不满意可以换一批，然后在画板上画，一分钟。画的时候不能说话不能写字。有人猜中，画的人和猜中的人都得这么多分。没人猜中，画的人${custom ? "受罚" : "喝"}。`
-        : `The drawer lifts the lid and picks one of three words (easy 1 point, medium 2, hard 3), or asks once for three others, then draws on the board for one minute. No talking, no letters. If someone guesses it, drawer and guesser both score that much. Nobody? The drawer ${custom ? "takes the penalty" : "drinks"}.`}
+        ? `轮到的人掀开盖子，从三个词里挑一个（简单 1 分、中等 2 分、困难 3 分），不满意可以换一批，然后在画板上画，一分钟。画的时候不能说话不能写字。有人猜中，画的人和猜中的人都得这么多分。没人猜中，画的人${custom ? "受罚" : "喝"}。每人画一次算一圈，一圈画完看领奖台、这一圈的奖和所有的画，画可以存成图片。`
+        : `The drawer lifts the lid and picks one of three words (easy 1 point, medium 2, hard 3), or asks once for three others, then draws on the board for one minute. No talking, no letters. If someone guesses it, drawer and guesser both score that much. Nobody? The drawer ${custom ? "takes the penalty" : "drinks"}. Once everyone has drawn, the lap ends with a podium, a few awards and all its drawings, which you can save as pictures.`}
     </p>
   );
 
@@ -240,6 +293,7 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
                     sfx.correct();
                     haptic([12, 40, 12]);
                     award([drawer.id, p.id], word.d);
+                    keepRound(p.id);
                     setResult({ name: p.name, pts: word.d });
                     setPhase("result");
                     if (!reduced()) confetti(burst.current, { x: 0.5, y: 0.3, count: 160, spread: 110, power: 18 });
@@ -259,6 +313,29 @@ function DrawGame({ onBack, saved }: { onBack: () => void; saved: Kept | null })
             )}
             <DrawingPlate ref={plate} disabled={timeUp || phase !== "draw"} />
             {timeUp && phase !== "result" && <p className="hint" style={{ textAlign: "center" }}>{zh ? "时间到" : "Time's up"}</p>}
+          </motion.div>
+        )}
+        {phase === "lap" && (
+          <motion.div key="lap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <LapEnd
+              zh={zh}
+              lap={lapNo}
+              top={ranked.filter((p) => p.pts > 0).map((p) => ({ ...p, face: <Avatar name={p.name} ac={colorFor(p.id)} size={52} /> }))}
+              awards={soloAwards(
+                log,
+                players.map((p) => p.id),
+              ).map((a) => ({ a, who: players.find((p) => p.id === a.pid)?.name ?? "" }))}
+              pieces={log.map(
+                (r, i): Piece => ({
+                  key: `${i}`,
+                  ink: gallery.current.get(i) ?? null,
+                  word: r.word,
+                  by: players.find((p) => p.id === r.drawer)?.name ?? "",
+                  got: r.got ? [players.find((p) => p.id === r.got)?.name ?? ""] : [],
+                }),
+              )}
+              actions={null}
+            />
           </motion.div>
         )}
       </AnimatePresence>
