@@ -606,6 +606,10 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 .sheet::backdrop{background:var(--color-scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
 @keyframes sheet-in{from{opacity:0;transform:translateY(var(--motion-shift))}}
 @media (prefers-reduced-motion:reduce){:root{--motion-shift:0px}}
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:var(--dur-enter);animation-timing-function:var(--ease-out)}
+@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+.pic[hidden],.hl li[hidden],.hl[hidden]{display:none}
 .sheet-in{padding:var(--space-4) var(--space-4) max(var(--space-6),env(safe-area-inset-bottom,0px))}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .sheet-head h2{margin:0;font-size:var(--text-lg)}
@@ -744,8 +748,11 @@ main>.evp{grid-column:1/-1;width:100%;max-width:var(--page-max)}
  * (at /go/, with the slash: see `href`); tapping 中文 / English here saves the choice for the site too.
  */
 // (the first line: a double tap never zooms. iPhone Safari honours the touch-action in CSS only on a tap
-// near something that listens for clicks, so the page itself listens)
-export const SCRIPT = `document.documentElement.addEventListener("click",function(){});(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
+// near something that listens for clicks, so the page itself listens. The second: a picture its site
+// won't give (gone, or not for other sites) isn't shown as a broken one: a card's picture is left out,
+// a highlight without its picture leaves the row, and a row with none left goes. It's in the head, so
+// it's listening before the first picture asks.)
+export const SCRIPT = `document.documentElement.addEventListener("click",function(){});document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var c=t.closest(".hl li"),h=c&&c.closest(".hl");if(c){c.hidden=true;if(h&&!h.querySelector("li:not([hidden])"))h.hidden=true}else t.hidden=true},true);(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
 
 // (at the end of the page: the day chosen is scrolled into the middle of the strip, and a filter's
 // menu closes on a tap anywhere else)

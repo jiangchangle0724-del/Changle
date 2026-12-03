@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import siteTokens from "../../../site/src/styles/tokens.css?raw";
-import { pickLang, renderPage, TOKENS, weekendOf } from "../src/page";
+import { CSS, pickLang, renderPage, TOKENS, weekendOf } from "../src/page";
 import { slugOf } from "../src/share";
 import { LIVE_KEY } from "../src/publish";
 import worker from "../src/worker";
@@ -506,5 +506,19 @@ describe("本周末, this weekend at once (2 December 2026)", () => {
     expect(titles(renderPage(wed, new URLSearchParams("day=weekend&price=free"), "zh", wednesday))).toEqual(["Saturday Market"]);
     // a day's chip leaves the weekend
     expect(html).toContain('<a class="dayc" href="/go/?lang=zh&#38;day=2026-11-16">');
+  });
+});
+
+describe("pictures that don't come, and moving between pages (3 December 2026)", () => {
+  it("a picture its site won't give is left out, not shown broken; a highlight without one leaves its row", () => {
+    // in the head, so it listens before the first picture asks; errors don't bubble: caught on the way down
+    expect(render()).toMatch(/<head>.*<script>document\.documentElement\.addEventListener\("click",function\(\)\{\}\);document\.addEventListener\("error",.*,true\);/s);
+    expect(CSS).toContain(".pic[hidden],.hl li[hidden],.hl[hidden]{display:none}");
+  });
+
+  it("a day, a filter or a search fades into the next in the browsers that can (with token timing), and not with reduced motion", () => {
+    expect(CSS).toContain("@view-transition{navigation:auto}");
+    expect(CSS).toContain("::view-transition-old(root),::view-transition-new(root){animation-duration:var(--dur-enter);animation-timing-function:var(--ease-out)}");
+    expect(CSS).toContain("@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}");
   });
 });
