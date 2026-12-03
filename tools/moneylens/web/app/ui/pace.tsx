@@ -208,8 +208,9 @@ const HEAD = 24;
 /**
  * The month as a calendar: each day that has come as deep as what went out on it, today ringed, the days to come
  * empty; and under it, every day's running totals in a table. `current` and `previous` as for `MonthLine`.
+ `ended`: a month gone by, told whole (Review.tsx): no day of it is today.
  */
-export function Rhythm({ current, previous, month, currency }: { current: readonly number[]; previous: readonly number[]; month: string; currency: string }) {
+export function Rhythm({ current, previous, month, currency, ended = false }: { current: readonly number[]; previous: readonly number[]; month: string; currency: string; ended?: boolean }) {
   const days = daysIn(month);
   const daily = current.map((amount, i) => amount - (current[i - 1] ?? 0));
   const deep = depths(daily);
@@ -237,7 +238,7 @@ export function Rhythm({ current, previous, month, currency }: { current: readon
           const later = i >= current.length;
           const depth = later ? 0 : deep[i]!;
           return (
-            <g key={i} class={`rhythm-cell rhythm-${depth}${later ? " is-later" : ""}${i === current.length - 1 ? " is-today" : ""}`}>
+            <g key={i} class={`rhythm-cell rhythm-${depth}${later ? " is-later" : ""}${!ended && i === current.length - 1 ? " is-today" : ""}`}>
               <rect x={left + 0.5} y={top + 0.5} width={CELL - 1} height={CELL - 1} rx={10} />
               <text x={left + CELL / 2} y={top + CELL / 2} text-anchor="middle" dominant-baseline="central">
                 {i + 1}

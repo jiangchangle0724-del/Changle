@@ -7,6 +7,7 @@ import { IconOpen, Title, TopBar, useLang } from "./common";
 import { Import } from "./Import";
 import { Ledger } from "./Ledger";
 import { Sort } from "./Sort";
+import { Review } from "./Review";
 import { Overview } from "./Overview";
 import { Privacy } from "./Privacy";
 import { Budgets } from "./Budgets";
@@ -17,7 +18,7 @@ import { More, Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 
-const LAID = ["import", "ledger", "sort", "overview", "privacy", "budgets", "goals", "report", "more"] as const;
+const LAID = ["import", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
 const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "overview", "report", "privacy"];
 type Laid = typeof LAID[number];
@@ -33,6 +34,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const [laid, setLaid] = useState<Laid | null>(laidOf);
   const [account, setAccount] = useState<string | null>(null);
   const [card, setCard] = useState<Lifted | null>(null);
+  const [month, setMonth] = useState<string | undefined>(undefined);
   useEffect(() => {
     const changed = (): void => setLaid(laidOf());
     addEventListener("popstate", changed);
@@ -56,7 +58,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const props = { vault, back, locked: stay, gone: stay, signedOut: stay };
   return <div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar />
-    <Nav at={laid === "sort" ? "ledger" : laid ?? "home"} go={moving} places={PLACES} />
+    <Nav at={laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
       <aside class="demo-notice" aria-label={t("demoAbout")}>
         <p>{t("demoNotice")}</p>
@@ -68,12 +70,13 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "budgets" ? <Budgets {...props} />
         : laid === "goals" ? <Goals {...props} />
         : laid === "report" ? <Report {...props} />
-        : laid === "overview" ? <Overview {...props} report={() => lay("report")} />
+        : laid === "review" ? <Review {...props} month={month} />
+        : laid === "overview" ? <Overview {...props} report={() => lay("report")} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />
         : laid === "more" ? <More back={back} go={moving} places={PLACES} />
         : <section class="hero">
           <Title quiet><IconOpen />{t("homeTitle")}</Title>
-          <Dashboard store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} />
+          <Dashboard store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={() => lay("overview")} privacy={() => lay("privacy")} budgets={() => lay("budgets")} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt">{t("licences")}</a></footer>

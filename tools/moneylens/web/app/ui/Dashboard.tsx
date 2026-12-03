@@ -1,5 +1,5 @@
 // The same read-only home for the open vault and the invented demo. Figures stay on this device.
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useState } from "preact/hooks";
 import { budgetsOf, progressOf } from "../../../src/app/budgets";
 import { goalAccounts, goalsOf, progressOf as goalProgressOf, type GoalProgress } from "../../../src/app/goals";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
@@ -13,12 +13,13 @@ import { amountText, moneyText, todayHere, useLang } from "./common";
 import { isDemo } from "./room";
 import { reminderOf } from "../../../src/app/exports";
 import { unsorted } from "../../../src/app/sorting";
-import { Bars, Spend } from "./charts";
+import { reviewDue } from "../../../src/app/review";
+import { Bars, Spend, monthName } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
 import { BudgetMeter, budgetWords, GoalMeter, goalWords, dayText, percent } from "./meters";
 import { Rhythm } from "./pace";
 import { WalletArt } from "./art";
-import { Sign, SIGN, Swatch } from "./glyphs";
+import { MARK, Sign, SIGN, Swatch } from "./glyphs";
 
 /**
  * Whether the home has been drawn since the page was opened: the first time, the wallet comes together (its cards
@@ -55,13 +56,22 @@ const ARRIVAL = 1600;
  * and a sign that it leads on. Why it matters is the button's description, kept out of its name.
  */
 export function SortPrompt({ n, sort, inert = false }: { n: number; sort: () => void; inert?: boolean }) {
+  return <WayIn said={t("sortPrompt", { n })} why={t("sortPromptWhy")} go={sort} inert={inert} />;
+}
+
+/**
+ * A row that leads somewhere from the home: a sign on a quiet swatch (the tray's, by default), what is there, why it
+ * matters, and a chevron. Why it matters is the button's description, kept out of its name.
+ */
+function WayIn({ sign, said, why, go, inert = false }: { sign?: string; said: string; why: string; go: () => void; inert?: boolean }) {
+  const id = useId();
   return (
-    <button type="button" class="sort-prompt" onClick={sort} inert={inert} aria-describedby="sort-prompt-why">
-      <Swatch category={null} />
+    <button type="button" class="sort-prompt" onClick={go} inert={inert} aria-describedby={id}>
+      {sign ? <Sign d={sign} /> : <Swatch category={null} />}
       <span class="sort-prompt-text">
-        <span>{t("sortPrompt", { n })}</span>
-        <span id="sort-prompt-why" aria-hidden="true">
-          {t("sortPromptWhy")}
+        <span>{said}</span>
+        <span id={id} aria-hidden="true">
+          {why}
         </span>
       </span>
       <span class="sort-prompt-on" aria-hidden="true">
@@ -86,7 +96,7 @@ function insightText(i: Insight, categoryText: (id: string | null) => string): s
 }
 
 /** Two amounts side by side as bars, each named: what an insight sets against what. */
-function Pair({ a, b, aName, bName, tone }: { a: number; b: number; aName: string; bName: string; tone: string }) {
+export function Pair({ a, b, aName, bName, tone }: { a: number; b: number; aName: string; bName: string; tone: string }) {
   const top = Math.max(a, b, 1);
   return (
     <div class="insight-pair" aria-hidden="true">
@@ -127,9 +137,9 @@ function InsightLook({ i, card }: { i: Insight; card: MonthCard | undefined }) {
   }
 }
 
-export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, sort }: {
+export function Dashboard({ store, importing, ledger, overview, privacy, budgets, goals, sort, review }: {
   store: Store | null; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
-  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void;
+  overview: () => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void;
 }) {
   useLang();
   // the first time the home is drawn since the page was opened, the wallet comes together; then that is taken away
@@ -187,6 +197,8 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
   const done = store ? imports(store) : [];
   // the lines nothing has filed yet: a way into the quick sort (Sort.tsx)
   const unfiled = store && sort ? unsorted(store).length : 0;
+  // last month told, offered in this month's first week (Review.tsx)
+  const due = store && review ? reviewDue(store, today) : null;
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = store && lines.length > 0 && !isDemo() ? reminderOf(store) : null;
   // this month in each currency, day by day against last month (set against it only when last month had spending)
@@ -224,6 +236,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
         <p class="hint">{reminder.kind === "none" ? t("exportNone") : t("exportLast", { n: reminder.days })}</p>
         <button type="button" class="btn btn-quiet" onClick={privacy}>{t("exportRemindButton")}</button>
       </div>}
+      {due && review && <WayIn sign={MARK.month} said={t("reviewPrompt", { month: monthName(due) })} why={t("reviewPromptWhy")} go={() => review(due)} inert={fanned} />}
       {unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} inert={fanned} />}
       {currencies.map((currency) => <section class="panel dashboard-spend" key={currency} aria-labelledby={`spend-${currency}`} inert={fanned}>
         <h2 class="sub" id={`spend-${currency}`}>{t("dashWhere")}{many ? ` · ${currency}` : ""}</h2>

@@ -1709,6 +1709,23 @@ try {
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await screen(page, "overview"); // also runs axe and the 390px overflow check
   assert.equal(times("sync/push"), beforeOverview, "viewing the overview must not change any records");
+  // ---- a month gone by, told (Review.tsx): October, from the overview's button (a month still going has none); its
+  // cover, where the money went and its days, none of them today; reading it changes nothing either
+  await page.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
+  await title(page, "月度小结").waitFor();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "review");
+  assert.equal(await page.getByLabel("月份", { exact: true }).inputValue(), "2026-10");
+  await page.getByText("10 月花了", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "钱都去哪了", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "和平时不一样的", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "这个月的日子", exact: true }).waitFor();
+  assert.equal(await page.locator(".rhythm .is-today").count(), 0, "a month gone by has a day marked as today");
+  await page.getByText(/^有 \d+ 天一分没花/).waitFor();
+  await screen(page, "review");
+  await page.getByRole("button", { name: "好了", exact: true }).click();
+  await title(page, "看板").waitFor();
+  assert.equal(await page.getByRole("button", { name: /的小结$/ }).count(), 0, "the month still going offers a review");
+  assert.equal(times("sync/push"), beforeOverview, "reading a month's review must not change any records");
   // ---- C31: the year's report, from the overview's button. Its figures are the overview's, month by month.
   await overviewMonth.selectOption("2026-11"); // (the months shown run up to the one chosen)
   await flow.getByRole("rowheader", { name: "2026年11月", exact: true }).waitFor();
@@ -2277,6 +2294,17 @@ try {
     await demo.getByText(/每年 ·/).waitFor();
     await banner();
     await screen(demo, "demo-overview");
+    // October told: its cover against September, its budgets as they are set now, what is paid on a schedule
+    await demo.getByLabel("月份", { exact: true }).selectOption("2026-10");
+    await demo.getByRole("button", { name: "看 10 月的小结", exact: true }).click();
+    await title(demo, "月度小结").waitFor();
+    await demo.locator(".review-cover").getByText(/^比 9 月(多|少)花 \$[\d,]+\.\d\d$/).waitFor();
+    await demo.getByText(/^\d+ 个预算，守住了 \d+ 个。$/).waitFor();
+    await demo.getByRole("heading", { name: "定期扣的钱", exact: true }).waitFor();
+    await banner();
+    await screen(demo, "demo-review");
+    await demo.goBack();
+    await title(demo, "看板").waitFor();
     // C31: the demo's report, a layer of its own; its year-old line makes a second year to choose
     await demo.getByRole("button", { name: "年度报告", exact: true }).click();
     await title(demo, "年度报告").waitFor();

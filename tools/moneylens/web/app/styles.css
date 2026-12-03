@@ -2659,6 +2659,96 @@ html.moving-sort::view-transition-new(sort-card) {
   stroke-linejoin: round;
 }
 
+/* ---------- a month gone by, told (Review.tsx) ---------- */
+.review {
+  display: grid;
+  gap: var(--space-4);
+}
+.review-choice {
+  max-width: 20rem;
+}
+/* the cover: the wallet's own card, its light the month's categories, the month's spending as the home's figure */
+.review-cover {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  overflow: hidden;
+  min-height: 200px;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  border-radius: var(--r-tile);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-card);
+  animation: arrive-rise var(--dur-card) var(--ease-out) both;
+}
+.review-cover .wallet-light {
+  animation: arrive-light calc(var(--dur-emphasis) * 3) var(--ease-out) both;
+}
+.review-month {
+  margin-bottom: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.review-cover .wallet-ahead {
+  justify-self: start;
+}
+.review-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: var(--space-3) 0 0;
+}
+.review-flow > div {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.review-flow dt {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.review-flow dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+/* each part after the cover: a sheet, coming in a moment after it */
+.review-part {
+  display: grid;
+  gap: var(--space-3);
+  animation: arrive var(--dur-enter) var(--ease-out) var(--dur-exit) both;
+}
+.review-changes {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-changes > li.insight {
+  display: grid;
+  gap: var(--space-3);
+}
+.review-changes > li + li {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
+}
+.review-facts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.review-done {
+  align-self: flex-start;
+}
+.overview-ways {
+  flex-wrap: wrap;
+}
+
 /* ---------- a category's key (glyphs.tsx): its sign in its ink, on a round swatch of the same ink, faint ---------- */
 .swatch {
   display: inline-grid;
@@ -3292,6 +3382,9 @@ html.moving-sort::view-transition-new(sort-card) {
   ::view-transition-new(*),
   html.moving-sort::view-transition-old(sort-card),
   html.moving-sort::view-transition-new(sort-card),
+  .review-cover,
+  .review-cover .wallet-light,
+  .review-part,
   html.moving-step::view-transition-old(root),
   html.moving-step::view-transition-new(root),
   html.moving-step::view-transition-new(first-steps),

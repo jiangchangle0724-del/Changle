@@ -39,7 +39,7 @@ const SPOTS: readonly (readonly [number, number])[] = [[94, 12], [68, -2], [104,
  * The front card's light: the month's largest categories, each a soft glow in its own ink, as large as its share, so
  * that the card takes the colour of where the money went. With nothing sorted yet, a plain cool light.
  */
-function Light({ shares }: { shares: Share[] }) {
+export function Light({ shares }: { shares: Share[] }) {
   const id = useId();
   const lit = shares.filter((s) => s.amount > 0 && s.category !== null).slice(0, SPOTS.length);
   const whole = lit.reduce((sum, s) => sum + s.amount, 0);

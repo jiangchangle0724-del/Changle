@@ -87,6 +87,8 @@ export const MARK = {
   lock: `${box(5, 10.5, 14, 10, 2)}M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2`,
   look: `${circle(10.5, 10.5, 6)}M15 15l5 5`,
   person: `${circle(12, 8, 3.5)}M5.5 20a6.5 6.5 0 0 1 13 0`,
+  // (a month told: Review.tsx, and its way in on the home)
+  month: `${box(4, 5, 16, 15, 2.5)}M4 10h16M8.5 3v4M15.5 3v4M8 14h3M8 17h6`,
 } as const;
 
 /** A device's sign, from what it says of itself: a phone, a tablet, a computer, or only a browser (devices, passkeys). */
