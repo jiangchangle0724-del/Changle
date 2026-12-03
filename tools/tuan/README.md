@@ -491,3 +491,25 @@ has it reckoned again, its code with it. What's to collect is after it everywher
 the merchant's order and sums, the new-order mail, the spreadsheet (a column 优惠 before 应收), the
 merchant's home and pulse.
 
+
+## 限时特价
+
+A good may have a sale price for a while (Steve's "继续", 2026-12-02; `src/engine/sale.ts`), set in
+its sheet in the editor: the price (under the good's price), when it starts and when it's over, a
+month at most (filled in as now and a day on once a price is typed; a sale that's over opens empty,
+so keeping the good drops it). Kept as `items.sale_price`, `sale_from`, `sale_until`.
+
+* **Buyers** see it wherever the good is: the server sends the price as it is at that moment
+  (`pricedAt`): on sale, the sale's price, with the good's price as the price struck through (and
+  what they save), and the sale itself (`sale`) while it's to come or on. A tile and a row say
+  "限时 · 还剩 5 小时"; the good's page and its details have a band counting down to the second
+  (on the server's clock, `now`), or say when one to come starts and its price. The group buy's
+  page and the shop's read their goods again a second after a sale starts or ends.
+* **An order** is priced at the moment it goes in (`priceAt` in `takeOrder`), the same rule. Each
+  line says what the phone showed for one unit (`lines[].price`); a price that has moved since (a
+  sale over, the merchant's change) is refused (`409 price`, with what each costs now), and the page
+  reads it again and says so, rather than charging what the buyer didn't see. A buyer changing an
+  order has it priced again.
+* **Elsewhere**: the 接龙 text gives the sale's price while it's on ("限时特价，原价 $38.00，… 截止"),
+  the editor's list says "限时 $29.80", and a good's page tells search engines the sale's price,
+  good until the sale's end (`priceValidUntil`).

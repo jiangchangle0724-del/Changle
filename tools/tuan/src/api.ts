@@ -9,6 +9,7 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
+import type { Sale } from "./engine/sale";
 import type { Arrived, DeliveryRule, How, Item, Offer, OfferStatus, Order, OrderLine, OrderStatus, PickupPoint, Roster, Shop, ShopKind, ShopStatus, Unit } from "./engine/types";
 
 /** The last four digits of the buyer's phone number ride in this header: with the order's code, they open the order. */
@@ -46,6 +47,8 @@ export interface ApiError {
   items?: { id: string; left: number }[];
   /** min: the least goods for delivery there, in cents */
   min?: number;
+  /** price: the items, and what one unit costs now */
+  prices?: { id: string; price: number }[];
   /** item, place, sold: which one, counting from 0 */
   at?: number;
 }
@@ -79,9 +82,12 @@ export interface PublicItem {
   photo: string | null;
   /** its other pictures, after `photo`: its details swipe through them all */
   photos: string[];
+  /** cents for one unit now: on sale, its sale's price */
   price: number;
-  /** its price before, struck through beside it (above the price), or null */
+  /** its price before, struck through beside it (above the price), or null; on sale, its price */
   compareAt: number | null;
+  /** 限时特价 to come or on (src/engine/sale.ts), or null: none, or over */
+  sale: Sale | null;
   unit: Unit;
   step: number;
   /** the least one order may take */
@@ -185,10 +191,12 @@ export interface ShopGood {
   section: string;
   /** on its shop's page, its place among the shop's best sellers (src/engine/hot.ts): 1 for the most orders, 0 for none */
   hot?: number;
-  /** cents, per unit */
+  /** cents, per unit, now: on sale, its sale's price */
   price: number;
-  /** its price before, struck through beside it (above the price), or null */
+  /** its price before, struck through beside it (above the price), or null; on sale, its price */
   compareAt: number | null;
+  /** 限时特价 to come or on, or null */
+  sale: Sale | null;
   unit: Unit;
   photo: string | null;
   /** some left to order */
@@ -278,8 +286,10 @@ export interface LookedGood {
   name: string;
   variant: string;
   photo: string | null;
+  /** now: on sale, its sale's price, its price as `compareAt` */
   price: number;
   compareAt: number | null;
+  sale: Sale | null;
   unit: Unit;
   /** can be had now: its group buy (or shop) takes orders and some of it is left */
   left: boolean;
@@ -326,7 +336,8 @@ export interface OrderInput {
   ruleId?: string;
   address?: string;
   note?: string;
-  lines: { itemId: string; qty: number }[];
+  /** `price`: what the phone showed for one unit; one that has moved since is refused ("price") rather than charged */
+  lines: { itemId: string; qty: number; price?: number }[];
   /** a code (src/engine/deals.ts): "" or none for none; changing an order, "" takes its code out */
   code?: string;
 }

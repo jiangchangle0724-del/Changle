@@ -3,6 +3,7 @@
 // (1500 = 1.5 lb, 2000 = 2 bags). Times are milliseconds since 1970.
 import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
+import type { Sale } from "./sale";
 
 /** How a thing is sold. Only "lb" is weighed: its price is per pound and its amount is an estimate until the merchant weighs it. */
 export const UNITS = ["each", "box", "bag", "pack", "portion", "lb"] as const;
@@ -75,6 +76,8 @@ export interface Item {
   price: number;
   /** its price before (a compare-at price, 划线价), struck through beside the price for buyers: cents, above the price, or null */
   compareAt: number | null;
+  /** 限时特价: its price for a while, or null (src/engine/sale.ts) */
+  sale: Sale | null;
   unit: Unit;
   /** the smallest change in amount: 1000 for whole things, 500 for half pounds */
   step: number;

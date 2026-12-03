@@ -1125,6 +1125,43 @@ describe("a good's price before (划线价)", () => {
   });
 });
 
+describe("限时特价 (a sale for a while)", () => {
+  it("is kept with its good, priced as it is now wherever buyers see it and in an order; a price that moved since is refused", async () => {
+    const now = Date.now();
+    const on = { price: 2980, from: now - DAY, until: now + DAY };
+    const soon = { price: 2000, from: now + DAY, until: now + 2 * DAY };
+    // (the rice on sale now, the pearl rice from tomorrow, the millet's "sale" no lower than its price: none)
+    const items = offerDoc(now + DAY).items.map((item, n) => (n === 0 ? { ...item, sale: on } : n === 1 ? { ...item, sale: soon } : n === 2 ? { ...item, sale: { ...on, price: item.price } } : item));
+    const at = await start({ items });
+    const rice = at.item("五常大米");
+    expect((await sheets(at)).items.map((item) => item.sale)).toEqual([on, soon, null, null, null]);
+    const shown = await page(at);
+    expect(shown.items.slice(0, 3).map(({ price, compareAt, sale }) => ({ price, compareAt, sale }))).toEqual([
+      { price: 2980, compareAt: 3800, sale: on },
+      { price: 2250, compareAt: null, sale: soon },
+      { price: 880, compareAt: null, sale: null },
+    ]);
+    const found = (await get<SearchPage>(`/search?q=${encodeURIComponent("五常大米")}`)).data.goods.find((good) => good.id === rice);
+    expect(found).toMatchObject({ price: 2980, compareAt: 3800, sale: on });
+    expect((await post<LookPage>("/goods/look", { goods: [{ offerId: at.id, itemId: rice }] })).data.goods[0]).toMatchObject({ price: 2980, compareAt: 3800, sale: on });
+    // an order at the price the phone showed, the sale's
+    const placed = await place(at, [["五常大米", 2000]], { lines: [{ itemId: rice, qty: 2000, price: 2980 }] });
+    expect(said(placed)).toBe("ok");
+    expect(placed.data.order.lines[0]).toMatchObject({ price: 2980, amount: 5960 });
+    // a phone still showing the price before the sale: refused, with what it is now
+    const behind = await place(at, [["五常大米", 1000]], { phone: "604-555-0177", lines: [{ itemId: rice, qty: 1000, price: 3800 }] });
+    expect(said(behind)).toBe("409 price");
+    expect((behind.data as unknown as ApiError).prices).toEqual([{ id: rice, price: 2980 }]);
+    // an end before its start isn't a sale
+    const doc = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data;
+    const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
+    const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items: doc.items.map(strip), points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
+    expect(said(await post(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item, n) => (n === 0 ? { ...item, sale: { ...on, until: on.from } } : item)) }, { session: SESSION.leader }))).toBe("400 item");
+    expect(said(await post<MyOfferDoc>(`/my/offers/${at.id}/doc`, { ...body, items: body.items.map((item, n) => (n === 0 ? { ...item, sale: null } : item)) }, { session: SESSION.leader }))).toBe("ok");
+    expect((await page(at)).items[0]).toMatchObject({ price: 3800, compareAt: null, sale: null });
+  });
+});
+
 describe("a good's pictures", () => {
   it("keep their order after its first, and its page gives them all", async () => {
     const at = await start();

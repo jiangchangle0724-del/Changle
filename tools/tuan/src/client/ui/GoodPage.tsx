@@ -13,6 +13,7 @@ import { fullName, weighed } from "../../engine/types";
 import { keepGood, keptGoods, photoUrl } from "../api";
 import { t, unitName } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
+import { SaleBand } from "./Sale";
 import { Good, tilesOf } from "./Good";
 import { Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
@@ -144,6 +145,7 @@ export function GoodPage(props: GoodPageProps) {
           </div>
         </div>
         <h1 class="detail-name">{item.name}</h1>
+        <SaleBand sale={item.sale} />
         <p class="item-price detail-price">
           <strong>{money(item.price)}</strong>
           <span> / {unitName(item.unit)}</span>

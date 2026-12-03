@@ -6,6 +6,7 @@ import { couponsOf, hasCodes, spendSteps } from "./deals";
 import { lineAmount } from "./money";
 import { buyerMayChange, isOpen, leftOf } from "./order";
 import { tailOf } from "./phone";
+import { pricedAt } from "./sale";
 import type { OfferBook, Order } from "./types";
 
 export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): OfferState => (book.shop.status !== "live" ? "paused" : isOpen(book, now) ? "open" : "closed");
@@ -28,8 +29,8 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       detail: item.detail,
       photo: item.photo,
       photos: item.photos,
-      price: item.price,
-      compareAt: item.compareAt,
+      // (on sale, its sale's price, its price struck through: src/engine/sale.ts)
+      ...pricedAt(item, now),
       unit: item.unit,
       step: item.step,
       least: item.least,

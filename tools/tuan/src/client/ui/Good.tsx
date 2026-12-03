@@ -11,6 +11,7 @@ import { weighed } from "../../engine/types";
 import { photoUrl } from "../api";
 import { t, unitName } from "../i18n";
 import { IconPlus, money, priceText, qtyText, Stepper, useDrawn, Was } from "./common";
+import { SaleTag } from "./Sale";
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). */
 export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
@@ -59,6 +60,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
         <span class="good-pic">
           {photo ? <img src={photoUrl(photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
           {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
+          {left && <SaleTag sale={all.find((one) => one.price === low)?.sale ?? null} tile />}
         </span>
         <span class="good-name">{mark.length ? marked(good.name, mark) : good.name}</span>
         <span class="good-price">

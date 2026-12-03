@@ -131,8 +131,8 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   expect(made.offer).toMatchObject({ title: "本周大米团 · 周五到货", note: "周三晚上截单，周五送货或自提。", state: "open", roster: "anon" });
   expect(vancouverClock(made.offer.closesAt).replace(" ", "T")).toBe(closes);
   expect(made.items.map(({ id: _id, ...item }) => item)).toEqual([
-    { section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, photos: [], price: 3800, compareAt: null, unit: "bag", step: 1000, least: 1000, left: 40_000, perBuyer: 3000, case: null, held: null, allergens: "无" },
-    { section: "蛋肉", name: "手切羊肉片", variant: "", detail: "", photo: null, photos: [], price: 1699, compareAt: null, unit: "lb", step: 500, least: 1000, left: null, perBuyer: null, case: 30_000, held: 0, allergens: "" },
+    { section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, photos: [], price: 3800, compareAt: null, sale: null, unit: "bag", step: 1000, least: 1000, left: 40_000, perBuyer: 3000, case: null, held: null, allergens: "无" },
+    { section: "蛋肉", name: "手切羊肉片", variant: "", detail: "", photo: null, photos: [], price: 1699, compareAt: null, sale: null, unit: "lb", step: 500, least: 1000, left: null, perBuyer: null, case: 30_000, held: 0, allergens: "" },
   ]);
   expect(made.points.map(({ id: _id, ...point }) => point)).toEqual([{ name: "温哥华西区", address: "下单后发具体门牌", hours: "周五 4–7pm" }]);
   expect(made.rules.map(({ id: _id, ...rule }) => rule)).toEqual([{ kind: "area", label: "列治文", min: 0, fee: 500, freeFrom: 6800, hours: "每天 6–9pm" }]);
@@ -612,6 +612,57 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await expect(again.locator(".bar-brand")).toHaveText("确认订单");
   await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*× 2\s*\$76\.00/]);
   await expect(again.locator(".sums-saved")).toHaveText(/−\$14\.00/);
+});
+
+test("限时特价: the merchant gives a good a sale price for a while; buyers see it with the price struck through and the time left, and the page reads the price again once it's over", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await row(page, "五常大米 10kg").click();
+  await expect(field(page, "item-sale-from"), "its times wait for a sale price").toHaveCount(0);
+  await field(page, "item-sale").fill("40");
+  // (typed, its start and end are filled in: from now, for a day)
+  await expect(field(page, "item-sale-from")).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  await expect(page.locator(".sheet .problem")).toHaveText("特价要比现价低");
+  await field(page, "item-sale").fill("29.80");
+  await done(page).click();
+  await expect(row(page, "五常大米 10kg")).toContainText("限时 $29.80");
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+
+  // buyers: the sale's price, the price struck through, the time left; on its page, to the second
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${slug}`);
+  const tile = buyer.locator(".good-cell", { hasText: "五常大米 10kg" });
+  await expect(tile.locator(".good-price")).toContainText("$29.80");
+  await expect(tile.locator(".was")).toHaveText("原价 $38.00");
+  await expect(tile.locator(".good-tag-sale")).toHaveText(/^限时 · 还剩 /);
+  await fits(buyer, "a shop's page with a good on sale");
+  await tile.locator("a.good").click();
+  await expect(buyer.locator(".sale-band")).toHaveText(/限时特价\s*距结束 23:5\d:\d\d/);
+  await expect(buyer.locator(".detail-price")).toContainText("$29.80");
+  await fits(buyer, "a good's page on sale");
+  await buyer.locator(".dock").getByRole("button", { name: "加入 · $29.80" }).click();
+  await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
+  await expect(buyer.locator(".sums-saved")).toHaveText(/比原价省了\s*−\$8\.20/);
+
+  // a sale a few seconds from its end: once it's over, the group buy's page reads the price again
+  const auth = as(SESSION.leader);
+  const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: auth })).json()) as MyOfferDoc;
+  const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
+  const now = Date.now();
+  const items = doc.items.map((item) => strip(item.name.startsWith("东北珍珠米") ? { ...item, sale: { price: 1990, from: now - 60_000, until: now + 4000 } } : item));
+  const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items, points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
+  expect((await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: auth, data: body })).ok()).toBe(true);
+  const late = await phone(browser);
+  await late.goto(`/tuan/t/${id}`);
+  const pearl = late.locator(".item", { hasText: "东北珍珠米" });
+  await expect(pearl.locator(".item-price strong")).toHaveText("$19.90");
+  await expect(pearl.locator(".item-tag-sale")).toHaveCount(1);
+  await expect(pearl.locator(".item-price strong")).toHaveText("$22.50", { timeout: 12_000 });
+  await expect(pearl.locator(".item-tag-sale")).toHaveCount(0);
+  await expect(pearl.locator(".was")).toHaveCount(0);
 });
 
 test("a good's pictures: the merchant adds more after its first; buyers swipe through them in its details, which one of how many on the corner", async ({ browser, request }) => {

@@ -3,6 +3,7 @@
 import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { phoneDigits, phoneKey } from "./phone";
+import { priceAt } from "./sale";
 import { cleanLine, cleanLines } from "./text";
 import { fullName, type DeliveryRule, type How, type Item, type OfferBook, type Order, type Unit } from "./types";
 
@@ -71,7 +72,8 @@ export type RefusalCode =
   | "code" // a code this group buy doesn't have
   | "codemin" // goods under the code's minimum (min: that minimum)
   | "codeused" // the code has been given as many times as it may
-  | "codeonce" // the code goes once a phone number, and this one has had it;
+  | "codeonce" // the code goes once a phone number, and this one has had it
+  | "price"; // a price that isn't what the phone showed: a sale started or over, or the merchant changed it (prices: what they are now)
 
 /** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
 export const TRACK_MAX = 60;
@@ -95,6 +97,8 @@ export interface Refused {
   items?: { id: string; left: number }[];
   /** min: the least goods for delivery there, in cents */
   min?: number;
+  /** price: the items, and what one unit costs now */
+  prices?: { id: string; price: number }[];
 }
 
 /** What one phone number already has standing in a group buy. */
@@ -143,18 +147,22 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   if (raw.lines.length > LINES_MAX) return refuse("bad");
   const byId = new Map(book.items.map((item) => [item.id, item]));
   const wanted = new Map<string, number>();
+  // (each line may say what the phone showed for one unit: a price that has moved since is said, not charged)
+  const moved = new Set<Item>();
   for (const line of raw.lines as unknown[]) {
     if (!line || typeof line !== "object") return refuse("bad");
-    const { itemId, qty } = line as Record<string, unknown>;
+    const { itemId, qty, price } = line as Record<string, unknown>;
     if (typeof itemId !== "string") return refuse("bad");
     const item = byId.get(itemId);
     if (!item) return refuse("item");
+    if (price !== undefined && price !== priceAt(item, now)) moved.add(item);
     if (typeof qty !== "number" || !Number.isInteger(qty) || qty <= 0 || qty % item.step !== 0) return refuse("qty");
     const sum = (wanted.get(itemId) ?? 0) + qty;
     if (sum > QTY_MAX) return refuse("qty");
     wanted.set(itemId, sum);
   }
   for (const [itemId, sum] of wanted) if (sum < byId.get(itemId)!.least) return refuse("qty");
+  if (moved.size) return refuse("price", { prices: [...moved].map((item) => ({ id: item.id, price: priceAt(item, now) })) });
   const want = (item: Item) => wanted.get(item.id) ?? 0;
   const ordered = book.items.filter((item) => wanted.has(item.id));
 
@@ -168,7 +176,7 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
 
   // listed in the group buy's own order, whatever order the phone sent them in
   // (an option is ordered by its whole name: the merchant's sheets and the buyer's order say which)
-  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: item.price, qty: want(item) }));
+  const lines: PricedLine[] = ordered.map((item) => ({ itemId: item.id, name: fullName(item), unit: item.unit, price: priceAt(item, now), qty: want(item) }));
   const goods = goodsOf(lines);
   const weighedGoods = finalGoods(lines.map((line) => ({ ...line, actual: null })));
 
