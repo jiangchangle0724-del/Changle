@@ -332,6 +332,7 @@ styles' prompts (C1's presets) instead, a few seconds behind.
 | `fader` `{ value }` | 0 (all A) to 1 (all B), on a 0.01 grid, only while deck B has a style. Whoever moves it holds it for 1.2 s after their last move (`faderBy`, `faderAt`); the others' moves are quiet till then. A phone sends at most every 120 ms while a finger drags, and the last on release. Light. `mix.weights` follows the decks and the fader (`deckWeights`). |
 | `req` `{ text, song?, yt?, to?, note?, bday?, sing? }` | A song asked for by name (below); `to`, `note` and `bday`: 点给谁 and 生日模式, `sing`: 唱歌模式, and from the speaker `auto`: 歌单空了自动续歌 (below): `song`, the song list's id when they picked it from the suggestions (then the list's title and artist, not what was typed); `yt`, its video on YouTube, `[video id, title, channel]`, every field checked (the whole song plays on the big screen after its drop: 真歌时间, below). Together they are the night's **歌单** (playlist; Steve on Nov 2: "很多人点歌要把它们放到一个playlist，可选择随机排序或按顺序"): 30 each (`DECK.reqEach`, waiting or up next; three until Nov 12, Steve: "一个人一次性可以至少点24首歌"), 100 waiting for the table (`reqMax`), a phone's taken once a second, none after the end. First come, first played, but one player's two songs 10 minutes apart (the plan): a player whose song came on the air in the last 10 minutes (`reqOn`) waits behind the others' songs, and alone theirs still plays (`reqOrder`; the phone says why it waits). The host's 随机 (`shuffle`): the next is any of the waiting ones (of the rested players', while there are some). Every phone shows the list (`phone/DeckPad.tsx`, `Playlist`): up next, then the waiting ones in their order; its player or the host takes one out (`unreq`); the big screen says how many more. An `fx` event `req`. |
 | `unreq` `{ id }` | Its player, or the host: takes back a song waiting or up next (the next one comes up). One whose remix plays already stays. |
+| `import` `{ yt }` | A player: 导入歌单 (below), a YouTube playlist's songs (each `[video id, title, channel]`, checked as a `req` of its own) onto the 歌单 at once, in its order, as many as they have room for (`reqEach`); one a second, as for a song; one chip on the TV. |
 | `autonext` `{ on }` | The host: 歌单空了自动续歌 on or off (below; on in a new booth and one saved before). Off: the speaker's pick waiting goes. |
 | `cheer` `{ k }` | Anyone at the table while someone sings (唱歌模式, below): 👏 🔥 ❤️ 🎉 (`k` 0 to 3), one per 250 ms a phone, counted on the song, flying up the big screen (`fx` `cheer`, light). |
 | `decks` `{ a, b }` (the speaker) | The styles its two decks really sound now (`sounding`; `b` null while B has nothing of its own): a new style plays from its deck's next section once it's recorded. Taken at most once a second; the speaker says it again every 1.5 s until the room has it. |
@@ -564,6 +565,16 @@ singer's phone says the lyrics are on the TV and counts them. When it ends (or i
 keeps who sang it and the count (`sung`), and the big screen says 唱完了 for 5 s. Timed lyrics of
 our own would need a paid licence (Steve's to decide); the karaoke videos carry their own. With
 reduced motion the cheers don't fly (the count goes up), and nothing slides.
+
+**导入歌单** (Steve on Dec 2). A YouTube playlist's link pasted in the 点歌 box (…/playlist?list=, or a
+link with `list=` and no video in it; not a mix YouTube made for one person) shows its songs that can
+play on the TV instead of a search (`phone/ImportList.tsx`; the rooms server's `/yt/list`: the
+playlist's name and its first 50 videos, public or unlisted and embeddable, three calls of the Data
+API, a unit each, cached an hour). The first ones the player has room for are ticked; 加进歌单 sends
+them with `import`, theirs, in the playlist's order. Without YouTube's key it says importing needs
+it; a private or gone playlist, and a day's lookups used up, are said too. NetEase, QQ Music and
+Spotify playlists wait for Steve: the first two only through their unpublished interfaces, Spotify
+with a key of his.
 
 **歌单空了自动续歌** (Steve on Dec 2). When the 歌单 runs out while the night plays (a song asked for
 heard tonight already: the DJ opens the night; not on a night of the host's own songs, not while

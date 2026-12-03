@@ -557,6 +557,8 @@ export type DjCommand =
   | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean; sing?: boolean; auto?: boolean }
   /** the host: 歌单空了自动续歌 on or off */
   | { x: "autonext"; on: boolean }
+  /** 导入歌单: a YouTube playlist's songs at once, each [video id, title, channel] */
+  | { x: "import"; yt: [string, string, string][] }
   /** 唱歌模式: a cheer (CHEER's kind `k`) for whoever sings now */
   | { x: "cheer"; k: number }
   /** the player (anyone at the table, and the speaker: the shared phone): 播放 (carry on after 暂停),

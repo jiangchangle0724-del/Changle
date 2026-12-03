@@ -5675,6 +5675,35 @@ test("dj: 歌单空了自动续歌 (Steve on Dec 2): the speaker's pick when the
   ok(dv("p2").autoNext === true, "back on");
 });
 
+test("dj: 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌单 at once, in its order, as many as the player has room for, one chip on the TV", () => {
+  const e = new RoomEngine(freshRoom("DJIM", clock), host);
+  e.screenHello("tv-im", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const imp = (pid: string, yt: unknown) => {
+    e.act(pid, { a: "g", g: { x: "import", yt } });
+    return e.flush();
+  };
+  const vid = (i: number) => `vid${String(i).padStart(8, "0")}`;
+  const list = (n: number, from = 0) => Array.from({ length: n }, (_, i) => [vid(from + i), `Song ${from + i}`, "Chan"]);
+  ok(nothing(imp("p2", [])) && nothing(imp("p2", "nope")), "nothing to import: nothing");
+  const o = imp("p2", [...list(3), ["bad", "x", "y"], [vid(9), "", "Chan"]]);
+  const mine = dv("p2").deck.reqs.filter((r) => r.by === "p2");
+  ok(mine.length === 3 && mine.map((r) => r.yt).join() === [vid(0), vid(1), vid(2)].join() && mine.every((r) => r.text === "Song " + mine.indexOf(r)), `the good ones, in the playlist's order (${mine.map((r) => r.yt).join(", ")}); one that isn't a video, or has no title: left out`);
+  ok(o.events.filter((ev) => ev.k === "fx" && ev.fx === "req").length === 1, "one chip on the TV for the whole playlist");
+  ok(nothing(imp("p2", list(2, 20))), "another import at once: not taken (one a second, as for a song)");
+  clock += DECK.reqGapMs;
+  imp("p2", list(DECK.reqEach + 5, 40));
+  const theirs = dv("p2").deck.reqs.filter((r) => r.by === "p2").length + (dv("p2").deck.up?.by === "p2" ? 1 : 0);
+  ok(theirs === DECK.reqEach, `as many as they have room for (${theirs} of ${DECK.reqEach})`);
+});
+
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {
   const e = new RoomEngine(freshRoom("DJYT", clock), host);
   e.screenHello("tv-yt", true, "dj");

@@ -9,7 +9,8 @@ import { useStore } from "../../../store";
 import { dataUrl } from "../../../online/config";
 import type { CrateSong } from "../../../shared/dj/types";
 import { AUTO_BY, songName } from "../deck/words";
-import { ytIdOf, type YtHit } from "../../../shared/dj/youtube";
+import { ytIdOf, ytListOf, type YtHit } from "../../../shared/dj/youtube";
+import { ImportList } from "./ImportList";
 import { karaoke, keepSing, singKept, ytInfo, ytSearch } from "./youtube";
 import { EmptyState } from "../../../ui/EmptyState";
 import { Skeleton } from "../../../ui/Skeleton";
@@ -205,6 +206,8 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   // song list has nothing for it (only once the owner has set YouTube's key; till then, links)
   const typed = q.trim();
   const link = ytIdOf(typed);
+  // 导入歌单 (Dec 2): a YouTube playlist's link: its songs to add, not a search
+  const listId = !d.local ? ytListOf(typed) : null;
   // 唱歌模式 (Dec 2): this phone sings its songs (kept on for the next ones): YouTube is searched
   // for their karaoke videos
   const [sing, setSing] = useState(singKept);
@@ -218,7 +221,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   useEffect(() => {
     setSearchFailed(false);
     setFound(null);
-    if (d.local || pick || need || (!link && (Array.from(typed).length < 3 || hits.length > 0 || noTube))) {
+    if (d.local || pick || need || listId || (!link && (Array.from(typed).length < 3 || hits.length > 0 || noTube))) {
       setSearching(false);
       return;
     }
@@ -239,7 +242,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       gone = true;
       window.clearTimeout(id);
     };
-  }, [d.local, pick, need, typed, asked, link, noTube, hits.length, searchAttempt]);
+  }, [d.local, pick, need, typed, asked, link, listId, noTube, hits.length, searchAttempt]);
   const fold = b?.fold ?? ((x: string) => x.toLowerCase());
   const onTube: Entry[] = useMemo(() => {
     if (d.local || pick || !found || found.q !== asked) return [];
@@ -330,7 +333,8 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
   };
   const send = (e: FormEvent) => {
     e.preventDefault();
-    if (ended || full || enough || finding) return;
+    // (a playlist's link: its list below says what goes in)
+    if (ended || full || enough || finding || listId) return;
     if (d.local) {
       // one of the host's songs: picked, or typed out exactly (else it isn't one of them)
       const k = using ? using.fold(q.trim()) : "";
@@ -458,7 +462,20 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
           disabled={ended || enough}
         />
       )}
-      {!need && hits.length + onTube.length > 0 && (
+      {listId && !need && (
+        <ImportList
+          key={listId}
+          id={listId}
+          zh={zh}
+          room={Math.max(0, each - mineN)}
+          send={(list) => {
+            g("import", { yt: list.map(ytReq) });
+            sent();
+          }}
+          cancel={() => setQ("")}
+        />
+      )}
+      {!need && !listId && hits.length + onTube.length > 0 && (
         <ul className="djk-req-hits" aria-label={d.local ? (zh ? "电视上的歌" : "The TV's songs") : zh ? "找到的歌" : "Songs found"}>
           {hits.map((h) => (
             <li key={h.id}>
@@ -483,7 +500,7 @@ export function Requests({ v, me, g, zh, each = DECK.reqEach }: { v: DjView; me:
       {!need && searchFailed && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => setSearchAttempt((n) => n + 1) }} />}
       {!need && !searching && !searchFailed && found?.q === asked && !hits.length && !found.hits.length && <EmptyState title={zh ? "没搜到这首，换个说法试试" : "Nothing came up. Try other words"} />}
       {failed && !using && <span className="djk-req-note">{d.local ? (zh ? "歌单没加载出来，等一下再点" : "The song list didn't load. Try again in a moment") : zh ? "曲库没加载出来，直接输入歌名也行" : "The song list didn't load. Typing the name works too"}</span>}
-      {!need && (
+      {!need && !listId && (
         <>
           {!d.local && (
             <button
