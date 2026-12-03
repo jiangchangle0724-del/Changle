@@ -202,6 +202,6 @@ Outside the repository, in the operator's private encrypted storage or dedicated
 ## 8. After
 
 1. **Fix the root cause:** Patch the bug, tighten the configuration, or rotate credentials. Any change to sign-in, session, crypto, sync, or authorization code requires a non-author review (`SEC-9`) and operator acknowledgement once Phase 3 starts.
-2. **Verify before reopening:** Run tests, confirm the fix in staging (`SEC-11`), and restore `GATE` only after the fix is live.
+2. **Verify before reopening:** Run tests, confirm the fix in staging (`SEC-11`; a staging deployment does not exist yet: **to confirm** before Phase 3, or test locally with `npm run test:server` and `npm run test:app`), and restore `GATE` only after the fix is live.
 3. **Review:** Write a short post-incident note (kept privately if it contains sensitive details).
 4. **Update documents:** Update [`threat-model.md`](threat-model.md), [`security-assessment.md`](security-assessment.md) (if controls or limits changed), and this runbook with any gaps found.

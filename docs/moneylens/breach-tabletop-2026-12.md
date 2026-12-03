@@ -5,8 +5,9 @@ Run on paper before Phase 3 (`PRIV-9` in [`docs/moneylens.md`](../moneylens.md))
 | | |
 |---|---|
 | Date | 2026-12-02 |
-| Participants | Steve (Operator & Privacy Officer), Alex Chen (made-up second person, `ADM-5`) |
+| Walked through by | Antigravity (Gemini), on paper, playing the operator (Steve) and a made-up second person (Alex Chen, `ADM-5`), as a first pass |
 | Runbook tested | [`breach-runbook.md`](breach-runbook.md) |
+| Still to do | The operator and the second person he names go through it once themselves before Phase 3 (about 15 minutes) and sign below |
 
 ## Made-up scenario
 
@@ -75,3 +76,8 @@ No passphrase, no recovery code, no passkey secret, and no `changle.ca` email ad
 3. **Step 3:** Added that mapping a `VaultDO` account ID to an email address requires looking up the ID in `site/worker` (`Hub`), and noted that `VaultDO` events do not log every chunk read.
 4. **Step 4 & Step 5:** Clarified that the operator cannot see passphrase strength beyond the `1.4` floor, and that if wrapped keys leak, **changing the passphrase alone does not protect the old wrapper** — the user must export, erase, and import again (`security-assessment.md` 1.3). Added manual `privacy@changle.ca` email fallback while `LIM-3` breach mail is not wired.
 5. **Step 7:** Added `Date breach determined (UTC)` to the 24-month record template.
+
+## Signed by those who went through it
+
+- Operator: ______________________ Date: __________
+- Second person: ______________________ Date: __________

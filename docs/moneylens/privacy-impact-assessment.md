@@ -89,7 +89,7 @@ Technical and procedural safeguards are documented and tested in [`security-asse
 - **Per-account isolation:** One `VaultDO` SQLite database per user, user ID derived only from the verified session, 128-bit random IDs, dedicated origin `money.changle.ca`, strict CSP (`default-src 'self'`, no inline scripts, no `eval`), exact `Origin` and `Sec-Fetch-Site` checks, and `Cache-Control: no-store, no-transform` (`1.6`–`1.8`, `1.10`).
 - **Sessions:** `__Host-ml` cookie (`Secure`, `HttpOnly`, `SameSite=Strict`), 256-bit token stored as SHA-256, 30-minute idle and 12-hour absolute limits, max 8 sessions, and remote sign-out (`1.7`, `1.10`).
 - **Gate and rate limits:** `GATE` (`closed` / `owner` / `list`) and `ALLOWED_ACCOUNTS` enforced before reaching any `VaultDO`; Cloudflare rate limiters (300/min wrong tokens, 20/min handoff trades per IPv4 or `/64` IPv6); 12 sign-ins/hour; 10 wrong proofs/hour and 30/day; default 10 MB vault and 300 chunk writes/day quotas (`1.6`, `1.8`, `1.9`).
-- **Reviews (`SEC-9`):** Multi-round non-author AI reviews completed across vault crypto (`#653`, `reviews/vault-second-opinion.md`), sync (`1.6`), door (`reviews/door.md`), devices (`reviews/devices.md`), erasing (`reviews/erase-mail-sonnet.md`), privacy/export (`reviews/privacy-claude.md`, `reviews/export-events-sonnet.md`), weekly sweep (`reviews/weekly-sweep-sonnet.md`), consent (`reviews/consent-sonnet.md`), and closing (`reviews/closing-sonnet.md`). Independent human review (`SEC-15`) is still open before Phase 3.
+- **Reviews (`SEC-9`):** Multi-round non-author AI reviews completed across vault crypto (`#653`, `reviews/vault-second-opinion.md`), sync (`1.6`), door (`reviews/door.md`), devices (`reviews/devices.md`), erasing (`reviews/erase-mail-sonnet.md`), privacy/export (`reviews/privacy-claude.md`, `reviews/export-events-sonnet.md`), weekly sweep (`reviews/weekly-sweep-sonnet.md`), consent (`reviews/consent-sonnet.md`), and closing (`reviews/closing-sonnet.md`). The independent review before Phase 3 (`SEC-15`) is by a model that did not write the code (Gemini, `reviews/sec15-independent-gemini.md`); a review by a person or firm not involved comes before Phase 4.
 
 ## 8. Individual rights
 
@@ -101,7 +101,7 @@ Technical and procedural safeguards are documented and tested in [`security-asse
 
 ## 9. Breach
 
-Breach response follows OIPC BC's four-step guidance (contain, evaluate risk, notify, prevent) and PIPEDA's *Breach of Security Safeguards Regulations* (`PRIV-9`). Detailed steps will live in `docs/moneylens/breach-runbook.md` (written in a separate task; table-top exercise required before Phase 3).
+Breach response follows OIPC BC's four-step guidance (contain, evaluate risk, notify, prevent) and PIPEDA's *Breach of Security Safeguards Regulations* (`PRIV-9`). Detailed steps are in [`breach-runbook.md`](breach-runbook.md); a table-top walk-through is in [`breach-tabletop-2026-12.md`](breach-tabletop-2026-12.md).
 
 - **Containment:** The operator (or named second trusted person) can shut the service at once by setting `GATE=closed`, which blocks all API and page requests and clears session cookies without erasing data (`1.23`).
 - **Risk evaluation:** Assess sensitivity of the exposed data, probability of misuse, and whether the data was encrypted (`D1-A`). Compromised vault ciphertext without keys carries lower risk than exposed unencrypted metadata, consent records, security events, or compromised served code.
@@ -150,8 +150,9 @@ Operator-only items required before inviting up to 25 BC residents:
 - [ ] **Create contact addresses:** Set up `privacy@changle.ca` and `security@changle.ca` delivering to the operator, and replace placeholders in `tools/moneylens/legal/` (`PRIV-1`).
 - [ ] **Complete BC lawyer's review:** Have BC counsel review the site-wide and MoneyLens legal documents, consent flow, and Appendix C (including post-deletion consent retention, inactivity period, and whether refusing a material Terms/Notice change must block vault use) (`§6.5`, `1.22`).
 - [ ] **Name second trusted person (`ADM-5`):** Designate a second trusted person who can close or shut down MoneyLens if the operator cannot, and grant them the required access (`1.23`).
-- [ ] **Complete independent security review (`SEC-15`):** Engage an independent human reviewer for sign-in, isolation, crypto, parsing, and security policy, and close findings (`§9`).
-- [ ] **Write breach runbook and run exercise (`PRIV-9`):** Finish `docs/moneylens/breach-runbook.md` and run a table-top breach exercise (`§9`).
+- [ ] **Independent security review (`SEC-15`):** for Phase 3, a review of sign-in, isolation, crypto, parsing and the security policy by a model that did not write the code (Gemini, `reviews/sec15-independent-gemini.md`), with its findings closed; a person or firm before Phase 4 (`§9`).
+- [x] **Breach runbook (`PRIV-9`):** written, `breach-runbook.md`, and walked through on paper with a made-up case, `breach-tabletop-2026-12.md`.
+- [ ] **Run the table-top with people (`PRIV-9`):** the operator and the second person go through `breach-tabletop-2026-12.md` once and sign it.
 - [ ] **Complete Phase 2 drills:** Verify 3 consecutive months of operator statements reconcile to the cent, pass the synthetic restore drill (`T-17`) and deletion drill, measure largest-push CPU time on Free plan, and review shared email budget (`LIM-3`, `1.8`, `§9`).
 - [ ] **Confirm Cloudflare & zone settings:** Confirm Cloudflare Free-plan log retention and `deleteAll()` recovery-history behaviour (`BAK-3`), decide whether to disable Page Shield / analytics beacon for `money.changle.ca` (`1.8`), and add Cloudflare dashboard rate-limit rules (`1.8`).
 - [ ] **Harden operator accounts & repo rules:** Verify phishing-resistant MFA on GitHub, Cloudflare, Resend, and mailbox (`SEC-8`), and confirm GitHub required status checks and required-review rules on MoneyLens paths (`SEC-9`).

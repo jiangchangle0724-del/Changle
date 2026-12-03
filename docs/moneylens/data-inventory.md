@@ -68,7 +68,7 @@ leave it is the AI request, and only after opt-in.
 | Processor | Purpose | Data it handles | Location | Terms to record |
 |---|---|---|---|---|
 | Cloudflare | Hosting, storage, network | Everything in the inventory that is stored or passes through the Worker; financial records as ciphertext | No Canada-only option; in practice the United States and other countries (PRIV-14) | Self-serve subscription agreement and data processing addendum, version and date accepted |
-| Resend | Sign-in codes sent by the accounts service; MoneyLens security and inactivity notices through the same door, once built (none is sent today; the Privacy Notice says MoneyLens sends no email, and changes when one is) | Email address, message content | United States | Terms and DPA, version and date |
+| Resend | Sign-in codes sent by the accounts service; the letters about an erasing that MoneyLens asks it to send (since 2 December 2026, Privacy Notice version 2: when an erasing is asked for and when it is done, with the times and the short name of the device; `mail.ts`); security and inactivity notices through the same door, once built | Email address, message content | United States | Terms and DPA, version and date |
 | AI provider, one, to be chosen (Cloudflare Workers AI or the Gemini API paid tier) | Category suggestions for users who opted in | The fields in AI-3 | To state at build time | No-training and retention terms, re-checked at build time (AI-4) |
 | GitHub | Source code and CI | No user data. Synthetic fixtures only (SEC-12) | United States | n/a |
 
