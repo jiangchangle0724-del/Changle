@@ -130,6 +130,9 @@ export function goldCheerText(n: number, of: number): string {
 /** A phone's verdict on a gold move it got. */
 export const goldVerdictText = () => tr("金色！", "Gold!");
 
+/** The TV when every dancer got a beat PERFECT together. */
+export const allPerfectText = () => tr("全场完美！", "Everyone PERFECT!");
+
 /** The results' highlight (coach/replay.ts): whose, and how many of its beats were PERFECT. */
 export function highlightText(name: string, perfect: number, beats: number): string {
   return perfect >= beats ? tr(`本场高光：${name}，连续 ${beats} 拍完美`, `Highlight: ${name}, ${beats} PERFECT beats in a row`) : tr(`本场高光：${name}，${beats} 拍里 ${perfect} 拍完美`, `Highlight: ${name}, ${perfect} of ${beats} beats PERFECT`);
