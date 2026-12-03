@@ -55,6 +55,9 @@
     // is let in before the conditions of Phase 3 are met.
     "GATE": "owner",
     "ALLOWED_ACCOUNTS": "u38yjgm74bagw"
+    // Closing MoneyLens (ADM-5): "CLOSING": "YYYY-MM-DD", a day at least 60 days away. Every signed-in screen says
+    // so, no new vault is made, and everything is erased on that day (never sooner than 60 days after the server
+    // first sees it). Not set here: not closing. The steps: docs/moneylens/server-shell.md, "Closing".
     // Quotas (LIM-2), when the defaults are to be changed: QUOTA_VAULT_BYTES (10485760),
     // QUOTA_WRITES_PER_DAY (300).
   },

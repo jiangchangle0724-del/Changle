@@ -30,6 +30,7 @@ import { canMove, moveTo } from "./move";
 import type { Lifted } from "./Wallet";
 import { Devices } from "./Devices";
 import { EraseNow, ErasingNotice, ResetVault } from "./Erase";
+import { ClosingNoNew, ClosingNotice } from "./Closing";
 import { Import } from "./Import";
 import { Ledger } from "./Ledger";
 import { Sort } from "./Sort";
@@ -58,8 +59,11 @@ type View =
 
 const ENTERED: Partial<Record<Entered, Key>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
 
-/** Where the page stands when it opens: a handoff code in the address is traded first, and taken out of the address before anything else. */
-async function arrive(ask: Ask): Promise<View> {
+/**
+ * Where the page stands when it opens: a handoff code in the address is traded first, and taken out of the address
+ * before anything else. `closing`: told whether MoneyLens is closing, and from when (ADM-5), as the server said.
+ */
+async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<View> {
   const code = codeIn(location.hash);
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   if (code) {
@@ -68,9 +72,12 @@ async function arrive(ask: Ask): Promise<View> {
     if (entered !== "ok") return { at: "signed-out", note: ENTERED[entered] };
   }
   const stands = await standing(ask);
+  if (stands.at === "no-vault" || stands.at === "vault") closing(stands.closing);
   if (stands.at === "trouble") return stands;
   if (stands.at === "signed-out") return { at: "signed-out", note: stands.why === "not-admitted" ? "outNotAdmitted" : stands.why === "closed" ? "outClosed" : undefined };
   const then = stands.at === "no-vault" ? ({ at: "new" } as const) : ({ at: "locked", vault: stands.vault, passkeys: stands.passkeys } as const);
+  // (while MoneyLens is closing no vault is begun, so there is nothing to agree to before one: ADM-5)
+  if (stands.at === "no-vault" && stands.closing !== null) return then;
   return stands.consent.length > 0 ? { at: "consent", needed: stands.consent, then } : then;
 }
 
@@ -104,15 +111,17 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   useEffect(() => {
     if (view.at !== "consent") setConsentTicks([]);
   }, [view.at]);
+  /** MoneyLens is closing, from when (ADM-5), as the server said when the page last asked where it stands. */
+  const [closing, setClosing] = useState<number | null>(null);
   const start = useCallback(() => {
     setView({ at: "starting" });
-    void arrive(ask).then(setView);
+    void arrive(ask, setClosing).then(setView);
   }, [ask]);
   useEffect(start, [start]);
   /** Asks again where things stand, for a screen whose vault the server says is gone or not the one held now: a vault gone is said to be. */
   const startOver = useCallback(() => {
     setView({ at: "starting" });
-    void arrive(ask).then((next) => setView(next.at === "new" ? { at: "new", note: "newGone" } : next));
+    void arrive(ask, setClosing).then((next) => setView(next.at === "new" ? { at: "new", note: "newGone" } : next));
   }, [ask]);
 
   /**
@@ -285,7 +294,10 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
         {!over && view.at === "signed-out" && <SignedOut note={view.note} />}
         {!over && view.at === "trouble" && <Trouble why={view.why} again={start} />}
         {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at === "locked"} making={view.then.at === "new"} done={() => (setConsentTicks([]), view.then.at === "new" ? moveTo(() => setView(view.then), "step") : setView(view.then))} later={view.then.at === "locked" ? () => (setConsentTicks([]), setView(view.then)) : undefined} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} ticked={consentTicks} setTicked={setConsentTicks} />}
-        {!over && view.at === "new" && <NewVault note={view.note} made={(made) => moveTo(() => setView({ at: "code", draft: made }), "step")} signOut={signOut} devices={() => lay("devices")} />}
+        {/* (MoneyLens closing: every signed-in screen says so, and how to export first; no new vault is begun: ADM-5) */}
+        {!over && closing !== null && (view.at === "locked" || view.at === "open" || view.at === "consent") && <ClosingNotice at={closing} open={view.at === "open"} exportData={() => lay("privacy")} />}
+        {!over && view.at === "new" && closing !== null && <ClosingNoNew at={closing} out={<SignOut signOut={signOut} quiet />} />}
+        {!over && view.at === "new" && closing === null && <NewVault note={view.note} made={(made) => moveTo(() => setView({ at: "code", draft: made }), "step")} signOut={signOut} devices={() => lay("devices")} />}
         {!over && view.at === "code" && <RecoveryCode ask={ask} draft={view.draft} done={() => moveTo(() => setView((now) => (now.at === "code" && now.draft === view.draft ? { at: "open", vault: now.draft.vault } : now)), "step")} another={start} signedOut={() => signedOut()} />}
         {!over && view.at === "locked" && <Unlock ask={ask} vault={view.vault} note={view.note} passkeys={view.passkeys} opened={(vault, calledOff) => {
           const open = (): void => setView({ at: "open", vault, ...(calledOff ? { note: "erasingCalledOff" as const } : {}) });

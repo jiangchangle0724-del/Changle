@@ -798,6 +798,33 @@ try {
   await page.unroute("**/api/vault");
   await page.reload();
 
+  // ---- MoneyLens closing (ADM-5): every signed-in screen says from when everything goes, and how to export first;
+  // with the vault open, a button to Privacy and data; no new vault is begun (the answers made here; then the page is
+  // loaded afresh)
+  await title(page, "打开你的账").waitFor();
+  const closes = Date.UTC(2027, 2, 1, 8);
+  await page.route("**/api/vault", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...real, closing: closes }) }));
+  await page.reload();
+  await title(page, "打开你的账").waitFor();
+  await page.getByText(/^心里有数会在 .+ 关闭。那天起，这里的数据会全部删除。$/).waitFor();
+  await page.getByText("在那之前，打开保险库，就能在「隐私和数据」里导出你的交易和设置。").waitFor();
+  await screen(page, "locked-closing");
+  await page.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
+  await page.getByRole("button", { name: "打开", exact: true }).click();
+  await page.getByRole("button", { name: "去导出", exact: true }).waitFor();
+  await screen(page, "open-closing");
+  await page.getByRole("button", { name: "去导出", exact: true }).click();
+  assert.equal(await page.evaluate("history.state?.moneylens"), "privacy");
+  await page.unroute("**/api/vault");
+  await page.route("**/api/vault", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...real, vault: null, unlocked: false, ways: [], erasing: null, closing: closes }) }));
+  await page.reload();
+  await title(page, "心里有数要关闭了").waitFor();
+  await page.getByText("现在不能再建新的保险库了。").waitFor();
+  assert.equal(await page.getByLabel("口令", { exact: true }).count(), 0);
+  await screen(page, "new-closing");
+  await page.unroute("**/api/vault");
+  await page.reload();
+
   // ---- starting over, from the screen that asks for the passphrase: the vault is to be erased in seven days
   await title(page, "打开你的账").waitFor();
   await page.getByRole("button", { name: "口令和恢复码都忘了？" }).click();

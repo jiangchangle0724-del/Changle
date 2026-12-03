@@ -10,6 +10,9 @@
  * later), and a cap on the number of people (D4) will count them. An account is noted here before
  * its own database is touched, so a database can never exist that the sweep does not know of.
  *
+ * When MoneyLens closes (ADM-5), the registry is also what erases everyone's data, and it keeps when it first saw
+ * the closing day set, so that nobody is told less than sixty days before (`closingSeen`).
+ *
  * It also keeps one value that is about no account: the stamp (flows.ts). Whoever comes to say
  * that an account is gone, or that its address changed, sets a new stamp before doing anything
  * else, and a sign-in reads the stamp before it trades its code and again once its session is
@@ -27,6 +30,8 @@ export function registryTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS fence (one INTEGER PRIMARY KEY CHECK (one = 1), stamp TEXT NOT NULL)`);
   // (the accounts the sweep found missing, and when it first did: sweep.ts)
   db.sql.exec(`CREATE TABLE IF NOT EXISTS missing (id TEXT PRIMARY KEY, since INTEGER NOT NULL)`);
+  // (MoneyLens closing: the day set, and when the server first saw it: ADM-5, gate.ts `closing`)
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS closing (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL, seen INTEGER NOT NULL)`);
 }
 
 /** The stamp as it stands. Empty until the first one is set. */
@@ -85,6 +90,25 @@ export function noteMissing(db: Db, id: string, now: number): void {
 /** The sweep found the account there after all: whatever it noted of it goes. */
 export function foundAgain(db: Db, id: string): void {
   db.sql.exec(`DELETE FROM missing WHERE id = ?`, id);
+}
+
+/**
+ * MoneyLens is closing at `at` (gate.ts, `closing`): when this server first saw that day set, noted now the first time
+ * (or when the day set changed, or what was noted cannot be right). Everything is erased at the later of the day and
+ * `NOTICE` after this, so that whatever day is set, everyone is told sixty days before (worker.ts, `Registry`).
+ */
+export function closingSeen(db: Db, at: number, now: number): number {
+  const row = db.sql.exec(`SELECT at, seen FROM closing WHERE one = 1`).toArray()[0];
+  const seen = row?.seen;
+  if (row && row.at === at && typeof seen === "number" && Number.isSafeInteger(seen) && seen >= 0 && seen <= now) return seen;
+  db.sql.exec(`INSERT INTO closing (one, at, seen) VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET at = excluded.at, seen = excluded.seen`, at, now);
+  return now;
+}
+
+/** MoneyLens is not closing, or no more: a closing set again later is told for sixty days afresh. */
+export function forgetClosing(db: Db): void {
+  // (read first: every sign-in asks, and writes nothing when there is nothing to forget)
+  if (db.sql.exec(`SELECT one FROM closing`).toArray().length > 0) db.sql.exec(`DELETE FROM closing`);
 }
 
 export const countAccounts = (db: Db): number => Number(db.sql.exec(`SELECT COUNT(*) AS n FROM accounts`).toArray()[0]?.n ?? 0);
