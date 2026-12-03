@@ -2040,9 +2040,14 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       if (!u) return err(404, "none");
       if (this.isMaster(u)) return err(400, "self");
       const to = String(b.to ?? "").trim().toLowerCase();
-      const before = this.one(`SELECT 1 AS x FROM email_history WHERE user_id = ? AND old = ? AND at > ?`, u.id, to, Date.now() - REVERT_WITHIN);
-      if (!before || to === u.email) return err(400, "not-before");
+      // (only the change still in effect is undone: the newest one that brought the account to the
+      // address it has now, made by the account, not from here, in the last 30 days, and `to` is
+      // where it came from; so a second tap can't send it back to the taker's address)
+      const last = this.one(`SELECT old, device FROM email_history WHERE user_id = ? AND new = ? AND at > ? ORDER BY at DESC LIMIT 1`, u.id, u.email, Date.now() - REVERT_WITHIN);
+      if (!last || last.device === "admin" || String(last.old) !== to || to === u.email) return err(400, "not-before");
       if (this.one(`SELECT 1 AS x FROM users WHERE email = ? AND id != ?`, to, u.id)) return err(409, "taken");
+      // (nor to an address shut out here, or one that would make it an admin: as for any change)
+      if (this.emailUnusable(u, to)) return err(400, "unusable");
       const was = u.email;
       this.sql.exec(`UPDATE users SET email = ? WHERE id = ?`, to, u.id);
       this.sql.exec(`INSERT INTO email_history (user_id, old, new, at, ip, device) VALUES (?, ?, ?, ?, ?, ?)`, u.id, was, to, Date.now(), c.ip, "admin");

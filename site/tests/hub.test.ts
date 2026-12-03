@@ -1336,6 +1336,7 @@ function fakeStripe(live: boolean) {
     [[ann.id, "ann@example.test", "thief@example.test", false]],
   );
   assert.equal((await admin("/admin/email/revert", { uid: ann.id, to: "nobody@example.test" })).status, 400, "only to an address the account had");
+  assert.equal((await admin("/admin/email/revert", { uid: ann.id, to: "ann@example.test" }, ben.token, "ben-phone-0001")).status, 403, "only by the site's owner");
   assert.equal((await admin("/admin/email/revert", { uid: boss.id, to: "x@example.test" })).status, 400, "not the owner's own");
   mails.length = 0;
   changed.length = 0;
@@ -1349,6 +1350,7 @@ function fakeStripe(live: boolean) {
   assert.deepEqual(changed, [ann.id], "MoneyLens told the email changed");
   const after = (await overview()).waiting.moved;
   assert.deepEqual([after[0].from, after[0].to, after[0].admin], ["thief@example.test", "ann@example.test", true], "the put-back shows as made from here");
+  assert.deepEqual((await admin("/admin/email/revert", { uid: ann.id, to: "thief@example.test" })).json, { error: "not-before" }, "a second tap doesn't send it back to the taker");
   const code = (await req(hub, "POST", "/auth/code", { email: "ann@example.test", lang: "zh" }, "", "ann-new-phone-0001")).json.dev;
   assert.ok((await req(hub, "POST", "/auth/verify", { email: "ann@example.test", code }, "", "ann-new-phone-0001")).json.token, "Ann signs in with her address again");
   ok("back office: an email change shows, and can be put back: every phone out, both addresses and MoneyLens told");
@@ -1360,6 +1362,14 @@ function fakeStripe(live: boolean) {
   assert.ok(eve.id);
   assert.deepEqual((await admin("/admin/email/revert", { uid: ben.id, to: "ben@example.test" })).json, { error: "taken" });
   ok("back office: an address another account has now isn't given back");
+
+  // an address shut out here since: not given back either
+  const fay = await join(hub, "fay@example.test", "fay-phone-0001");
+  const c4 = await req(hub, "POST", "/me/email", { email: "fay-new@example.test", lang: "zh" }, fay.token, "fay-phone-0001");
+  assert.equal((await req(hub, "POST", "/me/email/confirm", { code: c4.json.dev, oldCode: c4.json.devNow }, fay.token, "fay-phone-0001")).status, 200);
+  s.db.prepare("INSERT INTO bans (k, note, at) VALUES ('e:fay@example.test', 'test', ?)").run(Date.now());
+  assert.deepEqual((await admin("/admin/email/revert", { uid: fay.id, to: "fay@example.test" })).json, { error: "unusable" });
+  ok("back office: nor to an address shut out here since");
 
   const c3 = await req(hub, "POST", "/me/email", { email: "eve-new@example.test", lang: "zh" }, eve.token, "eve-phone-0001");
   assert.equal((await req(hub, "POST", "/me/email/confirm", { code: c3.json.dev, lost: true }, eve.token, "eve-phone-0001")).status, 200);
