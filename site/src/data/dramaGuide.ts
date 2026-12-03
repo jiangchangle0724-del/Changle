@@ -1,6 +1,7 @@
 import type { T } from "../i18n";
 import { SCENES } from "./drama";
 import { GROUP_GUIDES } from "./dramaGroupGuides";
+import { HOT_GUIDES } from "./dramaHotGuides";
 
 /**
  * 戏精大赏 · how to act a scene, for people who never have.
@@ -1531,6 +1532,8 @@ export const GUIDES: Record<string, SceneGuide> = {
   },
   // the scenes set in one community's everyday life
   ...GROUP_GUIDES,
+  // 辣 (Dec 2)
+  ...HOT_GUIDES,
 };
 
 /** The guide for a built-in scene, if it has one yet. */
