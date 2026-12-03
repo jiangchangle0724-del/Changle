@@ -25,7 +25,7 @@ import QRCode from "qrcode";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { balances, convert, expensesOf, isRate, MAX_AMOUNT, MAX_MEMBERS, nextRot, portions, settlement, spent, toMinor, fromMinor, type Decimals, type Expense, type Ledger, type Split } from "../src/split/core";
+import { balances, convert, expensesOf, isRate, ITEM_NAME_MAX, itemPortions, MAX_AMOUNT, MAX_ITEMS, MAX_MEMBERS, MAX_PORTION, nextRot, portions, settlement, spent, toMinor, fromMinor, type Decimals, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
 import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, mostPaid, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, type Draft } from "../src/split/draft";
 import { currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
 import { asAmountText, MAX_TERMS, press, totalOf, type Key } from "../src/split/input";
@@ -41,13 +41,13 @@ import { historyOf, RESTORE_DAYS, whenText, type Logged } from "../src/split/his
 import { dayText, isStale, pictureOf, stepsPrint, type Made } from "../src/split/picture";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
-import { peopleOf, statementOf } from "../src/split/people";
+import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
 import { CATEGORIES, isCategory } from "../src/split/categories";
 import { byKind, categoryOf, guessed } from "../src/split/kinds";
 import { bare as bareText, matches, sumOf } from "../src/split/search";
 import { fitWithin, megabytes, PHOTO_EDGE, QUOTA, receiptsLeft, TROUBLE_WORD, troubleOf, type PhotoTrouble } from "../src/split/photos";
 import { asDone, asItemsReply, asMine, asPushed, asReadReply, asReminded, asSince, asSnapshot } from "../src/split/shape";
-import { hadOf, itemParts } from "../src/split/items";
+import { holders, linesOf, progressOf, withPortion } from "../src/split/items";
 import { contactOf, dialOf, isEmail, isPhone, keepContact, mailHref, mailOf, markReminded, remindedAt, reminderText, smsHref } from "../src/split/remind";
 import { newId, newKey, parseSaved } from "../src/split/store";
 import { hold, shown, type Held } from "../src/split/sync";
@@ -342,9 +342,9 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   eq([byAmounts.amounts, draftProblem(byAmounts, five), draftProblem({ ...byAmounts, amounts: { s: "15", w: "15" } }, five)], [{ s: "21.00", w: "21.00" }, null, { what: "sum", off: 1200 }], "shared by amounts, the amounts are in the ledger's currency and add up to what it comes to: 15 and 15 leaves 12.00 of the 42.00");
 
   // what is said to the ledger
-  eq(saying(thirty, five), { payer: "s", payers: null, amount: 4200, note: "", split: even, date: "2026-11-13", merchant: null, place: null, payment: null, category: null, refund: null, paidIn: { currency: "USD", amount: 3000, rate: "1.40" }, tip: null, tax: null }, "paid in another currency, an expense says both amounts and the rate as it was typed (and no tip or tax, and the day: today, for a new one)");
+  eq(saying(thirty, five), { payer: "s", payers: null, amount: 4200, note: "", split: even, date: "2026-11-13", merchant: null, place: null, payment: null, category: null, refund: null, items: null, paidIn: { currency: "USD", amount: 3000, rate: "1.40" }, tip: null, tax: null }, "paid in another currency, an expense says both amounts and the rate as it was typed (and no tip or tax, and the day: today, for a new one)");
   eq(saying({ ...thirty, rate: "1." }, five)?.paidIn, { currency: "USD", amount: 3000, rate: "1" }, "(a rate left at 1. is kept as 1)");
-  eq([saying(home, five), saying(waiting, five), saying({ ...thirty, text: "" }, five)], [{ payer: "s", payers: null, amount: 8640, note: "", split: even, date: "2026-11-13", merchant: null, place: null, payment: null, category: null, refund: null, paidIn: null, tip: null, tax: null }, null, null], "in the ledger's own, it says there is no other currency (and no tip or tax); while something is wrong with it, it says nothing at all");
+  eq([saying(home, five), saying(waiting, five), saying({ ...thirty, text: "" }, five)], [{ payer: "s", payers: null, amount: 8640, note: "", split: even, date: "2026-11-13", merchant: null, place: null, payment: null, category: null, refund: null, items: null, paidIn: null, tip: null, tax: null }, null, null], "in the ledger's own, it says there is no other currency (and no tip or tax); while something is wrong with it, it says nothing at all");
 
   // opened again
   const recorded = applyChange(five, { do: "expense", expense: { kind: "expense", id: "e", at: NOW - HOUR, ...(({ paidIn, files, tip, tax, date, merchant, place, payment, ...said }) => ({ ...said, ...(date ? { date } : {}), ...(merchant ? { merchant } : {}), ...(place ? { place } : {}), ...(payment ? { payment } : {}) }))(saying(thirty, five)!), rot: 0, paidIn: saying(thirty, five)!.paidIn! } })!;
@@ -1719,35 +1719,83 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([found("小王"), found("Steve"), found("阿美")], [["e1"], ["e1"], []], "search finds it by each of them who paid");
 }
 
-// ---------- 28. 小票逐项分: each line shared by who had it, the rest the same way ----------
+// ---------- 28. 一起认领 on the screens: the lines read, tapped on the draft, saved, and shown ----------
 {
-  const roster = ["s", "w", "m"];
-  const lines = [
-    { name: "Poutine", amount: 2400, who: ["s", "w", "m"] },
-    { name: "Burger", amount: 1850, who: ["w"] },
-    { name: "Beer", amount: 2700, who: ["s", "m"] },
-  ];
-  eq(hadOf(lines, roster), [2150, 2650, 2150], "what each had: the poutine three ways, the burger 小王's, the beer two ways");
-  const parts = itemParts(lines, 7860, roster)!;
-  eq([parts, Object.values(parts).reduce((a, n) => a + n, 0)], [{ s: 2432, w: 2997, m: 2431 }, 7860], "$78.60 (tax and all) in the same proportion: each part, and together the whole");
-  eq(itemParts(lines, 6950, roster), { s: 2150, w: 2650, m: 2150 }, "no tax or tip: each one's lines exactly");
-  eq([itemParts(lines.map((l) => ({ ...l, who: [] })), 7860, roster), itemParts([], 100, roster)], [null, null], "nobody had anything: nothing to share by");
-  eq(itemParts([{ name: "Tea", amount: 301, who: ["s", "w"] }], 301, roster), { s: 151, w: 150 }, "an odd cent of a line to the first who had it");
-  eq(Object.keys(itemParts([{ name: "Tea", amount: 300, who: ["w"] }, { name: "Water", amount: 200, who: [] }], 500, roster)!), ["w"], "a line nobody had goes with the rest: here all to 小王, who alone had anything");
+  const people = [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }];
+  const l = startLedger("c", "宵夜", "CAD", people);
+  const roster = people.map((p) => p.id);
+  // the lines as read off a receipt: an id each, a name on one line (one read with none called by its place), the sum in cents; a line of nothing left out
+  eq(
+    linesOf([{ name: "  Poutine\n large ", amount: "24.00" }, { name: "", amount: "1.5" }, { name: "Water", amount: "0.00" }, { name: "Beer", amount: "27" }], 2, (n) => `#${n}`),
+    [{ id: "i1", name: "Poutine large", amount: 2400 }, { id: "i2", name: "#2", amount: 150 }, { id: "i4", name: "Beer", amount: 2700 }],
+    "read: each line an id, its name on one line (#2 for the one with none), in cents; the free water left out",
+  );
+  eq(
+    [linesOf([{ name: "x".repeat(99), amount: "1" }], 2, String)[0].name.length, linesOf(Array.from({ length: 99 }, () => ({ name: "Tea", amount: "1" })), 2, String).length, linesOf([{ name: "Ramen", amount: "1200" }], 0, String)[0].amount],
+    [ITEM_NAME_MAX, MAX_ITEMS, 1200],
+    "a name of at most 60 characters, at most 80 lines, and yen in whole yen",
+  );
+  // a tap on the draft's own lines
+  const tea: Item = { id: "i1", name: "Tea", amount: 900 };
+  const yours = withPortion(tea, "s", 1);
+  eq(
+    [yours, withPortion(yours, "w", 2), withPortion(withPortion(yours, "w", 2), "s", 0), withPortion(yours, "s", 0), withPortion(tea, "s", 500).by],
+    [{ ...tea, by: { s: 1 } }, { ...tea, by: { s: 1, w: 2 } }, { ...tea, by: { w: 2 } }, tea, { s: MAX_PORTION }],
+    "a tap: yours; 小王 had two of it; yours off again; the last one off leaves it nobody's; never more than 99",
+  );
+  const lines: Item[] = [{ id: "i1", name: "Poutine", amount: 2400, by: { m: 1, s: 1, w: 1 } }, { id: "i2", name: "Burger", amount: 1850, by: { w: 1 } }, { id: "i3", name: "Beer", amount: 2700 }, { id: "i4", name: "Fries", amount: 910 }];
+  eq([progressOf(lines), progressOf([]), holders(lines[0], l).map((m) => m.id)], [{ done: 2, of: 4, open: 3610 }, { done: 0, of: 0, open: 0 }, ["s", "w", "m"]], "how far it got: two of four lines claimed, $36.10 of them nobody's yet; who had a line, in the roster's order");
+  // the draft: 按小票 is a way to share, kept with its lines; without lines it can't be saved
+  const d = { ...blankDraft(l, "s", 5000), text: "78.60" };
+  const byItems = { ...shareBy(d, "items", l, 2), items: lines };
+  eq([byItems.how, sharers(byItems, l, 2), splitOf(byItems, 2)], ["items", ["s", "w", "m"], { how: "equal", among: ["s", "w", "m"] }], "按小票: everyone it is for (what nobody claimed is theirs to share), an even split underneath");
+  eq([shareBy({ ...d, among: ["s", "w"] }, "items", l, 2).among, sharers({ ...shareBy({ ...d, among: ["s", "w"] }, "items", l, 2), items: [{ ...lines[1], by: { m: 1 } }] }, l, 2)], [["s", "w"], ["s", "w", "m"]], "for two of three, it stays theirs; one who claimed a line is in it too");
+  eq([draftProblem({ ...byItems, items: null }, l), draftProblem({ ...byItems, items: [] }, l), draftProblem(byItems, l), draftProblem({ ...byItems, refund: true }, l)], [{ what: "items" }, { what: "items" }, null, { what: "items" }], "no lines yet, or none: can't be saved; with them it can; a refund is never by its lines");
+  const said = saying(byItems, l)!;
+  eq([said.items, saying(d, l)?.items, saying({ ...shareBy(byItems, "equal", l, 2) }, l)?.items], [lines, null, null], "saved: its lines, claims and all; shared any other way, none (and an edit drops them)");
+  // saved, opened again, shown
+  const night = addExpense(l, { id: "e1", at: 1000, payer: said.payer, amount: said.amount, note: "宵夜", split: said.split, items: said.items! });
+  const e = expensesOf(night)[0];
+  eq([draftOf(e, night).how, draftOf(e, night).items, draftOf(e, night).among], ["items", lines, ["s", "w", "m"]], "opened: 按小票, its lines as claimed, for everyone");
+  eq([sharedHow(e, night, "s", "zh"), sharedHow(e, night, "s", "en"), sharedHow({ ...e, items: lines.map((it) => ({ ...it, by: { s: 1 } })) }, night, "s", "zh")], ["按小票 · 2 样没人认领", "by item · 2 unclaimed", "按小票分"], "its row: how many lines nobody has claimed; once all are, by item");
+  const found = (typed: string) => expensesOf(night).filter((x) => matches(x, night, typed, "s", "zh")).map((x) => x.id);
+  eq([found("burger"), found("Fries"), found("ramen")], [["e1"], ["e1"], []], "search finds it by what was on its receipt");
+  // 2,000 receipts tapped at random on the draft: what is saved can be kept, and the parts come to what was paid
   let bad = "";
   const r = rng(28);
   for (let n = 0; n < 2000 && !bad; n++) {
-    const ls = Array.from({ length: 1 + Math.floor(r() * 8) }, (_, i) => ({ name: `L${i}`, amount: 1 + Math.floor(r() * 9000), who: roster.filter(() => r() < 0.6) }));
+    let ls = linesOf(Array.from({ length: 1 + Math.floor(r() * 9) }, (_, i) => ({ name: `L${i}`, amount: (1 + Math.floor(r() * 9000)) / 100 + "" })), 2, String);
+    for (let t = Math.floor(r() * 12); t > 0; t--) {
+      const it = ls[Math.floor(r() * ls.length)];
+      ls = ls.map((x) => (x.id === it.id ? withPortion(x, roster[Math.floor(r() * 3)], Math.floor(r() * 4)) : x));
+    }
     const total = 1 + Math.floor(r() * 50000);
-    const p = itemParts(ls, total, roster);
-    const had = hadOf(ls, roster);
-    if (!had.some((x) => x > 0)) {
-      if (p !== null) bad = `run ${n}: nobody had anything, yet parts`;
-    } else if (!p || Object.values(p).reduce((a, x) => a + x, 0) !== total) bad = `run ${n}: the parts don't come to the whole`;
-    else if (roster.some((id, i) => !had[i] && p[id])) bad = `run ${n}: someone who had nothing has a part`;
-    else if (roster.some((id, i) => roster.some((jd, j) => had[i] > had[j] && (p[id] ?? 0) + 1 < (p[jd] ?? 0)))) bad = `run ${n}: who had more pays less`;
+    const dd = { ...shareBy({ ...blankDraft(l, "s", 5000), text: String(total / 100) }, "items", l, 2), among: roster.filter(() => r() < 0.7), items: ls };
+    if (!dd.among.length) dd.among = ["w"];
+    const s = saying(dd, l);
+    if (!s) bad = `run ${n}: a sound draft by its lines couldn't be saved`;
+    else {
+      const kept = expensesOf(addExpense(l, { id: "x", at: 1, payer: s.payer, amount: s.amount, note: "", split: s.split, items: s.items! }))[0];
+      const parts = kept ? itemPortions(kept.amount, kept.items!, kept.split, 0, roster) : {};
+      if (!kept) bad = `run ${n}: what the draft saves isn't kept`;
+      else if (Object.values(parts).reduce((a, x) => a + x, 0) !== kept.amount) bad = `run ${n}: the parts don't come to what was paid`;
+      else if (Object.keys(parts).some((id) => parts[id] && !dd.among.includes(id) && !ls.some((it) => (it.by?.[id] ?? 0) > 0))) bad = `run ${n}: someone it isn't for, who claimed nothing, has a part`;
+    }
   }
-  eq(bad, "", "2,000 random receipts: the parts come to the whole, nobody who had nothing pays, and who had more never pays less");
+  eq(bad, "", "2,000 receipts tapped at random: each saves, its parts come to what was paid, and nobody it isn't for pays unless they claimed something");
+  // faces: who had what at a glance, so 阿甲 and 阿乙 aren't both 阿, and each is a color of their own
+  eq(
+    [markOf("小王"), markOf("阿美"), markOf("老张"), markOf("小"), markOf("小 王"), markOf(" steve"), markOf("大卫"), markOf("🍺 Bob"), markOf("")],
+    ["王", "美", "张", "小", "小", "S", "大", "🍺", ""],
+    "a face: 小王 by 王, 阿美 by 美, 老张 by 张; 小 alone, or apart from the name, as it is; a letter in capitals; 大卫 as it starts; an emoji whole",
+  );
+  const crowd = Array.from({ length: 16 }, (_, i) => ({ id: `k${i * 7}q` }));
+  const tones = tonesOf(crowd);
+  eq(
+    [new Set(crowd.slice(0, TONES).map((m) => tones[m.id])).size, Object.values(tones).every((t) => Number.isInteger(t) && t >= 0 && t < TONES), JSON.stringify(tonesOf(crowd.slice(0, 3))) === JSON.stringify(Object.fromEntries(crowd.slice(0, 3).map((m) => [m.id, tones[m.id]]))), JSON.stringify(tonesOf([...crowd])) === JSON.stringify(tones)],
+    [TONES, true, true, true],
+    "colors: fifteen people, fifteen colors; always one of them; nobody's changes for someone added after them; the same on every phone",
+  );
   // the server's answer, as the phone takes it
   eq(
     [asItemsReply({ items: { total: "78.60", items: [{ name: " Poutine ", amount: "24.00" }, { name: "", amount: "1.00" }, { name: "Beer", amount: "lots" }] } }), asItemsReply({ items: null }), asItemsReply({ items: { total: "x", items: [{ name: "Tea", amount: "3" }] } }), asItemsReply({ items: { items: [] } }), asItemsReply({ read: null })],

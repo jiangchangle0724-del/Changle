@@ -6,7 +6,7 @@
  */
 import type { Lang } from "../i18n";
 import type { Sent } from "./changes";
-import { balances, expensesOf, type Expense, type Ledger, type Settlement } from "./core";
+import { balances, claimed, expensesOf, type Expense, type Ledger, type Settlement } from "./core";
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
@@ -139,6 +139,11 @@ export function paidBy(e: Expense, l: Ledger, me: string | undefined, lang: Lang
 
 /** How an expense was shared, in a few words for its row. */
 export function sharedHow(e: Expense, l: Ledger, me: string | undefined, lang: Lang): string {
+  // (一起认领: by its receipt's lines, and how many of them nobody has claimed yet)
+  if (e.items) {
+    const open = e.items.filter((it) => !claimed(it)).length;
+    return open ? say(lang, "claimRow", { n: open }) : say(lang, "claimRowDone");
+  }
   const s = e.split;
   if (s.how === "shares") return say(lang, "splitShares");
   if (s.how === "exact") return say(lang, "splitExact");

@@ -9,14 +9,15 @@
  * amount comes to at the rate. That is the plan's rule: convert first, then share.
  */
 import { CURRENCIES, type Rates } from "../tools/money";
-import { allot, convert, expensesOf, fromMinor, isAmount, problem, toMinor, type Decimals, type Expense, type Ledger, type Problem, type Split } from "./core";
+import { allot, convert, expensesOf, fromMinor, isAmount, problem, toMinor, type Decimals, type Expense, type Item, type Ledger, type Problem, type Split } from "./core";
 import { decimalsOf, localDay } from "./format";
 import type { ExpenseEdit } from "./ops";
 import { lastPaidIn, paidInOf, RECENT, settled, startingRate, todaysRate } from "./rates";
 import type { Category } from "./categories";
 import type { Reading } from "./shape";
 
-export type How = Split["how"];
+/** How it is shared: three ways a split says, and 按小票 (一起认领: by its receipt's lines, core/items.ts). */
+export type How = Split["how"] | "items";
 
 export type Draft = {
   /** the amount as typed on the keypad ("86.4"), in `currency`; empty before anything is typed */
@@ -70,6 +71,13 @@ export type Draft = {
   refund: boolean;
   /** 几个人一起付: what each typed they paid, in the ledger's currency ("100", "86"); null when `payer` paid it all */
   payers: Record<string, string> | null;
+  /**
+   * 一起认领: its receipt's lines (core/types.ts, Item), once read, with who had each as tapped
+   * here; null before they are. Kept when how it is shared is 按小票 (`how` "items"); shared any
+   * other way, they wait here unsaid, and 按小票 again brings them back. The lines nobody had are
+   * shared by `among`.
+   */
+  items: Item[] | null;
 };
 
 /**
@@ -103,6 +111,7 @@ export function blankDraft(l: Ledger, me: string | undefined, now: number): Draf
     category: null,
     refund: false,
     payers: null,
+    items: null,
   };
 }
 
@@ -121,8 +130,9 @@ export function draftOf(e: Expense, l: Ledger): Draft {
     asking: false,
     untouched,
     payer: e.payer,
-    how: s.how,
-    among: s.how === "equal" ? [...s.among] : [],
+    // (by its receipt's lines: the lines nobody had are shared by whoever its split takes in)
+    how: e.items ? "items" : s.how,
+    among: s.how === "equal" ? [...s.among] : e.items && s.how === "shares" ? Object.keys(s.shares).filter((id) => s.shares[id] > 0) : [],
     shares: s.how === "shares" ? { ...s.shares } : {},
     amounts: s.how === "exact" ? Object.fromEntries(Object.entries(s.amounts).map(([id, n]) => [id, n ? fromMinor(n, decimals) : ""])) : {},
     note: e.note,
@@ -135,6 +145,7 @@ export function draftOf(e: Expense, l: Ledger): Draft {
     category: e.category ?? null,
     refund: !!e.refund,
     payers: e.payers ? Object.fromEntries(Object.entries(e.payers).map(([id, n]) => [id, fromMinor(n, decimalsOf(l.currency))])) : null,
+    items: e.items ? e.items.map((it) => ({ ...it, ...(it.by ? { by: { ...it.by } } : {}) })) : null,
   };
 }
 
@@ -232,13 +243,16 @@ export function rated(d: Draft, l: Ledger, today: Rates | null | undefined, fail
 
 /** Who takes part in the draft as it stands, in roster order. */
 export function sharers(d: Draft, l: Ledger, decimals: Decimals): string[] {
-  const takes = (id: string) => (d.how === "equal" ? d.among.includes(id) : d.how === "shares" ? (d.shares[id] ?? 0) > 0 : (toMinor(d.amounts[id] ?? "", decimals) ?? 0) > 0);
+  // (按小票: whoever had a line, and whoever shares the lines nobody had)
+  const takes = (id: string) =>
+    d.how === "equal" ? d.among.includes(id) : d.how === "items" ? d.among.includes(id) || !!d.items?.some((it) => (it.by?.[id] ?? 0) > 0) : d.how === "shares" ? (d.shares[id] ?? 0) > 0 : (toMinor(d.amounts[id] ?? "", decimals) ?? 0) > 0;
   return l.members.map((m) => m.id).filter(takes);
 }
 
 /** The draft's way of sharing, as the ledger keeps it. Typed amounts that aren't amounts count as nothing (and the sum then shows it). */
 export function splitOf(d: Draft, decimals: Decimals): Split {
-  if (d.how === "equal") return { how: "equal", among: d.among };
+  // (按小票: the split says who shares the lines nobody had)
+  if (d.how === "equal" || d.how === "items") return { how: "equal", among: d.among };
   if (d.how === "shares") return { how: "shares", shares: Object.fromEntries(Object.entries(d.shares).filter(([, n]) => n > 0)) };
   const amounts: Record<string, number> = {};
   for (const [id, text] of Object.entries(d.amounts)) {
@@ -257,9 +271,10 @@ export function splitOf(d: Draft, decimals: Decimals): Split {
 export function shareBy(d: Draft, how: How, l: Ledger, decimals: Decimals, rot = 0): Draft {
   if (how === d.how) return d;
   const everyone = l.members.map((m) => m.id);
-  const now = sharers(d, l, decimals);
+  // (from 按小票: whoever shared the lines nobody had)
+  const now = d.how === "items" ? d.among : sharers(d, l, decimals);
   const who = now.length ? now : everyone;
-  if (how === "equal") return { ...d, how, among: who };
+  if (how === "equal" || how === "items") return { ...d, how, among: who };
   if (how === "shares") return { ...d, how, shares: Object.fromEntries(who.map((id) => [id, d.shares[id] > 0 ? d.shares[id] : 1])) };
   const amount = amountOf(d, l) ?? 0;
   const byShares = d.how === "shares" && now.length > 0;
@@ -278,7 +293,8 @@ export function draftProblem(d: Draft, l: Ledger): Problem | PaidProblem | null 
   if (abroad(d, l) && !settled(d.rate)) return { what: "rate" };
   const amount = amountOf(d, l);
   if (!amount || !isAmount(amount)) return { what: "amount" };
-  return problem({ payer: d.payer, amount, split: splitOf(d, decimalsOf(l.currency)) }, l.members.map((m) => m.id)) ?? payersProblem(d, l);
+  // (按小票: its lines have to be read before it can be kept: none is a problem of its own, "items")
+  return problem({ payer: d.payer, amount, split: splitOf(d, decimalsOf(l.currency)), ...(d.how === "items" ? { items: d.items ?? [], refund: d.refund || undefined } : {}) }, l.members.map((m) => m.id)) ?? payersProblem(d, l);
 }
 
 /** Several who paid, in smallest units (those above nothing), in the roster's order; null when one paid it all. */
@@ -332,6 +348,8 @@ export function saying(d: Draft, l: Ledger): ExpenseEdit | null {
     category: d.category,
     // (always said, so an edit turns it either way)
     refund: d.refund ? (true as const) : null,
+    // (按小票: its lines, said; shared any other way, null, so an edit takes them off)
+    items: d.how === "items" && d.items ? d.items : null,
   };
   // (a refund has no tip or tax)
   const extras = d.refund ? { tip: null, tax: null } : extrasOf(d);
