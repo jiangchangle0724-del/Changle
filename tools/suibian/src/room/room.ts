@@ -281,9 +281,15 @@ export class Room {
         this.st.featured = [...(this.st.featured ?? []), ...next];
         this.st.batch = (this.st.batch ?? 0) + 1;
         for (const x of Object.values(this.st.members)) x.ballotDone = false;
+        this.askDetails(next);
         this.bump();
         break;
       }
+      case "open":
+        // A short card opened: its photos and reviews too.
+        if (ph !== "cards" || typeof msg.id !== "string" || !this.liveCards().includes(msg.id)) return;
+        this.askDetails([msg.id]);
+        break;
       case "back":
         // One step back (Steve, 2026-11-26). A tap meant for another screen (two quick taps on the
         // same corner) must not go back twice.
@@ -510,12 +516,8 @@ export class Room {
     this.st.phase = "cards";
     this.st.phaseEnds = null; // no clock: see TIMING
     for (const m of Object.values(this.st.members)) m.moodDone = true;
-    // Photos and reviews only for the top of the list, and only once (Google bills each place's
-    // details): back in round 1 and here again with the same places, nothing is asked twice.
-    const asked = (this.st.detailed ??= []);
-    const need = ids.slice(0, E.TOP_COUNT).filter((id) => !asked.includes(id));
-    asked.push(...need);
-    if (need.length) this.want = { k: "details", ids: need };
+    // Photos and reviews for the top of the list; the rest when someone opens them (open).
+    this.askDetails(ids.slice(0, E.TOP_COUNT));
     this.bump();
   }
 
@@ -543,6 +545,18 @@ export class Room {
     return cards.filter((c) => !vetoed.has(c) && here.every((m) => ballots.get(m.id)!.approve.includes(c)));
   }
 
+  /**
+   * Photos and reviews for these places, each asked of Google once per search (Google bills every
+   * ask): back in round 1 and here again with the same places, nothing is asked twice.
+   */
+  private askDetails(ids: string[]) {
+    const asked = (this.st.detailed ??= []);
+    const need = ids.filter((id) => !asked.includes(id));
+    if (!need.length) return;
+    asked.push(...need);
+    this.want = { k: "details", ids: [...(this.want?.k === "details" ? this.want.ids : []), ...need] };
+  }
+
   /** Round 2's places that haven't been at the top of the list yet, best first. */
   private unfeatured(): string[] {
     const seen = new Set(this.st.featured ?? []);
@@ -557,6 +571,7 @@ export class Room {
     const t = E.tally(cards, ballots, this.env.random);
     this.st.result = t;
     this.st.last = null;
+    this.askDetails([t.winner]); // the winner's card always has its photo
     for (const m of Object.values(this.st.members)) m.ballotDone = true;
     if (t.tied.length > 1) {
       this.st.phase = "spin";

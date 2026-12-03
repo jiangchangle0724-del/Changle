@@ -671,7 +671,7 @@ test("换一批: the host brings the next best places of the same search to the 
   assert.deepEqual([...room.st.cards].sort(), all, "nothing lost: the first ones are below them");
   assert.deepEqual(room.st.members[ids[1]].ballot, { approve: [first[0]], veto: first[1] }, "the votes stay");
   assert.equal(room.st.members[ids[1]].ballotDone, false, "everyone can look again");
-  assert.equal(room.flush().want, null, "no search, no details: Google isn't asked");
+  assert.deepEqual(room.flush().want, { k: "details", ids: second }, "no search; the new ones' photos and reviews are asked for");
   room.handle(ids[0], { t: "more", batch });
   assert.deepEqual(room.st.cards.slice(0, TOP_COUNT), second, "a second tap on the same list is ignored");
   // Until every place has been at the top.
@@ -679,4 +679,20 @@ test("换一批: the host brings the next best places of the same search to the 
   const last = [...room.st.cards];
   room.handle(ids[0], { t: "more", batch: room.view(ids[0]).batch });
   assert.deepEqual(room.st.cards, last);
+});
+
+test("photos for every card someone opens, the winner's always, each place asked of Google once per search (Steve, 2026-12-02)", () => {
+  const { room, ids } = round2();
+  const short = room.st.cards[TOP_COUNT + 2];
+  room.handle(ids[1], { t: "open", id: short });
+  assert.deepEqual(room.flush().want, { k: "details", ids: [short] });
+  room.handle(ids[2], { t: "open", id: short });
+  room.handle(ids[0], { t: "open", id: room.st.cards[0] });
+  room.handle(ids[0], { t: "open", id: "not-a-card" });
+  assert.equal(room.flush().want, null, "already asked: the top's with the list, this one just now");
+  // A winner nobody opened gets its photo for the result.
+  const far = room.st.cards[room.st.cards.length - 1];
+  for (const id of ids) room.handle(id, { t: "ballot", approve: [far], veto: null, done: true });
+  assert.equal(room.st.result!.winner, far);
+  assert.deepEqual(room.flush().want, { k: "details", ids: [far] });
 });

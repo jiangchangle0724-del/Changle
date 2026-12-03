@@ -89,7 +89,7 @@ function reasonText(r: Reason, c: CardView, occasion?: OccasionId): string {
   return t(`why_${r}` as Key);
 }
 
-export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, win, arrival }: { c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; win?: boolean; arrival?: number }) {
+export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matched, win, arrival, onOpen }: { c: CardView; ranked?: boolean; compact?: boolean; occasion?: OccasionId; children?: ComponentChildren; vetoed?: boolean; matched?: boolean; win?: boolean; arrival?: number; onOpen?: () => void }) {
   const [open, setOpen] = useState(!compact);
   const article = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -246,7 +246,7 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
           </>
         )}
         {compact && (
-          <button type="button" class="btn quiet press more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" class="btn quiet press more" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>
             {t(open ? "lessInfo" : "moreInfo")}{open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </button>
         )}

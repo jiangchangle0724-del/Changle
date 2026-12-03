@@ -64,11 +64,16 @@ export type ClientMsg =
   | { t: "match" }
   /**
    * Host, in round 2 ("换一批", Steve 2026-11-26): the next best places of the same search at the
-   * top, the ones shown before below them. Nothing is searched, so they come without photos. The
-   * votes stay; everyone can look again. `batch` is the list the tap was on (RoomView.batch): a
+   * top, the ones shown before below them. Nothing is searched; their photos and reviews are asked
+   * for, as the first ones' were. The votes stay; everyone can look again. `batch` is the list the tap was on (RoomView.batch): a
    * second tap is ignored.
    */
   | { t: "more"; batch: number }
+  /**
+   * Anyone, in round 2: they opened a short card, so its photos and reviews are wanted too (asked of
+   * Google once per place per search, like the top cards; Steve 2026-12-02: 要照片).
+   */
+  | { t: "open"; id: string }
   /** Host, in the lobby: when the table eats (ms since epoch), or null for now. */
   | { t: "when"; at: number | null }
   /** Host, in the lobby: what the meal is for. */

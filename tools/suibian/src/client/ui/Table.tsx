@@ -475,6 +475,7 @@ function Cards({ v }: { v: RoomView }) {
         sortable
         cards={v.cards}
         matched={v.match}
+        onOpen={(id) => send({ t: "open", id })}
         afterTop={lead && v.moreLeft > 0 ? <MoreBatch v={v} /> : undefined}
         top={TOP_COUNT}
         occasion={v.occasion}
@@ -554,7 +555,7 @@ function Cards({ v }: { v: RoomView }) {
 
 /**
  * 换一批 (Steve, 2026-11-26): the host brings the next best places of the same search to the top.
- * Nothing is searched again, so they have no photos; the votes stay.
+ * Nothing is searched again; their photos come as the first ones' did. The votes stay.
  */
 function MoreBatch({ v }: { v: RoomView }) {
   return (

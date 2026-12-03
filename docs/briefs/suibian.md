@@ -46,6 +46,7 @@
 - 2026-11-26 查到但没改：离线时点的「好了」会在连回来后补发，如果期间房主换了范围或退回上一步，会算到新的一轮里（很少见，要改协议）；点了「好了」就不能改主意；桌号只有 4 位，谁都能试着加入别人的桌（加入只能看到名字和合起来的忌口）。
 - 2026-11-26 看了类似的开源项目和做法，可以借鉴（都还没做，要 Steve 定）：①全员都想去就直接出结果：Hungr、Findalicious（原名 Chicken Tinder）是全员右滑才算配对；我们可以在第 2 轮所有在场的人都勾了同一家、没人否决时马上提示「大家都想去这家」。②没有一致时换一批：Dinder 没有全员同意就自动再给 10 家，GroupTable 给排名并能再拿更多；我们可以加「换一批」，用同一次搜索剩下的店，不花 Google 的钱。③实时排名：GetTogether 在大家投票时实时更新排名。④地图上拖点：Sawa 让人在地图上自己画范围；今天 Metrotown 点偏了这种问题一眼就能看出来。⑤两个人时一对一对决：Food Flip、Picky 用两两比较或淘汰赛。⑥断线重连：消息带回合号或序号，服务器丢掉旧一轮的（能修上面离线补发的问题）。我们的「可以勾好几家 + 一票否决」在群体推荐研究里叫 approval voting 加 least misery（不让任何一个人太不满意），方向是对的。Findalicious 是 GPL-3.0，只借思路，不拷代码。
 - 2026-11-26 Steve 同意先做借鉴的 ①②。定了：①全桌都想去：第 2 轮在场的人（两个人以上）都勾了同一家、没有人否决它，每台手机底部都会说「大家都想去「X」！」，那张卡有绿框和「全员都想去」，按钮「就吃这家」谁都能点（大家都勾了，谁点都一样），直接出结果；有好几家都这样时按钮是「从这 N 家里转一个」，只在这几家里转。离开的人不算，一个人时不提示。②换一批：只有房主能点，在前 6 张大卡下面「这几家都不想去？换一批」。同一次搜索里还没排到前面的、最好的 6 家换到前面，原来的 6 家排到它们后面，谁都没丢；大家勾的和否决都留着，「好了」重新打开，让大家看新的；不重新搜，也不拿照片和评价，所以换上来的没有照片（要照片的话每批多花大约一次搜索的钱，要 Steve 定）。快速连点两下只换一次。
+- 2026-12-02 Steve：「要照片，继续深度优化，我要这是你见过最惊艳的，超过市面上所有的类似的软件」。他 11-29 起放开了权限（只有删除要先问），花钱的事不用再问。定了：换一批换上来的店也要照片和评价；第 2 轮谁点开一张小卡，就去要那家的照片和评价；结果页的赢家一定有照片。每家店每次搜索只向 Google 要一次（room 里的 detailed）。
 - 2026-11-11 榜单标签（#342）：加了 OpenTable 加拿大 Top 100（2026）、enRoute 加拿大最佳新餐厅（2025）、Yelp 加拿大必吃 Top 100（2024，Yelp 最新的加拿大榜）、加拿大中餐 Elite 30（2026）。饭团和 Uber Eats 没有公开的餐厅榜：饭团的榜只在 App 里，Uber Eats 每年的报告只写菜和城市。一张卡最多 4 个标签，每个榜先出一个。
 
 ## 还剩什么
@@ -72,6 +73,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-02 随便: photos for 换一批, for any card opened, and for the winner
 - 2026-11-26 随便: round 2's match (everyone ticked it: anyone takes it) and 换一批 (the next places of the same search)
 - 2026-11-26 随便: bug sweep (restart grace, details asked once, back closes what's open, diet card kept, second meal rated, honest copy, Google time limit, random-taps test)
 - 2026-11-26 随便: Metrotown's point on the mall; the top bar's back is the step before; no new search when nothing changed

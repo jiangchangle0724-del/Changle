@@ -67,6 +67,7 @@ function play(seed: number, steps: number) {
       { t: "match" },
       { t: "more", batch: room.st.batch ?? 0 },
       { t: "more", batch: -1 },
+      { t: "open", id: cards.length ? pick(cards) : "not-a-card" },
     ]);
   };
 
