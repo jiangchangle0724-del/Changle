@@ -83,6 +83,8 @@ const WISH_RULES: [number, number] = [10, 600];
 const CODE_TTL = 10 * 60_000;
 // (an hour: the sign-up form now includes drawing an avatar)
 const TICKET_TTL = 60 * 60_000;
+/** how far back the back office shows email changes, and may put an address back (`/admin/email/revert`) */
+const REVERT_WITHIN = 30 * 86_400_000;
 /**
  * AI avatars: one a month each. A month's go is a few drawings (the first, then changes to hair,
  * clothes and so on); choosing one ("use this one") ends the month's go. Per network and for
@@ -1290,6 +1292,21 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
    * more, so it's told why it hears and to reply (the site's contact can step in).
    */
   /**
+   * The back office put an account's address back (`/admin/email/revert`): to the address it has
+   * again (`back`), and to the one it no longer has. In both languages.
+   */
+  private revertNote(to: string, back: boolean): Mail {
+    const subject = back ? "你的 changle 账号的邮箱改回来了 · Your changle account's email is back" : "changle 账号的邮箱改了 · A changle account's email changed";
+    const zh = back
+      ? "网站管理员把你的 changle 账号的登录邮箱改回了这个邮箱，所有手机都退出了登录。用这个邮箱重新登录就行。有问题请回复这封邮件。"
+      : "网站管理员把一个 changle 账号的登录邮箱从这个邮箱改回了它以前用的邮箱，这个邮箱登不进那个账号了。有问题请回复这封邮件。";
+    const en = back
+      ? "The site's admin moved your changle account back to this address and signed out every phone. Sign in again with this address. Reply to this email with any questions."
+      : "The site's admin moved a changle account off this address, back to the one it had before. This address no longer signs in to it. Reply to this email with any questions.";
+    return { to, subject, html: this.frame([zh, en], ""), text: `${zh}\n\n${en}`, ...this.replyTo() };
+  }
+
+  /**
    * MoneyLens's mail about a vault being emptied (eraseMail.ts), in both languages: "asked" says
    * when, from what device and when it empties, and how the owner cancels it (opening the vault:
    * no link here can); "erased" says it was. `before`: to an address the account moved off lately,
@@ -1956,12 +1973,41 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       }));
       const users = Number(this.one(`SELECT COUNT(*) AS n FROM users`)?.n ?? 0);
       const guests = rooms.reduce((n, r) => n + r.seats.filter((s) => s.on && !s.uid).length, 0);
+      // what waits on someone's account, and the email changes of the last 30 days: for helping
+      // someone whose account was taken (cancel, or put the address back)
+      const on = new Set(ids);
+      const person = (id: unknown) => {
+        const u = this.userById(String(id));
+        return u ? this.adminPerson(u, on.has(u.id), rooms) : null;
+      };
+      const each = <T,>(q: string, make: (r: Row) => T | null, ...args: (string | number)[]) => (this.sql.exec(q, ...args).toArray() as Row[]).flatMap((r) => make(r) ?? []);
+      const deleting = each(`SELECT user_id, due_at FROM delete_pending ORDER BY due_at LIMIT 100`, (r) => {
+        const p = person(r.user_id);
+        return p && { p, at: Number(r.due_at) };
+      });
+      const moving = each(`SELECT user_id, email, due_at FROM email_pending ORDER BY due_at LIMIT 100`, (r) => {
+        const p = person(r.user_id);
+        return p && { p, to: String(r.email), at: Number(r.due_at) };
+      });
+      const moved = each(
+        `SELECT user_id, old, new, at, device FROM email_history WHERE at > ? ORDER BY at DESC LIMIT 50`,
+        (r) => {
+          const p = person(r.user_id);
+          // (`admin`: put back from here, not by the account)
+          return p && { p, from: String(r.old), to: String(r.new), at: Number(r.at), admin: r.device === "admin" };
+        },
+        Date.now() - REVERT_WITHIN,
+      );
+      // the mail the other apps sent through the Mail door today (notice.ts), by app
+      const mails = each(`SELECT k, n FROM mails WHERE day = ? ORDER BY k`, (r) => ({ app: String(r.k), n: Number(r.n) }), new Date().toISOString().slice(0, 10));
       return ok({
         paused: this.paused,
         counts: { users, online: online.length, rooms: rooms.length, guests },
         online,
         rooms: rooms.map((r) => ({ ...r, seats: r.seats.map((s) => ({ ...s, banned: this.isBanned(`d:${s.pid}`), master: s.uid === me.id })) })),
         banned: { users: banned, devices },
+        waiting: { deleting, moving, moved },
+        mails,
       });
     }
 
@@ -1976,6 +2022,36 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       const rooms = this.liveRooms();
       const online = new Set(this.onlineUids());
       return ok({ users: rows.map((r) => asUser(r)).map((u) => this.adminPerson(u, online.has(u.id), rooms)) });
+    }
+
+    // a deletion or an email change waiting on someone's account, cancelled from the back office
+    if ((path === "/admin/delete/cancel" || path === "/admin/email/cancel") && m === "POST") {
+      const u = this.userById(String(b.uid ?? ""));
+      if (!u) return err(404, "none");
+      if (path === "/admin/delete/cancel" ? cancelDelete(this.sql, u.id) : cancelPending(this.sql, u.id)) this.push(u.id, { t: "me" });
+      return ok({ ok: true });
+    }
+
+    // someone's address put back to one the account had in the last 30 days (it was taken over):
+    // every phone signed out (a kick, which also ends what waits on it), both addresses told,
+    // MoneyLens told the email changed
+    if (path === "/admin/email/revert" && m === "POST") {
+      const u = this.userById(String(b.uid ?? ""));
+      if (!u) return err(404, "none");
+      if (this.isMaster(u)) return err(400, "self");
+      const to = String(b.to ?? "").trim().toLowerCase();
+      const before = this.one(`SELECT 1 AS x FROM email_history WHERE user_id = ? AND old = ? AND at > ?`, u.id, to, Date.now() - REVERT_WITHIN);
+      if (!before || to === u.email) return err(400, "not-before");
+      if (this.one(`SELECT 1 AS x FROM users WHERE email = ? AND id != ?`, to, u.id)) return err(409, "taken");
+      const was = u.email;
+      this.sql.exec(`UPDATE users SET email = ? WHERE id = ?`, to, u.id);
+      this.sql.exec(`INSERT INTO email_history (user_id, old, new, at, ip, device) VALUES (?, ?, ?, ?, ?, ?)`, u.id, was, to, Date.now(), c.ip, "admin");
+      await this.dropUser({ ...u, email: to }, false);
+      if (appsUsed(this.sql, u.id).includes("money")) noteGone(this.sql, u.id, ["money-changed"]);
+      queueMail(this.sql, this.revertNote(to, true));
+      queueMail(this.sql, this.revertNote(was, false));
+      this.kickNotices();
+      return ok({ ok: true });
     }
 
     if (path === "/admin/kick" && m === "POST") {

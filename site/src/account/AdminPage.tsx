@@ -1,5 +1,5 @@
 import { Ban, LogOut, Pause, Play, RotateCcw, Search } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import { TopBar } from "../components/TopBar";
 import { GAME_BY_ID, isGameId } from "../games/registry";
@@ -28,6 +28,14 @@ type Overview = {
   online: Person[];
   rooms: Table[];
   banned: { users: Person[]; devices: { device: string; name: string; at: number }[] };
+  /** what waits on someone's account, and the email changes of the last 30 days (for helping someone whose account was taken) */
+  waiting?: {
+    deleting: { p: Person; at: number }[];
+    moving: { p: Person; to: string; at: number }[];
+    moved: { p: Person; from: string; to: string; at: number; admin: boolean }[];
+  };
+  /** the mail the other apps sent through the rooms server today, by app */
+  mails?: { app: string; n: number }[];
 };
 /** what waits for a yes in the sheet */
 type Ask =
@@ -35,7 +43,8 @@ type Ask =
   | { kind: "ban-user"; p: Person }
   | { kind: "kick-seat"; code: string; s: Seat }
   | { kind: "ban-seat"; code: string; s: Seat }
-  | { kind: "pause" };
+  | { kind: "pause" }
+  | { kind: "revert"; p: Person; to: string };
 
 const CONTROL = "#31b9ff";
 
@@ -112,7 +121,9 @@ function BackOffice({ onBack }: { onBack: () => void }) {
     if (ask.kind === "kick-seat") void run("/admin/kick", { code: ask.code, pid: ask.s.pid });
     if (ask.kind === "ban-seat") void run("/admin/ban", { code: ask.code, pid: ask.s.pid, name: ask.s.name, on: true });
     if (ask.kind === "pause") void run("/admin/pause", { on: true });
+    if (ask.kind === "revert") void run("/admin/email/revert", { uid: ask.p.id, to: ask.to });
   };
+  const when = (at: number) => new Intl.DateTimeFormat(zh ? "zh-CN" : "en-CA", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(at);
 
   const gameName = (g: string) => (isGameId(g) ? (zh ? GAME_BY_ID[g].name.zh : GAME_BY_ID[g].name.en) : zh ? "大厅" : "Lobby");
   const whereText = (w: Where) => (w ? `${gameName(w.game)} ${w.code}` : zh ? "在逛首页" : "Browsing");
@@ -169,6 +180,19 @@ function BackOffice({ onBack }: { onBack: () => void }) {
       )}
     </li>
   );
+
+  /** a row about something on someone's account: who, what, and what the back office can do about it */
+  const changeRow = (key: string, p: Person, what: string, action: ReactNode) => (
+    <li key={key} className="adm-row">
+      <Avatar uid={p.id} name={p.name} av={p.av} ac={p.ac} size={38} />
+      <div className="adm-who">
+        <span className="adm-name">{p.name}</span>
+        <span className="adm-sub">{what}</span>
+      </div>
+      {action && <div className="seat-row-actions">{action}</div>}
+    </li>
+  );
+  const waiting = o?.waiting;
 
   const paused = !!o?.paused;
   return (
@@ -279,6 +303,63 @@ function BackOffice({ onBack }: { onBack: () => void }) {
       {searchFailed && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => void search(q) }} />}
       {found && (found.length ? <ul className="adm-list">{found.map((p) => personRow(p))}</ul> : <EmptyState title={zh ? "没找到。" : "No one found."} />)}
 
+      {!!(waiting?.deleting.length || waiting?.moving.length) && (
+        <>
+          <h2 className="adm-h">{zh ? "等着的删号和换邮箱" : "Waiting on accounts"}</h2>
+          <ul className="adm-list">
+            {waiting.deleting.map(({ p, at }) =>
+              changeRow(
+                `d-${p.id}`,
+                p,
+                zh ? `${p.email} · ${when(at)} 删除` : `${p.email} · deleted ${when(at)}`,
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run("/admin/delete/cancel", { uid: p.id })}>
+                  {zh ? "取消删除" : "Cancel"}
+                </button>,
+              ),
+            )}
+            {waiting.moving.map(({ p, to, at }) =>
+              changeRow(
+                `m-${p.id}`,
+                p,
+                zh ? `${p.email} → ${to} · ${when(at)} 换` : `${p.email} → ${to} · ${when(at)}`,
+                <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run("/admin/email/cancel", { uid: p.id })}>
+                  {zh ? "取消换邮箱" : "Cancel"}
+                </button>,
+              ),
+            )}
+          </ul>
+        </>
+      )}
+
+      {!!waiting?.moved.length && (
+        <>
+          <h2 className="adm-h">{zh ? "最近 30 天换过邮箱" : "Email changes, last 30 days"}</h2>
+          <p className="hint adm-empty">{zh ? "有人的账号被别人换了邮箱，可以在这里改回去。" : "If someone's account was moved to another address, put it back here."}</p>
+          <ul className="adm-list">
+            {waiting.moved.map((x) =>
+              changeRow(
+                `h-${x.p.id}-${x.at}`,
+                x.p,
+                `${x.from} → ${x.to} · ${when(x.at)}${x.admin ? (zh ? " · 后台改的" : " · from here") : ""}`,
+                // (only the change still in effect can be undone, not one made from here, and not the owner's own)
+                x.to === x.p.email && !x.admin && !x.p.master ? (
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setAsk({ kind: "revert", p: x.p, to: x.from })}>
+                    <RotateCcw size={14} /> {zh ? "改回去" : "Put back"}
+                  </button>
+                ) : null,
+              ),
+            )}
+          </ul>
+        </>
+      )}
+
+      {!!o?.mails?.length && (
+        <p className="hint adm-empty">
+          {zh ? "今天替各个工具发的信：" : "Mail sent for the tools today: "}
+          {o.mails.map((x) => (zh ? `${x.app} ${x.n} 封` : `${x.app} ${x.n}`)).join(zh ? "，" : ", ")}
+        </p>
+      )}
+
       <h2 className="adm-h">{zh ? "黑名单" : "Banned"}</h2>
       {o && !o.banned.users.length && !o.banned.devices.length && <p className="hint adm-empty">{zh ? "黑名单是空的。" : "Nobody is banned."}</p>}
       <ul className="adm-list">
@@ -307,9 +388,9 @@ function BackOffice({ onBack }: { onBack: () => void }) {
           <button type="button" className="btn btn-ghost btn-block" onClick={() => setAsk(null)}>
             {zh ? "算了" : "Cancel"}
           </button>
-          <button type="button" className={`btn btn-block ${ask?.kind.startsWith("kick") ? "btn-primary" : "btn-penalty"}`} disabled={busy} onClick={confirm}>
-            {ask?.kind.startsWith("kick") ? <LogOut size={16} /> : ask?.kind === "pause" ? <Pause size={16} /> : <Ban size={16} />}
-            {ask?.kind.startsWith("kick") ? (zh ? "踢出" : "Kick") : ask?.kind === "pause" ? (zh ? "暂停" : "Pause") : zh ? "拉黑" : "Ban"}
+          <button type="button" className={`btn btn-block ${ask?.kind.startsWith("kick") || ask?.kind === "revert" ? "btn-primary" : "btn-penalty"}`} disabled={busy} onClick={confirm}>
+            {ask?.kind === "revert" ? <RotateCcw size={16} /> : ask?.kind.startsWith("kick") ? <LogOut size={16} /> : ask?.kind === "pause" ? <Pause size={16} /> : <Ban size={16} />}
+            {ask?.kind === "revert" ? (zh ? "改回去" : "Put it back") : ask?.kind.startsWith("kick") ? (zh ? "踢出" : "Kick") : ask?.kind === "pause" ? (zh ? "暂停" : "Pause") : zh ? "拉黑" : "Ban"}
           </button>
         </div>
       </Sheet>
@@ -320,6 +401,7 @@ function BackOffice({ onBack }: { onBack: () => void }) {
 function askTitle(a: Ask | null, zh: boolean) {
   if (!a) return "";
   if (a.kind === "pause") return zh ? "暂停全站？" : "Pause the whole site?";
+  if (a.kind === "revert") return zh ? `把 ${a.p.name} 的邮箱改回去？` : `Put ${a.p.name}'s email back?`;
   const name = "p" in a ? a.p.name : a.s.name;
   if (a.kind.startsWith("kick")) return zh ? `把 ${name} 请出去？` : `Kick ${name}?`;
   return zh ? `拉黑 ${name}？` : `Ban ${name}?`;
@@ -338,5 +420,10 @@ function askText(a: Ask | null, zh: boolean) {
       return zh ? "离开这桌。用桌号还能再进来。" : "Taken off this table. They can come back with the code.";
     case "ban-seat":
       return zh ? "这台手机进不了任何一桌。随时可以在黑名单里解除。" : "This phone can't sit at any table. Undo it from the banned list any time.";
+    case "revert":
+      // (the address in the text, not the title: a long one would run off the sheet)
+      return zh
+        ? `改回 ${a.to}。所有手机都会退出登录，等着的删号和换邮箱也会取消，两个邮箱都会收到通知。以后这个人用这个邮箱登录。只在确定账号被别人拿走时用。`
+        : `Back to ${a.to}. Every phone is signed out, anything waiting on the account is cancelled, and both addresses are told. They sign in with that address from now on. Only for an account someone else took.`;
   }
 }
