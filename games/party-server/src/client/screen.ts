@@ -14,6 +14,7 @@
 import qrcode from "qrcode-generator";
 import { calibrateFromTaps, type CalibrationResult, type RoomState } from "../../../party-base/src/index";
 import { COMBO_FULL, SONG_SYNC_MS, type Floor, type Results, type RoutineInfo, type ServerMsg } from "../shared/protocol";
+import { starsOf } from "../shared/stars";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, introOf, nextChange, planRun, runKey, spotAt, type RunBeat, type Show } from "../shared/show";
 import { goldOk } from "../shared/taps";
 import { SONGS, type Song } from "../shared/songs";
@@ -84,6 +85,10 @@ const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: n
 const lives = new Map<string, { p: number[]; at: number }>();
 /** A camera player's joints this old (ms) and they're drawn from the coach's move again */
 const LIVE_MS = 700;
+/** The results whose stars were last lit (their key): shown again, they don't light up again. */
+let starsShown = "";
+/** Between one star lighting up and the next (ms) */
+const STAR_GAP_MS = 140;
 /** What the TV keeps of each camera player's dance, for the results' highlight (coach/replay.ts): cleared as a new dance starts. */
 const takes = new Map<string, Take>();
 /** The kept dance's beat (ms): the results have no show playing to ask. */
@@ -861,6 +866,41 @@ function resultsCard(r: Results): HTMLElement {
   box.append(el("p", "lead", bits.join(" · ")));
   // the gold moves each one got (when anyone did)
   if (r.golds && r.players.some((p) => p.gold)) box.append(el("p", "results-gold", `${tr(`金色动作（共 ${r.golds} 个）：`, `Gold moves (${r.golds}): `)}${r.players.map((p) => `${p.name} ${p.gold}`).join(" · ")}`));
+  // everyone's stars, lit a star at a time as the results come (shared/stars.ts): on easy in the
+  // order they came and without scores (no ranking), on medium and hard best first, with the score
+  const ranked = r.difficulty !== "easy";
+  const key = `${r.routineId}:${r.together}:${r.bestStreak}:${r.players.map((p) => `${p.id}=${p.participation}`).join(",")}`;
+  const fresh = key !== starsShown && !reducedMotion;
+  starsShown = key;
+  const list = el("ol", `stars${ranked ? " is-ranked" : ""}${fresh ? "" : " is-seen"}`);
+  let step = 0;
+  for (const p of ranked ? [...r.players].sort((a, b) => b.participation - a.participation) : r.players) {
+    const { stars, superstar } = starsOf(p.participation);
+    const li = el("li", "star-row");
+    const marks = el("span", "star-marks");
+    marks.setAttribute("role", "img");
+    marks.setAttribute("aria-label", tr(`${stars} 颗星`, `${stars} of 5 stars`));
+    for (let k = 0; k < 5; k++) {
+      const on = k < stars;
+      const star = el("span", on ? "star is-on" : "star", "★");
+      star.setAttribute("aria-hidden", "true");
+      if (on) {
+        star.style.setProperty("--d", `${step * STAR_GAP_MS}ms`);
+        if (fresh) setTimeout(() => synth.pop(k), step * STAR_GAP_MS + 200);
+        step++;
+      }
+      marks.append(star);
+    }
+    li.append(el("span", "star-name", p.name), marks);
+    if (ranked) li.append(el("span", "star-score", String(p.participation)));
+    if (superstar) {
+      const badge = el("span", "star-badge", tr("超级巨星", "SUPERSTAR"));
+      badge.style.setProperty("--d", `${step * STAR_GAP_MS}ms`);
+      if (fresh) setTimeout(() => synth.boom(0.3), step * STAR_GAP_MS + 200);
+      li.append(badge);
+    }
+    list.append(li);
+  }
   // the best eight beats danced with a camera, played back as they were danced (coach/replay.ts)
   const clip = bestClip(takes, takeBeatMs);
   const star = clip && r.players.find((p) => p.id === clip.id);
@@ -869,20 +909,14 @@ function resultsCard(r: Results): HTMLElement {
     const cv = document.createElement("canvas");
     cv.className = "highlight-canvas";
     hl.append(el("p", "highlight-title", highlightText(star.name, clip.perfect, clip.beats)), cv);
-    box.append(hl);
+    // (side by side with the stars)
+    const pair = el("div", "results-pair");
+    pair.append(list, hl);
+    box.append(pair);
     const i = state?.players.findIndex((p) => p.id === clip.id) ?? 0;
     requestAnimationFrame(() => playClip(cv, clip, PLAYER_COLORS[Math.max(0, i) % PLAYER_COLORS.length]!, ratingWords(), RATED, reducedMotion));
   }
-  // easy: no ranking, only the awards; medium and hard: the scores
-  if (r.difficulty !== "easy") {
-    const board = el("ol", "board");
-    for (const p of [...r.players].sort((a, b) => b.participation - a.participation)) {
-      const li = el("li", "board-row");
-      li.append(el("span", "board-name", p.name), el("span", "board-score", String(p.participation)));
-      board.append(li);
-    }
-    box.append(board);
-  }
+  if (!list.parentElement) box.append(list);
   return box;
 }
 
