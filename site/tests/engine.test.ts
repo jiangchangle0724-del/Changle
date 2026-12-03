@@ -51,10 +51,11 @@ import { challengeCode, challengeScore, challengeUrl, readChallenge, seeded } fr
 import { canPlay, DECK_SIZE, FACES, faceOf, type LcColor, type LcKind } from "../src/shared/lastcard/cards";
 import { LC_AWAY_MS } from "../src/shared/engine/games/lastcard";
 import { DRAW_WORDS } from "../src/data/drawGuess";
+import { INK_NAMES } from "../src/components/plateLabels";
 import { ADULT_PAIRS, WORD_PAIRS } from "../src/data/undercover";
 import { sameWord, saysWord } from "../src/shared/engine/games/undercover";
 import { drawMatches } from "../src/shared/engine/games/draw";
-import { DRAW_GUESS_MAX, DRAW_ROUND_MS } from "../src/shared/protocol";
+import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, INK_ERASER } from "../src/shared/protocol";
 import { hintBlanks, hintSay, hintZh } from "../src/online/games/drawHint";
 
 let clock = 1_000_000;
@@ -1174,7 +1175,14 @@ test("draw: word only for drawer, guess scoring, timeout penalty", () =>
     t.eng.stroke("p1", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
     ok(t.eng.flush().relay.length === 0, "only the drawer may draw");
     t.eng.stroke("p0", { o: "b", id: "s1", c: "#1f3f8e", w: 0.01, p: [0.1, 0.1] });
-    ok(t.eng.flush().relay.length === 1, "drawer stroke relayed");
+    let relay = t.eng.flush().relay;
+    ok(relay.length === 1 && (relay[0].op as { c: string }).c === INK_COLORS[0], "drawer stroke relayed (an ink that isn't one of the plate's is white)");
+    // the eraser: a stroke that takes ink off, as wide as the board allows
+    t.eng.stroke("p0", { o: "b", id: "s2", c: INK_ERASER, w: 0.5, p: [0.2, 0.2, 0.3, 0.3] });
+    relay = t.eng.flush().relay;
+    const rub = relay[0]?.op as { c: string; w: number } | undefined;
+    ok(rub?.c === INK_ERASER && rub.w === 0.06, `the eraser's stroke goes through, no wider than the widest brush (${JSON.stringify(rub)})`);
+    ok(INK_COLORS.length === 6 && INK_NAMES.length === INK_COLORS.length, "every ink has a name for a screen reader");
     t.g("p1", "guess", { text: "not it" });
     t.g("p1", "guess", { text: dv.word!.en.toUpperCase() });
     const after = t.view<Extract<GameView, { id: "draw" }>>("p2");

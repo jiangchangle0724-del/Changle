@@ -300,8 +300,8 @@
     height: min(100%, 70vh);
     aspect-ratio: 1;
   }
-  /* the one drawing: the tools stand beside the board in two columns (the colors; the brushes, undo
-     and clear) instead of in two rows under it, wherever that makes the board bigger. Online always
+  /* the one drawing: the tools stand beside the board in two columns (the colors; the brushes, the
+     eraser, undo and clear) instead of in two rows under it, wherever that makes the board bigger. Online always
      (the reactions keep the bottom free); on one phone when it's at least 2.05 times as wide as it is
      tall (most phones since 2017: 253 px instead of 234 on an iPhone 14). A 16:9 phone keeps the
      tools under the board, where the board is bigger (219 px against 175 on a 667x375) */
@@ -321,7 +321,7 @@
     flex-direction: column;
   }
   .net-body .plate-draw:not(.plate-watch) .plate-tools > .inks:first-child {
-    grid-row: span 3;
+    grid-row: span 4;
   }
   @media (min-aspect-ratio: 41/20) {
     .game-body .plate-draw:not(.plate-watch) {
@@ -340,7 +340,7 @@
       flex-direction: column;
     }
     .game-body .plate-draw:not(.plate-watch) .plate-tools > .inks:first-child {
-      grid-row: span 3;
+      grid-row: span 4;
     }
   }
   .game-body .fz > .floor,

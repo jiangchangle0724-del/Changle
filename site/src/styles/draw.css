@@ -178,3 +178,9 @@
 .cloche-content .draw-pick {
   padding: var(--space-3) var(--space-3) var(--space-4);
 }
+
+/* the eraser on the plate's tools: on, it takes ink off with each stroke */
+.plate-eraser.ink-on {
+  background: var(--dusk-3);
+  box-shadow: inset 0 0 0 2px var(--moon);
+}
