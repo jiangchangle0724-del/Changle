@@ -54,6 +54,7 @@ export function MotionScreen({ scene, children }: { scene: string; children: Com
     if (!content.current || previous.current === scene) return;
     previous.current = scene;
     if (scene === "result") return; // The reveal has its own, single sequence.
+    if (document.documentElement.dataset.nav) return; // The whole screen is sliding in already.
     const clean = Array.from(content.current.children)
       .filter((el): el is HTMLElement => el instanceof HTMLElement && !el.matches(".dock, .motion-screen, .places, .result-reveal"))
       .map((el, i) => enter(el, i));
@@ -71,18 +72,43 @@ function closeOpen(e: Event): boolean {
   return true;
 }
 
-export function TopBar({ title, vars = {}, home, back, tools, noBack, right }: {
+export function TopBar({ title, vars = {}, home, back, tools, noBack, right, large }: {
   title: Key; vars?: Record<string, string | number>; home?: () => void;
   /** One step back inside the page (a table's rounds), instead of leaving it. */
   back?: () => void;
   tools?: boolean; noBack?: boolean; right?: ComponentChildren;
+  /**
+   * An iPhone's large title under the bar (Steve, 2026-12-02: Apple's style): it scrolls away and
+   * the bar's own small title comes in as it goes under.
+   */
+  large?: boolean;
 }) {
   const lang = getLang();
   const other = lang === "zh" ? "en" : "zh";
   // Translate in the other language without changing the page's language or preferences.
   const subtitle = t(title, vars, other);
+  const bar = useRef<HTMLElement>(null);
+  const big = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    // The bar's glass and hairline come once something scrolls under it, as on iOS.
+    const scrolled = () => el.classList.toggle("scrolled", scrollY > 2);
+    scrolled();
+    addEventListener("scroll", scrolled, { passive: true });
+    let folds: IntersectionObserver | undefined;
+    if (large && big.current && "IntersectionObserver" in window) {
+      folds = new IntersectionObserver(([e]) => el.classList.toggle("collapsed", !e.isIntersecting), { rootMargin: `-${el.offsetHeight}px 0px 0px 0px` });
+      folds.observe(big.current);
+    } else el.classList.toggle("collapsed", !large);
+    return () => {
+      removeEventListener("scroll", scrolled);
+      folds?.disconnect();
+    };
+  }, [large]);
   return (
-    <header class="topbar">
+    <>
+    <header class={`topbar${large ? " large" : ""}`} ref={bar}>
       <div class="topbar-back">
         {!noBack && back && <button type="button" class="btn quiet press back" aria-label={t("stepBack")} onClick={(e) => closeOpen(e) || back()}>
           <ChevronLeft aria-hidden="true" />
@@ -97,6 +123,13 @@ export function TopBar({ title, vars = {}, home, back, tools, noBack, right }: {
       </div>
       <div class="topbar-action">{right ?? <LangToggle />}</div>
     </header>
+    {large && (
+      <div class="large-title">
+        <h2 ref={big} lang={lang === "zh" ? "zh-CN" : "en"}>{t(title, vars)}</h2>
+        <p lang={other === "zh" ? "zh-CN" : "en"}>{subtitle}</p>
+      </div>
+    )}
+    </>
   );
 }
 
