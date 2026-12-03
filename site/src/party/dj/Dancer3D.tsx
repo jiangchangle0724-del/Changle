@@ -78,7 +78,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
     let stop = () => {};
     void (async () => {
       try {
-        const [T, { RoomEnvironment }, { loadHer }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyOf, keepHands }] = await Promise.all([import("three"), import("three/examples/jsm/environments/RoomEnvironment.js"), import("./dancer/her"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands")]);
+        const [T, { RoomEnvironment }, { loadHer }, { feetOf, plantFeet, standFeet }, { entryOf }, { bodyOf, keepHands }, { makeStage }] = await Promise.all([import("three"), import("three/examples/jsm/environments/RoomEnvironment.js"), import("./dancer/her"), import("./dancer/plant"), import("./dancer/entry"), import("./dancer/hands"), import("./dancer/stage")]);
         if (gone) return;
         // her outfits, each loaded the first time it's wanted (with the dances she's on at the time)
         const outfits = new Map<string, Her>();
@@ -144,6 +144,13 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         const stage = el.closest(".dj-stage") ?? document.documentElement;
         const gelNow = () => getComputedStyle(stage).getPropertyValue("--gel").trim() || "#b072ff";
         let gel = gelNow();
+        // (the look's strength, the CSS beams' own: how bright the beams, how hard the lights flash)
+        const kOf = (name: string, or: number) => {
+          const v = parseFloat(getComputedStyle(stage).getPropertyValue(name));
+          return Number.isFinite(v) ? v : or;
+        };
+        let beamK = kOf("--beam-k", 0.9);
+        let flashK = kOf("--flash-k", 0.7);
         const rim = new T.DirectionalLight(gel, 2.2);
         rim.position.set(-3, 3, -4);
         const rim2 = new T.DirectionalLight(gel, 1.4);
@@ -176,7 +183,10 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         flash.renderOrder = 10;
         scene.add(flash);
 
-        const camera = new T.PerspectiveCamera(24, w / h, 0.1, 50);
+        // (her canvas reaches below her feet, for the floor she's mirrored in: her frame is the coach's,
+        // the picture goes on below it)
+        const frameH = Math.min(h, (el.closest(".dj-coach") as HTMLElement | null)?.clientHeight || h);
+        const camera = new T.PerspectiveCamera(24, w / frameH, 0.1, 50);
         const tan = Math.tan((camera.fov * Math.PI) / 360);
         // framed to how she dances: her feet to her hands up high, as wide as her arms reach out, turned
         // a little to the room
@@ -185,11 +195,16 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
         const mid = (top + bottom) / 2;
         camera.position.set(0, mid + 0.1, Math.max(((top - bottom) / 2 / tan) * 1.04, 0.6 / tan / camera.aspect));
         camera.lookAt(0, mid, 0);
+        if (h > frameH) camera.setViewOffset(w, frameH, 0, 0, w, h);
         her.root.rotation.y = FACE;
         // walking the stage: her canvas's place (stage pixels from her own), where it's going, which
         // way she faces; a metre where she stands, in the stage's pixels
         const coach = el.closest(".dj-coach") as HTMLElement | null;
         const still = matchMedia("(prefers-reduced-motion: reduce)");
+        // her stage: the floor she's mirrored in, the follow spot on her (dancer/stage.ts)
+        const lit = makeStage(scene, renderer, camera, [shadow, flash], () => still.matches);
+        // (an iPhone or iPad as the speaker: her once, not twice, a frame)
+        if (light) lit.plain();
         const pxPerM = () => el.clientWidth / (2 * camera.position.z * tan * camera.aspect);
         let x = 0;
         let goal = 0;
@@ -248,8 +263,15 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             if (!watchFrom) watchFrom = t;
             else if (gap < 1000) gaps.push(gap);
             if (t - watchFrom >= WATCH_MS && gaps.length >= WATCH_FRAMES) {
-              watch = false;
               const mid = gaps.sort((x, y) => x - y)[gaps.length >> 1];
+              // (a TV that's only just keeping up: the floor without her mirrored in it, watched again)
+              if (mid > SLOW_MS * 0.6 && lit.mirrored()) {
+                lit.plain();
+                watchFrom = 0;
+                gaps.length = 0;
+                return void (raf = requestAnimationFrame(frame));
+              }
+              watch = false;
               if (mid > SLOW_MS) {
                 tell("slow");
                 fail.current();
@@ -267,6 +289,8 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
               rim.color.set(gel);
               rim2.color.set(gel);
             }
+            beamK = kOf("--beam-k", beamK);
+            flashK = kOf("--flash-k", flashK);
           }
           const b = clock.beat();
           const on = Number.isFinite(b) && b >= 0;
@@ -470,6 +494,10 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
             twice = !twice && Math.random() < 0.2;
           }
           her!.root.updateMatrixWorld(true);
+          // the stage's lights on the beat, her rim lights with them
+          const lift = lit.update(0, on ? b : null, gel, beamK, flashK);
+          rim.intensity = 2.2 * (1 + 0.35 * lift);
+          rim2.intensity = 1.4 * (1 + 0.35 * lift);
           renderer.render(scene, camera);
           // (the checks read what she dances and wears, and what drawing her costs: dj_dancer_check.py)
           if (import.meta.env.DEV) (window as unknown as { __coach3d?: unknown }).__coach3d = { move: cur, at: curT, dancing: on, beat: b, look: lk, outfit: her!.outfit, outfits: [...outfits.keys()], x: Math.round(x), walking, roam: roamNow.current(), calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
@@ -480,6 +508,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
           cancelAnimationFrame(raf);
           for (const o of outfits.values()) o.dispose();
           outfits.clear();
+          lit.dispose();
           shadow.geometry.dispose();
           (shadow.material as import("three").Material).dispose();
           shadowTex.dispose();
@@ -506,7 +535,7 @@ export function Dancer3D({ clock, mood, look, outfit, roam, light = false, onRea
       stop();
     };
   }, [clock, light]);
-  return <div className="dj-coach-3d" ref={box} aria-hidden="true" />;
+  return <div className="dj-coach-3d is-her" ref={box} aria-hidden="true" />;
 }
 
 /** an idle's own tempo (none: a dance, danced on the song's) */
