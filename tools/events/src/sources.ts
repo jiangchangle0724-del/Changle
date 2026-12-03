@@ -9,6 +9,8 @@ import { isEbPage, parseEventbrite } from "./parsers/eventbrite";
 import { parseCapu, parseDouglas, parseLangara, parseVcc, vccList } from "./parsers/schools";
 import { meetupGroupOf, parseMeetup } from "./parsers/meetup";
 import { isTribePage, parseTribe } from "./parsers/tribe";
+import { decodeEntities } from "./parsers/jsonld";
+import { isCareer } from "./career";
 import { parseCivicPlus } from "./parsers/civicplus";
 import { readCapped } from "./body";
 import { parseSidearm } from "./parsers/sidearm";
@@ -197,6 +199,53 @@ function tribeVenue(id: string, name: string, api: string, home?: Place): Source
     },
   };
 }
+
+/** Not in person: a webinar, an online series, a Zoom call ("_On line", "(Online Workshop)", "- Online"). */
+const ONLINE = /(^|[^a-z])(online|on line|webinars?|virtual|zoom|livestream(ed)?)([^a-z]|$)|线上|网上|網上/i;
+
+/**
+ * An immigrant-serving organization's own calendar on The Events Calendar (Steve, 2 December 2026:
+ * career events, "WorkBC, MOSAIC…"): what it holds in person round Vancouver, every one for
+ * newcomers (新移民), its work ones (its "Find Work" label, or a name like "Resume Clinic") 求职就业.
+ * Most of its list is webinars and online series, left out; so is a time it can't mean (ISSofBC
+ * gives a programme's intake as 1:00 am), and an event with no place (online, or "call to book").
+ * Found 2 December 2026 (robots.txt allows /wp-json/ on each): two weeks held MOSAIC 18 (8 in
+ * person), ISSofBC 61 (9), SUCCESS 11 (1).
+ */
+function tribeOrg(id: string, name: string, api: string): SourceDef {
+  return {
+    id,
+    name,
+    kind: "json",
+    tier: 1,
+    lang: "en",
+    url: api,
+    maxParts: 4,
+    request(part, _env, w) {
+      return `${api}?per_page=50&start_date=${vanDay(w.fromMs)}&end_date=${vanDay(w.toMs - 1)}&page=${part + 1}`;
+    },
+    parse(raw, part) {
+      const page = JSON.parse(raw) as unknown;
+      if (!isTribePage(page)) throw new Error("not The Events Calendar's events");
+      const inPerson = { ...page, events: page.events.filter((e) => !e?.is_virtual && !ONLINE.test(decodeEntities(e?.title ?? ""))) };
+      const events = here(parseTribe(inPerson, this.id))
+        .filter((e) => e.allDay || Number(e.start.slice(11, 13)) >= 6)
+        .map((e) => ({
+          ...e,
+          tags: [...new Set([...(e.tags ?? []), "newcomers" as const])],
+          category: e.category ?? (isCareer(e.title, e.sourceCategories) ? ("career" as const) : null),
+        }));
+      return { events, more: (page.total_pages ?? 0) > part + 1 };
+    },
+  };
+}
+
+/** The newcomers' organizations round Vancouver whose calendars are on The Events Calendar (tribeOrg). */
+const ORG_CALENDARS: SourceDef[] = [
+  tribeOrg("mosaic", "MOSAIC", "https://www.mosaicbc.org/wp-json/tribe/events/v1/events"),
+  tribeOrg("issofbc", "ISSofBC", "https://issbc.org/wp-json/tribe/events/v1/events"),
+  tribeOrg("success", "S.U.C.C.E.S.S.", "https://successbc.ca/wp-json/tribe/events/v1/events"),
+];
 
 const VENUE_CALENDARS: SourceDef[] = [
   tribeVenue("roundhouse", "Roundhouse", "https://www.roundhouse.ca/wp-json/tribe/events/v1/events", {
@@ -474,6 +523,7 @@ export const SOURCES: SourceDef[] = [
     },
   },
   ...VENUE_CALENDARS,
+  ...ORG_CALENDARS,
   ...READ_BY_AI,
   {
     // Showpass's every date (src/parsers/showpass.ts): about 600 items in two weeks round Greater
@@ -695,10 +745,13 @@ export function showpassOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   });
 }
 
-/** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online). */
+/** A ticket for those who'd have a table there, not for those who come: "Employer Registration", "Exhibitor and Sponsor Registration". */
+const EB_NOT_VISITORS = /\b(exhibitors?|sponsors?|vendors?|employers?)( and (exhibitors?|sponsors?|vendors?))? (registration|tickets?|applications?|booths?|sign-?ups?)\b|\bregistration for (exhibitors|employers|vendors|sponsors)\b|^sponsor\b/i;
+
+/** Events on Eventbrite, as What's On keeps them: at a real place in Greater Vancouver (not online), for those who come. */
 export function eventbriteOpen(events: NormalizedEvent[]): NormalizedEvent[] {
   return events.filter((e) => {
-    if (e.online || !e.place) return false;
+    if (e.online || !e.place || EB_NOT_VISITORS.test(e.title)) return false;
     const where = resolveArea(e.place);
     return !!where.area && !where.check && !where.outside;
   });

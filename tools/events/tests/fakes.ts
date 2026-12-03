@@ -1,6 +1,6 @@
 // What the fake sources answer in the tests that run a whole morning (tests/run.test.ts,
 // tests/ics.test.ts): the colleges' pages, their teams' calendars, the Meetup groups' calendars and
-// the venues' and Coquitlam's, with nothing on. Their own tests read real ones (tests/schools.test.ts,
+// the venues', the newcomers' organizations' and Coquitlam's, with nothing on. Their own tests read real ones (tests/schools.test.ts,
 // tests/meetup.test.ts, tests/venues.test.ts).
 export const NOTHING_ON: [RegExp, string][] = [
   [/gothunderbirds\.ca|athletics\.sfu\.ca/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"],
@@ -9,7 +9,7 @@ export const NOTHING_ON: [RegExp, string][] = [
   [/douglascollege\.ca/, '<form id="views-exposed-form-events-page-1"></form>'],
   [/vcc\.ca/, '<body class="archive tax-events-category term-community-event"></body>'],
   [/meetup\.com/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meetup//Meetup Calendar 1.0//EN\r\nEND:VCALENDAR\r\n"],
-  [/roundhouse\.ca|thedancecentre\.ca|evergreenarts\.ca/, '{"events":[],"total":0,"total_pages":0}'],
+  [/roundhouse\.ca|thedancecentre\.ca|evergreenarts\.ca|mosaicbc\.org|issbc\.org|successbc\.ca/, '{"events":[],"total":0,"total_pages":0}'],
   [/vancouversnorthshore\.com|tourismnewwestminster\.com|tourism-langley\.ca|visitrichmondbc\.com|capbridge\.com|vancouveropera\.ca/, "[]"],
   [/coquitlam\.ca/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"],
 ];

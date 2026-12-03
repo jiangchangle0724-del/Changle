@@ -29,7 +29,7 @@ export interface TmPage {
 
 const STATUS: Record<string, EventStatus> = { onsale: "scheduled", offsale: "soldout", canceled: "cancelled", cancelled: "cancelled", postponed: "postponed", rescheduled: "rescheduled" };
 
-/** Ticketmaster's segment and genre to one of the 8 categories. */
+/** Ticketmaster's segment and genre to one of the 9 categories (none of its are `career`). */
 export function tmCategory(segment?: string, genre?: string): Category | null {
   const g = (genre ?? "").toLowerCase();
   switch ((segment ?? "").toLowerCase()) {

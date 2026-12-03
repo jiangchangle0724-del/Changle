@@ -55,7 +55,7 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
 Fields follow schema.org/Event: `start`/`end` = startDate/endDate, `status` = eventStatus,
 `place` = location, `priceMin`/`priceMax`/`isFree` = offers, `organizer`.
 
-## The 8 categories and the 7 areas
+## The 9 categories and the 7 areas
 
 One definition for everyone: the parsers' rules, the AI (task A3) and the golden set. Each event is
 in exactly one category.
@@ -70,10 +70,19 @@ in exactly one category.
 | `festivals` | 节日庆典 | Festivals & Holidays | fireworks, light shows and lantern festivals, Lunar New Year, Diwali, Christmas markets |
 | `family` | 亲子家庭 | Family & Kids | made for children or families: storytimes, kids' workshops, children's shows, farm visits |
 | `nightlife` | 夜生活派对 | Nightlife & Parties | bar events, club nights, parties, theme nights |
+| `career` | 求职就业 | Jobs & Careers | job fairs, hiring events, résumé and interview help, job-search workshops, career planning, employment services' sessions |
 
 When two fit: made for children decides `family` first; then what people mainly do there (a band's
 concert is `shows`, a DJ night at a club `nightlife`; a Christmas market is `festivals`, not `food`).
-Practical help (tax clinics, job search, tech help) fits none: an open question for task A3.
+`career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
+an event is in it when its name says so (a job or career fair, a hiring event, a résumé clinic, a
+mock interview, job search, WorkBC, meet the employer, credential recognition, 招聘 求职 简历 面试
+就业…; a word that only looks like it isn't: "Interview with the author", "Career retrospective") or a
+label of its source does (VPL's "Career & Employment", RPL's "Business & Employment", ISSofBC's
+"Find Work"); that is decided when publishing and wins over the AI's choice, except `family`. The AI
+is told about `career` too, and to say in the sentence who may come when the text limits it (only
+permanent residents, only a service's registered clients). Other practical help (tax clinics, tech
+help, citizenship tests) fits none. The weekend's picture (`/go/weekly`) never picks a `career` event.
 
 The area is the venue's municipality: `vancouver` the City and UBC's campus (温哥华市); `richmond`
 (列治文); `burnaby` (本拿比); `surrey` with White Rock and Delta (素里及白石); `north-shore` North
@@ -147,9 +156,11 @@ Each `fetch_log` row says how its step got its answer: `via` is `fetch` or `hand
 Eventbrite (0006 and 0011, `eventbrite_follows`): an organizer is followed through one of its
 events (`src/follows.ts`: a seed there, or an event let in from a submission): part 0 of the
 morning's "eventbrite" step asks Eventbrite (`/v3/events/{id}/`) where up to 10 not yet asked about
-are (`venue_id`; '' for one online; 404: set aside; 401 or 403, the token refused: the step's error,
+are (the oldest first; more wait for the next morning; the seeds include, from 3 December, the
+career organizers': Career Fair Canada, WorkBC centres, Options Community Services, Unify) (`venue_id`; '' for one online; 404: set aside; 401 or 403, the token refused: the step's error,
 so the daily check sees it), then each part reads one venue's public events
-(`/v3/venues/{id}/events/`). (Not `/v3/organizations/{id}/events/`: Eventbrite gives that only to
+(`/v3/venues/{id}/events/`), keeping what's at a place in Greater Vancouver and for those who come
+(not "Employer Registration", "Exhibitor and Sponsor Registration", an employer's ticket). (Not `/v3/organizations/{id}/events/`: Eventbrite gives that only to
 the organization's own members, HTTP 403, 29 November 2026.) A step's error for a page refused is
 `HTTP {status}: ` and the start of what the site said (160 characters, no key or token in it). A source with
 `keys` has exactly as many parts as keys; none: nothing asked, done for the day (the log's note is
@@ -160,7 +171,11 @@ The venues on The Events Calendar (`tribeVenue` in `src/sources.ts`, `src/parser
 API's fortnight by date, 50 a page; times from `start_date`, the site's wall time (its `utc_*` use the
 rules of before March 2026); a venue that is one building (Roundhouse, Evergreen) gives an event that
 names no place its own, and a room its city; The Dance Centre's calendar is the dance community's, so
-there only events that name a place are kept. Coquitlam's calendar (CivicPlus, `src/parsers/civicplus.ts`):
+there only events that name a place are kept. The newcomers' organizations on The Events Calendar (`tribeOrg`, 3 December 2026: MOSAIC, ISSofBC,
+S.U.C.C.E.S.S.): the same API and fortnight, but only what's in person: not `is_virtual`, not a name
+saying online, on line, webinar, virtual or Zoom, not one with no place in Greater Vancouver, not a
+time before 6:00 (ISSofBC gives a programme's intake as 1:00 am); each tagged `newcomers`, and
+`career` when its name or label is about work (else the AI's). Coquitlam's calendar (CivicPlus, `src/parsers/civicplus.ts`):
 times written in "America/Los_Angeles" are the city's wall times, read as Vancouver's; LOCATION gets
 commas (name, street, city); the event's page is its DESCRIPTION, the URL being the module's.
 Sources read by the AI (0012, `ai_reads`; `readByAi` in `src/sources.ts`, `src/aiRead.ts`): a

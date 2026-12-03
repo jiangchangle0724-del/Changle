@@ -395,7 +395,7 @@ export const LIBRARY = /^(vpl|rpl|bpl):/;
 const OUT_FOR = new Set(["shows", "festivals", "nightlife", "food", "arts"]);
 
 /** The kinds that make a season's big draws (the lights, the markets) before shows and art. */
-const DRAW: Record<string, number> = { festivals: 0, shows: 1, arts: 2, food: 3, outdoors: 3, family: 4, social: 5, nightlife: 5 };
+const DRAW: Record<string, number> = { festivals: 0, shows: 1, arts: 2, food: 3, outdoors: 3, family: 4, social: 5, nightlife: 5, career: 6 };
 /** A season pass, a subscription or a course of classes: on for months, but not something to go to. */
 export const PASS = /\b(pass(es)?|season|subscriptions?|memberships?|series|course|classes|workshops?)\b/i;
 
