@@ -868,6 +868,9 @@ function PosterSheet({ v, win, close, words }: { v: RoomView; win: CardView; clo
   }, []);
   const canSend = !!file && !!navigator.canShare?.({ files: [file] });
   return (
+    <>
+    {/* An iOS sheet: it comes up from the bottom over a dimmed page; a tap on the page closes it. */}
+    <div class="sheet-scrim" aria-hidden="true" onClick={close} />
     <div class="poster-sheet" role="dialog" aria-modal="true" aria-label={t("share")}>
       {url ? (
         <img class="poster-img" src={url} alt={t("posterAlt", { name: win.place.name })} />
@@ -890,5 +893,6 @@ function PosterSheet({ v, win, close, words }: { v: RoomView; win: CardView; clo
         <Btn kind="quiet" wide onClick={close}>{t("posterClose")}</Btn>
       </div>
     </div>
+    </>
   );
 }
