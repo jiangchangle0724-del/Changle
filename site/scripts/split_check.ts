@@ -67,7 +67,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -4778,6 +4778,107 @@ async function coding() {
   await a.close();
 }
 
+// ---------- review: 账本回顾 ----------
+/**
+ * 账本回顾 (2026-12-02): from the ledger's ⋯, its story a page at a time, each page coming into view
+ * as it is scrolled to: the cover, what it came to (rolling up to it), where it went, the dearest
+ * day (a bar a day), the dearest thing, who paid most, and how many transfers are left, with 去结清;
+ * axe finds nothing; its picture is drawn, 3 by 4; 总结 on 结清 opens it too; in English at 320 it fits.
+ */
+async function reviewing() {
+  if (!local) {
+    console.log("review: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const a = await phone(390, 664, "zh");
+  const pa = await open(a, true);
+  await start(pa, "回顾", ["阿甲", "阿乙"]);
+  await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  const said = async (sentence: string) => {
+    await button(pa, "addExpense").click();
+    await pa.locator(".split-add-hint", { hasText: t("sentenceOpen") }).click();
+    await pa.getByRole("dialog").locator("textarea").fill(sentence);
+    await pa.getByRole("dialog").locator("textarea").press("Enter");
+    await closed(pa);
+    await button(pa, "done").click();
+    await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  };
+  await said("昨天晚饭 186 阿甲付的 大家平分");
+  await said("打车 45 大家平分");
+  await said("门票 300 阿乙付的 大家平分");
+  await pa.getByRole("button", { name: t("more"), exact: true }).click();
+  await pa.getByRole("dialog").locator(".split-menu-row", { hasText: t("reviewTitle") }).click();
+  const story = pa.locator(".split-review");
+  await story.waitFor();
+  const pages = story.locator(".split-review-page");
+  const count = await pages.count();
+  await pa.waitForTimeout(500);
+  await pa.screenshot({ path: join(out, "review-cover-zh-390x664.png") });
+  const cover = (await pages.nth(0).innerText()).replace(/\s+/g, " ");
+  ok(cover.includes("回顾") && cover.includes(say("zh", "reviewPeople", { n: 3, count: 3 })) && (await pages.nth(0).locator(".split-face").count()) === 3, `from ⋯, the cover: its name, 3 个人 · 3 笔, the three faces (${cover})`);
+  // each page comes into view as it is scrolled to
+  const texts: string[] = [];
+  for (let i = 1; i < count; i++) {
+    await pages.nth(i).scrollIntoViewIfNeeded();
+    await pa.waitForFunction(`document.querySelectorAll(".split-review-page")[${i}].classList.contains("is-in")`);
+    await pa.waitForTimeout(700);
+    texts.push((await pages.nth(i).innerText()).replace(/\s+/g, " "));
+    if (i === 2) await pa.screenshot({ path: join(out, "review-kinds-zh-390x664.png") });
+  }
+  const all = texts.join(" | ");
+  ok(count === 7, `seven pages (${count})`);
+  ok(texts[0].includes("一共花了") && texts[0].includes("$531.00"), `what it came to, rolled up to it: ${texts[0]}`);
+  ok(/花得最多，占 \d+%/.test(texts[1]) && (await pages.nth(2).locator(".split-review-bar").count()) >= 2, `where it went, the most first, a bar each: ${texts[1]}`);
+  ok(texts[2].includes("哪天花得最多") && (await pages.nth(3).locator(".split-review-chart rect").count()) === 2 && (await pages.nth(3).locator(".split-review-chart rect.is-top").count()) === 1, `the dearest day, a bar a day, that one lit: ${texts[2]}`);
+  ok(texts[3].includes("门票") && texts[3].includes("$300.00") && texts[3].includes("阿乙付"), `the dearest thing: ${texts[3]}`);
+  ok(texts[4].includes("阿乙付了 56%"), `who paid most: ${texts[4]}`);
+  ok(/还差 \d 次转账就两清/.test(texts[5]) && (await pages.nth(6).getByRole("button", { name: t("reviewToSettle"), exact: true }).count()) === 1, `how many transfers are left, and 去结清: ${texts[5]}`);
+  await pa.screenshot({ path: join(out, "review-end-zh-390x664.png") });
+  const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+  ok(!found.length, `账本回顾: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""} (${all.length} characters said)`);
+  // its picture
+  await pages.nth(6).getByRole("button", { name: t("reviewSend"), exact: true }).click();
+  const img = pa.locator("dialog[open] .split-picture img");
+  await img.waitFor({ timeout: 15_000 });
+  const size = await img.evaluate((el: HTMLImageElement) => [el.naturalWidth, el.naturalHeight, el.alt.split("\n")[0]]);
+  ok(size[0] === 1080 && size[1] === 1440 && size[2] === t("reviewTitle"), `its picture, 1080 by 1440, read out from 账本回顾 down (${size.join(", ")})`);
+  // (kept beside the screens, to be looked at whole)
+  const drawn = await img.getAttribute("src");
+  if (drawn?.startsWith("data:image/png;base64,")) writeFileSync(join(out, "review-picture.png"), Buffer.from(drawn.slice(drawn.indexOf(",") + 1), "base64"));
+  await pa.screenshot({ path: join(out, "review-picture-zh-390x664.png") });
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  // 去结清: the ledger, on 结清; and 总结 there opens it again
+  await pages.nth(6).getByRole("button", { name: t("reviewToSettle"), exact: true }).click();
+  await story.waitFor({ state: "detached" });
+  ok((await pa.getByRole("tab", { name: t("settle") }).getAttribute("aria-selected")) === "true", "去结清: back on the ledger, at 结清");
+  await pa.getByRole("button", { name: t("reviewOpen"), exact: true }).click();
+  await story.waitFor();
+  await pa.goBack();
+  await story.waitFor({ state: "detached" });
+  ok(true, "总结 on 结清 opens it too, and the phone's back closes it");
+  // in English, on the narrowest phone
+  await pa.setViewportSize({ width: 320, height: 568 });
+  await pa.evaluate(() => {
+    const kept = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
+  });
+  await pa.reload();
+  await pa.getByRole("button", { name: say("en", "more"), exact: true }).click();
+  await pa.getByRole("dialog").locator(".split-menu-row", { hasText: say("en", "reviewTitle") }).click();
+  await story.waitFor();
+  let fits = true;
+  for (let i = 0; i < count; i++) {
+    await pages.nth(i).scrollIntoViewIfNeeded();
+    await pa.waitForTimeout(500);
+    if (i === 0) await pa.screenshot({ path: join(out, "review-cover-en-320x568.png") });
+    if (i === 5) await pa.screenshot({ path: join(out, "review-payers-en-320x568.png") });
+    fits &&= await pages.nth(i).evaluate((el) => [...el.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  }
+  ok(fits, "in English on a 320 phone every page fits");
+  await a.close();
+}
+
 // ---------- remind: 催一下 ----------
 /**
  * 催一下 (2026-11-27): on a transfer still to come to you, a friendly reminder: what it says (your
@@ -5016,6 +5117,7 @@ if (what === "all" || what === "moment") await momenting();
 if (what === "all" || what === "graph") await graphing();
 if (what === "all" || what === "next") await nexting();
 if (what === "all" || what === "code") await coding();
+if (what === "all" || what === "review") await reviewing();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");

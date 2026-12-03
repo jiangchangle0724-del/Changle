@@ -7,7 +7,7 @@
  * leaves them, a row each that opens their statement (people.ts). At its foot, 总结: what the ledger
  * came to (summary.ts).
  */
-import { Check, CircleAlert, Copy, ImageOff, Mail, MessageCircle, Scale } from "lucide-react";
+import { Check, CircleAlert, Copy, ImageOff, Mail, MessageCircle, Scale, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
@@ -48,6 +48,7 @@ export function SettleView({
   ledgerKey,
   onServer,
   signedIn,
+  onReview,
 }: {
   ledger: Ledger;
   me: string | undefined;
@@ -60,6 +61,8 @@ export function SettleView({
   onServer?: boolean;
   /** a changle.ca account is signed in here: with the ledger on the server, the site sends a reminder's email */
   signedIn?: boolean;
+  /** 账本回顾: the page opens it (a 查看链接 has none) */
+  onReview?: () => void;
 }) {
   const toast = useToast();
   const [open, setOpen] = useState<Line | null>(null);
@@ -186,7 +189,7 @@ export function SettleView({
         </>
       )}
       <People ledger={ledger} me={me} lang={lang} />
-      <Summary ledger={ledger} me={me} lang={lang} />
+      <Summary ledger={ledger} me={me} lang={lang} onReview={onReview} />
       <Sheet
         open={!!open}
         onClose={() => setOpen(null)}
@@ -599,8 +602,8 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
   );
 }
 
-/** 总结: what the ledger came to, a line each (lines.ts, summaryLines): its name, the sum, and what it is over. */
-function Summary({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; lang: Lang }) {
+/** 总结: what the ledger came to, a line each (lines.ts, summaryLines): its name, the sum, and what it is over; then the way into 账本回顾. */
+function Summary({ ledger, me, lang, onReview }: { ledger: Ledger; me: string | undefined; lang: Lang; onReview?: () => void }) {
   const lines = summaryLines(ledger, me, lang);
   const kinds = byKind(ledger);
   const all = kinds.reduce((sum, k) => sum + k.amount, 0);
@@ -643,6 +646,11 @@ function Summary({ ledger, me, lang }: { ledger: Ledger; me: string | undefined;
             ))}
           </ul>
         </>
+      )}
+      {onReview && (
+        <Button tone="quiet" block icon={Sparkles} onClick={onReview}>
+          {say(lang, "reviewOpen")}
+        </Button>
       )}
     </>
   );

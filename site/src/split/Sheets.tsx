@@ -5,7 +5,7 @@
  * off my ledgers). Signed in, the account's photo storage. On the phone that started the ledger, its owner's three: locking it and opening
  * it again, a new invitation, and deleting it for everyone.
  */
-import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, ListX, Lock, LockOpen, LogIn, Pencil, RefreshCw, Trash2, UserPlus, Users, X } from "lucide-react";
+import { ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, ListX, Lock, LockOpen, LogIn, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
@@ -54,9 +54,11 @@ type MenuProps = {
   /** the people's sheet, up (the page opens it too, from the faces) */
   people: boolean;
   onPeople: (open: boolean) => void;
+  /** 账本回顾, once there is a story to tell (review.ts): the page opens it in its place */
+  onReview?: () => void;
 };
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, signIn, onDeleted, inviting, onInviting, people, onPeople }: MenuProps) {
+export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, signIn, onDeleted, inviting, onInviting, people, onPeople, onReview }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -143,6 +145,21 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             <span>{say(lang, "people", { n: ledger.members.length })}</span>
             <ChevronRight aria-hidden="true" />
           </button>
+          {onReview && (
+            <button
+              type="button"
+              className="split-field split-menu-row"
+              onClick={() => {
+                onClose();
+                onReview();
+              }}
+            >
+              <Sparkles aria-hidden="true" />
+              <strong>{say(lang, "reviewTitle")}</strong>
+              <span>{say(lang, "reviewHint")}</span>
+              <ChevronRight aria-hidden="true" />
+            </button>
+          )}
           <button
             type="button"
             className="split-field split-menu-row"

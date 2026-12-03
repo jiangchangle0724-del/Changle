@@ -43,6 +43,7 @@ import { dayText, isStale, pictureOf, stepsPrint, type Made } from "../src/split
 import { momentOf } from "../src/split/moment";
 import { GRAPH, graphOf } from "../src/split/graph";
 import { nextPayer } from "../src/split/next";
+import { DAYS_SHOWN, reviewOf } from "../src/split/review";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
 import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
@@ -2008,6 +2009,50 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   // 记一笔 started from it: they paid, shared by everyone as ever
   const d = blankDraft(l, "s", 10, "j");
   eq([d.payer, d.among, blankDraft(l, "s", 10).payer, blankDraft(l, "s", 10, "nobody").payer], ["j", all, "s", "s"], "a new expense started from it is paid by them; without, or with someone not in the ledger, by you");
+}
+
+// ---------- 34. 账本回顾: a ledger's story, in numbers ----------
+{
+  const people = [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }];
+  const all = ["s", "w", "m"];
+  let l = startLedger("trip9", "惠斯勒", "CAD", people);
+  eq(reviewOf(l), null, "nothing spent: no story yet");
+  const spend = (id: string, payer: string, amount: number, note: string, date: string, more: Partial<Expense> = {}) =>
+    (l = addExpense(l, { id, at: Date.parse(`${date}T20:00:00Z`) + l.entries.length, payer, amount, note, split: { how: "equal", among: all }, date, ...more }));
+  spend("e1", "s", 18600, "晚饭", "2026-11-14", { category: "food" });
+  spend("e2", "w", 4500, "打车", "2026-11-14", { category: "transport" });
+  spend("e3", "m", 18600, "早午饭", "2026-11-16", { category: "food" });
+  spend("e4", "s", 30000, "缆车票", "2026-11-16", { category: "fun", payers: { s: 20000, w: 10000 } });
+  spend("r1", "w", 1500, "退的打车钱", "2026-11-16", { category: "transport", refund: true });
+  const r = reviewOf(l)!;
+  eq([r.count, r.spent, r.first, r.last, r.days, r.each, r.daily], [4, 70200, "2026-11-14", "2026-11-16", 3, 23400, 23400], "four bought (the refund isn't one), $702 less the $15 back, over three days counted end to end, each person's and each day's even part");
+  eq(r.kinds.map((k) => [k.kind, k.amount]), [["food", 37200], ["fun", 30000], ["transport", 3000]], "where it went, the most first, the refund off its kind");
+  eq([r.by, r.bars], ["day", [{ when: "2026-11-14", amount: 23100 }, { when: "2026-11-15", amount: 0 }, { when: "2026-11-16", amount: 47100 }]], "a bar a day from the first to the last, the day with nothing at nothing");
+  eq([r.topDay, r.dearest.id], [{ day: "2026-11-16", amount: 47100 }, "e4"], "the day that cost the most, and the dearest single thing");
+  eq(r.payers, [{ id: "s", amount: 38600 }, { id: "m", amount: 18600 }, { id: "w", amount: 13000 }], "who paid, the most first: two who paid one together each counted, and a refund off whoever got it");
+  eq([r.transfers, r.done], [settlement(l).steps.length, 0], "the transfers that square it, none done yet");
+  // equals: the earliest day, the first recorded, and the roster's order
+  let even = startLedger("even", "两天", "CAD", people);
+  even = addExpense(even, { id: "a", at: 1, payer: "w", amount: 3000, note: "a", split: { how: "equal", among: all }, date: "2026-03-02" });
+  even = addExpense(even, { id: "b", at: 2, payer: "s", amount: 3000, note: "b", split: { how: "equal", among: all }, date: "2026-03-01" });
+  const er = reviewOf(even)!;
+  eq([er.topDay.day, er.dearest.id, er.payers.map((p) => p.id)], ["2026-03-01", "a", ["s", "w"]], "two days as dear: the earlier; two things as dear: the first recorded; two who paid as much: the roster's order");
+  // a long ledger: a bar a month, the empty ones too, over the turn of a year
+  let long = startLedger("flat", "合租", "CAD", people);
+  for (const [i, date] of ["2026-11-03", "2027-01-20", "2027-02-01"].entries()) long = addExpense(long, { id: `x${i}`, at: i + 1, payer: "s", amount: 6000, note: "房租", split: { how: "equal", among: all }, date });
+  const lr = reviewOf(long)!;
+  eq([lr.by, lr.days, lr.bars.map((b) => `${b.when}:${b.amount}`)], ["month", 91, ["2026-11:6000", "2026-12:0", "2027-01:6000", "2027-02:6000"]], `past ${DAYS_SHOWN} days, a bar a month, December at nothing, over the new year`);
+  // only a refund: nothing to tell; squared: all its transfers done
+  const back = addExpense(startLedger("back", "退", "CAD", people), { id: "r", at: 1, payer: "s", amount: 500, note: "", split: { how: "equal", among: all }, refund: true, date: "2026-11-14" });
+  eq(reviewOf(back), null, "only something given back: no story");
+  let refunded = startLedger("ref", "退得多", "CAD", people);
+  for (const [i, id] of ["a", "b", "c"].entries()) refunded = addExpense(refunded, { id, at: i + 1, payer: "s", amount: 1000, note: id, split: { how: "equal", among: all }, date: "2026-11-14" });
+  refunded = addExpense(refunded, { id: "r", at: 9, payer: "s", amount: 2500, note: "退", split: { how: "equal", among: all }, refund: true, date: "2026-11-14" });
+  eq([reviewOf(refunded)?.dearest.id, reviewOf(refunded)?.spent], ["a", 500], "something given back, even more than any one thing cost, is never the dearest thing");
+  let paid = l;
+  for (const [i, step] of settlement(l).steps.entries()) paid = addTransfer(paid, { id: `t${i}`, at: 100 + i, from: step.from, to: step.to, amount: step.amount });
+  const pr = reviewOf(paid)!;
+  eq([pr.done, pr.transfers > 0, pr.done === pr.transfers, pr.spent], [pr.transfers, true, true, r.spent], "squared: every transfer done, and what was spent the same");
 }
 
 if (failed) {
