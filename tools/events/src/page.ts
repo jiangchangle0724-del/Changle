@@ -7,6 +7,7 @@
 import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, SOURCE_ZH, STATUS_LABEL, TAG_LABEL, two, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
 import { dayOf, filterEvents } from "./query";
 import { haystack, matches, searchTerms, SUGGESTIONS } from "./search";
+import { SLUG_JS, slugOf } from "./share";
 import { kindOf, WEATHER_LABEL, weatherIcon, type DayWeather, type Weather } from "./weather";
 import { addDays, vanParts } from "./time";
 import { AREAS, CATEGORIES, type Area, type Category, type PublicEvent, type Published } from "./types";
@@ -185,6 +186,11 @@ const langAttr = (text: string, lang: Lang) => {
 /** Lucide's "heart" and "x" (lucide.dev, ISC licence): saving an event, closing and removing. */
 const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
 const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+/** Lucide's "share" and "calendar-plus" (ISC licence): sharing an event, adding it to a phone's calendar. */
+const SHARE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg>';
+const CAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><path d="M21 13V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8"/><path d="M3 10h18"/><path d="M16 19h6"/><path d="M19 16v6"/></svg>';
+/** A card's share button, next to its heart: shown by the page's script (SHARE_SCRIPT), which does what it says. */
+const shareButton = (zh: boolean) => `<button type="button" class="share" aria-label="${zh ? "分享" : "Share"}" hidden>${SHARE_ICON}</button>`;
 
 /**
  * 想去 (Saved): the events someone hearts, kept on their phone (localStorage), in a sheet from the
@@ -194,7 +200,7 @@ const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
  */
 const SAVED_SHEET = (lang: Lang) => {
   const zh = lang === "zh";
-  return `<dialog id="saved" class="sheet" aria-labelledby="saved-h"><div class="sheet-in"><div class="sheet-head"><h2 id="saved-h">${zh ? "想去" : "Saved"}</h2><button type="button" class="x" aria-label="${zh ? "关上" : "Close"}">${X_ICON}</button></div><ol class="saved-list"></ol><p class="saved-empty">${zh ? "还没有想去的。点活动时间下面的心，就放到这里。" : "Nothing saved yet. Tap the heart under an event's time to keep it here."}</p><button type="button" class="copy">${zh ? "复制清单，发给朋友" : "Copy the list to send"}</button></div></dialog>`;
+  return `<dialog id="saved" class="sheet" aria-labelledby="saved-h"><div class="sheet-in"><div class="sheet-head"><h2 id="saved-h">${zh ? "想去" : "Saved"}</h2><button type="button" class="x" aria-label="${zh ? "关上" : "Close"}">${X_ICON}</button></div><ol class="saved-list"></ol><p class="saved-empty">${zh ? "还没有想去的。点活动时间下面的心，就放到这里。" : "Nothing saved yet. Tap the heart under an event's time to keep it here."}</p><button type="button" class="copy">${zh ? "复制清单，发给朋友" : "Copy the list to send"}</button><a class="cal-all" hidden>${CAL_ICON}<span>${zh ? "全部加到手机日历" : "Add them to my calendar"}</span></a></div></dialog>`;
 };
 
 const SAVED_SCRIPT =
@@ -205,12 +211,13 @@ const SAVED_SCRIPT =
   'var list=load().filter(function(s){return s&&typeof s.id==="string"&&!(s.e&&s.e<today)});' +
   'function store(){try{localStorage.setItem(K,JSON.stringify(list))}catch(_){}}store();' +
   'function has(id){return list.some(function(s){return s.id===id})}' +
+  SLUG_JS +
   'function txt(el,sel){var n=el.querySelector(sel);return n?n.textContent.replace(/\\s+/g," ").trim():""}' +
   'function sync(){var b=document.querySelectorAll(".save");for(var i=0;i<b.length;i++){var on=has(b[i].closest("li.ev").getAttribute("data-id"));b[i].hidden=false;b[i].setAttribute("aria-pressed",on?"true":"false");b[i].setAttribute("aria-label",on?(zh?"从想去拿掉":"Remove from saved"):(zh?"加到想去":"Save"))}pill.hidden=!list.length;pill.querySelector(".n").textContent=String(list.length)}' +
   'function label(s){var p=(s.d||"").split("-");if(p.length<3)return s.w||"";var w=W[new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()];return(zh?(+p[1])+"/"+(+p[2])+" "+w:w+" "+(+p[2])+"/"+(+p[1]))+(s.w?" · "+s.w:"")}' +
   'function sorted(){return list.slice().sort(function(a,b){var x=a.d+" "+a.w,y=b.d+" "+b.w;return x<y?-1:x>y?1:0})}' +
   'function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}' +
-  'function render(){var ol=dlg.querySelector(".saved-list");ol.textContent="";sorted().forEach(function(s){var li=el("li"),box=el("div"),a=el(s.u?"a":"span","t",s.t);box.appendChild(el("p","when",label(s)));if(s.u){a.href=s.u;a.target="_blank";a.rel="noopener noreferrer"}box.appendChild(a);if(s.v)box.appendChild(el("p","place",s.v));var x=el("button","rm");x.type="button";x.setAttribute("data-id",s.id);x.setAttribute("aria-label",(zh?"拿掉 ":"Remove ")+s.t);x.innerHTML=X;li.appendChild(box);li.appendChild(x);ol.appendChild(li)});dlg.querySelector(".saved-empty").hidden=list.length>0;dlg.querySelector(".copy").hidden=!list.length}' +
+  'function render(){var ol=dlg.querySelector(".saved-list");ol.textContent="";sorted().forEach(function(s){var li=el("li"),box=el("div"),a=el(s.u?"a":"span","t",s.t);box.appendChild(el("p","when",label(s)));if(s.u){a.href=s.u;a.target="_blank";a.rel="noopener noreferrer"}box.appendChild(a);if(s.v)box.appendChild(el("p","place",s.v));var x=el("button","rm");x.type="button";x.setAttribute("data-id",s.id);x.setAttribute("aria-label",(zh?"拿掉 ":"Remove ")+s.t);x.innerHTML=X;li.appendChild(box);li.appendChild(x);ol.appendChild(li)});dlg.querySelector(".saved-empty").hidden=list.length>0;dlg.querySelector(".copy").hidden=!list.length;var cal=dlg.querySelector(".cal-all");cal.hidden=!list.length;cal.setAttribute("href","/go/e/"+sorted().slice(0,50).map(function(s){return slug(s.id)}).join(",")+".ics?lang="+(zh?"zh":"en"))}' +
   'function shut(){if(dlg.open)dlg.close()}' +
   'document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var b=t.closest(".save");if(b){e.preventDefault();var li=b.closest("li.ev"),id=li.getAttribute("data-id");if(has(id))list=list.filter(function(s){return s.id!==id});else{var a=li.querySelector(".title a")||li.querySelector("a.go");list.push({id:id,d:li.getAttribute("data-d"),e:li.getAttribute("data-e"),w:txt(li,".when span"),t:li.getAttribute("data-t")||txt(li,".title"),v:li.getAttribute("data-v")||"",u:a?a.href:""})}store();sync();return}' +
   'if(t.closest(".saved-open")){render();if(!dlg.open){dlg.showModal();try{history.pushState({saved:1},"")}catch(_){}}return}' +
@@ -264,7 +271,7 @@ function eventItem(e: PublicEvent, day: string, lang: Lang, shared: Set<string>)
   const lastDay = dayOf(e.end ?? e.start);
   const savedWhere = [e.venue, e.area ? L(AREA_LABEL[e.area]) : null].filter(Boolean).join(" · ");
   return (
-    `<li class="ev" data-id="${esc(e.id)}" data-d="${seenOn}" data-e="${lastDay}" data-v="${esc(savedWhere)}"><p class="when">${whenLines(e, day, lang).map((l) => `<span>${esc(l)}</span>`).join("")}<button type="button" class="save" aria-pressed="false" aria-label="${zh ? "加到想去" : "Save"}" hidden>${HEART}</button></p><div class="what">` +
+    `<li class="ev" data-id="${esc(e.id)}" data-d="${seenOn}" data-e="${lastDay}" data-v="${esc(savedWhere)}" data-s="${slugOf(e.id)}"><p class="when">${whenLines(e, day, lang).map((l) => `<span>${esc(l)}</span>`).join("")}<button type="button" class="save" aria-pressed="false" aria-label="${zh ? "加到想去" : "Save"}" hidden>${HEART}</button>${shareButton(zh)}</p><div class="what">` +
     picture(e, shared) +
     (flags.length ? `<p class="flags">${flags.join("")}</p>` : "") +
     `<h3 class="title"${titleAttr}>${title}</h3>` +
@@ -332,8 +339,11 @@ function rowItem(row: Row, day: string, lang: Lang, shared: Set<string>): string
   const sources = [...new Set(all.map((x) => sourceName(x.sourceName, lang)))];
   const facts = [e.category ? L(CATEGORY_LABEL[e.category]) : null, ...sources].filter((f): f is string => !!f);
   const times = all.length;
+  // shared as its first session, on the day it's shown (SHARE_SCRIPT)
+  const first = row.first;
+  const firstWhere = [first.venue, first.area ? L(AREA_LABEL[first.area]) : null].filter(Boolean).join(" · ");
   return (
-    `<li class="ev grp"><p class="when"><span>${esc(whenLines(row.first, day, lang)[0] ?? "")}</span><span>${zh ? `共 ${times} 场` : `${times} sessions`}</span></p><div class="what">` +
+    `<li class="ev grp" data-s="${slugOf(first.id)}" data-d="${dayOf(first.start) < day ? day : dayOf(first.start)}" data-t="${esc(name)}" data-v="${esc(firstWhere)}"><p class="when"><span>${esc(whenLines(first, day, lang)[0] ?? "")}</span><span>${zh ? `共 ${times} 场` : `${times} sessions`}</span>${shareButton(zh)}</p><div class="what">` +
     pic +
     `<h3 class="title"${langAttr(name, lang)}>${esc(name)}</h3>` +
     (original ? `<p class="orig"${langAttr(original, lang)}>${esc(original)}</p>` : "") +
@@ -571,6 +581,26 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 .save[aria-pressed="true"]{color:var(--gel)}
 .save[aria-pressed="true"] svg{fill:currentColor}
 .save:focus-visible,.saved-open:focus-visible,.sheet button:focus-visible,.sheet a:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.when .share{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:var(--tap);height:var(--tap);margin:var(--space-1) 0 0;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--fog);cursor:pointer}
+.ev.grp .when .share{margin-left:calc(-1 * var(--space-3))}
+.share[hidden]{display:none}
+.when .share svg{width:var(--icon-sm);height:var(--icon-sm)}
+.share:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:max(var(--space-6),env(safe-area-inset-bottom,0px));z-index:5;margin:0;max-width:calc(100% - 2 * var(--space-4));padding:var(--space-2) var(--space-4);border:1px solid var(--line);border-radius:var(--r-pill);background:var(--dusk-2);color:var(--moon);font-size:var(--text-sm);box-shadow:var(--shadow-sheet);opacity:0;pointer-events:none;transform:translate(-50%,var(--motion-shift));transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.sheet .cal-all{display:flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--tap-crowded);margin:var(--space-2) 0 0;border:1px solid var(--line);border-radius:var(--r-pill);color:var(--moon);text-decoration:none;font-weight:600}
+.sheet .cal-all[hidden]{display:none}
+.sheet .cal-all svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.evp .when .share{display:none}
+.acts{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-4) 0 0}
+.btn,.btn2{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--tap-crowded);padding:0 var(--space-4);border-radius:var(--r-pill);font:inherit;font-weight:600;text-decoration:none;text-align:center;cursor:pointer}
+.btn{flex:1 1 100%;border:0;background:var(--gel);color:var(--on-gel)}
+.btn2{flex:1 1 0;border:1px solid var(--line);background:transparent;color:var(--moon);white-space:nowrap}
+.btn2[hidden]{display:none}
+.btn2 svg{width:var(--icon-sm);height:var(--icon-sm);flex:none}
+.btn:focus-visible,.btn2:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.also-days,.day-all{margin:var(--space-3) 0 0;font-size:var(--text-sm)}
+.also-days a,.day-all a{display:inline-flex;align-items:center;min-height:var(--tap);color:var(--gel)}
 .sheet{width:100%;max-width:var(--page-max);max-height:85vh;margin:auto auto 0;padding:0;border:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;background:var(--dusk);color:var(--moon);box-shadow:var(--shadow-sheet)}
 .sheet[open]{animation:sheet-in var(--dur-enter) var(--ease-out)}
 .sheet::backdrop{background:var(--color-scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
@@ -701,6 +731,7 @@ footer a{color:var(--gel)}
 @media (min-width:720px){.days,.row{margin-inline:0;overflow:visible}.days ul,.chips{flex-wrap:wrap;width:auto;padding:0}.hl ul{margin-inline:0;padding-inline:0;scroll-padding-inline:0}
 main{max-width:calc(var(--page-max) * 2);display:grid;grid-template-columns:calc(var(--page-max) / 2) minmax(0,1fr);column-gap:var(--space-8);align-items:start}
 main>.bar,main>h1,main>.lead,main>.stale{grid-column:1/-1}
+main>.evp{grid-column:1/-1;width:100%;max-width:var(--page-max)}
 .side{position:sticky;top:0;max-height:100vh;overflow-y:auto;padding-bottom:var(--space-6);scrollbar-width:thin}
 .filters{display:none}.groups{display:block}
 .list{min-width:0}.list>.head{margin-top:var(--space-4)}}
@@ -714,14 +745,53 @@ main>.bar,main>h1,main>.lead,main>.stale{grid-column:1/-1}
  */
 // (the first line: a double tap never zooms. iPhone Safari honours the touch-action in CSS only on a tap
 // near something that listens for clicks, so the page itself listens)
-export const SCRIPT = `document.documentElement.addEventListener("click",function(){});(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
+export const SCRIPT = `document.documentElement.addEventListener("click",function(){});(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
 
 // (at the end of the page: the day chosen is scrolled into the middle of the strip, and a filter's
 // menu closes on a tap anywhere else)
-function shell(lang: Lang, langLink: string, body: string, today = ""): string {
+/**
+ * The cards' share buttons (shown only with script): the phone's own share sheet where there is one,
+ * with the event's name, day, time and place and its own page's address (/go/e/<slug>); in WeChat,
+ * which has no share sheet for a page, and where sharing fails, the same text copied, to paste in a
+ * chat, and a line at the foot of the screen that says so (role=status: a screen reader reads it).
+ */
+const SHARE_SCRIPT =
+  '(function(){try{var H=document.documentElement,zh=H.getAttribute("data-lang")!=="en",W=zh?["周日","周一","周二","周三","周四","周五","周六"]:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],M=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],b=document.querySelectorAll(".share"),note=document.querySelector(".toast"),tm=0;for(var i=0;i<b.length;i++)b[i].hidden=false;' +
+  'function say(m){if(!note)return;note.textContent=m;note.classList.add("on");clearTimeout(tm);tm=setTimeout(function(){note.classList.remove("on")},2400)}' +
+  'function copy(text){var ok=function(){say(zh?"已复制，去微信粘贴":"Copied: paste it in a chat")},old=function(){var ta=document.createElement("textarea");ta.value=text;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");ok()}catch(_){}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok,old);else old()}' +
+  'function txt(el,sel){var n=el.querySelector(sel);return n?n.textContent.replace(/\\s+/g," ").trim():""}' +
+  'document.addEventListener("click",function(e){var t=e.target,s=t&&t.closest&&t.closest(".share");if(!s)return;var c=s.closest("[data-s]");if(!c)return;e.preventDefault();' +
+  'var url=location.origin+"/go/e/"+c.getAttribute("data-s"),name=c.getAttribute("data-t")||txt(c,".title"),p=(c.getAttribute("data-d")||"").split("-"),w=c.getAttribute("data-w")||txt(c,".when span"),day="";' +
+  'if(p.length===3){var wd=W[new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()];day=zh?(+p[1])+"/"+(+p[2])+" "+wd:wd+" "+(+p[2])+" "+M[+p[1]-1]}' +
+  'var v=c.getAttribute("data-v")||"",body=name+"\\n"+[day,w].filter(Boolean).join(" ")+(v?(zh?"｜":" | ")+v:"");' +
+  'if(navigator.share&&!/MicroMessenger/i.test(navigator.userAgent))navigator.share({title:name,text:body,url:url}).catch(function(err){if(!err||err.name!=="AbortError")copy(body+"\\n"+url)});else copy(body+"\\n"+url)})}catch(_){}})();';
+
+/** A link preview's picture when the event has none of its own: the site's. */
+const OG_DEFAULT = "https://changle.ca/og/default.png";
+
+/** What a page says of itself when it isn't the list: an event's own page (renderEventPage). */
+interface Head {
+  /** The tab's title, and the link preview's. */
+  title?: string;
+  description?: string;
+  /** Its own address: with it, a chat app's link preview (Open Graph) and the canonical link. */
+  url?: string;
+  /** The preview's picture: the event's own, else the site's. */
+  image?: string | null;
+  /** Where ‹ at the top goes, and what it says. */
+  back?: [href: string, label: string];
+}
+
+function shell(lang: Lang, langLink: string, body: string, today = "", head: Head = {}): string {
   const zh = lang === "zh";
   const saved = `<button type="button" class="saved-open" aria-haspopup="dialog" hidden>${HEART}<span>${zh ? "想去" : "Saved"}</span><span class="n">0</span></button>`;
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver"}</title><meta name="description" content="${zh ? "大温哥华未来两周的活动，每天早上更新。" : "What's on around Greater Vancouver in the next two weeks, updated every morning."}"><script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="/tools">‹ ${zh ? "工具" : "Tools"}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  const title = head.title ?? (zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver");
+  const description = head.description ?? (zh ? "大温哥华未来两周的活动，每天早上更新。" : "What's on around Greater Vancouver in the next two weeks, updated every morning.");
+  const [backTo, backLabel] = head.back ?? ["/tools", zh ? "工具" : "Tools"];
+  const preview = head.url
+    ? `<link rel="canonical" href="${esc(head.url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="changle.ca"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:url" content="${esc(head.url)}"><meta property="og:image" content="${esc(head.image ?? OG_DEFAULT)}"><meta name="twitter:card" content="${head.image ? "summary_large_image" : "summary"}">`
+    : "";
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${preview}<script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="${esc(backTo)}">‹ ${esc(backLabel)}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><p class="toast" role="status" aria-live="polite"></p>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>${SHARE_SCRIPT}</script><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
 }
 
 /** The whole page for the published events (null before the first run), a query and a language. */
@@ -838,6 +908,68 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
   return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>`, today);
+}
+
+/**
+ * One event's own page, /go/e/<slug> (src/share.ts): what a shared link opens. The event's card as
+ * its day's list shows it (the name's sessions that day as one card, with their hearts), under its
+ * day and the day's weather; a button to the organiser's page, one that adds it to the phone's
+ * calendar and one that shares it on; its other days, and the rest of its day. The tab's title, the
+ * words and the picture are the link's preview in a chat app (Open Graph). An event no longer listed
+ * (over, or changed at its source) gets a 404 that says so, with the way to what's on now.
+ */
+export function renderEventPage(pub: Published | null, slug: string, lang: Lang, now = Date.now(), weather: Weather | null = null): { status: number; html: string } {
+  const zh = lang === "zh";
+  const L = (p: Pair) => (zh ? p[0] : p[1]);
+  const today = vanParts(now).date;
+  const other = `/go/e/${slug}?lang=${zh ? "en" : "zh"}`;
+  const back: [string, string] = [`/go/?lang=${lang}`, zh ? "玩什么" : "What's On"];
+  const first = pub ? readView(new URLSearchParams(), pub, lang, now).day : today;
+  const e = pub?.events.find((x) => slugOf(x.id) === slug && dayOf(x.end ?? x.start) >= first);
+  if (!pub || !e) {
+    const body = `<p class="lead">${zh ? "这个活动已经结束了，或者主办方改了它的信息，清单上找不到了。" : "This event is over, or its organiser changed it: it isn't on the list any more."}</p><div class="acts"><a class="btn" href="${esc(back[0])}">${zh ? "看看大温这两周还有什么" : "See what else is on"}</a></div>`;
+    return { status: 404, html: shell(lang, other, body, pub ? today : "", { back, title: zh ? "找不到这个活动 · 玩什么" : "Event not found · What's On" }) };
+  }
+  const day = dayOf(e.start) < first ? first : dayOf(e.start);
+  const shared = sharedPictures(pub.events);
+  const byTime = (a: PublicEvent, b: PublicEvent) => order(a) - order(b) || cmp(a.start, b.start) || cmp(a.title, b.title);
+  const key = nameKey(e);
+  // as its day's list shows it: the name's sessions that day as one card (on its own if it began before the day)
+  const sameDay = dayOf(e.start) < day ? [e] : pub.events.filter((x) => x === e || (key !== "" && dayOf(x.start) === day && nameKey(x) === key)).sort(byTime);
+  const row = rowsOf(sameDay).find((r) => r.events.includes(e)) ?? { first: e, events: [e] };
+  const name = zh && e.titleZh ? e.titleZh : e.title;
+  const short = (d: string) => (zh ? `${+d.slice(5, 7)}/${+d.slice(8, 10)} ${WEEKDAY.zh[weekday(d)]}` : `${WEEKDAY.en[weekday(d)]} ${shortDate(d, lang)}`);
+  const dayName = `${day === today ? (zh ? "今天 " : "Today, ") : day === addDays(today, 1) ? (zh ? "明天 " : "Tomorrow, ") : ""}${zh ? `${shortDate(day, lang)} ${WEEKDAY.zh[weekday(day)]}` : `${WEEKDAY.en[weekday(day)]} ${shortDate(day, lang)}`}`;
+  const w = weather?.days[day];
+  const head = `<div class="head"><h2>${esc(dayName)}</h2>${w ? `<p><span class="wx">${weatherIcon(kindOf(w.code))}${esc(weatherWords(w, lang))}</span></p>` : ""}</div>`;
+  const where = [e.venue, e.area ? L(AREA_LABEL[e.area]) : null].filter(Boolean).join(" · ");
+  const time = whenLines(e, day, lang)[0] ?? "";
+  const url = webUrl(e.url);
+  const source = sourceName(e.sourceName, lang);
+  // a Latin name in Chinese words gets a space either side ("去 Showpass 看详情", "去温哥华公共图书馆看详情")
+  const spaced = `${/^[A-Za-z0-9]/.test(source) ? " " : ""}${source}${/[A-Za-z0-9.]$/.test(source) ? " " : ""}`;
+  // what the share button sends: this event, its day, time and place (SHARE_SCRIPT)
+  const acts =
+    `<div class="acts" data-s="${slug}" data-d="${day}" data-w="${esc(time)}" data-t="${esc(name)}" data-v="${esc(where)}">` +
+    (url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(zh ? `去${spaced}看详情` : `See it on ${source}`)}</a>` : "") +
+    `<a class="btn2" href="/go/e/${slug}.ics?lang=${lang}">${CAL_ICON}<span>${zh ? "加到手机日历" : "Add to calendar"}</span></a>` +
+    `<button type="button" class="btn2 share" hidden>${SHARE_ICON}<span>${zh ? "分享给朋友" : "Share"}</span></button></div>`;
+  // its other days: a search for its name lists them, day by day
+  const later = [...new Set(pub.events.filter((x) => key !== "" && nameKey(x) === key && dayOf(x.start) > day).map((x) => dayOf(x.start)))].sort();
+  const search = `/go/?${new URLSearchParams({ lang, q: e.title.replace(/\s+/g, " ").trim().slice(0, 60) })}`;
+  const alsoDays = later.length
+    ? `<p class="also-days"><a href="${esc(search)}">${esc(zh ? `以后几天也有：${later.slice(0, 4).map(short).join("、")}${later.length > 4 ? " 等" : ""}` : `Also on ${later.slice(0, 4).map(short).join(", ")}${later.length > 4 ? " and more" : ""}`)}</a></p>`
+    : "";
+  const count = pick(pub.events, readView(new URLSearchParams({ day }), pub, lang, now), day).length;
+  const dayLink = `/go/?${new URLSearchParams(day === first ? { lang } : { lang, day })}`;
+  const dayAll = `<p class="day-all"><a href="${esc(dayLink)}">${zh ? `看${day === today ? "今天" : ` ${shortDate(day, lang)} `}的全部 ${count} 个活动` : `All ${count} ${count === 1 ? "event" : "events"} ${day === today ? "today" : `on ${shortDate(day, lang)}`}`}</a></p>`;
+  const summary = zh ? e.summaryZh : e.summaryEn;
+  const description = [`${short(day)} ${time}`.trim(), where, summary].filter(Boolean).join(" · ");
+  const picture = e.imageUrl && !shared.has(e.imageUrl) ? webUrl(e.imageUrl.replace(/^http:\/\//i, "https://")) : null;
+  const lead = `<p class="lead">${zh ? "大温这两周去哪玩，每天早上 6 点更新。" : "What's on around Greater Vancouver in the next two weeks, updated every morning at 6."}</p>`;
+  const foot = `<footer><p>${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}</p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
+  const body = `${lead}<div class="list evp">${head}<ol class="events">${rowItem(row, day, lang, shared)}</ol>${acts}${alsoDays}${dayAll}${foot}</div>`;
+  return { status: 200, html: shell(lang, other, body, today, { back, title: `${name} · ${zh ? "玩什么" : "What's On"}`, description, url: `https://changle.ca/go/e/${slug}`, image: picture }) };
 }
 
 /** The page's foot: the calendar feeds, where the events and the weather come from, sending one in. */
