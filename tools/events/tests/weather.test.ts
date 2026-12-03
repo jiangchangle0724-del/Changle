@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import raw from "./fixtures/weather/open-meteo-2026-12-02.json?raw";
 import { renderPage } from "../src/page";
 import { kindOf, parseWeather, refreshWeather, WEATHER_KEY, type Weather } from "../src/weather";
+import worker from "../src/worker";
 import type { PublicEvent, Published } from "../src/types";
 
 afterEach(() => vi.restoreAllMocks());
@@ -68,5 +69,15 @@ describe("the weather on the page", () => {
     const html = page("zh", null);
     expect(html).not.toContain('class="wx"');
     expect(html).not.toContain("Open-Meteo");
+  });
+});
+
+describe("the status says how old the weather is", () => {
+  it("when it was asked and how many days it has; null when none is kept", async () => {
+    const status = async () => (await (await worker.fetch(new Request("https://changle.ca/go/api/status"), env)).json()) as { weather: unknown };
+    await env.CACHE.put(WEATHER_KEY, JSON.stringify(weather));
+    expect((await status()).weather).toEqual({ fetchedAt: AT, days: 16 });
+    await env.CACHE.delete(WEATHER_KEY);
+    expect((await status()).weather).toBeNull();
   });
 });
