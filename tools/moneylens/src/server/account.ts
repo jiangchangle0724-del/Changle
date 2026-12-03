@@ -178,8 +178,13 @@ function settleDue(db: Db, now: number): number | null | "erased" {
   if ("due" in settled) return settled.due;
   if (settled.did === "erased") {
     note(db, "vault-erased", null, now);
-    // (and the letter that it was, to the account's address: mail.ts)
-    if (asked) queueMail(db, "erased", asked.asked, now, askedFrom(db, asked));
+    // (and the letter that it was, to the account's address: mail.ts. A letter is no reason to keep a vault: one that
+    // cannot be queued is let go of, and the erasing stands; the review of the letters, finding 3)
+    try {
+      if (asked) queueMail(db, "erased", asked.asked, now, askedFrom(db, asked));
+    } catch {
+      console.error("moneylens: erase mail not queued");
+    }
     return "erased";
   }
   return null;

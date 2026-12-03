@@ -7,7 +7,9 @@
  *
  * Each is queued here in the transaction that asks for or does the erasing, and sent afterwards: at once when the
  * request that asked for it is answered, then by the object's alarm, every hour, until the service takes it (worker.ts).
- * The service says once per account, letter and time asked, so a letter sent twice is mailed once. A letter about an
+ * The service says once per account, letter and time asked, so a letter sent twice is mailed once; and at most
+ * `ASKED_A_DAY` letters that an erasing was asked for are queued a day (asking, calling off with a way in, and asking
+ * again would otherwise mail the account's addresses up to the service's ten a day; the review, finding 4). A letter about an
  * erasing asked for goes with the due time as it stands when it is sent (holds put it off: erase.ts), and goes no more
  * once that erasing is called off or done; a letter that something was erased is let go of, unsent, after `KEPT`, so
  * that a service that never takes it does not wake the object every hour for ever.
@@ -25,6 +27,9 @@ export type Letter = { what: What; facts: Facts };
 
 /** How long a letter that something was erased is tried for: thirty days. */
 export const KEPT = 30 * 24 * 3_600_000;
+/** The most letters that an erasing was asked for, queued in any twenty-four hours. */
+export const ASKED_A_DAY = 3;
+const DAY = 24 * 3_600_000;
 
 const isTime = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 
@@ -33,16 +38,24 @@ const hasMail = (db: Db): boolean => db.sql.exec(`SELECT name FROM sqlite_master
 
 function mailTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS mail (what TEXT NOT NULL CHECK (what IN ('asked', 'erased')), asked INTEGER NOT NULL, at INTEGER NOT NULL, device TEXT NOT NULL, PRIMARY KEY (what, asked))`);
+  // (when the letters that an erasing was asked for were queued, for `ASKED_A_DAY`; kept apart, so that sending one does not forget it)
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS mail_asked (at INTEGER NOT NULL)`);
 }
 
 /**
  * Queues a letter: "asked" when an erasing is asked for, "erased" when one was done (`at`: then). One for each letter
- * and time asked: queued again, it stays as it was.
+ * and time asked: queued again, it stays as it was. False: an "asked" letter past `ASKED_A_DAY`, not queued.
  */
-export function queueMail(db: Db, what: What, asked: number, at: number, device: string): void {
+export function queueMail(db: Db, what: What, asked: number, at: number, device: string): boolean {
   if (!isTime(asked) || !isTime(at)) throw new Error("mail");
   mailTables(db);
+  if (what === "asked") {
+    db.sql.exec(`DELETE FROM mail_asked WHERE at <= ?`, at - DAY);
+    if (Number(db.sql.exec(`SELECT COUNT(*) AS n FROM mail_asked`).toArray()[0]?.n ?? 0) >= ASKED_A_DAY) return false;
+    db.sql.exec(`INSERT INTO mail_asked (at) VALUES (?)`, at);
+  }
   db.sql.exec(`INSERT INTO mail (what, asked, at, device) VALUES (?, ?, ?, ?) ON CONFLICT (what, asked) DO NOTHING`, what, asked, at, device);
+  return true;
 }
 
 /**
@@ -75,8 +88,8 @@ export function mailSent(db: Db, what: What, asked: number): void {
   db.sql.exec(`DELETE FROM mail WHERE what = ? AND asked = ?`, what, asked);
 }
 
-/** Whether a letter waits to be sent. */
-export function mailWaiting(db: Db): boolean {
-  if (!hasMail(db)) return false;
-  return db.sql.exec(`SELECT 1 AS one FROM mail LIMIT 1`).toArray().length > 0;
+/** How many letters wait to be sent. */
+export function mailWaiting(db: Db): number {
+  if (!hasMail(db)) return 0;
+  return Number(db.sql.exec(`SELECT COUNT(*) AS n FROM mail`).toArray()[0]?.n ?? 0);
 }

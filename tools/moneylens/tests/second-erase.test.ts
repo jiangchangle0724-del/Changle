@@ -258,10 +258,17 @@ const classes = workerModule() as Promise<{ VaultDO: new (ctx: { storage: Storag
 function postbox() {
   const letters: { account: string; what: string; facts: { asked: number; due: number; device: string } }[] = [];
   let refuse = false;
+  let hang = false;
+  let calls = 0;
   return {
     letters,
     refuse: (yes: boolean) => (refuse = yes),
+    /** The service takes the call and never answers. */
+    hang: (yes: boolean) => (hang = yes),
+    calls: () => calls,
     mailErase: async (account: string, what: string, facts: { asked: number; due: number; device: string }) => {
+      calls++;
+      if (hang) return new Promise<boolean>(() => undefined);
       if (refuse) throw new Error("mail refused");
       letters.push({ account, what, facts });
       return true;
@@ -809,6 +816,37 @@ test("item 6: a letter the service does not take is kept, tried every hour by th
     clock = Math.max(clock, o.now() ?? clock);
     await o.fire();
     assert.equal(o.post.letters.length, 1);
+    assert.equal(count(o.db, "mail"), 0);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test("item 6: a service that does not answer holds the request back five seconds at most; the erasing's alarm is set before the letter goes, and the letter is tried again within the hour", async (t) => {
+  const realNow = Date.now;
+  let clock = T0;
+  Date.now = () => clock;
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const o = await object();
+    const owner = await device(o.db, clock);
+    const vault = newId();
+    assert.equal((await o.send(owner.hash, "vault/start", { vault, ways: [way(vault, "passphrase"), way(vault, "recovery")] })).status, 200);
+    const asker = await device(o.db, ++clock);
+    o.post.hang(true);
+    const asked = ++clock;
+    const answer = o.send(asker.hash, "vault/erase-later", { vault });
+    for (let i = 0; i < 100 && o.post.calls() === 0; i++) await new Promise((done) => setImmediate(done));
+    assert.equal(o.post.calls(), 1);
+    assert.deepEqual(o.alarms, [asked + HOUR], "the erasing's alarm, set before the letter went");
+    t.mock.timers.tick(5_000);
+    assert.equal((await answer).status, 200);
+    assert.equal(count(o.db, "mail"), 1);
+    // the alarm, an hour on: the service answers this time
+    o.post.hang(false);
+    clock = o.now()!;
+    await o.fire();
+    assert.deepEqual(o.post.letters.map((letter) => letter.what), ["asked"]);
     assert.equal(count(o.db, "mail"), 0);
   } finally {
     Date.now = realNow;

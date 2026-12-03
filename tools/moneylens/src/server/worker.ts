@@ -327,9 +327,15 @@ export class VaultDO extends DurableObject<Env> {
   async alarm(): Promise<void> {
     const db = dbOf(this.ctx.storage);
     // (while the gate keeps the account out, an erasing is put off rather than done: account.ts, `wakeErase`)
-    let next = wakeErase(db, Date.now(), configOf(this.env)?.gate ?? null);
-    if (await this.sendMail(db)) next = Math.min(next ?? Number.MAX_SAFE_INTEGER, Date.now() + MAIL_AGAIN);
+    const next = wakeErase(db, Date.now(), configOf(this.env)?.gate ?? null);
+    // set before any letter is sent: a call to the accounts service that hangs cannot cost the erasing its alarm (the
+    // review of the letters, finding 1); and an alarm cut off before it finished is run again by the platform
     if (next !== null) await this.ctx.storage.setAlarm(next);
+    if (mailWaiting(db) > 0 && (await this.sendMail(db))) {
+      // (a letter left is tried again within the hour: set again only when the erasing's own alarm is not as soon)
+      const again = Date.now() + MAIL_AGAIN;
+      if (next === null || again < next) await this.ctx.storage.setAlarm(again);
+    }
   }
 
   /**
@@ -345,8 +351,9 @@ export class VaultDO extends DurableObject<Env> {
       for (const { what, facts } of letters) {
         try {
           // (nobody signed in here could ask for an erasing; should it be so, there is nobody to write to)
-          const took: unknown = account === null ? false : await this.env.ACCOUNTS.mailErase(account, what, facts);
-          // true: taken, now or before (the service mails each once); false: no such account, and nobody to tell
+          const took: unknown = account === null ? false : await withinMailWait(this.env.ACCOUNTS.mailErase(account, what, facts));
+          // true: taken, now or before (the service mails each once); false: no such account, and nobody to tell.
+          // Anything else, and an answer that did not come in time, is tried again: if it was taken, it is mailed once.
           if (took === true || took === false) mailSent(db, what, facts.asked);
           else left = true;
         } catch (e) {
@@ -363,6 +370,7 @@ export class VaultDO extends DurableObject<Env> {
   /** Every request that comes with a session. */
   async fetch(request: Request): Promise<Response> {
     let answer: Answer;
+    let queued = false;
     try {
       const config = configOf(this.env);
       const [account, hash] = [request.headers.get("x-ml-account") ?? "", request.headers.get("x-ml-hash") ?? ""];
@@ -384,10 +392,7 @@ export class VaultDO extends DurableObject<Env> {
           else {
             const waited = mailWaiting(db);
             answer = act(db, { account, hash, action, body, proofs }, Date.now(), config);
-            // A letter about an erasing that this request queued (asked for, or done as it fell due) goes before the
-            // answer, so that the account's mailbox hears of it at once; one the service did not take is tried again by
-            // the alarm (below, and `alarm`), never by every request that comes meanwhile.
-            if (!waited && mailWaiting(db)) await this.sendMail(db);
+            queued = mailWaiting(db) > waited;
           }
           // An erasing asked for wakes this object every hour, and when it is due (account.ts, `nextWake`). An alarm
           // that could not be set is not the request's failure: the erasing is kept, every request checks for one that
@@ -395,7 +400,7 @@ export class VaultDO extends DurableObject<Env> {
           // for later: reading the vault is open to every signed-in session, and setting an alarm writes (the review of
           // the erasing, finding 5a). An alarm set earlier wakes the object, which sets the next (`alarm`).
           // A letter left waiting is tried again within the hour, by the same alarm (one set only if none is, or a later one).
-          const wake = answer.wake ?? (mailWaiting(db) ? Date.now() + MAIL_AGAIN : undefined);
+          const wake = answer.wake ?? (mailWaiting(db) > 0 ? Date.now() + MAIL_AGAIN : undefined);
           if (wake !== undefined) {
             try {
               const set = await this.ctx.storage.getAlarm();
@@ -404,6 +409,11 @@ export class VaultDO extends DurableObject<Env> {
               console.error("moneylens: alarm not set", e instanceof Error ? e.name : typeof e);
             }
           }
+          // A letter about an erasing that this request queued (asked for, or done as it fell due) goes before the
+          // answer, so that the account's mailbox hears of it at once, and after the alarm above, so that a call that
+          // hangs cannot cost the erasing its alarm. One the service did not take is tried again by the alarm, never by
+          // every request that comes meanwhile.
+          if (queued) await this.sendMail(db);
         }
       }
     } catch (e) {
@@ -419,6 +429,18 @@ export class VaultDO extends DurableObject<Env> {
 
 /** How soon a letter about an erasing that the accounts service did not take is tried again (mail.ts). */
 const MAIL_AGAIN = 3_600_000;
+/** How long a request or an alarm waits for the accounts service to take a letter: an answer later than this is "not taken". */
+const MAIL_WAIT = 5_000;
+
+/** The service's answer, or "late" when it has not come within `MAIL_WAIT` (the call goes on; a letter taken twice is mailed once). */
+async function withinMailWait<T>(call: Promise<T>): Promise<T | "late"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([call, new Promise<"late">((done) => (timer = setTimeout(() => done("late"), MAIL_WAIT)))]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
 
 /** How often the weekly sweep wakes (sweep.ts), and how soon it tries again when it could not finish. */
 const SWEEP_EVERY = 7 * 24 * 3_600_000;
