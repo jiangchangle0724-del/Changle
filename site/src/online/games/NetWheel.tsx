@@ -1,8 +1,8 @@
-import { Pencil, Plus, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Pencil } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { fitLabel, liftWhenShown, SliceEditor, WHEEL_COLORS } from "../../games/wheelUi";
 import { PorcelainDefs } from "../../components/Dish";
-import { Sheet } from "../../components/Sheet";
 import { DareTimer } from "../../components/DareTimer";
 import { durationOf } from "../../lib/duration";
 import { sliceLabel } from "../../data/wheel";
@@ -14,13 +14,6 @@ import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { HostButton, HostRow, SeatPicker, TurnLine, useYourTurn, Waiting } from "./common";
-
-/* deep fills only, so porcelain text reads at 4.5:1 or better on every slice */
-const COLORS = ["#ff5fa2", "#ffb82e", "#31b9ff", "#4be38f", "#b072ff", "#ff8c42", "#2ed3d9", "#f5df3b", "#8c86ff", "#ff6b5e"];
-
-function trim(s: string, n: number) {
-  return s.length > n ? s.slice(0, n - 1) + "…" : s;
-}
 
 export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) {
   const { me, isHost, g, nameOf } = useRoom();
@@ -57,7 +50,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
       const p0 = polar(180, 180, R, a0);
       const p1 = polar(180, 180, R, a1);
       const mid = 90 + i * step;
-      return { s, i, d: `M 180 180 L ${p0.x} ${p0.y} A ${R} ${R} 0 ${step > 180 ? 1 : 0} 1 ${p1.x} ${p1.y} Z`, mid, color: COLORS[i % COLORS.length] };
+      return { s, i, d: `M 180 180 L ${p0.x} ${p0.y} A ${R} ${R} 0 ${step > 180 ? 1 : 0} 1 ${p1.x} ${p1.y} Z`, mid, color: WHEEL_COLORS[i % WHEEL_COLORS.length] };
     });
   }, [v.slices, step]);
 
@@ -72,6 +65,11 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
   const [editing, setEditing] = useState(false);
   const result = v.result !== null ? v.slices[v.result] : null;
   const showResult = v.phase !== "spin" && v.phase !== "spinning" && landed;
+
+  // on a short screen the card, or the names, come out under the wheel and off the bottom edge
+  const still = useReducedMotion() ?? false;
+  const under = useRef<HTMLDivElement>(null);
+  const lift = liftWhenShown(() => under.current, !still);
 
   const rules = (
     <p>
@@ -90,25 +88,25 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         <circle cx={180} cy={180} r={172} fill="url(#lampPool)" />
         <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" filter="url(#dishShadow)" />
         <g ref={wheelRef}>
-          {wedges.map((w) => (
-            <g key={w.s.id + w.i}>
-              <path d={w.d} fill={w.color} stroke="var(--night)" strokeWidth={2.5} />
-              <text
-                transform={
-                  Math.cos((w.mid * Math.PI) / 180) >= 0
-                    ? `rotate(${w.mid} 180 180) translate(${180 + 54} 180)`
-                    : `rotate(${w.mid + 180} 180 180) translate(${180 - 54} 180)`
-                }
-                textAnchor={Math.cos((w.mid * Math.PI) / 180) >= 0 ? "start" : "end"}
-                dominantBaseline="central"
-                fontSize={lang === "zh" ? (count > 10 ? 13 : 15) : count > 10 ? 11.5 : 13}
-                fontWeight={800}
-                fill="var(--night)"
-              >
-                {trim(label(w.s), lang === "zh" ? (count > 10 ? 5 : 6) : count > 10 ? 10 : 12)}
-              </text>
-            </g>
-          ))}
+          {wedges.map((w) => {
+            const fit = fitLabel(label(w.s), count);
+            const right = Math.cos((w.mid * Math.PI) / 180) >= 0;
+            return (
+              <g key={w.s.id + w.i}>
+                <path d={w.d} fill={w.color} stroke="var(--night)" strokeWidth={2.5} />
+                <text
+                  transform={right ? `rotate(${w.mid} 180 180) translate(${180 + 54} 180)` : `rotate(${w.mid + 180} 180 180) translate(${180 - 54} 180)`}
+                  textAnchor={right ? "start" : "end"}
+                  dominantBaseline="central"
+                  fontSize={fit.size}
+                  fontWeight={800}
+                  fill="var(--night)"
+                >
+                  {fit.text}
+                </text>
+              </g>
+            );
+          })}
         </g>
         <circle cx={180} cy={180} r={30} fill="url(#plate)" filter="url(#softShadow)" />
         <circle cx={180} cy={180} r={10} fill="var(--moon)" />
@@ -118,7 +116,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
 
       <AnimatePresence mode="wait">
         {showResult && v.phase === "prompt" && v.prompt ? (
-          <motion.div key="prompt" className="porcelain rule-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+          <motion.div ref={under} key="prompt" className="porcelain rule-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
             <p className="hint-ink">{result ? label(result) : ""}</p>
             <p className="prompt-text">{tr(v.prompt)}</p>
             <p className="hint-ink prompt-other">{lang === "zh" ? v.prompt.en : v.prompt.zh}</p>
@@ -141,7 +139,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             )}
           </motion.div>
         ) : showResult && v.phase === "pick" ? (
-          <motion.div key="pick" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <motion.div ref={under} key="pick" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
             <p className={`wheel-result ${lang === "zh" ? "zh-display" : "en-display"}`}>{result ? label(result) : ""}</p>
             {canAct ? (
               <>
@@ -205,67 +203,16 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
         )}
       </HostRow>
 
-      {isHost && <SliceEditor open={editing} onClose={() => setEditing(false)} slices={v.slices} onSave={(list) => g("slices", { slices: list })} onReset={() => g("reset")} />}
+      {isHost && (
+        <SliceEditor
+          open={editing}
+          onClose={() => setEditing(false)}
+          slices={v.slices}
+          onSave={(list) => g("slices", { slices: list })}
+          onReset={() => g("reset")}
+          newSlice={() => ({ id: `c${Date.now() % 100000}`, kind: "custom", label: { zh: "新惩罚", en: "New penalty" } })}
+        />
+      )}
     </NetFrame>
-  );
-}
-
-function SliceEditor({ open, onClose, slices, onSave, onReset }: { open: boolean; onClose: () => void; slices: WheelSliceView[]; onSave: (s: WheelSliceView[]) => void; onReset: () => void }) {
-  const { ui, tr, lang } = useStore();
-  const custom = usePenaltyText().isCustom;
-  const [draft, setDraft] = useState(slices);
-  useEffect(() => {
-    if (open) setDraft(slices);
-  }, [open, slices]);
-  return (
-    <Sheet open={open} onClose={onClose} title={lang === "zh" ? "改转盘" : "Edit the wheel"}>
-      <div className="stack" style={{ gap: 8 }}>
-        {draft.map((s, i) => (
-          <div key={s.id + i} className="field">
-            <span className="wedge-dot" style={{ background: COLORS[i % COLORS.length] }} />
-            <input
-              value={tr(sliceLabel(s, custom))}
-              maxLength={16}
-              aria-label={`${i + 1}`}
-              onChange={(e) => setDraft((all) => all.map((x, k) => (k === i ? { id: x.kind === "custom" ? x.id : `c${i}`, kind: "custom", label: { zh: e.target.value, en: e.target.value } } : x)))}
-            />
-            <button type="button" className="icon-btn" disabled={draft.length <= 2} onClick={() => setDraft((all) => all.filter((_, k) => k !== i))} aria-label={ui("close")}>
-              <X size={16} />
-            </button>
-          </div>
-        ))}
-        <div className="row" style={{ gap: 10, marginTop: 6, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            disabled={draft.length >= 12}
-            onClick={() => setDraft((all) => [...all, { id: `c${Date.now() % 100000}`, kind: "custom", label: { zh: "新惩罚", en: "New penalty" } }])}
-          >
-            <Plus size={16} /> {lang === "zh" ? "加一格" : "Add a slice"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => {
-              onReset();
-              onClose();
-            }}
-          >
-            {ui("reset")}
-          </button>
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          style={{ marginTop: 10 }}
-          onClick={() => {
-            onSave(draft.filter((s) => tr(s.label).trim()));
-            onClose();
-          }}
-        >
-          {ui("save")}
-        </button>
-      </div>
-    </Sheet>
   );
 }

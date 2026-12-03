@@ -55,12 +55,20 @@ function apply(s: S, api: Api) {
         case "two":
           api.penalty([me], "two", note);
           return;
-        case "pick":
+        case "pick": {
+          // alone at the table there is nobody to point at, so it's the spinner's
+          if (api.ids().length < 2) {
+            api.penalty([me], "sip", note);
+            return;
+          }
           s.phase = "pick";
           return;
-        case "neighbors":
-          api.penalty([api.prev(me), api.next(me)].filter((id) => id !== me), "sip", note);
+        }
+        case "neighbors": {
+          const who = [api.prev(me), api.next(me)].filter((id, i, a) => id !== me && a.indexOf(id) === i);
+          api.penalty(who.length ? who : [me], "sip", note);
           return;
+        }
         case "all":
           api.penalty(api.ids(), "everyone", note);
           return;
@@ -146,9 +154,11 @@ export const wheel: GameDef<S> = {
         return;
       }
       case "reset": {
+        // (like "slices": a result on the screen is of the old wheel, so that turn spins again)
         if (!host || s.phase === "spinning") return;
         s.slices = defaults();
         s.result = null;
+        if (s.phase === "result") s.phase = "spin";
         return;
       }
     }

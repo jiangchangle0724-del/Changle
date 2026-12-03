@@ -1,5 +1,5 @@
-import { Pencil, Plus, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Pencil } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { Deck } from "../lib/random";
@@ -10,17 +10,15 @@ import { DEFAULT_SLICES, sliceLabel, type Slice } from "../data/wheel";
 import { DARES, TRUTHS, type Prompt } from "../data/truthDare";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
-import { Sheet } from "../components/Sheet";
 import { DareTimer } from "../components/DareTimer";
 import { durationOf } from "../lib/duration";
 import { PlayerPicker } from "../components/PlayerPicker";
 import { PorcelainDefs } from "../components/Dish";
 import { polar } from "../lib/geom";
 import { UI } from "../i18n";
+import { fitLabel, liftWhenShown, MIN_TRAVEL, SliceEditor, WHEEL_COLORS } from "./wheelUi";
 
 const KEY = "lazysusan.wheel.v2";
-/* deep fills only, so porcelain text reads at ≥4.5:1 on every slice */
-const COLORS = ["#ff5fa2", "#ffb82e", "#31b9ff", "#4be38f", "#b072ff", "#ff8c42", "#2ed3d9", "#f5df3b", "#8c86ff", "#ff6b5e"];
 
 function loadSlices(): Slice[] {
   try {
@@ -77,6 +75,7 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [front, setFront] = useState(saved?.front ?? 0);
   const penalty = usePenalty();
   const custom = usePenaltyText().isCustom;
+  const still = useReducedMotion() ?? false;
   // a built-in drinking slice reads as the penalty set in settings, when there is one
   const label = (s: Slice) => tr(sliceLabel(s, custom));
 
@@ -88,23 +87,52 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     }
   }, [slices]);
 
+  /*
+   * Only a real spin decides anything. A spin is armed when the hand (or the button) sends the
+   * wheel at least MIN_TRAVEL round; a tap, a slow drag or a nudge settles the wheel back onto a
+   * slice and says nothing, except 再用力一点. While an armed spin is in flight, and while a result,
+   * the names or a card are on the screen, the wheel doesn't answer the hand at all: a finger can't
+   * stop it on a slice, and a nudge can't swap the result.
+   */
+  const armed = useRef(false);
+  const [inFlight, setInFlight] = useState(false);
+  const [weak, setWeak] = useState(0);
   const table = useTurntable({
     count: slices.length,
     friction: 1.2,
-    onPlan: () => setPlayed(true),
+    disabled: inFlight || !!result || picking || !!prompt,
+    onPlan: (p) => {
+      if (Math.abs(p.delta) < MIN_TRAVEL) {
+        armed.current = false;
+        setWeak(Date.now());
+        return;
+      }
+      armed.current = true;
+      setInFlight(true);
+      setPlayed(true);
+    },
     onTick: () => {
       if (sound) sfx.tick(0.7);
       haptic(5);
     },
     onSettle: (i) => {
-      setPlayed(true);
       setFront(i);
-      const s = slices[i];
-      setResult(s);
+      if (!armed.current) return;
+      armed.current = false;
+      setInFlight(false);
+      setResult(slices[i]);
       if (sound) sfx.settle();
       haptic([12, 40, 18]);
     },
   });
+
+  const [nudged, setNudged] = useState(false);
+  useEffect(() => {
+    if (!weak) return;
+    setNudged(true);
+    const id = window.setTimeout(() => setNudged(false), 1800);
+    return () => window.clearTimeout(id);
+  }, [weak]);
 
   // Restore a settled slice silently; a spin in flight comes back before the spin.
   const restored = useRef(false);
@@ -118,11 +146,11 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const stamped = !!penalty.call;
   useKeepProgress<Kept>({
     slices,
-    result: table.spinning || stamped ? null : result,
-    picking: !table.spinning && !stamped && picking,
-    prompt: table.spinning || stamped ? null : prompt,
+    result: inFlight || stamped ? null : result,
+    picking: !inFlight && !stamped && picking,
+    prompt: inFlight || stamped ? null : prompt,
     turn: stamped ? (turn.index + 1) % Math.max(1, players.length) : turn.index,
-    front: table.spinning ? 0 : front,
+    front: inFlight ? 0 : front,
     truths: decks.truths.keep(),
     dares: decks.dares.keep(),
   }, played);
@@ -144,11 +172,25 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       const p0 = polar(180, 180, R, a0);
       const p1 = polar(180, 180, R, a1);
       const mid = 90 + i * step;
-      return { s, i, d: `M 180 180 L ${p0.x} ${p0.y} A ${R} ${R} 0 ${step > 180 ? 1 : 0} 1 ${p1.x} ${p1.y} Z`, mid, color: COLORS[i % COLORS.length] };
+      return { s, i, d: `M 180 180 L ${p0.x} ${p0.y} A ${R} ${R} 0 ${step > 180 ? 1 : 0} 1 ${p1.x} ${p1.y} Z`, mid, color: WHEEL_COLORS[i % WHEEL_COLORS.length] };
     });
   }, [slices, step]);
 
   const me = turn.current;
+
+  // 再转一次: the next spin starts once the result has cleared and the wheel answers again
+  const latest = useRef(table);
+  latest.current = table;
+  const [again, setAgain] = useState(0);
+  useEffect(() => {
+    if (!again) return;
+    const id = window.setTimeout(() => latest.current.flick(), 250);
+    return () => window.clearTimeout(id);
+  }, [again]);
+
+  // on a short screen the card, or the names, come out under the wheel and behind the buttons
+  const under = useRef<HTMLDivElement>(null);
+  const lift = liftWhenShown(() => under.current, !still);
 
   const act = () => {
     if (!result) return;
@@ -179,6 +221,11 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         penalty.show({ who: [me.name], kind: "safe", note }, finish);
         return;
       case "pick":
+        if (players.length < 2) {
+          // alone at the table: nobody to point at, so it's yours
+          penalty.show({ who: [me.name], kind: "sip", note }, finish);
+          return;
+        }
         setPicking(true);
         return;
       case "truth":
@@ -191,10 +238,10 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         return;
       case "again":
         setResult(null);
-        window.setTimeout(() => table.flick(), 250);
+        setAgain((n) => n + 1);
         return;
       default:
-        // a custom penalty the host wrote
+        // a slice the table wrote itself
         penalty.show({ who: [me.name], kind: "sip", note }, finish);
     }
   };
@@ -233,16 +280,16 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         {result.kind === "again" ? ui("spin") : ui("continue")}
       </button>
     ) : (
-      <button type="button" className="btn btn-primary btn-lg" onClick={() => table.flick()} disabled={table.spinning}>
-        {table.spinning ? ui("spinning") : ui("spin")}
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => table.flick()} disabled={inFlight}>
+        {inFlight ? ui("spinning") : ui("spin")}
       </button>
     );
 
   const rules = (
     <p>
       {lang === "zh"
-        ? "轮到谁谁转，转盘停在指针上的那一格就是惩罚。点右上角的铅笔（手机上在「⋯」里，叫「改转盘」）可以改成你们桌上自己的规矩。"
-        : "Whoever's turn it is spins. The slice that stops at the pointer is the penalty. Tap the pencil at the top right (on a phone it's Edit the wheel, behind ⋯) to write your own table rules into the wheel."}
+        ? "轮到谁谁转：按「转一个」，或者用手指把转盘甩起来。转盘停在指针上的那一格就是惩罚；轻轻一碰、慢慢拨，都不算。点右上角的铅笔（手机上在「⋯」里，叫「改转盘」）可以改成你们桌上自己的规矩。"
+        : "Whoever's turn it is spins: tap Spin, or fling the wheel with a finger. The slice that stops at the pointer is the penalty; a tap or a slow turn doesn't count. Tap the pencil at the top right (on a phone it's Edit the wheel, behind ⋯) to write your own table rules into the wheel."}
     </p>
   );
 
@@ -262,31 +309,31 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         <span className="turn-name">{me?.name}</span>
       </div>
 
-      <svg viewBox="0 0 360 380" className="wheel-svg" {...table.handlers} style={{ touchAction: "none" }}>
+      <svg viewBox="0 0 360 380" className="wheel-svg" {...table.handlers} style={{ touchAction: "none", cursor: inFlight || result ? "default" : "grab" }}>
         <PorcelainDefs />
         <circle cx={180} cy={180} r={172} fill="url(#lampPool)" />
         <circle cx={180} cy={180} r={160} fill="var(--dusk-2)" filter="url(#dishShadow)" />
         <g ref={wheelRef}>
-          {wedges.map((w) => (
-            <g key={w.s.id + w.i}>
-              <path d={w.d} fill={w.color} stroke="var(--night)" strokeWidth={2.5} />
-              {/* labels run along the radius; on the left half they are flipped so nothing reads upside down */}
-              <text
-                transform={
-                  Math.cos((w.mid * Math.PI) / 180) >= 0
-                    ? `rotate(${w.mid} 180 180) translate(${180 + 54} 180)`
-                    : `rotate(${w.mid + 180} 180 180) translate(${180 - 54} 180)`
-                }
-                textAnchor={Math.cos((w.mid * Math.PI) / 180) >= 0 ? "start" : "end"}
-                dominantBaseline="central"
-                fontSize={lang === "zh" ? (slices.length > 10 ? 13 : 15) : slices.length > 10 ? 11.5 : 13}
-                fontWeight={800}
-                fill="var(--night)"
-              >
-                {trim(label(w.s), lang === "zh" ? (slices.length > 10 ? 5 : 6) : slices.length > 10 ? 10 : 12)}
-              </text>
-            </g>
-          ))}
+          {wedges.map((w) => {
+            const fit = fitLabel(label(w.s), slices.length);
+            const right = Math.cos((w.mid * Math.PI) / 180) >= 0;
+            return (
+              <g key={w.s.id + w.i}>
+                <path d={w.d} fill={w.color} stroke="var(--night)" strokeWidth={2.5} />
+                {/* labels run along the radius; on the left half they are flipped so nothing reads upside down */}
+                <text
+                  transform={right ? `rotate(${w.mid} 180 180) translate(${180 + 54} 180)` : `rotate(${w.mid + 180} 180 180) translate(${180 - 54} 180)`}
+                  textAnchor={right ? "start" : "end"}
+                  dominantBaseline="central"
+                  fontSize={fit.size}
+                  fontWeight={800}
+                  fill="var(--night)"
+                >
+                  {fit.text}
+                </text>
+              </g>
+            );
+          })}
         </g>
         <circle cx={180} cy={180} r={30} fill="url(#plate)" filter="url(#softShadow)" />
         <circle cx={180} cy={180} r={10} fill="var(--moon)" />
@@ -296,19 +343,20 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
 
       <AnimatePresence mode="wait">
         {prompt && result ? (
-          <motion.div key="prompt" className="porcelain rule-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+          <motion.div ref={under} key="prompt" className="porcelain rule-card" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
             <p className="hint-ink">{label(result)}</p>
             <p className="prompt-text">{tr(prompt)}</p>
             <p className="hint-ink prompt-other">{lang === "zh" ? prompt.en : prompt.zh}</p>
             {durationOf(prompt) !== null && <DareTimer seconds={durationOf(prompt)!} lang={lang} resetKey={drawn} />}
           </motion.div>
         ) : picking ? (
-          <motion.div key="pick" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <motion.div ref={under} key="pick" className="stack" style={{ gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onAnimationComplete={lift}>
             <p className="hint" style={{ textAlign: "center" }}>
               {ui("chooseTarget")}
             </p>
             <PlayerPicker
               players={players}
+              exclude={players.length > 1 ? [me.id] : undefined}
               onPick={(p) =>
                 penalty.show({ who: [p.name], kind: "sip", note: result ? label(result) : undefined }, () => {
                   setResult(null);
@@ -322,47 +370,21 @@ function WheelGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           <motion.div key="result" className="stack" style={{ gap: 10, alignItems: "center" }} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
             <p className={`wheel-result ${lang === "zh" ? "zh-display" : "en-display"}`}>{label(result)}</p>
           </motion.div>
+        ) : nudged ? (
+          <motion.p key="nudge" className="hint" style={{ textAlign: "center" }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} role="status">
+            {lang === "zh" ? "再用力一点" : "Harder than that"}
+          </motion.p>
         ) : null}
       </AnimatePresence>
 
-      <Sheet open={editing} onClose={() => setEditing(false)} title={lang === "zh" ? "改转盘" : "Edit the wheel"}>
-        <div className="stack" style={{ gap: 8 }}>
-          {slices.map((s, i) => (
-            <div key={s.id + i} className="field">
-              <span className="wedge-dot" style={{ background: COLORS[i % COLORS.length] }} />
-              <input
-                value={label(s)}
-                maxLength={16}
-                onChange={(e) =>
-                  setSlices((all) =>
-                    all.map((x, k) => (k === i ? { ...x, id: x.kind === "custom" ? x.id : `custom-${i}`, kind: "custom", label: { zh: e.target.value, en: e.target.value } } : x)),
-                  )
-                }
-              />
-              <button type="button" className="icon-btn" disabled={slices.length <= 2} onClick={() => setSlices((all) => all.filter((_, k) => k !== i))} aria-label={ui("close")}>
-                <X size={16} />
-              </button>
-            </div>
-          ))}
-          <div className="row" style={{ gap: 10, marginTop: 6 }}>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={slices.length >= 12}
-              onClick={() => setSlices((all) => [...all, { id: `custom-${Date.now()}`, kind: "custom", label: { zh: "新惩罚", en: "New penalty" } }])}
-            >
-              <Plus size={16} /> {lang === "zh" ? "加一格" : "Add a slice"}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => setSlices(DEFAULT_SLICES)}>
-              {ui("reset")}
-            </button>
-          </div>
-        </div>
-      </Sheet>
+      <SliceEditor
+        open={editing}
+        onClose={() => setEditing(false)}
+        slices={slices}
+        onSave={setSlices}
+        onReset={() => setSlices(DEFAULT_SLICES)}
+        newSlice={() => ({ id: `custom-${Date.now()}`, kind: "custom", label: { zh: "新惩罚", en: "New penalty" } })}
+      />
     </GameShell>
   );
-}
-
-function trim(s: string, n: number) {
-  return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
