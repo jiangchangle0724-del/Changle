@@ -97,7 +97,7 @@ test("only the page, the licences and plainly named files under /assets are ever
   const { asked, urls, get } = await served(() => file("x", "text/plain"));
   const never = [
     "/index.html", "/index", "/nothing", "/assets", "/assets/", "/assets//icon.svg", "/assets/icon.svg/", "/assets/.env", "/assets/a.b.js", "/assets/x/y/z.js", "/assets/..%2findex.html", "/assets/%2e%2e%2findex.html",
-    "/assets/icon.svg%00", "/assets/icon", "/assets/fonts/", "/assets/Fonts/figtree.woff2", "/assets/fonts/fig tree.woff2", "/licences", "/licences.txt/", "/Licences.txt", "//", "/.well-known/security.txt", "/assets/icon.svg;x",
+    "/assets/icon.svg%00", "/assets/icon", "/assets/fonts/", "/assets/Fonts/figtree.woff2", "/assets/fonts/fig tree.woff2", "/licences", "/licences.txt/", "/Licences.txt", "//", "/.well-known/security.txt/", "/.well-known/Security.txt", "/assets/icon.svg;x",
   ];
   for (const path of never) assert.deepEqual(await said(await get(path)), REFUSED, path);
   assert.deepEqual(urls(), [], "the file store was asked for something that is no file of the app");
@@ -144,4 +144,22 @@ test("only to be read; and with the gate shut, or nothing set up, the file store
   const { default: entry } = await worker;
   const unset = await entry.fetch(new Request(`${ORIGIN}/`), { GATE: "owner", ASSETS: { fetch: () => assert.fail("asked") } });
   assert.deepEqual([unset.status, await unset.text()], [503, '{"ok":false,"why":"not-set-up"}']);
+});
+
+test("how to report a security problem is there whatever the gate says, from the Worker itself (SEC-14)", async () => {
+  for (const GATE of ["owner", "closed"]) {
+    const { urls, get } = await served(() => file("x", "text/plain"), { GATE });
+    const txt = await get("/.well-known/security.txt");
+    assert.deepEqual([txt.status, txt.headers.get("Content-Type"), txt.headers.get("Cache-Control"), txt.headers.get("Content-Security-Policy")], [200, "text/plain; charset=utf-8", "no-store, no-transform", NOTHING_POLICY], GATE);
+    const body = await txt.text();
+    for (const line of ["Contact: mailto:security@changle.ca", "Preferred-Languages: en, zh", "Canonical: https://money.changle.ca/.well-known/security.txt", "Policy: https://money.changle.ca/.well-known/security-policy.txt"]) assert.ok(body.split("\n").includes(line), line);
+    assert.match(body, /^Expires: \d{4}-\d{2}-\d{2}T00:00:00\.000Z$/m);
+    const policy = await get("/.well-known/security-policy.txt");
+    assert.equal(policy.status, 200);
+    const text = await policy.text();
+    for (const part of ["security@changle.ca", "privacy@changle.ca", "English", "中文", "made-up records", "编出来的记录"]) assert.ok(text.includes(part), part);
+    assert.equal((await get("/.well-known/security.txt", { method: "HEAD" })).status, 200);
+    assert.equal((await get("/.well-known/security.txt", { method: "POST" })).status, 405);
+    assert.deepEqual(urls(), [], "the file store is never asked for them");
+  }
 });

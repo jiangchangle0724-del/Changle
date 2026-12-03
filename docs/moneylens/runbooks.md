@@ -202,7 +202,24 @@ brief has a dated line if anything had to be done.
 ## 5. Monthly cost check
 
 The steps and the table are in [`cost-sheet.md`](cost-sheet.md). Do it in the first week of each
-month, for the month before.
+month, for the month before. In the same sitting: `/.well-known/security.txt` says when it expires
+(`Expires`, in `src/server/disclosure.ts`); when that is less than two months away, move it a year
+on in a pull request.
+
+## Set up outside the repository (3 December 2026)
+
+- `security@changle.ca` and `privacy@changle.ca` forward to the operator's mailbox (Cloudflare Email Routing; every
+  other address at changle.ca is dropped). `/.well-known/security.txt` and its policy name them (SEC-14).
+- Four Cloudflare monitors (Notifications, Monitors) email the operator when money.changle.ca has more than usual of:
+  5xx answers ("server errors", from 3 in five minutes); 401, 403 and 422 answers ("refused sign-ins and wrong
+  proofs", from 10); 429 answers ("limits reached", from 3); requests to `/api/` ("unusual request volume", from 300)
+  (SEC-16). They look at counts only, never at a request's contents.
+- A configuration rule ("MoneyLens: nothing added to its pages") keeps Cloudflare's Web Analytics beacon, Zaraz,
+  email obfuscation and Rocket Loader off money.changle.ca. Bot fight mode and continuous script monitoring can only
+  be switched for all of changle.ca on the free plan and are left on: the bot script is blocked by MoneyLens's CSP,
+  and the script monitor's reports (addresses only) go to Cloudflare.
+- Rate limits are the Worker's own (`TRADES`, `ASKS` in `wrangler.jsonc`): the zone's one free rate-limiting rule is
+  Cloudflare's leaked-credentials rule.
 
 ## Not decided in the repository
 
@@ -211,10 +228,6 @@ to do instead.
 
 - The second person (ADM-5): not named. Who it is, and whether they get merge rights on GitHub or
   the right to change the Worker's settings in Cloudflare, is Steve's (brief, "等 Steve 的事" 5).
-- `security@changle.ca` and `privacy@changle.ca` are not set up (brief, checklist). Until they
-  are, users have no written way to report an incident.
-- Alerts on errors, sign-in failures, quotas and sync volume (SEC-16) are not built. Today
-  someone has to look.
 - Telling every user of an incident or an outage: no channel is decided.
 - Restoring a database: no code, and the drill (T-17) is not done. How the operator calls
   `accountChanged` for one account after a restore is not built; the 12-hour fallback in runbook
