@@ -130,6 +130,11 @@ export function goldCheerText(n: number, of: number): string {
 /** A phone's verdict on a gold move it got. */
 export const goldVerdictText = () => tr("金色！", "Gold!");
 
+/** The results' highlight (coach/replay.ts): whose, and how many of its beats were PERFECT. */
+export function highlightText(name: string, perfect: number, beats: number): string {
+  return perfect >= beats ? tr(`本场高光：${name}，连续 ${beats} 拍完美`, `Highlight: ${name}, ${beats} PERFECT beats in a row`) : tr(`本场高光：${name}，${beats} 拍里 ${perfect} 拍完美`, `Highlight: ${name}, ${perfect} of ${beats} beats PERFECT`);
+}
+
 /** The TV's words over a dancer for how well they danced a beat (shared/taps.ts ratingOf: 0 to 4), then a gold move got. */
 export const ratingWords = (): readonly string[] => [tr("错过", "MISS"), tr("还行", "OK"), tr("不错", "GOOD"), tr("超棒", "SUPER"), tr("完美", "PERFECT"), tr("金色！", "GOLD!")];
 

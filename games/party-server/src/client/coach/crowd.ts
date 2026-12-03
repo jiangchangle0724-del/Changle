@@ -30,7 +30,7 @@ export interface Dancer {
 }
 
 /** The ratings' colours (MISS to PERFECT), and how long a word stays over a dancer (ms). */
-const RATED = ["#ff6b8b", "#b49bff", "#63d39f", "#7ad7ff", "#fff3a8"];
+export const RATED = ["#ff6b8b", "#b49bff", "#63d39f", "#7ad7ff", "#fff3a8"];
 const WORD_MS = 900;
 /** A part got wrong, and how long it stays red (ms) */
 const WRONG = "#ff4d6d";
@@ -208,36 +208,7 @@ export class Crowd {
 
   /** A camera player as they are: their joints (cm), the floor at (cx, floorY), `scale` pixels a metre; the parts in `wrong` red. */
   private liveFigure(j: Float32Array, cx: number, floorY: number, scale: number, color: string, alpha: number, lit: number, wrong: number) {
-    const g = this.g;
-    const X = (k: number) => cx + (j[2 * k]! / 100) * scale;
-    const Y = (k: number) => floorY - (j[2 * k + 1]! / 100) * scale;
-    const ink = lit > 0 ? mixWhite(color, lit * 0.7) : color;
-    g.globalAlpha = alpha;
-    g.shadowBlur = this.reduced ? 6 : 10 + 16 * lit;
-    g.lineWidth = Math.max(3, scale * 0.075);
-    const bone = (a: number, b: number, red: boolean) => {
-      g.strokeStyle = red ? WRONG : ink;
-      g.shadowColor = red ? WRONG : color;
-      g.beginPath();
-      g.moveTo(X(a), Y(a));
-      g.lineTo(X(b), Y(b));
-      g.stroke();
-    };
-    // the back: from between the hips to between the shoulders
-    g.strokeStyle = wrong & (1 << 10) ? WRONG : ink;
-    g.shadowColor = color;
-    g.beginPath();
-    g.moveTo((X(7) + X(8)) / 2, (Y(7) + Y(8)) / 2);
-    g.lineTo((X(1) + X(2)) / 2, (Y(1) + Y(2)) / 2);
-    g.stroke();
-    for (const [a, b, part] of BONES) bone(a, b, part >= 0 && (wrong & (1 << part)) !== 0);
-    // the head
-    g.fillStyle = ink;
-    g.shadowColor = color;
-    g.beginPath();
-    g.arc(X(0), Y(0), 0.12 * scale, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = 1;
+    drawLive(this.g, j, cx, floorY, scale, color, alpha, lit, wrong, this.reduced);
   }
 
   /** A beat's word over a dancer: it pops in, rises a little and fades (still, with reduced motion). */
@@ -346,6 +317,39 @@ export class Crowd {
     }
     g.globalAlpha = 1;
   }
+}
+
+/**
+ * A camera player as they are (body.ts liveJoints: cm), the floor at (cx, floorY), `scale` pixels a
+ * metre, in their colour (lit: whiter), the parts in `wrong` red. Also the results' replay (replay.ts).
+ */
+export function drawLive(g: CanvasRenderingContext2D, j: ArrayLike<number>, cx: number, floorY: number, scale: number, color: string, alpha: number, lit: number, wrong: number, reduced: boolean) {
+  const X = (k: number) => cx + (j[2 * k]! / 100) * scale;
+  const Y = (k: number) => floorY - (j[2 * k + 1]! / 100) * scale;
+  const ink = lit > 0 ? mixWhite(color, lit * 0.7) : color;
+  g.globalAlpha = alpha;
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  g.shadowBlur = reduced ? 6 : 10 + 16 * lit;
+  g.lineWidth = Math.max(3, scale * 0.075);
+  const bone = (x1: number, y1: number, x2: number, y2: number, red: boolean) => {
+    g.strokeStyle = red ? WRONG : ink;
+    g.shadowColor = red ? WRONG : color;
+    g.beginPath();
+    g.moveTo(x1, y1);
+    g.lineTo(x2, y2);
+    g.stroke();
+  };
+  // the back: from between the hips to between the shoulders; then the limbs
+  bone((X(7) + X(8)) / 2, (Y(7) + Y(8)) / 2, (X(1) + X(2)) / 2, (Y(1) + Y(2)) / 2, (wrong & (1 << 10)) !== 0);
+  for (const [a, b, part] of BONES) bone(X(a), Y(a), X(b), Y(b), part >= 0 && (wrong & (1 << part)) !== 0);
+  // the head
+  g.fillStyle = ink;
+  g.shadowColor = color;
+  g.beginPath();
+  g.arc(X(0), Y(0), 0.12 * scale, 0, Math.PI * 2);
+  g.fill();
+  g.globalAlpha = 1;
 }
 
 /** The middle joint of a two-bone limb from a to b, bent towards `side` (+1: the screen's right). */
