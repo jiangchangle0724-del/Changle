@@ -33,6 +33,7 @@ LINES = {
     "qualified":  ("Qualified!",     2, [5, 9, 12, 17],         "bright"),
     "eliminated": ("Eliminated!",    2, [0, 3, 6, 12],          "fall"),
     "champion":   ("Champion!",      5, [5, 9, 12, 17, 24],     "triumph"),
+    "overtime":   ("Overtime!",      4, [0, 3, 6, 10, 12],      "dark"),
 }
 D2 = 73.42
 

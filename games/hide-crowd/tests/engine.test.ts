@@ -50,6 +50,9 @@ import {
   knockoutCut,
   knockoutPath,
   stageRanking,
+  deadTie,
+  nextMatchWake,
+  OVERTIME_CLEAR_MS,
   LIGHT_SWITCHES,
   SWITCHES,
   SWITCH_DELAY_MS,
@@ -625,6 +628,51 @@ test("a knockout's stage runs its whole time, and ranks by points, then the leas
   assert.equal(match.phase, "over");
   // a plain round still ends at five
   assert.equal(createMatch(four, 0, 5).scoreToWin, 5);
+});
+
+test("overtime: a knockout's stage tied at its cut when time's up plays on, the crowd rushes off, and the tie's end ends it", () => {
+  const three = [
+    { id: "player-one", name: "One" },
+    { id: "player-two", name: "Two" },
+    { id: "player-three", name: "Three" }
+  ];
+  let match: MatchState = createMatch(three, 0, 9, "plaza", { scoreToWin: null, cut: 1 });
+  // nobody scored: the final's top is a dead tie
+  assert.equal(deadTie(match, 1), true);
+  match = advanceMatch(match, match.endsAt, {});
+  assert.equal(match.phase, "playing");
+  assert.equal(match.overtimeAt, match.endsAt);
+  assert.equal(match.events.at(-1)?.t, "overtime");
+  assert.equal(momentAt(match, match.endsAt + 100), null, "the place's moments are over");
+  for (const npc of match.characters.filter((body) => body.kind === "npc")) {
+    const at = leavesAt(match, npc.id);
+    assert.ok(at !== null && at <= match.overtimeAt! + OVERTIME_CLEAR_MS, "every passer-by sets off at once");
+  }
+  assert.ok(nextMatchWake(match)! > match.endsAt, "the next wake is ahead, not the clock's end behind");
+  for (let now = match.endsAt + 50; now < match.endsAt + 14_000; now += 50) match = advanceMatch(match, now, {});
+  assert.equal(match.phase, "playing", "still tied: still overtime");
+  const npcs = match.characters.filter((body) => body.kind === "npc");
+  assert.ok(npcs.filter((body) => body.gone).length >= npcs.length * 0.8, "the crowd has nearly gone: only the players are left");
+  Object.assign(characterForOwner(match, "player-two")!, { score: 1, scoredAt: match.endsAt + 14_000 });
+  match = advanceMatch(match, match.endsAt + 14_050, {});
+  assert.equal(match.phase, "over");
+  assert.equal(stageRanking(match)[0], "player-two");
+});
+
+test("overtime has a cap (then the coin flips), and only a knockout's stage tied at its cut plays it", () => {
+  let capped: MatchState = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1, overtimeMs: 3_000 });
+  capped = advanceMatch(capped, capped.endsAt, {});
+  assert.equal(capped.phase, "playing");
+  capped = advanceMatch(capped, capped.endsAt + 3_000, {});
+  assert.equal(capped.phase, "over");
+  let plain: MatchState = createMatch(players, 0, 9);
+  plain = advanceMatch(plain, plain.endsAt, {});
+  assert.equal(plain.phase, "over");
+  assert.equal(plain.overtimeAt, undefined);
+  let clean: MatchState = createMatch(players, 0, 9, "plaza", { scoreToWin: null, cut: 1 });
+  Object.assign(characterForOwner(clean, "player-one")!, { score: 1, scoredAt: 10 });
+  clean = advanceMatch(clean, clean.endsAt, {});
+  assert.equal(clean.phase, "over", "a clean cut ends on time");
 });
 
 test("the round's penalty lands on whoever was spotted most, or on everyone when nobody was", () => {

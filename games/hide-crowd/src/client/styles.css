@@ -3387,6 +3387,33 @@ html.is-tv body::before {
   text-shadow: none;
   filter: drop-shadow(0 0 var(--space-4) color-mix(in oklab, var(--color-warning) 60%, transparent));
 }
+/* overtime: the call in the danger colour, why under it, and it stays up a little longer */
+.callout.is-overtime .callout-call {
+  color: var(--color-danger);
+}
+.callout-why {
+  color: var(--color-text);
+  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+}
+.callout.is-overtime {
+  animation:
+    callout-in var(--dur-emphasis) var(--ease-pop) both,
+    fade-out var(--dur-exit) var(--ease-out) calc(var(--dur-emphasis) * 6 + var(--dur-exit)) forwards;
+}
+.callout.is-tv .callout-why {
+  font-size: var(--text-xl);
+}
+/* the clock in overtime: 加时, in the danger colour, breathing */
+.hud-clock.is-overtime,
+.tv-clock.is-overtime b {
+  color: var(--color-danger);
+  animation: overtime-pulse calc(var(--dur-emphasis) * 3) var(--ease-out) infinite alternate;
+}
+@keyframes overtime-pulse {
+  to {
+    opacity: 0.55;
+  }
+}
 .callout.is-tv {
   top: 42%;
   gap: var(--space-2);
@@ -3417,6 +3444,13 @@ html.is-tv body::before {
       fade-in var(--dur-enter) var(--ease-out) both,
       fade-out var(--dur-exit) var(--ease-out) calc(var(--dur-emphasis) * 4 + var(--dur-exit)) forwards;
   }
+  .hud-clock.is-overtime,
+  .tv-clock.is-overtime b {
+    animation: none;
+  }
+}
+[data-reduced="1"] :is(.hud-clock.is-overtime, .tv-clock.is-overtime b) {
+  animation: none;
 }
 [data-reduced="1"] .callout {
   animation:

@@ -86,7 +86,7 @@ export interface AvatarView {
 
 export interface EventView {
   id: number;
-  t: "tag" | "foul" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "over";
+  t: "tag" | "foul" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
   /** bite: the night market's stall that was tasted (everyone sees which; only the taster's phone sees byYou) */
   stall?: number;
   /** this phone did it (a tag, a foul, a miss) or it happened to this phone's player (slipped away) */
@@ -158,6 +158,8 @@ export interface GameView {
   remainingMs: number;
   /** the points that end the round early (null: it runs its whole time, a knockout's stage) */
   scoreToWin: number | null;
+  /** a knockout's stage in overtime (a dead tie at its cut when time ran out): since how long */
+  overtime: { sinceMs: number } | null;
   /** the crowd is thinning now: the round's last THIN_MS, in a round long enough (engine leavesAt) */
   thinning: boolean;
   avatars: AvatarView[];
@@ -203,6 +205,8 @@ export interface ResultView {
   youWon: boolean;
   /** null when the host turned penalties off */
   penalty: PenaltyView | null;
+  /** it went to overtime (a knockout's stage, tied at its cut) */
+  overtime?: boolean;
   awards: AwardView[];
   /** a player's own round: who spotted them and whom they spotted, most first (a big screen: null) */
   mine?: { by: TallyView[]; got: TallyView[] } | null;

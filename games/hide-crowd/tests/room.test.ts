@@ -523,6 +523,29 @@ test("a knockout: one who leaves is out; with one left, they win it; two or thre
   assert.equal(small.st.game!.scoreToWin, 5);
 });
 
+test("a tied final plays overtime on every screen; the first point after it makes the champion", () => {
+  const room = bigRoom(4);
+  room.handle("player-0", { t: "start" }, 30);
+  endStage(room, { "player-0": [2, 0], "player-1": [1, 0], "player-2": [0, 1], "player-3": [0, 2] });
+  room.handle("player-0", { t: "start" }, room.st.game!.endsAt + 100);
+  const final = room.st.game!;
+  // time's up at nothing each: overtime
+  room.advance(final.endsAt);
+  assert.equal(room.st.game!.phase, "playing");
+  const tv = room.view(screen, "screen", final.endsAt + 500);
+  assert.deepEqual(tv.game!.overtime, { sinceMs: 500 });
+  assert.equal(tv.game!.remainingMs, 0);
+  assert.equal(tv.game!.events.some((event) => event.t === "overtime"), true);
+  assert.equal(tv.result, null);
+  // a point: it's over, and it went to overtime
+  Object.assign(characterForOwner(room.st.game!, "player-1")!, { score: 1, scoredAt: final.endsAt + 800 });
+  room.advance(final.endsAt + 850);
+  assert.equal(room.st.game!.phase, "over");
+  const won = room.view("player-1", "player", final.endsAt + 900);
+  assert.equal(won.result!.knockout!.you, "champion");
+  assert.equal(won.result!.overtime, true);
+});
+
 test("someone who joins during a round watches it and plays the next", () => {
   const room = twoPlayerRoom();
   room.handle(first, { t: "start" }, 5);
