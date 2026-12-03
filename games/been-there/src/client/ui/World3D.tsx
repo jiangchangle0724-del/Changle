@@ -90,6 +90,9 @@ export function world3dWanted(): boolean {
   return !slowHere();
 }
 
+/** Whether this screen can draw the 3D board at all (the setting is only offered where it can). */
+export const canDraw3d = () => webgl();
+
 /** The setting, picked (turned on, a slow phone gets another go). */
 export function setWorld3d(on: boolean) {
   prefs.world3d = on;
