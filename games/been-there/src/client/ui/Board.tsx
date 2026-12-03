@@ -420,6 +420,8 @@ export function Board({
   // tokens step aside while they show.
   const w3dWanted = world3dWanted();
   const [w3d, setW3d] = useState(false);
+  // (the 3D board's globe has come up in the middle: the flat map steps aside)
+  const [globe3d, setGlobe3d] = useState(false);
   // (the team dancing Rio's samba dances it on the board too: the layer reads the lesson's clock itself)
   const dance = v.game?.dance ?? null;
   // (a full set just made lights up its spaces: ui/Sets.tsx)
@@ -562,7 +564,7 @@ export function Board({
     hint.show(next);
   };
   return (
-    <div class={`boardwrap${ride ? " on-ride" : ""}${zoomable ? " zoomable" : ""}${zoomable && size !== "s" && !moving ? " zoomed" : ""}${globe && globeOn ? " globe-on" : ""}${w3d ? " w3d" : ""}`} ref={wrap} data-map={size}>
+    <div class={`boardwrap${ride ? " on-ride" : ""}${zoomable ? " zoomable" : ""}${zoomable && size !== "s" && !moving ? " zoomed" : ""}${globe && globeOn ? " globe-on" : ""}${w3d ? " w3d" : ""}${w3d && globe3d ? " globe3d" : ""}`} ref={wrap} data-map={size}>
       {/* (behind the board: the sky the board leans back into on a ride) */}
       {ride && <div class="ride-sky" key={`sky-${ride.key}`} />}
       {/* (the big screen's globe, under the board where its flat map is, moving with the camera on a move;
@@ -583,7 +585,7 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} onShown={setW3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v) }} onShown={setW3d} onGlobe={setGlobe3d} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
         <div class="board-cam">

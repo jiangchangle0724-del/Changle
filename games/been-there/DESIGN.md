@@ -593,6 +593,23 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   Bay Sands, the Campanile and a gondola, the Eiffel Tower, Big Ben and a red bus, N Seoul Tower, the
   Bank of China tower. Each route's space has an airliner parked nose-first along the ring. Small on
   purpose: the names and set signs stay clear.
+* **The globe in the middle** (a phone's and a laptop's; the big screen has its own, GlobeLayer):
+  the real world as a globe set into the board where the flat map is (`world3d/globe.ts`), most of it
+  under the board, in a brass ring with its degrees cut in (`--globe-ring`), the earth's blue light on
+  the table round it. 180 units across its horizon, inside where the tokens stand (`slots`: from 294
+  in, the third row of six at 191), so no traveler stands in it; its dome a little higher than a
+  traveler. It wears the big screen's pictures (NASA's Blue Marble by day, Black Marble's lights by
+  night, 2048 px; halved on a light phone) with the real sun's night side, a warm dusk, the sea
+  catching the lamp, the air glowing at its rim, and each city's dot in its region's colour with the
+  board's ink round it. Once its pictures are in it comes up out of the board (1.5 s), turning the last
+  of the way round, and the flat map, its flights and its little planes step aside (`.globe3d`); no
+  pictures, no globe, and the flat map stays. It turns the city of the team on turn toward the
+  viewer, north up the screen, for the view the table rests at that turn (`turnToward`,
+  `tests/globe3d.test.ts`), so a table turned by two fingers turns it too; a ring of light pulses
+  twice round that city's dot. A flight to another region: before take-off it shows the city left
+  with the route ahead up the screen, then an airliner (the route spaces' own, wheels up) flies the
+  great circle a little above the surface, its trail in the team's colour, and the world turns under
+  it so it keeps flying away up the screen; the route stays drawn, faint, till the next one.
 * **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
@@ -616,8 +633,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 175 KB gzipped, all loaded once the game is up; a team's traveler loads only if it
-  plays. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
+  `world3d.js` 195 KB gzipped, the globe's two pictures 200 KB, all loaded once the game is up; a
+  team's traveler loads only if it plays. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
 * **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
   humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.

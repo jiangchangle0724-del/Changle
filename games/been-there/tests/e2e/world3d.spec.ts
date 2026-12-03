@@ -3,7 +3,7 @@
 // under a test robot unless a test turns it on; frame times aren't watched here, a page drawn in
 // software being slow anyway.)
 import { devices, expect, test } from "@playwright/test";
-import { closeAll, newPhone } from "./phones";
+import { closeAll, newPhone, tap } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -224,5 +224,41 @@ test("两个手指：捏合放大缩小地图（停在最近的一档），转�
   await fingers([[-40, 0], [40, 0]], [[-100, 0], [-20, 0]]);
   expect(await panNow()).not.toBe(panWas);
   await expect(wrap).toHaveAttribute("data-map", "m");
+  expect(p.errors).toEqual([]);
+});
+
+test("立体棋盘中间的地球：升起来，平面地图让开；有队飞去别的地区，飞机沿大圆航线飞、地球跟着转；关掉 3D，平面地图回来", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "地球", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  // Up out of the board once its pictures are in; the flat map, its flights and its planes step aside.
+  await expect(p.page.locator(".boardwrap.w3d.globe3d")).toBeVisible({ timeout: 60_000 });
+  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { up: boolean; risen: boolean; flying: boolean; flights: number; plane: boolean } }).__w3dGlobe ?? null);
+  await expect.poll(async () => (await globe())?.risen, { timeout: 15_000 }).toBe(true);
+  expect(await p.page.locator(".roundboard .routemap").evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");
+  // Played on (buying nothing) till a team flies to another region: the airliner flies it.
+  let flew = false;
+  for (const end = Date.now() + 150_000; Date.now() < end && !flew; ) {
+    const g = await globe();
+    if (g?.flying && g.plane) flew = true;
+    else if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
+  }
+  expect(flew, `a flight flown on the globe (${JSON.stringify(await globe())})`).toBe(true);
+  await expect.poll(async () => (await globe())?.flying, { timeout: 15_000 }).toBe(false);
+  // Off in the settings: the flat map is back.
+  await p.page.getByRole("button", { name: "设置" }).click();
+  await p.page.getByText("立体棋盘和真人旅行者").click();
+  await p.page.keyboard.press("Escape");
+  await expect(p.page.locator(".boardwrap.globe3d")).toHaveCount(0, { timeout: 10_000 });
+  await expect(p.page.locator(".roundboard .routemap")).toBeVisible();
   expect(p.errors).toEqual([]);
 });

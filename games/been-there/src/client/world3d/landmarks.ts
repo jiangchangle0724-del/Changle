@@ -191,7 +191,7 @@ function pyramid(w: number, h: number, x: number, z: number) {
 }
 
 /** The parts of each city's landmark. */
-const BUILD: Record<string, () => Part[]> = {
+const BUILD: Record<string, (flying?: boolean) => Part[]> = {
   cairo: () => [
     pyramid(17, 14, -3, -2),
     pyramid(13, 10.5, 6, 3.5),
@@ -553,7 +553,7 @@ const BUILD: Record<string, () => Part[]> = {
     cyl(0.3, 0.6, 9, P.red, 0, 25.5, 0, 8),
   ],
   // (not a city: an airliner parked on each route's space, nose round the ring)
-  plane: () => {
+  plane: (flying = false) => {
     const body = cyl(1.6, 1.6, 15, P.white, 0, 0, 0, 14);
     body.rotation.z = Math.PI / 2;
     body.position.set(0, 3.2, 0);
@@ -577,7 +577,8 @@ const BUILD: Record<string, () => Part[]> = {
       cyl(0.25, 0.25, 1.6, P.dark, -1, 0, -1.5, 6),
       cyl(0.25, 0.25, 1.6, P.dark, -1, 0, 1.5, 6),
     ];
-    return [body, nose, tail, wing, fin, stab, windows, ...engines, ...gear];
+    // (in the air, its wheels up: world3d/globe.ts)
+    return [body, nose, tail, wing, fin, stab, windows, ...engines, ...(flying ? [] : gear)];
   },
   hongkong: () => {
     const tri = (r: number, h: number, y: number) => {
@@ -635,6 +636,13 @@ function vegasFace() {
 }
 
 export const LANDMARKS = Object.keys(BUILD);
+
+/** The airliner of the route spaces by itself, its nose along +x and its top +y (`flying`: wheels up). */
+export function airliner(flying = false): Group {
+  const g = new Group();
+  for (const p of BUILD.plane(flying)) g.add(p);
+  return g;
+}
 
 /**
  * All the landmarks of the board, merged by material: `spots` says where each city's stands (board
