@@ -2,14 +2,16 @@
 // load balancer (AWS, "awselb/2.0") has answered 403 to the Worker since the first live run
 // (2 November 2026). It refuses requests made by the Workers runtime, not cloud addresses: from one
 // and the same address, with the same URL and headers, workerd got 403 and Node 200 (2 November).
-// So every morning at 05:50 Vancouver time a GitHub job (.github/workflows/events-libraries.yml,
-// scripts/libraries.ts) reads their pages with exactly the requests the run's steps make
-// (fetchPages; it asks again after a 5xx) and hands each page to the Worker (receiveHandoff), which
-// keeps it in KV for the day. At 06:00 a step of such a source reads its page from there
-// (takeHandoff) and parses it as if it had fetched it; only for a page nothing was handed over for
-// does it ask the library itself, and the run log says so (src/run.ts). GitHub starts the job hours
-// late most days, though: a page that comes after the run went past its library is read when it
-// comes, and the list published again after the library's last page (src/arrival.ts).
+// So a GitHub job (.github/workflows/events-libraries.yml, scripts/libraries.ts) reads their pages
+// with exactly the requests the run's steps make (fetchPages; it asks again after a 5xx) and hands
+// each page to the Worker (receiveHandoff), which keeps it in KV for that day's run. At 06:00 a step
+// of such a source reads its page from there (takeHandoff) and parses it as if it had fetched it;
+// only for a page nothing was handed over for does it ask the library itself, and the run log says
+// so (src/run.ts). GitHub starts scheduled jobs 8 to 10 hours late most days (25 November to 2
+// December), so the job is set for 18:00 the evening before as well as 05:50: whenever it starts, it
+// hands over the pages of the run still to come (handoffDates: before 06:00 today's; in the evening
+// tomorrow's, kept for it), and a page that comes after the run went past its library is read when
+// it comes, the list published again after the library's last page (src/arrival.ts).
 //
 //   POST /go/api/handoff?source=vpl&date=2026-11-03&part=0
 //   Authorization: Bearer <GitHub's sign-in token for the job (src/oidc.ts)>
@@ -27,7 +29,7 @@ import { canAskGithub, githubToken, looksLikeToken, verifyGithubToken, type Sign
 import { isBcPage } from "./parsers/bibliocommons";
 import { MAX_BYTES, nextPart, requestOf, SOURCE_BY_ID, SOURCES, type SourceDef, type Window } from "./sources";
 import { endMs, startMs } from "./store";
-import { vanIso, vanParts, windowOf } from "./time";
+import { addDays, vanIso, vanParts, windowOf } from "./time";
 
 /** The sources whose pages are handed over: Vancouver's and Richmond's libraries. */
 export const HANDOFF_SOURCES: SourceDef[] = SOURCES.filter((s) => s.handoff);
@@ -35,6 +37,16 @@ export const HANDOFF_SOURCES: SourceDef[] = SOURCES.filter((s) => s.handoff);
 export const HANDOFF_TTL = 2 * 86_400;
 /** A larger page is refused (413): the biggest seen is 420 KB, and reading 2 MB of JSON takes about 5 ms. */
 export const HANDOFF_MAX_BYTES = 2_000_000;
+
+/**
+ * The runs a job starting now hands pages over for: before 06:00 in Vancouver, today's (still to come);
+ * from 06:00 to 15:00, today's (late: read at once) and tomorrow's; later, tomorrow's only.
+ */
+export function handoffDates(now: number): string[] {
+  const { date, hour } = vanParts(now);
+  const tomorrow = addDays(date, 1);
+  return hour < 6 ? [date] : hour < 15 ? [date, tomorrow] : [tomorrow];
+}
 
 /** Where a source's page is kept for a day's run (KV): `handoff:2026-11-03:vpl:0`. */
 export const handoffKey = (date: string, source: string, part: number) => `handoff:${date}:${source}:${part}`;
@@ -110,7 +122,7 @@ export type UsePage = (page: { runId: string; source: string; part: number }) =>
 /**
  * A page from the GitHub job. 401 without GitHub's sign-in token for the job, or the Worker's key
  * (when it has one), saying which check failed; 503 while GitHub's keys can't be had to check a token;
- * 400 for a source that isn't handed over, a date that isn't today in Vancouver, a part out of range,
+ * 400 for a source that isn't handed over, a date that isn't today or tomorrow in Vancouver, a part out of range,
  * or a body that isn't a library's events page; 413 above HANDOFF_MAX_BYTES. Otherwise it's kept for
  * the day's run (200), and `use` says whether it was read at once: the answer has `read`, and when
  * it's true, what the step found and whether the list was published again.
@@ -124,8 +136,11 @@ export async function receiveHandoff(req: Request, env: Env, now = Date.now(), u
   const q = new URL(req.url).searchParams;
   const src = SOURCE_BY_ID[q.get("source") ?? ""];
   if (!src?.handoff) return refuse(400, `source: one of ${HANDOFF_SOURCES.map((s) => s.id).join(", ")}`);
-  const date = vanParts(now).date;
-  if (q.get("date") !== date) return refuse(400, `date: today in Vancouver, ${date}`);
+  // today's run, or tomorrow's (a job that started the evening before: kept for it)
+  const today = vanParts(now).date;
+  const tomorrow = addDays(today, 1);
+  const date = q.get("date") ?? "";
+  if (date !== today && date !== tomorrow) return refuse(400, `date: today or tomorrow in Vancouver, ${today} or ${tomorrow}`);
   const partText = q.get("part") ?? "";
   const part = Number(partText);
   if (!/^\d{1,3}$/.test(partText) || part >= src.maxParts) return refuse(400, `part: 0 to ${src.maxParts - 1}`);
@@ -145,7 +160,8 @@ export async function receiveHandoff(req: Request, env: Env, now = Date.now(), u
   }
   console.log(JSON.stringify({ message: "handoff kept", source: src.id, date, part, bytes: raw.length, by: who.by, ...("run" in who ? { run: who.run } : {}) }));
   let used: Arrival | { read: false; error: string } = { read: false };
-  if (use) {
+  // (tomorrow's run hasn't begun: nothing to read it into yet)
+  if (use && date === today) {
     try {
       used = await use({ runId: date, source: src.id, part });
     } catch (e) {

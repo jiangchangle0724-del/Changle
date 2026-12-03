@@ -38,7 +38,10 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
   each handed its own 15 by id (with offsets they took the same ones, one step's writes shifting the next's),
   at most 10 rounds (30 steps and the publish) or 12 minutes; then it publishes again, unless the
   morning's run is under way. Since 3 December, 9 rounds: first, where the list's places are
-  (below), at most 2 steps of 8 venues; a publish then also when places were found. Workers AI's free allowance is 10,000 neurons a day: the first pass
+  (below), at most 2 steps of 8 venues; a publish then also when places were found. Since 3 December
+  (v5) the same answer has an English sentence too (`"e"`, `summary_en`: the English page had none),
+  with the Chinese one's rules (`groundedEn`: no praise, no people or country the source doesn't say;
+  when it breaks one, or isn't English, only the English is left out). Workers AI's free allowance is 10,000 neurons a day: the first pass
   over ~650 events takes about a quarter of it, a day's new events a few percent. When it's used up
   the AI answers with an error and the next hour tries again; nothing breaks.
 
@@ -222,6 +225,12 @@ paging; it asks again after a 5xx) and posts each page to `POST /go/api/handoff`
 source reads today's page from KV and parses it like a fetched one; only for a page nothing came for
 does it fetch, and its `note` says so. One page a request, as one page is one step: the free plan's
 10 ms. The code for both ends is `src/handoff.ts`.
+
+Since 3 December the job is also set for 18:00 the evening before (GitHub started its scheduled jobs
+8 to 10 hours late every day from 25 November to 2 December: the 05:50 one came in the afternoon, and
+every morning's list had yesterday's library events). Whenever it starts it hands over the run still to
+come (`handoffDates`: before 06:00 today's; 06:00 to 15:00 today's and tomorrow's; later tomorrow's),
+and the Worker takes a page for today's run or tomorrow's (kept for it, not read now).
 
 GitHub starts the job hours late most days, so a page that comes after the run went past its library
 (table `runs`: published, or its cursor beyond that source) is read when it comes (`src/arrival.ts`):
