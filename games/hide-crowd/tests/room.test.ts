@@ -477,6 +477,7 @@ test("five players play a knockout: each stage runs its whole time, the best thr
   );
   assert.equal(tv.result!.knockout!.you, null);
   assert.equal(tv.result!.knockout!.nextPlayers, 3);
+  assert.equal(tv.result!.knockout!.nextTricksters, 2);
   assert.ok(tv.result!.knockout!.next);
   assert.equal(room.view("player-1", "player").result!.knockout!.you, "through");
   const p2 = room.view("player-2", "player");
@@ -487,9 +488,12 @@ test("five players play a knockout: each stage runs its whole time, the best thr
   const final = room.st.game!;
   assert.deepEqual(final.characters.filter((body) => body.kind === "player").map((body) => body.ownerId).sort(), ["player-0", "player-1", "player-3"]);
   assert.equal(final.arena, tv.result!.knockout!.next);
+  // (the two who went out play it as tricksters, in passers-by's bodies)
+  assert.deepEqual(final.characters.filter((body) => body.kind === "trickster").map((body) => body.ownerId).sort(), ["player-2", "player-4"]);
   const watching = room.view("player-2", "player", final.startedAt + 10);
-  assert.equal(watching.game!.me, null);
+  assert.equal(watching.game!.me!.trickster, true);
   assert.equal(watching.players.find((player) => player.you)!.inRound, false);
+  assert.equal(watching.players.find((player) => player.you)!.trickster, 0);
   assert.deepEqual(watching.knockout, { stage: 2, stages: 2, through: 1, final: true, path: [5, 3, 1], out: 1, done: false });
   endStage(room, { "player-0": [0, 1], "player-1": [2, 0], "player-3": [1, 0] });
   const won = room.view("player-1", "player", final.endsAt + 10);
@@ -502,6 +506,70 @@ test("five players play a knockout: each stage runs its whole time, the best thr
   room.handle("player-0", { t: "start" }, final.endsAt + 200);
   assert.equal(room.st.game!.characters.filter((body) => body.kind === "player").length, 5);
   assert.equal(room.st.knockout!.played, 0);
+});
+
+test("out of a knockout, you play on as a trickster: a punch you draw is named on the two phones, counted, and crowns you at the end", () => {
+  const room = bigRoom(4);
+  room.handle("player-0", { t: "start" }, 30);
+  endStage(room, { "player-0": [2, 0], "player-1": [1, 0], "player-2": [0, 1], "player-3": [0, 2] });
+  const out = room.view("player-2", "player", room.st.game!.endsAt + 10);
+  assert.equal(out.result!.knockout!.you, "out");
+  assert.equal(out.result!.tricksters, undefined, "no tricksters in the first stage");
+  room.handle("player-0", { t: "start" }, room.st.game!.endsAt + 100);
+  const final = room.st.game!;
+  const start = final.startedAt;
+  // a trickster moves and feints like anyone, but has no distractions
+  room.handle("player-2", { t: "move", x: 1, y: 0 }, start + 10);
+  assert.deepEqual(room.st.inputs["player-2"], { x: 1, y: 0 });
+  // the big screen: the standings are the two still in; the tricksters under them; nobody marked
+  let tv = room.view(screen, "screen", start + 20);
+  assert.deepEqual(tv.players.filter((player) => player.inRound).map((player) => player.name).sort(), ["P0", "P1"]);
+  assert.deepEqual(tv.players.filter((player) => player.trickster !== undefined).map((player) => player.name).sort(), ["P2", "P3"]);
+  assert.equal(tv.game!.avatars.some((avatar) => avatar.me || avatar.n || avatar.k), false);
+  // P0 punches the trickster P2
+  tag(room, "player-0", "player-2", start + 1_000);
+  const drew = room.view("player-2", "player", start + 1_200);
+  const threw = room.view("player-0", "player", start + 1_200);
+  tv = room.view(screen, "screen", start + 1_200);
+  const event = (view: typeof tv) => view.game!.events.find((item) => item.t === "fooled")!;
+  assert.deepEqual([event(drew).onYou, event(drew).name, event(drew).who], [true, "P0", "P2"]);
+  assert.deepEqual([event(threw).byYou, event(threw).name], [true, "P2"]);
+  assert.deepEqual([event(tv).name, event(tv).who], [undefined, "P2"], "the big screen hears which trickster, never who threw it");
+  assert.equal(drew.players.find((player) => player.you)!.trickster, 1);
+  assert.equal(characterForOwner(room.st.game!, "player-0")!.score, 0);
+  // the final ends: the result lists the tricksters, the names at the end say who was one, and the titles crown P2
+  Object.assign(characterForOwner(room.st.game!, "player-1")!, { score: 1, scoredAt: start + 2_000 });
+  room.advance(final.endsAt);
+  tv = room.view(screen, "screen", final.endsAt + 10);
+  assert.deepEqual(tv.result!.tricksters, [{ name: "P2", n: 1, you: false }, { name: "P3", n: 0, you: false }]);
+  assert.equal(tv.game!.avatars.filter((avatar) => avatar.k).length, 2);
+  assert.equal(tv.result!.knockout!.champion, "P1");
+  assert.deepEqual(tv.result!.knockout!.awards.find((item) => item.name === "P2")?.award, "trickster");
+  assert.equal(room.view("player-2", "player", final.endsAt + 10).result!.tricksters![0].you, true);
+});
+
+test("one who came during a knockout and only played it as a trickster gets no player's title (隐身大师 for never being spotted)", () => {
+  const room = bigRoom(4);
+  room.handle("player-0", { t: "start" }, 30);
+  assert.equal(room.join("player-late", "Late", "en", "player", 40), "ok");
+  endStage(room, { "player-0": [2, 0], "player-1": [1, 0], "player-2": [0, 1], "player-3": [0, 2] });
+  room.handle("player-0", { t: "start" }, room.st.game!.endsAt + 100);
+  const final = room.st.game!;
+  assert.equal(characterForOwner(final, "player-late")!.kind, "trickster");
+  Object.assign(characterForOwner(final, "player-1")!, { score: 1, scoredAt: final.startedAt + 2_000 });
+  room.advance(final.endsAt);
+  const awards = room.view(screen, "screen", final.endsAt + 10).result!.knockout!.awards;
+  assert.equal(awards.some((item) => item.name === "Late"), false, "nothing for a trickster who drew no punch");
+  // and the one who drew a punch, even one who came late, is the knockout's trickster
+  const again = bigRoom(4);
+  again.handle("player-0", { t: "start" }, 30);
+  assert.equal(again.join("player-late", "Late", "en", "player", 40), "ok");
+  endStage(again, { "player-0": [2, 0], "player-1": [1, 0], "player-2": [0, 1], "player-3": [0, 2] });
+  again.handle("player-0", { t: "start" }, again.st.game!.endsAt + 100);
+  Object.assign(characterForOwner(again.st.game!, "player-late")!, { fooled: 2 });
+  Object.assign(characterForOwner(again.st.game!, "player-1")!, { score: 1, scoredAt: again.st.game!.startedAt + 2_000 });
+  again.advance(again.st.game!.endsAt);
+  assert.deepEqual(again.view(screen, "screen", again.st.game!.endsAt + 10).result!.knockout!.awards.find((item) => item.name === "Late")?.award, "trickster");
 });
 
 test("a knockout: one who leaves is out; with one left, they win it; two or three players play a match of places instead", () => {

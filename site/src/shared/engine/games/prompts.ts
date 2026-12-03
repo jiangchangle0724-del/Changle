@@ -1,6 +1,6 @@
 import { CARDS, CATS, isCat, MILD, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, counted, deal, fold, leftIn, type Fingers } from "../../prompts";
+import { asFingers, counted, deal, fold, hasWho, leftIn, pickWho, WHO_MIN, type Fingers } from "../../prompts";
 import { range, type Api, type GameDef } from "../api";
 
 /*
@@ -26,6 +26,9 @@ type S = {
   result: PromptsView["result"];
   /** the places (in CARDS) not dealt yet, per game: every category, dealt from the end */
   piles?: Partial<Record<Mode, number[]>>;
+  /** 点名卡: the player the card that's out names (they sit it out), and the one named before */
+  who?: string | null;
+  lastWho?: string | null;
 };
 type N = S & { packs: Cat[] };
 
@@ -62,11 +65,13 @@ function reveal(s: S, api: Api) {
   const players = api.ids();
   let guilty: string[];
   if (s.mode === "never") {
-    const yes = players.filter((id) => s.ans[id] === true);
-    const answered = players.filter((id) => s.ans[id] !== undefined).length;
+    // (the player a 点名卡 names sits it out)
+    const playing = players.filter((id) => id !== s.who);
+    const yes = playing.filter((id) => s.ans[id] === true);
+    const answered = playing.filter((id) => s.ans[id] !== undefined).length;
     // story time: the only one who had (out of three or more who answered) tells it
     const only = yes.length === 1 && answered >= 3 ? yes[0] : null;
-    const all = yes.length >= 2 && yes.length === players.length;
+    const all = yes.length >= 2 && yes.length === playing.length;
     s.result = { yes, counts: null, votes: null, top: null, only, all };
     s.tally = counted(s.tally ?? {}, yes, "y");
     if (only) s.tally = counted(s.tally, [only], "o");
@@ -100,13 +105,14 @@ function reveal(s: S, api: Api) {
 
 function everyoneIn(s: S, api: Api) {
   const ids = api.ids();
-  return s.mode === "never" ? ids.every((id) => s.ans[id] !== undefined) : ids.every((id) => s.votes[id] !== undefined);
+  return s.mode === "never" ? ids.every((id) => id === s.who || s.ans[id] !== undefined) : ids.every((id) => s.votes[id] !== undefined);
 }
 
 /** Back to drawing, with no card out. */
 function toDraw(s: S, api: Api) {
   s.phase = "draw";
   s.card = null;
+  s.who = null;
   s.result = null;
   api.clear("answer");
 }
@@ -140,7 +146,11 @@ export const prompts: GameDef<S> = {
         if (s.phase !== "draw" || (pid !== s.reader && !host)) return;
         const piles = (s.piles ??= {});
         const pile = (piles[s.mode] ??= api.shuffle(range(CARDS[s.mode].length)));
-        s.card = deal(pile, CARDS[s.mode], s.packs, (a) => api.shuffle([...a]));
+        const ids = api.ids();
+        // 点名卡 only with three or more players: the one named sits the card out
+        s.card = deal(pile, CARDS[s.mode], s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(CARDS[s.mode][i]));
+        s.who = hasWho(CARDS[s.mode][s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
+        if (s.who) s.lastWho = s.who;
         s.ans = {};
         s.votes = {};
         s.result = null;
@@ -152,14 +162,14 @@ export const prompts: GameDef<S> = {
       }
       case "ans": {
         // (players only: someone just watching, host or not, doesn't answer)
-        if (s.phase !== "answer" || s.mode !== "never" || typeof g.yes !== "boolean" || !api.has(pid)) return;
+        if (s.phase !== "answer" || s.mode !== "never" || typeof g.yes !== "boolean" || !api.has(pid) || pid === s.who) return;
         s.ans[pid] = g.yes;
         if (everyoneIn(s, api)) reveal(s, api);
         return;
       }
       case "vote": {
         const target = String(g.target ?? "");
-        if (s.phase !== "answer" || s.mode !== "likely" || !api.has(target) || target === pid || !api.has(pid)) return;
+        if (s.phase !== "answer" || s.mode !== "likely" || !api.has(target) || target === pid || target === s.who || !api.has(pid)) return;
         s.votes[pid] = target;
         if (everyoneIn(s, api)) reveal(s, api);
         return;
@@ -176,6 +186,7 @@ export const prompts: GameDef<S> = {
         s.reader = api.next(s.reader);
         s.phase = "draw";
         s.card = null;
+        s.who = null;
         s.result = null;
         return;
       }
@@ -218,6 +229,8 @@ export const prompts: GameDef<S> = {
     const s = norm(st);
     delete s.ans[pid];
     delete s.votes[pid];
+    // a card naming them names nobody now
+    if (s.who === pid) s.who = null;
     if (s.reader === pid) s.reader = api.ids()[0] ?? "";
     if (s.phase === "answer" && everyoneIn(s, api)) reveal(s, api);
   },
@@ -233,6 +246,7 @@ export const prompts: GameDef<S> = {
       phase: s.phase,
       reader: s.reader,
       card: c ? { zh: c.zh, en: c.en, cat: c.cat } : null,
+      who: s.who ?? null,
       endsAt: s.endsAt,
       answered: s.mode === "never" ? Object.keys(s.ans) : Object.keys(s.votes),
       mine: s.mode === "never" ? s.ans[pid] ?? null : s.votes[pid] ?? null,

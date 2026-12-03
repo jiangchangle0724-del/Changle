@@ -52,6 +52,7 @@ import {
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { landmarkTown } from "./landmarks";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
 export interface CamIn {
@@ -132,6 +133,15 @@ export interface WorldOptions {
   light?: boolean;
   /** The board's own colours (art/art.css): its edge, the edge's lit top, the shade it casts. */
   colors: { edge: string; edgeHi: string; shade: string };
+  /** Where each city's landmark stands (board units, the table unturned) and its space's angle (radians). */
+  landmarks?: {
+    id: string;
+    x: number;
+    y: number;
+    angle: number;
+    scale?: number;
+    along?: boolean;
+  }[];
 }
 export interface WorldApi {
   dispose(): void;
@@ -896,6 +906,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   scene.add(face, edge, lip, contact);
 
   const town = new Town(scene);
+  // (each city's landmark on its space: static, built once)
+  if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);

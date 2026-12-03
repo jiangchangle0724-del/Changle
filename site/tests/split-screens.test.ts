@@ -1532,6 +1532,15 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(historyOf(now, log, [], "s", "en", 5000).map((l) => l.text), ["Payment details removed: Steve", "Payment details set: Steve"], "in English");
   eq(historyOf(now, log, [], "s", "zh", 5000).some((l) => l.action), false, "and offers nothing to change back");
   eq([lostLine(start, { id: "x", at: 1, change: steps[0] }, "zh"), lostLine(start, { id: "x", at: 1, change: { do: "pay", member: "zz", pay: "x" } }, "en")], ["收款方式：Steve", "Another change"], "one that didn't stick: whose it was");
+  // 收款码, the same: the record says it was put on and taken off, and not what it was
+  const codes: Change[] = [{ do: "code", member: "w", code: "wxp://f2f0Ab3dEf-Gh_ij1KlMn" }, { do: "code", member: "w", code: "" }];
+  let coded = start;
+  const codeLog: Logged[] = codes.map((change, i) => {
+    coded = applyChange(coded, change) ?? coded;
+    return { seq: i + 1, at: 1000 + i, sent: { id: `c${i}`, at: 1000 + i, change, by: "s" } };
+  });
+  eq([historyOf(coded, codeLog, [], "s", "zh", 5000).map((l) => l.text), historyOf(coded, codeLog, [], "s", "en", 5000).map((l) => l.text)], [["去掉了小王的收款码", "放了小王的收款码"], ["Payment code removed: 小王", "Payment code added: 小王"]], "收款码 in the record: put on, taken off, and not what it was");
+  eq([lostLine(start, { id: "x", at: 1, change: codes[0] }, "zh"), lostLine(start, { id: "x", at: 1, change: { do: "code", member: "zz", code: "" } }, "en")], ["收款码：小王", "Another change"], "one that didn't stick: whose code it was");
 }
 
 // ---------- 24. 分类: what an expense's words say it was, and the record ----------

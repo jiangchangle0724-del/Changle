@@ -572,6 +572,14 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   floors with its owner's colour on the sign. They come up out of the board as they're built
   (overshooting, settling, a puff of the board flying up), sink back when sold, and jump when rent is
   paid there. The 2D buildings step aside; they still say what stands where (`.bldg[data-at]`).
+* **Landmarks.** Each city's landmark stands on its space as a little model, past the end of its name
+  and just in from its set's sign (`world3d/landmarks.ts`, all 22 merged into a few meshes): the
+  pyramids, Table Mountain, the Obelisk, the Pyramid of the Sun, Christ the Redeemer, Hagia Sophia, the
+  Gateway of India, Burj Khalifa, the Las Vegas sign, Science World and Harbour Centre, the Statue of
+  Liberty, Tokyo Tower, the Temple of Heaven, the Oriental Pearl, Wat Arun, the Opera House, Marina
+  Bay Sands, the Campanile and a gondola, the Eiffel Tower, Big Ben and a red bus, N Seoul Tower, the
+  Bank of China tower. Each route's space has an airliner parked nose-first along the ring. Small on
+  purpose: the names and set signs stay clear.
 * **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in

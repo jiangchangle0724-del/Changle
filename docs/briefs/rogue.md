@@ -56,13 +56,14 @@
 ## 还剩什么
 
 - 陪酒那声「hello」Steve 还没在真机上听过（2026-11-25 换的）。对话里另发了几个候选（耳语的、清亮的），要换就把新文件放成 `public/sounds/rogue/hi.mp3`，README 写了规格。
-- 每张牌的别的玩法是我按 Kings Cup 的常见规矩配的（`rogue13.ts` 的 `VARIANTS`），Steve 还没看过：想加、想删、想改字都在那一处，加一种新机制才要动引擎。
+- 每张牌的别的玩法是我按 Kings Cup 的常见规矩配的（`rogue13.ts` 的 `VARIANTS`），Steve 还没看过：想加、想删、想改字都在那一处，加一种新机制才要动引擎。桌上自己写的玩法只有四种罚法可选，想要「左右都喝」「干杯」之类再加 kind。
 - 摇一摇的门槛 Steve 还没在真机上试过（本地只有合成的事件）：`rogueShake.tsx` 开头的 `SHAKES`、`WINDOW_MS`、`SPAN_MS`，和传给 `useMotionWatch` 的灵敏度 0.25（越小越难触发）。
 - 下滑抽牌的手感要调：拉多远算抽在 `rogueCards.tsx` 的 `PULL_PX`（72）、甩的速度 `FLICK`；翻牌的时长和抬起的高度在 `FLYER`，洗牌散开的幅度在 `sprayOf`、每张的间隔 `SPRAY_STEP_MS`，两个画面等洗牌的时间是 `GATHER_MS + RIFFLE_MS`。
 
 ## 交给别的对话
 
 - 平台 · 大屏：`TvRogue.tsx` 2026-11-26 被我加了三处（`HouseContext` 外层、`ruleFor`、`NO_HOUSE`），为了换过玩法的牌在大屏上字对。没改别的。大屏的技能牌 `POWERS` 还按点数写死（2、5、6、8、10），技能只在这几张牌上，不受换玩法影响。
+- 平台 · 大屏：照相机的快门声和闪光，手机上 2026-12-02 起改到定格结束那一刻（拿牌的手机到点才真的拍）；大屏还在开头闪、开头响，差 3.5 秒。要对齐的话大屏收到 `camera` 的 fx 后延 `ROGUE_MS.freeze` 再闪再响。
 - 平台 · 大屏：`TvRogue.tsx` 的照相机只在定格阶段画钟。现在「谁动了」阶段也有 20 秒时限（`ROGUE_MS.judge`，`interrupt.endsAt` 已经是那个时刻），大屏可以照样画一个钟，不画也不影响。
 - 平台 · 大屏：大屏的牌已经自动换成新牌面（`PlayingCard` 还从 `games/Rogue13` 导出）。想要牌堆厚度跟着 `v.left` 变、牌飞到弃牌堆，可以改用 `rogueCards.tsx` 的 `RogueTable`（`canDraw={false}`），底下的技能牌也可以用 `HeldCard`。不改也不影响。（2026-11-19 全站设计做了，Steve 要电视和手机画面一致）
 - 平台 · 全站设计：游戏壳的底部按钮换了意思还留在原地，快速点两下会连走两步。2026-11-04 在 main 上粗查，我从来没有、最佳称号、额头便利贴都这样（流氓十三张自己修了，见「定过的事」）。要么壳里统一挡一下，要么各游戏自己挡。
@@ -72,6 +73,9 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-02 Rogue Thirteen: a rank can play a way the table writes itself: a name, a line, who pays
+- 2026-12-02 Rogue Thirteen: a deck's recap draws a picture to share: the tally, the crown, a code to scan
+- 2026-12-02 Rogue Thirteen: the camera card takes a real photo on the holder's phone, kept only there
 - 2026-12-02 Rogue Thirteen: each kind of card has its moment as it turns up: the king's horns and gold, the ace's crack and ring, a round's drum roll and knock, everyone's wave and ripples, a power's stamp
 - 2026-12-02 Rogue Thirteen: the court cards wear emblems, the ace its halo, the paper its grain, the turn its sheen
 - 2026-11-26 Rogue Thirteen: every rank can play another way, chosen on the rules sheet
@@ -110,5 +114,8 @@
 - 2026-11-26 结算页做了（第三个 PR）：就是牌谱那张单子在牌堆空了时自己弹出来，多一段结算和两个按钮，没有另做一页。引擎加 `tally`（`pen` 和 `penPower` 都计），视图多一个可选字段。联机整副牌跑过一遍（3 部手机，52 张，4 分钟）：三部都弹，抽牌的和主人有「洗牌，下一副」，发了牌全收起。#852 合了。
 - 2026-11-26 摇一摇洗牌做了（第四个 PR）。本地用合成的 devicemotion 事件试的（Playwright 的 Chromium 没有真感应器）：牌没发完摇了没事、一下短促的磕不算、持续摇才洗；真机的手感 Steve 得试，门槛在 `rogueShake.tsx` 开头（`SHAKES`、`WINDOW_MS`、`SPAN_MS`，和 `useMotionWatch` 的灵敏度 0.25）。顺带发现 Chromium 153 起 `DeviceMotionEvent.requestPermission` 不从点击里调会回 `prompt`，`sensors.ts` 的 `enableSensors` 会把它当拒绝——蹦迪、Limbo 都是从按钮里调的，不受影响，但谁想「自动开」会踩到。#858 合了。
 - 2026-12-02 Steve：「对整个游戏继续进行深度的优化，我希望这是你见过最优质经验的游戏作品，大胆一点」。排了六步：牌面重画 → 每张牌的仪式（声、光、震）→ 照相机真的拍照 → 一键战报长图 → 自己写玩法 → 小屏横屏省动效体检。第一步：J、Q、K 不再是框里一个大字母加小图标，改成自己画的徽记，上半张画一次、转过来当下半张（小丑帽三只角带铃铛加菱形、冠冕加玫瑰、王冠加交叉权杖，珠宝用游戏色）；A 是一枚大花加光环；纸面加了一层极淡的颗粒（SVG feTurbulence，只在大牌上，小牌不加）；翻牌时一道光从牌面扫过（`.rg-sheen`，省动效时不动）。#1122 合了。
-- 2026-12-02 第二步，每张牌的仪式（`rogueSounds.ts` 的 `stingOf`、`playSting`，`rogueCards.tsx` 的 `.rg-moment`）：按牌问的事分五种——国王三声铜管加金光和金色火星、A 一声鞭响加一圈白光、3/4/7 和判输的牌一段渐快的鼓点收在一记通鼓加牌敲两下、全场喝一阵上扬的风加三圈涟漪、普通罚一口两声木头轻响；技能牌还是各自的音效，牌角的徽章盖章式弹出。每种配一组震动（安卓才有）。单机和联机的手机都放（翻过来 0.46 秒时），大屏只有画面没有声（大屏的声音归大屏对话）。省动效时只有声音。
+- 2026-12-02 第二步，每张牌的仪式（`rogueSounds.ts` 的 `stingOf`、`playSting`，`rogueCards.tsx` 的 `.rg-moment`）：按牌问的事分五种——国王三声铜管加金光和金色火星、A 一声鞭响加一圈白光、3/4/7 和判输的牌一段渐快的鼓点收在一记通鼓加牌敲两下、全场喝一阵上扬的风加三圈涟漪、普通罚一口两声木头轻响；技能牌还是各自的音效，牌角的徽章盖章式弹出。每种配一组震动（安卓才有）。单机和联机的手机都放（翻过来 0.46 秒时），大屏只有画面没有声（大屏的声音归大屏对话）。省动效时只有声音。#1132 合了。
+- 2026-12-02 第三步，照相机真的拍照（`rogueCamera.tsx`）：点「拍照」，这部手机的摄像头（先后置，角上按钮换前置）在拍立得框里打开，定格的 3.5 秒就是摆姿势的时间，到点快门响、闪一下，把框里那个正方形存成 1080 的 JPEG 显影出来，拿着牌的人看着照片点谁动了，还能「存这张照片」（有分享面板走分享，没有就下载）。照片不上传、不进房间状态，别的手机只看到「定格」；没有摄像头或不给权限就是原来的玩法。联机里快门声和闪光改到定格结束时响（`useTableSounds.ts` 和 `Interrupts` 里延后 `ROGUE_MS.freeze`），大屏那边还是开头闪，差 3.5 秒，写在交给别的对话里。拍立得框现在是真的纸白（`.rg-photo` 以前没拿到 `--rg-paper`，一直是透明的）。本地用 Chromium 的假摄像头跑过单机和联机。#1145 合了。
+- 2026-12-02 第四步，一键战报（`rogueReport.ts`）：结算页上多一个「生成战报，发给大家」，手机上用 canvas 画一张 1080×1920 的图（夜色、花色暗纹、「战报」、日期和第几副牌、金王冠下这副牌喝得最多的人、每人一条横条、一次没中的人、底下一个扫了就到 changle.ca/g/rogue-thirteen 的二维码，用的是仓库里已有的 `qr` 包），画好了在同一张单子里预览，「分享或保存」走手机的分享面板（能直接发微信），没有分享面板就下载；长按图也能存。字体等 `document.fonts` 加载完再画。引擎和单机都多记了第几副牌（`decks`，视图 `deck`）。图完全在手机上生成，不经过服务器。#1155 合了。
+- 2026-12-02 第五步，自己写玩法：「玩法」单子里每张牌的选项末尾多一个「自己写」，点开一个小表单：叫什么（上限 20 个单位，汉字算 2，正好填满牌面那条）、怎么玩（80 字）、谁受罚（指定一个人／抽牌的人／全场／玩完点出输的人，就是引擎已有的 pick、self-sip、all、judge 四种），「就这么玩」生效。`House` 的值现在可以是 id 字符串或 `CustomWay` 对象，`ruleFor` 把对象拼成一条 Rule（两种语言都是打的那几个字，牌面那条第二行相同就不画）；`customWay()` 负责校验和裁剪，引擎的 `house` 动作和单机的存储都走它。单机、联机都试过（主人写、客人只读、A 照写的玩法全场喝）。
 - 2026-11-26 每张牌可换玩法做了（第五个 PR，四样齐了）。规矩数据加了 `id`、`play`、`action`、`note` 字段和 `VARIANTS`、`ruleFor`、`POWER_RANK`；引擎加了 `house`（主人的 `house` 动作）、`judge`、`all`、`sides` 三种 kind，`group` 按 `play` 分流而不是按点数；所有 `RULE_BY_RANK[rank]` 的查法换成 `ruleFor(rank, house)`（牌面、小牌、牌谱走 `HouseContext`）。共用文件：`protocol.ts` 的 `RoguePhase` 加 `judge`、`RogueView` 加 `house`；`TvRogue.tsx` 加了外层的 context 和一行 `ruleFor`（大屏那边的文件）。单机、联机各跑了一遍：瀑布全场喝、押韵判输、问题大师／定规矩的牌、刷新还在、恢复经典、客人只读、正在玩的牌锁着、大屏的字跟着变。

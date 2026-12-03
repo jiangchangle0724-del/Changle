@@ -17,6 +17,7 @@ import { createSim, type GameMode, type PadInput, type Rules, type Sim } from '.
 import { PLATES } from '../render/plates';
 import { Stage } from '../render/stage';
 import { sfx } from '../audio/sfx';
+import { mechanicsScene } from './mechanics';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -26,7 +27,8 @@ const $ = <T extends HTMLElement>(id: string): T => {
 
 const canvas = $<HTMLCanvasElement>('stage');
 const query = new URLSearchParams(location.search);
-const level = levelById(query.get('level')) ?? (LEVELS[LEVELS.length - 1] as (typeof LEVELS)[number]);
+const level = mechanicsScene(query.get('mechanic'), query.get('world') ?? undefined)
+  ?? levelById(query.get('level')) ?? (LEVELS[LEVELS.length - 1] as (typeof LEVELS)[number]);
 const festAsked = cleanFest(query.get('fest'));
 const stage = await Stage.create(canvas, { plates: PLATES, compact: query.get('phone') === '1', fest: festAsked === 'none' ? null : festAsked });
 let nPlayers = Math.max(1, Math.min(6, Number(query.get('players')) || 1));

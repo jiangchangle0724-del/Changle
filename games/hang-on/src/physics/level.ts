@@ -9,6 +9,21 @@ export interface Pt {
   y: number;
 }
 
+/** C22: centre of an ungrabbable board; angle is clockwise degrees, power is px/s. */
+export interface BouncerDef extends Pt {
+  w: number;
+  angle: number;
+  power: number;
+}
+
+/** C22: constant-velocity darts, phase advances the periodic clock (seconds). */
+export interface DartDef extends Pt {
+  vx: number;
+  vy: number;
+  period: number;
+  phase: number;
+}
+
 export interface Rect {
   x: number;
   y: number;
@@ -350,7 +365,11 @@ export interface Level {
   /** 坐不住的场地：没有终点和检查点，最后还挂着的赢（画面不画旗子和灯）。 */
   arena?: boolean;
   /** 抢金元宝（A9d）的场地：元宝放在哪；每个人站在哪（第 i 个人站 `spawns[i % 几个]`，摔了也回那）。 */
-  ingot?: Pt;
+  ingot?: Pt & { required?: boolean };
+  /** C22: opt-in mechanics; absent fields leave legacy physics untouched. */
+  bouncers?: BouncerDef[];
+  darts?: DartDef[];
+  tethers?: [number, number][];
   spawns?: Pt[];
   /** 难度（11-13）：0 简单、1 中等、2 困难。不写就按 id 末尾的号算（1 到 6 简单、7 到 12 中等、13 往后困难）；多人的关（levels/multi/）写明。 */
   tier?: 0 | 1 | 2;

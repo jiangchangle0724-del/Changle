@@ -20,12 +20,20 @@
 // round itself. No server, no penalty.
 import { ARENAS, crowdMoment, crowdStep, DRILL_GO_MS, inSpot, sweepSpot, environmentalDrift, NPC_SPEED, PLAYER_SPEED, PUNCH_ARC, PUNCH_RANGE, SIMULATION_STEP_MS, stallAt, type Character, type MatchState, type Plan, type Vector } from "../engine";
 import type { ArenaId } from "../engine";
-import type { ClientMsg, Lang, ServerMsg } from "../room/protocol";
+import type { ClientMsg, Lang, RoomView, ServerMsg } from "../room/protocol";
 import { Room } from "../room/room";
 import type { ConnectionState, RoomConnection } from "./net";
 
 const ME = "practice-you";
 const RIVALS = 3;
+/**
+ * The big screen's demo (`openDemo`): four computer players and no one else, watched as a big screen
+ * watches, short rounds one after another round the four places, a breath between them
+ */
+const DEMO_VIEWER = "practice-screen";
+const DEMO_RIVALS = 4;
+const DEMO_ROUND_MS = 45_000;
+const DEMO_GAP_MS = 4_000;
 /** a passer-by's run lasts a second or so; a body that keeps running longer looks like a player */
 const LONG_RUN_MS = 1_800;
 /** how often a rival takes a swing at whoever is in front of it, with nothing to go on */
@@ -90,23 +98,35 @@ function stroll(brain: Brain, body: Character, game: MatchState, now: number): V
 const distractDelay = () => 12_000 + Math.random() * 58_000;
 const nextDistractDelay = () => 40_000 + Math.random() * 40_000;
 
-export function openPractice(lang: Lang, name: string, onMessage: (message: ServerMsg) => void, onStatus: (status: ConnectionState) => void): RoomConnection {
+export function openPractice(
+  lang: Lang,
+  name: string,
+  onMessage: (message: ServerMsg) => void,
+  onStatus: (status: ConnectionState) => void,
+  options: { demo?: boolean } = {}
+): RoomConnection {
   const start = Date.now();
-  const room = Room.create("0000", start, Math.floor(Math.random() * 0x7fffffff));
+  const demo = !!options.demo;
+  const room = Room.create("0000", start, Math.floor(Math.random() * 0x7fffffff), {}, demo ? { roundMs: DEMO_ROUND_MS } : undefined);
   room.st.settings.penalties = false;
   // (practice is a place at a time: the picker chooses each one)
   room.st.settings.match = false;
-  room.join(ME, name, lang, "player", start);
+  if (!demo) room.join(ME, name, lang, "player", start);
   const brains: Brain[] = [];
-  for (let index = 0; index < RIVALS; index++) {
+  for (let index = 0; index < (demo ? DEMO_RIVALS : RIVALS); index++) {
     const id = `practice-computer-${index + 1}`;
     room.join(id, lang === "zh" ? `电脑 ${index + 1}` : `Computer ${index + 1}`, lang, "player", start + index + 1);
     brains.push({ id, style: index % 3, plan: null, nextLook: start + 1_500 + index * 400, chasing: null, chaseUntil: 0, distractAt: start + distractDelay(), restUntil: 0, drill: 0, drillDelay: 0, drillDone: false });
   }
   room.claimHost(start);
+  // the demo: watched as a big screen, and on at once
+  if (demo) {
+    room.join(DEMO_VIEWER, "", lang, "screen", start);
+    room.handle(brains[0].id, { t: "start" }, start);
+  }
   // ?arena=market on the address starts there at once (and plays it again each round); otherwise the
   // page waits in the lobby for the player to pick a place
-  const asked = new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("arena");
+  const asked = demo ? null : new URLSearchParams(typeof location === "undefined" ? "" : location.search).get("arena");
   if (asked && (ARENAS as readonly string[]).includes(asked)) {
     room.handle(ME, { t: "vote", arena: asked as ArenaId }, start);
     room.handle(ME, { t: "start" }, start);
@@ -248,30 +268,46 @@ export function openPractice(lang: Lang, name: string, onMessage: (message: Serv
   };
 
   let stopped = false;
-  const send = () => onMessage({ t: "view", view: room.view(ME, "player", Date.now()) });
+  /** the demo: when its last round ended */
+  let overAt = 0;
+  const send = () => onMessage({ t: "view", view: demo ? room.view(DEMO_VIEWER, "screen", Date.now()) : room.view(ME, "player", Date.now()) });
   const timer = window.setInterval(() => {
     if (stopped) return;
     const now = Date.now();
     think(now);
     room.advance(now);
+    // the demo: a breath after a round, then the next place
+    if (demo && room.st.game?.phase === "over") {
+      overAt ||= now;
+      if (now - overAt >= DEMO_GAP_MS) {
+        overAt = 0;
+        forget(now);
+        room.handle(brains[0].id, { t: "start" }, now);
+      }
+    }
     send();
   }, SIMULATION_STEP_MS);
   onStatus("online");
   send();
+
+  /** a new round: the rivals forget the last one */
+  function forget(now: number): void {
+    suspicion.clear();
+    runningFor.clear();
+    seenEvent = 0;
+    for (const brain of brains) {
+      brain.distractAt = now + distractDelay();
+      brain.restUntil = 0;
+      brain.chasing = null;
+    }
+  }
 
   return {
     send(message: ClientMsg) {
       const now = Date.now();
       if (message.t === "start" && room.st.game?.phase !== "playing") {
         // a new round (from the picker or Play again): the rivals forget the last one
-        suspicion.clear();
-        runningFor.clear();
-        seenEvent = 0;
-        for (const brain of brains) {
-          brain.distractAt = now + distractDelay();
-          brain.restUntil = 0;
-          brain.chasing = null;
-        }
+        forget(now);
         if (room.st.game?.phase === "over") room.handle(ME, { t: "lobby" }, now);
       }
       room.handle(ME, message, now);
@@ -282,4 +318,14 @@ export function openPractice(lang: Lang, name: string, onMessage: (message: Serv
       window.clearInterval(timer);
     }
   };
+}
+
+/**
+ * The big screen's lobby, while it waits for players (Steve, 2026-12-02: bold): a round of four
+ * computer players, run in the page, shown behind the lobby as a big screen shows a round. Silent; it
+ * stops when `close` is called. Each view as it comes.
+ */
+export function openDemo(lang: Lang, onView: (view: RoomView) => void): () => void {
+  const connection = openPractice(lang, "", (message) => message.t === "view" && onView(message.view), () => undefined, { demo: true });
+  return () => connection.close();
 }

@@ -169,7 +169,7 @@ test("the whole door through the Worker: a vault made on one browser, a second b
   const w = await world();
   const one = w.browser();
   assert.equal(await one.signInAs(OWNER), 200);
-  assert.deepEqual(await standing(one.ask), { at: "no-vault", consent: [] });
+  assert.deepEqual(await standing(one.ask), { at: "no-vault", consent: [], closing: null });
   const made = await draft(PASSPHRASE);
   assert.ok(made.ok);
   // (the body of a real vault/start, both ways in, fits the 4096 bytes a small request may have, with room)

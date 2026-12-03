@@ -214,3 +214,21 @@
     animation: none;
   }
 }
+
+/* 点名卡: the named player, lit up in the card's line, and their tag in the line-up */
+.tvpr-lit {
+  padding: 0 10px;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--gel) 32%, transparent);
+}
+.tvpr.is-spicy .tvpr-lit {
+  background: color-mix(in oklab, var(--stop) 26%, transparent);
+}
+.tvpr-named {
+  padding: 4px 14px;
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--gel);
+  font-size: 22px;
+  font-weight: 800;
+}

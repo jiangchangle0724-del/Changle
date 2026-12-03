@@ -13,7 +13,10 @@
 - 规则（联机时在房间服务器上跑）：`site/src/shared/engine/games/wheel.ts`
 - 单机画面：`site/src/games/WheelOfFate.tsx`
 - 联机画面：`site/src/online/games/NetWheel.tsx`
-- 内容：`site/src/data/wheel.ts`
+- 两个画面共用的：`site/src/games/wheelUi.tsx`（转盘本体 `WheelDisc`：格子、钉子、簧片指针、落格点亮；字怎么塞进格子 `fitLabel`；三套现成的转盘 `PRESETS`；改转盘的弹层 `SliceEditor`，带尺度开关；「让命运决定」`FateButton`；把题卡顶到底部按钮上面 `liftAboveActions`）和它的样式 `site/src/games/wheel.css`（随游戏加载，不进首页的下载）
+- 内容：`site/src/data/wheel.ts`（默认格子；`untouched` 判断一格的字还是不是默认的）
+- 大屏画面：`site/src/online/games/TvWheel.tsx`、`site/src/styles/tv-wheel.css`（大屏对话也在动，改之前看一眼 `docs/briefs/tv.md`）
+- 现状一页：`docs/status/wheel.md`
 - 首页卡片：`site/src/games/registry.ts` 里 id 是 `wheel` 的那一项（共用文件，只改这一项）
 
 ## 测试
@@ -25,20 +28,44 @@
 ## 定过的事
 
 - 转盘上的惩罚格可以自己改，默认的格子在 `site/src/data/wheel.ts`。
+- 12-02：改字不改效果。内置的格子只改字，id 和 kind 不变：「喝一杯」改成「喝一杯啤酒」还是罚一杯，「指定一人喝」改了字还是让选人，「真心话」改了字还是出题；只有「加一格」加出来的才是普通惩罚（自己喝一口）。设了自定义惩罚时，只有没改过字的内置喝酒格才显示成「自己罚」那套字（`sliceLabel`）。Steve 11-04 说按我的建议办。
+- 12-02：单机只有真的转才算，规矩和联机一样（`MIN_TRAVEL` 270 度）：按「转一个」或者用手甩起来才出结果；点一下、慢慢拨只会让它回到一格上，并提示「再用力一点」。转着的时候手指按不停，结果亮着的时候拨不动（`disabled`）。
+- 12-02：格子上的字按字本身定大小和截断，不看界面语言：有中文就按中文的号，拉丁字母按小一号、每个字算 0.52 em（在渲染出来的转盘上量过）。超出的截掉加「…」。默认格子的画面一个像素都没变。
+- 12-02：改转盘的弹层按位置给 key，不按 id：打字时输入框不再丢焦点。空格子保存时丢掉，至少留两格有字的。联机、单机都要按「保存」才生效，关掉就不改。
+- 12-02：一个人开的桌，转到「指定一人喝」「左右两人喝」就是自己喝一口，不再卡在选人（规则层改的，单机也一样）。
+- 12-02：结果亮着时主人按「重置」，回到这个人的「转一个」，不再留一行空结果（和「改转盘」保存后一样）。
+- 12-02（深度优化，Steve：「我希望这是你见过最优质经验的游戏作品，大胆一点」）：
+  - 转盘本体重画：格子有深浅（盘心暗、近边缘一道亮）、金属外圈、每格之间一颗钉子；指针变成底部带轴的簧片，钉子经过时顺着转向弹开再回来（直接跟着 motion value 改 transform，不走 React 渲染）。停下来那一格提亮并描一圈白边，整盘闪一下它的颜色（700 毫秒）。字在转盘静止时全部正着读：按静止位置决定左半边翻转，转的过程中不翻，停下再重排。
+  - 自己写的格子是「要做的事」：转到它，盖章就写它的字（`say`），不再盖「喝一口」。联机、单机一样；放弃仍是认罚一口。
+  - 三套现成的转盘一键换：经典（默认 10 格）、清醒局（不喝酒：真心话、大冒险、唱一句歌、学动物叫、夸左边的人、深蹲十个、模仿一个人、讲个冷笑话、免罪、再转一次，共 12 格）、猛局（酒多话少，10 格，免罪一格）。在改转盘的弹层顶上，点了只改草稿，按「保存」才生效。
+  - 真心话、大冒险的尺度可选：温和 / 辣（转盘上有题卡格时才显示）。单机存在 `lazysusan.wheel.heat`，联机由主人定（`heat` 动作，只有主人；换尺度时牌堆清空重发）。辣的题用 `promptText`：设了自定义惩罚的桌看到不喝酒的写法。轮到谁那一行旁边有个红色「辣」标。
+  - 指定一人喝：名字下面多一个「让命运决定」，随机指一个（不含转的人；两个人以上才有）。
+  - 声音：甩起来一声风（`whoosh`）；全桌喝落格一声小锣，再转一次一声 pop；免罪的震动多两下。盖章仍是全站最响的一刻，别的都轻。
+  - 减弱动态效果：转盘不再转三四秒，0.4 秒后直接落到那一格（联机每部手机各自看自己的设置：`useNetSpin` 加了 `still`）。
+  - 横屏：转盘原来 `height: 100%` 多出顶栏那 46px，簧片被裁掉；`landscape.css` 里转盘自己那条规则改成 `calc(100% - 46px)`（联机 `- 106px`，留出表情行）。
 
 ## 还剩什么
 
-- 等全站设计对话做好统一的游戏壳（UI 计划 A5），把这个游戏迁进去（UI 计划 C2）。
-- 改了内置的惩罚格就变成自定义惩罚：11-01 看着像故意的，没改，Steve 没表态。
+- 真心话 / 大冒险的题卡在矮屏幕上会被底部按钮挡住：现在题卡（和选人的名字）出现后自动往上顶到按钮上面（`liftAboveActions`）。竖屏的 iPhone SE、带浏览器栏的 iPhone 14 都试过了；横屏那一栏本来就能手动滚，没再管。
+- 大屏（TvWheel）还是旧画法：静态指针、按界面语言截字、没有簧片和钉子。要不要跟上，看大屏对话。
+- 想过没做：运气连击的提示（「今晚第 3 次免罪」）、自己存几套转盘、格子大小不等（稀有格）。
 
 ## 交给别的对话
 
-- （暂无）
+- 房间服务器（rooms）：轮到的人中途离开或改成旁观，`leave` 里拿不到他原来的座位，只能把转盘交给第一个座位，不是下一位。`dice`、`truth` 也一样。要修得在 `room.ts` 里把座位摘掉之前先告诉游戏，或者给 `api.next` 一个「他原来在哪」。
+- 大屏（tv）：`TvWheel.tsx` 还是按界面语言截字（中文 6 个、英文 12 个），也没有新的盘面。可以直接用 `site/src/games/wheelUi.tsx` 的 `WheelDisc`（传空的 handlers）或至少换上 `fitLabel`（大屏字号 15.5 / 13.5，要传进去）。
+- 设计（design）：`useNetSpin` 多了可选的 `still`（减弱动态效果时直接落格），瓶子那边想要也能用。
 
 ## 最近的改动
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-02 Wheel of Fate, the deep pass: a dish with pegs and a flapper, the landed slice lit, written slices as their own stamp, three ready-made wheels, mild or spicy cards, let fate pick, reduced motion lands at once
+- 2026-12-02 Wheel of Fate: only a real spin counts on one phone, a reworded slice keeps its effect, the editor keeps the keyboard, a table of one, reset mid-result, labels fitted by their own script, the card lifted above the buttons
+- 2026-11-05 ui(C10): resume Wheel of Fate after a reload (#191)
+- 2026-11-04 ui-C2：命运转盘接入底部动作区与玩家条 (#138)
+- 2026-11-02 Watching, batch 2: Truth or Dare, Wheel of Fate, Seven Eight Nine and Rogue Thirteen on the big screen
+- 2026-11-02 feat(games): one game shell for every game: the shared top bar, tonight's people, buttons by the thumb (UI plan A5) (#131)
 - 2026-11-01 feat(games): a countdown under dares and king's commands that name a time (#108)
 - 2026-11-01 Custom penalty: no game line or button tells anyone to drink
 - 2026-11-01 Small fixes from the play-test: unit price, the wheel's editor, sign-in and profile forms
@@ -47,3 +74,6 @@
 
 - 2026-11-02 建档案。
 - 2026-11-02 从总对话的聊天记录查出漏掉的事，补进「还剩什么」。
+- 2026-11-04 单机、联机各在本地玩了一遍，列出 6 个没修的问题和「改字不改效果」的建议，Steve 让按建议做。
+- 2026-12-02 6 个问题一个 PR 修完（上面「定过的事」），加了规则测试 `wheel: a table of one, a reworded slice, and reset mid-result`；默认画面前后逐像素比过，没变。开了 `docs/status/wheel.md`。
+- 2026-12-02 第二个 PR 深度优化（上面 12-02 那一组）。初始画面变了（钉子、外圈、簧片），PR 加 `update-screenshots` 换 `game-wheel-of-fate.png` 的基准图。规则测试补了尺度和自写格子的章。

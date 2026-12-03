@@ -7,14 +7,17 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, type ArenaId, type TagCall } from "../../engine";
-import type { AwardView, EventView, GameView, RoomView } from "../../room/protocol";
+import type { AvatarView, AwardView, EventView, GameView, RoomView } from "../../room/protocol";
 import { other, t, type Key } from "../i18n";
 import { BASE } from "../base";
-import { buzz, installAudioUnlock, loadVoices, say, sfx, startMusic, stopMusic } from "../sound";
+import { buzz, installAudioUnlock, loadVoices, say, setMusicMood, sfx, startMusic, stopMusic, type MusicMood } from "../sound";
+
+/** the round's last this many seconds, the music is tense */
+const TENSE_S = 30;
 import { Icon, type IconName } from "./chrome";
 import { QUESTS } from "./quest";
 
-export function useRoundSounds(game: GameView, seconds: number, options: { screen: boolean; music: boolean }) {
+export function useRoundSounds(game: GameView, seconds: number, options: { screen: boolean; music: boolean; final?: boolean }) {
   const { screen, music } = options;
   // the whistle and the place's loop, while the round is on
   useEffect(() => {
@@ -24,6 +27,12 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
     if (music) startMusic(game.arena);
     return () => stopMusic();
   }, [game.phase, game.arena, music]);
+
+  // the loop follows the round: tense for its last half minute, a heartbeat in overtime, bigger in a final
+  const mood: MusicMood = game.overtime ? "overtime" : game.phase === "playing" && seconds > 0 && seconds <= TENSE_S ? "tense" : "calm";
+  useEffect(() => {
+    if (music && game.phase === "playing") setMusicMood(mood, !!options.final);
+  }, [mood, music, game.phase, !!options.final]);
 
   // the round's last half minute: a chime as the crowd starts to leave
   useEffect(() => {
@@ -58,6 +67,15 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
         sfx.oops();
         sfx.thud(0.32);
         if (event.byYou) buzz(30);
+      } else if (event.t === "fooled" && (screen || event.byYou)) {
+        // (a trickster drew a punch: it falls like a passer-by, and the room hears the sad trombone)
+        sfx.thud(0.32);
+        sfx.fooled();
+        if (event.byYou) buzz(30);
+      } else if (event.t === "fooled" && event.onYou) {
+        sfx.thud(0.3);
+        sfx.fooledThem();
+        buzz([20, 30, 20]);
       } else if (event.t === "bite" && (screen || event.byYou)) {
         sfx.bite(event.stall ?? 0, game.arena);
         if (event.byYou) buzz(20);
@@ -115,7 +133,7 @@ export function useRoundSounds(game: GameView, seconds: number, options: { scree
 /** a screen that shows a round within this long of its start opens on the camera's sweep (Arena3D) */
 export const INTRO_WINDOW_MS = 2_500;
 
-type Blow = Exclude<EventView["t"], "bite" | "feast" | "decoy" | "lights" | "overtime">;
+type Blow = Exclude<EventView["t"], "bite" | "feast" | "decoy" | "lights" | "overtime" | "fooled">;
 
 /**
  * What the arena shows of the round's events: the latest blow (the shake, how a body falls), and the
@@ -133,7 +151,8 @@ export function arenaEvents(game: GameView): { impactId: number; impactType: Blo
   }
   return {
     impactId: blow?.id ?? 0,
-    impactType: (blow?.t ?? "swing") as Blow,
+    // (a punch a trickster drew falls just as a punch on a passer-by does)
+    impactType: (blow?.t === "fooled" ? "foul" : blow?.t ?? "swing") as Blow,
     flash: bite ? { id: bite.id, stall: bite.stall ?? 0, feast: feast > bite.id } : null
   };
 }
@@ -237,7 +256,7 @@ export function DrillCall(props: { drill: Drill | null; tv?: boolean }) {
   );
 }
 
-const CALL: Record<TagCall, Key> = {
+export const CALL: Record<TagCall, Key> = {
   first: "callFirst",
   double: "callDouble",
   triple: "callTriple",
@@ -341,6 +360,50 @@ export function LotCall(props: { view: RoomView }) {
 }
 
 /**
+ * A trickster (捣蛋鬼) drew a punch: on the big screen (and a phone with no big screen in the room),
+ * 被骗了！ in the middle for a moment, with the trickster's name (never who threw it).
+ */
+export function useFooledCall(events: EventView[], options: { screen: boolean; screens: number }): { id: number; who: string } | null {
+  const [shown, setShown] = useState<{ id: number; who: string } | null>(null);
+  const seen = useRef(events.length ? events[events.length - 1].id : 0);
+  const latest = events.length ? events[events.length - 1].id : 0;
+  useEffect(() => {
+    const fresh = events.filter((event) => event.id > seen.current);
+    if (!fresh.length) return;
+    seen.current = fresh[fresh.length - 1].id;
+    if (!options.screen && options.screens > 0) return;
+    const event = [...fresh].reverse().find((item) => item.t === "fooled");
+    if (!event) return;
+    setShown({ id: event.id, who: event.who ?? "" });
+    const timer = setTimeout(() => setShown((now) => (now?.id === event.id ? null : now)), FOOLED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, [latest]);
+  return shown;
+}
+
+/** How long 被骗了！ stays up. */
+const FOOLED_SHOWN_MS = 2_000;
+
+export function FooledBanner(props: { shown: { id: number; who: string } | null; tv?: boolean }) {
+  if (!props.shown) return null;
+  return (
+    <div class={`callout is-fooled${props.tv ? " is-tv" : ""}`} role="status" key={props.shown.id}>
+      {props.shown.who && <span class="callout-who">{t("fooledWho", { name: props.shown.who })}</span>}
+      <strong class="callout-call">{t("fooledCall")}</strong>
+      <span class="callout-other" aria-hidden="true">
+        {other("fooledCall")}
+      </span>
+    </div>
+  );
+}
+
+/** Once a round is over the bodies carry names: a trickster's says so (捣蛋鬼 Ann). */
+export function named(avatars: AvatarView[]): AvatarView[] {
+  if (!avatars.some((avatar) => avatar.k)) return avatars;
+  return avatars.map((avatar) => (avatar.k && avatar.n !== undefined ? { ...avatar, n: t("tricksterName", { name: avatar.n }) } : avatar));
+}
+
+/**
  * Overtime, as it starts: a banner in the middle (加时赛！ and why) for a few seconds on every screen,
  * and the announcer's "Overtime!" on the big screen and the phones of those still playing.
  */
@@ -403,7 +466,8 @@ const AWARD: Record<AwardView["award"], { title: Key; why: Key }> = {
   friendlyFire: { title: "awardFriendlyFire", why: "awardFriendlyFireWhy" },
   airPunch: { title: "awardAirPunch", why: "awardAirPunchWhy" },
   punchingBag: { title: "awardPunchingBag", why: "awardPunchingBagWhy" },
-  foodie: { title: "awardFoodie", why: "awardFoodieWhy" }
+  foodie: { title: "awardFoodie", why: "awardFoodieWhy" },
+  trickster: { title: "awardTrickster", why: "awardTricksterWhy" }
 };
 
 /**

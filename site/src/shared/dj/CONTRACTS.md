@@ -332,6 +332,7 @@ styles' prompts (C1's presets) instead, a few seconds behind.
 | `fader` `{ value }` | 0 (all A) to 1 (all B), on a 0.01 grid, only while deck B has a style. Whoever moves it holds it for 1.2 s after their last move (`faderBy`, `faderAt`); the others' moves are quiet till then. A phone sends at most every 120 ms while a finger drags, and the last on release. Light. `mix.weights` follows the decks and the fader (`deckWeights`). |
 | `req` `{ text, song?, yt?, to?, note?, bday?, sing? }` | A song asked for by name (below); `to`, `note` and `bday`: 点给谁 and 生日模式, `sing`: 唱歌模式, and from the speaker `auto`: 歌单空了自动续歌 (below): `song`, the song list's id when they picked it from the suggestions (then the list's title and artist, not what was typed); `yt`, its video on YouTube, `[video id, title, channel]`, every field checked (the whole song plays on the big screen after its drop: 真歌时间, below). Together they are the night's **歌单** (playlist; Steve on Nov 2: "很多人点歌要把它们放到一个playlist，可选择随机排序或按顺序"): 30 each (`DECK.reqEach`, waiting or up next; three until Nov 12, Steve: "一个人一次性可以至少点24首歌"), 100 waiting for the table (`reqMax`), a phone's taken once a second, none after the end. First come, first played, but one player's two songs 10 minutes apart (the plan): a player whose song came on the air in the last 10 minutes (`reqOn`) waits behind the others' songs, and alone theirs still plays (`reqOrder`; the phone says why it waits). The host's 随机 (`shuffle`): the next is any of the waiting ones (of the rested players', while there are some). Every phone shows the list (`phone/DeckPad.tsx`, `Playlist`): up next, then the waiting ones in their order; its player or the host takes one out (`unreq`); the big screen says how many more. An `fx` event `req`. |
 | `unreq` `{ id }` | Its player, or the host: takes back a song waiting or up next (the next one comes up). One whose remix plays already stays. |
+| `import` `{ yt }` | A player: 导入歌单 (below), a YouTube playlist's songs (each `[video id, title, channel]`, checked as a `req` of its own) onto the 歌单 at once, in its order, as many as they have room for (`reqEach`); one a second, as for a song; one chip on the TV. |
 | `autonext` `{ on }` | The host: 歌单空了自动续歌 on or off (below; on in a new booth and one saved before). Off: the speaker's pick waiting goes. |
 | `cheer` `{ k }` | Anyone at the table while someone sings (唱歌模式, below): 👏 🔥 ❤️ 🎉 (`k` 0 to 3), one per 250 ms a phone, counted on the song, flying up the big screen (`fx` `cheer`, light). |
 | `decks` `{ a, b }` (the speaker) | The styles its two decks really sound now (`sounding`; `b` null while B has nothing of its own): a new style plays from its deck's next section once it's recorded. Taken at most once a second; the speaker says it again every 1.5 s until the room has it. |
@@ -564,6 +565,39 @@ singer's phone says the lyrics are on the TV and counts them. When it ends (or i
 keeps who sang it and the count (`sung`), and the big screen says 唱完了 for 5 s. Timed lyrics of
 our own would need a paid licence (Steve's to decide); the karaoke videos carry their own. With
 reduced motion the cheers don't fly (the count goes up), and nothing slides.
+
+**照片墙** (Steve on Dec 2). A phone's 照片上墙 (`phone/SendPhotos.tsx`, under 从手机传歌; while a big
+screen is on) takes a photo or picks a few (six at once), makes each smaller there (1280 px at most,
+a JPEG) and sends it in pieces through the table like a song file (songwire.ts, `type` image/jpeg:
+the rooms server checks it, says whose it is and keeps nothing). The big screen puts it back
+together (`PhotoWall.tsx`), keeps it on its page for the night (40 at most, never anywhere else),
+shows it big as a polaroid with a flash and its sender's name for 7 s (over a song's video filling
+the TV: smaller, in the corner), then in a little fanned stack of the latest three on the right, and
+tells the room (`photo` `{ by }`, from the speaker, for a player at the table): `deck.photos` counts
+each player's, and their phone says how many of theirs are on the wall. With reduced motion: no
+flash, no flight, a fade.
+
+**今晚回顾海报** (Steve on Dec 2). When the set is over the TV's end card is the night as a poster
+(`Poster.tsx`, numbers from `poster.ts` `posterOf`): the day, the songs that played and the minutes of
+music, 🔥, the cheers (or the photos, with no singing), tonight's 麦霸 (the singer the table cheered
+most, all they sang together: the room keeps each sung song's cheers on the night's list as it ends,
+`heard[].cheers`), the 点歌王 (the most songs asked for that played, two or more; the TV's own picks
+not counted) and who had a birthday song; on its right the wall's latest five photos as polaroids
+dropping in one by one (with none, the recap's lines). The logo, the card to scan and 我的歌 step
+aside while it's up. Every phone's recap has 存下今晚的海报 (`phone/PosterSave.tsx`): the same
+numbers drawn as a picture (1080 × 1350) on the phone, with the photos that phone put on the wall
+(kept on its page, never anywhere else), shared with the phone's own share sheet where it has one,
+else downloaded. With reduced motion: fades only.
+
+**导入歌单** (Steve on Dec 2). A YouTube playlist's link pasted in the 点歌 box (…/playlist?list=, or a
+link with `list=` and no video in it; not a mix YouTube made for one person) shows its songs that can
+play on the TV instead of a search (`phone/ImportList.tsx`; the rooms server's `/yt/list`: the
+playlist's name and its first 50 videos, public or unlisted and embeddable, three calls of the Data
+API, a unit each, cached an hour). The first ones the player has room for are ticked; 加进歌单 sends
+them with `import`, theirs, in the playlist's order. Without YouTube's key it says importing needs
+it; a private or gone playlist, and a day's lookups used up, are said too. NetEase, QQ Music and
+Spotify playlists wait for Steve: the first two only through their unpublished interfaces, Spotify
+with a key of his.
 
 **歌单空了自动续歌** (Steve on Dec 2). When the 歌单 runs out while the night plays (a song asked for
 heard tonight already: the DJ opens the night; not on a night of the host's own songs, not while

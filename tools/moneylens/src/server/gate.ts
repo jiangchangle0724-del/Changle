@@ -20,7 +20,7 @@ import { isAccount } from "./request";
 export type Gate = { mode: "closed" } | { mode: "owner" | "list"; accounts: ReadonlySet<string> };
 
 /** The Worker's settings, as Cloudflare hands them over: text, or a number where one was written without quotes. */
-export type Settings = { ORIGIN?: unknown; MAIN_SITE?: unknown; GATE?: unknown; ALLOWED_ACCOUNTS?: unknown; QUOTA_VAULT_BYTES?: unknown; QUOTA_WRITES_PER_DAY?: unknown; CONSENT?: unknown };
+export type Settings = { ORIGIN?: unknown; MAIN_SITE?: unknown; GATE?: unknown; ALLOWED_ACCOUNTS?: unknown; QUOTA_VAULT_BYTES?: unknown; QUOTA_WRITES_PER_DAY?: unknown; CONSENT?: unknown; CLOSING?: unknown };
 
 export type Config = {
   /** The one origin requests may come from (SEC-4). It is a setting, never read off a request. */
@@ -35,7 +35,28 @@ export type Config = {
    * mistyped asks, rather than letting a vault be made without it (the review of 1.22, finding 1).
    */
   consent: boolean;
+  /**
+   * MoneyLens is closing (ADM-5): from when everything kept here is erased, or null. `CLOSING` is the day, written
+   * "YYYY-MM-DD", taken from midnight in Vancouver (08:00 UTC). While it is set, every signed-in device is told, no new
+   * vault is made, and export works as always; everything goes at that time, and never sooner than `NOTICE` after the
+   * server first saw the setting (registry.ts, `closingSeen`). Anything else written there reads as not closing: no day
+   * is guessed for erasing everyone's data.
+   */
+  closing: number | null;
 };
+
+/** How long, at the least, everyone is told before MoneyLens erases everything at its closing (ADM-5; the Terms, 7). */
+export const NOTICE = 60 * 24 * 3_600_000;
+
+/** `CLOSING` read: a real day, from 2026 on, as the time it starts in Vancouver (midnight, at UTC-8); null otherwise. */
+export function closingOf(value: unknown): number | null {
+  const day = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim()) : null;
+  if (!day) return null;
+  const [y, m, d] = [Number(day[1]), Number(day[2]), Number(day[3])];
+  const at = Date.UTC(y, m - 1, d, 8);
+  const back = new Date(at);
+  return y >= 2026 && back.getUTCFullYear() === y && back.getUTCMonth() === m - 1 && back.getUTCDate() === d ? at : null;
+}
 
 /** More accounts than a list holds: the first release is for 25 people (D4). */
 const LIST_MAX = 200;
@@ -64,6 +85,7 @@ export function configOf(settings: Settings): Config | null {
     gate: gateOf(settings),
     limits: { ...LIMITS, vaultBytes: within(settings.QUOTA_VAULT_BYTES, QUOTA_BOUNDS.vaultBytes, LIMITS.vaultBytes), writesPerDay: within(settings.QUOTA_WRITES_PER_DAY, QUOTA_BOUNDS.writesPerDay, LIMITS.writesPerDay) },
     consent: settings.CONSENT !== "off",
+    closing: closingOf(settings.CLOSING),
   };
 }
 

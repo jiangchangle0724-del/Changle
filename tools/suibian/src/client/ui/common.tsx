@@ -54,6 +54,7 @@ export function MotionScreen({ scene, children }: { scene: string; children: Com
     if (!content.current || previous.current === scene) return;
     previous.current = scene;
     if (scene === "result") return; // The reveal has its own, single sequence.
+    if (document.documentElement.dataset.nav) return; // The whole screen is sliding in already.
     const clean = Array.from(content.current.children)
       .filter((el): el is HTMLElement => el instanceof HTMLElement && !el.matches(".dock, .motion-screen, .places, .result-reveal"))
       .map((el, i) => enter(el, i));
@@ -71,18 +72,53 @@ function closeOpen(e: Event): boolean {
   return true;
 }
 
-export function TopBar({ title, vars = {}, home, back, tools, noBack, right }: {
+export function TopBar({ title, vars = {}, home, back, tools, noBack, right, large }: {
   title: Key; vars?: Record<string, string | number>; home?: () => void;
   /** One step back inside the page (a table's rounds), instead of leaving it. */
   back?: () => void;
   tools?: boolean; noBack?: boolean; right?: ComponentChildren;
+  /**
+   * An iPhone's large title under the bar (Steve, 2026-12-02: Apple's style): it scrolls away and
+   * the bar's own small title comes in as it goes under.
+   */
+  large?: boolean;
 }) {
   const lang = getLang();
   const other = lang === "zh" ? "en" : "zh";
   // Translate in the other language without changing the page's language or preferences.
   const subtitle = t(title, vars, other);
+  const bar = useRef<HTMLElement>(null);
+  const big = useRef<HTMLHeadingElement>(null);
+  const resync = useRef<() => void>();
+  // A new phase can keep the scroll and change the title: look again after every render.
+  useLayoutEffect(() => resync.current?.());
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    // The bar's glass and hairline come once something scrolls under it, as on iOS; its small title
+    // once the large one has gone under it. Worked out from where things are, every frame that
+    // scrolls or resizes (a turned phone, a wrapped title), and before the first paint.
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      el.classList.toggle("scrolled", scrollY > 2);
+      const title = big.current;
+      el.classList.toggle("collapsed", !large || !title || title.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom);
+    };
+    const soon = () => { frame ||= requestAnimationFrame(sync); };
+    resync.current = sync;
+    sync();
+    addEventListener("scroll", soon, { passive: true });
+    addEventListener("resize", soon);
+    return () => {
+      cancelAnimationFrame(frame);
+      removeEventListener("scroll", soon);
+      removeEventListener("resize", soon);
+    };
+  }, [large]);
   return (
-    <header class="topbar">
+    <>
+    <header class={`topbar${large ? " large" : ""}`} ref={bar}>
       <div class="topbar-back">
         {!noBack && back && <button type="button" class="btn quiet press back" aria-label={t("stepBack")} onClick={(e) => closeOpen(e) || back()}>
           <ChevronLeft aria-hidden="true" />
@@ -97,6 +133,13 @@ export function TopBar({ title, vars = {}, home, back, tools, noBack, right }: {
       </div>
       <div class="topbar-action">{right ?? <LangToggle />}</div>
     </header>
+    {large && (
+      <div class="large-title">
+        <h2 ref={big} lang={lang === "zh" ? "zh-CN" : "en"}>{t(title, vars)}</h2>
+        <p lang={other === "zh" ? "zh-CN" : "en"}>{subtitle}</p>
+      </div>
+    )}
+    </>
   );
 }
 

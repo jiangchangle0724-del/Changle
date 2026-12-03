@@ -99,8 +99,8 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       phase={v.phase}
       round={
         <RoundTag>
-          {v.heat === 2 ? <Flame size={26} strokeWidth={2.6} aria-hidden="true" /> : null}
-          {v.heat === 2 ? tx("刺激", "Spicy") : tx("温和", "Mild")}
+          {v.heat >= 2 ? <Flame size={26} strokeWidth={2.6} aria-hidden="true" /> : null}
+          {v.heat === 3 ? tx("特辣", "Extreme") : v.heat === 2 ? tx("刺激", "Spicy") : tx("温和", "Mild")}
         </RoundTag>
       }
     >

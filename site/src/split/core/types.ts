@@ -9,10 +9,11 @@
 /**
  * One person in a ledger. The order of `Ledger.members` is the roster's order, and never changes.
  * `pay` is how they take money (收款方式, 2026-11-26: an e-Transfer email or phone, as they typed
- * it), shown to whoever pays them; one line, and a member without one has none. A 查看链接 never
- * gets it (tools/split/src/room/ledger.ts, look).
+ * it), shown to whoever pays them; one line, and a member without one has none. `code` is the text
+ * inside their 收款码 (2026-12-02: WeChat Pay, Alipay, UnionPay or PayPal; paycode.ts), drawn again
+ * for whoever pays them. A 查看链接 gets neither (tools/split/src/room/ledger.ts, look).
  */
-export type Member = { id: string; name: string; pay?: string };
+export type Member = { id: string; name: string; pay?: string; code?: string };
 
 /** Who an expense is shared between, and how. The ids are members' ids. */
 export type Split =

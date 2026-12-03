@@ -55,6 +55,11 @@ test("two phones join, vote and play a round: a tag scores, the most spotted tak
   await expect(stamp.locator(".stamp-seal")).toHaveText("喝");
   await expect(stamp.locator(".stamp-detail")).toHaveText("喝一口");
   await expect(mia.locator("dialog.stamp .stamp-seal")).toHaveText("Drink");
+  // the big screen plays the round's best moment again first (first blood), then the penalty
+  await expect(tv.locator(".replay-tag")).toContainText("精彩回放");
+  await expect(tv.locator(".replay-call")).toContainText("第一滴血");
+  await expect(tv.locator(".replay-who")).toHaveText("Steve");
+  await shot(tv, "tv-replay");
   await expect(tv.locator(".stamp-tv .stamp-names")).toHaveText("Mia");
   await shot(steve, "phone-stamp");
   await shot(tv, "tv-stamp");
@@ -183,17 +188,29 @@ test("four players play a knockout: tied at the cut, it goes to overtime; two go
   await expect(tv.locator(".result-stamp.is-through")).toHaveCount(2);
   await expect(tv.locator(".result-stamp.is-out")).toHaveCount(2);
   await expect(tv.locator(".result-next")).toContainText("决赛：");
+  await expect(tv.locator(".result-next")).toContainText("2 个捣蛋鬼");
   await shot(tv, "tv-knockout-stage");
   const pages = [steve, ...others];
   const lots = await Promise.all(pages.map(async (page) => (await view(page))!.result!.knockout!.you));
   expect(lots.filter((lot) => lot === "through")).toHaveLength(2);
   const out = pages.filter((_, index) => lots[index] === "out");
   await expect(out[0].locator(".result-title")).toHaveText(out[0] === steve ? "你被淘汰了" : "You're out");
+  await expect(out[0].locator(".result-trick-next")).toContainText(out[0] === steve ? "下一关你当捣蛋鬼" : "Next stage you're a trickster");
   // the host starts the final; the two who went out watch it
   await steve.getByRole("button", { name: "开始决赛" }).click();
   await until(tv, (v) => v.phase === "playing" && !!v.knockout?.final);
   await expect(tv.locator(".tv-clock")).toContainText("决赛 · 只有一人胜出");
-  for (const page of out) await expect(page.locator(".play-watching")).toContainText(page === steve ? "你在第 1 关被淘汰了" : "You went out in stage 1");
+  // the two who went out play the final as tricksters, in passers-by's bodies, with a feint for a punch
+  for (const page of out) {
+    await expect(page.locator(".trick-intro")).toContainText(page === steve ? "你是捣蛋鬼" : "You're a trickster");
+    await expect(page.locator(".move-punch")).toHaveText(page === steve ? "假出拳" : "Feint");
+    await expect(page.locator(".move-distract")).toHaveCount(0);
+    await expect(page.locator(".hud-mine.is-trickster")).toContainText(page === steve ? "骗到" : "Fooled");
+  }
+  await shot(out[0], "phone-trickster");
+  await expect(tv.locator(".trick-row")).toContainText("捣蛋鬼");
+  await expect(tv.locator(".trick-row-who")).toHaveCount(2);
+  await shot(tv, "tv-tricksters");
   // the final's tied too: the next point would win it
   await until(tv, (v) => v.phase === "playing" && !!v.game?.overtime, 20_000);
   await expect(tv.locator(".tv-clock")).toContainText("加时 · 下一分定冠军");

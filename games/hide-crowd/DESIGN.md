@@ -34,7 +34,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
 | Phone, joined mid-round | The arena and the scores, and "you're watching this round, you're in the next one". |
 | Phone, end of a round | The last blow lands first (1.4 s, in slow motion) and every player's name comes up over the body they were (the winner's in the gel, the winner dancing); when someone won, the camera comes down to them and confetti bursts over them (3.4 s in all), then the penalty stamp (when the host has penalties on; held sideways, the word on the left and the rest beside it), then the result, which plays in quickly (about a second and a half; a tap shows it all at once): the title pops, the rows come in best first (the winner's with a crown, the rest with their place), each filling its points a pip at a time, then who spotted you and whom you spotted (names, ×2 when more than once), then the round's titles stamping on: who won, everyone's tags and how often they were spotted, the round's titles (火眼金睛 Eagle Eye, 隐身大师 Ghost, 误伤专业户 Friendly Fire, 空气拳手 Air Puncher, 人肉沙包 Punching Bag, 夜市吃货 Foodie; yours outlined), the host's Play again (the same place) and Pick another arena (back to the lobby; in practice, the picker), and Back to the table. Held sideways the titles and the buttons sit beside the table, so Play again is in reach without scrolling. |
-| Big screen, lobby | A 1920 x 1080 stage: the title, the four arenas with their vote counts, three lines of how to play, a QR code to the changle.ca table with its code, who's here, the penalty, "waiting for the host", and "click for sound" until someone has clicked (a browser plays nothing before). |
+| Big screen, lobby | A 1920 x 1080 stage: the title, the four arenas with their vote counts, three lines of how to play, a QR code to the changle.ca table with its code, who's here, the penalty, "waiting for the host", and "click for sound" until someone has clicked (a browser plays nothing before). Behind it all, dimmed, four computer players play (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, the practice rivals run in the page, watched as a big screen watches a round): 45-second rounds one after another round the places, silent, the winner's shot and confetti at the end of each. The step it's showing lights up for three seconds (走得像路人 during a moment, 认出对手就出拳 at a punch), and a line at the bottom says what's behind (背景是电脑在玩的演示：认出谁是真人了吗？). None with reduced motion. |
 | Big screen, a round | The arena at the screen's own size, and on the stage over it: the arena's name and rule (top left), the clock (top middle, minutes and seconds, red in the last ten seconds), the scores with a pip per tag (top right), and "nobody is marked" along the bottom (the ferry horn's, the bike's, the busker's, the lights', the gong's, the drill's, the spot's, the firecrackers' or the fireworks' pill takes its place while it lasts). In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. At the night market, "someone tasted all four: +2" for a moment when someone does (not who). The announcer's calls, big, with who made them (see "The announcer"). |
 | Big screen, end of a round | The last blow in slow motion, every player's name over their body and the winner dancing, the camera down to the winner and the confetti, the penalty stamp for seven seconds, then the result card with the round's titles, playing in the same way as a phone's (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
@@ -222,7 +222,13 @@ them (PR #5 studied its trailer). What makes that game work, and what this one d
   and a little fanfare at the end. A phone plays only its own player's moments (and the horn, the
   busker, the gong, the count, the clock), so a table of phones doesn't become a din; the big screen
   plays the whole room (one whoosh however many punch at once) and a light loop for the place (a
-  stroll by the bay, a busy concourse, a woodblock at the theatre), as does a phone in practice. The menu's Sound switch turns it all off (it is remembered, and a phone sent in from a
+  stroll by the bay, a busy concourse, a woodblock at the theatre), as does a phone in practice. The
+  loop follows the round (`setMusicMood`; Steve, 2026-12-02: bold): in the round's last half minute
+  it tenses (8% faster, a crash coming in, the hats on every step, the bass pulsing an octave up, an
+  extra kick, a riser into every fourth bar); in overtime it drops to a heartbeat (lub-dub twice a
+  bar), a clock ticking and a low drone; in a knockout's final it's bigger throughout (a crash every
+  eight bars, a tom fill into every fourth, the tune doubled an octave up). A change comes in on the
+  next bar (overtime on the next beat). The menu's Sound switch turns it all off (it is remembered, and a phone sent in from a
   table brings the site's own sound setting with it), and its Music switch the loop alone; the game
   plays the same without them. Being spotted also buzzes an Android phone.
 * **Titles at the end** (`roundAwards`): each player gets one at most, the first that fits: 火眼金睛
@@ -310,6 +316,19 @@ game's does at the start and the end of a round, and players get the Steam origi
   them while confetti in the room's colours bursts over their head and flutters down. The names keep
   their size on screen as the camera comes in, the winner's on top. The penalty and the results wait
   for it (`useLanded`: 3.4 s with a winner, 1.4 s without).
+* **The replay** (精彩回放, `ui/replay.ts`; Steve, 2026-12-02: "大胆一点"). Then the big screen plays
+  the round's best moment again, before the penalty and the results. While a round is on it keeps the
+  last few seconds of the crowd as they came (every update, twenty a second); a called tag (first
+  blood, a double kill and up, a shutdown), a punch a trickster drew, or a tag in overtime keeps the
+  2.6 s before it and the 1.4 s after as the round's clip, if it beats the clip kept so far (penta,
+  quadra, rampage, triple, shutdown, spree, double, a trickster's, first blood; overtime's above its
+  call; a tie goes to the later one). Played back at half speed, about eight seconds: a flash, bars
+  top and bottom, 精彩回放 / REPLAY with a blinking red light, the HUD gone; the arena slows its
+  animation to match and the camera eases down low and near to the blow (halfway between the one who
+  threw it and the one it hit, `focusOf`), drifting slowly round it; as it lands again the hit-stop,
+  the kick and the confetti come back, the call is said again ("First blood!"; a trickster's gets the
+  sad trombone) and the call shows big in the lower third with whose it was. Phones go straight to
+  their results; with reduced motion, or a round with no tag, there's no replay.
 * **Distract** (分心, `startDistract` in `src/engine`): twice a round, a player can draw every eye
   elsewhere. A passer-by at least 22 from them throws a punch at nothing (the wind-up, the punch, a
   beat standing), exactly as a player's punch looks, so whoever is watching for punches looks there.
@@ -644,9 +663,28 @@ wins. With the whole-match switch on and four or more players at the start, the 
   under the last one through, no titles (who's through is the news), 下一关：温哥华交通站厅，5 人 (决赛：
   ... in front of the final), and the host's 下一关 / 开始决赛. The stage's crown is its best, if they
   scored.
-* **Out** means watching: a phone that went out sees the rest on its own screen (你在第 1 关被淘汰了，看他们打完);
-  one that joined during the knockout plays the next one (晋级赛进行中，下一场你再上). One who leaves is out;
-  if one is left, they win it.
+* **Out** means playing on as a trickster (below); one that joined during the knockout is a trickster
+  from the next stage too. One who leaves is out; if one is left, they win it.
+* **Tricksters (捣蛋鬼)** (Steve, 2026-12-02: "大胆一点"; out players used to watch for six minutes): from
+  the second stage, everyone here who isn't in it plays it in a passer-by's body (`createMatch`'s
+  `tricksters`, kind `"trickster"`; they take passers-by's places, so the floor is no fuller, leaving at
+  least `MIN_CROWD_LEFT` passers-by). They steer like players (a player's pace, Blend in), but their punch
+  is a feint: it lands on nobody, and on every screen it looks like any punch at nothing. They score by
+  drawing punches: one that lands on a trickster knocks it down as it would a passer-by, the puncher is
+  stunned as for a passer-by, and the trickster gets a point (`fooled`) and gets up in another body far
+  away, as a tagged player does. They're never ranked or in a tie, never walk off, and stay through
+  overtime (the passers-by go; the tricksters are what's left to fool you). In the final, half the
+  crowd can be tricksters.
+  On screen: the trickster's phone opens on 你是捣蛋鬼 (what to do, six seconds), its punch button says
+  假出拳 in orchid, its pill says 骗到 n, no distractions or light switches; the title's line says
+  捣蛋鬼 · 骗他们打你. A drawn punch: 骗到 Steve 了！+1 on the trickster's phone, 那是捣蛋鬼 Ann！ on the
+  puncher's (each named on the two phones it concerns, as a tag is), and on the big screen 被骗了！ with
+  the trickster's name, never the puncher's, over a sad trombone. The big screen lists the tricksters
+  and their points under the standings; the results list what each drew (捣蛋鬼骗到的拳); at the end
+  their bodies' names say 捣蛋鬼 Ann. The next stage's line says how many tricksters (· 2 个捣蛋鬼), and a
+  phone that just went out reads 下一关你当捣蛋鬼. The knockout's titles crown whoever drew the most:
+  捣蛋鬼王 (`trickster`, after the multi-kills); one who came during the knockout and only ever played
+  it as a trickster can have this title and no player's (`MatchStats.tricksterOnly`).
 * **After the final**: 冠军：Ann (你是冠军！ on hers), the crown and a 冠军 stamp, the knockout's titles
   (worked out over every stage, `matchAwards`), and 再来一场晋级赛.
 * **The announcer**: "Final round!" as the final starts (the big screen and the finalists' phones);

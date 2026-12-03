@@ -8,6 +8,7 @@ const NAMES: Record<Limit, { zh: string; en: string }> = {
   touch: { zh: "不碰身体", en: "No touching" },
   phone: { zh: "不动手机", en: "Phone stays mine" },
   love: { zh: "不聊感情", en: "No love life" },
+  hot: { zh: "不要特辣", en: "Not extreme" },
   mild: { zh: "只要温和", en: "Keep it mild" },
 };
 
@@ -16,6 +17,7 @@ const WHAT: Record<Limit, { zh: string; en: string }> = {
   touch: { zh: "跳过要碰到别人的大冒险", en: "skips dares that touch someone" },
   phone: { zh: "跳过要给大家看手机、用手机发消息的题", en: "skips showing your phone or sending from it" },
   love: { zh: "跳过前任、暗恋、约会这类题", en: "skips exes, crushes and dates" },
+  hot: { zh: "大家玩特辣，你只抽辣的", en: "spicy cards even at an extreme table" },
   mild: { zh: "大家玩辣的，你也只抽温和的", en: "mild cards even at a spicy table" },
 };
 
@@ -74,7 +76,7 @@ export function TruthLimits({
                   <Pill
                     key={l}
                     kind="toggle"
-                    tone={l === "mild" ? "accent" : "warning"}
+                    tone={l === "mild" || l === "hot" ? "accent" : "warning"}
                     selected={on.includes(l)}
                     onToggle={(sel) => onChange(p.id, sel ? [...on.filter((x) => x !== l), l] : on.filter((x) => x !== l))}
                   >

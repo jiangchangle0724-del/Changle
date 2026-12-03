@@ -8,7 +8,7 @@ import type { ComponentChildren } from "preact";
 import { MATCH_MS, SCORE_TO_WIN } from "../../engine";
 import type { EventView, RoomView } from "../../room/protocol";
 import { BASE, joinUrl, onChangle } from "../base";
-import { other, t } from "../i18n";
+import { currentLang, other, t } from "../i18n";
 import { Arena, preloadArena } from "./Arena";
 import { ArenaFallback } from "./ArenaFallback";
 import { ArenaVote, ARENA_RULE, matchLine, penaltyLine, PlayerChips } from "./Lobby";
@@ -16,7 +16,7 @@ import { Icon } from "./chrome";
 import { QUESTS } from "./quest";
 import { PenaltyStamp } from "./Penalty";
 import { clockText, roundLine, Scoreboard, useClock } from "./Play";
-import { NextLine, ResultTable, resultLabel, resultTitle } from "./Result";
+import { NextLine, ResultTable, resultLabel, resultTitle, TricksterResult, TricksterRow } from "./Result";
 import {
   arenaEvents,
   Awards,
@@ -26,14 +26,21 @@ import {
   LotCall,
   MomentBanner,
   OvertimeBanner,
+  CALL,
+  FooledBanner,
+  named,
   useCallout,
   useDrill,
   useFinalCall,
+  useFooledCall,
   useOvertimeCall,
   useRoundSounds
 } from "./roundFx";
 import { useLanded } from "./useLanded";
-import { installAudioUnlock, soundOn, unlockAudio } from "../sound";
+import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
+import { openDemo } from "../practice";
+import { reducedNow } from "../prefs";
+import { installAudioUnlock, say, sfx, soundOn, unlockAudio } from "../sound";
 
 const STAGE_W = 1920;
 const STAGE_H = 1080;
@@ -101,13 +108,84 @@ function TvSoundHint() {
   );
 }
 
+/**
+ * While the big screen waits for players, four computer players play behind the lobby (practice.ts,
+ * run in the page; silent, dimmed), round after round round the places (none with reduced motion).
+ */
+function useDemo(): { view: RoomView; receivedAt: number } | null {
+  const [demo, setDemo] = useState<{ view: RoomView; receivedAt: number } | null>(null);
+  useEffect(() => {
+    if (reducedNow()) return;
+    return openDemo(currentLang(), (next) => setDemo({ view: next, receivedAt: Date.now() }));
+  }, []);
+  return demo;
+}
+
+/** The demo's crowd, behind the lobby; and which of the steps it is showing, lit for a moment. */
+function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
+  const game = props.demo.view.game;
+  if (!game) return null;
+  const shown = arenaEvents(game);
+  const arenaProps = {
+    avatars: game.avatars,
+    arena: game.arena,
+    drift: game.drift,
+    localVector: { x: 0, y: 0 },
+    maxSpeed: 0,
+    receivedAt: props.demo.receivedAt,
+    impactId: shown.impactId,
+    impactType: shown.impactType,
+    flash: shown.flash,
+    moment: game.moment,
+    glance: null,
+    lights: game.lights ?? null,
+    intro: false
+  } as const;
+  return (
+    <div class="tv-arena is-demo" aria-hidden="true">
+      <Arena {...arenaProps} label="" youLabel="" fallback={<ArenaFallback {...arenaProps} />} />
+    </div>
+  );
+}
+
+/** The step the demo is showing: walking like the crowd (a moment), or a punch (a tag or a passer-by hit); for a few seconds. */
+function useDemoStep(demo: { view: RoomView } | null): number {
+  const [step, setStep] = useState(-1);
+  const events = demo?.view.game?.events ?? [];
+  const latest = events.length ? events[events.length - 1].id : 0;
+  const moment = demo?.view.game?.moment?.kind ?? null;
+  const seen = useRef(latest);
+  useEffect(() => {
+    const fresh = events.filter((event) => event.id > seen.current);
+    seen.current = latest;
+    if (!fresh.some((event) => event.t === "tag" || event.t === "foul")) return;
+    setStep(1);
+    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [latest]);
+  useEffect(() => {
+    if (!moment) return;
+    setStep(0);
+    const timer = window.setTimeout(() => setStep(-1), DEMO_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [moment]);
+  return step;
+}
+
+/** how long a step stays lit as the demo shows it */
+const DEMO_STEP_MS = 3_000;
+
 function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
   useEffect(() => {
     if (!location.search.includes("flat=1")) void preloadArena().catch(() => undefined);
   }, []);
+  const demo = useDemo();
+  const lit = useDemoStep(demo);
   const link = joinUrl(view.code, table);
   const host = onChangle() ? "changle.ca" : location.host;
   return (
+    <>
+    {demo && <DemoBackdrop demo={demo} />}
     <Stage class="tv-lobby">
       <div class="tv-lobby-main">
         <h1 class="tv-title">
@@ -117,8 +195,8 @@ function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
         <p class="tv-tagline">{t("tagline")}</p>
         <ArenaVote view={view} big />
         <ol class="tv-steps">
-          <li>{t("tvStep1")}</li>
-          <li>{t("tvStep2")}</li>
+          <li class={lit === 0 ? "is-lit" : ""}>{t("tvStep1")}</li>
+          <li class={lit === 1 ? "is-lit" : ""}>{t("tvStep2")}</li>
           <li>
             {t(
               // (four or more with the whole match on: a knockout, its stages run their time)
@@ -165,7 +243,14 @@ function TvLobby({ view, table }: { view: RoomView; table: string | null }) {
         </p>
         <TvSoundHint />
       </aside>
+      {demo && (
+        <p class="tv-demo-tag">
+          <Icon name="eye" size={22} />
+          {t("tvDemo")}
+        </p>
+      )}
     </Stage>
+    </>
   );
 }
 
@@ -191,51 +276,99 @@ function useFeast(events: EventView[]): number | null {
   return shown;
 }
 
+/** The replay's blow lands again: the call said again (or the sad trombone, for a punch a trickster drew). */
+function replayHit(clip: Clip): void {
+  if (clip.fooled) sfx.fooled();
+  else if (!clip.call || !say(clip.call)) sfx.bonk();
+  sfx.thud(0.34);
+}
+
+/**
+ * The replay on the big screen: bars top and bottom, 精彩回放 with a red light, and once the blow has
+ * landed again, what it was (三杀, 被骗了！) and whose.
+ */
+function ReplayOverlay(props: { playing: Playing | null }) {
+  const playing = props.playing;
+  useEffect(() => {
+    if (playing) sfx.replay();
+  }, [!!playing]);
+  if (!playing) return null;
+  const clip = playing.clip;
+  const call = clip.fooled ? t("fooledCall") : clip.call ? t(CALL[clip.call]) : null;
+  const second = clip.fooled ? other("fooledCall") : clip.call ? other(CALL[clip.call]) : null;
+  return (
+    <div class="replay" role="status" aria-label={t("replay")}>
+      {/* (a flash as the tape cuts in: the crowd goes back to where it was) */}
+      <div class="replay-flash" />
+      <div class="replay-bar is-top" />
+      <div class="replay-bar is-bottom" />
+      <p class="replay-tag">
+        <span class="replay-dot" aria-hidden="true" />
+        {t("replay")}
+        <small>{other("replay")}</small>
+      </p>
+      {playing.hit > 0 && call && (
+        <p class={`replay-call${clip.fooled ? " is-fooled" : ""}`}>
+          <strong>{call}</strong>
+          {clip.who && <span class="replay-who">{clip.fooled ? t("fooledWho", { name: clip.who }) : clip.who}</span>}
+          {second && <small aria-hidden="true">{second}</small>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
-  useRoundSounds(game, seconds, { screen: true, music: true });
+  useRoundSounds(game, seconds, { screen: true, music: true, final: !!view.knockout?.final });
   const shown = arenaEvents(game);
   const feasted = useFeast(game.events);
   const drill = useDrill(game, receivedAt);
   const callout = useCallout(game.events, { screen: true, screens: view.screens });
   useFinalCall(view, true);
   const overtime = useOvertimeCall(game, !!view.knockout?.final, true);
+  const fooled = useFooledCall(game.events, { screen: true, screens: view.screens });
   const intro = game.phase === "playing" && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS;
+  // (the last blow lands, in slow motion, then the round's best moment plays again, before the penalty
+  // and the results take the screen)
+  const landed = useLanded(game.phase === "over", view.result?.round ?? 0, !!view.result?.winner);
+  const clip = useHighlight(game, receivedAt, view.round);
+  const replay = useReplay(clip, game.phase === "over" && landed, view.round, replayHit);
+  const playing = replay.playing;
+  const over = game.phase === "over" && view.result && landed && replay.done;
   // the penalty takes the screen first, then the results
   const [stampDone, setStampDone] = useState(false);
   const round = view.result?.round ?? 0;
   useEffect(() => {
     setStampDone(false);
-    if (!view.result?.penalty) return;
+    if (!view.result?.penalty || !over) return;
     const timer = window.setTimeout(() => setStampDone(true), 7_000);
     return () => window.clearTimeout(timer);
-  }, [round, !!view.result?.penalty]);
+  }, [round, !!view.result?.penalty, !!over]);
   const arenaProps = {
-    avatars: game.avatars,
+    avatars: playing ? playing.avatars : named(game.avatars),
     arena: game.arena,
-    drift: game.drift,
+    drift: playing ? { x: game.drift.x * REPLAY_PACE, y: game.drift.y * REPLAY_PACE } : game.drift,
     localVector: { x: 0, y: 0 },
     maxSpeed: 0,
-    receivedAt,
+    receivedAt: playing ? playing.receivedAt : receivedAt,
     impactId: shown.impactId,
     impactType: shown.impactType,
-    flash: shown.flash,
-    moment: game.moment,
-    glance: game.glance ?? null,
-    lights: game.lights ?? null,
-    intro
+    flash: playing ? null : shown.flash,
+    moment: playing ? null : game.moment,
+    glance: playing ? null : game.glance ?? null,
+    lights: playing ? null : game.lights ?? null,
+    intro,
+    replay: playing ? { focus: playing.clip.focus, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled } : null
   } as const;
-  // (the last blow lands, in slow motion, before the penalty and the results take the screen)
-  const landed = useLanded(game.phase === "over", view.result?.round ?? 0, !!view.result?.winner);
-  const over = game.phase === "over" && view.result && landed;
   return (
     <>
       <div class="tv-arena">
         <Arena {...arenaProps} label={t(game.arena)} youLabel="" fallback={<ArenaFallback {...arenaProps} />} />
       </div>
-      <Stage class="tv-hud">
+      <Stage class={`tv-hud${playing ? " is-replay" : ""}`}>
         <div class="tv-hud-left">
           <TvBrand />
           <div class="tv-arena-name">
@@ -253,12 +386,15 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
         </div>
         <div class="tv-hud-right">
           <Scoreboard view={view} target={game.scoreToWin} />
+          <TricksterRow view={view} />
         </div>
         {/* (the crowd's moment takes the hint's place while it lasts) */}
         {game.phase === "playing" && <MomentBanner game={game} tv idle={<p class="tv-hint">{t("nobodyMarked")}</p>} />}
         <DrillCall drill={drill} tv />
         <CalloutBanner callout={callout} tv />
         <OvertimeBanner shown={overtime} tv />
+        <FooledBanner shown={fooled} tv />
+        <ReplayOverlay playing={playing} />
         {feasted && game.phase === "playing" && (
           <p class="tv-feast" role="status" key={feasted}>
             <Icon name="firework" size={30} />
@@ -274,6 +410,7 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
                 <p class="result-round">{resultLabel(view)}</p>
                 <h2 class="tv-result-title">{resultTitle(view)}</h2>
                 <ResultTable view={view} />
+                <TricksterResult view={view} />
                 <Awards
                   awards={tvAwards(view)}
                   label={view.result!.knockout?.done ? "koTitles" : view.result!.match?.done ? "matchTitles" : "awards"}

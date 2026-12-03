@@ -12,7 +12,7 @@ import type { HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
 import { BASE } from "../../base";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { forgetSearches, getHome, keepShop, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
+import { booted, forgetSearches, getHome, keepShop, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { spendText } from "./Deals";
@@ -29,7 +29,8 @@ const has = (query: string, ...words: string[]) => words.some((word) => word.nor
 
 export function Home() {
   useLang();
-  const [page, setPage] = useState<HomePage | null>(null);
+  // (sent inside the page itself, it's drawn whole at once; else asked for)
+  const [page, setPage] = useState<HomePage | null>(() => booted<HomePage>("/home"));
   const [failed, setFailed] = useState(false);
   // (what was being searched for comes back with the address: back from a good, a reload)
   const [query, setQuery] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
@@ -51,7 +52,7 @@ export function Home() {
   };
 
   useEffect(() => {
-    getHome().then(setPage, () => setFailed(true));
+    if (!page) getHome().then(setPage, () => setFailed(true));
   }, []);
 
   const q = query.normalize("NFKC").trim().toLowerCase();
