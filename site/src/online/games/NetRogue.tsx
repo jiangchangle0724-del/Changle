@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { POWER_RANK, ROGUE_MS, RANKS, ruleFor, ruleWords, SUITS, type House, type Rank, type Rule } from "../../data/rogue13";
+import { releaseShot, SavePhoto, Snapshot, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
 import { HeldCard, HouseContext, RogueTable, type LeaveTo } from "../../games/rogueCards";
 import { RogueRules } from "../../games/rogueHouse";
 import { RogueLog } from "../../games/rogueLog";
@@ -26,7 +27,7 @@ const ONLINE_HOW: Record<string, T> = {
   buddy: t("以后谁被罚，他的手机上会多一个喊陪酒的按钮，一按你就得陪他喝。", "From now on, anyone who gets a penalty can call you from their phone, and you drink with them."),
   gardens: t("选一个园。从下一位开始轮流说一样，说完在自己手机上按一下。", "Pick a garden. Starting with the next player, each names one thing, then taps their phone."),
   grab: t("所有人抢着按下一个数字。两个人同时按到同一个数，两个都喝；最后没抢到的也喝。", "Everyone races to tap the next number. Two on the same number both drink; whoever is left drinks too."),
-  camera: t("照相机牌摆在你的手机上，什么时候点你挑，只能点一次。", "The camera card sits on your phone. Tap it whenever you like, once."),
+  camera: t("照相机牌摆在你的手机上，什么时候点你挑，只能点一次。点了你的摄像头打开，大家定住几秒，到点咔嚓一下，照片在你手机上。", "The camera card sits on your phone. Tap it whenever you like, once: your camera opens, everyone holds still, click, and the photo is on your phone."),
   nose: t("摸鼻子牌摆在你的手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的喝。", "The nose card sits on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest drinks."),
   sevens: t("你选一个开始的数，大家轮流在手机上报数，遇到 7 的倍数或带 7 的要按过。", "Pick a starting number. Everyone counts in turn on their phone; on a seven, tap pass."),
   wc: t("WC 票摆在你的手机上。别人要去厕所，得先在手机上点上厕所，喝一口再去。", "The pass sits on your phone. Anyone else who needs the bathroom taps it on theirs and drinks first."),
@@ -555,9 +556,33 @@ function Interrupts({ v }: { v: RogueView }) {
   const it = v.interrupt;
   const [flash, setFlash] = useState(0);
   useRoomEvent((e) => {
-    if (e.k === "fx" && e.fx === "camera") setFlash(Date.now());
+    // the shutter goes at the end of the freeze, when the holder's phone takes the picture (the sound waits the same, online/useTableSounds.ts)
+    if (e.k === "fx" && e.fx === "camera") window.setTimeout(() => setFlash(Date.now()), ROGUE_MS.freeze);
   });
   const freezeOver = useReached(it?.kind === "camera" && it.phase === "freeze" ? it.endsAt : null);
+  // the holder's phone is the camera (games/rogueCamera.tsx): it opens for the freeze, takes the still as it ends, and shows it to the holder
+  const mine = it?.kind === "camera" && it.by === me;
+  const [shot, setShot] = useState<Shot | null>(null);
+  const vf = useViewfinder(mine && !shot);
+  const snapped = useRef(false);
+  const camKey = it?.kind === "camera" ? `${it.by}-${it.phase === "freeze" ? it.endsAt : "judge"}` : "";
+  useEffect(() => {
+    if (!mine) {
+      snapped.current = false;
+      setShot((old) => {
+        releaseShot(old);
+        return null;
+      });
+      return;
+    }
+    const over = it.phase !== "freeze" || freezeOver;
+    if (!over || snapped.current) return;
+    snapped.current = true;
+    void vf.snap().then((taken) => setShot(taken));
+    // (the phase and the clock are what change)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mine, camKey, freezeOver]);
+  useEffect(() => () => releaseShot(shot), [shot]);
   const tapped = it?.kind === "nose" && it.tapped.includes(me);
   const watching = useWatching();
   const tapRef = useRef(false);
@@ -578,30 +603,49 @@ function Interrupts({ v }: { v: RogueView }) {
             {it.kind === "camera" ? (
               it.phase === "freeze" && !freezeOver ? (
                 <div className="interrupt-stage">
-                  {/* the photo, developing: the table holds still until it is done */}
+                  {/* the table holds still until the seconds run out; on the holder's phone the camera's picture fills the frame */}
                   <div className="rg-photo">
                     <div className="rg-photo-pic">
-                      <p className={`interrupt-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{lang === "zh" ? "定格" : "Freeze"}</p>
-                      <TimerArc seconds={ROGUE_MS.freeze / 1000} running endsAt={it.endsAt} offset={offset} size={64} ticking={false} />
+                      {!(mine && vf.status === "on") && <p className={`interrupt-big ${lang === "zh" ? "zh-display" : "en-display"}`}>{lang === "zh" ? "定格" : "Freeze"}</p>}
+                      {mine && <Viewfinder vf={vf} />}
+                      <div className={mine && vf.status === "on" ? "rg-pic-timer" : undefined}>
+                        <TimerArc seconds={ROGUE_MS.freeze / 1000} running endsAt={it.endsAt} offset={offset} size={mine && vf.status === "on" ? 48 : 64} ticking={false} />
+                      </div>
                     </div>
-                    <p className="rg-photo-line">{it.by === me ? (lang === "zh" ? "看清楚谁在动" : "Watch who moves") : lang === "zh" ? `${nameOf(it.by)} 拍照了，别动` : `${nameOf(it.by)} took a photo. Don't move.`}</p>
+                    <p className="rg-photo-line">{mine ? (lang === "zh" ? "对准大家，到点自动拍" : "Point it at the table: it shoots when the time is up") : lang === "zh" ? `${nameOf(it.by)} 在拍照，别动` : `${nameOf(it.by)} is taking a photo. Don't move.`}</p>
                   </div>
+                  {mine && vf.status === "on" && <p className="hint">{lang === "zh" ? "照片只留在你的手机上" : "The photo stays on your phone"}</p>}
                 </div>
               ) : it.by === me ? (
                 <div className="interrupt-stage">
                   <div className="rg-photo">
                     <div className="rg-photo-pic">
-                      <Camera size={44} />
-                      <p className="interrupt-sub">{lang === "zh" ? "谁动了？" : "Who moved?"}</p>
+                      {shot ? (
+                        <Snapshot shot={shot} />
+                      ) : (
+                        <>
+                          <Camera size={44} />
+                          <p className="interrupt-sub">{lang === "zh" ? "谁动了？" : "Who moved?"}</p>
+                          {/* the camera stays up until its still is taken (the snap needs the picture on screen) */}
+                          <Viewfinder vf={vf} />
+                        </>
+                      )}
                       {/* no answer by the deadline: nobody moved, and the table goes on without the holder */}
-                      {it.phase === "judge" && <TimerArc seconds={ROGUE_MS.judge / 1000} running endsAt={it.endsAt} offset={offset} size={48} ticking={false} />}
+                      {it.phase === "judge" && (
+                        <div className={shot ? "rg-pic-timer" : undefined}>
+                          <TimerArc seconds={ROGUE_MS.judge / 1000} running endsAt={it.endsAt} offset={offset} size={48} ticking={false} />
+                        </div>
+                      )}
                     </div>
-                    <p className="rg-photo-line">{lang === "zh" ? "你的照片" : "Your photo"}</p>
+                    <p className="rg-photo-line">{shot ? (lang === "zh" ? "谁动了？" : "Who moved?") : lang === "zh" ? "你的照片" : "Your photo"}</p>
                   </div>
                   <SeatPicker exclude={[me]} onPick={(pid) => g("moved", { target: pid })} />
-                  <button type="button" className="btn btn-ghost" onClick={() => g("moved", {})}>
-                    {lang === "zh" ? "没人动" : "Nobody moved"}
-                  </button>
+                  <div className="rg-photo-actions">
+                    <button type="button" className="btn btn-ghost" onClick={() => g("moved", {})}>
+                      {lang === "zh" ? "没人动" : "Nobody moved"}
+                    </button>
+                    {shot && <SavePhoto shot={shot} name={`changle-rogue-${Date.now()}`} />}
+                  </div>
                 </div>
               ) : (
                 <div className="interrupt-stage">
