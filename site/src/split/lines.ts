@@ -10,7 +10,10 @@ import { balances, claimed, expensesOf, type Expense, type Ledger, type Settleme
 import type { Category } from "./categories";
 import type { Person } from "./people";
 import { summaryOf, type Most } from "./summary";
-import { dayBefore, dayName, localDay, money, signedMoney } from "./format";
+import { currencyName, dayBefore, dayName, localDay, money, signedMoney, typed } from "./format";
+import { fillFrom, type Draft, type SaidPart } from "./draft";
+import type { Said } from "./sentence";
+import type { Rates } from "../tools/money";
 import { NAME_MAX, NOTE_MAX, tidy } from "./ops";
 import type { Held } from "./sync";
 import type { SyncState, Trouble } from "./syncer";
@@ -235,4 +238,21 @@ export function lostLine(l: Ledger, sent: Sent, lang: Lang): string {
     default:
       return say(lang, "lostOther");
   }
+}
+
+/** The parts a sentence filled in (draft.ts, fillFrom), as the pills say them, in the order 记一笔 shows them; each with what part it is (a pill stays itself while its words change). */
+export function saidParts(draft: Draft, said: Said, l: Ledger, me: string | undefined, lang: Lang, rates: Rates | null | undefined, now: number): { part: SaidPart; text: string }[] {
+  const { draft: d, parts } = fillFrom(draft, said, l, rates, now);
+  // (in English a pill starts with a capital, "You paid")
+  const cap = (x: string) => x.replace(/^./, (c) => c.toUpperCase());
+  const text: Record<SaidPart, () => string> = {
+    amount: () => typed(d.text, d.currency, lang),
+    currency: () => currencyName(d.currency, lang),
+    payer: () => cap(say(lang, "sentencePaid", { who: nameFor(l, d.payer, me, lang) })),
+    among: () => cap(d.among.length === l.members.length ? say(lang, "everyoneEven", { n: d.among.length }) : say(lang, "sentenceFor", { who: namesOf(l, Object.fromEntries(d.among.map((id) => [id, 1])), me, lang) })),
+    day: () => dayLabel(d.date, localDay(now), lang),
+    note: () => d.note,
+  };
+  const order: SaidPart[] = ["amount", "currency", "payer", "among", "day", "note"];
+  return order.filter((p) => parts.includes(p)).map((part) => ({ part, text: text[part]() }));
 }

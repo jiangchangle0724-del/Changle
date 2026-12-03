@@ -9,7 +9,7 @@
  * expense each (几张小票, Receipts.tsx) or this one's photos. A receipt read that looks like one
  * already recorded says so in place of the line under the amount (twins.ts).
  */
-import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, ListChecks, Minus, Plus, Trash2, Undo2 } from "lucide-react";
+import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
@@ -36,6 +36,7 @@ import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
 import { newId } from "./store";
 import { ClaimList, ClaimNotes, ClaimTotal, WhoPicker } from "./Claim";
 import { linesOf, progressOf, withPortion } from "./items";
+import { SentenceSheet } from "./Sentence";
 import { dropPhoto, readingOn, readItems, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, sameBill, saidOf, twinIn } from "./twins";
 import { say, type Word } from "./words";
@@ -72,7 +73,7 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
   const [draft, setDraft] = useState<Draft>(() => (editing ? draftOf(editing, ledger) : blankDraft(ledger, me, Date.now())));
-  const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | null>(null);
+  const [sheet, setSheet] = useState<"payer" | "share" | "currency" | "rate" | "details" | "sentence" | null>(null);
   // The day it was spent: today for a new one, or what it says; one that says none was spent the day
   // it was recorded. Said first on the 详情 line, which opens the sheet where it is picked (with the
   // rest of the details). A day picked here is never replaced by one read off a receipt.
@@ -358,7 +359,10 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
   // A new expense with nothing typed yet says a receipt can fill it in, where it can be (signed in,
   // the ledger on the server, and nothing has said reading isn't to be had here): the line opens the
   // camera, as the button at the end of the note's line does. A key pressed, and it gives way.
-  const hint = !editing && !draft.text && !comes && !readLine && !extrasLine && !reading && !files.length && !sending && signedIn && readingOn(ledger.id);
+  // a new one with nothing typed yet: ways to fill it in at the amount's foot, a receipt's photo (read
+  // for its amount, signed in) and 一句话记账 (a sentence, typed or said)
+  const blank = !editing && !draft.text && !comes && !readLine && !extrasLine && !reading && !files.length && !sending;
+  const hint = blank && signedIn && readingOn(ledger.id);
   // (按小票: how far the claiming has got, on the lines as the ledger has them when they are its)
   const claims = draft.how === "items" && draft.items ? progressOf(editing?.items ?? draft.items) : null;
   const shareSummary = claims
@@ -422,7 +426,7 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
         }
       />
       <div className="split-add-main">
-        <div className={`split-add-amount${comes ? " is-abroad" : sumLine || readLine || twinLine || extrasLine || hint ? " is-read" : ""}${scanning ? " is-scanning" : ""}`}>
+        <div className={`split-add-amount${comes ? " is-abroad" : sumLine || readLine || twinLine || extrasLine || blank ? " is-read" : ""}${scanning ? " is-scanning" : ""}`}>
           <output
             className={`split-figure ${sizeClass(shown)}${draft.text ? "" : " is-empty"}${justRead && fresh ? " is-just-read" : ""}`}
             aria-label={say(lang, "amount")}
@@ -461,14 +465,23 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
               </span>
             </button>
           )}
-          {hint && (
-            // (like the rate's line: the whole block answers the tap, the line at its foot)
-            <button type="button" className="split-add-hint" onClick={pressPhoto}>
-              <span>
-                <Camera aria-hidden="true" />
-                <span>{say(lang, "readHint")}</span>
-              </span>
-            </button>
+          {blank && (
+            <div className="split-add-hints">
+              {hint && (
+                <button type="button" className="split-add-hint" onClick={pressPhoto}>
+                  <span>
+                    <Camera aria-hidden="true" />
+                    <span>{say(lang, "readHint")}</span>
+                  </span>
+                </button>
+              )}
+              <button type="button" className="split-add-hint" onClick={() => setSheet("sentence")}>
+                <span>
+                  <MessageSquareText aria-hidden="true" />
+                  <span>{say(lang, "sentenceOpen")}</span>
+                </span>
+              </button>
+            </div>
           )}
         </div>
         <div className="split-fields">
@@ -517,6 +530,21 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
       </div>
       <PayerSheet open={sheet === "payer"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} title={say(lang, draft.refund ? "payerRefund" : "payer")} draft={draft} onChange={setDraft} />
       <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} live={editing?.items ? editing : undefined} />
+      <SentenceSheet
+        open={sheet === "sentence"}
+        onClose={() => setSheet(null)}
+        ledger={ledger}
+        me={me}
+        lang={lang}
+        draft={draft}
+        rates={fx?.rates}
+        onFill={(d) => {
+          // (a day said is a day picked: a receipt read afterwards doesn't change it)
+          if (d.date !== draft.date) dayPicked.current = true;
+          setDraft(d);
+          setSheet(null);
+        }}
+      />
       <CurrencySheet open={sheet === "currency"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} value={draft.currency} onPick={(currency) => setDraft((d) => payIn(d, currency, ledger, fx?.rates, Date.now()))} />
       <RateSheet open={sheet === "rate" && away} onClose={() => setSheet(null)} ledger={ledger} lang={lang} draft={draft} fx={fx} onChange={setDraft} />
       <DetailsSheet

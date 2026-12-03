@@ -26,13 +26,14 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { balances, convert, expensesOf, isRate, ITEM_NAME_MAX, itemPortions, MAX_AMOUNT, MAX_ITEMS, MAX_MEMBERS, MAX_PORTION, nextRot, portions, settlement, spent, toMinor, fromMinor, type Decimals, type Expense, type Item, type Ledger, type Split } from "../src/split/core";
-import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, mostPaid, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, type Draft } from "../src/split/draft";
+import { abroad, amountOf, blankDraft, draftOf, draftProblem, extrasOf, extrasOver, mostPaid, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, withSaid, type Draft } from "../src/split/draft";
+import { readSentence } from "../src/split/sentence";
 import { currencyName, dayBefore, decimalsOf, localDay, money, signedMoney, signOf, typed } from "../src/split/format";
 import { asAmountText, MAX_TERMS, press, totalOf, type Key } from "../src/split/input";
 import { inviteLink, inviteText, keyFrom, qrPath, viewKeyFrom, viewKeyOf, viewLink, viewText } from "../src/split/invite";
 import { fromLegacyHash, parse } from "../src/router";
 import { applyChange, type Change, type Sent } from "../src/split/changes";
-import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, paysLine, personLine, personStands, planText, sharedHow, spentOn, standing, summaryLines, syncLine } from "../src/split/lines";
+import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, nameFor, paidBy, paysLine, personLine, personStands, planText, saidParts, sharedHow, spentOn, standing, summaryLines, syncLine } from "../src/split/lines";
 import { inLedger, summaryOf } from "../src/split/summary";
 import { addExpense, addMember, addTransfer, editExpense, inAnyEntry, LEDGER_NAME_MAX, NAME_MAX, nameTaken, NOTE_MAX, paidId, putBack, removeMember, renameLedger, renameMember, startLedger, takeOut, tidy } from "../src/split/ops";
 import { asRateText, lastPaidIn, paidInOf, rateText, RECENT, settled, startingRate, todaysRate } from "../src/split/rates";
@@ -1854,6 +1855,39 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   kept.set("lazysusan.split.contacts.v1", "not json");
   eq(contactOf("Koto", store), { phone: "", email: "" }, "kept words that aren't JSON: as if none");
   eq(contactOf("Koto", null), { phone: "", email: "" }, "and a browser that keeps nothing: none");
+}
+
+// ---------- 30. 一句话记账 on the screens: a sentence put into 记一笔, and the pills that say so ----------
+{
+  const people = [{ id: "s", name: "Steve" }, { id: "w", name: "小王" }, { id: "m", name: "阿美" }, { id: "j", name: "Jason" }];
+  const l = startLedger("t", "周末", "CAD", people);
+  const now = Date.UTC(2026, 11, 2, 20);
+  const d = blankDraft(l, "s", now);
+  const said = readSentence("昨天 晚饭 186 小王付的 我和阿美平分", l.members, "s", new Date(now).getDay());
+  const filled = withSaid(d, said, l, null, now);
+  eq(
+    [filled.text, filled.payer, filled.how, filled.among, filled.date, filled.note, filled.currency],
+    ["186", "w", "equal", ["s", "m"], dayBefore(localDay(now)), "晚饭", "CAD"],
+    "filled in: the amount as if typed, 小王 paid, you and 阿美 evenly, yesterday, 晚饭; still in dollars",
+  );
+  eq(saidParts(d, said, l, "s", "zh", null, now).map((p) => p.text), ["$186", "小王付", "你、阿美平分", "昨天", "晚饭"], "the pills, in 记一笔's order");
+  eq(saidParts(d, said, l, "s", "en", null, now).map((p) => p.text), ["$186", "小王 paid", "You, 阿美, evenly", "Yesterday", "晚饭"], "in English, a capital first");
+  eq(saidParts(d, readSentence("大家平分 Jason付", l.members, "s", 3), l, "s", "zh", null, now).map((p) => p.text), ["Jason付", "全部 4 人平分"], "everyone: as 分给谁 says it");
+  // in another currency, as if picked: the keypad in yen holds no decimals
+  const yen = withSaid(d, readSentence("拉面 1500.50 日元", l.members, "s", 3), l, null, now);
+  eq([yen.currency, yen.text, yen.asking, yen.note], ["JPY", "1500", true, "拉面"], "日元: in yen (no decimals), its rate still to come");
+  eq(saidParts(d, readSentence("拉面 1500 日元", l.members, "s", 3), l, "s", "zh", null, now).map((p) => p.text), ["JP¥1,500", "日元", "拉面"], "and the pills say yen");
+  // what can't be is left as it was
+  const odd = { amount: "999999999999", payer: "x", among: ["x"], note: "  " };
+  eq(withSaid(d, odd, l, null, now), d, "an amount the keypad won't take, someone not here, an empty note: nothing changes");
+  eq(saidParts(d, odd, l, "s", "zh", null, now), [], "and no pills");
+  eq(withSaid(d, { amount: "45+23.5" }, l, null, now).text, "45+23.5", "a sum, as the keypad holds it");
+  eq(withSaid(d, { note: "x".repeat(60) }, l, null, now).note.length, NOTE_MAX, "a note no longer than 记一笔 keeps");
+  eq(withSaid({ ...d, payers: { s: "100", w: "86" } }, { payer: "m" }, l, null, now).payers, null, "who paid, alone: several who paid give way");
+  eq(withSaid(d, { daysAgo: 3 }, l, null, now).date, dayBefore(dayBefore(dayBefore(localDay(now)))), "three days back");
+  // and saved, it is an expense like any other
+  const kept = saying(filled, l)!;
+  eq([kept.amount, kept.payer, kept.split, kept.date, kept.note], [18600, "w", { how: "equal", among: ["s", "m"] }, dayBefore(localDay(now)), "晚饭"], "saved as any other");
 }
 
 if (failed) {

@@ -666,7 +666,6 @@
 .split-kinds .split-note {
   margin: var(--space-2) 0 0;
 }
-/* 小票逐项分: each line of the receipt, its name and what it came to, and under them who had it */
 /* ---------- 一起认领 (Claim.tsx): a receipt's lines, and who had each ---------- */
 /* whose taps they are: the label, then a name each */
 .split-claim-whos {
@@ -1326,6 +1325,20 @@
 .split-add-comes > span > span,
 .split-add-hint > span > span {
   flex: none;
+}
+/* a new one with nothing typed: the ways to fill it in, side by side at the amount's foot, each a
+   whole tap's height (over the empty amount, which shows through) */
+.split-add-hints {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+}
+.split-add-hints > .split-add-hint {
+  position: static;
+  min-height: var(--tap);
+  padding-inline: var(--space-1);
 }
 /* the tip and tax: cut short on a narrow phone, the arrow never */
 .split-add-extras > span > span:first-child {
@@ -2417,4 +2430,47 @@ a.split-send-link {
   background: transparent;
   font: inherit;
   text-align: end;
+}
+
+/* ---------- 一句话记账 (Sentence.tsx): the sentence, then what it says, a pill a part ---------- */
+.split-sentence-field {
+  margin-block-start: var(--space-3);
+}
+.split-sentence-field textarea {
+  font-size: var(--text-lg);
+}
+.split-sentence-read {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+.split-sentence-label {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.split-sentence-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* each part as it is read pops in once, and changes in place as the sentence goes on */
+.split-sentence-parts li {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel) 18%, var(--color-raised));
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  animation: split-pop var(--dur-enter) var(--ease-pop) both;
+}
+.split-sentence-none {
+  color: var(--color-text-3);
+  font-size: var(--text-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-sentence-parts li {
+    animation: none;
+  }
 }

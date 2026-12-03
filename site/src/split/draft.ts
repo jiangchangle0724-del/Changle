@@ -10,8 +10,10 @@
  */
 import { CURRENCIES, type Rates } from "../tools/money";
 import { allot, convert, expensesOf, fromMinor, isAmount, problem, toMinor, type Decimals, type Expense, type Item, type Ledger, type Problem, type Split } from "./core";
-import { decimalsOf, localDay } from "./format";
-import type { ExpenseEdit } from "./ops";
+import { dayBefore, decimalsOf, localDay } from "./format";
+import { press, type Key } from "./input";
+import { NOTE_MAX, tidy, type ExpenseEdit } from "./ops";
+import type { Said } from "./sentence";
 import { lastPaidIn, paidInOf, RECENT, settled, startingRate, todaysRate } from "./rates";
 import type { Category } from "./categories";
 import type { Reading } from "./shape";
@@ -206,6 +208,62 @@ export function payIn(d: Draft, currency: string, l: Ledger, today: Rates | null
   const rate = startingRate(l, currency, today, now);
   return { ...d, text, currency, rate, asking: !rate, untouched: false, tip: "", tax: "" };
 }
+
+/** The parts of a sentence that went into the draft (sentence.ts, Said). */
+export type SaidPart = "amount" | "currency" | "payer" | "among" | "day" | "note";
+
+/**
+ * 一句话记账: the draft with what a sentence said put in (sentence.ts), and which parts went in: the
+ * currency it names (one these screens know, as if picked), the amount as if typed on the keypad
+ * in it (in yen, no decimals), who paid (alone), who it is for (evenly), the day and the note.
+ * What it didn't say stays as it was; so does a part that can't be: someone not on the roster, an
+ * amount the keypad wouldn't hold as said (past what an expense can be).
+ */
+export function fillFrom(d: Draft, said: Said, l: Ledger, today: Rates | null | undefined, now: number): { draft: Draft; parts: SaidPart[] } {
+  let next = d;
+  const parts: SaidPart[] = [];
+  if (said.currency && said.currency !== d.currency && CURRENCIES.some((c) => c.code === said.currency)) {
+    next = payIn(next, said.currency, l, today, now);
+    parts.push("currency");
+  }
+  if (said.amount) {
+    const decimals = decimalsOf(next.currency);
+    const want = said.amount
+      .split("+")
+      .map((term) => (decimals === 0 ? term.split(".")[0] : term))
+      .join("+");
+    const text = [...want].reduce((t, ch) => press(t, ch as Key, decimals), "");
+    if (text === want && /[1-9]/.test(text)) {
+      next = { ...next, text };
+      parts.push("amount");
+    }
+  }
+  const ids = new Set(l.members.map((m) => m.id));
+  if (said.payer && ids.has(said.payer)) {
+    next = { ...next, payer: said.payer, payers: null };
+    parts.push("payer");
+  }
+  const among = l.members.map((m) => m.id).filter((id) => said.among?.includes(id));
+  if (among.length) {
+    next = { ...shareBy(next, "equal", l, decimalsOf(l.currency)), among };
+    parts.push("among");
+  }
+  if (said.daysAgo !== undefined && said.daysAgo >= 0) {
+    let day = localDay(now);
+    for (let i = 0; i < Math.min(said.daysAgo, 7); i++) day = dayBefore(day);
+    next = { ...next, date: day };
+    parts.push("day");
+  }
+  const note = tidy(said.note ?? "", NOTE_MAX);
+  if (note) {
+    next = { ...next, note };
+    parts.push("note");
+  }
+  return { draft: next, parts };
+}
+
+/** The draft with what a sentence said put in (fillFrom). */
+export const withSaid = (d: Draft, said: Said, l: Ledger, today: Rates | null | undefined, now: number) => fillFrom(d, said, l, today, now).draft;
 
 /** A tip and tax typed that together come to more than the amount: they won't be kept (extrasOf), and the receipt's sheet says so. */
 export function extrasOver(d: Draft): boolean {
