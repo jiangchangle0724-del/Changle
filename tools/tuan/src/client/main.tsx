@@ -18,6 +18,15 @@ import { Carts, Me } from "./ui/Me";
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});
+// A picture shows once it has come: styles.css fades it in rather than letting it draw in line by
+// line. (A picture's "load" doesn't bubble, so it's caught on its way down.)
+document.addEventListener(
+  "load",
+  (event) => {
+    if (event.target instanceof HTMLImageElement) event.target.dataset.in = "";
+  },
+  true,
+);
 
 const parts = location.pathname
   .slice(BASE.length)

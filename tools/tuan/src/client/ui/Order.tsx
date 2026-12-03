@@ -13,7 +13,7 @@ import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { ReviewPanel } from "./Reviews";
-import { ArrivedNote, Copyable, CopyButton, emailIn, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { ArrivedNote, Copyable, CopyButton, emailIn, Ghosts, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
 export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   useLang();
@@ -67,7 +67,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
       <div class="page">
         <TopBar />
         {tail && !problem ? (
-          <p class="loading">{t("loading")}</p>
+          <Ghosts kind="list" />
         ) : (
           <form
             class="panel"

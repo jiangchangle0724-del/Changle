@@ -2251,7 +2251,10 @@ a.shop-name {
   .roll {
     animation-name: fade;
   }
-  .deal-ghost {
+  .deal-ghost,
+  .ghost,
+  .ghost-cover,
+  .tabbar-tab[aria-current="page"] .tabbar-icon {
     animation: none;
   }
   .case-fill {
@@ -4378,4 +4381,126 @@ a.shop-name {
 .coupon-have {
   background: none;
   color: var(--danger-ink);
+}
+
+/* ---------- from page to page: each address is a page of its own, and the new one comes up as the
+   old one fades, as an app's screens follow each other; the tab bar stays where it is ---------- */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: fade-out var(--dur-exit) var(--ease-out) both;
+}
+::view-transition-new(root) {
+  animation: rise var(--dur-enter) var(--ease-out) both;
+}
+.tabbar {
+  view-transition-name: tabbar;
+}
+/* the tab of the page you've come to settles in with a small spring */
+.tabbar-tab[aria-current="page"] .tabbar-icon {
+  animation: tab-settle var(--dur-emphasis) var(--ease-pop) both;
+}
+@keyframes tab-settle {
+  from {
+    transform: scale(0.8);
+  }
+}
+/* a picture shows once it has come (main.tsx marks it), rather than drawing in line by line */
+img {
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+img:not([data-in]) {
+  opacity: 0;
+}
+
+/* ---------- a page while it comes (Ghosts, common.tsx): the shapes it will have, a light passing over them ---------- */
+.ghosts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 0;
+  text-align: start;
+}
+.ghost,
+.ghost-cover {
+  display: block;
+  background: linear-gradient(100deg, var(--color-surface) 35%, color-mix(in oklab, var(--color-surface) 30%, var(--color-paper)) 50%, var(--color-surface) 65%) var(--color-surface);
+  background-size: 300% 100%;
+  animation: shimmer calc(var(--dur-emphasis) * 4) linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.ghost {
+  border-radius: var(--r-small);
+}
+.ghost-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.ghost-title {
+  width: 72%;
+  height: var(--space-8);
+}
+.ghost-line {
+  width: 56%;
+  height: var(--space-4);
+}
+.ghost-short {
+  width: 32%;
+  height: var(--space-4);
+}
+.ghost-pill {
+  width: 100%;
+  height: var(--tap);
+  border-radius: var(--r-pill);
+}
+.ghost-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+.ghost-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ghost-words .ghost-line {
+  width: 80%;
+}
+.ghost-thumb {
+  flex-shrink: 0;
+  width: 112px;
+  height: 112px;
+  border-radius: var(--r-field);
+}
+.ghost-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.ghost-tile {
+  aspect-ratio: 1;
+  border-radius: var(--r-field);
+}
+.ghost-logo {
+  width: 88px;
+  height: 88px;
+  margin-top: calc(var(--space-12) * -1 - var(--space-4));
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-float);
+}
+.ghost-card {
+  height: 120px;
+  border-radius: var(--r-panel);
 }

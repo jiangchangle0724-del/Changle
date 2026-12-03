@@ -22,7 +22,7 @@ import { HowChip, HowSheet } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
-import { brandStyle, Copyable, CopyButton, emailIn, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, Copyable, CopyButton, emailIn, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
@@ -122,7 +122,7 @@ export function ShopView({ slug }: { slug: string }) {
   }
   if (!page) {
     return (
-      <div class="page">
+      <div class={problem ? "page" : "page page-cover"}>
         <TopBar />
         {problem ? (
           <div class="empty">
@@ -132,7 +132,7 @@ export function ShopView({ slug }: { slug: string }) {
             </button>
           </div>
         ) : (
-          <p class="loading">{t("loading")}</p>
+          <Ghosts kind="shop" />
         )}
       </div>
     );
