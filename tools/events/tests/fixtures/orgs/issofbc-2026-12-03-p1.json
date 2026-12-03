@@ -1,0 +1,1325 @@
+{
+ "events": [
+  {
+   "id": 10011966,
+   "url": "https://issbc.org/event/resume-clinic-bc-nsp-safe-heaven/2026-12-03/",
+   "title": "Resume Clinic &#8211; BC NSP &amp; SAFE HAVEN",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 08:00:00",
+   "end_date": "2026-12-06 17:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/03/Resume-Clinic.jpg"
+   },
+   "venue": {
+    "venue": "Pitt Meadows Public Library, Computer Lab 12099 Harris Rd, Pitt Meadows, BC V3Y 0E5"
+   },
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10014893,
+   "url": "https://issbc.org/event/mental-health-and-wellbeing-educational-series/2026-12-03/",
+   "title": "Mental Health Educational Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 10:00:00",
+   "end_date": "2026-12-03 11:30:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/10/mental-health-.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10012385,
+   "url": "https://issbc.org/event/bc-nsp-safe-haven-employment-info-session-online-5/2026-12-03/",
+   "title": "BC NSP &amp; Safe Haven Employment Info Session- Online",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 11:00:00",
+   "end_date": "2026-12-03 12:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/04/BC-NSP-SAFE-HEAVEN-Orientation-Session-Info-Pic-1.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10013128,
+   "url": "https://issbc.org/event/global-talent-loans-program-info-session-online/2026-12-03/",
+   "title": "Global Talent Loans Program Info Session &#8211; Online",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 12:00:00",
+   "end_date": "2026-12-03 13:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/07/GTL-Info-Session-Media-scaled.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": true,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10012333,
+   "url": "https://issbc.org/event/resume-clinic-bc-nsp-safe-heaven-2/2026-12-03/",
+   "title": "Resume Clinic &#8211; BC NSP &amp; Safe Haven",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 13:00:00",
+   "end_date": "2026-12-03 16:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/04/Resume-Clinic-1.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10013758,
+   "url": "https://issbc.org/event/women-seniors-support-groups-learn-together-get-stronger/2026-12-03/",
+   "title": "Women &amp; Seniors Support Groups, Learn together &amp; Get Stronger",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 15:00:00",
+   "end_date": "2026-12-03 17:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/08/Zohre.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015697,
+   "url": "https://issbc.org/event/how-ai-helps-online-workshop/2026-12-03/",
+   "title": "How AI Helps! (Online Workshop)",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 17:00:00",
+   "end_date": "2026-12-03 18:30:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-09-125532.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 19072,
+   "url": "https://issbc.org/event/free-webinar-global-talent-loans-program-online/",
+   "title": "Free Webinar &#8211; Global Talent Loans Program-Online",
+   "description": "<p class=\"fndry-paragraph\">Recredentialing for<br>Internationally Trained<br>Engineers in BC</p>\n\n\n\n<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<sp",
+   "start_date": "2026-12-03 17:30:00",
+   "end_date": "2026-12-03 19:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/thisisengineering-fr5h_07OrPI-unsplash-scaled.jpg"
+   },
+   "venue": {
+    "venue": "2610 Victoria Drive",
+    "address": "2610 Victoria Drive",
+    "city": "Vancouver",
+    "zip": "V5N 4L2"
+   },
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": true,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015615,
+   "url": "https://issbc.org/event/buying-your-first-home-in-canada/2026-12-03/",
+   "title": "Buying Your First Home in Canada_On line",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-03 18:30:00",
+   "end_date": "2026-12-03 20:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-04-114435.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015292,
+   "url": "https://issbc.org/event/health-and-wellness-educational-series/2026-12-04/",
+   "title": "Health and Wellness Educational Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-04 10:30:00",
+   "end_date": "2026-12-04 12:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/10/HealthAndWellness-3002-3840x2160-4-scaled.webp"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 19175,
+   "url": "https://issbc.org/event/interview-skills-workshop-bc-nsp-safe-haven-17/",
+   "title": "Interview Skills Workshop- BC NSP &amp; SAFE HAVEN",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-04 11:00:00",
+   "end_date": "2026-12-04 13:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/10/Interview-Skills-Workshop-scaled.jpeg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015532,
+   "url": "https://issbc.org/event/english-conversation-circle-new-westminster-public-library-in-person/2026-12-04/",
+   "title": "English Conversation Circle &#8211; New Westminster Public Library &#8211; In-person",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-04 13:30:00",
+   "end_date": "2026-12-04 14:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/yk1.png"
+   },
+   "venue": {
+    "venue": "New Westminster Public Library",
+    "address": "716 6th Ave",
+    "city": "New Westminster",
+    "zip": "V3M 2B3"
+   },
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10013703,
+   "url": "https://issbc.org/event/seniors-enrichment-workshops-for-50-learn-create-and-improve/2026-12-04/",
+   "title": "Senior&#8217;s Enrichment Workshops for 50+, Learn, create and improve",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-04 15:00:00",
+   "end_date": "2026-12-04 17:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/08/senior-work-shop.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015653,
+   "url": "https://issbc.org/event/raising-confident-and-resilient-kids-onlin/2026-12-04/",
+   "title": "Raising confident and resilient kids-Onlin",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-04 16:00:00",
+   "end_date": "2026-12-04 18:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-06-151010-1.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015698,
+   "url": "https://issbc.org/event/how-ai-helps-online-workshop/2026-12-04/",
+   "title": "How AI Helps! (Online Workshop)",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-04 17:00:00",
+   "end_date": "2026-12-04 18:30:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-09-125532.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015616,
+   "url": "https://issbc.org/event/buying-your-first-home-in-canada/2026-12-04/",
+   "title": "Buying Your First Home in Canada_On line",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-04 18:30:00",
+   "end_date": "2026-12-04 20:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-04-114435.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015797,
+   "url": "https://issbc.org/event/launch-your-career-with-solid-start-360-4/2026-12-07/",
+   "title": "Launch your career with Solid Start 360",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-07 01:00:00",
+   "end_date": "2026-12-07 01:30:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": false,
+   "venue": {
+    "venue": "ISSofBC Terminal",
+    "address": "333 Terminal Avenue",
+    "city": "Vancouver",
+    "zip": "V6A 2L7"
+   },
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015736,
+   "url": "https://issbc.org/event/taller-para-padres/2026-12-07/",
+   "title": "Taller para Padres",
+   "description": "<p class=\"fndry-paragraph\">Apoyo, información y herramientas para el bienestar de tu familia</p>\n\n<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span",
+   "start_date": "2026-12-07 10:00:00",
+   "end_date": "2026-12-07 12:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/09/Grupo-para-padres.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 19206,
+   "url": "https://issbc.org/event/taxation-system-in-canada_english-and-arabic-2/",
+   "title": "Taxation System in Canada_English and Arabic",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-07 12:00:00",
+   "end_date": "2026-12-07 14:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/12/taxation-system-.png"
+   },
+   "venue": {
+    "venue": "2610 Victoria Drive, Vancouver, BC",
+    "zip": "V5N 4L2"
+   },
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015800,
+   "url": "https://issbc.org/event/citizenship-preparation-series-online-series-3/2026-12-08/1/",
+   "title": "Citizenship Preparation Series &#8211; Online Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 08:00:00",
+   "end_date": "2026-12-08 17:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/05/hb-s2.png"
+   },
+   "venue": [],
+   "categories": [],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10012750,
+   "url": "https://issbc.org/event/multicultural-womens-support-group-2/2026-12-08/",
+   "title": "Multicultural Women&#8217;s Support Group",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 10:00:00",
+   "end_date": "2026-12-08 12:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/05/Womens-Support-Group-Pic.jpeg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10002380,
+   "url": "https://issbc.org/event/career-paths-for-skilled-immigrants-information-session-3/2026-12-08/",
+   "title": "Career Paths for Skilled Immigrants Information Session",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 12:00:00",
+   "end_date": "2026-12-08 13:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/05/New-West-info-Session-.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10013129,
+   "url": "https://issbc.org/event/global-talent-loans-program-info-session-online/2026-12-08/",
+   "title": "Global Talent Loans Program Info Session &#8211; Online",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 12:00:00",
+   "end_date": "2026-12-08 13:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/07/GTL-Info-Session-Media-scaled.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": true,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10014873,
+   "url": "https://issbc.org/event/in-person-conversation-circle-coquitlam/2026-12-08/",
+   "title": "In-Person Conversation Circle -Coquitlam",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 12:30:00",
+   "end_date": "2026-12-08 14:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/10/2026-Tuesday-Conversation-Circle-Coquitlam-1-1.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015533,
+   "url": "https://issbc.org/event/english-conversation-circle-new-westminster-public-library-in-person/2026-12-08/",
+   "title": "English Conversation Circle &#8211; New Westminster Public Library &#8211; In-person",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 13:30:00",
+   "end_date": "2026-12-08 14:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/yk1.png"
+   },
+   "venue": {
+    "venue": "New Westminster Public Library",
+    "address": "716 6th Ave",
+    "city": "New Westminster",
+    "zip": "V3M 2B3"
+   },
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015801,
+   "url": "https://issbc.org/event/citizenship-preparation-series-online-series-3/2026-12-08/2/",
+   "title": "Citizenship Preparation Series &#8211; Online Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 14:00:00",
+   "end_date": "2026-12-08 15:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/05/hb-s2.png"
+   },
+   "venue": [],
+   "categories": [],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015654,
+   "url": "https://issbc.org/event/raising-confident-and-resilient-kids-onlin/2026-12-08/",
+   "title": "Raising confident and resilient kids-Onlin",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 16:00:00",
+   "end_date": "2026-12-08 18:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-06-151010-1.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015739,
+   "url": "https://issbc.org/event/business-taxes-and-self-employment-online-workshop/2026-12-08/",
+   "title": "Business taxes and self-employment (Online Workshop)",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 16:30:00",
+   "end_date": "2026-12-08 18:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-09-141707.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015699,
+   "url": "https://issbc.org/event/how-ai-helps-online-workshop/2026-12-08/",
+   "title": "How AI Helps! (Online Workshop)",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 17:00:00",
+   "end_date": "2026-12-08 18:30:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-09-125532.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015617,
+   "url": "https://issbc.org/event/buying-your-first-home-in-canada/2026-12-08/",
+   "title": "Buying Your First Home in Canada_On line",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-08 18:30:00",
+   "end_date": "2026-12-08 20:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-04-114435.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015802,
+   "url": "https://issbc.org/event/citizenship-preparation-series-online-series-3/2026-12-09/",
+   "title": "Citizenship Preparation Series &#8211; Online Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-09 08:00:00",
+   "end_date": "2026-12-09 17:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/05/hb-s2.png"
+   },
+   "venue": [],
+   "categories": [],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 19185,
+   "url": "https://issbc.org/event/resume-writing-workshop-bc-nsp-safe-haven-2/",
+   "title": "Resume Writing Workshop- BC NSP &amp; SAFE HAVEN",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-09 13:00:00",
+   "end_date": "2026-12-09 15:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/10/Resume-Workshop-Pic.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10011967,
+   "url": "https://issbc.org/event/resume-clinic-bc-nsp-safe-heaven/2026-12-10/",
+   "title": "Resume Clinic &#8211; BC NSP &amp; SAFE HAVEN",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 08:00:00",
+   "end_date": "2026-12-13 17:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/03/Resume-Clinic.jpg"
+   },
+   "venue": {
+    "venue": "Pitt Meadows Public Library, Computer Lab 12099 Harris Rd, Pitt Meadows, BC V3Y 0E5"
+   },
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015803,
+   "url": "https://issbc.org/event/citizenship-preparation-series-online-series-3/2026-12-10/",
+   "title": "Citizenship Preparation Series &#8211; Online Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 08:00:00",
+   "end_date": "2026-12-10 17:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/05/hb-s2.png"
+   },
+   "venue": [],
+   "categories": [],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10014894,
+   "url": "https://issbc.org/event/mental-health-and-wellbeing-educational-series/2026-12-10/",
+   "title": "Mental Health Educational Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 10:00:00",
+   "end_date": "2026-12-10 11:30:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/10/mental-health-.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10012386,
+   "url": "https://issbc.org/event/bc-nsp-safe-haven-employment-info-session-online-5/2026-12-10/",
+   "title": "BC NSP &amp; Safe Haven Employment Info Session- Online",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 11:00:00",
+   "end_date": "2026-12-10 12:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/04/BC-NSP-SAFE-HEAVEN-Orientation-Session-Info-Pic-1.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10013130,
+   "url": "https://issbc.org/event/global-talent-loans-program-info-session-online/2026-12-10/",
+   "title": "Global Talent Loans Program Info Session &#8211; Online",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 12:00:00",
+   "end_date": "2026-12-10 13:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/07/GTL-Info-Session-Media-scaled.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": true,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10012334,
+   "url": "https://issbc.org/event/resume-clinic-bc-nsp-safe-heaven-2/2026-12-10/",
+   "title": "Resume Clinic &#8211; BC NSP &amp; Safe Haven",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 13:00:00",
+   "end_date": "2026-12-10 16:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/04/Resume-Clinic-1.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015700,
+   "url": "https://issbc.org/event/how-ai-helps-online-workshop/2026-12-10/",
+   "title": "How AI Helps! (Online Workshop)",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 17:00:00",
+   "end_date": "2026-12-10 18:30:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-09-125532.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015618,
+   "url": "https://issbc.org/event/buying-your-first-home-in-canada/2026-12-10/",
+   "title": "Buying Your First Home in Canada_On line",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-10 18:30:00",
+   "end_date": "2026-12-10 20:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-04-114435.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015804,
+   "url": "https://issbc.org/event/citizenship-preparation-series-online-series-3/2026-12-11/",
+   "title": "Citizenship Preparation Series &#8211; Online Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-11 08:00:00",
+   "end_date": "2026-12-11 17:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/05/hb-s2.png"
+   },
+   "venue": [],
+   "categories": [],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 19189,
+   "url": "https://issbc.org/event/understanding-navigating-labour-market-workshop-bc-nsp-safe-haven-3/",
+   "title": "Understanding &amp; Navigating Labour Market Workshop- BC NSP &amp; SAFE HAVEN",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-11 13:00:00",
+   "end_date": "2026-12-11 15:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/10/Understanding-the-Labour-Market-Workshop.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015534,
+   "url": "https://issbc.org/event/english-conversation-circle-new-westminster-public-library-in-person/2026-12-11/",
+   "title": "English Conversation Circle &#8211; New Westminster Public Library &#8211; In-person",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-11 13:30:00",
+   "end_date": "2026-12-11 14:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/yk1.png"
+   },
+   "venue": {
+    "venue": "New Westminster Public Library",
+    "address": "716 6th Ave",
+    "city": "New Westminster",
+    "zip": "V3M 2B3"
+   },
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015655,
+   "url": "https://issbc.org/event/raising-confident-and-resilient-kids-onlin/2026-12-11/",
+   "title": "Raising confident and resilient kids-Onlin",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-11 16:00:00",
+   "end_date": "2026-12-11 18:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-06-151010-1.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015740,
+   "url": "https://issbc.org/event/business-taxes-and-self-employment-online-workshop/2026-12-11/",
+   "title": "Business taxes and self-employment (Online Workshop)",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-11 16:30:00",
+   "end_date": "2026-12-11 18:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-09-141707.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015701,
+   "url": "https://issbc.org/event/how-ai-helps-online-workshop/2026-12-11/",
+   "title": "How AI Helps! (Online Workshop)",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-11 17:00:00",
+   "end_date": "2026-12-11 18:30:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-09-125532.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015619,
+   "url": "https://issbc.org/event/buying-your-first-home-in-canada/2026-12-11/",
+   "title": "Buying Your First Home in Canada_On line",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-11 18:30:00",
+   "end_date": "2026-12-11 20:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/11/Screenshot-2026-11-04-114435.png"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015805,
+   "url": "https://issbc.org/event/citizenship-preparation-series-online-series-3/2026-12-12/",
+   "title": "Citizenship Preparation Series &#8211; Online Series",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-12 08:00:00",
+   "end_date": "2026-12-12 17:00:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2025/05/hb-s2.png"
+   },
+   "venue": [],
+   "categories": [],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015798,
+   "url": "https://issbc.org/event/launch-your-career-with-solid-start-360-4/2026-12-14/",
+   "title": "Launch your career with Solid Start 360",
+   "description": "<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span class=\"tribe-events-schedule__separator tribe-events-schedule__separator--date\">\n\t\t\t\t @ \t\t\t</span",
+   "start_date": "2026-12-14 01:00:00",
+   "end_date": "2026-12-14 01:30:00",
+   "all_day": false,
+   "cost": "",
+   "cost_details": {
+    "values": []
+   },
+   "image": false,
+   "venue": {
+    "venue": "ISSofBC Terminal",
+    "address": "333 Terminal Avenue",
+    "city": "Vancouver",
+    "zip": "V6A 2L7"
+   },
+   "categories": [
+    {
+     "name": "Find Work"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  },
+  {
+   "id": 10015737,
+   "url": "https://issbc.org/event/taller-para-padres/2026-12-14/",
+   "title": "Taller para Padres",
+   "description": "<p class=\"fndry-paragraph\">Apoyo, información y herramientas para el bienestar de tu familia</p>\n\n<div  class=\"tribe-events-schedule tribe-clearfix\" >\n\t<p class=\"tribe-events-schedule__datetime\">\n\t\t<span class=\"tribe-events-schedule__date tribe-events-schedule__date--start\">\n\t\t\t\t\t</span>\n\n\t\t\t\t\t<span",
+   "start_date": "2026-12-14 10:00:00",
+   "end_date": "2026-12-14 12:00:00",
+   "all_day": false,
+   "cost": "Free",
+   "cost_details": {
+    "values": [
+     "free"
+    ]
+   },
+   "image": {
+    "url": "https://issbc.org/wp-content/uploads/2026/09/Grupo-para-padres.jpg"
+   },
+   "venue": [],
+   "categories": [
+    {
+     "name": "Settlement"
+    }
+   ],
+   "is_virtual": false,
+   "hide_from_listings": false,
+   "status": "publish"
+  }
+ ],
+ "total": 61,
+ "total_pages": 2
+}

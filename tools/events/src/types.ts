@@ -3,8 +3,8 @@
 // (FetchLog) and publishes the next 14 days (PublicEvent[]). Fields follow schema.org/Event:
 // startDate, endDate, eventStatus, location, offers, organizer. CONTRACTS.md says the rules.
 
-/** The 8 categories. Each event is in exactly one. */
-export const CATEGORIES = ["social", "shows", "food", "outdoors", "arts", "festivals", "family", "nightlife"] as const;
+/** The 9 categories. Each event is in exactly one. (`career` since 3 December 2026: src/career.ts.) */
+export const CATEGORIES = ["social", "shows", "food", "outdoors", "arts", "festivals", "family", "nightlife", "career"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /**

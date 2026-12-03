@@ -2,6 +2,9 @@ import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pageRaw from "./fixtures/eventbrite/organization-events.json?raw";
 import { EVENTBRITE_SEEDS, followEvent, followedVenues } from "../src/follows";
+
+/** The seeds in the order a morning learns them when all are put in at once (by id), ten a morning. */
+const FIRST = EVENTBRITE_SEEDS.map((s) => s.event).sort();
 import { isEbPage, parseEventbrite, type EbPage } from "../src/parsers/eventbrite";
 import { fetchStep } from "../src/run";
 import { ensureSchema } from "../src/schema";
@@ -88,25 +91,29 @@ describe("Eventbrite: an organization's events", () => {
 });
 
 describe("the venues followed (src/follows.ts)", () => {
-  it("the seeds: ten at most (a morning learns ten), each an event's id", () => {
-    expect(EVENTBRITE_SEEDS.length).toBeLessThanOrEqual(10);
+  it("the seeds: each an event's id, once; two mornings learn them all", () => {
+    expect(EVENTBRITE_SEEDS.length).toBeLessThanOrEqual(20);
     expect(new Set(EVENTBRITE_SEEDS.map((s) => s.event)).size).toBe(EVENTBRITE_SEEDS.length);
     for (const s of EVENTBRITE_SEEDS) expect(s.event).toMatch(/^\d{9,15}$/);
   });
 
-  it("learns where each seed is, once; one Eventbrite doesn't know is set aside, one online kept with no venue", async () => {
-    eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", [EVENTBRITE_SEEDS[1].event]: 404, [EVENTBRITE_SEEDS[2].event]: null });
+  it("learns where each seed is, once, ten a morning; one Eventbrite doesn't know is set aside, one online kept with no venue", async () => {
+    let calls = eventbrite({ [FIRST[0]]: "111", [FIRST[1]]: 404, [FIRST[2]]: null });
     expect(await followedVenues(withToken, true)).toEqual(["111"]);
+    expect(calls.length).toBe(Math.min(10, FIRST.length));
     const rows = (await env.DB.prepare("SELECT event_id, organization_id, venue_id, name, error FROM eventbrite_follows ORDER BY event_id").all()).results;
     expect(rows).toEqual(
       expect.arrayContaining([
-        { event_id: EVENTBRITE_SEEDS[0].event, organization_id: "7111", venue_id: "111", name: "Org 7111", error: null },
-        { event_id: EVENTBRITE_SEEDS[1].event, organization_id: null, venue_id: null, name: null, error: "not found" },
-        { event_id: EVENTBRITE_SEEDS[2].event, organization_id: "700", venue_id: "", name: "Org 700", error: null },
+        { event_id: FIRST[0], organization_id: "7111", venue_id: "111", name: "Org 7111", error: null },
+        { event_id: FIRST[1], organization_id: null, venue_id: null, name: null, error: "not found" },
+        { event_id: FIRST[2], organization_id: "700", venue_id: "", name: "Org 700", error: null },
       ]),
     );
-    // asked again: nothing new to learn
-    const calls = eventbrite({});
+    // the next morning, the rest; then nothing new to learn
+    calls = eventbrite({});
+    await followedVenues(withToken, true);
+    expect(calls.length).toBe(Math.max(0, FIRST.length - 10));
+    calls = eventbrite({});
     expect(await followedVenues(withToken, true)).toEqual(["111"]);
     expect(calls).toEqual([]);
   });
@@ -121,7 +128,7 @@ describe("the venues followed (src/follows.ts)", () => {
     await followEvent(env.DB, "2000000000001", "submission");
     await followEvent(env.DB, "2000000000002", "submission");
     await followEvent(env.DB, "not-an-id", "submission");
-    eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", "2000000000001": "222", "2000000000002": "222" });
+    eventbrite({ [FIRST[0]]: "111", "2000000000001": "222", "2000000000002": "222" });
     // (oldest first: the submissions came before the seeds were put in)
     expect(await followedVenues(withToken, true)).toEqual(["222", "111"]);
     expect((await env.DB.prepare("SELECT count(*) AS n FROM eventbrite_follows").first<{ n: number }>())?.n).toBe(2 + EVENTBRITE_SEEDS.length);
@@ -131,7 +138,7 @@ describe("the venues followed (src/follows.ts)", () => {
 describe("the morning's Eventbrite steps", () => {
   it("one venue a part: learns first, reads each venue's list, keeps what's in Greater Vancouver", async () => {
     await followEvent(env.DB, "2000000000001", "submission");
-    const calls = eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111", "2000000000001": "222" });
+    const calls = eventbrite({ [FIRST[0]]: "111", "2000000000001": "222" });
     const first = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
     expect(first.next).toBe(1);
     expect(first.log).toMatchObject({ httpStatus: 200, found: 4, inWindow: 4, added: 4, error: null });
@@ -146,7 +153,7 @@ describe("the morning's Eventbrite steps", () => {
 
   it("a list Eventbrite turns down says why on the status page, with no key in it", async () => {
     // (as on 29 November, when each organization's list answered only "HTTP 403")
-    eventbrite({ [EVENTBRITE_SEEDS[0].event]: "111" }, () => new Response(REFUSED, { status: 403 }));
+    eventbrite({ [FIRST[0]]: "111" }, () => new Response(REFUSED, { status: 403 }));
     const r = await fetchStep(withToken, { runId: RUN, source: "eventbrite", part: 0 });
     expect(r.log.error).toBe(`HTTP 403: ${REFUSED}`);
     // what a site says back is shown as it says it, never a key, and only the start of a long answer

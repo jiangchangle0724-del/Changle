@@ -7,8 +7,8 @@
 /**
  * Events to start from, each one an organizer's at the place it puts its events on: Vancouver
  * organizers who put on something most weeks. Only the id is needed (the number at the end of the
- * event's address, as a web search lists it: Eventbrite's own pages aren't read). Ten at most: a
- * morning learns ten.
+ * event's address, as a web search lists it: Eventbrite's own pages aren't read). A morning learns
+ * ten (LEARN_AT_ONCE); more wait for the next.
  */
 export const EVENTBRITE_SEEDS: { event: string; who: string }[] = [
   { event: "1993949843658", who: "Rickshaw Theatre" },
@@ -22,6 +22,14 @@ export const EVENTBRITE_SEEDS: { event: string; who: string }[] = [
   { event: "1127983251269", who: "Jokes Please! (Fridays at The Cambrian Hall)" },
   { event: "1986030306108", who: "Jokers Canada (comedy nights round Metro Vancouver)" },
   { event: "872782916197", who: "Underground Comedy Club (Fridays, downtown)" },
+  // added 3 December 2026, for 求职就业 (src/career.ts): job fairs, and the WorkBC centres' and
+  // newcomers' services' workshops (their own places; a library branch's Eventbrite list is theirs)
+  { event: "1721149587749", who: "Career Fair Canada (career fairs, Newcomer Fair: Pan Pacific Vancouver)" },
+  { event: "1978917442341", who: "WorkBC Vancouver Midtown (Ask a Career Counsellor, VPL Mount Pleasant)" },
+  { event: "1981643319513", who: "WorkBC Vancouver City Centre (hiring events)" },
+  { event: "1970603463005", who: "WorkBC South Surrey (résumé clinics, Surrey Libraries Semiahmoo)" },
+  { event: "560946906297", who: "Options Community Services (job-search workshops for newcomers, Surrey)" },
+  { event: "1977673717326", who: "Unify (résumé and interview workshops, Surrey Libraries Fleetwood)" },
 ];
 
 const API = "https://www.eventbriteapi.com/v3";

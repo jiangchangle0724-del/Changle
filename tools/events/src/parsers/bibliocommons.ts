@@ -45,10 +45,11 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const KIDS = /baby|babies|toddler|preschool|school age|tween|family|children|kids/i;
 const NEWCOMERS = /newcomer|esl/i;
 
-/** The library's types and audiences to one of the 8 categories, or null (left to the AI). */
+/** The library's types and audiences to one of the 9 categories, or null (left to the AI). */
 export function categoryOf(types: string[], audiences: string[]): Category | null {
   if (types.some((t) => /storytime/i.test(t)) || (audiences.length > 0 && audiences.every((a) => KIDS.test(a)))) return "family";
   if (types.some((t) => /performing arts/i.test(t))) return "shows";
+  if (types.some((t) => /career|employment|job/i.test(t))) return "career";
   if (types.some((t) => /film|author|talks|arts & culture|indigenous|book club|writing/i.test(t))) return "arts";
   if (types.some((t) => /meetup|games/i.test(t))) return "social";
   return null;

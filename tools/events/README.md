@@ -16,6 +16,8 @@ campus, no membership or pass), Eventbrite (the venues of the organizers followe
 (since 28 November: the groups followed, each one's own public calendar, `src/parsers/meetup.ts`), three
 venues' own calendars and the City of Coquitlam's (since 29 November: `src/parsers/tribe.ts`, The
 Events Calendar's REST API, for Roundhouse, The Dance Centre and Evergreen; `src/parsers/civicplus.ts`),
+three newcomers' organizations' calendars on the same plugin (since 3 December: MOSAIC, ISSofBC and
+S.U.C.C.E.S.S., only what's in person; their job workshops are 求职就业, `src/career.ts`),
 Vancouver's North Shore Tourism (since 1 December: its WordPress posts, whose dates are only in their
 words, read by the AI and listed unchecked, Steve's call; `src/aiRead.ts`), and the same way since 3
 December Tourism New Westminster, Tourism Langley, Tourism Richmond, Capilano Suspension Bridge Park
@@ -159,6 +161,10 @@ Meetup 的日历不写地点，所以地点从活动名字里认（「@ Library 
 ### 场馆和高贵林市的日历（什么都不用设）
 
 11 月 29 日 Steve 要「再找找还有什么渠道」，查了 70 个大温的网站，接了不用钥匙、网站也允许程序读的：Roundhouse 社区艺术中心、The Dance Centre 舞蹈中心、高贵林的 Evergreen 文化中心（这三个用同一种 WordPress 日历插件，自带数据接口），和高贵林市政府自己的活动日历。舞蹈中心的日历是整个舞蹈圈的，很多活动不写在哪，没写地点的不收；Evergreen 没写地点的就在它自己楼里。
+
+### 求职就业，和三个移民服务机构的日历（什么都不用设）
+
+12 月 2 日晚 Steve 要加上本地的求职和职业发展活动（招聘会、简历和面试辅导这些），点名 WorkBC、MOSAIC。12 月 3 日起清单多了第 9 个分类「求职就业」：名字或来源标签说是找工作的（简历诊所、招聘会、模拟面试、WorkBC……）就归这一类，盖过 AI 选的，专为孩子的除外。新接了 MOSAIC、ISSofBC（卑诗移民服务协会）、中侨互助会 SUCCESS 自己的日历，只收线下的，每个都标「新移民」。WorkBC 和别的求职机构在 Eventbrite 上办活动，所以 Eventbrite 多关注了 6 个场地（Career Fair Canada、WorkBC 几个中心、素里的 Options 和 Unify）。LinkedIn 不接：它禁止程序读取，也没有活动接口。
 
 ### 北岸旅游局和别的「只在文字里写日期」的网站（什么都不用设，AI 读日期）
 

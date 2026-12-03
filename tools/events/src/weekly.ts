@@ -38,6 +38,8 @@ export interface WeeklyPick {
 
 /** How much each kind weighs in a weekend's picks: the season's draws before a meetup. */
 const KIND: Record<string, number> = { festivals: 6, shows: 5, food: 5, arts: 4, outdoors: 4, family: 3, nightlife: 3, social: 1 };
+/** Not a weekend's outing: a job fair or a résumé clinic is for the list, not the picture. */
+const NOT_PICKED = new Set(["career"]);
 /** Kinds that can run for weeks and still be one place to go any day (lights, a market, a show of art); a concert "until February" is a series of dates. */
 const RUNS_WELL = new Set(["festivals", "arts", "food", "family", "outdoors"]);
 /** A pack of tickets, a season's package: not an outing. */
@@ -106,7 +108,7 @@ export function weeklyPicks(pub: Published, now: number, lang: Lang): { days: st
     (isFree(e) ? 1 : 0);
   // what runs through the weekend from before: a place to go any day of it, if it's that kind of thing
   const ranked = [...byName.values()]
-    .filter(({ e }) => !PASS.test(e.title) && !NOT_AN_OUTING.test(e.title) && (!runs(e) || ((RUNS_WELL.has(e.category ?? "") || season(e)) && span(e) <= RUN_DAYS_MOST)))
+    .filter(({ e }) => !NOT_PICKED.has(e.category ?? "") && !PASS.test(e.title) && !NOT_AN_OUTING.test(e.title) && (!runs(e) || ((RUNS_WELL.has(e.category ?? "") || season(e)) && span(e) <= RUN_DAYS_MOST)))
     .sort((a, b) => score(b.e) - score(a.e) || cmp(a.e.start, b.e.start) || cmp(a.e.title, b.e.title));
   const kinds = new Map<string, number>();
   const areas = new Map<string, number>();
