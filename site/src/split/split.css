@@ -1019,14 +1019,16 @@
   width: calc(var(--space-12) * 3);
   aspect-ratio: 1;
   margin: 0 0 var(--space-6);
-  border: 3px solid var(--gel);
+  position: relative;
+  /* (set down by hand: a little askew) */
+  transform: rotate(-6deg);
+  border: 3px solid var(--gel-coral);
   border-radius: var(--r-pill);
-  color: var(--gel);
+  color: var(--gel-coral);
   /* a second, finer ring inside the first, the way a seal is cut */
   box-shadow:
     inset 0 0 0 var(--space-1) var(--color-bg),
-    inset 0 0 0 calc(var(--space-1) + 1px) var(--gel);
-  transform: rotate(-6deg);
+    inset 0 0 0 calc(var(--space-1) + 1px) var(--gel-coral);
 }
 .split-seal > :first-child {
   font: 800 var(--text-3xl) / var(--leading-tight) var(--font-display);
@@ -1034,14 +1036,37 @@
 .split-seal > :last-child {
   font: 700 var(--text-xs) / var(--leading-tight) var(--font-display);
 }
-/* motion three of three: the last transfer was just marked, and the seal comes down */
+/* motion three of three: the last transfer was just marked, and the seal comes down in red ink
+   (两清时刻: a seal's ink, the site's reddest gel), and where it lands the ink spreads out once */
 .split-square.is-stamping .split-seal {
   animation: split-stamp var(--dur-emphasis) var(--ease-pop) both;
+}
+.split-seal::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--space-2) * -1);
+  border: 2px solid var(--gel-coral);
+  border-radius: var(--r-pill);
+  opacity: 0;
+  pointer-events: none;
+}
+.split-square.is-stamping .split-seal::after {
+  animation: split-ink var(--dur-emphasis) var(--ease-out) calc(var(--dur-emphasis) * 0.65) both;
+}
+@keyframes split-ink {
+  from {
+    opacity: 0.6;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.3);
+  }
 }
 @keyframes split-stamp {
   from {
     opacity: 0;
-    transform: rotate(-16deg) scale(1.7);
+    transform: rotate(-22deg) scale(1.7);
   }
 }
 
@@ -2324,6 +2349,9 @@ a.split-send-link {
   .split-rows > .is-landing,
   .split-square.is-stamping .split-seal {
     animation: split-appear var(--dur-enter) var(--ease-out) both;
+  }
+  .split-square.is-stamping .split-seal::after {
+    animation: none;
   }
   .split-key:active:not(:disabled) {
     transform: none;

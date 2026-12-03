@@ -10,6 +10,8 @@
 import { Check, CircleAlert, Copy, ImageOff, Mail, MessageCircle, Scale } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
+import { haptic } from "../lib/sound";
+import { sfx } from "../lib/sfx";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -22,7 +24,7 @@ import { whenText } from "./history";
 import { CATEGORY_WORD, dayLabel, nameFor, paysLine, personLine, personStands, spentOn, summaryLines } from "./lines";
 import { peopleOf, statementOf } from "./people";
 import { paidId, PAY_MAX, tidy } from "./ops";
-import { copyText, keepInSight, KindMark, SendLink, useKeyboardUp } from "./parts";
+import { copyText, keepInSight, KindMark, SendLink, tokenMs, useKeyboardUp } from "./parts";
 import { remindNet } from "./net";
 import { contactOf, isEmail, isPhone, keepContact, mailHref, markReminded, remindedAt, reminderText, smsHref, type Contact } from "./remind";
 import { makeViewLink } from "./ViewLink";
@@ -101,6 +103,22 @@ export function SettleView({
     if (!plan.clear) setStamping(false);
     wasClear.current = plan.clear;
   }, [plan.clear]);
+  // 两清时刻: as the seal comes down, a thud you hear and feel, then a ding as it settles (the site's
+  // sounds, off when sound is off; the phone's vibration where it has one). It lands about two thirds
+  // of the way through its fall (split.css, split-stamp, which overshoots and settles back).
+  const landsAt = () => Math.round(tokenMs("--dur-emphasis") * 0.65);
+  useEffect(() => {
+    if (!stamping) return;
+    const lands = window.setTimeout(() => {
+      sfx.slam(0.8);
+      haptic([24, 40, 12]);
+    }, landsAt());
+    const settles = window.setTimeout(() => sfx.settle(), landsAt() + 220);
+    return () => {
+      window.clearTimeout(lands);
+      window.clearTimeout(settles);
+    };
+  }, [stamping]);
 
   if (!expensesOf(ledger).length) return <EmptyState icon={Scale} title={say(lang, "noSettle")} body={say(lang, "noSettleBody")} />;
 

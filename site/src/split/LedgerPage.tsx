@@ -11,7 +11,7 @@
  * after the # (invite.ts). The ledger is read from the server, the key comes off the address, and
  * the page asks which of the people in the ledger this phone's owner is.
  */
-import { CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, LogIn, Paperclip, Plus, ReceiptText, Search, Send, UserPlus, WifiOff, X } from "lucide-react";
+import { CircleAlert, CloudOff, Ellipsis, FileQuestion, Link2, Link2Off, Lock, LogIn, Paperclip, Plus, ReceiptText, Search, Send, Stamp, UserPlus, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
@@ -34,6 +34,7 @@ import { categoryOf } from "./kinds";
 import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, paidBy, sharedHow, syncLine } from "./lines";
 import { Bar, Face, KindMark, Rolling } from "./parts";
 import { PhotoPicker } from "./Photos";
+import { MomentSheet } from "./MomentSheet";
 import { PictureSheet } from "./PictureSheet";
 import { Receipts, RECEIPTS_MAX } from "./Receipts";
 import { paidInOf } from "./rates";
@@ -96,6 +97,8 @@ export function LedgerPage({ id }: { id: string }) {
   useEffect(() => doneStarting(id), [id]);
   const [people, setPeople] = useState(false);
   const [picture, setPicture] = useState(false);
+  /** 两清时刻's picture is open (squared ledgers only) */
+  const [moment, setMoment] = useState(false);
   const [viewLink, setViewLink] = useState(false);
   /** the expense recorded a moment ago: its row lands (one of the three motions) */
   const [landed, setLanded] = useState<string | null>(null);
@@ -279,13 +282,21 @@ export function LedgerPage({ id }: { id: string }) {
               <Link2 aria-hidden="true" />
               <span className="split-view-label">{say(lang, "viewLink")}</span>
             </button>
-            <Button size="lg" block icon={Send} onClick={() => setPicture(true)}>
-              {say(lang, "sendPicture")}
-            </Button>
+            {/* squared: not the plan any more, but the poster that says so (两清时刻, MomentSheet.tsx) */}
+            {plan.clear ? (
+              <Button size="lg" block icon={Stamp} onClick={() => setMoment(true)}>
+                {say(lang, "momentSend")}
+              </Button>
+            ) : (
+              <Button size="lg" block icon={Send} onClick={() => setPicture(true)}>
+                {say(lang, "sendPicture")}
+              </Button>
+            )}
           </div>
         </div>
       )}
       <PictureSheet open={picture} onClose={() => setPicture(false)} ledger={ledger} plan={plan} lang={lang} />
+      <MomentSheet open={moment && plan.clear} onClose={() => setMoment(false)} ledger={ledger} plan={plan} lang={lang} />
       <ClaimSheet
         open={!!claiming}
         onClose={() => setClaiming(null)}
