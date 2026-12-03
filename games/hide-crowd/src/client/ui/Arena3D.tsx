@@ -3,6 +3,10 @@ import type { ComponentChildren } from "preact";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, type FloorBox, type ScreenMargins } from "../camera";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
@@ -26,6 +30,7 @@ import { addSpot } from "./spot";
 import { addMarket, paintAsphalt, type Market, type MarketPalette } from "./market";
 import { Shake, TRAUMA } from "./shake";
 import { addFloorArt, type FloorArtPalette } from "./floorArt";
+import { addSteam, shimmer } from "./ambience";
 
 /** How far the theatre's house lights go down while its follow spot sweeps (1 would be the transit hall's dark). */
 const HOUSE_DOWN = 0.62;
@@ -55,6 +60,8 @@ interface Props {
   lights?: { box: number; sinceMs: number } | null;
   /** the round has just begun on this screen: open on the camera's sweep into the game's view */
   intro?: boolean;
+  /** the big screen: its lights glow (a bloom over the picture) and its shadows are the sharpest */
+  bigScreen?: boolean;
   /**
    * the big screen's replay (replay.ts), while it plays: the avatars are its frames; everything moves at
    * `pace`, the camera comes down to `focus` (world units), and `hit` turns 1 as the blow lands again
@@ -314,9 +321,10 @@ function lightPlace(arena: ArenaId, palette: Palette, ambient: THREE.HemisphereL
   if (arena === "plaza") {
     ambient.color.copy(mix(palette.ink, palette.sea, 0.2));
     ambient.groundColor.copy(mix(palette.lawn2, palette.bg, 0.35));
-    ambient.intensity = 2.5;
+    // (a sunnier balance since the key light casts real shadows: a little less sky, a little more sun)
+    ambient.intensity = 2.2;
     key.color.copy(mix(palette.ink, palette.bulb, 0.3));
-    key.intensity = 3.3;
+    key.intensity = 3.8;
     key.position.set(-9, 14, 9);
     fill.color.copy(mix(palette.ink, palette.sea, 0.45));
     fill.intensity = 0.9;
@@ -332,13 +340,49 @@ function lightPlace(arena: ArenaId, palette: Palette, ambient: THREE.HemisphereL
   } else if (arena === "gallery") {
     ambient.color.copy(mix(palette.ink, palette.stone, 0.2));
     ambient.groundColor.copy(mix(palette.stone2, palette.bg, 0.45));
-    ambient.intensity = 2.4;
+    ambient.intensity = 2.15;
     key.color.copy(mix(palette.ink, palette.bulb, 0.6));
-    key.intensity = 3.4;
+    key.intensity = 3.8;
     key.position.set(-11, 12, 7);
     fill.color.copy(mix(palette.ink, palette.sea, 0.5));
     fill.intensity = 0.7;
   }
+}
+
+/** the most pixels the big screen's picture goes through the glow at (a 1080p screen's, about) */
+const GLOW_PIXELS = 2_200_000;
+/** how far the key light's shadow reaches from the middle of the floor, every way (scene units) */
+const SHADOW_REACH = 14;
+/** the key light's shadow map: the big screen's sharpest, a phone's lighter, smaller as the quality drops */
+const SHADOW_MAP: Record<"big" | "phone", Record<RenderQuality, number>> = {
+  big: { high: 2048, balanced: 2048, efficient: 1024 },
+  phone: { high: 1024, balanced: 1024, efficient: 512 }
+};
+/**
+ * The big screen's glow in each place: how strong, how wide, and from how bright (a linear light
+ * level, before the tone): by day only the brightest things glow; at the night market, its lights.
+ */
+const GLOW: Record<ArenaId, { strength: number; radius: number; threshold: number }> = {
+  plaza: { strength: 0.32, radius: 0.45, threshold: 1.25 },
+  metro: { strength: 0.38, radius: 0.5, threshold: 1.1 },
+  gallery: { strength: 0.5, radius: 0.55, threshold: 1.25 },
+  market: { strength: 1.1, radius: 0.6, threshold: 0.86 }
+};
+
+/**
+ * Who casts the key light's shadow and who takes it: every solid lit thing casts and takes it; the
+ * floor and see-through things only take it; the unlit (the glows, the confetti, the marks) neither.
+ * The people's bodies cast it (people.ts).
+ */
+function shade(root: THREE.Object3D): void {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || object instanceof THREE.SkinnedMesh || object.userData.noShadow) return;
+    const materials = Array.isArray(object.material) ? object.material : [object.material];
+    const lit = materials.every((material) => material instanceof THREE.MeshStandardMaterial || material instanceof THREE.MeshLambertMaterial || material instanceof THREE.MeshPhongMaterial);
+    if (!lit) return;
+    object.receiveShadow = true;
+    object.castShadow = object.name !== "floor" && !materials.some((material) => material.transparent);
+  });
 }
 
 /** how strong the people's rim light is in each place (the night market's dark needs the most) */
@@ -668,6 +712,8 @@ function createCombTexture(palette: Palette): THREE.CanvasTexture {
 /** How far a walkway's belt has slid, so the frame loop can move it with the room's drift. */
 interface RuleMarks {
   belt: THREE.CanvasTexture | null;
+  /** the seawall's sea, shimmering (ambience.ts) */
+  sea: { update(time: number, reduced: boolean): void } | null;
   /** scene units of the belt's pattern per repeat */
   beltRepeat: number;
   dispose: () => void;
@@ -685,7 +731,7 @@ function addRuleMarks(scene: THREE.Scene, arena: ArenaId, palette: Palette): Rul
     owned.push(value);
     return value;
   };
-  const marks: RuleMarks = { belt: null, beltRepeat: 1, dispose: () => owned.forEach((value) => value.dispose()) };
+  const marks: RuleMarks = { belt: null, beltRepeat: 1, sea: null, dispose: () => owned.forEach((value) => value.dispose()) };
   if (arena === "metro") {
     // four walkways side by side, edge to edge with the crowd's floor: their belts, the steel between
     // them, a yellow line along each belt's edges and a comb plate at each end (one draw each, merged)
@@ -748,7 +794,11 @@ function addRuleMarks(scene: THREE.Scene, arena: ArenaId, palette: Palette): Rul
     scene.add(pool);
   } else if (arena === "plaza") {
     // the sea beyond the railing, and the seawall's stone edge
-    const sea = new THREE.Mesh(keep(new THREE.PlaneGeometry(GROUND_SIZE.x, 16)), keep(new THREE.MeshStandardMaterial({ color: palette.sea, roughness: 0.28, metalness: 0.1 })));
+    const seaMaterial = keep(new THREE.MeshStandardMaterial({ color: palette.sea, roughness: 0.28, metalness: 0.1 }));
+    marks.sea = shimmer(seaMaterial);
+    const sea = new THREE.Mesh(keep(new THREE.PlaneGeometry(GROUND_SIZE.x, 16)), seaMaterial);
+    // (the railing's posts would lay their shadows across the sea, far below them)
+    sea.userData.noShadow = true;
     sea.rotation.x = -Math.PI / 2;
     sea.position.set(0, 0.03, SEAWALL_Z - 8.15);
     scene.add(sea);
@@ -1004,7 +1054,10 @@ export function Arena3D(props: Props) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = false;
+    // real shadows from the key light (2026-12-03, the look one step up again): soft, the same for
+    // everyone; the map's size follows the quality (the shaders never change, so nothing is rebuilt)
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const palette = readPalette();
     const scene = new THREE.Scene();
@@ -1026,12 +1079,56 @@ export function Arena3D(props: Props) {
     scene.add(fill);
 
     lightPlace(props.arena, palette, ambient, key, fill);
+    key.castShadow = true;
+    key.shadow.radius = 3;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.03;
+    const shadowCamera = key.shadow.camera;
+    shadowCamera.left = -SHADOW_REACH;
+    shadowCamera.right = SHADOW_REACH;
+    shadowCamera.top = SHADOW_REACH;
+    shadowCamera.bottom = -SHADOW_REACH;
+    shadowCamera.near = 1;
+    shadowCamera.far = 60;
+    shadowCamera.updateProjectionMatrix();
+    const shadowSize = (level: RenderQuality) => SHADOW_MAP[props.bigScreen ? "big" : "phone"][level];
+    const sizeShadows = (level: RenderQuality) => {
+      const size = shadowSize(level);
+      if (key.shadow.mapSize.x === size) return;
+      key.shadow.mapSize.set(size, size);
+      key.shadow.map?.dispose();
+      key.shadow.map = null;
+    };
+    sizeShadows(qualityState.level);
+    // the big screen's glow: the picture is drawn into a buffer (four samples a pixel, so the edges stay
+    // smooth), its brightest parts bloom (the place's lights, the night market's most), and the tone
+    // and colours go on last. Phones draw straight to the screen, as before.
+    let composer: EffectComposer | null = null;
+    let composerTarget: THREE.WebGLRenderTarget | null = null;
+    let bloom: UnrealBloomPass | null = null;
+    let glowing = true;
+    // (only where the chip can draw into a half-float buffer: the glow needs light brighter than white)
+    if (props.bigScreen && (renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float"))) {
+      try {
+        composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+        composer = new EffectComposer(renderer, composerTarget);
+        composer.addPass(new RenderPass(scene, camera));
+        const glow = GLOW[props.arena];
+        bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), glow.strength, glow.radius, glow.threshold);
+        composer.addPass(bloom);
+        composer.addPass(new OutputPass());
+      } catch {
+        composer = null;
+      }
+    }
     // (how bright each light is, for the transit hall's lights going out)
     const lit = { ambient: ambient.intensity, key: key.intensity, fill: fill.intensity };
     const groundTexture = addGround(scene, props.arena, palette, renderer.capabilities.getMaxAnisotropy());
     // (and what lies on it: paths, leaves, puddles, the way out)
     const floorArt = addFloorArt(scene, props.arena, floorArtPalette(palette), renderer.capabilities.getMaxAnisotropy());
     const ruleMarks = addRuleMarks(scene, props.arena, palette);
+    // (the places' small life: the night market's stalls steam; the seawall's sea shimmers, in ruleMarks)
+    const steam = props.arena === "market" ? addSteam(scene, palette.smoke) : null;
     // (the night market's lights, its stalls' pools and its fireworks stay whichever set is showing)
     const market: Market | null = props.arena === "market" ? addMarket(scene, marketPalette(palette), ambient, key, fill) : null;
     // the other places' side quest spots: the seawall's photo frames, the train doors' lamps, the stage's lanterns
@@ -1068,6 +1165,8 @@ export function Arena3D(props: Props) {
     }
     fallbackVenue.position.z = SET_OFFSET_Z[props.arena];
     scene.add(fallbackVenue);
+    // (the floors take the shadows; the solid things cast them too)
+    shade(scene);
     let loadedVenue: THREE.Object3D | null = null;
     const venueLoader = new GLTFLoader();
     venueLoader.setMeshoptDecoder(MeshoptDecoder);
@@ -1079,12 +1178,9 @@ export function Arena3D(props: Props) {
       loadedVenue = gltf.scene;
       loadedVenue.name = "original Blender arena dressing";
       loadedVenue.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          object.castShadow = false;
-          object.receiveShadow = false;
-          object.frustumCulled = true;
-        }
+        if (object instanceof THREE.Mesh) object.frustumCulled = true;
       });
+      shade(loadedVenue);
       loadedVenue.position.z += SET_OFFSET_Z[props.arena];
       // The set swaps in once its shaders are built, on the side where the browser can (the stand-in
       // set stays up meanwhile): built at its first draw instead, they froze a frame as the round
@@ -1121,7 +1217,8 @@ export function Arena3D(props: Props) {
     shadowGeometry.rotateX(-Math.PI / 2);
     const impactRingMat = Object.assign(new THREE.MeshBasicMaterial({ color: palette.warn, transparent: true, opacity: 0.82, depthWrite: false }), { userData: { paletteToken: "warn" } });
     const shadowTexture = createSoftShadowTexture();
-    const shadowMat = Object.assign(new THREE.MeshBasicMaterial({ color: darkTint(palette), alphaMap: shadowTexture, transparent: true, opacity: 0.42, depthWrite: false, toneMapped: false }), { userData: { paletteToken: "ink" } });
+    // (under the feet, darker where the body meets the floor, with the key light's real shadow beyond)
+    const shadowMat = Object.assign(new THREE.MeshBasicMaterial({ color: darkTint(palette), alphaMap: shadowTexture, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }), { userData: { paletteToken: "ink" } });
     const impactRings = new THREE.InstancedMesh(impactRingGeometry, impactRingMat, MAX_CHARACTERS);
     const shadows = new THREE.InstancedMesh(shadowGeometry, shadowMat, MAX_CHARACTERS);
     for (const mesh of [impactRings, shadows]) {
@@ -1199,6 +1296,7 @@ export function Arena3D(props: Props) {
         kit = loaded;
         extras = addExtras(scene, props.arena, loaded, { paper: palette.cracker, gold: palette.bulb, glow: palette.warn });
         bike?.mount(loaded);
+        shade(scene);
         standInBodies.visible = false;
         standInHeads.visible = false;
         // (and their shaders before they show: the people, the people beside the place, the rider)
@@ -1275,6 +1373,12 @@ export function Arena3D(props: Props) {
       const height = canvas.clientHeight;
       if (width < 1 || height < 1) return;
       renderer.setSize(width, height, false);
+      if (composer) {
+        // (never more than a 1080p picture through the glow: a 4K screen's would be a quarter of a
+        // gigabyte with its four samples; it's drawn at 1080p and scaled up)
+        composer.setPixelRatio(Math.min(renderer.getPixelRatio(), Math.sqrt(GLOW_PIXELS / (width * height))));
+        composer.setSize(width, height);
+      }
       camera.aspect = width / height;
       // the whole floor as big as the screen allows, clear of the bars over it
       const framing = frameFloor(camera.aspect, FLOOR_BOX, document.documentElement.classList.contains("is-tv") ? TV_MARGINS : PHONE_MARGINS);
@@ -1334,6 +1438,8 @@ export function Arena3D(props: Props) {
     let slowUntil = 0;
     /** the replay's blow, once it has landed again */
     let replayHit = 0;
+    /** frames drawn, for a slow phone's every-other-frame shadows */
+    let shadowFrames = 0;
     const animate = (time: number) => {
       frame = requestAnimationFrame(animate);
       if (lost) return;
@@ -1363,6 +1469,9 @@ export function Arena3D(props: Props) {
         qualityState = observeRenderQuality(qualityState, p95);
         if (qualityState.level !== previousQuality) {
           renderer.setPixelRatio(pixelRatioForQuality(window.devicePixelRatio || 1, qualityState.level));
+          sizeShadows(qualityState.level);
+          // (the glow goes when the big screen's chip can't keep up, and comes back when it can)
+          glowing = qualityState.level !== "efficient";
           resize();
         }
         if (showFps) {
@@ -1743,7 +1852,15 @@ export function Arena3D(props: Props) {
       extras?.update((delta * pace) / 1000, time, (x, z) => moodAt(x, z, time), reduced);
       bike?.update(time, delta / 1000, reduced);
       effects.update(time, delta * pace, camera, reduced);
-      renderer.render(scene, camera);
+      ruleMarks.sea?.update(time, reduced);
+      steam?.update(time, camera, reduced);
+      // (a phone that can't keep up draws the shadows every other frame: nobody sees them lag a frame)
+      if (!props.bigScreen && qualityState.level === "efficient") {
+        renderer.shadowMap.autoUpdate = false;
+        renderer.shadowMap.needsUpdate = (shadowFrames++ & 1) === 0;
+      } else renderer.shadowMap.autoUpdate = true;
+      if (composer && glowing) composer.render(delta / 1000);
+      else renderer.render(scene, camera);
       draws = renderer.info.render.calls;
       fpsWorkMs += performance.now() - workStartedAt;
     };
@@ -1803,11 +1920,16 @@ export function Arena3D(props: Props) {
       groundTexture.dispose();
       floorArt.dispose();
       ruleMarks.dispose();
+      steam?.dispose();
       market?.dispose();
       cinema.dispose();
       effects.dispose();
       crackers?.dispose();
       shadowTexture.dispose();
+      composer?.dispose();
+      composerTarget?.dispose();
+      bloom?.dispose();
+      key.shadow.map?.dispose();
       renderer.dispose();
     };
   }, [props.arena]);
