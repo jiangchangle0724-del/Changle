@@ -39,8 +39,12 @@ export type ClientMsg =
   | { t: "lang"; lang: Lang }
   | { t: "limits"; limits: Limits }
   | { t: "start" }
-  | { t: "mood"; picks: Partial<Record<CuisineId, MoodPick>>; done: boolean }
-  | { t: "ballot"; approve: string[]; veto: string | null; done: boolean }
+  /**
+   * Round 1's picks and round 2's votes. `round` is the one they were made in (RoomView.round): one
+   * from an older round (sent again by a phone back from being offline) is dropped.
+   */
+  | { t: "mood"; picks: Partial<Record<CuisineId, MoodPick>>; done: boolean; round?: number }
+  | { t: "ballot"; approve: string[]; veto: string | null; done: boolean; round?: number }
   /** Host: end this round now. `phase` is the round the button was on: a late or second tap is ignored. */
   | { t: "next"; phase?: Phase }
   /** Host: back to the lobby for a new search (wider range, someone new). */
@@ -220,6 +224,8 @@ export interface RoomView {
    * vetoes stay secret.
    */
   heat: Record<string, number>;
+  /** Which round 1 or round 2 this is: one more each time one starts (votes carry it back). */
+  round: number;
   /** When the table eats (ms since epoch), or null for now. */
   at: number | null;
   /** What the meal is for. */
