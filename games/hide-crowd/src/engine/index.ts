@@ -1715,13 +1715,15 @@ export function roundAwards(state: Pick<MatchState, "characters" | "runs">): { o
     const best = state.runs?.[player.ownerId!]?.best ?? 0;
     if (best >= 2) given.set(player.ownerId!, (["double", "triple", "quadra", "penta"] as const)[Math.min(best, 5) - 2]);
   }
-  const most = (value: (player: Character) => number, least: number, award: AwardKey) => {
-    const top = Math.max(0, ...players.map(value));
+  const most = (value: (player: Character) => number, least: number, award: AwardKey, among = players) => {
+    const top = Math.max(0, ...among.map(value));
     if (top < least) return;
-    for (const player of players) if (value(player) === top && !given.has(player.ownerId!)) given.set(player.ownerId!, award);
+    for (const player of among) if (value(player) === top && !given.has(player.ownerId!)) given.set(player.ownerId!, award);
   };
-  // (a knockout's titles: whoever drew the most punches as a trickster, after going out)
-  most((player) => player.fooled ?? 0, 1, "trickster");
+  // (a knockout's titles: whoever drew the most punches as a trickster, after going out or having come
+  // during it; one who only ever was a trickster can have this title and no other)
+  const tricksters = state.characters.filter((character) => character.kind !== "npc" && character.ownerId);
+  most((player) => player.fooled ?? 0, 1, "trickster", tricksters);
   // (spotting: the points from tags, not from the night market's stalls)
   most((player) => player.score - (player.feasts ?? 0) * FEAST_POINTS, 1, "eagleEye");
   most((player) => player.snacks ?? 0, 3, "foodie");
@@ -1730,7 +1732,7 @@ export function roundAwards(state: Pick<MatchState, "characters" | "runs">): { o
   most((player) => player.swings ?? 0, 2, "airPunch");
   most((player) => player.tagged, 2, "punchingBag");
   const order: AwardKey[] = ["penta", "quadra", "triple", "double", "trickster", "eagleEye", "foodie", "ghost", "friendlyFire", "airPunch", "punchingBag"];
-  return players
+  return tricksters
     .filter((player) => given.has(player.ownerId!))
     .map((player) => ({ owner: player.ownerId!, award: given.get(player.ownerId!)! }))
     .sort((a, b) => order.indexOf(a.award) - order.indexOf(b.award));

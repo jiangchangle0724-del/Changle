@@ -548,6 +548,30 @@ test("out of a knockout, you play on as a trickster: a punch you draw is named o
   assert.equal(room.view("player-2", "player", final.endsAt + 10).result!.tricksters![0].you, true);
 });
 
+test("one who came during a knockout and only played it as a trickster gets no player's title (隐身大师 for never being spotted)", () => {
+  const room = bigRoom(4);
+  room.handle("player-0", { t: "start" }, 30);
+  assert.equal(room.join("player-late", "Late", "en", "player", 40), "ok");
+  endStage(room, { "player-0": [2, 0], "player-1": [1, 0], "player-2": [0, 1], "player-3": [0, 2] });
+  room.handle("player-0", { t: "start" }, room.st.game!.endsAt + 100);
+  const final = room.st.game!;
+  assert.equal(characterForOwner(final, "player-late")!.kind, "trickster");
+  Object.assign(characterForOwner(final, "player-1")!, { score: 1, scoredAt: final.startedAt + 2_000 });
+  room.advance(final.endsAt);
+  const awards = room.view(screen, "screen", final.endsAt + 10).result!.knockout!.awards;
+  assert.equal(awards.some((item) => item.name === "Late"), false, "nothing for a trickster who drew no punch");
+  // and the one who drew a punch, even one who came late, is the knockout's trickster
+  const again = bigRoom(4);
+  again.handle("player-0", { t: "start" }, 30);
+  assert.equal(again.join("player-late", "Late", "en", "player", 40), "ok");
+  endStage(again, { "player-0": [2, 0], "player-1": [1, 0], "player-2": [0, 1], "player-3": [0, 2] });
+  again.handle("player-0", { t: "start" }, again.st.game!.endsAt + 100);
+  Object.assign(characterForOwner(again.st.game!, "player-late")!, { fooled: 2 });
+  Object.assign(characterForOwner(again.st.game!, "player-1")!, { score: 1, scoredAt: again.st.game!.startedAt + 2_000 });
+  again.advance(again.st.game!.endsAt);
+  assert.deepEqual(again.view(screen, "screen", again.st.game!.endsAt + 10).result!.knockout!.awards.find((item) => item.name === "Late")?.award, "trickster");
+});
+
 test("a knockout: one who leaves is out; with one left, they win it; two or three players play a match of places instead", () => {
   const room = bigRoom(4);
   room.handle("player-0", { t: "start" }, 30);

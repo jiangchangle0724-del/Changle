@@ -683,7 +683,8 @@ wins. With the whole-match switch on and four or more players at the start, the 
   and their points under the standings; the results list what each drew (捣蛋鬼骗到的拳); at the end
   their bodies' names say 捣蛋鬼 Ann. The next stage's line says how many tricksters (· 2 个捣蛋鬼), and a
   phone that just went out reads 下一关你当捣蛋鬼. The knockout's titles crown whoever drew the most:
-  捣蛋鬼王 (`trickster`, after the multi-kills).
+  捣蛋鬼王 (`trickster`, after the multi-kills); one who came during the knockout and only ever played
+  it as a trickster can have this title and no player's (`MatchStats.tricksterOnly`).
 * **After the final**: 冠军：Ann (你是冠军！ on hers), the crown and a 冠军 stamp, the knockout's titles
   (worked out over every stage, `matchAwards`), and 再来一场晋级赛.
 * **The announcer**: "Final round!" as the final starts (the big screen and the finalists' phones);
