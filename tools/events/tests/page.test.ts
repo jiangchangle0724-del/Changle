@@ -75,7 +75,7 @@ const chips = (html: string, row: string) =>
 describe("the page", () => {
   it("opens on today, in time order, with the ones running since an earlier day folded below", () => {
     const html = render();
-    expect(html).toContain('<html lang="zh-CN" data-lang="zh">');
+    expect(html).toContain('<html lang="zh-CN" data-lang="zh" data-today="2026-11-14">');
     expect(html).toContain('<meta name="robots" content="noindex">');
     expect(html).toContain("<h2>今天 11月14日 周六</h2>");
     // timed by time, then all day, then time to be announced; the night before ended at 2 am
@@ -97,23 +97,23 @@ describe("the page", () => {
 
   it("shows what people need to decide, in the page's language", () => {
     const html = render();
-    expect(html).toContain('<p class="when"><span>10:30</span><span>至 11:15</span></p>');
+    expect(html).toContain('<p class="when"><span>10:30</span><span>至 11:15</span><button type="button" class="save" aria-pressed="false" aria-label="加到想去" hidden>');
     // a night that ends by 5 am ends at a time, not on a day
-    expect(html).toContain('<p class="when"><span>21:00</span><span>至 02:00</span></p>');
+    expect(html).toContain('<p class="when"><span>21:00</span><span>至 02:00</span><button type="button" class="save"');
     // the street, not the city, province and postcode the area already says; it opens a map
     expect(html).toContain('<p class="place">Kensington Branch · 温哥华市<span class="addr"><a class="map" href="https://www.google.com/maps/search/?api=1&#38;query=');
     expect(html).toContain(`query=${encodeURIComponent("Kensington Branch, 1428 Cedar Cottage Mews, Vancouver, British Columbia, V5N 5Z6, Canada")}" target="_blank" rel="noopener noreferrer">1428 Cedar Cottage Mews<span class="vh">（地图）</span></a></span></p>`);
     expect(html).toContain('<span class="free">免费</span><span>亲子家庭</span><span>温哥华公共图书馆</span>');
     expect(html).toContain("<span>$35.50 起</span><span>演出音乐</span><span>Ticketmaster</span>");
-    expect(html).toContain('<p class="when"><span>进行中</span><span>至 11/30</span></p>');
+    expect(html).toContain('<p class="when"><span>进行中</span><span>至 11/30</span><button type="button" class="save"');
     expect(html).toContain("<span>中英双语</span>");
     // an English title on the Chinese page is marked, so it's read in an English voice
     expect(html).toContain('<h3 class="title" lang="en"><a href="https://example.com/e" target="_blank" rel="noopener noreferrer">Late Show</a></h3>');
     expect(html).toContain('<h3 class="title"><a href="https://example.com/e" target="_blank" rel="noopener noreferrer">春节书法课</a></h3>');
     const en = render("lang=en", "en");
-    expect(en).toContain('<html lang="en" data-lang="en">');
+    expect(en).toContain('<html lang="en" data-lang="en" data-today="2026-11-14">');
     expect(en).toContain("<h2>Today, Sat 14 Nov</h2>");
-    expect(en).toContain('<p class="when"><span>10:30 am</span><span>to 11:15 am</span></p>');
+    expect(en).toContain('<p class="when"><span>10:30 am</span><span>to 11:15 am</span><button type="button" class="save"');
     expect(en).toContain('<span class="free">Free</span><span>Family &#38; Kids</span><span>Vancouver Public Library</span>');
     expect(en).toContain('<h3 class="title" lang="zh-CN">');
     expect(en).toContain("1 more running since an earlier day");
@@ -278,8 +278,8 @@ describe("GET /go", () => {
     expect(res.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(res.headers.get("cache-control")).toBe("public, max-age=300");
     expect(res.headers.get("vary")).toBe("Accept-Language");
-    expect(await res.text()).toContain('<html lang="en" data-lang="en">');
-    expect(await (await get("/go/?lang=zh", { "accept-language": "en-CA" })).text()).toContain('<html lang="zh-CN" data-lang="zh">');
+    expect(await res.text()).toMatch(/<html lang="en" data-lang="en" data-today="\d{4}-\d{2}-\d{2}">/);
+    expect(await (await get("/go/?lang=zh", { "accept-language": "en-CA" })).text()).toMatch(/<html lang="zh-CN" data-lang="zh" data-today="\d{4}-\d{2}-\d{2}">/);
   });
 
   it("before the first run: the page says so", async () => {
@@ -412,5 +412,25 @@ describe("searching the two weeks (?q=, 2 December 2026)", () => {
     const html = render("cat=family&price=free", "en");
     expect(html).toContain('<form class="find" role="search" action="/go/" method="get"><input type="hidden" name="lang" value="en"><input type="hidden" name="cat" value="family"><input type="hidden" name="price" value="free">');
     expect(html).toContain('<input id="q" type="search" name="q" value=""');
+  });
+});
+
+describe("想去, the events someone saves (2 December 2026)", () => {
+  it("each event says what the saved list keeps of it, with a heart the script shows", () => {
+    const html = render();
+    expect(html).toContain('<li class="ev" data-id="vpl:2" data-d="2026-11-14" data-e="2026-11-14" data-v="Kensington Branch · 温哥华市">');
+    // running since an earlier day: kept as seen today, gone after its last day
+    expect(html).toContain('<li class="ev" data-id="ubc:5" data-d="2026-11-14" data-e="2026-11-30" data-v="VanDusen Garden · 温哥华市">');
+    expect((html.match(/<button type="button" class="save" aria-pressed="false" aria-label="加到想去" hidden>/g) ?? []).length).toBe((html.match(/<li class="ev"/g) ?? []).length);
+  });
+
+  it("the top bar opens the list in a sheet; the sheet copies it as text; both hidden until the script runs", () => {
+    const html = render("", "en");
+    expect(html).toContain('<span class="bar-r"><button type="button" class="saved-open" aria-haspopup="dialog" hidden>');
+    expect(html).toContain('<dialog id="saved" class="sheet" aria-labelledby="saved-h">');
+    expect(html).toContain('<button type="button" class="copy">Copy the list to send</button>');
+    expect(html).toContain("changle.go.saved.v1");
+    // before the first run there's nothing to save
+    expect(render("", "zh", null)).not.toContain('class="saved-open"');
   });
 });

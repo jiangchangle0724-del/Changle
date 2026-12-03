@@ -164,6 +164,44 @@ const langAttr = (text: string, lang: Lang) => {
   return own === lang ? "" : ` lang="${own === "zh" ? "zh-CN" : "en"}"`;
 };
 
+/** Lucide's "heart" and "x" (lucide.dev, ISC licence): saving an event, closing and removing. */
+const HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+const X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+/**
+ * 想去 (Saved): the events someone hearts, kept on their phone (localStorage), in a sheet from the
+ * top bar, each with its day, link and place; a past one drops off; the list copies as text to send
+ * in WeChat. The sheet closes on the phone's back button (a history entry), Esc, a tap outside or ×.
+ * Without script the hearts and the button stay hidden: nothing that doesn't work is shown.
+ */
+const SAVED_SHEET = (lang: Lang) => {
+  const zh = lang === "zh";
+  return `<dialog id="saved" class="sheet" aria-labelledby="saved-h"><div class="sheet-in"><div class="sheet-head"><h2 id="saved-h">${zh ? "想去" : "Saved"}</h2><button type="button" class="x" aria-label="${zh ? "关上" : "Close"}">${X_ICON}</button></div><ol class="saved-list"></ol><p class="saved-empty">${zh ? "还没有想去的。点活动时间下面的心，就放到这里。" : "Nothing saved yet. Tap the heart under an event's time to keep it here."}</p><button type="button" class="copy">${zh ? "复制清单，发给朋友" : "Copy the list to send"}</button></div></dialog>`;
+};
+
+const SAVED_SCRIPT =
+  '(function(){try{var H=document.documentElement,K="changle.go.saved.v1",zh=H.getAttribute("data-lang")!=="en",today=H.getAttribute("data-today")||"",' +
+  'W=zh?["周日","周一","周二","周三","周四","周五","周六"]:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],X=' + "'" + X_ICON + "'" + ',' +
+  'pill=document.querySelector(".saved-open"),dlg=document.getElementById("saved");if(!pill||!dlg||!dlg.showModal)return;' +
+  'function load(){try{var a=JSON.parse(localStorage.getItem(K)||"[]");return Array.isArray(a)?a:[]}catch(_){return[]}}' +
+  'var list=load().filter(function(s){return s&&typeof s.id==="string"&&!(s.e&&s.e<today)});' +
+  'function store(){try{localStorage.setItem(K,JSON.stringify(list))}catch(_){}}store();' +
+  'function has(id){return list.some(function(s){return s.id===id})}' +
+  'function txt(el,sel){var n=el.querySelector(sel);return n?n.textContent.replace(/\\s+/g," ").trim():""}' +
+  'function sync(){var b=document.querySelectorAll(".save");for(var i=0;i<b.length;i++){var on=has(b[i].closest("li.ev").getAttribute("data-id"));b[i].hidden=false;b[i].setAttribute("aria-pressed",on?"true":"false");b[i].setAttribute("aria-label",on?(zh?"从想去拿掉":"Remove from saved"):(zh?"加到想去":"Save"))}pill.hidden=!list.length;pill.querySelector(".n").textContent=String(list.length)}' +
+  'function label(s){var p=(s.d||"").split("-");if(p.length<3)return s.w||"";var w=W[new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()];return(zh?(+p[1])+"/"+(+p[2])+" "+w:w+" "+(+p[2])+"/"+(+p[1]))+(s.w?" · "+s.w:"")}' +
+  'function sorted(){return list.slice().sort(function(a,b){var x=a.d+" "+a.w,y=b.d+" "+b.w;return x<y?-1:x>y?1:0})}' +
+  'function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}' +
+  'function render(){var ol=dlg.querySelector(".saved-list");ol.textContent="";sorted().forEach(function(s){var li=el("li"),box=el("div"),a=el(s.u?"a":"span","t",s.t);box.appendChild(el("p","when",label(s)));if(s.u){a.href=s.u;a.target="_blank";a.rel="noopener noreferrer"}box.appendChild(a);if(s.v)box.appendChild(el("p","place",s.v));var x=el("button","rm");x.type="button";x.setAttribute("data-id",s.id);x.setAttribute("aria-label",(zh?"拿掉 ":"Remove ")+s.t);x.innerHTML=X;li.appendChild(box);li.appendChild(x);ol.appendChild(li)});dlg.querySelector(".saved-empty").hidden=list.length>0;dlg.querySelector(".copy").hidden=!list.length}' +
+  'function shut(){if(dlg.open)dlg.close()}' +
+  'document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var b=t.closest(".save");if(b){e.preventDefault();var li=b.closest("li.ev"),id=li.getAttribute("data-id");if(has(id))list=list.filter(function(s){return s.id!==id});else{var a=li.querySelector(".title a");list.push({id:id,d:li.getAttribute("data-d"),e:li.getAttribute("data-e"),w:txt(li,".when span"),t:txt(li,".title"),v:li.getAttribute("data-v")||"",u:a?a.href:""})}store();sync();return}' +
+  'if(t.closest(".saved-open")){render();if(!dlg.open){dlg.showModal();try{history.pushState({saved:1},"")}catch(_){}}return}' +
+  'var r=t.closest(".rm");if(r){var rid=r.getAttribute("data-id");list=list.filter(function(s){return s.id!==rid});store();sync();render();return}' +
+  'if(t.closest(".x")||t===dlg){shut();return}' +
+  'var c=t.closest(".copy");if(c){var text=(zh?"想去的活动（changle.ca/go）":"Saved events (changle.ca/go)")+"\\n\\n"+sorted().map(function(s){return label(s)+"  "+s.t+(s.v?(zh?"｜":" | ")+s.v:"")+(s.u?"\\n"+s.u:"")}).join("\\n\\n"),o=c.textContent,done=function(){c.textContent=zh?"已复制，去微信粘贴":"Copied";setTimeout(function(){c.textContent=o},2000)};' +
+  'if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,function(){});else{var ta=el("textarea");ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(_){}ta.remove()}}});' +
+  'dlg.addEventListener("close",function(){if(history.state&&history.state.saved)history.back()});addEventListener("popstate",shut);sync()}catch(_){}})();';
+
 /** "322 Water St" and "322 Water St." are one place: compared without case, spaces or dots. */
 const plain = (s: string) => s.toLowerCase().replace(/[\s.,]/g, "");
 
@@ -203,8 +241,12 @@ function eventItem(e: PublicEvent, day: string, lang: Lang, shared: Set<string>)
     const name = esc(sourceName(a.source, lang));
     return to ? `<a href="${esc(to)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
   });
+  // what the saved list (想去) keeps of it: the day it was seen on, its last day (gone after it), where
+  const seenOn = dayOf(e.start) < day ? day : dayOf(e.start);
+  const lastDay = dayOf(e.end ?? e.start);
+  const savedWhere = [e.venue, e.area ? L(AREA_LABEL[e.area]) : null].filter(Boolean).join(" · ");
   return (
-    `<li class="ev"><p class="when">${whenLines(e, day, lang).map((l) => `<span>${esc(l)}</span>`).join("")}</p><div class="what">` +
+    `<li class="ev" data-id="${esc(e.id)}" data-d="${seenOn}" data-e="${lastDay}" data-v="${esc(savedWhere)}"><p class="when">${whenLines(e, day, lang).map((l) => `<span>${esc(l)}</span>`).join("")}<button type="button" class="save" aria-pressed="false" aria-label="${zh ? "加到想去" : "Save"}" hidden>${HEART}</button></p><div class="what">` +
     picture(e, shared) +
     (flags.length ? `<p class="flags">${flags.join("")}</p>` : "") +
     `<h3 class="title"${titleAttr}>${title}</h3>` +
@@ -401,6 +443,13 @@ export const TOKENS: Record<string, string> = {
   "--r-small": "10px",
   "--r-field": "14px",
   "--r-pill": "999px",
+  "--color-scrim": "rgba(6, 5, 18, 0.62)",
+  "--blur-scrim": "blur(6px)",
+  "--r-sheet": "28px",
+  "--shadow-sheet": "0 -20px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06)",
+  "--dur-enter": "200ms",
+  "--ease-out": "cubic-bezier(0.16, 1, 0.3, 1)",
+  "--motion-shift": "12px",
   "--icon-sm": "24px",
   "--tap": "44px",
   "--tap-crowded": "48px",
@@ -421,6 +470,37 @@ a:focus-visible{outline:2px solid var(--gel);outline-offset:2px;border-radius:va
 .bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
 .bar a{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 var(--space-3);border-radius:var(--r-pill);text-decoration:none;font-size:var(--text-sm);color:var(--haze)}
 .bar .lang{border:1px solid var(--line);color:var(--moon)}
+.bar-r{display:flex;align-items:center;gap:var(--space-2)}
+.saved-open{display:inline-flex;align-items:center;gap:var(--space-1);min-height:var(--tap);padding:0 var(--space-3);border-radius:var(--r-pill);border:1px solid var(--line);background:transparent;color:var(--moon);font:inherit;font-size:var(--text-sm);cursor:pointer}
+.saved-open[hidden]{display:none}
+.saved-open svg{width:var(--icon-sm);height:var(--icon-sm);color:var(--gel);fill:currentColor}
+.saved-open .n{color:var(--haze);font-variant-numeric:tabular-nums}
+.save{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:var(--tap);height:var(--tap);margin:var(--space-1) 0 0 calc(-1 * var(--space-3));padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--fog);cursor:pointer}
+.save[hidden]{display:none}
+.save svg{width:var(--icon-sm);height:var(--icon-sm)}
+.save[aria-pressed="true"]{color:var(--gel)}
+.save[aria-pressed="true"] svg{fill:currentColor}
+.save:focus-visible,.saved-open:focus-visible,.sheet button:focus-visible,.sheet a:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.sheet{width:100%;max-width:var(--page-max);max-height:85vh;margin:auto auto 0;padding:0;border:0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;background:var(--dusk);color:var(--moon);box-shadow:var(--shadow-sheet)}
+.sheet[open]{animation:sheet-in var(--dur-enter) var(--ease-out)}
+.sheet::backdrop{background:var(--color-scrim);-webkit-backdrop-filter:var(--blur-scrim);backdrop-filter:var(--blur-scrim)}
+@keyframes sheet-in{from{opacity:0;transform:translateY(var(--motion-shift))}}
+@media (prefers-reduced-motion:reduce){:root{--motion-shift:0px}}
+.sheet-in{padding:var(--space-4) var(--space-4) max(var(--space-6),env(safe-area-inset-bottom,0px))}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
+.sheet-head h2{margin:0;font-size:var(--text-lg)}
+.sheet .x,.sheet .rm{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--haze);cursor:pointer}
+.sheet .x svg,.sheet .rm svg{width:var(--icon-sm);height:var(--icon-sm)}
+.saved-list{list-style:none;margin:var(--space-2) 0 0;padding:0}
+.saved-list li{display:grid;grid-template-columns:minmax(0,1fr) var(--tap);align-items:center;gap:var(--space-2);padding:var(--space-3) 0;border-bottom:1px solid var(--line-soft)}
+.saved-list p{margin:0}
+.saved-list .when{color:var(--haze);font-size:var(--text-sm);font-variant-numeric:tabular-nums}
+.saved-list .t{display:block;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.saved-list .place{color:var(--haze);font-size:var(--text-sm)}
+.saved-empty{color:var(--haze);margin:var(--space-4) 0 0}
+.saved-empty[hidden],.copy[hidden]{display:none}
+.sheet .copy{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--tap-crowded);margin:var(--space-4) 0 0;border:0;border-radius:var(--r-pill);background:var(--gel);color:var(--on-gel);font:inherit;font-weight:600;cursor:pointer}
+@media (min-width:720px){.sheet{margin:auto;border-radius:var(--r-sheet)}}
 h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space-3) 0 0;color:var(--gel)}
 .lead{color:var(--haze);margin:var(--space-2) 0 0}
 .days,.row{position:relative;margin:var(--space-4) calc(-1 * var(--space-4)) 0;overflow-x:auto;scrollbar-width:none}
@@ -532,9 +612,10 @@ export const SCRIPT = `document.documentElement.addEventListener("click",functio
 
 // (at the end of the page: the day chosen is scrolled into the middle of the strip, and a filter's
 // menu closes on a tap anywhere else)
-function shell(lang: Lang, langLink: string, body: string): string {
+function shell(lang: Lang, langLink: string, body: string, today = ""): string {
   const zh = lang === "zh";
-  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver"}</title><meta name="description" content="${zh ? "大温哥华未来两周的活动，每天早上更新。" : "What's on around Greater Vancouver in the next two weeks, updated every morning."}"><script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="/tools">‹ ${zh ? "工具" : "Tools"}</a><a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main><script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
+  const saved = `<button type="button" class="saved-open" aria-haspopup="dialog" hidden>${HEART}<span>${zh ? "想去" : "Saved"}</span><span class="n">0</span></button>`;
+  return `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${lang}"${today ? ` data-today="${today}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${TOKENS["--night"]}"><title>${zh ? "玩什么 · 大温这两周去哪玩" : "What's On · Greater Vancouver"}</title><meta name="description" content="${zh ? "大温哥华未来两周的活动，每天早上更新。" : "What's on around Greater Vancouver in the next two weeks, updated every morning."}"><script>${SCRIPT}</script><style>${CSS}</style></head><body><main><div class="bar"><a href="/tools">‹ ${zh ? "工具" : "Tools"}</a><span class="bar-r">${today ? saved : ""}<a class="lang" href="${esc(langLink)}" data-lang="${zh ? "en" : "zh"}" lang="${zh ? "en" : "zh-CN"}">${zh ? "English" : "中文"}</a></span></div><h1>${zh ? "玩什么" : "What's On"}</h1>${body}</main>${today ? `${SAVED_SHEET(lang)}<script>${SAVED_SCRIPT}</script>` : ""}<script>try{var d=document.querySelector(".days [aria-current]"),s=d&&d.closest(".days");if(s&&s.scrollWidth>s.clientWidth)s.scrollLeft+=d.getBoundingClientRect().left-s.getBoundingClientRect().left-(s.clientWidth-d.offsetWidth)/2;document.addEventListener("click",function(e){var o=document.querySelectorAll("details.pick[open]");for(var i=0;i<o.length;i++)if(!o[i].contains(e.target))o[i].open=false})}catch(_){}</script></body></html>`;
 }
 
 /** The whole page for the published events (null before the first run), a query and a language. */
@@ -601,7 +682,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const dayWeather = weather?.days[v.day];
   const head = `<div class="head"><h2>${esc(dayLabel)}</h2><p>${dayWeather ? `<span class="wx">${weatherIcon(kindOf(dayWeather.code))}${esc(weatherWords(dayWeather, lang))}</span> · ` : ""}${zh ? `${list.length} 个活动` : `${list.length} ${list.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
   const side = `<div class="side">${searchBox(v)}${dayStrip(pub, v, first, today, weather)}${filters}</div>`;
-  if (searching) return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang, !!weather)}</div>`);
+  if (searching) return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang, !!weather)}</div>`, today);
   const folded = running.length
     ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map(item).join("")}</ol></details>`
     : "";
@@ -617,7 +698,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
-  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>`);
+  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>`, today);
 }
 
 /** The page's foot: the calendar feeds, where the events and the weather come from, sending one in. */

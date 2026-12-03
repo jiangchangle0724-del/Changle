@@ -265,7 +265,13 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   weather (2 December, `src/weather.ts`: Open-Meteo's Vancouver forecast, asked by the :05 cron and
   kept in KV `events:weather` for two days): a lucide icon (eight kinds by WMO code) and the highest
   °C, its words for a screen reader; the day's heading says it in words ("有雨 4–8°", with the chance
-  of rain when it may rain); the foot credits Open-Meteo (CC BY 4.0). No weather kept: none shown. Events that started on an earlier day are folded under the day's
+  of rain when it may rain); the foot credits Open-Meteo (CC BY 4.0). No weather kept: none shown.
+  想去 (Saved, 2 December): each event has a heart under its time and says what a saved list keeps
+  (`data-id`, the day it was seen on `data-d`, its last day `data-e`, its place `data-v`); the top bar
+  opens the saved list in a sheet (`<dialog>`: closes on the phone's back button, Esc, a tap outside
+  or ×); the list is kept on the phone (localStorage `changle.go.saved.v1`: id, days, time, title,
+  place, link), a past event drops off, and the list copies as text to send in WeChat. The hearts and
+  the button stay hidden until the script runs; before the first run there's nothing to save. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
