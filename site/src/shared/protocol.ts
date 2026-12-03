@@ -179,7 +179,8 @@ export const TRUTH_FLIP_MS = 1600;
 export type TruthTally = { t?: number; d?: number; s?: number; p?: number; n?: number };
 export type TruthView = {
   id: "truth";
-  heat: 1 | 2;
+  /** 1 mild, 2 spicy, 3 extreme (特辣) */
+  heat: 1 | 2 | 3;
   phase: "spin" | "choose" | "card";
   spinner: string;
   chosen: string | null;
@@ -203,7 +204,7 @@ export type TruthView = {
   coin?: "open" | "hidden" | null;
   flipAt?: number;
   /** this phone's own limits (每人底线); nobody else's */
-  limits?: ("touch" | "phone" | "love" | "mild")[];
+  limits?: ("touch" | "phone" | "love" | "mild" | "hot")[];
   /** this game so far, by player */
   tally?: Record<string, TruthTally>;
 };

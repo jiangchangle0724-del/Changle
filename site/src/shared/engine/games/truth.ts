@@ -1,4 +1,4 @@
-import { DARES, LIMITS, limitsOf, promptText, SECRETS, TRUTHS, type Limit, type Prompt } from "../../../data/truthDare";
+import { DARES, heatFor, LIMITS, limitsOf, promptText, SECRETS, TRUTHS, type Heat, type Limit, type Prompt } from "../../../data/truthDare";
 import { TRUTH_FLIP_MS, type TruthTally, type TruthView } from "../../protocol";
 import { clean, intIn, num, range, type Api, type GameDef } from "../api";
 
@@ -15,7 +15,7 @@ export const FLIP_MS = TRUTH_FLIP_MS;
 const LISTS: Record<Kind, Prompt[]> = { truth: TRUTHS, dare: DARES, secret: SECRETS };
 
 type S = {
-  heat: 1 | 2;
+  heat: Heat;
   phase: "spin" | "choose" | "card";
   spinner: string;
   chosen: string | null;
@@ -122,9 +122,10 @@ function deal(s: S, kind: Kind, to: string, api: Api) {
     for (let at = deck.length - 1; at >= 0; at--) if (fits(deck[at])) return deck.splice(at, 1)[0];
     return null;
   };
-  // this heat's deck, then the same reshuffled, then the mild ones; at worst the limits give way
-  const heat = limits.includes("mild") ? 1 : s.heat;
-  let card = take(heat, false) ?? take(heat, true) ?? (heat === 2 ? (take(1, false) ?? take(1, true)) : null);
+  // this heat's deck, then the same reshuffled, then each milder heat; at worst the limits give way
+  const heat = heatFor(s.heat, limits);
+  let card: number | null = null;
+  for (let h = heat; h >= 1 && card === null; h--) card = take(h, false) ?? take(h, true);
   if (card === null) {
     const deck = (s.decks[`${kind}${heat}`] ??= deckFor(list, heat, api));
     card = deck.pop() ?? 0;
@@ -255,7 +256,7 @@ export const truth: GameDef<S> = {
       }
       case "heat": {
         if (!host) return;
-        s.heat = g.heat === 2 ? 2 : 1;
+        s.heat = g.heat === 3 ? 3 : g.heat === 2 ? 2 : 1;
         s.decks[`truth${s.heat}`] = deckFor(TRUTHS, s.heat, api);
         s.decks[`dare${s.heat}`] = deckFor(DARES, s.heat, api);
         return;
