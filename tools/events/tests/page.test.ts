@@ -296,7 +296,8 @@ describe("the page's look (29 November 2026)", () => {
     expect(html).toContain(".when span:first-child{color:var(--moon);font-size:var(--text-md);font-weight:600}");
     // the same choices twice: as menus for a phone, and always shown for a wide screen (CSS picks one)
     expect([...html.matchAll(/<nav class="group" aria-label="(.*?)"><h3>/g)].map((m) => m[1])).toEqual(["分类", "地区", "价格"]);
-    expect(html).toContain('<div class="side"><nav class="days"');
+    expect(html).toContain('<div class="side"><form class="find"');
+    expect(html).toContain('</form><nav class="days"');
     expect(html).toMatch(/<\/div><div class="list"><div class="head">/);
   });
 
@@ -369,5 +370,47 @@ describe("the page's look (29 November 2026)", () => {
     ]);
     // one alone isn't a row
     expect(render("", "zh", { ...pub, events: list.slice(0, 1), count: 1 })).not.toContain('class="hl ongoing"');
+  });
+});
+
+describe("searching the two weeks (?q=, 2 December 2026)", () => {
+  const heads = (html: string) => [...html.matchAll(/<section class="part"><h3>(.*?)<span class="n">/g)].map((m) => m[1]);
+
+  it("finds every word in either language over all the days shown, by day, without what's over", () => {
+    expect(titles(render("q=storytime"))).toEqual(["Family Storytime"]);
+    expect(titles(render("q=春节"))).toEqual(["春节书法课"]);
+    expect(titles(render("q=免费")).sort()).toEqual(["Family Storytime", "Lantern Walk", "春节书法课"].sort());
+    // a week ahead, under its own day
+    const match = render("q=match");
+    expect(titles(match)).toEqual(["Saturday Match"]);
+    expect(heads(match)).toEqual(["11月21日 周六"]);
+    // what has ended by now isn't found (the night before, over at 02:00)
+    expect(titles(render("q=hollywood"))).toEqual([]);
+  });
+
+  it("says what was searched and how many, offers to clear it, and when nothing's found, words to try", () => {
+    const html = render("q=storytime");
+    expect(html).toContain("<h2>搜索「storytime」</h2><p>1 个活动 · ");
+    expect(html).toContain('href="/go/?lang=zh">清除搜索</a>');
+    const none = render("q=hollywood", "en");
+    expect(none).toContain("Nothing found.");
+    expect(none).toContain('<a class="chip" href="/go/?lang=en&#38;q=christmas">christmas</a>');
+  });
+
+  it("escapes what was typed, keeps it in the language switch and the filters, and a day chip leaves the search", () => {
+    const html = render("q=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain('value="&#60;script&#62;alert(1)&#60;/script&#62;"');
+    const story = render("q=story");
+    expect(story).toContain('href="/go/?lang=en&#38;q=story"');
+    expect(story).toMatch(/<a class="chip" href="\/go\/\?lang=zh&#38;cat=family&#38;q=story"/);
+    expect(story).toMatch(/<a class="dayc[^"]*" href="\/go\/\?lang=zh&#38;day=2026-11-15">/);
+    expect(story).not.toContain('aria-current="date"');
+  });
+
+  it("the search box keeps the language and the filters chosen", () => {
+    const html = render("cat=family&price=free", "en");
+    expect(html).toContain('<form class="find" role="search" action="/go/" method="get"><input type="hidden" name="lang" value="en"><input type="hidden" name="cat" value="family"><input type="hidden" name="price" value="free">');
+    expect(html).toContain('<input id="q" type="search" name="q" value=""');
   });
 });

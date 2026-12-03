@@ -1,23 +1,27 @@
 // The page at changle.ca/go: 玩什么 · What's On, what's on around Greater Vancouver in the next two
 // weeks, one day at a time, by category, area and price, in Chinese or English. Plain HTML from the
-// Worker, built from what the morning run published (KV "events:live"). Every filter is a link, so
-// the page works without script, opens fast on a phone and a filtered view can be shared. The few
-// lines of script only keep the language in step with the rest of changle.ca.
+// Worker, built from what the morning run published (KV "events:live"). Every filter is a link and
+// the search a plain form (`?q=`, src/search.ts), so the page works without script, opens fast on a
+// phone and a filtered view or a search can be shared. The few lines of script only keep the language
+// in step with the rest of changle.ca.
 import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, SOURCE_ZH, STATUS_LABEL, TAG_LABEL, two, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
 import { dayOf, filterEvents } from "./query";
+import { haystack, matches, searchTerms, SUGGESTIONS } from "./search";
 import { addDays, vanParts } from "./time";
 import { AREAS, CATEGORIES, type Area, type Category, type PublicEvent, type Published } from "./types";
 
 /** The price filter: free only, or at most $20 (free counts). */
 export type Price = "free" | "20";
 
-/** What the page shows: one day, at most one category and one area, and a price. */
+/** What the page shows: one day, at most one category and one area, and a price; or, searching, the two weeks. */
 export interface View {
   lang: Lang;
   day: string;
   cat: Category | null;
   area: Area | null;
   price: Price | null;
+  /** The words searched for (60 characters at most), over every day shown; null: one day's list. */
+  q: string | null;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,6 +53,7 @@ export function readView(params: URLSearchParams, pub: Pick<Published, "from" | 
     cat: (CATEGORIES as readonly string[]).includes(cat ?? "") ? (cat as Category) : null,
     area: (AREAS as readonly string[]).includes(area ?? "") ? (area as Area) : null,
     price: price === "free" || price === "20" ? price : null,
+    q: (params.get("q") ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null,
   };
 }
 
@@ -89,6 +94,7 @@ function href(v: View, change: Partial<View>, first: string): string {
   if (n.cat) p.set("cat", n.cat);
   if (n.area) p.set("area", n.area);
   if (n.price) p.set("price", n.price);
+  if (n.q) p.set("q", n.q);
   return `/go/?${p}`;
 }
 
@@ -310,9 +316,24 @@ function dayStrip(pub: Published, v: View, first: string, today: string): string
     const top = d === today ? (zh ? "今天" : "Today") : d === addDays(today, 1) ? (zh ? "明天" : "Tomorrow") : WEEKDAY[v.lang][weekday(d)];
     const date = zh ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : shortDate(d, "en");
     const weekend = weekday(d) === 0 || weekday(d) === 6;
-    return `<li><a class="dayc${weekend ? " we" : ""}" href="${esc(href(v, { day: d }, first))}"${d === v.day ? ' aria-current="date"' : ""}><span>${esc(top)}</span><span class="d">${esc(date)}</span><span class="n">${pick(pub.events, v, d).length}${hidden(zh ? " 个活动" : " events")}</span></a></li>`;
+    return `<li><a class="dayc${weekend ? " we" : ""}" href="${esc(href(v, { day: d, q: null }, first))}"${d === v.day && !v.q ? ' aria-current="date"' : ""}><span>${esc(top)}</span><span class="d">${esc(date)}</span><span class="n">${pick(pub.events, v, d).length}${hidden(zh ? " 个活动" : " events")}</span></a></li>`;
   });
   return `<nav class="days" aria-label="${zh ? "日期" : "Day"}"><ul>${items.join("")}</ul></nav>`;
+}
+
+/** Lucide's "search" (lucide.dev, ISC licence): the search button's icon. */
+const SEARCH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+
+/** The search box: a plain form (GET /go/?q=), keeping the language and the filters chosen. */
+function searchBox(v: View): string {
+  const zh = v.lang === "zh";
+  const keep = [["lang", v.lang], ["cat", v.cat], ["area", v.area], ["price", v.price]]
+    .filter((kv): kv is [string, string] => !!kv[1])
+    .map(([k, val]) => `<input type="hidden" name="${k}" value="${esc(val)}">`)
+    .join("");
+  const label = zh ? "搜活动" : "Search events";
+  const hint = zh ? "搜活动、场地，如 圣诞市集、爵士" : "Events, places: christmas market, jazz…";
+  return `<form class="find" role="search" action="/go/" method="get">${keep}<label class="vh" for="q">${label}</label><input id="q" type="search" name="q" value="${esc(v.q ?? "")}" placeholder="${esc(hint)}" maxlength="60" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit" aria-label="${label}">${SEARCH_ICON}</button></form>`;
 }
 
 /** The calendar feed for the category and area shown (the day and the price aren't part of a feed). */
@@ -367,6 +388,7 @@ export const TOKENS: Record<string, string> = {
   "--r-small": "10px",
   "--r-field": "14px",
   "--r-pill": "999px",
+  "--icon-sm": "24px",
   "--tap": "44px",
   "--tap-crowded": "48px",
   "--page-max": "560px",
@@ -402,6 +424,14 @@ h1{font-size:var(--text-2xl);line-height:var(--leading-tight);margin:var(--space
 .chip[aria-current]{background:var(--gel);border-color:var(--gel);color:var(--on-gel);font-weight:600}
 .chip[aria-current] .n{color:var(--on-gel)}
 .filters{position:relative;display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-3) 0 0}
+.find{display:flex;align-items:center;gap:var(--space-1);margin:var(--space-4) 0 0;padding:0 var(--space-1) 0 var(--space-4);border-radius:var(--r-pill);background:var(--dusk);border:1px solid var(--line)}
+.find:focus-within{border-color:var(--gel)}
+.find input{flex:1;min-width:0;min-height:var(--tap-crowded);padding:0;border:0;background:transparent;color:var(--moon);font:inherit;font-size:var(--text-md);outline:none;-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}
+.find input::placeholder{color:var(--fog)}
+.find button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--tap);height:var(--tap);padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--haze);cursor:pointer}
+.find button:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
+.find svg{width:var(--icon-sm);height:var(--icon-sm)}
+.tries{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-3) 0 0}
 .pick summary{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--tap-crowded);padding:0 var(--space-4);border-radius:var(--r-pill);background:var(--dusk);border:1px solid var(--line);font-size:var(--text-sm);white-space:nowrap;cursor:pointer;list-style:none}
 .pick summary::-webkit-details-marker{display:none}
 .pick summary:focus-visible{outline:2px solid var(--gel);outline-offset:2px}
@@ -510,7 +540,17 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
       : "";
   const unit = zh ? " 个活动" : " events";
 
-  const onDay = (skip: "cat" | "area" | "price") => pick(pub.events, v, v.day, skip);
+  // searching: every day shown, the events with every word typed (over: what has ended by now)
+  const terms = v.q ? searchTerms(v.q) : [];
+  const searching = terms.length > 0;
+  const texts = new Map<PublicEvent, string>();
+  const textOf = (e: PublicEvent) => texts.get(e) ?? texts.set(e, haystack(e)).get(e)!;
+  const gone = (e: PublicEvent) => !e.allDay && !e.timeTBD && (e.end !== null && e.end.length > 10 ? Date.parse(e.end) <= now : Date.parse(e.start) + 3 * 3600_000 <= now);
+  const found = (skip: "cat" | "area" | "price" | null = null) =>
+    filterEvents(pub.events, { from: first, to: pub.to, cats: v.cat && skip !== "cat" ? [v.cat] : [], areas: v.area && skip !== "area" ? [v.area] : [], tags: [] }).filter(
+      (e) => priceOk(e, skip === "price" ? null : v.price) && !gone(e) && matches(textOf(e), terms),
+    );
+  const onDay = (skip: "cat" | "area" | "price") => (searching ? found(skip) : pick(pub.events, v, v.day, skip));
   const forCat = onDay("cat");
   const forArea = onDay("area");
   const forPrice = onDay("price");
@@ -542,6 +582,8 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const dayLabel = `${v.day === today ? (zh ? "今天 " : "Today, ") : v.day === addDays(today, 1) ? (zh ? "明天 " : "Tomorrow, ") : ""}${zh ? `${shortDate(v.day, lang)} ${WEEKDAY.zh[weekday(v.day)]}` : `${WEEKDAY.en[weekday(v.day)]} ${shortDate(v.day, lang)}`}`;
   const clear = href(v, { cat: null, area: null, price: null }, first);
   const head = `<div class="head"><h2>${esc(dayLabel)}</h2><p>${zh ? `${list.length} 个活动` : `${list.length} ${list.length === 1 ? "event" : "events"}`}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p></div>`;
+  const side = `<div class="side">${searchBox(v)}${dayStrip(pub, v, first, today)}${filters}</div>`;
+  if (searching) return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${results(found(), v, first, today, shared, clear)}${footerOf(pub, v, lang)}</div>`);
   const folded = running.length
     ? `<details class="more"${starting.length ? "" : " open"}><summary>${zh ? `还有 ${running.length} 个活动这几天一直在办（展览、系列活动等）` : `${running.length} more running since an earlier day (exhibitions, series)`}</summary><ol class="events">${running.map(item).join("")}</ol></details>`
     : "";
@@ -557,8 +599,46 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
+  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang)}</div>`);
+}
+
+/** The page's foot: the calendar feeds, where the events come from, sending one in. */
+function footerOf(pub: Published, v: View, lang: Lang): string {
+  const zh = lang === "zh";
   const sources = [...new Set(pub.events.map((e) => sourceName(e.sourceName, lang)))];
   const from = sources.length ? (zh ? `活动来自 ${sources.map(esc).join("、")}。` : `From ${sources.map(esc).join(", ")}. `) : "";
-  const footer = `<footer>${feedLinks(v)}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
-  return shell(lang, href(v, { lang: zh ? "en" : "zh" }, first), `<p class="lead">${lead}</p>${stale}<div class="side">${dayStrip(pub, v, first, today)}${filters}</div><div class="list">${head}${body}${footer}</div>`);
+  return `<footer>${feedLinks(v)}<p>${from}${zh ? "时间、地点和票价以主办方的页面为准。" : "Check the organiser's page for the latest times, places and prices."}</p><p><a href="/go/submit?lang=${lang}">${zh ? "知道一个活动清单上没有？投稿给我们" : "Know an event that isn't here? Send it to us"}</a></p><p><a href="https://changle.ca">changle.ca</a></p></footer>`;
+}
+
+/** Results shown at most: past these, a word more narrows them. */
+const RESULTS_MAX = 150;
+
+/**
+ * A search's results: by day, from the first day shown (what's been on since before it, on that day),
+ * each day by time, with how many; when nothing's found, common searches to try.
+ */
+function results(found: PublicEvent[], v: View, first: string, today: string, shared: Set<string>, clear: string): string {
+  const zh = v.lang === "zh";
+  const unit = zh ? " 个活动" : " events";
+  const shownOn = (e: PublicEvent) => (dayOf(e.start) < first ? first : dayOf(e.start));
+  const sorted = [...found].sort((a, b) => cmp(shownOn(a), shownOn(b)) || order(a) - order(b) || cmp(a.start, b.start) || cmp(a.title, b.title));
+  const shown = sorted.slice(0, RESULTS_MAX);
+  const leave = href(v, { q: null }, first);
+  const filtered = v.cat !== null || v.area !== null || v.price !== null;
+  const head = `<div class="head"><h2>${zh ? `搜索「${esc(v.q!)}」` : `Search: \u201c${esc(v.q!)}\u201d`}</h2><p>${found.length}${unit}${filtered ? ` · <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""} · <a href="${esc(leave)}">${zh ? "清除搜索" : "Clear search"}</a></p></div>`;
+  if (!shown.length) {
+    const tries = SUGGESTIONS[v.lang].map((s) => `<a class="chip" href="${esc(href(v, { q: s }, first))}">${esc(s)}</a>`).join("");
+    return `${head}<div class="empty"><p>${zh ? "没有找到。换个词，或者试试：" : "Nothing found. Try another word, or one of these:"}</p><nav class="tries" aria-label="${zh ? "常搜的" : "Common searches"}">${tries}</nav></div>`;
+  }
+  const days = [...new Set(shown.map(shownOn))];
+  const label = (d: string) =>
+    `${d === today ? (zh ? "今天 " : "Today, ") : d === addDays(today, 1) ? (zh ? "明天 " : "Tomorrow, ") : ""}${zh ? `${shortDate(d, v.lang)} ${WEEKDAY.zh[weekday(d)]}` : `${WEEKDAY.en[weekday(d)]} ${shortDate(d, v.lang)}`}`;
+  const sections = days
+    .map((d) => {
+      const on = shown.filter((e) => shownOn(e) === d);
+      return `<section class="part"><h3>${esc(label(d))}<span class="n">${on.length}${hidden(unit)}</span></h3><ol class="events">${on.map((e) => eventItem(e, d, v.lang, shared)).join("")}</ol></section>`;
+    })
+    .join("");
+  const more = sorted.length > shown.length ? `<p class="empty">${zh ? `只列了前 ${RESULTS_MAX} 个，多加一个词能缩小范围。` : `Showing the first ${RESULTS_MAX}: another word narrows it.`}</p>` : "";
+  return `${head}${sections}${more}`;
 }
