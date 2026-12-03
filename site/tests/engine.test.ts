@@ -6,7 +6,7 @@ import { coaching } from "../src/party/limbo/coach";
 import { limboLift, limboStyle } from "../src/party/limbo/music";
 import { GROOVES } from "../src/lib/music";
 import { styleForRequest, trackFor } from "../src/shared/dj/requests";
-import { DECK, MIX_FX, MIXER, SHARED_BY, SONG_SENT } from "../src/shared/dj/types";
+import { DECK, GIFT, MIX_FX, MIXER, SHARED_BY, SONG_SENT } from "../src/shared/dj/types";
 import { DANMU, DANMU_READY } from "../src/shared/dj/danmu";
 import { SFX, SFX_CATS, SFX_TIMES } from "../src/shared/dj/sfx";
 import { freshRoom, RoomEngine, type Output } from "../src/shared/engine/room";
@@ -5313,6 +5313,36 @@ test("dj: songs asked for by name: up next on the deck off the air, the drop pla
   }
   ok((e2.view("q1").game as V<"dj">).deck.reqs.length === DECK.reqMax, `${DECK.reqMax} waiting at most, the whole table`);
   void beat;
+});
+
+test("dj: 点给谁 (Steve on Dec 2): who a song is for and a line to them, cut and filtered, for the whole room and the big screen; a birthday song by the 🎂 or by its words", () => {
+  const e = new RoomEngine(freshRoom("DJGF", clock), host);
+  e.screenHello("tv-gf", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+    ["p3", "Cat"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const g = (pid: string, x: string, rest: Record<string, unknown> = {}) => {
+    e.act(pid, { a: "g", g: { x, ...rest } });
+    return e.flush();
+  };
+  g("p2", "req", { text: "晴天", to: "  Amy\n🎈 ", note: "祝你" + "快乐".repeat(40) });
+  let r = dv("p3").deck.reqs[0];
+  ok(r.to === "Amy 🎈" && Array.from(r.note ?? "").length === GIFT.note && r.bday === undefined, `who it's for (one line, trimmed) and a line cut at ${GIFT.note} characters, read by another phone too; no birthday`);
+  ok((e.view("tv-gf").game as V<"dj">).deck.reqs[0].to === "Amy 🎈", "and by the big screen");
+  g("p3", "req", { text: "生日歌", to: "x".repeat(30), bday: true });
+  r = dv("p1").deck.reqs[1];
+  ok(r.bday === true && Array.from(r.to ?? "").length === GIFT.to && r.note === undefined, `the 🎂: a birthday song; who it's for cut at ${GIFT.to} characters; no line`);
+  g("p1", "req", { text: "晴天", note: "Happy birthday Ben" });
+  ok(dv("p1").deck.reqs[2].bday === true, "a line wishing a happy birthday makes it a birthday song too");
+  clock += 6000;
+  g("p2", "req", { text: "稻香", to: "", note: "   ", bday: "yes" });
+  r = dv("p2").deck.reqs[3];
+  ok(r.to === undefined && r.note === undefined && r.bday === undefined, "left empty (or not a yes): a song like any other");
 });
 
 test("dj: a song found on YouTube: every field checked, its name only for its player and the host, played whole on the big screen, the deck waiting", () => {

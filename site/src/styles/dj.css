@@ -1458,3 +1458,171 @@
 .dj-file-note svg {
   flex: none;
 }
+
+/* 点给谁 on the big screen (GiftCard.tsx, Dec 2): a dedicated song coming on, big over everything
+   (the video and the 弹幕 too) for --gift-ms; a birthday adds the cake, the banner and confetti */
+.dj-gift {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.dj-gift.is-bday {
+  --gel: var(--gel-pink);
+}
+.dj-gift-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 1320px;
+  padding: 52px 84px 56px;
+  border-radius: 44px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in oklab, var(--gel) 30%, transparent), transparent 72%),
+    var(--night);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in oklab, var(--gel) 60%, transparent),
+    0 0 140px color-mix(in oklab, var(--gel) 42%, transparent),
+    0 40px 90px color-mix(in oklab, var(--night) 80%, transparent);
+  text-align: center;
+  animation:
+    dj-gift-in var(--dur-emphasis) var(--ease-pop) both,
+    dj-gift-out var(--dur-emphasis) var(--ease-out) calc(var(--gift-ms) - var(--dur-emphasis)) forwards;
+}
+.dj-gift.is-bday .dj-gift-card {
+  padding-top: 92px;
+}
+.dj-gift-cake {
+  position: absolute;
+  top: -84px;
+  font-size: 150px;
+  line-height: 1;
+  filter: drop-shadow(0 14px 30px color-mix(in oklab, var(--night) 70%, transparent));
+  animation: dj-gift-float 1.4s var(--ease-out) infinite alternate;
+}
+.dj-gift-bday {
+  font-family: var(--font-display);
+  font-size: 100px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, var(--gel-pink), var(--gel-amber), var(--gel-lemon), var(--gel-lime), var(--gel-cyan), var(--gel-orchid), var(--gel-pink));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: dj-gift-rainbow 5s linear infinite;
+}
+.dj-gift-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 24px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  line-height: 1.15;
+}
+.dj-gift-from {
+  color: var(--haze);
+  font-size: 56px;
+}
+.dj-gift-for {
+  color: var(--gel);
+  font-size: 42px;
+  font-weight: 800;
+}
+.dj-gift-to {
+  color: var(--moon);
+  font-size: 104px;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-shadow:
+    0 0 26px color-mix(in oklab, var(--gel) 85%, transparent),
+    0 0 90px color-mix(in oklab, var(--gel) 60%, transparent);
+}
+.dj-gift-note {
+  max-width: 1150px;
+  color: var(--moon);
+  font-family: var(--font-display);
+  font-size: 58px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.dj-gift-song {
+  margin-top: 10px;
+  padding: 10px 28px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--moon) 10%, transparent);
+  color: var(--haze);
+  font-size: 30px;
+  font-weight: 700;
+}
+.dj-gift-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  animation: dj-gift-out var(--dur-emphasis) var(--ease-out) calc(var(--gift-ms) - var(--dur-emphasis)) forwards;
+}
+.dj-gift-confetti i {
+  position: absolute;
+  top: -40px;
+  width: 14px;
+  height: 26px;
+  border-radius: 3px;
+  animation: dj-gift-fall 4s linear infinite both;
+}
+.dj-gift-confetti i.is-wide {
+  width: 28px;
+  height: 12px;
+}
+@keyframes dj-gift-in {
+  from {
+    opacity: 0;
+    transform: translateY(60px) scale(0.86);
+  }
+}
+@keyframes dj-gift-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dj-gift-float {
+  to {
+    transform: translateY(-14px) rotate(-4deg);
+  }
+}
+@keyframes dj-gift-rainbow {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes dj-gift-fall {
+  to {
+    transform: translate3d(70px, 1200px, 0) rotate(760deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dj-gift-card {
+    animation:
+      dj-gift-fade var(--dur-enter) linear both,
+      dj-gift-out var(--dur-emphasis) linear calc(var(--gift-ms) - var(--dur-emphasis)) forwards;
+  }
+  .dj-gift-confetti {
+    display: none;
+  }
+  .dj-gift-cake,
+  .dj-gift-bday {
+    animation: none;
+  }
+  @keyframes dj-gift-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

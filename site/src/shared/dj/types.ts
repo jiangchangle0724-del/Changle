@@ -271,7 +271,18 @@ export type SongReq = {
   /** put back on the 歌单 by 上一曲 (the song that was playing, and the one that was up next): first
    *  in line, in that order, whatever the order or 随机 */
   back?: true;
+  /** 点给谁 (Steve on Dec 2): who it's for, and a line to them, shown big on the TV when it comes on;
+   *  `bday`, a birthday song (cake and confetti on the TV, every phone lit) */
+  to?: string;
+  note?: string;
+  bday?: true;
 };
+
+/** 点给谁: the most characters of who a song is for, and of the line to them */
+export const GIFT = { to: 16, note: 40 } as const;
+
+/** a line that says it's a birthday (a birthday song without the 🎂 picked) */
+export const BDAY_WORDS = /生日|生快|birthday|b-?day|\bhbd\b/i;
 
 /** A song's name typed in: 1 to 60 characters (an emoji or a Chinese character counts as one). */
 export const REQ_CHARS = { min: 1, max: 60 } as const;
@@ -518,8 +529,8 @@ export type DjCommand =
   | { x: "unask"; id: string }
   /** ask for a song by name (the deck): `song`, the song list's id when they picked it there;
    *  `yt`, its video on YouTube (a pasted link or a search): [video id, title, channel];
-   *  on a night of the host's songs, `local`: one of them */
-  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string }
+   *  on a night of the host's songs, `local`: one of them. `to`, `note`, `bday`: 点给谁 (SongReq) */
+  | { x: "req"; text?: string; song?: number; yt?: [string, string, string]; local?: string; to?: string; note?: string; bday?: boolean }
   /** the player (anyone at the table, and the speaker: the shared phone): 播放 (carry on after 暂停),
    *  暂停, 切歌 (the next song now) and 上一曲 (the one before, again); `songskip`, an older page's 切歌 */
   | { x: "play" }

@@ -30,6 +30,8 @@ import {
   PAD_IDS,
   QUEUE_MAX,
   REQ_CHARS,
+  GIFT,
+  BDAY_WORDS,
   SET_PHASES,
   SHARED_BY,
   SONG_SENT,
@@ -474,6 +476,13 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
     const what = song ? { artist: song.a, song: song.id, ...tube } : yt ? { ...(yt.a ? { artist: yt.a } : {}), ...tube } : {};
     r = { id: trackId(s, api), by, text, ...what, style, track: trackFor(text), at: now };
   }
+  // 点给谁: who it's for and a line to them (either may be left out; the 弹幕's word filter on both:
+  // the whole room reads them on the TV), a birthday song
+  const to = maskDanmu(cleanAsk(g.to, GIFT.to));
+  const note = maskDanmu(cleanAsk(g.note, GIFT.note));
+  if (to) r.to = to;
+  if (note) r.note = note;
+  if (g.bday === true || (note && BDAY_WORDS.test(note))) r.bday = true;
   d.reqAt[by] = now;
   d.reqs.push(r);
   api.fx("req", by);

@@ -15,8 +15,13 @@ import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
 import type { Speaker } from "./speaker/speaker";
 
-/** What the screen says. */
-export const announceText = (name: string, zh: boolean) => (zh ? `下面这首来自 ${name}` : `Next up, a request from ${name}`);
+/** What the screen says; a song dedicated (点给谁, Dec 2) says who it's for, a birthday song says so. */
+export function announceText(name: string, zh: boolean, gift: { to?: string; bday?: true } = {}): string {
+  const { to, bday } = gift;
+  if (zh) return `下面这首来自 ${name}${bday ? (to ? `，祝 ${to} 生日快乐` : "，一首生日歌") : to ? `，点给 ${to}` : ""}`;
+  if (bday) return `Next up, from ${name}: ${to ? `happy birthday, ${to}!` : "a birthday song!"}`;
+  return `Next up, a request from ${name}${to ? `, for ${to}` : ""}`;
+}
 /** How long the words stay on the floor. */
 const SHOWN_MS = 3200;
 
@@ -62,7 +67,7 @@ export function useAnnounce(v: DjView, speaker: Speaker | null, nameOf: (pid: st
   useEffect(() => {
     if (!on || !into || !up || said.current.has(up.id)) return;
     said.current.add(up.id);
-    const text = announceText(nameOf(up.by), zh);
+    const text = announceText(nameOf(up.by), zh, up);
     setShown((x) => ({ text, n: (x?.n ?? 0) + 1 }));
     const voice = voiceSafe() ? voiceFor(zh) : null;
     if (import.meta.env.DEV) ((window as unknown as { __said?: unknown[] }).__said ??= []).push({ text, voice: voice?.name ?? null, at: Date.now() });

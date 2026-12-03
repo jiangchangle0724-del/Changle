@@ -87,6 +87,12 @@ export function reqLine(r: { text: string | null; artist?: string }, who: string
   return song ? `${who} asked for ${song}` : `${who} asked for a song`;
 }
 
+/** 点给谁 (Dec 2) beside a song in the line: "🎁 点给 Ben", "🎂 给 Ben 的生日歌". */
+export function giftTag(r: { to?: string; bday?: true }, zh: boolean): string {
+  if (r.bday) return zh ? `🎂 ${r.to ? `给 ${r.to} 的` : ""}生日歌` : `🎂 a birthday song${r.to ? ` for ${r.to}` : ""}`;
+  return r.to ? (zh ? `🎁 点给 ${r.to}` : `🎁 for ${r.to}`) : "";
+}
+
 /** Under a song asked for that brings its clip: whose 30 seconds they are, and what comes after. */
 export const CLIP_CREDIT = t("原曲片段来自 Apple Music，之后接 DJ 的 Remix", "Clip courtesy of Apple Music, then the DJ's remix");
 
