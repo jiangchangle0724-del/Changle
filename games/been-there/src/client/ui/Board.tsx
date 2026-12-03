@@ -289,6 +289,8 @@ export const LEAN = { tv: 30, table: 26 };
  */
 export const DRAW = 2;
 export const boardLean = (big: boolean): number => (big ? LEAN.tv : LEAN.table);
+/** How far two fingers can lean a phone's board back (degrees): from nearly over it to low over the table. */
+export const LEAN_RANGE = { min: 12, max: 50 };
 
 /**
  * Which space the table turns where. A phone with first-person moves keeps its own token at
@@ -409,7 +411,11 @@ export function Board({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const lean = boardLean(!!big);
+  // (how far the board leans back: the layout's, or as this phone's two fingers last set it)
+  const [tilt, setTilt] = useState<number | null>(() => (zoomable ? prefs.tilt : null));
+  const lean = tilt ?? boardLean(!!big);
+  // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
+  const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
   // Real travelers stand on the leaning board where the screen can draw them (ui/World3D.tsx); the 2D
   // tokens step aside while they show.
   const w3dWanted = world3dWanted();
@@ -488,7 +494,42 @@ export function Board({
       const p = project(x, y, rest(rot, lean), 1000);
       return [p.x - 500, p.y - 500];
     },
+    // Two fingers: a pinch picks the size it left the map nearest; a twist turns the table (till the turn
+    // passes, when it turns back to where it rests); both up or down lean the board back more or less,
+    // remembered on this phone (seen from lower down, the travelers and the towns stand up off it).
+    onSize: zoomable ? (next) => setMapSize(next) : undefined,
+    onTurn: (deg, done) => {
+      if (ride) return;
+      live.current.yaw = deg;
+      restView();
+      if (!done) return;
+      const r = rig.current;
+      live.current.yaw = 0;
+      if (r) r.turn(r.rotation() + deg);
+      restView();
+    },
+    onLean: (deg, done) => {
+      if (ride) return;
+      // (to half a degree: each lean's fit to the box is worked out once, ui/Ride.tsx leanFit)
+      const next = Math.round(2 * Math.max(LEAN_RANGE.min, Math.min(LEAN_RANGE.max, lean + deg))) / 2;
+      live.current.lean = next;
+      restView();
+      if (!done) return;
+      live.current.lean = null;
+      prefs.tilt = next;
+      setTilt(next);
+    },
   });
+  /** The board at rest, as two fingers have it this moment (no easing). */
+  const restView = () => {
+    const el = view.current;
+    const r = rig.current;
+    if (ride || !el || !r) return;
+    el.classList.remove("easing");
+    const c = rest(r.rotation() + live.current.yaw, live.current.lean ?? lean);
+    const w = (el.parentElement ?? el).clientWidth || 1;
+    viewBoard(el, c, r.rotation(), w);
+  };
   const hint = useMapHint(zoomable && size !== "s" && !moving);
   // Between moves the board rests as it lies (a move's camera has it meanwhile: ui/Ride.tsx), and on
   // the big screen its globe and centre card stand over its middle. Only a new lean eases over
@@ -499,7 +540,8 @@ export function Board({
     const el = view.current;
     const r = rig.current;
     if (ride || !el || !r) return;
-    const easing = leanShown.current !== null && leanShown.current !== lean;
+    // (a lean two fingers just set is there already: nothing to ease)
+    const easing = leanShown.current !== null && leanShown.current !== lean && prefs.tilt !== lean;
     leanShown.current = lean;
     el.classList.toggle("easing", easing);
     const c = rest(r.rotation(), lean);

@@ -301,6 +301,19 @@ which goes round the three, its marks saying which it is. The big screen always 
   least, even at the size that shows the whole board (`look`).
   Moving it is one CSS transform on `.board-pan`, a frame round `.board-view`, written on the animation
   clock and a layer of its own only while it moves (standing still, it's drawn sharp).
+* **Two fingers.** On a phone two fingers do what they do on a map app (`onSize`, `onTurn`, `onLean` in
+  `ui/mapView.ts`, worked in `ui/Board.tsx`). Pinched, the map grows or shrinks under them, the point
+  between them staying between them, up to a little past large; let go, it settles on the nearest of
+  the three sizes, kept as if picked from the menu, the view staying where the fingers left it.
+  Twisted past 12°, the table turns with them as a lazy Susan does, about its middle, and stays turned
+  until the turn passes (then it turns back to where it rests, as it always does). Both moved up the
+  screen together, the board leans back further (seen from lower down, so the travelers, the houses
+  and the landmarks stand up off it), down, it lies flatter: 12° to 50°, half a degree at a time,
+  kept on the phone (`prefs.tilt`, `bt.tilt`; 26° untouched). Both along together, the bigger map goes
+  with them. At small one finger still scrolls the page (`touch-action: pan-y`), two are the map's;
+  Safari's own page pinch stays off the board (`gesturestart`). On a laptop, Ctrl and the wheel (a
+  touchpad's pinch) zoom about the pointer the same way. Not on the big screen, and nothing during a
+  move (its camera has the view). Gestures move the view at once: nothing eases or slides.
 * **Your own move.** The ride's camera takes the view over where the map is (`release`): the dice
   tumble over the map as it was, the camera pushes in from there, and pulls back out to the map's size
   over where the token landed (`adopt`). One camera, no jump at either end, and nothing is drawn again
@@ -584,8 +597,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
   `stage3d.ts`; `cameraFor` works the same lean, turn, zoom and the phone's map zoom out as a view
-  and a projection, so a traveler's feet are on its space at rest, while the map is dragged, and
-  on every frame of a ride. The canvas wears the ride's far-side fade too.
+  and a projection, so a traveler's feet are on its space at rest, while the map is dragged, pinched,
+  turned or leaned by two fingers (above, "The map's size"), and on every frame of a ride. The canvas
+  wears the ride's far-side fade too.
 * **The 2D board still says where everyone is.** The tokens stay in the page (hidden while the 3D
   shows, `.boardwrap.w3d`): the layer reads each one's spot, size and mood, and the ride's token from
   `stage3d.ts`. Everything else on the board (buildings, stamps, lit spaces) is still the 2D board's.
