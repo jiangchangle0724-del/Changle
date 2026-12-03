@@ -24,6 +24,7 @@ Always:
 | Card | What | Files |
 | --- | --- | --- |
 | [C1](C1-second-opinion.md) | A second, independent implementation of the arithmetic, and a test that runs both over the same 10,000 ledgers | `site/tests/split/second.ts` (new), `site/tests/split-second.test.ts` (new) |
+| [C2](C2-sentence.md) | 一句话记账: an expense read out of one sentence, Chinese or English (no screens) | `site/src/split/sentence.ts` (new), `site/tests/split-sentence.test.ts` (new), an export at the end of `site/src/split/words.ts` |
 
 The cards for the screens (the other states of each screen, the words in both languages, CSV, the
 picture to share, screenshots) are written once the three sample screens are in `main`.
