@@ -445,3 +445,33 @@
 .pd-sheet .pd-settings {
   justify-content: flex-start;
 }
+
+/* ---------- 点名卡: the player a card names, printed like a highlighter mark ---------- */
+.pd-who {
+  padding: 0 var(--space-1);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--pd-light) 30%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* online: the player a 点名卡 names waits for the others' answers */
+.pd-about-me {
+  margin: 0;
+  color: var(--gel);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: var(--leading);
+  text-align: center;
+}
+
+/* shared by the one-phone and online screens: */
+/* confetti for 全员沦陷 and the titles (with reduced motion it never fires) */
+.pd-confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

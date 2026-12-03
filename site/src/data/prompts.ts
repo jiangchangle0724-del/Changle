@@ -28,7 +28,8 @@ const c = (zh: string, en: string, cat: Cat): Prompt => ({ zh, en, cat });
  * Each card is written in both languages the way people at a party say it, not translated word for
  * word, and reads on from its lead line: 我从来没有 cards from "我曾经……" / "Never have I ever…",
  * 谁最有可能 cards from "在座谁最有可能……" / "Who's most likely to…". A phone shows its own language
- * big and the other one small. The online rooms keep a card by its place in its list, so new cards
+ * big and the other one small. 点名卡 carry {who}: the name of a player at the table, picked when
+ * the card is dealt. The online rooms keep a card by its place in its list, so new cards
  * only ever go at the end. 12-02's cards drew on lists people share online (flat.social, AhaSlides,
  * Jotform and others) and on 豆包's web search, rewritten for a table in Vancouver, and on our own.
  */
@@ -285,6 +286,25 @@ export const NEVER: Prompt[] = [
   c("面试紧张到说话结巴", "stammered through a job interview", "work"),
   c("挂过科", "failed a class", "work"),
   c("交之前才发现格式全错", "found out the format was all wrong right before handing it in", "work"),
+  // 12-03: 点名卡, naming a player at the table ({who}; see shared/prompts.ts)
+  c("被{who}放过鸽子", "been stood up by {who}", "life"),
+  c("和{who}吵过架", "had a fight with {who}", "life"),
+  c("借过{who}的东西没还", "borrowed something from {who} and never gave it back", "life"),
+  c("跟{who}撒过谎", "lied to {who}", "life"),
+  c("觉得{who}第一眼很高冷", "thought {who} seemed cold when we first met", "life"),
+  c("不知不觉学会了{who}的口头禅", "caught myself using {who}'s catchphrase", "life"),
+  c("在心里吐槽过{who}的穿搭", "silently judged {who}'s outfit", "awk"),
+  c("截图过{who}的朋友圈", "screenshotted one of {who}'s posts", "awk"),
+  c("把{who}的秘密告诉过别人", "told someone {who}'s secret", "awk"),
+  c("在{who}面前出过大糗", "embarrassed myself badly in front of {who}", "awk"),
+  c("偷看过{who}的手机屏幕", "peeked at {who}'s phone screen", "awk"),
+  c("跟{who}一起逃过课或翘过班", "skipped class or work with {who}", "work"),
+  c("喝多了给{who}打过电话", "drunk-called {who}", "party"),
+  c("和{who}一起喝到天亮", "been out drinking with {who} until sunrise", "party"),
+  c("想过撮合{who}和别人", "thought about setting {who} up with someone", "love"),
+  c("帮{who}追过人", "helped {who} win someone over", "love"),
+  c("对{who}动过心", "had feelings for {who}", "spicy"),
+  c("梦见过{who}", "had a dream about {who}", "spicy"),
 ];
 
 /** Read as "在座谁最有可能……" / "Who's most likely to…". Everyone points; the most pointed-at drinks. */
@@ -511,6 +531,31 @@ export const LIKELY: Prompt[] = [
   c("面试紧张到结巴", "stammer through a job interview", "work"),
   c("工作群消息假装没看见", "pretend not to see work messages", "work"),
   c("期末周连着熬好几个通宵", "pull several all-nighters in finals week", "work"),
+  // 12-03: 点名卡, naming a player at the table ({who}; see shared/prompts.ts)
+  c("替{who}保守秘密一辈子", "keep {who}'s secret for life", "life"),
+  c("跟{who}吵完架五分钟就和好", "make up with {who} five minutes after a fight", "life"),
+  c("跟{who}抢最后一块肉", "fight {who} for the last piece of meat", "life"),
+  c("在{who}家借住一个月", "crash at {who}'s place for a month", "life"),
+  c("被{who}骗得团团转", "get completely fooled by {who}", "life"),
+  c("把{who}的秘密说漏嘴", "let {who}'s secret slip", "awk"),
+  c("跟{who}一起被拍成表情包", "end up in a meme with {who}", "awk"),
+  c("学{who}学得最像", "do the best impression of {who}", "awk"),
+  c("把{who}的生日记错", "get {who}'s birthday wrong", "awk"),
+  c("被{who}拉去通宵", "get dragged out all night by {who}", "party"),
+  c("帮{who}挡酒", "take a drink for {who}", "party"),
+  c("在{who}的婚礼上致辞", "give the speech at {who}'s wedding", "party"),
+  c("跟{who}在 KTV 合唱情歌", "sing a love duet with {who} at karaoke", "party"),
+  c("给{who}介绍对象", "set {who} up on a date", "love"),
+  c("知道{who}所有前任的名字", "know the names of all of {who}'s exes", "love"),
+  c("在{who}失恋时陪着通宵", "stay up all night with {who} after a breakup", "love"),
+  c("和{who}合伙开店", "open a business with {who}", "work"),
+  c("替{who}写作业或报告", "do {who}'s homework or report for them", "work"),
+  c("和{who}一起搬去别的城市", "move to another city with {who}", "abroad"),
+  c("在地球另一边偶遇{who}", "run into {who} on the other side of the world", "abroad"),
+  c("偷偷暗恋{who}", "have a secret crush on {who}", "spicy"),
+  c("和{who}传绯闻", "get rumored to be dating {who}", "spicy"),
+  c("被{who}撩到脸红", "get flustered by {who}'s flirting", "spicy"),
+  c("半夜给{who}发消息", "text {who} late at night", "spicy"),
 ];
 
 export const CARDS: Record<Mode, readonly Prompt[]> = { never: NEVER, likely: LIKELY };

@@ -3,7 +3,7 @@
  * account's ledgers (the ones on this phone kept here only are among them until they reach the
  * account); signed out, the ones kept on this phone only. Starting one needs a sign-in.
  */
-import { ChevronRight, CircleAlert, CloudOff, LogIn, Lock, Plus, ReceiptText } from "lucide-react";
+import { CircleAlert, CloudOff, LogIn, Lock, Plus, ReceiptText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
@@ -19,13 +19,13 @@ import { Pill } from "../ui/Pill";
 import { RosterChip } from "../ui/RosterChip";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/Toast";
-import { MAX_MEMBERS, spent, type Ledger } from "./core";
+import { expensesOf, MAX_MEMBERS, settlement, spent, type Ledger } from "./core";
 import { money } from "./format";
 import { standing } from "./lines";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
 import { Invitations, PickFriends, useInvitations } from "./Friends";
 import { justStarted, pickFriends } from "./invites";
-import { Bar } from "./parts";
+import { Bar, FacePile } from "./parts";
 import type { Person } from "./shape";
 import { isKept, newId, useSaved } from "./store";
 import type { Held } from "./sync";
@@ -125,10 +125,12 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
 function LedgerCard({ ledger, held, me, lang }: { ledger: Ledger; held: Held; me: string | undefined; lang: Lang }) {
   const sync = useSync(ledger.id);
   const mine = standing(ledger, me, lang);
+  // (squared: the little red seal on its corner, as on its settle page)
+  const square = expensesOf(ledger).length > 0 && settlement(ledger).clear;
   // (one thing at most: what didn't stick, then what hasn't gone up, then that the ledger is locked)
   const flag = held.lost.length ? "cardLost" : (held.waiting.length || !held.made) && (sync.away || sync.trouble) ? "cardUnsent" : ledger.locked !== undefined ? "cardLocked" : null;
   return (
-    <a className="split-ledger" href={`/split/${ledger.id}`}>
+    <a className={`split-ledger${square ? " is-square" : ""}`} href={`/split/${ledger.id}`}>
       <span className="split-ledger-text">
         <strong>{ledger.name}</strong>
         <span>
@@ -142,7 +144,13 @@ function LedgerCard({ ledger, held, me, lang }: { ledger: Ledger; held: Held; me
           </span>
         )}
       </span>
-      <ChevronRight aria-hidden="true" />
+      {/* who is in it, as their faces (named by the line above) */}
+      <FacePile ledger={ledger} most={3} />
+      {square && (
+        <span className="split-ledger-seal" aria-hidden="true">
+          {W.name.zh}
+        </span>
+      )}
     </a>
   );
 }

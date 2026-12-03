@@ -4,6 +4,7 @@
  *  2. Names on the ring: a long one gets smaller, then cut short.
  *  3. What one phone keeps between games: the table's own cards, and which cards it has dealt.
  *  4. Each player's limits: which cards they skip.
+ *  5. The table's soundtrack on one phone: a slow, quiet groove for each heat.
  */
 const store = new Map<string, string>();
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -16,6 +17,7 @@ const { fairSeats, fitName, freshFirst, markSeen, OWN_MAX, readOwn, writeOwn } =
 const { DARES, TRUTHS, SECRETS, limitsOf, heatFor } = await import("../src/data/truthDare");
 const { SLIP_MAX, SLIP_TEXT } = await import("../src/shared/engine/games/truth");
 const { OWN_TEXT } = await import("../src/games/truthRules");
+const { BEDS } = await import("../src/games/truthMusic");
 
 let failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -135,6 +137,15 @@ ok(
   clearOfAll(TRUTHS, "truth") >= 30 && clearOfAll(DARES, "dare") >= 30 && clearOfAll(SECRETS, "secret") >= 30,
   `with every limit on, still plenty: ${clearOfAll(TRUTHS, "truth")} truths, ${clearOfAll(DARES, "dare")} dares, ${clearOfAll(SECRETS, "secret")} whispers`,
 );
+
+// 5. the soundtrack: four bars of sixteen steps a part, slow and quiet enough to talk over
+for (const h of [1, 2, 3] as const) {
+  const s = BEDS[h];
+  const bars = [s.bass, s.chords?.prog, s.lead?.bars].filter((x) => x !== undefined);
+  ok(bars.every((b) => b.length === 4) && [s.bass, s.lead?.bars].every((b) => !b || b.every((bar) => bar.length === 16)), `heat ${h}: every part of the groove runs four bars`);
+  ok(s.bpm >= 60 && s.bpm <= 100 && s.gain <= 0.45, `heat ${h}: ${s.bpm} bpm at ${s.gain}, under the table's talk`);
+}
+ok(BEDS[1].bpm < BEDS[2].bpm && BEDS[3].kick?.filter(Boolean).length === 2, "spicy runs quicker than mild; 特辣 beats like a heart (two kicks a bar)");
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);
