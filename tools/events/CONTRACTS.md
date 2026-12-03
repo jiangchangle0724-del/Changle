@@ -302,7 +302,11 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
   (Open Graph), still `noindex`. Over, changed at its source or never listed: 404, saying so. The
   saved list adds every saved event to the calendar at once (`/go/e/<slug>,<slug>,….ics`, up to 50;
   the Chinese page's file has the Chinese names, the source's own in the description). The language
-  switch keeps an event's page (only `/go` gains the slash). Events that started on an earlier day are folded under the day's
+  switch keeps an event's page (only `/go` gains the slash). A picture its site won't give (3
+  December) is left out rather than shown broken (a listener in the head, `SCRIPT`): a card's picture
+  goes, a highlight without its picture leaves its row, a row with none left goes. Moving to another
+  day, filter or search fades the page into the next where the browser can (`@view-transition`, the
+  token's 200 ms), and not with reduced motion. Events that started on an earlier day are folded under the day's
   own; a night that ends by 05:00 isn't on the next day's list. Since 29 November (Steve: "按你的想法做"):
   the three filters are one row of menus (`details name="filter"`, the one chosen lit and named; a tap
   elsewhere closes it), the day strip stays at the top of a phone's screen, the day's own events come
