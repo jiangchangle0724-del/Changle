@@ -27,7 +27,10 @@ export interface Dancer {
   rated?: { r: number; gold: boolean; at: number };
   /** the parts their camera saw wrong on their last beat (a bit each, body.ts PARTS), and when */
   wrong?: { mask: number; at: number };
+  /** their beats on the beat in a row: from STREAK_FROM, shown with their word (×12) */
+  streak?: number;
 }
+const STREAK_FROM = 5;
 
 /** The ratings' colours (MISS to PERFECT), and how long a word stays over a dancer (ms). */
 export const RATED = ["#ff6b8b", "#b49bff", "#63d39f", "#7ad7ff", "#fff3a8"];
@@ -180,7 +183,10 @@ export class Crowd {
       }
       // the word for their last beat, over their head
       const wordAge = local - (d.rated?.at ?? -1e9);
-      if (d.rated && wordAge >= 0 && wordAge < WORD_MS) this.word(d.rated.gold ? this.words[5]! : this.words[d.rated.r]!, d.rated.gold ? GOLD : RATED[d.rated.r]!, cx, floorY - 2.02 * scale, slot, wordAge);
+      if (d.rated && wordAge >= 0 && wordAge < WORD_MS) {
+        const run = d.rated.r >= 2 && (d.streak ?? 0) >= STREAK_FROM ? ` ×${d.streak}` : "";
+        this.word((d.rated.gold ? this.words[5]! : this.words[d.rated.r]!) + run, d.rated.gold ? GOLD : RATED[d.rated.r]!, cx, floorY - 2.02 * scale, slot, wordAge);
+      }
       // the name
       g.shadowBlur = 0;
       g.globalAlpha = quiet ? 0.5 : 1;

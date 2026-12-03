@@ -28,7 +28,7 @@ import { CoachStage } from "./coach/stage";
 import { Synth, playBeat } from "./synth";
 import { Tube, tapFirst } from "./tube";
 import { tuneFor } from "./tunes";
-import { awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, highlightText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
+import { allPerfectText, awardName, awardWhy, bodyHint, clockOf, danceName, difficultyName, goldAheadText, goldCheerText, highlightText, litCount, moveHow, moveName, moveOther, ratingWords, remindBox, routineName, songArtist, songTitle, stageHint, stageName, stepsList } from "./words";
 
 /** Calibration: 8 clicks, 1.2 s apart (so a tap up to 400 ms late still pairs with the right click). */
 const CAL_CLICKS = 8;
@@ -80,7 +80,12 @@ const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const crowd = new Crowd(reducedMotion);
 /** The stage's lights while a dance plays (coach/lights.ts). */
 const lights = new StageLights(reducedMotion);
-const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: number; shown: number; shownAt: number; rated?: { r: number; gold: boolean; at: number }; wrong?: { mask: number; at: number } }>();
+const pulses = new Map<string, { e: number; at: number; hitAt: number; goldAt: number; shown: number; shownAt: number; rated?: { r: number; gold: boolean; at: number }; wrong?: { mask: number; at: number }; streak?: number }>();
+/** When the whole floor last got a beat PERFECT together (page clock), and how near their words must come (ms) */
+let allPerfectAt = -1e9;
+const ALL_PERFECT_MS = 450;
+/** ... and not again for this long, so it stays a moment (ms) */
+const ALL_PERFECT_GAP_MS = 6000;
 /** Camera players' joints as they last came (client/camera/body.ts liveJoints), and when (page clock). */
 const lives = new Map<string, { p: number[]; at: number }>();
 /** A camera player's joints this old (ms) and they're drawn from the coach's move again */
@@ -422,7 +427,10 @@ function onMsg(m: ServerMsg) {
       // (a beat judged: the word over them, and the parts their camera saw wrong, red a moment)
       const rated = m.v && m.r !== undefined ? { r: m.r, gold, at: local } : was?.rated;
       const wrong = m.v ? { mask: m.o ?? 0, at: local } : was?.wrong;
-      pulses.set(m.playerId, { e: m.e, at: local, hitAt: hit ? local : (was?.hitAt ?? 0), goldAt: gold ? local : (was?.goldAt ?? 0), shown: was?.shown ?? 0, shownAt: was?.shownAt ?? local, rated, wrong });
+      // (their run of beats on the beat, shown beside their word)
+      const streak = m.v ? (hit ? (was?.streak ?? 0) + 1 : 0) : (was?.streak ?? 0);
+      pulses.set(m.playerId, { e: m.e, at: local, hitAt: hit ? local : (was?.hitAt ?? 0), goldAt: gold ? local : (was?.goldAt ?? 0), shown: was?.shown ?? 0, shownAt: was?.shownAt ?? local, rated, wrong, streak });
+      if (m.v === "hit" && m.r === 4) allPerfect(local);
       if (m.v && m.r !== undefined && state?.phase === "dancing" && takes.has(m.playerId)) takeOf(m.playerId).rated.push({ at: local, r: m.r, gold });
       if (hit && local - popAt > 90) {
         popStep = local - popAt < 700 ? popStep + 1 : 0;
@@ -1073,6 +1081,25 @@ function frameGold(now: number) {
   if (parts.gold?.textContent && now > goldCheerUntil) parts.gold.textContent = "";
 }
 
+/**
+ * The whole floor PERFECT on the same beat (two dancers or more, each one dancing now with a PERFECT
+ * word that came within ALL_PERFECT_MS): the floor says so, the lights flash, a boom.
+ */
+function allPerfect(local: number) {
+  if (local - allPerfectAt < ALL_PERFECT_GAP_MS || !state) return;
+  const dancing = state.players.map((p) => pulses.get(p.id)).filter((pu) => pu && local - pu.at < 2500);
+  if (dancing.length < 2) return;
+  if (!dancing.every((pu) => pu!.rated && pu!.rated.r === 4 && local - pu!.rated.at < ALL_PERFECT_MS)) return;
+  allPerfectAt = local;
+  lights.flash(local);
+  synth.boom(0.25);
+  // (the gold move's cheer, if one is up, keeps its place)
+  if (parts.gold && pageClock() > goldCheerUntil) {
+    parts.gold.textContent = allPerfectText();
+    goldCheerUntil = pageClock() + 1600;
+  }
+}
+
 /** The stage's lights now: the beat, gold or not, and how lit the floor is (its streak against a full bar). */
 function lightCue(now: number): LightCue | null {
   const spot = spotAt(playing.run, now);
@@ -1108,6 +1135,7 @@ function frameCrowd(now: number) {
       live: live && local - live.at < LIVE_MS ? live.p : undefined,
       rated: pu?.rated,
       wrong: pu?.wrong,
+      streak: pu?.streak ?? 0,
     };
   });
   crowd.words = ratingWords();
@@ -1229,7 +1257,7 @@ Object.assign(window, {
       const c = bestClip(takes, takeBeatMs);
       return c ? { name: state?.players.find((p) => p.id === c.id)?.name ?? null, perfect: c.perfect, beats: c.beats, frames: c.frames.length, shown: !!document.querySelector(".highlight-canvas") } : null;
     },
-    crowd: () => (state?.players ?? []).map((p) => ({ name: p.name, live: performance.now() - (lives.get(p.id)?.at ?? -1e9) < LIVE_MS, rated: pulses.get(p.id)?.rated?.r ?? null, wrong: pulses.get(p.id)?.wrong?.mask ?? 0 })),
+    crowd: () => (state?.players ?? []).map((p) => ({ name: p.name, live: performance.now() - (lives.get(p.id)?.at ?? -1e9) < LIVE_MS, rated: pulses.get(p.id)?.rated?.r ?? null, wrong: pulses.get(p.id)?.wrong?.mask ?? 0, streak: pulses.get(p.id)?.streak ?? 0 })),
     cal: () => cal,
     grid: danceGrid,
     run: () => playing.run.map((b) => ({ t: b.t, ms: b.ms, stage: b.stage, move: b.move?.id ?? null, count: b.count, score: b.score, danceBeat: b.danceBeat, ...(b.gold ? { gold: true } : {}) })),

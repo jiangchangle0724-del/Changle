@@ -107,6 +107,10 @@ instead, `site/src/party/dj/`.)
   screen, or with reduced motion), on easy in the order the players came and without scores (no
   ranking), on medium and hard best first with the score; beside the highlight when there is one.
   Each phone shows its own stars.
+- **The whole floor PERFECT together**: when every dancer dancing now (two or more) gets the same
+  beat PERFECT (their words within 450 ms), the floor's line says 全场完美！, the lights flash a third of
+  a second (brighter, no strobing) and there's a boom; then not again for six seconds. And a
+  dancer's run of beats on the beat shows beside their word from five on (完美 ×12).
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
