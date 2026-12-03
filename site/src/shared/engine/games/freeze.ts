@@ -13,10 +13,14 @@ import { t, type Api, type GameDef } from "../api";
  * speed and everyone dances in slow motion, from Johann Sebastian Joust (slow music, slow moves). A
  * phone in the hand that moves fast then gives its owner away, as at the freeze. The cut can land in
  * the slow part. All on the bar grid, so every phone slows on the same beat.
+ * The camera (摄像头当裁判): a phone that isn't dancing (someone just watching, or out of the game)
+ * stands on the table and judges through its camera. It boxes whoever moves in the hold but can't
+ * tell who they are, so when it saw someone move, the judging waits (up to CHECK_MS) while its
+ * phone, or the host, taps their names on the photo.
  */
 
 type S = {
-  phase: "ready" | "dance" | "freeze" | "result" | "end";
+  phase: "ready" | "dance" | "freeze" | "check" | "result" | "end";
   mode: "out" | "drink";
   round: number;
   groove: string;
@@ -42,6 +46,12 @@ type S = {
   slowEnd: number;
   /** caught moving fast in the slow stretch (also in moved) */
   fast: string[];
+  /** the phone judging through its camera (not dancing), if any */
+  cam: string | null;
+  /** how many the camera saw move in this hold (-1: it hasn't said) */
+  camSaw: number;
+  /** check: when the judging goes ahead without the camera's names */
+  checkAt: number;
 };
 
 const GROOVES = ["disco", "house", "funk", "electro", "hiphop"];
@@ -55,6 +65,8 @@ export const POSE_COUNT = 12;
 export const GROOVE_BPM: Record<string, number> = { disco: 118, house: 124, funk: 104, electro: 128, hiphop: 90 };
 /** a moment, after the music slows, to slow down before a held phone judges itself */
 export const SLOW_GRACE_MS = 1200;
+/** how long the judging waits for the camera's phone to name whoever it boxed */
+export const CHECK_MS = 20000;
 
 function startRound(s: S, api: Api) {
   s.round += 1;
@@ -79,6 +91,8 @@ function startRound(s: S, api: Api) {
   s.judgeAt = s.stopAt + FREEZE_MS;
   s.moved = [];
   s.fast = [];
+  s.camSaw = -1;
+  s.checkAt = 0;
   // a new pose each round, never the same twice running
   s.pose = s.poses ? (s.pose < 0 ? api.int(POSE_COUNT) : (s.pose + 1 + api.int(POSE_COUNT - 1)) % POSE_COUNT) : -1;
   s.nextAt = 0;
@@ -86,6 +100,13 @@ function startRound(s: S, api: Api) {
   api.timer("stop", s.stopAt);
   api.timer("judge", s.judgeAt);
   api.clear("auto");
+}
+
+/** The camera's names are in (or it went): judge now. */
+function done(s: S, api: Api) {
+  api.clear("check");
+  s.checkAt = 0;
+  judge(s, api);
 }
 
 function judge(s: S, api: Api) {
@@ -119,6 +140,8 @@ function judge(s: S, api: Api) {
 export const freeze: GameDef<S> = {
   id: "freeze",
   min: 2,
+  // a phone just watching can stand up as the camera and name whoever it boxed
+  watcherActs: ["cam", "camsaw", "camdone", "catch"],
   init(api) {
     return {
       phase: "ready",
@@ -141,6 +164,9 @@ export const freeze: GameDef<S> = {
       slowAt: 0,
       slowEnd: 0,
       fast: [],
+      cam: null,
+      camSaw: -1,
+      checkAt: 0,
     };
   },
 
@@ -191,10 +217,35 @@ export const freeze: GameDef<S> = {
         return;
       }
       case "catch": {
+        // the host, or the camera's phone (from its photo)
         const target = String(g.pid ?? "");
-        if (!host || s.phase !== "freeze" || !s.alive.includes(target)) return;
+        if ((!host && pid !== s.cam) || (s.phase !== "freeze" && s.phase !== "check") || !s.alive.includes(target)) return;
         if (s.moved.includes(target)) s.moved = s.moved.filter((p) => p !== target);
         else s.moved.push(target);
+        return;
+      }
+      case "cam": {
+        // a phone that isn't on the floor stands up as the camera (the last one to ask); its phone or the host stands it down
+        if (g.on) {
+          if (s.alive.includes(pid) && s.phase !== "end") return;
+          s.cam = pid;
+        } else if (pid === s.cam || host) {
+          s.cam = null;
+          if (s.phase === "check") done(s, api);
+        }
+        return;
+      }
+      case "camsaw": {
+        // the camera's count at the end of the hold (a late one that saw nobody ends the wait)
+        if (pid !== s.cam || (s.phase !== "freeze" && s.phase !== "check")) return;
+        s.camSaw = Math.max(0, Math.min(20, Math.round(Number(g.n) || 0)));
+        if (s.phase === "check" && s.camSaw === 0) done(s, api);
+        return;
+      }
+      case "camdone": {
+        // the names are in: judge
+        if ((pid !== s.cam && !host) || s.phase !== "check") return;
+        done(s, api);
         return;
       }
       case "sensor": {
@@ -205,7 +256,9 @@ export const freeze: GameDef<S> = {
       }
       case "again": {
         if (!host || s.phase !== "end") return;
-        Object.assign(s, { phase: "ready", round: 0, alive: api.ids(), out: [], moved: [], winner: null, auto: true, pose: -1, nextAt: 0, slowAt: 0, slowEnd: 0, fast: [] });
+        Object.assign(s, { phase: "ready", round: 0, alive: api.ids(), out: [], moved: [], winner: null, auto: true, pose: -1, nextAt: 0, slowAt: 0, slowEnd: 0, fast: [], camSaw: -1, checkAt: 0 });
+        // someone out who held the camera dances again
+        if (s.cam && s.alive.includes(s.cam)) s.cam = null;
         return;
       }
     }
@@ -215,22 +268,36 @@ export const freeze: GameDef<S> = {
     if (key === "stop" && s.phase === "dance") {
       s.phase = "freeze";
       api.fx("freeze");
-    } else if (key === "judge" && s.phase === "freeze") judge(s, api);
+    } else if (key === "judge" && s.phase === "freeze") {
+      // the camera saw someone move (or hasn't said): wait for its phone to name them
+      if (s.cam && api.online(s.cam) && s.camSaw !== 0) {
+        s.phase = "check";
+        s.checkAt = api.now + CHECK_MS;
+        api.timer("check", s.checkAt);
+      } else judge(s, api);
+    } else if (key === "check" && s.phase === "check") judge(s, api);
     else if (key === "auto" && s.phase === "result" && s.auto) startRound(s, api);
   },
 
   join(s, pid) {
+    // the camera's phone came onto the floor: it isn't the camera any more
+    if (s.cam === pid) s.cam = null;
     // in drinking mode anyone can jump on the floor; knockout waits for the next game
     if (s.mode === "drink" || s.phase === "ready") if (!s.alive.includes(pid)) s.alive.push(pid);
   },
 
   leave(s, pid, api) {
+    if (s.cam === pid) {
+      s.cam = null;
+      if (s.phase === "check") done(s, api);
+    }
     s.alive = s.alive.filter((p) => p !== pid);
     s.sensors = s.sensors.filter((p) => p !== pid);
     s.moved = s.moved.filter((p) => p !== pid);
     if (s.mode === "out" && s.phase !== "ready" && s.phase !== "end" && s.alive.length <= 1) {
       api.clear("stop");
       api.clear("judge");
+      api.clear("check");
       api.clear("auto");
       s.phase = "end";
       s.winner = s.alive[0] ?? null;
@@ -261,6 +328,9 @@ export const freeze: GameDef<S> = {
       slowAt: s.slowAt,
       slowEnd: s.slowEnd,
       fast: s.fast,
+      cam: s.cam,
+      camSaw: s.camSaw,
+      checkAt: s.checkAt,
     };
   },
 };

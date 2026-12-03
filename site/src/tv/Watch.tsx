@@ -1,4 +1,4 @@
-import { Eye, Luggage, MonitorSpeaker, UsersRound, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
+import { Camera, Eye, Luggage, MonitorSpeaker, UsersRound, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { GAME_BY_ID } from "../games/registry";
@@ -10,6 +10,7 @@ import { useRoom } from "../online/RoomContext";
 import { DANCE } from "../party/dance/link";
 import { HANGON } from "../party/hangon/link";
 import { hideUrl, markWent as markWentHide } from "../party/hide/link";
+import { FreezeCamera, freezeCamera } from "../party/freeze/camera";
 import { markWent as markWentStage, type StageLink } from "../party/stage/link";
 import { useWakeLock } from "../party/sensors";
 import { markWent, tripUrl } from "../party/trip/link";
@@ -32,7 +33,7 @@ import "./states.css";
  * A few buttons fade in at a tap: play (back to a seat in the game), sound, language.
  */
 export default function Watch({ v }: { v: GameView }) {
-  const { room, act, status, code } = useRoom();
+  const { room, act, status, code, me } = useRoom();
   const { lang, setLang, sound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
@@ -117,6 +118,20 @@ export default function Watch({ v }: { v: GameView }) {
           >
             {want && sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
           </button>
+          {/* 木头人蹦迪: this phone, stood on the table, can judge through its camera (it then shows the game's camera screen) */}
+          {v.id === "freeze" && v.cam !== me && v.phase !== "end" && FreezeCamera.supported() && (
+            <button
+              type="button"
+              className="watch-btn"
+              onClick={() => {
+                void freezeCamera().start();
+                act({ a: "g", g: { x: "cam", on: true } });
+              }}
+            >
+              <Camera size={18} />
+              {zh ? "当摄像头裁判" : "Be the camera judge"}
+            </button>
+          )}
           <button type="button" className="watch-btn is-main" onClick={() => act({ a: "watch", on: false })}>
             {zh ? "上桌" : "Play"}
           </button>

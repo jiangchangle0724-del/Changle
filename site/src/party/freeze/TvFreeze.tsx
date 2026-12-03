@@ -31,7 +31,7 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
   const { seat, name, players } = useSeats();
   const { now } = useRoom();
   const cut = useReached(v.phase === "dance" ? v.stopAt : null);
-  const frozen = v.phase === "freeze" || (v.phase === "dance" && cut);
+  const frozen = v.phase === "freeze" || v.phase === "check" || (v.phase === "dance" && cut);
   // the music's first beat on this screen's clock: the floor and the dancers move with it
   const startPerf = useMemo(() => perfAt(v.musicAt, now()), [v.musicAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // the slow stretch (慢动作), if this round has one
@@ -152,6 +152,17 @@ export default function TvFreeze({ v, sound }: TvViewProps<FreezeView>) {
                     )
                 : tx("全都定住了！", "Nobody moved!")}
           </h1>
+        ) : v.phase === "check" ? (
+          <>
+            <h1 className="tvfz-stop">
+              <Bi t={{ zh: "定住！", en: "Freeze!" }} />
+            </h1>
+            <p className="tvfz-line">
+              {v.camSaw > 0
+                ? tx(`摄像头看到 ${v.camSaw} 人动了，${name(v.cam ?? "")} 在对名字`, `The camera saw ${v.camSaw} move. ${name(v.cam ?? "")} is naming them`)
+                : tx(`等 ${name(v.cam ?? "")} 的摄像头`, `Waiting for ${name(v.cam ?? "")}'s camera`)}
+            </p>
+          </>
         ) : frozen ? (
           <h1 className="tvfz-stop">
             <Bi t={{ zh: "定住！", en: "Freeze!" }} />

@@ -42,6 +42,15 @@ function loadModel(): Promise<PoseLandmarker> {
   return model;
 }
 
+let shared: FreezeCamera | null = null;
+/**
+ * The page's one camera. A phone just watching starts it in the tap that makes it the camera, while
+ * it still shows the big screen's view; the game's own screen then takes over the same camera.
+ */
+export function freezeCamera(): FreezeCamera {
+  return (shared ??= new FreezeCamera());
+}
+
 export class FreezeCamera {
   status: CamStatus = "off";
   facing: "user" | "environment" = "environment";
@@ -60,6 +69,8 @@ export class FreezeCamera {
   private lastVideoTime = -1;
   private readonly judge = camJudge();
   private readonly subs = new Set<() => void>();
+  /** how many screens are using it (it stops when none is) */
+  users = 0;
   /** the word on a box whose person moved */
   word = "动了";
 

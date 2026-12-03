@@ -49,6 +49,8 @@ export interface GameDef<S> {
   min: number;
   /** a big screen opening a table for this game starts it straight away (the DJ booth) */
   auto?: boolean;
+  /** moves someone just watching may still make (木头人蹦迪: a phone on the table judging through its camera) */
+  watcherActs?: readonly string[];
   init(api: Api): S;
   act(s: S, pid: string, g: GameAction, api: Api): void;
   /**

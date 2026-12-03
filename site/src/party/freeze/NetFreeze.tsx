@@ -1,4 +1,4 @@
-import { Crown, Hand, Pause, Play, Smartphone, Snail } from "lucide-react";
+import { Camera, CameraOff, Check, Crown, Hand, Pause, Play, Smartphone, Snail } from "lucide-react";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { audioRunning, onAudioReset } from "../../lib/audio/engine";
@@ -14,6 +14,8 @@ import { usePenaltyText, useStore } from "../../store";
 import { useSecondsLeft } from "../common";
 import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors";
 import { SLOW_GRACE_MS } from "../../shared/engine/games/freeze";
+import { FreezeCamera } from "./camera";
+import { CamPanel, camTrouble, useFreezeCam } from "./camview";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
 import { useDancing, useFreezeWatch, useSlowWatch } from "./motion";
 import { PoseCard, Stage, stagePose, StillMeter, type StagePhase } from "./parts";
@@ -42,7 +44,12 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   const alive = v.alive.includes(me);
   const caught = v.moved.includes(me);
   const knockout = v.mode === "out";
-  useWakeLock(v.phase === "dance" || v.phase === "freeze");
+  // a phone just watching (or out of the game) can stand on the table as the camera
+  const fc = useFreezeCam();
+  const isCam = v.cam === me;
+  const offFloor = justWatching || (!alive && v.phase !== "ready");
+  const camLive = isCam && (fc.status === "on" || fc.status === "loading");
+  useWakeLock(v.phase === "dance" || v.phase === "freeze" || (isCam && v.phase !== "end"));
 
   // tell the table this phone can feel itself move
   useEffect(() => {
@@ -149,6 +156,38 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     sfx.wrong();
     haptic(300);
   });
+  // the camera's phone: a fresh picture each round; after the time to stop (and strike the pose)
+  // it boxes whoever moves; at the end of the hold it keeps the photo and tells the table how many
+  useEffect(() => {
+    if (!isCam) return;
+    const c = fc.get();
+    if (v.phase === "dance") c.live();
+    if (v.phase !== "freeze") return;
+    const a = window.setTimeout(() => c.arm(), Math.max(0, v.stopAt + (v.pose >= 0 ? POSE_GRACE_MS : GRACE_MS) - now()));
+    const b = window.setTimeout(
+      () => {
+        c.hold();
+        g("camsaw", { n: c.status === "on" ? c.moved : 0 });
+      },
+      Math.max(0, v.judgeAt - 500 - now()),
+    );
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCam, v.phase, v.round]);
+  // a camera that can't see stands down, and doesn't keep the table waiting
+  useEffect(() => {
+    if (isCam && (fc.status === "denied" || fc.status === "noCamera" || fc.status === "failed")) g("cam", { on: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCam, fc.status]);
+  useEffect(() => {
+    if (isCam && v.phase === "check" && fc.status !== "on") g("camdone");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isCam, v.phase, v.round]);
+  const checkIn = useSecondsLeft(v.phase === "check" ? v.checkAt : null, now);
+  const camNote = isCam ? camTrouble(fc.status, zh) : null;
   // a phone in the hand that stops dancing gets a nudge (no penalty)
   const dancing = useDancing(v.phase === "dance" && alive && sensors === "on");
   useCue(v.phase === "result" && v.moved.length > 0, () => sfx.sadTrombone(0.7));
@@ -163,11 +202,11 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     <p>
       {custom
         ? zh
-          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，拿在手里的手机动得太快也算动了。淘汰赛：动了就出局，最后站着的人赢。惩罚版：动了就受罚，继续跳。"
-          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, as a phone in the hand that moves fast counts as moving. Knockout: move and you're out, last one standing wins. Penalty: move and take the penalty, then keep dancing."
+          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，拿在手里的手机动得太快也算动了。没在跳的人（只看的，或者出局的）可以把手机立在桌上当摄像头裁判：定住时它框出动了的人，那部手机的人点名字。淘汰赛：动了就出局，最后站着的人赢。惩罚版：动了就受罚，继续跳。"
+          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, as a phone in the hand that moves fast counts as moving. Someone not dancing (watching, or out) can stand their phone on the table as the camera judge: it boxes whoever moves in the freeze, and they tap the names. Knockout: move and you're out, last one standing wins. Penalty: move and take the penalty, then keep dancing."
         : zh
-          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，拿在手里的手机动得太快也算动了。淘汰赛：动了就出局，最后站着的人赢。喝酒版：动了喝一口，继续跳。"
-          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, as a phone in the hand that moves fast counts as moving. Knockout: move and you're out, last one standing wins. Drinking: move and drink, then keep dancing."}
+          ? "所有手机同时放同一首歌。音乐响就跳，音乐一停所有人定住。把手机拿在手里跳，手机会自己感觉你有没有动；没开动作感应的，主人当裁判抓人，自己动了也可以自首。定格造型开着时，每轮有一个造型，跳的时候就看得到，音乐一停马上摆好，没摆好也算动了。慢动作开着时，从第二轮起，有的轮音乐会突然变慢几小节：这时只许慢慢跳，拿在手里的手机动得太快也算动了。没在跳的人（只看的，或者出局的）可以把手机立在桌上当摄像头裁判：定住时它框出动了的人，那部手机的人点名字。淘汰赛：动了就出局，最后站着的人赢。喝酒版：动了喝一口，继续跳。"
+          : "Every phone plays the same track. Dance while it plays; when it cuts out, freeze. Hold your phone while you dance and it can feel whether you moved. Without motion sensing, the host judges (or own up). With freeze poses on, each round names a pose you can see while you dance: strike it the moment the music stops (not in it counts as moving). With slow motion on, from round 2 the music sometimes slows down for a few bars: dance slowly then, as a phone in the hand that moves fast counts as moving. Someone not dancing (watching, or out) can stand their phone on the table as the camera judge: it boxes whoever moves in the freeze, and they tap the names. Knockout: move and you're out, last one standing wins. Drinking: move and drink, then keep dancing."}
     </p>
   );
 
@@ -181,6 +220,55 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
     ) : null;
 
   const stagePhase: StagePhase = v.phase === "dance" ? "dance" : v.phase === "freeze" ? "freeze" : "photo";
+  // the camera, offered to a phone that isn't dancing; its phone can stand it down
+  const camOffer =
+    offFloor && !isCam && FreezeCamera.supported() && v.phase !== "freeze" && v.phase !== "check" && v.phase !== "end" ? (
+      <button
+        type="button"
+        className="fz-option"
+        aria-pressed={false}
+        onClick={() => {
+          fc.start();
+          g("cam", { on: true });
+        }}
+      >
+        <Camera className="fz-option-icon" size={30} aria-hidden="true" />
+        <span className="fz-option-text">
+          <strong>{v.cam ? (zh ? "换我的手机当摄像头" : "Make my phone the camera") : zh ? "这部手机当摄像头裁判" : "Use this phone as the camera judge"}</strong>
+          <small>{zh ? "立在桌上对着大家，定住时框出动了的人，你来点名字。画面只在这部手机上" : "Stand it on the table facing the floor: it boxes whoever moves in the freeze, you tap their names. The picture stays on this phone"}</small>
+        </span>
+        <span className="fz-switch" aria-hidden="true" />
+      </button>
+    ) : null;
+  const camLine =
+    v.cam && !isCam ? (
+      <p className="fz-sensor-on">
+        <Camera size={15} />
+        {zh ? `${nameOf(v.cam)} 的手机在当摄像头裁判` : `${nameOf(v.cam)}'s phone is the camera judge`}
+      </p>
+    ) : null;
+  const camControls = isCam ? (
+    <>
+      {fc.status === "off" && (
+        <button type="button" className="btn btn-primary btn-block" onClick={() => fc.start()}>
+          <Camera size={17} />
+          {zh ? "摄像头关了：点一下重新打开" : "The camera is off: tap to turn it back on"}
+        </button>
+      )}
+      {camNote && fc.status !== "loading" && <p className="hint fz-center">{camNote}</p>}
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm fz-late-sensor"
+        onClick={() => {
+          g("cam", { on: false });
+          fc.stop();
+        }}
+      >
+        <CameraOff size={15} />
+        {zh ? "不当摄像头了" : "Stop being the camera"}
+      </button>
+    </>
+  ) : null;
   const onStage = [...v.alive, ...(v.phase === "result" ? v.moved.filter((id) => !v.alive.includes(id)) : [])].filter((id) => seat(id));
   const stage = (compact = false) => (
     <Stage
@@ -223,6 +311,9 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
   return (
     <NetFrame title={GAME_BY_ID.freeze.name} rules={rules} onLeave={onLeave}>
       <div className="fz">
+        {camLive && v.phase !== "end" && (
+          <CamPanel cam={fc.get()} big status={fc.status} people={fc.people} moved={fc.moved} held={fc.held} word={v.phase === "freeze" ? (zh ? "定住！" : "Freeze!") : undefined} />
+        )}
         {v.phase === "ready" && (
           <>
             <div className="seg" role="group" aria-label={zh ? "玩法" : "Mode"}>
@@ -271,6 +362,9 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
               <span className="fz-switch" aria-hidden="true" />
             </button>
             {!justWatching && sensorButton}
+            {camOffer}
+            {camLine}
+            {camControls}
             <SoundLine playing={false} />
             <ul className="fz-roster">
               {players.map((s) => (
@@ -294,18 +388,21 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
 
         {v.phase === "dance" && (
           <>
-            {stage()}
+            {!camLive && stage()}
             <PoseCard pose={v.pose} />
+            {isCam && <p className="fz-sensor-on">{zh ? "摄像头对准大家，框住所有人" : "Aim the camera so every dancer is boxed"}</p>}
             {!alive && !justWatching && <p className="hint fz-center">{zh ? "你出局了，看大家跳" : "You're out. Enjoy the show."}</p>}
             {alive && sensors === "on" && <p className="fz-sensor-on">{zh ? "手机拿在手里跳，音乐一停就拿稳" : "Dance with the phone in hand. When it stops, hold still."}</p>}
             {lateSensor}
+            {camOffer}
+            {camControls}
             <SoundLine playing onRestart={() => restart.current()} />
           </>
         )}
 
         {v.phase === "freeze" && (
           <>
-            {stage(isHost)}
+            {!camLive && stage(isHost)}
             <PoseCard pose={v.pose} now />
             {alive && !caught && sensors === "on" && <StillMeter still={still} />}
             {alive && !caught && sensors !== "on" && (
@@ -317,9 +414,41 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
           </>
         )}
 
-        {v.phase === "freeze" && isHost && (
+        {v.phase === "check" && (
+          <>
+            {!camLive && stage(isHost)}
+            <p className="fz-check" role="status">
+              {isCam
+                ? zh
+                  ? "红框里的是谁？点他们的名字，再点「好了」"
+                  : "Who's in the red boxes? Tap their names, then Done"
+                : v.camSaw > 0
+                  ? zh
+                    ? `摄像头看到 ${v.camSaw} 人动了，${nameOf(v.cam ?? "")} 在对名字`
+                    : `The camera saw ${v.camSaw} move. ${nameOf(v.cam ?? "")} is naming them`
+                  : zh
+                    ? `等 ${nameOf(v.cam ?? "")} 的摄像头`
+                    : `Waiting for ${nameOf(v.cam ?? "")}'s camera`}
+              {checkIn > 0 && <span className="tabular">{zh ? ` ${checkIn} 秒` : ` ${checkIn}s`}</span>}
+            </p>
+          </>
+        )}
+
+        {(v.phase === "freeze" || v.phase === "check") && (isHost || isCam) && (
           <div className="fz-catch">
-            <span className="hint">{v.pose >= 0 ? (zh ? "谁动了，或者没摆好？点一下" : "Who moved, or isn't in the pose? Tap them") : zh ? "看到谁动了？点一下" : "Saw someone move? Tap them"}</span>
+            <span className="hint">
+              {v.phase === "check" || isCam
+                ? zh
+                  ? "照片上红框的人：点他们的名字"
+                  : "The people boxed red: tap their names"
+                : v.pose >= 0
+                  ? zh
+                    ? "谁动了，或者没摆好？点一下"
+                    : "Who moved, or isn't in the pose? Tap them"
+                  : zh
+                    ? "看到谁动了？点一下"
+                    : "Saw someone move? Tap them"}
+            </span>
             <div className={`fz-catch-row ${v.alive.length > 8 ? "is-many" : ""}`}>
               {v.alive.map((id) => (
                 <button key={id} type="button" className={`fz-catch-btn ${v.moved.includes(id) ? "is-on" : ""}`} aria-pressed={v.moved.includes(id)} onClick={() => g("catch", { pid: id })}>
@@ -328,12 +457,18 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
                 </button>
               ))}
             </div>
+            {v.phase === "check" && (
+              <button type="button" className="btn btn-primary btn-block" onClick={() => g("camdone")}>
+                <Check size={18} />
+                {zh ? "好了，判吧" : "Done. Judge it"}
+              </button>
+            )}
           </div>
         )}
 
         {v.phase === "result" && (
           <>
-            {stage(true)}
+            {!camLive && stage(true)}
             <div className="fz-result">
               <p className="fz-result-title">
                 {!v.moved.length
@@ -360,6 +495,9 @@ export function NetFreeze({ v, onLeave }: { v: FreezeView; onLeave: () => void }
                 )
               )}
               {lateSensor}
+              {camOffer}
+              {camLine}
+              {camControls}
             </div>
           </>
         )}
