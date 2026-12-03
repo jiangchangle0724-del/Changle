@@ -117,6 +117,14 @@ Coupons are tickets, as Chinese shopping apps have them: what it takes off and f
 the left, a red stub on the right to claim it, notched where it would tear, in a row to swipe. A
 shop's card on home says its stars, its kind and how its goods reach you in one line.
 
+Pages open whole. Home, a group buy, a good's page and a shop's page carry what they show inside the
+page itself (`boot`, a JSON data block the Worker writes into the head: exactly what the API would
+give for that path, `<` written as `\u003c`), so the page is drawn complete on its first frame
+instead of asking and waiting (`booted` in `api.ts`, read once; anything else, or a page it can't be
+worked out for, asks as before). The page's script holds the first drawing where the browser can
+(`blocking="render"`), so going from page to page, the new one arrives drawn. The tab's icon is the
+mark.
+
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and

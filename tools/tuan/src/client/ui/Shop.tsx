@@ -14,7 +14,7 @@ import { BASE } from "../../base";
 import type { Part } from "../../engine/look";
 import { lineAmount, MILLI } from "../../engine/money";
 import { weighed } from "../../engine/types";
-import { ApiFail, getShop, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
+import { ApiFail, booted, getShop, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
 import { Good, tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
@@ -47,7 +47,7 @@ function shelvesOf(tiles: Tile[]): { key: string; name: string; tiles: Tile[] }[
 
 export function ShopView({ slug }: { slug: string }) {
   useLang();
-  const [page, setPage] = useState<ShopPage | null>(null);
+  const [page, setPage] = useState<ShopPage | null>(() => booted<ShopPage>(`/shops/${slug}`));
   const [problem, setProblem] = useState<"gone" | "network" | "failed" | null>(null);
   // a photo of its album, large
   const [seeing, setSeeing] = useState<number | null>(null);
@@ -96,7 +96,8 @@ export function ShopView({ slug }: { slug: string }) {
       setProblem(why === "notfound" ? "gone" : why === "network" ? "network" : "failed");
     }
   }
-  useEffect(() => void load(), []);
+  // (sent inside the page itself, it's drawn whole at once; else asked for)
+  useEffect(() => void (page ?? load()), []);
   // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
   useEffect(() => {
     const at = Date.now();

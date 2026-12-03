@@ -11,7 +11,7 @@ import { deliveryFee } from "../../engine/order";
 import { phoneDigits } from "../../engine/phone";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
-import { ApiFail, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
+import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, SpendNudge, SpendTags } from "./Deals";
@@ -63,7 +63,12 @@ const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
  */
 export function OfferView({ offerId, changeCode, goodId = null }: { offerId: string; changeCode: string | null; goodId?: string | null }) {
   useLang();
-  const [page, setPage] = useState<OfferPage | null>(null);
+  // (sent inside the page itself, it's drawn whole at once; else asked for: load)
+  const [page, setPage] = useState<OfferPage | null>(() => {
+    const sent = booted<OfferPage>(`/offers/${offerId}`);
+    if (sent) heardNow(sent.now);
+    return sent;
+  });
   // a good's own page: the good on show (an option chosen there takes its place), what buyers who had it say
   const [shown, setShown] = useState<string | null>(goodId);
   const [talk, setTalk] = useState<GoodTalk | null>(null);
@@ -85,7 +90,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const [checkout, setCheckout] = useState(false);
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
   const [tick, setTick] = useState(0);
-  const skew = useRef(0);
+  const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
   const typed = useRef<Typed | null>(null);
 
@@ -113,7 +118,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
 
   useEffect(() => {
     void (async () => {
-      const got = await load();
+      const got = page ?? (await load());
       if (!got || !changeCode) return;
       // changing an order placed from this phone: the cart starts as what the order holds
       const tail = tailOf(changeCode);
