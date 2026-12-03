@@ -266,6 +266,24 @@ export interface SearchPage {
   more: boolean;
 }
 
+/** Goods this phone kept, as they stand now (POST /goods/look): in the order asked, null for one that isn't there any more (or isn't public). */
+export interface LookPage {
+  goods: (LookedGood | null)[];
+}
+export interface LookedGood {
+  offerId: string;
+  itemId: string;
+  name: string;
+  variant: string;
+  photo: string | null;
+  price: number;
+  compareAt: number | null;
+  unit: Unit;
+  /** can be had now: its group buy (or shop) takes orders and some of it is left */
+  left: boolean;
+  shop: { slug: string; name: string };
+}
+
 /** A code a buyer typed at checkout, as the group buy has it (POST /offers/<id>/code): what it takes off, from how much goods. */
 export interface CodeCheck {
   code: string;

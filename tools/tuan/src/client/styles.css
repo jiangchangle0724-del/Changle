@@ -4163,3 +4163,14 @@ a.shop-name {
 .save-code input::placeholder {
   text-transform: none;
 }
+/* ---------- kept goods (GoodPage.tsx, Me.tsx) ---------- */
+/* a good's page: keeping it, sending it on */
+.detail-acts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* a tile's word under its price: cheaper than when it was kept */
+.good-note {
+  align-self: flex-start;
+}

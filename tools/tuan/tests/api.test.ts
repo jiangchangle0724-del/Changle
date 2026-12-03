@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -997,6 +997,29 @@ describe("searching home for goods", () => {
     // nothing typed
     expect(said(await get("/search?q=%20%20"))).toBe("400 bad");
     expect(said(await get("/search"))).toBe("400 bad");
+  });
+});
+
+describe("the goods a phone kept", () => {
+  it("says how each stands now, in the order asked: its price, whether it can be had, gone ones as nothing", async () => {
+    const at = await start();
+    const shown = await page(at);
+    const [rice, , millet] = shown.items;
+    const draft = await start({ open: false });
+    const look = (goods: { offerId: string; itemId: string }[]) => post<LookPage>("/goods/look", { goods });
+    const got = await look([{ offerId: at.id, itemId: millet.id }, { offerId: at.id, itemId: "zzzzzzzzzz" }, { offerId: at.id, itemId: rice.id }, { offerId: draft.id, itemId: draft.item("五常大米") }, { offerId: "abcdefgh", itemId: rice.id }]);
+    expect(said(got)).toBe("ok");
+    expect(got.data.goods.map((good) => good && [good.name, good.price, good.left])).toEqual([["黄小米 2lb", 880, true], null, ["五常大米 10kg", 3800, true], null, null]);
+    expect(got.data.goods[2]).toMatchObject({ offerId: at.id, itemId: rice.id, unit: "bag", compareAt: null, photo: null, shop: { slug: at.slug, name: "大米团（测试）" } });
+    // can't be had: sold out, or its group buy closed
+    await env.DB.prepare("UPDATE items SET stock = sold WHERE id = ?").bind(millet.id).run();
+    expect((await look([{ offerId: at.id, itemId: millet.id }])).data.goods[0]?.left).toBe(false);
+    await env.DB.prepare("UPDATE offers SET closes_at = ? WHERE id = ?").bind(Date.now() - 1000, at.id).run();
+    expect((await look([{ offerId: at.id, itemId: rice.id }])).data.goods[0]?.left).toBe(false);
+    // what isn't a list of goods
+    expect(said(await look(Array.from({ length: 61 }, () => ({ offerId: at.id, itemId: rice.id }))))).toBe("400 bad");
+    expect(said(await post("/goods/look", { goods: [{ offerId: at.id, itemId: "<b>" }] }))).toBe("400 bad");
+    expect(said(await post("/goods/look", {}))).toBe("400 bad");
   });
 });
 

@@ -42,7 +42,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -112,6 +112,7 @@ import {
   orderReview,
   reviewSums,
   goodTalk,
+  lookGoods,
   codeUses,
   findGoods,
   listedGoods,
@@ -279,6 +280,24 @@ async function seeSearch(db: D1Database, url: URL, now: number): Promise<Respons
   if (!words.length) return refuse("bad");
   const found = await findGoods(db, words, whole, now, SEARCH_MAX + 1);
   return json({ goods: found.slice(0, SEARCH_MAX), more: found.length > SEARCH_MAX } satisfies SearchPage);
+}
+
+/** Goods one look may ask for: as many as a phone keeps. */
+const LOOK_MAX = 60;
+
+/** Goods this phone kept, as they stand now: what they cost, whether they can be had; null for one that's gone. */
+async function seeKept(req: Request, db: D1Database, now: number): Promise<Response> {
+  const input = await body(req, REVIEW_BODY_MAX);
+  const asked = Array.isArray(input?.goods) ? (input.goods as unknown[]) : null;
+  if (!asked || asked.length > LOOK_MAX) return refuse("bad");
+  const wanted: { offerId: string; itemId: string }[] = [];
+  for (const one of asked) {
+    const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
+    if (typeof raw.offerId !== "string" || !OFFER_RE.test(raw.offerId) || typeof raw.itemId !== "string" || !ITEM_RE.test(raw.itemId)) return refuse("bad");
+    wanted.push({ offerId: raw.offerId, itemId: raw.itemId });
+  }
+  const found = await lookGoods(db, wanted, now);
+  return json({ goods: wanted.map((good) => found.get(`${good.offerId}:${good.itemId}`) ?? null) } satisfies LookPage);
 }
 
 /** The tool's home: what's open now, at the shops that are shown there. */
@@ -1053,6 +1072,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
 
   if (n === 1 && a === "home" && get) return seeHome(db, now);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
+  if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
   if (a === "offers" && OFFER_RE.test(b ?? "")) {

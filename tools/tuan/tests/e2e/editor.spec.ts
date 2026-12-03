@@ -744,6 +744,43 @@ test("prices and stock together: the merchant changes them in one list, what's w
   expect(items[0].left).toBe(28_000);
 });
 
+test("goods kept on a phone: a heart on a good's page, 我的 lists them as they are now, cheaper ones said so, gone ones cleared", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const items = (await offerOf(request, id)).items;
+  const rice = items.find((item) => item.name === "五常大米 10kg")!;
+  const eggs = items.find((item) => item.name === "土鸡蛋 30 枚")!;
+  const buyer = await phone(browser);
+  for (const good of [rice, eggs]) {
+    await buyer.goto(`/tuan/t/${id}/${good.id}`);
+    const heart = buyer.getByRole("button", { name: `收藏这样商品：${good.name}` });
+    await expect(heart).toHaveAttribute("aria-pressed", "false");
+    await heart.click();
+    await expect(heart).toHaveAttribute("aria-pressed", "true");
+  }
+  await buyer.goto("/tuan/me");
+  const kept = buyer.locator("section[aria-labelledby='me-goods']");
+  await expect(kept.locator(".good-name")).toHaveText(["土鸡蛋 30 枚", "五常大米 10kg"]);
+  // the merchant: the rice cheaper, the eggs taken off
+  const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
+  const goods = doc.items.filter((item) => item.id !== eggs.id).map(({ used: _used, sold: _sold, ...item }) => (item.id === rice.id ? { ...item, price: 3200 } : item));
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader), data: { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items: goods, points: doc.points.map(({ used: _used, ...point }) => point), rules: doc.rules.map(({ used: _used, ...rule }) => rule), deals: doc.deals } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await buyer.reload();
+  await expect(kept.locator(".good-name")).toHaveText(["五常大米 10kg"]);
+  await expect(kept.locator(".good-note")).toHaveText("比收藏时便宜 $6.00");
+  await expect(kept.locator(".hint")).toContainText("有 1 样收藏的商品已经下架了。");
+  await fits(buyer, "我的 with kept goods");
+  await kept.getByRole("button", { name: "清掉" }).click();
+  await expect(kept.locator(".hint")).toHaveCount(0);
+  // its own page says so too; let go there, it's gone from 我的
+  await kept.locator(".good").click();
+  await expect(buyer.locator(".detail-info .save-nudge")).toHaveText("比收藏时便宜 $6.00");
+  await buyer.getByRole("button", { name: "收藏这样商品：五常大米 10kg" }).click();
+  await buyer.goto("/tuan/me");
+  await expect(kept).toHaveCount(0);
+});
+
 test("满减 and codes: the merchant sets them in the editor; buyers see the 满减, use a code at checkout, and their order says what came off", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const id = await storeOf(request, slug);

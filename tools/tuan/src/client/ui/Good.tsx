@@ -44,7 +44,7 @@ function marked(name: string, words: string[]) {
   );
 }
 
-export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [] }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; onMore?: (from: Element | null) => void; onLess?: () => void }) {
+export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onLess, mark = [], note }: { good: ShopGood; options?: ShopGood[] | null; offerId: string; shop?: string; qty?: number; mark?: string[]; note?: string; onMore?: (from: Element | null) => void; onLess?: () => void }) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -67,6 +67,7 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
           {all.every((one) => one.price === low) && <Was price={low} compareAt={good.compareAt} />}
         </span>
         {shop && <span class="good-shop">{shop}</span>}
+        {note && <span class="item-tag item-tag-deal good-note">{note}</span>}
       </a>
       {onMore && onLess && left && good.most >= good.least && (
         <div class="good-buy">

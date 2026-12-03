@@ -157,7 +157,7 @@ export const IconHeart = ({ size = 22, filled = false }: IconProps & { filled?: 
   </svg>
 );
 /** Keeping a shop on this phone (收藏), as a delivery app's heart: filled once kept, with a small beat. */
-export function Keep({ name, kept, onKeep, class: more = "" }: { name: string; kept: boolean; onKeep: (keep: boolean) => void; class?: string }) {
+export function Keep({ name, kept, onKeep, class: more = "", label }: { name: string; kept: boolean; onKeep: (keep: boolean) => void; class?: string; label?: string }) {
   // (the beat when it's kept here, not every time a kept one is drawn)
   const [beat, setBeat] = useState(false);
   return (
@@ -165,7 +165,7 @@ export function Keep({ name, kept, onKeep, class: more = "" }: { name: string; k
       type="button"
       class={`keep ${kept ? "keep-on " : ""}${kept && beat ? "keep-beat " : ""}${more}`}
       aria-pressed={kept}
-      aria-label={t("keepShop", { name })}
+      aria-label={label ?? t("keepShop", { name })}
       onClick={() => {
         setBeat(!kept);
         onKeep(!kept);
