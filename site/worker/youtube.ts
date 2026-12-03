@@ -7,6 +7,9 @@
  *   GET /api/yt/search?q=WORDS     up to 6 videos that can be embedded (the YouTube Data API: needs the
  *                              owner's YOUTUBE_API_KEY, a Cloudflare secret; { nokey: true } without it,
  *                              { quota: true } once the key's searches for the day are used up)
+ *   GET /api/yt/list?id=PLAYLIST   导入歌单 (Steve on Dec 2): a playlist's name and its first 50 videos that
+ *                              can be embedded, in its order (three calls of the Data API, a unit each:
+ *                              a search costs a hundred; { nokey } and { quota } as for a search)
  *   GET /api/yt/bpm?id=VIDEO       the video's song's tempo, for the big screen's dancers (Steve on Nov 12:
  *                              "机器人没有跟着音乐一起跳"): its title (oEmbed) looked up in Deezer's
  *                              catalogue (no key, free), { bpm } or { bpm: null, why }
@@ -15,7 +18,7 @@
  * change, and a search costs a hundredth of the key's daily allowance: the same song asked for again
  * costs nothing), a tempo's for a month (an hour when nothing was found).
  */
-import { hitsOf, songQueries, tracksOf, unescape, YT_ID, type YtHit } from "../src/shared/dj/youtube";
+import { hitsOf, listHitsOf, songQueries, tracksOf, unescape, YT_ID, YT_LIST, type YtHit } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
 
@@ -24,6 +27,7 @@ type Env = { YOUTUBE_API_KEY?: string };
 /** /yt/info and /yt/search: an answer, or null when the path is neither. */
 export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionContext): Promise<Response | null> {
   if (path === "/yt/bpm") return bpmOf(url, ctx);
+  if (path === "/yt/list") return listOf(url, env, ctx);
   if (path !== "/yt/info" && path !== "/yt/search") return null;
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(`https://rooms.changle.ca/__yt${path}?${path === "/yt/info" ? `id=${url.searchParams.get("id") ?? ""}` : `q=${encodeURIComponent((url.searchParams.get("q") ?? "").trim().toLowerCase())}`}`);
@@ -61,6 +65,52 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   }
   if (!r.ok) return send({ error: "search" }, 502);
   const res = send({ hits: hitsOf(await r.json()) });
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
+/**
+ * /yt/list: a playlist's name and its videos that can be played here (embeddable, public or unlisted),
+ * the first 50 in its order; cached at the edge for an hour (a playlist changes more than a song's
+ * videos do). `{ error: "none" }` for one that's private or gone.
+ */
+async function listOf(url: URL, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const id = url.searchParams.get("id") ?? "";
+  const plain = (body: unknown) => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  const send = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": status === 200 ? "public, max-age=3600" : "no-store" } });
+  if (!YT_LIST.test(id)) return send({ error: "id" }, 400);
+  if (!env.YOUTUBE_API_KEY) return plain({ nokey: true });
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = new Request(`https://rooms.changle.ca/__yt/list?id=${id}`);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const call = async (what: string, params: Record<string, string>) => {
+    const api = new URL(`https://www.googleapis.com/youtube/v3/${what}`);
+    for (const [k, v] of Object.entries({ ...params, key: env.YOUTUBE_API_KEY! })) api.searchParams.set(k, v);
+    const r = await fetch(api);
+    if (r.ok) return { ok: true as const, data: (await r.json()) as unknown };
+    const why = JSON.stringify(await r.json().catch(() => null));
+    return { ok: false as const, status: r.status, quota: r.status === 429 || /quota|dailyLimit|rateLimit/i.test(why), gone: r.status === 404 || /playlistNotFound|playlistItemsNotAccessible/i.test(why) };
+  };
+  const [head, items] = await Promise.all([call("playlists", { part: "snippet", id }), call("playlistItems", { part: "snippet,status", maxResults: "50", playlistId: id })]);
+  for (const r of [head, items]) {
+    if (r.ok) continue;
+    if (r.quota) return plain({ quota: true });
+    if (r.gone) return send({ error: "none" }, 404);
+    return r.status === 400 || r.status === 403 ? plain({ nokey: true }) : send({ error: "list" }, 502);
+  }
+  const name = clip(((head as { data: { items?: { snippet?: { title?: unknown } }[] } }).data.items ?? [])[0]?.snippet?.title, 120);
+  let hits = listHitsOf((items as { data: unknown }).data);
+  if (!name && !hits.length) return send({ error: "none" }, 404);
+  // (only the ones YouTube lets play on another site: the big screen's player)
+  if (hits.length) {
+    const st = await call("videos", { part: "status", id: hits.map((h) => h.id).join(",") });
+    if (st.ok) {
+      const open = new Set(((st.data as { items?: { id?: unknown; status?: { embeddable?: unknown } }[] }).items ?? []).filter((v) => v.status?.embeddable !== false).map((v) => v.id));
+      hits = hits.filter((h) => open.has(h.id));
+    }
+  }
+  const res = send({ name, hits: hits satisfies YtHit[] });
   ctx.waitUntil(cache.put(key, res.clone()));
   return res;
 }

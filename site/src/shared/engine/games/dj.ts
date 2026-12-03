@@ -469,7 +469,7 @@ function fromYt(v: unknown): { id: string; t: string; a: string } | null {
  * counted). False: not taken (too soon after their last, the list full, or nothing to play).
  * `gap`: one a second from a phone (a song file it sent, the moment the big screen has it: no).
  */
-function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, each: number, gap = true): boolean {
+function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, each: number, gap = true, chip = true): boolean {
   const d = s.deck;
   const now = api.now;
   if (s.phase === "end" || (gap && (d.reqAt[by] ?? -Infinity) > now - DECK.reqGapMs)) return false;
@@ -516,8 +516,8 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   }
   d.reqAt[by] = now;
   d.reqs.push(r);
-  // (the TV's chip, "Mia 点了一首歌": not for the speaker's own pick)
-  if (!r.auto) api.fx("req", by);
+  // (the TV's chip, "Mia 点了一首歌": not for the speaker's own pick; one for a whole playlist)
+  if (!r.auto && chip) api.fx("req", by);
   nextReq(s, api);
   return true;
 }
@@ -886,6 +886,17 @@ export const dj: GameDef<RoomState> = {
       case "req": {
         // a song asked for by name: its remix goes on the deck off the air, in its style
         if (!ask(s, pid, g, api, DECK.reqEach)) return api.quiet();
+        return;
+      }
+      case "import": {
+        // 导入歌单 (Steve on Dec 2): a YouTube playlist's songs onto the 歌单 at once, in its order, as
+        // many as the player has room for, each checked as one asked for by itself; one chip on the TV
+        const list = Array.isArray(g.yt) ? g.yt.slice(0, DECK.reqEach) : [];
+        if (!list.length || (s.deck.reqAt[pid] ?? -Infinity) > api.now - DECK.reqGapMs) return api.quiet();
+        let n = 0;
+        for (const yt of list) if (ask(s, pid, { yt }, api, DECK.reqEach, false, false)) n++;
+        if (!n) return api.quiet();
+        api.fx("req", pid);
         return;
       }
       case "unreq": {
