@@ -4202,10 +4202,11 @@ async function paying2() {
   await a.close();
 }
 
-// ---------- items: 小票逐项分 ----------
+// ---------- items: 一起认领 ----------
 /**
- * 小票逐项分 (2026-11-27): in 按金额, with a receipt photo, its lines read; each had by whoever is left
- * on after tapping off; the parts (tax and tip in proportion) fill 按金额, and it adds up.
+ * 一起认领 (2026-12-02): 按小票 on the 记一笔 sheet, a receipt's lines read off its photo and tapped
+ * for whoever had them (nothing tapped: the split to the cent); saved, the row says so; then two
+ * phones on the claiming sheet at once, each tap on one turning up on the other, and both counted.
  */
 async function itemizing() {
   if (!local) {
@@ -4213,37 +4214,107 @@ async function itemizing() {
     return;
   }
   const a = await phone(390, 664, "zh");
+  await a.grantPermissions(["clipboard-read", "clipboard-write"]);
   const pa = await open(a, true);
   await start(pa, "逐项", ["阿甲", "阿乙"]);
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+  const synced = (page: Page) => page.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].waiting.length === 0`);
   const sheet = pa.getByRole("dialog");
   await button(pa, "addExpense").click();
   await pa.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf("receipt:78.60 CAD Cafe items=Poutine:24.00|Burger:18.50|Beer:27.00") });
   await pa.locator(".split-add-extras", { hasText: "Cafe" }).waitFor({ timeout: 15_000 });
   await pa.locator(".split-field", { hasText: t("sharedBy") }).first().click();
-  await sheet.getByRole("radio", { name: t("amounts"), exact: true }).click();
+  await sheet.getByRole("radio", { name: t("itemsTab"), exact: true }).click();
   await sheet.getByRole("button", { name: t("itemsButton") }).click();
-  const items = sheet.locator(".split-item");
-  await items.nth(2).waitFor({ timeout: 15_000 });
-  ok((await items.count()) === 3 && (await items.nth(1).innerText()).includes("Burger") && (await items.nth(1).innerText()).includes("$18.50") && (await sheet.locator(".split-item [aria-pressed=true]").count()) === 9, "three lines read, each had by all three to start with");
-  const pill = (k: number, who: string) => items.nth(k).getByRole("button", { name: who, exact: true });
-  const tall = await sheet.locator(".split-item .ui-pill-toggle").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  ok(tall.every((h) => h >= 48), `each name a crowded target's height (${[...new Set(tall.map(Math.round))].join(", ")})`);
-  await pill(1, t("you")).click();
-  await pill(1, "阿乙").click();
-  await pill(2, "阿甲").click();
-  const parts = await sheet.locator(".split-items-parts").innerText();
-  const rest = await sheet.getByText(say("zh", "itemsRest", { amount: "$9.10" })).count();
-  ok(parts === say("zh", "itemsParts", { list: "你 $24.32 · 阿甲 $29.97 · 阿乙 $24.31" }) && rest === 1, `the burger 阿甲's, the beer 你 and 阿乙's: each one's part, and the $9.10 of tax shared the same way (${parts})`);
+  const lines = sheet.locator(".split-claim");
+  await lines.nth(2).waitFor({ timeout: 15_000 });
+  // what you come to, in the footer: the figure it settles on (it rolls there), and how far it has got
+  const summary = sheet.locator(".split-claim-total");
+  const youPay = async (amount: string) => {
+    await pa.waitForFunction((a) => document.querySelector("dialog[open] .split-claim-total .split-claim-part strong > [aria-hidden]")?.textContent === a, amount, { timeout: 5_000 }).catch(() => undefined);
+    const part = await summary.locator(".split-claim-part").innerText();
+    return part.startsWith(say("zh", "claimPartYou")) && (await summary.locator(".split-claim-part .ui-visually-hidden").innerText()) === amount;
+  };
+  ok(
+    (await lines.count()) === 3 && (await lines.nth(1).innerText()).includes("Burger") && (await lines.nth(1).innerText()).includes("$18.50") && (await sheet.locator(".split-claim-tap[aria-pressed=true]").count()) === 0 && (await youPay("$26.20")),
+    "three lines read, nobody's yet: so far it is shared evenly, $26.20 each, to the cent",
+  );
+  const line = (k: number) => lines.nth(k).locator(".split-claim-tap");
+  const tapFor = (who: string) => sheet.locator(".split-claim-whos").getByRole("button", { name: who, exact: true }).click();
+  await line(0).click();
+  ok((await line(0).getAttribute("aria-pressed")) === "true" && (await youPay("$44.30")), "the poutine tapped: yours, and what you come to rolls to $44.30 (the rest still three ways)");
+  await tapFor("阿甲");
+  await line(1).click();
+  await tapFor("阿乙");
+  await line(2).click();
+  await tapFor(t("you"));
+  await line(2).click();
+  const said = await summary.innerText();
+  ok((await youPay("$42.42")) && said.includes(say("zh", "claimAll")), `the burger 阿甲's, the beer yours and 阿乙's: you come to $42.42, and every line is someone's (${said.split("\n").join(" / ")})`);
+  // each face its own: 阿甲 and 阿乙 by 甲 and 乙, in colors of their own, the same in the names above the lines
+  const faces = await sheet.locator(".split-claim-whos .split-face").evaluateAll((els) => els.map((e) => [e.textContent, e.className, getComputedStyle(e).backgroundColor]));
+  ok(faces.map((f) => f[0]).join("") === "我甲乙" && new Set(faces.map((f) => f[2])).size === 3 && faces.every((f) => /is-tone-\d/.test(String(f[1]))), `the faces say 我, 甲 and 乙, each on a color of their own (${faces.map((f) => f[2]).join(", ")})`);
+  const tall = await sheet.locator(".split-claim-tap, .split-claim-count .ui-button, .split-claim-whos .ui-pill-toggle").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  ok(tall.length >= 8 && tall.every((h) => h >= 48), `each line, − and +, and each name above them a crowded target's height (${[...new Set(tall.map(Math.round))].join(", ")})`);
+  await pa.waitForTimeout(400);
   await pa.screenshot({ path: join(out, "items-zh-390x664.png") });
-  await sheet.getByRole("button", { name: t("itemsApply"), exact: true }).click();
-  const filled = await sheet.locator(".split-person-field input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
-  ok(JSON.stringify(filled) === JSON.stringify(["24.32", "29.97", "24.31"]) && (await sheet.locator(".split-note.is-good").count()) === 1, `用这个: 按金额 filled in, and it adds up (${filled.join(", ")})`);
+  const axe = async (page: Page, name: string) => {
+    const found = (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${name}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  };
+  await axe(pa, "按小票 on the 记一笔 sheet");
   await sheet.getByRole("button", { name: t("ok"), exact: true }).click();
   await closed(pa);
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
-  ok((await pa.locator(".split-standing").innerText()).includes("$54.28"), "saved: I paid $78.60 and had $24.32 of it, so I'm owed $54.28");
+  const row = pa.locator("#split-list .split-row", { hasText: "Cafe" });
+  ok((await pa.locator(".split-standing").innerText()).includes("$36.18") && (await row.innerText()).includes(t("claimRowDone")), "saved: I paid $78.60 and had $42.42 of it, so I'm owed $36.18; its row says it is by item");
+  await synced(pa);
+  // a friend's phone: they join, open the row, and it opens on who had what
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("invite")) }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: re(t("copyInvite")) }).click();
+  const invite = String(await pa.evaluate("navigator.clipboard.readText()")).split("\n").pop() ?? "";
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  const b = await phone(390, 664, "zh");
+  const pb = await b.newPage();
+  watch(pb, true);
+  await pb.goto(invite);
+  await pb.locator(".split-who").getByRole("button", { name: re("阿甲") }).click();
+  await pb.locator(".split-standing").waitFor();
+  await pb.locator("#split-list .split-row", { hasText: "Cafe" }).click();
+  const theirs = pb.getByRole("dialog");
+  await theirs.locator(".split-claim").nth(2).waitFor();
+  ok((await theirs.getByRole("heading").first().innerText()) === say("zh", "claimTitle", { what: "Cafe" }) && (await theirs.locator(".split-claim-tap[aria-pressed=true]").count()) === 1, "on 阿甲's phone the row opens on who had what: the burger is theirs");
+  // both on it at once: 阿甲 had some of the poutine too, and I had two of the beer
+  await row.click();
+  await sheet.locator(".split-claim").nth(2).waitFor();
+  await Promise.all([theirs.locator(".split-claim-tap").nth(0).click(), sheet.locator(".split-claim").nth(2).getByRole("button", { name: t("claimMore"), exact: true }).click()]);
+  const hidden = (page: Page, k: number) => page.getByRole("dialog").locator(".split-claim").nth(k).locator(".split-claim-who .ui-visually-hidden");
+  await pa.waitForFunction((who) => document.querySelector("dialog[open] .split-claim .split-claim-who .ui-visually-hidden")?.textContent?.includes(who), "阿甲", { timeout: 15_000 });
+  await pb.waitForFunction((n) => document.querySelectorAll("dialog[open] .split-claim")[2]?.querySelector(".split-claim-who .ui-visually-hidden")?.textContent?.includes(n), "2", { timeout: 15_000 });
+  const mine = await summary.innerText();
+  ok(
+    (await hidden(pa, 0).innerText()).includes("阿甲") && (await hidden(pb, 2).innerText()).includes(say("zh", "claimTimes", { who: "我", n: 2 })) && (await youPay("$33.93")),
+    `each tap turned up on the other phone, and both count: 阿甲 on the poutine here, my two beers there, and I come to $33.93 (${mine.split("\n").join(" / ")})`,
+  );
+  await pb.waitForTimeout(400);
+  await pb.screenshot({ path: join(out, "claim-zh-390x664.png") });
+  await axe(pb, "the claiming sheet");
+  // on mine, for 阿乙, who has no phone: they had half the burger; the footer says what they come to
+  await sheet.locator(".split-claim-whos").getByRole("button", { name: "阿乙", exact: true }).click();
+  await sheet.locator(".split-claim-tap").nth(1).click();
+  await pb.waitForFunction(() => document.querySelectorAll("dialog[open] .split-claim")[1]?.querySelector(".split-claim-who .ui-visually-hidden")?.textContent?.includes("阿乙"), undefined, { timeout: 15_000 });
+  await pa.waitForFunction(() => document.querySelector("dialog[open] .split-claim-total .split-claim-part .ui-visually-hidden")?.textContent === "$20.63", undefined, { timeout: 5_000 }).catch(() => undefined);
+  ok(
+    (await summary.locator(".split-claim-part").innerText()).startsWith(say("zh", "claimPart", { who: "阿乙" })) && (await summary.locator(".split-claim-part .ui-visually-hidden").innerText()) === "$20.63",
+    "tapped for 阿乙: the burger is 阿乙's too (on 阿甲's phone as well), and the footer says 阿乙 comes to $20.63",
+  );
+  await sheet.getByRole("button", { name: t("ok"), exact: true }).click();
+  await closed(pa);
+  await synced(pa);
+  ok((await pa.locator(".split-standing").innerText()).includes("$44.67"), "and the ledger has it: I paid $78.60 and had $33.93, so I'm owed $44.67");
   // in English, on the narrowest phone
   await pa.setViewportSize({ width: 320, height: 568 });
   await pa.evaluate(() => {
@@ -4251,13 +4322,13 @@ async function itemizing() {
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
   });
   await pa.reload();
-  await pa.locator("#split-list .split-row").first().click();
-  await pa.locator(".split-field", { hasText: say("en", "sharedBy") }).first().click();
-  await sheet.getByRole("button", { name: say("en", "itemsButton") }).click();
-  await items.nth(2).waitFor({ timeout: 15_000 });
-  await pa.screenshot({ path: join(out, "items-en-320x568.png") });
-  const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] .split-item *, dialog[open] .split-pair *")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
-  ok(fits, "in English on a 320 phone: the lines, the names and the two buttons fit");
+  await pa.locator("#split-list .split-row", { hasText: "Cafe" }).click();
+  await sheet.locator(".split-claim").nth(2).waitFor();
+  await pa.waitForTimeout(400);
+  await pa.screenshot({ path: join(out, "claim-en-320x568.png") });
+  const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] .split-claim *, dialog[open] .split-claim-whos *, dialog[open] .split-claim-total *, dialog[open] .split-pair *")].every((e) => e.closest(".ui-visually-hidden") || e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+  ok(fits && (await sheet.getByRole("heading").first().innerText()) === say("en", "claimTitle", { what: "Cafe" }), "in English on a 320 phone: the names, the lines, what you come to and the two buttons fit");
+  await b.close();
   await a.close();
 }
 

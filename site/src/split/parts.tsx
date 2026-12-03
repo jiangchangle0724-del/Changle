@@ -6,9 +6,10 @@ import type { Category } from "./categories";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
-import type { Decimals } from "./core";
+import type { Decimals, Ledger } from "./core";
 import { money } from "./format";
 import type { Key } from "./input";
+import { markOf, tonesOf } from "./people";
 import { say } from "./words";
 
 /**
@@ -226,6 +227,16 @@ export function useKeyboardUp(on: boolean): boolean {
     return () => vv.removeEventListener("resize", check);
   }, [on]);
   return up;
+}
+
+/** The round mark of someone, as on the site's tables: their first letter (people.ts, markOf), on their own color in this ledger. */
+export function Face({ name, ledger, id }: { name: string; ledger?: Ledger; id?: string }) {
+  const tone = ledger && id ? tonesOf(ledger.members)[id] : undefined;
+  return (
+    <span className={`split-face${tone === undefined ? "" : ` is-tone-${tone}`}`} aria-hidden="true">
+      {markOf(name)}
+    </span>
+  );
 }
 
 export function SendLink({ href, icon: Icon, children, onSend }: { href: string; icon: LucideIcon; children: ReactNode; onSend?: () => void }) {

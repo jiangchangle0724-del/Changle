@@ -12,7 +12,7 @@ import { LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
-import { Face } from "./AddExpense";
+import { Face } from "./parts";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { ExportSheet } from "./ExportSheet";
 import { HistorySheet } from "./HistorySheet";
@@ -316,7 +316,7 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
             <li key={m.id}>
               {m.id === me ? (
                 <div className="split-person is-still">
-                  <Face name={m.name} />
+                  <Face name={m.name} ledger={ledger} id={m.id} />
                   <span className="split-person-name">
                     {m.name}
                     <small>{say(lang, "you")}</small>
@@ -324,7 +324,7 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
                 </div>
               ) : (
                 <button type="button" className="split-person" onClick={() => iAm(ledger.id, m.id)}>
-                  <Face name={m.name} />
+                  <Face name={m.name} ledger={ledger} id={m.id} />
                   <span className="split-person-name">{m.name}</span>
                   <span className="split-person-part">{say(lang, "thisIsMe")}</span>
                 </button>
@@ -343,7 +343,7 @@ function People({ ledger, me, lang }: { ledger: Ledger; me: string | undefined; 
             return (
               <li key={m.id}>
                 <button type="button" className="split-person" onClick={() => setOpen({ id: m.id, name: m.name, pay: m.pay ?? "" })}>
-                  <Face name={m.name} />
+                  <Face name={m.name} ledger={ledger} id={m.id} />
                   <span className="ui-visually-hidden">{`${say(lang, "renamePerson")} `}</span>
                   <span className="split-person-text">
                     <span className="split-person-name">

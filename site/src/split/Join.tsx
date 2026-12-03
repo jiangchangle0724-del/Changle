@@ -10,7 +10,7 @@ import type { Lang } from "../i18n";
 import { savedName } from "../online/config";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
-import { Face } from "./AddExpense";
+import { Face } from "./parts";
 import { FriendsToInvite } from "./Friends";
 import { MAX_MEMBERS, type Ledger } from "./core";
 import { inviteLink, inviteText, qrPath } from "./invite";
@@ -201,7 +201,7 @@ export function WhoStep({ ledger, lang, onSkip }: { ledger: Ledger; lang: Lang; 
         {ledger.members.map((m) => (
           <li key={m.id}>
             <button type="button" className="split-person" onClick={() => iAm(ledger.id, m.id)}>
-              <Face name={m.name} />
+              <Face name={m.name} ledger={ledger} id={m.id} />
               <span className="split-person-name">{m.name}</span>
               <ChevronRight aria-hidden="true" />
             </button>

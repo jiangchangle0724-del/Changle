@@ -667,37 +667,201 @@
   margin: var(--space-2) 0 0;
 }
 /* 小票逐项分: each line of the receipt, its name and what it came to, and under them who had it */
-.split-items {
+/* ---------- 一起认领 (Claim.tsx): a receipt's lines, and who had each ---------- */
+/* whose taps they are: the label, then a name each */
+.split-claim-whos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin: var(--space-3) 0 0;
+}
+.split-claim-whos-label {
+  margin-inline-end: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.split-claim-whos .ui-pill-toggle {
+  min-height: var(--tap-crowded);
+  padding-inline-start: var(--space-2);
+}
+/* each name with their face, smaller, ringed so it holds its own on the lit pill */
+.split-claim-whos .split-face {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  font-size: var(--text-xs);
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
+.split-claims {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
 }
-.split-item {
+/* a line: the whole of it is the tap; once it is yours, how many in its corner */
+.split-claim {
+  position: relative;
+}
+.split-claim-tap {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--color-line-soft);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid transparent;
+  border-radius: var(--r-tile);
+  background: var(--color-raised);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-enter) var(--ease-out),
+    background var(--dur-enter) var(--ease-out);
 }
-.split-item-head {
+.split-claim-tap:disabled {
+  cursor: default;
+}
+.split-claim-tap[aria-pressed="true"] {
+  border-color: var(--gel);
+  background: color-mix(in oklab, var(--gel) 14%, var(--color-raised));
+}
+.split-claim-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
 }
-.split-item-head strong {
+.split-claim-head strong {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.split-item-head span {
+.split-claim-amount {
   flex: none;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.split-item .ui-pill-toggle {
+/* who had it: their faces, as each one taps, each with how many when more than one */
+.split-claim-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-8);
+}
+.split-claim-face {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  animation: split-pop var(--dur-enter) var(--ease-pop) both;
+}
+.split-claim-face small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.split-claim-open {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+@keyframes split-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+/* how many of it: − ×2 + in the tile's corner, beside the faces (which keep clear of it) */
+.split-claim.is-counted .split-claim-who {
+  min-height: var(--tap-crowded);
+  padding-inline-end: calc(var(--tap-crowded) * 2 + var(--space-8) + var(--space-2));
+}
+.split-claim-count {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  inset-block-end: var(--space-3);
+  display: flex;
+  align-items: center;
+}
+.split-claim-count .ui-button {
+  min-width: var(--tap-crowded);
   min-height: var(--tap-crowded);
 }
-.split-items-parts {
-  font-weight: 700;
+.split-claim-n {
+  min-width: var(--space-8);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+/* in the footer, above its buttons: what the one tapped for pays (rolling), and how far it has got */
+.split-claim-total {
+  display: grid;
+  gap: var(--space-2);
+  margin-block-end: var(--space-3);
+}
+.split-claim-total p {
+  margin: 0;
+}
+.split-claim-part {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.split-claim-part > span {
+  color: var(--color-text-2);
+}
+.split-claim-part strong {
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+/* the bar, and beside it how many lines are someone's */
+.split-claim-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.split-claim-bar {
+  display: block;
+  flex: 1;
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--color-line-soft);
+}
+.split-claim-bar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.split-claim-bar rect {
+  fill: var(--gel);
+  transition: width var(--dur-emphasis) var(--ease-out);
+}
+/* under the lines: what they don't say, and what nobody has claimed yet, a line each */
+.split-claim-notes {
+  display: grid;
+  gap: var(--space-1);
+  margin-block-start: var(--space-4);
+}
+/* 按小票 with its lines not read yet: what to do, and the button that reads them */
+.split-items-ask {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-claim-face {
+    animation: none;
+  }
+  .split-claim-tap,
+  .split-claim-bar rect {
+    transition: none;
+  }
 }
 /* 退款 in 详情: one toggle, and what a refund is under it */
 .split-refund {
@@ -1902,6 +2066,56 @@ button.split-person {
   background: var(--color-raised);
   font-size: var(--text-sm);
   font-weight: 800;
+}
+/* each one's own color in the ledger (people.ts, tonesOf): the site's avatar palette, in its order
+   (account/Avatar.tsx), with Night on it, so who had what reads at a glance */
+.split-face[class*="is-tone-"] {
+  color: var(--color-on-accent);
+}
+.split-face.is-tone-0 {
+  background: var(--gel-violet);
+}
+.split-face.is-tone-1 {
+  background: var(--gel-mint);
+}
+.split-face.is-tone-2 {
+  background: var(--gel-amber);
+}
+.split-face.is-tone-3 {
+  background: var(--gel-cyan);
+}
+.split-face.is-tone-4 {
+  background: var(--gel-pink);
+}
+.split-face.is-tone-5 {
+  background: var(--gel-lime);
+}
+.split-face.is-tone-6 {
+  background: var(--gel-coral);
+}
+.split-face.is-tone-7 {
+  background: var(--gel-periwinkle);
+}
+.split-face.is-tone-8 {
+  background: var(--gel-aqua);
+}
+.split-face.is-tone-9 {
+  background: var(--gel-tangerine);
+}
+.split-face.is-tone-10 {
+  background: var(--gel-orchid);
+}
+.split-face.is-tone-11 {
+  background: var(--gel-blue);
+}
+.split-face.is-tone-12 {
+  background: var(--gel-lemon);
+}
+.split-face.is-tone-13 {
+  background: var(--gel-jade);
+}
+.split-face.is-tone-14 {
+  background: var(--gel-rose);
 }
 .split-person-name {
   display: flex;

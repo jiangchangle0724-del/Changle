@@ -48,7 +48,8 @@ export function matches(e: Expense, l: Ledger, typed: string, me: string | undef
   const kind = CATEGORY_WORD[categoryOf(e)];
   // (and a refund by the word, in either language)
   const refund = e.refund ? [say("zh", "refund"), say("en", "refund")] : [];
-  return [e.note, e.merchant, e.place, e.payment, ...names, nameFor(l, e.payer, me, lang), ...(e.payers && me && me in e.payers ? [nameFor(l, me, me, lang)] : []), say("zh", kind), say("en", kind), ...refund].some((text) => !!text && bare(text).includes(want));
+  // (and what its receipt's lines say: 牛肉 finds the hot pot it was in)
+  return [e.note, e.merchant, e.place, e.payment, ...(e.items ?? []).map((it) => it.name), ...names, nameFor(l, e.payer, me, lang), ...(e.payers && me && me in e.payers ? [nameFor(l, me, me, lang)] : []), say("zh", kind), say("en", kind), ...refund].some((text) => !!text && bare(text).includes(want));
 }
 
 /** Below this many expenses there is nothing to search: the list is short enough to see whole. */

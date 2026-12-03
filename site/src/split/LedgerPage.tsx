@@ -23,7 +23,8 @@ import { EmptyState } from "../ui/EmptyState";
 import { Skeleton } from "../ui/Skeleton";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
-import { AddExpense, Face } from "./AddExpense";
+import { AddExpense } from "./AddExpense";
+import { ClaimSheet } from "./Claim";
 import { balances, expensesOf, settlement, spent, type Expense, type Ledger } from "./core";
 import { localDay, money, signedMoney } from "./format";
 import { keyFrom } from "./invite";
@@ -31,7 +32,7 @@ import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { WhoStep } from "./Join";
 import { categoryOf } from "./kinds";
 import { byDay, CATEGORY_WORD, dayLabel, extrasText, lostLine, mine, paidBy, sharedHow, syncLine } from "./lines";
-import { Bar, KindMark, Rolling } from "./parts";
+import { Bar, Face, KindMark, Rolling } from "./parts";
 import { PhotoPicker } from "./Photos";
 import { PictureSheet } from "./PictureSheet";
 import { Receipts, RECEIPTS_MAX } from "./Receipts";
@@ -87,6 +88,8 @@ export function LedgerPage({ id }: { id: string }) {
   const [view, setView] = useState<View>("list");
   /** 记一笔 is open: for a new expense (null), or to change the one with this id */
   const [entry, setEntry] = useState<{ edit: string | null } | null>(null);
+  /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
+  const [claiming, setClaiming] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
   const [inviting, setInviting] = useState<"send" | "change" | null>(() => (wasStarted(id) ? "send" : null));
@@ -208,6 +211,12 @@ export function LedgerPage({ id }: { id: string }) {
     setRollFrom(Math.abs(me ? (balances(ledger)[me] ?? 0) : 0));
     setEntry({ edit });
   };
+  // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
+  const openRow = (id: string) => {
+    const e = ledger.entries.find((x) => x.id === id);
+    if (e?.kind === "expense" && e.items) setClaiming(id);
+    else openEntry(id);
+  };
 
   return (
     <div className="split-page">
@@ -232,7 +241,7 @@ export function LedgerPage({ id }: { id: string }) {
           {hasExpenses && <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom} />}
           <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : () => setInviting("send")} />
           {(expensesOf(ledger).length >= SEARCH_FROM || query) && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
-          <ExpenseList ledger={ledger} me={me} lang={lang} landed={landed} onLanded={() => setLanded(null)} onOpen={locked ? undefined : openEntry} query={query} />
+          <ExpenseList ledger={ledger} me={me} lang={lang} landed={landed} onLanded={() => setLanded(null)} onOpen={locked ? undefined : openRow} query={query} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
@@ -277,6 +286,19 @@ export function LedgerPage({ id }: { id: string }) {
         </div>
       )}
       <PictureSheet open={picture} onClose={() => setPicture(false)} ledger={ledger} plan={plan} lang={lang} />
+      <ClaimSheet
+        open={!!claiming}
+        onClose={() => setClaiming(null)}
+        ledger={ledger}
+        entry={claiming}
+        me={me}
+        lang={lang}
+        onEdit={() => {
+          const id = claiming;
+          setClaiming(null);
+          if (id) openEntry(id);
+        }}
+      />
       <ViewLinkSheet
         open={viewLink}
         onClose={() => setViewLink(false)}
@@ -411,7 +433,7 @@ export function Crew({ ledger, lang, onPeople, onInvite }: { ledger: Ledger; lan
     <>
       <span className="split-crew-pile" aria-hidden="true">
         {ledger.members.slice(0, rest > 0 ? CREW_FACES - 1 : CREW_FACES).map((m) => (
-          <Face key={m.id} name={m.name} />
+          <Face key={m.id} name={m.name} ledger={ledger} id={m.id} />
         ))}
         {rest > 0 && <span className="split-face is-more">+{rest + 1}</span>}
       </span>

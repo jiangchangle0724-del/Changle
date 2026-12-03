@@ -1,30 +1,36 @@
 /**
- * 小票逐项分 (2026-11-27, as Splitwise's itemize): a receipt's lines, each had by some of the
- * ledger's people, turned into each one's part of what was paid. Each line is shared evenly by
- * whoever had it; what isn't on a line someone had (tax, tip, a line not read, one nobody had) goes
- * in proportion to that, so the parts come to the whole amount. The parts fill 按金额: nothing of
- * the lines is kept in the ledger.
+ * 一起认领 (2026-12-02): the screens' side of an expense kept with its receipt's lines; the rules,
+ * what each one bears by what they claimed, are core/items.ts. Here: the lines read off a receipt,
+ * a line with someone's portion of it, who had a line, and how far the claiming has got.
  */
-import { allot } from "./core";
+import { claimed, ITEM_NAME_MAX, MAX_ITEMS, MAX_PORTION, toMinor, type Decimals, type Item, type Ledger } from "./core";
 
-/** A line of the receipt: what it came to (in smallest units of what was paid), and who had it. */
-export type Line = { name: string; amount: number; who: string[] };
-
-/** What each had of the lines, in the roster's order (an odd unit of a line to the first of them): the weights the whole is shared by. */
-export function hadOf(lines: Line[], roster: string[]): number[] {
-  const had = roster.map(() => 0);
-  for (const line of lines) {
-    const who = roster.flatMap((id, i) => (line.who.includes(id) ? [i] : []));
-    if (!who.length) continue;
-    allot(line.amount, who.map(() => 1), 0).forEach((n, k) => (had[who[k]] += n));
-  }
-  return had;
+/**
+ * The lines read off a receipt (names and sums as the server read them, shape.ts asItemsReply) as
+ * an expense keeps them: an id each (i1, i2…), a name on one line (a line read with none is called
+ * by its place: `unnamed`), its sum in smallest units of what was paid. A line of nothing is left
+ * out; at most MAX_ITEMS of them.
+ */
+export function linesOf(read: { name: string; amount: string }[], decimals: Decimals, unnamed: (n: number) => string): Item[] {
+  return read
+    .map((line, k) => ({ id: `i${k + 1}`, name: line.name.replace(/\s+/g, " ").trim().slice(0, ITEM_NAME_MAX) || unnamed(k + 1), amount: toMinor(line.amount, decimals) ?? 0 }))
+    .filter((it) => it.amount > 0)
+    .slice(0, MAX_ITEMS);
 }
 
-/** Each one's part of `total` (smallest units of the ledger's currency) by what they had; null while nobody had anything. */
-export function itemParts(lines: Line[], total: number, roster: string[]): Record<string, number> | null {
-  const had = hadOf(lines, roster);
-  if (!had.some((n) => n > 0)) return null;
-  const parts = allot(total, had, 0);
-  return Object.fromEntries(roster.flatMap((id, i) => (parts[i] > 0 ? [[id, parts[i]]] : [])));
+/** A line with `who` having had this much of it (0: none of it), as a claim leaves it (ops.ts, claimLine): on a draft's own lines. */
+export function withPortion(it: Item, who: string, portion: number): Item {
+  const by = { ...it.by };
+  if (portion > 0) by[who] = Math.min(portion, MAX_PORTION);
+  else delete by[who];
+  return { id: it.id, name: it.name, amount: it.amount, ...(Object.keys(by).length ? { by } : {}) };
+}
+
+/** Who had a line, in the roster's order. */
+export const holders = (it: Item, l: Ledger) => l.members.filter((m) => (it.by?.[m.id] ?? 0) > 0);
+
+/** How far the claiming has got: lines anyone has claimed, of all of them, and what the rest come to (in what was paid). */
+export function progressOf(lines: Item[]): { done: number; of: number; open: number } {
+  const open = lines.filter((it) => !claimed(it));
+  return { done: lines.length - open.length, of: lines.length, open: open.reduce((a, it) => a + it.amount, 0) };
 }

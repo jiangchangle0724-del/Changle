@@ -47,3 +47,25 @@ export function statementOf(l: Ledger, id: string): { expenses: Spent[]; transfe
     .sort((a, b) => b.at - a.at);
   return { expenses, transfers };
 }
+
+/**
+ * Someone's face (parts.tsx, Face): the first whole character of their name (an emoji is one), a
+ * letter in capitals; a nickname that starts xiao, a or lao (U+5C0F, U+963F, U+8001: Little Wang,
+ * A-Mei, Old Zhang) by the character after it, so a table of A-Jia and A-Yi isn't two faces alike.
+ */
+export function markOf(name: string): string {
+  return ([...name.trim().replace(/^[\u5c0f\u963f\u8001](?=\S)/u, "")][0] ?? "").toUpperCase();
+}
+
+/** How many colors a face can be: the site's avatar palette (DESIGN.md; account/Avatar.tsx), split.css .is-tone-0 to 14. */
+export const TONES = 15;
+
+/**
+ * Each one's face color in this ledger, by id: in the roster's order round the palette, whose
+ * neighbors are far apart (violet, mint, amber, cyan, pink…), so a table of a few people are
+ * colors nobody mixes up, the same on every phone, and nobody's changes when someone joins.
+ * (Past fifteen, colors come round again.)
+ */
+export function tonesOf(members: { id: string }[]): Record<string, number> {
+  return Object.fromEntries(members.map((m, i) => [m.id, i % TONES]));
+}

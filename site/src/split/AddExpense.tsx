@@ -29,12 +29,13 @@ import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "
 import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, type Detail } from "./ops";
 import { CATEGORIES, type Category } from "./categories";
 import { guessed } from "./kinds";
-import { Bar, KIND_ICONS, Keypad } from "./parts";
+import { Bar, Face, KIND_ICONS, Keypad } from "./parts";
 import { megabytes, TROUBLE_WORD, WARN_AT } from "./photos";
 import { PhotoButton, PhotoPicker, PhotosSheet } from "./Photos";
 import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
 import { newId } from "./store";
-import { itemParts, type Line } from "./items";
+import { ClaimList, ClaimNotes, ClaimTotal, WhoPicker } from "./Claim";
+import { linesOf, progressOf, withPortion } from "./items";
 import { dropPhoto, readingOn, readItems, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, sameBill, saidOf, twinIn } from "./twins";
 import { say, type Word } from "./words";
@@ -287,13 +288,13 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
     const to = saying(draft, ledger);
     if (!to || sending) return;
     const id = editing ? editing.id : newId();
-    const { paidIn, files: _unsaid, tip, tax, date, merchant, place, payment, category, refund, payers, items: _lines, ...said } = to;
+    const { paidIn, files: _unsaid, tip, tax, date, merchant, place, payment, category, refund, payers, items, ...said } = to;
     // a new expense goes as it is recorded here, its turn for the odd cents included: the parts shown are the parts everyone gets
     const done = editing
       ? record(ledger.id, { do: "edit", entry: id, to: { ...to, files: files.length ? files : null } })
       : record(ledger.id, {
           do: "expense",
-          expense: { kind: "expense", id, at: Date.now(), ...said, rot, ...(paidIn ? { paidIn } : {}), ...(files.length ? { files } : {}), ...(tip ? { tip } : {}), ...(tax ? { tax } : {}), ...(date ? { date } : {}), ...(merchant ? { merchant } : {}), ...(place ? { place } : {}), ...(payment ? { payment } : {}), ...(category ? { category } : {}), ...(refund ? { refund } : {}), ...(payers ? { payers } : {}) },
+          expense: { kind: "expense", id, at: Date.now(), ...said, rot, ...(paidIn ? { paidIn } : {}), ...(files.length ? { files } : {}), ...(tip ? { tip } : {}), ...(tax ? { tax } : {}), ...(date ? { date } : {}), ...(merchant ? { merchant } : {}), ...(place ? { place } : {}), ...(payment ? { payment } : {}), ...(category ? { category } : {}), ...(refund ? { refund } : {}), ...(payers ? { payers } : {}), ...(items ? { items } : {}) },
         });
     // (refused only when the ledger changed under this screen: someone on another phone got there first)
     if (!done) return toast(say(lang, "notSaved"), { tone: "warning" });
@@ -358,7 +359,11 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
   // the ledger on the server, and nothing has said reading isn't to be had here): the line opens the
   // camera, as the button at the end of the note's line does. A key pressed, and it gives way.
   const hint = !editing && !draft.text && !comes && !readLine && !extrasLine && !reading && !files.length && !sending && signedIn && readingOn(ledger.id);
-  const shareSummary = !who.length
+  // (按小票: how far the claiming has got, on the lines as the ledger has them when they are its)
+  const claims = draft.how === "items" && draft.items ? progressOf(editing?.items ?? draft.items) : null;
+  const shareSummary = claims
+    ? say(lang, "shareByItems", { n: claims.done, total: claims.of })
+    : !who.length
     ? say(lang, "nobody")
     : draft.how === "equal"
       ? say(lang, who.length === ledger.members.length ? "everyoneEven" : "someEven", { n: who.length })
@@ -377,7 +382,13 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
           ? say(lang, paidWrong.off > 0 ? "paidLeft" : "over", { amount: money(Math.abs(paidWrong.off), ledger.currency, lang) })
           : "";
   const off =
-    amount && wrong?.what === "sum" ? say(lang, wrong.off > 0 ? "left" : "over", { amount: money(wrong.off, ledger.currency, lang) }) : amount && wrong?.what === "nobody" ? say(lang, "nobody") : "";
+    amount && wrong?.what === "sum"
+      ? say(lang, wrong.off > 0 ? "left" : "over", { amount: money(wrong.off, ledger.currency, lang) })
+      : amount && wrong?.what === "nobody"
+        ? say(lang, "nobody")
+        : amount && wrong?.what === "items"
+          ? say(lang, draft.refund ? "itemsRefund" : "itemsFirst")
+          : "";
 
   return (
     <div className="split-page split-add">
@@ -505,7 +516,7 @@ export function AddExpense({ ledger, me, editing, lang, onClose, onSaved, onDele
         </Button>
       </div>
       <PayerSheet open={sheet === "payer"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} title={say(lang, draft.refund ? "payerRefund" : "payer")} draft={draft} onChange={setDraft} />
-      <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} />
+      <ShareSheet open={sheet === "share"} onClose={() => setSheet(null)} ledger={ledger} me={me} lang={lang} decimals={decimals} rot={rot} draft={draft} onChange={setDraft} photo={files[0] ?? null} canRead={signedIn && readingOn(ledger.id)} live={editing?.items ? editing : undefined} />
       <CurrencySheet open={sheet === "currency"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} value={draft.currency} onPick={(currency) => setDraft((d) => payIn(d, currency, ledger, fx?.rates, Date.now()))} />
       <RateSheet open={sheet === "rate" && away} onClose={() => setSheet(null)} ledger={ledger} lang={lang} draft={draft} fx={fx} onChange={setDraft} />
       <DetailsSheet
@@ -715,15 +726,6 @@ function RateSheet({ open, onClose, ledger, lang, draft, fx, onChange }: { open:
   );
 }
 
-/** The round mark with someone's first letter, as on the site's tables (the first whole character: an emoji is one). */
-export function Face({ name }: { name: string }) {
-  return (
-    <span className="split-face" aria-hidden="true">
-      {([...name.trim()][0] ?? "").toUpperCase()}
-    </span>
-  );
-}
-
 /**
  * 详情: what it was for (the note), the day it was spent (the phone's own date picker; no day after
  * today), where it was bought and how it was paid (the business, the place, what paid: read off its
@@ -898,7 +900,7 @@ function PayerSheet({ open, onClose, ledger, me, lang, title, draft, onChange }:
           <ul className="split-people">
             {ledger.members.map((m) => (
               <li key={m.id} className={`split-person${toMinor(draft.payers?.[m.id] ?? "", decimals) ? "" : " is-out"}`}>
-                <Face name={m.name} />
+                <Face name={m.name} ledger={ledger} id={m.id} />
                 {label(m)}
                 <span className="field split-person-field">
                   <input
@@ -934,7 +936,7 @@ function PayerSheet({ open, onClose, ledger, me, lang, title, draft, onChange }:
                 onClose();
               }}
             >
-              <Face name={m.name} />
+              <Face name={m.name} ledger={ledger} id={m.id} />
               {label(m)}
               <span className="split-check" aria-hidden="true">
                 <Check />
@@ -952,7 +954,11 @@ const doneLeaves = (e: ReactKeyboardEvent<HTMLInputElement>) => {
   if (e.key === "Enter") e.currentTarget.blur();
 };
 
-/** Shared by whom, and how: evenly, by shares, or by typed amounts. What each one bears shows as it changes. */
+/**
+ * Shared by whom, and how: evenly, by shares, by typed amounts, or 按小票 (一起认领: by its
+ * receipt's lines, read off its photo, who had each tapped here and, once it is saved, by each on
+ * their own phone: Claim.tsx). What each one bears shows as it changes.
+ */
 function ShareSheet({
   open,
   onClose,
@@ -965,6 +971,7 @@ function ShareSheet({
   onChange,
   photo,
   canRead,
+  live,
 }: {
   open: boolean;
   onClose: () => void;
@@ -975,42 +982,42 @@ function ShareSheet({
   rot: number;
   draft: Draft;
   onChange: (d: Draft) => void;
-  /** its first receipt photo, and whether it can be read: 小票逐项分 is offered in 按金额 */
+  /** its first receipt photo, and whether it can be read: 按小票 is offered with one */
   photo: string | null;
   canRead: boolean;
+  /** the expense being changed, as the ledger has it, when it is kept with its lines: a tap on a line is a claim sent at once (as on ClaimSheet), and the lines show everyone's */
+  live?: Expense;
 }) {
   const everyone = ledger.members.map((m) => m.id);
   const amount = amountOf(draft, ledger);
-  // 小票逐项分: the receipt's lines while they are being shared out, and how asking for them went
-  const [lines, setLines] = useState<Line[] | null>(null);
+  // 按小票: whose taps they are (you, to start with), and how asking for the lines went
+  const [who, setWho] = useState(me ?? draft.payer);
   const [asking, setAsking] = useState<"busy" | "none" | "off" | null>(null);
   useEffect(() => {
-    if (!open) {
-      setLines(null);
-      setAsking(null);
-    }
+    if (open) setWho(me ?? draft.payer);
+    else setAsking(null);
+    // (each time it opens: for you again)
   }, [open]);
   const askItems = async () => {
     if (!photo) return;
     setAsking("busy");
     const got = await readItems(ledger.id, photo);
     if (got === "off" || !got) return setAsking(got === "off" ? "off" : "none");
-    const cents = decimalsOf(draft.currency);
-    const read = got.items.map((i) => ({ name: i.name, amount: toMinor(i.amount, cents) ?? 0, who: everyone })).filter((l) => l.amount > 0);
+    // (each line an id of its own; a line read with no name is called by its place)
+    const read = linesOf(got.items, decimalsOf(draft.currency), (n) => say(lang, "itemNamed", { n }));
     setAsking(read.length ? null : "none");
-    setLines(read.length ? read : null);
+    if (read.length) onChange({ ...shareBy(draft, "items", ledger, decimals, rot), items: read });
   };
-  const fromItems = lines && amount ? itemParts(lines, amount, everyone) : null;
-  // (what isn't on a line someone had, in the currency it was paid in: said only when that is the ledger's, where it is the same money)
-  const rest = lines && amount && draft.currency === ledger.currency ? amount - lines.filter((l) => l.who.length).reduce((a, l) => a + l.amount, 0) : 0;
-  const useItems = () => {
-    if (!fromItems) return;
-    onChange({ ...draft, how: "exact", amounts: Object.fromEntries(everyone.map((id) => [id, fromItems[id] ? fromMinor(fromItems[id], decimals) : ""])) });
-    setLines(null);
+  // 按小票: the lines as the ledger has them when they are its (live), else as tapped here
+  const lines = draft.how === "items" ? (live?.items ?? draft.items) : null;
+  const claim = (item: string, portion: number) => {
+    if (live) return void record(ledger.id, { do: "claim", entry: live.id, item, member: who, portion });
+    onChange({ ...draft, items: (draft.items ?? []).map((it) => (it.id === item ? withPortion(it, who, portion) : it)) });
   };
+  const offerItems = (!!photo && canRead) || !!draft.items || draft.how === "items";
   const wrong = draftProblem(draft, ledger);
   const taking = sharers(draft, ledger, decimals);
-  const parts = amount && draft.how !== "exact" ? portions(amount, splitOf(draft, decimals), rot, everyone) : {};
+  const parts = amount && (draft.how === "equal" || draft.how === "shares") ? portions(amount, splitOf(draft, decimals), rot, everyone) : {};
   const part = (id: string) => (parts[id] !== undefined ? money(parts[id], ledger.currency, lang) : "");
   const label = (m: { id: string; name: string }) => (
     <span className="split-person-name">
@@ -1037,59 +1044,14 @@ function ShareSheet({
       category="tool"
       title={say(lang, "sharedBy")}
       footer={
-        lines ? (
-          <div className="split-pair">
-            <Button tone="quiet" onClick={() => setLines(null)}>
-              {say(lang, "itemsBack")}
-            </Button>
-            <Button disabled={!fromItems} onClick={useItems}>
-              {say(lang, "itemsApply")}
-            </Button>
-          </div>
-        ) : (
+        <>
+          {lines && !!amount && <ClaimTotal lines={lines} ledger={ledger} who={who} me={me} amount={amount} split={splitOf(draft, decimals)} rot={rot} lang={lang} />}
           <Button block onClick={onClose}>
             {say(lang, "ok")}
           </Button>
-        )
+        </>
       }
     >
-      {lines ? (
-        // 小票逐项分: each line, and a name for each one who had it (all of them, to start with)
-        <>
-          <p className="split-note">{say(lang, "itemsCount", { n: lines.length })}</p>
-          <ul className="split-items">
-            {lines.map((line, k) => (
-              <li key={k} className="split-item">
-                <span className="split-item-head">
-                  <strong>{line.name}</strong>
-                  <span>{money(line.amount, draft.currency, lang)}</span>
-                </span>
-                <span className="split-pills" role="group" aria-label={line.name}>
-                  {ledger.members.map((m) => (
-                    <Pill
-                      key={m.id}
-                      kind="toggle"
-                      tone={line.who.includes(m.id) ? "tool" : "neutral"}
-                      selected={line.who.includes(m.id)}
-                      onToggle={(on) => setLines(lines.map((l, j) => (j === k ? { ...l, who: on ? [...l.who, m.id] : l.who.filter((x) => x !== m.id) } : l)))}
-                    >
-                      {m.id === me ? say(lang, "you") : m.name}
-                    </Pill>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {rest > 0 && <p className="split-note">{say(lang, "itemsRest", { amount: money(rest, ledger.currency, lang) })}</p>}
-          {rest < 0 && <p className="split-note">{say(lang, "itemsOver", { amount: money(-rest, ledger.currency, lang) })}</p>}
-          {fromItems && (
-            <p className="split-note split-items-parts" role="status">
-              {say(lang, "itemsParts", { list: ledger.members.filter((m) => fromItems[m.id]).map((m) => `${m.id === me ? say(lang, "you") : m.name} ${money(fromItems[m.id], ledger.currency, lang)}`).join(" · ") })}
-            </p>
-          )}
-        </>
-      ) : (
-        <>
       <Tabs<How>
         variant="segmented"
         label={say(lang, "how")}
@@ -1099,6 +1061,7 @@ function ShareSheet({
           { key: "equal", label: say(lang, "evenly") },
           { key: "shares", label: say(lang, "shares") },
           { key: "exact", label: say(lang, "amounts") },
+          ...(offerItems ? [{ key: "items" as const, label: say(lang, "itemsTab") }] : []),
         ]}
       />
       {/* paid in another currency: the parts under here are in the ledger's, so say what they are parts of */}
@@ -1111,7 +1074,7 @@ function ShareSheet({
               return (
                 <li key={m.id}>
                   <button type="button" className="split-person" role="checkbox" aria-checked={inIt} onClick={() => onChange({ ...draft, among: inIt ? draft.among.filter((x) => x !== m.id) : [...draft.among, m.id] })}>
-                    <Face name={m.name} />
+                    <Face name={m.name} ledger={ledger} id={m.id} />
                     {label(m)}
                     <span className="split-person-part">{part(m.id)}</span>
                     <span className="split-check" aria-hidden="true">
@@ -1137,7 +1100,7 @@ function ShareSheet({
               const set = (to: number) => onChange({ ...draft, shares: { ...draft.shares, [m.id]: Math.max(0, Math.min(MAX_SHARES, to)) } });
               return (
                 <li key={m.id} className={`split-person${n > 0 ? "" : " is-out"}`}>
-                  <Face name={m.name} />
+                  <Face name={m.name} ledger={ledger} id={m.id} />
                   {/* the stepper takes a third of the line: what they bear goes under the name, not beside it */}
                   <span className="split-person-text">
                     {label(m)}
@@ -1160,7 +1123,7 @@ function ShareSheet({
           <ul className="split-people">
             {ledger.members.map((m) => (
               <li key={m.id} className={`split-person${taking.includes(m.id) ? "" : " is-out"}`}>
-                <Face name={m.name} />
+                <Face name={m.name} ledger={ledger} id={m.id} />
                 {label(m)}
                 <span className="field split-person-field">
                   <input
@@ -1181,17 +1144,27 @@ function ShareSheet({
             {amount && !wrong && <Check aria-hidden="true" />}
             {status}
           </p>
-          {/* 小票逐项分: with a receipt photo that can be read, its lines, each shared by who had it */}
-          {photo && canRead && !!amount && (
-            <Button tone="quiet" size="sm" icon={ListChecks} busy={asking === "busy"} onClick={() => void askItems()}>
-              {say(lang, "itemsButton")}
-            </Button>
-          )}
-          {(asking === "none" || asking === "off") && <p className="split-note">{say(lang, asking === "none" ? "itemsNone" : "itemsOff")}</p>}
         </>
       )}
-        </>
-      )}
+      {draft.how === "items" &&
+        (!lines ? (
+          // 按小票, its lines not read yet: read them off its photo (the photo is taken with 详情's camera)
+          <div className="split-items-ask">
+            <p className="split-note">{say(lang, asking === "none" ? "itemsNone" : asking === "off" ? "itemsOff" : photo && canRead ? "itemsHint" : "itemsPhotoFirst")}</p>
+            {photo && canRead && (
+              <Button tone="quiet" icon={ListChecks} busy={asking === "busy"} onClick={() => void askItems()}>
+                {say(lang, "itemsButton")}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <>
+            <p className="split-note">{say(lang, live ? "itemsLive" : "itemsCount", { n: lines.length })}</p>
+            <WhoPicker ledger={ledger} me={me} who={who} onWho={setWho} lang={lang} />
+            <ClaimList lines={lines} ledger={ledger} who={who} me={me} currency={draft.currency} lang={lang} onSet={claim} />
+            <ClaimNotes lines={lines} split={splitOf(draft, decimals)} paid={paidOf(draft) ?? 0} currency={draft.currency} lang={lang} />
+          </>
+        ))}
     </Sheet>
   );
 }
