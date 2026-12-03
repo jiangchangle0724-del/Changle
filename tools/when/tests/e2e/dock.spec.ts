@@ -45,6 +45,9 @@ test("the best time so far follows the grid, changes as people answer, and leads
   await host.locator(".quick-say").click();
   await expect(dock).not.toHaveAttribute("data-shown", "");
   await host.keyboard.press("Escape");
+  await expect(host.locator(".sheet")).toHaveCount(0);
+  // (closing a sheet may bring the button that opened it back into view: look at the grid again)
+  await host.locator(".grid").evaluate((el) => el.scrollIntoView({ block: "start" }));
   await expect(dock).toHaveAttribute("data-shown", "");
   // once the time is set, the top of the page says it: no dock
   await host.locator(".best .btn-primary").first().click();
