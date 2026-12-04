@@ -24,7 +24,7 @@
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
-//   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms>
+//   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures)
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
 //   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
 //   POST /tuan/api/coupons/look               the coupons this phone claimed ({ offers: [{ offerId, codes }] }, 40 at most), as they stand
@@ -284,7 +284,7 @@ async function shopData(db: D1Database, slug: string, now: number): Promise<Shop
   // what buyers say: the stars, how many, the latest
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
   const sum = said.get(shop.id);
-  const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, latest };
+  const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, shots: sum?.shots ?? 0, latest };
   return { shop: cardOf(shop), store, offers, reviews, now } satisfies ShopPage;
 }
 
@@ -293,7 +293,8 @@ async function seeReviews(db: D1Database, slug: string, url: URL): Promise<Respo
   const shop = await shopBySlug(db, slug);
   if (!shop || shop.status === "pending") return refuse("notfound");
   const before = Number(url.searchParams.get("before"));
-  const reviews = await shopReviews(db, shop.id, REVIEWS_PAGE + 1, Number.isSafeInteger(before) && before > 0 ? before : undefined);
+  // (?photos=1: those with pictures only)
+  const reviews = await shopReviews(db, shop.id, REVIEWS_PAGE + 1, Number.isSafeInteger(before) && before > 0 ? before : undefined, url.searchParams.get("photos") === "1");
   return json({ reviews: reviews.slice(0, REVIEWS_PAGE), more: reviews.length > REVIEWS_PAGE } satisfies ReviewsPage);
 }
 
@@ -433,17 +434,18 @@ async function bootOf(what: () => Promise<{ path: string; data: unknown } | null
   }
 }
 
-/** The latest reviews a good's page shows. */
+/** The latest reviews a good's page shows, and of those with pictures (大家晒的图). */
 const GOOD_REVIEWS = 6;
+const GOOD_SHOTS = 12;
 
 /** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it, the shop's stars. */
 async function seeGood(db: D1Database, offerId: string, itemId: string): Promise<Response> {
   const book = await publicBook(db, offerId);
   const item = book?.items.find((one) => one.id === itemId);
   if (!book || !item) return refuse("notfound");
-  const [talk, sums] = await Promise.all([goodTalk(db, book.shop.id, item.name, GOOD_REVIEWS), reviewSums(db, [book.shop.id])]);
+  const [talk, sums] = await Promise.all([goodTalk(db, book.shop.id, item.name, GOOD_REVIEWS, GOOD_SHOTS), reviewSums(db, [book.shop.id])]);
   const { stars, reviews: count } = sumsOf(sums.get(book.shop.id));
-  return json({ stars, count, reviews: talk.reviews, sold: talk.sold } satisfies GoodTalk);
+  return json({ stars, count, reviews: talk.reviews, shots: talk.shots, shotCount: talk.shotCount, sold: talk.sold } satisfies GoodTalk);
 }
 
 async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, offerId: string, now: number): Promise<Response> {

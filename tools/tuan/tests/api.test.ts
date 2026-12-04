@@ -865,7 +865,7 @@ describe("a good's own page", () => {
     const [short, long] = shown.items;
     const eggs = shown.items.find((item) => item.name.startsWith("土鸡蛋"))!;
     const talk = (item: string, offer = id) => get<GoodTalk>(`/offers/${offer}/goods/${item}`);
-    expect((await talk(long.id)).data).toEqual({ stars: null, count: 0, reviews: [], sold: 0 });
+    expect((await talk(long.id)).data).toEqual({ stars: null, count: 0, reviews: [], shots: [], shotCount: 0, sold: 0 });
     const buy = async (lines: { itemId: string; qty: number }[], name: string, phone: string, offer = id) => {
       const points = offer === id ? shown.points : (await get<OfferPage>(`/offers/${offer}`)).data.points;
       const placed = await post<OrderPage>(`/offers/${offer}/orders`, { key: key(), name, phone, how: "pickup", pickupId: points[0].id, lines });
@@ -1205,6 +1205,36 @@ describe("评价带照片", () => {
     // reviewed: no more pictures for it; the ones it has are there to see
     expect((await send(copies(5))).data.error).toBe("reviewed");
     expect((await worker.fetch(new Request(`https://changle.ca/tuan/img/${ids[0]}/s`), env)).status).toBe(200);
+  });
+
+  it("大家晒的图: a good's page has the reviews with pictures of orders that had it; the shop counts them, and lists those only when asked", async () => {
+    const at = await start();
+    const jpeg = Uint8Array.from(atob(JPEG_BASE64), (char) => char.charCodeAt(0));
+    const reviewed = async (phone: string, words: string, picture: boolean) => {
+      const code = (await place(at, [["五常大米", 1000]], { phone })).data.order.code;
+      expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+      const tail = phone.slice(-4);
+      const photos: string[] = [];
+      if (picture) {
+        const form = new FormData();
+        form.append("large", new File([Uint8Array.from([...jpeg, 7, Number(tail)])], "large", { type: "image/jpeg" }));
+        form.append("small", new File([jpeg], "small", { type: "image/jpeg" }));
+        const res = await worker.fetch(new Request(`https://changle.ca/tuan/api/orders/${code}/photos`, { method: "POST", headers: { origin: "https://changle.ca", "cf-connecting-ip": network, [TAIL_HEADER]: tail }, body: form }), env);
+        photos.push(((await res.json()) as Made).id);
+      }
+      expect(said(await post(`/orders/${code}/review`, { stars: 5, words, photos }, { tail }))).toBe("ok");
+    };
+    await reviewed("604-555-0111", "有图的", true);
+    await reviewed("604-555-0112", "没图的", false);
+    const rice = (await page(at)).items.find((item) => item.name === "五常大米 10kg");
+    const talk = (await get<GoodTalk>(`/offers/${at.id}/goods/${rice?.id}`)).data;
+    expect(talk.reviews.map((review) => review.words)).toEqual(["没图的", "有图的"]);
+    expect(talk.shots.map((review) => [review.words, review.photos.length])).toEqual([["有图的", 1]]);
+    expect(talk.shotCount).toBe(1);
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.reviews).toMatchObject({ count: 2, shots: 1 });
+    const later = Date.now() + 1000;
+    expect((await get<ReviewsPage>(`/shops/${at.slug}/reviews?before=${later}&photos=1`)).data.reviews.map((review) => review.words)).toEqual(["有图的"]);
+    expect((await get<ReviewsPage>(`/shops/${at.slug}/reviews?before=${later}`)).data.reviews.map((review) => review.words)).toEqual(["没图的", "有图的"]);
   });
 });
 

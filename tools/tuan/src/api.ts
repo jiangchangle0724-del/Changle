@@ -220,8 +220,8 @@ export interface ShopPage {
   store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] } | null;
   /** its group buys (no drafts); the ones taking orders with their first picture and the names of their first goods */
   offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
-  /** what buyers say: its stars added up (or null, too few yet), how many reviews, the latest */
-  reviews: { stars: number | null; count: number; latest: PublicReview[] };
+  /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
+  reviews: { stars: number | null; count: number; shots: number; latest: PublicReview[] };
   now: number;
 }
 
@@ -274,6 +274,9 @@ export interface GoodTalk {
   count: number;
   /** the latest of the reviews of orders that had it, newest first */
   reviews: PublicReview[];
+  /** 大家晒的图: the latest of those reviews with pictures, newest first, and how many there are */
+  shots: PublicReview[];
+  shotCount: number;
   /** how many orders had it, cancelled ones aside */
   sold: number;
 }

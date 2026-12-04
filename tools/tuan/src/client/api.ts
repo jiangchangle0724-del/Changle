@@ -378,7 +378,7 @@ export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => a
 /** The buyer reviews their order, once it's in their hands (src/engine/review.ts): their order's page, with the review. */
 export const reviewOrder = (code: string, tail: string, review: { stars: number; words: string; photos: string[] }): Promise<OrderPage> => ask(`/orders/${code}/review`, { method: "POST", body: review, tail });
 /** More of a shop's reviews, older than the last one shown. */
-export const getShopReviews = (slug: string, before: number): Promise<ReviewsPage> => ask(`/shops/${slug}/reviews?before=${before}`);
+export const getShopReviews = (slug: string, before: number, shots = false): Promise<ReviewsPage> => ask(`/shops/${slug}/reviews?before=${before}${shots ? "&photos=1" : ""}`);
 /** This phone's orders, where each stands (the 我的 page): each with its last four. */
 export const lookMine = (orders: { code: string; tail: string }[]): Promise<{ orders: MineCard[] }> => ask("/orders/mine", { method: "POST", body: { orders } });
 

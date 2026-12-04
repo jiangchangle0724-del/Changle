@@ -1033,8 +1033,8 @@ export async function orderReview(db: D1Database, code: string): Promise<(MyRevi
 }
 
 /** A shop's reviews that are up, the newest first: `limit` of them, older than `before`. */
-export async function shopReviews(db: D1Database, shopId: string, limit: number, before = Number.MAX_SAFE_INTEGER): Promise<PublicReview[]> {
-  const { results } = await db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? AND hidden = 0 AND created_at < ? ORDER BY created_at DESC LIMIT ?`).bind(shopId, before, limit).all<Row>();
+export async function shopReviews(db: D1Database, shopId: string, limit: number, before = Number.MAX_SAFE_INTEGER, shots = false): Promise<PublicReview[]> {
+  const { results } = await db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? AND hidden = 0 AND created_at < ?${shots ? " AND photos != '[]'" : ""} ORDER BY created_at DESC LIMIT ?`).bind(shopId, before, limit).all<Row>();
   return results.map((row) => publicReview(myReviewOf(row)));
 }
 
@@ -1044,14 +1044,14 @@ export async function allReviews(db: D1Database, shopId: string): Promise<MyRevi
   return results.map(myReviewOf);
 }
 
-/** For each of these shops, its reviews that are up: how many, their stars together, how many still unanswered. */
-export async function reviewSums(db: D1Database, shopIds: string[]): Promise<Map<string, { count: number; total: number; waiting: number }>> {
+/** For each of these shops, its reviews that are up: how many, their stars together, how many still unanswered, how many with pictures. */
+export async function reviewSums(db: D1Database, shopIds: string[]): Promise<Map<string, { count: number; total: number; waiting: number; shots: number }>> {
   if (!shopIds.length) return new Map();
   const { results } = await db
-    .prepare(`SELECT shop_id, COUNT(*) AS n, SUM(stars) AS total, SUM(reply = '') AS waiting FROM reviews WHERE hidden = 0 AND shop_id IN (${shopIds.map(() => "?").join(", ")}) GROUP BY shop_id`)
+    .prepare(`SELECT shop_id, COUNT(*) AS n, SUM(stars) AS total, SUM(reply = '') AS waiting, SUM(photos != '[]') AS shots FROM reviews WHERE hidden = 0 AND shop_id IN (${shopIds.map(() => "?").join(", ")}) GROUP BY shop_id`)
     .bind(...shopIds)
     .all<Row>();
-  return new Map(results.map((row) => [text(row.shop_id), { count: num(row.n), total: num(row.total), waiting: num(row.waiting) }]));
+  return new Map(results.map((row) => [text(row.shop_id), { count: num(row.n), total: num(row.total), waiting: num(row.waiting), shots: num(row.shots) }]));
 }
 
 /** A shop's stars and its count of reviews, as its card says them. */
@@ -1094,14 +1094,19 @@ export async function shopsWithNewReviews(db: D1Database, day: string, max: numb
  * group buy of the shop): the latest reviews of orders that had it, and how many orders had it,
  * cancelled ones aside. (An order's line keeps the good's name, with its option after " · ".)
  */
-export async function goodTalk(db: D1Database, shopId: string, name: string, limit: number): Promise<{ reviews: PublicReview[]; sold: number }> {
+export async function goodTalk(db: D1Database, shopId: string, name: string, limit: number, shots: number): Promise<{ reviews: PublicReview[]; shots: PublicReview[]; shotCount: number; sold: number }> {
   const like = `${name.replace(/[\\%_]/g, (char) => `\\${char}`)} · %`;
   const had = "(l.name = ?2 OR l.name LIKE ?3 ESCAPE '\\')";
-  const [said, sold] = await db.batch<Row>([
-    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE r.shop_id = ?1 AND r.hidden = 0 AND EXISTS (SELECT 1 FROM order_items l WHERE l.order_code = r.order_code AND ${had}) ORDER BY r.created_at DESC LIMIT ?4`).bind(shopId, name, like, limit),
+  const theirs = `r.shop_id = ?1 AND r.hidden = 0 AND EXISTS (SELECT 1 FROM order_items l WHERE l.order_code = r.order_code AND ${had})`;
+  const [said, shown, counted, sold] = await db.batch<Row>([
+    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE ${theirs} ORDER BY r.created_at DESC LIMIT ?4`).bind(shopId, name, like, limit),
+    // (大家晒的图: those with pictures)
+    db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews r WHERE ${theirs} AND r.photos != '[]' ORDER BY r.created_at DESC LIMIT ?4`).bind(shopId, name, like, shots),
+    db.prepare(`SELECT COUNT(*) AS n FROM reviews r WHERE ${theirs} AND r.photos != '[]'`).bind(shopId, name, like),
     db.prepare(`SELECT COUNT(DISTINCT o.code) AS n FROM orders o JOIN offers f ON f.id = o.offer_id JOIN order_items l ON l.order_code = o.code WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND ${had}`).bind(shopId, name, like),
   ]);
-  return { reviews: said.results.map((row) => publicReview(myReviewOf(row))), sold: num(sold.results[0]?.n ?? 0) };
+  const read = (rows: Row[]) => rows.map((row) => publicReview(myReviewOf(row)));
+  return { reviews: read(said.results), shots: read(shown.results), shotCount: num(counted.results[0]?.n ?? 0), sold: num(sold.results[0]?.n ?? 0) };
 }
 
 /** A shown shop's own goods (its shop's goods, not a group buy's), each good once (its first option): their pages, for the sitemap. */

@@ -16,7 +16,7 @@ import { t, unitName } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
 import { Good, tilesOf } from "./Good";
-import { Rating, ReviewItem } from "./Reviews";
+import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
 import { CopyButton, IconClock, IconNext, Keep, Lines, money, Price, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
 
@@ -208,6 +208,9 @@ export function GoodPage(props: GoodPageProps) {
         </section>
       )}
       {props.caseBar}
+
+      {/* 大家晒的图: the pictures in its reviews, before the reviews */}
+      {talk && (talk.shots?.length ?? 0) > 0 && <BuyerShots reviews={talk.shots} count={talk.shotCount} />}
 
       {talk && talk.reviews.length > 0 && (
         <section class="panel" id="good-reviews">
