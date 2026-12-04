@@ -10,7 +10,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { Spend, monthName, monthText } from "./charts";
-import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Pair } from "./Dashboard";
 import { Figure } from "./figure";
 import { Swatch } from "./glyphs";
@@ -110,18 +110,7 @@ export function Review({ vault, month, back, locked, gone, signedOut }: { vault:
         <p class="lead">{t("reviewNone")}</p>
       ) : (
         <>
-          <div class="field review-choice">
-            <label class="field-label" for="review-month">
-              {t("overviewMonth")}
-            </label>
-            <select id="review-month" value={shown} onChange={(e) => setChosen(e.currentTarget.value)}>
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {monthText(m)}
-                </option>
-              ))}
-            </select>
-          </div>
+          <PeriodPick id="review-month" label="overviewMonth" value={shown} periods={months} text={monthText} choose={setChosen} before="overviewMonthBefore" after="overviewMonthAfter" />
           {reviews.map((r) => (
             <MonthTold key={`${shown}-${r.currency}`} r={r} month={shown} many={reviews.length > 1} categoryText={categoryText} />
           ))}
