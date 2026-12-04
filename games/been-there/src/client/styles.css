@@ -19,6 +19,8 @@
   --go: #4be38f;
   --stop: #ff4d6d;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* (changle.ca's, site/src/styles/tokens.css: something arriving that should be noticed) */
+  --dur-emphasis: 400ms;
   /* The names the screens use. */
   --bg: var(--night);
   --surface: var(--dusk-2);
@@ -5337,6 +5339,16 @@ h2.departures {
 }
 .ride-dice .dice-sum {
   opacity: 0;
+}
+/* With the 3D board the dice are real ones thrown onto it (world3d/dice.ts): the drawn pair stays out
+   of sight (the sum pops over the real ones; ui/Ride.tsx brings the drawn pair back at the landing if
+   no real dice were thrown after all). */
+.boardwrap.w3d .ride-dice .dice3d {
+  opacity: 0;
+}
+/* (nor a drawn pair in the air while the server answers a throw: the real ones fly once it has) */
+.boardwrap.w3d .throw-dice {
+  display: none;
 }
 /* The stamp coming down beside the token, and the ink it leaves on the board. */
 .ride-stamp,

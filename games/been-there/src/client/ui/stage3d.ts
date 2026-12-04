@@ -11,6 +11,18 @@ export interface RideNow {
   y: number;
 }
 
+/** The dice of the throw a ride is playing (world3d/dice.ts throws real ones). */
+export interface DiceNow {
+  /** The throw (the ride's key): another key is another throw. */
+  key: number;
+  values: number[];
+  /** Ms since they left the hand. */
+  t: number;
+  seat: number;
+  /** Doubles: ms since the two knocked together; null: not (yet). */
+  knock: number | null;
+}
+
 export const stage: {
   /** The camera over the board, the board's width it was worked out for, and the element it moved. */
   cam: { c: Cam; size: number; el: Element } | null;
@@ -18,4 +30,9 @@ export const stage: {
   /** The room the 3D board sits in, as it looks now (world3d/room.ts): its far wall and the window's
    * glow on it. Written by the layer; a ride paints its sky with them (ui/Ride.tsx). Null: no room. */
   room: { wall: string; glow: string } | null;
-} = { cam: null, ride: null, room: null };
+  /** The throw the ride in play began with, while it plays. Written by the ride, read by the layer. */
+  dice: DiceNow | null;
+  /** Where the 3D layer has thrown that throw's dice (the middle of them, board units). Written by the
+   * layer, read by the ride, whose sum pops over them. Null: no real dice (the drawn ones show). */
+  diceAt: { key: number; x: number; y: number } | null;
+} = { cam: null, ride: null, room: null, dice: null, diceAt: null };

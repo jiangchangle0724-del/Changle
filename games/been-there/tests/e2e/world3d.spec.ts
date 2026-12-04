@@ -526,3 +526,70 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
   expect(p.errors).toEqual([]);
 });
+
+test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁边，朝上的就是掷出来的点数；总数在骰子上方弹出来，画的那对骰子不再出现；走完以后骰子收走", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "骰子", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
+  // No dice on the board before a throw.
+  expect(await p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length)).toBe(0);
+  // (noted in the page, frame by frame: the dice once they lie flat on the board and the sum is up,
+  // with where the thrower's token stood and what the page shows of its drawn dice then)
+  await p.page.evaluate(() => {
+    type Die = { x: number; y: number; z: number; up: number; flat: number };
+    const w = window as unknown as { __w3dDice?: Die[]; __lain?: unknown };
+    const me = document.querySelector<SVGGElement>('.roundboard [data-seat="0"]')!;
+    const from = { x: Number(me.dataset.x), y: Number(me.dataset.y) };
+    const look = () => {
+      const dice = w.__w3dDice ?? [];
+      const sum = document.querySelector<HTMLElement>(".ride-dice .dice-sum");
+      const pair = document.querySelector<HTMLElement>(".ride-dice .dice3d");
+      if (!w.__lain && dice.length === 2 && dice.every((d) => d.flat > 0.999) && sum && getComputedStyle(sum).opacity === "1")
+        w.__lain = {
+          ups: dice.map((d) => d.up).sort(),
+          high: dice.map((d) => d.y),
+          band: dice.map((d) => Math.round(Math.hypot(d.x, d.z))),
+          near: dice.map((d) => Math.round(Math.hypot(d.x - from.x, d.z - from.y))),
+          apart: Math.round(Math.hypot(dice[0].x - dice[1].x, dice[0].z - dice[1].z)),
+          sum: sum.textContent,
+          pair: pair ? getComputedStyle(pair).opacity : null,
+        };
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await p.page.locator(ROLL).click({ timeout: 30_000 });
+  type Lain = { ups: number[]; high: number[]; band: number[]; near: number[]; apart: number; sum: string; pair: string | null };
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __lain?: Lain }).__lain ?? null), { timeout: 45_000, intervals: [250] }).not.toBeNull();
+  const lain = (await p.page.evaluate(() => (window as unknown as { __lain?: Lain }).__lain))!;
+  // The roll, up; flat on the board; between the globe and the tokens; beside the thrower, side by side.
+  expect(lain.ups).toEqual([4, 5]);
+  for (const y of lain.high) expect(y).toBeCloseTo(27, 0);
+  for (const r of lain.band) {
+    expect(r).toBeGreaterThan(215);
+    expect(r).toBeLessThan(247);
+  }
+  for (const d of lain.near) {
+    expect(d).toBeGreaterThan(60);
+    expect(d).toBeLessThan(300);
+  }
+  expect(lain.apart).toBeGreaterThan(54);
+  // The sum is up over them, and the drawn pair stays away.
+  expect(lain.sum).toBe("9");
+  expect(lain.pair).toBe("0");
+  // The move over, the dice are taken off the board.
+  await expect.poll(() => p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length), { timeout: 45_000 }).toBe(0);
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
+  expect(p.errors).toEqual([]);
+});
