@@ -1,0 +1,264 @@
+{
+  "id": "snow-215",
+  "v2": true,
+  "world": "snow",
+  "tier": 2,
+  "players": [
+    2,
+    2
+  ],
+  "stamina": true,
+  "w": 4200,
+  "h": 1300,
+  "spawn": {
+    "x": 610,
+    "y": 390
+  },
+  "goal": {
+    "x": 3950,
+    "y": 234,
+    "w": 200,
+    "h": 180
+  },
+  "rects": [
+    {
+      "kind": "wall",
+      "x": 590,
+      "y": 300,
+      "w": 20,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 560,
+      "y": 260,
+      "w": 40,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 540,
+      "y": 220,
+      "w": 60,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 520,
+      "y": 180,
+      "w": 80,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1140,
+      "y": 300,
+      "w": 40,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1120,
+      "y": 260,
+      "w": 40,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1100,
+      "y": 220,
+      "w": 60,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1080,
+      "y": 180,
+      "w": 80,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1700,
+      "y": 300,
+      "w": 40,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1680,
+      "y": 260,
+      "w": 40,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1660,
+      "y": 220,
+      "w": 60,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 1640,
+      "y": 180,
+      "w": 80,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2400,
+      "y": 300,
+      "w": 40,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2380,
+      "y": 260,
+      "w": 40,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2360,
+      "y": 220,
+      "w": 60,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2340,
+      "y": 180,
+      "w": 80,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2960,
+      "y": 300,
+      "w": 40,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2940,
+      "y": 260,
+      "w": 40,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2920,
+      "y": 220,
+      "w": 60,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 2900,
+      "y": 180,
+      "w": 80,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 3520,
+      "y": 300,
+      "w": 40,
+      "h": 20,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 3500,
+      "y": 260,
+      "w": 40,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 3480,
+      "y": 220,
+      "w": 60,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "wall",
+      "x": 3460,
+      "y": 180,
+      "w": 80,
+      "h": 40,
+      "material": "ice"
+    },
+    {
+      "kind": "ground",
+      "x": 3850,
+      "y": 414,
+      "w": 350,
+      "h": 200,
+      "material": "snow"
+    },
+    {
+      "kind": "ground",
+      "x": 380,
+      "y": 414,
+      "w": 300,
+      "h": 40,
+      "material": "snow"
+    }
+  ],
+  "tethers": [
+    [
+      0,
+      1
+    ]
+  ],
+  "hazards": [
+    {
+      "kind": "spike",
+      "x": 0,
+      "y": 1000,
+      "w": 3850,
+      "h": 180
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 1340,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/snow-215.json",
+  "name": {
+    "zh": "同命红绳双星旋",
+    "en": "Red String Twin Spin"
+  },
+  "teaches": "chain",
+  "story": {
+    "zh": "六根冰锥横跨同一条雪谷。轮流扣住冰锥当圆心，让同伴沿红绳荡高、换手接住下一根；爬上冰冠喘一口气，再一起甩过最宽的缺口。",
+    "en": "Six icicles span one canyon. Take turns as the pivot: swing your partner high on the red string and change hands onto the next icicle. Catch your breath on an ice crown, then whip across the widest gap together."
+  }
+}
