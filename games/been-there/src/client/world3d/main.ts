@@ -132,7 +132,9 @@ export interface WorldOptions {
   canvas: HTMLCanvasElement;
   /** Where the models are (ending in /). */
   assets: string;
-  read(): FrameIn | null;
+  /** `drew`: the frame before this one was drawn (a calm scene draws every other frame, and a probe
+   * holds a few back: `WorldApi.probe`). */
+  read(drew: boolean): FrameIn | null;
   onReady(): void;
   onFail(why: string): void;
   /** Lighter: a smaller shadow map and drawing pixels. */
@@ -162,7 +164,14 @@ export interface WorldApi {
   /** Draw less, a screen being slow: one step down `QUALITY`. The step it's at now, or null: nothing
    * left to give up (ui/World3D.tsx then goes back to the 2D board). */
   lighten(): number | null;
+  /** Hold the drawing back for a few frames (when the camera next rests, or within a couple of seconds
+   * anyway), so the page can tell what its frames take without it: a browser holding every frame back
+   * (a phone saving its battery draws 30 a second, a window out of sight fewer) is not a slow drawing. */
+  probe(): void;
 }
+
+/** A probe: this many frames not drawn. */
+const PROBE = 6;
 
 /** What a screen draws, from the most to the least: at most so many pixels to the screen's pixel, and
  * the lamp's shadow map (0: no shadows, nothing cast on the board). A light phone starts a step down;
@@ -848,7 +857,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     });
   } catch (e) {
     o.onFail(`webgl: ${(e as Error).message}`);
-    return { dispose() {}, lighten: () => null };
+    return { dispose() {}, lighten: () => null, probe() {} };
   }
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -1068,9 +1077,15 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let calm = 0;
   let camWas = "";
   let skip = false;
+  // (a probe asked for (when; -1: just now), and the frames of it still to hold back; whether the last
+  // frame was drawn)
+  let probeAsked = 0;
+  let hold = 0;
+  let drew = false;
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const f = o.read();
+    const f = o.read(drew);
+    drew = false;
     if (f) {
       const camNow = `${f.cam.rot.toFixed(2)},${f.cam.z.toFixed(3)},${f.cam.tx.toFixed(1)},${f.cam.ty.toFixed(1)},${f.cam.tilt.toFixed(2)},${f.cam.mz ?? 1},${f.cam.mx ?? 0},${f.cam.my ?? 0},${f.m.toFixed(3)},${f.ox.toFixed(1)},${f.oy.toFixed(1)}`;
       const busy =
@@ -1085,8 +1100,18 @@ export function mountWorld(o: WorldOptions): WorldApi {
             t.lift > 0.5 ||
             t.gone > 0,
         );
+      // (a probe waits for the camera to rest, the travelers then only stopping a moment; not for long)
+      if (probeAsked < 0) probeAsked = now;
+      if (probeAsked && ((camNow === camWas && !f.ride) || now - probeAsked > 2500)) {
+        probeAsked = 0;
+        hold = PROBE;
+      }
       camWas = camNow;
       calm = busy ? 0 : calm + 1;
+      if (hold > 0) {
+        hold--;
+        return;
+      }
       skip = calm > 30 && !skip;
       if (skip) return;
     }
@@ -1250,7 +1275,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }
     }
     renderer.render(scene, camera);
+    drew = true;
     o.canvas.style.visibility = "";
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) {
+      const w = window as unknown as { __w3dDrawn?: number };
+      w.__w3dDrawn = (w.__w3dDrawn ?? 0) + 1;
+    }
     // (tests: what was drawn at spots of the frame, read while the drawing is still there)
     const spots = (window as unknown as { __w3dLook?: [number, number][] }).__w3dLook;
     if (spots && (window as unknown as { __w3dDebug?: boolean }).__w3dDebug) {
@@ -1335,6 +1365,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if (level >= QUALITY.length - 1) return null;
       quality(level + 1);
       return level;
+    },
+    probe() {
+      if (!probeAsked && !hold) probeAsked = -1;
     },
   };
 }

@@ -676,13 +676,18 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   on it (`soft`).
 * **When it shows.** The setting (Settings, "3D board and real travellers": on unless turned off;
   off on a phone with little memory or data saver unless turned on), WebGL, motion not reduced, a
-  leaning board. Frames taking more than 30 ms on average over four seconds, it draws less, a step at
-  a time (`QUALITY` in `world3d/main.ts`: two pixels to the screen's, then one and a half and a
-  smaller shadow map, then one and no shadows; a light phone starts a step down), the step kept for
-  the visit (`bt.w3d.q`); still more than 48 ms with nothing left to give up, it gives way to the 2D
-  tokens for the visit (a frame held back half a second or more is the browser pausing the page,
-  a window out of sight, and doesn't count: a desktop app's hidden browser pane did that at one frame a
-  second without calling the page hidden), and whenever WebGL is lost or a file doesn't load. Under a test robot
+  leaning board. Frames that follow a drawn frame taking more than 30 ms on average over four
+  seconds, it draws less, a step at a time (`QUALITY` in `world3d/main.ts`: two pixels to the
+  screen's, then one and a half and a smaller shadow map, then one and no shadows; a light phone
+  starts a step down), the step kept for the visit (`bt.w3d.q`); still more than 48 ms with nothing
+  left to give up, it gives way to the 2D tokens for the visit. Only when the drawing is what's slow:
+  the frames that follow one the layer didn't draw (a calm scene draws every other frame; a busy one
+  is asked to hold six back when the camera next rests, `probe`) say what a frame takes on this page
+  without it, and frames as slow as those (within a quarter) are the browser's doing, not the
+  drawing's, and nothing is given up for them: a phone saving its battery draws 30 a second
+  whatever is drawn, a window out of sight fewer (a desktop app's hidden browser pane held the page
+  to ten a second, then one, without calling the page hidden). A frame held back half a second or
+  more doesn't count at all. It also gives way whenever WebGL is lost or a file doesn't load. Under a test robot
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
