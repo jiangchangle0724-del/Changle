@@ -52,7 +52,11 @@ export function MotionScreen({ scene, children }: { scene: string; children: Com
   const previous = useRef<string>();
   useLayoutEffect(() => {
     if (!content.current || previous.current === scene) return;
+    const first = previous.current === undefined;
     previous.current = scene;
+    // A new screen starts at its top, as on a phone: the diet card's 好了, pressed at its foot, used
+    // to leave the lobby scrolled past the people at its top.
+    if (!first && scrollY > 0) scrollTo({ top: 0, behavior: "instant" });
     if (scene === "result") return; // The reveal has its own, single sequence.
     if (document.documentElement.dataset.nav) return; // The whole screen is sliding in already.
     const clean = Array.from(content.current.children)

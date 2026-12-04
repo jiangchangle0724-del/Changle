@@ -163,8 +163,26 @@ function Lobby({ v, edit }: { v: RoomView; edit: () => void }) {
   }
   return (
     <>
-      <section class="invite">
-        <Qr text={joinUrl(v.code)} />
+      {/* Who's here comes first, the invite under it, small (Codex's review, 2026-12-03). */}
+      <section class="card">
+        <h2>{t("people")}</h2>
+        <ul class="people" ref={people}>
+          {v.members.map((m) => (
+            <li key={m.id} class={`member${m.id === v.you.id ? " mine" : ""}`} data-member={m.id}>
+              <Avatar v={v} m={m} />
+              <span class="member-name">{memberName(v, m)}</span>
+              <span class="member-tags">
+                {m.id === v.you.id && <small>({t("you")})</small>}
+                {m.host && <small>{t("host")}</small>}
+              </span>
+              {(!m.online || !m.ready) && <small class="muted">{t(!m.online ? "away" : "notReady")}</small>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="card invite">
+        <Qr text={joinUrl(v.code)} size={120} />
         <div>
           <p class="code num">{v.code}</p>
           <p class="muted small">{t("scan", { host: location.host + BASE })}</p>
@@ -239,22 +257,6 @@ function Lobby({ v, edit }: { v: RoomView; edit: () => void }) {
         />
       </label>
 
-      <section class="card">
-        <h2>{t("people")}</h2>
-        <ul class="people" ref={people}>
-          {v.members.map((m) => (
-            <li key={m.id} class={`member${m.id === v.you.id ? " mine" : ""}`} data-member={m.id}>
-              <Avatar v={v} m={m} />
-              <span class="member-name">{memberName(v, m)}</span>
-              <span class="member-tags">
-                {m.id === v.you.id && <small>({t("you")})</small>}
-                {m.host && <small>{t("host")}</small>}
-              </span>
-              {(!m.online || !m.ready) && <small class="muted">{t(!m.online ? "away" : "notReady")}</small>}
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {v.error && (
         <section class="card">
