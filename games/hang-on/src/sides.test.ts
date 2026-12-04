@@ -2,7 +2,7 @@
  * 单人、多人和三档难度（11-13）：哪关在哪档、几个人能开、大厅里写什么。
  */
 import { describe, expect, test } from 'vitest';
-import { LEVELS, levelsFor, MULTI_LEVELS, SOLO_LEVELS, teachText, tierOfLevel } from './levels';
+import { LEVELS, levelForPlayers, levelsFor, MULTI_LEVELS, SOLO_LEVELS, teachText, tierOfLevel } from './levels';
 import type { Level } from './physics/level';
 import { notReadyText } from './mode-text';
 import { maxPlayers, minPlayers, SIDE_MODES, sideFor, tiered } from './sides';
@@ -24,12 +24,17 @@ describe('难度', () => {
 
   test('多人的一起闯关：这一档有多人的关（levels/multi/）就用多人的，没有就和单人一样', () => {
     for (const t of [0, 1, 2] as const) {
-      const multi = MULTI_LEVELS.filter((l) => tierOfLevel(l) === t);
+      // 默认两个人：只给两个人玩得了的（v2 关写了 players 范围，三四人关等人够了才出）
+      const multi = MULTI_LEVELS.filter((l) => tierOfLevel(l) === t && levelForPlayers(l, 2));
       expect(levelsFor('climb', t, 'multi')).toEqual(multi.length ? multi : levelsFor('climb', t, 'solo'));
       // 比谁先还是单人那一串（一个人过得去的关）
       expect(levelsFor('race', t, 'multi')).toEqual(levelsFor('climb', t, 'solo'));
     }
     expect(tierOfLevel({ ...LEVELS[0]!, tier: 2 })).toBe(2);
+    // 四个人进困难：三四人的九宫涮肉锅、四人的狮门大甩鞭都在，两人的红绳双星旋不在
+    const four = levelsFor('climb', 2, 'multi', null, undefined, 4).map((l) => l.id);
+    expect(four).toEqual(expect.arrayContaining(['table-201', 'van-205']));
+    expect(four).not.toContain('snow-215');
   });
 
   test('闯关、比谁先分难度，坐不住、大团队不分（给了难度也是整串）', () => {

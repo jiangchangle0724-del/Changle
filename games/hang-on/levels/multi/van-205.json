@@ -1,0 +1,137 @@
+{
+  "id": "van-205",
+  "v2": true,
+  "tier": 2,
+  "players": [
+    4,
+    4
+  ],
+  "world": "van",
+  "stamina": true,
+  "w": 4300,
+  "h": 3100,
+  "spawn": {
+    "x": 710,
+    "y": 1490
+  },
+  "goal": {
+    "x": 2550,
+    "y": 120,
+    "w": 400,
+    "h": 180
+  },
+  "rects": [
+    {
+      "kind": "ground",
+      "x": 500,
+      "y": 1514,
+      "w": 380,
+      "h": 40,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 2060,
+      "y": 1514,
+      "w": 240,
+      "h": 40,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2300,
+      "y": 1280,
+      "w": 650,
+      "h": 234,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2350,
+      "y": 1060,
+      "w": 600,
+      "h": 220,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2400,
+      "y": 840,
+      "w": 550,
+      "h": 220,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2450,
+      "y": 620,
+      "w": 500,
+      "h": 220,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2500,
+      "y": 400,
+      "w": 450,
+      "h": 220,
+      "material": "metal"
+    },
+    {
+      "kind": "wall",
+      "x": 2550,
+      "y": 300,
+      "w": 400,
+      "h": 100,
+      "material": "metal"
+    }
+  ],
+  "ropes": [
+    {
+      "anchor": {
+        "x": 690,
+        "y": 1070
+      },
+      "segments": 6,
+      "segLen": 55
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "spike",
+      "x": 350,
+      "y": 2850,
+      "w": 2000,
+      "h": 200
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 3140,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/van-205.json",
+  "winds": [
+    {
+      "x": 890,
+      "y": 900,
+      "w": 1200,
+      "h": 1400,
+      "dir": "right",
+      "force": 0.5,
+      "on": 1.5,
+      "off": 3.5,
+      "phase": 1.5
+    }
+  ],
+  "name": {
+    "zh": "狮门大甩鞭",
+    "en": "Lions Gate Whip"
+  },
+  "teaches": "throw",
+  "story": {
+    "zh": "海峡宽1180像素。四个人从吊桥缆绳挂成一串，借顺风窗口荡向右岸，把四号送上灯塔墙；反挂三人接应，再沿灯塔外壁交替换手爬到顶灯。",
+    "en": "The strait is 1,180 pixels wide. Hang four deep from the bridge cable and swing into the following-wind window to send player four to the lighthouse wall. Reverse the chain to receive the trailing three, then change hands up the lighthouse to its beacon."
+  }
+}
