@@ -3,11 +3,12 @@
 // get now and what a little more would; checkout takes a code, which the server checks there and
 // again as the order goes in; an order lists what came off.
 import { useState } from "preact/hooks";
-import type { CodeCheck } from "../../api";
+import type { CodeCheck, CouponsPage } from "../../api";
+import { BASE } from "../../base";
 import { bestSpend, nextSpend, type Applied, type CodeDeal, type Coupon, type SpendDeal } from "../../engine/deals";
 import type { Multi } from "../../engine/multi";
 import { ApiFail, checkCode, claimCoupon, claimedCoupons } from "../api";
-import { t } from "../i18n";
+import { leftText, t } from "../i18n";
 import { money } from "./common";
 
 /** 满 $50.00 减 $5.00 */
@@ -96,6 +97,34 @@ export function Coupons({ offerId, coupons }: { offerId: string; coupons: readon
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * 我的券: a coupon claimed on this phone, as a ticket: what it takes off and from how much, whose it
+ * is (the shop, and a group buy's title and time left), and a stub to use it, on its group buy's
+ * page or the shop's; one that can't be used any more says why, faded.
+ */
+export function MyCoupon({ offer, coupon, now }: { offer: CouponsPage["offers"][number]; coupon: Coupon; now: number }) {
+  const usable = offer.open && !coupon.gone;
+  const terms = coupon.min ? t("couponMin", { m: money(coupon.min) }) : t("couponAny");
+  const where = offer.store ? offer.shop.name : `${offer.shop.name} · ${offer.title}`;
+  return (
+    <li class={usable ? "coupon coupon-mine" : "coupon coupon-mine coupon-gone"}>
+      <span class="coupon-off">{coupon.percent ? t("dealPercent", { n: String((100 - coupon.percent) / 10), p: String(coupon.percent) }) : money(coupon.off)}</span>
+      <span class="coupon-terms">{terms}</span>
+      <span class="coupon-where">
+        {where}
+        {usable && !offer.store && ` · ${t("couponLeft", { left: leftText(offer.closesAt - now) })}`}
+      </span>
+      {usable ? (
+        <a class="coupon-take" href={offer.store ? `${BASE}/s/${offer.shop.slug}` : `${BASE}/t/${offer.offerId}`} aria-label={t("couponUseLabel", { what: `${codeTerms(coupon)} · ${terms}`, where })}>
+          {t("couponUse")}
+        </a>
+      ) : (
+        <span class="coupon-take coupon-have">{t(coupon.gone ? "couponGone" : "couponOver")}</span>
+      )}
+    </li>
   );
 }
 

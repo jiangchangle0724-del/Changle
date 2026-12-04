@@ -5,12 +5,13 @@
 // stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
-import type { LookPage, MineCard, NewsPage, OfferPage, ShopNews } from "../../api";
+import type { CouponsPage, LookPage, MineCard, NewsPage, OfferPage, ShopNews } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
 import { fullName, weighed } from "../../engine/types";
-import { allCarts, BACK_MS, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
+import { allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
+import { MyCoupon } from "./Deals";
 import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
@@ -58,6 +59,20 @@ export function Me() {
         () => undefined,
       );
   }, []);
+  // 我的券: the coupons claimed here, as they stand (each group buy's that's still there)
+  const [claims, setClaims] = useState(claimedEvery);
+  const [coupons, setCoupons] = useState<CouponsPage | null>(null);
+  useEffect(() => {
+    if (claims.length) lookCoupons(claims).then(setCoupons, () => undefined);
+  }, []);
+  // (to use first, the soonest to close first; then the ones that can't be, and those not there at all to clear)
+  const tickets = (coupons?.offers ?? [])
+    .flatMap((offer) => offer.coupons.map((coupon) => ({ offer, coupon, usable: offer.open && !coupon.gone })))
+    .filter(({ offer, coupon }) => claims.some((claim) => claim.offerId === offer.offerId && claim.codes.includes(coupon.code)))
+    .sort((a, b) => Number(b.usable) - Number(a.usable) || a.offer.closesAt - b.offer.closesAt);
+  const spent = coupons
+    ? claims.flatMap(({ offerId, codes }) => codes.filter((code) => !tickets.some(({ offer, coupon, usable }) => usable && offer.offerId === offerId && coupon.code === code)).map((code) => ({ offerId, code })))
+    : [];
   // what's new at the shops kept: the last week's goods and group buys
   const [news, setNews] = useState<NewsPage | null>(null);
   useEffect(() => {
@@ -169,6 +184,28 @@ export function Me() {
           </>
         )}
       </section>
+
+      {tickets.length > 0 && (
+        <section class="home-block" aria-labelledby="me-coupons">
+          <h2 class="home-title" id="me-coupons">
+            {t("meCoupons")}
+            {tickets.some((ticket) => ticket.usable) && <span class="home-count">{tickets.filter((ticket) => ticket.usable).length}</span>}
+          </h2>
+          <ul class="me-coupons">
+            {tickets.map(({ offer, coupon }) => (
+              <MyCoupon key={`${offer.offerId}:${coupon.code}`} offer={offer} coupon={coupon} now={Date.now()} />
+            ))}
+          </ul>
+          {spent.length > 0 && (
+            <p class="hint">
+              {t("meCouponsGone", { n: spent.length })}{" "}
+              <button type="button" class="link-btn" onClick={() => setClaims(dropClaimed(spent))}>
+                {t("meGoodsClear")}
+              </button>
+            </p>
+          )}
+        </section>
+      )}
 
       {goods.length > 0 && (
         <section class="home-block" aria-labelledby="me-goods">

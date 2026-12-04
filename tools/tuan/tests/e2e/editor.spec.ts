@@ -1087,6 +1087,54 @@ test("coupons: a code the merchant shows is claimed with a tap on the shop's pag
   await expect(buyer.locator(".coupon-take")).toHaveText("领取");
 });
 
+test("我的券: the coupons claimed on this phone, each to use where it's from; one that can't be used any more says why, and is cleared", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  // two coupons shown on the shop's page: $5 off $30, and $3 off anything, for one order only
+  const auth = as(SESSION.leader);
+  const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: auth })).json()) as MyOfferDoc;
+  const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
+  const deals = [
+    { kind: "code", code: "SHOP5", off: 500, percent: 0, min: 3000, uses: null, once: false, shown: true },
+    { kind: "code", code: "ONE3", off: 300, percent: 0, min: 0, uses: 1, once: false, shown: true },
+  ];
+  const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items: doc.items.map(strip), points: doc.points.map(strip), rules: doc.rules.map(strip), deals };
+  const saved = await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: auth, data: body });
+  expect(saved.ok(), await saved.text()).toBe(true);
+
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${slug}`);
+  await buyer.getByRole("button", { name: "领取优惠券：减 $5.00 · 满 $30.00 可用" }).click();
+  await buyer.getByRole("button", { name: "领取优惠券：减 $3.00 · 无门槛" }).click();
+  // nothing claimed yet on another phone: no 我的券 there
+  const other = await phone(browser);
+  await other.goto("/tuan/me");
+  await expect(other.locator("#me-orders")).toBeVisible();
+  await expect(other.locator("#me-coupons")).toHaveCount(0);
+  // the $3 one used up by someone else's order
+  await order(request, id, { name: "李先生", phone: "604-555-0188" }, [["土鸡蛋", 1000]], { code: "ONE3" });
+
+  await buyer.goto("/tuan/me");
+  const wallet = buyer.locator("section[aria-labelledby='me-coupons']");
+  await expect(wallet.locator(".home-title")).toHaveText("我的券1");
+  const tickets = wallet.locator(".coupon");
+  await expect(tickets).toHaveCount(2);
+  await expect(tickets.nth(0).locator(".coupon-off")).toHaveText("$5.00");
+  await expect(tickets.nth(0).locator(".coupon-where")).toHaveText(name);
+  await expect(tickets.nth(1)).toHaveClass(/coupon-gone/);
+  await expect(tickets.nth(1).locator(".coupon-take")).toHaveText("已抢光");
+  await fits(buyer, "我的 with its coupons");
+  // the one that can't be used: cleared
+  await expect(wallet.locator(".hint")).toContainText("有 1 张券已经用不了了。");
+  await wallet.getByRole("button", { name: "清掉" }).click();
+  await expect(tickets).toHaveCount(1);
+  await expect(wallet.locator(".hint")).toHaveCount(0);
+  // used where it's from: the shop's page, claimed there
+  await wallet.getByRole("link", { name: `去使用优惠券：减 $5.00 · 满 $30.00 可用，${name}` }).click();
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
+  await expect(buyer.locator(".coupon", { hasText: "$5.00" }).locator(".coupon-take")).toHaveText("已领");
+});
+
 test("the app's three places along the bottom: home, the carts on this phone, and 我的 with its orders, kept shops and reviews", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const id = await storeOf(request, slug);

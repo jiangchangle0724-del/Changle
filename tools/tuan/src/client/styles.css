@@ -4794,6 +4794,36 @@ button.setup-step:active {
 .coupon-take:disabled {
   cursor: default;
 }
+/* 我的券 (Deals.tsx MyCoupon): the tickets claimed on this phone, one under another, each saying whose
+   it is under what it takes off; the stub uses it there */
+.me-coupons {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.coupon-mine {
+  grid-template-rows: auto auto auto;
+  min-width: 0;
+}
+.coupon-mine .coupon-terms {
+  padding-bottom: 0;
+}
+.coupon-where {
+  grid-row: 3;
+  overflow: hidden;
+  padding-bottom: var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.coupon-mine .coupon-take {
+  display: flex;
+  grid-row: 1 / span 3;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
 /* claimed: the stub stays on, quietly */
 .coupon-have {
   background: none;

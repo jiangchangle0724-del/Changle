@@ -300,6 +300,23 @@ export interface ShopNews {
   offers: { id: string; title: string; closesAt: number }[];
 }
 
+/** The coupons this phone claimed, as they stand now (POST /coupons/look, by group buy): each group buy still there with the claimed codes still among its coupons, in the order asked. */
+export interface CouponsPage {
+  offers: {
+    offerId: string;
+    /** its title ("" for a shop's own goods) */
+    title: string;
+    store: boolean;
+    shop: { slug: string; name: string };
+    /** taking orders now: its coupons can be used */
+    open: boolean;
+    /** when a group buy closes (a shop's own: far off) */
+    closesAt: number;
+    /** the codes asked that are still its coupons, as its page shows them (used up or not) */
+    coupons: Coupon[];
+  }[];
+}
+
 /** Goods this phone kept, as they stand now (POST /goods/look): in the order asked, null for one that isn't there any more (or isn't public). */
 export interface LookPage {
   goods: (LookedGood | null)[];

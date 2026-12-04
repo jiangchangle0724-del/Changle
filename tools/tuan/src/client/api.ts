@@ -2,8 +2,9 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { Color, ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
+import { CODE_RE } from "../engine/deals";
 import { OFFER_RE } from "../engine/ids";
 import type { How, ShopKind, Unit } from "../engine/types";
 
@@ -85,6 +86,24 @@ export function claimCoupon(offerId: string, code: string, claim = true): string
   const now = [...new Set([...(all[offerId] ?? []).filter((one) => one !== code), ...(claim ? [code] : [])])].slice(-10);
   write("tuan.coupons", JSON.stringify({ ...all, [offerId]: now }));
   return now;
+}
+/** Every coupon this phone claimed (我的券), by group buy: the last 40 group buys with any. */
+export const claimedEvery = (): { offerId: string; codes: string[] }[] =>
+  Object.entries(claimedAll())
+    .map(([offerId, codes]) => ({ offerId, codes: codes.filter((code) => CODE_RE.test(code)) }))
+    .filter((one) => OFFER_RE.test(one.offerId) && one.codes.length)
+    .slice(-40);
+/** The coupons this phone claimed, as they stand now. */
+export const lookCoupons = (offers: { offerId: string; codes: string[] }[]): Promise<CouponsPage> => ask("/coupons/look", { method: "POST", body: { offers } });
+/** Let claimed coupons go (they can't be used any more): what's claimed then. */
+export function dropClaimed(gone: { offerId: string; code: string }[]): { offerId: string; codes: string[] }[] {
+  const all = claimedAll();
+  for (const { offerId, code } of gone) {
+    all[offerId] = (all[offerId] ?? []).filter((one) => one !== code);
+    if (!all[offerId].length) delete all[offerId];
+  }
+  write("tuan.coupons", JSON.stringify(all));
+  return claimedEvery();
 }
 
 /** A good this phone kept: where it is, and what it was called and cost then (to say when it gets cheaper). */

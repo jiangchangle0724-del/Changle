@@ -563,6 +563,12 @@ set in its editor:
   phone (`localStorage` `tuan.coupons`, by group buy); checkout puts the best kept one the cart
   reaches in the code's place by itself, until the buyer types or takes away a code, and an order
   that used it takes it off the phone. It's still a code: checked and counted as above.
+* **我的券** (Steve's "都要", 2026-12-03): 我的 lists the coupons kept on the phone, as they stand
+  (`POST /tuan/api/coupons/look`, the last 40 group buys with any, ten codes each): each a ticket
+  with what it takes off, from how much, whose it is (the shop, and a group buy's title and the time
+  left to order), and 去使用 to its group buy's page or the shop's; the ones to use first, the
+  soonest to close first. One that can't be used any more says why (已抢光, or 已结束 once its group
+  buy takes no orders), faded, and 清掉 lets those go, with the ones whose group buy or code is gone.
 
 Both are reckoned on the goods as ordered (not delivery; an estimate for what's weighed), add up,
 and never come to more than the goods. An order keeps what it got (`orders.off`, `orders.deals`,
