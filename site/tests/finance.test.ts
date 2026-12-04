@@ -59,7 +59,7 @@ ok(!/localStorage|sessionStorage|document\.cookie|console\./.test(page), "the co
 // be reached from outside or shadowed; the only call is `points.map` with an arrow function; no spread, `new`,
 // computed name or dynamic import; only the page's own elements and attributes; and the two links' addresses,
 // written out. When the intro changes on purpose, these lists change with it.)
-const IMPORTS: Record<string, readonly string[]> = { "lucide-react": ["ChartPie", "Download", "FileSpreadsheet", "KeyRound", "LockKeyhole", "Play", "ShieldCheck", "Tags", "LucideIcon"], "./financeDoor": ["MONEY"] };
+const IMPORTS: Record<string, readonly string[]> = { "lucide-react": ["ChartPie", "Download", "FileSpreadsheet", "KeyRound", "LockKeyhole", "Play", "ShieldCheck", "Tags", "Target", "LucideIcon"], "./financeDoor": ["MONEY"] };
 /** the names the intro declares itself: its type, its two lists, its two functions, and their parameters */
 const DECLARED = ["Point", "DOES", "KEEPS", "Points", "FinanceIntro", "points", "zh", "Icon", "z", "en"];
 const NAMES = new Set([...Object.values(IMPORTS).flat(), ...DECLARED, "string", "boolean"]);

@@ -780,7 +780,7 @@
 .finance-intro h2 {
   margin: 0;
   color: var(--color-text);
-  font-size: var(--text-md);
+  font-size: var(--text-lg);
   font-weight: 700;
 }
 .finance-intro section > p {
@@ -795,17 +795,28 @@
   padding: 0;
   list-style: none;
 }
+/* each point on its own tile, its sign on a square of the tools' amber, faint */
 .finance-points li {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
   color: var(--color-text-2);
 }
 .finance-points svg {
   flex: none;
-  width: var(--space-6);
-  height: var(--space-6);
+  box-sizing: content-box;
+  width: calc(var(--space-4) + var(--space-1));
+  height: calc(var(--space-4) + var(--space-1));
+  padding: var(--space-2);
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--type-tool) 14%, transparent);
   color: var(--type-tool);
+}
+.finance-points li > span {
+  padding-top: var(--space-1);
 }
 .finance-intro .finance-open {
   align-self: flex-start;
