@@ -79,6 +79,9 @@ export class Pins {
       im.castShadow = true;
       im.frustumCulled = false;
     }
+    // (the heads have their colours' store from the start: getting it with the first pin made the
+    // heads' drawing programs anew right then, the page held up as the first place was bought)
+    this.heads.setColorAt(0, this.c.set("#ffffff"));
     this.root.add(this.heads, this.needles);
   }
 
