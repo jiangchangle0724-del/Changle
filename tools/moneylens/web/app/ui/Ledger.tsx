@@ -10,6 +10,7 @@ import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import { ownNames, shownName } from "../../../src/app/names";
+import { tidyName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -298,6 +299,7 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
   made: (undo: Undo) => void;
 }) {
   const { txn, account, classified } = row;
+  const name = classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : tidyName(txn.description);
   const [note, setNote] = useState(txn.note ?? "");
   const [words, setWords] = useState<string | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -318,9 +320,9 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
         {/* (its category's sign, beside what it is; the amount at the end of the first line, money in in green) */}
         {txn.splits?.length ? <Sign d={SIGN.split} class="line-key" /> : <Swatch category={current} class="line-key" />}
         <span class="list-main">
-          <span>{classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : txn.description}</span>
+          <span>{name}</span>
         </span>
-        {classified.merchant !== undefined && <span class="list-sub line-words">{txn.description}</span>}
+        {(classified.merchant !== undefined || name !== txn.description) && <span class="list-sub line-words">{txn.description}</span>}
         <span class="list-sub facts">
           {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span>{categoryText(current)}</span>}
           {txn.splits?.length ? <span>{t("sourceSplit")}</span> : classified.source !== "none" && <span>{t(SOURCE[classified.source])}</span>}
