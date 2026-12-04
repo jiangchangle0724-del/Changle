@@ -60,7 +60,7 @@ import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Sparks } from "./sparks";
 import { Pins, type OwnerIn } from "./pins";
 import { Room, type RoomNow } from "./room";
-import { askOnly, askScene, askShadows, built, open, pictures } from "./warm";
+import { askOnly, askScene, askShadows, built, open, pictures, sliceFor } from "./warm";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
 export interface CamIn {
@@ -200,10 +200,10 @@ export interface WorldApi {
 
 /** Coming up (warm.ts): the longest the layer waits (ms) for the browser to build what it asked for,
  * the room's reflections' programs (`env`) and then everything else's (`asked`), and for the graphics
- * card to finish its first frame (`drawn`), before going on anyway; how much of a frame it spends
- * asking, sending pictures and looking into programs (`slice`); and how long the pictures still to
- * send keep it waiting once the programs are there (`grace`: the rest go with the first frame). */
-const WARM = { env: 4000, set: Infinity, asked: 8000, drawn: 2000, slice: 6, grace: 300 };
+ * card to finish its first frame (`drawn`), before going on anyway; and how long the pictures still to
+ * send keep it waiting once the programs are there (`grace`: the rest go with the first frame). How
+ * much of a frame it spends asking, sending pictures and looking into programs: warm.ts `sliceFor`. */
+const WARM = { env: 4000, set: Infinity, asked: 8000, drawn: 2000, grace: 300 };
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
  * (frames, not seconds: ui/World3D.tsx counts the same way how long it waits for them). */
 const PROBE = 6;
@@ -922,6 +922,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   /** When the stage began (performance.now()), what's still to ask for in it, and what coming up took
    * (ms: tests and measuring). */
   let staged = 0;
+  let stagedLast = 0;
   let asking = false;
   const toAsk: (() => void)[] = [];
   /** The scene's pictures still to go to the graphics card, a few a frame while the programs are built;
@@ -1444,6 +1445,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
     if (stage !== "live") {
       const clock = performance.now();
       const late = clock - staged > WARM[stage];
+      // (how much of this frame coming up may take: more where frames come slowly)
+      const slice = sliceFor(stagedLast ? clock - stagedLast : 0);
+      stagedLast = clock;
       if (stage === "env") {
         if (!built(renderer) && !late) return;
         took.env = Math.round(clock - staged);
@@ -1469,7 +1473,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         }
         try {
           do toAsk.shift()?.();
-          while (toAsk.length && performance.now() - clock < WARM.slice);
+          while (toAsk.length && performance.now() - clock < slice);
         } catch {
           // (then the rest are built as they're first drawn)
           toAsk.length = 0;
@@ -1489,7 +1493,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if (stage === "asked") {
         // While the browser builds: each program is looked into as it's built (warm.ts `open`), and the
         // pictures go to the graphics card, a few thousandths of a second's worth a frame in all.
-        const until = clock + WARM.slice;
+        const until = clock + slice;
         let all = true;
         try {
           all = open(renderer, until);

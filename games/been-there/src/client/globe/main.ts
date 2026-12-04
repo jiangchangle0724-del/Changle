@@ -42,6 +42,7 @@ import {
 // Natural Earth 1:110m land as [lon, lat] rings (made by scripts/gen-world.mjs).
 import LAND from "../../samples/land-lonlat.json";
 import { DUSK, loadPicture, sunNow } from "../art/satellite";
+import { built, open } from "../world3d/warm";
 import { subsolar } from "./sun";
 
 export interface GlobeColors {
@@ -198,6 +199,69 @@ function planeShape() {
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+/** A moment for the page to get on with something else. */
+const later = (ms = 0) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Whether the browser can hand a picture over upside down as it decodes it (`createImageBitmap`'s
+ * `imageOrientation`; some take the word and don't do it): found out once, with a picture of two dots,
+ * red over blue, loaded as the real ones are. */
+let flips: Promise<boolean> | null = null;
+function canFlip(): Promise<boolean> {
+  return (flips ??= (async () => {
+    try {
+      if (typeof createImageBitmap !== "function") return false;
+      const two = document.createElement("canvas");
+      two.width = 1;
+      two.height = 2;
+      const g = two.getContext("2d");
+      if (!g) return false;
+      g.fillStyle = "#f00";
+      g.fillRect(0, 0, 1, 1);
+      g.fillStyle = "#00f";
+      g.fillRect(0, 1, 1, 1);
+      const dots = await loadPicture(two.toDataURL("image/png"));
+      const turned = await createImageBitmap(dots, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      const seen = document.createElement("canvas");
+      seen.width = 1;
+      seen.height = 2;
+      const h = seen.getContext("2d");
+      if (!h) return false;
+      h.drawImage(turned, 0, 0);
+      turned.close();
+      const top = h.getImageData(0, 0, 1, 1).data;
+      return top[2] > 200 && top[0] < 50;
+    } catch {
+      return false;
+    }
+  })());
+}
+
+/**
+ * One of the real world's pictures, as the graphics card takes it. Where the browser can, decoded off
+ * the page's thread into the very pixels the card gets, the way up it gets them (a bitmap, let go of
+ * once it's sent: 33 MB for a big one). Handed over as an image, the browser turns and copies a big
+ * picture on the page's thread as it's sent: a sixth of a second, and a tenth for the second, on a
+ * computer (measured, 12-04). Elsewhere, the image, as before.
+ */
+async function worldPicture(url: string): Promise<Texture> {
+  const img = await loadPicture(url);
+  if (await canFlip()) {
+    try {
+      const bitmap = await createImageBitmap(img, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      const t = new Texture(bitmap as unknown as HTMLImageElement);
+      t.flipY = false;
+      t.onUpdate = () => {
+        t.onUpdate = null as unknown as () => void;
+        bitmap.close();
+      };
+      return t;
+    } catch {
+      // (then as an image)
+    }
+  }
+  return new Texture(img);
+}
 
 export function mountGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions): GlobeApi {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -435,33 +499,73 @@ void main() {
 
   // The real world's pictures: the big ones where a graphics card takes them (a big screen is usually a
   // TV or a computer), the smaller ones on a light device or where the drawing is done in software (no
-  // graphics card: a quarter of the work). Decoded off the page's thread as they arrive (`ready`), and put
-  // on (`wear`) when the page says nothing else is moving: handing them to the graphics card and getting
-  // the shader ready take a moment the first time, which is never taken from a move or a flight. Until
-  // then, the paper globe.
+  // graphics card: a quarter of the work). Decoded off the page's thread as they arrive and sent to the
+  // graphics card one at a time (`ready`), and put on (`wear`) when the page says nothing else is
+  // moving. Until then, the paper globe.
   let fading = 0;
   let gone = false;
   let pictures: [Texture, Texture] | null = null;
   let worn = false;
   let wearAfterFlight = false;
+  // Everything the globe is ever drawn with is asked for now, the real world's too (it isn't on yet),
+  // and nothing is drawn until the browser has built it and it's been looked into (`ready` waits:
+  // world3d/warm.ts). Made as they were first drawn with, the page stood still for them: a fifth of a
+  // second for the first frame's on a computer with nothing cached (measured, 12-04).
+  const asked = performance.now();
+  try {
+    renderer.compile(scene, camera);
+    renderer.compile(new Mesh(earthGeo, satMat as Material), camera, scene);
+  } catch {
+    // (then as they're first drawn with, as before)
+  }
+  /** The programs asked for are built and looked into (3 s at the most: then as they're drawn with). */
+  const programs = async () => {
+    while (!gone && performance.now() - asked < 3000) {
+      try {
+        if (built(renderer) && open(renderer, performance.now() + 6)) return;
+      } catch {
+        return;
+      }
+      await later(16);
+    }
+  };
   const ready: Promise<boolean> = (async () => {
     const w = opts.world;
-    if (!w) return false;
-    const gl = renderer.getContext();
-    const about = gl.getExtension("WEBGL_debug_renderer_info");
-    const gpu = String(gl.getParameter(about ? about.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
-    const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu);
-    const [dayUrl, nightUrl] = renderer.capabilities.maxTextureSize >= 4096 && !w.light && !software ? w.big : w.small;
-    try {
-      const imgs = await Promise.all([loadPicture(dayUrl), loadPicture(nightUrl)]);
-      if (gone) return false;
-      pictures = [new Texture(imgs[0]), new Texture(imgs[1])];
-      canvas.dataset.size = dayUrl.includes("4096") ? "4096" : "2048";
-      return true;
-    } catch {
-      // (offline, or the files are missing: the paper globe stays)
-      return false;
+    let ok = false;
+    if (w) {
+      const gl = renderer.getContext();
+      const about = gl.getExtension("WEBGL_debug_renderer_info");
+      const gpu = String(gl.getParameter(about ? about.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+      const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu);
+      const [dayUrl, nightUrl] = renderer.capabilities.maxTextureSize >= 4096 && !w.light && !software ? w.big : w.small;
+      try {
+        const [day, night] = await Promise.all([worldPicture(dayUrl), worldPicture(nightUrl)]);
+        if (gone) return false;
+        for (const t of [day, night]) {
+          t.colorSpace = SRGBColorSpace;
+          t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+          t.needsUpdate = true;
+        }
+        pictures = [day, night];
+        canvas.dataset.size = dayUrl.includes("4096") ? "4096" : "2048";
+        ok = true;
+      } catch {
+        // (offline, or the files are missing: the paper globe stays)
+      }
     }
+    await programs();
+    if (gone) return false;
+    // (to the graphics card, a task each, before the globe wears them)
+    for (const t of pictures ?? []) {
+      await later();
+      if (gone) return false;
+      try {
+        renderer.initTexture(t);
+      } catch {
+        // (then as it's first drawn)
+      }
+    }
+    return ok;
   })();
   const wear = (): boolean => {
     if (worn) return true;
@@ -472,12 +576,6 @@ void main() {
     }
     worn = true;
     const [day, night] = pictures;
-    for (const t of [day, night]) {
-      t.colorSpace = SRGBColorSpace;
-      t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      t.needsUpdate = true;
-      renderer.initTexture(t);
-    }
     satMat.uniforms.day.value = day;
     satMat.uniforms.night.value = night;
     earth.material = satMat;

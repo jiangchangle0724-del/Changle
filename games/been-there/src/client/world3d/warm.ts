@@ -175,3 +175,10 @@ export function pictures(scene: Object3D): Texture[] {
   });
   return [...found];
 }
+
+/**
+ * How much of a frame coming up may take (ms), `gap` ms after the last one: two fifths of that, 6 ms
+ * at the least and 24 at the most. A screen at sixty frames a second gives 6 or 7; one at twenty,
+ * where a fixed 6 ms a frame would have had the layer come up seconds later than it need, gives 20.
+ */
+export const sliceFor = (gap: number): number => Math.max(6, Math.min(24, gap * 0.4));
