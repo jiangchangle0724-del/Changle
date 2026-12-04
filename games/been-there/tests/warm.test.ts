@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Camera, Object3D, Scene, WebGLRenderer } from "three";
-import { askOnly, askScene, built, open, pictures } from "../src/client/world3d/warm";
+import { askOnly, askScene, built, open, pictures, sliceFor } from "../src/client/world3d/warm";
 
 /** A renderer with these programs, noting what it's asked to compile and to render. */
 function renderer(programs: object[] = []) {
@@ -99,4 +99,13 @@ test("the pictures to send: painted or loaded ones of every material, each once;
     { children: [] },
   ]);
   assert.deepEqual(pictures(scene).map((t) => (t as unknown as { name: string }).name).sort(), ["clouds", "face", "wood"]);
+});
+
+test("coming up takes more of a frame where frames come slowly, never much", () => {
+  assert.equal(sliceFor(0), 6, "the first frame of it");
+  assert.ok(Math.abs(sliceFor(1000 / 60) - 6.67) < 0.01, "sixty frames a second");
+  assert.ok(Math.abs(sliceFor(1000 / 30) - 13.33) < 0.01, "thirty: a phone saving power");
+  assert.equal(sliceFor(50), 20, "twenty");
+  assert.equal(sliceFor(100), 24, "ten: no more than this");
+  assert.equal(sliceFor(1000), 24, "a page in the background");
 });

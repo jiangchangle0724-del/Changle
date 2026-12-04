@@ -476,7 +476,15 @@ Issue #44's part 1: the world inside the printed ring is real.
   moves, never during one or during a flight (the first time takes the page a moment), and the globe
   comes up once they're on, or after 6 s as painted paper that gives way to them when they are. With
   reduced motion or without WebGL there's no globe, and the board shows the real world flat, as a
-  phone's does.
+  phone's does. It comes up without holding the page, as the board's 3D layer does (below, "Coming up
+  without holding the page"; `globe/main.ts`): everything it's ever drawn with is asked for as it's
+  made, the real world's shader too, and `ready` waits for the browser to have built it (3 s at the
+  most); and each picture is decoded off the page's thread into the very pixels the graphics card
+  takes, the way up it takes them (`createImageBitmap`, turned as it's decoded; where a browser
+  doesn't turn it, found out with two dots, the image as before), sent a task each, and let go of
+  once sent. On a computer with nothing cached the globe's first frame held the page a fifth of a
+  second, and its two big pictures a quarter between them (a sixth and a tenth: the browser turned
+  and copied each on the page's thread as it was sent) (measured, 12-04).
 * **The ring's colours.** Each city's space is washed in its region's colour, mixed into the navy as light
   mixes (20%, `tint` in `RoundBoard.tsx`), so the ring reads as the regions' posters round the world; the
   names stay at 4.4:1 or more against it.
@@ -877,13 +885,14 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
      it goes, so it's run once with the renderer only asking for what it's given (`askOnly`), and
      for real once those are built;
   2. once every traveler is in, every program of the scene, hidden things too, ten things' at a
-     time and 6 ms of a frame at the most (`askScene`: working a program out takes the page's time
-     as well, a tenth of a second for them all at once);
+     time (`askScene`: working a program out takes the page's time as well, a tenth of a second for
+     them all at once), for two fifths of the time since the last frame, 6 ms at the least and 24
+     at the most (`sliceFor`: a fixed 6 ms would have a slow screen come up seconds late);
   3. then the shadows' programs, which three only makes as a shadow is first drawn: the shadow
      pass is run with the renderer drawing nothing, each thing it would draw asked for as the pass
      would draw it, hidden things and things out of the light's sight included (`askShadows`).
      That takes in the held card's shadow, the one program still made in play before;
-  4. while the browser builds them, 6 ms of a frame at the most: each program is looked into as
+  4. while the browser builds them, the same share of each frame: each program is looked into as
      it's built (`open`: its errors, its uniforms, what three does at a program's first use), and
      the scene's pictures go to the graphics card (`pictures`). A first look at a program has to
      hear back from the graphics card, which answers once it has done everything sent before it:
@@ -903,9 +912,13 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the parts). The globe's pictures, which come in later, go to the graphics card as each arrives,
   a task of its own, not all in the frame it first shows in. What coming up took is noted for a
   test or a measurement (`window.__w3dStart`, with `__w3dDebug`: the waits, the asking, the first
-  frame, ms). With the first three stages (#1310), the same computer: the page held 1.3 s in all
-  with nothing cached (4.25 s before), the longest go 0.64 s (2.1 s); 0.5 s with the cache warm
-  (1.0 s), the longest 0.23 s (0.63 s).
+  frame, ms). The same computer, the page held in all and the longest go, with nothing cached:
+  4.25 s and 2.1 s before; 1.29 s and 0.64 s with the first three stages (#1310); 0.57 s and 0.25 s
+  with all five (#1311), the longest now the press on Start itself, the layer's own 0.14 s. With
+  the cache warm: 0.98 s and 0.63 s; 0.49 s and 0.23 s; 0.42 s and 0.21 s. Waiting for programs:
+  3.65 s, 0.60 s, 0.06 s. The layer shows about half a second later than it did, the drawn board
+  there meanwhile. On the big screen the board's layer then held the page for nothing over 50 ms;
+  what was left was the globe's (above, "The big screen's globe").
 * **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
   humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.
 
