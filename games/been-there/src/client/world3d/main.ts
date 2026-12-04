@@ -173,14 +173,17 @@ export interface WorldApi {
   /** Draw less, a screen being slow: one step down `QUALITY`. The step it's at now, or null: nothing
    * left to give up (ui/World3D.tsx then goes back to the 2D board). */
   lighten(): number | null;
-  /** Hold the drawing back for a few frames (when the camera next rests, or within a couple of seconds
-   * anyway), so the page can tell what its frames take without it: a browser holding every frame back
-   * (a phone saving its battery draws 30 a second, a window out of sight fewer) is not a slow drawing. */
+  /** Hold the drawing back for a few frames (when the camera next rests, or within `PROBE_PATIENCE`
+   * frames anyway), so the page can tell what its frames take without it: a browser holding every
+   * frame back (a phone saving its battery draws 30 a second, a window out of sight fewer) is not a
+   * slow drawing. */
   probe(): void;
 }
 
-/** A probe: this many frames not drawn. */
+/** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
+ * (frames, not seconds: ui/World3D.tsx counts the same way how long it waits for them). */
 const PROBE = 6;
+export const PROBE_PATIENCE = 30;
 
 /** What a screen draws, from the most to the least: at most so many pixels to the screen's pixel, and
  * the lamp's shadow map (0: no shadows, nothing cast on the board). A light phone starts a step down;
@@ -1095,9 +1098,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let calm = 0;
   let camWas = "";
   let skip = false;
-  // (a probe asked for (when; -1: just now), and the frames of it still to hold back; whether the last
-  // frame was drawn)
-  let probeAsked = 0;
+  // (a probe asked for: how many frames it has waited for the camera to rest, -1: none asked; the
+  // frames of it still to hold back; whether the last frame was drawn)
+  let probeWait = -1;
   let hold = 0;
   let drew = false;
   const frame = (now: number) => {
@@ -1120,10 +1123,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
             t.gone > 0,
         );
       // (a probe waits for the camera to rest, the travelers then only stopping a moment; not for long)
-      if (probeAsked < 0) probeAsked = now;
-      if (probeAsked && ((camNow === camWas && !f.ride) || now - probeAsked > 2500)) {
-        probeAsked = 0;
-        hold = PROBE;
+      if (probeWait >= 0) {
+        if ((camNow === camWas && !f.ride) || probeWait >= PROBE_PATIENCE) {
+          probeWait = -1;
+          hold = PROBE;
+        } else probeWait++;
       }
       camWas = camNow;
       calm = busy ? 0 : calm + 1;
@@ -1393,7 +1397,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       return level;
     },
     probe() {
-      if (!probeAsked && !hold) probeAsked = -1;
+      if (probeWait < 0 && !hold) probeWait = 0;
     },
   };
 }

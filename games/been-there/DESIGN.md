@@ -722,7 +722,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   starts a step down), the step kept for the visit (`bt.w3d.q`); still more than 48 ms with nothing
   left to give up, it gives way to the 2D tokens for the visit. Only when the drawing is what's slow:
   the frames that follow one the layer didn't draw (a calm scene draws every other frame; a busy one
-  is asked to hold six back when the camera next rests, `probe`) say what a frame takes on this page
+  is asked to hold six back when the camera next rests, or after thirty frames anyway, `probe`) say what a frame takes on this page
   without it, and frames as slow as those (within a quarter) are the browser's doing, not the
   drawing's, and nothing is given up for them: a phone saving its battery draws 30 a second
   whatever is drawn, a window out of sight fewer (a desktop app's hidden browser pane held the page

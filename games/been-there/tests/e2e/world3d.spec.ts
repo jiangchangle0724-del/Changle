@@ -391,8 +391,12 @@ test("浏览器自己把每一帧都拖慢（省电模式一秒 30 帧、窗口�
   test.setTimeout(180_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "省电", { ...iphone, locale: "zh-CN" });
-  // (no `bt.w3d.keep`: the frame times are watched)
+  // (no `bt.w3d.keep`: the frame times are watched. Every frame is a third of a second after the last
+  // by the page's clock, drawn or not, from the page's first frame on: the layer never sees how long
+  // the test machine itself takes to draw, which on a slow one is slower than not drawing, as it
+  // should be found)
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
+    (function () { let now = performance.now(); performance.now = () => now; const tick = () => { now += 330; requestAnimationFrame(tick); }; requestAnimationFrame(tick); })();
     try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
@@ -402,16 +406,6 @@ test("浏览器自己把每一帧都拖慢（省电模式一秒 30 帧、窗口�
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
-  // (every frame a third of a second after the last by the page's clock, drawn or not)
-  await p.page.evaluate(() => {
-    let now = performance.now();
-    performance.now = () => now;
-    const tick = () => {
-      now += 330;
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
   type Watch = { n: number; drawn: number; idle: number; ours: boolean };
   const watch = () => p.page.evaluate(() => (window as unknown as { __w3dWatch?: Watch }).__w3dWatch ?? null);
   // Three times over, the frames are found slow, as slow without the drawing, and nothing is given up.

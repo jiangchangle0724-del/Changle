@@ -67,9 +67,10 @@ const QUALITY_KEY = "bt.w3d.q";
 /** A frame this long after the last is the browser pausing the page, not counted (ms). */
 const PAUSED_MS = 500;
 /** Frame times are judged over this long (ms); with no frame the layer didn't draw to compare with, it
- * is asked to hold a few back, and they're waited for this much longer. */
+ * is asked to hold a few back, and they're waited for this many frames (the layer waits up to 30 for
+ * the camera to rest, holds 6, and they're counted the frame after: world3d/main.ts PROBE). */
 const WATCH_MS = 4000;
-const PROBE_WAIT_MS = 3500;
+const PROBE_WAIT = 48;
 /** This many frames without the drawing say what a frame takes without it, believed for this long (ms). */
 const IDLE_FRAMES = 4;
 const AMBIENT_MS = 120_000;
@@ -164,6 +165,7 @@ export function World3D({
     let ambient = 0;
     let ambientTill = 0;
     let probing = false;
+    let waited = 0;
     let windows = 0;
     const read = (drew: boolean): FrameIn | null => {
       const cam = stage.cam;
@@ -190,7 +192,8 @@ export function World3D({
         }
         if (!since) since = now;
         const over = now - since;
-        if (over > WATCH_MS && (!probing || idleN >= IDLE_FRAMES || over > WATCH_MS + PROBE_WAIT_MS)) {
+        if (probing) waited++;
+        if (over > WATCH_MS && (!probing || idleN >= IDLE_FRAMES || waited > PROBE_WAIT)) {
           const avg = drawnN >= 8 ? drawnMs / drawnN : 0;
           if (idleN >= IDLE_FRAMES) {
             ambient = idleMs / idleN;
@@ -202,6 +205,7 @@ export function World3D({
             // while: the layer holds a few back, and this looks again once they're in)
             api?.probe();
             probing = true;
+            waited = 0;
           } else {
             // (heavy going and the drawing's doing, frames without it being quicker: it draws less, a
             // step at a time, remembered for the visit; still slow with nothing left to give up, the 2D
