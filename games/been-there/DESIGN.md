@@ -512,7 +512,14 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   (60 degrees a second at most, easing in and out), pull out without turning. On a phone the table
   rests with the team's own token at 9 o'clock, where the camera pushes in, so a turn starts without
   the table moving. Any other turn of the table is capped the same way, and one of more than 60
-  degrees is a 0.5 s fade instead (`art/RoundBoard.tsx`).
+  degrees is a 0.5 s fade instead (`art/RoundBoard.tsx`). Both turns come to rest on their goal
+  however slowly the screen draws (`art/turn.ts`, `turnStep`: the turn is worked out in steps of a
+  240th of a second, by the clock, not a frame at a time). Taken a frame at a time, the speed that
+  just stops in time overshot on a long frame: on a screen drawing fewer than thirty frames a second
+  (a phone saving power draws thirty) the table went past its goal and back by a quarter of a
+  degree every frame and never stopped, the board drawn again each frame for nothing and the map
+  that follows the team on turn never still either (12-04; `tests/turn.test.ts`, and a phone at ten
+  frames a second in `tests/e2e/phone.spec.ts`).
 * **Three ways to play it** (`ui/Ride.tsx`). "fp": the thrower's phone, first-person, the board
   leaning back into the night with the departures board flipping up each city passed in the corner
   of the sky. "flat": the same beats on the board as it rests (leaning back as on a table, and no
