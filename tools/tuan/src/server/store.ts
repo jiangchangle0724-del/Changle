@@ -6,7 +6,7 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
+import type { Application, ApplicationState, CouponsPage, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -1185,6 +1185,41 @@ export async function lookGoods(db: D1Database, wanted: { offerId: string; itemI
     });
   }
   return found;
+}
+
+/**
+ * The coupons a phone claimed (我的券), by group buy: each one still public (not a draft, its shop not
+ * waiting to be let in), whether it takes orders now, and of the codes asked, those still among its
+ * coupons (shown on its page), each with whether it's used up.
+ */
+export async function lookCoupons(db: D1Database, wanted: { offerId: string; codes: string[] }[], now: number): Promise<CouponsPage["offers"]> {
+  if (!wanted.length) return [];
+  const ids = wanted.map((one) => one.offerId);
+  const at = ids.map(() => "?").join(", ");
+  const [offers, uses] = await db.batch<Row>([
+    db.prepare(`SELECT f.id, f.title, f.kind, f.status, f.closes_at, f.deals, s.slug, s.name, s.status AS shop_status FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id IN (${at}) AND f.status != 'draft' AND s.status != 'pending'`).bind(...ids),
+    db.prepare(`SELECT offer_id, deal_code, COUNT(*) AS n FROM orders WHERE offer_id IN (${at}) AND deal_code != '' AND status != 'cancelled' GROUP BY offer_id, deal_code`).bind(...ids),
+  ]);
+  const found = new Map(offers.results.map((row) => [text(row.id), row]));
+  const out: CouponsPage["offers"] = [];
+  for (const { offerId, codes } of wanted) {
+    const row = found.get(offerId);
+    if (!row) continue;
+    const used = Object.fromEntries(uses.results.filter((use) => use.offer_id === offerId).map((use) => [text(use.deal_code), num(use.n)]));
+    const coupons = couponsOf(dealsIn(row.deals, MONEY_MAX), used).filter((coupon) => codes.includes(coupon.code));
+    if (!coupons.length) continue;
+    const store = row.kind === "store";
+    out.push({
+      offerId,
+      title: store ? "" : text(row.title),
+      store,
+      shop: { slug: text(row.slug), name: text(row.name) },
+      open: row.shop_status === "live" && row.status === "open" && (store || num(row.closes_at) > now),
+      closesAt: num(row.closes_at),
+      coupons,
+    });
+  }
+  return out;
 }
 
 /** The site's owner takes a review down, or puts it back. */

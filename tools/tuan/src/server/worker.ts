@@ -25,6 +25,7 @@
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms>
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
+//   POST /tuan/api/coupons/look               the coupons this phone claimed ({ offers: [{ offerId, codes }] }, 40 at most), as they stand
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
 //   POST /tuan/api/my/apply                   ask to open a shop, or send the asking again, changed (src/engine/apply.ts)
@@ -43,13 +44,13 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
 import { hotRanks } from "../engine/hot";
-import { codeDeal, typedCode } from "../engine/deals";
+import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
@@ -118,6 +119,7 @@ import {
   orderReview,
   reviewSums,
   goodTalk,
+  lookCoupons,
   lookGoods,
   shopNews,
   codeUses,
@@ -322,6 +324,25 @@ async function seeKept(req: Request, db: D1Database, now: number): Promise<Respo
   }
   const found = await lookGoods(db, wanted, now);
   return json({ goods: wanted.map((good) => found.get(`${good.offerId}:${good.itemId}`) ?? null) } satisfies LookPage);
+}
+
+/** The group buys a phone's coupons may be asked of at once, and the codes of each (as many as it keeps: src/client/api.ts claimCoupon). */
+const COUPON_OFFERS_MAX = 40;
+const COUPON_CODES_MAX = 10;
+
+/** The coupons this phone claimed (我的券), as they stand now. */
+async function seeCoupons(req: Request, db: D1Database, now: number): Promise<Response> {
+  const input = await body(req, REVIEW_BODY_MAX);
+  const asked = Array.isArray(input?.offers) ? (input.offers as unknown[]) : null;
+  if (!asked || asked.length > COUPON_OFFERS_MAX) return refuse("bad");
+  const wanted: { offerId: string; codes: string[] }[] = [];
+  for (const one of asked) {
+    const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
+    const codes = Array.isArray(raw.codes) ? (raw.codes as unknown[]) : null;
+    if (typeof raw.offerId !== "string" || !OFFER_RE.test(raw.offerId) || !codes || codes.length > COUPON_CODES_MAX || !codes.every((code): code is string => typeof code === "string" && CODE_RE.test(code))) return refuse("bad");
+    if (!wanted.some((was) => was.offerId === raw.offerId)) wanted.push({ offerId: raw.offerId, codes });
+  }
+  return json({ offers: await lookCoupons(db, wanted, now) } satisfies CouponsPage);
 }
 
 /** What's new at shops a phone kept: the last week's goods and group buys (src/server/store.ts shopNews). */
@@ -1316,6 +1337,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 1 && a === "push" && get) return json({ key: (await pushKeys(db, now)).publicKey } satisfies PushKey);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
+  if (n === 2 && a === "coupons" && b === "look" && post) return seeCoupons(req, db, now);
   if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);

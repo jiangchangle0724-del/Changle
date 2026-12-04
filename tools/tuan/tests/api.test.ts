@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -999,6 +999,33 @@ describe("满减 and codes", () => {
     expect(shop.store?.coupons).toEqual([{ code: "SHOP5", off: 500, percent: 0, min: 0, gone: false }]);
     expect(shop.store?.deals).toEqual([]);
     expect(JSON.stringify(shop)).not.toContain("HUSH");
+  });
+
+  it("我的券: the coupons a phone claimed, as they stand, by group buy (a hidden code, one taken away, a group buy closed, one not public, are said as such or left out)", async () => {
+    const at = await start({ deals: [{ kind: "code", code: "FIVE", off: 500, min: 3000, shown: true }, { kind: "code", code: "ONE", percent: 10, uses: 1, shown: true }, { kind: "code", code: "SECRET", off: 100 }] });
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, { session: SESSION.leader })).data.id;
+    const title = (await get<MyOfferDoc>(`/my/offers/${store}/doc`, { session: SESSION.leader })).data.offer.title;
+    expect(said(await post(`/my/offers/${store}/doc`, { ...offerDoc(Date.now() + DAY), title, open: true, deals: [{ kind: "code", code: "SHOP5", off: 500, shown: true }] }, { session: SESSION.leader }))).toBe("ok");
+    const draft = await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), open: false, deals: [{ kind: "code", code: "SOON", off: 100, shown: true }] }, { session: SESSION.leader });
+    // (the one-order coupon used by someone)
+    expect(said(await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0142", code: "one" }))).toBe("ok");
+    const look = (offers: unknown) => post<CouponsPage>("/coupons/look", { offers });
+    const got = await look([
+      { offerId: at.id, codes: ["FIVE", "ONE", "SECRET", "GONE"] },
+      { offerId: store, codes: ["SHOP5"] },
+      { offerId: draft.data.id, codes: ["SOON"] },
+    ]);
+    expect(said(got)).toBe("ok");
+    const closes = (await page(at)).offer.closesAt;
+    expect(got.data.offers).toEqual([
+      { offerId: at.id, title: "本周大米团 · 周五到货", store: false, shop: { slug: at.slug, name: "大米团（测试）" }, open: true, closesAt: closes, coupons: [{ code: "FIVE", off: 500, percent: 0, min: 3000, gone: false }, { code: "ONE", off: 0, percent: 10, min: 0, gone: true }] },
+      { offerId: store, title: "", store: true, shop: { slug: at.slug, name: "大米团（测试）" }, open: true, closesAt: expect.any(Number), coupons: [{ code: "SHOP5", off: 500, percent: 0, min: 0, gone: false }] },
+    ]);
+    // the group buy closed: its coupons can't be used
+    await post(`/my/offers/${at.id}`, { do: "close" }, { session: SESSION.leader });
+    expect((await look([{ offerId: at.id, codes: ["FIVE"] }])).data.offers.map((offer) => offer.open)).toEqual([false]);
+    // what isn't asked right
+    for (const bad of [null, [{ offerId: "nope", codes: [] }], [{ offerId: at.id, codes: ["five"] }], [{ offerId: at.id, codes: Array(11).fill("FIVE") }], Array(41).fill({ offerId: at.id, codes: [] })]) expect(said(await look(bad))).toBe("400 bad");
   });
 });
 
