@@ -10,7 +10,7 @@ import { colon, getLang, groupName, money, spaceName, t, tx, type Key } from "..
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
 import { GroupIcon, Money, SeatChip, Sheet, TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
 import { GlobeLayer } from "./GlobeLayer";
-import { ZOOM, useMapView } from "./mapView";
+import { TURN_PUSH, ZOOM, useMapView } from "./mapView";
 import { LATE_MS, litSets, useNewSets } from "./Sets";
 import { currentNews, newsTag } from "./News";
 import { reducedMotion } from "../motion";
@@ -622,6 +622,9 @@ export function Board({
     turnKey: `${g.startedAt}:${s.turns}`,
     moveKey: `${s.turn}:${s.ps[s.turn]?.pos}`,
     reduced: reducedMotion(),
+    // (whose turn it is is where the camera goes: in on them as the turn passes, and back. Not under a
+    // test robot, whose tests measure a map at rest, unless a test asks for it)
+    turnPush: zoomable && (!navigator.webdriver || (window as unknown as { __turnPush?: boolean }).__turnPush) ? TURN_PUSH.by : 0,
     look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
