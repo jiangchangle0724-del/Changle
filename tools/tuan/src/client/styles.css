@@ -1827,14 +1827,34 @@ a.shop-name {
   color: var(--color-text-2);
 }
 /* kept up to date while it can still move: a small green light that beats */
-.hero .live {
+.live {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin: 0;
   color: var(--color-text-2);
   font-size: var(--text-xs);
   font-weight: 700;
+}
+.hero .live {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+}
+/* over a merchant's list that keeps itself up to date (ding.tsx): that it does, and the sound's switch */
+.ding-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.hero .ding-row {
+  margin-top: var(--space-3);
+}
+.ding {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .live-dot {
   width: 8px;
@@ -2889,6 +2909,29 @@ a.shop-name {
 }
 .order-ok::before {
   background: var(--color-success);
+}
+/* an order that came in while the page was open: ringed in the tool's amber until it's confirmed,
+   and it drops in (so does a group buy on the merchant's home whose orders went up) */
+.order[data-came],
+.mine li[data-came] {
+  box-shadow: inset 0 0 0 2px var(--type-tool);
+}
+.mine li[data-came] {
+  margin: var(--space-1) calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-tile);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order[data-came],
+  .mine li[data-came] {
+    animation: came-in var(--dur-emphasis) var(--ease-pop) both;
+  }
+}
+@keyframes came-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-shift) * -1)) scale(0.98);
+  }
 }
 /* starting a group buy: an empty slot to fill, not one more grey button */
 .btn-add {

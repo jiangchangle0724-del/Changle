@@ -959,6 +959,70 @@ test("an order's page keeps itself up to date: the merchant confirms, takes the 
   await expect(buyer.locator(".live")).toHaveCount(0);
 });
 
+test("new orders, said out loud: one placed while the merchant's page is open drops in ringed and a toast says so and takes you to it; out of sight, the tab's title counts them; the sound is the merchant's to turn off, on this phone", async ({ browser, request }) => {
+  const at = await start(request);
+  await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.clock.install();
+  await merchant.goto(`/tuan/my/t/${at.id}`);
+  const sound = merchant.getByRole("button", { name: "提醒音" });
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect(merchant.locator(".ding-row .live")).toHaveText("新订单会自己出现");
+  await expect(merchant.locator(".order")).toHaveCount(1);
+  await expect(merchant.locator(".order[data-came]")).toHaveCount(0);
+
+  // a buyer orders, and the page looks again by itself (every 30 seconds)
+  const next = (await order(request, at.id, { name: "李明", phone: "604 555 0102" }, [["五常大米 10kg", 1000]])).order.code;
+  await merchant.clock.fastForward(30_000);
+  await expect(merchant.locator(".toast")).toContainText("来了一个新订单");
+  await expect(merchant.locator(".order[data-came]")).toHaveCount(1);
+  await expect(merchant.locator(`#order-${next}`)).toHaveAttribute("data-came", "");
+  await merchant.locator(".toast").getByRole("button", { name: "去看看" }).click();
+  await expect(merchant.locator(".toast")).toHaveCount(0);
+  // confirmed: it isn't new any more, so it isn't ringed
+  await merchant.locator(`#order-${next}`).getByRole("button", { name: "确认", exact: true }).click();
+  await expect(merchant.locator(".order[data-came]")).toHaveCount(0);
+
+  // out of sight: the tab's title counts what came in, until the page is looked at again
+  const title = await merchant.title();
+  const seen = (on: boolean) =>
+    merchant.evaluate((on) => {
+      Object.defineProperty(document, "hidden", { value: !on, configurable: true });
+      Object.defineProperty(document, "visibilityState", { value: on ? "visible" : "hidden", configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, on);
+  await seen(false);
+  await order(request, at.id, { name: "张华", phone: "604 555 0103" }, [["五常大米 10kg", 1000]]);
+  await order(request, at.id, { name: "赵兰", phone: "604 555 0104" }, [["五常大米 10kg", 1000]]);
+  await merchant.clock.fastForward(30_000);
+  await expect(merchant).toHaveTitle(`(2) 新订单 · ${title}`);
+  await seen(true);
+  await expect(merchant).toHaveTitle(title);
+  await expect(merchant.locator(".order[data-came]")).toHaveCount(2);
+
+  // the sound off stays off on this phone
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+  await merchant.reload();
+  await expect(merchant.getByRole("button", { name: "提醒音" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("new orders on the merchant's home: it looks again every minute, says how many came in, and rings the group buy they came to", async ({ browser, request }) => {
+  const at = await start(request);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.clock.install();
+  await merchant.goto("/tuan/my");
+  await expect(merchant.locator(".hero .ding-row")).toBeVisible();
+  const row = merchant.locator(".mine li").filter({ has: merchant.locator(`a[href$="/my/t/${at.id}"]`) });
+  await expect(row).toBeVisible();
+  await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);
+  await order(request, at.id, { name: "李明", phone: "604 555 0102" }, [["五常大米 10kg", 1000]]);
+  await merchant.clock.fastForward(60_000);
+  await expect(merchant.locator(".toast")).toHaveText("来了 2 个新订单");
+  await expect(row).toHaveAttribute("data-came", "");
+  await fits(merchant, "the merchant's home, new orders come in");
+});
+
 test("what buyers say: a buyer reviews an order in their hands from its page; the shop's page shows it; the merchant answers from their home, and the buyer sees the answer", async ({ browser, request }) => {
   const at = await start(request);
   const code = (await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]])).order.code;
