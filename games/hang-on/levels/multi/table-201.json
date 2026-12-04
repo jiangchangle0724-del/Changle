@@ -1,0 +1,177 @@
+{
+  "id": "table-201",
+  "v2": true,
+  "world": "table",
+  "tier": 2,
+  "players": [
+    3,
+    4
+  ],
+  "stamina": true,
+  "w": 3300,
+  "h": 1300,
+  "spawn": {
+    "x": 180,
+    "y": 570
+  },
+  "goal": {
+    "x": 1900,
+    "y": 234,
+    "w": 60,
+    "h": 180
+  },
+  "rects": [
+    {
+      "kind": "peg",
+      "x": 690,
+      "y": 300,
+      "w": 20,
+      "h": 20,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 1740,
+      "y": 414,
+      "w": 240,
+      "h": 40,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 80,
+      "y": 594,
+      "w": 240,
+      "h": 40,
+      "material": "cloth"
+    },
+    {
+      "kind": "ground",
+      "x": 450,
+      "y": 514,
+      "w": 150,
+      "h": 40,
+      "material": "wood"
+    },
+    {
+      "kind": "ground",
+      "x": 650,
+      "y": 414,
+      "w": 170,
+      "h": 40,
+      "material": "metal"
+    },
+    {
+      "kind": "ground",
+      "x": 1570,
+      "y": 750,
+      "w": 48,
+      "h": 40,
+      "material": "ceramic"
+    },
+    {
+      "kind": "ground",
+      "x": 1630,
+      "y": 750,
+      "w": 48,
+      "h": 40,
+      "material": "ceramic"
+    },
+    {
+      "kind": "ground",
+      "x": 1690,
+      "y": 750,
+      "w": 48,
+      "h": 40,
+      "material": "ceramic"
+    }
+  ],
+  "hazards": [
+    {
+      "kind": "hot",
+      "x": 820,
+      "y": 1080,
+      "w": 220,
+      "h": 130
+    },
+    {
+      "kind": "hot",
+      "x": 1040,
+      "y": 1080,
+      "w": 220,
+      "h": 130
+    },
+    {
+      "kind": "hot",
+      "x": 1260,
+      "y": 1080,
+      "w": 220,
+      "h": 130
+    },
+    {
+      "kind": "hot",
+      "x": 1480,
+      "y": 1080,
+      "w": 220,
+      "h": 130
+    }
+  ],
+  "checkpoints": [],
+  "deathY": 1340,
+  "par": {
+    "seconds": 40,
+    "deathsPerPlayer": 3
+  },
+  "replay": "replays/table-201.json",
+  "vents": [
+    {
+      "x": 1570,
+      "y": 700,
+      "w": 48,
+      "h": 50,
+      "material": "ceramic",
+      "reach": 480,
+      "on": 4,
+      "off": 2,
+      "phase": 0,
+      "power": 1.3
+    },
+    {
+      "x": 1630,
+      "y": 700,
+      "w": 48,
+      "h": 50,
+      "material": "ceramic",
+      "reach": 480,
+      "on": 4,
+      "off": 2,
+      "phase": 0.3,
+      "power": 1.3
+    },
+    {
+      "x": 1690,
+      "y": 700,
+      "w": 48,
+      "h": 50,
+      "material": "ceramic",
+      "reach": 480,
+      "on": 4,
+      "off": 2,
+      "phase": 0.6,
+      "power": 1.3
+    }
+  ],
+  "name": {
+    "zh": "九宫涮肉锅",
+    "en": "Hotpot Pendulum"
+  },
+  "teaches": "throw",
+  "story": {
+    "zh": "先攀上锅沿，三人扣住蒸笼钩，荡成一串肉串。等三道汽柱的窗口，把末端队友甩向对岸铜耳，再换手把整串接上来。第四位也能一起上桌。",
+    "en": "Climb to the pot rim and clasp a three-person pendulum beneath the steamer hook. Time the three steam columns, whip the last friend toward the opposite copper handle, then change hands and bring the whole string across. A fourth guest can join the chain."
+  },
+  "flag": {
+    "x": 1930,
+    "y": 414
+  }
+}
