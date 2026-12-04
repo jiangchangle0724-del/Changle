@@ -1420,6 +1420,8 @@ label.btn {
 .chart-segment.is-dim { opacity: 0.28; }
 .overview-share { transition: background-color var(--dur-enter) var(--ease-out); }
 .chart-list .overview-share.is-at { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--r-field); background: var(--color-raised); }
+/* (a row's whole line is the button that lights its part of the ring: it looks like the row, and is as tall as a tap) */
+.share-pick { display: block; width: 100%; min-height: var(--tap); padding: 0; border-radius: var(--r-field); background: none; color: inherit; font: inherit; text-align: start; }
 .chart-list .overview-share.is-at.is-at, .chart-list .overview-share.is-at + .overview-share { border-top-color: transparent; }
 .chart-track { stroke: var(--color-raised); stroke-width: 20; }
 .chart-key {
@@ -1582,7 +1584,7 @@ label.btn {
 .glance-chart { display: grid; gap: var(--space-1); width: 100%; max-width: calc(var(--tap) * 10); }
 .glance-bars { display: block; width: 100%; height: auto; }
 .glance-slot { fill: var(--color-raised); }
-.glance-bar { fill: color-mix(in oklab, var(--cobalt) 35%, var(--color-sheet)); }
+.glance-bar { fill: color-mix(in oklab, var(--cobalt) 55%, var(--color-sheet)); }
 .glance-bar.is-most { fill: var(--cobalt); }
 .glance-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
 .glance-facts { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }

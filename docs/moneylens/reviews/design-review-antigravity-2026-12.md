@@ -26,7 +26,7 @@ layout, and the tap targets with the quick sort.
 | 7 | Budgets: over-budget bars, and long "last three months" words | "3-month average" (#1251). The bars were left as they are. |
 | 8 | Sorting said "0 left to file" with one skipped | Both numbers while something is skipped (C37, #1248) |
 | 9 | English plurals ("1 lines"); names in both languages; where a category came from | Plurals (C37, #1248). Tidy names with the statement's words below (C36, #1242). The provenance pills were left. |
-| 10 | Chart and heatmap contrast; donut and rows highlighting each other | Not done |
+| 10 | Chart and heatmap contrast; donut and rows highlighting each other | The rhythm calendar's light steps and the year chart's month bars are stronger (#1265, round seven); a tap or a key on a row lights its part of the ring (round seven), as hovering already did |
 | 11 | The period picker; the year report's method note; a cue that the table scrolls | Method note folded under "How the table is counted" (#1251). The table already had a shade at its edge. |
 | 12 | Transactions: where "Enter a line" sits; duplicate buttons; the editor's footer | The add button joins the filters; the duplicate buttons sit side by side (#1251) |
 | 13 | Import: a step indicator; "Don't save" and "Choose another account" as links | Quiet buttons instead of links (#1251). No step indicator. |
@@ -38,5 +38,7 @@ every figure in tabular numerals, the brand mark in the bar, and the ledger's an
 
 ## Left for a later round
 
-Chart and heatmap contrast, and the donut and its rows lighting each other (10); a unified period picker (11); the
-ledger editor's footer (12); an import step indicator (13); budgets' over-budget bars (7); the provenance pills (9).
+Done since: the period picker (11), the import steps (13), the source tags (9) in round six (#1265); the chart
+contrast and the ring lit from its rows (10) in round seven. Looked at again and left as they are: the ledger
+editor's footer (12: its actions sit right under what they change) and the over-budget bars (7: the part past the
+budget already shows in its own lighter ink).
