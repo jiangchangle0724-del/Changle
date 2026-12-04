@@ -54,6 +54,9 @@ function loadWorld(): Promise<WorldModule> {
  * from its set's sign (475), small enough to stand clear of both. */
 const LANDMARK = { r: 462, scale: 0.72 };
 
+/** One turn of the room's day (ms; world3d/room.ts DAY_MS, which the page doesn't load to ask). */
+const DAY_MS = 24 * 60_000;
+
 /** Frame times past this (ms, on average over a few seconds) and the 3D layer draws less (fewer pixels,
  * then no shadows: world3d/main.ts QUALITY), and past this with nothing left to give up, it gives way
  * to the 2D board. */
@@ -63,6 +66,14 @@ const SLOW_MS = 48;
 const QUALITY_KEY = "bt.w3d.q";
 /** A frame this long after the last is the browser pausing the page, not counted (ms). */
 const PAUSED_MS = 500;
+
+/** How far through its day the room is (0 to 1), a game that started at `startedAt` (the server's
+ * clock); a test can hold it still (`window.__w3dDay`). */
+function roomDay(startedAt: number): number {
+  const held = (window as unknown as { __w3dDay?: number }).__w3dDay;
+  if (typeof held === "number") return held;
+  return (Math.max(0, serverNow() - startedAt) % DAY_MS) / DAY_MS;
+}
 
 /** One of the board's colours (art/art.css), or `d` if the page has none. */
 function cssVar(name: string, d: string): string {
@@ -77,6 +88,8 @@ export function World3D({
   scale,
   dance,
   globe,
+  startedAt,
+  soft,
   onShown,
   onGlobe,
 }: {
@@ -90,12 +103,18 @@ export function World3D({
   /** The globe in the middle (a phone's; not the big screen, which has its own): the team on turn's
    * city and the latest flight. Null: no globe. */
   globe: { focus: string | null; flight: Flight | null; glows: { city: string; hotel: boolean }[]; visited: string[] } | null;
+  /** When the game started (the server's clock): the room's day runs from it (world3d/room.ts). */
+  startedAt: number;
+  /** The big screen's board, unframed in the page: the table ends softly round it. */
+  soft: boolean;
   onShown: (on: boolean) => void;
   /** The globe has come up: the flat map steps aside. */
   onGlobe: (on: boolean) => void;
 }) {
   const globeRef = useRef(globe);
   globeRef.current = globe;
+  const startedRef = useRef(startedAt);
+  startedRef.current = startedAt;
   const onGlobeRef = useRef(onGlobe);
   onGlobeRef.current = onGlobe;
   const danceRef = useRef(dance);
@@ -277,6 +296,7 @@ export function World3D({
                 visited: gl.visited,
               }
             : null,
+        day: roomDay(startedRef.current),
       };
     };
     const stop = () => {
@@ -286,6 +306,7 @@ export function World3D({
       show(false);
       cv.style.display = "none";
       onGlobeRef.current(false);
+      stage.room = null;
     };
     loadWorld()
       .then((mod) => {
@@ -360,6 +381,15 @@ export function World3D({
                 onUp: () => onGlobeRef.current(true),
               }
             : undefined,
+          // (the room: a wooden table under the board, its window's sun and its lamp; what a move's
+          // camera sees far off, the wall and the window's glow on it, is the page's to paint: a ride
+          // asks the stage for them, ui/Ride.tsx)
+          room: {
+            soft,
+            onLook: (now) => {
+              stage.room = { wall: now.wall, glow: now.glow };
+            },
+          },
           onReady: () => {
             ready = true;
           },
@@ -373,6 +403,7 @@ export function World3D({
       api?.dispose();
       api = null;
       shownRef.current(false);
+      stage.room = null;
     };
   }, []);
   return <canvas class="world3d" ref={canvas} aria-hidden="true" />;

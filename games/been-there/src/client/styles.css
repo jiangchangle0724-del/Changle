@@ -1686,12 +1686,27 @@ button.trivia-opt:active {
   visibility: hidden;
   transition: visibility 0s linear var(--dur-emphasis);
 }
+/* With the 3D board the board sits on a table in a room (world3d/room.ts): what a move's camera looks
+   into far off is that room, its wall and the window's glow on it (as the room's day has them), not
+   the night sky. */
+.boardwrap.w3d .ride-sky {
+  background:
+    radial-gradient(70% 42% at 32% 34%, var(--room-glow, #2b2754), transparent 78%),
+    linear-gradient(color-mix(in oklab, var(--room-wall, #16143a) 82%, #000), var(--room-wall, #16143a) 46%, color-mix(in oklab, var(--room-wall, #16143a) 70%, #000));
+}
 /* The 3D board's globe has come up in the middle (world3d/globe.ts): the flat map under it, its
    flights and its little planes step aside, the board's dark middle round it. */
 .boardwrap.w3d.globe3d .roundboard .routemap,
 .boardwrap.w3d.globe3d .satmap,
 .boardwrap.w3d.globe3d .map-life {
   visibility: hidden;
+}
+/* (the board's own dark middle, not a hole to the map under it: on a move the room would show through) */
+.boardwrap.w3d.globe3d .roundboard.sat-on .rim {
+  display: inline;
+}
+.boardwrap.w3d.globe3d .roundboard.sat-on .rim-ring {
+  display: none;
 }
 /* The map's size: a round button in the board's top right corner, clear of the round board at its
    smallest. Its three marks say which size it is. */

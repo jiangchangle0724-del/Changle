@@ -342,14 +342,17 @@ test("慢的屏幕：先少画一点（像素少一点，再去掉影子），�
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
-  // (a slow phone, the same on every test browser: each frame held up 60 ms)
+  // (a slow phone, the same on every test browser and however fast the machine draws in software:
+  // the page's clock says 450 ms went by between each frame and the next. Under half a second, which
+  // the page takes for the browser holding its frames back, and doesn't count.)
   await p.page.evaluate(() => {
-    const burn = () => {
-      const t = performance.now();
-      while (performance.now() - t < 60);
-      requestAnimationFrame(burn);
+    let now = performance.now();
+    performance.now = () => now;
+    const tick = () => {
+      now += 450;
+      requestAnimationFrame(tick);
     };
-    requestAnimationFrame(burn);
+    requestAnimationFrame(tick);
   });
   const state = () =>
     p.page.evaluate(() => ({
@@ -400,5 +403,79 @@ test("站在一起的旅行者有时会转向对方说两句：一个托腮或�
   await expect.poll(talk, { timeout: 60_000, intervals: [250] }).not.toBeNull();
   // (turned to each other within a second or two)
   await expect.poll(async () => (await talk()) ?? 9, { timeout: 4_000, intervals: [200] }).toBeLessThan(0.6);
+  expect(p.errors).toEqual([]);
+});
+
+test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一局玩下去，从下午到黄昏，到夜里的灯下，再到第二天早上，远处的墙也跟着变", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "房间", { ...iphone, locale: "zh-CN" });
+  // (the room's day held at an early afternoon; the drawing read back at a grid of spots over its frame)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true; window.__w3dDay = 0.1;
+    window.__w3dLook = [0.04, 0.27, 0.5, 0.73, 0.96].flatMap((x) => [0.04, 0.27, 0.5, 0.73, 0.96].map((y) => [x, y]));
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  type Now = { p: number; sun: number; lamp: number; key: number; wall: string };
+  const room = () =>
+    p.page.evaluate(() => {
+      const w = window as unknown as { __w3dRoom?: Now; __w3dSeen?: number[][] };
+      return { now: w.__w3dRoom ?? null, seen: w.__w3dSeen ?? null };
+    });
+  const at = (day: number) => p.page.evaluate((d) => ((window as unknown as { __w3dDay: number }).__w3dDay = d), day);
+  const light = (px: number[]) => px[0] + px[1] + px[2];
+
+  // The afternoon: the sun through the window, no lamp. The table is drawn round the board (wood:
+  // more red than blue, nothing showing through it); the board's own face is the page's, under the
+  // drawing, which only lays the room's light over it.
+  await expect.poll(async () => (await room()).now?.sun ?? 0, { timeout: 20_000 }).toBeGreaterThan(2);
+  const day = await room();
+  expect(day.now!.lamp).toBe(0);
+  const wood = day.seen!.findIndex((px) => px[3] === 255 && px[0] - px[2] > 40);
+  expect(wood, "the table shows somewhere round the board").toBeGreaterThanOrEqual(0);
+  expect(day.seen!.some((px) => px[3] < 120), "the board's face shows through the drawing").toBe(true);
+
+  // Sunset: the sun low and weaker, the wall another colour.
+  await at(0.47);
+  await expect.poll(async () => (await room()).now?.p).toBe(0.47);
+  const dusk = await room();
+  expect(dusk.now!.sun).toBeGreaterThan(0);
+  expect(dusk.now!.sun).toBeLessThan(day.now!.sun);
+  expect(dusk.now!.wall).not.toBe(day.now!.wall);
+
+  // The night: the lamp over the table and no sun; the table darker than by day, the far wall dark.
+  await at(0.7);
+  await expect.poll(async () => (await room()).now?.lamp).toBe(1);
+  const night = await room();
+  expect(night.now!.sun).toBe(0);
+  expect(night.now!.key).toBeGreaterThan(0);
+  expect(night.now!.wall).not.toBe(dusk.now!.wall);
+  expect(light(night.seen![wood]), "the table at night").toBeLessThan(light(day.seen![wood]));
+
+  // The morning after: the sun again.
+  await at(0.96);
+  await expect.poll(async () => (await room()).now?.sun ?? 0).toBeGreaterThan(2);
+
+  // A move at night: what its low camera looks into far off is the room's wall as it is now, not the
+  // night sky; and it goes as any other, the board still in its room.
+  await at(0.7);
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __skyWall?: string };
+    new MutationObserver(() => {
+      const wall = document.querySelector<HTMLElement>(".ride-sky")?.style.getPropertyValue("--room-wall");
+      if (wall) w.__skyWall = wall;
+    }).observe(document.querySelector(".boardwrap")!, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+  });
+  await p.page.locator(ROLL).click({ timeout: 30_000 });
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __skyWall?: string }).__skyWall ?? null), { timeout: 30_000 }).toBe(night.now!.wall);
+  await expect(p.page.locator(ROLL)).toHaveCount(0, { timeout: 20_000 });
+  await expect.poll(async () => (await room()).now?.lamp, { timeout: 20_000 }).toBe(1);
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
   expect(p.errors).toEqual([]);
 });

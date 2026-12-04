@@ -1,0 +1,543 @@
+// The room the 3D board sits in: a wooden table under it, lit through a window by a sun that goes down
+// as the game goes on, then by the lamp over the table, and by the morning after; a few of a
+// traveler's things on the table. The board turns on the table as a lazy Susan does: the room stays
+// put on the screen, so everything here is turned with the camera's yaw each frame.
+//
+// The board's face is the page's own, under the canvas: the room's light reaches it as a wash drawn
+// over it (the window's panes of sun, the lamp's pool, the dusk), the same wash as on the table.
+import {
+  BoxGeometry,
+  CanvasTexture,
+  CircleGeometry,
+  Color,
+  CylinderGeometry,
+  type DirectionalLight,
+  Group,
+  type HemisphereLight,
+  LatheGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  RepeatWrapping,
+  RingGeometry,
+  ShaderMaterial,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  type Texture,
+} from "three";
+
+const RAD = Math.PI / 180;
+/** One turn of the room's day (ms): an afternoon, a sunset, a night under the lamp, a morning. A quick
+ * game sees the sun go down; a long one, the morning too. */
+export const DAY_MS = 24 * 60_000;
+
+/** The room's light at a moment of its day (`p`: 0 to 1, from early afternoon round to it again). */
+interface Hour {
+  p: number;
+  /** The sun: how high (degrees), how far round from behind the viewer to their right (degrees), its
+   * colour, how strong. */
+  el: number;
+  az: number;
+  sun: string;
+  sunI: number;
+  /** The air: from above and from the table below, and how strong. */
+  sky: string;
+  ground: string;
+  hemiI: number;
+  /** The lamp over the table: its pool of light (0 to 1), and how much of the scene's light it is. */
+  lamp: number;
+  lampKey: number;
+  /** What the room does to whatever the sun and the lamp don't reach: its tint, and how much. */
+  shade: string;
+  shadeA: number;
+  /** The far wall and the window's glow on it, as a move's camera sees them through the haze. */
+  wall: string;
+  glow: string;
+  exposure: number;
+}
+
+const NIGHT = { el: -20, az: 70, sun: "#8a6cff", sunI: 0, sky: "#3f4682", ground: "#15122a", hemiI: 0.5, lamp: 1, lampKey: 1, shade: "#0e0c26", shadeA: 0.44, wall: "#16143a", glow: "#2b2754", exposure: 1 };
+const DAY: Hour[] = [
+  { p: 0, el: 52, az: 38, sun: "#fff3e0", sunI: 2.6, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0, wall: "#cdb596", glow: "#fff6e2", exposure: 1.05 },
+  { p: 0.25, el: 33, az: 50, sun: "#ffe9c4", sunI: 2.7, sky: "#e6e6f6", ground: "#6b4a2e", hemiI: 0.95, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0.07, wall: "#c9a67f", glow: "#ffe9bd", exposure: 1.05 },
+  { p: 0.4, el: 15, az: 62, sun: "#ffbf78", sunI: 2.8, sky: "#f2cfa8", ground: "#5a3c26", hemiI: 0.8, lamp: 0, lampKey: 0, shade: "#2a1630", shadeA: 0.16, wall: "#b97f55", glow: "#ffb869", exposure: 1 },
+  { p: 0.47, el: 9, az: 68, sun: "#ff8a52", sunI: 1.5, sky: "#c9a0c8", ground: "#3d2a2c", hemiI: 0.72, lamp: 0.25, lampKey: 0, shade: "#2a1840", shadeA: 0.24, wall: "#7d5a78", glow: "#ff8f66", exposure: 1 },
+  { p: 0.5, el: 9, az: 70, sun: "#ff7a5a", sunI: 0, sky: "#9a88d8", ground: "#2c2038", hemiI: 0.72, lamp: 0.45, lampKey: 0, shade: "#1c1638", shadeA: 0.26, wall: "#4d3f78", glow: "#8f6fc0", exposure: 1 },
+  { p: 0.58, ...NIGHT },
+  { p: 0.82, ...NIGHT },
+  { p: 0.86, el: 9, az: 26, sun: "#ffb7a0", sunI: 0, sky: "#8f86c8", ground: "#2c2238", hemiI: 0.62, lamp: 0.4, lampKey: 0, shade: "#1c1638", shadeA: 0.24, wall: "#5b5082", glow: "#c79bb0", exposure: 1 },
+  { p: 0.9, el: 10, az: 26, sun: "#ffb7a0", sunI: 1.4, sky: "#c7b8e8", ground: "#3b2c34", hemiI: 0.78, lamp: 0, lampKey: 0, shade: "#221a3a", shadeA: 0.14, wall: "#a48f9c", glow: "#ffc4ae", exposure: 1 },
+  { p: 0.96, el: 34, az: 30, sun: "#fff0dc", sunI: 2.4, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0.02, wall: "#cdb596", glow: "#fff3d6", exposure: 1.05 },
+  { p: 1, el: 52, az: 38, sun: "#fff3e0", sunI: 2.6, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0, wall: "#cdb596", glow: "#fff6e2", exposure: 1.05 },
+];
+const LAMP = { color: "#ffd7a3", el: 78, az: 12, key: 2.1 };
+/** The window the sun comes through, behind the viewer's right: which way it faces (degrees round, as
+ * the sun's), how high its middle is over the table, half its width and height, and the bars between
+ * its three panes across and two up. Its light is kept on the board, where a phone looks: low on the
+ * right in the early afternoon (`hi`: board units across and toward the viewer), across the middle to
+ * the left by sunset (`lo`), in longer and longer shafts as the sun comes down. */
+const WINDOW = { az: 50, up: 500, w: 210, h: 300, bar: 15, hi: [170, 130], lo: [-110, -30], from: 52, to: 9 };
+
+/** How far in from the edge of its frame the big screen's table fades out (CSS px). */
+const EDGE = 36;
+
+const COLS = ["sun", "sky", "ground", "shade", "wall", "glow"] as const;
+type Col = (typeof COLS)[number];
+const tint = DAY.map((h) => Object.fromEntries(COLS.map((c) => [c, new Color(h[c])])) as Record<Col, Color>);
+
+/** What the room looks like now: for tests, and for the page (the haze a move's camera looks into). */
+export interface RoomNow {
+  p: number;
+  sun: number;
+  lamp: number;
+  wall: string;
+  glow: string;
+}
+
+/** A small deterministic run of numbers (the table's grain is the same on every phone). */
+function rand(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The table's wood: four planks across with their grain along them, drawn once, tiling both ways. */
+function wood(): CanvasTexture {
+  const S = 1024;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  const r = rand(11);
+  const W = S / 4;
+  for (let i = 0; i < 4; i++) {
+    const x0 = i * W;
+    const hue = 25 + r() * 5;
+    const sat = 46 + r() * 8;
+    const light = 36 + r() * 6;
+    g.save();
+    g.beginPath();
+    g.rect(x0, 0, W, S);
+    g.clip();
+    g.fillStyle = `hsl(${hue} ${sat}% ${light}%)`;
+    g.fillRect(x0, 0, W, S);
+    // (broad bands of lighter and darker wood, then the fine grain: lines that wander a little and
+    // come round to where they began, so the plank tiles along its length)
+    for (let k = 0; k < 9; k++) {
+      const gx = x0 + r() * W;
+      const w = 18 + r() * 46;
+      const amp = 6 + r() * 14;
+      const n = 1 + Math.floor(r() * 2);
+      const ph = r() * 6.28;
+      g.strokeStyle = `hsla(${hue + (r() - 0.5) * 6} ${sat}% ${light + (r() - 0.5) * 16}% / 0.28)`;
+      g.lineWidth = w;
+      g.beginPath();
+      for (let y = 0; y <= S; y += 32) {
+        const x = gx + Math.sin((y / S) * 6.283 * n + ph) * amp;
+        if (y) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+    for (let k = 0; k < 120; k++) {
+      const gx = x0 + r() * W;
+      const amp = 2 + r() * 9;
+      const n = 1 + Math.floor(r() * 3);
+      const ph = r() * 6.28;
+      g.strokeStyle = `hsla(${hue - 5} ${sat + 6}% ${light - 9 - r() * 13}% / ${0.1 + r() * 0.22})`;
+      g.lineWidth = 0.6 + r() * 1.7;
+      g.beginPath();
+      for (let y = 0; y <= S; y += 16) {
+        const x = gx + Math.sin((y / S) * 6.283 * n + ph) * amp;
+        if (y) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+    g.restore();
+    // (the seam between two planks, a line of light along its edge, and where two boards meet end to end)
+    g.fillStyle = "rgba(38, 20, 9, 0.6)";
+    g.fillRect(x0, 0, 2.5, S);
+    g.fillStyle = "rgba(255, 232, 200, 0.12)";
+    g.fillRect(x0 + 2.5, 0, 2, S);
+    g.fillStyle = "rgba(38, 20, 9, 0.5)";
+    g.fillRect(x0, Math.floor(r() * (S - 4)), W, 2.5);
+  }
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A picture drawn on a small canvas, for the face of something on the table. */
+function drawn(w: number, h: number, paint: (g: CanvasRenderingContext2D) => void): CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  paint(c.getContext("2d")!);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A flat thing lying on the table (a booklet, a slip of card, a pack): its top face a picture. */
+function slab(w: number, d: number, h: number, top: Texture, side: string): Mesh {
+  const edge = new MeshStandardMaterial({ color: side, roughness: 0.7 });
+  const face = new MeshStandardMaterial({ map: top, roughness: 0.6 });
+  const m = new Mesh(new BoxGeometry(w, h, d), [edge, edge, face, edge, edge, edge]);
+  m.position.y = h / 2;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+/** A traveler's things on the table, round the board where a phone's corners show the table: a
+ * passport on its boarding pass, a pack of cards, a cup of tea. To the size of the board's own
+ * pieces (a traveler some 6 cm high: a unit is 0.6 mm). */
+function things(R: number): Group {
+  const out = new Group();
+  const gold = "#d9b86a";
+  // The passport (a globe and its name in both languages, in gold on dark red) on a boarding pass.
+  const pass = slab(
+    150,
+    210,
+    9,
+    drawn(300, 420, (g) => {
+      g.fillStyle = "#6e1f2b";
+      g.fillRect(0, 0, 300, 420);
+      g.strokeStyle = gold;
+      g.fillStyle = gold;
+      g.lineWidth = 3;
+      g.strokeRect(14, 14, 272, 392);
+      g.beginPath();
+      g.arc(150, 190, 62, 0, 6.283);
+      g.stroke();
+      for (const k of [0.38, 0.75]) {
+        g.beginPath();
+        g.ellipse(150, 190, 62 * k, 62, 0, 0, 6.283);
+        g.stroke();
+      }
+      for (const dy of [-30, 0, 30]) {
+        const half = Math.sqrt(62 * 62 - dy * dy);
+        g.beginPath();
+        g.moveTo(150 - half, 190 + dy);
+        g.lineTo(150 + half, 190 + dy);
+        g.stroke();
+      }
+      g.textAlign = "center";
+      g.font = "600 34px system-ui, sans-serif";
+      g.fillText("护照", 150, 84);
+      g.font = "600 26px system-ui, sans-serif";
+      g.fillText("PASSPORT", 150, 320);
+    }),
+    "#531620",
+  );
+  const slip = slab(
+    330,
+    136,
+    2,
+    drawn(660, 272, (g) => {
+      g.fillStyle = "#f4efe2";
+      g.fillRect(0, 0, 660, 272);
+      g.fillStyle = "#2f4f8f";
+      g.fillRect(0, 0, 660, 58);
+      g.fillStyle = "#f4efe2";
+      g.font = "600 30px system-ui, sans-serif";
+      g.fillText("登机牌  BOARDING PASS", 24, 40);
+      g.strokeStyle = "#8a8474";
+      g.setLineDash([10, 9]);
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(486, 58);
+      g.lineTo(486, 272);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = "#3a3630";
+      for (let i = 0; i < 4; i++) g.fillRect(24, 96 + i * 38, 180 + ((i * 97) % 190), 12);
+      for (let i = 0; i < 16; i++) g.fillRect(512 + i * 8, 96, i % 3 ? 3 : 5, 140);
+    }),
+    "#d8d2c2",
+  );
+  slip.rotation.y = 0.62;
+  slip.position.set(-R - 34, 1, R + 52);
+  pass.rotation.y = 0.3;
+  pass.position.set(-R - 22, 6.5, R + 44);
+  // The pack of cards: a compass rose in gold on the night's blue, a few of them not quite square.
+  const back = drawn(210, 294, (g) => {
+    g.fillStyle = "#f4efe2";
+    g.fillRect(0, 0, 210, 294);
+    g.fillStyle = "#1d2452";
+    g.fillRect(10, 10, 190, 274);
+    g.strokeStyle = gold;
+    g.fillStyle = gold;
+    g.lineWidth = 2.5;
+    g.strokeRect(20, 20, 170, 254);
+    g.translate(105, 147);
+    for (let i = 0; i < 8; i++) {
+      const long = i % 2 === 0;
+      g.rotate(Math.PI / 4);
+      g.beginPath();
+      g.moveTo(0, long ? -70 : -40);
+      g.lineTo(9, 0);
+      g.lineTo(-9, 0);
+      g.closePath();
+      g.fill();
+    }
+    g.beginPath();
+    g.arc(0, 0, 50, 0, 6.283);
+    g.stroke();
+  });
+  const pack = new Group();
+  for (let i = 0; i < 5; i++) {
+    const card = slab(105, 147, i ? 2.2 : 26, back, "#e9e3d3");
+    card.position.y = (i ? 26 + (i - 1) * 2.2 : 0) + (i ? 1.1 : 13);
+    card.rotation.y = i ? (((i * 37) % 11) - 5) * 0.012 : 0;
+    pack.add(card);
+  }
+  pack.rotation.y = -0.3;
+  pack.position.set(R - 44, 0, R + 2);
+  // The cup of tea on its saucer: white china, the tea dark amber in it.
+  const china = new MeshStandardMaterial({ color: "#f3efe6", roughness: 0.22 });
+  const cup = new Group();
+  const prof = (pts: [number, number][]) => new LatheGeometry(pts.map(([x, y]) => new Vector2(x, y)), 40);
+  const saucer = new Mesh(prof([[0, 0], [58, 0], [96, 9], [100, 13], [96, 14], [56, 5], [0, 5]]), china);
+  const bowl = new Mesh(prof([[0, 6], [30, 6], [34, 10], [52, 62], [56, 96], [52, 97], [48, 64], [30, 14], [0, 13]]), china);
+  const tea = new Mesh(new CircleGeometry(51, 40), new MeshStandardMaterial({ color: "#8a4a16", roughness: 0.08, metalness: 0.1 }));
+  tea.rotation.x = -Math.PI / 2;
+  tea.position.y = 84;
+  const ear = new Mesh(new TorusGeometry(22, 5.5, 10, 24, Math.PI * 1.25), china);
+  ear.position.set(62, 58, 0);
+  ear.rotation.z = -Math.PI * 0.62;
+  cup.add(saucer, bowl, tea, ear);
+  cup.traverse((m) => {
+    m.castShadow = true;
+    m.receiveShadow = true;
+  });
+  cup.rotation.y = 2.4;
+  cup.position.set(-R + 28, 0, -R - 2);
+  out.add(slip, pass, pack, cup);
+  return out;
+}
+
+const WASH = {
+  vertex: `varying vec2 vP;
+void main() {
+  vP = position.xz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+  fragment: `uniform vec3 sunDir;
+uniform vec3 sunCol;
+uniform vec3 lampCol;
+uniform vec4 shade;
+uniform vec3 wn;
+uniform vec3 wr;
+uniform vec3 w0;
+uniform vec3 win;
+uniform float planeY;
+uniform float gain;
+uniform float fade;
+uniform vec3 frame;
+varying vec2 vP;
+void main() {
+  vec3 P = vec3(vP.x, planeY, vP.y);
+  // The sun through the window: back along its ray to the window's wall, and through a pane or not
+  // (the edges softer the further the light has come).
+  float lit = 0.0;
+  float toward = dot(sunDir, wn);
+  if (toward > 0.05) {
+    float s = dot(w0 - P, wn) / toward;
+    vec3 H = P + sunDir * s;
+    vec2 q = vec2(dot(H - w0, wr), H.y - w0.y);
+    float soft = 10.0 + s * 0.016;
+    vec2 d = abs(q) - win.xy;
+    lit = 1.0 - smoothstep(-soft, soft, max(d.x, d.y));
+    lit *= smoothstep(win.z - soft * 0.5, win.z + soft * 0.5, abs(abs(q.x) - win.x / 3.0));
+    lit *= smoothstep(win.z - soft * 0.5, win.z + soft * 0.5, abs(q.y));
+  }
+  // The lamp's pool of light over the middle of the table.
+  float pool = 1.0 - smoothstep(160.0, 1250.0, length(vP));
+  pool *= pool;
+  float a = shade.a * (1.0 - 0.85 * max(pool * step(0.001, lampCol.r + lampCol.g), lit));
+  vec3 add = (sunCol * lit + lampCol * pool) * gain;
+  // (on the big screen the table ends softly into the night round it)
+  float edge = 1.0 - fade * smoothstep(545.0, 700.0, length(vP));
+  // (and at the edge of its frame, which is close round the board there)
+  if (frame.z > 0.0) edge *= smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));
+  gl_FragColor = vec4((shade.rgb * a + add) * edge, a * edge);
+}`,
+};
+
+export class Room {
+  /** Turned with the camera's yaw: the room stays put on the screen. */
+  root = new Group();
+  private table: Mesh;
+  private wash: ShaderMaterial;
+  private haze = { value: new Color("#16143a") };
+  /** The drawing's size in its own pixels, and how far in from its edge the big screen's table fades. */
+  private frame = { value: new Vector3(1, 1, 0) };
+  private soft: boolean;
+  private now: RoomNow = { p: 0, sun: 0, lamp: 0, wall: "", glow: "" };
+  private light = newLight();
+  private lamp = new Color(LAMP.color);
+  private shade = new Color();
+
+  /**
+   * `R`, `T`: the board's radius and how thick it is (the table is under it). `soft`: the big screen's,
+   * whose board stands in the page with no frame round it: the table ends softly round the board, and
+   * nothing lies on it.
+   */
+  constructor(R: number, T: number, soft: boolean) {
+    this.soft = soft;
+    const grain = wood();
+    grain.repeat.set(9, 9);
+    const mat = new MeshStandardMaterial({ map: grain, bumpMap: grain, bumpScale: 0.3, roughness: 0.58, metalness: 0, transparent: soft });
+    // (far off, the table goes into the room's haze; on the big screen it ends softly round the board)
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.haze = this.haze;
+      sh.uniforms.frame = this.frame;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vTable;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTable = position.xy;");
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 haze;\nuniform vec3 frame;\nvarying vec2 vTable;")
+        .replace(
+          "#include <dithering_fragment>",
+          `#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, haze, smoothstep(1500.0, 4600.0, length(vTable)));${soft ? "\ngl_FragColor.a *= (1.0 - smoothstep(545.0, 700.0, length(vTable))) * smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));" : ""}`,
+        );
+    };
+    this.table = new Mesh(new CircleGeometry(5200, 96), mat);
+    this.table.rotation.x = -Math.PI / 2;
+    this.table.position.y = -T;
+    this.table.receiveShadow = true;
+    this.table.renderOrder = -8;
+
+    // The room's light as a wash: over the board's face (the page's, under the canvas) and over the
+    // table round it, the same.
+    const wn = new Vector3(Math.sin(WINDOW.az * RAD), 0, Math.cos(WINDOW.az * RAD));
+    const shared = {
+      sunDir: { value: new Vector3(0, 1, 0) },
+      sunCol: { value: new Color(0, 0, 0) },
+      lampCol: { value: new Color(0, 0, 0) },
+      shade: { value: [0, 0, 0, 0] },
+      wn: { value: wn },
+      wr: { value: new Vector3(wn.z, 0, -wn.x) },
+      w0: { value: new Vector3(0, WINDOW.up, 0) },
+      win: { value: new Vector3(WINDOW.w, WINDOW.h, WINDOW.bar) },
+      fade: { value: soft ? 1 : 0 },
+      frame: this.frame,
+    };
+    // (the same light on both, each at its own height; the wood takes more of it than the page's board,
+    // whose names must stay easy to read)
+    const washAt = (planeY: number, gain: number) =>
+      new ShaderMaterial({
+        uniforms: { ...shared, planeY: { value: planeY }, gain: { value: gain } },
+        vertexShader: WASH.vertex,
+        fragmentShader: WASH.fragment,
+        transparent: true,
+        premultipliedAlpha: true,
+        depthWrite: false,
+        toneMapped: false,
+      });
+    this.wash = washAt(0, 1);
+    const onBoard = new Mesh(new CircleGeometry(R - 0.5, 128).rotateX(-Math.PI / 2), this.wash);
+    onBoard.position.y = 0.1;
+    onBoard.renderOrder = -4;
+    const onTable = new Mesh(new RingGeometry(R + 0.5, soft ? 720 : 2600, 128, 1).rotateX(-Math.PI / 2), washAt(-T, 1.7));
+    onTable.position.y = -T + 0.4;
+    onTable.renderOrder = -4;
+    this.root.add(this.table, onBoard, onTable);
+    if (!soft) this.root.add(things(R));
+  }
+
+  /** The drawing's size now (its own pixels, `dpr` of them to a CSS pixel). */
+  size(w: number, h: number, dpr: number) {
+    this.frame.value.set(w * dpr, h * dpr, this.soft ? EDGE * dpr : 0);
+  }
+
+  /**
+   * A frame: the room at `p` of its day (0 to 1), seen with the camera's `yaw`. Sets the scene's lights
+   * (the sun or the lamp as `key`, the air as `hemi`), and says how it looks now.
+   */
+  update(p: number, yaw: number, key: DirectionalLight, hemi: HemisphereLight): RoomNow & { exposure: number; keyI: number } {
+    this.root.rotation.y = yaw;
+    const l = lightAt(p, this.light);
+    const byLamp = l.sunI <= 0.001;
+    // (the lights are the scene's, the room turned in it)
+    key.position.copy(byLamp ? LAMP_DIR : l.sun).applyAxisAngle(UP, yaw).multiplyScalar(1400);
+    key.color.copy(byLamp ? this.lamp : l.col.sun);
+    key.intensity = byLamp ? l.lampKey : l.sunI;
+    hemi.color.copy(l.col.sky);
+    hemi.groundColor.copy(l.col.ground);
+    hemi.intensity = l.hemiI;
+
+    const u = this.wash.uniforms;
+    (u.sunDir.value as Vector3).copy(l.sun);
+    // (the window, back up the sun's way from where its light lies on the board)
+    const far = WINDOW.up / l.sun.y;
+    (u.w0.value as Vector3).set(l.at[0] + l.sun.x * far, WINDOW.up, l.at[1] + l.sun.z * far);
+    // (how much of the sun shows on the page's board: its panes read as light, never glare)
+    (u.sunCol.value as Color).copy(l.col.sun).convertLinearToSRGB().multiplyScalar(0.16 * Math.min(1, l.sunI / 1.4));
+    (u.lampCol.value as Color).copy(this.lamp).convertLinearToSRGB().multiplyScalar(0.1 * l.lamp);
+    const shade = this.shade.copy(l.col.shade).convertLinearToSRGB();
+    u.shade.value = [shade.r, shade.g, shade.b, l.shadeA];
+    // (mixed in after the picture is toned for the screen: the screen's own colour)
+    this.haze.value.copy(l.col.wall).convertLinearToSRGB();
+
+    this.now = { p: l.p, sun: l.sunI, lamp: l.lamp, wall: `#${l.col.wall.getHexString()}`, glow: `#${l.col.glow.getHexString()}` };
+    return { ...this.now, exposure: l.exposure, keyI: key.intensity };
+  }
+}
+
+/** The room's light at a moment of its day, between the two moments of `DAY` round it. */
+export interface Light {
+  p: number;
+  /** Toward the sun, in the room (across to the viewer's right, up, toward the viewer); never under
+   * the window sill. */
+  sun: Vector3;
+  sunI: number;
+  lamp: number;
+  lampKey: number;
+  hemiI: number;
+  shadeA: number;
+  exposure: number;
+  /** Where the middle of the window's light lies on the table (board units: across, toward the viewer). */
+  at: [number, number];
+  col: Record<Col, Color>;
+}
+
+const newLight = (): Light => ({ p: 0, sun: new Vector3(0, 1, 0), sunI: 0, lamp: 0, lampKey: 0, hemiI: 1, shadeA: 0, exposure: 1, at: [0, 0], col: Object.fromEntries(COLS.map((c) => [c, new Color()])) as Record<Col, Color> });
+
+/** The room's light at `p` of its day (any number: the day goes round), written into `out`. */
+export function lightAt(p: number, out: Light = newLight()): Light {
+  p = ((p % 1) + 1) % 1;
+  let i = 0;
+  while (i < DAY.length - 2 && DAY[i + 1].p <= p) i++;
+  const a = DAY[i];
+  const b = DAY[i + 1];
+  const k = (p - a.p) / Math.max(1e-6, b.p - a.p);
+  const mix = (x: number, y: number) => x + (y - x) * k;
+  for (const c of COLS) out.col[c].copy(tint[i][c]).lerp(tint[i + 1][c], k);
+  out.p = p;
+  out.sunI = mix(a.sunI, b.sunI);
+  out.lamp = mix(a.lamp, b.lamp);
+  out.lampKey = mix(a.lampKey, b.lampKey) * LAMP.key;
+  out.hemiI = mix(a.hemiI, b.hemiI);
+  out.shadeA = mix(a.shadeA, b.shadeA);
+  out.exposure = mix(a.exposure, b.exposure);
+  // (the sun's own way, in the room: round from behind the viewer to their right, and up)
+  const el = Math.max(WINDOW.to, mix(a.el, b.el));
+  const az = mix(a.az, b.az) * RAD;
+  out.sun.set(Math.sin(az) * Math.cos(el * RAD), Math.sin(el * RAD), Math.cos(az) * Math.cos(el * RAD));
+  const low = Math.min(1, Math.max(0, (WINDOW.from - el) / (WINDOW.from - WINDOW.to)));
+  out.at[0] = WINDOW.hi[0] + (WINDOW.lo[0] - WINDOW.hi[0]) * low;
+  out.at[1] = WINDOW.hi[1] + (WINDOW.lo[1] - WINDOW.hi[1]) * low;
+  return out;
+}
+
+const LAMP_DIR = new Vector3(Math.sin(LAMP.az * RAD) * Math.cos(LAMP.el * RAD), Math.sin(LAMP.el * RAD), Math.cos(LAMP.az * RAD) * Math.cos(LAMP.el * RAD));
+const UP = new Vector3(0, 1, 0);
