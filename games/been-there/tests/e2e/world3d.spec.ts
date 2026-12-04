@@ -630,6 +630,87 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   expect(p.errors).toEqual([]);
 });
 
+test("每一次掷骰都是真骰子：服务器还没回答时骰子在手里晃；别的队掷骰（这台手机上没有走棋镜头），骰子也扔上棋盘、停在那一队旁边，总数的牌子立在骰子上方，画的骰子不出现", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "别队", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
+  type Die = { x: number; y: number; z: number; up: number; flat: number };
+  type Toss = { sum: string | null; hand: boolean };
+  const now = () =>
+    p.page.evaluate(() => {
+      const w = window as unknown as { __w3dDice?: Die[]; __w3dToss?: Toss };
+      return { dice: w.__w3dDice ?? [], toss: w.__w3dToss ?? null };
+    });
+  // In the hand (a test machine answers a throw at once, so the hand is held open here): the two dice
+  // are up in the air over the board, not lying on it, and no sum yet.
+  await p.page.evaluate(() => ((window as unknown as { __w3dHand?: number }).__w3dHand = 0));
+  await expect.poll(async () => (await now()).toss?.hand, { timeout: 30_000 }).toBe(true);
+  const held = await now();
+  expect(held.dice.length).toBe(2);
+  for (const d of held.dice) expect(d.y).toBeGreaterThan(90);
+  expect(held.toss?.sum).toBeNull();
+  // (the hand opened with nothing thrown: they're taken away)
+  await p.page.evaluate(() => ((window as unknown as { __w3dHand?: number }).__w3dHand = undefined));
+  await expect.poll(async () => (await now()).dice.length, { timeout: 30_000 }).toBe(0);
+  // Another team's throw: noted in the page as its dice lie on the board with their sign up, while no
+  // move's camera is on this phone (a ride's own sum is the page's, and isn't looked for here).
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __w3dDice?: Die[]; __w3dToss?: Toss; __tossed?: unknown };
+    const look = () => {
+      const dice = w.__w3dDice ?? [];
+      const sum = w.__w3dToss?.sum ?? null;
+      if (!w.__tossed && sum !== null && !document.querySelector(".ride") && dice.length && dice.every((d) => d.flat > 0.999)) {
+        const mid = { x: dice.reduce((a, d) => a + d.x, 0) / dice.length, z: dice.reduce((a, d) => a + d.z, 0) / dice.length };
+        const tokens = Array.from(document.querySelectorAll<SVGGElement>(".roundboard [data-seat]")).map((el) => ({ seat: Number(el.dataset.seat), d: Math.hypot(Number(el.dataset.x) - mid.x, Number(el.dataset.y) - mid.z) }));
+        tokens.sort((a, b) => a.d - b.d);
+        w.__tossed = {
+          sum,
+          ups: dice.map((d) => d.up),
+          high: dice.map((d) => d.y),
+          band: dice.map((d) => Math.round(Math.hypot(d.x, d.z))),
+          nearest: tokens[0] ?? null,
+          drawn: document.querySelectorAll(".roll-moment .dice3d, .throw-dice, .ride-dice").length,
+        };
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  type Tossed = { sum: string; ups: number[]; high: number[]; band: number[]; nearest: { seat: number; d: number } | null; drawn: number };
+  const tossed = () => p.page.evaluate(() => (window as unknown as { __tossed?: Tossed }).__tossed ?? null);
+  let got: Tossed | null = null;
+  for (const end = Date.now() + 180_000; Date.now() < end && !got; ) {
+    got = await tossed();
+    if (!got && !(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
+  }
+  expect(got, "a throw with no ride on this phone, thrown with real dice").not.toBeNull();
+  // Flat on the board's inner band, the faces up adding up to what the sign says, beside a team that
+  // isn't this phone's, and nothing drawn in their place.
+  for (const y of got!.high) expect(y).toBeCloseTo(27, 0);
+  for (const r of got!.band) {
+    expect(r).toBeGreaterThan(215);
+    expect(r).toBeLessThan(247);
+  }
+  expect(Number(got!.sum.split(" ")[0])).toBe(got!.ups.reduce((a, b) => a + b, 0));
+  expect(got!.nearest).not.toBeNull();
+  expect(got!.nearest!.d).toBeLessThan(300);
+  expect(got!.drawn).toBe(0);
+  // Then they're taken off the board, sign and all.
+  await expect.poll(async () => (await now()).toss?.sum ?? null, { timeout: 45_000 }).toBeNull();
+  expect(p.errors).toEqual([]);
+});
+
 test("开场镜头：新的一局，立体棋盘出来时镜头先绕到桌子侧面压低（看得到房间），再升回棋盘平时的样子；同一局刷新不再放", async ({ browser }) => {
   test.setTimeout(150_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];

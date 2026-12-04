@@ -13,6 +13,9 @@ export function startThrow() {
   for (const f of subs) f();
 }
 
+/** When this phone last threw (this page's clock; -Infinity: never): one throw from the next. */
+export const thrownAt = () => at;
+
 /** Whether this phone's dice are in the air, the server not having answered yet. */
 export function useThrowing(): boolean {
   const [, tick] = useState(0);

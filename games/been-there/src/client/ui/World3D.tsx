@@ -14,6 +14,7 @@ import type {
   mountWorld,
 } from "../world3d/main";
 import type { OwnerIn } from "../world3d/pins";
+import type { DiceIn } from "../world3d/dice";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
 import { BOARD, CITIES, CITY_AT } from "../../engine";
 import { DUSK, MAP_FILES, lightDevice, mapUrl, sunNow } from "../art/satellite";
@@ -81,6 +82,24 @@ const AMBIENT_MS = 120_000;
 
 /** How far through its day the room is (0 to 1), a game that started at `startedAt` (the server's
  * clock); a test can hold it still (`window.__w3dDay`). */
+/** A doubles throw no ride plays: the two knock together this long after they left the hand (ms), in
+ * time with the call (ui/Moments.tsx; styles.css --knock-at). */
+const TOSS_KNOCK = 980;
+/** The latest throw no ride plays (ui/Board.tsx useToss), as the layer's dice want it now. */
+function tossNow(): DiceIn | null {
+  const s = stage.toss;
+  if (!s) return null;
+  const t = serverNow() - s.at;
+  return { key: s.key, values: s.values, t, seat: s.seat, knock: s.doubles && t >= TOSS_KNOCK ? t - TOSS_KNOCK : null, sum: s.sum };
+}
+
+/** A test can put a team's dice in the hand (`window.__w3dHand`: its seat; with `__w3dDebug`): a
+ * throw is answered at once on a test machine, the hand never seen. */
+function heldForTest(): { seat: number } | null {
+  const w = window as unknown as { __w3dDebug?: boolean; __w3dHand?: number };
+  return w.__w3dDebug && typeof w.__w3dHand === "number" ? { seat: w.__w3dHand } : null;
+}
+
 function roomDay(startedAt: number): number {
   const held = (window as unknown as { __w3dDay?: number }).__w3dDay;
   if (typeof held === "number") return held;
@@ -355,7 +374,9 @@ export function World3D({
               }
             : null,
         day: roomDay(startedRef.current),
-        dice: stage.dice,
+        // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
+        dice: stage.dice ?? (stage.hand ? null : tossNow()),
+        hand: stage.hand ?? heldForTest(),
         owners,
         orbit: stage.orbit,
       };
@@ -424,7 +445,7 @@ export function World3D({
               edge: c("--board-edge-hi", "#222a49"),
               edgeHi: c("--board-ink", "#c9c2ad"),
               shade: c("--night-shade", "#03050c"),
-              die: { face: c("--die-face", "#f4ead5"), edge: c("--die-edge", "#c9b994"), pip: c("--die-pip", "#1d2340"), red: c("--die-red", "#c8102e") },
+              die: { face: c("--die-face", "#f4ead5"), edge: c("--die-edge", "#c9b994"), pip: c("--die-pip", "#1d2340"), red: c("--die-red", "#c8102e"), paper: c("--board-paper", "#1c2238"), ink: c("--board-ink", "#f1e6cf"), font: c("--display", "system-ui, sans-serif") },
             };
           })(),
           // (the real world as a globe in the middle: the big screen's pictures, the cities in their

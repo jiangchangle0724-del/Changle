@@ -131,6 +131,9 @@ export interface FrameIn {
   day?: number;
   /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
   dice?: DiceIn | null;
+  /** No throw in play, and this team's dice are in the hand (its throw hasn't been answered yet):
+   * they shake in the air beside it. */
+  hand?: { seat: number } | null;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
@@ -152,7 +155,7 @@ export interface WorldOptions {
   /** Lighter: a smaller shadow map and drawing pixels. */
   light?: boolean;
   /** The board's own colours (art/art.css): its edge, the edge's lit top, the shade it casts. */
-  colors: { edge: string; edgeHi: string; shade: string; die?: { face: string; edge: string; pip: string; red: string } };
+  colors: { edge: string; edgeHi: string; shade: string; die?: { face: string; edge: string; pip: string; red: string; paper?: string; ink?: string; font?: string } };
   /** Where each city's landmark stands (board units, the table unturned) and its space's angle (radians). */
   landmarks?: {
     id: string;
@@ -1016,6 +1019,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // The dice: real ones, thrown onto the board (dice.ts).
   const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
   scene.add(dice.root);
+  const seen3 = new Vector3();
   // A pin in every place a team owns (pins.ts).
   const pins = new Pins();
   scene.add(pins.root);
@@ -1120,6 +1124,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         !!f.ride ||
         globeBusy ||
         dice.leaving ||
+        dice.moving ||
         pins.busy ||
         [...travelers.values()].some(
           (t) =>
@@ -1200,8 +1205,18 @@ export function mountWorld(o: WorldOptions): WorldApi {
     globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
-    if (dice.update(f.dice ?? null, thrower, f.tokens, camYaw, dt) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
-    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
+    const holder = !f.dice && f.hand ? (f.tokens.find((t) => t.seat === f.hand!.seat) ?? null) : null;
+    if (dice.update(f.dice ?? null, thrower, f.tokens, camYaw, dt, holder) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
+    if (dice.sum.visible) {
+      // (the sum's sign is as big on every screen whatever the camera: a sprite's size is the view's,
+      // in which a length `d` away shows `m L / d` times as long: cameraFor)
+      const d = -seen3.copy(dice.sum.position).applyMatrix4(view).z;
+      dice.sumSize(d / (f.m * (f.cam.mz ?? 1) * f.lens * f.size), o.room?.soft ? 58 : 36);
+    }
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) {
+      (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
+      (window as unknown as { __w3dToss: unknown }).__w3dToss = dice.debugToss();
+    }
     pins.update(f.owners ?? [], dt);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)

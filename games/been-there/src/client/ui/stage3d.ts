@@ -23,6 +23,21 @@ export interface DiceNow {
   knock: number | null;
 }
 
+/** A throw no ride on this screen plays (ui/Board.tsx useToss): another team's on a phone, or one that
+ * moved no token (the third doubles, a car permit's). The 3D layer throws real dice for it and pops
+ * its sum over them. */
+export interface TossNow {
+  /** The throw's feed id. */
+  key: number;
+  values: number[];
+  /** Server time they left the hand. */
+  at: number;
+  seat: number;
+  /** What it makes: "7", or "7 → 0". */
+  sum: string;
+  doubles: boolean;
+}
+
 export const stage: {
   /** The camera over the board, the board's width it was worked out for, and the element it moved. */
   cam: { c: Cam; size: number; el: Element } | null;
@@ -41,4 +56,13 @@ export const stage: {
    * the room turns with the board then, where a table turned by two fingers turns in a room that
    * stays put. Written by the board, read by the layer. */
   orbit: number;
-} = { cam: null, ride: null, room: null, dice: null, diceAt: null, orbit: 0 };
+  /** The throw to show that no ride plays, while it's fresh. Written by the board, read by the layer. */
+  toss: TossNow | null;
+  /** This phone has thrown and the server hasn't answered yet: its team's dice are in the hand
+   * (ui/throwing.ts). Written by the board, read by the layer. */
+  hand: { seat: number } | null;
+} = { cam: null, ride: null, room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null };
+
+/** Whether throws are thrown with real dice on this screen now (the 3D layer is drawing its room):
+ * the drawn pairs then stay away (ui/Moments.tsx). Read as a throw comes in, not watched. */
+export const realDice = (): boolean => stage.room !== null;
