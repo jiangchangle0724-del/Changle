@@ -147,19 +147,18 @@ to one it changed from in the last 30 days).
      assessment 1.20);
    - treat what that device could read as exposed, and follow
      [`breach-runbook.md`](breach-runbook.md).
-6. If an erasing is waiting (every signed-in screen shows when it is due): open the vault with
-   the passphrase or the recovery code. That calls it off (security assessment 1.11, "The seven
-   days"). While someone keeps the owner out, the seven days are put off, not used up.
+6. Since D1′ (3 December 2026, `account-key.md`) whoever signed in to the account could open the
+   vault, export it and erase it: look in devices and records for `unlocked`, `exported` and
+   `vault-erased` from the session. An erasing waiting on an old vault (one made with a
+   passphrase) is still called off by opening it with the passphrase or the recovery code.
 7. If the operator needs to stop everything for that account at once, take its id off
    `ALLOWED_ACCOUNTS`. Nothing reaches the account's database from the next request, and a
    waiting erasing is put off while it stays off. Put it back once steps 1 to 4 are done.
 8. If the vault was erased already, go to runbook 2 (within 30 days).
-9. What to tell the person: what was seen (which devices, when), what was done, that the
-   operator cannot read the vault, and to keep the passphrase and recovery code apart from the
-   mailbox.
+9. What to tell the person: what was seen (which devices, when), what was done, and that whoever
+   signed in could read the vault (D1′), so the mailbox's security is the vault's.
 10. It is over when: only the owner's devices are listed, no erasing is waiting, the mailbox is
-    secure, the passphrase and code are new if another device opened the vault, and the brief has
-    a dated line.
+    secure, and the brief has a dated line.
 
 ## 4. Vendor outage
 

@@ -113,8 +113,8 @@ test("a vault is not made before everything is agreed to; then it is, and the re
   assert.deepEqual(
     s.rows().map(({ item, lang, account, app, choice, version }) => [item, lang, account, app, choice, version]),
     [
-      ["terms", "en", A, "abc123def456", "agreed", 1],
-      ["privacy", "en", A, "abc123def456", "agreed", 2],
+      ["terms", "en", A, "abc123def456", "agreed", 2],
+      ["privacy", "en", A, "abc123def456", "agreed", 3],
       ["disclaimers", "zh", A, "abc123def456", "agreed", 1],
       ["import", "zh", A, "abc123def456", "agreed", 1],
       ["eligibility", "zh", A, "abc123def456", "agreed", 1],
@@ -128,8 +128,8 @@ test("a vault is not made before everything is agreed to; then it is, and the re
   assert.deepEqual(
     given.given.map(({ item, version, lang }) => [item, version, lang]),
     [
-      ["terms", 1, "en"],
-      ["privacy", 2, "en"],
+      ["terms", 2, "en"],
+      ["privacy", 3, "en"],
       ["disclaimers", 1, "zh"],
       ["import", 1, "zh"],
       ["eligibility", 1, "zh"],

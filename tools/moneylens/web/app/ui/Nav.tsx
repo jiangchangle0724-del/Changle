@@ -3,7 +3,7 @@
 // width (styles.css: `.nav`). Each place is the home or a screen laid over it (App.tsx, `LAID`; the demo's own list).
 import type { ComponentChildren } from "preact";
 import { t, type Key } from "../i18n";
-import { IconLock, Shell, useLang } from "./common";
+import { Shell, useLang } from "./common";
 
 export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "overview" | "report" | "privacy" | "devices" | "more";
 
@@ -81,7 +81,7 @@ function PlaceButton({ place, at, go, about = false }: { place: Place; at: Place
  * `lock` and `signOut` (drawn by its caller, once for each place it is in): at the foot of a computer's rail (a phone
  * reaches them through "more").
  */
-export function Nav({ at, go, places = PLACES, lock, signOut }: { at: Place; go: (place: Place) => void; places?: readonly Place[]; lock?: () => void; signOut?: () => ComponentChildren }) {
+export function Nav({ at, go, places = PLACES, signOut }: { at: Place; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren }) {
   useLang();
   const all = [...places, "more" as const];
   return (
@@ -93,16 +93,8 @@ export function Nav({ at, go, places = PLACES, lock, signOut }: { at: Place; go:
           </li>
         ))}
       </ul>
-      {(lock || signOut) && (
+      {signOut && (
         <div class="nav-foot nav-only-rail">
-          {lock && (
-            <button type="button" class="nav-item" onClick={lock}>
-              <span class="nav-icon">
-                <IconLock />
-              </span>
-              <span class="nav-label">{t("lockNow")}</span>
-            </button>
-          )}
           {signOut?.()}
         </div>
       )}
@@ -111,7 +103,7 @@ export function Nav({ at, go, places = PLACES, lock, signOut }: { at: Place; go:
 }
 
 /** A phone's "more": the places that are not in its bar, then locking, signing out and erasing. */
-export function More({ back, go, places = PLACES, lock, signOut, erase }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; lock?: () => void; signOut?: () => ComponentChildren; erase?: () => void }) {
+export function More({ back, go, places = PLACES, signOut, erase }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; erase?: () => void }) {
   useLang();
   return (
     <Shell back={back} heading="navMore">
@@ -124,14 +116,8 @@ export function More({ back, go, places = PLACES, lock, signOut, erase }: { back
             </li>
           ))}
       </ul>
-      {(lock || signOut) && (
+      {signOut && (
         <div class="more-ways">
-          {lock && (
-            <button type="button" class="btn btn-quiet" onClick={lock}>
-              <IconLock />
-              {t("lockNow")}
-            </button>
-          )}
           {signOut?.()}
         </div>
       )}
