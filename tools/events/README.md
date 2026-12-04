@@ -79,7 +79,11 @@ Connected to Cloudflare on 1 November 2026: merging into `main` deploys it. The 
 `changle-events` (Workers Builds): root directory `/tools/events`, no build command, deploy command
 `npx wrangler deploy`, build watch paths `tools/events/*`, API token "suibian build token". Builds
 for preview branches are off: `wrangler preview` (beta) would need a `previews` block in
-`wrangler.jsonc`, so every PR touching this folder got a failed check.
+`wrangler.jsonc`, so every PR touching this folder got a failed check. A build that fails for no
+reason in the code (4 December 2026: #1303's ran 31 minutes, then failed, with no log on GitHub; the
+same code bundles in 6 seconds with `npx wrangler deploy --dry-run`, and the other Workers built
+fine) is built again by the next merge that touches `tools/events/*`, or by Retry build on the
+Worker's Deployments page.
 
 - The first deploy made the D1 database `changle-events` and the KV namespace
   `changle-events-cache` by itself (they're in `wrangler.jsonc` without ids); the Worker sets up
