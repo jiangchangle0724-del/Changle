@@ -277,7 +277,10 @@ test("the goods are in: the merchant says so with a line, buyers see it on the g
   await buyer.goto(`/tuan/o/${placed.order.code}`);
   await buyer.fill('input[name="tail"]', "0188");
   await buyer.getByRole("button", { name: "打开" }).click();
-  await expect(buyer.locator(".arrived strong")).toHaveText("货到了，可以来取了");
+  // (said once, at the top: where the order is, then where and when, in the merchant's words)
+  await expect(buyer.locator(".stage-title")).toHaveText("到货了，可以去取了");
+  await expect(buyer.locator(".stage-line")).toHaveText(/ · 周六下午 2 点以后，到各自的自提点取$/);
+  await expect(buyer.locator(".arrived")).toHaveCount(0);
   await fits(buyer, "an order whose goods are in");
 
   // changed, then taken back
@@ -916,6 +919,44 @@ test("the merchant finds an order by a name, a phone's digits or its code, and s
   await expect(page.getByText("没有符合的订单。")).toBeVisible();
   await find.fill("");
   await expect(page.locator(".orders > li")).toHaveCount(4);
+});
+
+test("an order's page keeps itself up to date: the merchant confirms, takes the money, the goods come in, it's handed over; each is said and its step fills in", async ({ browser, request }) => {
+  const at = await start(request);
+  const code = (await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]])).order.code;
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/o/${code}`);
+  await buyer.fill('input[name="tail"]', "0101");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  await expect(buyer.locator(".stage-title")).toHaveText("等商家确认");
+  await expect(buyer.locator(".live")).toHaveText("实时更新");
+  await expect(buyer.locator(".track-done")).toHaveCount(1);
+  const merchant = (data: Record<string, unknown>) => request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data });
+  // (the page asks again every 20 seconds, and as soon as it's looked at again: here, the latter)
+  const lookAgain = () => buyer.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect((await merchant({ do: "confirm" })).ok()).toBe(true);
+  await lookAgain();
+  await expect(buyer.locator(".stage-title")).toHaveText("商家确认了，请付款");
+  await expect(buyer.locator(".stage-line")).toHaveText(`付款时在备注里写订单号 ${code}。`);
+  await expect(buyer.locator(".toast")).toHaveText("商家确认了你的订单");
+  await expect(buyer.locator(".track-step[data-new]")).toHaveCount(1);
+  expect((await merchant({ do: "paid", on: true })).ok()).toBe(true);
+  await lookAgain();
+  await expect(buyer.locator(".stage-title")).toHaveText("已付款，等到货");
+  await expect(buyer.locator(".toast")).toHaveText("商家收到了你的付款");
+  expect((await request.post(`/tuan/api/my/offers/${at.id}`, { headers: as(SESSION.leader), data: { do: "arrived", note: "周六上午 10 点到 12 点" } })).ok()).toBe(true);
+  await lookAgain();
+  await expect(buyer.locator(".stage-title")).toHaveText("到货了，可以去取了");
+  await expect(buyer.locator(".stage-line")).toHaveText(/ · 周六上午 10 点到 12 点$/);
+  await expect(buyer.locator(".toast")).toHaveText("到货了！");
+  await fits(buyer, "an order's page, its goods in");
+  expect((await merchant({ do: "picked", on: true })).ok()).toBe(true);
+  await lookAgain();
+  await expect(buyer.locator(".stage-title")).toHaveText("取到了");
+  await expect(buyer.locator(".stage-line")).toHaveText("谢谢光顾。");
+  await expect(buyer.locator(".track-done")).toHaveCount(5);
+  // done: no more asking
+  await expect(buyer.locator(".live")).toHaveCount(0);
 });
 
 test("what buyers say: a buyer reviews an order in their hands from its page; the shop's page shows it; the merchant answers from their home, and the buyer sees the answer", async ({ browser, request }) => {

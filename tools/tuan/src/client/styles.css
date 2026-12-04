@@ -1800,6 +1800,57 @@ a.shop-name {
   animation: rise var(--dur-emphasis) var(--ease-out);
 }
 /* where an order is on its way: five steps on a line, the ones behind it in ink, the next one ringed */
+/* where an order is, in a line, at the top of its page (Order.tsx stageOf): large, then what's next */
+.hero .stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+}
+.hero .stage-title {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: var(--leading-tight);
+}
+.hero .stage[data-state="done"] .stage-title {
+  color: var(--success-ink);
+}
+.hero .stage[data-state="gone"] .stage-title {
+  color: var(--danger-ink);
+}
+.hero .stage-line {
+  margin: 0;
+  color: var(--color-text-2);
+}
+/* kept up to date while it can still move: a small green light that beats */
+.hero .live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot {
+    animation: asked-beat calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
+  }
+  /* a step filled in while the page was open pops in */
+  .track-step[data-new] .track-dot {
+    animation: done-pop var(--dur-emphasis) var(--ease-pop) both;
+  }
+}
 .track {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1891,15 +1942,6 @@ a.shop-name {
   font-size: var(--text-xl);
   letter-spacing: 0.08em;
 }
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  max-width: none;
-}
-.hero p.chips {
-  font-size: var(--text-sm);
-}
 .chip {
   flex-shrink: 0;
   padding: var(--space-1) var(--space-3);
@@ -1945,7 +1987,7 @@ a.shop-name {
   text-align: center;
 }
 
-/* the goods are in: the merchant's word, on the group buy's page, the order's, and the merchant's (common.tsx ArrivedNote) */
+/* the goods are in: the merchant's word, on the group buy's page and the merchant's (common.tsx ArrivedNote; an order's page says it in its stage line) */
 .arrived {
   display: flex;
   align-items: flex-start;

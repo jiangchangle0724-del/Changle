@@ -138,7 +138,10 @@ test("pick counted goods and something by weight, check out for pickup, and have
   const code = await codeOf(page);
   await expect(page).toHaveTitle(`订单 ${code} · 温村好物`);
   await expect(page.locator(".placed")).toHaveText("下单成功");
-  await expect(page.locator(".chip")).toHaveText(["待商家确认", "第 1 位", "未付款"]);
+  await expect(page.locator(".stage-title")).toHaveText("等商家确认");
+  await expect(page.locator(".stage-line")).toHaveText("确认以后，这里会自己更新。");
+  await expect(page.locator(".hero .hint")).toContainText("第 1 位");
+  await expect(page.locator(".live")).toHaveText("实时更新");
   await expect(page.locator(".sums-total")).toHaveText("合计（预估）$128.49");
   await expect(page.getByText("有按磅的商品：等商家称重后告诉你实际金额再付。")).toBeVisible();
   await expect(page.locator(".pay-how .lines")).toHaveText("e-Transfer: pay@example.com\n备注里写订单号");
@@ -280,10 +283,11 @@ test("change an order, open it from another phone with the last four digits, can
   const ask = page.getByRole("dialog", { name: "取消这一单？" });
   await ask.getByRole("button", { name: "先不取消" }).click();
   await expect(page.locator(".sheet")).toHaveCount(0);
-  await expect(page.locator(".chip").first()).toHaveText("待商家确认");
+  await expect(page.locator(".stage-title")).toHaveText("等商家确认");
   await page.getByRole("button", { name: "取消订单" }).click();
   await ask.getByRole("button", { name: "取消订单" }).click();
-  await expect(page.locator(".chip")).toHaveText(["已取消"]);
+  await expect(page.locator(".stage-title")).toHaveText("订单已取消");
+  await expect(page.locator(".live")).toHaveCount(0);
   await expect(page.locator(".toast")).toHaveText("取消了");
   await expect(page.getByRole("link", { name: "改订单" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "取消订单" })).toHaveCount(0);
@@ -364,9 +368,10 @@ test("in English, and the choice stays", async ({ browser, request }) => {
   await page.getByRole("button", { name: "Place order · $76.00" }).click();
   await expect(page).toHaveURL(ORDER_URL);
   await expect(page.locator(".placed")).toHaveText("Order placed");
-  await expect(page.locator(".chip")).toHaveText(["Waiting for the merchant", "No. 1", "Not paid yet"]);
+  await expect(page.locator(".stage-title")).toHaveText("Waiting for the merchant");
+  await expect(page.locator(".hero .hint")).toContainText("No. 1");
   await page.getByRole("button", { name: "中文" }).click();
-  await expect(page.locator(".chip")).toHaveText(["待商家确认", "第 1 位", "未付款"]);
+  await expect(page.locator(".stage-title")).toHaveText("等商家确认");
 });
 
 test("in WeChat it starts in Chinese, whatever language the phone is in; a choice made there stays", async ({ browser, request }) => {

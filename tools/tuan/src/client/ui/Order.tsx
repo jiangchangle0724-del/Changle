@@ -1,8 +1,11 @@
 // An order's own page: what was ordered, where it goes, how to pay (with the order code to put in
 // the payment note), and, while the group buy is open, changing or cancelling it. It opens with
 // the last four digits of the phone number it was placed with: this phone remembers them for its
-// own orders, anyone else is asked.
-import { useEffect, useRef, useState } from "preact/hooks";
+// own orders, anyone else is asked. At its top it says in a line where the order is and what's next,
+// the way a delivery app does, and keeps itself up to date while it can still move (asked again
+// every 20 seconds it's in sight, and as it comes back in sight): what changed is said, and its step
+// fills in.
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
@@ -13,7 +16,7 @@ import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { ReviewPanel } from "./Reviews";
-import { ArrivedNote, Copyable, CopyButton, emailIn, Ghosts, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
 export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   useLang();
@@ -62,6 +65,44 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // ---- live: while it can still move, asked again every 20 seconds it's in sight, and as it comes back in sight ----
+  const shown = useRef(page);
+  shown.current = page;
+  const live = !!page && !!tail && page.order.status !== "cancelled" && !page.order.picked;
+  useEffect(() => {
+    if (!live) return;
+    let stopped = false;
+    const again = async () => {
+      if (document.hidden || stopped) return;
+      try {
+        const got = await getOrder(code, tail);
+        if (stopped) return;
+        const said = shown.current && changeOf(shown.current, got);
+        setPage(got);
+        if (said) setToast(t(said));
+      } catch {
+        // (quietly: the next time, or the next look)
+      }
+    };
+    const timer = setInterval(() => void again(), LIVE_MS);
+    const back = () => void (document.hidden || again());
+    document.addEventListener("visibilitychange", back);
+    addEventListener("online", back);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", back);
+      removeEventListener("online", back);
+    };
+  }, [live, tail]);
+  // which steps were filled in when last drawn: one filled in since pops in
+  const filled = useRef<boolean[]>([]);
+  useLayoutEffect(() => {
+    if (!page) return;
+    const { order, offer, rule } = page;
+    filled.current = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered").map(([, done]) => done);
+  });
+
   if (!page) {
     return (
       <div class="page page-grouped">
@@ -98,6 +139,8 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
 
   const { order, offer, shop, point, rule } = page;
   const gone = order.status === "cancelled";
+  const stage = stageOf(page);
+  const steps = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered");
   const waits = order.final === null;
   // (less what its deals took off: src/engine/deals.ts)
   const due = Math.max(0, (order.final ?? order.goods + order.fee) - order.off);
@@ -124,27 +167,29 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
         </h1>
         <p class="hint">
           {shop.name} · {offer.title}
+          {!gone && ` · ${t("seq", { n: order.seq })}`}
         </p>
-        <p class="chips">
-          <span class={`chip${gone ? " chip-bad" : order.status === "confirmed" ? " chip-good" : ""}`}>{t(gone ? "statusCancelled" : order.status === "confirmed" ? "statusConfirmed" : "statusNew")}</span>
-          {!gone && <span class="chip">{t("seq", { n: order.seq })}</span>}
-          {!gone && <span class={`chip${order.paid ? " chip-good" : ""}`}>{t(order.paid ? "paidYes" : "paidNo")}</span>}
-          {order.picked && <span class="chip chip-good">{t(rule?.kind === "post" ? "sentYes" : "pickedYes")}</span>}
-        </p>
-        {fresh && !gone && <p>{t("placedLine")}</p>}
-        {/* where the order is on its way, at a glance (the chips above say the same in words) */}
+        {/* where it is and what's next, in a line (said aloud as it changes), then its steps at a glance */}
+        <div class="stage" data-state={gone ? "gone" : order.picked ? "done" : undefined} aria-live="polite">
+          <p class="stage-title">{t(stage.title)}</p>
+          {stage.line && <Lines class="stage-line" text={stage.line} />}
+        </div>
         {!gone && (
           <ol class="track" aria-hidden="true">
-            {track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered").map(([word, done], at, all) => (
-              <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"}>
+            {steps.map(([word, done], at, all) => (
+              <li key={word} class={done ? "track-step track-done" : all.findIndex(([, d]) => !d) === at ? "track-step track-next" : "track-step"} data-new={done && filled.current[at] === false ? "" : undefined}>
                 <span class="track-dot">{done && <IconCheck />}</span>
                 {t(word)}
               </li>
             ))}
           </ol>
         )}
-        {/* the goods are in: come for yours, or it's on its way (not once it's handed over) */}
-        {offer.arrived && !gone && !order.picked && <ArrivedNote line={t(order.how === "pickup" ? "arrivedPickup" : "arrivedDelivery")} note={offer.arrived.note} />}
+        {live && (
+          <p class="live">
+            <span class="live-dot" aria-hidden="true" />
+            {t("liveOn")}
+          </p>
+        )}
       </section>
 
       {!gone && (
@@ -356,6 +401,34 @@ function QrCode({ text, label }: { text: string; label: string }) {
       )}
     </div>
   );
+}
+
+/** How often an open order page asks again. */
+const LIVE_MS = 20_000;
+
+/** Where an order is, in a line, and what's next: what to write, or where to go and when (the merchant's own words on it, once the goods are in). */
+function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: string } {
+  if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
+  const post = order.how === "delivery" && rule?.kind === "post";
+  if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : post ? "stageSent" : "stageDelivered", line: t("stageThanks") };
+  if (offer.arrived) {
+    const said = offer.arrived.note.trim();
+    if (order.how === "pickup") return { title: "stageArrivedPickup", line: [point?.name, said || point?.hours].filter(Boolean).join(" · ") };
+    return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: said };
+  }
+  if (order.paid) return { title: "stageWaitGoods", line: t("stageWaitGoodsLine") };
+  if (order.status === "confirmed") return { title: "stagePay", line: t("stagePayLine", { code: order.code }) };
+  return { title: "stageWaitConfirm", line: t("stageWaitConfirmLine") };
+}
+
+/** What changed between two looks at an order, the most to know first; null when nothing did. */
+function changeOf(was: OrderPage, now: OrderPage): Key | null {
+  if (now.order.status === "cancelled" && was.order.status !== "cancelled") return "liveCancelled";
+  if (now.order.picked && !was.order.picked) return "liveDone";
+  if (now.offer.arrived && !was.offer.arrived) return "liveArrived";
+  if (now.order.paid && !was.order.paid) return "livePaid";
+  if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";
+  return null;
 }
 
 /** An order's way, step by step, and which steps are behind it: placed, confirmed, paid, the goods in, handed over. */
