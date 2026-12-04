@@ -338,11 +338,15 @@ export class Backdrop {
   private wall: ShaderMaterial;
   private floor: MeshBasicMaterial;
   private wood: MeshLambertMaterial;
+  /** The wall's lights (the window, the lamps, the town), and how they show now: what a polished
+   * table reflects of the room (room.ts). */
+  lights: CanvasTexture;
+  shown: { sky: { value: Color }; lamp: { value: Color }; town: { value: number } };
 
   constructor() {
     // (the wall's pictures are the screen's own colours, as painted: its shader writes them as they are)
     const paint = texture(soft(W, H, 4, wallPaint), false);
-    const lights = texture(soft(W, H, 5, lightPaint), false);
+    const lights = (this.lights = texture(soft(W, H, 5, lightPaint), false));
     const patch = texture(soft(W, H, 8, patchPaint), false);
     this.wall = new ShaderMaterial({
       uniforms: {
@@ -383,6 +387,7 @@ void main() {
       side: DoubleSide,
       toneMapped: false,
     });
+    this.shown = { sky: this.wall.uniforms.sky, lamp: this.wall.uniforms.lamp, town: this.wall.uniforms.town };
     // The wall curves round the far side (seen from inside): its picture runs left to right.
     const height = ROOM.high - ROOM.low;
     const shell = new Mesh(new CylinderGeometry(ROOM.wall, ROOM.wall, height, 64, 1, true, Math.PI - ROOM.arc / 2, ROOM.arc), this.wall);

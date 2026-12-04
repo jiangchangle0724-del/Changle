@@ -118,7 +118,7 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   expect(p.errors).toEqual([]);
 });
 
-test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
+test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，每处有主人颜色的图钉，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -176,6 +176,19 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
       ),
     );
   await expect.poll(town, { timeout: 15_000 }).toEqual({ 1: 3, 3: 2, 8: 1 });
+  // A pin stands at each of the three places, in its owner's colour (the 2D board's own mark's): ours
+  // at Cairo and Cape Town, the computer team's at Mexico City.
+  const marks = await p.page.evaluate(() => {
+    const g = document.createElement("canvas").getContext("2d")!;
+    return [1, 3, 8].map((at) => {
+      g.fillStyle = document.querySelector(`.roundboard .sp[data-at="${at}"] .om circle`)?.getAttribute("fill") ?? "";
+      return { at, color: String(g.fillStyle), standing: true, flat: false };
+    });
+  });
+  expect(marks[0].color).toBe(marks[1].color);
+  expect(marks[2].color).not.toBe(marks[0].color);
+  const pins = () => p.page.evaluate(() => [...((window as unknown as { __w3dPins?: { at: number }[] }).__w3dPins ?? [])].sort((a, b) => a.at - b.at));
+  await expect.poll(pins, { timeout: 15_000 }).toEqual(marks);
   // One more on Cape Town, from 我的: it stands up in 3D too.
   await p.page
     .locator("nav.tabs")

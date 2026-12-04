@@ -669,6 +669,26 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the wall and the window's glow (`--room-wall`, `--room-glow`, as they are when the move begins:
   `stage.room` in `ui/stage3d.ts`), and the board's middle is its own dark base, not a hole to the
   map under it.
+* **Polish.** The table's wood and the board's lacquer shine: seen low across them, on a move or the
+  opening shot, they show the room's far window and its lamps where the eye's ray, turned up off the
+  table, meets the wall (worked out for each pixel in the wash from the wall's picture of its lights:
+  no second drawing of the room), the more the lower the eye, and hardly at all from overhead, where
+  the names are read; from above, at night, a glint of the lamp over the table. Not on the big
+  screen, which has no room to show.
+* **The air.** Dust drifts in the sun: some 260 specks adrift over the table, each lit only where the
+  window's light falls through it (the same panes as on the table), twinkling as it turns, gone
+  with the sun. And the tea is hot: three wisps of steam rise off the cup, widening and fading,
+  seen best against the dark of the room at night. Neither keeps the scene from resting (it still
+  draws every other frame when nothing else moves).
+* **A pin in every place a team owns** (`world3d/pins.ts`), as a traveler marks a map: a ball-headed
+  pin in the owner's colour stuck in at the rim of the space (479 from the middle, three tenths of
+  the space's width to one side of its landmark and its set's sign), leaning outward a little, each
+  its own way. It comes down into the board when the place is bought (0.42 s, a little past and
+  back), is pulled and the new owner's put in when the place changes hands, and lies flat along the
+  rim, its colour mostly gone, while the place is mortgaged. On a board first seen they're all in
+  already. The 2D board's own mark, the chip with the team's letter, stays as it is: the layer reads
+  the owners from it (its colour, and the space's `mort`), so the pin is never the only sign of who
+  owns what. Two meshes for all of them. `tests/pins3d.test.ts`.
 * **A game's opening shot** (`ui/Board.tsx`, `OPENING`; with the room, so not on the big screen).
   When the 3D board comes up on a new game (40 s old at most), the camera goes out and down from
   where the board rests, round the table by 58 degrees and down to 63 from overhead (0.66 s, as the
@@ -731,7 +751,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 208 KB gzipped (the room, what's beyond the table and the dice are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
+  `world3d.js` 210 KB gzipped (the room, what's beyond the table, the dice and the pins are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
