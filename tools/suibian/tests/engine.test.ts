@@ -816,3 +816,12 @@ test("a list for the occasion: it moves a place up and comes first among its bad
   const lateOnly = place({ cuisine: "western", badges: [lateList] });
   assert.equal(occasionFit(lateOnly, "business", { at: NOW }).points, occasionFit(place({ cuisine: "western" }), "business", { at: NOW }).points);
 });
+
+test("halal (Steve, 2026-12-03): a place that says so leads its reasons with it; one the halal search found is checked as likely", () => {
+  const halal: Limits = { ...none, halal: true };
+  assert.equal(reasonsFor(place({ halal: "yes" }), { limits: halal, center, range: "walk20", now: NOW })[0], "halal");
+  assert.ok(!reasonsFor(place({ halal: "yes" }), { limits: none, center, range: "walk20", now: NOW }).includes("halal"), "only for a halal table");
+  assert.deepEqual(check(place({ halal: "maybe", cuisine: "cantonese" }), halal).concerns, [{ k: "halal", likely: true }]);
+  assert.deepEqual(check(place({ cuisine: "cantonese" }), halal).concerns, [{ k: "halal", likely: false }]);
+  assert.deepEqual(check(place({ halal: "yes", cuisine: "cantonese" }), halal).concerns, []);
+});

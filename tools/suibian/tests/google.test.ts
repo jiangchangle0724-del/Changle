@@ -409,3 +409,18 @@ test("opening hours: Google's dated periods for the coming week, past midnight a
   assert.equal(p.hours?.length, 1);
 });
 
+test("search: a halal table's search finds the place halal in its name; what it found that doesn't say so is likely halal (Steve, 2026-12-03)", async () => {
+  const hui = { ...golden, id: "ChIJhui", displayName: { text: "Hui Flavor — Halal Restaurant" }, generativeSummary: undefined };
+  const noodle = { ...golden, id: "ChIJnoodle", displayName: { text: "Lanzhou Beef Noodle" }, generativeSummary: undefined };
+  mockFetch([
+    [/places:searchText$/, () => json({ places: [hui, noodle] })],
+    [/places:searchNearby$/, () => json({ places: [golden] })],
+  ]);
+  const places = await searchGoogle("KEY", center, "walk10", "zh", { halal: true });
+  const text = calls.find((c) => /searchText$/.test(c.url))!;
+  assert.equal(JSON.parse(String(text.init?.body)).textQuery, "halal restaurant");
+  const by = (id: string) => places.find((p) => p.id === id)!;
+  assert.equal(by("ChIJhui").halal, "yes");
+  assert.equal(by("ChIJnoodle").halal, "maybe");
+  assert.equal(by("ChIJgolden").halal, undefined, "the most popular search's places say nothing");
+});

@@ -245,7 +245,7 @@ export function rank(input: RankInput): string[] {
   return [...head, ...scored.filter((x) => !head.includes(x))].map((x) => x.p.id);
 }
 
-export type Reason = "pick" | "list" | "liked" | "fits" | "fans" | "topRated" | "budget" | "near";
+export type Reason = "halal" | "pick" | "list" | "liked" | "fits" | "fans" | "topRated" | "budget" | "near";
 
 export interface ReasonContext {
   limits: Limits;
@@ -262,6 +262,8 @@ export interface ReasonContext {
 /** What speaks for a place, best reasons first, at most three. */
 export function reasonsFor(p: Place, c: ReasonContext): Reason[] {
   const out: Reason[] = [];
+  // For a table where someone eats halal only, a place that says it is says so first.
+  if (c.limits.halal && p.halal === "yes") out.push("halal");
   if (p.recommend) out.push("pick");
   if (p.badges?.length) out.push("list");
   if (c.liked) out.push("liked");

@@ -49,7 +49,7 @@ test("a whole table: diet cards, start, mood, cards, result, rating", () => {
   room.handle(ids[2], { t: "mood", picks: {}, done: true });
   // Everyone's done: the search, for what they liked.
   assert.equal(room.st.phase, "finding");
-  assert.deepEqual(room.flush().want, { k: "search", center, range: "walk20", lang: "zh", liked: ["ramen"], occasion: "casual", at: s.env.now() });
+  assert.deepEqual(room.flush().want, { k: "search", center, range: "walk20", lang: "zh", liked: ["ramen"], occasion: "casual", at: s.env.now(), halal: false });
   room.found(places());
   assert.equal(room.st.phase, "cards");
   const shown = room.view(ids[0]).chips;
@@ -399,7 +399,7 @@ test("the search is for what more people liked than refused, most liked first", 
   room.handle(ids[2], { t: "mood", picks: { kbbq: "like", ramen: "like" }, done: true });
   const want = room.flush().want;
   // Sichuan: one yes, one no. Ramen and Korean BBQ tie: the menu's order. "Other" isn't on the menu.
-  assert.deepEqual(want, { k: "search", center, range: "walk20", lang: "zh", liked: ["hotpot", "ramen", "kbbq"], occasion: "casual", at: env.now() });
+  assert.deepEqual(want, { k: "search", center, range: "walk20", lang: "zh", liked: ["hotpot", "ramen", "kbbq"], occasion: "casual", at: env.now(), halal: false });
   // A server that restarts mid-search runs the same one again.
   assert.deepEqual(room.searchWant(), want);
   room.found(places());
@@ -838,4 +838,12 @@ test("对决 with three: the most picks win; a tie goes to the better match", ()
   room.handle(ids[1], { t: "pick", match: d.match, id: g.a });
   room.handle(ids[0], { t: "next", phase: "duel" });
   assert.deepEqual([room.view(ids[0]).duel!.last!.winner, room.view(ids[0]).duel!.last!.how], [g.a, "rank"]);
+});
+
+test("someone at the table eats halal only: the search asks for halal places too (Steve, 2026-12-03)", () => {
+  const s = setup();
+  s.room.handle(s.ids[2], { t: "limits", limits: { allergies: {}, custom: [], halal: true, vegetarian: false, budget: 0 } });
+  s.room.handle(s.ids[0], { t: "start" });
+  s.room.handle(s.ids[0], { t: "next", phase: "mood" });
+  assert.equal((s.room.flush().want as { halal: boolean }).halal, true);
 });

@@ -149,7 +149,8 @@ export function check(place: Place, l: Limits): Verdict {
   }
   for (const c of l.custom) warnings.push({ k: "custom", name: c.name, level: c.level });
   if (place.cuisine === "other" && Object.values(l.allergies).includes("severe")) warnings.push({ k: "unknownCuisine" });
-  if (l.halal && place.halal !== "yes") concerns.push({ k: "halal", likely: kinds.some((c) => HALAL_LIKELY.includes(c)) });
+  // "maybe": the search for halal places found it, but its name and description don't say.
+  if (l.halal && place.halal !== "yes") concerns.push({ k: "halal", likely: place.halal === "maybe" || kinds.some((c) => HALAL_LIKELY.includes(c)) });
   if (l.vegetarian) {
     if (place.veg === false) concerns.push({ k: "veg", known: true });
     else if (place.veg === undefined && !kinds.some((c) => VEG_FRIENDLY.includes(c))) concerns.push({ k: "veg", known: false });

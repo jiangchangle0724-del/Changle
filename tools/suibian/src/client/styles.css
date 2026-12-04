@@ -1383,6 +1383,10 @@ a.badge {
   font-weight: 600;
   color: var(--color-success-ink);
 }
+.reason.halal {
+  color: var(--color-success-ink);
+  font-weight: 700;
+}
 .reason.fits {
   background: none;
   color: var(--color-gel-ink);
