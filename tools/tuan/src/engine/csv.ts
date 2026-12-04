@@ -1,3 +1,4 @@
+import { clockOf } from "./slots";
 import { amountText, lineAmount } from "./money";
 import { dueOf } from "./summary";
 import { vancouverClock } from "./time";
@@ -46,7 +47,7 @@ export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvW
         text(line.name), words.unit[line.unit], money(line.price), amountText(line.qty),
         line.actual === null ? "" : amountText(line.actual), money(lineAmount(line.price, line.actual ?? line.qty)),
         // (what deals took off: 满减 and a code, src/engine/deals.ts; what's to collect is after it)
-        ...(at === 0 ? [money(order.fee), order.off ? money(order.off) : "", money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", text(order.track), vancouverClock(order.createdAt)] : Array<string>(7).fill("")),
+        ...(at === 0 ? [money(order.fee), order.off ? money(order.off) : "", money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", text(order.track), vancouverClock(order.createdAt), order.slotAt != null && order.slotEnd != null ? `${vancouverClock(order.slotAt)}–${clockOf(order.slotEnd)}` : ""] : Array<string>(8).fill("")),
       ]);
     });
   }

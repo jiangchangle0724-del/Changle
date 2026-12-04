@@ -673,6 +673,23 @@ once a shop, twelve tiles. A phone that remembers nothing asks nothing; the serv
 what it's told. It follows the kind picked; a good in 限时特价 is there only, and one here isn't
 shown again among 好物.
 
+## 预约时间
+
+A group buy, or a shop's own goods, may let buyers book the time they pick up or get their order,
+as a delivery app schedules one (Steve's "继续", 2026-12-04). The merchant turns it on in the
+editor's 预约时间 panel: the days of the week, from when until when (to the quarter hour; until
+00:00 is midnight), each time's length (15 minutes to 2 hours), how many orders a time takes (or no
+limit), how much notice (none to two days) and how far ahead (today only to 14 days); under them,
+how many times a day and the soonest a buyer could book (`SlotPlan` in `src/engine/slots.ts`, kept
+in `offers.slots`). At checkout the buyer picks a day, then a time (`OrderInput.slot`, its start);
+a full one can't be picked, and one is needed unless it's mailed. The order keeps its time
+(`orders.slot_at`, `slot_end`); a time's limit holds in the same batch that writes the order, so two
+buyers can't both take its last place (`insertOrder`, `replaceOrder`), and the one too late is told
+`slotfull`. Changing an order keeps its time, even one too soon to book now; cancelling frees it;
+taking the plan away leaves orders' times as they were. The time is on the buyer's order page and
+on 我的 while it's under way, on the merchant's order card, in the new-order push and mail, and in
+the spreadsheet's 预约时间 column.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

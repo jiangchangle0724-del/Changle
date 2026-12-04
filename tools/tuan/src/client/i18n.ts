@@ -7,6 +7,7 @@
 // These are the words a buyer's pages use (the merchant's pages use some too); the ones only the
 // merchant's pages use come with those pages (src/client/i18n-my.ts), so a buyer never downloads
 // them.
+import { slotText, weekdayOf } from "../engine/slots";
 import type { Unit } from "../engine/types";
 import type { MY_STRINGS } from "./i18n-my";
 
@@ -337,6 +338,18 @@ const STRINGS = {
   changeTitle: { zh: "改订单 {code}", en: "Change order {code}" },
   leaveAsIs: { zh: "不改了，回到订单", en: "Leave it as it is" },
   back: { zh: "返回", en: "Back" },
+  slotPickup: { zh: "取货时间", en: "Pickup time" },
+  slotDelivery: { zh: "送达时间", en: "Delivery time" },
+  slotToday: { zh: "今天", en: "Today" },
+  slotTomorrow: { zh: "明天", en: "Tomorrow" },
+  slotFull: { zh: "已满", en: "Full" },
+  slotNone: { zh: "暂时没有可以预约的时间，换一种方式或者晚点再来。", en: "No times left to book for now. Choose another way, or come back later." },
+  slotDays: { zh: "选日子", en: "Pick a day" },
+  slotKept: { zh: "原来约的时间：{when}", en: "Your time: {when}" },
+  needSlot: { zh: "选一个时间", en: "Pick a time" },
+  errSlot: { zh: "这个时间约不了了，换一个吧。", en: "That time can't be booked any more. Pick another." },
+  errSlotFull: { zh: "这个时间刚刚约满了，换一个吧。", en: "That time just filled up. Pick another." },
+  orderSlot: { zh: "预约 {when}", en: "Booked for {when}" },
   howLabel: { zh: "怎么拿", en: "How you'll get it" },
   whereLabel: { zh: "在哪里取", en: "Where to pick up" },
   areaLabel: { zh: "送到哪个区", en: "Which area" },
@@ -516,6 +529,16 @@ const UNITS: Record<Unit, { zh: string; en: string }> = {
 };
 /** "袋", "lb" */
 export const unitName = (unit: Unit): string => UNITS[unit][lang];
+/** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30"). */
+export const slotWords = (slot: { at: number; end: number }): string => slotText(slot, lang);
+/** 预约时间, a day to pick at checkout: 今天 / 明天 / its weekday, and its date ("12月5日", "Dec 5"). */
+export function slotDayWords(day: string, today: string): { top: string; date: string } {
+  const [, month, date] = day.split("-").map(Number);
+  const after = Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  const week = weekdayOf(day);
+  const top = after === 0 ? t("slotToday") : after === 1 ? t("slotTomorrow") : lang === "zh" ? `周${"日一二三四五六"[week]}` : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][week];
+  return { top, date: lang === "zh" ? `${month}月${date}日` : `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][month - 1]} ${date}` };
+}
 
 const WEEKDAYS = { zh: ["周日", "周一", "周二", "周三", "周四", "周五", "周六"], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

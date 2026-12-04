@@ -736,3 +736,97 @@ test("on a small phone: nothing runs off the side, and everything to tap is big 
   await page.getByRole("button", { name: "取消订单" }).click();
   await fits(page, "the cancel sheet");
 });
+
+test("预约时间: the merchant lets buyers book a time; a buyer picks a day and a time at checkout, what's mailed books none, a full time can't be had, and the time is on the order, the merchant's card and 我的", async ({ browser, request }) => {
+  // the merchant turns it on in the editor: not Sundays, 11:00 to 13:00, half an hour each, two orders a time
+  const { id } = await start(request);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${id}/edit`);
+  const panel = merchant.locator('section[aria-labelledby="slots-title"]');
+  await expect(panel.locator(".week-day")).toHaveCount(0);
+  await panel.getByText("让顾客预约取货或送达时间").click();
+  await expect(panel.locator(".week-day")).toHaveText(["周一", "周二", "周三", "周四", "周五", "周六", "周日"]);
+  await panel.getByRole("button", { name: "周日" }).click();
+  await expect(panel.getByRole("button", { name: "周日" })).toHaveAttribute("aria-pressed", "false");
+  await panel.locator('input[name="slots-from"]').fill("11:00");
+  await panel.locator('input[name="slots-to"]').fill("13:00");
+  await panel.locator('select[name="slots-length"]').selectOption("30");
+  await panel.locator('select[name="slots-cap"]').selectOption("2");
+  await expect(panel.locator("p.hint")).toContainText("每天 4 段");
+  await fits(merchant, "the editor's 预约时间");
+  await merchant.getByRole("button", { name: "保存" }).click();
+  await expect(merchant).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as { offer: { slots: unknown } };
+  expect(doc.offer.slots).toEqual({ days: [1, 2, 3, 4, 5, 6], from: 660, to: 780, length: 30, cap: 2, lead: 60, ahead: 7 });
+
+  // a group buy whose times are any hour of today and tomorrow, one order each, and that can be mailed too
+  const base = offerDoc(Date.now() + DAY);
+  const { id: booked, url } = await start(request, { slots: { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 60, cap: 1, lead: 0, ahead: 2 }, rules: [...base.rules, { kind: "post", label: "全加拿大", fee: 1500 }] });
+  const page = await phone(browser);
+  await page.goto(url);
+  await add(page, "五常大米 10kg");
+  await toCheckout(page);
+  await choose(page, "温哥华西区");
+  await typeWho(page, "小林", "604 555 0188");
+  const picker = page.locator('section[aria-labelledby="slot-title"]');
+  await expect(picker.getByRole("heading")).toHaveText("取货时间");
+  await expect(picker.locator(".slot-day").first()).toHaveAttribute("aria-pressed", "true");
+  // none picked: said, and the order doesn't go
+  await send(page);
+  await expect(picker.locator(".problem")).toHaveText("选一个时间");
+  await expect(page.locator("form.page")).toBeVisible();
+  // mailed: no time to book; back to pickup, the time's asked again
+  await page.getByRole("button", { name: "邮寄" }).click();
+  await expect(picker).toHaveCount(0);
+  await page.getByRole("button", { name: "自提" }).click();
+  await choose(page, "温哥华西区");
+  // tomorrow's last hour (one that won't pass while the test runs)
+  await picker.locator(".slot-day").last().click();
+  await expect(picker.locator(".slot-day").last()).toHaveAttribute("aria-pressed", "true");
+  const last = picker.locator(".slot").last();
+  await expect(last).toHaveText("23:00–00:00");
+  const when = (await last.getAttribute("aria-label")) ?? "";
+  expect(when).toMatch(/^\d{1,2}月\d{1,2}日 周[日一二三四五六] 23:00–00:00$/);
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await fits(page, "checkout with times to book");
+  await send(page);
+  await expect(page).toHaveURL(ORDER_URL);
+  await expect(page.locator(".order-slot")).toHaveText(`预约 ${when}`);
+  const { orders } = await sheets(request, booked);
+  expect(orders[0].slotEnd! - orders[0].slotAt!).toBe(3_600_000);
+
+  // changing the order keeps its time, which stays its own to pick though it's full
+  await page.getByRole("link", { name: "改订单" }).click();
+  await more(page, "五常大米 10kg");
+  await toCheckout(page);
+  await expect(picker.locator(".slot-day").last()).toHaveAttribute("aria-pressed", "true");
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await expect(last).toBeEnabled();
+  await picker.locator(".slot").first().click();
+  await last.click();
+  await page.getByRole("button", { name: "保存修改 · $76.00" }).click();
+  await expect(page).toHaveURL(ORDER_URL);
+  await expect(page.locator(".order-slot")).toHaveText(`预约 ${when}`);
+  expect((await sheets(request, booked)).orders.map((one) => [one.goods, one.slotAt])).toEqual([[7600, orders[0].slotAt]]);
+
+  // 我的 says it while the order is under way
+  await page.goto("/tuan/me");
+  await expect(page.locator(".me-order .order-slot")).toHaveText(`预约 ${when}`);
+
+  // the merchant's card has it, under where it goes
+  await merchant.goto(`/tuan/my/t/${booked}`);
+  await expect(merchant.locator(".order .order-slot")).toHaveText(when);
+
+  // another buyer: that time is taken up (one order a time), so it can't be picked
+  const other = await phone(browser);
+  await other.goto(url);
+  await add(other, "五常大米 10kg");
+  await toCheckout(other);
+  const theirs = other.locator('section[aria-labelledby="slot-title"]');
+  await theirs.locator(".slot-day").last().click();
+  const full = theirs.locator(".slot").last();
+  await expect(full).toBeDisabled();
+  await expect(full).toHaveAttribute("aria-label", `${when} · 已满`);
+  await expect(full.locator(".slot-full")).toHaveText("已满");
+});

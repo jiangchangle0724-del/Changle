@@ -1,6 +1,7 @@
 // What a group buy is made of. Plain data: no browser and no Cloudflare in src/engine.
 // Money is whole cents (CAD). Amounts of goods are whole thousandths of the item's unit
 // (1500 = 1.5 lb, 2000 = 2 bags). Times are milliseconds since 1970.
+import type { SlotPlan } from "./slots";
 import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
 import type { Multi } from "./multi";
@@ -55,6 +56,8 @@ export interface Offer {
   roster: Roster;
   /** the merchant's word that the goods are in, or null */
   arrived: Arrived | null;
+  /** 预约时间: the times buyers book to pick up or get their order (src/engine/slots.ts), or none */
+  slots?: SlotPlan | null;
 }
 
 /** The merchant's word that the goods are in, for pickup or on their way: when they said it, and a line on when and where. */
@@ -179,6 +182,9 @@ export interface Order {
   createdAt: number;
   updatedAt: number;
   lines: OrderLine[];
+  /** 预约时间: the time booked, when it starts and ends (src/engine/slots.ts), or none */
+  slotAt?: number | null;
+  slotEnd?: number | null;
 }
 
 /** What an item is called where it's ordered, listed or counted: its name, and its option where it has one ("淡水珍珠项链 · 45cm"). */

@@ -16,7 +16,7 @@ import { dueOf, summarize } from "../../engine/summary";
 import { vancouverClock } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
 import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
-import { inWeChat, t, unitName, whenText } from "../i18n";
+import { inWeChat, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
@@ -803,6 +803,13 @@ function OrderCard({
         <h3>
           {t(post ? "post" : order.how)} · {place}
         </h3>
+        {/* 预约时间: the time the buyer booked */}
+        {order.slotAt != null && order.slotEnd != null && (
+          <p class="order-slot">
+            <IconClock size={14} />
+            {slotWords({ at: order.slotAt, end: order.slotEnd })}
+          </p>
+        )}
         {order.how === "delivery" && <Copyable text={order.address} label={t("copyAddress")} />}
         {order.how === "delivery" && order.track && <p class="hint">{t("trackShown", { track: order.track })}</p>}
         {order.note && <Lines text={t("orderNote", { note: order.note })} />}
