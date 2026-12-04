@@ -492,7 +492,7 @@ export function My() {
       <section class="hero">
         <h1>{t("myTitle")}</h1>
         {home && <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>}
-        {taking && <DingRow />}
+        {taking && <DingRow say={setToast} />}
       </section>
 
       {trouble && (!home || shutOut(trouble)) ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <p class="loading">{t("loading")}</p>}

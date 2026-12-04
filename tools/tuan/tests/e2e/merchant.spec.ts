@@ -931,6 +931,11 @@ test("an order's page keeps itself up to date: the merchant confirms, takes the 
   await expect(buyer.locator(".stage-title")).toHaveText("等商家确认");
   await expect(buyer.locator(".live")).toHaveText("实时更新");
   await expect(buyer.locator(".track-done")).toHaveCount(1);
+  // told on the phone as it moves: an iPhone, once the app is on its home screen (this one's in Safari)
+  const notify = buyer.getByRole("button", { name: "通知我" });
+  await expect(notify).toHaveAttribute("aria-pressed", "false");
+  await notify.click();
+  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
   const merchant = (data: Record<string, unknown>) => request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data });
   // (the page asks again every 20 seconds, and as soon as it's looked at again: here, the latter)
   const lookAgain = () => buyer.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -967,6 +972,9 @@ test("new orders, said out loud: one placed while the merchant's page is open dr
   await merchant.goto(`/tuan/my/t/${at.id}`);
   const sound = merchant.getByRole("button", { name: "提醒音" });
   await expect(sound).toHaveAttribute("aria-pressed", "true");
+  // with the phone locked too: an iPhone, once the app is on its home screen
+  await merchant.getByRole("button", { name: "锁屏通知" }).click();
+  await expect(merchant.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
   await expect(merchant.locator(".ding-row .live")).toHaveText("新订单会自己出现");
   await expect(merchant.locator(".order")).toHaveCount(1);
   await expect(merchant.locator(".order[data-came]")).toHaveCount(0);

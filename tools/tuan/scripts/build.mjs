@@ -29,7 +29,7 @@ for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/cli
 // on a phone's home screen: the app's name, colors and icons (drawn by scripts/icons.mjs)
 await mkdir(`${out}/icons`, { recursive: true });
 await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
-for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
+for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png", "badge.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 await writeFile(`${out}/licences.txt`, `跟一单 · Count Me In: third-party fonts and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);

@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -2331,5 +2331,103 @@ describe("the daily counts", () => {
     await place(at, [["五常大米", 1000]]); // this network's first order today sweeps
     const left = (await env.DB.prepare("SELECT key FROM gates WHERE key IN ('order:old', 'order:yesterday')").all<{ key: string }>()).results.map((r) => r.key);
     expect(left).toEqual(["order:yesterday"]);
+  });
+});
+
+describe("手机推送", () => {
+  interface Pushed {
+    endpoint: string;
+    headers: Record<string, string>;
+    body: string;
+  }
+  const pushed = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/pushes")).json()) as Pushed[];
+  const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const b64u = (data: Uint8Array) => btoa(String.fromCharCode(...data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const hkdf = async (salt: Uint8Array, ikm: Uint8Array, info: string | Uint8Array, length: number) =>
+    new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: typeof info === "string" ? new TextEncoder().encode(info) : info }, await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]), length * 8));
+
+  /** A phone that subscribed: its subscription as its browser would send it, and what it makes of a push to it (RFC 8291, the phone's side). */
+  async function phone(name: string) {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const point = new Uint8Array((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+    const auth = crypto.getRandomValues(new Uint8Array(16));
+    const endpoint = `https://push.test/${name}-${makeCode(rand, 8)}`;
+    const sub = { endpoint, keys: { p256dh: b64u(point), auth: b64u(auth) } };
+    async function read(push: Pushed): Promise<{ t: string; b: string; u: string; g: string }> {
+      const body = bytes(push.body);
+      const salt = body.slice(0, 16);
+      const theirs = body.slice(21, 21 + body[20]);
+      const them = await crypto.subtle.importKey("raw", theirs, { name: "ECDH", namedCurve: "P-256" }, false, []);
+      const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: them } as unknown as SubtleCryptoDeriveKeyAlgorithm, pair.privateKey, 256));
+      const info = new Uint8Array([...new TextEncoder().encode("WebPush: info\0"), ...point, ...theirs]);
+      const ikm = await hkdf(auth, shared, info, 32);
+      const key = await crypto.subtle.importKey("raw", await hkdf(salt, ikm, "Content-Encoding: aes128gcm\0", 16), "AES-GCM", false, ["decrypt"]);
+      const padded = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: await hkdf(salt, ikm, "Content-Encoding: nonce\0", 12) }, key, body.slice(21 + body[20])));
+      return JSON.parse(new TextDecoder().decode(padded.slice(0, padded.lastIndexOf(2))));
+    }
+    return { endpoint, sub, read };
+  }
+  const to = (all: Pushed[], endpoint: string) => all.filter((one) => one.endpoint === endpoint);
+
+  it("gives the public half of the Worker's key, the same each time", async () => {
+    const one = await get<PushKey>("/push");
+    expect(one.status).toBe(200);
+    expect(one.data.key).toMatch(/^B[A-Za-z0-9_-]{86}$/);
+    expect((await get<PushKey>("/push")).data.key).toBe(one.data.key);
+  });
+
+  it("a merchant's phone that asked hears of each new order at once, signed and encrypted for it alone, and stops when it asks", async () => {
+    const at = await start();
+    await pushed();
+    const mine = await phone("leader");
+    expect(said(await post<PushState>("/my/push", { do: "on", sub: mine.sub, lang: "zh" }))).toBe("401 signin");
+    expect((await post<PushState>("/my/push", { do: "on", sub: mine.sub, lang: "zh" }, { session: SESSION.leader })).data).toEqual({ on: true });
+    // (an account that runs no shop of these hears nothing of it)
+    const elsewhere = await phone("other");
+    expect((await post<PushState>("/my/push", { do: "on", sub: elsewhere.sub, lang: "en" }, { session: SESSION.visitor })).status).toBe(200);
+    const placed = await place(at, [["五常大米", 1000]]);
+    expect(placed.status).toBe(201);
+    const all = await pushed();
+    expect(to(all, elsewhere.endpoint)).toHaveLength(0);
+    const [push] = to(all, mine.endpoint);
+    expect(push.headers).toMatchObject({ "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "86400", urgency: "high" });
+    const { key } = (await get<PushKey>("/push")).data;
+    expect(push.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
+    expect(await mine.read(push)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: `第 ${placed.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: `/tuan/my/t/${at.id}`, g: `order-${placed.data.order.code}` });
+    // off: nothing more
+    expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
+    await place(at, [["五常大米", 1000]]);
+    expect(to(await pushed(), mine.endpoint)).toHaveLength(0);
+  });
+
+  it("a buyer's phone that asked, with the order's four digits, hears it confirmed, paid and the goods in (once), in its language; a phone its service says is gone is let go", async () => {
+    const at = await start();
+    const placed = await place(at, [["五常大米", 1000]]);
+    const code = placed.data.order.code;
+    const mine = await phone("buyer");
+    const gone = await phone("gone/buyer");
+    expect(said(await post<PushState>(`/orders/${code}/push`, { do: "on", sub: mine.sub, lang: "en" }, { tail: "0000" }))).toBe("404 notfound");
+    expect(said(await post<PushState>(`/orders/${code}/push`, { do: "on", sub: { ...mine.sub, endpoint: "https://example.com/push" }, lang: "en" }, { tail: "0134" }))).toBe("400 bad");
+    expect((await post<PushState>(`/orders/${code}/push`, { do: "on", sub: mine.sub, lang: "en" }, { tail: "0134" })).data).toEqual({ on: true });
+    expect((await post<PushState>(`/orders/${code}/push`, { do: "on", sub: gone.sub, lang: "zh" }, { tail: "0134" })).data).toEqual({ on: true });
+    await pushed();
+
+    expect(said(await move(code, { do: "confirm" }))).toBe("ok");
+    let all = await pushed();
+    expect(await Promise.all(to(all, mine.endpoint).map(mine.read))).toEqual([{ t: "Your order is confirmed", b: `大米团（测试） · 本周大米团 · 周五到货 · Put ${code} in the payment note`, u: `/tuan/o/${code}`, g: `order-${code}` }]);
+    expect(to(all, mine.endpoint)[0].headers.urgency).toBe("normal");
+    // the gone one was tried once, and let go
+    const left = await env.DB.prepare("SELECT endpoint FROM push_subs WHERE kind = 'order' AND ref = ?").bind(code).all<{ endpoint: string }>();
+    expect(left.results.map((row) => row.endpoint)).toEqual([mine.endpoint]);
+
+    expect(said(await move(code, { do: "paid", on: true }))).toBe("ok");
+    expect((await Promise.all(to(await pushed(), mine.endpoint).map(mine.read))).map((one) => one.t)).toEqual(["The merchant got your payment"]);
+    expect(said(await post(`/my/offers/${at.id}`, { do: "arrived", note: "Sat 10–12" }, { session: SESSION.leader }))).toBe("ok");
+    all = await pushed();
+    expect((await Promise.all(to(all, mine.endpoint).map(mine.read))).map((one) => `${one.t} | ${one.b}`)).toEqual(["In: ready to pick up | 温哥华西区 · Sat 10–12"]);
+    // a line changed after says nothing more; handing it over isn't news to the buyer, who's there
+    expect(said(await post(`/my/offers/${at.id}`, { do: "arrived", note: "Sat 11–1" }, { session: SESSION.leader }))).toBe("ok");
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    expect(await pushed()).toEqual([]);
   });
 });

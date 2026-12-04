@@ -13,9 +13,6 @@ export const IconEdit = () => svg(22, <path d="M15 5l4 4L8.5 19.5h-4v-4zM13 7l4 
 export const IconAgain = () => svg(22, <path d="M11 8.5h6.5A2.5 2.5 0 0 1 20 11v6.5a2.5 2.5 0 0 1-2.5 2.5H11a2.5 2.5 0 0 1-2.5-2.5V11A2.5 2.5 0 0 1 11 8.5zM5.5 15.5H5A1.5 1.5 0 0 1 3.5 14V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5M14.25 11.75v5M11.75 14.25h5" />, 2);
 export const IconDownload = () => svg(22, <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14" />, 2);
 export const IconOpen = () => svg(20, <path d="M8 5.5v13l10-6.5z" />, 2.4);
-/** new orders: a bell, and with a stroke through it when they come in silently (ding.tsx) */
-export const IconBell = () => svg(18, <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />, 2.2);
-export const IconBellOff = () => svg(18, <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0M4 4l16 16" />, 2.2);
 export const IconPhone = () => svg(16, <path d="M6.5 3.5h2.5l1.5 4-2 1.5a10.5 10.5 0 0 0 6.5 6.5l1.5-2 4 1.5v2.5a2 2 0 0 1-2 2A16 16 0 0 1 4.5 5.5a2 2 0 0 1 2-2z" />, 2);
 /** dressing a shop: a painter's palette */
 export const IconPalette = () =>

@@ -369,7 +369,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {tab === "orders" && (
         <>
-          {state === "open" && <DingRow />}
+          {state === "open" && <DingRow say={setToast} />}
           {page.orders.length > 3 && (
             <label class="search">
               <IconSearch />

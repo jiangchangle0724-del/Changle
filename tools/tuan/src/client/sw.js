@@ -11,6 +11,9 @@
 //     digits it was opened with; with no network, the copy, only for those same digits, marked as
 //     kept (x-tuan-kept) so the page says it's as it was. The last ORDERS_MAX opened.
 //   - anything else (the rest of the API, pictures, other sites): as if there were no worker.
+//   - a push (src/server/push.ts; ui/push.tsx asks for them): shown as a notification, each order's
+//     newest replacing its last; a tap opens its page, in a window of the app already open if
+//     there is one.
 const VERSION = "__VERSION__";
 const SHELL = __SHELL__;
 const KEEP = `tuan-${VERSION}`;
@@ -45,6 +48,49 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/tuan/assets/")) return event.respondWith(kept(request));
   if (request.mode === "navigate") return event.respondWith(page(request));
   if (/^\/tuan\/api\/orders\/[A-Za-z0-9]+$/.test(url.pathname)) return event.respondWith(order(request));
+});
+
+self.addEventListener("push", (event) => {
+  let said = {};
+  try {
+    said = event.data ? event.data.json() : {};
+  } catch {
+    said = {};
+  }
+  event.waitUntil(
+    self.registration.showNotification(said.t || "温村好物", {
+      body: said.b || "",
+      tag: said.g || undefined,
+      renotify: Boolean(said.g),
+      icon: "/tuan/icons/icon-192.png",
+      badge: "/tuan/icons/badge.png",
+      data: { url: said.u || "/tuan/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/tuan/", self.location.origin);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith("/tuan")) return;
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const exact = open.find((client) => client.url === url.href);
+      if (exact) return exact.focus();
+      // a window of the app already open goes to it (one this worker doesn't answer for can't be sent: a new one then)
+      const ours = open.find((client) => new URL(client.url).pathname.startsWith("/tuan"));
+      if (ours) {
+        try {
+          const went = await ours.navigate(url.href);
+          if (went) return went.focus();
+        } catch {
+          // (a new window, below)
+        }
+      }
+      return self.clients.openWindow(url.href);
+    })(),
+  );
 });
 
 /** A file whose name changes with it: kept for good once fetched. */

@@ -3,6 +3,9 @@
 //   GET /api/me     answered the way site/worker does: 200 { user }, or 401, or 503
 //   Mail.send()     the rooms server's mail door (site/worker/mail.ts): it "mails" only these
 //                   accounts, and keeps what it sent for the tests to read
+//   https://push.test/…   a stand-in push service, for the unit tests only (the Worker's PUSH_SINK
+//                   binding, vitest.config.ts): it keeps each push for the tests to read, and says
+//                   a phone whose address has /gone/ in it is gone (410), as a real one would
 // The unit tests run it beside the Worker (vitest.config.ts), and so does a local run without the
 // real rooms server: `npm run dev:alone`, which is also what the phone-in-a-browser tests use.
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -15,6 +18,7 @@ interface Notice {
 
 const emails = new Set(Object.values(ACCOUNTS).flatMap((account) => (account === "down" ? [] : [account.email])));
 let mails: Notice[] = [];
+let pushes: { endpoint: string; headers: Record<string, string>; body: string }[] = [];
 let door = "open";
 
 export class Mail extends WorkerEntrypoint {
@@ -30,6 +34,19 @@ export class Mail extends WorkerEntrypoint {
 export default {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    if (url.host === "push.test") {
+      if (url.pathname.includes("/gone/")) return new Response(null, { status: 410 });
+      const bytes = new Uint8Array(await req.arrayBuffer());
+      let body = "";
+      for (const byte of bytes) body += String.fromCharCode(byte);
+      pushes.push({ endpoint: url.href, headers: Object.fromEntries(["authorization", "content-encoding", "content-type", "ttl", "urgency"].map((name) => [name, req.headers.get(name) ?? ""])), body: btoa(body) });
+      return new Response(null, { status: 201 });
+    }
+    if (url.pathname === "/test/pushes") {
+      const sent = pushes;
+      pushes = [];
+      return Response.json(sent);
+    }
     // for the tests only: what the door sent since last asked, and how the door answers from now on
     if (url.pathname === "/test/mails") {
       const sent = mails;

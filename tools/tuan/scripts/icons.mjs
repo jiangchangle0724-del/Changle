@@ -4,19 +4,23 @@
 //   node scripts/icons.mjs      (PW_CHROME=1 to draw with this computer's own Chrome)
 // any: the rounded square as it is, its corners clear; maskable (Android cuts its own shape): the
 // ink to every edge and the mark inside the circle that's always shown; apple-touch-icon (iOS
-// rounds the corners itself): the ink to every edge.
+// rounds the corners itself): the ink to every edge; badge (the small one in Android's status bar
+// beside a notification, which only its shape shows): the mark alone, in white.
 import { chromium } from "@playwright/test";
 
 const ink = "#0e0c22";
-const mark = (scale) =>
-  `<g transform="translate(12 12) scale(${scale}) translate(-12 -12)"><path d="M7 14.2a5 5 0 0 1 10 0z" fill="#ffb82e"/><path d="M5 17.2c2.33-1.2 4.67-1.2 7 0s4.67 1.2 7 0" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/></g>`;
+const mark = (scale, sun = "#ffb82e", lift = 0) =>
+  `<g transform="translate(12 ${12 - lift}) scale(${scale}) translate(-12 -12)"><path d="M7 14.2a5 5 0 0 1 10 0z" fill="${sun}"/><path d="M5 17.2c2.33-1.2 4.67-1.2 7 0s4.67 1.2 7 0" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/></g>`;
 const art = (size, rounded, scale) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}"><rect width="24" height="24" rx="${rounded ? 7 : 0}" fill="${ink}"/>${mark(scale)}</svg>`;
+  rounded === "badge"
+    ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}">${mark(scale, "#ffffff", 1.6)}</svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}"><rect width="24" height="24" rx="${rounded ? 7 : 0}" fill="${ink}"/>${mark(scale)}</svg>`;
 const icons = [
   ["icon-192.png", 192, true, 1],
   ["icon-512.png", 512, true, 1],
   ["icon-maskable.png", 512, false, 0.82],
   ["apple-touch-icon.png", 180, false, 0.92],
+  ["badge.png", 96, "badge", 1.45],
 ];
 
 const browser = await chromium.launch(process.env.PW_CHROME ? { channel: "chrome" } : {});

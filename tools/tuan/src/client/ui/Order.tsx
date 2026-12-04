@@ -10,6 +10,7 @@ import type { OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
+import { PushToggle } from "./push";
 import { ApiFail, cancelOrder, getOrderHere, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
@@ -189,10 +190,14 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
           </ol>
         )}
         {(live || kept) && (
-          <p class="live" data-kept={kept ? "" : undefined}>
-            <span class="live-dot" aria-hidden="true" />
-            {t(kept ? "liveKept" : "liveOn")}
-          </p>
+          <div class="live-row">
+            <p class="live" data-kept={kept ? "" : undefined}>
+              <span class="live-dot" aria-hidden="true" />
+              {t(kept ? "liveKept" : "liveOn")}
+            </p>
+            {/* (told on the phone, locked or not, as it moves: push.tsx) */}
+            {live && !kept && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
+          </div>
         )}
       </section>
 

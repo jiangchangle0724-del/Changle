@@ -1,0 +1,108 @@
+// 手机推送: what a phone is told, and what a phone may give to be told (src/server/push.ts sends it).
+// A merchant's phone hears of each new order in their shops; a buyer's, of where their order
+// stands (confirmed, paid, the goods in, posted, cancelled). On a lock screen anyone near may read
+// it, so a buyer's name, phone and address are never in it: the order's number, what it comes to
+// and how it goes. Each in the language the phone asked in.
+import { dollars } from "./money";
+import { dueOf } from "./summary";
+import { weighed, type OfferBook, type Order } from "./types";
+
+export type PushLang = "zh" | "en";
+/** What the service worker shows (src/client/sw.js): title, body, the page a tap opens, and a tag (one per order: a newer word replaces an older one). */
+export interface PushMessage {
+  t: string;
+  b: string;
+  u: string;
+  g: string;
+}
+/** A phone's subscription, as its browser gives it: its push service's address for it, and its two keys (base64url). */
+export interface PushSub {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+export type OrderEvent = "confirmed" | "paid" | "arrived" | "sent" | "cancelled";
+
+/** Phones told of one order, of one merchant's account; orders one phone is told of. */
+export const SUBS_PER_ORDER = 5;
+export const SUBS_PER_ACCOUNT = 10;
+export const ORDERS_PER_PHONE = 30;
+/** Phones told at once: a request may make only so many of its own (the free plan's 50), and a few go to the database and mail. */
+export const PUSH_SENDS_MAX = 40;
+const ENDPOINT_MAX = 1000;
+/** The push services of the browsers there are: Chrome's and Edge's on Android (Google's), Firefox's, Safari's, Edge's on Windows. Only these are written to. */
+const PUSH_HOST_RE = /^(fcm\.googleapis\.com|android\.googleapis\.com|[a-z0-9-]+\.push\.services\.mozilla\.com|[a-z0-9.-]*push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
+
+const B64U_RE = /^[A-Za-z0-9_-]+$/;
+/** How many bytes a base64url string holds (no padding), or -1 when it isn't one. */
+function b64uBytes(text: string): number {
+  if (!B64U_RE.test(text) || text.length % 4 === 1) return -1;
+  return Math.floor((text.length * 3) / 4);
+}
+
+/**
+ * A subscription a phone sent, checked: an https address at a known push service (or at `testHost`,
+ * which only the tests have), a public key of 65 bytes (an uncompressed P-256 point: it starts
+ * with 4, "BA"…"BP" in base64url) and a secret of 16. Null when it's anything else.
+ */
+export function readSub(input: unknown, testHost?: string): PushSub | null {
+  if (!input || typeof input !== "object") return null;
+  const { endpoint, keys } = input as { endpoint?: unknown; keys?: unknown };
+  if (typeof endpoint !== "string" || endpoint.length > ENDPOINT_MAX || !keys || typeof keys !== "object") return null;
+  const { p256dh, auth } = keys as { p256dh?: unknown; auth?: unknown };
+  if (typeof p256dh !== "string" || typeof auth !== "string") return null;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+  if (!PUSH_HOST_RE.test(url.hostname) && url.hostname !== testHost) return null;
+  if (b64uBytes(p256dh) !== 65 || !p256dh.startsWith("B") || b64uBytes(auth) !== 16) return null;
+  return { endpoint: url.href, p256dh, auth };
+}
+
+export const readLang = (input: unknown): PushLang => (input === "en" ? "en" : "zh");
+
+const offerName = (book: OfferBook, zh: boolean): string => (book.offer.kind === "store" ? (zh ? "店里的商品" : "Shop goods") : book.offer.title);
+const placeOf = (book: OfferBook, order: Order) => (order.how === "pickup" ? book.points.find((point) => point.id === order.pickupId) : undefined);
+const ruleOf = (book: OfferBook, order: Order) => (order.how === "delivery" ? book.rules.find((rule) => rule.id === order.ruleId) : undefined);
+
+/** A merchant's phone: a new order. "新订单 · 本周大米团", "第 8 单 · $38.00 · 自提 温哥华西区". */
+export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {
+  const zh = lang === "zh";
+  const rule = ruleOf(book, order);
+  const place = order.how === "pickup" ? (placeOf(book, order)?.name ?? "") : (rule?.label ?? "");
+  const way = order.how === "pickup" ? (zh ? "自提" : "pickup") : rule?.kind === "post" ? (zh ? "邮寄" : "by post") : zh ? "送货" : "delivery";
+  const amount = `${order.final === null && order.lines.some((line) => weighed(line.unit)) ? (zh ? "约 " : "about ") : ""}${dollars(dueOf(order))}`;
+  return {
+    t: `${zh ? "新订单" : "New order"} · ${offerName(book, zh)}`,
+    b: zh ? `第 ${order.seq} 单 · ${amount} · ${way}${place ? ` ${place}` : ""}` : `No. ${order.seq} · ${amount} · ${way}${place ? ` (${place})` : ""}`,
+    u: `/tuan/my/t/${book.offer.id}`,
+    g: `order-${order.code}`,
+  };
+}
+
+/** A buyer's phone: their order moved. The goods in says where and when (the merchant's own line, else the pickup point's hours). */
+export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook, order: Order): PushMessage {
+  const zh = lang === "zh";
+  const where = `${book.shop.name} · ${offerName(book, zh)}`;
+  const said = book.offer.arrived?.note.trim() ?? "";
+  const place = placeOf(book, order);
+  const post = ruleOf(book, order)?.kind === "post";
+  const [t, b] = ((): [string, string] => {
+    if (event === "confirmed") return zh ? ["商家确认了你的订单", `${where} · 付款时在备注里写订单号 ${order.code}`] : ["Your order is confirmed", `${where} · Put ${order.code} in the payment note`];
+    if (event === "paid") return zh ? ["商家收到了你的付款", where] : ["The merchant got your payment", where];
+    if (event === "sent") return zh ? ["已寄出", `${where}${order.track ? ` · 单号 ${order.track}` : ""}`] : ["Posted", `${where}${order.track ? ` · Tracking ${order.track}` : ""}`];
+    if (event === "cancelled") return zh ? ["订单被取消了", `${where} · ${order.code}`] : ["Your order was cancelled", `${where} · ${order.code}`];
+    // the goods are in
+    if (order.how === "pickup") {
+      const line = [place?.name, said || place?.hours].filter(Boolean).join(" · ");
+      return zh ? ["到货了，可以去取了", line || where] : ["In: ready to pick up", line || where];
+    }
+    if (post) return zh ? ["到货了，就要寄出", said || where] : ["In: about to be posted", said || where];
+    return zh ? ["到货了，按约好的时间送", said || where] : ["In: coming as arranged", said || where];
+  })();
+  return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
+}

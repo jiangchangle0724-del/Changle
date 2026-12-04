@@ -43,7 +43,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -53,6 +53,7 @@ import { codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
+import { newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { photosOf, readLook } from "../engine/look";
@@ -66,6 +67,7 @@ import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { flush, notify, notifyReviews } from "./notify";
+import { dropSub, keepSub, pushKeys, sendPushes, subsOf, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -82,6 +84,7 @@ import {
   loadBook,
   markNoticed,
   markOrder,
+  membersOf,
   offerHead,
   openApplicationOf,
   openApplications,
@@ -143,6 +146,12 @@ const ORDER_BODY_MAX = 16_000;
 const MINE_MAX = 30;
 // (a review or an answer: a few hundred characters)
 const REVIEW_BODY_MAX = 4_000;
+/** A phone's ask to be told (a subscription is a few hundred characters). */
+const PUSH_BODY_MAX = 4_000;
+/** A shop's people whose phones hear of its new orders. */
+const MEMBERS_PUSHED = 5;
+/** Orders of one group buy told at once that its goods are in (D1 binds at most 100 values to a query). */
+const ARRIVED_PUSHED = 90;
 /** A shop's own goods on its page, and on home: how many at most, of how many shops, a few a shop. */
 const STORE_GOODS_MAX = 48;
 const HOME_STORES_MAX = 12;
@@ -433,7 +442,11 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
       if (ctx) ctx.waitUntil(told);
       else await told;
       const order = await orderByCode(db, code);
-      if (order) return json(orderPage(book, order, now) satisfies OrderPage, 201);
+      if (order) {
+        // (and the phones of the shop's people that asked are told at once, the same way)
+        await afterwards(ctx, tellMerchants(env, book, order, now));
+        return json(orderPage(book, order, now) satisfies OrderPage, 201);
+      }
     }
     // it didn't go in (something ran out a moment ago, or it arrived twice at once): read again and say which
   }
@@ -626,6 +639,52 @@ async function cancelMine(req: Request, db: D1Database, code: string, now: numbe
   return at ? refuse("busy") : refuse("notfound");
 }
 
+// ---------- 手机推送 (src/server/push.ts) ----------
+
+/** A buyer's phone asks to be told of their order's moves, or not any more: opened with its four digits, as the order is. */
+async function orderPush(req: Request, env: Env, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, env.DB, code, now);
+  return found instanceof Response ? found : pushSwitch(req, env, "order", found.order.code, now);
+}
+
+/** On or off, for one phone: its subscription, as its browser gave it, and the language it's told in. */
+async function pushSwitch(req: Request, env: Env, kind: PushKind, ref: string, now: number): Promise<Response> {
+  const input = await body(req, PUSH_BODY_MAX);
+  const sub = readSub(input?.sub, testHostOf(env));
+  if (!input || (input.do !== "on" && input.do !== "off") || !sub) return refuse("bad");
+  if (input.do === "on") await keepSub(env.DB, kind, ref, sub, readLang(input.lang), now);
+  else await dropSub(env.DB, kind, ref, sub.endpoint);
+  return json({ on: input.do === "on" } satisfies PushState);
+}
+
+/** A new order: the phones of the shop's people that asked hear of it at once. */
+async function tellMerchants(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: newOrderMessage(sub.lang, book, order) })), now, true);
+}
+
+/** An order moved: the phones that asked to be told of it are. */
+async function tellBuyer(env: Env, book: OfferBook, order: Order, event: OrderEvent, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "order", [order.code]);
+  await sendPushes(env, subs.map((sub) => ({ sub, message: orderMessage(event, sub.lang, book, order) })), now);
+}
+
+/** The goods are in: each order still to hand over that a phone asked about, in its own words (where to go for it, or that it's coming). */
+async function tellArrived(env: Env, book: OfferBook, now: number): Promise<void> {
+  const codes = (await toldOrders(env.DB, book.offer.id)).slice(0, ARRIVED_PUSHED);
+  if (!codes.length) return;
+  const orders = new Map((await ordersOf(env.DB, book.offer.id)).map((order) => [order.code, order]));
+  const subs = await subsOf(env.DB, "order", codes);
+  await sendPushes(
+    env,
+    subs.flatMap((sub) => {
+      const order = orders.get(sub.ref);
+      return order ? [{ sub, message: orderMessage("arrived", sub.lang, book, order) }] : [];
+    }),
+    now,
+  );
+}
+
 // ---------- merchants ----------
 
 async function signedIn(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Who | Response> {
@@ -727,7 +786,8 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   return myShop(db, who, slug);
 }
 
-async function moveOffer(req: Request, db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
+async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, offerId: string, now: number): Promise<Response> {
+  const db = env.DB;
   const input = await body(req, ORDER_BODY_MAX);
   if (!input || !["open", "close", "arrived", "unarrived"].includes(input.do as string)) return refuse("bad");
   // (the goods are in: a line on when and where, as typed, or none)
@@ -738,6 +798,9 @@ async function moveOffer(req: Request, db: D1Database, who: Who, offerId: string
   if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
   if (input.do === "arrived" || input.do === "unarrived") await setArrived(db, offerId, input.do === "arrived" ? { at: now, note } : null);
   else await setOfferStatus(db, offerId, input.do === "open" ? "open" : "closed");
+  // the goods newly in (not a line changed after): the phones that asked about orders of it are told
+  const told = input.do === "arrived" && !book.offer.arrived ? await loadBook(db, offerId) : null;
+  if (told) await afterwards(ctx, tellArrived(env, told, now));
   return myOffer(db, who, offerId, now);
 }
 
@@ -758,7 +821,8 @@ function readWeights(input: unknown, order: Order): { itemId: string; actual: nu
   return weights;
 }
 
-async function moveOrder(req: Request, db: D1Database, who: Who, codeText: string, now: number): Promise<Response> {
+async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, codeText: string, now: number): Promise<Response> {
+  const db = env.DB;
   const input = await body(req, ORDER_BODY_MAX);
   if (!input) return refuse("bad");
   const code = tidyOrderCode(codeText);
@@ -803,7 +867,12 @@ async function moveOrder(req: Request, db: D1Database, who: Who, codeText: strin
     }
     if (ok) {
       const fresh = await orderByCode(db, code);
-      if (fresh) return json({ order: fresh } satisfies Moved);
+      if (fresh) {
+        // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
+        const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "paid" && input.on === true ? "paid" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track ? "sent" : null;
+        if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
+        return json({ order: fresh } satisfies Moved);
+      }
     }
     // it changed while this was on its way: once more, from what it is now
   }
@@ -1148,6 +1217,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   const n = parts.length;
 
   if (n === 1 && a === "home" && get) return seeHome(db, now);
+  // the public half of this Worker's push key, which phones subscribe with (src/server/push.ts)
+  if (n === 1 && a === "push" && get) return json({ key: (await pushKeys(db, now)).publicKey } satisfies PushKey);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
@@ -1165,6 +1236,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && post) return changeOrder(req, db, b, now);
     if (n === 3 && c === "cancel" && post) return cancelMine(req, db, b, now);
     if (n === 3 && c === "review" && post) return reviewMine(req, env, ctx, b, now);
+    if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }
   if (a === "my" || a === "admin") {
     const who = await signedIn(req, env, ctx, now);
@@ -1196,13 +1268,14 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && b === "reviews" && post) return answerOne(req, db, who, c, now);
     if (n === 3 && b === "offers" && OFFER_RE.test(c ?? "")) {
       if (get) return myOffer(db, who, c, now);
-      if (post) return moveOffer(req, db, who, c, now);
+      if (post) return moveOffer(req, env, ctx, who, c, now);
     }
     if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "doc") {
       if (get) return myDoc(db, who, c, now);
       if (post) return saveDoc(req, db, who, c, now);
     }
-    if (n === 3 && b === "orders" && post) return moveOrder(req, db, who, c, now);
+    if (n === 3 && b === "orders" && post) return moveOrder(req, env, ctx, who, c, now);
+    if (n === 2 && b === "push" && post) return pushSwitch(req, env, "merchant", who.email, now);
   }
   return refuse("notfound");
 }
