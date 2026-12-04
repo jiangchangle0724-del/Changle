@@ -291,6 +291,7 @@ a {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
+  pointer-events: none;
 }
 .dock-content:not(:has(.dock-status)) .dock-actions > .primary:only-child { box-shadow: var(--shadow-float); }
 .dock-status {
