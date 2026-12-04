@@ -19,6 +19,8 @@
   --go: #4be38f;
   --stop: #ff4d6d;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* (changle.ca's, site/src/styles/tokens.css: something arriving that should be noticed) */
+  --dur-emphasis: 400ms;
   /* The names the screens use. */
   --bg: var(--night);
   --surface: var(--dusk-2);
