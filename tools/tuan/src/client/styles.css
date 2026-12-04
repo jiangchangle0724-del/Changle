@@ -1945,8 +1945,10 @@ a.shop-name {
   justify-content: space-between;
   gap: var(--space-2) var(--space-3);
 }
-.me-notify .hint {
+.me-notify-line {
   margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
 }
 .ding-acts {
   display: flex;

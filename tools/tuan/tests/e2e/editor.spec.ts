@@ -871,6 +871,10 @@ test("goods kept on a phone: a heart on a good's page, 我的 lists them as they
   await buyer.goto("/tuan/me");
   const kept = buyer.locator("section[aria-labelledby='me-goods']");
   await expect(kept.locator(".good-name")).toHaveText(["土鸡蛋 30 枚", "五常大米 10kg"]);
+  // 收藏提醒: told when one costs less, goes on sale or is back (an iPhone, once the app is on its home screen)
+  await expect(kept.locator(".me-notify-line")).toHaveText("降价、特价或补货时通知你");
+  await kept.getByRole("button", { name: "收藏提醒" }).click();
+  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
   // the merchant: the rice cheaper, the eggs taken off
   const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as MyOfferDoc;
   const goods = doc.items.filter((item) => item.id !== eggs.id).map(({ used: _used, sold: _sold, ...item }) => (item.id === rice.id ? { ...item, price: 3200 } : item));
@@ -1088,7 +1092,7 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   await buyer.goto("/tuan/me");
   await expect(buyer.locator(".me-order", { hasText: code })).toContainText("待确认");
   // an order under way: a bell to be told of them all as they move (an iPhone, once the app is on its home screen)
-  await expect(buyer.locator(".me-notify .hint")).toHaveText("订单有变化时，手机锁着也通知你");
+  await expect(buyer.locator(".me-notify-line")).toHaveText("订单有变化时，手机锁着也通知你");
   await buyer.locator(".me-notify").getByRole("button", { name: "订单通知" }).click();
   await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);

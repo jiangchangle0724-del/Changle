@@ -67,7 +67,7 @@ import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, dropSub, keepSub, pushKeys, readActPass, sendPushes, subsOf, testHostOf, toldOrders, type PushKind } from "./push";
+import { actPass, dropSub, keepGoodSub, keepSub, pushKeys, readActPass, sendPushes, subsOf, tellKeepers, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -655,6 +655,32 @@ async function pushSwitch(req: Request, env: Env, kind: PushKind, ref: string, n
   if (input.do === "on") await keepSub(env.DB, kind, ref, sub, readLang(input.lang), now);
   else await dropSub(env.DB, kind, ref, sub.endpoint);
   return json({ on: input.do === "on" } satisfies PushState);
+}
+
+/**
+ * 收藏提醒: a phone asks to be told of the goods it kept (all at once from 我的, or one as it's kept),
+ * or not any more. Each is taken as it stands now, the baseline for what's news; one not public is left out.
+ */
+async function goodsPush(req: Request, env: Env, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, PUSH_BODY_MAX + LOOK_MAX * 60);
+  const sub = readSub(input?.sub, testHostOf(env));
+  const asked = Array.isArray(input?.goods) ? (input.goods as unknown[]) : null;
+  if (!input || (input.do !== "on" && input.do !== "off") || !sub || !asked || asked.length > LOOK_MAX) return refuse("bad");
+  const wanted: { offerId: string; itemId: string }[] = [];
+  for (const one of asked) {
+    const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
+    if (typeof raw.offerId !== "string" || !OFFER_RE.test(raw.offerId) || typeof raw.itemId !== "string" || !ITEM_RE.test(raw.itemId)) return refuse("bad");
+    wanted.push({ offerId: raw.offerId, itemId: raw.itemId });
+  }
+  if (input.do === "off") {
+    for (const { offerId, itemId } of wanted) await dropSub(db, "good", `${offerId}:${itemId}`, sub.endpoint);
+    return json({ on: false, goods: wanted.length } satisfies PushState);
+  }
+  const looked = await lookGoods(db, wanted, now);
+  const lang = readLang(input.lang);
+  for (const good of looked.values()) await keepGoodSub(db, `${good.offerId}:${good.itemId}`, sub, lang, good.price, good.left, now);
+  return json({ on: true, goods: looked.size } satisfies PushState);
 }
 
 /** A phone asks to be told of all its orders at once (我的), or not any more: each with its four digits, as 我的 reads them; the ones that don't hold are left out and counted. */
@@ -1279,6 +1305,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 1 && a === "push" && get) return json({ key: (await pushKeys(db, now)).publicKey } satisfies PushKey);
   if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
+  if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
@@ -1367,6 +1394,8 @@ export default {
     const run = (async () => {
       await ensureSchema(env.DB);
       await flush(env, Date.now());
+      // 收藏提醒: the goods phones kept, a few each run (a failure here doesn't stop the mail, nor the mail this)
+      await tellKeepers(env, Date.now()).catch((e) => console.error("tuan kept goods", e));
     })();
     if (ctx) ctx.waitUntil(run);
     await run;

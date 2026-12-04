@@ -8,7 +8,8 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub } from "../engine/push";
+import { GOODS_PER_PHONE, keptMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub } from "../engine/push";
+import { lookGoods } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -141,7 +142,7 @@ export async function readActPass(keys: PushKeys, pass: unknown, now: number): P
 
 // ---------- the phones that asked ----------
 
-export type PushKind = "merchant" | "order";
+export type PushKind = "merchant" | "order" | "good";
 export interface KeptSub extends PushSub {
   lang: PushLang;
   /** the account's email, or the order's code */
@@ -167,6 +168,19 @@ export async function keepSub(db: D1Database, kind: PushKind, ref: string, sub: 
     db
       .prepare("DELETE FROM push_subs WHERE kind = 'order' AND endpoint = ?1 AND ref NOT IN (SELECT ref FROM push_subs WHERE kind = 'order' AND endpoint = ?1 ORDER BY created_at DESC LIMIT ?2)")
       .bind(sub.endpoint, ORDERS_PER_PHONE),
+  ]);
+}
+
+/** A phone asks to be told of a good it kept: as the good stands now (its price, whether it can be had), the baseline for what's news. */
+export async function keepGoodSub(db: D1Database, ref: string, sub: PushSub, lang: PushLang, price: number, had: boolean, now: number): Promise<void> {
+  await db.batch([
+    db
+      .prepare("INSERT INTO push_subs (kind, ref, endpoint, p256dh, auth, lang, created_at, price, had) VALUES ('good', ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (kind, ref, endpoint) DO UPDATE SET p256dh = ?3, auth = ?4, lang = ?5, created_at = ?6, price = ?7, had = ?8")
+      .bind(ref, sub.endpoint, sub.p256dh, sub.auth, lang, now, price, had ? 1 : 0),
+    db.prepare("UPDATE push_subs SET p256dh = ?2, auth = ?3 WHERE endpoint = ?1").bind(sub.endpoint, sub.p256dh, sub.auth),
+    db
+      .prepare("DELETE FROM push_subs WHERE kind = 'good' AND endpoint = ?1 AND ref NOT IN (SELECT ref FROM push_subs WHERE kind = 'good' AND endpoint = ?1 ORDER BY created_at DESC LIMIT ?2)")
+      .bind(sub.endpoint, GOODS_PER_PHONE),
   ]);
 }
 
@@ -224,4 +238,54 @@ export async function sendPushes(env: Env, sends: readonly { sub: KeptSub; messa
     }),
   );
   if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+}
+
+// ---------- 收藏提醒: the goods phones kept ----------
+
+/** Phones told of their kept goods in one run of the timer (the run shares its requests with the mail). */
+const KEEPERS_PER_RUN = 10;
+/** Phones' kept goods looked at in one run, the longest unlooked first (so the timer goes round them all). */
+const KEPT_LOOKED_MAX = 80;
+
+/**
+ * Each run of the timer (every ten minutes): the goods phones kept, as they stand now. A phone is
+ * told of one that can be had and costs less than it was last told of (a sale's price counts), or
+ * that can be had again after it couldn't; then that's what it was told. A good that can't be had
+ * just now is noted, silently; one that's gone (not public any more) lets its phones go.
+ */
+export async function tellKeepers(env: Env, now: number): Promise<void> {
+  const db = env.DB;
+  const { results } = await db
+    .prepare("SELECT rowid AS at, ref, endpoint, p256dh, auth, lang, price, had FROM push_subs WHERE kind = 'good' ORDER BY looked_at, created_at LIMIT ?")
+    .bind(KEPT_LOOKED_MAX)
+    .all<{ at: number; ref: string; endpoint: string; p256dh: string; auth: string; lang: string; price: number | null; had: number }>();
+  if (!results.length) return;
+  await db.prepare(`UPDATE push_subs SET looked_at = ? WHERE rowid IN (${results.map(() => "?").join(", ")})`).bind(now, ...results.map((row) => row.at)).run();
+  const wanted = [...new Set(results.map((row) => row.ref))].map((ref) => ({ offerId: ref.split(":")[0], itemId: ref.split(":")[1] ?? "" }));
+  const looked = await lookGoods(db, wanted, now);
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const marks: D1PreparedStatement[] = [];
+  for (const row of results) {
+    const good = looked.get(row.ref);
+    if (!good) {
+      marks.push(db.prepare("DELETE FROM push_subs WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
+      continue;
+    }
+    const was = row.price ?? good.price;
+    const news = !good.left ? null : !row.had ? "back" : good.price < was ? "cheaper" : null;
+    // (one word a phone a run: a second good's news for it waits for the next run)
+    if (news && sends.length < KEEPERS_PER_RUN && !sends.some((send) => send.sub.endpoint === row.endpoint)) {
+      const lang: PushLang = row.lang === "en" ? "en" : "zh";
+      sends.push({ sub: { ref: row.ref, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, lang }, message: keptMessage(news, lang, good, was, now) });
+      marks.push(db.prepare("UPDATE push_subs SET price = ?, had = 1 WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(Math.min(was, good.price), row.ref, row.endpoint));
+    } else if (news) {
+      // (more news than one run tells: the next run tells it, the longest waiting first)
+      marks.push(db.prepare("UPDATE push_subs SET looked_at = 0 WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
+    } else if (row.had !== (good.left ? 1 : 0)) {
+      // (it can't be had just now, or can again at no less than it was: noted, nothing said)
+      marks.push(db.prepare("UPDATE push_subs SET had = ? WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(good.left ? 1 : 0, row.ref, row.endpoint));
+    }
+  }
+  if (marks.length) await db.batch(marks);
+  await sendPushes(env, sends, now);
 }

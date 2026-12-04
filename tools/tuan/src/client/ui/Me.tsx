@@ -16,7 +16,7 @@ import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
 import { InstallCard } from "./install";
-import { PushToggle } from "./push";
+import { pushCan, PushToggle } from "./push";
 
 type Stage = "cancelled" | "going" | "review" | "done";
 const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : !card.picked ? "going" : card.mayReview ? "review" : "done");
@@ -132,9 +132,9 @@ export function Me() {
         ) : (
           <>
             {/* all of this phone's orders under way, told as they move (push.tsx): new ones join by themselves */}
-            {(cards ?? []).some((card) => stageOf(card) === "going") && (
+            {pushCan() !== "no" && (cards ?? []).some((card) => stageOf(card) === "going") && (
               <div class="me-notify">
-                <p class="hint">{t("meNotifyLine")}</p>
+                <p class="me-notify-line">{t("meNotifyLine")}</p>
                 <PushToggle where={{ kind: "mine", orders: (cards ?? []).filter((card) => stageOf(card) === "going").flatMap((card) => mine.filter((one) => one.code === card.code).map(({ code, tail }) => ({ code, tail }))) }} label={t("meNotify")} say={setToast} />
               </div>
             )}
@@ -175,6 +175,13 @@ export function Me() {
           <h2 class="home-title" id="me-goods">
             {t("meGoods")}
           </h2>
+          {/* 收藏提醒: every good kept here, told when one costs less, goes on sale or is back (push.tsx); one kept later joins by itself */}
+          {pushCan() !== "no" && (
+            <div class="me-notify">
+              <p class="me-notify-line">{t("meGoodsNotifyLine")}</p>
+              <PushToggle where={{ kind: "goods", goods: goods.map(({ offerId, itemId }) => ({ offerId, itemId })) }} label={t("meGoodsNotify")} say={setToast} />
+            </div>
+          )}
           <ul class={goods.length > gone.length ? "goods" : "hidden-words"}>
             {goods.map((one, at) => {
               const now = looked?.goods[at];

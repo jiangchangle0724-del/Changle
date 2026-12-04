@@ -13,7 +13,7 @@ import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
-import { actPass, pushKeys } from "../src/server/push";
+import { actPass, pushKeys, tellKeepers } from "../src/server/push";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
@@ -2446,6 +2446,44 @@ describe("手机推送", () => {
     expect(said(await move(one, { do: "paid", on: true }))).toBe("ok");
     expect(to(await pushed(), mine.endpoint)).toHaveLength(0);
     expect(said(await post("/orders/push", { do: "on", sub: mine.sub, orders: Array.from({ length: 31 }, () => orders[0]) }))).toBe("400 bad");
+  });
+
+  it("收藏提醒: a phone told of the goods it kept, by the timer: costing less (a sale's price too), back after it couldn't be had; once each, and not after it asks no more", async () => {
+    const at = await start();
+    const rice = at.item("五常大米");
+    const keeper = await phone("keeper");
+    const ask = (on: boolean) => post<PushState>("/goods/push", { do: on ? "on" : "off", sub: keeper.sub, lang: "zh", goods: [{ offerId: at.id, itemId: rice }] });
+    expect((await ask(true)).data).toEqual({ on: true, goods: 1 });
+    expect(said(await post("/goods/push", { do: "on", sub: keeper.sub, goods: [{ offerId: "nope", itemId: rice }] }))).toBe("400 bad");
+    await pushed();
+    const look = async () => {
+      await tellKeepers(env, Date.now());
+      return Promise.all(to(await pushed(), keeper.endpoint).map(keeper.read));
+    };
+    const set = (sql: string, ...values: unknown[]) => env.DB.prepare(sql).bind(...values).run();
+    // nothing new: nothing said
+    expect(await look()).toEqual([]);
+    // cheaper: said once
+    await set("UPDATE items SET price = 3200 WHERE id = ?", rice);
+    expect(await look()).toEqual([{ t: "你收藏的商品降价了", b: "五常大米 10kg · $32.00（原来 $38.00）· 大米团（测试）", u: `/tuan/t/${at.id}/${rice}`, g: `good-${rice}` }]);
+    expect(await look()).toEqual([]);
+    // back up, then a sale lower than it was ever told of: said, with the time left
+    await set("UPDATE items SET price = 3800, sale_price = 2980, sale_from = ?, sale_until = ? WHERE id = ?", Date.now() - 1000, Date.now() + 24 * 3600 * 1000, rice);
+    expect((await look()).map((one) => `${one.t} | ${one.b}`)).toEqual(["你收藏的商品在限时特价 | 五常大米 10kg · $29.80（原价 $38.00）· 还剩 24 小时 · 大米团（测试）"]);
+    // sold out: nothing said; back: said
+    await set("UPDATE items SET sale_price = NULL, sale_from = NULL, sale_until = NULL, stock = sold WHERE id = ?", rice);
+    expect(await look()).toEqual([]);
+    await set("UPDATE items SET stock = sold + 20000 WHERE id = ?", rice);
+    expect((await look()).map((one) => `${one.t} | ${one.b}`)).toEqual(["你收藏的商品补货了 | 五常大米 10kg · $38.00 · 大米团（测试）"]);
+    // asked no more: nothing
+    expect((await ask(false)).data).toEqual({ on: false, goods: 1 });
+    await set("UPDATE items SET price = 1000 WHERE id = ?", rice);
+    expect(await look()).toEqual([]);
+    // a good gone from sight lets its phones go
+    expect((await ask(true)).data).toEqual({ on: true, goods: 1 });
+    await set("UPDATE offers SET status = 'draft' WHERE id = ?", at.id);
+    await tellKeepers(env, Date.now());
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE kind = 'good' AND endpoint = ?").bind(keeper.endpoint).first<{ n: number }>())?.n).toBe(0);
   });
 
   it("a buyer's phone that asked, with the order's four digits, hears it confirmed, paid and the goods in (once), in its language; a phone its service says is gone is let go", async () => {
