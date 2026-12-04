@@ -166,13 +166,6 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       {head}
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
-      <button type="button" class="btn btn-quiet btn-with-sign" onClick={() => setEntering(!entering)}>
-        <svg class="btn-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
-        {t("ledgerEnter")}
-      </button>
-      {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
-        setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
-      }} />}
       <div class="ledger-filters">
       <div class="field">
         <label class="field-label sr-only" for="ledger-account">
@@ -188,7 +181,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
           ))}
         </select>
       </div>
-      <div class="field">
+      <div class="field ledger-find">
         <label class="field-label sr-only" for="ledger-search">
           {t("ledgerSearch")}
         </label>
@@ -197,7 +190,14 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
           <input id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" placeholder={t("ledgerFindHint")} onInput={(e) => (setSearch((e.currentTarget as HTMLInputElement).value), setMost(PAGE))} aria-describedby="ledger-count" />
         </span>
       </div>
+      <button type="button" class="btn btn-quiet btn-with-sign ledger-add" aria-expanded={entering} onClick={() => setEntering(!entering)}>
+        <svg class="btn-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+        <span class="wide-only">{t("ledgerEnter")}</span>
+      </button>
       </div>
+      {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
+        setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
+      }} />}
       <p class="hint" id="ledger-count" role="status">
         {shown.total === 0 ? t(search ? "ledgerNoMatch" : "ledgerNone") : t("ledgerCount", { n: shown.total })}
       </p>
@@ -223,12 +223,14 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       )}
       {copies.length > 0 && <div class="panel">
         <Note tone="warn">{t("ledgerTwice", { n: copies.length })}</Note>
-        <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeTwice} onClick={() => setSeeTwice(!seeTwice)}>{t("ledgerSeeTwice")}</button>
+        <div class="row">
+          <button type="button" class="btn btn-quiet btn-small" aria-expanded={seeTwice} onClick={() => setSeeTwice(!seeTwice)}>{t("ledgerSeeTwice")}</button>
+          <button type="button" class="btn btn-quiet btn-small" onClick={() => {
+            const result = removeTwice(store, copies.map((r) => r.txn.id));
+            if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
+          }}>{t("ledgerRemoveTwice")}</button>
+        </div>
         {seeTwice && <ul class="list">{copies.map(({ txn, account }) => <li class="list-sub" key={txn.id}>{txn.posted} · {txn.description} · {moneyText(txn.amount, account.currency)}</li>)}</ul>}
-        <button type="button" class="btn btn-quiet btn-small" onClick={() => {
-          const result = removeTwice(store, copies.map((r) => r.txn.id));
-          if (did(result) && result.ok) setUndo({ kind: "removed", lines: result.removed, records: result.records });
-        }}>{t("ledgerRemoveTwice")}</button>
       </div>}
       {extra && <ul class="list lines"><Line row={extra} all={!filter} open toggle={() => (setEntered(null), setOpen(null))} categoryText={categoryText} categories={book.categories.filter((c) => !c.hidden)} store={store} own={own} did={did} made={setUndo} /></ul>}
       {months.map(({ month, days, count }) => (

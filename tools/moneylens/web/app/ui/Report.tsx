@@ -172,7 +172,7 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
         <label class="field-label" for="report-year">{t("reportYear")}</label>
         <select id="report-year" value={view.year} onChange={(e) => setYear(e.currentTarget.value)}>{view.years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
       </div>
-      <p class="hint report-about">{t("reportAbout")}</p>
+      <details class="chart-details report-about"><summary>{t("reportHow")}</summary><p class="hint">{t("reportAbout")}</p></details>
       <button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(view.year!)}>{t("reportExport")}</button>
       {view.currencies.map((c) => {
         const id = `report-${c.currency}`;

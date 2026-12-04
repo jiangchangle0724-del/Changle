@@ -60,9 +60,10 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     <TopBar />
     <Nav at={laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
-      <aside class="demo-notice" aria-label={t("demoAbout")}>
+      <aside class="demo-notice" aria-label={t("demoTag")}>
+        <span class="demo-tag" aria-hidden="true">{t("demoTag")}</span>
         <p>{t("demoNotice")}</p>
-        <a href="https://changle.ca/tools/finance">{t("demoAbout")}</a>
+        <a href="https://changle.ca/tools/finance"><span class="wide-only">{t("demoAbout")}</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg></a>
       </aside>
       {laid === "import" ? <Import {...props} ask={noServer} />
         : laid === "ledger" ? <Ledger {...props} account={account} card={card} sort={() => lay("sort")} />

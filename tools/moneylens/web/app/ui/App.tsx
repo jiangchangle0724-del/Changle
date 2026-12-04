@@ -269,7 +269,7 @@ export function App({ ask = SERVER }: { ask?: Ask }) {
   const locks = (): void => lockUp();
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <div class={at ? "page page-nav" : "page"} data-at={over === "sort" || over === "review" ? over : at ?? undefined}>
+    <div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar />
       {at && <Nav at={at} go={(place) => moveTo(() => go(place))} lock={locks} signOut={leaving} />}
       <main class="main" key={over ? "devices" : view.at}>

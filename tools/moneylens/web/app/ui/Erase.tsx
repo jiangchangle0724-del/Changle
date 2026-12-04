@@ -12,7 +12,7 @@ import { eraseLater, eraseNow, erasing, keepVault, type Pending } from "../../..
 import type { ExportKind } from "../../../src/app/exports";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { t, type Key } from "../i18n";
-import { IconBack, Note, Title, dateText, sentences, useLang } from "./common";
+import { Head, Note, dateText, sentences, useLang } from "./common";
 import { ExportButtons, makeExport, Stored } from "./Privacy";
 import { openRoom, roomRemote, type Room } from "./room";
 
@@ -174,11 +174,7 @@ export function EraseNow({ ask, vault, open, back, erased, elsewhere, signedOut 
 
   return (
     <form class="hero" onSubmit={submit} noValidate>
-      <button type="button" class="link-btn back" onClick={back}>
-        <IconBack />
-        {t("back")}
-      </button>
-      <Title>{t("eraseTitle")}</Title>
+      <Head back={back}>{t("eraseTitle")}</Head>
       <p class="lead">{t("eraseLead")}</p>
       <p class="hint">{t("eraseAfter")}</p>
       {room && <section class="panel privacy-section erase-what" aria-labelledby="erase-what">
@@ -249,11 +245,7 @@ export function ResetVault({ ask, vault, back, elsewhere, signedOut }: { ask: As
 
   return (
     <section class="hero" aria-busy={pending === undefined}>
-      <button type="button" class="link-btn back" onClick={back}>
-        <IconBack />
-        {t("back")}
-      </button>
-      <Title>{t("resetTitle")}</Title>
+      <Head back={back}>{t("resetTitle")}</Head>
       <p class="lead">{t("resetLead")}</p>
       <p class="hint">{sentences(t("resetHow"), t("erasingHolds"))}</p>
       {pending ? (

@@ -307,13 +307,21 @@ export function SyncLine({ sync }: { sync: Sync }) {
 export function Shell({ back, children, heading = "ledgerTitle" }: { back: () => void; children: ComponentChildren; heading?: Key }) {
   return (
     <section class="hero">
-      <button type="button" class="link-btn back" onClick={back}>
-        <IconBack />
-        {t("back")}
-      </button>
-      <Title>{t(heading)}</Title>
+      <Head back={back}>{t(heading)}</Head>
       {children}
     </section>
+  );
+}
+
+/** A screen's head: the way back, a round button level with the title, so that the screen's top is one line. */
+export function Head({ back, children }: { back: () => void; children: ComponentChildren }) {
+  return (
+    <div class="hero-head">
+      <button type="button" class="back-btn" onClick={back} aria-label={t("back")}>
+        <IconBack />
+      </button>
+      <Title>{children}</Title>
+    </div>
   );
 }
 
