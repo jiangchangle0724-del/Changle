@@ -5,6 +5,7 @@
 //
 // The board's face is the page's own, under the canvas: the room's light reaches it as a wash drawn
 // over it (the window's panes of sun, the lamp's pool, the dusk), the same wash as on the table.
+import { Backdrop } from "./backdrop";
 import {
   BoxGeometry,
   CanvasTexture,
@@ -54,22 +55,24 @@ interface Hour {
   /** The far wall and the window's glow on it, as a move's camera sees them through the haze. */
   wall: string;
   glow: string;
+  /** The sky in the room's far window. */
+  out: string;
   exposure: number;
 }
 
-const NIGHT = { el: -20, az: 70, sun: "#8a6cff", sunI: 0, sky: "#3f4682", ground: "#15122a", hemiI: 0.5, lamp: 1, lampKey: 1, shade: "#0e0c26", shadeA: 0.44, wall: "#16143a", glow: "#2b2754", exposure: 1 };
+const NIGHT = { el: -20, az: 70, sun: "#8a6cff", sunI: 0, sky: "#3f4682", ground: "#15122a", hemiI: 0.5, lamp: 1, lampKey: 1, shade: "#0e0c26", shadeA: 0.44, wall: "#16143a", glow: "#2b2754", out: "#0d1433", exposure: 1 };
 const DAY: Hour[] = [
-  { p: 0, el: 52, az: 38, sun: "#fff3e0", sunI: 2.6, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0, wall: "#cdb596", glow: "#fff6e2", exposure: 1.05 },
-  { p: 0.25, el: 33, az: 50, sun: "#ffe9c4", sunI: 2.7, sky: "#e6e6f6", ground: "#6b4a2e", hemiI: 0.95, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0.07, wall: "#c9a67f", glow: "#ffe9bd", exposure: 1.05 },
-  { p: 0.4, el: 15, az: 62, sun: "#ffbf78", sunI: 2.8, sky: "#f2cfa8", ground: "#5a3c26", hemiI: 0.8, lamp: 0, lampKey: 0, shade: "#2a1630", shadeA: 0.16, wall: "#b97f55", glow: "#ffb869", exposure: 1 },
-  { p: 0.47, el: 9, az: 68, sun: "#ff8a52", sunI: 1.5, sky: "#c9a0c8", ground: "#3d2a2c", hemiI: 0.72, lamp: 0.25, lampKey: 0, shade: "#2a1840", shadeA: 0.24, wall: "#7d5a78", glow: "#ff8f66", exposure: 1 },
-  { p: 0.5, el: 9, az: 70, sun: "#ff7a5a", sunI: 0, sky: "#9a88d8", ground: "#2c2038", hemiI: 0.72, lamp: 0.45, lampKey: 0, shade: "#1c1638", shadeA: 0.26, wall: "#4d3f78", glow: "#8f6fc0", exposure: 1 },
+  { p: 0, el: 52, az: 38, sun: "#fff3e0", sunI: 2.6, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0, wall: "#cdb596", glow: "#fff6e2", out: "#dcecff", exposure: 1.05 },
+  { p: 0.25, el: 33, az: 50, sun: "#ffe9c4", sunI: 2.7, sky: "#e6e6f6", ground: "#6b4a2e", hemiI: 0.95, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0.07, wall: "#c9a67f", glow: "#ffe9bd", out: "#e3ecf8", exposure: 1.05 },
+  { p: 0.4, el: 15, az: 62, sun: "#ffbf78", sunI: 2.8, sky: "#f2cfa8", ground: "#5a3c26", hemiI: 0.8, lamp: 0, lampKey: 0, shade: "#2a1630", shadeA: 0.16, wall: "#b97f55", glow: "#ffb869", out: "#ffd9a8", exposure: 1 },
+  { p: 0.47, el: 9, az: 68, sun: "#ff8a52", sunI: 1.5, sky: "#c9a0c8", ground: "#3d2a2c", hemiI: 0.72, lamp: 0.25, lampKey: 0, shade: "#2a1840", shadeA: 0.24, wall: "#7d5a78", glow: "#ff8f66", out: "#ff9d6b", exposure: 1 },
+  { p: 0.5, el: 9, az: 70, sun: "#ff7a5a", sunI: 0, sky: "#9a88d8", ground: "#2c2038", hemiI: 0.72, lamp: 0.45, lampKey: 0, shade: "#1c1638", shadeA: 0.26, wall: "#4d3f78", glow: "#8f6fc0", out: "#a878b4", exposure: 1 },
   { p: 0.58, ...NIGHT },
   { p: 0.82, ...NIGHT },
-  { p: 0.86, el: 9, az: 26, sun: "#ffb7a0", sunI: 0, sky: "#8f86c8", ground: "#2c2238", hemiI: 0.62, lamp: 0.4, lampKey: 0, shade: "#1c1638", shadeA: 0.24, wall: "#5b5082", glow: "#c79bb0", exposure: 1 },
-  { p: 0.9, el: 10, az: 26, sun: "#ffb7a0", sunI: 1.4, sky: "#c7b8e8", ground: "#3b2c34", hemiI: 0.78, lamp: 0, lampKey: 0, shade: "#221a3a", shadeA: 0.14, wall: "#a48f9c", glow: "#ffc4ae", exposure: 1 },
-  { p: 0.96, el: 34, az: 30, sun: "#fff0dc", sunI: 2.4, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0.02, wall: "#cdb596", glow: "#fff3d6", exposure: 1.05 },
-  { p: 1, el: 52, az: 38, sun: "#fff3e0", sunI: 2.6, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0, wall: "#cdb596", glow: "#fff6e2", exposure: 1.05 },
+  { p: 0.86, el: 9, az: 26, sun: "#ffb7a0", sunI: 0, sky: "#8f86c8", ground: "#2c2238", hemiI: 0.62, lamp: 0.4, lampKey: 0, shade: "#1c1638", shadeA: 0.24, wall: "#5b5082", glow: "#c79bb0", out: "#7f78b8", exposure: 1 },
+  { p: 0.9, el: 10, az: 26, sun: "#ffb7a0", sunI: 1.4, sky: "#c7b8e8", ground: "#3b2c34", hemiI: 0.78, lamp: 0, lampKey: 0, shade: "#221a3a", shadeA: 0.14, wall: "#a48f9c", glow: "#ffc4ae", out: "#ffc0a6", exposure: 1 },
+  { p: 0.96, el: 34, az: 30, sun: "#fff0dc", sunI: 2.4, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0.02, wall: "#cdb596", glow: "#fff3d6", out: "#dcecff", exposure: 1.05 },
+  { p: 1, el: 52, az: 38, sun: "#fff3e0", sunI: 2.6, sky: "#e8eeff", ground: "#6b4a2e", hemiI: 1, lamp: 0, lampKey: 0, shade: "#1c1430", shadeA: 0, wall: "#cdb596", glow: "#fff6e2", out: "#dcecff", exposure: 1.05 },
 ];
 const LAMP = { color: "#ffd7a3", el: 78, az: 12, key: 2.1 };
 /** The window the sun comes through, behind the viewer's right: which way it faces (degrees round, as
@@ -79,10 +82,12 @@ const LAMP = { color: "#ffd7a3", el: 78, az: 12, key: 2.1 };
  * the left by sunset (`lo`), in longer and longer shafts as the sun comes down. */
 const WINDOW = { az: 50, up: 500, w: 210, h: 300, bar: 15, hi: [170, 130], lo: [-110, -30], from: 52, to: 9 };
 
+/** The table: its radius (a board is 500: some 1.4 m across) and how thick its top is. */
+const TABLE = { r: 1180, thick: 46 };
 /** How far in from the edge of its frame the big screen's table fades out (CSS px). */
 const EDGE = 36;
 
-const COLS = ["sun", "sky", "ground", "shade", "wall", "glow"] as const;
+const COLS = ["sun", "sky", "ground", "shade", "wall", "glow", "out"] as const;
 type Col = (typeof COLS)[number];
 const tint = DAY.map((h) => Object.fromEntries(COLS.map((c) => [c, new Color(h[c])])) as Record<Col, Color>);
 
@@ -364,6 +369,8 @@ void main() {
   // The lamp's pool of light over the middle of the table.
   float pool = 1.0 - smoothstep(160.0, 1250.0, length(vP));
   pool *= pool;
+  // (no panes of light once the sun is gone)
+  lit *= clamp((sunCol.r + sunCol.g + sunCol.b) * 4.0, 0.0, 1.0);
   float a = shade.a * (1.0 - 0.85 * max(pool * step(0.001, lampCol.r + lampCol.g), lit));
   vec3 add = (sunCol * lit + lampCol * pool) * gain;
   // (on the big screen the table ends softly into the night round it)
@@ -379,7 +386,7 @@ export class Room {
   root = new Group();
   private table: Mesh;
   private wash: ShaderMaterial;
-  private haze = { value: new Color("#16143a") };
+  private backdrop: Backdrop | null = null;
   /** The drawing's size in its own pixels, and how far in from its edge the big screen's table fades. */
   private frame = { value: new Vector3(1, 1, 0) };
   private soft: boolean;
@@ -396,25 +403,38 @@ export class Room {
   constructor(R: number, T: number, soft: boolean) {
     this.soft = soft;
     const grain = wood();
-    grain.repeat.set(9, 9);
+    // (a real table in the room, round, a little over two boards across; the big screen's has no edge:
+    // it ends softly round the board. The planks the same width on both.)
+    const across = soft ? 5200 : TABLE.r;
+    grain.repeat.set((across * 2) / 1155, (across * 2) / 1155);
     const mat = new MeshStandardMaterial({ map: grain, bumpMap: grain, bumpScale: 0.3, roughness: 0.58, metalness: 0, transparent: soft });
-    // (far off, the table goes into the room's haze; on the big screen it ends softly round the board)
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.haze = this.haze;
-      sh.uniforms.frame = this.frame;
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vTable;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTable = position.xy;");
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 haze;\nuniform vec3 frame;\nvarying vec2 vTable;")
-        .replace(
-          "#include <dithering_fragment>",
-          `#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, haze, smoothstep(1500.0, 4600.0, length(vTable)));${soft ? "\ngl_FragColor.a *= (1.0 - smoothstep(545.0, 700.0, length(vTable))) * smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));" : ""}`,
-        );
-    };
-    this.table = new Mesh(new CircleGeometry(5200, 96), mat);
+    if (soft)
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.frame = this.frame;
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vTable;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTable = position.xy;");
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform vec3 frame;\nvarying vec2 vTable;")
+          .replace(
+            "#include <dithering_fragment>",
+            "#include <dithering_fragment>\ngl_FragColor.a *= (1.0 - smoothstep(545.0, 700.0, length(vTable))) * smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));",
+          );
+      };
+    this.table = new Mesh(new CircleGeometry(across, 96), mat);
     this.table.rotation.x = -Math.PI / 2;
     this.table.position.y = -T;
     this.table.receiveShadow = true;
     this.table.renderOrder = -8;
+    if (!soft) {
+      // Its edge, rounded off a little, the apron under it, and the room beyond (backdrop.ts).
+      const side = new MeshStandardMaterial({ color: "#6b4528", roughness: 0.62 });
+      const edge = new Mesh(new CylinderGeometry(TABLE.r, TABLE.r - 14, TABLE.thick, 96, 1, true), side);
+      edge.position.y = -T - TABLE.thick / 2;
+      const apron = new Mesh(new CylinderGeometry(TABLE.r - 130, TABLE.r - 130, 150, 64, 1, true), new MeshStandardMaterial({ color: "#3d2616", roughness: 0.8 }));
+      apron.position.y = -T - TABLE.thick - 75;
+      edge.renderOrder = apron.renderOrder = -8;
+      this.backdrop = new Backdrop();
+      this.root.add(edge, apron, this.backdrop.root);
+    }
 
     // The room's light as a wash: over the board's face (the page's, under the canvas) and over the
     // table round it, the same.
@@ -447,7 +467,7 @@ export class Room {
     const onBoard = new Mesh(new CircleGeometry(R - 0.5, 128).rotateX(-Math.PI / 2), this.wash);
     onBoard.position.y = 0.1;
     onBoard.renderOrder = -4;
-    const onTable = new Mesh(new RingGeometry(R + 0.5, soft ? 720 : 2600, 128, 1).rotateX(-Math.PI / 2), washAt(-T, 1.7));
+    const onTable = new Mesh(new RingGeometry(R + 0.5, soft ? 720 : TABLE.r - 1, 128, 1).rotateX(-Math.PI / 2), washAt(-T, 1.7));
     onTable.position.y = -T + 0.4;
     onTable.renderOrder = -4;
     this.root.add(this.table, onBoard, onTable);
@@ -485,8 +505,9 @@ export class Room {
     (u.lampCol.value as Color).copy(this.lamp).convertLinearToSRGB().multiplyScalar(0.1 * l.lamp);
     const shade = this.shade.copy(l.col.shade).convertLinearToSRGB();
     u.shade.value = [shade.r, shade.g, shade.b, l.shadeA];
-    // (mixed in after the picture is toned for the screen: the screen's own colour)
-    this.haze.value.copy(l.col.wall).convertLinearToSRGB();
+    // (the room beyond the table: its wall in the day's light, the sky in its window and the town's
+    // lights after dark, its lamps, and the low sun's panes on the wall toward sunset)
+    this.backdrop?.light({ wall: l.col.wall, sky: l.col.out, town: l.lamp, lamp: this.lamp, lampOn: l.lamp, sun: l.col.sun, sunOn: Math.min(1, Math.max(0, (l.low - 0.5) / 0.35)) * Math.min(1, l.sunI / 1.4) });
 
     this.now = { p: l.p, sun: l.sunI, lamp: l.lamp, wall: `#${l.col.wall.getHexString()}`, glow: `#${l.col.glow.getHexString()}` };
     return { ...this.now, exposure: l.exposure, keyI: key.intensity };
@@ -507,10 +528,12 @@ export interface Light {
   exposure: number;
   /** Where the middle of the window's light lies on the table (board units: across, toward the viewer). */
   at: [number, number];
+  /** How low the sun is: 0 high in the afternoon, 1 at the window sill. */
+  low: number;
   col: Record<Col, Color>;
 }
 
-const newLight = (): Light => ({ p: 0, sun: new Vector3(0, 1, 0), sunI: 0, lamp: 0, lampKey: 0, hemiI: 1, shadeA: 0, exposure: 1, at: [0, 0], col: Object.fromEntries(COLS.map((c) => [c, new Color()])) as Record<Col, Color> });
+const newLight = (): Light => ({ p: 0, sun: new Vector3(0, 1, 0), sunI: 0, lamp: 0, lampKey: 0, hemiI: 1, shadeA: 0, exposure: 1, at: [0, 0], low: 0, col: Object.fromEntries(COLS.map((c) => [c, new Color()])) as Record<Col, Color> });
 
 /** The room's light at `p` of its day (any number: the day goes round), written into `out`. */
 export function lightAt(p: number, out: Light = newLight()): Light {
@@ -536,6 +559,7 @@ export function lightAt(p: number, out: Light = newLight()): Light {
   const low = Math.min(1, Math.max(0, (WINDOW.from - el) / (WINDOW.from - WINDOW.to)));
   out.at[0] = WINDOW.hi[0] + (WINDOW.lo[0] - WINDOW.hi[0]) * low;
   out.at[1] = WINDOW.hi[1] + (WINDOW.lo[1] - WINDOW.hi[1]) * low;
+  out.low = low;
   return out;
 }
 

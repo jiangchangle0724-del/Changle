@@ -8,6 +8,11 @@ import { closeAll, newPhone, tap } from "./phones";
 test.afterEach(closeAll);
 
 const ROLL = '.decide[data-kind="roll"]:not(.waiting) .btn.primary:not(.off)';
+/** For a page's setup, where a test isn't about how finely the board is drawn: the 3D layer starts at
+ * its lightest (one pixel to the screen's, no shadows: `QUALITY` in world3d/main.ts, kept for the visit
+ * in `bt.w3d.q`). A test machine draws in software, a second a frame at its slowest, and what's
+ * checked here is where things are and what they do. */
+const LIGHT = 'sessionStorage.setItem("bt.w3d.q", "2");';
 
 test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走过去；设置里关掉，2D 棋子回来", async ({
   browser,
@@ -17,7 +22,7 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   const p = await newPhone(browser, "立体", { ...iphone, locale: "zh-CN" });
   await p.ctx
     .addInitScript(`window.__demoTest = { dice: [2, 1], speed: 0.5 }; window.__w3dDebug = true;
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -121,7 +126,7 @@ test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城�
   const p = await newPhone(browser, "房子", { ...iphone, locale: "zh-CN" });
   await p.ctx
     .addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -247,7 +252,7 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "地球", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -260,11 +265,19 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { up: boolean; risen: boolean; flying: boolean; flights: number; plane: boolean } }).__w3dGlobe ?? null);
   await expect.poll(async () => (await globe())?.risen, { timeout: 15_000 }).toBe(true);
   expect(await p.page.locator(".roundboard .routemap").evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");
-  // Played on (buying nothing) till a team flies to another region: the airliner flies it.
+  // Played on (buying nothing) till a team flies to another region: the airliner flies it. (Noted in
+  // the page as it happens: a flight is a few seconds, and a slow machine's looks are further apart.)
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __w3dGlobe?: { flying: boolean; plane: boolean }; __flew?: boolean };
+    const look = () => {
+      if (w.__w3dGlobe?.flying && w.__w3dGlobe.plane) w.__flew = true;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   let flew = false;
   for (const end = Date.now() + 150_000; Date.now() < end && !flew; ) {
-    const g = await globe();
-    if (g?.flying && g.plane) flew = true;
+    if (await p.page.evaluate(() => !!(window as unknown as { __flew?: boolean }).__flew)) flew = true;
     else if (!(await tap(p, { declineBuys: true }))) await p.page.waitForTimeout(100);
   }
   expect(flew, `a flight flown on the globe (${JSON.stringify(await globe())})`).toBe(true);
@@ -283,7 +296,7 @@ test("每个旅行者做动作（挥手、欢呼、难过……）时脚都在�
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "动作", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.3 }; window.__w3dDebug = true;
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -378,8 +391,12 @@ test("浏览器自己把每一帧都拖慢（省电模式一秒 30 帧、窗口�
   test.setTimeout(180_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "省电", { ...iphone, locale: "zh-CN" });
-  // (no `bt.w3d.keep`: the frame times are watched)
+  // (no `bt.w3d.keep`: the frame times are watched. Every frame is a third of a second after the last
+  // by the page's clock, drawn or not, from the page's first frame on: the layer never sees how long
+  // the test machine itself takes to draw, which on a slow one is slower than not drawing, as it
+  // should be found)
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
+    (function () { let now = performance.now(); performance.now = () => now; const tick = () => { now += 330; requestAnimationFrame(tick); }; requestAnimationFrame(tick); })();
     try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
@@ -389,16 +406,6 @@ test("浏览器自己把每一帧都拖慢（省电模式一秒 30 帧、窗口�
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
-  // (every frame a third of a second after the last by the page's clock, drawn or not)
-  await p.page.evaluate(() => {
-    let now = performance.now();
-    performance.now = () => now;
-    const tick = () => {
-      now += 330;
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
   type Watch = { n: number; drawn: number; idle: number; ours: boolean };
   const watch = () => p.page.evaluate(() => (window as unknown as { __w3dWatch?: Watch }).__w3dWatch ?? null);
   // Three times over, the frames are found slow, as slow without the drawing, and nothing is given up.
@@ -423,7 +430,7 @@ test("站在一起的旅行者有时会转向对方说两句：一个托腮或�
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "聊天", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -448,8 +455,9 @@ test("站在一起的旅行者有时会转向对方说两句：一个托腮或�
       return Math.max(off(a, b), off(b, a));
     });
   await expect.poll(talk, { timeout: 60_000, intervals: [250] }).not.toBeNull();
-  // (turned to each other within a second or two)
-  await expect.poll(async () => (await talk()) ?? 9, { timeout: 4_000, intervals: [200] }).toBeLessThan(0.6);
+  // (turned to each other: within a second or two on a phone; a test machine drawing in software takes
+  // a second a frame at its slowest, and a talk lasts as many frames there as anywhere)
+  await expect.poll(async () => (await talk()) ?? 9, { timeout: 30_000, intervals: [200] }).toBeLessThan(0.6);
   expect(p.errors).toEqual([]);
 });
 
@@ -460,7 +468,7 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   // (the room's day held at an early afternoon; the drawing read back at a grid of spots over its frame)
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true; window.__w3dDay = 0.1;
     window.__w3dLook = [0.04, 0.27, 0.5, 0.73, 0.96].flatMap((x) => [0.04, 0.27, 0.5, 0.73, 0.96].map((y) => [x, y]));
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -513,14 +521,29 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   // night sky; and it goes as any other, the board still in its room.
   await at(0.7);
   await p.page.evaluate(() => {
-    const w = window as unknown as { __skyWall?: string };
+    const w = window as unknown as { __skyWall?: string; __w3dSeen?: number[][]; __rideTop?: number[]; __rideMask?: string };
     new MutationObserver(() => {
       const wall = document.querySelector<HTMLElement>(".ride-sky")?.style.getPropertyValue("--room-wall");
       if (wall) w.__skyWall = wall;
     }).observe(document.querySelector(".boardwrap")!, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    // (and, the camera right down on the move: what's drawn along the top of the frame, and whether
+    // the board's far side is faded out)
+    const look = () => {
+      const sky = document.querySelector<HTMLElement>(".ride-sky");
+      if (sky && Number(sky.style.opacity) > 0.99 && w.__w3dSeen) {
+        w.__rideTop = [0, 5, 10, 15, 20].map((i) => w.__w3dSeen![i][3]);
+        w.__rideMask = document.querySelector<HTMLElement>(".board-pan")?.dataset.mask ?? "";
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
   });
   await p.page.locator(ROLL).click({ timeout: 30_000 });
   await expect.poll(() => p.page.evaluate(() => (window as unknown as { __skyWall?: string }).__skyWall ?? null), { timeout: 30_000 }).toBe(night.now!.wall);
+  // Past the table's far edge is the room (chairs, the floor, the wall): the drawing is solid right
+  // across the top of the frame, and the board isn't faded into a sky.
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __rideTop?: number[] }).__rideTop ?? null), { timeout: 30_000 }).toEqual([255, 255, 255, 255, 255]);
+  expect(await p.page.evaluate(() => (window as unknown as { __rideMask?: string }).__rideMask)).toBe("");
   await expect(p.page.locator(ROLL)).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(async () => (await room()).now?.lamp, { timeout: 20_000 }).toBe(1);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
@@ -532,7 +555,7 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "骰子", { ...iphone, locale: "zh-CN" });
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -591,5 +614,39 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   // The move over, the dice are taken off the board.
   await expect.poll(() => p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length), { timeout: 45_000 }).toBe(0);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
+  expect(p.errors).toEqual([]);
+});
+
+test("开场镜头：新的一局，立体棋盘出来时镜头先绕到桌子侧面压低（看得到房间），再升回棋盘平时的样子；同一局刷新不再放", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "开场", { ...iphone, locale: "zh-CN" });
+  // (the opening shot is off under a test robot unless a test asks for it; how far round the table the
+  // camera is, noted frame by frame)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true; window.__w3dOpening = true;
+    window.__round = [];
+    (function look() { const o = window.__w3dRoom && window.__w3dRoom.orbit; if (typeof o === "number" && window.__round[window.__round.length - 1] !== o) window.__round.push(o); requestAnimationFrame(look); })();
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  const round = () => p.page.evaluate(() => (window as unknown as { __round: number[] }).__round);
+  const view = () => p.page.evaluate(() => document.querySelector<HTMLElement>(".board-view")?.style.transform ?? "");
+  // The camera goes well round the table, and comes back to where the board rests.
+  await expect.poll(async () => Math.min(0, ...(await round())), { timeout: 30_000 }).toBeLessThan(-40);
+  await expect.poll(async () => (await round()).slice(-1)[0], { timeout: 30_000 }).toBe(0);
+  const rested = await view();
+  expect(rested).not.toBe("");
+  // The same game again (the page reloaded): no opening shot, and the board rests as it did.
+  await p.page.reload();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await p.page.waitForTimeout(3000);
+  expect((await round()).every((o) => o === 0)).toBe(true);
+  expect(await view()).toBe(rested);
   expect(p.errors).toEqual([]);
 });

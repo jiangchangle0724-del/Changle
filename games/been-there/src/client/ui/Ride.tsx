@@ -32,7 +32,7 @@ const N = BOARD.length;
  * middle, three quarters down), the lean (degrees), the lens (board widths) and how much bigger the
  * leaning board is drawn than its box, so its near edge reaches the bottom. The token stands at
  * 9 o'clock, so the way ahead runs up the screen. */
-export const CAM = { z: 1.9, ax: 40, ay: 250, tilt: 52, lens: 1.6, grow: 1.25 };
+export const CAM = { z: 1.9, ax: 40, ay: 250, tilt: 52, lens: 1.6, grow: 1.25, low: 62 };
 /** Where the far side of a first-person ride's board goes into the haze, down the board's frame on the
  * screen (%): gone above `from`, all there below `to`. */
 const FOG = { from: 24, to: 46 };
@@ -129,8 +129,10 @@ export const rest = (rot: number, lean = 0): Cam => {
   const f = leanFit(lean);
   return { z: 1, tx: 0, ty: f.ty, rot, tilt: lean, g: f.g, fade: 0 };
 };
-const ridePose = (rot: number): Cam => ({ z: CAM.z, tx: CAM.ax + CAM.z * TOKEN_R, ty: CAM.ay, rot, tilt: CAM.tilt, g: CAM.grow, fade: 1 });
-const mix = (a: Cam, b: Cam, p: number): Cam => ({
+// (with the 3D board in its room the camera comes down lower, `low`: there's a room to look across
+// the table into, where the drawn board had a sky)
+const ridePose = (rot: number): Cam => ({ z: CAM.z, tx: CAM.ax + CAM.z * TOKEN_R, ty: CAM.ay, rot, tilt: stage.room?.walls ? CAM.low : CAM.tilt, g: CAM.grow, fade: 1 });
+export const mix = (a: Cam, b: Cam, p: number): Cam => ({
   z: lerp(a.z, b.z, p),
   tx: lerp(a.tx, b.tx, p),
   ty: lerp(a.ty, b.ty, p),
@@ -261,7 +263,8 @@ export function viewBoard(svg: HTMLElement | SVGElement, c: Cam, drawn: number, 
   // board in perspective makes the browser paint the board at one pixel to each of its own, whatever
   // the zoom, so on a ride the names, icons and lines came out soft and stepped (11-29).
   const fog = svg.parentElement?.classList.contains("board-pan") ? svg.parentElement : svg;
-  const mask = p < 0.005 ? "" : `linear-gradient(to bottom, transparent ${(FOG.from * p).toFixed(1)}%, #000 ${(FOG.to * p).toFixed(1)}%)`;
+  // (not with the 3D board in its room: there the board ends at its rim on a table, the room beyond)
+  const mask = p < 0.005 || stage.room?.walls ? "" : `linear-gradient(to bottom, transparent ${(FOG.from * p).toFixed(1)}%, #000 ${(FOG.to * p).toFixed(1)}%)`;
   if (fog.dataset.mask !== mask) {
     fog.dataset.mask = mask;
     if (mask) {

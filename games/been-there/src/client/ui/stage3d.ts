@@ -28,11 +28,17 @@ export const stage: {
   cam: { c: Cam; size: number; el: Element } | null;
   ride: RideNow | null;
   /** The room the 3D board sits in, as it looks now (world3d/room.ts): its far wall and the window's
-   * glow on it. Written by the layer; a ride paints its sky with them (ui/Ride.tsx). Null: no room. */
-  room: { wall: string; glow: string } | null;
+   * glow on it, and whether the room is drawn beyond the table (`walls`: not the big screen's).
+   * Written by the layer; a ride paints its sky with them, and doesn't fade the board's far side into
+   * a sky where there are walls (ui/Ride.tsx). Null: no room. */
+  room: { wall: string; glow: string; walls: boolean } | null;
   /** The throw the ride in play began with, while it plays. Written by the ride, read by the layer. */
   dice: DiceNow | null;
   /** Where the 3D layer has thrown that throw's dice (the middle of them, board units). Written by the
    * layer, read by the ride, whose sum pops over them. Null: no real dice (the drawn ones show). */
   diceAt: { key: number; x: number; y: number } | null;
-} = { cam: null, ride: null, room: null, dice: null, diceAt: null };
+  /** How far round the table the camera has gone (degrees), on a game's opening shot (ui/Board.tsx):
+   * the room turns with the board then, where a table turned by two fingers turns in a room that
+   * stays put. Written by the board, read by the layer. */
+  orbit: number;
+} = { cam: null, ride: null, room: null, dice: null, diceAt: null, orbit: 0 };

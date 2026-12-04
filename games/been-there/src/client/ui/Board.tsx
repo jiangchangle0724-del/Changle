@@ -17,7 +17,8 @@ import { reducedMotion } from "../motion";
 import { serverNow, update } from "../store";
 import { LocalMoney } from "./Local";
 import { SheetFrame } from "./Photo";
-import { LandStamp, Ride, placeCamLayers, project, rest, viewBoard } from "./Ride";
+import { LandStamp, Ride, mix, placeCamLayers, project, rest, viewBoard } from "./Ride";
+import { stage } from "./stage3d";
 import { moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
 import { globeWanted } from "./GlobeLayer";
@@ -290,6 +291,10 @@ export const LEAN = { tv: 30, table: 26 };
  */
 export const DRAW = 2;
 export const boardLean = (big: boolean): number => (big ? LEAN.tv : LEAN.table);
+/** A game's opening shot (the 3D board in its room): how far round the table and how low the camera
+ * goes (degrees), how long the whole shot takes (ms) and how much of that is the going out, and how
+ * new a game has to be for it (ms: a screen that joins later just sees the board). */
+const OPENING = { round: 58, lean: 63, ms: 4400, out: 0.15, fresh: 40_000 };
 /** How far two fingers can lean a phone's board back (degrees): from nearly over it to low over the table. */
 export const LEAN_RANGE = { min: 12, max: 50 };
 
@@ -421,6 +426,8 @@ export function Board({
   const lean = tilt ?? boardLean(!!big);
   // (while two fingers turn the table or lean the board: what they've done so far, drawn at once)
   const live = useRef<{ yaw: number; lean: number | null }>({ yaw: 0, lean: null });
+  /** Ends a game's opening shot, while one plays (below). */
+  const endOpening = useRef<(() => void) | null>(null);
   // Real travelers stand on the leaning board where the screen can draw them (ui/World3D.tsx); the 2D
   // tokens step aside while they show.
   const w3dWanted = world3dWanted();
@@ -507,6 +514,7 @@ export function Board({
     onSize: zoomable ? (next) => setMapSize(next) : undefined,
     onTurn: (deg, done) => {
       if (ride) return;
+      endOpening.current?.();
       live.current.yaw = deg;
       restView();
       if (!done) return;
@@ -517,6 +525,7 @@ export function Board({
     },
     onLean: (deg, done) => {
       if (ride) return;
+      endOpening.current?.();
       // (to half a degree: each lean's fit to the box is worked out once, ui/Ride.tsx leanFit)
       const next = Math.round(2 * Math.max(LEAN_RANGE.min, Math.min(LEAN_RANGE.max, lean + deg))) / 2;
       live.current.lean = next;
@@ -537,6 +546,48 @@ export function Board({
     const w = (el.parentElement ?? el).clientWidth || 1;
     viewBoard(el, c, r.rotation(), w);
   };
+  // A game's opening shot, with the 3D board in its room (not the big screen): the camera comes in low
+  // from round the table, the whole board small on it and the room beyond, and rises to where the
+  // board rests. Once a game, while it's new; a move or two fingers end it.
+  const opened = useRef<number | null>(null);
+  const started = v.game?.startedAt ?? 0;
+  useEffect(() => {
+    const el = view.current;
+    const r = rig.current;
+    if (!w3d || big || ride || !started || !el || !r || opened.current === started || !stage.room?.walls) return;
+    opened.current = started;
+    if (serverNow() - started > OPENING.fresh || live.current.yaw || live.current.lean !== null) return;
+    // (not under a test robot, whose tests measure a board at rest, unless a test asks for it)
+    if (navigator.webdriver && !(window as unknown as { __w3dOpening?: boolean }).__w3dOpening) return;
+    try {
+      if (sessionStorage.getItem("bt.opening") === String(started)) return;
+      sessionStorage.setItem("bt.opening", String(started));
+    } catch {
+      // (private mode: it may play again on a reload)
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const frame = (now: number) => {
+      const p = Math.min(1, (now - t0) / OPENING.ms);
+      const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+      // (out and down from where the board rests, quickly, as the room fades in; then the slow rise back)
+      const e = p < OPENING.out ? 1 - ease(p / OPENING.out) : ease((p - OPENING.out) / (1 - OPENING.out));
+      const rot = r.rotation();
+      const c = p < 1 ? mix(rest(rot - OPENING.round, OPENING.lean), rest(rot, lean), e) : rest(rot, lean);
+      el.classList.remove("easing");
+      stage.orbit = c.rot - rot;
+      viewBoard(el, c, rot, (el.parentElement ?? el).clientWidth || 1);
+      if (p < 1) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    // (two fingers on the board take it over: ui/mapView.ts calls onTurn and onLean, below)
+    endOpening.current = () => {
+      cancelAnimationFrame(raf);
+      stage.orbit = 0;
+      endOpening.current = null;
+    };
+    return () => endOpening.current?.();
+  }, [w3d, started, !!ride, lean]);
   const hint = useMapHint(zoomable && size !== "s" && !moving);
   // Between moves the board rests as it lies (a move's camera has it meanwhile: ui/Ride.tsx), and on
   // the big screen its globe and centre card stand over its middle. Only a new lean eases over

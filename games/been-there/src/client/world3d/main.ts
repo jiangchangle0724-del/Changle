@@ -130,6 +130,9 @@ export interface FrameIn {
   day?: number;
   /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
   dice?: DiceIn | null;
+  /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
+   * with the board by that much, where otherwise it stays put on the screen as the board turns. */
+  orbit?: number;
 }
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -170,14 +173,17 @@ export interface WorldApi {
   /** Draw less, a screen being slow: one step down `QUALITY`. The step it's at now, or null: nothing
    * left to give up (ui/World3D.tsx then goes back to the 2D board). */
   lighten(): number | null;
-  /** Hold the drawing back for a few frames (when the camera next rests, or within a couple of seconds
-   * anyway), so the page can tell what its frames take without it: a browser holding every frame back
-   * (a phone saving its battery draws 30 a second, a window out of sight fewer) is not a slow drawing. */
+  /** Hold the drawing back for a few frames (when the camera next rests, or within `PROBE_PATIENCE`
+   * frames anyway), so the page can tell what its frames take without it: a browser holding every
+   * frame back (a phone saving its battery draws 30 a second, a window out of sight fewer) is not a
+   * slow drawing. */
   probe(): void;
 }
 
-/** A probe: this many frames not drawn. */
+/** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
+ * (frames, not seconds: ui/World3D.tsx counts the same way how long it waits for them). */
 const PROBE = 6;
+export const PROBE_PATIENCE = 30;
 
 /** What a screen draws, from the most to the least: at most so many pixels to the screen's pixel, and
  * the lamp's shadow map (0: no shadows, nothing cast on the board). A light phone starts a step down;
@@ -211,6 +217,11 @@ const BASES = ["idle", "walk", "run", "samba"] as const;
 type Base = (typeof BASES)[number];
 /** Walking and running speeds the clips are made for (board units a second at a phone's size, per metre). */
 const WALK_MPS = 1.35;
+/** The layer's own clock (ms): the time its moves have been given, a slow frame counting for no more
+ * than 60 ms of it. How long a talk between two travelers lasts is kept on it, so on a slow screen a
+ * talk lasts as many frames as on a quick one: long enough to turn to each other and say their piece.
+ * (When one begins goes by the real clock, like every pause between a traveler's looks about.) */
+let clock = 0;
 /** How near (metres, at a traveler's size) another traveler stands for the two to talk now and then:
  * on the same space. */
 const CHAT_R = 1.6;
@@ -279,7 +290,8 @@ function cameraFor(f: FrameIn, view: Matrix4, proj: Matrix4) {
   const Tx = f.ox + f.m * (hh + (c.mx ?? 0) * k + mz * (ox - hh));
   const Ty = f.oy + f.m * (hh + (c.my ?? 0) * k + mz * (oy - hh));
   const n = 0.08 * L;
-  const fa = 6 * L;
+  // (far enough for the room beyond the table: its wall is some three metres off)
+  const fa = 40 * L;
   const W = f.w,
     H = f.h;
   proj.set(
@@ -1086,9 +1098,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let calm = 0;
   let camWas = "";
   let skip = false;
-  // (a probe asked for (when; -1: just now), and the frames of it still to hold back; whether the last
-  // frame was drawn)
-  let probeAsked = 0;
+  // (a probe asked for: how many frames it has waited for the camera to rest, -1: none asked; the
+  // frames of it still to hold back; whether the last frame was drawn)
+  let probeWait = -1;
   let hold = 0;
   let drew = false;
   const frame = (now: number) => {
@@ -1111,10 +1123,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
             t.gone > 0,
         );
       // (a probe waits for the camera to rest, the travelers then only stopping a moment; not for long)
-      if (probeAsked < 0) probeAsked = now;
-      if (probeAsked && ((camNow === camWas && !f.ride) || now - probeAsked > 2500)) {
-        probeAsked = 0;
-        hold = PROBE;
+      if (probeWait >= 0) {
+        if ((camNow === camWas && !f.ride) || probeWait >= PROBE_PATIENCE) {
+          probeWait = -1;
+          hold = PROBE;
+        } else probeWait++;
       }
       camWas = camNow;
       calm = busy ? 0 : calm + 1;
@@ -1127,6 +1140,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     const dt = last ? Math.min(0.06, (now - last) / 1000) : 0;
     last = now;
+    clock += dt * 1000;
     if (!f || f.cam.tilt < 0.05 || f.w < 2 || f.h < 2) {
       o.canvas.style.visibility = "hidden";
       return;
@@ -1149,8 +1163,10 @@ export function mountWorld(o: WorldOptions): WorldApi {
     camera.projectionMatrix.copy(proj);
     camera.projectionMatrixInverse.copy(proj).invert();
     eye.setFromMatrixPosition(camera.matrixWorld);
-    // the lights stay where they are in the room as the table turns under them
-    const yaw = Math.atan2(eye.x, eye.z);
+    // the lights stay where they are in the room as the table turns under them (`yaw`: the camera's
+    // way round the board; the room's: less what the camera itself has gone round the table)
+    const camYaw = Math.atan2(eye.x, eye.z);
+    const yaw = camYaw - ((f.orbit ?? 0) * Math.PI) / 180;
     const at = (az: number, el: number, d: number, out: Vector3) =>
       out.set(
         Math.sin(yaw + az) * Math.cos(el) * d,
@@ -1172,12 +1188,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
         o.room!.onLook(r);
       }
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
-        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall };
+        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0 };
     }
     globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
-    if (dice.update(f.dice ?? null, thrower, f.tokens, yaw, dt) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
+    if (dice.update(f.dice ?? null, thrower, f.tokens, camYaw, dt) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
@@ -1210,7 +1226,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       } else {
         // standing: facing the table's edge nearest the viewer (dancing Rio's samba, for the table too),
         // or, talking with another traveler on its space, that one
-        const other = tr.chat && now < tr.chat.until ? travelers.get(tr.chat.other) : undefined;
+        const other = tr.chat && clock < tr.chat.until ? travelers.get(tr.chat.other) : undefined;
         goal = other
           ? Math.atan2(other.pos.x - tr.pos.x, other.pos.z - tr.pos.z)
           : Math.atan2(eye.x - tr.pos.x, eye.z - tr.pos.z);
@@ -1219,8 +1235,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       // (a talk ends when its time is up, or either of them moves on or has its turn)
       if (tr.chat) {
         const o = travelers.get(tr.chat.other);
-        if (now > tr.chat.until || t.now || tr.speed > 4 || !o || o.speed > 4 || o.now) tr.chat = null;
-        else if (tr.chat.answer && now > tr.chat.answer && tr.baseNow === "idle") {
+        if (clock > tr.chat.until || t.now || tr.speed > 4 || !o || o.speed > 4 || o.now) tr.chat = null;
+        else if (tr.chat.answer && clock > tr.chat.answer && tr.baseNow === "idle") {
           tr.chat.answer = 0;
           tr.gesture(Math.random() < 0.7 ? "nod" : "shake");
         }
@@ -1251,11 +1267,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
               if (o !== tr && !o.now && !o.chat && o.baseNow === "idle" && o.speed < 1 && o.pos.distanceTo(tr.pos) < CHAT_R * scale)
                 mate = o;
           if (mate && Math.random() < 0.65) {
-            const until = now + 4200 + Math.random() * 1800;
+            const until = clock + 4200 + Math.random() * 1800;
             tr.chat = { other: mate.seat, until, answer: 0 };
-            mate.chat = { other: tr.seat, until, answer: now + 1300 + Math.random() * 500 };
+            mate.chat = { other: tr.seat, until, answer: clock + 1300 + Math.random() * 500 };
             tr.gesture(Math.random() < 0.5 ? "think" : "nod");
-            mate.fidget = Math.max(mate.fidget, until + 2000);
+            mate.fidget = Math.max(mate.fidget, now + (until - clock) + 2000);
           } else tr.gesture(Math.random() < 0.7 ? "look" : "nod");
         }
         tr.fidget = now + 8000 + Math.random() * 10000;
@@ -1381,7 +1397,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       return level;
     },
     probe() {
-      if (!probeAsked && !hold) probeAsked = -1;
+      if (probeWait < 0 && !hold) probeWait = 0;
     },
   };
 }
