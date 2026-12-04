@@ -17,6 +17,7 @@ import { centsOf, multiFor } from "../../engine/multi";
 import { weighed } from "../../engine/types";
 import { ApiFail, booted, getShop, keepShop, keptShops, photoUrl, saveCart, savedCart, type Cart } from "../api";
 import { flyToCart } from "./fly";
+import { keptShopToo } from "./push";
 import { Good, tilesOf } from "./Good";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet } from "./Ways";
@@ -295,7 +296,15 @@ export function ShopView({ slug }: { slug: string }) {
         </span>
         <div class="shop-title">
           <h1 ref={nameRef}>{shop.name}</h1>
-          <Keep name={shop.name} kept={kept} onKeep={(on) => setKept(keepShop(slug, on, { name: shop.name, kind: shop.kind, logo: look.logo, color: look.color }).includes(slug))} />
+          <Keep
+            name={shop.name}
+            kept={kept}
+            onKeep={(on) => {
+              setKept(keepShop(slug, on, { name: shop.name, kind: shop.kind, logo: look.logo, color: look.color }).includes(slug));
+              // (上新提醒 on: this one joins it, or leaves)
+              void keptShopToo(slug, on);
+            }}
+          />
         </div>
         {shop.tagline && <p class="shop-tagline">{shop.tagline}</p>}
         <p class="shop-kind">

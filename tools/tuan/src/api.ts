@@ -507,6 +507,8 @@ export interface PushState {
   orders?: number;
   /** a phone's kept goods (POST /tuan/api/goods/push): how many it's told of (the public ones) */
   goods?: number;
+  /** a phone's kept shops (POST /tuan/api/shops/push): how many it's told of (the live ones) */
+  shops?: number;
 }
 /** What a merchant's notification says once its button was pressed (POST /tuan/api/push/act). */
 export interface PushActed {

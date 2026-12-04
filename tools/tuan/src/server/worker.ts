@@ -25,6 +25,7 @@
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms>
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
+//   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
 //   POST /tuan/api/coupons/look               the coupons this phone claimed ({ offers: [{ offerId, codes }] }, 40 at most), as they stand
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
@@ -54,7 +55,7 @@ import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { actedMessage, newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, byDay, newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { photosOf, readLook } from "../engine/look";
@@ -68,7 +69,7 @@ import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, dropSub, keepGoodSub, keepSub, pushKeys, readActPass, sendPushes, subsOf, tellKeepers, testHostOf, toldOrders, type PushKind } from "./push";
+import { actPass, dropSub, keepGoodSub, keepShopSub, keepSub, pushKeys, readActPass, sendPushes, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -715,6 +716,25 @@ async function goodsPush(req: Request, env: Env, now: number): Promise<Response>
   return json({ on: true, goods: looked.size } satisfies PushState);
 }
 
+/** A phone asks to be told of what's new at the shops it kept (上新提醒), or not any more: the live ones, from now on. */
+async function shopsPush(req: Request, env: Env, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, PUSH_BODY_MAX + NEWS_SHOPS_MAX * 60);
+  const sub = readSub(input?.sub, testHostOf(env));
+  const asked = Array.isArray(input?.shops) ? (input.shops as unknown[]) : null;
+  if (!input || (input.do !== "on" && input.do !== "off") || !sub || !asked || asked.length > NEWS_SHOPS_MAX || !asked.every((slug): slug is string => typeof slug === "string" && SLUG_RE.test(slug))) return refuse("bad");
+  const slugs = [...new Set(asked)];
+  if (input.do === "off") {
+    for (const slug of slugs) await dropSub(db, "shop", slug, sub.endpoint);
+    return json({ on: false, shops: slugs.length } satisfies PushState);
+  }
+  const live = slugs.length ? (await db.prepare(`SELECT slug FROM shops WHERE slug IN (${slugs.map(() => "?").join(", ")}) AND status = 'live'`).bind(...slugs).all<{ slug: string }>()).results.map((row) => row.slug) : [];
+  const lang = readLang(input.lang);
+  // (in the order asked, the last kept first: so the first kept are the ones let go past the limit)
+  for (const slug of slugs.filter((one) => live.includes(one)).reverse()) await keepShopSub(db, slug, sub, lang, now);
+  return json({ on: true, shops: live.length } satisfies PushState);
+}
+
 /** A phone asks to be told of all its orders at once (我的), or not any more: each with its four digits, as 我的 reads them; the ones that don't hold are left out and counted. */
 async function minePush(req: Request, env: Env, now: number): Promise<Response> {
   const db = env.DB;
@@ -1339,6 +1359,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "coupons" && b === "look" && post) return seeCoupons(req, db, now);
   if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);
+  if (n === 2 && a === "shops" && b === "push" && post) return shopsPush(req, env, now);
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
@@ -1427,8 +1448,12 @@ export default {
     const run = (async () => {
       await ensureSchema(env.DB);
       await flush(env, Date.now());
-      // 收藏提醒: the goods phones kept, a few each run (a failure here doesn't stop the mail, nor the mail this)
-      await tellKeepers(env, Date.now()).catch((e) => console.error("tuan kept goods", e));
+      // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
+      // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
+      if (byDay(Date.now())) {
+        await tellKeepers(env, Date.now()).catch((e) => console.error("tuan kept goods", e));
+        await tellShopKeepers(env, Date.now()).catch((e) => console.error("tuan kept shops", e));
+      }
     })();
     if (ctx) ctx.waitUntil(run);
     await run;

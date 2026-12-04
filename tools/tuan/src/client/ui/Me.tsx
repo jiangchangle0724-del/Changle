@@ -256,6 +256,13 @@ export function Me() {
           <h2 class="home-title" id="me-kept">
             {t("homeKept")}
           </h2>
+          {/* 上新提醒: every shop kept here, told when one starts a group buy or adds goods (push.tsx); one kept later joins by itself */}
+          {pushCan() !== "no" && (
+            <div class="me-notify">
+              <p class="me-notify-line">{t("meShopsNotifyLine")}</p>
+              <PushToggle where={{ kind: "shops", shops: kept.map((shop) => shop.slug) }} label={t("meShopsNotify")} say={setToast} />
+            </div>
+          )}
           <ul class="again">
             {kept.map((shop) => (
               <li key={shop.slug}>

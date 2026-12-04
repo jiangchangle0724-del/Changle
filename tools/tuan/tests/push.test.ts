@@ -3,7 +3,8 @@
 // be told, and what it's told (src/engine/push.ts, src/server/push.ts).
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { actedMessage, keptMessage, newOrderMessage, orderMessage, readSub, type KeptNow } from "../src/engine/push";
+import { actedMessage, byDay, keptMessage, newOrderMessage, orderMessage, readSub, shopNewsMessage, type KeptNow } from "../src/engine/push";
+import { vancouverTime } from "../src/engine/time";
 import { takeOrder } from "../src/engine/order";
 import type { OfferBook, Order } from "../src/engine/types";
 import { actPass, b64u, encrypt, pushKeys, readActPass, unb64u, vapid } from "../src/server/push";
@@ -198,6 +199,22 @@ describe("what a phone is told", () => {
     expect(keptMessage("cheaper", "zh", pork, 799, NOW).b).toBe("五花肉 · $6.99/磅（原来 $7.99/磅）· 大米团");
     expect(keptMessage("back", "zh", pork, 699, NOW)).toMatchObject({ t: "你收藏的商品补货了", b: "五花肉 · $6.99/磅 · 大米团", g: "good-pork" });
     expect(keptMessage("back", "en", pork, 699, NOW).b).toBe("五花肉 · $6.99/lb · 大米团");
+  });
+
+  it("what's new at a shop someone kept (上新提醒): a new group buy, or several; new goods, the first two and how many (a good's options one); a tap to it, or the shop", () => {
+    const shop = { slug: "rice-club", name: "大米团" };
+    const goods = (...names: string[]) => names.map((name, n) => ({ offerId: "store111", itemId: `i${n}`, name }));
+    expect(shopNewsMessage("zh", { ...shop, offers: [{ id: "aaaa2222", title: "本周大米团" }], goods: [] })).toEqual({ t: "你收藏的店开新团了", b: "大米团 · 本周大米团", u: "/tuan/t/aaaa2222", g: "shop-rice-club" });
+    expect(shopNewsMessage("zh", { ...shop, offers: [{ id: "aaaa2222", title: "本周大米团" }, { id: "bbbb3333", title: "海鲜团" }], goods: goods("五常大米", "土鸡蛋", "黄小米") })).toMatchObject({ b: "大米团 · 本周大米团 等 2 个团 · 还上新了 五常大米、土鸡蛋 等 3 样", u: "/tuan/s/rice-club" });
+    expect(shopNewsMessage("en", { ...shop, offers: [{ id: "aaaa2222", title: "Rice this week" }, { id: "bbbb3333", title: "Seafood" }], goods: goods("Rice") })).toMatchObject({ t: "A shop you kept started a group buy", b: "大米团 · Rice this week and 1 more · also new: Rice" });
+    expect(shopNewsMessage("zh", { ...shop, offers: [], goods: goods("五常大米", "五常大米") })).toEqual({ t: "你收藏的店上新了", b: "大米团 · 五常大米", u: "/tuan/t/store111/i0", g: "shop-rice-club" });
+    expect(shopNewsMessage("zh", { ...shop, offers: [], goods: goods("五常大米", "土鸡蛋") })).toMatchObject({ b: "大米团 · 五常大米、土鸡蛋", u: "/tuan/s/rice-club" });
+    expect(shopNewsMessage("en", { ...shop, offers: [], goods: goods("Rice", "Eggs", "Millet", "Lamb") })).toMatchObject({ t: "New at a shop you kept", b: "大米团 · Rice, Eggs and 2 more" });
+  });
+
+  it("收藏提醒 and 上新提醒 by day only: 9 in the morning to 9 at night, Vancouver's clock", () => {
+    const at = (hour: number, minute = 0) => vancouverTime("2026-12-04", hour, minute);
+    expect([at(8, 59), at(9), at(12), at(20, 59), at(21), at(2)].map(byDay)).toEqual([false, true, true, true, false, false]);
   });
 });
 

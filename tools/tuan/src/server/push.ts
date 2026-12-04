@@ -8,7 +8,7 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { GOODS_PER_PHONE, keptMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub } from "../engine/push";
+import { GOODS_PER_PHONE, keptMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import { lookGoods } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
@@ -142,7 +142,7 @@ export async function readActPass(keys: PushKeys, pass: unknown, now: number): P
 
 // ---------- the phones that asked ----------
 
-export type PushKind = "merchant" | "order" | "good";
+export type PushKind = "merchant" | "order" | "good" | "shop";
 export interface KeptSub extends PushSub {
   lang: PushLang;
   /** the account's email, or the order's code */
@@ -181,6 +181,19 @@ export async function keepGoodSub(db: D1Database, ref: string, sub: PushSub, lan
     db
       .prepare("DELETE FROM push_subs WHERE kind = 'good' AND endpoint = ?1 AND ref NOT IN (SELECT ref FROM push_subs WHERE kind = 'good' AND endpoint = ?1 ORDER BY created_at DESC LIMIT ?2)")
       .bind(sub.endpoint, GOODS_PER_PHONE),
+  ]);
+}
+
+/** A phone asks to be told of a shop it kept (上新提醒): what's new there from now on; asked again, from where it was (what it wasn't told yet still is). */
+export async function keepShopSub(db: D1Database, slug: string, sub: PushSub, lang: PushLang, now: number): Promise<void> {
+  await db.batch([
+    db
+      .prepare("INSERT INTO push_subs (kind, ref, endpoint, p256dh, auth, lang, created_at, since) VALUES ('shop', ?1, ?2, ?3, ?4, ?5, ?6, ?6) ON CONFLICT (kind, ref, endpoint) DO UPDATE SET p256dh = ?3, auth = ?4, lang = ?5, created_at = ?6")
+      .bind(slug, sub.endpoint, sub.p256dh, sub.auth, lang, now),
+    db.prepare("UPDATE push_subs SET p256dh = ?2, auth = ?3 WHERE endpoint = ?1").bind(sub.endpoint, sub.p256dh, sub.auth),
+    db
+      .prepare("DELETE FROM push_subs WHERE kind = 'shop' AND endpoint = ?1 AND ref NOT IN (SELECT ref FROM push_subs WHERE kind = 'shop' AND endpoint = ?1 ORDER BY created_at DESC LIMIT ?2)")
+      .bind(sub.endpoint, SHOPS_PER_PHONE),
   ]);
 }
 
@@ -287,5 +300,74 @@ export async function tellKeepers(env: Env, now: number): Promise<void> {
     }
   }
   if (marks.length) await db.batch(marks);
+  await sendPushes(env, sends, now);
+}
+
+// ---------- 上新提醒: the shops phones kept ----------
+
+/**
+ * Each run of the timer (by day: engine/push.ts byDay), after the kept goods: the shops phones kept,
+ * the longest unlooked first. A phone is told once of what's new at one since it was last told (a
+ * group buy opened that still takes orders; goods of the shop's own added that can be had), one shop
+ * a phone a run; then from just after the newest of it. A shop that's gone lets its phones go; one
+ * not live just now says nothing.
+ */
+export async function tellShopKeepers(env: Env, now: number): Promise<void> {
+  const db = env.DB;
+  const { results } = await db
+    .prepare("SELECT rowid AS at, ref, endpoint, p256dh, auth, lang, since FROM push_subs WHERE kind = 'shop' ORDER BY looked_at, created_at LIMIT ?")
+    .bind(KEPT_LOOKED_MAX)
+    .all<{ at: number; ref: string; endpoint: string; p256dh: string; auth: string; lang: string; since: number }>();
+  if (!results.length) return;
+  await db.prepare(`UPDATE push_subs SET looked_at = ? WHERE rowid IN (${results.map(() => "?").join(", ")})`).bind(now, ...results.map((row) => row.at)).run();
+  const slugs = [...new Set(results.map((row) => row.ref))];
+  const marks = slugs.map(() => "?").join(", ");
+  const since = Math.min(...results.map((row) => row.since));
+  const [shops, offers, goods] = await db.batch<Record<string, unknown>>([
+    db.prepare(`SELECT slug, name, status FROM shops WHERE slug IN (${marks})`).bind(...slugs),
+    db
+      .prepare(
+        `SELECT s.slug, f.id, f.title, f.created_at FROM offers f JOIN shops s ON s.id = f.shop_id
+         WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'group' AND f.status = 'open' AND f.closes_at > ? AND f.created_at >= ?
+         ORDER BY f.created_at DESC LIMIT 100`,
+      )
+      .bind(...slugs, now, since),
+    db
+      .prepare(
+        `SELECT s.slug, i.offer_id, i.id, i.name, i.created_at FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+         WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'store' AND f.status = 'open' AND i.created_at >= ? AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
+         ORDER BY i.created_at DESC, i.pos LIMIT 300`,
+      )
+      .bind(...slugs, since),
+  ]);
+  const shopOf = new Map(shops.results.map((row) => [String(row.slug), row]));
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const later: D1PreparedStatement[] = [];
+  for (const row of results) {
+    const shop = shopOf.get(row.ref);
+    if (!shop) {
+      later.push(db.prepare("DELETE FROM push_subs WHERE kind = 'shop' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
+      continue;
+    }
+    const opened = offers.results.filter((one) => one.slug === row.ref && Number(one.created_at) >= row.since);
+    const added = goods.results.filter((one) => one.slug === row.ref && Number(one.created_at) >= row.since);
+    if (!opened.length && !added.length) continue;
+    // (one word a phone a run: a second shop's news for it waits for the next run, the longest waiting first)
+    if (sends.length >= KEEPERS_PER_RUN || sends.some((send) => send.sub.endpoint === row.endpoint)) {
+      later.push(db.prepare("UPDATE push_subs SET looked_at = 0 WHERE kind = 'shop' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
+      continue;
+    }
+    const lang: PushLang = row.lang === "en" ? "en" : "zh";
+    const news: ShopNewsNow = {
+      slug: row.ref,
+      name: String(shop.name),
+      offers: opened.map((one) => ({ id: String(one.id), title: String(one.title) })),
+      goods: added.map((one) => ({ offerId: String(one.offer_id), itemId: String(one.id), name: String(one.name) })),
+    };
+    sends.push({ sub: { ref: row.ref, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, lang }, message: shopNewsMessage(lang, news) });
+    const newest = Math.max(...[...opened, ...added].map((one) => Number(one.created_at)));
+    later.push(db.prepare("UPDATE push_subs SET since = ? WHERE kind = 'shop' AND ref = ? AND endpoint = ?").bind(newest + 1, row.ref, row.endpoint));
+  }
+  if (later.length) await db.batch(later);
   await sendPushes(env, sends, now);
 }

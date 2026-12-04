@@ -966,6 +966,11 @@ test("补货和上新: 我的 says what's new at a shop kept (its goods put up t
   await expect(card.locator(".news-who .hint")).toHaveText(`上新 ${items.length} 样`);
   await expect(card.locator(".good-name").first()).toBeVisible();
   await fits(buyer, "我的 with what's new");
+  // 上新提醒 under the shops kept: told when one starts a group buy or adds something (an iPhone, once the app is on its home screen)
+  const shops = buyer.locator("section[aria-labelledby='me-kept']");
+  await expect(shops.locator(".me-notify-line")).toHaveText("开新团或上新时通知你");
+  await shops.getByRole("button", { name: "上新提醒" }).click();
+  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
   await card.locator(".news-head").click();
   await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
 });
@@ -1174,13 +1179,14 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   await buyer.goto("/tuan/me");
   await expect(buyer.locator(".me-order", { hasText: code })).toContainText("待确认");
   // an order under way: a bell to be told of them all as they move (an iPhone, once the app is on its home screen)
-  await expect(buyer.locator(".me-notify-line")).toHaveText("订单有变化时，手机锁着也通知你");
-  await buyer.locator(".me-notify").getByRole("button", { name: "订单通知" }).click();
+  const orders = buyer.locator("section[aria-labelledby='me-orders']");
+  await expect(orders.locator(".me-notify-line")).toHaveText("订单有变化时，手机锁着也通知你");
+  await orders.locator(".me-notify").getByRole("button", { name: "订单通知" }).click();
   await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
   await buyer.reload();
-  // (none under way: no bell)
-  await expect(buyer.locator(".me-notify")).toHaveCount(0);
+  // (none under way: no bell for the orders)
+  await expect(orders.locator(".me-notify")).toHaveCount(0);
   await expect(buyer.locator(".tabs .tab")).toHaveText(["全部 1", "进行中 0", "待评价 1"]);
   await buyer.locator(".tabs").getByRole("button", { name: "待评价 1" }).click();
   await expect(buyer.locator(".me-orders > li")).toHaveCount(1);

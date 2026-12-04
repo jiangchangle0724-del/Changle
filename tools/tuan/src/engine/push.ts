@@ -7,6 +7,7 @@
 import { dollars } from "./money";
 import { dueOf } from "./summary";
 import type { Sale } from "./sale";
+import { vancouverHour } from "./time";
 import { weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
@@ -50,6 +51,25 @@ export const SUBS_PER_ACCOUNT = 10;
 export const ORDERS_PER_PHONE = 30;
 /** Goods one phone is told of: as many as a phone keeps (src/client/api.ts keepGood). */
 export const GOODS_PER_PHONE = 60;
+/** Shops one phone is told of: as many as a phone keeps (src/client/api.ts keepShop). */
+export const SHOPS_PER_PHONE = 30;
+
+/**
+ * 收藏提醒 and 上新提醒 are told by day only: from 9 in the morning to 9 at night on Vancouver's
+ * clock (what comes in the night waits for the morning). An order's news goes at once.
+ */
+export const byDay = (now: number): boolean => {
+  const hour = vancouverHour(now);
+  return hour >= 9 && hour < 21;
+};
+
+/** A shop a phone kept, and what's new there since it was last told: group buys opened, goods of its own added (the newest first). */
+export interface ShopNewsNow {
+  slug: string;
+  name: string;
+  offers: { id: string; title: string }[];
+  goods: { offerId: string; itemId: string; name: string }[];
+}
 /** Phones told at once: a request may make only so many of its own (the free plan's 50), and a few go to the database and mail. */
 export const PUSH_SENDS_MAX = 40;
 const ENDPOINT_MAX = 1000;
@@ -138,6 +158,28 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
     return zh ? ["到货了，按约好的时间送", said || where] : ["In: coming as arranged", said || where];
   })();
   return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
+}
+
+/**
+ * What's new at a shop a phone kept: a new group buy ("你收藏的店开新团了": its title, or how many),
+ * new goods after it if there are some too; or new goods of its own ("上新了": the first two, and how
+ * many). A tap opens the group buy or the good, or the shop when there are several.
+ */
+export function shopNewsMessage(lang: PushLang, news: ShopNewsNow): PushMessage {
+  const zh = lang === "zh";
+  // (a good's options are one good)
+  const names = [...new Set(news.goods.map((good) => good.name))];
+  const goods = !names.length ? "" : zh ? `${names.slice(0, 2).join("、")}${names.length > 2 ? ` 等 ${names.length} 样` : ""}` : `${names.slice(0, 2).join(", ")}${names.length > 2 ? ` and ${names.length - 2} more` : ""}`;
+  const g = `shop-${news.slug}`;
+  const [offer] = news.offers;
+  if (offer) {
+    const several = news.offers.length > 1;
+    const what = zh ? `${offer.title}${several ? ` 等 ${news.offers.length} 个团` : ""}` : `${offer.title}${several ? ` and ${news.offers.length - 1} more` : ""}`;
+    const also = goods ? (zh ? ` · 还上新了 ${goods}` : ` · also new: ${goods}`) : "";
+    return { t: zh ? "你收藏的店开新团了" : "A shop you kept started a group buy", b: `${news.name} · ${what}${also}`, u: several ? `/tuan/s/${news.slug}` : `/tuan/t/${offer.id}`, g };
+  }
+  const [first] = news.goods;
+  return { t: zh ? "你收藏的店上新了" : "New at a shop you kept", b: `${news.name} · ${goods}`, u: names.length === 1 && first ? `/tuan/t/${first.offerId}/${first.itemId}` : `/tuan/s/${news.slug}`, g };
 }
 
 /**
