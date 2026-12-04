@@ -494,7 +494,7 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
-  type Now = { p: number; sun: number; lamp: number; key: number; wall: string };
+  type Now = { p: number; sun: number; lamp: number; key: number; wall: string; dark: number; leak: number };
   const room = () =>
     p.page.evaluate(() => {
       const w = window as unknown as { __w3dRoom?: Now; __w3dSeen?: number[][] };
@@ -509,6 +509,10 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   await expect.poll(async () => (await room()).now?.sun ?? 0, { timeout: 20_000 }).toBeGreaterThan(2);
   const day = await room();
   expect(day.now!.lamp).toBe(0);
+  // (the picture's grade: its corners a little dark, and no sun leaking in at its side while it's high)
+  expect(day.now!.dark).toBeGreaterThan(0.1);
+  expect(day.now!.dark).toBeLessThan(0.16);
+  expect(day.now!.leak).toBe(0);
   const wood = day.seen!.findIndex((px) => px[3] === 255 && px[0] - px[2] > 40);
   expect(wood, "the table shows somewhere round the board").toBeGreaterThanOrEqual(0);
   expect(day.seen!.some((px) => px[3] < 120), "the board's face shows through the drawing").toBe(true);
@@ -520,6 +524,7 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   expect(dusk.now!.sun).toBeGreaterThan(0);
   expect(dusk.now!.sun).toBeLessThan(day.now!.sun);
   expect(dusk.now!.wall).not.toBe(day.now!.wall);
+  expect(dusk.now!.leak, "the low sun leaks in from the window's side").toBeGreaterThan(0.02);
 
   // The night: the lamp over the table and no sun; the table darker than by day, the far wall dark.
   await at(0.7);
@@ -528,6 +533,8 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   expect(night.now!.sun).toBe(0);
   expect(night.now!.key).toBeGreaterThan(0);
   expect(night.now!.wall).not.toBe(dusk.now!.wall);
+  expect(night.now!.dark, "the corners are darkest at night").toBeGreaterThan(0.28);
+  expect(night.now!.leak).toBe(0);
   expect(light(night.seen![wood]), "the table at night").toBeLessThan(light(day.seen![wood]));
 
   // The morning after: the sun again.

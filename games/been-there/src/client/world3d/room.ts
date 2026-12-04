@@ -20,6 +20,7 @@ import {
   LatheGeometry,
   Mesh,
   MeshStandardMaterial,
+  PlaneGeometry,
   Points,
   RepeatWrapping,
   RingGeometry,
@@ -90,6 +91,16 @@ const WINDOW = { az: 50, up: 500, w: 210, h: 300, bar: 15, hi: [170, 130], lo: [
 
 /** The table: its radius (a board is 500: some 1.4 m across) and how thick its top is. */
 const TABLE = { r: 1180, thick: 46 };
+/** The grade: how much the panes of sun glow past their edges (of their own light); how dark the
+ * frame's corners go by day and after dark; how much of the low sun leaks in from the window's side. */
+const GRADE = { bloom: 0.26, dark: [0.14, 0.3] as [number, number], leak: 0.13 };
+
+/** The grade for a moment's light: how dark the frame's corners are (0 to 1), and how much of the sun
+ * leaks in from the window's side (none till it's getting low, none once it has gone). */
+export function gradeAt(l: { sunI: number; low: number }): { dark: number; leak: number } {
+  const sunOn = Math.min(1, l.sunI / 1.4);
+  return { dark: GRADE.dark[0] + (GRADE.dark[1] - GRADE.dark[0]) * (1 - sunOn), leak: GRADE.leak * sunOn * Math.min(1, Math.max(0, (l.low - 0.3) / 0.5)) };
+}
 /** How far in from the edge of its frame the big screen's table fades out (CSS px). */
 const EDGE = 36;
 
@@ -104,6 +115,9 @@ export interface RoomNow {
   lamp: number;
   wall: string;
   glow: string;
+  /** The picture's grade now (`gradeAt`): how dark its corners, how much sun leaks in at its side. */
+  dark: number;
+  leak: number;
 }
 
 /** A small deterministic run of numbers (the table's grain is the same on every phone). */
@@ -345,12 +359,14 @@ uniform vec3 mLamp;
 uniform float mTown;
 uniform vec4 mWall;
 uniform vec3 lampDir;
+uniform float bloom;
 varying vec2 vP;
 void main() {
   vec3 P = vec3(vP.x, planeY, vP.y);
   // The sun through the window: back along its ray to the window's wall, and through a pane or not
   // (the edges softer the further the light has come).
   float lit = 0.0;
+  float halo = 0.0;
   float toward = dot(sunDir, wn);
   if (toward > 0.05) {
     float s = dot(w0 - P, wn) / toward;
@@ -361,14 +377,20 @@ void main() {
     lit = 1.0 - smoothstep(-soft, soft, max(d.x, d.y));
     lit *= smoothstep(win.z - soft * 0.5, win.z + soft * 0.5, abs(abs(q.x) - win.x / 3.0));
     lit *= smoothstep(win.z - soft * 0.5, win.z + soft * 0.5, abs(q.y));
+    // (and their glow: so bright a light spills past the panes' edges and over their bars, as it
+    // does in an eye or a lens)
+    halo = 1.0 - clamp(max(d.x, d.y) / (170.0 + s * 0.05), 0.0, 1.0);
+    halo *= halo;
   }
   // The lamp's pool of light over the middle of the table.
   float pool = 1.0 - smoothstep(160.0, 1250.0, length(vP));
   pool *= pool;
   // (no panes of light once the sun is gone)
-  lit *= clamp((sunCol.r + sunCol.g + sunCol.b) * 4.0, 0.0, 1.0);
+  float sunUp = clamp((sunCol.r + sunCol.g + sunCol.b) * 4.0, 0.0, 1.0);
+  lit *= sunUp;
+  halo *= sunUp;
   float a = shade.a * (1.0 - 0.85 * max(pool * step(0.001, lampCol.r + lampCol.g), lit));
-  vec3 add = (sunCol * lit + lampCol * pool) * gain;
+  vec3 add = (sunCol * (lit + halo * bloom) + lampCol * pool) * gain;
   // The wood and the board's lacquer are polished: seen low across them they show the room's far
   // window and its lamps (where the eye's ray, turned up off the table, meets the wall), stronger
   // the lower the eye; and from above, a glint of the lamp over the table.
@@ -398,6 +420,26 @@ void main() {
   // (and at the edge of its frame, which is close round the board there)
   if (frame.z > 0.0) edge *= smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));
   gl_FragColor = vec4((shade.rgb * a + add) * edge, a * edge);
+}`,
+};
+
+/** The picture's grade, drawn over everything in the frame (not the big screen's, whose table ends in
+ * the night round it): its corners darker (a lens's own fall-off: the eye goes to the board), and the
+ * low sun's light leaking in from the window's side of the frame. */
+const GRADED = {
+  vertex: `void main() {
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`,
+  fragment: `uniform vec3 frame;
+uniform vec4 dark;
+uniform vec3 leak;
+uniform vec3 leakCol;
+void main() {
+  vec2 c = gl_FragCoord.xy / frame.xy * 2.0 - 1.0;
+  float r = length(c) * 0.7071;
+  float a = dark.a * smoothstep(0.52, 1.0, r);
+  float side = clamp(dot(c, leak.xy) * 0.5 + 0.5, 0.0, 1.0);
+  gl_FragColor = vec4(dark.rgb * a + leakCol * (leak.z * side * side * side), a);
 }`,
 };
 
@@ -458,7 +500,9 @@ export class Room {
   /** The drawing's size in its own pixels, and how far in from its edge the big screen's table fades. */
   private frame = { value: new Vector3(1, 1, 0) };
   private soft: boolean;
-  private now: RoomNow = { p: 0, sun: 0, lamp: 0, wall: "", glow: "" };
+  private grade: ShaderMaterial | null = null;
+  private toWindow = new Vector3();
+  private now: RoomNow = { p: 0, sun: 0, lamp: 0, wall: "", glow: "", dark: 0, leak: 0 };
   private light = newLight();
   private lamp = new Color(LAMP.color);
   private shade = new Color();
@@ -526,6 +570,7 @@ export class Room {
       mTown: this.backdrop?.shown.town ?? { value: 0 },
       mWall: { value: new Vector4(ROOM.wall, ROOM.low, ROOM.top, ROOM.arc) },
       lampDir: { value: LAMP_DIR },
+      bloom: { value: GRADE.bloom },
     };
     // (the same light on both, each at its own height; the wood takes more of it than the page's board,
     // whose names must stay easy to read)
@@ -582,6 +627,21 @@ export class Room {
       // (they lie on the table, the board's thickness under its face)
       on.all.position.y = -T;
       this.root.add(on.all, dust);
+      // The grade, over everything but a card held up to be read (cards.ts).
+      this.grade = new ShaderMaterial({
+        uniforms: { frame: this.frame, dark: { value: new Vector4(0, 0, 0, 0) }, leak: { value: new Vector3(0, 1, 0) }, leakCol: { value: new Color(0, 0, 0) } },
+        vertexShader: GRADED.vertex,
+        fragmentShader: GRADED.fragment,
+        transparent: true,
+        premultipliedAlpha: true,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const over = new Mesh(new PlaneGeometry(2, 2), this.grade);
+      over.frustumCulled = false;
+      over.renderOrder = 35;
+      this.root.add(over);
     }
   }
 
@@ -631,7 +691,28 @@ export class Room {
     // lights after dark, its lamps, and the low sun's panes on the wall toward sunset)
     this.backdrop?.light({ wall: l.col.wall, sky: l.col.out, town: l.lamp, lamp: this.lamp, lampOn: l.lamp, sun: l.col.sun, sunOn: Math.min(1, Math.max(0, (l.low - 0.5) / 0.35)) * Math.min(1, l.sunI / 1.4) });
 
-    this.now = { p: l.p, sun: l.sunI, lamp: l.lamp, wall: `#${l.col.wall.getHexString()}`, glow: `#${l.col.glow.getHexString()}` };
+    if (this.grade) {
+      const g = this.grade.uniforms;
+      const how = gradeAt(l);
+      // (the corners: the room's own shade, deeper; more of it once the sun has gone)
+      (g.dark.value as Vector4).set(shade.r * 0.45, shade.g * 0.45, shade.b * 0.5, how.dark);
+      // (the leak: from where the window is on the screen, as the eye stands now: across and up it)
+      const w0 = u.w0.value as Vector3;
+      const to = this.toWindow.set(w0.x, 0, w0.z).applyAxisAngle(UP, yaw);
+      const ex = eye.x;
+      const ez = eye.z;
+      const en = Math.hypot(ex, ez) || 1;
+      // (the eye looks from (ex, ez) toward the middle: up the screen is that way, right is across it)
+      const upX = -ex / en;
+      const upZ = -ez / en;
+      const sx = to.x * -upZ + to.z * upX;
+      const sy = to.x * upX + to.z * upZ;
+      const sn = Math.hypot(sx, sy) || 1;
+      (g.leak.value as Vector3).set(sx / sn, sy / sn, how.leak);
+      (g.leakCol.value as Color).copy(l.col.sun).convertLinearToSRGB();
+    }
+    const graded = this.grade ? gradeAt(l) : { dark: 0, leak: 0 };
+    this.now = { p: l.p, sun: l.sunI, lamp: l.lamp, wall: `#${l.col.wall.getHexString()}`, glow: `#${l.col.glow.getHexString()}`, dark: graded.dark, leak: graded.leak };
     return { ...this.now, exposure: l.exposure, keyI: key.intensity };
   }
 }

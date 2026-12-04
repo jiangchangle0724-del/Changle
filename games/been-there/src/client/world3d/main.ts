@@ -1235,7 +1235,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         o.room!.onLook(r);
       }
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
-        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0 };
+        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0, dark: +r.dark.toFixed(3), leak: +r.leak.toFixed(3) };
     }
     globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
