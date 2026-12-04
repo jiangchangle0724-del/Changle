@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -13,6 +13,7 @@ import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
+import { actPass, pushKeys } from "../src/server/push";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
@@ -2353,7 +2354,7 @@ describe("手机推送", () => {
     const auth = crypto.getRandomValues(new Uint8Array(16));
     const endpoint = `https://push.test/${name}-${makeCode(rand, 8)}`;
     const sub = { endpoint, keys: { p256dh: b64u(point), auth: b64u(auth) } };
-    async function read(push: Pushed): Promise<{ t: string; b: string; u: string; g: string }> {
+    async function read(push: Pushed): Promise<{ t: string; b: string; u: string; g: string; a?: { action: string; title: string }[]; k?: string }> {
       const body = bytes(push.body);
       const salt = body.slice(0, 16);
       const theirs = body.slice(21, 21 + body[20]);
@@ -2393,11 +2394,58 @@ describe("手机推送", () => {
     expect(push.headers).toMatchObject({ "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: "86400", urgency: "high" });
     const { key } = (await get<PushKey>("/push")).data;
     expect(push.headers.authorization).toMatch(new RegExp(`^vapid t=[\\w-]+\\.[\\w-]+\\.[\\w-]+, k=${key}$`));
-    expect(await mine.read(push)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: `第 ${placed.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: `/tuan/my/t/${at.id}`, g: `order-${placed.data.order.code}` });
+    expect(await mine.read(push)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: `第 ${placed.data.order.seq} 单 · $38.00 · 自提 温哥华西区`, u: `/tuan/my/t/${at.id}`, g: `order-${placed.data.order.code}`, a: [{ action: "confirm", title: "确认订单" }], k: expect.stringMatching(/^[\w-]+\.[\w-]+$/) });
     // off: nothing more
     expect((await post<PushState>("/my/push", { do: "off", sub: mine.sub }, { session: SESSION.leader })).data).toEqual({ on: false });
     await place(at, [["五常大米", 1000]]);
     expect(to(await pushed(), mine.endpoint)).toHaveLength(0);
+  });
+
+  it("确认订单 on a merchant's notification confirms the order with the pass it carried (its buyer's phone told), says so, and says why not when it can't", async () => {
+    const at = await start();
+    const mine = await phone("leader");
+    expect((await post<PushState>("/my/push", { do: "on", sub: mine.sub, lang: "zh" }, { session: SESSION.leader })).status).toBe(200);
+    const buyer = await phone("buyer");
+    await pushed();
+    const placed = await place(at, [["五常大米", 1000]]);
+    const code = placed.data.order.code;
+    expect((await post<PushState>(`/orders/${code}/push`, { do: "on", sub: buyer.sub, lang: "zh" }, { tail: "0134" })).status).toBe(200);
+    const told = await mine.read(to(await pushed(), mine.endpoint)[0]);
+    // (no session: the pass is all it has)
+    const pressed = await post<PushActed>("/push/act", { do: "confirm", pass: told.k });
+    expect(pressed.status).toBe(200);
+    expect(pressed.data).toEqual({ t: "已确认", b: `本周大米团 · 周五到货 · 第 ${placed.data.order.seq} 单` });
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0134" })).data.order.status).toBe("confirmed");
+    expect((await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read))).map((one) => one.t)).toEqual(["商家确认了你的订单"]);
+    // again: already; cancelled: says so
+    expect((await post<PushActed>("/push/act", { do: "confirm", pass: told.k })).data.t).toBe("这一单已经确认过了");
+    expect(said(await move(code, { do: "cancel" }))).toBe("ok");
+    expect((await post<PushActed>("/push/act", { do: "confirm", pass: told.k })).data.t).toBe("这一单已经取消了");
+    // a pass changed, or none, or for an account that doesn't run the shop: no
+    expect(said(await post("/push/act", { do: "confirm", pass: `${told.k}x` }))).toBe("400 bad");
+    expect(said(await post("/push/act", { do: "confirm" }))).toBe("400 bad");
+    const stranger = await actPass(await pushKeys(env.DB, Date.now()), { code, email: "stranger@example.com", lang: "zh" }, Date.now());
+    expect(said(await post("/push/act", { do: "confirm", pass: stranger }))).toBe("404 notfound");
+  });
+
+  it("all of a phone's orders at once (我的): each with its four digits, the wrong ones left out; and off again", async () => {
+    const at = await start();
+    const one = (await place(at, [["五常大米", 1000]])).data.order.code;
+    const two = (await place(at, [["五常大米", 1000]])).data.order.code;
+    const mine = await phone("mine");
+    const orders = [
+      { code: one, tail: "0134" },
+      { code: two, tail: "9999" },
+    ];
+    expect((await post<PushState>("/orders/push", { do: "on", sub: mine.sub, lang: "en", orders })).data).toEqual({ on: true, orders: 1 });
+    await pushed();
+    expect(said(await move(one, { do: "confirm" }))).toBe("ok");
+    expect(said(await move(two, { do: "confirm" }))).toBe("ok");
+    expect((await Promise.all(to(await pushed(), mine.endpoint).map(mine.read))).map((push) => `${push.t} ${push.u}`)).toEqual([`Your order is confirmed /tuan/o/${one}`]);
+    expect((await post<PushState>("/orders/push", { do: "off", sub: mine.sub, lang: "en", orders })).data).toEqual({ on: false, orders: 1 });
+    expect(said(await move(one, { do: "paid", on: true }))).toBe("ok");
+    expect(to(await pushed(), mine.endpoint)).toHaveLength(0);
+    expect(said(await post("/orders/push", { do: "on", sub: mine.sub, orders: Array.from({ length: 31 }, () => orders[0]) }))).toBe("400 bad");
   });
 
   it("a buyer's phone that asked, with the order's four digits, hears it confirmed, paid and the goods in (once), in its language; a phone its service says is gone is let go", async () => {

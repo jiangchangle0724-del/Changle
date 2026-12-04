@@ -13,9 +13,10 @@ import { fullName, weighed } from "../../engine/types";
 import { allCarts, BACK_MS, getOffer, keepGood, keptCards, keptGoods, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
 import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconNext, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
 import { InstallCard } from "./install";
+import { PushToggle } from "./push";
 
 type Stage = "cancelled" | "going" | "review" | "done";
 const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : !card.picked ? "going" : card.mayReview ? "review" : "done");
@@ -36,6 +37,12 @@ export function Me() {
   const [cards, setCards] = useState<MineCard[] | null>(mine.length ? null : []);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "going" | "review">("all");
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
   const kept = keptCards();
   // the goods kept, and how they stand now (a gone one: null)
   const [goods, setGoods] = useState(keptGoods);
@@ -124,6 +131,13 @@ export function Me() {
           </div>
         ) : (
           <>
+            {/* all of this phone's orders under way, told as they move (push.tsx): new ones join by themselves */}
+            {(cards ?? []).some((card) => stageOf(card) === "going") && (
+              <div class="me-notify">
+                <p class="hint">{t("meNotifyLine")}</p>
+                <PushToggle where={{ kind: "mine", orders: (cards ?? []).filter((card) => stageOf(card) === "going").flatMap((card) => mine.filter((one) => one.code === card.code).map(({ code, tail }) => ({ code, tail }))) }} label={t("meNotify")} say={setToast} />
+              </div>
+            )}
             <div class="tabs" role="group" aria-label={t("myOrders")}>
               {(["all", "going", "review"] as const).map((one) => (
                 <button key={one} type="button" class="tab" aria-pressed={filter === one} onClick={() => setFilter(one)}>
@@ -237,6 +251,7 @@ export function Me() {
         </section>
       )}
 
+      <Toast text={toast} />
       <TabBar at="me" />
     </div>
   );

@@ -13,7 +13,9 @@
 //   - anything else (the rest of the API, pictures, other sites): as if there were no worker.
 //   - a push (src/server/push.ts; ui/push.tsx asks for them): shown as a notification, each order's
 //     newest replacing its last; a tap opens its page, in a window of the app already open if
-//     there is one.
+//     there is one. A merchant's new order has a button, 确认订单, where the phone shows buttons:
+//     pressed, its pass confirms the order (POST /tuan/api/push/act) and the notification says
+//     what came of it; if that can't be done from here, the order's page opens.
 const VERSION = "__VERSION__";
 const SHELL = __SHELL__;
 const KEEP = `tuan-${VERSION}`;
@@ -64,14 +66,33 @@ self.addEventListener("push", (event) => {
       renotify: Boolean(said.g),
       icon: "/tuan/icons/icon-192.png",
       badge: "/tuan/icons/badge.png",
-      data: { url: said.u || "/tuan/" },
+      actions: Array.isArray(said.a) && said.k ? said.a.slice(0, 2) : [],
+      data: { url: said.u || "/tuan/", pass: said.k || "", tag: said.g || "" },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/tuan/", self.location.origin);
+  const data = event.notification.data || {};
+  if (event.action === "confirm" && data.pass) {
+    event.waitUntil(
+      (async () => {
+        try {
+          const res = await fetch("/tuan/api/push/act", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ do: "confirm", pass: data.pass }) });
+          if (res.ok) {
+            const said = await res.json();
+            return self.registration.showNotification(said.t, { body: said.b, tag: data.tag || undefined, icon: "/tuan/icons/icon-192.png", badge: "/tuan/icons/badge.png", data: { url: data.url } });
+          }
+        } catch {
+          // (no network: the page, below)
+        }
+        return self.clients.openWindow(new URL(data.url || "/tuan/", self.location.origin).href);
+      })(),
+    );
+    return;
+  }
+  const url = new URL(data.url || "/tuan/", self.location.origin);
   if (url.origin !== self.location.origin || !url.pathname.startsWith("/tuan")) return;
   event.waitUntil(
     (async () => {

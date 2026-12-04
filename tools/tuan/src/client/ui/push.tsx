@@ -1,5 +1,6 @@
 // 手机推送 on this phone: a merchant's phone told of new orders, a buyer's of where their order
-// stands, with the phone locked (src/server/push.ts sends them; the service worker shows them,
+// stands (one order, from its page; or all of them, from 我的, and each new one as its page opens,
+// unless that one was turned off by itself), with the phone locked (src/server/push.ts sends them; the service worker shows them,
 // src/client/sw.js). Turned on from a tap (a phone asks for its permission only then): the phone's
 // permission, its subscription with the Worker's public key, and the Worker told of it. What this
 // phone asked for is kept on it (`tuan.push`), and it counts as on only while the browser still has
@@ -8,12 +9,12 @@
 import { useEffect, useState } from "preact/hooks";
 import type { PushInput } from "../../api";
 import { BASE } from "../../base";
-import { getPushKey, notePushed, pushedHere, setMyPush, setOrderPush } from "../api";
+import { getPushKey, notePushed, pushedHere, setMinePush, setMyPush, setOrderPush } from "../api";
 import { getLang, inWeChat, t } from "../i18n";
 import { IconBell } from "./common";
 import { onHomeScreen, onIPhone } from "./install";
 
-export type PushWhere = { kind: "merchant" } | { kind: "order"; code: string; tail: string };
+export type PushWhere = { kind: "merchant" } | { kind: "order"; code: string; tail: string } | { kind: "mine"; orders: { code: string; tail: string }[] };
 
 /** This phone: can be told; can once the app is on its home screen; can't (WeChat, a browser without push). */
 export function pushCan(): "yes" | "install" | "no" {
@@ -24,12 +25,16 @@ export function pushCan(): "yes" | "install" | "no" {
 
 const asked = (where: PushWhere): boolean => {
   const kept = pushedHere();
-  return where.kind === "merchant" ? kept.merchant : kept.orders.includes(where.code);
+  return where.kind === "merchant" ? kept.merchant : where.kind === "mine" ? kept.all : kept.orders.includes(where.code);
 };
 function note(where: PushWhere, on: boolean): void {
   const kept = pushedHere();
+  const codes = where.kind === "order" ? [where.code] : where.kind === "mine" ? where.orders.map((one) => one.code) : [];
   if (where.kind === "merchant") kept.merchant = on;
-  else kept.orders = [...(on ? [where.code] : []), ...kept.orders.filter((code) => code !== where.code)];
+  if (where.kind === "mine") kept.all = on;
+  kept.orders = [...(on ? codes : []), ...kept.orders.filter((code) => !codes.includes(code))];
+  // (one order turned off by itself stays off when all are on; all turned on asks for every one again)
+  kept.off = where.kind === "order" && !on ? [where.code, ...kept.off.filter((code) => code !== where.code)] : where.kind === "mine" && on ? [] : kept.off.filter((code) => !codes.includes(code));
   notePushed(kept);
 }
 
@@ -50,28 +55,31 @@ function inputOf(sub: PushSubscription, on: boolean): PushInput {
   const { endpoint, keys } = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
   return { do: on ? "on" : "off", sub: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } }, lang: getLang() };
 }
-const tell = (where: PushWhere, input: PushInput) => (where.kind === "merchant" ? setMyPush(input) : setOrderPush(where.code, where.tail, input));
+const tell = (where: PushWhere, input: PushInput) => (where.kind === "merchant" ? setMyPush(input) : where.kind === "mine" ? setMinePush({ ...input, orders: where.orders }) : setOrderPush(where.code, where.tail, input));
 
-/** On, from a tap: the phone's permission (asked first, straight from the tap), its subscription, the Worker told. */
+/** On, from a tap: the phone's permission (asked first, straight from the tap), then subscribed. */
 async function turnOn(where: PushWhere): Promise<"on" | "denied" | "failed"> {
   if ((await Notification.requestPermission()) !== "granted") return "denied";
-  try {
-    const worker = await within(navigator.serviceWorker.ready, 8000);
-    const { key } = await getPushKey();
-    const wanted = unb64u(key);
-    let sub = await worker.pushManager.getSubscription();
-    // (one made with another key, before the Worker had this one: made again)
-    if (sub && !same(sub.options.applicationServerKey, wanted)) {
-      await sub.unsubscribe();
-      sub = null;
-    }
-    sub ??= await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted });
-    await tell(where, inputOf(sub, true));
-    note(where, true);
-    return "on";
-  } catch {
-    return "failed";
+  return subscribe(where).then(
+    () => "on" as const,
+    () => "failed" as const,
+  );
+}
+
+/** The browser's subscription, made with the Worker's key, and the Worker told; it throws if any of that can't be done. */
+async function subscribe(where: PushWhere): Promise<void> {
+  const worker = await within(navigator.serviceWorker.ready, 8000);
+  const { key } = await getPushKey();
+  const wanted = unb64u(key);
+  let sub = await worker.pushManager.getSubscription();
+  // (one made with another key, before the Worker had this one: made again)
+  if (sub && !same(sub.options.applicationServerKey, wanted)) {
+    await sub.unsubscribe();
+    sub = null;
   }
+  sub ??= await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: wanted });
+  await tell(where, inputOf(sub, true));
+  note(where, true);
 }
 
 /** Off: the Worker told (the subscription stays: this phone may be told of other things). */
@@ -85,10 +93,16 @@ async function turnOff(where: PushWhere): Promise<void> {
 export function PushToggle({ where, label, say }: { where: PushWhere; label: string; say: (text: string) => void }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
-  const key = where.kind === "merchant" ? "merchant" : where.code;
+  const key = where.kind === "order" ? where.code : where.kind === "mine" ? `mine:${where.orders.length}` : where.kind;
   useEffect(() => {
     let gone = false;
-    void onHere(where).then((yes) => gone || setOn(yes));
+    void (async () => {
+      let yes = await onHere(where);
+      // all of this phone's orders asked for (我的): one that isn't yet is now, without asking (the phone said yes before), unless it was turned off by itself
+      const kept = pushedHere();
+      if (!yes && where.kind === "order" && kept.all && !kept.off.includes(where.code) && pushCan() === "yes" && Notification.permission === "granted") yes = await subscribe(where).then(() => true, () => false);
+      if (!gone) setOn(yes);
+    })();
     return () => void (gone = true);
   }, [key]);
   const can = pushCan();
@@ -109,7 +123,7 @@ export function PushToggle({ where, label, say }: { where: PushWhere; label: str
         } else {
           const got = await turnOn(where);
           setOn(got === "on");
-          say(t(got === "on" ? (where.kind === "merchant" ? "pushOnMerchant" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
+          say(t(got === "on" ? (where.kind === "merchant" ? "pushOnMerchant" : where.kind === "mine" ? "pushOnMine" : "pushOnOrder") : got === "denied" ? "pushDenied" : "pushFailed"));
         }
         setBusy(false);
       }}

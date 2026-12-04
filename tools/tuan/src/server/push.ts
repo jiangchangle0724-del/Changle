@@ -8,7 +8,7 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { ORDERS_PER_PHONE, PUSH_SENDS_MAX, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub } from "../engine/push";
+import { ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub } from "../engine/push";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -101,6 +101,42 @@ export async function vapid(endpoint: string, keys: PushKeys, now: number): Prom
   const key = await crypto.subtle.importKey("jwk", keys.privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(signed));
   return `vapid t=${signed}.${b64u(signature)}, k=${keys.publicKey}`;
+}
+
+// ---------- a button on a notification ----------
+
+/** What a merchant's phone may do from a new order's notification: confirm that order, as that account, for three days. */
+export interface Act {
+  code: string;
+  email: string;
+  lang: PushLang;
+}
+const ACT_MS = 3 * 24 * 3600 * 1000;
+/** The key that signs a pass: made from this Worker's own private key, so there's nothing more to keep. */
+async function actKey(keys: PushKeys): Promise<CryptoKey> {
+  const raw = await hkdf(new Uint8Array(0), unb64u(keys.privateJwk.d ?? ""), enc.encode("tuan push act"), 32);
+  return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+
+/** The pass a new order's notification carries to its merchant's phone, encrypted for that phone alone (it rides in the push). */
+export async function actPass(keys: PushKeys, act: Act, now: number): Promise<string> {
+  const said = b64u(enc.encode(JSON.stringify({ c: act.code, m: act.email, l: act.lang, e: now + ACT_MS })));
+  return `${said}.${b64u(await crypto.subtle.sign("HMAC", await actKey(keys), enc.encode(said)))}`;
+}
+
+/** A pass, if it's one this Worker made and it still holds. */
+export async function readActPass(keys: PushKeys, pass: unknown, now: number): Promise<Act | null> {
+  if (typeof pass !== "string" || pass.length > 600) return null;
+  const [said, signature, more] = pass.split(".");
+  if (!said || !signature || more !== undefined) return null;
+  try {
+    if (!(await crypto.subtle.verify("HMAC", await actKey(keys), unb64u(signature), enc.encode(said)))) return null;
+    const data = JSON.parse(new TextDecoder().decode(unb64u(said))) as { c?: unknown; m?: unknown; l?: unknown; e?: unknown };
+    if (typeof data.c !== "string" || typeof data.m !== "string" || typeof data.e !== "number" || data.e < now) return null;
+    return { code: data.c, email: data.m, lang: readLang(data.l) };
+  } catch {
+    return null;
+  }
 }
 
 // ---------- the phones that asked ----------

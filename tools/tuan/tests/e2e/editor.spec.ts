@@ -1087,8 +1087,14 @@ test("the app's three places along the bottom: home, the carts on this phone, an
   await buyer.evaluate((mine) => localStorage.setItem("tuan.orders", JSON.stringify([mine])), { code, tail: "0101", offerId: id, title: "店里的商品", shop: name, at: Date.now() });
   await buyer.goto("/tuan/me");
   await expect(buyer.locator(".me-order", { hasText: code })).toContainText("待确认");
+  // an order under way: a bell to be told of them all as they move (an iPhone, once the app is on its home screen)
+  await expect(buyer.locator(".me-notify .hint")).toHaveText("订单有变化时，手机锁着也通知你");
+  await buyer.locator(".me-notify").getByRole("button", { name: "订单通知" }).click();
+  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
   expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
   await buyer.reload();
+  // (none under way: no bell)
+  await expect(buyer.locator(".me-notify")).toHaveCount(0);
   await expect(buyer.locator(".tabs .tab")).toHaveText(["全部 1", "进行中 0", "待评价 1"]);
   await buyer.locator(".tabs").getByRole("button", { name: "待评价 1" }).click();
   await expect(buyer.locator(".me-orders > li")).toHaveCount(1);

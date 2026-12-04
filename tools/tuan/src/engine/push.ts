@@ -8,12 +8,19 @@ import { dueOf } from "./summary";
 import { weighed, type OfferBook, type Order } from "./types";
 
 export type PushLang = "zh" | "en";
-/** What the service worker shows (src/client/sw.js): title, body, the page a tap opens, and a tag (one per order: a newer word replaces an older one). */
+/**
+ * What the service worker shows (src/client/sw.js): title, body, the page a tap opens, and a tag
+ * (one per order: a newer word replaces an older one). A merchant's new order has a button too,
+ * to confirm it from the notification where the phone shows buttons (Android, computers), with the
+ * pass that lets that phone do so (src/server/push.ts actPass).
+ */
 export interface PushMessage {
   t: string;
   b: string;
   u: string;
   g: string;
+  a?: { action: "confirm"; title: string }[];
+  k?: string;
 }
 /** A phone's subscription, as its browser gives it: its push service's address for it, and its two keys (base64url). */
 export interface PushSub {
@@ -81,7 +88,17 @@ export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order): 
     b: zh ? `第 ${order.seq} 单 · ${amount} · ${way}${place ? ` ${place}` : ""}` : `No. ${order.seq} · ${amount} · ${way}${place ? ` (${place})` : ""}`,
     u: `/tuan/my/t/${book.offer.id}`,
     g: `order-${order.code}`,
+    a: [{ action: "confirm", title: zh ? "确认订单" : "Confirm" }],
   };
+}
+
+/** What a merchant's phone shows once its button was pressed: confirmed, or why not (already, or cancelled). */
+export function actedMessage(outcome: "confirmed" | "already" | "cancelled", lang: PushLang, book: OfferBook, order: Order): Pick<PushMessage, "t" | "b"> {
+  const zh = lang === "zh";
+  const b = `${offerName(book, zh)} · ${zh ? `第 ${order.seq} 单` : `No. ${order.seq}`}`;
+  if (outcome === "confirmed") return { t: zh ? "已确认" : "Confirmed", b };
+  if (outcome === "already") return { t: zh ? "这一单已经确认过了" : "Already confirmed", b };
+  return { t: zh ? "这一单已经取消了" : "This order was cancelled", b };
 }
 
 /** A buyer's phone: their order moved. The goods in says where and when (the merchant's own line, else the pickup point's hours). */

@@ -3,10 +3,10 @@
 // be told, and what it's told (src/engine/push.ts, src/server/push.ts).
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { newOrderMessage, orderMessage, readSub } from "../src/engine/push";
+import { actedMessage, newOrderMessage, orderMessage, readSub } from "../src/engine/push";
 import { takeOrder } from "../src/engine/order";
 import type { OfferBook, Order } from "../src/engine/types";
-import { b64u, encrypt, pushKeys, unb64u, vapid } from "../src/server/push";
+import { actPass, b64u, encrypt, pushKeys, readActPass, unb64u, vapid } from "../src/server/push";
 import { ensureSchema } from "../src/server/schema";
 import { sampleBook } from "./sample";
 
@@ -155,8 +155,12 @@ describe("what a phone is told", () => {
 
   it("a merchant: the new order's number, what it comes to and how it goes, never who it's from", () => {
     const order = orderOf();
-    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: "第 8 单 · $38.00 · 自提 温哥华西区", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
-    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order · 本周大米团 · 周五到货", b: "No. 8 · $38.00 · pickup (温哥华西区)", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
+    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: "第 8 单 · $38.00 · 自提 温哥华西区", u: "/tuan/my/t/aaaa2222", g: "order-ABC123", a: [{ action: "confirm", title: "确认订单" }] });
+    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order · 本周大米团 · 周五到货", b: "No. 8 · $38.00 · pickup (温哥华西区)", u: "/tuan/my/t/aaaa2222", g: "order-ABC123", a: [{ action: "confirm", title: "Confirm" }] });
+    // its button pressed: what the notification says then
+    expect(actedMessage("confirmed", "zh", book(), order)).toEqual({ t: "已确认", b: "本周大米团 · 周五到货 · 第 8 单" });
+    expect(actedMessage("already", "en", book(), order)).toEqual({ t: "Already confirmed", b: "本周大米团 · 周五到货 · No. 8" });
+    expect(actedMessage("cancelled", "zh", book(), order).t).toBe("这一单已经取消了");
     const delivered = orderOf({ how: "delivery", pickupId: undefined, ruleId: "rmd", address: "123 Main St, Richmond" });
     expect(newOrderMessage("zh", book(), delivered).b).toBe("第 8 单 · $43.00 · 送货 列治文");
     for (const said of [newOrderMessage("zh", book(), delivered), newOrderMessage("en", book(), delivered)]) expect(JSON.stringify(said)).not.toMatch(/王阿姨|604|0134|Main St/);
@@ -178,5 +182,23 @@ describe("what a phone is told", () => {
     expect(said("arrived", arrived, delivered)).toEqual(["到货了，按约好的时间送 | 周六上午 10 点到 12 点", "In: coming as arranged | 周六上午 10 点到 12 点"]);
     expect(said("sent", book(), { ...delivered, track: "Canada Post 1234 5678" })).toEqual(["已寄出 | 大米团（测试） · 本周大米团 · 周五到货 · 单号 Canada Post 1234 5678", "Posted | 大米团（测试） · 本周大米团 · 周五到货 · Tracking Canada Post 1234 5678"]);
     expect(orderMessage("paid", "zh", book(), order)).toMatchObject({ u: "/tuan/o/ABC123", g: "order-ABC123" });
+  });
+});
+
+describe("the pass a new order's notification carries, to confirm it from there", () => {
+  it("is this Worker's own: it reads back what it said, and nothing changed, made elsewhere or out of date", async () => {
+    await ensureSchema(env.DB);
+    const now = Date.UTC(2026, 11, 3, 20);
+    const keys = await pushKeys(env.DB, now);
+    const pass = await actPass(keys, { code: "ABC123", email: "leader@example.com", lang: "en" }, now);
+    expect(await readActPass(keys, pass, now + 1000)).toEqual({ code: "ABC123", email: "leader@example.com", lang: "en" });
+    // three days, then no more
+    expect(await readActPass(keys, pass, now + 3 * 24 * 3600 * 1000 + 1)).toBeNull();
+    const [said, signature] = pass.split(".");
+    const other = b64u(new TextEncoder().encode(JSON.stringify({ c: "XYZ789", m: "leader@example.com", l: "zh", e: now + 1000 })));
+    for (const bad of [`${other}.${signature}`, `${said}.${signature.slice(0, -2)}AA`, said, `${pass}.more`, 42, "", "x".repeat(700)]) expect(await readActPass(keys, bad, now)).toBeNull();
+    // another Worker's key makes another pass
+    const elsewhere = { ...keys, privateJwk: { ...keys.privateJwk, d: b64u(crypto.getRandomValues(new Uint8Array(32))) } };
+    expect(await readActPass(keys, await actPass(elsewhere, { code: "ABC123", email: "leader@example.com", lang: "zh" }, now), now)).toBeNull();
   });
 });

@@ -691,6 +691,18 @@ home screen (iOS 16.4 and later; in Safari the bell says to put it there first).
   made with another), the Worker told; what it asked for is kept on the phone (`tuan.push`) and
   counts as on only while the browser still has the subscription and the permission. Off tells the
   Worker and leaves the subscription (the phone may be told of other things).
+- **All of a phone's orders at once** (订单通知 on 我的, Steve's "继续" that evening): the orders under
+  way on the phone are asked for in one go (`POST /tuan/api/orders/push`, each with its four
+  digits, as 我的 reads them; a wrong one is left out and counted), and each order placed later
+  joins by itself as its page opens (the phone said yes before), unless that one was turned off by
+  itself on its page (`tuan.push`: `all`, `off`).
+- **确认订单 from the notification**: a merchant's new order has a button where the phone shows
+  buttons (Android, computers; not an iPhone): pressed, the service worker sends the pass the push
+  carried (`actPass`: which order, whose account, three days, signed with a key made from the
+  Worker's own) to `POST /tuan/api/push/act`, which confirms it as its page would (its buyer's
+  phones told) if that account still runs the shop, and the notification says what came of it
+  (已确认, or already confirmed, or cancelled). No session is in the service worker: the pass is all
+  it has, and it travelled encrypted for that phone alone.
 - **Tests**: the unit tests send to a stand-in push service (`PUSH_SINK`, the stand-in rooms server
   in `vitest.config.ts`, whose host `push.test` only they may give) and open each push as the phone
   would. A browser's real subscription can't be made in the browser tests (no push service there):
