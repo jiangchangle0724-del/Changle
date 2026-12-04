@@ -4,7 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { MIN_LENGTH, MIN_LENGTH_WIDE, normalizePassphrase, weakness } from "../../../src/vault/passphrase";
 import { t, type Key } from "../i18n";
-import { CopyButton, IconCheck, IconWarn, WEAK, useLang } from "./common";
+import { CopyButton, IconCheck, IconWarn, StepBar, WEAK, useLang } from "./common";
 
 const STEPS: readonly Key[] = ["stepAgree", "stepPassphrase", "stepCode"];
 
@@ -13,19 +13,9 @@ const STEPS: readonly Key[] = ["stepAgree", "stepPassphrase", "stepCode"];
  * done (agreeing always comes before a vault, whether on this visit or an earlier one).
  */
 export function FirstSteps({ at }: { at: 0 | 1 | 2 }) {
-  useLang();
-  return (
-    <ol class="steps" aria-label={t("stepsLabel")}>
-      {STEPS.map((name, i) => (
-        <li key={name} class={`step${i < at ? " is-done" : i === at ? " is-now" : ""}`} aria-current={i === at ? "step" : undefined}>
-          {i < at && <IconCheck />}
-          <span>{t(name)}</span>
-          {i < at && <span class="sr-only">{t("stepDone")}</span>}
-        </li>
-      ))}
-    </ol>
-  );
+  return <StepBar names={STEPS} at={at} label="stepsLabel" />;
 }
+
 
 /** (the scripts that count as wide, as `weakness` counts them: four such characters and eight are enough) */
 const WIDE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;

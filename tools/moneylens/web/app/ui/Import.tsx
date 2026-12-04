@@ -21,7 +21,7 @@ import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { Head, moneyText, Note, Title, useLang } from "./common";
+import { Head, moneyText, Note, StepBar, Title, useLang } from "./common";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 
@@ -295,7 +295,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
     case "file":
     case "reading":
       return (
-        <Shell back={back}>
+        <Shell back={back} at={0}>
           {step.at === "file" && step.why && <Note tone="error">{t(REFUSED[step.why])}</Note>}
           {step.at === "reading" ? (
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
@@ -329,7 +329,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
       );
     case "unclear":
       return (
-        <Shell back={back}>
+        <Shell back={back} at={1}>
           <Columns
             table={step.table}
             read={(layout) => {
@@ -347,7 +347,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
       );
     case "which":
       return (
-        <Shell back={back}>
+        <Shell back={back} at={1}>
           <h2 class="sub">{t("whichTitle")}</h2>
           <p class="hint">{t("whichLead")}</p>
           <ul class="list">
@@ -364,7 +364,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
       );
     case "ask":
       return (
-        <Shell back={back}>
+        <Shell back={back} at={1}>
           <Asking
             question={step.questions[0]!}
             statement={step.statement}
@@ -387,7 +387,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
       );
     case "preview":
       return (
-        <Shell back={back}>
+        <Shell back={back} at={1}>
           {step.editing ? <AccountStep
             held={accounts(store).filter((account) => !account.closed && account.currency === step.statement.account.currency)}
             target={step.target}
@@ -405,7 +405,7 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
       );
     case "saving":
       return (
-        <Shell back={back}>
+        <Shell back={back} at={2}>
           <p class="hint" role="status">
             {t("saving")}
           </p>
@@ -459,11 +459,15 @@ function categoryName(book: ReturnType<typeof bookOf>, id: string | null): strin
   return found ? (getLang() === "zh" ? found.zh : found.en) : t("uncategorized");
 }
 
-/** The screen's frame: a way back, and its title. */
-function Shell({ back, children }: { back: () => void; children: ComponentChildren }) {
+/** Importing's three steps: the file, checking what it holds, saving it. */
+const IMPORT_STEPS: readonly Key[] = ["importStepFile", "importStepCheck", "importStepSave"];
+
+/** The screen's frame: a way back, its title, and, while a statement is on its way in, the step it is at. */
+function Shell({ back, at, children }: { back: () => void; at?: 0 | 1 | 2; children: ComponentChildren }) {
   return (
     <section class="hero">
       <Head back={back}>{t("importTitle")}</Head>
+      {at !== undefined && <StepBar names={IMPORT_STEPS} at={at} label="importStepsLabel" />}
       {children}
     </section>
   );

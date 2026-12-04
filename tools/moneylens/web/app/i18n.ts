@@ -175,6 +175,10 @@ const STRINGS = {
   stepAgree: { zh: "同意条款", en: "Agree" },
   stepPassphrase: { zh: "定口令", en: "Passphrase" },
   stepCode: { zh: "抄恢复码", en: "Recovery code" },
+  importStepsLabel: { zh: "导入账单的三步", en: "Importing a statement, in three steps" },
+  importStepFile: { zh: "选文件", en: "File" },
+  importStepCheck: { zh: "核对", en: "Check" },
+  importStepSave: { zh: "存进去", en: "Save" },
   stepDone: { zh: "（已完成）", en: "(done)" },
 
   // ---------- a new vault: the passphrase ----------
@@ -660,6 +664,8 @@ const STRINGS = {
   // a year's report (Report.tsx, C31)
   reportTitle: { zh: "年度报告", en: "Year report" },
   reportEmpty: { zh: "还没有交易。导入一份账单，就能在这里看到了。", en: "No transactions yet. Import a statement to see them here." },
+  reportYearBefore: { zh: "前一年", en: "Year before" },
+  reportYearAfter: { zh: "后一年", en: "Year after" },
   reportYear: { zh: "年份", en: "Year" },
   reportHow: { zh: "这张表怎么算", en: "How the table is counted" },
   reportAbout: { zh: "每个币种一张表：每一类在每个月的金额，最后一列是全年。拆分的按各部分算，退款算在它的分类里，自己账户之间转的钱不算收入和支出。", en: "One table for each currency: each category's amount in each month, and the year's in the last column. A split counts by its parts, a refund in its own category, and money moved between your own accounts is neither income nor spending." },

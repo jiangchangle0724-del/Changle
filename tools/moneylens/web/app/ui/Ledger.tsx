@@ -327,8 +327,8 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
         {(classified.merchant !== undefined || name !== txn.description) && <span class="list-sub line-words">{txn.description}</span>}
         <span class="list-sub facts">
           {txn.splits?.length ? txn.splits.map((p, i) => <span key={i}>{categoryText(p.category)} · {moneyText(p.amount, account.currency)}</span>) : <span>{categoryText(current)}</span>}
-          {txn.splits?.length ? <span>{t("sourceSplit")}</span> : classified.source !== "none" && <span>{t(SOURCE[classified.source])}</span>}
-          {txn.importId === undefined && <span>{t("sourceEntered")}</span>}
+          {txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(SOURCE[classified.source])}</span>}
+          {txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
           {all && <span>{account.name}</span>}
         </span>
         {txn.note && <span class="list-sub">{txn.note}</span>}

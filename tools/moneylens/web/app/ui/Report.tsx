@@ -9,7 +9,7 @@ import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, downloadText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, downloadText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { percent } from "./shares";
 import { bar } from "./charts";
@@ -168,10 +168,7 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {problem && <Note tone="error">{t(problem)}</Note>}
     {view.year === null ? <p class="lead">{t("reportEmpty")}</p> : <>
-      <div class="field report-choice">
-        <label class="field-label" for="report-year">{t("reportYear")}</label>
-        <select id="report-year" value={view.year} onChange={(e) => setYear(e.currentTarget.value)}>{view.years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
-      </div>
+      <PeriodPick id="report-year" label="reportYear" value={view.year} periods={view.years} text={(y) => y} choose={setYear} before="reportYearBefore" after="reportYearAfter" />
       <details class="chart-details report-about"><summary>{t("reportHow")}</summary><p class="hint">{t("reportAbout")}</p></details>
       <button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(view.year!)}>{t("reportExport")}</button>
       {view.currencies.map((c) => {
