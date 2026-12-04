@@ -28,6 +28,7 @@ import { isAccount } from "./request";
 export function registryTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, first INTEGER NOT NULL)`);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS fence (one INTEGER PRIMARY KEY CHECK (one = 1), stamp TEXT NOT NULL)`);
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS server_key (one INTEGER PRIMARY KEY CHECK (one = 1), key BLOB NOT NULL)`);
   // (the accounts the sweep found missing, and when it first did: sweep.ts)
   db.sql.exec(`CREATE TABLE IF NOT EXISTS missing (id TEXT PRIMARY KEY, since INTEGER NOT NULL)`);
   // (MoneyLens closing: the day set, and when the server first saw it: ADM-5, gate.ts `closing`)
@@ -112,3 +113,17 @@ export function forgetClosing(db: Db): void {
 }
 
 export const countAccounts = (db: Db): number => Number(db.sql.exec(`SELECT COUNT(*) AS n FROM accounts`).toArray()[0]?.n ?? 0);
+
+/** D1′: only the vault objects ask for this, over RPC. Made and read in one synchronous transaction. */
+export function serverKey(db: Db): Uint8Array<ArrayBuffer> {
+  return db.atomically(() => {
+    const kept = db.sql.exec(`SELECT key FROM server_key WHERE one = 1`).toArray()[0];
+    if (kept) {
+      if (!(kept.key instanceof ArrayBuffer) || kept.key.byteLength !== 32) throw new Error("server key unavailable");
+      return new Uint8Array(kept.key);
+    }
+    const key = crypto.getRandomValues(new Uint8Array(32));
+    db.sql.exec(`INSERT INTO server_key (one, key) VALUES (1, ?)`, key.buffer);
+    return key;
+  });
+}
