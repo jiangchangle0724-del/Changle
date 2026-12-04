@@ -47,7 +47,7 @@ async function page(js, cssName, preload = []) {
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const MERCHANT = ["src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/MyOffer.tsx", "src/client/ui/Editor.tsx", "src/client/ui/Owner.tsx", "src/client/ui/ShopEdit.tsx", "src/client/ui/Apply.tsx", "src/client/ui/Review.tsx", "src/client/ui/photos.ts", "src/client/ui/sheets.ts", "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx", "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx"];
+const MERCHANT = ["src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/MyOffer.tsx", "src/client/ui/Editor.tsx", "src/client/ui/Owner.tsx", "src/client/ui/ShopEdit.tsx", "src/client/ui/Apply.tsx", "src/client/ui/Review.tsx", "src/client/ui/sheets.ts", "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx", "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx"];
 
 /** The files a script brings in before it runs: itself, and what it imports (not what it may import later). */
 function closure(outputs, file, seen = new Set()) {

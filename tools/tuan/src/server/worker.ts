@@ -23,6 +23,7 @@
 //   POST /tuan/api/orders/<code>              the buyer changes it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
+//   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms>
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
 //   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
@@ -131,6 +132,8 @@ import {
   mineCards,
   markReviewsNoticed,
   knownPhotos,
+  noteReviewPhoto,
+  sentForReview,
   setShopListed,
   setShopSummary,
   shopSummary,
@@ -556,7 +559,7 @@ async function seeOrder(req: Request, db: D1Database, code: string, now: number)
 /** A buyer's own order with their review of it, and whether they may write one now. */
 async function withReview(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
   const review = await orderReview(db, order.code);
-  return { ...orderPage(book, order, now), review: review && { stars: review.stars, words: review.words, reply: review.reply, at: review.at }, mayReview: !review && reviewShut(order) === null };
+  return { ...orderPage(book, order, now), review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at }, mayReview: !review && reviewShut(order) === null };
 }
 
 /**
@@ -595,6 +598,8 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
   if (found instanceof Response) return found;
   const why = reviewShut(found.order);
   if (why) return refuse(why);
+  // (its pictures: ones its buyer sent from its order's page first)
+  if (!(await sentForReview(db, found.order.code, read.review.photos))) return refuse("photo");
   if (!(await addReview(db, found.order, found.book.shop.id, read.review, now))) return refuse("reviewed");
   // (after the buyer has their answer; a mail that fails doesn't fail the review)
   const told = notifyReviews(env, found.book.shop.id, now).catch((e) => console.error("tuan review notice", e));
@@ -602,6 +607,37 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
   else await told;
   return json((await withReview(db, found.book, found.order, now)) satisfies OrderPage, 201);
 }
+
+/**
+ * A picture for the review of an order, sent before it goes in (评价带照片): the order's own four
+ * digits, in its buyer's hands and not reviewed yet. Kept as the goods' pictures are (a new one as
+ * its shop's), within the site's pictures a day, and ten a day for one order (a few tries at three);
+ * noted as this order's, so its review may name it.
+ */
+async function reviewPhoto(req: Request, env: Env, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const why = reviewShut(found.order);
+  if (why) return refuse(why);
+  if (await orderReview(db, code)) return refuse("reviewed");
+  const copies = await copiesOf(req);
+  if (!copies) return refuse("photo");
+  const id = await photoId(copies.large);
+  const gate = `rphoto:${code}`;
+  if ((await used(db, gate, now)) >= REVIEW_PHOTOS_PER_ORDER || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
+  await bump(db, gate, now);
+  if (!(await hasPhoto(db, id))) {
+    await env.PHOTOS.put(photoKey(id, false), copies.large, { metadata: { type: copies.types[0] } });
+    await env.PHOTOS.put(photoKey(id, true), copies.small, { metadata: { type: copies.types[1] } });
+    await keepPhoto(db, id, found.book.shop.id, copies.large.length + copies.small.length, now);
+    await bump(db, PHOTOS_ALL, now);
+  }
+  await noteReviewPhoto(db, found.order.code, id, now);
+  return json({ id } satisfies Made, 201);
+}
+/** Pictures one order's review may send in a day: three, and a few more tries. */
+const REVIEW_PHOTOS_PER_ORDER = 10;
 
 /** All of a shop's reviews, for its people to answer. */
 async function myReviews(db: D1Database, who: Who, slug: string): Promise<Response> {
@@ -1378,6 +1414,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && post) return changeOrder(req, db, b, now);
     if (n === 3 && c === "cancel" && post) return cancelMine(req, db, b, now);
     if (n === 3 && c === "review" && post) return reviewMine(req, env, ctx, b, now);
+    if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }
   if (a === "my" || a === "admin") {

@@ -257,6 +257,8 @@ export interface PublicReview {
   goods: string;
   /** the merchant's answer, or "" */
   reply: string;
+  /** its pictures (评价带照片), in order: none, or up to three */
+  photos: string[];
   at: number;
 }
 
@@ -422,7 +424,7 @@ export interface OrderPage {
   /** the buyer may still change or cancel it themselves */
   mayChange: boolean;
   /** (on the buyer's own page) their review of it, or null; and whether they may write one now: it's in their hands and has none */
-  review?: { stars: number; words: string; reply: string; at: number } | null;
+  review?: { stars: number; words: string; reply: string; photos: string[]; at: number } | null;
   mayReview?: boolean;
   now: number;
 }

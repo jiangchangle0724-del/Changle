@@ -2,14 +2,15 @@
 // a delivery app or Taobao. A shop's stars added up (★ 4.8 (12)) on its card and its page; its page
 // lists the latest reviews, each with its stars, its buyer's name kept short, what they bought and the
 // shop's answer, and all of them in a sheet a page at a time. A buyer writes theirs on their order's
-// page once the order is in their hands (handed over or sent): stars, and a few words if they like.
+// page once the order is in their hands (handed over or sent): stars, a few words if they like, and
+// up to three pictures (评价带照片), sent as they're picked; a review's pictures open large, sideways.
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage, PublicReview } from "../../api";
-import { REVIEW_WORDS_MAX } from "../../engine/review";
-import { ApiFail, getShopReviews, reviewOrder } from "../api";
+import { REVIEW_PHOTOS_MAX, REVIEW_WORDS_MAX } from "../../engine/review";
+import { ApiFail, getShopReviews, photoUrl, reviewOrder, uploadReviewPhoto } from "../api";
 import { dayText, t } from "../i18n";
-import { Lines, Sheet } from "./common";
+import { IconClose, IconPlus, Lines, Sheet } from "./common";
 
 /** A star: filled, or an outline. */
 export const IconStar = ({ size = 16, filled = true }: { size?: number; filled?: boolean }) => (
@@ -42,8 +43,11 @@ export function Rating({ stars, count }: { stars: number | null; count: number }
   );
 }
 
-/** One review: who (kept short), its stars, when; its words; what they bought; the shop's answer. */
+/** One review: who (kept short), its stars, when; its words; its pictures, small, each opening them large; what they bought; the shop's answer. */
 export function ReviewItem({ review, children }: { review: PublicReview; children?: ComponentChildren }) {
+  const [looking, setLooking] = useState<number | null>(null);
+  // (an order's page kept on the phone from before reviews had pictures has none)
+  const photos = review.photos ?? [];
   return (
     <li class="review">
       <div class="review-head">
@@ -52,6 +56,18 @@ export function ReviewItem({ review, children }: { review: PublicReview; childre
         <span class="hint review-at">{dayText(review.at)}</span>
       </div>
       {review.words && <Lines class="review-words" text={review.words} />}
+      {photos.length > 0 && (
+        <ul class="review-photos">
+          {photos.map((id, at) => (
+            <li key={id}>
+              <button type="button" class="review-photo" aria-label={t("reviewPhotoOf", { name: review.name, n: at + 1 })} onClick={() => setLooking(at)}>
+                <img src={photoUrl(id, true)} alt="" width={72} height={72} loading="lazy" decoding="async" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {looking !== null && <ReviewPhotos name={review.name} photos={photos} first={looking} onClose={() => setLooking(null)} />}
       {review.goods && <p class="hint">{t("reviewBought", { goods: review.goods })}</p>}
       {review.reply && (
         <div class="review-reply">
@@ -61,6 +77,34 @@ export function ReviewItem({ review, children }: { review: PublicReview; childre
       )}
       {children}
     </li>
+  );
+}
+
+/** A review's pictures, large, one after another sideways: the one tapped first. */
+function ReviewPhotos({ name, photos, first, onClose }: { name: string; photos: readonly string[]; first: number; onClose: () => void }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(first);
+  useEffect(() => {
+    const strip = track.current;
+    if (strip) strip.scrollLeft = first * strip.clientWidth;
+  }, []);
+  return (
+    <Sheet title={t("reviewPhotosOf", { name })} onClose={onClose}>
+      <div class="gallery">
+        <div class="gallery-track" ref={track} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
+          {photos.map((id, at) => (
+            <div key={id} class="look-frame gallery-slide" style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
+              <img class="look-photo" src={photoUrl(id, false)} alt={t("reviewPhotoOf", { name, n: at + 1 })} decoding="async" />
+            </div>
+          ))}
+        </div>
+        {photos.length > 1 && (
+          <span class="gallery-count" aria-hidden="true">
+            {Math.min(seen, photos.length - 1) + 1}/{photos.length}
+          </span>
+        )}
+      </div>
+    </Sheet>
   );
 }
 
@@ -107,6 +151,8 @@ export function ReviewsSheet({ slug, shop, first, count, onClose }: { slug: stri
 export function ReviewPanel({ page, code, tail, onPage }: { page: OrderPage; code: string; tail: string; onPage: (page: OrderPage) => void }) {
   const [stars, setStars] = useState(0);
   const [words, setWords] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const mine = page.review ?? null;
@@ -121,13 +167,29 @@ export function ReviewPanel({ page, code, tail, onPage }: { page: OrderPage; cod
     );
   }
   if (!page.mayReview) return null;
+  /** A picture picked: made ready (the helper comes only now), sent, and shown among the review's. */
+  async function add(file: File | undefined) {
+    if (!file) return;
+    setSending(true);
+    setProblem(null);
+    try {
+      const { readyPhoto } = await import("./photos");
+      const { large, small } = await readyPhoto(file);
+      const { id } = await uploadReviewPhoto(code, tail, large, small);
+      setPhotos((had) => [...had.filter((one) => one !== id), id].slice(0, REVIEW_PHOTOS_MAX));
+    } catch (e) {
+      const why = e instanceof ApiFail ? e.code : "failed";
+      setProblem(t(why === "limit" ? "reviewPhotoLimit" : why === "network" ? "netDown" : "reviewPhotoFailed"));
+    }
+    setSending(false);
+  }
   async function send(event: Event) {
     event.preventDefault();
     if (!stars) return setProblem(t("reviewNeedStars"));
     setBusy(true);
     setProblem(null);
     try {
-      onPage(await reviewOrder(code, tail, { stars, words }));
+      onPage(await reviewOrder(code, tail, { stars, words, photos }));
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "reviewed" ? "reviewDone" : why === "network" ? "netDown" : "failed"));
@@ -151,12 +213,45 @@ export function ReviewPanel({ page, code, tail, onPage }: { page: OrderPage; cod
         <span class="field-label">{t("reviewWords")}</span>
         <textarea name="words" rows={3} maxLength={REVIEW_WORDS_MAX} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
       </label>
+      {/* up to three pictures, sent as each is picked */}
+      <div class="field">
+        <span class="field-label">{t("reviewPhotos")}</span>
+        <ul class="album">
+          {photos.map((id, at) => (
+            <li key={id} class="album-pic">
+              <img src={photoUrl(id, true)} alt="" />
+              <button type="button" class="icon-btn album-out" aria-label={t("reviewPhotoDrop", { n: at + 1 })} onClick={() => setPhotos(photos.filter((one) => one !== id))}>
+                <IconClose size={18} />
+              </button>
+            </li>
+          ))}
+          {photos.length < REVIEW_PHOTOS_MAX && (
+            <li>
+              <label class="album-add" aria-busy={sending ? "true" : undefined}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  name="photo"
+                  disabled={sending}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    void add(file);
+                  }}
+                />
+                <IconPlus />
+                {t(sending ? "reviewPhotoSending" : "reviewPhotoAdd")}
+              </label>
+            </li>
+          )}
+        </ul>
+      </div>
       {problem && (
         <p class="problem" role="alert">
           {problem}
         </p>
       )}
-      <button type="submit" class="btn btn-primary btn-block" disabled={busy}>
+      <button type="submit" class="btn btn-primary btn-block" disabled={busy || sending}>
         {t("reviewSend")}
       </button>
     </form>
