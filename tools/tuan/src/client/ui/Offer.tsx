@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeCheck, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood } from "../../api";
 import { BASE } from "../../base";
-import { bestCoupon, bestSpend, dealsFor, type Applied, type Coupon } from "../../engine/deals";
+import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
@@ -15,7 +15,7 @@ import { fullName, weighed, type How } from "../../engine/types";
 import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
 import { leftText, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
-import { CodeField, codeTrouble, Coupons, DealLines, multiText, SpendNudge, SpendTags } from "./Deals";
+import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
@@ -55,6 +55,9 @@ function rowsOf(items: PublicItem[]): PublicItem[][] {
   }
   return rows;
 }
+/** 凑单: the most goods suggested under the cart. */
+const FILL_MAX = 8;
+
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
 
@@ -293,6 +296,18 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   const less = (item: PublicItem) => setQty(item, (cart[item.id] ?? 0) - item.step);
   const more = (item: PublicItem) => setQty(item, Math.max(item.least, (cart[item.id] ?? 0) + item.step));
   const canMore = (item: PublicItem) => Math.max(item.least, (cart[item.id] ?? 0) + item.step) <= most(item, heldOf(item));
+  // 凑单: what the cart is a little short of (the next 满减, or a coupon claimed here), and the goods
+  // not in it yet that one tap of fills it, the nearest first; then the biggest short of it
+  const goal = open && lines.length ? fillGoal(page.deals, page.coupons, claimedCoupons(page.offer.id), left) : null;
+  const fills = goal
+    ? fillOrder(
+        page.items
+          .filter((item) => !(cart[item.id] > 0) && item.price > 0 && canMore(item))
+          .map((item) => ({ item, adds: lineAmount(item.price, Math.max(item.least, item.step)) })),
+        goal.need,
+        FILL_MAX,
+      )
+    : [];
   const pickingItem = page.items.find((item) => item.id === picking) ?? null;
   const lookingItem = page.items.find((item) => item.id === looking) ?? null;
   /** A good's options (an item with one: all of its good's), or null. */
@@ -410,6 +425,10 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
               ))}
             </ul>
             <SpendNudge deals={page.deals} goods={left} />
+            {goal && <FillUp goal={goal} goods={fills.map((item) => ({ id: item.id, name: fullName(item), price: priceText(item.price, item.unit), photo: item.photo }))} onAdd={(id) => {
+              const item = page.items.find((one) => one.id === id);
+              if (item) more(item);
+            }} />}
             {estimate && <p class="hint">{t("weighNote")}</p>}
             <button
               type="button"

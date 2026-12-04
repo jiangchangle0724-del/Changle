@@ -132,6 +132,36 @@ export function nextSpend(deals: readonly Deal[], goods: number): { need: number
   return next && { need: next.min - goods, off: next.off };
 }
 
+/**
+ * 凑单: what a cart is a little short of, the nearer of the next 满减 up and a coupon this phone
+ * claimed that the goods don't reach yet (one that would take off more than the best they reach):
+ * how much more it needs, what it would then take off, and whether it's a coupon. Null: nothing near.
+ */
+export function fillGoal(deals: readonly Deal[], coupons: readonly Coupon[], claimed: readonly string[], goods: number): { need: number; off: number; coupon: boolean } | null {
+  const spend = nextSpend(deals, goods);
+  let goal = spend && { ...spend, coupon: false };
+  const now = bestCoupon(coupons, claimed, goods);
+  for (const coupon of coupons) {
+    if (!claimed.includes(coupon.code) || coupon.gone || coupon.min <= goods) continue;
+    const off = codeCents(coupon, coupon.min);
+    if (off <= 0 || (now && codeCents(now, coupon.min) >= off)) continue;
+    const need = coupon.min - goods;
+    if (!goal || need < goal.need) goal = { need, off, coupon: true };
+  }
+  return goal;
+}
+
+/**
+ * 凑单 goods, to fill so much (`need`): of the goods to choose from, with what one tap of each adds,
+ * the ones that fill it, the nearest above it first; then the ones under it, the biggest first; so
+ * many at most.
+ */
+export function fillOrder<T>(choices: readonly { item: T; adds: number }[], need: number, most: number): T[] {
+  const fills = choices.filter((one) => one.adds >= need).sort((a, b) => a.adds - b.adds);
+  const short = choices.filter((one) => one.adds > 0 && one.adds < need).sort((a, b) => b.adds - a.adds);
+  return [...fills, ...short].slice(0, most).map((one) => one.item);
+}
+
 const whole = (value: unknown, least: number, most: number): value is number => typeof value === "number" && Number.isInteger(value) && value >= least && value <= most;
 
 /** One deal as a merchant sent it, checked; null when it's wrong. `moneyMax`: the most cents a minimum or a saving may be. */

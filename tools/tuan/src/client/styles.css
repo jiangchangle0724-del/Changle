@@ -4682,6 +4682,101 @@ button.setup-step:active {
 .save-got {
   color: var(--color-text);
 }
+/* 凑单 (Deals.tsx FillUp): under the cart, a row of goods that fill what it's short of, sideways,
+   right to the sheet's edges; each picture with its + on it, as Uber Eats puts it */
+.fill {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.fill-title {
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.fill-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 7.5rem;
+  gap: var(--space-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-4);
+  scrollbar-width: none;
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 0 var(--space-4) var(--space-1);
+}
+.fill-row::-webkit-scrollbar {
+  display: none;
+}
+.fill-good {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  scroll-snap-align: start;
+  animation: fill-in var(--dur-enter) var(--ease-out) both;
+}
+.fill-pic {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  margin-bottom: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.fill-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fill-pic .good-initial {
+  font-size: var(--text-2xl);
+}
+.fill-add {
+  position: absolute;
+  right: var(--space-1);
+  bottom: var(--space-1);
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.fill-add:active {
+  transform: scale(0.9);
+}
+.fill-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.fill-price {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+@keyframes fill-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill-good {
+    animation: none;
+  }
+}
 /* checkout's code: typed and used, or shown as what it is, to take back */
 .save-code {
   display: flex;
