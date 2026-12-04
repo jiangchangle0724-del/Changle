@@ -3,7 +3,7 @@
 // be told, and what it's told (src/engine/push.ts, src/server/push.ts).
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { actedMessage, newOrderMessage, orderMessage, readSub } from "../src/engine/push";
+import { actedMessage, keptMessage, newOrderMessage, orderMessage, readSub, type KeptNow } from "../src/engine/push";
 import { takeOrder } from "../src/engine/order";
 import type { OfferBook, Order } from "../src/engine/types";
 import { actPass, b64u, encrypt, pushKeys, readActPass, unb64u, vapid } from "../src/server/push";
@@ -182,6 +182,22 @@ describe("what a phone is told", () => {
     expect(said("arrived", arrived, delivered)).toEqual(["到货了，按约好的时间送 | 周六上午 10 点到 12 点", "In: coming as arranged | 周六上午 10 点到 12 点"]);
     expect(said("sent", book(), { ...delivered, track: "Canada Post 1234 5678" })).toEqual(["已寄出 | 大米团（测试） · 本周大米团 · 周五到货 · 单号 Canada Post 1234 5678", "Posted | 大米团（测试） · 本周大米团 · 周五到货 · Tracking Canada Post 1234 5678"]);
     expect(orderMessage("paid", "zh", book(), order)).toMatchObject({ u: "/tuan/o/ABC123", g: "order-ABC123" });
+  });
+
+  it("a good someone kept (收藏提醒): what it costs now and what it cost, where it's sold, how long a sale has left; its page on a tap", () => {
+    const rice: KeptNow = { offerId: "aaaa2222", itemId: "rice", name: "五常大米", variant: "10kg", price: 3200, compareAt: null, sale: null, unit: "each", shop: { name: "大米团" } };
+    expect(keptMessage("cheaper", "zh", rice, 3800, NOW)).toEqual({ t: "你收藏的商品降价了", b: "五常大米 10kg · $32.00（原来 $38.00）· 大米团", u: "/tuan/t/aaaa2222/rice", g: "good-rice" });
+    expect(keptMessage("cheaper", "en", rice, 3800, NOW)).toMatchObject({ t: "A good you kept costs less", b: "五常大米 10kg · $32.00 (was $38.00) · 大米团" });
+    const sale = { ...rice, price: 2980, compareAt: 3800, sale: { price: 2980, from: NOW - 3_600_000, until: NOW + 24 * 3_600_000 } };
+    expect(keptMessage("cheaper", "zh", sale, 3800, NOW).b).toBe("五常大米 10kg · $29.80（原价 $38.00）· 还剩 24 小时 · 大米团");
+    expect(keptMessage("cheaper", "zh", sale, 3800, NOW).t).toBe("你收藏的商品在限时特价");
+    expect(keptMessage("cheaper", "en", { ...sale, sale: { ...sale.sale, until: NOW + 72 * 3_600_000 } }, 3800, NOW).b).toBe("五常大米 10kg · $29.80 (was $38.00) · 3 days left · 大米团");
+    // over: just cheaper; by the pound; back in stock
+    expect(keptMessage("cheaper", "zh", sale, 3800, NOW + 25 * 3_600_000).t).toBe("你收藏的商品降价了");
+    const pork = { ...rice, itemId: "pork", name: "五花肉", variant: "", price: 699, unit: "lb" as const };
+    expect(keptMessage("cheaper", "zh", pork, 799, NOW).b).toBe("五花肉 · $6.99/磅（原来 $7.99/磅）· 大米团");
+    expect(keptMessage("back", "zh", pork, 699, NOW)).toMatchObject({ t: "你收藏的商品补货了", b: "五花肉 · $6.99/磅 · 大米团", g: "good-pork" });
+    expect(keptMessage("back", "en", pork, 699, NOW).b).toBe("五花肉 · $6.99/lb · 大米团");
   });
 });
 

@@ -11,6 +11,7 @@ import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { keepGood, keptGoods, photoUrl } from "../api";
+import { keptToo } from "./push";
 import { t, unitName } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
@@ -132,6 +133,8 @@ export function GoodPage(props: GoodPageProps) {
               onKeep={(keep) => {
                 keepGood({ offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit }, keep);
                 setKept(keptAs());
+                // (收藏提醒 on: this one joins it, or leaves)
+                void keptToo({ offerId: page.offer.id, itemId: item.id }, keep);
               }}
             />
             {canShare ? (

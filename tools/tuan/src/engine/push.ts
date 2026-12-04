@@ -1,11 +1,13 @@
 // 手机推送: what a phone is told, and what a phone may give to be told (src/server/push.ts sends it).
 // A merchant's phone hears of each new order in their shops; a buyer's, of where their order
-// stands (confirmed, paid, the goods in, posted, cancelled). On a lock screen anyone near may read
+// stands (confirmed, paid, the goods in, posted, cancelled), and of the goods it kept: one that
+// costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it, so a buyer's name, phone and address are never in it: the order's number, what it comes to
 // and how it goes. Each in the language the phone asked in.
 import { dollars } from "./money";
 import { dueOf } from "./summary";
-import { weighed, type OfferBook, type Order } from "./types";
+import type { Sale } from "./sale";
+import { weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
 /**
@@ -29,11 +31,25 @@ export interface PushSub {
   auth: string;
 }
 export type OrderEvent = "confirmed" | "paid" | "arrived" | "sent" | "cancelled";
+/** A good a phone kept, as it stands now (src/server/store.ts lookGoods). */
+export interface KeptNow {
+  offerId: string;
+  itemId: string;
+  name: string;
+  variant: string;
+  price: number;
+  compareAt: number | null;
+  sale: Sale | null;
+  unit: Unit;
+  shop: { name: string };
+}
 
 /** Phones told of one order, of one merchant's account; orders one phone is told of. */
 export const SUBS_PER_ORDER = 5;
 export const SUBS_PER_ACCOUNT = 10;
 export const ORDERS_PER_PHONE = 30;
+/** Goods one phone is told of: as many as a phone keeps (src/client/api.ts keepGood). */
+export const GOODS_PER_PHONE = 60;
 /** Phones told at once: a request may make only so many of its own (the free plan's 50), and a few go to the database and mail. */
 export const PUSH_SENDS_MAX = 40;
 const ENDPOINT_MAX = 1000;
@@ -122,4 +138,24 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
     return zh ? ["到货了，按约好的时间送", said || where] : ["In: coming as arranged", said || where];
   })();
   return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
+}
+
+/**
+ * A good a phone kept: on sale now ("你收藏的商品在限时特价", its sale's price, the price before and
+ * the time left), cheaper than it was told of ("降价了", from what to what), or can be had again
+ * ("补货了"). A tap opens the good's page.
+ */
+export function keptMessage(news: "cheaper" | "back", lang: PushLang, good: KeptNow, was: number, now: number): PushMessage {
+  const zh = lang === "zh";
+  const name = `${good.name}${good.variant ? ` ${good.variant}` : ""}`;
+  const per = (cents: number) => `${dollars(cents)}${weighed(good.unit) ? (zh ? "/磅" : "/lb") : ""}`;
+  const onSale = good.sale !== null && good.sale.from <= now && now < good.sale.until;
+  const hours = onSale && good.sale ? Math.max(1, Math.ceil((good.sale.until - now) / 3_600_000)) : 0;
+  const left = zh ? (hours < 48 ? `${hours} 小时` : `${Math.ceil(hours / 24)} 天`) : hours < 48 ? `${hours} h` : `${Math.ceil(hours / 24)} days`;
+  const [t, b] = ((): [string, string] => {
+    if (news === "back") return zh ? ["你收藏的商品补货了", `${name} · ${per(good.price)} · ${good.shop.name}`] : ["A good you kept is back", `${name} · ${per(good.price)} · ${good.shop.name}`];
+    if (onSale) return zh ? ["你收藏的商品在限时特价", `${name} · ${per(good.price)}（原价 ${per(good.compareAt ?? was)}）· 还剩 ${left} · ${good.shop.name}`] : ["A good you kept is on sale", `${name} · ${per(good.price)} (was ${per(good.compareAt ?? was)}) · ${left} left · ${good.shop.name}`];
+    return zh ? ["你收藏的商品降价了", `${name} · ${per(good.price)}（原来 ${per(was)}）· ${good.shop.name}`] : ["A good you kept costs less", `${name} · ${per(good.price)} (was ${per(was)}) · ${good.shop.name}`];
+  })();
+  return { t, b, u: `/tuan/t/${good.offerId}/${good.itemId}`, g: `good-${good.itemId}` };
 }

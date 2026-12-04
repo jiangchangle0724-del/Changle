@@ -703,6 +703,17 @@ home screen (iOS 16.4 and later; in Safari the bell says to put it there first).
   phones told) if that account still runs the shop, and the notification says what came of it
   (已确认, or already confirmed, or cancelled). No session is in the service worker: the pass is all
   it has, and it travelled encrypted for that phone alone.
+- **收藏提醒, the goods a phone keeps** (Steve's "都要", 2026-12-03): turned on under 收藏的商品 on
+  我的, every good kept there is asked for (`POST /tuan/api/goods/push`, at most 60 a phone, the
+  newest kept; `0024_push_goods.sql` adds the kind `good` and what it cost and whether it could be
+  had when last looked at), and each good kept or let go later on its page joins or leaves by
+  itself. The timer (`tellKeepers` in `src/server/push.ts`, every ten minutes, after the mail) looks
+  at 80 kept goods a run, the ones looked at longest ago first: a good that costs less than it did
+  (a 限时特价's price too, with the time it has left), or can be had again after it couldn't, is told
+  once (`keptMessage`), to ten phones a run at most and one push a phone (the rest wait for the
+  next run, first in line); a good no longer up anywhere is let go.
+  The price it's told from then on is the lowest it was told of, so a sale that ends and starts
+  again isn't told twice.
 - **Tests**: the unit tests send to a stand-in push service (`PUSH_SINK`, the stand-in rooms server
   in `vitest.config.ts`, whose host `push.test` only they may give) and open each push as the phone
   would. A browser's real subscription can't be made in the browser tests (no push service there):
