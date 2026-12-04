@@ -27,6 +27,8 @@ export interface DrawIn {
   text: string;
   /** This phone's team's own (it goes down to the play window), or another team's (back to its pile). */
   mine: boolean;
+  /** Whose card it is, written at the end of its strip: the team's letter on its colour, and its name. */
+  who?: { letter: string; name: string; color: string };
 }
 
 export interface CardColors {
@@ -217,6 +219,27 @@ function faceOf(c: CardColors) {
     for (const ch of d.label.toUpperCase()) {
       g.fillText(ch, x, 49);
       x += g.measureText(ch).width + 7;
+    }
+    // (whose it is: the team's letter on its colour at the strip's end, its name before it, cut short
+    // if it wouldn't fit beside the deck's name)
+    if (d.who) {
+      const cx = W - pad - 22;
+      g.fillStyle = d.who.color;
+      g.beginPath();
+      g.arc(cx, 46, 27, 0, 6.283);
+      g.fill();
+      g.fillStyle = "#f7f1e1";
+      g.textAlign = "center";
+      g.font = `800 32px ${c.text}`;
+      g.fillText(d.who.letter, cx, 48);
+      g.textAlign = "right";
+      g.font = `600 30px ${c.text}`;
+      g.fillStyle = d.deck === "journey" ? "#f4efe2" : c.onAccent;
+      let name = d.who.name;
+      const room = cx - 27 - 16 - (x + 24);
+      while (name.length > 1 && g.measureText(name).width > room) name = `${name.slice(0, -2)}…`;
+      if (room > 60) g.fillText(name, cx - 27 - 16, 48);
+      g.textAlign = "left";
     }
     g.restore();
     // (a line round it, inside its edge: dashed on a postcard, as the page's)

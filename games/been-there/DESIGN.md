@@ -780,7 +780,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   is held facing them, 70% of the frame's width (no wider than 330 px; another team's 58%), in
   the middle of what the play window leaves of the board (`stage.cover`), a soft shade behind it.
   Its face is printed here, in the page's language: cream paper and navy ink (`--print-paper`,
-  `--print-ink`), the deck's name on a strip in the deck's own colours, the title in the display
+  `--print-ink`), the deck's name on a strip in the deck's own colours with whose card it is at the
+  strip's end (the team's letter on its colour, its name before it), the title in the display
   face as big as fits, the text under it (Chinese breaks between characters, English at spaces:
   `wrap`); its own colours whatever the room's hour, like the dice's sign. This phone's own card
   (the play window's: `ui/Moments.tsx` `CardFace` tells the layer, `stage.draw`) goes down out of

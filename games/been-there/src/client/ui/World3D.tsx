@@ -401,7 +401,7 @@ export function World3D({
         hand: stage.hand ?? heldForTest(),
         covered: stage.cover,
         cheer: cheerRef.current ?? cheerForTest(),
-        draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine } : drawForTest(),
+        draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine, who: stage.draw.who } : drawForTest(),
         owners,
         orbit: stage.orbit,
       };

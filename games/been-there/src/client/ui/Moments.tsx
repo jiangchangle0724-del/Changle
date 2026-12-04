@@ -10,7 +10,7 @@ import { money, t, tx } from "../i18n";
 import { sfx } from "../sound";
 import { serverNow } from "../store";
 import { reducedMotion } from "./Board";
-import { SeatChip } from "./common";
+import { SeatChip, TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
 import { rideUrgent, type RidePlan } from "./ridePlan";
 import { DoublesCall, Police, doublesKind } from "./Doubles";
 import { realCards, realDice, stage, type DrawNow } from "./stage3d";
@@ -154,7 +154,17 @@ export function CardFace({ v, card, big }: { v: RoomView; card: Hit<CardEvent>; 
   const on = real.current.on;
   useEffect(() => {
     if (!on || !c) return;
-    const draw: DrawNow = { key: card.id, deck: e.deck, at: performance.now(), label: t(e.deck === "journey" ? "journey" : "postcard"), title: tx(c.title), text: tx(c.text), mine: true };
+    const team = teamOf(v, e.p);
+    const draw: DrawNow = {
+      key: card.id,
+      deck: e.deck,
+      at: performance.now(),
+      label: t(e.deck === "journey" ? "journey" : "postcard"),
+      title: tx(c.title),
+      text: tx(c.text),
+      mine: true,
+      ...(team ? { who: { letter: TEAM_LETTERS[team.color] ?? "", name: seatName(v, e.p), color: TEAM_COLORS[team.color] ?? TEAM_COLORS[0] } } : {}),
+    };
     stage.draw = draw;
     const id = window.setTimeout(() => {
       if (stage.draw === draw) stage.draw = null;

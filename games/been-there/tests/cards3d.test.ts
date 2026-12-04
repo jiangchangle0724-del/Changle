@@ -48,7 +48,7 @@ function rig() {
   return { cam, seen };
 }
 
-const draw = (t: number, mine: boolean, deck: "journey" | "postcard" = "journey"): DrawIn => ({ key: 7, deck, t, label: "旅途卡", title: "转机", text: "前进到转机休息室。", mine });
+const draw = (t: number, mine: boolean, deck: "journey" | "postcard" = "journey"): DrawIn => ({ key: 7, deck, t, label: "旅途卡", title: "转机", text: "前进到转机休息室。", mine, who: { letter: "B", name: "电脑 · 稳健", color: "#8a4fc4" } });
 
 test("a card starts on its own pile with its back up, and is held facing the viewer, as wide as said, in the middle of the canvas", () => {
   for (const deck of ["journey", "postcard"] as const) {

@@ -52,6 +52,8 @@ export interface DrawNow {
   text: string;
   /** This phone's own: it comes down to the play window, where the page's card is. */
   mine: boolean;
+  /** Whose card it is: the team's letter, name and colour (written on the card's strip). */
+  who?: { letter: string; name: string; color: string };
 }
 
 export const stage: {
