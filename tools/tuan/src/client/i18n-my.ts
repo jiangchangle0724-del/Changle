@@ -363,6 +363,7 @@ export const MY_STRINGS = {
   dingMany: { zh: "来了 {n} 个新订单", en: "{n} new orders" },
   dingSee: { zh: "去看看", en: "See" },
   pushMine: { zh: "锁屏通知", en: "Phone alerts" },
+  myShops: { zh: "店铺", en: "Shops" },
   dingTab: { zh: "新订单", en: "New orders" },
   storeStart: { zh: "上架商品，随时接单", en: "List your goods, take orders any day" },
   storeStep1: { zh: "1 · 说明", en: "1 · A note" },

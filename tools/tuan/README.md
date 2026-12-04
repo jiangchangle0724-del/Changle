@@ -254,6 +254,11 @@ nothing run or load but the site's own files (and Cloudflare's visitor statistic
   to collect counts a weighed order at what the scale said; "as ordered" is said where it's that.
   The page of a group buy reads again every 30 seconds while it's looked at, and whenever it's
   come back to; the merchant's home every minute.
+- **Several shops, one at a time**: an account that runs more than one (and the site's owner, who
+  sees them all) picks a shop along the top of its home, as a takeaway app's store picker does; each
+  button says how many orders wait to be confirmed in it, and is ringed when new ones came to it.
+  The pick stays on the phone (`tuan.myshop`); `/tuan/my?shop=<shop>` picks one; else the newest.
+  The home's toast of new orders at a shop not shown takes you to it.
 - **New orders, said out loud** (`ui/ding.tsx`), as a takeaway app's tablet does: an order that
   wasn't there at the last look drops in ringed in amber (until it's confirmed), a toast says how
   many came and takes you to the first (去看看), and the home rings the group buy whose orders went

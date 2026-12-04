@@ -1915,6 +1915,28 @@ a.shop-name {
 .hero .ding-row {
   margin-top: var(--space-3);
 }
+/* a merchant's home with several shops: one at a time (My.tsx), each with what waits to be
+   confirmed in it, ringed when new orders came to one not shown */
+.shop-tabs .tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--type-tool);
+  color: var(--night);
+  font-size: var(--text-xs);
+  font-weight: 800;
+}
+.shop-tabs .tab[data-came] {
+  box-shadow: inset 0 0 0 2px var(--type-tool);
+}
 .ding-acts {
   display: flex;
   flex-wrap: wrap;
