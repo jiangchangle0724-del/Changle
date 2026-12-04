@@ -13,11 +13,67 @@
 // counts as built at once and is built as it's first used, as it always was.
 import { type Camera, type Light, type Material, type Object3D, type Scene, type Texture, type WebGLRenderer } from "three";
 
+/** A program as three keeps it (`renderer.info.programs`): whether it's built, and what it's looked
+ * into with the first time it's used. */
+type Program = { isReady?: () => boolean; getUniforms?: () => unknown; getAttributes?: () => unknown };
+const programsOf = (renderer: WebGLRenderer) => (renderer.info.programs ?? []) as unknown as Program[];
+
 /** Whether every program asked for so far is built. */
 export function built(renderer: WebGLRenderer): boolean {
-  const programs = (renderer.info.programs ?? []) as unknown as { isReady?: () => boolean }[];
-  for (const p of programs) if (p.isReady && !p.isReady()) return false;
+  for (const p of programsOf(renderer)) if (p.isReady && !p.isReady()) return false;
   return true;
+}
+
+const opened = new WeakSet<Program>();
+/**
+ * Look into each program that's built and hasn't been yet (what three does as it first draws with one:
+ * its errors, its uniforms and attributes), until the clock says `until` (performance.now()). Whether
+ * every program is built and looked into.
+ *
+ * The first look at a program has to hear back from the graphics card, which answers when it has done
+ * everything it was sent before. In a first frame that's the drawing just sent with the program
+ * before, and a graphics card takes a twentieth of a second over a program's first drawing: fifty
+ * programs looked into one after another as they drew held the page for half a second, built or not
+ * (measured, 12-04). Looked into beforehand, with nothing sent, each answers at once.
+ */
+export function open(renderer: WebGLRenderer, until: number): boolean {
+  let all = true;
+  for (const p of programsOf(renderer)) {
+    if (opened.has(p)) continue;
+    if ((p.isReady && !p.isReady()) || performance.now() >= until) {
+      all = false;
+      continue;
+    }
+    try {
+      p.getUniforms?.();
+      p.getAttributes?.();
+    } catch {
+      // (then as it's first drawn with)
+    }
+    opened.add(p);
+  }
+  return all;
+}
+
+/**
+ * The scene's own programs, hidden things' too, asked for `per` things at a time, with the scene's
+ * lights as they are: what `renderer.compile(scene, camera)` does in one go, which works every
+ * material's program out at once, a tenth of a second and more of the page's time on a computer.
+ */
+export function askScene(renderer: WebGLRenderer, scene: Scene, camera: Camera, per = 10): (() => void)[] {
+  const things: Object3D[] = [];
+  scene.traverse((o) => {
+    if ((o as unknown as { material?: unknown }).material) things.push(o);
+  });
+  const asks: (() => void)[] = [];
+  for (let i = 0; i < things.length; i += per) {
+    const some = things.slice(i, i + per);
+    const these = { traverse: (visit: (o: Object3D) => void) => some.forEach(visit), traverseVisible: () => {} } as unknown as Object3D;
+    asks.push(() => {
+      renderer.compile(these, camera, scene);
+    });
+  }
+  return asks;
 }
 
 /**

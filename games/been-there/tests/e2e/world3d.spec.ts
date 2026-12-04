@@ -1014,14 +1014,17 @@ test("开场不卡：浏览器能在一边建画图程序的时候，立体棋�
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 120_000 });
-  type Start = { aside: boolean; env: number; asking: number; built: number; first: number; programs: number; pictures: number };
+  type Start = { aside: boolean; stage: string; env: number; asking: number; built: number; first: number; shown: number; programs: number; pictures: number; late: number };
   const start = await p.page.evaluate(() => (window as unknown as { __w3dStart: Start }).__w3dStart);
   const aside = () => p.page.evaluate(() => (window as unknown as { __aside: { made: number; early: number } }).__aside);
   const up = await aside();
-  // It came up in stages: the room's reflections' programs waited for, then everything else's.
+  // It came up in stages: the room's reflections' programs waited for, then everything else's (none
+  // given up on), and it showed once the graphics card had done with its first frame.
   expect(start.aside, "the layer took the browser at its word").toBe(true);
+  expect(start.stage).toBe("live");
   expect(start.env, "it waited for the reflections' programs").toBeGreaterThanOrEqual(250);
   expect(start.built, "and for the rest").toBeGreaterThanOrEqual(250);
+  expect(start.late, "the programs weren't given up on (a test machine's first frame, drawn in software, may be: 2)").not.toBe(1);
   expect(up.made, "the layer's programs are counted").toBeGreaterThan(20);
   expect(up.early, `no program was used before it was built (${JSON.stringify({ ...start, ...up })})`).toBe(0);
   // (and its pictures went to the graphics card meanwhile, not all with the first frame)

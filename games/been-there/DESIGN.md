@@ -867,32 +867,45 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   The 0.9 s above was with the browser's cache warm. With nothing cached (a first visit, or the
   first after a release) the same computer stood still for 3.9 s as the board came up, in three
   goes: 0.7 s making the room's reflections as the layer was made, 1.25 s at its first frame, 1.8 s
-  as the travelers arrived (measured 12-04: 45 waits of up to a quarter of a second each, all of
-  them for a program to be built; pictures, 0.06 s; everything else, nothing to speak of). A
-  browser builds a program off to one side once it's asked for (`KHR_parallel_shader_compile`:
-  Chrome, Edge, Firefox, Safari), and three.js waits for it as it first draws with it. So the layer
-  asks for everything first and draws nothing until it's all built, the drawn board showing and
-  the page going on meanwhile:
+  as the travelers arrived (measured 12-04: 45 waits of up to half a second each, all of them for
+  a program to be built; pictures, 0.06 s; everything else, nothing to speak of). A browser builds
+  a program off to one side once it's asked for (`KHR_parallel_shader_compile`: Chrome, Edge,
+  Firefox, Safari), and three.js waits for it as it first draws with it. So the layer asks for
+  everything first and draws nothing until it's all built, the drawn board showing and the page
+  going on meanwhile:
   1. the programs that make the room's reflections: the maker (three's `PMREMGenerator`) draws as
      it goes, so it's run once with the renderer only asking for what it's given (`askOnly`), and
      for real once those are built;
-  2. once every traveler is in, every program of the scene, hidden things too (`renderer.compile`);
-  3. a frame later, the shadows' programs, which three only makes as a shadow is first drawn: the
-     shadow pass is run with the renderer drawing nothing, each thing it would draw asked for as the
-     pass would draw it, hidden things and things out of the light's sight included (`askShadows`).
+  2. once every traveler is in, every program of the scene, hidden things too, ten things' at a
+     time and 6 ms of a frame at the most (`askScene`: working a program out takes the page's time
+     as well, a tenth of a second for them all at once);
+  3. then the shadows' programs, which three only makes as a shadow is first drawn: the shadow
+     pass is run with the renderer drawing nothing, each thing it would draw asked for as the pass
+     would draw it, hidden things and things out of the light's sight included (`askShadows`).
      That takes in the held card's shadow, the one program still made in play before;
-  4. while the browser builds them, the scene's pictures go to the graphics card a few at a time
-     (`pictures`, 4 ms of a frame at the most), so they aren't all sent with the first frame;
-  5. when the browser says the programs are all built (`built`), the first frame, and the layer
-     shows.
+  4. while the browser builds them, 6 ms of a frame at the most: each program is looked into as
+     it's built (`open`: its errors, its uniforms, what three does at a program's first use), and
+     the scene's pictures go to the graphics card (`pictures`). A first look at a program has to
+     hear back from the graphics card, which answers once it has done everything sent before it:
+     in a first frame, the drawing just sent with the program before, and a card takes a
+     twentieth of a second over a program's first drawing. Looked into one after another as they
+     drew, built as they were, they still held the page 0.6 s (measured with the first three
+     stages live). Looked into beforehand, with nothing sent, each answers at once. Pictures not
+     sent 0.3 s after the programs are ready go with the first frame;
+  5. the first frame; and the layer shows once the graphics card has done with it (a mark sent
+     behind it, `fenceSync`, looked for each frame; 2 s at the most), not while it's still at its
+     first drawings, when the tokens would have stepped aside for a picture that wasn't there.
   A stage that takes more than 4 s (the reflections) or 8 s (the rest) is given up on, and what
   isn't built is built as it's used, as before. Where the browser can't build aside, none of this:
   the layer starts as it always did (the tests' browsers; `tests/e2e/world3d.spec.ts` has one test
   where the browser is made to say it can, and that a program takes 0.3 s: none is used before
-  it's built, and neither the first throw nor a card held up makes one). The globe's pictures,
-  which come in later, go to the graphics card as each arrives, a task of its own, not all in the
-  frame it first shows in. What coming up took is noted for a test or a measurement
-  (`window.__w3dStart`, with `__w3dDebug`: the waits, the asking, the first frame, ms).
+  it's built, and neither the first throw nor a card held up makes one; `tests/warm.test.ts` for
+  the parts). The globe's pictures, which come in later, go to the graphics card as each arrives,
+  a task of its own, not all in the frame it first shows in. What coming up took is noted for a
+  test or a measurement (`window.__w3dStart`, with `__w3dDebug`: the waits, the asking, the first
+  frame, ms). With the first three stages (#1310), the same computer: the page held 1.3 s in all
+  with nothing cached (4.25 s before), the longest go 0.64 s (2.1 s); 0.5 s with the cache warm
+  (1.0 s), the longest 0.23 s (0.63 s).
 * **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
   humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.
 
