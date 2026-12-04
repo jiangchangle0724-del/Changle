@@ -397,6 +397,18 @@ export class Cards {
       this.deck = d.deck;
       this.face.write(d);
       (this.rear.material as MeshStandardMaterial).map = this.backs[d.deck];
+      // (written in the faces the page has by now: if this card's own letters bring more of them in,
+      // the Chinese heading face comes a few letters at a time, it's written again once they're here)
+      const key = d.key;
+      try {
+        void Promise.all([document.fonts?.load(this.face.fonts[0], d.title), document.fonts?.load(this.face.fonts[1], d.text)])
+          .then((got) => {
+            if (this.key === key && got.some((f) => f?.length)) this.face.write(d);
+          })
+          .catch(() => {});
+      } catch {
+        // (no font loading here)
+      }
     }
     // Where it starts: on top of its pile, as the table lies now.
     const top = this.piles[d.deck].top;

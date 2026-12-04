@@ -385,7 +385,7 @@ function useOthersDraw(v: RoomView, on: boolean) {
     const now = serverNow();
     const c = (theirs.e.deck === "journey" ? JOURNEY_CARDS : POSTCARDS).find((x) => x.id === theirs.e.id);
     // (a card drawn a while ago is history: a phone coming back to the page)
-    if (!c || now - theirs.at > 9000) return;
+    if (!c || now - theirs.at > 6000) return;
     const plan = planMove(v, [theirs.e.p], now);
     const wait = Math.max(0, (plan ? cardDrawnAt(withTimes(plan)) : 0) - now);
     let draw: DrawNow | null = null;
