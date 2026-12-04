@@ -15,7 +15,9 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   workers: 1,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: "http://127.0.0.1:8793", ...iphone, locale: "zh-CN", trace: "retain-on-failure" },
+  // (the service worker, src/client/sw.js, stays out of every test but its own, tests/e2e/app.spec.ts:
+  // a page it answers from what it kept would hide what the tests stop or change on the way)
+  use: { baseURL: "http://127.0.0.1:8793", ...iphone, locale: "zh-CN", trace: "retain-on-failure", serviceWorkers: "block" },
   projects: [
     // (on Linux, Chromium names a saved file "download" unless the locale is UTF-8: a container may have none set)
     { name: "chromium", use: { browserName: "chromium", ...(process.env.PW_CHROME ? { channel: "chrome" } : {}), launchOptions: { env: { ...process.env, LANG: process.env.LANG || "C.UTF-8" } } } },

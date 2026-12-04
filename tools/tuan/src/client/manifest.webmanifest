@@ -1,0 +1,24 @@
+{
+  "id": "/tuan/",
+  "name": "温村好物 Van Finds",
+  "short_name": "温村好物",
+  "description": "大温哥华小店的好东西：私厨、烘焙、手作和团购。Greater Vancouver's small shops: home kitchens, bakers, makers and group buys.",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/tuan/",
+  "scope": "/tuan/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["shopping", "food"],
+  "icons": [
+    { "src": "/tuan/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/tuan/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/tuan/icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "我的订单", "short_name": "我的", "url": "/tuan/me", "icons": [{ "src": "/tuan/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "我的团（商家）", "short_name": "我的团", "url": "/tuan/my", "icons": [{ "src": "/tuan/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

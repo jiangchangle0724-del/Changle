@@ -17,7 +17,9 @@ campus, no membership or pass), Eventbrite (the venues of the organizers followe
 venues' own calendars and the City of Coquitlam's (since 29 November: `src/parsers/tribe.ts`, The
 Events Calendar's REST API, for Roundhouse, The Dance Centre and Evergreen; `src/parsers/civicplus.ts`),
 three newcomers' organizations' calendars on the same plugin (since 3 December: MOSAIC, ISSofBC and
-S.U.C.C.E.S.S., only what's in person; their job workshops are 求职就业, `src/career.ts`),
+S.U.C.C.E.S.S., only what's in person; their job workshops are 求职就业, `src/career.ts`), Harbour Event
+& Convention Centre's calendar page and the PNE's iCal export (since 3 December, for 演唱会 and 电音夜店,
+`src/music.ts`),
 Vancouver's North Shore Tourism (since 1 December: its WordPress posts, whose dates are only in their
 words, read by the AI and listed unchecked, Steve's call; `src/aiRead.ts`), and the same way since 3
 December Tourism New Westminster, Tourism Langley, Tourism Richmond, Capilano Suspension Bridge Park
@@ -161,6 +163,10 @@ Meetup 的日历不写地点，所以地点从活动名字里认（「@ Library 
 ### 场馆和高贵林市的日历（什么都不用设）
 
 11 月 29 日 Steve 要「再找找还有什么渠道」，查了 70 个大温的网站，接了不用钥匙、网站也允许程序读的：Roundhouse 社区艺术中心、The Dance Centre 舞蹈中心、高贵林的 Evergreen 文化中心（这三个用同一种 WordPress 日历插件，自带数据接口），和高贵林市政府自己的活动日历。舞蹈中心的日历是整个舞蹈圈的，很多活动不写在哪，没写地点的不收；Evergreen 没写地点的就在它自己楼里。
+
+### 演唱会、电音夜店，Harbour 和 PNE（什么都不用设）
+
+12 月 3 日晚 Steve 要加 Harbour Event Centre、PNE、明星演唱会、EDM DJ 和夜店的活动，做新的分类。现在分类是 10 个：新加「演唱会」（歌手、乐队、说唱、DJ 专场），原来的「演出音乐」改叫「舞台演出」（戏剧、音乐剧、舞蹈、喜剧、古典和合唱），「夜生活派对」改叫「电音夜店」（夜店、DJ、电音、派对）。Ticketmaster 和 Showpass 标了「音乐」的，发布时按名字、场地和时间分到这三类里（夜店晚上 8 点以后、别处 9 点以后算电音夜店）。新来源：Harbour Event & Convention Centre 的活动页（票在 Tixr 上卖，Tixr 没有公开的列表）和 PNE 的日历（太平洋体育馆、PNE Forum、Freedom Mobile Arch）。
 
 ### 求职就业，和三个移民服务机构的日历（什么都不用设）
 

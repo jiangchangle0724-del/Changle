@@ -1,0 +1,109 @@
+// The tool's service worker (/tuan/sw.js, for everything under /tuan/), so it opens like an app
+// put on a phone's home screen, and an order opened on this phone opens again with no network (its
+// pickup code with it, at a pickup point with no signal). scripts/build.mjs fills in VERSION and
+// SHELL; main.tsx registers it. What it does:
+//   - the page and what it loads first (SHELL) are kept when it's put in place, a set for each
+//     version: a new version keeps its own and drops the old (pages kept go with them)
+//   - scripts, styles and fonts (/tuan/assets/, a hash in every name): from what's kept, else fetched and kept
+//   - a page: from the network, a copy kept; with no network, the copy, else the page kept first
+//     (it opens, and says what it can't reach)
+//   - an order (GET /tuan/api/orders/<code>): from the network, a copy kept with the last four
+//     digits it was opened with; with no network, the copy, only for those same digits, marked as
+//     kept (x-tuan-kept) so the page says it's as it was. The last ORDERS_MAX opened.
+//   - anything else (the rest of the API, pictures, other sites): as if there were no worker.
+const VERSION = "__VERSION__";
+const SHELL = __SHELL__;
+const KEEP = `tuan-${VERSION}`;
+const ORDERS = "tuan-orders";
+const ORDERS_MAX = 20;
+const PAGES_MAX = 30;
+const TAIL = "x-tail";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(KEEP)
+      .then((cache) => cache.addAll(SHELL))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.filter((name) => name !== KEEP && name !== ORDERS).map((name) => caches.delete(name))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !url.pathname.startsWith("/tuan")) return;
+  if (url.pathname.startsWith("/tuan/assets/")) return event.respondWith(kept(request));
+  if (request.mode === "navigate") return event.respondWith(page(request));
+  if (/^\/tuan\/api\/orders\/[A-Za-z0-9]+$/.test(url.pathname)) return event.respondWith(order(request));
+});
+
+/** A file whose name changes with it: kept for good once fetched. */
+async function kept(request) {
+  const cache = await caches.open(KEEP);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const res = await fetch(request);
+  if (res.ok) await cache.put(request, res.clone());
+  return res;
+}
+
+/** A page: the network's, its copy kept; with no network, the copy, or the page kept first. */
+async function page(request) {
+  const cache = await caches.open(KEEP);
+  try {
+    const res = await fetch(request);
+    if (res.ok && (res.headers.get("content-type") || "").includes("text/html")) {
+      await cache.put(request, res.clone());
+      await trim(cache, PAGES_MAX, (key) => {
+        const path = new URL(key.url).pathname;
+        return !path.startsWith("/tuan/assets/") && !SHELL.includes(path);
+      });
+    }
+    return res;
+  } catch (failed) {
+    const hit = (await cache.match(request, { ignoreSearch: true })) || (await cache.match("/tuan/"));
+    if (hit) return hit;
+    throw failed;
+  }
+}
+
+/** An order: the network's, a copy kept with the digits that opened it; with no network, the copy, for the same digits only. */
+async function order(request) {
+  const cache = await caches.open(ORDERS);
+  const tail = request.headers.get(TAIL) || "";
+  try {
+    const res = await fetch(request);
+    if (res.ok && tail) {
+      const headers = new Headers(res.headers);
+      // (the body is kept as it came, unpacked: what said how it was sent doesn't hold for the copy)
+      for (const name of ["content-encoding", "content-length", "vary"]) headers.delete(name);
+      headers.set("x-tuan-tail", tail);
+      await cache.put(request.url, new Response(await res.clone().blob(), { status: res.status, headers }));
+      await trim(cache, ORDERS_MAX);
+    }
+    return res;
+  } catch (failed) {
+    const hit = await cache.match(request.url);
+    if (!hit || !tail || hit.headers.get("x-tuan-tail") !== tail) throw failed;
+    const headers = new Headers(hit.headers);
+    headers.delete("x-tuan-tail");
+    headers.set("x-tuan-kept", "1");
+    return new Response(await hit.blob(), { status: hit.status, headers });
+  }
+}
+
+/** The oldest kept first: past `most` of those `which` picks, the oldest go. */
+async function trim(cache, most, which = () => true) {
+  const keys = (await cache.keys()).filter(which);
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - most)).map((key) => cache.delete(key)));
+}

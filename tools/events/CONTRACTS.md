@@ -55,7 +55,7 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
 Fields follow schema.org/Event: `start`/`end` = startDate/endDate, `status` = eventStatus,
 `place` = location, `priceMin`/`priceMax`/`isFree` = offers, `organizer`.
 
-## The 9 categories and the 7 areas
+## The 10 categories and the 7 areas
 
 One definition for everyone: the parsers' rules, the AI (task A3) and the golden set. Each event is
 in exactly one category.
@@ -63,17 +63,27 @@ in exactly one category.
 | `category` | 中文 | English | What belongs |
 | --- | --- | --- | --- |
 | `social` | 社交聚会 | Social & Meetups | language exchanges, conversation circles, board-game nights, industry and tech meetups, singles events |
-| `shows` | 演出音乐 | Concerts & Shows | concerts (music festivals too), plays, musicals, comedy, dance, opera |
+| `concerts` | 演唱会 | Concerts | singers, bands, rappers and DJs on a stage: pop, rock, hip-hop, K-pop and C-pop, EDM headliners, music festivals |
+| `shows` | 舞台演出 | Stage Shows | plays, musicals, comedy, dance, magic, classical and choral concerts, opera |
+| `nightlife` | 电音夜店 | Clubs & EDM | club nights, DJs, raves, parties, theme nights, a bar's night |
 | `food` | 吃喝市集 | Food & Markets | night markets, food festivals, farmers' markets, tastings |
 | `outdoors` | 户外运动 | Outdoors & Sports | hikes, skiing, runs, games to watch, sports to play |
 | `arts` | 文化展览 | Arts & Culture | museums, exhibitions, talks, author events, book clubs, films and film festivals |
 | `festivals` | 节日庆典 | Festivals & Holidays | fireworks, light shows and lantern festivals, Lunar New Year, Diwali, Christmas markets |
 | `family` | 亲子家庭 | Family & Kids | made for children or families: storytimes, kids' workshops, children's shows, farm visits |
-| `nightlife` | 夜生活派对 | Nightlife & Parties | bar events, club nights, parties, theme nights |
 | `career` | 求职就业 | Jobs & Careers | job fairs, hiring events, résumé and interview help, job-search workshops, career planning, employment services' sessions |
 
 When two fit: made for children decides `family` first; then what people mainly do there (a band's
 concert is `shows`, a DJ night at a club `nightlife`; a Christmas market is `festivals`, not `food`).
+The menus list them in this order (`CATEGORIES`). `concerts` since 3 December 2026, with `shows`
+(was 演出音乐 / Concerts & Shows) and `nightlife` (was 夜生活派对 / Nightlife & Parties) renamed (Steve,
+3 December: "Harbour Event Centre, the PNE, stars' concerts, EDM DJs and nightclubs… a new category";
+`src/music.ts`): Ticketmaster's segment "Music" and Showpass's category "music" say it's music, and
+which of the three is decided when publishing, over what was stored: classical (Ticketmaster's
+genre), on a theatre's bill (Showpass's "arts_and_theatres") or by its name a choir, an orchestra, a
+recital, the Messiah, `shows`; at a club (nightclub, cabaret, lounge, supper club…) from 8 pm or
+anywhere from 9 pm to 4 am, `nightlife`; the rest `concerts`. `career` and `family` stay. Without
+those labels, the AI says (it's told the three apart).
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
 an event is in it when its name says so (a job or career fair, a hiring event, a résumé clinic, a
 mock interview, job search, WorkBC, meet the employer, credential recognition, 招聘 求职 简历 面试
@@ -174,7 +184,15 @@ The venues on The Events Calendar (`tribeVenue` in `src/sources.ts`, `src/parser
 API's fortnight by date, 50 a page; times from `start_date`, the site's wall time (its `utc_*` use the
 rules of before March 2026); a venue that is one building (Roundhouse, Evergreen) gives an event that
 names no place its own, and a room its city; The Dance Centre's calendar is the dance community's, so
-there only events that name a place are kept. The newcomers' organizations on The Events Calendar (`tribeOrg`, 3 December 2026: MOSAIC, ISSofBC,
+there only events that name a place are kept. Harbour Event & Convention Centre (3 December 2026, `src/parsers/harbour.ts`): its calendar page
+(Webflow; tickets on Tixr, which has no open list), one part: each card's name, month, day, time,
+poster and Tixr link (its id the source's), at 760 Pacific Blvd; the year is the window's, or the next
+for a date more than two months before it; from 9 pm a club night (`nightlife`), earlier the AI's.
+The PNE (3 December 2026): its iCal export (`pne.ca/events/list/?ical=1&tribe-bar-date=`, The Events
+Calendar; its REST API hangs up on robots), 30 events from a date on, a part each two days of the
+window while an answer is full and ends inside it: the Pacific Coliseum, the PNE Forum, the Freedom
+Mobile Arch.
+The newcomers' organizations on The Events Calendar (`tribeOrg`, 3 December 2026: MOSAIC, ISSofBC,
 S.U.C.C.E.S.S.): the same API and fortnight, but only what's in person: not `is_virtual`, not a name
 saying online, on line, webinar, virtual or Zoom, not one with no place in Greater Vancouver, not a
 time before 6:00 (ISSofBC gives a programme's intake as 1:00 am); each tagged `newcomers`, and

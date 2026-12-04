@@ -1109,11 +1109,14 @@ try {
   await page.getByRole("button", { name: "有 2 笔还没分类", exact: true }).click();
   await title(page, "分一分").waitFor();
   await page.getByText("还剩 2 笔没分", { exact: true }).waitFor();
-  assert.equal(await page.locator("#sort-what").innerText(), "NORTH SHORE GROCER");
+  // C36: an unnamed line has a tidy title, with the original statement words below.
+  assert.equal(await page.locator("#sort-what").innerText(), "North Shore Grocer");
+  assert.equal(await page.locator(".sort-words").innerText(), "NORTH SHORE GROCER");
   assert.equal(await page.locator(".sort-group-name").first().innerText(), "花出去的");
   await page.getByRole("button", { name: "跳过", exact: true }).click();
   await page.getByText("还剩 1 笔，跳过了 1 笔", { exact: true }).waitFor();
-  assert.equal(await page.locator("#sort-what").innerText(), "CAFE MAPLE");
+  assert.equal(await page.locator("#sort-what").innerText(), "Cafe Maple");
+  assert.equal(await page.locator(".sort-words").innerText(), "CAFE MAPLE");
   await screen(page, "sort");
   await page.getByRole("button", { name: "返回", exact: true }).click();
   await title(page, "保险库打开了").waitFor();
@@ -1351,6 +1354,8 @@ try {
   await page.getByText("这一笔记好了。", { exact: true }).waitFor();
   await page.getByLabel("找一笔（描述或备注里的字）").fill("comet notebook");
   await lines.first().filter({ hasText: "INVENTED COMET NOTEBOOK" }).filter({ hasText: "你手记的" }).waitFor();
+  assert.equal(await lines.first().locator(".list-main").innerText(), "Invented Comet Notebook");
+  assert.equal(await lines.first().locator(".line-words").innerText(), "INVENTED COMET NOTEBOOK");
   await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
   await page.getByText("没有找到。", { exact: true }).waitFor();
   await page.getByRole("button", { name: "撤销", exact: true }).click();

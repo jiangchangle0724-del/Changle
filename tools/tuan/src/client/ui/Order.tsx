@@ -10,7 +10,7 @@ import type { OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
-import { ApiFail, cancelOrder, getOrder, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
+import { ApiFail, cancelOrder, getOrderHere, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
@@ -28,6 +28,8 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // no network: the copy this phone kept of it (src/client/sw.js), said to be as it was
+  const [kept, setKept] = useState(false);
   useTitle(t("orderTitle", { code }));
   // just placed: once its tick is drawn, a burst of paper from it
   const tick = useRef<SVGSVGElement>(null);
@@ -42,8 +44,9 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
     setBusy(true);
     setProblem(null);
     try {
-      const got = await getOrder(code, withTail);
+      const { page: got, kept: here } = await getOrderHere(code, withTail);
       setPage(got);
+      setKept(here);
       setTail(withTail);
       rememberOrder({ code, tail: withTail, offerId: got.offer.id, title: got.offer.title, shop: got.shop.name, at: got.order.createdAt });
     } catch (e) {
@@ -75,8 +78,9 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
     const again = async () => {
       if (document.hidden || stopped) return;
       try {
-        const got = await getOrder(code, tail);
+        const { page: got, kept: here } = await getOrderHere(code, tail);
         if (stopped) return;
+        setKept(here);
         const said = shown.current && changeOf(shown.current, got);
         setPage(got);
         if (said) setToast(t(said));
@@ -184,10 +188,10 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
             ))}
           </ol>
         )}
-        {live && (
-          <p class="live">
+        {(live || kept) && (
+          <p class="live" data-kept={kept ? "" : undefined}>
             <span class="live-dot" aria-hidden="true" />
-            {t("liveOn")}
+            {t(kept ? "liveKept" : "liveOn")}
           </p>
         )}
       </section>

@@ -163,8 +163,26 @@ function Lobby({ v, edit }: { v: RoomView; edit: () => void }) {
   }
   return (
     <>
-      <section class="invite">
-        <Qr text={joinUrl(v.code)} />
+      {/* Who's here comes first, the invite under it, small (Codex's review, 2026-12-03). */}
+      <section class="card">
+        <h2>{t("people")}</h2>
+        <ul class="people" ref={people}>
+          {v.members.map((m) => (
+            <li key={m.id} class={`member${m.id === v.you.id ? " mine" : ""}`} data-member={m.id}>
+              <Avatar v={v} m={m} />
+              <span class="member-name">{memberName(v, m)}</span>
+              <span class="member-tags">
+                {m.id === v.you.id && <small>({t("you")})</small>}
+                {m.host && <small>{t("host")}</small>}
+              </span>
+              {(!m.online || !m.ready) && <small class="muted">{t(!m.online ? "away" : "notReady")}</small>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="card invite">
+        <Qr text={joinUrl(v.code)} size={120} />
         <div>
           <p class="code num">{v.code}</p>
           <p class="muted small">{t("scan", { host: location.host + BASE })}</p>
@@ -239,22 +257,6 @@ function Lobby({ v, edit }: { v: RoomView; edit: () => void }) {
         />
       </label>
 
-      <section class="card">
-        <h2>{t("people")}</h2>
-        <ul class="people" ref={people}>
-          {v.members.map((m) => (
-            <li key={m.id} class={`member${m.id === v.you.id ? " mine" : ""}`} data-member={m.id}>
-              <Avatar v={v} m={m} />
-              <span class="member-name">{memberName(v, m)}</span>
-              <span class="member-tags">
-                {m.id === v.you.id && <small>({t("you")})</small>}
-                {m.host && <small>{t("host")}</small>}
-              </span>
-              {(!m.online || !m.ready) && <small class="muted">{t(!m.online ? "away" : "notReady")}</small>}
-            </li>
-          ))}
-        </ul>
-      </section>
 
       {v.error && (
         <section class="card">
@@ -303,15 +305,14 @@ function Progress({ v }: { v: RoomView }) {
   );
 }
 
-const cycleMood = { none: "like", like: "ban", ban: "none" } as const;
 /** A taste of each way in, on its big button. */
 const PATH_EMOJI: Record<PathId, string> = { cuisine: "🥢 🍣 🍝", dish: "🍢 🍲 🍜" };
 
 /**
  * Round 1. First the way in: by cuisine or by what you feel like eating (Steve, 2026-11-19). Then a
- * row of big groups: a tap likes or refuses a whole group, 细分 opens it to pick inside. A group
- * picked partly opens on a tap instead, so one tap never wipes out a careful choice. The server
- * still only gets which menu items each person likes or refuses.
+ * grid of big groups: 想吃 or 不想 at a tile's foot answers for the whole group, its name opens it
+ * to pick inside (Steve, 2026-12-03: answers you can see, not counted taps). The server still only
+ * gets which menu items each person likes or refuses.
  */
 function Mood({ v }: { v: RoomView }) {
   const [picks, setPicks] = useState<Picks>(v.you.mood);
@@ -387,18 +388,48 @@ function Mood({ v }: { v: RoomView }) {
   );
 }
 
+/**
+ * A tile's two answers, side by side in a capsule at its foot (Steve, 2026-12-03, from Codex's
+ * review: answers you can see instead of counted taps). The one already chosen takes it back.
+ */
+function Picks({ now, name, done, set }: { now: MoodPick | "none" | "some"; name: string; done: boolean; set: (to: MoodPick | "none", tile: HTMLElement) => void }) {
+  return (
+    <div class="mood-picks">
+      {(["like", "ban"] as const).map((p) => (
+        <button
+          key={p}
+          type="button"
+          class={`pick press ${p}`}
+          aria-pressed={now === p}
+          aria-label={t(p === "like" ? "pickYesFor" : "pickNoFor", { name })}
+          disabled={done}
+          onClick={(e) => set(now === p ? "none" : p, e.currentTarget.closest<HTMLElement>(".mood")!)}
+        >
+          {t(p === "like" ? "pickYes" : "pickNo")}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function LeafChip({ l, picks, done, change }: { l: Leaf; picks: Picks; done: boolean; change: (p: Picks) => void }) {
   const now: MoodPick | "none" = picks[l.id] ?? "none";
+  const name = tx(leafText(l));
+  const set = (to: MoodPick | "none", tile: HTMLElement) => {
+    moodTap(tile, to);
+    change(setAll(picks, [l.id], to));
+  };
   return (
-    <button type="button" class={`mood press ${now}`} data-cuisine={l.id} aria-pressed={now !== "none"} disabled={done} onClick={(e) => { moodTap(e.currentTarget, cycleMood[now]); change(setAll(picks, [l.id], cycleMood[now])); }}>
-      <span class="emoji" aria-hidden="true">
-        {CUISINES[l.id].emoji}
-      </span>
-      <span class="label">{tx(leafText(l))}</span>
-      <span class="mark" aria-hidden="true">
-        <span class="mark-like">👍</span><span class="mark-ban">🚫</span>
-      </span>
-    </button>
+    <div class={`mood ${now}`} data-cuisine={l.id}>
+      {/* A finger on the name says 想吃 too; the two buttons are the answers, for keys and readers as well. */}
+      <div class="mood-main press" onClick={(e) => !done && set(now === "like" ? "none" : "like", e.currentTarget.parentElement!)}>
+        <span class="emoji" aria-hidden="true">
+          {CUISINES[l.id].emoji}
+        </span>
+        <span class="label">{name}</span>
+      </div>
+      <Picks now={now} name={name} done={done} set={set} />
+    </div>
   );
 }
 
@@ -406,30 +437,23 @@ function GroupTile({ g, picks, done, change, openIt }: { g: Group; picks: Picks;
   const { state, likes, bans } = groupState(g, picks);
   const name = tx(g.text);
   const status = state === "like" ? t("allYes") : state === "ban" ? t("allNo") : state === "some" ? t("someYes", { likes, bans }) : "";
-  const next = state === "none" ? "like" : state === "like" ? "ban" : "none";
+  const set = (to: MoodPick | "none", tile: HTMLElement) => {
+    moodTap(tile, to);
+    change(setAll(picks, g.leaves.map((l) => l.id), to));
+  };
   return (
-    <div class="group">
-      <button
-        type="button"
-        class={`mood press ${state}`}
-        data-group={g.id}
-        aria-pressed={state !== "none"}
-        aria-label={status ? t("groupStatus", { name, status }) : name}
-        disabled={done}
-        onClick={(e) => { if (state === "some") openIt(); else { moodTap(e.currentTarget, next); change(setAll(picks, g.leaves.map((l) => l.id), next)); } }}
-      >
+    <div class={`mood ${state}`} data-group={g.id}>
+      {/* The name opens the group to pick inside; the answers below are for all of it. */}
+      <button type="button" class="mood-main press" aria-label={status ? t("insideStatus", { inside: t("insideOf", { name }), status }) : t("insideOf", { name })} onClick={openIt}>
         <span class="emoji" aria-hidden="true">
           {g.emoji}
         </span>
         <span class="label">{name}</span>
-        <span class={`mark${state === "some" ? " some" : ""}`} aria-hidden="true">
-          <span class="mark-like">👍</span><span class="mark-ban">🚫</span>
-          {state === "some" ? [likes && `👍${likes}`, bans && `🚫${bans}`].filter(Boolean).join(" ") : ""}
+        <span class="mood-sub" aria-hidden="true">
+          {state === "some" ? [likes && `👍${likes}`, bans && `🚫${bans}`].filter(Boolean).join(" ") : t("inside")} ›
         </span>
       </button>
-      <button type="button" class="inside press" aria-label={t("insideOf", { name })} onClick={openIt}>
-        {t("inside")} ›
-      </button>
+      <Picks now={state} name={name} done={done} set={set} />
     </div>
   );
 }

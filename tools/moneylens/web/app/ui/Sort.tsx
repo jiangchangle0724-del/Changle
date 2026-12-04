@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { ownNames, shownName } from "../../../src/app/names";
+import { tidyName } from "../../../src/core/tidyname";
 import { filedBy, offeredFor, unsorted } from "../../../src/app/sorting";
 import { choose, makeRule, offerRule, ruleWords, shownOf, takeBack, type Offer, type Shown } from "../../../src/app/transactions";
 import type { CategoryKind, Rule } from "../../../src/core/classify";
@@ -312,7 +313,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
 /** The line being filed, on a card of its own: its day and account, what it is, its amount; once filed, its category's light. */
 function SortCard({ row, chosen, chosenName, own, heading }: { row: Shown; chosen: string | null; chosenName: string; own: ReadonlySet<string>; heading: { current: HTMLHeadingElement | null } }) {
   const { txn, account, classified } = row;
-  const name = classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : txn.description;
+  const name = classified.merchant !== undefined ? shownName(classified.merchant, getLang(), own) : tidyName(txn.description);
   const glow = chosen ? categoryClass(chosen) : "is-plain";
   return (
     <article class="sort-card" aria-labelledby="sort-what">

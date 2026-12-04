@@ -14,7 +14,10 @@ import { OfferView } from "./ui/Offer";
 import { OrderView } from "./ui/Order";
 import { ShopView } from "./ui/Shop";
 import { Carts, Me } from "./ui/Me";
+import { startApp } from "./ui/install";
 
+// On a phone's home screen, as an app: its service worker, and the browser's offer to install it (ui/install.tsx)
+startApp();
 // A double tap never zooms. iPhone Safari honours touch-action (the stylesheet gives it to every
 // element) only on a tap near something that listens for clicks, so the page itself listens.
 document.documentElement.addEventListener("click", () => {});

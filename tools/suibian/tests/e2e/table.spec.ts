@@ -14,9 +14,11 @@ async function phone(browser: Browser, name: string) {
 async function dietCard(page: Page, allergen?: string, typed: string[] = []) {
   await expect(page.locator(".diet")).toBeVisible();
   if (allergen) {
-    // Twice: "don't eat" → "severe allergy".
+    // Two questions (Steve, 2026-12-03): what you don't eat, then which of them is a severe allergy.
     await page.locator(`[data-allergen=${allergen}]`).click();
-    await page.locator(`[data-allergen=${allergen}]`).click();
+    await expect(page.locator(`[data-allergen=${allergen}]`)).toHaveAttribute("aria-pressed", "true");
+    await page.locator(`[data-severe=${allergen}]`).click();
+    await expect(page.locator(`[data-severe=${allergen}]`)).toHaveAttribute("aria-pressed", "true");
   }
   for (const item of typed) {
     // A suggestion chip if there is one, otherwise type it in.
@@ -78,7 +80,7 @@ test("three phones pick a restaurant", async ({ browser }) => {
   for (const g of ["chinese", "japanese", "korean", "southeast", "any"]) await expect(host.page.locator(`[data-group=${g}]`)).toBeVisible();
   for (const c of ["indian", "italian", "french", "mexican"]) await expect(host.page.locator(`[data-cuisine=${c}]`)).toBeVisible();
   await host.page.getByRole("button", { name: "日料：细分" }).click();
-  await host.page.locator("[data-cuisine=ramen]").click(); // 👍
+  await host.page.locator("[data-cuisine=ramen] .pick.like").click(); // 想吃
   await expect(host.page.locator("[data-cuisine=ramen]")).toHaveClass(/like/);
   // The phone's back button closes the group and stays at the table; 日料 is partly picked now.
   await host.page.goBack();
@@ -88,12 +90,11 @@ test("three phones pick a restaurant", async ({ browser }) => {
   await a.page.locator("[data-path=dish]").click();
   await a.page.getByRole("button", { name: "面：细分" }).click();
   await expect(a.page.locator("[data-cuisine=ramen]")).toContainText("日式拉面");
-  await a.page.locator("[data-cuisine=ramen]").click();
+  await a.page.locator("[data-cuisine=ramen] .pick.like").click();
   await a.page.locator(".back-all").click();
   // Italian is a group of one: tapped twice, 🚫.
   await b.page.locator("[data-path=cuisine]").click();
-  await b.page.locator("[data-cuisine=italian]").click();
-  await b.page.locator("[data-cuisine=italian]").click(); // 🚫
+  await b.page.locator("[data-cuisine=italian] .pick.ban").click(); // 不想
   for (const p of [host, a, b]) await p.page.getByRole("button", { name: "好了" }).click();
 
   // Round 2: every place, ranked. The top six are full cards, then shorter ones that open.
@@ -308,7 +309,7 @@ test("a place that is two cuisines counts for whoever liked either, and its card
   // Northern Chinese only: 新疆烤串 grills skewers and is from Xinjiang, so it counts, saying so first.
   await page.locator("[data-path=cuisine]").click();
   await page.getByRole("button", { name: "中餐：细分" }).click();
-  await page.locator("[data-cuisine=northern]").click();
+  await page.locator("[data-cuisine=northern] .pick.like").click();
   await page.getByRole("button", { name: "好了" }).click();
   await expect(page.locator(".place").first()).toBeVisible();
   const first2 = await page.locator(".place h3").evaluateAll((hs) => hs.slice(0, 2).map((h) => h.textContent));
@@ -352,7 +353,7 @@ test("all you can eat on round 1's menu: its places come first, the card says so
   await page.getByRole("button", { name: "开始！" }).click();
   await page.locator("[data-path=dish]").click();
   await expect(page.locator("[data-cuisine=ayce]")).toContainText("自助 · 放题");
-  await page.locator("[data-cuisine=ayce]").click();
+  await page.locator("[data-cuisine=ayce] .pick.like").click();
   await page.getByRole("button", { name: "好了" }).click();
   await expect(page.locator(".place h3").first()).toHaveText("示例 · Gogi House Korean BBQ");
   await expect(page.locator(".place").first().locator(".intro")).toContainText("🍽️ 自助 · 放题、韩国烤肉");
@@ -370,7 +371,7 @@ test("demo restaurants come in the host's language, and the made-up list doesn't
   await host.getByRole("button", { name: "Let's go!" }).click();
   await host.locator("[data-path=cuisine]").click();
   await host.getByRole("button", { name: "Chinese: more" }).click();
-  await host.locator("[data-cuisine=cantonese]").click();
+  await host.locator("[data-cuisine=cantonese] .pick.like").click();
   await host.getByRole("button", { name: "Done", exact: true }).click();
   await expect(host.locator(".place h3").first()).toHaveText("Demo · Golden Bowl Dim Sum");
   // Cards start folded (Steve, 2026-12-02): "More" opens Google's words, hours, call and map.
@@ -382,7 +383,7 @@ test("demo restaurants come in the host's language, and the made-up list doesn't
   await expect(host.locator(".google")).toHaveCount(0);
 });
 
-test("round 1: a whole group with one tap; a group picked partly opens instead of being wiped; both ways show the same picks (Steve, 2026-11-19)", async ({ browser }) => {
+test("round 1: 想吃 answers for a whole group, its name opens it and the choices inside stay; both ways show the same picks (Steve, 2026-11-19; answers you can see, 2026-12-03)", async ({ browser }) => {
   const me = await phone(browser, "groups");
   const page = me.page;
   expect((await page.request.post("/eat/api/test/login", { data: { sub: `groups-${Date.now()}`, name: "小王" } })).ok()).toBeTruthy();
@@ -394,16 +395,18 @@ test("round 1: a whole group with one tap; a group picked partly opens instead o
   await page.getByRole("button", { name: "开始！" }).click();
   await page.locator("[data-path=cuisine]").click();
   const chinese = page.locator("[data-group=chinese]");
-  await chinese.click();
+  await chinese.locator(".pick.like").click();
   await expect(chinese).toHaveClass(/like/);
-  await expect(chinese).toHaveAttribute("aria-label", "中餐，都想吃");
+  await expect(chinese.locator(".pick.like")).toHaveAttribute("aria-pressed", "true");
+  await expect(chinese.locator(".mood-main")).toHaveAttribute("aria-label", "中餐：细分（都想吃）");
   await page.getByRole("button", { name: "中餐：细分" }).click();
   for (const c of ["cantonese", "sichuan", "hotpot", "northern", "chinese"]) await expect(page.locator(`[data-cuisine=${c}]`)).toHaveClass(/like/);
-  await page.locator("[data-cuisine=hotpot]").click(); // 👍 → 🚫
+  await page.locator("[data-cuisine=hotpot] .pick.ban").click(); // 想吃 → 不想
+  await expect(page.locator("[data-cuisine=hotpot] .pick.like")).toHaveAttribute("aria-pressed", "false");
   await page.locator(".back-all").click();
   await expect(chinese).toHaveClass(/some/);
-  await expect(chinese).toHaveAttribute("aria-label", "中餐，想吃 9 个，不想 1 个");
-  await chinese.click(); // partly picked: it opens, and the choice inside stays
+  await expect(chinese.locator(".mood-main")).toHaveAttribute("aria-label", "中餐：细分（想吃 9 个，不想 1 个）");
+  await chinese.locator(".mood-main").click(); // the name opens it, and the choice inside stays
   await expect(page.locator("[data-cuisine=hotpot]")).toHaveClass(/ban/);
   await page.locator(".back-all").click();
   // By dish, the same picks: hot pot is a group of one there.
@@ -431,7 +434,7 @@ test("round 1: closing a group, by its button or the phone's back button, keeps 
   await page.getByRole("button", { name: "开始！" }).click();
   await page.locator("[data-path=dish]").first().click();
   await page.getByRole("button", { name: "面：细分" }).click();
-  await page.locator("[data-cuisine=ramen]").click();
+  await page.locator("[data-cuisine=ramen] .pick.like").click();
   await page.locator(".back-all").click();
   await expect(page.locator(".path-switch [data-path=dish]")).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "面：细分" }).click();
@@ -518,7 +521,7 @@ test("the top bar's back is the step before, for the whole table: round 2 → ro
   await expect(page.locator("[data-cuisine=sichuan]")).toBeVisible();
   await page.getByRole("button", { name: "上一步", exact: true }).click();
   await expect(page.locator("[data-group=chinese]")).toBeVisible();
-  await page.locator("[data-group=chinese]").click();
+  await page.locator("[data-group=chinese] .pick.like").click();
   await page.getByRole("button", { name: "好了" }).click();
   // Only the host takes the table back: a friend's tap says so and stays.
   await friend.page.getByRole("button", { name: "上一步", exact: true }).click();

@@ -6,6 +6,8 @@
 //   assets/app-<hash>.css       the styles (fonts, changle.ca's tokens, this tool's own)
 //   assets/fonts/               the site's two fonts
 //   licences.txt                the fonts' licences
+//   manifest.webmanifest, icons/  what a phone needs to put it on its home screen as an app
+//   sw.js                       the service worker (src/client/sw.js, with this build's files in it)
 // A buyer's phone downloads app and its chunks only: the build stops if any of the merchant's
 // pages ends up in them, and says how big each part is.
 // File names carry a hash of their contents, so phones keep them for a year and still get a new
@@ -24,6 +26,10 @@ await rm("dist/client", { recursive: true, force: true });
 await mkdir(`${out}/assets/fonts`, { recursive: true });
 
 for (const font of ["unbounded.woff2", "figtree.woff2"]) await copyFile(`src/client/fonts/${font}`, `${out}/assets/fonts/${font}`);
+// on a phone's home screen: the app's name, colors and icons (drawn by scripts/icons.mjs)
+await mkdir(`${out}/icons`, { recursive: true });
+await copyFile("src/client/manifest.webmanifest", `${out}/manifest.webmanifest`);
+for (const icon of ["icon-192.png", "icon-512.png", "icon-maskable.png", "apple-touch-icon.png"]) await copyFile(`src/client/icons/${icon}`, `${out}/icons/${icon}`);
 
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`src/client/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 await writeFile(`${out}/licences.txt`, `跟一单 · Count Me In: third-party fonts and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
@@ -41,7 +47,7 @@ async function page(js, cssName, preload = []) {
 }
 
 /** The merchant's pages: none may be in what a buyer downloads. */
-const MERCHANT = ["src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/MyOffer.tsx", "src/client/ui/Editor.tsx", "src/client/ui/Owner.tsx", "src/client/ui/ShopEdit.tsx", "src/client/ui/Apply.tsx", "src/client/ui/Review.tsx", "src/client/ui/photos.ts", "src/client/ui/sheets.ts", "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx", "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx"];
+const MERCHANT = ["src/client/my.tsx", "src/client/i18n-my.ts", "src/client/ui/My.tsx", "src/client/ui/MyOffer.tsx", "src/client/ui/Editor.tsx", "src/client/ui/Owner.tsx", "src/client/ui/ShopEdit.tsx", "src/client/ui/Apply.tsx", "src/client/ui/Review.tsx", "src/client/ui/photos.ts", "src/client/ui/sheets.ts", "src/client/ui/poster.ts", "src/client/ui/icons-my.tsx", "src/client/ui/PosterView.tsx", "src/client/ui/ShopPoster.tsx", "node_modules/uqr/dist/index.mjs", "src/engine/chain.ts", "src/client/ui/SignIn.tsx", "src/client/ui/ding.tsx"];
 
 /** The files a script brings in before it runs: itself, and what it imports (not what it may import later). */
 function closure(outputs, file, seen = new Set()) {
@@ -92,4 +98,11 @@ if (watch) {
   const cssName = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
   await writeFile(`${out}/assets/${cssName}`, code);
   await page(name(entry("src/client/main.tsx")), cssName, [...buyer].filter((file) => file !== entry("src/client/main.tsx")).map(name));
+
+  // the service worker, with what it keeps first: the page, a buyer's scripts, the styles and the
+  // fonts; its version from all of that, so each new build is a new worker (and drops the old files)
+  const shell = ["/tuan/", ...[...buyer].map((file) => `/tuan/assets/${name(file)}`), `/tuan/assets/${cssName}`, "/tuan/assets/fonts/unbounded.woff2", "/tuan/assets/fonts/figtree.woff2"];
+  const worker = await readFile("src/client/sw.js", "utf8");
+  const version = createHash("sha256").update(worker).update(JSON.stringify(shell)).digest("hex").slice(0, 10);
+  await writeFile(`${out}/sw.js`, worker.replace("__VERSION__", version).replace("__SHELL__", JSON.stringify(shell)));
 }

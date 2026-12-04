@@ -1660,15 +1660,22 @@ button.trivia-opt:active {
 .board-pan.moving {
   will-change: transform;
 }
-/* The board's 3D layer (ui/World3D.tsx): over the board, under everything else, never in a tap's way. */
+/* The board's 3D layer (ui/World3D.tsx): over the board, under everything else, never in a tap's way.
+   It fades in once its travelers are all there (and out when it goes), all of it at once. */
 .boardwrap .world3d {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-emphasis) var(--ease-out);
 }
-/* While it shows, the 2D tokens step aside (they stay in the page: the layer reads where they are). */
+.boardwrap.w3d .world3d {
+  opacity: 1;
+}
+/* While it shows, the 2D tokens step aside (they stay in the page: the layer reads where they are),
+   once it has faded in over them; back at once when it goes. */
 .boardwrap.w3d .roundboard [data-seat] .token,
 .boardwrap.w3d .roundboard [data-fallen],
 .boardwrap.w3d .ride-token,
@@ -1677,6 +1684,7 @@ button.trivia-opt:active {
 .boardwrap.w3d .roundboard .board-shadow,
 .boardwrap.w3d .roundboard .bldg {
   visibility: hidden;
+  transition: visibility 0s linear var(--dur-emphasis);
 }
 /* The 3D board's globe has come up in the middle (world3d/globe.ts): the flat map under it, its
    flights and its little planes step aside, the board's dark middle round it. */

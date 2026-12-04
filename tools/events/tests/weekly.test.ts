@@ -79,7 +79,7 @@ describe("the weekend's picks", () => {
     expect(market).toMatchObject({ w: "周六 11:00–19:00 等 2 场", p: "Hall 2 · 北岸", $: "免费", f: true, k: "节日庆典", img: `/go/img/${slugOf("tm:market")}` });
     expect(market.cap).toBe("圣诞市集｜周六 11:00–19:00 等 2 场｜Hall 2 · 北岸｜免费");
     expect(picks.find((p) => p.t === "灯光节")).toMatchObject({ w: "整个周末（至 1/3）", p: "VanDusen Botanical Garden · 温哥华市" });
-    expect(picks.filter((p) => p.k === "演出音乐")).toHaveLength(2);
+    expect(picks.filter((p) => p.k === "舞台演出")).toHaveLength(2);
     const rank = (t: string) => [...picks, ...more].find((p) => p.t === t)!.r;
     expect(rank("A Lecture on Lights")).toBeGreaterThan(rank("Holiday Brunch"));
     expect(rank("Storytime")).toBeGreaterThan(rank("A Lecture on Lights"));

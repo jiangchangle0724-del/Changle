@@ -249,7 +249,17 @@ nothing run or load but the site's own files (and Cloudflare's visitor statistic
   the sums on the page are then done again from the orders (`summarize`, the same rules as the
   server), so the counts, what's to collect and the sheets never disagree with the list. What's
   to collect counts a weighed order at what the scale said; "as ordered" is said where it's that.
-  The page reads again every minute while it's looked at, and whenever it's come back to.
+  The page of a group buy reads again every 30 seconds while it's looked at, and whenever it's
+  come back to; the merchant's home every minute.
+- **New orders, said out loud** (`ui/ding.tsx`), as a takeaway app's tablet does: an order that
+  wasn't there at the last look drops in ringed in amber (until it's confirmed), a toast says how
+  many came and takes you to the first (去看看), and the home rings the group buy whose orders went
+  up. With the sound on (提醒音, over the orders and on the home; kept on the phone as
+  `tuan.ding`, on unless turned off) there's a chime made with Web Audio (two rising notes, no file
+  to fetch) and a buzz where the phone can, and the page keeps looking while it's in a tab out of
+  sight, its title counting what came in, "(2) 新订单 · …", until it's looked at. A browser plays a
+  page's sound only after a tap on it: taps get it ready, and turning it on plays it once. A phone
+  stops a page it isn't showing, so there it all comes on coming back.
 - **The sheets' text** (`ui/sheets.ts`): a pickup line carries the last four digits of the buyer's
   phone number (such a list is often posted in the group), a delivery line the whole number and
   the address. The same orders as a spreadsheet: `src/engine/csv.ts`, one row a line.
@@ -618,3 +628,25 @@ orders and takings, the last seven days', what's waiting (to confirm, unpaid, to
 running low, the best sellers of 30 days, and how to turn it off. No phone numbers or addresses. A
 quiet day (no order yesterday, nothing waiting, nothing low) sends nothing. It goes to the shop's
 first two accounts and uses at most 15 of the day's 60 mails, after the orders' and the reviews'.
+
+## On the home screen
+
+It installs as an app (Steve's "继续", 2026-12-03). The page names its app for a phone's home screen
+(`src/client/manifest.webmanifest`: 温村好物 Van Finds, white, standalone, the scope /tuan/, two
+shortcuts, 我的订单 and 我的团; iOS reads its own tags in `index.html`), with icons drawn from the
+tab's mark by `scripts/icons.mjs` (any, maskable and the iPhone's, in `src/client/icons/`).
+A service worker (`src/client/sw.js`, written into the build by `scripts/build.mjs` with its files
+and a version from them) keeps the page and what it first loads when it's put in place, a set for
+each version; scripts, styles and fonts come from what's kept (their names change with them); a page
+comes from the network with a copy kept (30), and with no network from the copy, else the page kept
+first; an order's page reads its order from the network with a copy kept (the last 20 opened, each
+with the four digits that opened it), and with no network from the copy, for those digits only,
+marked so the page says "没有网络：这是上次打开时的样子" in place of 实时更新. So an order and its
+pickup code open at a pickup point with no signal. Nothing else is kept: the rest of the API and the
+merchant's pages always ask the network.
+我的 offers to put it on the home screen (`ui/install.tsx`): where the browser offers it (Chrome on
+Android, and on computers) a button, kept from the browser's own bar over the page; on an iPhone the
+two taps it takes in Safari. Not in WeChat, not once it's there, not once turned down (`tuan.install`).
+The browser tests keep the service worker out (`serviceWorkers: "block"`) except in
+`tests/e2e/app.spec.ts`, which opens an order, turns the network off and opens it again (Chromium:
+Playwright's WebKit can't reload a page with no network).

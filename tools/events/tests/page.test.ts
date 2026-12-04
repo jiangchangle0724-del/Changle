@@ -105,7 +105,7 @@ describe("the page", () => {
     expect(html).toContain('<p class="place">Kensington Branch · 温哥华市<span class="addr"><a class="map" href="https://www.google.com/maps/search/?api=1&#38;query=');
     expect(html).toContain(`query=${encodeURIComponent("Kensington Branch, 1428 Cedar Cottage Mews, Vancouver, British Columbia, V5N 5Z6, Canada")}" target="_blank" rel="noopener noreferrer">1428 Cedar Cottage Mews<span class="vh">（地图）</span></a></span></p>`);
     expect(html).toContain('<span class="free">免费</span><span>亲子家庭</span><span>温哥华公共图书馆</span>');
-    expect(html).toContain("<span>$35.50 起</span><span>演出音乐</span><span>Ticketmaster</span>");
+    expect(html).toContain("<span>$35.50 起</span><span>舞台演出</span><span>Ticketmaster</span>");
     expect(html).toContain('<p class="when"><span>进行中</span><span>至 11/30</span><button type="button" class="save"');
     expect(html).toContain("<span>中英双语</span>");
     // an English title on the Chinese page is marked, so it's read in an English voice
@@ -173,7 +173,7 @@ describe("the page", () => {
     expect(parts(sat)).toEqual([["Saturday Match"], ["Lantern Walk"]]);
     expect(sat).toContain('href="/go/?lang=zh&#38;day=2026-11-21" aria-current="date"');
 
-    expect(chips(render(), "分类")).toEqual(["全部分类", "演出音乐 1", "吃喝市集 1", "文化展览 1", "节日庆典 1", "亲子家庭 1"]);
+    expect(chips(render(), "分类")).toEqual(["全部分类", "舞台演出 1", "吃喝市集 1", "文化展览 1", "节日庆典 1", "亲子家庭 1"]);
     expect(chips(render(), "地区")).toEqual(["全部地区", "温哥华市 3", "列治文 2"]);
     expect(chips(render(), "价格")).toEqual(["价格不限", "免费 3", "$20 以内 4"]);
     expect(render("lang=en", "en")).toContain("$20 or less");
@@ -308,7 +308,7 @@ describe("the page's look (29 November 2026)", () => {
   it("the three filters are one row of menus, the one chosen lit and named", () => {
     const html = render();
     expect([...html.matchAll(/<details class="pick" name="filter"><summary>(.*?)<span class="caret"/g)].map((m) => m[1])).toEqual(["分类", "地区", "价格"]);
-    expect(render("cat=shows")).toContain('<summary class="on">演出音乐<span class="vh"> (分类)</span><span class="caret" aria-hidden="true"></span></summary>');
+    expect(render("cat=shows")).toContain('<summary class="on">舞台演出<span class="vh"> (分类)</span><span class="caret" aria-hidden="true"></span></summary>');
     expect(render("area=richmond", "en")).toContain('<summary class="on">Richmond<span class="vh"> (Area)</span>');
   });
 

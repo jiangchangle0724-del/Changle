@@ -356,6 +356,13 @@ export const MY_STRINGS = {
   shopSummary: { zh: "每日小结邮件", en: "Daily summary by email" },
   shopSummaryHint: { zh: "每天早上 8 点，把昨天的订单、收入、要处理的事和快卖完的商品发到店里人的邮箱；没有生意的日子不发。", en: "Each morning at 8, yesterday's orders, takings, what's waiting and what's running low, mailed to the shop's people; nothing on a quiet day." },
   shopSaved: { zh: "存好了。", en: "Saved." },
+  // ---------- new orders, said out loud (ui/ding.tsx) ----------
+  dingLive: { zh: "新订单会自己出现", en: "New orders show up by themselves" },
+  dingLabel: { zh: "提醒音", en: "Sound" },
+  dingOne: { zh: "来了一个新订单", en: "A new order" },
+  dingMany: { zh: "来了 {n} 个新订单", en: "{n} new orders" },
+  dingSee: { zh: "去看看", en: "See" },
+  dingTab: { zh: "新订单", en: "New orders" },
   storeStart: { zh: "上架商品，随时接单", en: "List your goods, take orders any day" },
   storeStep1: { zh: "1 · 说明", en: "1 · A note" },
   storeStep3: { zh: "3 · 取货和送货", en: "3 · Pickup and delivery" },
