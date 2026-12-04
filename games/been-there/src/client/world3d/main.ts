@@ -189,6 +189,9 @@ const BASES = ["idle", "walk", "run", "samba"] as const;
 type Base = (typeof BASES)[number];
 /** Walking and running speeds the clips are made for (board units a second at a phone's size, per metre). */
 const WALK_MPS = 1.35;
+/** How near (metres, at a traveler's size) another traveler stands for the two to talk now and then:
+ * on the same space. */
+const CHAT_R = 1.6;
 const RUN_MPS = 3.4;
 
 const TMP_Q1 = new Quaternion();
@@ -308,6 +311,9 @@ class Traveler {
   made = 0;
   /** When it next looks round, or nods, of its own accord, standing about (ms, the page's clock). */
   fidget = performance.now() + 5000 + Math.random() * 9000;
+  /** Talking with another traveler on its space: whom (seat), till when, and when it answers (a nod or
+   * a shake of the head, the other having started it). */
+  chat: { other: number; until: number; answer: number } | null = null;
   /** What it holds in a hand (a flag, a suitcase, a globe): held upright as it was standing, whatever the
    * hand does (a flag goes up with a wave, a suitcase hangs). */
   upright: { node: Object3D; rel: Quaternion; own: Quaternion }[] = [];
@@ -1121,9 +1127,22 @@ export function mountWorld(o: WorldOptions): WorldApi {
         if (mps > 2.2) tr.setBase("run", clamp(mps / RUN_MPS, 0.7, 1.7));
         else tr.setBase("walk", clamp(mps / WALK_MPS, 0.7, 1.6));
       } else {
-        // standing: facing the table's edge nearest the viewer (dancing Rio's samba, for the table too)
-        goal = Math.atan2(eye.x - tr.pos.x, eye.z - tr.pos.z);
+        // standing: facing the table's edge nearest the viewer (dancing Rio's samba, for the table too),
+        // or, talking with another traveler on its space, that one
+        const other = tr.chat && now < tr.chat.until ? travelers.get(tr.chat.other) : undefined;
+        goal = other
+          ? Math.atan2(other.pos.x - tr.pos.x, other.pos.z - tr.pos.z)
+          : Math.atan2(eye.x - tr.pos.x, eye.z - tr.pos.z);
         if (tr.speed < 6) tr.setBase(t.dance ? "samba" : "idle", 1);
+      }
+      // (a talk ends when its time is up, or either of them moves on or has its turn)
+      if (tr.chat) {
+        const o = travelers.get(tr.chat.other);
+        if (now > tr.chat.until || t.now || tr.speed > 4 || !o || o.speed > 4 || o.now) tr.chat = null;
+        else if (tr.chat.answer && now > tr.chat.answer && tr.baseNow === "idle") {
+          tr.chat.answer = 0;
+          tr.gesture(Math.random() < 0.7 ? "nod" : "shake");
+        }
       }
       tr.heading +=
         angDiff(tr.heading, goal) *
@@ -1141,9 +1160,23 @@ export function mountWorld(o: WorldOptions): WorldApi {
         tr.owed = null;
         tr.fidget = now + 6000 + Math.random() * 8000;
       } else if (now > tr.fidget) {
-        // (standing about: now and then a look round, or a nod)
-        if (tr.baseNow === "idle" && tr.speed < 1 && !tr.playing?.isRunning())
-          tr.gesture(Math.random() < 0.7 ? "look" : "nod");
+        // (standing about: now and then a look round, or a nod; with another traveler standing about on
+        // its space, more often a word with it: they turn to each other, one says something, a hand to
+        // the chin or a nod, the other nods or shakes its head, and both turn back to the table)
+        if (tr.baseNow === "idle" && tr.speed < 1 && !tr.playing?.isRunning() && !tr.chat) {
+          let mate: Traveler | undefined;
+          if (!t.now)
+            for (const o of travelers.values())
+              if (o !== tr && !o.now && !o.chat && o.baseNow === "idle" && o.speed < 1 && o.pos.distanceTo(tr.pos) < CHAT_R * scale)
+                mate = o;
+          if (mate && Math.random() < 0.65) {
+            const until = now + 4200 + Math.random() * 1800;
+            tr.chat = { other: mate.seat, until, answer: 0 };
+            mate.chat = { other: tr.seat, until, answer: now + 1300 + Math.random() * 500 };
+            tr.gesture(Math.random() < 0.5 ? "think" : "nod");
+            mate.fidget = Math.max(mate.fidget, until + 2000);
+          } else tr.gesture(Math.random() < 0.7 ? "look" : "nod");
+        }
         tr.fidget = now + 8000 + Math.random() * 10000;
       }
       const gm = tr.glow.material as MeshBasicMaterial;
@@ -1212,6 +1245,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
           Math.round(tr.root.position.z),
         ],
         fold: +tr.fold.toFixed(0),
+        chat: tr.chat ? tr.chat.other : null,
         made: tr.made,
         top: (() => {
           const h = tr.body.getObjectByName("mixamorigHead");

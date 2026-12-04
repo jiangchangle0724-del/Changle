@@ -580,6 +580,10 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   camera follows the runner from behind. A new mood plays its gesture once, standing: happy, both arms
   up and a hop; smug, hands on hips; sad, head down and a slow shake; shock, hands up and a step back;
   curious, a hand to the chin. A turn coming waves (the flag goes up with it). Rio's lesson: samba.
+  Travelers standing about near one another (within 1.6 m of their size: on the same space, or the
+  next) now and then have a word: they turn to each other, one puts a hand to its chin or nods, the
+  other nods or shakes its head a moment later, and after four to six seconds both turn back to the
+  table (never the team on turn's, nor anyone moving on).
   Each traveler makes its gestures from its own copy of the clips: making a clip additive changes its
   tracks, and the clips are everyone's (shared, a second traveler's turned every gesture into legs
   over the head). `tests/e2e/world3d.spec.ts` plays till each has made a gesture or two and checks
