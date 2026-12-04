@@ -628,3 +628,25 @@ orders and takings, the last seven days', what's waiting (to confirm, unpaid, to
 running low, the best sellers of 30 days, and how to turn it off. No phone numbers or addresses. A
 quiet day (no order yesterday, nothing waiting, nothing low) sends nothing. It goes to the shop's
 first two accounts and uses at most 15 of the day's 60 mails, after the orders' and the reviews'.
+
+## On the home screen
+
+It installs as an app (Steve's "继续", 2026-12-03). The page names its app for a phone's home screen
+(`src/client/manifest.webmanifest`: 温村好物 Van Finds, white, standalone, the scope /tuan/, two
+shortcuts, 我的订单 and 我的团; iOS reads its own tags in `index.html`), with icons drawn from the
+tab's mark by `scripts/icons.mjs` (any, maskable and the iPhone's, in `src/client/icons/`).
+A service worker (`src/client/sw.js`, written into the build by `scripts/build.mjs` with its files
+and a version from them) keeps the page and what it first loads when it's put in place, a set for
+each version; scripts, styles and fonts come from what's kept (their names change with them); a page
+comes from the network with a copy kept (30), and with no network from the copy, else the page kept
+first; an order's page reads its order from the network with a copy kept (the last 20 opened, each
+with the four digits that opened it), and with no network from the copy, for those digits only,
+marked so the page says "没有网络：这是上次打开时的样子" in place of 实时更新. So an order and its
+pickup code open at a pickup point with no signal. Nothing else is kept: the rest of the API and the
+merchant's pages always ask the network.
+我的 offers to put it on the home screen (`ui/install.tsx`): where the browser offers it (Chrome on
+Android, and on computers) a button, kept from the browser's own bar over the page; on an iPhone the
+two taps it takes in Safari. Not in WeChat, not once it's there, not once turned down (`tuan.install`).
+The browser tests keep the service worker out (`serviceWorkers: "block"`) except in
+`tests/e2e/app.spec.ts`, which opens an order, turns the network off and opens it again (Chromium:
+Playwright's WebKit can't reload a page with no network).

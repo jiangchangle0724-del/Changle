@@ -37,6 +37,9 @@ function readJson<T>(name: string, fallback: T): T {
 /** A merchant's pages chime for a new order on this phone (ui/ding.tsx): on unless turned off here. */
 export const dingOn = (): boolean => read("tuan.ding") !== "0";
 export const setDingOn = (on: boolean): void => write("tuan.ding", on ? "1" : "0");
+/** 我的 stops offering to put the app on the home screen (ui/install.tsx) once it's turned down here. */
+export const installDeclined = (): boolean => read("tuan.install") === "no";
+export const declineInstall = (): void => write("tuan.install", "no");
 
 /** The shops kept on this phone (收藏), the last kept first: their addresses. */
 export const keptShops = (): string[] => keptCards().map((card) => card.slug);
@@ -227,7 +230,7 @@ export function session(): string {
   }
 }
 
-async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean } = {}): Promise<T> {
+async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; signedIn?: boolean; kept?: () => void } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${BASE}/api${path}`, {
@@ -243,6 +246,7 @@ async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unkn
   } catch {
     throw new ApiFail("network");
   }
+  if (res.headers.get("x-tuan-kept")) init.kept?.();
   let data: unknown;
   try {
     data = await res.json();
@@ -317,6 +321,12 @@ export function takeHanded(code: string): OrderPage | null {
   }
 }
 export const getOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}`, { tail });
+/** An order, and whether it's the copy this phone kept (no network: src/client/sw.js), as it was when last opened. */
+export async function getOrderHere(code: string, tail: string): Promise<{ page: OrderPage; kept: boolean }> {
+  let kept = false;
+  const page = await ask<OrderPage>(`/orders/${code}`, { tail, kept: () => (kept = true) });
+  return { page, kept };
+}
 export const changeOrder = (code: string, tail: string, order: OrderInput): Promise<OrderPage> => ask(`/orders/${code}`, { method: "POST", body: order, tail });
 export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}/cancel`, { method: "POST", body: {}, tail });
 /** The buyer reviews their order, once it's in their hands (src/engine/review.ts): their order's page, with the review. */

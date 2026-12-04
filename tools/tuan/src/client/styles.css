@@ -1862,6 +1862,52 @@ a.shop-name {
   border-radius: var(--r-pill);
   background: var(--color-success);
 }
+/* no network: the phone's copy of an order (src/client/sw.js), its light grey and still */
+.live[data-kept] .live-dot {
+  background: var(--color-text-3);
+  animation: none;
+}
+/* on 我的: the app on the home screen (install.tsx), its icon, a line, and a way to say no */
+.install {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  padding-right: calc(var(--tap) + var(--space-2));
+  border-radius: var(--r-tile);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.install-icon {
+  flex-shrink: 0;
+  border-radius: var(--r-small);
+}
+.install-what {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.install-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.install-what .hint {
+  margin: 0;
+}
+.install-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--color-text-3);
+}
 @media (prefers-reduced-motion: no-preference) {
   .live-dot {
     animation: asked-beat calc(var(--dur-emphasis) * 4) var(--ease-out) infinite;
