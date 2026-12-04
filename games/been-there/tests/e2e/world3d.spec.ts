@@ -627,18 +627,24 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
   // No dice on the board before a throw.
   expect(await p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length)).toBe(0);
-  // (noted in the page, frame by frame: the dice once they lie flat on the board and the sum is up,
-  // with where the thrower's token stood and what the page shows of its drawn dice then)
+  // (noted in the page, frame by frame: the dice once they lie still, flat on the board, and the sum is
+  // up, with where the thrower's token stood and what the page shows of its drawn dice then. Still:
+  // where they were a frame ago. A die has turned flat a few ms before its last bounce is down, the sum
+  // already up: a frame drawn just then, on a busy page, found it a little over the board.)
   await p.page.evaluate(() => {
     type Die = { x: number; y: number; z: number; up: number; flat: number };
     const w = window as unknown as { __w3dDice?: Die[]; __lain?: unknown };
     const me = document.querySelector<SVGGElement>('.roundboard [data-seat="0"]')!;
     const from = { x: Number(me.dataset.x), y: Number(me.dataset.y) };
+    let last = "";
     const look = () => {
       const dice = w.__w3dDice ?? [];
       const sum = document.querySelector<HTMLElement>(".ride-dice .dice-sum");
       const pair = document.querySelector<HTMLElement>(".ride-dice .dice3d");
-      if (!w.__lain && dice.length === 2 && dice.every((d) => d.flat > 0.999) && sum && getComputedStyle(sum).opacity === "1")
+      const at = JSON.stringify(dice.map((d) => [d.x, d.y, d.z]));
+      const still = at === last;
+      last = at;
+      if (!w.__lain && still && dice.length === 2 && dice.every((d) => d.flat > 0.999) && sum && getComputedStyle(sum).opacity === "1")
         w.__lain = {
           ups: dice.map((d) => d.up).sort(),
           high: dice.map((d) => d.y),

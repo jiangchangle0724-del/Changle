@@ -137,8 +137,13 @@ test("地图大小：小、中、大，记在这台手机上；大地图用手�
   await expect(p.page.locator('.playwin[data-open="1"]')).toHaveCount(0);
   await p.page.waitForTimeout(800);
 
-  // A tap on a city in sight opens its sheet, as on the whole board.
-  const city = await p.page.evaluate(() => {
+  // A tap on a city in sight opens its sheet, as on the whole board. (The map eases over to the team on
+  // turn and keeps watching its token for a few seconds: on a page that draws slowly, GitHub's WebKit
+  // run, a city found while it's still moving is somewhere else by the time the tap lands, and the
+  // tap opens the space that's there now. So the map is waited for, and a tap that missed is taken back
+  // and made again on the city where it is then.)
+  await expect(p.page.locator(".stage .board-pan.moving")).toHaveCount(0, { timeout: 10_000 });
+  const cityInSight = () => p.page.evaluate(() => {
     const win = document.querySelector(".stage .boardwrap")!.getBoundingClientRect();
     for (const wedge of document.querySelectorAll(".stage g.sp.k-city .wedge")) {
       const r = wedge.getBoundingClientRect();
@@ -152,9 +157,14 @@ test("地图大小：小、中、大，记在这台手机上；大地图用手�
     }
     return null;
   });
-  expect(city, "a city in sight on the large map").not.toBeNull();
-  await p.page.mouse.click(city!.x, city!.y);
-  await expect(p.page.locator(".sheet-bg:not([hidden]) .citycard")).toBeVisible();
+  await expect(async () => {
+    if (await p.page.locator(".sheet-bg:not([hidden])").count()) await p.page.keyboard.press("Escape");
+    await expect(p.page.locator(".sheet-bg:not([hidden])")).toHaveCount(0, { timeout: 2_000 });
+    const city = await cityInSight();
+    expect(city, "a city in sight on the large map").not.toBeNull();
+    await p.page.mouse.click(city!.x, city!.y);
+    await expect(p.page.locator(".sheet-bg:not([hidden]) .citycard")).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await p.page.keyboard.press("Escape");
   await expect(p.page.locator(".sheet-bg:not([hidden])")).toHaveCount(0);
 
