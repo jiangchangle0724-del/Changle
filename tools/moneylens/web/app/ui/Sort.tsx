@@ -30,6 +30,11 @@ const KIND: Record<CategoryKind, Key> = { expense: "sortKindExpense", income: "s
 /** At most this many of the earlier lines a rule would change are listed; the rest are counted. */
 const LISTED = 4;
 
+/** The pass's waiting lines and its still-unfiled skips, in the current language. */
+export function sortCounter(n: number, skipped: number): string {
+  return skipped > 0 ? t("sortLeftSkipped", { n, skipped }) : t("sortLeft", { n });
+}
+
 export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
@@ -196,7 +201,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   const status = (
     <p class="hint sort-status" role="status">
       {said && <span>{t(said.key, said.values)}</span>}
-      {current && <span>{t("sortLeft", { n: queue.length })}</span>}
+      {current && <span>{sortCounter(queue.length, left.length - queue.length)}</span>}
     </p>
   );
 

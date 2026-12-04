@@ -1114,7 +1114,7 @@ try {
   assert.equal(await page.locator(".sort-words").innerText(), "NORTH SHORE GROCER");
   assert.equal(await page.locator(".sort-group-name").first().innerText(), "花出去的");
   await page.getByRole("button", { name: "跳过", exact: true }).click();
-  await page.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+  await page.getByText("还剩 1 笔，跳过了 1 笔", { exact: true }).waitFor();
   assert.equal(await page.locator("#sort-what").innerText(), "Cafe Maple");
   assert.equal(await page.locator(".sort-words").innerText(), "CAFE MAPLE");
   await screen(page, "sort");

@@ -80,7 +80,10 @@ test("every word a person reads is there in both languages", () => {
     assert.match(line, /en: "(?:[^"\\]|\\.)+"/, line);
     // what is filled in, is filled in in both
     const [zh, en] = [/zh: "((?:[^"\\]|\\.)+)"/.exec(line)![1]!, /en: "((?:[^"\\]|\\.)+)"/.exec(line)![1]!];
-    assert.deepEqual((zh.match(/\{\w+\}/g) ?? []).sort(), (en.match(/\{\w+\}/g) ?? []).sort(), line);
+    const placeholders: string[] = zh.match(/\{\w+\}/g) ?? [];
+    const picks = /\{(\w+):[^{}|]*\|[^{}|]*\}/g;
+    for (const pick of en.matchAll(picks)) assert.ok(placeholders.includes(`{${pick[1]}}`), `pick has no Chinese placeholder: ${line}`);
+    assert.deepEqual(placeholders.sort(), (en.replace(picks, "").match(/\{\w+\}/g) ?? []).sort(), line);
   }
   // and no screen says anything of its own: letters or Chinese between tags, or in a label
   for (const { path, text } of screens) {
