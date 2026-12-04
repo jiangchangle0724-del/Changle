@@ -45,7 +45,7 @@ export const PATHS: Record<PathId, Group[]> = {
     group("korean", "韩餐", "Korean", "🥘", [leaf("korean"), leaf("kbbq")]),
     group("southeast", "东南亚", "Southeast Asian", "🍤", [leaf("thai"), leaf("vietnamese"), leaf("sea"), leaf("filipino")]),
     one("indian"),
-    group("mideast", "中东 · 地中海", "Middle East · Mediterranean", "🥙", [leaf("middle_eastern"), leaf("mediterranean")]),
+    group("mideast", "中东 · 地中海", "Middle Eastern · Greek", "🥙", [leaf("middle_eastern"), leaf("mediterranean")]),
     one("italian"),
     one("french"),
     one("mexican"),

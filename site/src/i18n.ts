@@ -28,7 +28,7 @@ export const UI = {
   pass: { zh: "放弃，认罚", en: "Pass. Penalty." },
   passPhone: { zh: "把手机传给", en: "Pass the phone to" },
   gotIt: { zh: "记住了，传给下一位", en: "Got it, pass it on" },
-  liftLid: { zh: "点开", en: "Tap to reveal" },
+  liftLid: { zh: "点一下揭开", en: "Tap to reveal" },
   tapToReveal: { zh: "点一下揭开", en: "Tap to reveal" },
   yourTurn: { zh: "轮到", en: "Up now" },
   whoDrinks: { zh: "谁喝", en: "Who drinks" },

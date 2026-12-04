@@ -66,6 +66,16 @@ it has to be open and the computer awake and unlocked. Checked 2026-12-02:
 * No keys, secrets or tokens go to any AI, and no real people's data (emails, phone numbers,
   messages, MoneyLens's financial data): use made-up examples.
 
+## Checking the live site
+
+Cloudflare's visitor statistics (Web Analytics) should count people, not our tests. The
+Configuration Rule "No visitor stats for test robots" (changle.ca, Rules, 2026-12-03) stops the
+statistics script for Anthropic's cloud (`160.79.104.0/21`, `153.61.208.0/20`) and for browsers
+whose user agent says HeadlessChrome or Playwright. A script's browser that opens changle.ca from
+anywhere else (Codex's cloud, GitHub, a phone-shaped Playwright page) blocks
+`static.cloudflareinsights.com` and `/cdn-cgi/rum` itself, for example
+`page.route("**/{cdn-cgi/rum,beacon.min.js}*", r => r.abort())`.
+
 ## Design
 
 * Follow [docs/DESIGN.md](docs/DESIGN.md) for the full rules.

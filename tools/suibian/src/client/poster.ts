@@ -2,6 +2,7 @@
 // or send to the group chat. Drawn on a canvas in the page's own tokens and fonts; the place's photo
 // comes through /api/photo, from this site, so the canvas can still be saved.
 import qrcode from "qrcode-generator";
+import { AVATAR_GELS } from "./ui/colors";
 
 export interface PosterInput {
   /** "今天就吃这家！", or the planned day and time. */
@@ -50,6 +51,8 @@ function tokens() {
     gel: color("--gel", "orange"),
     onGel: color("--color-on-accent", "black"),
     seal: color("--color-seal", "red"),
+    // Each face as the lobby and the result color it (Codex's review, 2026-12-03).
+    faces: AVATAR_GELS.map((g) => color(g.slice(4, -1), "orange")),
     display: get("--font-display", "sans-serif"),
     body: get("--font-text", "sans-serif"),
   };
@@ -282,7 +285,7 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
   people.forEach((m, i) => {
     const cx = PAD + 34 + i * 58;
     const cy = foot - 70;
-    ctx.fillStyle = i % 2 ? k.surface : k.gel;
+    ctx.fillStyle = k.faces[i % k.faces.length];
     ctx.beginPath();
     ctx.arc(cx, cy, 30, 0, Math.PI * 2);
     ctx.fill();
@@ -291,7 +294,7 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
     ctx.stroke();
     font(800, 28);
     ctx.textBaseline = "middle";
-    text(Array.from(m)[0] ?? "", cx, cy + 1, i % 2 ? k.text : k.onGel, "center");
+    text(Array.from(m)[0] ?? "", cx, cy + 1, k.onGel, "center");
     ctx.textBaseline = "alphabetic";
   });
   font(600, 30);

@@ -438,7 +438,7 @@ try {
   assert.equal(typeof (await standing(page)).vault, "string");
   await create.click();
   await title(page, "保险库打开了").waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // (asked three times: the first never reached the server, the second's answer never came back)
   assert.equal(times("vault/start"), 3);
   const made = await standing(page);
@@ -717,7 +717,7 @@ try {
   assert.ok(await typed.evaluate((field) => field.scrollHeight <= field.clientHeight && field.scrollWidth <= field.clientWidth), "part of the typed code is out of sight");
   await typed.press("Enter");
   await title(page, "保险库打开了").waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await unreadable("opened with the code");
 
   // ---- left for another page, the vault locks: here, and on the server, which is told as the page goes
@@ -790,7 +790,7 @@ try {
   await laptop.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await laptop.getByRole("button", { name: "打开", exact: true }).click();
   await title(laptop, "保险库打开了").waitFor();
-  await laptop.getByText("已经和服务器对过。").waitFor();
+  await laptop.getByText("已同步", { exact: true }).waitFor();
 
   // ---- a vault gone while the screen asks for it (erased elsewhere, or by its seven days): there is no way in, and the
   // page asks again where things stand and says so (the answers made here; then the page is loaded afresh)
@@ -1011,7 +1011,7 @@ try {
   await page.getByLabel("我已经把恢复码抄下来，放在安全的地方了").check();
   await page.getByRole("button", { name: "建好保险库" }).click();
   await title(page, "保险库打开了").waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
 
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
@@ -1212,7 +1212,7 @@ try {
   await page.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await page.getByRole("button", { name: "打开", exact: true }).click();
   await title(page, "保险库打开了").waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor({ state: "attached" });
   // a file with two accounts in it: which of them goes into the account chosen is asked, and only that one is saved
   await page.getByRole("button", { name: "导入账单" }).click();
@@ -1271,7 +1271,7 @@ try {
   await title(page, "保险库打开了").waitFor();
   // (the copy takes writes again by the time the screen goes, and a screen lets go of it only once what it holds is
   // written: so the statement is kept after all, and sent. Imported again, nothing of it would be saved twice.)
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.locator(".wallet-card").filter({ hasText: "Cedar 信用卡" }).filter({ hasText: "5 笔交易" }).waitFor({ state: "attached" });
 
   // The file's institution and last four now identify the saved bank account without asking which vault account.
@@ -1289,7 +1289,7 @@ try {
   await title(page, "流水").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "ledger");
   await page.getByText("11 笔", { exact: true }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "ledger");
   const lines = page.locator("button.line-head");
   assert.match(await lines.first().innerText(), /MONTHLY FEE/);
@@ -1314,7 +1314,7 @@ try {
   const pushedBeforeRule = times("sync/push");
   await page.getByRole("button", { name: "建这条规则" }).click();
   await page.getByText("规则建好了，改了 1 笔以前的交易。").waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   assert.ok(times("sync/push") > pushedBeforeRule, "the rule was not sent");
   assert.match(await lines.nth(1).innerText(), /购物\n?.*按你的规则/s);
   // taken back: the other line is as it was
@@ -1327,7 +1327,7 @@ try {
   await lines.first().filter({ hasText: "coffee with Sam" }).waitFor();
   await page.getByLabel("找一笔（描述或备注里的字）").fill("sam");
   await page.getByText("1 笔", { exact: true }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   const keptNotes = (await page.evaluate(STORED)) as Stored;
   assert.ok(!keptNotes.text.includes("coffee with Sam") && !keptNotes.text.includes("TIM HORTONS"), "a note or a line's words are kept in the clear");
   // Split the searched line in its own currency, see both parts, and take the split away.
@@ -1363,7 +1363,7 @@ try {
   // Restoring a line preserves the open editor's id.
   await page.getByRole("button", { name: "移除这一笔", exact: true }).click();
   await page.getByText("没有找到。", { exact: true }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // ---- C27: a merchant named from one of its lines. The two TIM HORTONS lines here go by the dictionary's name, their
   // words under it; named by the person, both get the name, a search finds them by it, and undo takes it back;
   // named again, then the name removed (so nothing later sees a name of the person's).
@@ -1407,7 +1407,7 @@ try {
   await page.getByText("「提姆咖啡」这个名字删掉了。", { exact: true }).waitFor();
   assert.equal(await lines.filter({ hasText: "提姆咖啡" }).count(), 0);
   await searchBox.fill("");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // back: no step of the history left; every account's lines from the open vault
   await back(page);
   await title(page, "保险库打开了").waitFor();
@@ -1431,16 +1431,16 @@ try {
   await lines.first().click();
   await page.getByRole("button", { name: "手续费和利息", exact: true }).click();
   await page.getByText("分到了「手续费和利息」。").waitFor();
-  assert.equal(await page.getByText("已经和服务器对过。").count(), 0, "(the change was to be made while the screen was still getting in step)");
+  assert.equal(await page.getByText("已同步", { exact: true }).count(), 0, "(the change was to be made while the screen was still getting in step)");
   await back(page);
   await title(page, "保险库打开了").waitFor();
   await page.unroute("**/api/sync/pull", slowPull);
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await account(page, /^Cedar 支票/);
   await title(page, "流水").waitFor();
   await page.getByLabel("找一笔（描述或备注里的字）").fill("monthly fee");
   await lines.first().filter({ hasText: "手续费和利息" }).filter({ hasText: "你分的" }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
 
@@ -1455,7 +1455,7 @@ try {
   await desk.getByLabel("口令", { exact: true }).fill(PASSPHRASE);
   await desk.getByRole("button", { name: "打开", exact: true }).click();
   await title(desk, "保险库打开了").waitFor();
-  await desk.getByText("已经和服务器对过。").waitFor();
+  await desk.getByText("已同步", { exact: true }).waitFor();
   const importTwice = async (on: Page): Promise<void> => {
     await on.getByRole("button", { name: "导入账单" }).click();
     await on.setInputFiles("#statement-file", file("twice.csv", TWICE_CSV));
@@ -1478,12 +1478,12 @@ try {
   await desk.unroute("**/api/sync/**");
   await desk.getByRole("button", { name: "流水", exact: true }).click();
   await title(desk, "流水").waitFor();
-  await desk.getByText("已经和服务器对过。").waitFor();
+  await desk.getByText("已同步", { exact: true }).waitFor();
   await desks.close();
   // here: the copies are said, seen, taken away, put back, and taken away again
   await account(page, /^Maple 支票/);
   await title(page, "流水").waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.getByText("16 笔", { exact: true }).waitFor();
   await page.getByText("有 3 笔重复了：同一份账单导入了两次（比如两台设备都导入了）。").waitFor();
   await page.getByRole("button", { name: "看看重复的" }).click();
@@ -1503,7 +1503,7 @@ try {
   await page.getByText("有 3 笔重复了：同一份账单导入了两次（比如两台设备都导入了）。").waitFor();
   await page.getByRole("button", { name: "删掉这些重复的" }).click();
   await page.getByText("13 笔", { exact: true }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // C23: the dashboard is this device's current month, independent of the day the check is run.
   // Date alone is fixed; the security/timer checks above have already finished.
   await page.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
@@ -1539,7 +1539,7 @@ try {
   await budgetSection.getByRole("button", { name: "定预算", exact: true }).click();
   await title(page, "预算").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "budgets");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.getByText("每类每月一个额度，从每月 1 号算起。", { exact: true }).waitFor();
   // October's one fee ($4.00, filed by hand above) over the three whole months before November: $1.33 a month.
   const feesRow = page.locator(".budget-row").filter({ hasText: "手续费和利息" });
@@ -1553,7 +1553,7 @@ try {
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await feesRow.getByText("每月 $1.33", { exact: true }).waitFor();
   assert.equal(await feesRow.getAttribute("aria-expanded"), "false");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // Eating out, among the other categories when it has no usual here. A wrong amount says why and writes nothing.
   const otherCategories = page.getByRole("button", { name: "显示其他分类", exact: true });
   if (await otherCategories.count()) await otherCategories.click();
@@ -1576,7 +1576,7 @@ try {
   await diningRow.getByText("每月 $400.00", { exact: true }).waitFor();
   // the closed editor gives the focus back to its row
   await until(page, `document.activeElement?.classList.contains("budget-row") && document.activeElement.textContent.includes("外食")`, "the focus back on the row");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // changed; then the fee's budget removed (its row stays: it has a usual)
   await diningRow.click();
   assert.equal(await diningAmount.inputValue(), "400.00");
@@ -1586,7 +1586,7 @@ try {
   await feesRow.click();
   await page.getByRole("button", { name: "删掉这个预算", exact: true }).click();
   await feesRow.getByText("定预算", { exact: true }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "budgets");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await title(page, "Budgets").waitFor();
@@ -1609,7 +1609,7 @@ try {
   await goalSection.getByRole("button", { name: "定目标", exact: true }).click();
   await title(page, "目标").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "goals");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.getByText("还没有目标。", { exact: true }).waitFor();
   const newGoal = page.getByRole("button", { name: "新目标", exact: true });
   await newGoal.click();
@@ -1645,7 +1645,7 @@ try {
   await tripRow.getByText(/^(存了 .+，目标 )?\$3,000\.00$/).waitFor();
   await tripRow.locator(".ring").waitFor();
   await tripRow.getByText("Cedar 支票 · 到 2027 年 3 月 31 日", { exact: true }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // changed: the amount; the closed editor gives the focus back to its row
   await tripRow.click();
   assert.equal(await tripRow.getAttribute("aria-expanded"), "true");
@@ -1656,7 +1656,7 @@ try {
   await tripRow.getByText(/^(存了 .+，目标 )?\$2,000\.00$/).waitFor();
   assert.equal(await tripRow.getAttribute("aria-expanded"), "false");
   await until(page, `document.activeElement?.classList.contains("goal-row") && document.activeElement.textContent.includes("旅行基金")`, "the focus back on the goal's row");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   // a second goal, with no day, then removed
   await newGoal.click();
   await goalName.fill("换电脑");
@@ -1669,7 +1669,7 @@ try {
   await page.getByRole("button", { name: "删掉这个目标", exact: true }).click();
   await laptopRow.waitFor({ state: "detached" });
   assert.equal(await page.locator(".goal-row").count(), 1);
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await screen(page, "goals");
   await page.getByRole("button", { name: "English", exact: true }).click();
   await title(page, "Goals").waitFor();
@@ -1727,7 +1727,7 @@ try {
   await place(page, "看板");
   await title(page, "看板").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "overview");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   const overviewMonth = page.getByLabel("月份", { exact: true });
   assert.equal(await overviewMonth.inputValue(), "2026-11");
   assert.equal(await overviewMonth.locator("option:checked").innerText(), "2026年11月");
@@ -1780,7 +1780,7 @@ try {
   await reportButton.click();
   await title(page, "年度报告").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "report");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   assert.equal(times("sync/push"), beforeOverview, "viewing the report must not change any records");
   const reportYear = page.getByLabel("年份", { exact: true });
   await until(page, 'document.querySelector("#report-year")?.value === "2026"', "report year");
@@ -1820,7 +1820,7 @@ try {
   await screen(page, "report-month-review");
   await page.getByRole("button", { name: "好了", exact: true }).click();
   await title(page, "年度报告").waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "report");
   assert.equal(times("sync/push"), beforeOverview, "opening a review from the report changes no records");
   // printed, the page is the table alone
@@ -1854,7 +1854,7 @@ try {
     assert.ok(tries < 200, "never: the record of the report's export was sent");
     await new Promise((done) => setTimeout(done, 50));
   }
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.getByRole("button", { name: "English", exact: true }).click();
   await title(page, "Year report").waitFor();
   const yearTableEn = page.getByRole("table", { name: "2026 · CAD", exact: true });
@@ -1869,7 +1869,7 @@ try {
   const reportEnRows = readReportCsv(await readReport((await (await reportEnComing).path())!, "utf8"));
   assert.deepEqual([reportEnRows[0]![0], reportEnRows[0]![15], reportEnRows[1]![2]], ["Currency", "Year", "Money in"]);
   await page.getByRole("button", { name: "中文", exact: true }).click();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.goBack();
   await title(page, "看板").waitFor();
   await page.goBack();
@@ -1883,7 +1883,7 @@ try {
   await place(page, "隐私和数据");
   await title(page, "隐私和数据").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "privacy");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   const settledPushes = times("sync/push");
   assert.equal(settledPushes, beforePrivacy, "viewing the Privacy page must not change the vault");
   const privacyCount = (name: string) => page.locator(".privacy-counts > div").filter({ has: page.getByText(name, { exact: true }) }).locator("dd");
@@ -1939,12 +1939,12 @@ try {
   await privacyCount("交易").getByText("23", { exact: true }).waitFor();
   assert.equal(await privacyCount("导入记录").innerText(), "8");
   assert.equal(await privacyCount("账户").innerText(), "4");
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.getByRole("button", { name: "撤销", exact: true }).click();
   await privacyCount("交易").getByText("34", { exact: true }).waitFor();
   assert.equal(await privacyCount("导入记录").innerText(), "9");
   await cedarImport.getByText("11 笔交易", { exact: true }).waitFor();
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   await page.getByRole("button", { name: "English", exact: true }).click();
   await title(page, "Privacy and data").waitFor();
   await page.getByText("AI: off. MoneyLens does not send any of your data to an AI.", { exact: true }).waitFor();
@@ -2012,7 +2012,7 @@ try {
   await page.goBack();
   await title(page, "保险库打开了").waitFor();
   // exported, so the line is gone from the dashboard
-  await page.getByText("已经和服务器对过。").waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
   assert.equal(await page.locator(".export-reminder").count(), 0, "after an export the reminder is gone");
   assert.equal(await page.getByText("还没导出过。", { exact: false }).count(), 0);
   assert.equal(await page.evaluate("history.state"), null);
@@ -2176,7 +2176,7 @@ try {
   await page.getByLabel("Passphrase", { exact: true }).fill(NEXT_PASSPHRASE);
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await title(page, "Your vault is open").waitFor();
-  await page.getByText("In step with the server.").waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
   await screen(page, "open-en");
 
   // ---- signing out. When the server cannot be told, the page does not say it is done: the session is still there.
@@ -2242,8 +2242,8 @@ try {
       await demo.locator(".demo-notice").getByText(english ? noticeEn : noticeZh, { exact: true }).waitFor();
       assert.equal(await demo.getByRole("link", { name: english ? "About MoneyLens" : "了解心里有数", exact: true }).getAttribute("href"), "https://changle.ca/tools/finance");
       for (const name of ["锁上", "设备和记录", "退出登录", "清空保险库", "Lock", "Devices and activity", "Sign out", "Erase the vault"]) assert.equal(await demo.getByRole("button", { name, exact: true }).count(), 0);
-      assert.equal(await demo.getByText("已经和服务器对过。", { exact: true }).count(), 0);
-      assert.equal(await demo.getByText("In step with the server.", { exact: true }).count(), 0);
+      assert.equal(await demo.getByText("已同步", { exact: true }).count(), 0);
+      assert.equal(await demo.getByText("Synced", { exact: true }).count(), 0);
       assert.equal(await demo.getByText("这个窗口不让网页存东西（比如无痕窗口），所以这台设备上什么都不会留，每次都从服务器取。", { exact: true }).count(), 0);
       assert.equal(await demo.getByText("This window won't let pages keep anything (a private window, for one), so nothing is kept on this device: everything comes from the server each time.", { exact: true }).count(), 0);
     };
