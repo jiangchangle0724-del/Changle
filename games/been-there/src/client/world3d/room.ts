@@ -501,6 +501,7 @@ export class Room {
   private frame = { value: new Vector3(1, 1, 0) };
   private soft: boolean;
   private grade: ShaderMaterial | null = null;
+  private graded: Mesh | null = null;
   private toWindow = new Vector3();
   private now: RoomNow = { p: 0, sun: 0, lamp: 0, wall: "", glow: "", dark: 0, leak: 0 };
   private light = newLight();
@@ -641,8 +642,15 @@ export class Room {
       const over = new Mesh(new PlaneGeometry(2, 2), this.grade);
       over.frustumCulled = false;
       over.renderOrder = 35;
+      this.graded = over;
       this.root.add(over);
     }
+  }
+
+  /** Drawing at its least (main.ts QUALITY's last step: a slow screen): no grade over the frame, one
+   * whole layer of the picture less to lay down. */
+  least(on: boolean) {
+    if (this.graded) this.graded.visible = !on;
   }
 
   /** The drawing's size now (its own pixels, `dpr` of them to a CSS pixel). */
@@ -711,7 +719,7 @@ export class Room {
       (g.leak.value as Vector3).set(sx / sn, sy / sn, how.leak);
       (g.leakCol.value as Color).copy(l.col.sun).convertLinearToSRGB();
     }
-    const graded = this.grade ? gradeAt(l) : { dark: 0, leak: 0 };
+    const graded = this.graded?.visible ? gradeAt(l) : { dark: 0, leak: 0 };
     this.now = { p: l.p, sun: l.sunI, lamp: l.lamp, wall: `#${l.col.wall.getHexString()}`, glow: `#${l.col.glow.getHexString()}`, dark: graded.dark, leak: graded.leak };
     return { ...this.now, exposure: l.exposure, keyI: key.intensity };
   }

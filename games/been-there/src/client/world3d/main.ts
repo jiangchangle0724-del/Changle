@@ -1128,6 +1128,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     shownW = -1;
     key.castShadow = q.shadow > 0;
     catcher.visible = q.shadow > 0;
+    room?.least(n >= QUALITY.length - 1);
     if (q.shadow && key.shadow.mapSize.x !== q.shadow) {
       key.shadow.map?.dispose();
       key.shadow.map = null;

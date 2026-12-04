@@ -736,7 +736,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   sun is low and still up, its light leaks in from the window's side of the frame (up to 13%, in
   the sun's colour then), wherever the window is on the screen as the camera stands. All of it is
   drawn in the layer's own pass (one quad over the frame, under a card held up to be read): no
-  second pass over the picture, nothing a slow phone pays for.
+  second pass over the picture. At the least a screen draws (`QUALITY`'s last step) the quad is
+  left out: one whole layer of the picture less to lay down.
 * **The dice are real** (`world3d/dice.ts`): a move's throw is two ivory dice (one for jet lag), the
   one and the four red as on the drawn ones (`--die-face`, `--die-pip`, `--die-red`), 54 units to
   an edge, thrown from the viewer's side of the table up and over onto the board. They lie on the
