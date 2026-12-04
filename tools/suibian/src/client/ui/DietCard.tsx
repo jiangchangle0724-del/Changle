@@ -1,33 +1,32 @@
 // My diet card: allergies (two levels), anything else typed in, halal, vegetarian, budget.
+import { Check, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { ALLERGENS, BUDGETS, MAX_CUSTOM, MAX_CUSTOM_LENGTH, NO_LIMITS, type AllergenId, type AllergyLevel, type Limits } from "../../engine";
 import { CUSTOM_SUGGESTIONS, getLang, t, tx } from "../i18n";
 import { Btn } from "./common";
 
-const next = { none: "avoid", avoid: "severe", severe: "none" } as const;
-
 export function DietCard({ initial, onDone, saved }: { initial: Limits | null; onDone: (l: Limits) => void; saved?: boolean }) {
   const [l, setL] = useState<Limits>(initial ? { ...NO_LIMITS, ...initial, custom: initial.custom ?? [] } : NO_LIMITS);
   const [typed, setTyped] = useState("");
-  const cycle = (a: AllergenId) => {
+  // Two plain questions, each a tap that says yes or takes it back (Steve, 2026-12-03, from Codex's
+  // review: no more counting taps): what don't you eat, then which of those is a severe allergy.
+  const toggle = (a: AllergenId) => {
     const allergies = { ...l.allergies };
-    const to = next[l.allergies[a] ?? "none"];
-    if (to === "none") delete allergies[a];
-    else allergies[a] = to;
+    if (allergies[a]) delete allergies[a];
+    else allergies[a] = "avoid";
     setL({ ...l, allergies });
   };
+  const severe = (a: AllergenId) => setL({ ...l, allergies: { ...l.allergies, [a]: l.allergies[a] === "severe" ? "avoid" : "severe" } });
   const has = (name: string) => l.custom.some((c) => c.name.toLowerCase() === name.toLowerCase());
   const add = (raw: string) => {
     const name = raw.replace(/\s+/g, " ").trim().slice(0, MAX_CUSTOM_LENGTH);
     if (name && !has(name) && l.custom.length < MAX_CUSTOM) setL({ ...l, custom: [...l.custom, { name, level: "avoid" }] });
     setTyped("");
   };
-  const cycleCustom = (name: string) => {
-    const custom = l.custom
-      .map((c) => (c.name === name ? { ...c, level: next[c.level] as AllergyLevel | "none" } : c))
-      .filter((c): c is { name: string; level: AllergyLevel } => c.level !== "none");
-    setL({ ...l, custom });
-  };
+  const remove = (name: string) => setL({ ...l, custom: l.custom.filter((c) => c.name !== name) });
+  const severeCustom = (name: string) =>
+    setL({ ...l, custom: l.custom.map((c) => (c.name === name ? { ...c, level: (c.level === "severe" ? "avoid" : "severe") as AllergyLevel } : c)) });
+  const chosen = (Object.keys(ALLERGENS) as AllergenId[]).filter((a) => l.allergies[a]);
   const empty = !Object.keys(l.allergies).length && !l.custom.length && !l.halal && !l.vegetarian && !l.budget;
   const levelText = (level: AllergyLevel) => t(level === "severe" ? "levelSevere" : "levelAvoid");
   return (
@@ -39,11 +38,11 @@ export function DietCard({ initial, onDone, saved }: { initial: Limits | null; o
         <p class="muted small">{t("levelHint")}</p>
         <div class="chips">
           {(Object.keys(ALLERGENS) as AllergenId[]).map((a) => {
-            const level = l.allergies[a] ?? "none";
+            const on = !!l.allergies[a];
             return (
-              <button key={a} type="button" class={`chip press ${level}`} data-allergen={a} aria-pressed={level !== "none"} onClick={() => cycle(a)}>
+              <button key={a} type="button" class={`chip press${on ? " avoid" : ""}`} data-allergen={a} aria-pressed={on} onClick={() => toggle(a)}>
+                {on && <Check aria-hidden="true" />}
                 {tx(ALLERGENS[a])}
-                {level !== "none" && <small> · {levelText(level)}</small>}
               </button>
             );
           })}
@@ -55,9 +54,9 @@ export function DietCard({ initial, onDone, saved }: { initial: Limits | null; o
         {l.custom.length > 0 && (
           <div class="chips">
             {l.custom.map((c) => (
-              <button key={c.name} type="button" class={`chip press ${c.level}`} data-custom={c.name} aria-pressed="true" onClick={() => cycleCustom(c.name)}>
+              <button key={c.name} type="button" class="chip press avoid" data-custom={c.name} aria-label={t("removeItem", { name: c.name })} onClick={() => remove(c.name)}>
                 {c.name}
-                <small> · {levelText(c.level)}</small>
+                <X aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -94,6 +93,33 @@ export function DietCard({ initial, onDone, saved }: { initial: Limits | null; o
           </>
         )}
       </section>
+      {(chosen.length > 0 || l.custom.length > 0) && (
+        // Only what you picked above, so the second question stays short.
+        <section class="card severe-ask">
+          <h3>{t("severeAsk")}</h3>
+          <p class="muted small">{t("severeHint")}</p>
+          <div class="chips">
+            {chosen.map((a) => {
+              const on = l.allergies[a] === "severe";
+              return (
+                <button key={a} type="button" class={`chip press${on ? " severe" : ""}`} data-severe={a} aria-pressed={on} onClick={() => severe(a)}>
+                  {tx(ALLERGENS[a])}
+                  {on && <small> · {levelText("severe")}</small>}
+                </button>
+              );
+            })}
+            {l.custom.map((c) => {
+              const on = c.level === "severe";
+              return (
+                <button key={c.name} type="button" class={`chip press${on ? " severe" : ""}`} data-severe-custom={c.name} aria-pressed={on} onClick={() => severeCustom(c.name)}>
+                  {c.name}
+                  {on && <small> · {levelText("severe")}</small>}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <section class="card">
         <div class="toggles">
           {/* iOS rows, each with a switch at its end (Steve, 2026-12-02: Apple's style). */}

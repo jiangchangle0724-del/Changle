@@ -99,9 +99,15 @@ const S = {
   customAdd: ["加上", "Add"],
   customHint: ["这些对不上菜系，不影响排名，只会提醒全桌点菜时注意", "These can't be matched to cuisines, so they don't move places on the list; the table is reminded when ordering"],
   levelHint: [
-    "点一下「不吃」，再点一下「严重过敏」。常用它的菜系会往后排，严重过敏排到最后，不会去掉。",
-    "Tap once for “don't eat”, twice for “severe allergy”. Cuisines that use it a lot move down the list, to the bottom for a severe allergy; none are taken off.",
+    "点一下就是不吃，再点一下取消。常用它的菜系会往后排，不会去掉。",
+    "Tap what you don't eat; tap again to take it back. Cuisines that use it a lot move down the list; none are taken off.",
   ],
+  severeAsk: ["里面有严重过敏的吗？", "Any of them a severe allergy?"],
+  severeHint: [
+    "点一下标成严重过敏：常用它的菜系排到最后，点菜时提醒全桌。",
+    "Tap to mark it: cuisines that use it go to the bottom, and the table is reminded when ordering.",
+  ],
+  removeItem: ["去掉{name}", "Remove {name}"],
   halal: ["只吃清真", "Halal only"],
   vegetarian: ["吃素", "Vegetarian"],
   budget: ["人均预算", "Budget per person"],
@@ -138,8 +144,13 @@ const S = {
   // round 1
   round1: ["第 1 轮 · 想吃什么", "Round 1 · What do you feel like"],
   // Round 1's rules as two chips (Steve, 2026-12-02); 细分 on each group says the rest.
-  rule1Like: ["点一下 👍 想吃", "Tap once 👍 yes"],
-  rule1Ban: ["点两下 🚫 不想吃", "Twice 🚫 no"],
+  rule1Like: ["「想吃」往前排，「不想」往后排", "Yes moves it up, No moves it down"],
+  rule1Ban: ["不选就是都行", "Skip what you don't mind"],
+  pickYes: ["想吃", "Yes"],
+  pickNo: ["不想", "No"],
+  pickYesFor: ["想吃：{name}", "Yes: {name}"],
+  pickNoFor: ["不想吃：{name}", "No: {name}"],
+  insideStatus: ["{inside}（{status}）", "{inside} ({status})"],
   pathAsk: ["先从哪儿挑？", "Where do you want to start?"],
   rangeNow: ["范围：{range}", "Range: {range}"],
   changeRange: ["换范围重新搜", "Change the range"],

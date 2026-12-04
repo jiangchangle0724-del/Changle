@@ -575,6 +575,11 @@ select {
   padding: 0;
   list-style: none;
 }
+.rules li + li::before {
+  content: "·";
+  margin-right: var(--space-2);
+  color: var(--color-text-3);
+}
 .rules li {
   color: var(--color-text-2);
   font-size: var(--text-sm);
@@ -647,6 +652,9 @@ select {
 }
 .chip {
   font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   min-height: var(--tap-crowded);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-pill);
@@ -849,23 +857,74 @@ select {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
 }
+/* Round 1's tiles (Steve, 2026-12-03, from Codex's review: answers you can see, not counted taps):
+   the name on top, and at the foot a capsule with the two answers, 想吃 and 不想. A group's name
+   opens it; a single kind's name says 想吃 too. */
 .mood {
-  font: inherit;
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-height: calc(var(--tap) * 2);
-  padding: var(--space-3);
   border-radius: var(--r-tile);
   border: 2px solid transparent;
   background: var(--color-surface);
   color: var(--color-text);
-  text-align: left;
-  cursor: pointer;
   box-shadow: var(--shadow-flat);
 }
+.mood-main {
+  font: inherit;
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: var(--tap-crowded);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  border: 0;
+  border-radius: var(--r-tile);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mood-sub {
+  margin-top: auto;
+  padding-top: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.mood-picks {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  margin: 0 2px 2px;
+  padding: 2px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 6%, transparent);
+}
+.pick {
+  font: inherit;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pick[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 700;
+  box-shadow: var(--shadow-glass);
+}
+.pick.ban[aria-pressed="true"] { color: var(--color-danger-ink); }
+.pick:disabled { cursor: default; }
 .mood .emoji {
   font-size: var(--text-2xl);
   line-height: var(--leading-tight);
@@ -882,29 +941,19 @@ select {
   hyphens: auto;
   max-width: 100%;
 }
-.mood .mark {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-3);
-  font-size: var(--text-xl);
-}
 .mood.like {
   border-color: transparent;
   box-shadow: none;
 }
 .mood.ban {
-  border-color: var(--color-text-2);
   background: var(--color-sheet);
+}
+.mood.ban .mood-main {
   color: var(--color-text-2);
   opacity: 0.6;
 }
 .mood.ban .label {
   text-decoration: line-through;
-}
-/* a group picked partly: how many of each, smaller than a single 👍 */
-.mood .mark.some {
-  font-size: var(--text-sm);
-  font-weight: 700;
 }
 .mood.some {
   border: 2px dashed var(--color-success-ink);
@@ -941,35 +990,6 @@ select {
 }
 .research-actions .btn {
   white-space: nowrap;
-}
-/* a group: the tile likes or refuses all of it; 细分 at its foot opens it */
-.group {
-  position: relative;
-  display: flex;
-}
-.group > .mood {
-  flex: 1;
-  min-width: 0;
-  min-height: calc(var(--tap) * 2 + var(--tap-crowded) + var(--space-2));
-  padding-bottom: calc(var(--tap-crowded) + var(--space-2));
-}
-/* 细分: the tile's foot, under a hairline, so every name in a row lines up at the top. */
-.group .inside {
-  font: inherit;
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: 2px;
-  min-height: var(--tap-crowded);
-  border: 0;
-  border-top: var(--hairline);
-  border-bottom-left-radius: var(--r-tile);
-  border-bottom-right-radius: var(--r-tile);
-  background: transparent;
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  cursor: pointer;
 }
 .back-all {
   font: inherit;
@@ -2144,18 +2164,10 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
   transition: opacity var(--dur-enter) var(--ease-out);
 }
 .mood.like::before { opacity: 1; }
-.mood .emoji, .mood .label { position: relative; }
-.mood .mark { display: grid; }
-.mark-like, .mark-ban {
-  grid-area: 1 / 1;
-  opacity: 0;
-  transition: opacity var(--dur-exit) var(--ease-out);
-}
-.mood.like .mark-like, .mood.ban .mark-ban { opacity: 1; }
-.mood.some .mark-like, .mood.some .mark-ban { display: none; }
 .mood[data-anim="mood-like"] { animation: hold var(--dur-emphasis); }
 .mood[data-anim="mood-like"] .emoji { animation: like var(--dur-emphasis) var(--ease-pop); }
-.mood[data-anim="mood-like"] .mark-like { animation: ready var(--dur-emphasis) var(--ease-pop); }
+.mood[data-anim="mood-like"] .pick.like,
+.mood[data-anim="mood-ban"] .pick.ban { animation: picked var(--dur-emphasis) var(--ease-pop); }
 .mood[data-anim="mood-ban"] { animation: nope var(--dur-enter) var(--ease-out); }
 .mood[data-anim="mood-none"] { animation: hold var(--dur-exit); }
 @keyframes like { 0%, 100% { transform: none; } 40% { transform: scale(1.35) rotate(-8deg); } }
@@ -2357,7 +2369,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
   .duel-pair .duel-card, .duel-pair .duel-vs { animation: fade var(--dur-enter) var(--ease-out) backwards !important; transition: opacity var(--dur-enter) var(--ease-out); }
   .duel-card.mine { transform: none; }
   [data-anim], .member[data-anim="join"] .avatar::after, .diners[data-anim] .diner, .diners[data-anim] > .small,
-  .mood[data-anim] .emoji, .mood[data-anim="mood-like"] .mark-like,
+  .mood[data-anim] .emoji, .mood[data-anim] .pick,
   .approve[data-anim] svg, .wheel-fade {
     animation: fade var(--dur-enter) var(--ease-out) backwards !important;
   }

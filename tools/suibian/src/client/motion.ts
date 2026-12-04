@@ -50,7 +50,7 @@ export function enter(el: HTMLElement, index: number, first = true) {
   return play(el, first && index < 6 ? "rise" : "fade");
 }
 
-export function moodTap(el: HTMLButtonElement, next: "like" | "ban" | "none") {
+export function moodTap(el: HTMLElement, next: "like" | "ban" | "none") {
   play(el, `mood-${next}`);
   if (next !== "none") buzz(next === "like" ? 8 : [6, 30, 6]);
 }
