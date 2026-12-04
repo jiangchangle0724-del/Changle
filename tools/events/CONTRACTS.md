@@ -81,9 +81,14 @@ The menus list them in this order (`CATEGORIES`). `concerts` since 3 December 20
 `src/music.ts`): Ticketmaster's segment "Music" and Showpass's category "music" say it's music, and
 which of the three is decided when publishing, over what was stored: classical (Ticketmaster's
 genre), on a theatre's bill (Showpass's "arts_and_theatres") or by its name a choir, an orchestra, a
-recital, the Messiah, `shows`; at a club (nightclub, cabaret, lounge, supper club…) from 8 pm or
-anywhere from 9 pm to 4 am, `nightlife`; the rest `concerts`. `career` and `family` stay. Without
-those labels, the AI says (it's told the three apart).
+recital, the Messiah (not a singer's "Holiday Orchestra"), `shows`; a listing running more than 36
+hours (Astra Lumina's night walk, a weekend's festival) `festivals` with a fair's or a season's
+label, `outdoors` with the outdoors', else `arts`; from 10 pm to 4 am anywhere, or from 9 pm outside
+an arena, a theatre, a centre, a hall or a ballroom, `nightlife` (since 4 December: a band at a
+club at 8 and Victoria Monét at UBC's arena at 9 are concerts); the rest `concerts`. `career` and
+`family` stay. Without those labels, the AI says (it's told the three apart, and since 4 December
+that a band at a pub and a tribute band are `concerts`, a DJ's late night `nightlife`); what it chose
+as `shows` or `nightlife` before the split is asked again (migration 0014).
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
 an event is in it when its name says so (a job or career fair, a hiring event, a résumé clinic, a
 mock interview, job search, WorkBC, meet the employer, credential recognition, 招聘 求职 简历 面试
@@ -198,7 +203,7 @@ their events come through Ticketmaster and Showpass, and their sites refuse robo
 Sound Club and Celebrities Nightclub: their own Squarespace event lists (`<site>/events`, the page:
 Squarespace's terms forbid `?format=json`), one part each: each night's name, page (its slug the
 source's id), date, start and end, poster and words; "sold out" or "cancelled" in a name says so;
-from 8 pm a club night (`nightlife`), earlier `concerts`; a page that isn't such a list is an error.
+from 9 pm a club night (`nightlife`), earlier `concerts`; a page that isn't such a list is an error.
 The Vancouver Civic Theatres (the Orpheum, the Queen Elizabeth Theatre, the Vancouver Playhouse, the
 ANNEX): their site's list of every event since 2019 (`/umbraco/api/eventsListing/GetAllEvents/`, 2,718
 in date order, 1.5 MB, on 3 December 2026), parsed only from the first month starting at most 120
@@ -260,7 +265,14 @@ calendar). Since 2 December also: one source's two listings of one event (UBC's 
 opera for two departments; Meetup, Wesbrook's market): the very same time and place, every word of
 one name in the other's and the rest only framing ("presents"), so "(Ages 8-15)" or a second session
 stays; and a day the AI read or the Civic Theatres' list gives (no time; `DAY_ONLY_IDS`) with another source's timed listing that day, same place and
-most of the name (North Shore Tourism's "BCMFF World Tour" and Showpass's 19:30), the timed one kept.
+most of the name (North Shore Tourism's "BCMFF World Tour" and Showpass's 19:30), the timed one kept;
+when that day's timed listings it matches are two shows, not one (the Civic Theatres' "Chelsea
+Handler" and Ticketmaster's at 7 and 9:30, 4 December), the day's listing is left out and both shows
+kept, each with its link. And since 4 December a concert or a club night named one way by the venue
+and another by a ticket seller (Fortune Sound Club's "PROPAGATE PRES. CRUSH3d" at 10 and
+Ticketmaster's "Crush3d (Free RSVP)" at 9): two sources, both `concerts` or `nightlife`, the same
+place, within 90 minutes, sharing a word of the name that isn't only the kind of night ("party",
+"christmas", "fridays", "free"…) or a number; only between listings nothing else was joined to.
 A group with two listings from one source that aren't each other's twins (a doubleheader joined
 through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
 note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
@@ -323,8 +335,10 @@ has under half of yesterday's events, yesterday's stay up and the log says so.
 The last look (3 December 2026, `src/quality.ts`): held back are a pass, a pack of tickets, a
 package or a subscription running more than 31 days ("6 Ticket Flex Pack - 2026-2027 Season", "ALL
 SPORTS PASS 2026-27", "Ballet Vancouver's 2026/27 Season"; a market's or the lights' season is kept),
-anything running more than 366 days (Showpass's "Candlelight" listings from 2025 to 2027), and a
-name with no letter or digit; an end before its start is dropped and the event kept. The publish
+anything running more than 366 days (Showpass's "Candlelight" listings from 2025 to 2027), a
+company's own party (a name ending "(TEAM)", "(STAFF)", "(GUESTS)", "(PRIVATE)"…, or a staff party:
+TicketWeb's "BP Holiday Mixer 2026 (TEAM)", 4 December), and a name with no letter or digit; an end
+before its start is dropped and the event kept. The publish
 row's note says how many ("held back 10: 8 passes or packages, 2 over a year").
 
 ## The API

@@ -24,10 +24,10 @@ export function clock24(s: string | null | undefined): string | null {
 const at = (date: string, time: string) => vanIso(fromVan(`${date}T${time}`));
 const clean = (s: string) => decodeEntities(s).replace(/\s+/g, " ").trim();
 
-/** A club's night or a concert, by the hour: from 8 pm to 4 am, 电音夜店 (src/music.ts says the same of a club). */
+/** A club's night or a concert, by the hour: from 9 pm to 4 am, 电音夜店 (src/music.ts says the same of a club). */
 const clubKind = (time: string | null): Category => {
   const h = time ? Number(time.slice(0, 2)) : 22;
-  return h >= 20 || h < 4 ? "nightlife" : "concerts";
+  return h >= 21 || h < 4 ? "nightlife" : "concerts";
 };
 
 /**
