@@ -34,6 +34,10 @@ function readJson<T>(name: string, fallback: T): T {
 
 // ---------- what this phone remembers ----------
 
+/** A merchant's pages chime for a new order on this phone (ui/ding.tsx): on unless turned off here. */
+export const dingOn = (): boolean => read("tuan.ding") !== "0";
+export const setDingOn = (on: boolean): void => write("tuan.ding", on ? "1" : "0");
+
 /** The shops kept on this phone (收藏), the last kept first: their addresses. */
 export const keptShops = (): string[] => keptCards().map((card) => card.slug);
 /** A kept shop as its card on the 我的 page shows it: what was known of it when it was kept (only its address, for the first ones kept). */

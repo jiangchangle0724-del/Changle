@@ -7,16 +7,17 @@
 // on how it's doing, as a shop admin's home does (Shopify): today, the last seven days, what's
 // waiting, what sells best (src/engine/pulse.ts).
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { Application, MyHome, MyOffer, MyReview, MyShop } from "../../api";
 import { REPLY_MAX } from "../../engine/review";
 import type { Pulse } from "../../engine/pulse";
 import { weighed } from "../../engine/types";
 import { BASE } from "../../base";
-import { answerReview, ApiFail, getMy, getMyReviews, session, startStore } from "../api";
+import { answerReview, ApiFail, dingOn, getMy, getMyReviews, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
-import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, TopBar, useLang, useTitle } from "./common";
+import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
 import { IconBox, IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
@@ -314,7 +315,7 @@ function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolea
   );
 }
 
-function ShopPanel({ shop, asked, email, owner, now, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; onChange: () => void }) {
+function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
   const [desk, setDesk] = useState(false);
   const chip = chipOf(shop, asked);
@@ -335,7 +336,7 @@ function ShopPanel({ shop, asked, email, owner, now, onChange }: { shop: MyShop;
           {shop.offers.map((offer) => {
             const state = offerState(offer, now);
             return (
-              <li key={offer.id}>
+              <li key={offer.id} data-came={came.has(offer.id) && offer.fresh > 0 ? "" : undefined}>
                 <a href={`${BASE}/my/t/${offer.id}`}>
                   <span class="mine-what">
                     <strong>{offer.kind === "store" ? t("shopGoods") : offer.title}</strong>
@@ -435,6 +436,12 @@ export function My() {
   useTitle(t("myTitle"));
   const [home, setHome] = useState<MyHome | null>(null);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  // group buys whose orders went up while the page was open (ringed while some wait to be confirmed)
+  const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
+  /** each group buy's orders at the last look (null before the first) */
+  const counts = useRef<Map<string, number> | null>(null);
+  useSoundReady();
 
   async function load() {
     if (!session()) {
@@ -443,8 +450,19 @@ export function My() {
       return;
     }
     try {
-      setHome(await getMy());
+      const got = await getMy();
+      const offers = got.shops.flatMap((shop) => shop.offers);
+      const was = counts.current;
+      const more = offers.filter((offer) => was?.has(offer.id) && offer.orders > (was.get(offer.id) ?? 0));
+      const n = more.reduce((sum, offer) => sum + offer.orders - (was?.get(offer.id) ?? 0), 0);
+      counts.current = new Map(offers.map((offer) => [offer.id, offer.orders]));
+      setHome(got);
       setTrouble(null);
+      if (n > 0) {
+        setCame((had) => new Set([...had, ...more.map((offer) => offer.id)]));
+        setToast(t(n === 1 ? "dingOne" : "dingMany", { n }));
+        ding(n);
+      }
     } catch (e) {
       const why = troubleOf(e);
       if (shutOut(why)) setHome(null);
@@ -453,8 +471,20 @@ export function My() {
   }
   useEffect(() => {
     void load();
-    return onReturn(() => void load());
+    const stop = onReturn(() => void load());
+    // new orders come up by themselves while it's looked at (and in a tab out of sight, with the sound on)
+    const timer = setInterval(() => (document.visibilityState === "visible" || dingOn()) && !document.querySelector(".sheet") && void load(), HOME_LOOK_MS);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
   }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  const taking = !!home?.shops.some((shop) => shop.offers.some((offer) => offerState(offer, home.now) === "open"));
 
   return (
     <div class="page page-grouped">
@@ -462,6 +492,7 @@ export function My() {
       <section class="hero">
         <h1>{t("myTitle")}</h1>
         {home && <p class="hint">{t("signedInAs", { name: home.me.name, email: home.me.email })}</p>}
+        {taking && <DingRow />}
       </section>
 
       {trouble && (!home || shutOut(trouble)) ? <TroublePanel trouble={trouble} onRetry={() => void load()} home /> : !home && <p class="loading">{t("loading")}</p>}
@@ -470,11 +501,15 @@ export function My() {
       {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyIntro />)}
       {home?.shops.map((shop) => (
         // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
-        <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} onChange={() => void load()} />
+        <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} />
       ))}
 
       {home?.me.owner && <OwnerPanel home={home} onChange={() => void load()} />}
       <p class="foot">{t("footMoney")}</p>
+      <Toast text={toast} />
     </div>
   );
 }
+
+/** How often the merchant's home looks for new orders. */
+const HOME_LOOK_MS = 60_000;

@@ -23,6 +23,8 @@ import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
 import { offerState, onReturn, shutOut, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
+import { ding, DingRow, useSoundReady } from "./ding";
+import { dingOn } from "../api";
 import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
 
 type Tab = "orders" | "goods" | "places";
@@ -61,8 +63,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     if (new URLSearchParams(location.search).has("pick")) history.replaceState(history.state, "", location.pathname);
   }, []);
   const [toast, setToast] = useState<string | null>(null);
+  // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
+  const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
+  const [see, setSee] = useState<{ code: string; text: string } | null>(null);
+  /** the orders there were at the last look (null before the first) */
+  const known = useRef<Set<string> | null>(null);
   const skew = useRef(0);
   const shown = useRef(false);
+  useSoundReady();
   useTitle(page ? `${page.offer.kind === "store" ? t("shopGoods") : page.offer.title} · ${t("myTitle")}` : t("myTitle"));
 
   async function load() {
@@ -77,8 +85,18 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       // a shop's own goods never close: its orders open on the ones still to hand over
       if (!shown.current && got.offer.kind === "store") setFilter("unpicked");
       shown.current = true;
+      const was = known.current;
+      const fresh = was ? got.orders.filter((order) => !was.has(order.code) && order.status !== "cancelled").map((order) => order.code) : [];
+      known.current = new Set(got.orders.map((order) => order.code));
       setPage(got);
       setTrouble(null);
+      if (fresh.length) {
+        setCame((had) => new Set([...had, ...fresh]));
+        const text = t(fresh.length === 1 ? "dingOne" : "dingMany", { n: fresh.length });
+        setToast(text);
+        setSee({ code: fresh[0], text });
+        ding(fresh.length);
+      }
     } catch (e) {
       const why = troubleOf(e);
       // once the orders are showing, a reading that fails for a moment leaves them and says so
@@ -91,8 +109,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   useEffect(() => {
     void load();
     const stop = onReturn(() => void load());
-    // new orders show up by themselves while the page is being looked at
-    const timer = setInterval(() => document.visibilityState === "visible" && !document.querySelector(".sheet") && void load(), 60_000);
+    // new orders show up by themselves while the page is being looked at, and with the sound on, while
+    // it's in a tab out of sight too (a phone stops a page it isn't showing: there, on coming back)
+    const timer = setInterval(() => (document.visibilityState === "visible" || dingOn()) && !document.querySelector(".sheet") && void load(), LOOK_MS);
     return () => {
       stop();
       clearInterval(timer);
@@ -187,6 +206,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onPicked={() => void act(order, { do: "picked", on: order.pickedAt === null })}
       onWeigh={() => setWeighing(order.code)}
       onCancel={() => setCancelling(order.code)}
+      came={came.has(order.code)}
     />
   );
   // items whose last case the orders haven't filled
@@ -349,6 +369,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
       {tab === "orders" && (
         <>
+          {state === "open" && <DingRow />}
           {page.orders.length > 3 && (
             <label class="search">
               <IconSearch />
@@ -572,10 +593,28 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           <p>{t("csvWeChat")}</p>
         </Sheet>
       )}
-      <Toast text={toast} />
+      <Toast
+        text={toast}
+        action={see && see.text === toast ? t("dingSee") : undefined}
+        onAction={() => {
+          const code = see?.code;
+          setToast(null);
+          // (the list as it is may not show it: then all of it)
+          if (code && !listed.some((order) => order.code === code)) {
+            setTab("orders");
+            setFilter("all");
+            setFind("");
+            setPlace("");
+          }
+          requestAnimationFrame(() => document.getElementById(`order-${code}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }));
+        }}
+      />
     </div>
   );
 }
+
+/** How often the merchant's page of a group buy looks for new orders. */
+const LOOK_MS = 30_000;
 
 /** The words of the spreadsheet, in the reader's language. */
 const chainWords = (page: MyOfferPage): ChainWords => ({
@@ -716,6 +755,7 @@ function OrderCard({
   onPicked,
   onWeigh,
   onCancel,
+  came,
 }: {
   order: Order;
   place: string;
@@ -732,11 +772,13 @@ function OrderCard({
   onPicked: () => void;
   onWeigh: () => void;
   onCancel: () => void;
+  /** it came in while the page was open (ringed until it's confirmed) */
+  came: boolean;
 }) {
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
   return (
-    <li class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}`}>
+    <li id={`order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}`} data-came={came && order.status === "new" ? "" : undefined}>
       <div class="order-head">
         <span class="order-n">{order.seq}</span>
         <div class="order-who">
