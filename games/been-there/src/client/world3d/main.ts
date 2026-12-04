@@ -1449,6 +1449,20 @@ export function mountWorld(o: WorldOptions): WorldApi {
       f.tokens.every((t) => travelers.has(t.seat))
     ) {
       ready = true;
+      // What first shows in the middle of play (the dice and their sum's sign, the walls a ride looks
+      // at, a drawn card, the sparks, the pins) has its drawing programs made now, while the board is
+      // still coming up: the browser has them built by the time they're first drawn. Made at their
+      // first draw, each held the page up right then (the first throw's three for a tenth of a second
+      // and more on a computer, measured). Not the ones that draw shadows: those are only made as a
+      // shadow is first drawn.
+      const asked = performance.now();
+      try {
+        renderer.compile(scene, camera);
+      } catch {
+        // (then they're made as they're first drawn, as before)
+      }
+      // (tests: how long the asking itself held the page, ms)
+      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dWarm?: number }).__w3dWarm = +(performance.now() - asked).toFixed(1);
       o.onReady();
     }
   };

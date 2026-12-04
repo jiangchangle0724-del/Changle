@@ -614,8 +614,15 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   test.setTimeout(150_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
   const p = await newPhone(browser, "骰子", { ...iphone, locale: "zh-CN" });
+  // (and each drawing program the layer has the browser make is counted: `__made`)
   await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
-    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}
+    window.__made = 0;
+    for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+      if (!C) continue;
+      const link = C.prototype.linkProgram;
+      C.prototype.linkProgram = function (program) { window.__made++; return link.call(this, program); };
+    }`);
   await p.page.goto("/trip/demo");
   const gl = await p.page.evaluate(() => {
     const c = document.createElement("canvas");
@@ -627,6 +634,17 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
   // No dice on the board before a throw.
   expect(await p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length)).toBe(0);
+  // What the first throw shows (the dice, their sum's sign, the walls the ride looks at) has its
+  // drawing programs made as the board comes up, none as it's thrown: the browser makes one the first
+  // time it's drawn and the page waits for it, a tenth of a second and more for the three a throw used
+  // to make. Counted from when the middle of the board is up too (the globe's pictures come in after
+  // the board, and its clouds are drawn a few rows a frame).
+  await expect
+    .poll(() => p.page.evaluate(() => { const g = (window as unknown as { __w3dGlobe?: { risen: boolean; clouds: boolean } }).__w3dGlobe; return !!g?.risen && !!g?.clouds; }), { timeout: 45_000 })
+    .toBe(true);
+  const made = () => p.page.evaluate(() => (window as unknown as { __made: number }).__made);
+  const madeBefore = await made();
+  expect(madeBefore, "the layer's programs are counted").toBeGreaterThan(10);
   // (noted in the page, frame by frame: the dice once they lie still, flat on the board, and the sum is
   // up, with where the thrower's token stood and what the page shows of its drawn dice then. Still:
   // where they were a frame ago. A die has turned flat a few ms before its last bounce is down, the sum
@@ -680,6 +698,7 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   // The move over, the dice are taken off the board.
   await expect.poll(() => p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length), { timeout: 45_000 }).toBe(0);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
+  expect(await made(), "no drawing program was made for the throw").toBe(madeBefore);
   expect(p.errors).toEqual([]);
 });
 

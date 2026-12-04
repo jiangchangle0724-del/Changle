@@ -817,6 +817,21 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
+* **Nothing made in the middle of play.** The browser makes a drawing program (a shader) the first
+  time something using it is drawn, and the page waits for it: 0.9 s in all for the 44 made as the
+  board came up, on a Windows computer with built-in graphics (measured), while the drawn board is
+  still what shows. Eleven more used to be made later, each as its thing first showed: three at the
+  first throw (the walls a ride looks at, the sign for the dice's sum), three at the first card, two
+  at the first place bought, one at the first spark. Now what first shows later has its programs
+  asked for as the board comes up (`renderer.compile` once every traveler is in, `world3d/main.ts`:
+  the browser has them built by the time they're drawn), and the pins' heads have their colours'
+  store from the start (`world3d/pins.ts`: getting it with the first pin made their programs anew).
+  A throw, a ride, a place bought, a set's fireworks make none (`tests/e2e/world3d.spec.ts` counts
+  them over the first throw). One is still made in play, as the first card is drawn: the program
+  that draws a held card's shadow (shadow programs are only made as a shadow is drawn). The time
+  of day makes none (the lamps and the sun are turned up and down, never off). The cost: about a
+  fifth of a second more as the board comes up on a real graphics card (a second where everything
+  is drawn in software: the tests' browsers).
 * **Making them.** `scripts/travelers/README.md`: the bodies are MakeHuman's (CC0), built with
   humanforge; the moves are Mixamo captures fitted onto them, the gestures and things made there.
 
