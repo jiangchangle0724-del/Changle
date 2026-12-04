@@ -110,7 +110,7 @@ const STRINGS = {
   privacyImports: { zh: "导入记录", en: "Imports" },
   privacyRules: { zh: "规则", en: "Rules" },
   privacyAliases: { zh: "商户名", en: "Merchant names" },
-  privacyStorageCopy: { zh: "存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。经营者有能力打开保险库，目前没有为此提供的工具，代码是公开的。", en: "What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records. The operator could open a vault; no tool is provided to do so, and the code is public." },
+  privacyStorageCopy: { zh: "存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。我们打得开保险库，但没有做任何打开别人保险库的工具；代码是公开的。", en: "What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records. We are able to open a vault, but have built no tool to open someone else's; the code is public." },
   privacyExport: { zh: "导出", en: "Export" },
   privacyCsv: { zh: "导出交易（CSV）", en: "Export transactions (CSV)" },
   privacyJson: { zh: "导出分类、规则、预算和目标（JSON）", en: "Export categories, rules, budgets and goals (JSON)" },
