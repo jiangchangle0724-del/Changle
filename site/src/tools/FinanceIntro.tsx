@@ -1,14 +1,15 @@
-import { ChartPie, Download, FileSpreadsheet, KeyRound, LockKeyhole, Play, ShieldCheck, Tags, type LucideIcon } from "lucide-react";
+import { ChartPie, Download, FileSpreadsheet, KeyRound, LockKeyhole, Play, ShieldCheck, Tags, Target, type LucideIcon } from "lucide-react";
 import { MONEY } from "./financeDoor";
 
 type Point = { icon: LucideIcon; zh: string; en: string };
 
-/** What it does: only what MoneyLens does today (docs/moneylens/security-assessment.md, 1.12 to 1.15). */
+/** What it does: only what MoneyLens does today (what is live: docs/status/moneylens.md). */
 const DOES: readonly Point[] = [
-  { icon: FileSpreadsheet, zh: "导入从银行网站下载的账单：CSV、OFX/QFX，部分 PDF 电子账单。", en: "Import the statements your bank's website gives you: CSV and OFX/QFX files, and some PDF e-statements." },
-  { icon: Tags, zh: "给每笔分类；改一次就能变成规则，以后同样的自动分好。还能拆分、写备注、手记一笔。", en: "File each line under a category; turn a correction into a rule and the same lines file themselves from then on. Split a line, add a note, enter one by hand." },
-  { icon: ChartPie, zh: "看板：一个月的收支、钱花在哪，还有定期扣的订阅和账单，按通常的金额一年大约多少。", en: "An overview: a month's money in and out, where it went, and the subscriptions and bills that come back, with about what they cost a year at their usual amounts." },
-  { icon: Download, zh: "随时导出成表格。", en: "Export to a spreadsheet at any time." },
+  { icon: FileSpreadsheet, zh: "导入从银行网站下载的账单：CSV、OFX/QFX，部分 PDF 电子账单；是哪个账户，从文件里认。", en: "Import the statements your bank's website gives you: CSV and OFX/QFX files, and some PDF e-statements. It tells from the file which account it is for." },
+  { icon: Tags, zh: "给每笔分类；改一次就能变成规则，以后同样的自动分好，没分的可以一笔一笔快快分完。还能拆分、写备注、手记一笔、给商家起名字。", en: "File each line under a category; turn a correction into a rule and the same lines file themselves from then on, and go through the unfiled ones one at a time. Split a line, add a note, enter one by hand, name a merchant." },
+  { icon: ChartPie, zh: "看板：一个月的收支、钱花在哪，还有定期扣的订阅和账单；每个月一份小结，每年一张表。", en: "An overview: a month's money in and out, where it went, and the subscriptions and bills that come back; a review of each month, and a table for each year." },
+  { icon: Target, zh: "预算和目标：每类每月一个额度，用了多少一眼看到；一个账户要存到多少，可以定日子。", en: "Budgets and goals: an amount for each category a month, and how much of it is used; an amount for an account to reach, by a day if you like." },
+  { icon: Download, zh: "随时导出成表格，分类、规则、预算和目标也能导出。", en: "Export to a spreadsheet at any time, and your categories, rules, budgets and goals too." },
 ];
 
 /** Yours alone: the same words the app uses for them (VAULT-1, VAULT-5; no AI is called anywhere). */
