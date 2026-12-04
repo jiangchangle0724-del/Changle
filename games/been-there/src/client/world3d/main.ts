@@ -56,6 +56,7 @@ import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
 import { Dice3D, type DiceIn } from "./dice";
 import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
+import { Sparks } from "./sparks";
 import { Pins, type OwnerIn } from "./pins";
 import { Room, type RoomNow } from "./room";
 
@@ -139,6 +140,9 @@ export interface FrameIn {
   draw?: DrawIn | null;
   /** How much of the canvas, from its bottom, the page has something over (px: a phone's play window). */
   covered?: number;
+  /** A team has just completed a set: fireworks over the middle of the board (sparks.ts), in these
+   * colours (the team's, the set's), from `at` (Date.now() ms; another `key`, another show). */
+  cheer?: { key: string; colors: string[]; at: number } | null;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
@@ -1025,6 +1029,10 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
   scene.add(dice.root);
   const seen3 = new Vector3();
+  // Sparks off a pin put in, fireworks for a set made (sparks.ts).
+  const sparks = new Sparks();
+  scene.add(sparks.points);
+  const cheered: string[] = [];
   // The two decks on the table and the card drawn from one (cards.ts): where the table has things on it.
   const cards = room && !o.room!.soft && o.colors.card ? new Cards(R, o.colors.card) : null;
   if (cards) {
@@ -1149,6 +1157,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         dice.leaving ||
         dice.moving ||
         !!f.draw ||
+        sparks.busy ||
         pins.busy ||
         [...travelers.values()].some(
           (t) =>
@@ -1199,6 +1208,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
     camera.projectionMatrix.copy(proj);
     camera.projectionMatrixInverse.copy(proj).invert();
     eye.setFromMatrixPosition(camera.matrixWorld);
+    // (a view's unit is `s` of the board's, and shows `m L / d` px long a depth `d` away: cameraFor)
+    pxK = f.cam.z * (f.size / 1000) * f.cam.g * f.m * (f.cam.mz ?? 1) * f.lens * f.size;
     // the lights stay where they are in the room as the table turns under them (`yaw`: the camera's
     // way round the board; the room's: less what the camera itself has gone round the table)
     const camYaw = Math.atan2(eye.x, eye.z);
@@ -1242,15 +1253,21 @@ export function mountWorld(o: WorldOptions): WorldApi {
       (window as unknown as { __w3dToss: unknown }).__w3dToss = dice.debugToss();
     }
     if (cards) {
-      // (a view's unit is `s` of the board's, and shows `m L / d` px long a depth `d` away: cameraFor)
-      const mz = f.cam.mz ?? 1;
-      pxK = f.cam.z * (f.size / 1000) * f.cam.g * f.m * mz * f.lens * f.size;
       camNow.w = f.w;
       camNow.h = f.h;
       cards.update(f.draw ?? null, camNow, f.covered ?? 0);
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dCard: unknown }).__w3dCard = cards.debug(camNow);
     }
     pins.update(f.owners ?? [], dt);
+    // (a pin just put in: sparks off it in its colour; a set just made: fireworks, once it's time)
+    for (const h of pins.hits.splice(0)) sparks.pin(h.x, h.y, h.color);
+    if (f.cheer && Date.now() >= f.cheer.at && !cheered.includes(f.cheer.key)) {
+      cheered.push(f.cheer.key);
+      if (cheered.length > 12) cheered.shift();
+      sparks.fireworks(clock / 1000, f.cheer.colors.map((c) => new Color(c)));
+    }
+    sparks.update(clock / 1000, pxK, dpr);
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dSparks: unknown }).__w3dSparks = { ...sparks.count, busy: sparks.busy };
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;

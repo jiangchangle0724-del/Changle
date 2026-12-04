@@ -275,8 +275,12 @@ test("立体棋盘中间的地球：升起来，平面地图让开；有队飞�
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   // Up out of the board once its pictures are in; the flat map, its flights and its planes step aside.
   await expect(p.page.locator(".boardwrap.w3d.globe3d")).toBeVisible({ timeout: 60_000 });
-  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { up: boolean; risen: boolean; flying: boolean; flights: number; plane: boolean } }).__w3dGlobe ?? null);
+  const globe = () => p.page.evaluate(() => (window as unknown as { __w3dGlobe?: { up: boolean; risen: boolean; flying: boolean; flights: number; plane: boolean; clouds: boolean; drift: number } }).__w3dGlobe ?? null);
   await expect.poll(async () => (await globe())?.risen, { timeout: 15_000 }).toBe(true);
+  // Clouds gather over it once they're drawn, and drift round the world.
+  await expect.poll(async () => (await globe())?.clouds, { timeout: 45_000 }).toBe(true);
+  const drift = (await globe())!.drift;
+  await expect.poll(async () => (await globe())!.drift, { timeout: 30_000 }).toBeGreaterThan(drift);
   expect(await p.page.locator(".roundboard .routemap").evaluate((el) => getComputedStyle(el).visibility)).toBe("hidden");
   // Played on (buying nothing) till a team flies to another region: the airliner flies it. (Noted in
   // the page as it happens: a flight is a few seconds, and a slow machine's looks are further apart.)
@@ -774,6 +778,45 @@ test("桌上的两叠牌是真的：抽牌时最上面一张离开牌堆（背�
   await expect.poll(() => mine.locator(".card-turn").evaluate((el) => getComputedStyle(el).opacity), { timeout: 20_000 }).toBe("1");
   expect(await mine.locator(".card-turn").evaluate((el) => getComputedStyle(el).animationName)).toBe("card-land");
   await expect(mine.locator(".card-front h3")).not.toBeEmpty();
+  expect(p.errors).toEqual([]);
+});
+
+test("买下一处，图钉落到棋盘上时溅起一把主人颜色的火花；凑成一整套，棋盘中间放五发烟花", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "火花", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [1, 2], speed: 0.3 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
+  type Sparks = { pin: number; shell: number; busy: boolean };
+  const sparks = () => p.page.evaluate(() => (window as unknown as { __w3dSparks?: Sparks }).__w3dSparks ?? null);
+  // Nothing alight on a board nobody has bought anything on.
+  await expect.poll(sparks, { timeout: 30_000 }).toEqual({ pin: 0, shell: 0, busy: false });
+  // Played on, buying what's offered: the first pin put in throws its sparks, once.
+  for (const end = Date.now() + 120_000; Date.now() < end; ) {
+    const pins = await p.page.evaluate(() => ((window as unknown as { __w3dPins?: unknown[] }).__w3dPins ?? []).length);
+    if (pins) break;
+    if (!(await tap(p))) await p.page.waitForTimeout(100);
+  }
+  await expect.poll(async () => (await sparks())?.pin, { timeout: 30_000 }).toBeGreaterThanOrEqual(1);
+  const pins = await p.page.evaluate(() => ((window as unknown as { __w3dPins?: unknown[] }).__w3dPins ?? []).length);
+  expect((await sparks())!.pin).toBeLessThanOrEqual(pins);
+  // A set made (a long game's work: told to the layer here as the page tells it): five shells go up
+  // over the middle, one after another, and it all goes out.
+  await p.page.evaluate(() => ((window as unknown as { __w3dCheer?: unknown }).__w3dCheer = { key: "set-1", colors: ["#ff8a6b", "#56b4e9"], at: Date.now() }));
+  await expect.poll(async () => (await sparks())?.shell, { timeout: 45_000 }).toBe(5);
+  await expect.poll(async () => (await sparks())?.busy, { timeout: 45_000 }).toBe(false);
+  // (the same set isn't cheered twice)
+  await p.page.waitForTimeout(1500);
+  expect((await sparks())!.shell).toBe(5);
   expect(p.errors).toEqual([]);
 });
 

@@ -101,6 +101,13 @@ function heldForTest(): { seat: number } | null {
   return w.__w3dDebug && typeof w.__w3dHand === "number" ? { seat: w.__w3dHand } : null;
 }
 
+/** A test can set fireworks off (`window.__w3dCheer`: as the layer takes them; with `__w3dDebug`): a
+ * set takes a long game to make. */
+function cheerForTest(): { key: string; colors: string[]; at: number } | null {
+  const w = window as unknown as { __w3dDebug?: boolean; __w3dCheer?: { key: string; colors: string[]; at: number } };
+  return w.__w3dDebug && w.__w3dCheer ? w.__w3dCheer : null;
+}
+
 /** A test can hold a card's draw at a moment of it (`window.__w3dDraw`: the draw as the layer takes it,
  * `t` and all; with `__w3dDebug`): a draw is over in two seconds, and a test machine may draw one
  * frame in that. */
@@ -130,6 +137,7 @@ export function World3D({
   globe,
   startedAt,
   soft,
+  cheer,
   onShown,
   onGlobe,
 }: {
@@ -147,6 +155,9 @@ export function World3D({
   startedAt: number;
   /** The big screen's board, unframed in the page: the table ends softly round it. */
   soft: boolean;
+  /** A set just made (ui/Sets.tsx): fireworks over the middle of the board in these colours (the
+   * team's, the set's), from `at` (Date.now() ms: as the set's spaces light up). */
+  cheer?: { key: string; colors: string[]; at: number } | null;
   onShown: (on: boolean) => void;
   /** The globe has come up: the flat map steps aside. */
   onGlobe: (on: boolean) => void;
@@ -159,6 +170,8 @@ export function World3D({
   onGlobeRef.current = onGlobe;
   const danceRef = useRef(dance);
   danceRef.current = dance;
+  const cheerRef = useRef(cheer);
+  cheerRef.current = cheer;
   const canvas = useRef<HTMLCanvasElement>(null);
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
@@ -387,6 +400,7 @@ export function World3D({
         dice: stage.dice ?? (stage.hand ? null : tossNow()),
         hand: stage.hand ?? heldForTest(),
         covered: stage.cover,
+        cheer: cheerRef.current ?? cheerForTest(),
         draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine } : drawForTest(),
         owners,
         orbit: stage.orbit,

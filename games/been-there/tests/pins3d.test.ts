@@ -2,7 +2,9 @@
 // place is bought, is pulled when it changes hands, and lies flat while it's mortgaged.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Vector3 } from "three";
 import { Pins, type OwnerIn } from "../src/client/world3d/pins";
+import { Sparks } from "../src/client/world3d/sparks";
 
 const place = (at: number, color: string, down = false): OwnerIn => ({ at, x: 400 * Math.cos(at), y: 400 * Math.sin(at), angle: at, color, down });
 /** A while passes (seconds), in frames. */
@@ -60,4 +62,57 @@ test("a mortgaged place's pin lies down, and stands again when the mortgage is l
   assert.equal(pins.busy, false);
   pass(pins, [place(8, "#178a7a")], 0.6);
   assert.deepEqual(pins.debug(), [{ at: 8, color: "#178a7a", standing: true, flat: false }]);
+});
+
+test("a pin put in while watching strikes the board once, as it gets there (sparks fly off it); pins found standing don't, nor a pin pulled or laid flat", () => {
+  const pins = new Pins();
+  const a = [place(1, "#4a6683"), place(3, "#8a4fc4", true)];
+  pins.update(a, 0);
+  pass(pins, a, 1);
+  assert.equal(pins.hits.length, 0, "found standing: nothing struck");
+  // A place bought: it strikes once, part of the way down its fall, at its own place, in its colour.
+  const b = [...a, place(6, "#178a7a")];
+  pins.update(b, 1 / 30);
+  pass(pins, b, 0.15);
+  assert.equal(pins.hits.length, 0, "still in the air");
+  pass(pins, b, 1);
+  assert.equal(pins.hits.length, 1);
+  assert.ok(Math.abs(pins.hits[0].x - 400 * Math.cos(6)) < 1e-9 && Math.abs(pins.hits[0].y - 400 * Math.sin(6)) < 1e-9);
+  assert.equal(`#${pins.hits[0].color.getHexString()}`, "#178a7a");
+  // Mortgaged, lifted, then handed to another team: only the new owner's pin strikes.
+  pins.hits.length = 0;
+  const c = [a[0], a[1], place(6, "#178a7a", true)];
+  pass(pins, c, 1);
+  pass(pins, b, 1);
+  assert.equal(pins.hits.length, 0);
+  const d = [a[0], a[1], place(6, "#c8102e")];
+  pass(pins, d, 1.2);
+  assert.equal(pins.hits.length, 1);
+  assert.equal(`#${pins.hits[0].color.getHexString()}`, "#c8102e");
+  pins.hits.length = 0;
+  pass(pins, [a[0], a[1]], 1);
+  assert.equal(pins.hits.length, 0, "sold back: pulled, nothing struck");
+});
+
+test("a spark is thrown, slows in the air and falls: up at first, never faster, down in the end", () => {
+  const from = new Vector3(10, 30, -20);
+  const vel = new Vector3(120, 400, -60);
+  const p = new Vector3();
+  const was = new Vector3().copy(from);
+  let top = 0;
+  let step = Infinity;
+  for (let t = 0.02; t <= 2; t += 0.02) {
+    Sparks.at(from, vel, t, p);
+    top = Math.max(top, p.y);
+    // (across the board it only ever slows)
+    const across = Math.hypot(p.x - was.x, p.z - was.z);
+    assert.ok(across <= step + 1e-9, `faster across at ${t.toFixed(2)} s`);
+    step = across;
+    was.copy(p);
+  }
+  assert.ok(top > 80 && top < 200, `how high: ${top.toFixed(0)}`);
+  assert.ok(p.y < 0, "down through the board's level by two seconds");
+  // (the air has all but stopped it across: it never gets further than its throw allows)
+  assert.ok(Math.hypot(p.x - from.x, p.z - from.z) < Math.hypot(vel.x, vel.z) / 2.4 + 1e-6);
+  assert.ok(Sparks.at(from, vel, 0, p).distanceTo(from) < 1e-9);
 });

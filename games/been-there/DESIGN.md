@@ -631,6 +631,12 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   bigger), and between turns, now and then, a little airliner flies between two cities the teams have
   been to, both on the side facing the viewer, its white contrail fading behind it (7.6 s, then 5 to 11
   s till the next; none during a team's flight; the globe doesn't turn for it).
+  Clouds drift over it: a shell a little off the ground (1.3% of its radius) wearing a picture
+  drawn in code once the globe is up (`cloudAt`: soft noise worked out on the sphere itself, so no
+  seam and no pinch at the poles; more along the equator and the temperate belts than over the
+  deserts and the poles; 512 x 256, a light phone's half, a few rows at a time so no frame waits),
+  gathering in 2.5 s and going once round the world in some nine minutes; white in the day's light,
+  a thin veil over the lights after dark.
 * **What they hold** stays upright as it was held standing (`prop-up` in the models): a flag stays a
   flag, a suitcase hangs, whatever the arm does.
 * **The camera is the board's own.** `ui/Ride.tsx` `viewBoard` puts each camera it sets in
@@ -689,6 +695,15 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   already. The 2D board's own mark, the chip with the team's letter, stays as it is: the layer reads
   the owners from it (its colour, and the space's `mort`), so the pin is never the only sign of who
   owns what. Two meshes for all of them. `tests/pins3d.test.ts`.
+* **Sparks** (`world3d/sparks.ts`). A pin put in while watching throws a handful of sparks as it
+  strikes the board (36, in the owner's colour and gold, up and out, gone in a second): a place
+  bought, won at auction or handed over. A set made (`ui/Sets.tsx`; the board tells the layer:
+  `cheer`) sets off fireworks over the middle as its spaces light up: five shells one after
+  another over the globe, 130 sparks each, in the team's colour, the set's and gold. All of them
+  are one set of points (1400 at most), each flying its own way worked out on the graphics card
+  from when it was thrown (thrown, slowed by the air, falling), light added to what's under it;
+  nothing is stepped frame by frame. A test sets fireworks off (`window.__w3dCheer`) and counts
+  what has gone off (`window.__w3dSparks`).
 * **A game's opening shot** (`ui/Board.tsx`, `OPENING`; with the room, so not on the big screen).
   When the 3D board comes up on a new game (40 s old at most), the camera goes out and down from
   where the board rests, round the table by 58 degrees and down to 63 from overhead (0.66 s, as the
@@ -786,7 +801,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 215 KB gzipped (the room, what's beyond the table, the dice, the pins and the cards are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
+  `world3d.js` 218 KB gzipped (the room, what's beyond the table, the dice, the pins, the cards, the clouds and the sparks are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
