@@ -1611,7 +1611,9 @@ label.btn {
 .budget-progress-row > .overview-share-words { grid-area: name; font-weight: 600; }
 .budget-progress-row p { margin: 0; }
 .budget-spent { grid-area: spent; color: var(--color-text-2); font-size: var(--text-sm); }
-.budget-words { grid-area: words; justify-self: end; font-size: var(--text-sm); font-weight: 700; white-space: nowrap; }
+/* (where it stands, at the row's end: a long one, as "left, and more than the days so far", wraps there rather than
+   pushing the row past a phone's edge) */
+.budget-words { grid-area: words; justify-self: end; max-inline-size: 12em; font-size: var(--text-sm); font-weight: 700; text-align: end; text-wrap: balance; }
 .budget-over .budget-words { color: var(--danger-ink); }
 .budget-ahead .budget-words { color: var(--color-warning); }
 .budget-within .budget-words { color: var(--success-ink); }
@@ -2396,6 +2398,7 @@ html.moving-step::view-transition-new(first-steps) {
 .dash-main,
 .dash-side {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--gap-section);
   min-width: 0;

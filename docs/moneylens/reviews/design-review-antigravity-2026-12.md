@@ -21,7 +21,7 @@ layout, and the tap targets with the quick sort.
 | 2 | The demo's note took about 170px on a phone | One slim line: a "Demo" tag, a shorter sentence, an arrow to the about page (#1251) |
 | 3 | The tab bar: Import's filled pill looked chosen everywhere | The current place is the one dark pill; Import has an accent tint when not chosen (#1251) |
 | 4 | On a computer, screens sat at the left of a wide column | Screens stand in the middle; the overview and year report are 1040px wide, the overview in two columns from 1180px (#1251) |
-| 5 | The home's account cards might overflow on a phone | Checked at 390px: no overflow. Nothing changed. |
+| 5 | The home might be wider than a phone | It was, in the demo: 4 to 36px, from a budget's long status kept on one line (it ran over the category's name) and the home's side column taking the width of its widest line. Both fixed, checked at 360 and 390px in both languages (round five, part three). |
 | 6 | Privacy's counts broke "Transactions" inside the word | Two to a row under 480px, never broken inside a word (#1251) |
 | 7 | Budgets: over-budget bars, and long "last three months" words | "3-month average" (#1251). The bars were left as they are. |
 | 8 | Sorting said "0 left to file" with one skipped | Both numbers while something is skipped (C37, #1248) |
