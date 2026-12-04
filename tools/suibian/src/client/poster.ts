@@ -49,6 +49,8 @@ function tokens() {
     text: color("--color-text", "black"),
     text2: color("--color-text-2", "gray"),
     gel: color("--gel", "orange"),
+    // The pass's far end, as the result's Wallet pass mixes it (styles.css .place.win).
+    passEnd: solid(`color-mix(in oklab, ${get("--gel", "orange")} 70%, ${get("--gel-tangerine", "orangered")})`, "orange"),
     onGel: color("--color-on-accent", "black"),
     seal: color("--color-seal", "red"),
     // Each face as the lobby and the result color it (Codex's review, 2026-12-03).
@@ -177,80 +179,99 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
     ctx.fillText(s, x, y);
   };
 
-  // The night, the room's light from above, and radar rings in the corner.
+  // The page, with the room's light from above.
   ctx.fillStyle = k.bg;
   ctx.fillRect(0, 0, W, H);
   const glow = ctx.createRadialGradient(W / 2, -H * 0.1, 0, W / 2, -H * 0.1, H * 0.8);
   glow.addColorStop(0, k.gel);
   glow.addColorStop(1, k.bg);
-  ctx.globalAlpha = 0.28;
+  ctx.globalAlpha = 0.22;
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = 0.12;
-  ctx.strokeStyle = k.gel;
-  ctx.lineWidth = 3;
-  for (const r of [160, 290, 420]) {
-    ctx.beginPath();
-    ctx.arc(W - 40, H - 40, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
   ctx.globalAlpha = 1;
   ctx.textBaseline = "alphabetic";
 
-  // Who and where.
-  font(700, 32);
-  text(input.brand, PAD, PAD + 32, k.text2);
-  text(input.table, W - PAD, PAD + 32, k.text2, "right");
-  font(800, 76, k.display);
-  const titleLines = wrap((s) => ctx.measureText(s).width, input.title, W - PAD * 2, 2);
-  titleLines.forEach((l, i) => text(l, PAD, PAD + 140 + i * 92, k.text));
-  let y = PAD + 140 + (titleLines.length - 1) * 92 + 48;
+  // Where it's from.
+  font(700, 30);
+  text(input.brand, PAD, PAD + 30, k.text2);
+  text(input.table, W - PAD, PAD + 30, k.text2, "right");
 
-  // The photo, or the cuisine's emoji on the room's light.
-  const box = { x: PAD, y, w: W - PAD * 2, h: 560 };
+  // A ticket, as the result's Wallet pass (Codex's review, 2026-12-03: an invitation, not a screen):
+  // the photo on top, the place on the pass's amber, and under a torn line the stub with who's
+  // coming and the code to the map.
+  const T = { x: PAD, y: PAD + 72, w: W - PAD * 2, h: H - PAD * 2 - 72, r: 44 };
+  const STUB = 270;
+  const perf = T.y + T.h - STUB;
+  const inset = 56;
   ctx.save();
-  roundRect(ctx, box.x, box.y, box.w, box.h, 44);
+  ctx.shadowColor = "rgba(0, 0, 0, 0.16)";
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 18;
+  const pass = ctx.createLinearGradient(T.x, T.y, T.x + T.w * 0.4, T.y + T.h);
+  pass.addColorStop(0, k.gel);
+  pass.addColorStop(1, k.passEnd);
+  ctx.fillStyle = pass;
+  roundRect(ctx, T.x, T.y, T.w, T.h, T.r);
+  ctx.fill();
+  ctx.restore();
+
+  // The words first, so the photo takes the rest of the pass and nothing is left empty.
+  const left = T.x + inset;
+  const width = T.w - inset * 2;
+  font(800, 76, k.display);
+  const nameLines = wrap((s) => ctx.measureText(s).width, input.name, width, 2);
+  font(500, 28);
+  const addressLines = input.address ? wrap((s) => ctx.measureText(s).width, `📍 ${input.address}`, width, nameLines.length > 1 ? 1 : 2) : [];
+  const words = 76 + 96 + (nameLines.length - 1) * 88 + 70 + addressLines.length * 46 + 72;
+
+  // The photo, or the cuisine's emoji on white, across the ticket's top.
+  const box = { x: T.x, y: T.y, w: T.w, h: Math.max(380, Math.min(640, perf - T.y - words)) };
+  ctx.save();
+  roundRect(ctx, T.x, T.y, T.w, T.h, T.r);
+  ctx.clip();
+  ctx.beginPath();
+  ctx.rect(box.x, box.y, box.w, box.h);
   ctx.clip();
   if (photo) {
     const scale = Math.max(box.w / photo.width, box.h / photo.height);
     const w = photo.width * scale;
     const h = photo.height * scale;
     ctx.drawImage(photo, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h);
+    if (input.photoBy) {
+      // Google asks for the photo's author with it: white on a soft shade at its foot.
+      const shade = ctx.createLinearGradient(0, box.y + box.h - 110, 0, box.y + box.h);
+      shade.addColorStop(0, "rgba(0, 0, 0, 0)");
+      shade.addColorStop(1, "rgba(0, 0, 0, 0.5)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(box.x, box.y + box.h - 110, box.w, 110);
+      font(600, 24);
+      text(input.photoBy, box.x + box.w - 32, box.y + box.h - 26, "#ffffff", "right");
+    }
   } else {
     ctx.fillStyle = k.surface;
     ctx.fillRect(box.x, box.y, box.w, box.h);
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.3;
     ctx.fillStyle = k.gel;
     ctx.beginPath();
-    ctx.arc(box.x + box.w / 2, box.y + box.h / 2, 210, 0, Math.PI * 2);
+    ctx.arc(box.x + box.w / 2, box.y + box.h / 2, 180, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
-    ctx.font = `220px ${k.body}`;
+    ctx.font = `190px ${k.body}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(input.emoji, box.x + box.w / 2, box.y + box.h / 2 + 12);
+    ctx.fillText(input.emoji, box.x + box.w / 2, box.y + box.h / 2 + 10);
     ctx.textBaseline = "alphabetic";
   }
   ctx.restore();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = k.gel;
-  roundRect(ctx, box.x, box.y, box.w, box.h, 44);
-  ctx.stroke();
-  if (photo && input.photoBy) {
-    font(600, 24);
-    ctx.globalAlpha = 0.85;
-    text(input.photoBy, box.x + box.w - 24, box.y + box.h - 22, k.text, "right");
-    ctx.globalAlpha = 1;
-  }
 
   // The stamp, tilted on the photo's corner.
   ctx.save();
-  ctx.translate(box.x + box.w - 150, box.y + 92);
+  ctx.translate(box.x + box.w - 160, box.y + 96);
   ctx.rotate((-12 * Math.PI) / 180);
   font(900, 54, k.display);
   const sw = ctx.measureText(input.stamp).width + 56;
-  ctx.fillStyle = k.bg;
-  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = k.surface;
+  ctx.globalAlpha = 0.86;
   roundRect(ctx, -sw / 2, -50, sw, 92, 22);
   ctx.fill();
   ctx.globalAlpha = 1;
@@ -261,68 +282,86 @@ export async function drawPoster(input: PosterInput): Promise<HTMLCanvasElement>
   text(input.stamp, 0, 18, k.seal, "center");
   ctx.restore();
 
-  // The place.
-  y = box.y + box.h + 104;
-  font(800, 64, k.display);
-  const nameLines = wrap((s) => ctx.measureText(s).width, input.name, W - PAD * 2, 2);
-  nameLines.forEach((l, i) => text(l, PAD, y + i * 78, k.text));
-  y += (nameLines.length - 1) * 78 + 62;
-  font(600, 34);
-  for (const l of wrap((s) => ctx.measureText(s).width, input.info, W - PAD * 2, 1)) text(l, PAD, y, k.text2);
-  if (input.address) {
-    y += 54;
-    font(500, 30);
-    for (const l of wrap((s) => ctx.measureText(s).width, `📍 ${input.address}`, W - PAD * 2, 2)) {
-      text(l, PAD, y, k.text2);
-      y += 42;
-    }
-    y -= 42;
+  // The place, in ink on the amber: when, the name big, then what it is and where.
+  let y = box.y + box.h + 76;
+  font(800, 38);
+  ctx.globalAlpha = 0.7;
+  for (const l of wrap((s) => ctx.measureText(s).width, input.title, width, 1)) text(l, left, y, k.text);
+  ctx.globalAlpha = 1;
+  y += 96;
+  font(800, 76, k.display);
+  nameLines.forEach((l, i) => text(l, left, y + i * 88, k.text));
+  y += (nameLines.length - 1) * 88 + 70;
+  font(600, 32);
+  ctx.globalAlpha = 0.78;
+  for (const l of wrap((s) => ctx.measureText(s).width, input.info, width, 1)) text(l, left, y, k.text);
+  font(500, 28);
+  for (const l of addressLines) {
+    y += 46;
+    text(l, left, y, k.text);
+  }
+  ctx.globalAlpha = 1;
+
+  // The torn line: a dashed rule, and a bite out of each side in the page's color.
+  ctx.save();
+  ctx.setLineDash([16, 14]);
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = k.text;
+  ctx.globalAlpha = 0.28;
+  ctx.beginPath();
+  ctx.moveTo(T.x + 44, perf);
+  ctx.lineTo(T.x + T.w - 44, perf);
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = k.bg;
+  for (const x of [T.x, T.x + T.w]) {
+    ctx.beginPath();
+    ctx.arc(x, perf, 26, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Who's coming: a dot with each one's first letter.
-  const foot = H - PAD - 170;
-  const people = input.members.slice(0, 8);
+  // The stub: who's coming on the left, the code to the map on the right.
+  const qrSize = input.qr ? 198 : 0;
+  const stubLeft = left;
+  const stubWidth = width - (qrSize ? qrSize + 40 : 0);
+  const people = input.members.slice(0, 7);
   people.forEach((m, i) => {
-    const cx = PAD + 34 + i * 58;
-    const cy = foot - 70;
+    const cx = stubLeft + 32 + i * 54;
+    const cy = perf + 78;
     ctx.fillStyle = k.faces[i % k.faces.length];
     ctx.beginPath();
-    ctx.arc(cx, cy, 30, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = k.bg;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = k.surface;
     ctx.stroke();
     font(800, 28);
     ctx.textBaseline = "middle";
     text(Array.from(m)[0] ?? "", cx, cy + 1, k.onGel, "center");
     ctx.textBaseline = "alphabetic";
   });
-  font(600, 30);
-  const after = PAD + (people.length ? people.length * 58 + 20 : 0);
-  for (const l of wrap((s) => ctx.measureText(s).width, input.together, W - after - PAD, 1)) text(l, after, foot - 60, k.text2);
-
-  // The code to the map, and the site.
+  font(700, 30);
+  const togetherLines = wrap((s) => ctx.measureText(s).width, input.together, stubWidth, 2);
+  togetherLines.forEach((l, i) => text(l, stubLeft, perf + 162 + i * 40, k.text));
+  font(500, 24);
+  ctx.globalAlpha = 0.7;
+  const foot = input.qr ? `${input.qrLabel} · ${input.credit}` : input.credit;
+  const footLines = wrap((s) => ctx.measureText(s).width, foot, stubWidth, togetherLines.length > 1 ? 1 : 2);
+  footLines.forEach((l, i) => text(l, stubLeft, T.y + T.h - 34 - (footLines.length - 1 - i) * 32, k.text));
+  ctx.globalAlpha = 1;
   if (input.qr) {
     const qr = qrcode(0, "M");
     qr.addData(input.qr);
     qr.make();
     const n = qr.getModuleCount();
-    const size = 170;
-    const cell = size / (n + 4);
-    const qx = PAD;
-    const qy = H - PAD - size;
-    ctx.fillStyle = k.text;
-    roundRect(ctx, qx, qy, size, size, 18);
+    const qx = T.x + T.w - inset - qrSize;
+    const qy = perf + (STUB - qrSize) / 2;
+    ctx.fillStyle = k.surface;
+    roundRect(ctx, qx, qy, qrSize, qrSize, 22);
     ctx.fill();
-    ctx.fillStyle = k.bg;
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(qx + (c + 2) * cell, qy + (r + 2) * cell, Math.ceil(cell), Math.ceil(cell));
-    font(800, 34);
-    text(input.qrLabel, qx + size + 32, qy + 70, k.text);
-    font(500, 26);
-    text(input.credit, qx + size + 32, qy + 120, k.text2);
-  } else {
-    font(500, 26);
-    text(input.credit, PAD, H - PAD, k.text2);
+    const cell = (qrSize - 28) / n;
+    ctx.fillStyle = k.text;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) ctx.fillRect(qx + 14 + c * cell, qy + 14 + r * cell, Math.ceil(cell), Math.ceil(cell));
   }
   return canvas;
 }
