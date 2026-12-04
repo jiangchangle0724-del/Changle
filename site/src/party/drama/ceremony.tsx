@@ -4,7 +4,7 @@ import { GAME_BY_ID } from "../../games/registry";
 import type { T } from "../../i18n";
 import { sfx } from "../../lib/sfx";
 import { AV_COLORS, colorFor, initialOf } from "../../account/Avatar";
-import { useRoom } from "../../online/RoomContext";
+import { useRoomIfAny } from "../../online/RoomContext";
 import type { DramaView, SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
@@ -25,16 +25,24 @@ import { TossArt } from "./toss";
 
 const tr = (x: T, zh: boolean) => (zh ? x.zh : x.en);
 
-/** The ceremony's moment now, kept up on the room's clock (a screen that comes in late joins it where it is). */
-export function useCeremony(v: DramaView, awards: number, montage = 0) {
-  const { now } = useRoom();
+/**
+ * The ceremony's moment now, kept up on the room's clock (a screen that comes in late joins it where it
+ * is). The one-phone game has no room: its clock is the phone's, which is also the one its game ran on.
+ */
+export function useCeremony(v: DramaView, awards: number, montage = 0, startAt?: number | null) {
+  const now = useRoomIfAny()?.now ?? Date.now;
   const acts = v.acts?.length ?? 0;
   const steps = useMemo(() => ceremonySteps(awards, acts, montage), [awards, acts, montage]);
-  const start = useRef(v.endsAt || now());
-  start.current = v.endsAt || start.current;
-  const at = () => (now() - start.current) / 1000;
+  // `startAt` (one phone): when it starts instead of the curtain call; null holds it on its first moment
+  const start = useRef(startAt ?? (v.endsAt || now()));
+  start.current = startAt ?? (v.endsAt || start.current);
+  const at = () => (startAt === null ? 0 : (now() - start.current) / 1000);
   const [i, setI] = useState(() => ceremonyAt(steps, at()));
   useEffect(() => {
+    if (startAt === null) {
+      setI(0);
+      return;
+    }
     let id = 0;
     const tick = () => {
       const sec = at();
@@ -46,7 +54,7 @@ export function useCeremony(v: DramaView, awards: number, montage = 0) {
     tick();
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [steps, v.endsAt]);
+  }, [steps, v.endsAt, startAt]);
   const step = steps[Math.min(i, steps.length - 1)];
   return { step: step.s, index: i, steps, into: () => at() - step.from };
 }
@@ -389,12 +397,21 @@ function AwardCard({ a, i, n, open, face, name, zh }: { a: Award; i?: number; n?
  * The curtain call on a phone: the ceremony as it happens (or straight to the results), then the
  * podium's scores, every award, the credits and the poster to keep.
  */
-export function PhoneFinale({ v, ids, nameOf, face, me, sound }: { v: DramaView; ids: string[]; nameOf: (pid: string) => string; face: Face; me: string; sound: boolean }) {
+export function PhoneFinale({ v, ids, nameOf, face, me, sound, hold }: { v: DramaView; ids: string[]; nameOf: (pid: string) => string; face: Face; me?: string; sound: boolean; hold?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const { room, isHost } = useRoom();
+  // the one-phone game has no room: that phone is the host's, and it reads the ceremony out
+  const net = useRoomIfAny();
+  const room = net?.room ?? null;
+  const isHost = net ? net.isHost : true;
   const awards = useMemo(() => nightAwards(v, ids), [v.acts, v.night, ids.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { step, index } = useCeremony(v, awards.length);
+  // `hold` (one phone): the night's last stamp is still on its way or on screen; the ceremony starts
+  // once it's been tapped away, so nobody misses an award behind it
+  const [from, setFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (hold === false && from === null) setFrom(Date.now());
+  }, [hold, from]);
+  const { step, index } = useCeremony(v, awards.length, 0, hold === undefined ? undefined : from);
   // with no big screen, the host's phone reads it out
   useCeremonySounds(step, index, sound, isHost && v.voice !== false ? { zh, awards, name: nameOf } : null);
   const [skip, setSkip] = useState(false);

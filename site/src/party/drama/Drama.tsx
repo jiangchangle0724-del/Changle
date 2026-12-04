@@ -18,9 +18,10 @@ import { useDramaMusic } from "./score";
 import { loadLibrary, SceneWriter, TableScenes, writeFull, type Draft } from "./writer";
 import { readKind } from "../../data/dramaReadings";
 import { ScriptBook, scriptFor, TablePrompter } from "./script";
-import { Backdrop, BallotForm, Cast, Curtain, Finale, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, TwistBanner, type Actor, type Face } from "./parts";
+import { Backdrop, BallotForm, Cast, Curtain, FirstTimeTips, Marquee, Playbill, ReadingCard, ReadingHead, ReadingText, Reveal, RoleCard, Roster, Rules, SceneClock, useStampDue, SetupPanel, Slate, stageOf, TwistBanner, type Actor, type Face } from "./parts";
 import { useNarration } from "./narrator";
 import { dramaSfx } from "./sound";
+import { PhoneFinale } from "./ceremony";
 
 /** Scenes written on this phone and not played yet: kept, so leaving the game doesn't lose them. */
 const WAITING = "changle.drama.waiting";
@@ -481,9 +482,10 @@ function DramaGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
         </button>
       </>
     );
+    // the curtain call: the awards one by one on this phone, then the podium, the credits and the poster
     body = (
       <>
-        <Finale v={v} ids={ids} nameOf={nameOf} face={face} />
+        <PhoneFinale v={v} ids={ids} nameOf={nameOf} face={face} sound={sound} hold={stampDue || (v.stampAt ?? 0) > Date.now() || !!penalty.call} />
         {stageCall}
       </>
     );
