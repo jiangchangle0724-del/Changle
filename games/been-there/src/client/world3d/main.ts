@@ -147,10 +147,24 @@ export interface WorldOptions {
   }[];
   /** The real world as a globe in the board's middle, where its flat map is (a phone's: globe.ts). */
   globe?: GlobeOptions;
+  /** The step of `QUALITY` to start at (this visit found it slow before: ui/World3D.tsx). */
+  quality?: number;
 }
 export interface WorldApi {
   dispose(): void;
+  /** Draw less, a screen being slow: one step down `QUALITY`. The step it's at now, or null: nothing
+   * left to give up (ui/World3D.tsx then goes back to the 2D board). */
+  lighten(): number | null;
 }
+
+/** What a screen draws, from the most to the least: at most so many pixels to the screen's pixel, and
+ * the lamp's shadow map (0: no shadows, nothing cast on the board). A light phone starts a step down;
+ * a slow screen steps down (ui/World3D.tsx) before it gives up the 3D board. */
+export const QUALITY = [
+  { dpr: 2, shadow: 2048 },
+  { dpr: 1.5, shadow: 1024 },
+  { dpr: 1, shadow: 0 },
+];
 
 const KEYS = ["click", "snooze", "flaggy", "packy", "trunky", "globey"];
 const COLORS = [
@@ -821,7 +835,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     });
   } catch (e) {
     o.onFail(`webgl: ${(e as Error).message}`);
-    return { dispose() {} };
+    return { dispose() {}, lighten: () => null };
   }
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -842,7 +856,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const hemi = new HemisphereLight("#dfe7ff", "#2b2342", 1.05);
   const key = new DirectionalLight("#fff0dc", 2.3);
   key.castShadow = true;
-  const sh = o.light ? 1024 : 2048;
+  let level = Math.min(QUALITY.length - 1, Math.max(o.quality ?? 0, o.light ? 1 : 0));
+  const sh = QUALITY[level].shadow || 1024;
   key.shadow.mapSize.set(sh, sh);
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.6;
@@ -1001,7 +1016,22 @@ export function mountWorld(o: WorldOptions): WorldApi {
   let shownW = 0;
   let shownH = 0;
   let maskShown = "";
-  const dpr = Math.min(window.devicePixelRatio || 1, o.light ? 1.5 : 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, QUALITY[level].dpr);
+  /** Draw at a step of `QUALITY`: its pixels (the size set again next frame), its shadows. */
+  const quality = (n: number) => {
+    level = n;
+    const q = QUALITY[n];
+    dpr = Math.min(window.devicePixelRatio || 1, q.dpr);
+    shownW = -1;
+    key.castShadow = q.shadow > 0;
+    catcher.visible = q.shadow > 0;
+    if (q.shadow && key.shadow.mapSize.x !== q.shadow) {
+      key.shadow.map?.dispose();
+      key.shadow.map = null;
+      key.shadow.mapSize.set(q.shadow, q.shadow);
+    }
+  };
+  quality(level);
   // (when nothing but breathing moves, 30 frames a second is plenty, and kinder to a phone's battery)
   let calm = 0;
   let camWas = "";
@@ -1146,6 +1176,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     renderer.render(scene, camera);
     o.canvas.style.visibility = "";
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
+      (window as unknown as { __w3dQuality: number }).__w3dQuality = level;
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug && globe)
       (window as unknown as { __w3dGlobe: unknown }).__w3dGlobe =
         globe.debug(now);
@@ -1212,6 +1244,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
       o.canvas.removeEventListener("webglcontextlost", lost);
       renderer.dispose();
       renderer.forceContextLoss?.();
+    },
+    lighten() {
+      if (level >= QUALITY.length - 1) return null;
+      quality(level + 1);
+      return level;
     },
   };
 }
