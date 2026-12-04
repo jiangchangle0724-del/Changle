@@ -396,8 +396,9 @@ export class Globe {
   private cloudsAt = 0;
   private sunW = new Vector3();
 
-  /** `teams`: the teams' colours, by kind (a flight's trail). */
-  constructor(o: GlobeOptions, teams: string[], anisotropy: number) {
+  /** `teams`: the teams' colours, by kind (a flight's trail). `prime`: told of each picture as it
+   * arrives (the layer sends it to the graphics card then, not with the globe's first frame). */
+  constructor(o: GlobeOptions, teams: string[], anisotropy: number, prime?: (t: Texture) => void) {
     this.o = o;
     this.teams = teams;
     this.root.visible = false;
@@ -498,7 +499,11 @@ export class Globe {
     this.glows.count = 0;
     this.world.add(this.glows);
 
-    Promise.all([loadTexture(o.day, !!o.light, anisotropy), loadTexture(o.night, !!o.light, anisotropy)])
+    const primed = (t: Texture) => {
+      prime?.(t);
+      return t;
+    };
+    Promise.all([loadTexture(o.day, !!o.light, anisotropy).then(primed), loadTexture(o.night, !!o.light, anisotropy).then(primed)])
       .then(([day, night]) => {
         this.mat.uniforms.day.value = day;
         this.mat.uniforms.night.value = night;
@@ -506,6 +511,7 @@ export class Globe {
         drawClouds(CLOUDS.size[0] >> (o.light ? 1 : 0), CLOUDS.size[1] >> (o.light ? 1 : 0), (cv) => {
           const t = new CanvasTexture(cv);
           t.anisotropy = Math.min(4, anisotropy);
+          prime?.(t);
           this.cloudMat.uniforms.map.value = t;
           this.clouds.visible = true;
           this.cloudsAt = -1;
