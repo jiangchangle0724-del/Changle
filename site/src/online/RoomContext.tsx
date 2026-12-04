@@ -326,6 +326,11 @@ export function useRoom() {
   return c;
 }
 
+/** The room, or null on a page that plays on one phone without one (戏精大赏's one-phone game reuses room screens). */
+export function useRoomIfAny(): RoomApi | null {
+  return useContext(Ctx);
+}
+
 /** Listen to the table's events (penalties, spins, reactions, effects). */
 export function useRoomEvent(fn: (e: RoomEvent) => void) {
   const { on } = useRoom();
