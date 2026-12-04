@@ -1676,6 +1676,18 @@ button.trivia-opt:active {
 .boardwrap.w3d .world3d {
   opacity: 1;
 }
+/* The big screen's board stands in the page with no frame round it, in the same room as a phone's: the
+   picture of the table (the wood, what lies on it) ends softly at the board's square, not at a cut. */
+.boardwrap .world3d.edge-soft {
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 7%, #000 93%, transparent),
+    linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+  mask-composite: intersect;
+}
 /* While it shows, the 2D tokens step aside (they stay in the page: the layer reads where they are),
    once it has faded in over them; back at once when it goes. */
 .boardwrap.w3d .roundboard [data-seat] .token,

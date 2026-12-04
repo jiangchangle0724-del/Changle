@@ -136,7 +136,7 @@ export function World3D({
   dance,
   globe,
   startedAt,
-  soft,
+  big,
   cheer,
   onShown,
   onGlobe,
@@ -153,8 +153,9 @@ export function World3D({
   globe: { focus: string | null; flight: Flight | null; glows: { city: string; hotel: boolean }[]; visited: string[] } | null;
   /** When the game started (the server's clock): the room's day runs from it (world3d/room.ts). */
   startedAt: number;
-  /** The big screen's board, unframed in the page: the table ends softly round it. */
-  soft: boolean;
+  /** The big screen's board, unframed in the page: the picture ends softly at its edges (styles.css
+   * .world3d.edge-soft), and what's read on it is sized for a room. */
+  big: boolean;
   /** A set just made (ui/Sets.tsx): fireworks over the middle of the board in these colours (the
    * team's, the set's), from `at` (Date.now() ms: as the set's spaces light up). */
   cheer?: { key: string; colors: string[]; at: number } | null;
@@ -401,7 +402,7 @@ export function World3D({
         hand: stage.hand ?? heldForTest(),
         covered: stage.cover,
         cheer: cheerRef.current ?? cheerForTest(),
-        draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine, who: stage.draw.who } : drawForTest(),
+        draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine, who: stage.draw.who, far: stage.draw.far, back: stage.draw.back } : drawForTest(),
         owners,
         orbit: stage.orbit,
       };
@@ -505,10 +506,11 @@ export function World3D({
           onDice: (key, x, y) => {
             stage.diceAt = { key, x, y };
           },
+          // (the big screen's is the same room: its dice's sum and its cards are sized for a room to read)
+          big,
           room: {
-            soft,
             onLook: (now) => {
-              stage.room = { wall: now.wall, glow: now.glow, walls: !soft };
+              stage.room = { wall: now.wall, glow: now.glow, walls: true };
             },
           },
           onReady: () => {
@@ -528,5 +530,5 @@ export function World3D({
       stage.diceAt = null;
     };
   }, []);
-  return <canvas class="world3d" ref={canvas} aria-hidden="true" />;
+  return <canvas class={`world3d${big ? " edge-soft" : ""}`} ref={canvas} aria-hidden="true" />;
 }

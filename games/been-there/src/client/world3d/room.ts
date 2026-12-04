@@ -101,8 +101,6 @@ export function gradeAt(l: { sunI: number; low: number }): { dark: number; leak:
   const sunOn = Math.min(1, l.sunI / 1.4);
   return { dark: GRADE.dark[0] + (GRADE.dark[1] - GRADE.dark[0]) * (1 - sunOn), leak: GRADE.leak * sunOn * Math.min(1, Math.max(0, (l.low - 0.3) / 0.5)) };
 }
-/** How far in from the edge of its frame the big screen's table fades out (CSS px). */
-const EDGE = 36;
 
 const COLS = ["sun", "sky", "ground", "shade", "wall", "glow", "out"] as const;
 type Col = (typeof COLS)[number];
@@ -349,8 +347,6 @@ uniform vec3 w0;
 uniform vec3 win;
 uniform float planeY;
 uniform float gain;
-uniform float fade;
-uniform vec3 frame;
 uniform float gloss;
 uniform vec3 eye;
 uniform sampler2D mirrored;
@@ -415,17 +411,12 @@ void main() {
       add += lampCol * pow(max(0.0, dot(R, lampDir)), 48.0) * 1.1 * gloss;
     }
   }
-  // (on the big screen the table ends softly into the night round it)
-  float edge = 1.0 - fade * smoothstep(545.0, 700.0, length(vP));
-  // (and at the edge of its frame, which is close round the board there)
-  if (frame.z > 0.0) edge *= smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));
-  gl_FragColor = vec4((shade.rgb * a + add) * edge, a * edge);
+  gl_FragColor = vec4(shade.rgb * a + add, a);
 }`,
 };
 
-/** The picture's grade, drawn over everything in the frame (not the big screen's, whose table ends in
- * the night round it): its corners darker (a lens's own fall-off: the eye goes to the board), and the
- * low sun's light leaking in from the window's side of the frame. */
+/** The picture's grade, drawn over everything in the frame: its corners darker (a lens's own fall-off:
+ * the eye goes to the board), and the low sun's light leaking in from the window's side of the frame. */
 const GRADED = {
   vertex: `void main() {
   gl_Position = vec4(position.xy, 0.0, 1.0);
@@ -497,9 +488,8 @@ export class Room {
   private steam: Sprite[] = [];
   private dust: ShaderMaterial | null = null;
   private dpr = { value: 1 };
-  /** The drawing's size in its own pixels, and how far in from its edge the big screen's table fades. */
+  /** The drawing's size in its own pixels. */
   private frame = { value: new Vector3(1, 1, 0) };
-  private soft: boolean;
   private grade: ShaderMaterial | null = null;
   private graded: Mesh | null = null;
   private toWindow = new Vector3();
@@ -509,35 +499,22 @@ export class Room {
   private shade = new Color();
 
   /**
-   * `R`, `T`: the board's radius and how thick it is (the table is under it). `soft`: the big screen's,
-   * whose board stands in the page with no frame round it: the table ends softly round the board, and
-   * nothing lies on it.
+   * `R`, `T`: the board's radius and how thick it is (the table is under it). The same room on a phone
+   * and on the big screen (whose board stands in the page with no frame round it: there the whole
+   * picture ends softly at its edges, the page's doing: styles.css .world3d.edge-soft).
    */
-  constructor(R: number, T: number, soft: boolean) {
-    this.soft = soft;
+  constructor(R: number, T: number) {
     const grain = wood();
-    // (a real table in the room, round, a little over two boards across; the big screen's has no edge:
-    // it ends softly round the board. The planks the same width on both.)
-    const across = soft ? 5200 : TABLE.r;
+    // (a real table in the room, round, a little over two boards across)
+    const across = TABLE.r;
     grain.repeat.set((across * 2) / 1155, (across * 2) / 1155);
-    const mat = new MeshStandardMaterial({ map: grain, bumpMap: grain, bumpScale: 0.3, roughness: 0.58, metalness: 0, transparent: soft });
-    if (soft)
-      mat.onBeforeCompile = (sh) => {
-        sh.uniforms.frame = this.frame;
-        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vTable;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvTable = position.xy;");
-        sh.fragmentShader = sh.fragmentShader
-          .replace("#include <common>", "#include <common>\nuniform vec3 frame;\nvarying vec2 vTable;")
-          .replace(
-            "#include <dithering_fragment>",
-            "#include <dithering_fragment>\ngl_FragColor.a *= (1.0 - smoothstep(545.0, 700.0, length(vTable))) * smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));",
-          );
-      };
+    const mat = new MeshStandardMaterial({ map: grain, bumpMap: grain, bumpScale: 0.3, roughness: 0.58, metalness: 0 });
     this.table = new Mesh(new CircleGeometry(across, 96), mat);
     this.table.rotation.x = -Math.PI / 2;
     this.table.position.y = -T;
     this.table.receiveShadow = true;
     this.table.renderOrder = -8;
-    if (!soft) {
+    {
       // Its edge, rounded off a little, the apron under it, and the room beyond (backdrop.ts).
       const side = new MeshStandardMaterial({ color: "#6b4528", roughness: 0.62 });
       const edge = new Mesh(new CylinderGeometry(TABLE.r, TABLE.r - 14, TABLE.thick, 96, 1, true), side);
@@ -561,9 +538,7 @@ export class Room {
       wr: { value: new Vector3(wn.z, 0, -wn.x) },
       w0: { value: new Vector3(0, WINDOW.up, 0) },
       win: { value: new Vector3(WINDOW.w, WINDOW.h, WINDOW.bar) },
-      fade: { value: soft ? 1 : 0 },
-      frame: this.frame,
-      // (what the polish shows: the room beyond the table, backdrop.ts; none on the big screen)
+      // (what the polish shows: the room beyond the table, backdrop.ts)
       eye: { value: this.eye },
       mirrored: { value: this.backdrop?.lights ?? null },
       mSky: this.backdrop?.shown.sky ?? { value: new Color(0, 0, 0) },
@@ -589,11 +564,11 @@ export class Room {
     const onBoard = new Mesh(new CircleGeometry(R - 0.5, 128).rotateX(-Math.PI / 2), this.wash);
     onBoard.position.y = 0.1;
     onBoard.renderOrder = -4;
-    const onTable = new Mesh(new RingGeometry(R + 0.5, soft ? 720 : TABLE.r - 1, 128, 1).rotateX(-Math.PI / 2), washAt(-T, 1.7, 1));
+    const onTable = new Mesh(new RingGeometry(R + 0.5, TABLE.r - 1, 128, 1).rotateX(-Math.PI / 2), washAt(-T, 1.7, 1));
     onTable.position.y = -T + 0.4;
     onTable.renderOrder = -4;
     this.root.add(this.table, onBoard, onTable);
-    if (!soft) {
+    {
       const on = things(R);
       this.steam = on.steam;
       // Dust in the sun: specks adrift over the table, seen only where the window's light falls
@@ -655,7 +630,7 @@ export class Room {
 
   /** The drawing's size now (its own pixels, `dpr` of them to a CSS pixel). */
   size(w: number, h: number, dpr: number) {
-    this.frame.value.set(w * dpr, h * dpr, this.soft ? EDGE * dpr : 0);
+    this.frame.value.set(w * dpr, h * dpr, 0);
     this.dpr.value = dpr;
   }
 

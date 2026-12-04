@@ -517,7 +517,8 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
   leaning back into the night with the departures board flipping up each city passed in the corner
   of the sky. "flat": the same beats on the board as it rests (leaning back as on a table, and no
   further), for reduced motion, the menu's 第一视角走棋 off, or a throw that stays put. "tv": the big screen pushes in 1.4× and pans 55% of the way to the
-  token, leaning as its board rests, with its own departures board beside the board
+  token, leaning as its board rests (with the 3D board in its room, from lower down and closer: the
+  3D layer's section), with its own departures board beside the board
   (`ui/Departures.tsx`). Every other phone walks the token on its board as it rests, in step, and
   stamps the landing with the thrower's.
 * **The board stays sharp under the camera.** The far side of an "fp" ride fades into the night by a
@@ -670,7 +671,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   turned with the camera each frame). A traveler's things lie round the board where a phone's
   corners show the table: the game's two decks off the near corners (below), a cup of tea at the
   far left, a passport on a boarding pass (护照 PASSPORT, 登机牌 BOARDING PASS) up the left side.
-* **The room beyond the table** (`world3d/backdrop.ts`; not on the big screen). Three chairs drawn
+* **The room beyond the table** (`world3d/backdrop.ts`; on the big screen too). Three chairs drawn
   up to the table's far side, their slatted backs showing over its edge; the floor (dark boards, a
   rug under the table) 75 cm down; and a wall that curves round the far side three metres off,
   painted soft as things that far behind a board game are out of focus: a console with a lamp, two
@@ -715,7 +716,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   from when it was thrown (thrown, slowed by the air, falling), light added to what's under it;
   nothing is stepped frame by frame. A test sets fireworks off (`window.__w3dCheer`) and counts
   what has gone off (`window.__w3dSparks`).
-* **A game's opening shot** (`ui/Board.tsx`, `OPENING`; with the room, so not on the big screen).
+* **A game's opening shot** (`ui/Board.tsx`, `OPENING`; on a phone: the big screen's board just
+  comes up).
   When the 3D board comes up on a new game (40 s old at most), the camera goes out and down from
   where the board rests, round the table by 58 degrees and down to 63 from overhead (0.66 s, as the
   layer fades in), then rises back in 3.7 s: the whole board small on its table, the passport in
@@ -743,7 +745,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   their edges and over their bars (a quarter of their own light, fading over some 170 units), as a
   bright thing does in an eye or a lens. The frame's corners are a little darker than its middle
   (the room's own shade, 14% by day to 30% at night, from half way out to the corners), so the eye
-  goes to the board; not on the big screen, whose table already ends in the dark. And while the
+  goes to the board; on the big screen too, inside the soft edge the page gives its picture. And while the
   sun is low and still up, its light leaks in from the window's side of the frame (up to 13%, in
   the sun's colour then), wherever the window is on the screen as the camera stands. All of it is
   drawn in the layer's own pass (one quad over the frame, under a card held up to be read): no
@@ -782,8 +784,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   they are (`layThrow`'s `held`), eased out of the shake in 150 ms; the hand opening with nothing
   thrown (a lost connection: 1.5 s), they shrink away. A game on one phone answers in the same
   breath and never shows it (a test holds it open: `window.__w3dHand`).
-* **The decks are real, and a card is drawn from one** (`world3d/cards.ts`; not on the big screen,
-  whose table has nothing on it). Two piles lie on the table off the board's near corners: the
+* **The decks are real, and a card is drawn from one** (`world3d/cards.ts`; on the big screen too,
+  below). Two piles lie on the table off the board's near corners: the
   journey cards on the right (a gold compass rose on the night's blue), the postcards on the left
   (the game's coral, written on as a postcard's back is: a stamp, a postmark, lines for the
   address). A card is 144 by 98 units, a postcard to the travelers' scale. Drawn, the top card
@@ -803,10 +805,20 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   are in `world3d/beats.ts`, plain numbers the page reads too. A card held up is drawn after the
   dice's sign, which would otherwise show through it. A test holds a draw at a moment
   (`window.__w3dDraw`) and reads the card (`window.__w3dCard`); `tests/cards3d.test.ts`.
-* **On the big screen** the board stands in the page with no frame round it: the table ends softly
-  round the board and at the edge of the board's box, a round table lit in the dark; nothing lies
-  on it and there's no room beyond it (`soft`), and a move's camera and its fade are the drawn
-  board's.
+* **On the big screen** it's the same room: the same table with the cup, the passport and the two
+  decks on it, the same light, the same room beyond. The board stands in the page with no frame
+  round it there, so the picture ends softly at the board's square, not at a cut (a mask on the
+  layer's canvas, `.world3d.edge-soft` in `styles.css`). A card drawn, anyone's, comes off the real
+  deck as the token gets to its space and is held up for the room to read: three fifths of the
+  board's square wide whatever the screen's size, whose it is on its strip, till the next throw or
+  5.6 s at the most, then back onto its pile in half a second (`useTableCard` in `ui/Moments.tsx`,
+  `far` in `world3d/cards.ts`); the page's own card and its disc don't come up over the middle of
+  the board meanwhile, unless the middle is showing something else (an auction, a quiz, the
+  silence, the turn clock: then the page's). A move's camera comes down as it pushes in, 24
+  degrees lower and 1.7 times as close (`TV` in `ui/Ride.tsx`): a camera at the table's edge,
+  looking across the board at the travelers and the dice and into the room beyond; the drawn
+  board's (no 3D layer) pushes in 1.4 times as it leans, as before. What's read in the picture is
+  sized for a room (a throw's sum 58 px).
 * **When it shows.** The setting (Settings, "3D board and real travellers": on unless turned off;
   off on a phone with little memory or data saver unless turned on), WebGL, motion not reduced, a
   leaning board. Frames that follow a drawn frame taking more than 30 ms on average over four

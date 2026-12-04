@@ -13,7 +13,7 @@ export const CARD = { w: 144, h: 98 };
 /** How the card is held: this wide (of the canvas's width; no wider than `most` px, nor so wide that
  * it's taller than `tall` of what shows of the canvas), in the middle of what shows of the canvas (a
  * touch above it: `up`), `near` of the way from the eye to the board. */
-const HOLD = { wide: 0.7, wideOther: 0.58, most: 330, tall: 0.84, x: 0.5, up: 0.03, near: 0.5 };
+const HOLD = { wide: 0.7, wideOther: 0.58, wideFar: 0.6, most: 330, tall: 0.84, x: 0.5, up: 0.03, near: 0.5 };
 
 export interface DrawIn {
   /** The draw (the card's feed id): another key is another draw. */
@@ -29,6 +29,10 @@ export interface DrawIn {
   mine: boolean;
   /** Whose card it is, written at the end of its strip: the team's letter on its colour, and its name. */
   who?: { letter: string; name: string; color: string };
+  /** The big screen's: held up bigger, for a room to read from across it, and longer (CARD_DRAW.far),
+   * or till `back` (ms since it began) if the page wants it back on its pile sooner (the next throw). */
+  far?: boolean;
+  back?: number;
 }
 
 export interface CardColors {
@@ -408,7 +412,9 @@ export class Cards {
   /** A frame. `d`: the draw in play (null: none). `covered`: how much of the canvas, from its bottom, the
    * page has something over (px: a phone's play window). */
   update(d: DrawIn | null, cam: CamNow, covered = 0): void {
-    const end = d ? (d.mine ? CARD_DRAW.mineOut : CARD_DRAW.otherOut) : 0;
+    // (till when it's held, and when it's gone: the big screen's as long as the page says)
+    const hold = d ? (d.far ? Math.max(CARD_DRAW.up, Math.min(CARD_DRAW.far, d.back ?? CARD_DRAW.far)) : d.mine ? CARD_DRAW.mine : CARD_DRAW.other) : 0;
+    const end = d ? (d.far ? hold + CARD_DRAW.farBack : d.mine ? CARD_DRAW.mineOut : CARD_DRAW.otherOut) : 0;
     if (!d || d.t >= end || d.t < 0) {
       this.card.visible = false;
       this.phase = null;
@@ -449,11 +455,11 @@ export class Cards {
     Y.setFromMatrixColumn(cam.world, 1).normalize();
     Z.setFromMatrixColumn(cam.world, 2).normalize();
     this.q1.setFromRotationMatrix(M.makeBasis(X, Y, Z)).multiply(QT.setFromAxisAngle(RIGHT, -0.1));
-    const wide = Math.min(HOLD.most, cam.w * (d.mine ? HOLD.wide : HOLD.wideOther), (shows * cam.h * HOLD.tall * CARD.w) / CARD.h);
+    // (the big screen's as wide as its share of the frame, however big the screen: read from across a room)
+    const wide = Math.min(d.far ? Infinity : HOLD.most, cam.w * (d.far ? HOLD.wideFar : d.mine ? HOLD.wide : HOLD.wideOther), (shows * cam.h * HOLD.tall * CARD.w) / CARD.h);
     const big = wide / (CARD.w * Math.max(1e-6, cam.px(this.p1)));
     const g = this.card;
     g.visible = true;
-    const hold = d.mine ? CARD_DRAW.mine : CARD_DRAW.other;
     let up = 0;
     if (d.t < CARD_DRAW.lift) {
       // Off the pile: straight up a little, its near edge first.

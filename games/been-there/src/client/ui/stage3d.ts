@@ -39,7 +39,8 @@ export interface TossNow {
 }
 
 /** A card being drawn, for the 3D layer to draw off the real deck on its table (world3d/cards.ts):
- * this phone's team's own (ui/Moments.tsx CardFace), or another team's (ui/Board.tsx useOthersDraw). */
+ * this phone's team's own (ui/Moments.tsx CardFace), another team's (ui/Board.tsx useOthersDraw), or
+ * on the big screen anyone's (ui/Moments.tsx useTableCard). */
 export interface DrawNow {
   /** The card's feed id. */
   key: number;
@@ -54,6 +55,10 @@ export interface DrawNow {
   mine: boolean;
   /** Whose card it is: the team's letter, name and colour (written on the card's strip). */
   who?: { letter: string; name: string; color: string };
+  /** The big screen's (ui/Moments.tsx useTableCard): held up bigger and longer, for the room to read; `back`,
+   * once set, is when it started back for its pile (ms since `at`: the next throw came). */
+  far?: boolean;
+  back?: number;
 }
 
 export const stage: {
@@ -61,7 +66,8 @@ export const stage: {
   cam: { c: Cam; size: number; el: Element } | null;
   ride: RideNow | null;
   /** The room the 3D board sits in, as it looks now (world3d/room.ts): its far wall and the window's
-   * glow on it, and whether the room is drawn beyond the table (`walls`: not the big screen's).
+   * glow on it, and whether the room is drawn beyond the table (`walls`: it is, on a phone and on the
+   * big screen alike).
    * Written by the layer; a ride paints its sky with them, and doesn't fade the board's far side into
    * a sky where there are walls (ui/Ride.tsx). Null: no room. */
   room: { wall: string; glow: string; walls: boolean } | null;

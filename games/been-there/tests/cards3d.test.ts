@@ -107,6 +107,46 @@ test("this phone's own card goes down out of the frame; another team's goes back
   }
 });
 
+test("the big screen's card is held for a room to read: three fifths of the frame wide whatever its size, till its time is up or it's sent back sooner, then back onto its pile", () => {
+  // (a big screen's board is 680 px across at 1280 x 720, and 1020 at 1920 x 1080: a phone's card is
+  // never more than 330 px wide, which would be a third of that)
+  for (const width of [680, 1020]) {
+    const cards = new Cards(R, COLORS);
+    const { cam } = rig();
+    const big: CamNow = { ...cam, w: width, h: width, px: (p) => (cam.px(p) * width) / W };
+    cards.update({ ...draw(3000, false), far: true }, big);
+    const held = cards.debug(big)!;
+    assert.equal(held.phase, "held");
+    assert.ok(Math.abs(held.wide - width * 0.6) < 2, `${width} px across: held ${held.wide.toFixed(0)} px wide`);
+  }
+  // Its time: held till `far`, back on its pile `farBack` later; or from `back`, when the page says so.
+  for (const back of [undefined, 1500]) {
+    const cards = new Cards(R, COLORS);
+    const { cam } = rig();
+    const from = back ?? CARD_DRAW.far;
+    const pile = new Vector3();
+    const was = new Vector3();
+    for (let t = 0; t < from + CARD_DRAW.farBack; t += 4) {
+      cards.update({ ...draw(t, false), far: true, back }, cam);
+      const phase = cards.debug(cam)!.phase;
+      if (t > CARD_DRAW.up + 8 && t < from - 8) assert.equal(phase, "held", `held at ${t} ms`);
+      if (t > from + 8) assert.equal(phase, "out", `on its way back at ${t} ms`);
+      const p = cards.card.position;
+      if (!t) pile.copy(p);
+      else assert.ok(p.distanceTo(was) < 60, `it jumped at ${t} ms (${p.distanceTo(was).toFixed(0)})`);
+      was.copy(p);
+    }
+    assert.ok(was.distanceTo(pile) < 45, `back by its pile: ${was.distanceTo(pile).toFixed(0)}`);
+    cards.update({ ...draw(from + CARD_DRAW.farBack, false), far: true, back }, cam);
+    assert.ok(!cards.moving && cards.debug(cam) === null, "gone");
+  }
+  // (sent back before it's even up: it goes up first, then back)
+  const cards = new Cards(R, COLORS);
+  const { cam } = rig();
+  cards.update({ ...draw(CARD_DRAW.up - 100, false), far: true, back: 200 }, cam);
+  assert.equal(cards.debug(cam)!.phase, "up");
+});
+
 test("with the play window over the bottom of the board the card is held in what's left, and no taller than it", () => {
   const cards = new Cards(R, COLORS);
   const { cam, seen } = rig();

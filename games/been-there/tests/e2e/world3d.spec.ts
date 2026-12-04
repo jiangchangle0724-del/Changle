@@ -3,7 +3,7 @@
 // under a test robot unless a test turns it on; frame times aren't watched here, a page drawn in
 // software being slow anyway.)
 import { devices, expect, test } from "@playwright/test";
-import { closeAll, newPhone, tap } from "./phones";
+import { closeAll, createRoom, joinWithTeam, newPhone, tap, track, watch, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -887,6 +887,93 @@ test("买下一处，图钉落到棋盘上时溅起一把主人颜色的火花�
   // (the same set isn't cheered twice)
   await p.page.waitForTimeout(1500);
   expect((await sparks())!.shell).toBe(5);
+  expect(p.errors).toEqual([]);
+});
+
+test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全屋看，再放回去，页面不再把牌盖在棋盘中间；走棋时镜头压低，越过桌面看过去", async ({ browser, request, contextOptions }) => {
+  test.setTimeout(240_000);
+  // Our team throws first: 1 + 1 onto the postcards' space (a card, and doubles: it throws again),
+  // then 3 + 5, eight spaces on.
+  const code = await createRoom(request, { test: { inOrder: true, dice: [1, 1, 3, 5] } });
+  const ctx = await browser.newContext({ ...contextOptions, viewport: { width: 1280, height: 720 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  track(ctx);
+  await ctx.addInitScript(`window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+  const tv: Phone = { name: "大屏", ctx, page: await ctx.newPage(), errors: [], log: [], taps: 0 };
+  watch(tv, tv.page);
+  await tv.page.goto(`/trip/tv/${code}`);
+  await expect(tv.page.locator(".lobby-tv")).toBeVisible({ timeout: 20_000 });
+  const gl = await tv.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  const p = await newPhone(browser, "东", contextOptions);
+  await joinWithTeam(p, code);
+  await p.page.getByRole("button", { name: "加一个电脑队" }).click();
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(tv.page.locator(".screen .boardwrap.w3d")).toBeVisible({ timeout: 90_000 });
+  // The same room as a phone's (its far wall has a colour of the hour), the picture ending softly at
+  // the board's square, the page having no frame round it there.
+  await expect(tv.page.locator(".screen canvas.world3d.edge-soft")).toHaveCount(1);
+  await expect.poll(() => tv.page.evaluate(() => (window as unknown as { __w3dRoom?: { wall: string } }).__w3dRoom?.wall ?? ""), { timeout: 20_000 }).toMatch(/^#[0-9a-f]{6}$/);
+  // Noted in the big screen's page, frame by frame: the card off the real deck (what it's doing, how
+  // wide it's held), whether the page ever laid its own card or its disc over the middle of the
+  // board meanwhile, and how far back the board leaned on a move (as the move's camera sets it).
+  await tv.page.evaluate(() => {
+    type Card = { deck: string; phase: string; wide: number };
+    const w = window as unknown as { __w3dCard?: Card | null; __tvSaw: { phases: string[]; deck: string; wide: number; page: boolean; disc: boolean; lean: number; rest: number; now: string | null } };
+    const leanOf = () => Number(document.querySelector<HTMLElement>(".screen .board-view")?.style.transform.match(/rotateX\(([\d.]+)deg\)/)?.[1] ?? 0);
+    w.__tvSaw = { phases: [], deck: "", wide: 0, page: false, disc: false, lean: 0, rest: leanOf(), now: null };
+    const look = () => {
+      const c = w.__w3dCard ?? null;
+      w.__tvSaw.now = c?.phase ?? null;
+      if (c) {
+        if (w.__tvSaw.phases[w.__tvSaw.phases.length - 1] !== c.phase) w.__tvSaw.phases.push(c.phase);
+        w.__tvSaw.deck = c.deck;
+        if (c.phase === "held") w.__tvSaw.wide = Math.max(w.__tvSaw.wide, c.wide);
+        if (document.querySelector(".screen .drawn-card")) w.__tvSaw.page = true;
+        if (document.querySelector(".screen .center-disc")) w.__tvSaw.disc = true;
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    new MutationObserver(() => {
+      if (document.querySelector(".screen .ride")) w.__tvSaw.lean = Math.max(w.__tvSaw.lean, leanOf());
+    }).observe(document.querySelector(".screen .boardwrap")!, { subtree: true, attributes: true, attributeFilter: ["style"] });
+  });
+  type Saw = { phases: string[]; deck: string; wide: number; page: boolean; disc: boolean; lean: number; rest: number; now: string | null };
+  const saw = () => tv.page.evaluate(() => (window as unknown as { __tvSaw: Saw }).__tvSaw);
+  expect((await saw()).rest, "the big screen's board leans back at rest").toBeGreaterThan(20);
+
+  // Our throw: the postcard comes off its pile and is held up, three fifths of the board's square wide.
+  await p.page.locator(ROLL).click({ timeout: 30_000 });
+  await expect.poll(async () => (await saw()).now, { timeout: 30_000, message: "the card is held up" }).toBe("held");
+  const box = (await tv.page.locator(".screen .boardwrap").boundingBox())!;
+  const held = await saw();
+  expect(held.deck).toBe("postcard");
+  expect(held.wide, "held wide enough for a room to read").toBeGreaterThan(box.width * 0.5);
+  expect(held.wide).toBeLessThan(box.width * 0.7);
+  // Then it goes back onto its pile: when its time is up, or sooner with the next throw. (What comes
+  // next depends on the card drawn: it may ask us something, send us on, or leave us to throw again,
+  // those were doubles. This phone answers whatever it's asked.)
+  for (const end = Date.now() + 30_000; Date.now() < end; ) {
+    if ((await saw()).now === null) break;
+    if (!(await tap(p, { bid: 0, declineBuys: true }))) await p.page.waitForTimeout(200);
+  }
+  const after = await saw();
+  // (its half second on the way back is too short to count on seeing here, where a frame can take a second)
+  expect(after.now, "the card is back on its pile").toBeNull();
+  expect(after.page, "the page's own card never came up").toBe(false);
+  expect(after.disc, "nor its disc over the middle of the board").toBe(false);
+  // A move's camera comes down low over the table's edge (the drawn board's only pushes in, as it
+  // leans): the next throw is 3 + 5, ours or the computer team's.
+  for (const end = Date.now() + 60_000; Date.now() < end; ) {
+    if ((await saw()).lean > held.rest + 8) break;
+    if (!(await tap(p, { bid: 0, declineBuys: true }))) await p.page.waitForTimeout(200);
+  }
+  expect((await saw()).lean, "the move's camera comes down").toBeGreaterThan(held.rest + 8);
+  expect(tv.errors).toEqual([]);
   expect(p.errors).toEqual([]);
 });
 

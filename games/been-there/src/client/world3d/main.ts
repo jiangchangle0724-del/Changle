@@ -179,9 +179,10 @@ export interface WorldOptions {
   /** The step of `QUALITY` to start at (this visit found it slow before: ui/World3D.tsx). */
   quality?: number;
   /** The room the board sits in (room.ts): a wooden table under it, the window's sun and the lamp.
-   * `soft`: the table ends softly round the board (the big screen's, its board unframed in the page).
    * `onLook`: the room looks different now (the far wall and its glow, for the haze of a move). */
-  room?: { soft: boolean; onLook(now: RoomNow): void };
+  room?: { onLook(now: RoomNow): void };
+  /** The big screen's: what's read in the picture (a throw's sum) is sized for a room. */
+  big?: boolean;
 }
 export interface WorldApi {
   dispose(): void;
@@ -1007,7 +1008,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     contact.position.y = -T + 0.6;
   }
   scene.add(face, edge, lip, contact);
-  const room = o.room ? new Room(R, T, o.room.soft) : null;
+  const room = o.room ? new Room(R, T) : null;
   if (room) {
     scene.add(room.root);
     // (the lamp's shadows reach the things on the table round the board)
@@ -1034,7 +1035,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   scene.add(sparks.points);
   const cheered: string[] = [];
   // The two decks on the table and the card drawn from one (cards.ts): where the table has things on it.
-  const cards = room && !o.room!.soft && o.colors.card ? new Cards(R, o.colors.card) : null;
+  const cards = room && o.colors.card ? new Cards(R, o.colors.card) : null;
   if (cards) {
     cards.root.position.y = -T;
     room!.root.add(cards.root);
@@ -1247,7 +1248,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       // (the sum's sign is as big on every screen whatever the camera: a sprite's size is the view's,
       // in which a length `d` away shows `m L / d` times as long: cameraFor)
       const d = -seen3.copy(dice.sum.position).applyMatrix4(view).z;
-      dice.sumSize(d / (f.m * (f.cam.mz ?? 1) * f.lens * f.size), o.room?.soft ? 58 : 36);
+      dice.sumSize(d / (f.m * (f.cam.mz ?? 1) * f.lens * f.size), o.big ? 58 : 36);
     }
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) {
       (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
