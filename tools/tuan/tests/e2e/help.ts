@@ -132,3 +132,12 @@ export async function fits(page: Page, where: string): Promise<void> {
   expect(found.wide, `${where}: past the screen's edge`).toEqual([]);
   expect(found.page, `${where}: the page is wider than the screen`).toBeLessThanOrEqual(0);
 }
+
+/** Who's ordering, typed at checkout: a phone that ordered before shows them as a card, opened first to change. */
+export async function typeWho(page: Page, name: string, phone: string): Promise<void> {
+  await page.locator("form.page").waitFor();
+  const card = page.locator(".who-card");
+  if (await card.isVisible()) await card.getByRole("button", { name: "改称呼和电话" }).click();
+  await page.fill('input[name="name"]', name);
+  await page.fill('input[name="phone"]', phone);
+}

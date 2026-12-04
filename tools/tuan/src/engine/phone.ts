@@ -15,3 +15,11 @@ export const phoneKey = (digits: string): string => digits.slice(-10);
 export const tailOf = (digits: string): string => digits.slice(-4);
 
 export const TAIL_RE = /^\d{4}$/;
+
+/** A phone number as people write one here: 604-555-0188, +1 604-555-0188; anything else as its digits. */
+export function phoneText(digits: string): string {
+  const local = (ten: string) => `${ten.slice(0, 3)}-${ten.slice(3, 6)}-${ten.slice(6)}`;
+  if (digits.length === 10) return local(digits);
+  if (digits.length === 11 && digits.startsWith("1")) return `+1 ${local(digits.slice(1))}`;
+  return `+${digits}`;
+}

@@ -9,7 +9,7 @@ import type { OfferPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, order, ORDER_URL, phone, putAway, sheets, start, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, order, ORDER_URL, phone, putAway, sheets, start, typeWho, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -32,8 +32,7 @@ async function orderRice(page: Page, url: string, who = { name: "小林", phone:
   await add(page, "五常大米 10kg");
   await toCheckout(page);
   await choose(page, "温哥华西区");
-  await page.fill('input[name="name"]', who.name);
-  await page.fill('input[name="phone"]', who.phone);
+  await typeWho(page, who.name, who.phone);
   await send(page);
   await expect(page).toHaveURL(ORDER_URL);
   return codeOf(page);
@@ -128,6 +127,8 @@ test("pick counted goods and something by weight, check out for pickup, and have
   await expect(page.locator(".choice", { hasText: "大学区" }).locator("input")).toBeChecked();
 
   await page.fill('input[name="phone"]', "604 555 0188");
+  // (a WeChat ID and a note are folded until wanted)
+  await page.getByRole("button", { name: "加微信号或给商家留言（选填）" }).click();
   await page.fill('input[name="wechat"]', "xiaolin_88");
   await page.fill('textarea[name="note"]', "鸡蛋请放上面");
   await expect(page.locator(".sums-total dd")).toHaveText("$128.49");
@@ -221,6 +222,10 @@ test("delivery: an area's least, its fee, free delivery, and the address", async
   await more(page, "五常大米 10kg");
   await toCheckout(page);
   await expect(page.getByRole("button", { name: "送货" })).toHaveAttribute("aria-pressed", "true");
+  // (who: a card to check at a glance, opened to change)
+  await expect(page.locator(".who-card strong")).toHaveText("Leo");
+  await expect(page.locator(".who-card .hint").first()).toHaveText("778-555-0199");
+  await page.getByRole("button", { name: "改称呼和电话" }).click();
   await expect(page.locator('input[name="name"]')).toHaveValue("Leo");
   await expect(page.locator('input[name="phone"]')).toHaveValue("778-555-0199");
   await expect(page.locator('textarea[name="address"]')).toHaveValue("8888 No. 3 Rd, Richmond");
@@ -313,6 +318,7 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await choose(page, "本拿比");
   await page.fill('input[name="name"]', "陈太");
   await page.fill('input[name="phone"]', "236 555 0111");
+  await page.getByRole("button", { name: "加微信号或给商家留言（选填）" }).click();
   await page.fill('textarea[name="note"]', "下午来取");
 
   // someone else takes the last box first
@@ -330,9 +336,10 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await expect(dock(page).locator(".dock-count")).toHaveText("1 件");
   await expect(dock(page).locator(".dock-total")).toHaveText("$38.00");
 
-  // nothing typed was lost; the rest of the order goes through
+  // nothing typed was lost (who's ordering is a card now: this phone knows them); the rest of the order goes through
   await toCheckout(page);
-  await expect(page.locator('input[name="name"]')).toHaveValue("陈太");
+  await expect(page.locator(".who-card strong")).toHaveText("陈太");
+  await expect(page.locator(".who-card .hint").first()).toHaveText("236-555-0111");
   await expect(page.locator('textarea[name="note"]')).toHaveValue("下午来取");
   await expect(page.locator(".choice", { hasText: "本拿比" }).locator("input")).toBeChecked();
   await send(page);

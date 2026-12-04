@@ -9,7 +9,7 @@ import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
-import { phoneDigits } from "../../engine/phone";
+import { phoneDigits, phoneText } from "../../engine/phone";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
@@ -1023,12 +1023,13 @@ function Checkout({
   const wasWay: Way | undefined = was ? (was.how === "delivery" && changing?.rule?.kind === "post" ? "post" : was.how) : undefined;
   const firstWay: Way = wasWay ?? (me.how && ways.includes(me.how) ? me.how : ways[0]);
   // It starts as it was left a moment ago; else as the order being changed has it; else as this
-  // phone last ordered. A place is chosen already only where there's just one to choose.
+  // phone last ordered (its pickup point too, where this group buy has one by that name). A place
+  // is chosen already otherwise only where there's just one to choose.
   const [form, setForm] = useState<Typed>(
     () =>
       typed ?? {
         how: firstWay,
-        pickupId: changing?.point?.id ?? (page.points.length === 1 ? page.points[0].id : ""),
+        pickupId: changing?.point?.id ?? (page.points.length === 1 ? page.points[0].id : (page.points.find((point) => me.pickup && point.name === me.pickup)?.id ?? "")),
         ruleId: changing?.rule?.id ?? (rulesOf(firstWay).length === 1 ? rulesOf(firstWay)[0].id : ""),
         address: was?.address || me.address,
         name: was?.name ?? me.name,
@@ -1041,6 +1042,12 @@ function Checkout({
       },
   );
   const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
+  // who's ordering, as this phone last ordered: a card to check at a glance, opened to change
+  // (an order being changed shows its fields, its number fixed); the extras, folded until wanted
+  const digitsKnown = !was && phoneDigits(me.phone);
+  const [whoOpen, setWhoOpen] = useState(() => was !== undefined || !me.name.trim() || !digitsKnown || (typed !== null && (typed.name !== me.name || typed.phone !== me.phone)));
+  const [extras, setExtras] = useState(() => !!(form.wechat.trim() || form.note.trim()));
+  const [noteOpen, setNoteOpen] = useState(() => !!form.note.trim());
   // no code chosen: the best coupon this phone claimed that the goods reach, as they change
   // (each good's 多件优惠 comes off first: a coupon, the 满减 and a code then go by what's left)
   const multi = multiFor(
@@ -1068,6 +1075,8 @@ function Checkout({
     if (Object.keys(still).length !== Object.keys(problems).length) setProblems(still);
   };
   const turnBack = (found: Problems) => {
+    // (something wrong with who: the card opens, so it can be fixed)
+    if (found.name || found.phone) setWhoOpen(true);
     setProblems(found);
     setTries((n) => n + 1);
   };
@@ -1110,7 +1119,7 @@ function Checkout({
     const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "" };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
-    if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address });
+    if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
     try {
       const got = was ? await changeOrder(was.code, tailOf(was.code) ?? was.tail, order) : await placeOrder(page.offer.id, order);
       // (a claimed coupon is used up on this phone once an order has it)
@@ -1214,33 +1223,80 @@ function Checkout({
 
       <section class="panel">
         <h2 class="panel-title">{t("contactLabel")}</h2>
-        <label class="field">
-          <span class="field-label">{t("name")}</span>
-          <input type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
-          {problems.name ? <span class="problem">{problems.name}</span> : page.offer.roster === "names" && <span class="hint">{t("nameShown")}</span>}
-        </label>
-        <label class="field">
-          <span class="field-label">{t("phone")}</span>
-          <input type="tel" name="phone" inputMode="tel" maxLength={24} autocomplete="tel" placeholder={t("phonePlaceholder")} value={was ? `···· ${was.tail}` : phone} readOnly={!!was} aria-invalid={problems.phone ? "true" : undefined} onInput={(event) => set({ phone: event.currentTarget.value })} />
-          {problems.phone ? <span class="problem">{problems.phone}</span> : was && <span class="hint">{t("phoneFixed")}</span>}
-        </label>
-        <label class="field">
-          <span class="field-label">{t("wechat")}</span>
-          <input type="text" name="wechat" maxLength={40} autocomplete="off" autocapitalize="off" placeholder={t("wechatPlaceholder")} value={wechat} onInput={(event) => set({ wechat: event.currentTarget.value })} />
-        </label>
-        <label class="field">
-          <span class="field-label">{t("note")}</span>
-          <textarea name="note" rows={2} maxLength={300} placeholder={t("notePlaceholder")} value={note} onInput={(event) => set({ note: event.currentTarget.value })} />
-        </label>
+        {whoOpen ? (
+          <>
+            <label class="field">
+              <span class="field-label">{t("name")}</span>
+              <input type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value })} />
+              {problems.name ? <span class="problem">{problems.name}</span> : page.offer.roster === "names" && <span class="hint">{t("nameShown")}</span>}
+            </label>
+            <label class="field">
+              <span class="field-label">{t("phone")}</span>
+              <input type="tel" name="phone" inputMode="tel" maxLength={24} autocomplete="tel" placeholder={t("phonePlaceholder")} value={was ? `···· ${was.tail}` : phone} readOnly={!!was} aria-invalid={problems.phone ? "true" : undefined} onInput={(event) => set({ phone: event.currentTarget.value })} />
+              {problems.phone ? <span class="problem">{problems.phone}</span> : was && <span class="hint">{t("phoneFixed")}</span>}
+            </label>
+          </>
+        ) : (
+          <div class="who-card">
+            <span class="who-mark" aria-hidden="true">
+              {Array.from(name.trim())[0]}
+            </span>
+            <span class="who-what">
+              <strong>{name.trim()}</strong>
+              <span class="hint">
+                {phoneText(phoneDigits(phone) ?? "")}
+                {wechat.trim() && ` · ${t("wechatShort")} ${wechat.trim()}`}
+              </span>
+              {page.offer.roster === "names" && <span class="hint">{t("nameShown")}</span>}
+            </span>
+            <button type="button" class="link-btn" aria-label={t("whoChangeLabel")} onClick={() => setWhoOpen(true)}>
+              {t("whoChange")}
+            </button>
+          </div>
+        )}
+        {/* the extras: a WeChat ID (kept with who, so it's on the card once there is one) and a note for this order */}
+        {whoOpen && (extras ? (
+          <label class="field">
+            <span class="field-label">{t("wechat")}</span>
+            <input type="text" name="wechat" maxLength={40} autocomplete="off" autocapitalize="off" placeholder={t("wechatPlaceholder")} value={wechat} onInput={(event) => set({ wechat: event.currentTarget.value })} />
+          </label>
+        ) : (
+          <button type="button" class="link-btn more-btn" onClick={() => setExtras(true)}>
+            <IconPlus size={16} />
+            {t("addExtras")}
+          </button>
+        ))}
+        {(whoOpen ? extras : noteOpen) ? (
+          <label class="field">
+            <span class="field-label">{t("note")}</span>
+            <textarea name="note" rows={2} maxLength={300} placeholder={t("notePlaceholder")} value={note} onInput={(event) => set({ note: event.currentTarget.value })} />
+          </label>
+        ) : (
+          !whoOpen && (
+            <button type="button" class="link-btn more-btn" onClick={() => setNoteOpen(true)}>
+              <IconPlus size={16} />
+              {t("addNote")}
+            </button>
+          )
+        )}
       </section>
 
       <section class="panel">
         <h2 class="panel-title">{t("goods")}</h2>
-        <ul class="sum-lines">
+        <ul class="sum-lines sum-lines-pics">
           {lines.map(({ item, qty, amount }) => (
             <li key={item.id}>
-              <span>
-                {fullName(item)} <span class="hint">× {qtyText(item.unit, qty)}</span>
+              <span class="sum-what">
+                {item.photo ? (
+                  <img class="sum-pic" src={photoUrl(item.photo, true)} alt="" width={44} height={44} decoding="async" />
+                ) : (
+                  <span class="sum-pic sum-pic-none" aria-hidden="true">
+                    {Array.from(item.name)[0]}
+                  </span>
+                )}
+                <span>
+                  {fullName(item)} <span class="hint">× {qtyText(item.unit, qty)}</span>
+                </span>
               </span>
               <span>{money(amount)}</span>
             </li>

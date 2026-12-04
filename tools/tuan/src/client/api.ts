@@ -150,8 +150,10 @@ export interface Me {
   /** the way last chosen: pickup, delivery, or by post */
   how: How | "post" | "";
   address: string;
+  /** the pickup point last chosen, by its name (a merchant's group buys name the same places alike) */
+  pickup: string;
 }
-export const savedMe = (): Me => ({ name: "", phone: "", wechat: "", how: "", address: "", ...readJson<Partial<Me>>("tuan.me", {}) });
+export const savedMe = (): Me => ({ name: "", phone: "", wechat: "", how: "", address: "", pickup: "", ...readJson<Partial<Me>>("tuan.me", {}) });
 export const saveMe = (me: Me): void => write("tuan.me", JSON.stringify(me));
 
 /** A group buy a merchant is still writing for a shop, kept on this phone until it's sent: a form this long shouldn't be lost to a phone call. */

@@ -9,7 +9,7 @@
 import type { MyOfferPage } from "../../api";
 import type { CaseFill } from "../../engine/cases";
 import { amountText, dollars } from "../../engine/money";
-import { tailOf } from "../../engine/phone";
+import { phoneText, tailOf } from "../../engine/phone";
 import { dueOf, type ItemTotal } from "../../engine/summary";
 import { weighed, type Order, type OrderLine, type Unit } from "../../engine/types";
 import { t, unitName } from "../i18n";
@@ -17,13 +17,8 @@ import { t, unitName } from "../i18n";
 /** "2 袋", "1.5 lb" */
 export const amountOf = (unit: Unit, qty: number): string => (weighed(unit) ? `${amountText(qty)} lb` : `${amountText(qty)} ${unitName(unit)}`);
 
-/** A phone number as people write one here: 604-555-0188, +1 604-555-0188; anything else as its digits. */
-export function phoneText(digits: string): string {
-  const local = (ten: string) => `${ten.slice(0, 3)}-${ten.slice(3, 6)}-${ten.slice(6)}`;
-  if (digits.length === 10) return local(digits);
-  if (digits.length === 11 && digits.startsWith("1")) return `+1 ${local(digits.slice(1))}`;
-  return `+${digits}`;
-}
+// (a phone number as people write one: src/engine/phone.ts, which a buyer's checkout uses too)
+export { phoneText };
 /** The number as a phone dials it. */
 export const phoneLink = (digits: string): string => `tel:+${digits.length === 10 ? `1${digits}` : digits}`;
 
