@@ -326,3 +326,44 @@ test("每个旅行者做动作（挥手、欢呼、难过……）时脚都在�
     .toBe(true);
   expect(p.errors).toEqual([]);
 });
+
+test("慢的屏幕：先少画一点（像素少一点，再去掉影子），记在这次访问里；还慢才回到 2D 棋盘", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "慢", { ...iphone, locale: "zh-CN" });
+  // (no `bt.w3d.keep`: the frame times are watched)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  // (a slow phone, the same on every test browser: each frame held up 60 ms)
+  await p.page.evaluate(() => {
+    const burn = () => {
+      const t = performance.now();
+      while (performance.now() - t < 60);
+      requestAnimationFrame(burn);
+    };
+    requestAnimationFrame(burn);
+  });
+  const state = () =>
+    p.page.evaluate(() => ({
+      quality: (window as unknown as { __w3dQuality?: number }).__w3dQuality ?? 0,
+      kept: sessionStorage.getItem("bt.w3d.q"),
+      slow: sessionStorage.getItem("bt.w3d.slow"),
+      on: !!document.querySelector(".boardwrap.w3d"),
+    }));
+  // A step down first, then another, each remembered for the visit; still slow with nothing left to give
+  // up, the 2D board for the visit.
+  await expect.poll(async () => (await state()).kept, { timeout: 30_000 }).toBe("1");
+  await expect.poll(async () => (await state()).kept, { timeout: 30_000 }).toBe("2");
+  await expect.poll(async () => (await state()).slow, { timeout: 30_000 }).toBe("1");
+  await expect(p.page.locator(".boardwrap.w3d")).toHaveCount(0);
+  await expect(p.page.locator(".roundboard [data-seat] .token").first()).toBeVisible();
+  expect(p.errors).toEqual([]);
+});

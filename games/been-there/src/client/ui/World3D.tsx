@@ -54,8 +54,13 @@ function loadWorld(): Promise<WorldModule> {
  * from its set's sign (475), small enough to stand clear of both. */
 const LANDMARK = { r: 462, scale: 0.72 };
 
-/** Frame times past this (ms, on average over a few seconds) and the 3D layer gives way to the 2D board. */
+/** Frame times past this (ms, on average over a few seconds) and the 3D layer draws less (fewer pixels,
+ * then no shadows: world3d/main.ts QUALITY), and past this with nothing left to give up, it gives way
+ * to the 2D board. */
+const HEAVY_MS = 30;
 const SLOW_MS = 48;
+/** The step of quality this visit came down to (sessionStorage), so the next board starts there. */
+const QUALITY_KEY = "bt.w3d.q";
 /** A frame this long after the last is the browser pausing the page, not counted (ms). */
 const PAUSED_MS = 500;
 
@@ -145,7 +150,17 @@ export function World3D({
         }
         if (!since) since = now;
         if (now - since > 4000) {
-          if (frames >= 8 && spent / frames > SLOW_MS) {
+          // (heavy going: it draws less, a step at a time, remembered for the visit; still slow with
+          // nothing left to give up, the 2D board)
+          const avg = frames >= 8 ? spent / frames : 0;
+          const step = avg > HEAVY_MS ? (api?.lighten() ?? null) : null;
+          if (step !== null) {
+            try {
+              sessionStorage.setItem(QUALITY_KEY, String(step));
+            } catch {
+              // (private mode: this game only)
+            }
+          } else if (avg > SLOW_MS) {
             try {
               sessionStorage.setItem(SLOW_KEY, "1");
             } catch {
@@ -280,6 +295,13 @@ export function World3D({
           assets: `${BASE}/3d/`,
           read,
           light: lightDevice(),
+          quality: (() => {
+            try {
+              return Number(sessionStorage.getItem(QUALITY_KEY)) || 0;
+            } catch {
+              return 0;
+            }
+          })(),
           // (each city's landmark between its name and its set's sign, out on its space)
           landmarks: BOARD.flatMap((sp, at) => {
             const city = CITY_AT[at];
