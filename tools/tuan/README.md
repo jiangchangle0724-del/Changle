@@ -227,9 +227,12 @@ kept (`no-store`), so a new version arrives on the next visit. A content-securit
 nothing run or load but the site's own files (and Cloudflare's visitor statistics).
 
 - **No account for buyers.** A phone remembers, in its own storage: each group buy's cart, the
-  name, phone number and address last ordered with, and the orders placed from it with the four
-  digits that open them. Clearing the browser's data forgets them; an order still opens anywhere
-  with its code and those digits.
+  name, phone number, WeChat ID, address and pickup point (by name) last ordered with, and the
+  orders placed from it with the four digits that open them. Clearing the browser's data forgets
+  them; an order still opens anywhere with its code and those digits. At checkout, a phone that
+  ordered before shows who's ordering as a card to check at a glance (改 opens the fields; so does
+  anything wrong with them), and chooses the pickup point again where the group buy has one by
+  that name; a WeChat ID and a note stay folded until wanted, and the goods show their pictures.
 - **Counted goods** get a plus, then less and more in the row. **Anything by weight** opens a
   sheet: from the item's least, by its step, with what it comes to as an estimate.
 - **What can be ordered is kept true on the phone**: no more than is left, than the limit per
