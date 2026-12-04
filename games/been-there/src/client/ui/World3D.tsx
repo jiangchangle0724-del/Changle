@@ -337,6 +337,7 @@ export function World3D({
               }
             : null,
         day: roomDay(startedRef.current),
+        dice: stage.dice,
       };
     };
     const stop = () => {
@@ -347,6 +348,7 @@ export function World3D({
       cv.style.display = "none";
       onGlobeRef.current(false);
       stage.room = null;
+      stage.diceAt = null;
     };
     loadWorld()
       .then((mod) => {
@@ -402,6 +404,7 @@ export function World3D({
               edge: c("--board-edge-hi", "#222a49"),
               edgeHi: c("--board-ink", "#c9c2ad"),
               shade: c("--night-shade", "#03050c"),
+              die: { face: c("--die-face", "#f4ead5"), edge: c("--die-edge", "#c9b994"), pip: c("--die-pip", "#1d2340"), red: c("--die-red", "#c8102e") },
             };
           })(),
           // (the real world as a globe in the middle: the big screen's pictures, the cities in their
@@ -424,6 +427,9 @@ export function World3D({
           // (the room: a wooden table under the board, its window's sun and its lamp; what a move's
           // camera sees far off, the wall and the window's glow on it, is the page's to paint: a ride
           // asks the stage for them, ui/Ride.tsx)
+          onDice: (key, x, y) => {
+            stage.diceAt = { key, x, y };
+          },
           room: {
             soft,
             onLook: (now) => {
@@ -444,6 +450,7 @@ export function World3D({
       api = null;
       shownRef.current(false);
       stage.room = null;
+      stage.diceAt = null;
     };
   }, []);
   return <canvas class="world3d" ref={canvas} aria-hidden="true" />;

@@ -413,6 +413,7 @@ export function Ride({
     const fade = $<HTMLElement>(".ride-fade")!;
     const diceBox = $<HTMLElement>(".ride-dice");
     const sum = $<HTMLElement>(".ride-dice .dice-sum");
+    const pair = $<HTMLElement>(".ride-dice .dice3d");
     const dblEl = $<HTMLElement>(".ride-doubles");
     const board = $<HTMLElement>(".ride-board");
     const rowEls = Array.from(el.querySelectorAll<HTMLElement>(".ride-board .row"));
@@ -535,6 +536,7 @@ export function Ride({
       if (over) return;
       over = true;
       if (stage.ride?.seat === plan.seat) stage.ride = null;
+      if (stage.dice?.key === plan.key) stage.dice = null;
       if (r) giveBack(r);
       if (phone) holdShake(false);
       cb.current.onDone(plan.key);
@@ -568,7 +570,11 @@ export function Ride({
 
       // The dice: tumbling from the throw (CSS), settled at T.dice, the number jumping out. On the
       // way in they go to the corner, out of the camera's way.
+      let diceGo: number | null = null;
       if (plan.rolled && diceBox) {
+        // (with the 3D board the dice are real ones thrown onto it, world3d/dice.ts: it's told the throw
+        // and how long ago; the drawn pair is then the corner's readout, once they've landed)
+        stage.dice = { key: plan.key, values: plan.dice, t, seat: plan.seat, knock: dbl && t >= T.dice + 80 ? t - T.dice - 80 : null };
         if (t >= T.dice) once("sum", () => sfx.result());
         // Doubles: the dice knock together and light up, and the call pops up (ui/Doubles.tsx).
         if (dbl && dblEl && t >= T.dice + 80)
@@ -585,14 +591,8 @@ export function Ride({
           sum.style.opacity = pop ? "1" : "0";
           sum.style.transform = `scale(${(reduced ? 1 : lerp(0.55, 1, back(pop))).toFixed(3)})`;
         }
-        const W = box.w;
-        const H = box.h;
-        const corner = cam === "fp" || (cam === "tv" && plan.legs[0].steps) ? ease(clamp((t - T.dice) / Math.max(1, T.walk - T.dice), 0, 1)) : 0;
-        // (clear of the board's rounded corner: the big screen's dice are bigger, and were cut off by it)
-        const x = lerp(W / 2, W - (cam === "tv" ? 84 : 52), corner);
-        const y = lerp(H / 2, H - (cam === "tv" ? 88 : 58), corner);
-        diceBox.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${lerp(1, 0.6, corner).toFixed(3)})`;
-        diceBox.style.opacity = t < T.land ? "1" : String(Math.max(0, 1 - (t - T.land) / 200));
+        // (how far to the corner: where they are is set once the camera is, below)
+        diceGo = cam === "fp" || (cam === "tv" && plan.legs[0].steps) ? ease(clamp((t - T.dice) / Math.max(1, T.walk - T.dice), 0, 1)) : 0;
       }
 
       // Where the token is: `pos` eased space by space, `lin` even (for the camera to follow).
@@ -750,6 +750,32 @@ export function Ride({
       stage.ride = { seat: plan.seat, x: bx, y: by };
       const pt = project(bx, by, c, size);
       const sc = pt.s * scale;
+      // The dice's box. Drawn dice: in the middle, then to the corner on the way in. Real dice (the 3D
+      // board has thrown them, world3d/dice.ts): the drawn pair stays away, and the sum pops just over
+      // the real ones and stays with them, kept inside the frame when the camera leaves them behind.
+      if (diceGo !== null && diceBox) {
+        const W = box.w;
+        const H = box.h;
+        const real = stage.diceAt?.key === plan.key ? stage.diceAt : null;
+        let x: number;
+        let y: number;
+        let k = 1;
+        if (real) {
+          const d = project(real.x, real.y, c, size);
+          // (the sum sits over the pair in the box: the box's middle is that far under where the sum goes)
+          const under = cam === "tv" ? 36 : 24;
+          x = clamp(d.x, 34, W - 34);
+          y = clamp(d.y - d.s * 80 - 18, 26, H - 64) + under;
+        } else {
+          // (clear of the board's rounded corner: the big screen's dice are bigger, and were cut off by it)
+          x = lerp(W / 2, W - (cam === "tv" ? 84 : 52), diceGo);
+          y = lerp(H / 2, H - (cam === "tv" ? 88 : 58), diceGo);
+          k = lerp(1, 0.6, diceGo);
+        }
+        diceBox.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${k.toFixed(3)})`;
+        diceBox.style.opacity = t < T.land ? "1" : String(Math.max(0, 1 - (t - T.land) / 200));
+        if (pair) pair.style.opacity = real ? "0" : t >= T.dice ? "1" : "";
+      }
       const at = `translate(${(pt.x - 60).toFixed(1)}px, ${(pt.y - 70).toFixed(1)}px) scale(${sc.toFixed(4)})`;
       // (up off the board on a hop; squashed onto its feet, 40 below its middle, on the landing)
       token.style.transform =
@@ -798,6 +824,7 @@ export function Ride({
       cancelAnimationFrame(raf);
       sized.disconnect();
       if (stage.ride?.seat === plan.seat) stage.ride = null;
+      if (stage.dice?.key === plan.key) stage.dice = null;
       wrapEl?.removeEventListener("pointerdown", skip);
       if (phone) holdShake(false);
       const r = rig.current;

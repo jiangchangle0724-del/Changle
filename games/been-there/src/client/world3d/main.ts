@@ -54,6 +54,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
+import { Dice3D, type DiceIn } from "./dice";
 import { Room, type RoomNow } from "./room";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
@@ -127,6 +128,8 @@ export interface FrameIn {
   globe?: GlobeIn | null;
   /** How far through its day the room is (0 to 1: room.ts), the game's time. */
   day?: number;
+  /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
+  dice?: DiceIn | null;
 }
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -136,11 +139,14 @@ export interface WorldOptions {
    * holds a few back: `WorldApi.probe`). */
   read(drew: boolean): FrameIn | null;
   onReady(): void;
+  /** The dice of a throw have been thrown onto the board: where they'll lie (board units), for the
+   * page's sum to pop over them. */
+  onDice?(key: number, x: number, y: number): void;
   onFail(why: string): void;
   /** Lighter: a smaller shadow map and drawing pixels. */
   light?: boolean;
   /** The board's own colours (art/art.css): its edge, the edge's lit top, the shade it casts. */
-  colors: { edge: string; edgeHi: string; shade: string };
+  colors: { edge: string; edgeHi: string; shade: string; die?: { face: string; edge: string; pip: string; red: string } };
   /** Where each city's landmark stands (board units, the table unturned) and its space's angle (radians). */
   landmarks?: {
     id: string;
@@ -992,6 +998,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
     : null;
   if (globe) scene.add(globe.root);
   let globeBusy = false;
+  // The dice: real ones, thrown onto the board (dice.ts).
+  const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
+  scene.add(dice.root);
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -1092,6 +1101,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         camNow !== camWas ||
         !!f.ride ||
         globeBusy ||
+        dice.leaving ||
         [...travelers.values()].some(
           (t) =>
             t.baseNow !== "idle" ||
@@ -1165,6 +1175,10 @@ export function mountWorld(o: WorldOptions): WorldApi {
         (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall };
     }
     globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
+    // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
+    const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
+    if (dice.update(f.dice ?? null, thrower, f.tokens, yaw, dt) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
 

@@ -671,6 +671,24 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the wood than on the board, whose names stay easy to read at every hour. The air (a sky light from
   above, the table's warmth from below), the blue rim light and the exposure follow the hour too.
   A test can hold the hour (`window.__w3dDay`, 0 to 1) and read it (`window.__w3dRoom`).
+* **The dice are real** (`world3d/dice.ts`): a move's throw is two ivory dice (one for jet lag), the
+  one and the four red as on the drawn ones (`--die-face`, `--die-pip`, `--die-red`), 54 units to
+  an edge, thrown from the viewer's side of the table up and over onto the board. They lie on the
+  board's inner band (231 from the middle, between the globe's ring and where the tokens stand),
+  beside the team that threw: the nearest stretch clear of every token, the viewer's side for
+  choice. They hit the board three times, each lower (340, 540 and 640 ms after leaving the hand:
+  the ride's two clacks are the first two), spinning freely in the air and losing spin at each hit,
+  a corner touching the board and never going through it, flat on the roll by the last and still
+  at 720 ms. Everything falls as things do (a unit is 0.6 mm). Where a die is comes from the time
+  since the throw (`dieAt`), not from stepping frames: a screen that comes in late sees it where it
+  is by then, and the throw is the same on every screen (laid out from the move's key, `layThrow`;
+  `tests/dice3d.test.ts`). The ride tells the layer the throw (`stage.dice`), and the layer says
+  where the dice lie (`stage.diceAt`): the sum pops just over them and stays with them, kept inside
+  the frame once the camera has left them behind, and the drawn pair doesn't show (nor the pair that
+  tumbles while the server answers). Doubles: the two hop toward each other and glow. They stay
+  where they lie while the token walks, the camera coming down beside them, and shrink away when the
+  move is over. A throw that moves no token (out of Immigration without doubles) still shows the
+  drawn dice.
 * **On the big screen** the board stands in the page with no frame round it: the table ends softly
   round the board and at the edge of the board's box, a round table lit in the dark, and nothing lies
   on it (`soft`).
@@ -691,7 +709,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 202 KB gzipped (the room is drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
+  `world3d.js` 205 KB gzipped (the room and the dice are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
