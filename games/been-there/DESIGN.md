@@ -488,7 +488,9 @@ Issue #44's part 1: the world inside the printed ring is real.
   quarter between them, sent as images (the browser decoded, turned and copied each on the page's
   thread as it was sent). Made into bitmaps from the images, the same work came a moment earlier,
   a tenth each; from the files' bytes, about 10 ms each (three times that if the browser is asked
-  to turn them), and 0.04 and 0.02 s to send (measured, 12-04).
+  to turn them). Sending them is what's left, the page copying 33 MB each to the graphics process:
+  0.04 to 0.07 s the first (0.15 s once, nothing cached) and 0.02 to 0.03 s the second (measured
+  on the live big screen, 12-04).
 * **The ring's colours.** Each city's space is washed in its region's colour, mixed into the navy as light
   mixes (20%, `tint` in `RoundBoard.tsx`), so the ring reads as the regions' posters round the world; the
   names stay at 4.4:1 or more against it.
