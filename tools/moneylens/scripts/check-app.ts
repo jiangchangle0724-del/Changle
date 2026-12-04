@@ -377,6 +377,11 @@ try {
   });
   const beforeReenter = times("session");
   await page.reload();
+  // (the home can show before the refused pull sends the page through the handoff again: wait for that sign-in itself)
+  for (let tries = 0; times("session") < beforeReenter + 1; tries++) {
+    assert.ok(tries < 150, "the session was not entered again through the handoff");
+    await page.waitForTimeout(100);
+  }
   await until(page, `document.querySelector('h1')?.textContent.includes("保险库打开了")`, "the session reentered");
   await page.getByText("已同步", { exact: true }).waitFor();
   assert.equal(times("session"), beforeReenter + 1);
