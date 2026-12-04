@@ -14,6 +14,7 @@ import { MapLife } from "./MapLife";
 import { useSatMap } from "./SatMap";
 import { shapePath } from "./shapes";
 import { CODE_PATH, NEWS_PATH, OWNER_PATH, ZH_PATH } from "./boardType";
+import { turnStep } from "./turn";
 
 export interface SpaceMark {
   /** Owner's team colour and letter. */
@@ -1098,19 +1099,16 @@ export function RoundBoard({
         if (!turned) apply(start + delta);
       };
     }
-    let at = start;
-    let vel = 0;
+    const s = { at: start, vel: 0 };
     let last = performance.now();
     const goal = start + delta;
     const step = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      // (by the clock, however slowly the frames come, a quarter of a second of it a frame at the most:
+      // a slow screen turns as fast as a quick one, in fewer frames, and comes to rest: art/turn.ts)
+      const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
-      const err = goal - at;
-      const want = Math.sign(err) * Math.min(TURN_MAX, Math.sqrt(2 * TURN_ACCEL * Math.abs(err)));
-      vel += Math.max(-TURN_ACCEL * dt, Math.min(TURN_ACCEL * dt, want - vel));
-      at += vel * dt;
-      const done = Math.abs(goal - at) < 0.05 && Math.abs(vel) < 3;
-      apply(done ? goal : at);
+      const done = turnStep(s, goal, dt, TURN_MAX, TURN_ACCEL);
+      apply(s.at);
       if (!done) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);

@@ -284,6 +284,69 @@ test("轮到谁，镜头推过去：回合一换，地图慢慢推近轮到的�
   expect(p.errors).toEqual([]);
 });
 
+test("慢的屏幕（一秒十帧）：回合一换，桌子转到轮到的那一队就停住，不来回抖；地图也跟着停下来", async ({ browser, request }) => {
+  test.setTimeout(240_000);
+  // Our team throws first, 1 + 2, and the computer's 2 + 3: the table turns a few spaces' worth each
+  // time the turn passes (round, not dipping out as it does for a long way).
+  const code = await createRoom(request, { test: { inOrder: true, dice: [1, 2, 2, 3] } });
+  const p = await newPhone(browser, "慢", { ...iphone, locale: "zh-CN" });
+  // Every frame of this page comes a tenth of a second after the last, as on a phone that draws slowly
+  // (a turn worked out a frame at a time went past its goal and back on such a screen, for good).
+  await p.ctx.addInitScript(() => {
+    const waiting = new Map<number, FrameRequestCallback>();
+    let id = 0;
+    window.requestAnimationFrame = (cb) => {
+      waiting.set(++id, cb);
+      return id;
+    };
+    window.cancelAnimationFrame = (n) => {
+      waiting.delete(n);
+    };
+    setInterval(() => {
+      const now = performance.now();
+      const run = [...waiting.values()];
+      waiting.clear();
+      for (const cb of run) cb(now);
+    }, 100);
+  });
+  await startWithComputer(p, code);
+  await untilOurThrow(p);
+  await expect(p.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", "m");
+  // How the table is turned, noted ten times a second (not by the page's frames): each time it changes.
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __turned: { t: number; at: string }[] };
+    w.__turned = [];
+    setInterval(() => {
+      const at = document.querySelector(".stage svg.roundboard > g > g[transform^='rotate(']")?.getAttribute("transform") ?? "";
+      const last = w.__turned[w.__turned.length - 1];
+      if (!last || last.at !== at) w.__turned.push({ t: performance.now(), at });
+    }, 100);
+  });
+  const turned = () =>
+    p.page.evaluate(() => {
+      const w = window as unknown as { __turned: { t: number; at: string }[] };
+      const last = w.__turned[w.__turned.length - 1];
+      return { times: w.__turned.length, still: last ? performance.now() - last.t : 0 };
+    });
+  // Our throw, then the computer's team's whole turn, until our throw is up again: the table has turned
+  // to their team and back to ours.
+  // (tapped until the throw is taken, its question gone: one that has just come up takes no taps for a
+  // moment; then the next one of ours is waited for)
+  const roll = p.page.locator('.decide[data-kind="roll"]:not(.waiting)');
+  for (const end = Date.now() + 60_000; await roll.count(); ) {
+    expect(Date.now(), "our throw is taken").toBeLessThan(end);
+    await tap(p, { bid: 0, declineBuys: true });
+    await p.page.waitForTimeout(300);
+  }
+  await untilOurThrow(p);
+  expect((await turned()).times, "the table turned, a little at a time").toBeGreaterThan(5);
+  // It comes to rest: not a change in three seconds (it used to tremble a quarter of a degree either
+  // way, every frame), and the map that follows the team on turn stands still as well.
+  await expect.poll(async () => (await turned()).still, { timeout: 30_000, message: "the table at rest" }).toBeGreaterThan(3_000);
+  await expect(p.page.locator(".stage .board-pan.moving"), "the map at rest").toHaveCount(0, { timeout: 15_000 });
+  expect(p.errors).toEqual([]);
+});
+
 test("几队停在同一座城：棋子大了，个个整个看得见、不互相挡住，各带队的字母", async ({ browser, request }) => {
   test.setTimeout(240_000);
   // Every team's first throw is 3 + 5: all three land on Mexico City. Then nobody throws again.

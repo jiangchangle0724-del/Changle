@@ -17,6 +17,7 @@ import { CharacterArt, type Mood } from "../art/characters";
 import { Dice } from "../art/dice";
 import { TOKEN_R, TOKEN_SCALE, angleOf, pressSpace, xy, type Rig } from "../art/RoundBoard";
 import { CODE, StampArt } from "../art/stamps";
+import { turnStep } from "../art/turn";
 import { BUZZ, buzz, holdShake } from "../controls";
 import { getLang, money, spaceName, t, tx } from "../i18n";
 import { sfx } from "../sound";
@@ -500,14 +501,11 @@ export function Ride({
     /** Turn toward `target` no faster than 60°/s, easing in and out, without overshooting. */
     const turnToward = (target: number, dt: number) => {
       if (yaw === null) return;
-      const err = target - yaw;
-      const want = Math.sign(err) * Math.min(TURN.max, Math.sqrt(2 * TURN.accel * Math.abs(err)));
-      vel += clamp(want - vel, -TURN.accel * dt, TURN.accel * dt);
-      yaw += vel * dt;
-      if (Math.abs(target - yaw) < 0.05 && Math.abs(vel) < 3) {
-        yaw = target;
-        vel = 0;
-      }
+      // (in steps of its own, so a long frame doesn't take it past the token and back: art/turn.ts)
+      const s = { at: yaw, vel };
+      turnStep(s, target, dt, TURN.max, TURN.accel);
+      yaw = s.at;
+      vel = s.vel;
     };
 
     // A tap on the board skips: straight to the stamp (the camera cuts to the flat board), and a
