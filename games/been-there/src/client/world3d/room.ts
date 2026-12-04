@@ -5,9 +5,11 @@
 //
 // The board's face is the page's own, under the canvas: the room's light reaches it as a wash drawn
 // over it (the window's panes of sun, the lamp's pool, the dusk), the same wash as on the table.
-import { Backdrop } from "./backdrop";
+import { Backdrop, ROOM } from "./backdrop";
 import {
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
@@ -18,13 +20,17 @@ import {
   LatheGeometry,
   Mesh,
   MeshStandardMaterial,
+  Points,
   RepeatWrapping,
   RingGeometry,
   ShaderMaterial,
+  Sprite,
+  SpriteMaterial,
   SRGBColorSpace,
   TorusGeometry,
   Vector2,
   Vector3,
+  Vector4,
   type Texture,
 } from "three";
 
@@ -206,7 +212,7 @@ function slab(w: number, d: number, h: number, top: Texture, side: string): Mesh
 /** A traveler's things on the table, round the board where a phone's corners show the table: a
  * passport on its boarding pass, a pack of cards, a cup of tea. To the size of the board's own
  * pieces (a traveler some 6 cm high: a unit is 0.6 mm). */
-function things(R: number): Group {
+function things(R: number): { all: Group; steam: Sprite[] } {
   const out = new Group();
   const gold = "#d9b86a";
   // The passport (a globe and its name in both languages, in gold on dark red) on a boarding pass.
@@ -327,8 +333,22 @@ function things(R: number): Group {
   });
   cup.rotation.y = 2.4;
   cup.position.set(-R + 28, 0, -R - 2);
+  // (it's hot: three wisps of steam off it, each a soft round of white that rises, spreads and goes)
+  const puff = drawn(64, 64, (g) => {
+    const fog = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    fog.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+    fog.addColorStop(0.5, "rgba(255, 255, 255, 0.32)");
+    fog.addColorStop(1, "rgba(255, 255, 255, 0)");
+    g.fillStyle = fog;
+    g.fillRect(0, 0, 64, 64);
+  });
+  const steam = [0, 1, 2].map(() => {
+    const wisp = new Sprite(new SpriteMaterial({ map: puff, transparent: true, opacity: 0, depthWrite: false }));
+    cup.add(wisp);
+    return wisp;
+  });
   out.add(slip, pass, pack, cup);
-  return out;
+  return { all: out, steam };
 }
 
 const WASH = {
@@ -349,6 +369,14 @@ uniform float planeY;
 uniform float gain;
 uniform float fade;
 uniform vec3 frame;
+uniform float gloss;
+uniform vec3 eye;
+uniform sampler2D mirrored;
+uniform vec3 mSky;
+uniform vec3 mLamp;
+uniform float mTown;
+uniform vec4 mWall;
+uniform vec3 lampDir;
 varying vec2 vP;
 void main() {
   vec3 P = vec3(vP.x, planeY, vP.y);
@@ -373,11 +401,78 @@ void main() {
   lit *= clamp((sunCol.r + sunCol.g + sunCol.b) * 4.0, 0.0, 1.0);
   float a = shade.a * (1.0 - 0.85 * max(pool * step(0.001, lampCol.r + lampCol.g), lit));
   vec3 add = (sunCol * lit + lampCol * pool) * gain;
+  // The wood and the board's lacquer are polished: seen low across them they show the room's far
+  // window and its lamps (where the eye's ray, turned up off the table, meets the wall), stronger
+  // the lower the eye; and from above, a glint of the lamp over the table.
+  if (gloss > 0.0) {
+    vec3 V = normalize(P - eye);
+    if (V.y < -0.02) {
+      vec3 R = vec3(V.x, -V.y, V.z);
+      float qa = dot(R.xz, R.xz);
+      float qb = 2.0 * dot(P.xz, R.xz);
+      float qc = dot(P.xz, P.xz) - mWall.x * mWall.x;
+      float t = (-qb + sqrt(max(0.0, qb * qb - 4.0 * qa * qc))) / max(1e-5, 2.0 * qa);
+      vec3 Q = P + R * t;
+      float th = atan(-Q.x, Q.z);
+      if (th < 0.0) th += 6.2831853;
+      float u = (th - (3.14159265 - mWall.w * 0.5)) / mWall.w;
+      float v = (Q.y - mWall.y) / (mWall.z - mWall.y);
+      float low = 1.0 + V.y;
+      if (u > 0.0 && u < 1.0 && v > 0.0) {
+        vec3 l = texture2D(mirrored, vec2(u, min(v, 1.0))).rgb;
+        add += (mSky * l.r + mLamp * l.g + vec3(1.0, 0.82, 0.5) * l.b * mTown) * (0.03 + 0.62 * low * low * low * low) * gloss;
+      }
+      add += lampCol * pow(max(0.0, dot(R, lampDir)), 48.0) * 1.1 * gloss;
+    }
+  }
   // (on the big screen the table ends softly into the night round it)
   float edge = 1.0 - fade * smoothstep(545.0, 700.0, length(vP));
   // (and at the edge of its frame, which is close round the board there)
   if (frame.z > 0.0) edge *= smoothstep(0.0, frame.z, min(min(gl_FragCoord.x, frame.x - gl_FragCoord.x), min(gl_FragCoord.y, frame.y - gl_FragCoord.y)));
   gl_FragColor = vec4((shade.rgb * a + add) * edge, a * edge);
+}`,
+};
+
+const DUST = {
+  vertex: `attribute vec3 how;
+uniform vec3 sunDir;
+uniform vec3 wn;
+uniform vec3 wr;
+uniform vec3 w0;
+uniform vec3 win;
+uniform float time;
+uniform float dpr;
+varying float vLit;
+void main() {
+  // Adrift: round and about, slowly, each its own way, and rising a little till it comes round again.
+  vec3 P = position;
+  P.x += sin(time * 0.11 * how.y + how.x) * 26.0;
+  P.z += cos(time * 0.09 * how.z + how.x * 1.7) * 26.0;
+  P.y = 30.0 + mod(P.y - 30.0 + time * 2.4 * how.y, 420.0);
+  // In the window's light or not: back along the sun's ray to the window's wall, through a pane or not.
+  float lit = 0.0;
+  float toward = dot(sunDir, wn);
+  if (toward > 0.05) {
+    float s = dot(w0 - P, wn) / toward;
+    vec3 H = P + sunDir * s;
+    vec2 q = vec2(dot(H - w0, wr), H.y - w0.y);
+    vec2 d = abs(q) - win.xy;
+    lit = 1.0 - smoothstep(-24.0, 24.0, max(d.x, d.y));
+    lit *= smoothstep(win.z - 12.0, win.z + 12.0, abs(abs(q.x) - win.x / 3.0));
+    lit *= smoothstep(win.z - 12.0, win.z + 12.0, abs(q.y));
+  }
+  // (and it twinkles as it turns)
+  vLit = lit * (0.55 + 0.45 * sin(time * 1.3 * how.z + how.x * 3.0));
+  vec4 mv = modelViewMatrix * vec4(P, 1.0);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = dpr * (1.6 + 640.0 / max(60.0, -mv.z)) * how.y;
+}`,
+  fragment: `uniform vec3 sunCol;
+varying float vLit;
+void main() {
+  float a = smoothstep(0.5, 0.08, length(gl_PointCoord - 0.5)) * vLit;
+  // (light added to what's behind it: nothing taken away)
+  gl_FragColor = vec4(sunCol * 4.0 * a, 0.0);
 }`,
 };
 
@@ -387,6 +482,11 @@ export class Room {
   private table: Mesh;
   private wash: ShaderMaterial;
   private backdrop: Backdrop | null = null;
+  /** The camera, in the room's own coordinates. */
+  private eye = new Vector3(0, 1000, 1000);
+  private steam: Sprite[] = [];
+  private dust: ShaderMaterial | null = null;
+  private dpr = { value: 1 };
   /** The drawing's size in its own pixels, and how far in from its edge the big screen's table fades. */
   private frame = { value: new Vector3(1, 1, 0) };
   private soft: boolean;
@@ -450,12 +550,20 @@ export class Room {
       win: { value: new Vector3(WINDOW.w, WINDOW.h, WINDOW.bar) },
       fade: { value: soft ? 1 : 0 },
       frame: this.frame,
+      // (what the polish shows: the room beyond the table, backdrop.ts; none on the big screen)
+      eye: { value: this.eye },
+      mirrored: { value: this.backdrop?.lights ?? null },
+      mSky: this.backdrop?.shown.sky ?? { value: new Color(0, 0, 0) },
+      mLamp: this.backdrop?.shown.lamp ?? { value: new Color(0, 0, 0) },
+      mTown: this.backdrop?.shown.town ?? { value: 0 },
+      mWall: { value: new Vector4(ROOM.wall, ROOM.low, ROOM.top, ROOM.arc) },
+      lampDir: { value: LAMP_DIR },
     };
     // (the same light on both, each at its own height; the wood takes more of it than the page's board,
     // whose names must stay easy to read)
-    const washAt = (planeY: number, gain: number) =>
+    const washAt = (planeY: number, gain: number, gloss: number) =>
       new ShaderMaterial({
-        uniforms: { ...shared, planeY: { value: planeY }, gain: { value: gain } },
+        uniforms: { ...shared, planeY: { value: planeY }, gain: { value: gain }, gloss: { value: this.backdrop ? gloss : 0 } },
         vertexShader: WASH.vertex,
         fragmentShader: WASH.fragment,
         transparent: true,
@@ -463,28 +571,72 @@ export class Room {
         depthWrite: false,
         toneMapped: false,
       });
-    this.wash = washAt(0, 1);
+    this.wash = washAt(0, 1, 0.75);
     const onBoard = new Mesh(new CircleGeometry(R - 0.5, 128).rotateX(-Math.PI / 2), this.wash);
     onBoard.position.y = 0.1;
     onBoard.renderOrder = -4;
-    const onTable = new Mesh(new RingGeometry(R + 0.5, soft ? 720 : TABLE.r - 1, 128, 1).rotateX(-Math.PI / 2), washAt(-T, 1.7));
+    const onTable = new Mesh(new RingGeometry(R + 0.5, soft ? 720 : TABLE.r - 1, 128, 1).rotateX(-Math.PI / 2), washAt(-T, 1.7, 1));
     onTable.position.y = -T + 0.4;
     onTable.renderOrder = -4;
     this.root.add(this.table, onBoard, onTable);
-    if (!soft) this.root.add(things(R));
+    if (!soft) {
+      const on = things(R);
+      this.steam = on.steam;
+      // Dust in the sun: specks adrift over the table, seen only where the window's light falls
+      // through them (the same panes as on the table: this shader works the same light out).
+      const n = 260;
+      const at = new Float32Array(n * 3);
+      const how = new Float32Array(n * 3);
+      const r = rand(31);
+      for (let i = 0; i < n; i++) {
+        at[i * 3] = (r() - 0.5) * 1400;
+        at[i * 3 + 1] = 30 + r() * 420;
+        at[i * 3 + 2] = (r() - 0.5) * 1400;
+        how[i * 3] = r() * 6.283;
+        how[i * 3 + 1] = 0.6 + r() * 0.8;
+        how[i * 3 + 2] = 0.5 + r();
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new BufferAttribute(at, 3));
+      geo.setAttribute("how", new BufferAttribute(how, 3));
+      this.dust = new ShaderMaterial({
+        uniforms: { sunDir: shared.sunDir, sunCol: shared.sunCol, wn: shared.wn, wr: shared.wr, w0: shared.w0, win: shared.win, time: { value: 0 }, dpr: this.dpr },
+        vertexShader: DUST.vertex,
+        fragmentShader: DUST.fragment,
+        transparent: true,
+        premultipliedAlpha: true,
+        depthWrite: false,
+        toneMapped: false,
+      });
+      const dust = new Points(geo, this.dust);
+      dust.frustumCulled = false;
+      dust.renderOrder = 3;
+      this.root.add(on.all, dust);
+    }
   }
 
   /** The drawing's size now (its own pixels, `dpr` of them to a CSS pixel). */
   size(w: number, h: number, dpr: number) {
     this.frame.value.set(w * dpr, h * dpr, this.soft ? EDGE * dpr : 0);
+    this.dpr.value = dpr;
   }
 
   /**
-   * A frame: the room at `p` of its day (0 to 1), seen with the camera's `yaw`. Sets the scene's lights
-   * (the sun or the lamp as `key`, the air as `hemi`), and says how it looks now.
+   * A frame: the room at `p` of its day (0 to 1), seen with the camera's `yaw` from `eye` (the
+   * scene's coordinates), `time` seconds on. Sets the scene's lights (the sun or the lamp as `key`,
+   * the air as `hemi`), and says how it looks now.
    */
-  update(p: number, yaw: number, key: DirectionalLight, hemi: HemisphereLight): RoomNow & { exposure: number; keyI: number } {
+  update(p: number, yaw: number, key: DirectionalLight, hemi: HemisphereLight, eye: Vector3, time: number): RoomNow & { exposure: number; keyI: number } {
     this.root.rotation.y = yaw;
+    this.eye.copy(eye).applyAxisAngle(UP, -yaw);
+    // (the tea's steam: each wisp in turn up off the cup, wider and fainter as it goes, a little to one side)
+    this.steam.forEach((wisp, i) => {
+      const k = (time / 4.2 + i / 3) % 1;
+      wisp.position.set(Math.sin(k * 5 + i * 2.1) * 14 * k, 92 + k * 150, Math.cos(k * 4 + i) * 10 * k);
+      wisp.scale.setScalar(34 + k * 70);
+      wisp.material.opacity = Math.sin(k * Math.PI) * 0.3;
+    });
+    if (this.dust) this.dust.uniforms.time.value = time;
     const l = lightAt(p, this.light);
     const byLamp = l.sunI <= 0.001;
     // (the lights are the scene's, the room turned in it)

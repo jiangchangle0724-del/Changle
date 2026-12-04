@@ -55,6 +55,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
 import { Dice3D, type DiceIn } from "./dice";
+import { Pins, type OwnerIn } from "./pins";
 import { Room, type RoomNow } from "./room";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
@@ -130,6 +131,8 @@ export interface FrameIn {
   day?: number;
   /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
   dice?: DiceIn | null;
+  /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
+  owners?: OwnerIn[];
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
    * with the board by that much, where otherwise it stays put on the screen as the board turns. */
   orbit?: number;
@@ -1013,6 +1016,9 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // The dice: real ones, thrown onto the board (dice.ts).
   const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
   scene.add(dice.root);
+  // A pin in every place a team owns (pins.ts).
+  const pins = new Pins();
+  scene.add(pins.root);
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
@@ -1114,6 +1120,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         !!f.ride ||
         globeBusy ||
         dice.leaving ||
+        pins.busy ||
         [...travelers.values()].some(
           (t) =>
             t.baseNow !== "idle" ||
@@ -1177,7 +1184,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     at(Math.PI - 0.4, 0.5, 1400, rim.position);
     if (room) {
       // (the room's own light for this moment of its day: the sun through the window, or the lamp)
-      const r = room.update(f.day ?? 0, yaw, key, hemi);
+      const r = room.update(f.day ?? 0, yaw, key, hemi, eye, clock / 1000);
       rim.intensity = 1.5 * (0.35 + 0.65 * Math.min(1, r.sun / 2));
       scene.environmentIntensity = 0.25 + 0.4 * hemi.intensity;
       renderer.toneMappingExposure = r.exposure;
@@ -1195,6 +1202,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
     if (dice.update(f.dice ?? null, thrower, f.tokens, camYaw, dt) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
+    pins.update(f.owners ?? [], dt);
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
 

@@ -13,6 +13,7 @@ import type {
   WorldApi,
   mountWorld,
 } from "../world3d/main";
+import type { OwnerIn } from "../world3d/pins";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
 import { BOARD, CITIES, CITY_AT } from "../../engine";
 import { DUSK, MAP_FILES, lightDevice, mapUrl, sunNow } from "../art/satellite";
@@ -53,6 +54,9 @@ function loadWorld(): Promise<WorldModule> {
  * of its name (which reaches about 446 out, read across a space at the side of the board) and just in
  * from its set's sign (475), small enough to stand clear of both. */
 const LANDMARK = { r: 462, scale: 0.72 };
+/** An owner's pin stands at the rim of its place, this far in, and this much of the space's width to
+ * one side of its middle (where the landmark and the set's sign are). */
+const PIN = { r: 479, aside: 0.3 };
 
 /** One turn of the room's day (ms; world3d/room.ts DAY_MS, which the page doesn't load to ask). */
 const DAY_MS = 24 * 60_000;
@@ -282,6 +286,16 @@ export function World3D({
           dance: dancer === Number(el.dataset.seat),
         });
       }
+      // (who owns what, as the 2D board marks it: a pin stands at the rim of each place, to one side
+      // of its landmark; a mortgaged place's lies flat)
+      const owners: OwnerIn[] = [];
+      for (const el of Array.from(svg.querySelectorAll<SVGGElement>(".sp[data-at]"))) {
+        const color = el.querySelector(".om circle")?.getAttribute("fill");
+        const at = Number(el.dataset.at);
+        if (!color || !Number.isFinite(at)) continue;
+        const [x, y] = xy(angleOf(at) - PIN.aside * (angleOf(1) - angleOf(0)), PIN.r);
+        owners.push({ at, x, y, angle: Math.atan2(y, x), color, down: el.classList.contains("mort") });
+      }
       // (the cities' houses and hotels, as the 2D board stands them now)
       const buildings: BuildingIn[] = [];
       for (const el of Array.from(
@@ -342,6 +356,7 @@ export function World3D({
             : null,
         day: roomDay(startedRef.current),
         dice: stage.dice,
+        owners,
         orbit: stage.orbit,
       };
     };
