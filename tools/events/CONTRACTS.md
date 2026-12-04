@@ -87,8 +87,11 @@ label, `outdoors` with the outdoors', else `arts`; from 10 pm to 4 am anywhere, 
 an arena, a theatre, a centre, a hall or a ballroom, `nightlife` (since 4 December: a band at a
 club at 8 and Victoria Monét at UBC's arena at 9 are concerts); the rest `concerts`. `career` and
 `family` stay. Without those labels, the AI says (it's told the three apart, and since 4 December
-that a band at a pub and a tribute band are `concerts`, a DJ's late night `nightlife`); what it chose
-as `shows` or `nightlife` before the split is asked again (migration 0014).
+that a band at a pub and a tribute band are `concerts`, classical, choral and chamber music and a
+recital `shows`, a DJ's late night `nightlife`); what it chose as `shows` or `nightlife` before the
+split is asked again (migration 0014), and its `concerts` once more (0015). Whoever filed it, a
+`concerts` whose name is classical or choral (a choir, a symphony, the Messiah, "classical"…) is
+published as `shows`.
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
 an event is in it when its name says so (a job or career fair, a hiring event, a résumé clinic, a
 mock interview, job search, WorkBC, meet the employer, credential recognition, 招聘 求职 简历 面试

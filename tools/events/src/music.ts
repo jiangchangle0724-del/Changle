@@ -16,7 +16,7 @@ const MUSIC = /^music$/i;
 /** Classical, choral or on a theatre's bill: a stage show (Ticketmaster's genre, Showpass's "arts_and_theatres"). */
 const STAGE_LABEL = /^(classical|opera|arts_and_theatres|theatre|choral)$/i;
 // a singer's own band ("Jann Arden and Her Holiday Orchestra", 4 December 2026) isn't an orchestra's concert
-const STAGE_NAME = /\b(choirs?|chor(al|us|ale)|symphon(y|ic)|(?<!\b(?:her|his|their|holiday)\s)orchestras?|philharmonic|quartets?|chamber|recital|messiah|nutcracker|a ?cappella|opera|oratorio|cantata|ballet)\b/i;
+const STAGE_NAME = /\b(choirs?|chor(al|us|ale)|symphon(y|ic)|(?<!\b(?:her|his|their|holiday)\s)orchestras?|philharmonic|quartets?|chamber|recital|messiah|nutcracker|a ?cappella|opera|oratorio|cantata|ballet|classical)\b/i;
 /**
  * A room built for watching a show: an arena, a theatre, a hall. A band there at 9 pm is a concert
  * (Victoria Monét at UBC's Thunderbird Sports Centre, 4 December 2026); a club's, a bar's or a
@@ -42,6 +42,9 @@ function hourOf(start: string, allDay: boolean): number {
  * 亲子家庭 stay.
  */
 export function withMusic(category: Category | null, title: string, labels: readonly string[], venue: string | null, start: string, allDay = false, end: string | null = null): Category | null {
+  // a concert by its name classical or choral is a stage show whoever filed it (the AI's "UBC
+  // Symphony Orchestra & Choirs" and "Händel's Messiah", 4 December 2026)
+  if (category === "concerts" && STAGE_NAME.test(title)) return "shows";
   if (category === "career" || category === "family" || !labels.some((l) => MUSIC.test(l))) return category;
   if (labels.some((l) => STAGE_LABEL.test(l)) || STAGE_NAME.test(title)) return "shows";
   if (end && Date.parse(end) - Date.parse(start.length === 10 ? `${start}T00:00:00-07:00` : start) > RUN_MS) {

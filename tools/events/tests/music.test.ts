@@ -65,6 +65,15 @@ describe("three kinds of music, one each", () => {
     expect(withMusic("concerts", "PYRAMIDO", ["music"], "Aura Nightclub", "2026-12-04T22:00:00-07:00", false, "2026-12-05T03:00:00-07:00")).toBe("nightlife");
   });
 
+  it("a concert classical or choral by its name is a stage show, whoever filed it", () => {
+    // the AI's, 4 December 2026 (UBC's calendar, North Shore Tourism's words: no music label)
+    expect(withMusic("concerts", "UBC Symphony Orchestra & Choirs", [], "Chan Centre for the Performing Arts", "2026-12-05T19:30:00-07:00")).toBe("shows");
+    expect(withMusic("concerts", "Händel’s Messiah at Christ the Redeemer church in West Vancouver", [], "Christ the Redeemer", "2026-12-05", true)).toBe("shows");
+    expect(withMusic("concerts", "A Classical Christmas", [], "Heritage Hall", "2026-12-09T19:30:00-07:00")).toBe("shows");
+    expect(withMusic("concerts", "CCR TRIBUTE LIVE @ WINGS PORT MOODY!", [], "WINGS Restaurants & Pub", "2026-12-04T19:00:00-07:00")).toBe("concerts");
+    expect(withMusic("concerts", "Jann Arden and Her Holiday Orchestra", [], "Orpheum Theatre", "2026-12-15T19:30:00-07:00")).toBe("concerts");
+  });
+
   it("leaves alone what the sources don't call music, and 求职就业 and 亲子家庭", () => {
     expect(withMusic("shows", "Matt Rogers: This Time It's Really Christmas", ["Arts & Theatre", "Comedy"], "Queen Elizabeth Theatre", "2026-12-05T20:00:00-07:00")).toBe("shows");
     expect(withMusic(null, "ALEX WANN", [], "Harbour Event & Convention Centre", "2026-12-11T22:00:00-07:00")).toBeNull();
