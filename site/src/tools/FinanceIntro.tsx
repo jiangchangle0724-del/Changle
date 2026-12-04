@@ -12,11 +12,11 @@ const DOES: readonly Point[] = [
   { icon: Download, zh: "随时导出成表格，分类、规则、预算和目标也能导出。", en: "Export to a spreadsheet at any time, and your categories, rules, budgets and goals too." },
 ];
 
-/** Yours alone: the same words the app uses for them (VAULT-1, VAULT-5; no AI is called anywhere). */
+/** How the records are kept: the same words the app uses for them (D1′, docs/moneylens/account-key.md; no AI is called anywhere). */
 const KEEPS: readonly Point[] = [
-  { icon: LockKeyhole, zh: "账单在你自己的设备上读；存下来的账在你的设备上加密，钥匙只在你的设备上，网站的经营者读不了。", en: "Statements are read on your own device. What is stored is encrypted there, with a key that stays on your devices: the site's operator cannot read it." },
+  { icon: LockKeyhole, zh: "账单在你自己的设备上读。存下来的账是加密的；钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。", en: "Statements are read on your own device. What is stored is encrypted; the key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records." },
   { icon: ShieldCheck, zh: "不会把你的数据发给 AI。", en: "None of your data is sent to an AI." },
-  { icon: KeyRound, zh: "口令和恢复码都丢了，谁也打不开，我们也不行，所以要常导出。", en: "Lose both your passphrase and your recovery code and nobody can open it, us included: export now and then." },
+  { icon: KeyRound, zh: "什么都不用记：登录 changle.ca 就能打开。所以请保护好你的邮箱。", en: "Nothing to remember: signing in to changle.ca opens it. So keep your email account safe." },
 ];
 
 function Points({ points, zh }: { points: readonly Point[]; zh: boolean }) {
@@ -57,7 +57,7 @@ export function FinanceIntro({ zh }: { zh: boolean }) {
         <Points points={DOES} zh={zh} />
       </section>
       <section aria-labelledby="finance-keeps">
-        <h2 id="finance-keeps">{zh ? "账是你自己的" : "Yours alone"}</h2>
+        <h2 id="finance-keeps">{zh ? "账怎么保管" : "How your records are kept"}</h2>
         <Points points={KEEPS} zh={zh} />
       </section>
       <section aria-labelledby="finance-when">

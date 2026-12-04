@@ -1,6 +1,6 @@
 # MoneyLens Terms
 
-Draft for counsel's review, not reviewed by a lawyer. Version 1. These terms add to the changle.ca Terms of Service; for MoneyLens, where the two differ, these apply. English is the authoritative text.
+Draft for counsel's review, not reviewed by a lawyer. Version 2. These terms add to the changle.ca Terms of Service; for MoneyLens, where the two differ, these apply. English is the authoritative text.
 
 ## 1. What MoneyLens is
 
@@ -10,9 +10,9 @@ MoneyLens (心里有数) turns the bank and card statements you download yoursel
 
 During the invitation beta, people who live in British Columbia and are 19 or older, and who were invited. You confirm both before you start. If either is not true, please do not use MoneyLens.
 
-## 3. Your vault, and what nobody can recover
+## 3. Your vault
 
-Your records are stored encrypted, with a key that stays on your devices. The key is protected by your passphrase, your recovery code and any passkey you add, and none of these is sent to us. We do not hold the key, so we cannot reset your passphrase or open what is stored. The app is code we serve to your browser each time you open it, and the key is only as safe as that code (the Privacy Notice says more). If you lose the passphrase, the recovery code and every passkey, your records cannot be recovered by anyone; you can erase the vault and import your statements again. Keep the recovery code somewhere safe.
+Your records are stored encrypted. The key that opens them is kept by our servers, encrypted and apart from your records, and is given to your device once you have signed in to changle.ca. Whoever can sign in to your changle.ca account can therefore open your vault: keep your email account safe. We do not look at your records (the Privacy Notice says more). You can erase the vault at any time and import your statements again.
 
 ## 4. What you may import
 
