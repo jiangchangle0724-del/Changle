@@ -6,7 +6,7 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, CouponsPage, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
+import type { Application, ApplicationState, CouponsPage, ForYouPage, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -15,6 +15,7 @@ import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/o
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
 import { reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
+import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
 import type { Before, Taken } from "../engine/order";
@@ -638,6 +639,55 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
     .all<Row>();
   return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name) }, ...shopGoodOf(row, now) }));
 }
+
+/**
+ * 为你推荐 on home (src/engine/foryou.ts): from what a phone remembers (its orders that held, the
+ * shops and goods it kept), the goods taking orders now at those shops that can be had, the likeliest
+ * first, each with why. Shops that aren't live say nothing; forty shops at most are looked at.
+ */
+export async function forYouGoods(
+  db: D1Database,
+  phone: { codes: string[]; slugs: string[]; goods: { offerId: string; itemId: string }[] },
+  now: number,
+): Promise<ForYouPage["goods"]> {
+  const offers = [...new Set(phone.goods.map((good) => good.offerId))];
+  const marks = (list: readonly unknown[]) => list.map(() => "?").join(", ");
+  const none = db.prepare("SELECT 1 WHERE 0");
+  const [bought, shops, keptItems] = await db.batch<Row>([
+    phone.codes.length
+      ? db.prepare(`SELECT f.shop_id, l.name FROM order_items l JOIN orders o ON o.code = l.order_code JOIN offers f ON f.id = o.offer_id WHERE o.code IN (${marks(phone.codes)}) AND o.status != 'cancelled'`).bind(...phone.codes)
+      : none,
+    phone.slugs.length ? db.prepare(`SELECT id FROM shops WHERE slug IN (${marks(phone.slugs)}) AND status = 'live'`).bind(...phone.slugs) : none,
+    offers.length ? db.prepare(`SELECT i.offer_id, i.id, i.name, f.shop_id FROM items i JOIN offers f ON f.id = i.offer_id WHERE i.offer_id IN (${marks(offers)}) LIMIT 2000`).bind(...offers) : none,
+  ]);
+  const remembered: Remembered = { bought: new Map(), kept: new Map(), keptGoods: new Set(phone.goods.map((good) => `${good.offerId}:${good.itemId}`)), keptShops: new Set(shops.results.map((row) => text(row.id))) };
+  const add = (map: Map<string, Set<string>>, shop: string, name: string) => map.set(shop, (map.get(shop) ?? new Set()).add(baseName(name)));
+  for (const row of bought.results) add(remembered.bought, text(row.shop_id), text(row.name));
+  for (const row of keptItems.results) if (remembered.keptGoods.has(`${text(row.offer_id)}:${text(row.id)}`)) add(remembered.kept, text(row.shop_id), text(row.name));
+  const shopIds = [...new Set([...remembered.bought.keys(), ...remembered.kept.keys(), ...remembered.keptShops])].slice(0, FOR_YOU_SHOPS);
+  if (!shopIds.length) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, i.unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, i.created_at AS added_at,
+         (i.sale_price IS NOT NULL AND i.sale_price < i.price AND i.sale_from <= ?1 AND i.sale_until > ?1) AS on_sale, f.kind AS offer_kind, s.id AS shop_id, s.slug, s.name AS shop_name
+       FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+       WHERE s.id IN (${shopIds.map((_, n) => `?${n + 2}`).join(", ")}) AND s.status = 'live' AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1)
+         AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
+       ORDER BY i.sold DESC, i.pos LIMIT 400`,
+    )
+    .bind(now, ...shopIds)
+    .all<Row>();
+  const candidates = results.map((row) => ({ row, offerId: text(row.offer_id), id: text(row.id), name: text(row.name), shopId: text(row.shop_id), onSale: num(row.on_sale) === 1, addedAt: num(row.added_at), pictured: !!row.photo, sold: num(row.sold) }));
+  return forYouOrder(candidates, remembered, now).map(({ row, why }) => ({
+    offerId: text(row.offer_id),
+    store: row.offer_kind === "store",
+    shop: { slug: text(row.slug), name: text(row.shop_name) },
+    ...shopGoodOf(row, now),
+    why,
+  }));
+}
+/** The shops 为你推荐 looks at, at most. */
+const FOR_YOU_SHOPS = 40;
 
 /**
  * 限时特价 on home: goods on sale this moment at the shops shown there that can be had, a group buy's

@@ -660,6 +660,19 @@ one, 2 to 10) and `items.multi_pct` (how much off it, 5% to 100%, in fives).
   can be had now says "到货了" in green on its tile for three days (`markLooked` in
   `src/client/api.ts`, kept on the phone with the good).
 
+## 为你推荐
+
+Home has a row of goods this phone may like (Steve's "继续", 2026-12-04), after 限时特价: from what
+the phone remembers (its orders, each with its last four as 我的 asks them, a wrong one counted as a
+wrong try; the shops and goods it kept), the goods taking orders now at those shops that can be had
+(`POST /tuan/api/foryou`, `forYouGoods` in `src/server/store.ts`, the rules in
+`src/engine/foryou.ts`). Each says why beside its shop: 你买过 (bought before at that shop, by its
+name), 你收藏过, 特价, 新品 (put up in the last two weeks), 收藏的店 or 买过的店, in that order;
+among equals one with a picture first, then the one most of which went. Four a shop at most, a name
+once a shop, twelve tiles. A phone that remembers nothing asks nothing; the server keeps nothing of
+what it's told. It follows the kind picked; a good in 限时特价 is there only, and one here isn't
+shown again among 好物.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

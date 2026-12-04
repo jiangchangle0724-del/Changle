@@ -27,6 +27,7 @@
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures)
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
 //   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
+//   POST /tuan/api/foryou                     为你推荐: goods this phone may like ({ orders: [{ code, tail }], shops: [slug], goods: [{ offerId, itemId }] })
 //   POST /tuan/api/coupons/look               the coupons this phone claimed ({ offers: [{ offerId, codes }] }, 40 at most), as they stand
 // A merchant, signed in with their changle.ca account (src/server/who.ts):
 //   GET  /tuan/api/my                         their shops and group buys (the owner: also the applications to answer)
@@ -46,7 +47,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -121,6 +122,7 @@ import {
   orderReview,
   reviewSums,
   goodTalk,
+  forYouGoods,
   lookCoupons,
   lookGoods,
   shopNews,
@@ -573,6 +575,13 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
   const input = await body(req, REVIEW_BODY_MAX);
   const asked = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
   if (!asked || asked.length > MINE_MAX) return refuse("bad");
+  const mine = await ordersHeld(req, db, asked, now);
+  if (mine instanceof Response) return mine;
+  return json({ orders: mine.sort((a, b) => b.createdAt - a.createdAt) });
+}
+
+/** The orders a phone asks of, each with its last four: the ones that hold (a wrong one is counted, as a wrong try at it would be). */
+async function ordersHeld(req: Request, db: D1Database, asked: unknown[], now: number): Promise<MineCard[] | Response> {
   const network = `find:${await networkOf(req)}`;
   if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const wanted = new Map<string, string>();
@@ -587,7 +596,29 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
     if (wanted.get(card.code) === tailOf(phone)) mine.push(card);
     else await bump(db, network, now);
   }
-  return json({ orders: mine.sort((a, b) => b.createdAt - a.createdAt) });
+  return mine;
+}
+
+/**
+ * 为你推荐 on home: what this phone remembers (its orders with their last four, as 我的 asks; the
+ * shops and goods it kept) and the goods it may like now at those shops (src/engine/foryou.ts).
+ */
+async function seeForYou(req: Request, db: D1Database, now: number): Promise<Response> {
+  const input = await body(req, REVIEW_BODY_MAX + LOOK_MAX * 40);
+  const orders = Array.isArray(input?.orders) ? (input.orders as unknown[]) : [];
+  const shops = Array.isArray(input?.shops) ? (input.shops as unknown[]) : [];
+  const goods = Array.isArray(input?.goods) ? (input.goods as unknown[]) : [];
+  if (!input || orders.length > MINE_MAX || shops.length > NEWS_SHOPS_MAX || goods.length > LOOK_MAX) return refuse("bad");
+  if (!shops.every((slug): slug is string => typeof slug === "string" && SLUG_RE.test(slug))) return refuse("bad");
+  const kept: { offerId: string; itemId: string }[] = [];
+  for (const one of goods) {
+    const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
+    if (typeof raw.offerId !== "string" || !OFFER_RE.test(raw.offerId) || typeof raw.itemId !== "string" || !ITEM_RE.test(raw.itemId)) return refuse("bad");
+    kept.push({ offerId: raw.offerId, itemId: raw.itemId });
+  }
+  const held = orders.length ? await ordersHeld(req, db, orders, now) : [];
+  if (held instanceof Response) return held;
+  return json({ goods: await forYouGoods(db, { codes: held.map((card) => card.code), slugs: [...new Set(shops)], goods: kept }, now) } satisfies ForYouPage);
 }
 
 /** The buyer reviews their order, once it's in their hands; once. Its shop's people are told by mail (src/server/notify.ts notifyReviews). */
@@ -1408,6 +1439,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
+  if (n === 1 && a === "foryou" && post) return seeForYou(req, db, now);
   if (n === 2 && a === "orders" && b === "push" && post) return minePush(req, env, now);
   // a button pressed on a merchant's notification (src/client/sw.js): what its pass allows
   if (n === 2 && a === "push" && b === "act" && post) return pushAct(req, env, ctx, now);

@@ -967,6 +967,15 @@ a.shop-name {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
+/* 为你推荐 comes after home has drawn (it's asked then): it fades up into place */
+.for-you {
+  animation: fill-in var(--dur-enter) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .for-you {
+    animation: none;
+  }
+}
 /* a title with something beside it: 限时特价 and the next to end, counting down */
 .home-head {
   display: flex;

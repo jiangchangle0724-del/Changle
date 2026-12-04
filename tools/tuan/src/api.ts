@@ -281,6 +281,17 @@ export interface GoodTalk {
   sold: number;
 }
 
+/**
+ * Why a good is 为你推荐 to this phone (src/engine/foryou.ts): bought before at its shop, kept, on sale,
+ * new, or simply at a shop it kept or bought from.
+ */
+export type ForYouWhy = "again" | "kept" | "sale" | "new" | "keptShop" | "boughtShop";
+
+/** 为你推荐 on home (POST /foryou): goods taking orders now at the shops this phone kept or bought from, the likeliest first, each with why. */
+export interface ForYouPage {
+  goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string }; why: ForYouWhy })[];
+}
+
 /** Goods found by what's typed on home (GET /search?q=): taking orders now at the shops shown on home, the best matches first. */
 export interface SearchPage {
   goods: (ShopGood & { offerId: string; store: boolean; shop: { slug: string; name: string } })[];
