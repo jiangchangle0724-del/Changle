@@ -80,7 +80,8 @@ describe("Richmond Public Library (BiblioCommons, as yourlibrary)", () => {
 
 describe("Ticketmaster", () => {
   it("maps its classification, statuses, prices and dates without a time", () => {
-    expect(tmCategory("Music", "Rock")).toBe("shows");
+    expect(tmCategory("Music", "Rock")).toBe("concerts");
+    expect(tmCategory("Music", "Classical")).toBe("shows");
     expect(tmCategory("Sports", "Hockey")).toBe("outdoors");
     expect(tmCategory("Arts & Theatre", "Comedy")).toBe("shows");
     const { events, more } = parseTicketmaster(

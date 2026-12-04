@@ -24,10 +24,10 @@ describe("Ticketmaster saved pages", () => {
       [sourceEventId, status, category, start, priceMin, priceMax, allDay, timeTBD],
     )).toEqual([
       ["Z7r9jZ1A7aaa1", "scheduled", "outdoors", "2026-11-07T19:00:00-07:00", 89, 420, false, false],
-      ["Z7r9jZ1A7aaa2", "soldout", "shows", "2026-11-05T19:00:00-07:00", 45.5, 45.5, false, false],
+      ["Z7r9jZ1A7aaa2", "soldout", "concerts", "2026-11-05T19:00:00-07:00", 45.5, 45.5, false, false],
       ["Z7r9jZ1A7aaa3", "rescheduled", "shows", "2026-11-09T20:00:00-07:00", null, null, false, false],
       ["Z7r9jZ1A7aaa4", "cancelled", "family", "2026-11-08T11:00:00-07:00", 32, 120, false, false],
-      ["Z7r9jZ1A7aaa5", "postponed", "shows", "2026-11-12", null, null, true, true],
+      ["Z7r9jZ1A7aaa5", "postponed", "concerts", "2026-11-12", null, null, true, true],
       ["Z7r9jZ1A7aaa6", "scheduled", "shows", "2026-11-13T19:30:00-07:00", null, null, false, false],
       ["Z7r9jZ1A7aaa7", "scheduled", "outdoors", "2026-11-10T19:00:00-07:00", null, null, false, false],
     ]);
@@ -109,8 +109,9 @@ describe("Ticketmaster saved pages", () => {
 
 describe("Ticketmaster classifications", () => {
   const cases: [string | undefined, string | undefined, Category | null][] = [
-    ["Music", "Rock", "shows"], ["Music", "Festival", "shows"], ["Music", "Family", "shows"],
-    ["Music", "Film", "shows"], ["Music", undefined, "shows"],
+    // music is 演唱会, classical a stage show (src/music.ts may make a club's night 电音夜店 when publishing)
+    ["Music", "Rock", "concerts"], ["Music", "Festival", "concerts"], ["Music", "Family", "concerts"],
+    ["Music", "Film", "concerts"], ["Music", undefined, "concerts"], ["Music", "Classical", "shows"],
     ["Sports", "Hockey", "outdoors"], ["Sports", "Festival", "outdoors"], ["Sports", "Family", "outdoors"],
     ["Arts & Theatre", "Children's Theatre", "family"], ["Arts & Theatre", "Family", "family"],
     ["Arts & Theatre", "Circus & Specialty Acts", "family"],

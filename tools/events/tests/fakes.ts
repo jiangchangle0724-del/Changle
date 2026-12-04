@@ -11,5 +11,6 @@ export const NOTHING_ON: [RegExp, string][] = [
   [/meetup\.com/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Meetup//Meetup Calendar 1.0//EN\r\nEND:VCALENDAR\r\n"],
   [/roundhouse\.ca|thedancecentre\.ca|evergreenarts\.ca|mosaicbc\.org|issbc\.org|successbc\.ca/, '{"events":[],"total":0,"total_pages":0}'],
   [/vancouversnorthshore\.com|tourismnewwestminster\.com|tourism-langley\.ca|visitrichmondbc\.com|capbridge\.com|vancouveropera\.ca/, "[]"],
-  [/coquitlam\.ca/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"],
+  [/coquitlam\.ca|pne\.ca/, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"],
+  [/harbourconventioncentre\.com/, '<div class="event-grid w-dyn-items"></div>'],
 ];

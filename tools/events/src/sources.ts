@@ -17,6 +17,7 @@ import { parseSidearm } from "./parsers/sidearm";
 import { followedGroups, followedVenues, MEETUP_GROUPS } from "./follows";
 import { readPosts } from "./aiRead";
 import { parseTicketmaster, type TmPage } from "./parsers/ticketmaster";
+import { parseHarbour } from "./parsers/harbour";
 import { resolveArea } from "./area";
 import { addDays, fromVan, vanIso, vanParts } from "./time";
 import type { Category, NormalizedEvent, Place, Source } from "./types";
@@ -245,6 +246,56 @@ const ORG_CALENDARS: SourceDef[] = [
   tribeOrg("mosaic", "MOSAIC", "https://www.mosaicbc.org/wp-json/tribe/events/v1/events"),
   tribeOrg("issofbc", "ISSofBC", "https://issbc.org/wp-json/tribe/events/v1/events"),
   tribeOrg("success", "S.U.C.C.E.S.S.", "https://successbc.ca/wp-json/tribe/events/v1/events"),
+];
+
+/** Days between the PNE export's starting dates, a part each (it lists 30 events from one on). */
+const PNE_DAYS = 2;
+
+/**
+ * The big rooms for music (Steve, 3 December 2026: "Harbour Event Centre, the PNE, stars' concerts,
+ * EDM DJs and nightclubs"), beside Ticketmaster's and Showpass's (which sell most of their tickets,
+ * not all: Harbour's are on Tixr, which has no open list).
+ */
+const MUSIC_VENUES: SourceDef[] = [
+  {
+    // Harbour Event & Convention Centre (src/parsers/harbour.ts): its calendar, one page, about 25
+    // events over two months (3 December 2026: 16 of them club nights from 9 or 10 pm).
+    id: "harbour",
+    name: "Harbour Event & Convention Centre",
+    kind: "html",
+    tier: 1,
+    lang: "en",
+    url: "https://www.harbourconventioncentre.com/calendar",
+    maxParts: 1,
+    request() {
+      return this.url;
+    },
+    parse(raw, _part, w) {
+      return { events: here(parseHarbour(raw, { source: this.id, fromMs: w.fromMs })), more: false };
+    },
+  },
+  {
+    // The PNE (pne.ca, The Events Calendar): concerts at the Pacific Coliseum, the PNE Forum and the
+    // Freedom Mobile Arch, the Goldeneyes' home games, fairs at the Forum. Its REST API hangs up on
+    // robots; its iCal export, like UBC's, lists 30 events from a date on (half a year on 3 December
+    // 2026): a part each two days of the window, while an answer is full and ends inside it.
+    id: "pne",
+    name: "PNE",
+    kind: "ical",
+    tier: 1,
+    lang: "en",
+    url: "https://pne.ca/events/list/?ical=1",
+    maxParts: 7,
+    request(part, _env, w) {
+      return `${this.url}&tribe-bar-date=${vanDay(w.fromMs + part * PNE_DAYS * DAY)}`;
+    },
+    parse(raw, _part, w) {
+      const all = parseIcal(raw, { source: this.id, fromMs: w.fromMs, toMs: w.toMs });
+      const count = (raw.match(/BEGIN:VEVENT/g) ?? []).length;
+      const last = Math.max(...all.map((e) => (e.allDay ? fromVan(e.start) : Date.parse(e.start))));
+      return { events: here(all), more: count >= 30 && last < w.toMs };
+    },
+  },
 ];
 
 const VENUE_CALENDARS: SourceDef[] = [
@@ -524,6 +575,7 @@ export const SOURCES: SourceDef[] = [
   },
   ...VENUE_CALENDARS,
   ...ORG_CALENDARS,
+  ...MUSIC_VENUES,
   ...READ_BY_AI,
   {
     // Showpass's every date (src/parsers/showpass.ts): about 600 items in two weeks round Greater

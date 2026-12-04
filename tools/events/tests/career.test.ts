@@ -78,8 +78,8 @@ describe("an event about work", () => {
     expect(storedLabels(null)).toEqual([]);
   });
 
-  it("is the ninth category, in both languages; the AI isn't offered it, and one it chose alone is published with none", () => {
-    expect(CATEGORIES).toHaveLength(9);
+  it("is a category of its own, in both languages; the AI isn't offered it, and one it chose alone is published with none", () => {
+    expect(CATEGORIES).toContain("career");
     expect(CATEGORY_LABEL.career).toEqual(["求职就业", "Jobs & Careers"]);
     expect(INSTRUCTIONS).not.toContain("career");
     expect(INSTRUCTIONS).toContain("比如报税、求职、电脑辅导、入籍考试辅导、健康讲座");

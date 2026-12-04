@@ -7,16 +7,17 @@ import type { Area, Category, EventStatus, PublicEvent, Tag } from "./types";
 export type Lang = "zh" | "en";
 export type Pair = readonly [zh: string, en: string];
 
-/** The names in CONTRACTS.md, "The 9 categories and the 7 areas". */
+/** The names in CONTRACTS.md, "The 10 categories and the 7 areas". In the menus' order (CATEGORIES). */
 export const CATEGORY_LABEL: Record<Category, Pair> = {
   social: ["社交聚会", "Social & Meetups"],
-  shows: ["演出音乐", "Concerts & Shows"],
+  concerts: ["演唱会", "Concerts"],
+  shows: ["舞台演出", "Stage Shows"],
+  nightlife: ["电音夜店", "Clubs & EDM"],
   food: ["吃喝市集", "Food & Markets"],
   outdoors: ["户外运动", "Outdoors & Sports"],
   arts: ["文化展览", "Arts & Culture"],
   festivals: ["节日庆典", "Festivals & Holidays"],
   family: ["亲子家庭", "Family & Kids"],
-  nightlife: ["夜生活派对", "Nightlife & Parties"],
   career: ["求职就业", "Jobs & Careers"],
 };
 
@@ -65,6 +66,7 @@ export const SOURCE_ZH: Record<string, string> = {
   "Vancouver Community College": "温哥华社区学院",
   ISSofBC: "卑诗移民服务协会 ISSofBC",
   "S.U.C.C.E.S.S.": "中侨互助会",
+  PNE: "PNE 太平洋国家展览会",
 };
 
 export const STATUS_LABEL: Record<Exclude<EventStatus, "scheduled">, Pair> = {

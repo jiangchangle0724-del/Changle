@@ -1,0 +1,498 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//PNE - ECPv6.18.4.1//NONSGML v1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:PNE
+X-ORIGINAL-URL:https://pne.ca
+X-WR-CALDESC:Events for PNE
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-Robots-Tag:noindex
+X-PUBLISHED-TTL:PT1H
+BEGIN:VTIMEZONE
+TZID:America/Vancouver
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:20250309T100000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0800
+TZNAME:PST
+DTSTART:20251102T090000
+END:STANDARD
+BEGIN:DAYLIGHT
+TZOFFSETFROM:-0800
+TZOFFSETTO:-0700
+TZNAME:PDT
+DTSTART:20260308T100000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:-0700
+TZOFFSETTO:-0700
+TZNAME:MST
+DTSTART:20261101T090000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20261205T130000
+DTEND;TZID=America/Vancouver:20261205T160000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015519-1796475600-1796486400@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2026-12-05/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20261210T170000
+DTEND;TZID=America/Vancouver:20261213T170000
+DTSTAMP:20261130T204529Z
+CREATED:20261130T204529Z
+LAST-MODIFIED:20261130T204529Z
+UID:10015564-1796922000-1797181200@pne.ca
+SUMMARY:Make It! The Handmade Revolution
+DESCRIPTION:Make It is back at the PNE Forum for its 18th year of celebrating creativity\, community\, and shopping local! Discover over 250 talented Canadian makers\, artists\, and designers offering everything from handcrafted jewellery and clothing to delicious artisan treats\, home décor\, and one-of-a-kind gifts. With festive vibes\, food trucks\, and incredible handmade finds\, Make It is the perfect place to get into the holiday spirit while supporting small businesses. Come feel the magic of handmade! \n2026 Market Dates and Times: \nThursday\, December 10th from 5pm-9pm\nFriday\, December 11th from 11am-9pm\nSaturday\, December 12th from 10am-6pm\nSunday\, December 13th from 11am-5pm \nTickets are $15 at the door\, kids 12 and under are free. \nTickets allow access to every day of the market! All you need to do is grab a readmission pass on your way out.
+URL:https://pne.ca/event/make-it-the-handmade-revolution/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Community & Culture,Family Events,Trade & Consumer Shows
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/11/MakeIt2026_1080x1080.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20261212T190000
+DTEND;TZID=America/Vancouver:20261212T220000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015459-1797102000-1797112800@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2026-12-12/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20261219T200000
+DTEND;TZID=America/Vancouver:20261219T200000
+DTSTAMP:20260929T210708Z
+CREATED:20260929T210542Z
+LAST-MODIFIED:20260929T210708Z
+UID:10011478-1797710400-1797710400@pne.ca
+SUMMARY:Stacked Presents: Crankdat
+DESCRIPTION:Equal parts tastemaker and undeniable industry powerhouse\, Crankdat is the sonic force leading a bass-driven revolution and redefining the category with his boundary-breaking vision. With fan favorites like “STFU” and “Movement” and a reputation for his unmistakable\, bone-rattling sound\, Crankdat continues to carve out a unique space entirely his own. Crankdat returns to Vancouver as he takes over the Pacific Coliseum on December 19th along with special guests\, Juelz\, Mary Droppinz\, Neumonic \nLineup:  \nCrankdat \nJuelz \nMary Droppinz \nNeumonic \nTickets on sale Friday\, September 18th @ 10:00am
+URL:https://pne.ca/event/crankdat/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/09/crankdat-1920X1080-v2.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20261222T193000
+DTEND;TZID=America/Vancouver:20261222T223000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015462-1797967800-1797978600@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2026-12-22/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20261229T183000
+DTEND;TZID=America/Vancouver:20261229T183000
+DTSTAMP:20261118T175620Z
+CREATED:20261118T175539Z
+LAST-MODIFIED:20261118T175620Z
+UID:10015558-1798569000-1798569000@pne.ca
+SUMMARY:Ian Asher
+DESCRIPTION:In just a few short months\, Ian Asher has exploded onto the music scene with his unique blend of house beats\, hooky vocals and world influenced sounds\, creating hit after hit of dance floor fillers. Celebrated by many as a trendsetter with the use of his frequently viral sounds on social media\, Ian Asher takes over the PNE Forum on December 29th.
+URL:https://pne.ca/event/ian-asher/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2026/11/1080x1080-3.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270102T170000
+DTEND;TZID=America/Vancouver:20270102T200000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015525-1798909200-1798920000@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-01-02/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270105T193000
+DTEND;TZID=America/Vancouver:20270105T223000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015465-1799177400-1799188200@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-01-05/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270112T070000
+DTEND;TZID=America/Vancouver:20270112T220000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015468-1799737200-1799791200@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-01-12/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270116T130000
+DTEND;TZID=America/Vancouver:20270116T160000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015504-1800104400-1800115200@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-01-16/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270123T110000
+DTEND;TZID=America/Vancouver:20270124T110000
+DTSTAMP:20261130T201625Z
+CREATED:20261130T201625Z
+LAST-MODIFIED:20261130T201625Z
+UID:10015561-1800702000-1800788400@pne.ca
+SUMMARY:Collect Fair
+DESCRIPTION:Collect Fair at the PNE Forum is a weekend celebration of trading cards\, bringing together vendors and collectors from across the region. Browse 350+ tables featuring Pokémon\, One Piece\, sports cards\, and more. Whether you’re searching for a rare card\, adding to your collection\, or discovering the hobby\, there’s plenty to explore.
+URL:https://pne.ca/event/collect-fair/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/11/Instagram_Square_1080x1080.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270128T193000
+DTEND;TZID=America/Vancouver:20270128T223000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015474-1801164600-1801175400@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-01-28/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270130T120000
+DTEND;TZID=America/Vancouver:20270131T120000
+DTSTAMP:20261202T182133Z
+CREATED:20261202T182133Z
+LAST-MODIFIED:20261202T182133Z
+UID:10015570-1801310400-1801396800@pne.ca
+SUMMARY:Exchange Movement & Performance Summit
+DESCRIPTION:Exchange Movement & Performance Summit 2027 \nCircus. Stage. Sport. Community. All Under One Roof! \nNot your typical trade show! Exchange Movement & Performance Summit takes over Vancouver’s PNE Forum on January 30 & 31\, 2027\, bringing together the worlds of circus\, stage\, sport\, and community for an unforgettable weekend of live performances\, interactive workshops\, demonstrations\, and discovery. \nExplore the Exchange Marketplace\, learn from industry professionals in the Exchange Forum\, get moving in the Exchange Labs\, and experience the excitement of the Exchange Stage! \nThe highlight? Saturday’s spectacular evening circus show! From 7–9 PM\, the main stage comes alive with an exciting celebration featuring world class artistry\, athleticism\, and live performance. It’s where the incredible talent and disciplines represented throughout the Summit take centre stage! \nWhether you’re an artist\, athlete\, industry professional\, or simply love live entertainment\, Exchange invites you to discover something new\, make meaningful connections\, and experience movement in all its forms. \nCome for the connections. Stay for the show!
+URL:https://pne.ca/event/exchange-movement-and-performance-summit/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/12/Exchange_Instagram_Post_1080x1080-1.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270210T193000
+DTEND;TZID=America/Vancouver:20270210T223000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015477-1802287800-1802298600@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-02-10/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270212T190000
+DTEND;TZID=America/Vancouver:20270212T190000
+DTSTAMP:20260928T235453Z
+CREATED:20260929T140015Z
+LAST-MODIFIED:20260928T235453Z
+UID:10011472-1802458800-1802458800@pne.ca
+SUMMARY:Dropkick Murphys
+DESCRIPTION:Dropkick Murphys proudly remain Boston’s rock ‘n’ roll underdogs turned champions. Since 1996\, the boys have created the kind of music that’s meant to be chanted at last call\, in packed arenas\, and during the fourth quarter\, third period\, or ninth inning of a comeback rally. \nDropkick Murphys have announced dates with direct support from Home Front and Spiritual Cramp for their St. Patrick’s Day 2027 Tour\, coming to the PNE Forum on February 12. \nTickets On Sale: Friday\, October 2nd @ 10AM
+URL:https://pne.ca/event/dropkick-murphys/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/09/0212-VancouverBC_DropkickMurphys_2027_1920x926.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270220T183000
+DTEND;TZID=America/Vancouver:20270220T183000
+DTSTAMP:20261103T183207Z
+CREATED:20261103T182706Z
+LAST-MODIFIED:20261103T183207Z
+UID:10015549-1803148200-1803148200@pne.ca
+SUMMARY:Tape B
+DESCRIPTION:Stacked & Live Nation Present \nTape B – PNE Forum \nSaturday\, Feb 20\, 2027 \nSupport: \nCasey Club \nCozy Kev \nArtist Presale: Thursday\, November 5th at 10am local\nLocal Presales: Thursday\, November 5th at 11am local\nGeneral Onsale: Friday\, November 6th at 10am local
+URL:https://pne.ca/event/tape-b/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2026/11/1600x600.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270227T200000
+DTEND;TZID=America/Vancouver:20270227T200000
+DTSTAMP:20261106T214518Z
+CREATED:20261027T182110Z
+LAST-MODIFIED:20261106T214518Z
+UID:10015444-1803758400-1803758400@pne.ca
+SUMMARY:Gareth Emery presents LSR/CITY: ESCAPE THE VORTEX
+DESCRIPTION:A world-renowned songwriter\, DJ and record producer\, Gareth Emery has racked up billions of lifetime streams with his emotionally charged\, laser-drenched electronic music.  He is also the creative force behind LSR/CITY\, his high-production\, multisensory live experience whose viral lasers\, euphoric melodies and searing vocals have captivated millions. Unfolding like a film\, each show is a spectacle of light\, sound and emotion\, impossible to look away from\, whether you’re in the crowd or watching from across the world. Gareth Emery takes over the Pacific Coliseum for an OPEN TO CLOSE SET for LSR/CITY: Escape The Vortex on February 27th.
+URL:https://pne.ca/event/gareth-emery-2/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2026/10/1920x1080-5.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270310T193000
+DTEND;TZID=America/Vancouver:20270310T223000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015480-1804707000-1804717800@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-03-10/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270312T190000
+DTEND;TZID=America/Vancouver:20270312T190000
+DTSTAMP:20261202T224743Z
+CREATED:20261022T150004Z
+LAST-MODIFIED:20261202T224743Z
+UID:10015438-1804878000-1804878000@pne.ca
+SUMMARY:2hollis: The Pirouette Tour
+DESCRIPTION:  \nTickets On Sale: Wednesday\, October 28th @ 10am
+URL:https://pne.ca/event/2hollis/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/10/1080x1080-2hollis.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270313T130000
+DTEND;TZID=America/Vancouver:20270313T160000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015507-1804942800-1804953600@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-03-13/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270401T190000
+DTEND;TZID=America/Vancouver:20270401T220000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015531-1806606000-1806616800@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-04-01/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270415T190000
+DTEND;TZID=America/Vancouver:20270415T190000
+DTSTAMP:20261027T182525Z
+CREATED:20261027T182448Z
+LAST-MODIFIED:20261027T182525Z
+UID:10015447-1807815600-1807815600@pne.ca
+SUMMARY:Meshuggah – THE FORTY-YEAR ANOMALY – 2027
+DESCRIPTION:
+URL:https://pne.ca/event/meshuggah/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/10/Static_Digital_1080x1080_Meshuggah_2027_Regional_PNEForum_0415.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270417T183000
+DTEND;TZID=America/Vancouver:20270417T183000
+DTSTAMP:20261201T180641Z
+CREATED:20261201T180641Z
+LAST-MODIFIED:20261201T180641Z
+UID:10015567-1807986600-1807986600@pne.ca
+SUMMARY:PRESIDENT: Live Across North America 2027
+DESCRIPTION:Live Nation Presents \nPRESIDENT: Live Across North America 2027 \nSaturday April 17\, 2027 \nAll Ages | Ticket Limit: 4 \nDoors: 5:30pm | Show: 6:30pm \n\nWith Support from \nHolding Absence \nsace6 \nAndo San \n\nPresales \nArtist Presale: December 2\, 2026 – 10:00AM \nPromoter Presale: December 3\, 2026 – 10:00AM \n  \nOnsale: December 4\, 2026 – 10:00AM
+URL:https://pne.ca/event/president/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/12/Static_Digital_1080x1080_PRESIDENT_2027_Regional_PNEForum_0417.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270417T190000
+DTEND;TZID=America/Vancouver:20270417T220000
+DTSTAMP:20261029T020732Z
+CREATED:20261028T185536Z
+LAST-MODIFIED:20261029T020732Z
+UID:10015540-1807988400-1807999200@pne.ca
+SUMMARY:Vancouver Goldeneyes 2026-27 Season
+DESCRIPTION:The Vancouver Goldeneyes 2026-27 regular season begins December 5\, starting off at the Pacific Coliseum. View the complete home game schedule below and get ready for another season of PWHL action in Vancouver! \n  \n\nPacific Coliseum FAQs\nClub Seat Entrance\n\n  \n\n  \n\n\n\nDate\nTime\nVisiting Team\n\n\nSat\, Dec 5\n1:00 pm PST\n\n\nSeattle\n\n\nSat\, Dec 12\n7:00 pm PST\n\n\nPWHL Las Vegas\n\n\nTue\, Dec 22\n7:30 pm PST\n\n\nBoston Fleet\n\n\nSat\, Jan 2\n5:00 pm PST\n\n\nNew York Sirens\n\n\nTues\, Jan 5\n7:30 pm PST\n\n\nOttawa Charge\n\n\nTues\, Jan 12\n7:00 pm PST\n\n\nMontreal Victoire\n\n\nSat\, Jan 16\n1:00 pm PDT\n\n\nPWHL Hamilton\n\n\nThurs\, Jan 28\n7:30 pm PDT\n\n\nToronto Sceptres\n\n\nWed\, Feb 10\n7:30 pm PDT\n\n\nMinnesota Frost\n\n\nWed\, Mar 10\n7:30 pm PDT\n\n\nSeattle Torrent\n\n\nSat\, Mar 13\n1:00 pm PDT\nPWHL San Jose\n\n\nThurs\, Apr 1\n7:00 pm PDT\n\n\nPWHL San Jose\n\n\nSat\, Apr 17\nTBD\n\n\nPWHL Detroit
+URL:https://pne.ca/event/vancouver-goldeneyes-2026-27-season/2027-04-17/
+LOCATION:Pacific Coliseum\, 100 N Renfrew St\, Vancouver\, BC\, V5K 4W3\, Canada
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2025/11/NEW-VAN-MobileWallet-1600x600-2.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=Pacific Coliseum 100 N Renfrew St Vancouver BC V5K 4W3 Canada;X-APPLE-RADIUS=500;X-TITLE=100 N Renfrew St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270508T190000
+DTEND;TZID=America/Vancouver:20270508T190000
+DTSTAMP:20261027T181628Z
+CREATED:20261027T181628Z
+LAST-MODIFIED:20261027T181628Z
+UID:10015441-1809802800-1809802800@pne.ca
+SUMMARY:Ocean Alley North America ’27
+DESCRIPTION:
+URL:https://pne.ca/event/ocean-alley/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2026/10/Static_Venue_1080x1080_OceanAlley_2027_Regional_PNEForum_0508.png
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270510T190000
+DTEND;TZID=America/Vancouver:20270510T190000
+DTSTAMP:20261021T225131Z
+CREATED:20261021T225131Z
+LAST-MODIFIED:20261021T225131Z
+UID:10015435-1809975600-1809975600@pne.ca
+SUMMARY:Tinashe - The Show Must Go On
+DESCRIPTION:Tinashe is a multi-platinum-certified disruptor singer\, writer\, and dancer – but she also produces\, mixes\,\nengineers\, creative directs\, and edits. She is one of music’s most compelling artists\, fusing innovative\nsounds from pop\, R&B\, hip-hop and dance that has generated a global cross-genre fanbase of over 13\nmillion social media followers. Tinashe has headlined two world tours and accrued over 5.5 billion global\nstreams all time. Her first album\, Aquarius\, came out in 2014 and debuted in the top 20 on the Billboard\n200. Tinashe now welcomes a new era as she prepares to release her 8th studio album\, Popstar. With\nPopstar\, Tinashe immerses her fans into her current era: one filled with defiant and unapologetic\nanthems\, paired with high-energy\, choreography filled visuals to match that continue to show off her\ninnate ability to flawlessly blend genres and pave her own path. \nIn 2024\, Tinashe released her seventh studio album\, Quantum Baby which includes the hit track “Nasty\,”\nwhich has been streamed over 500 million times worldwide since its release. Following the viral dance\ntrend\, the track has become a certified hit\, reaching #1 at Rhythm radio\, and was lauded as a “Song of\nSummer” by many. Last year\, Tinashe teamed up with Disco Lines to release a new collaboration\, “No\nBroke Boys.” The song blew up before its official release when Disco Lines teased the collaboration on\nTikTok. The song has over 1 billion worldwide streams and reached #1 on Billboard’s Hot Dance and\nElectric songs. “No Broke Boys” won Dance Song of the Year at the 2026 iHeart Radio Music Awards. It\nwas also nominated at this year’s BRIT Awards for “International Song of the Year” and the 2026\nAmerican Music Awards for “Social Song of the Year.” Tinashe’s list of collaborators is extensive\,\nincluding Britney Spears\, A$AP Rocky\, Charli XCX\, Usher\, Tyga\, Chlö e\, Chance the Rapper\, Travis Scott\,\nBlood Orange\, and Calvin Harris. \nTickets On Sale: Wednesday\, October 21st @ 4pm
+URL:https://pne.ca/event/tinashe/
+LOCATION:Freedom Mobile Arch\, 2901 E Hastings St\, Vancouver\, British Columbia\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2026/10/Static_Venue_1080x1080_Tinashe_2027_Regional_FreedomMobileArch_0510_VenueUpgraded.png
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270521T190000
+DTEND;TZID=America/Vancouver:20270521T190000
+DTSTAMP:20261201T185558Z
+CREATED:20261009T150019Z
+LAST-MODIFIED:20261201T185558Z
+UID:10015429-1810926000-1810926000@pne.ca
+SUMMARY:Remi Wolf - The Mud Tour
+DESCRIPTION:Venue Upgrade! \nDue to popular demand\, the Remi Wolf show on May 21\, 2027 has been moved to the Freedom Mobile Arch. Previously purchased tickets will be honoured at the new venue. \nAdditional tickets are on sale now! \nIf Remi Wolf’s first two albums\, 2021’s Juno and 2024’s Big Ideas\, were in technicolor\, her third LP Mud (out October 9 via Island Records) is more neutral\, earthy and grounded. It’s still colorful\, as Wolf tends to be\, but the newly 30-year-old singer has been on a journey of rooting herself more firmly in the ground.
+URL:https://pne.ca/event/remi-wolf-the-mud-tour/
+LOCATION:Freedom Mobile Arch\, 2901 E Hastings St\, Vancouver\, British Columbia\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/10/1080x1080-remiwolf-1.jpg
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270528T183000
+DTEND;TZID=America/Vancouver:20270529T183000
+DTSTAMP:20261118T173056Z
+CREATED:20261027T202254Z
+LAST-MODIFIED:20261118T173056Z
+UID:10015450-1811529000-1811615400@pne.ca
+SUMMARY:BUNT.
+DESCRIPTION:Let’s go back to the start with BUNT. as he brings his Levi Did It tour to the PNE Forum for an all ages show on Fri\, May 28 & 29. VIP Packages will be available. \n 
+URL:https://pne.ca/event/bunt/
+LOCATION:PNE Forum\, 2901 E Hastings St\, Vancouver\, BC\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/10/1x1_BLANK_FILE.jpg
+GEO:49.2825297;-123.0425183
+X-APPLE-STRUCTURED-LOCATION;VALUE=URI;X-ADDRESS=PNE Forum 2901 E Hastings St Vancouver BC V5K 5J1 Canada;X-APPLE-RADIUS=500;X-TITLE=2901 E Hastings St:geo:-123.0425183,49.2825297
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270530T193000
+DTEND;TZID=America/Vancouver:20270530T193000
+DTSTAMP:20261014T231648Z
+CREATED:20261013T170219Z
+LAST-MODIFIED:20261014T231648Z
+UID:10015432-1811705400-1811705400@pne.ca
+SUMMARY:Matchbox Twenty - 30
+DESCRIPTION:See Matchbox Twenty with special guests The Wallflowers live at the Freedom Mobile Arch on May 30th\, 2027.\n\nVenue Presale: Thu Oct 22 10am – 10pm\nPublic On Sale: Fri Oct 23 @ 10am
+URL:https://pne.ca/event/matchbox-twenty-30/
+LOCATION:Freedom Mobile Arch\, 2901 E Hastings St\, Vancouver\, British Columbia\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/jpeg:https://pne.ca/files/uploads/2026/10/Static_SocialPhoto-Instagram_1080x1080_MatchboxTwenty_2027_Regional_RBCAmp_0721.jpg
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=America/Vancouver:20270709T183000
+DTEND;TZID=America/Vancouver:20270709T183000
+DTSTAMP:20261118T175743Z
+CREATED:20261118T173842Z
+LAST-MODIFIED:20261118T175743Z
+UID:10015555-1815157800-1815157800@pne.ca
+SUMMARY:The Teskey Brothers and Durand Jones & The Indications
+DESCRIPTION:Live Nation Presents \nThe Teskey Brothers \nDurand Jones & The Indications \nSteph Strings \nJuly 9\, 2027 | Show: 6:30 | Freedom Mobile Arch \n\nArtist Presale – November 18\, 10:00am\nAMEX Presale – November 18\, 10:00am\nLive Nation Presale – November 19\, 10:00am \nGeneral Onsale – November 20\, 10:00am
+URL:https://pne.ca/event/the-teskey-brothers-and-durand-jones-the-indications/
+LOCATION:Freedom Mobile Arch\, 2901 E Hastings St\, Vancouver\, British Columbia\, V5K 5J1\, Canada
+CATEGORIES:Concerts and Events
+ATTACH;FMTTYPE=image/png:https://pne.ca/files/uploads/2026/11/Static_Venue_1080x1350_TheTeskeyBrothers_2027_Regional_FreedomMobileArch_0709-1.png
+END:VEVENT
+END:VCALENDAR

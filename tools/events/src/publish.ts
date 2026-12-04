@@ -7,6 +7,7 @@
 // the others' links (src/merge.ts). A pass, a package, a listing over a year or one with no name is
 // held back, and an end before its start dropped (src/quality.ts); the log's note says how many.
 import { storedLabels, withCareer } from "./career";
+import { withMusic } from "./music";
 import { inRegion } from "./geo";
 import { mergeDuplicates } from "./merge";
 import { gate, heldNote } from "./quality";
@@ -93,7 +94,8 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     area: r.venue_area,
     areaCheck: !!r.venue_area_check,
     // about work, by its name or its source's labels: 求职就业, whatever the AI chose (src/career.ts)
-    category: withCareer(r.category, r.title, storedLabels(r.source_categories), r.category_by),
+    // and music, by the source's label, the name, the place and the hour (src/music.ts)
+    category: withMusic(withCareer(r.category, r.title, storedLabels(r.source_categories), r.category_by), r.title, storedLabels(r.source_categories), r.venue_name, r.start_at, r.all_day === 1),
     tags: JSON.parse(r.tags) as Tag[],
     priceMin: r.price_min,
     isFree: r.is_free == null ? null : !!r.is_free,
