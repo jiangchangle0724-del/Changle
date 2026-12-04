@@ -66,6 +66,9 @@ async function steady(page: Page) {
   return last;
 }
 
+/** The middle size's zoom (ui/mapView.ts ZOOM.m): what a phone starts at. */
+const ZOOM_M = 1.5;
+
 /** Pick a size in the menu. */
 async function pickSize(p: Phone, label: string) {
   await p.page.locator(".menu-btn").click();
@@ -199,6 +202,85 @@ test("地图大小：小、中、大，记在这台手机上；大地图用手�
   await button.click();
   await expect(p.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", "m");
   await expect(p.page.locator(".stage .map-hint")).toContainText("拖动地图");
+  expect(p.errors).toEqual([]);
+});
+
+test("轮到谁，镜头推过去：回合一换，地图慢慢推近轮到的那一队再回来；手机设了减少动态就不动", async ({ browser, request }) => {
+  test.setTimeout(240_000);
+  const code = await createRoom(request, {});
+  const p = await newPhone(browser, "推", { ...iphone, locale: "zh-CN" });
+  // (under a test robot the push is off, the other tests measuring a map at rest, unless one asks for it)
+  await p.ctx.addInitScript(() => {
+    (window as unknown as { __turnPush: boolean }).__turnPush = true;
+  });
+  await startWithComputer(p, code);
+  await untilOurThrow(p);
+  await expect(p.page.locator(".stage .boardwrap")).toHaveAttribute("data-map", "m");
+  // The map's zoom, noted in the page frame by frame: what it is now, and the most it has been since
+  // the turn last passed (the banner over the board going from ours to theirs or back). Our own move's
+  // camera has the board while it plays (the map then has no zoom of its own).
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __push: { now: number; most: number; mine: boolean; passed: number } };
+    w.__push = { now: 1, most: 0, mine: !!document.querySelector(".banner.me"), passed: 0 };
+    const look = () => {
+      const tf = document.querySelector<HTMLElement>(".stage .board-pan")?.style.transform ?? "";
+      const z = tf && tf !== "none" ? new DOMMatrixReadOnly(tf).a : 1;
+      // (whose turn the banner says it is; while it says who's throwing, or anything else, as it was)
+      const banner = document.querySelector(".banner");
+      const mine = banner?.classList.contains("me") ? true : banner?.textContent?.startsWith("轮到") ? false : w.__push.mine;
+      if (mine !== w.__push.mine) {
+        w.__push.mine = mine;
+        w.__push.passed += 1;
+        w.__push.most = 0;
+      }
+      w.__push.now = z;
+      if (!document.querySelector(".stage .ride")) w.__push.most = Math.max(w.__push.most, z);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const push = () => p.page.evaluate(() => (window as unknown as { __push: { now: number; most: number; mine: boolean; passed: number } }).__push);
+  /** Our throw, and whatever it asks (nothing bought), until the turn has passed to the computer's team. */
+  const passTurn = async () => {
+    const from = (await push()).passed;
+    for (const end = Date.now() + 60_000; Date.now() < end; ) {
+      const now = await push();
+      if (now.passed > from && !now.mine) return;
+      if (!(await tap(p, { bid: 0, declineBuys: true }))) await p.page.waitForTimeout(150);
+    }
+    await explain(p, "the turn never passed");
+    throw new Error("the turn never passed to the computer's team");
+  };
+  /** The computer's team plays until the turn is back with us (we answer nothing but its auctions, with no bid). */
+  const turnBack = async () => {
+    for (const end = Date.now() + 60_000; Date.now() < end; ) {
+      if ((await push()).mine) return;
+      if (!(await tap(p, { skip: ["roll"], bid: 0, declineBuys: true }))) await p.page.waitForTimeout(150);
+    }
+    await explain(p, "the turn never came back");
+    throw new Error("the turn never came back to us");
+  };
+  // (a push from the turn coming to us at the start may still be on its way back)
+  await expect.poll(async () => (await push()).now, { timeout: 15_000 }).toBeCloseTo(ZOOM_M, 2);
+
+  // The turn passes to the computer's team: the map pushes in on it (past its own size by a good
+  // part of the eighth it goes to on a phone that draws quickly; GitHub's browsers draw a frame or two
+  // a second, and the view eases a little each frame).
+  await passTurn();
+  await expect.poll(async () => (await push()).most, { timeout: 8_000, message: "in on the computer's team" }).toBeGreaterThan(ZOOM_M * 1.02);
+  expect((await push()).most).toBeLessThan(ZOOM_M * 1.125);
+  // Back with us: in on our team, and then back out to the size picked, the map at rest.
+  await turnBack();
+  await expect.poll(async () => (await push()).most, { timeout: 8_000, message: "in on our team" }).toBeGreaterThan(ZOOM_M * 1.02);
+  await expect.poll(async () => (await push()).now, { timeout: 20_000, message: "and back" }).toBeCloseTo(ZOOM_M, 2);
+  await expect(p.page.locator(".stage .board-pan.moving")).toHaveCount(0, { timeout: 10_000 });
+  expect((await board(p.page)).wider).toBeLessThanOrEqual(1);
+
+  // With the phone's reduced motion nothing pushes: the map goes over to the team on turn at its own size.
+  await p.page.emulateMedia({ reducedMotion: "reduce" });
+  await passTurn();
+  await p.page.waitForTimeout(2_500);
+  expect((await push()).most, "no push with reduced motion").toBeLessThan(ZOOM_M * 1.005);
   expect(p.errors).toEqual([]);
 });
 

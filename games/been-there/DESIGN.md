@@ -301,6 +301,17 @@ which goes round the three, its marks saying which it is. The big screen always 
   least, even at the size that shows the whole board (`look`).
   Moving it is one CSS transform on `.board-pan`, a frame round `.board-view`, written on the animation
   clock and a layer of its own only while it moves (standing still, it's drawn sharp).
+* **Whose turn it is.** As the turn passes the view pushes in on the team now on turn, slowly, and
+  comes back, as a camera would (`TURN_PUSH` in `ui/mapView.ts`): an eighth closer at the most,
+  starting 0.35 s after the turn passes (the view is on its way over to them first) and staying in
+  3.2 s. It goes in and comes out smoothly, two eases in a row (most of the way in by 1.7 s, out by
+  2.5 s), so it neither starts nor stops suddenly, and a turn passing in the middle of one (the
+  computer teams play quickly) only dips it. By the clock, where frames come slowly too. Not at the
+  size that shows the whole board, which stays still; not with reduced motion; a finger on the map
+  ends it; this phone's own move takes the view over as pushed in as it is and gives it back at the
+  size's own. With the 3D board the camera is the map's, so the travelers and the table come closer
+  with it. (Under a test robot it's off, the tests measuring a map at rest, unless one asks:
+  `window.__turnPush`.)
 * **Two fingers.** On a phone two fingers do what they do on a map app (`onSize`, `onTurn`, `onLean` in
   `ui/mapView.ts`, worked in `ui/Board.tsx`). Pinched, the map grows or shrinks under them, the point
   between them staying between them, up to a little past large; let go, it settles on the nearest of

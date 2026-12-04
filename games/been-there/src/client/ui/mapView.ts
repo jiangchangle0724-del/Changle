@@ -15,6 +15,10 @@
 // view over where the map is (release), its camera starting from there and coming back to the map's
 // size over where the token landed (adopt): one camera, no jump at either end. Every change of view
 // eases toward where it's going; with reduced motion it is simply there.
+//
+// As the turn passes the view pushes in on the team now on turn, slowly, and comes back (TURN_PUSH):
+// whose turn it is is where the camera goes. Not at the size that shows the whole board, which stays
+// still; not with reduced motion; a finger on the map ends it.
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { angleOf, xy, type Rig } from "../art/RoundBoard";
@@ -39,6 +43,24 @@ export const LOOK_MS = 2600;
 /** Where on a city the view looks: between its buildings and its name (board units from the middle). */
 const LOOK_R = 385;
 
+/**
+ * The turn passing: the view pushes in on the team now on turn and comes back, as a camera would. `by`
+ * of the size's zoom closer at the most (an eighth); it starts `wait` ms after the turn passes (the view
+ * is on its way over to them first) and stays in for `stay` ms. It goes in and comes out smoothly: two
+ * eases in a row (`tin`, `tout` seconds each), so it neither starts nor stops suddenly, and a turn
+ * passing in the middle of one (the computer teams play quickly) only dips it.
+ */
+export const TURN_PUSH = { by: 0.12, wait: 350, stay: 3200, tin: 0.4, tout: 0.55 };
+
+/** A step of the push, `dt` seconds on: `a` eases toward `to` (1 in, 0 out) and `b`, how far in the view
+ * is, toward `a`. */
+export function pushStep(p: { a: number; b: number }, to: number, dt: number): void {
+  const k = 1 - Math.exp(-dt / (to > p.b ? TURN_PUSH.tin : TURN_PUSH.tout));
+  p.a += (to - p.a) * k;
+  p.b += (p.a - p.b) * k;
+  if (Math.abs(to - p.a) < 0.002 && Math.abs(to - p.b) < 0.002) p.a = p.b = to;
+}
+
 /** The middle of the view, kept where the box stays on the board at zoom `z` (board units). */
 export const keepIn = (c: number, z: number) => {
   const lim = Math.max(0, 500 - 500 / z);
@@ -59,6 +81,9 @@ export interface MapViewOptions {
   /** Changes when the followed token moves on: the view keeps up with it as it walks. */
   moveKey: string;
   reduced: boolean;
+  /** As the turn passes, push in on the team now on turn by this much of the size's zoom (TURN_PUSH.by),
+   * and come back. None or 0: the view only goes over to them. */
+  turnPush?: number;
   /** A city to look at for a moment (one this phone just built on; a big rent paid there, pushing in
    * on it: `push`, the zoom to look at it with at least), keyed so each looks again; from `from`
    * (performance.now() ms: the rent's token down on the city), or now. */
@@ -133,12 +158,16 @@ interface View {
   /** The zoom while two fingers pinch it (null: none), and when a pinch last picked a size. */
   pinch: number | null;
   pinched: number;
+  /** When the turn last passed (performance.now(); never: long ago), and how far the view has pushed in
+   * on the team it passed to (pushStep). */
+  turnAt: number;
+  push: { a: number; b: number };
 }
 
 export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLDivElement>, rig: RefObject<Rig | null>, o: MapViewOptions): MapView {
   const opts = useRef(o);
   opts.current = o;
-  const view = useRef<View>({ cx: 0, cy: 0, z: Math.max(1, o.zoom), held: false, ridden: false, w: 0, h: 0, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, past: 0, raf: 0, last: 0, shown: "", pinch: null, pinched: 0 });
+  const view = useRef<View>({ cx: 0, cy: 0, z: Math.max(1, o.zoom), held: false, ridden: false, w: 0, h: 0, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, past: 0, raf: 0, last: 0, shown: "", pinch: null, pinched: 0, turnAt: -1e12, push: { a: 0, b: 0 } });
   const kick = useRef<(watch?: number) => void>(() => {});
   const write = useRef<() => void>(() => {});
 
@@ -152,7 +181,21 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     /** Looking at a city now (`look`). */
     const looking = (now = performance.now()) => v.lookAt !== null && now >= v.lookFrom && now < v.lookUntil;
     /** The zoom the view eases to: the size picked, or more while it pushes in on a city (or a question's). */
-    const goal = () => (v.pinch !== null ? v.pinch : Math.max(1, opts.current.zoom, looking() ? v.lookPush : 1, opts.current.aim?.push ?? 1));
+    const goal = () => {
+      if (v.pinch !== null) return v.pinch;
+      const size = Math.max(1, opts.current.zoom);
+      // (pushed in on the team on turn: not the size that shows the whole board)
+      const pushed = size > 1.0005 ? size * (1 + (opts.current.turnPush ?? 0) * v.push.b) : size;
+      return Math.max(pushed, looking() ? v.lookPush : 1, opts.current.aim?.push ?? 1);
+    };
+    /** Whether the view is to be pushed in on the team on turn now (`now`: performance.now(), as the
+     * turn's passing was noted): for a while after the turn passes, unless a finger has the map. */
+    const pushing = (now: number) => {
+      const o = opts.current;
+      if (!o.turnPush || o.reduced || v.held || v.pinch !== null || o.zoom <= 1.0005) return false;
+      const t = now - v.turnAt - TURN_PUSH.wait;
+      return t >= 0 && t < TURN_PUSH.stay;
+    };
     /** How far past the board's bottom edge the view may go at zoom `z`: as far as a half sheet covers. */
     const pastGoal = (z: number) => {
       const o = opts.current;
@@ -213,10 +256,17 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       v.raf = 0;
       if (v.ridden) return;
       const o = opts.current;
-      const dt = v.last ? Math.min(0.05, (now - v.last) / 1000) : 1 / 60;
+      const real = v.last ? (now - v.last) / 1000 : 1 / 60;
+      const dt = Math.min(0.05, real);
       v.last = now;
-      const zt = goal();
       const still = o.reduced;
+      // (the push on the team on turn: in, or back out; by the clock even where frames come slowly, or
+      // it would hardly have started before it's time to come back)
+      const clock = performance.now();
+      const pushTo = !drag.on && pushing(clock) ? 1 : 0;
+      if (still) v.push.a = v.push.b = 0;
+      else pushStep(v.push, pushTo, Math.min(0.25, real));
+      const zt = goal();
       if (still) v.z = zt;
       else {
         v.z += (zt - v.z) * (1 - Math.exp(-dt / EASE_ZOOM));
@@ -229,7 +279,9 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
         v.past += (pt - v.past) * (1 - Math.exp(-dt / EASE_ZOOM));
         if (Math.abs(pt - v.past) < 0.5) v.past = pt;
       }
-      let busy = v.z !== zt || v.past !== pt || drag.on;
+      // (and a push still to come, or on its way in or out)
+      const pushBusy = !still && !!o.turnPush && (v.push.b !== pushTo || v.push.a !== pushTo || (clock < v.turnAt + TURN_PUSH.wait + TURN_PUSH.stay && !v.held && o.zoom > 1.0005));
+      let busy = v.z !== zt || v.past !== pt || drag.on || pushBusy;
       if (!drag.on && (v.vx || v.vy)) {
         // a flick glides on
         v.cx = keepIn(v.cx + v.vx * dt, zt);
@@ -539,6 +591,8 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
   useEffect(() => {
     const v = view.current;
     if (o.turnKey !== turnWas.current || performance.now() - v.pinched > 1000) v.held = false;
+    // (the turn has passed: in on the team it passed to)
+    if (o.turnKey !== turnWas.current && o.turnPush && !o.reduced) v.turnAt = performance.now();
     turnWas.current = o.turnKey;
     kick.current(WATCH_MS);
   }, [o.turnKey, o.zoom]);
@@ -585,6 +639,9 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       v.raf = 0;
       v.vx = v.vy = 0;
       v.ridden = true;
+      // (the move's camera starts from the view as pushed in as it is, and gives it back at the size's own)
+      v.turnAt = -1e12;
+      v.push.a = v.push.b = 0;
       pan.current?.classList.remove("moving");
       write.current();
       return out;
