@@ -1141,7 +1141,7 @@ describe("what buyers say", () => {
     expect(three.latest.map((one) => one.name).sort()).toEqual(["A*e", "李*生", "王*姨"]);
     expect(three.latest.find((one) => one.name === "王*姨")).toMatchObject({ stars: 5, words: "米很香", goods: "五常大米 10kg", reply: "" });
     // nothing that finds an order or its buyer
-    expect(Object.keys(three.latest[0]).sort()).toEqual(["at", "goods", "name", "reply", "stars", "words"]);
+    expect(Object.keys(three.latest[0]).sort()).toEqual(["at", "goods", "name", "photos", "reply", "stars", "words"]);
     expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)).toMatchObject({ stars: 4, reviews: 3 });
     // older ones, a page at a time
     expect((await get<ReviewsPage>(`/shops/${at.slug}/reviews?before=${Date.now() + 1000}`)).data).toMatchObject({ more: false });
@@ -1160,6 +1160,51 @@ describe("what buyers say", () => {
     expect((await post<MyReview>(`/my/reviews/${third}`, { hidden: true }, { session: SESSION.owner })).data.hidden).toBe(true);
     expect(await shop()).toMatchObject({ stars: null, count: 2 });
     expect((await get<{ reviews: MyReview[] }>(`/my/shops/${at.slug}/reviews`, { session: SESSION.leader })).data.reviews.find((one) => one.code === third)?.hidden).toBe(true);
+  });
+});
+
+describe("评价带照片", () => {
+  it("up to three pictures, sent from the order's page before its review goes in, kept as its shop's, shown with it", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0107" })).data.order.code;
+    const jpeg = Uint8Array.from(atob(JPEG_BASE64), (char) => char.charCodeAt(0));
+    const copies = (n: number) => {
+      const form = new FormData();
+      form.append("large", new File([Uint8Array.from([...jpeg, 9, n])], "large", { type: "image/jpeg" }));
+      form.append("small", new File([jpeg], "small", { type: "image/jpeg" }));
+      return form;
+    };
+    const send = async (form: FormData | string, tail = "0107") => {
+      const res = await worker.fetch(new Request(`https://changle.ca/tuan/api/orders/${code}/photos`, { method: "POST", headers: { origin: "https://changle.ca", "cf-connecting-ip": network, [TAIL_HEADER]: tail }, body: form }), env);
+      return { status: res.status, data: (await res.json()) as Made & ApiError };
+    };
+    // not in its buyer's hands yet
+    expect((await send(copies(1))).data.error).toBe("notyet");
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    // the wrong four digits; not a picture
+    expect((await send(copies(1), "9999")).data.error).toBe("notfound");
+    expect((await send("not a picture")).data.error).toBe("photo");
+    const ids: string[] = [];
+    for (const n of [1, 2, 3, 4]) {
+      const sent = await send(copies(n));
+      expect(sent.status).toBe(201);
+      ids.push(sent.data.id);
+    }
+    // four are one too many for a review; a picture not sent for this order isn't its, even one kept here
+    expect(said(await post(`/orders/${code}/review`, { stars: 5, photos: ids }, { tail: "0107" }))).toBe("400 bad");
+    expect((await post(`/orders/${code}/review`, { stars: 5, photos: ["0".repeat(32)] }, { tail: "0107" })).data).toMatchObject({ error: "photo" });
+    const other = (await place(at, [["五常大米", 1000]], { phone: "604-555-0108" })).data.order.code;
+    expect(said(await move(other, { do: "picked", on: true }))).toBe("ok");
+    expect((await post(`/orders/${other}/review`, { stars: 5, photos: [ids[0]] }, { tail: "0108" })).data).toMatchObject({ error: "photo" });
+    // in the order sent, each once
+    const written = await post<OrderPage>(`/orders/${code}/review`, { stars: 5, words: "很新鲜", photos: [ids[2], ids[0], ids[2]] }, { tail: "0107" });
+    expect(written.status).toBe(201);
+    expect(written.data.review).toMatchObject({ stars: 5, words: "很新鲜", photos: [ids[2], ids[0]] });
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.reviews.latest[0].photos).toEqual([ids[2], ids[0]]);
+    expect((await get<ReviewsPage>(`/shops/${at.slug}/reviews?before=${Date.now() + 1000}`)).data.reviews[0].photos).toEqual([ids[2], ids[0]]);
+    // reviewed: no more pictures for it; the ones it has are there to see
+    expect((await send(copies(5))).data.error).toBe("reviewed");
+    expect((await worker.fetch(new Request(`https://changle.ca/tuan/img/${ids[0]}/s`), env)).status).toBe(200);
   });
 });
 

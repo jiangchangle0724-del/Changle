@@ -344,6 +344,15 @@ people answer each from their home (the tile 评价, which says how many wait fo
 change the answer; only the site's owner takes a review down (`hidden`), which leaves it out of the
 sums and the lists but not out of the shop's own. The pieces are in `ui/Reviews.tsx`.
 
+评价带照片 (Steve's "继续", 2026-12-04; `migrations/0026_review_photos.sql`): a review may have up to
+three pictures. Each is sent as it's picked on the review's form, before the review goes in
+(`POST /tuan/api/orders/<code>/photos`, the order's last four, its two copies as a form made on the
+phone by `ui/photos.ts`, which only loads then): only while the order is in its buyer's hands and
+not reviewed yet, ten a day for one order, within the site's pictures a day; kept as the goods'
+pictures are, as the shop's. The review then names them (`photos`, in order, each once), and they
+must be ones kept as its shop's. Each review shows them small under its words (72 px squares);
+tapped, they open large in a sheet, sideways, the one tapped first.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

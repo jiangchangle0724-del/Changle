@@ -1,14 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { readReview, REVIEW_WORDS_MAX, reviewGoods, reviewShut, shortName, STARS_FROM, starsOf } from "../src/engine/review";
+import { readReview, REVIEW_PHOTOS_MAX, REVIEW_WORDS_MAX, reviewGoods, reviewPhotosIn, reviewShut, shortName, STARS_FROM, starsOf } from "../src/engine/review";
 
 describe("what buyers say", () => {
   it("takes whole stars from one to five, and words cleaned and cut", () => {
-    expect(readReview({ stars: 5, words: "  米很香  " })).toEqual({ ok: true, review: { stars: 5, words: "米很香" } });
-    expect(readReview({ stars: 1 })).toEqual({ ok: true, review: { stars: 1, words: "" } });
+    expect(readReview({ stars: 5, words: "  米很香  " })).toEqual({ ok: true, review: { stars: 5, words: "米很香", photos: [] } });
+    expect(readReview({ stars: 1 })).toEqual({ ok: true, review: { stars: 1, words: "", photos: [] } });
     expect(readReview({ stars: 3, words: "好".repeat(REVIEW_WORDS_MAX + 50) }).ok && (readReview({ stars: 3, words: "好".repeat(REVIEW_WORDS_MAX + 50) }) as { review: { words: string } }).review.words.length).toBe(REVIEW_WORDS_MAX);
     for (const stars of [0, 6, 3.5, "5", null, undefined]) expect(readReview({ stars, words: "x" })).toEqual({ ok: false, error: "bad" });
     expect(readReview("5 stars")).toEqual({ ok: false, error: "bad" });
     expect(readReview([5])).toEqual({ ok: false, error: "bad" });
+  });
+
+  it("takes up to three pictures (评价带照片), by their names, each once, in order; reads them back as kept", () => {
+    const [a, b, c, d] = ["a", "b", "c", "d"].map((x) => x.repeat(32));
+    expect(readReview({ stars: 5, photos: [b, a, b] })).toEqual({ ok: true, review: { stars: 5, words: "", photos: [b, a] } });
+    for (const photos of [[a, b, c, d], ["nope"], [a.toUpperCase()], "a", [1]]) expect(readReview({ stars: 5, photos })).toEqual({ ok: false, error: "bad" });
+    expect(reviewPhotosIn(JSON.stringify([a, "nope", b]))).toEqual([a, b]);
+    expect(reviewPhotosIn("not json")).toEqual([]);
+    expect(reviewPhotosIn(JSON.stringify([a, b, c, d]))).toEqual([a, b, c]);
+    expect(REVIEW_PHOTOS_MAX).toBe(3);
   });
 
   it("lets an order be reviewed once it's in its buyer's hands, never once cancelled", () => {

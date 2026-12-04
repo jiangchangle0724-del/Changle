@@ -376,7 +376,7 @@ export async function getOrderHere(code: string, tail: string): Promise<{ page: 
 export const changeOrder = (code: string, tail: string, order: OrderInput): Promise<OrderPage> => ask(`/orders/${code}`, { method: "POST", body: order, tail });
 export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}/cancel`, { method: "POST", body: {}, tail });
 /** The buyer reviews their order, once it's in their hands (src/engine/review.ts): their order's page, with the review. */
-export const reviewOrder = (code: string, tail: string, review: { stars: number; words: string }): Promise<OrderPage> => ask(`/orders/${code}/review`, { method: "POST", body: review, tail });
+export const reviewOrder = (code: string, tail: string, review: { stars: number; words: string; photos: string[] }): Promise<OrderPage> => ask(`/orders/${code}/review`, { method: "POST", body: review, tail });
 /** More of a shop's reviews, older than the last one shown. */
 export const getShopReviews = (slug: string, before: number): Promise<ReviewsPage> => ask(`/shops/${slug}/reviews?before=${before}`);
 /** This phone's orders, where each stands (the 我的 page): each with its last four. */
@@ -403,13 +403,16 @@ export const saveMyDoc = (offerId: string, doc: unknown): Promise<MyOfferDoc> =>
 /** Start a group buy in a shop from the document a merchant sends (src/engine/offer.ts says what's in it). */
 export const startOffer = (slug: string, offer: unknown): Promise<Made> => ask(`/my/shops/${slug}/offers`, { method: "POST", body: offer, signedIn: true });
 /** Send a picture of the goods: its two copies, as src/client/ui/photos.ts made them. */
-export async function uploadPhoto(slug: string, large: Blob, small: Blob): Promise<Made> {
+export const uploadPhoto = (slug: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/my/shops/${slug}/photos`, { authorization: `Bearer ${session()}` }, large, small);
+/** Send a picture for an order's review (评价带照片), with its four digits, before the review goes in. */
+export const uploadReviewPhoto = (code: string, tail: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/photos`, { [TAIL_HEADER]: tail }, large, small);
+async function sendCopies(url: string, headers: Record<string, string>, large: Blob, small: Blob): Promise<Made> {
   const form = new FormData();
   form.append("large", large, "large");
   form.append("small", small, "small");
   let res: Response;
   try {
-    res = await fetch(`${BASE}/api/my/shops/${slug}/photos`, { method: "POST", headers: { authorization: `Bearer ${session()}` }, body: form });
+    res = await fetch(url, { method: "POST", headers, body: form });
   } catch {
     throw new ApiFail("network");
   }

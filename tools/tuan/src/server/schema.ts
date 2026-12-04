@@ -25,6 +25,7 @@ import m0022 from "../../migrations/0022_summary.sql";
 import m0023 from "../../migrations/0023_push.sql";
 import m0024 from "../../migrations/0024_push_goods.sql";
 import m0025 from "../../migrations/0025_push_shops.sql";
+import m0026 from "../../migrations/0026_review_photos.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -53,6 +54,7 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0023_push", m0023],
   ["0024_push_goods", m0024],
   ["0025_push_shops", m0025],
+  ["0026_review_photos", m0026],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";". (No ";" inside a string or a comment in these files.) */

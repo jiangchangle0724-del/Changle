@@ -1,5 +1,5 @@
-// A picture of the goods, as a merchant's phone makes it ready to send (src/server/photos.ts keeps
-// it): two copies drawn on a canvas, one to look at (at most 1200 px across) and a small square one
+// A picture, as a phone makes it ready to send (src/server/photos.ts keeps it): a merchant's of the
+// goods, or a buyer's for a review (评价带照片). Two copies drawn on a canvas, one to look at (at most 1200 px across) and a small square one
 // for the list (240 px), as WebP where the phone can write it and JPEG where it can't, made smaller
 // until each fits. What the camera wrote about where the picture was taken doesn't come along: the
 // canvas keeps only the picture.
@@ -43,14 +43,18 @@ async function fileOf(canvas: HTMLCanvasElement, max: number): Promise<Blob> {
   throw new Error("big");
 }
 
-/** Make a picture from the phone ready, send it, and say its name on the server. */
-export async function sendPhoto(slug: string, file: File): Promise<string> {
+/** A picture from the phone made ready: its two copies. */
+export async function readyPhoto(file: File): Promise<{ large: Blob; small: Blob }> {
   const picture = await createImageBitmap(file);
   try {
-    const large = await fileOf(canvasOf(picture, LARGE, false), LARGE_MAX);
-    const small = await fileOf(canvasOf(picture, SMALL, true), SMALL_MAX);
-    return (await uploadPhoto(slug, large, small)).id;
+    return { large: await fileOf(canvasOf(picture, LARGE, false), LARGE_MAX), small: await fileOf(canvasOf(picture, SMALL, true), SMALL_MAX) };
   } finally {
     picture.close();
   }
+}
+
+/** Make a picture of the goods ready, send it, and say its name on the server. */
+export async function sendPhoto(slug: string, file: File): Promise<string> {
+  const { large, small } = await readyPhoto(file);
+  return (await uploadPhoto(slug, large, small)).id;
 }

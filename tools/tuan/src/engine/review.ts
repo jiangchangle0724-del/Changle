@@ -2,11 +2,15 @@
 // buyer whose order is in their hands (handed over or sent) may review it, once, from their order's
 // page; stars from one to five, a few words if they like. Shown with the name kept short (王*美) and
 // what the order held; the merchant may answer. Pure rules; the server keeps them (src/server/store.ts).
+// Up to three pictures may come with it (Steve's "继续", 2026-12-04: 评价带照片), sent before it goes in.
+import { PHOTO_RE } from "./ids";
 import { cleanLines } from "./text";
 import type { Order } from "./types";
 
 export const REVIEW_WORDS_MAX = 300;
 export const REPLY_MAX = 300;
+/** The pictures a review may have. */
+export const REVIEW_PHOTOS_MAX = 3;
 /** Reviews a shop needs before its stars are added up and shown: one or two say too little. */
 export const STARS_FROM = 3;
 /** The latest reviews its page shows; the rest come a page at a time. */
@@ -16,16 +20,30 @@ export const REVIEWS_PAGE = 20;
 export interface NewReview {
   stars: number;
   words: string;
+  /** its pictures' names, in order (none, or up to three) */
+  photos: string[];
 }
 
 export type ReviewError = "bad";
 
-/** A review as its buyer sends it: whole stars from one to five, words (300 at most, lines kept). */
+/** A review as its buyer sends it: whole stars from one to five, words (300 at most, lines kept), pictures (three at most, each once). */
 export function readReview(input: unknown): { ok: true; review: NewReview } | { ok: false; error: ReviewError } {
   const raw = input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : null;
   const stars = raw?.stars;
   if (!raw || typeof stars !== "number" || !Number.isInteger(stars) || stars < 1 || stars > 5) return { ok: false, error: "bad" };
-  return { ok: true, review: { stars, words: cleanLines(raw.words, REVIEW_WORDS_MAX) } };
+  const photos = raw.photos ?? [];
+  if (!Array.isArray(photos) || photos.length > REVIEW_PHOTOS_MAX || !photos.every((id): id is string => typeof id === "string" && PHOTO_RE.test(id))) return { ok: false, error: "bad" };
+  return { ok: true, review: { stars, words: cleanLines(raw.words, REVIEW_WORDS_MAX), photos: [...new Set(photos)] } };
+}
+
+/** A review's pictures as the database keeps them (JSON): the names that are names, three at most. */
+export function reviewPhotosIn(kept: unknown): string[] {
+  try {
+    const list: unknown = typeof kept === "string" ? JSON.parse(kept) : [];
+    return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string" && PHOTO_RE.test(id)).slice(0, REVIEW_PHOTOS_MAX) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Why this order may not be reviewed now, or null when it may: it was cancelled, or it isn't in its buyer's hands yet. */

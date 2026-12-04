@@ -14,7 +14,7 @@ import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
-import { reviewGoods, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
+import { reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
 import type { Before, Taken } from "../engine/order";
@@ -865,6 +865,18 @@ export async function decideApplication(db: D1Database, shopId: string, decision
 
 // ---------- pictures of the goods (src/server/photos.ts) ----------
 
+/** A picture an order's buyer sent for its review (评价带照片): noted, so the review may name it. */
+export async function noteReviewPhoto(db: D1Database, code: string, id: string, now: number): Promise<void> {
+  await db.prepare("INSERT OR IGNORE INTO review_uploads (order_code, photo_id, created_at) VALUES (?, ?, ?)").bind(code, id, now).run();
+}
+
+/** Whether these pictures are all ones this order's buyer sent for its review. */
+export async function sentForReview(db: D1Database, code: string, ids: readonly string[]): Promise<boolean> {
+  if (!ids.length) return true;
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM review_uploads WHERE order_code = ? AND photo_id IN (${ids.map(() => "?").join(", ")})`).bind(code, ...ids).first<Row>();
+  return num(row?.n) === ids.length;
+}
+
 export async function hasPhoto(db: D1Database, id: string): Promise<boolean> {
   return (await db.prepare("SELECT 1 AS yes FROM photos WHERE id = ?").bind(id).first()) !== null;
 }
@@ -1000,16 +1012,16 @@ export async function setOfferStatus(db: D1Database, offerId: string, status: "o
 
 // ---------- what buyers say (src/engine/review.ts) ----------
 
-const myReviewOf = (r: Row): MyReview => ({ code: text(r.order_code), stars: num(r.stars), words: text(r.words), name: text(r.name), goods: text(r.goods), reply: text(r.reply), at: num(r.created_at), hidden: num(r.hidden) === 1 });
+const myReviewOf = (r: Row): MyReview => ({ code: text(r.order_code), stars: num(r.stars), words: text(r.words), name: text(r.name), goods: text(r.goods), reply: text(r.reply), photos: reviewPhotosIn(r.photos), at: num(r.created_at), hidden: num(r.hidden) === 1 });
 /** A review as anyone sees it: no order code, nothing about its being taken down. */
 export const publicReview = ({ code: _code, hidden: _hidden, ...review }: MyReview): PublicReview => review;
-const REVIEW_COLUMNS = "order_code, stars, words, name, goods, reply, hidden, created_at";
+const REVIEW_COLUMNS = "order_code, stars, words, name, goods, reply, photos, hidden, created_at";
 
 /** Keep an order's review, its buyer's name as it shows and what the order held: false when it has one already. */
 export async function addReview(db: D1Database, order: Order, shopId: string, review: NewReview, now: number): Promise<boolean> {
   const done = await db
-    .prepare("INSERT INTO reviews (order_code, shop_id, stars, words, name, goods, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_code) DO NOTHING")
-    .bind(order.code, shopId, review.stars, review.words, shortName(order.name), reviewGoods(order.lines), now)
+    .prepare("INSERT INTO reviews (order_code, shop_id, stars, words, name, goods, photos, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_code) DO NOTHING")
+    .bind(order.code, shopId, review.stars, review.words, shortName(order.name), reviewGoods(order.lines), JSON.stringify(review.photos), now)
     .run();
   return done.meta.changes === 1;
 }

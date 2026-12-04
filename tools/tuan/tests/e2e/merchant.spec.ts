@@ -1081,11 +1081,36 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   await expect(buyer.getByText("先选几颗星")).toBeVisible();
   await buyer.getByRole("radio", { name: "4 星" }).check();
   await buyer.locator('textarea[name="words"]').fill("米很香，下次还买");
+  // a picture or two (评价带照片): each sent as it's picked, one taken back out
+  // (two pictures that differ: the same one picked twice is one picture)
+  const drawn = async (fill: string) =>
+    Buffer.from(
+      await buyer.evaluate(async (color) => {
+        const canvas = new OffscreenCanvas(160, 120);
+        const pen = canvas.getContext("2d");
+        if (pen) {
+          pen.fillStyle = color;
+          pen.fillRect(0, 0, 160, 120);
+        }
+        let text = "";
+        for (const byte of new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer())) text += String.fromCharCode(byte);
+        return btoa(text);
+      }, fill),
+      "base64",
+    );
+  await buyer.locator('input[name="photo"]').setInputFiles({ name: "rice.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") });
+  await expect(buyer.locator(".album-pic")).toHaveCount(1);
+  await buyer.locator('input[name="photo"]').setInputFiles({ name: "bag.png", mimeType: "image/png", buffer: await drawn("#c84") });
+  await expect(buyer.locator(".album-pic")).toHaveCount(2);
+  await fits(buyer, "a review being written, with pictures");
+  await buyer.getByRole("button", { name: "去掉第 2 张照片" }).click();
+  await expect(buyer.locator(".album-pic")).toHaveCount(1);
   await buyer.getByRole("button", { name: "发表评价" }).click();
   await expect(buyer.getByText("谢谢你的评价！")).toBeVisible();
   await expect(buyer.getByRole("heading", { name: "你的评价" })).toBeVisible();
   await expect(buyer.locator(".review .stars")).toHaveAttribute("aria-label", "4 星");
   await expect(buyer.locator(".review-words")).toHaveText("米很香，下次还买");
+  await expect(buyer.locator(".review .review-photo")).toHaveCount(1);
   await fits(buyer, "an order's page with its review");
   // the shop's page: under its name, then the review, its buyer's name kept short
   await buyer.goto(`/tuan/s/${at.slug}`);
@@ -1093,6 +1118,12 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   await expect(buyer.locator("#reviews .review")).toHaveCount(1);
   await expect(buyer.locator("#reviews .review-name")).toHaveText("王*美");
   await expect(buyer.locator("#reviews .review")).toContainText("买了：五常大米 10kg");
+  // its picture, small; tapped, large
+  await buyer.locator("#reviews").getByRole("button", { name: "王*美 的第 1 张照片" }).click();
+  await expect(buyer.locator(".sheet .look-photo")).toHaveAttribute("alt", "王*美 的第 1 张照片");
+  await expect(buyer.locator(".sheet .look-photo")).toHaveJSProperty("complete", true);
+  await fits(buyer, "a review's pictures, large");
+  await buyer.keyboard.press("Escape");
   // the merchant answers from their home
   const merchant = await phone(browser, { session: SESSION.leader });
   await merchant.goto("/tuan/my");
