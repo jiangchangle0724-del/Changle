@@ -639,7 +639,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   turned or leaned by two fingers (above, "The map's size"), and on every frame of a ride. The canvas
   wears the ride's far-side fade too.
 * **The 2D board still says where everyone is.** The tokens stay in the page (hidden while the 3D
-  shows, `.boardwrap.w3d`): the layer reads each one's spot, size and mood, and the ride's token from
+  shows, `.boardwrap.w3d`; the layer fades in over them once its travelers are all there, and they
+  step aside when it has: `--dur-emphasis`): the layer reads each one's spot, size and mood, and the ride's token from
   `stage3d.ts`. Everything else on the board (buildings, stamps, lit spaces) is still the 2D board's.
   A token's walk writes where it is as it goes (`data-x`, `data-y`); a walk cut short by the next move
   puts the token where the board has it now (`data-hx`, `data-hy`, its own spot as last drawn), so
