@@ -11,7 +11,8 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
-      miniflare: { workers: [{ name: "changle-rooms", modules: true, script: rooms, compatibilityDate: "2026-10-26" }] },
+      // (PUSH_SINK: the stand-in's push service, which the Worker sends pushes to in the tests: src/server/push.ts)
+      miniflare: { serviceBindings: { PUSH_SINK: "changle-rooms" }, workers: [{ name: "changle-rooms", modules: true, script: rooms, compatibilityDate: "2026-10-26" }] },
     }),
   ],
   test: { include: ["tests/*.test.ts"] },

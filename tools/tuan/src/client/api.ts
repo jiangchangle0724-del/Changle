@@ -2,7 +2,7 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { Color, ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import type { How, ShopKind, Unit } from "../engine/types";
@@ -40,6 +40,16 @@ export const setDingOn = (on: boolean): void => write("tuan.ding", on ? "1" : "0
 /** 我的 stops offering to put the app on the home screen (ui/install.tsx) once it's turned down here. */
 export const installDeclined = (): boolean => read("tuan.install") === "no";
 export const declineInstall = (): void => write("tuan.install", "no");
+/** What this phone asked to be told of (ui/push.tsx): its merchant's new orders, and which of its orders. */
+export interface Pushed {
+  merchant: boolean;
+  orders: string[];
+}
+export function pushedHere(): Pushed {
+  const kept = readJson<Partial<Pushed>>("tuan.push", {});
+  return { merchant: kept.merchant === true, orders: Array.isArray(kept.orders) ? kept.orders.filter((code): code is string => typeof code === "string").slice(0, 30) : [] };
+}
+export const notePushed = (pushed: Pushed): void => write("tuan.push", JSON.stringify(pushed));
 
 /** The shops kept on this phone (收藏), the last kept first: their addresses. */
 export const keptShops = (): string[] => keptCards().map((card) => card.slug);
@@ -321,6 +331,10 @@ export function takeHanded(code: string): OrderPage | null {
   }
 }
 export const getOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}`, { tail });
+// 手机推送 (src/server/push.ts): the Worker's public key, and a phone asking to be told, or not any more
+export const getPushKey = (): Promise<PushKey> => ask("/push");
+export const setMyPush = (input: PushInput): Promise<PushState> => ask("/my/push", { method: "POST", body: input, signedIn: true });
+export const setOrderPush = (code: string, tail: string, input: PushInput): Promise<PushState> => ask(`/orders/${code}/push`, { method: "POST", body: input, tail });
 /** An order, and whether it's the copy this phone kept (no network: src/client/sw.js), as it was when last opened. */
 export async function getOrderHere(code: string, tail: string): Promise<{ page: OrderPage; kept: boolean }> {
   let kept = false;

@@ -471,6 +471,21 @@ export interface MyHome {
   now: number;
 }
 
+/** 手机推送 (src/server/push.ts): the public half of the Worker's key, which a phone subscribes with (base64url). */
+export interface PushKey {
+  key: string;
+}
+/** A phone asks to be told, or not any more: of a merchant's new orders (POST /tuan/api/my/push), of an order's moves (POST /tuan/api/orders/<code>/push). */
+export interface PushInput {
+  do: "on" | "off";
+  /** as the browser gives it (PushSubscription.toJSON()) */
+  sub: { endpoint: string; keys: { p256dh: string; auth: string } };
+  lang: "zh" | "en";
+}
+export interface PushState {
+  on: boolean;
+}
+
 /** One group buy with every order in it, cancelled ones too, and the sheets. Only for those who run the shop. */
 export interface MyOfferPage {
   shop: Shop;

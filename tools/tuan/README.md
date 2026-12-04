@@ -650,3 +650,40 @@ two taps it takes in Safari. Not in WeChat, not once it's there, not once turned
 The browser tests keep the service worker out (`serviceWorkers: "block"`) except in
 `tests/e2e/app.spec.ts`, which opens an order, turns the network off and opens it again (Chromium:
 Playwright's WebKit can't reload a page with no network).
+
+## 手机推送
+
+A phone can be told with its screen locked (Steve's "继续", 2026-12-03): a merchant's of each new
+order in their shops (锁屏通知, beside 提醒音 over the orders and on the home), a buyer's of where
+their order stands (通知我, beside 实时更新 on its page): confirmed, paid, the goods in (once, with
+where and when), posted (a tracking number given), cancelled by the merchant. Web Push, as every
+browser takes it: Chrome and Firefox anywhere, Safari on a Mac, and an iPhone once the app is on its
+home screen (iOS 16.4 and later; in Safari the bell says to put it there first). Not in WeChat.
+
+- **The Worker's own key pair** (VAPID, RFC 8292; `src/server/push.ts`) is made the first time it's
+  needed and kept in the database (`push_keys`, `0023_push.sql`): nothing to set on Cloudflare. Only
+  its public half leaves (`GET /tuan/api/push`), which phones subscribe with; each push is signed
+  with the private half for its push service, for twelve hours.
+- **Each message is encrypted for its phone alone** (RFC 8291, one aes128gcm record), so the push
+  service carries it unread; `tests/push.test.ts` makes the RFC's own example from its keys, byte
+  for byte, and checks each step on the way.
+- **The phones that asked** (`push_subs`): a merchant's by account (`POST /tuan/api/my/push`), a
+  buyer's by order, opened with its four digits as the order is (`POST /tuan/api/orders/<code>/push`);
+  only the push services of the browsers there are are written to (`readSub` in
+  `src/engine/push.ts`). Five phones an order, ten an account, thirty orders a phone, the newest
+  kept. A phone its service says is gone (404, 410) is let go.
+- **What a phone is told** (`newOrderMessage`, `orderMessage`), in the language it asked in: a lock
+  screen can be read by anyone near, so never a buyer's name, phone or address (the order's number,
+  what it comes to, how it goes). At most 40 phones at once (a request may make only 50 of its
+  own on the free plan). The service worker shows it (`push` in `src/client/sw.js`, an order's
+  newest replacing its last, with the white badge from `scripts/icons.mjs` in Android's status bar);
+  a tap opens its page, in the app's window if one is open.
+- **On the phone** (`ui/push.tsx`): turned on from a tap (the phone's permission first, straight from
+  the tap: Safari asks only then), the subscription made with the Worker's key (made again if it was
+  made with another), the Worker told; what it asked for is kept on the phone (`tuan.push`) and
+  counts as on only while the browser still has the subscription and the permission. Off tells the
+  Worker and leaves the subscription (the phone may be told of other things).
+- **Tests**: the unit tests send to a stand-in push service (`PUSH_SINK`, the stand-in rooms server
+  in `vitest.config.ts`, whose host `push.test` only they may give) and open each push as the phone
+  would. A browser's real subscription can't be made in the browser tests (no push service there):
+  they check the bells and what an iPhone in Safari is told.

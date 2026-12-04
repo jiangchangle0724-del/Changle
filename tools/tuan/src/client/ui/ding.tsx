@@ -6,7 +6,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { dingOn, setDingOn } from "../api";
 import { t } from "../i18n";
-import { IconBell, IconBellOff } from "./icons-my";
+import { IconBell, IconBellOff } from "./common";
+import { PushToggle } from "./push";
 
 let audio: AudioContext | null = null;
 
@@ -83,8 +84,11 @@ export function ding(n: number): void {
   if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([100, 60, 100]);
 }
 
-/** The line over a list that keeps itself up to date: that it does, and the sound, to turn on or off (turning it on plays it). */
-export function DingRow() {
+/**
+ * The line over a list that keeps itself up to date: that it does, the sound to turn on or off
+ * (turning it on plays it), and the phone told with it locked (push.tsx). `say`: the page's toast.
+ */
+export function DingRow({ say }: { say: (text: string) => void }) {
   const [on, setOn] = useState(dingOn);
   return (
     <div class="ding-row">
@@ -92,21 +96,24 @@ export function DingRow() {
         <span class="live-dot" aria-hidden="true" />
         {t("dingLive")}
       </p>
-      <button
-        type="button"
-        class="tab ding"
-        aria-pressed={on}
-        onClick={() => {
-          setOn(!on);
-          setDingOn(!on);
-          if (on) return;
-          readySound();
-          void chime();
-        }}
-      >
-        {on ? <IconBell /> : <IconBellOff />}
-        {t("dingLabel")}
-      </button>
+      <div class="ding-acts">
+        <button
+          type="button"
+          class="tab ding"
+          aria-pressed={on}
+          onClick={() => {
+            setOn(!on);
+            setDingOn(!on);
+            if (on) return;
+            readySound();
+            void chime();
+          }}
+        >
+          {on ? <IconBell /> : <IconBellOff />}
+          {t("dingLabel")}
+        </button>
+        <PushToggle where={{ kind: "merchant" }} label={t("pushMine")} say={say} />
+      </div>
     </div>
   );
 }

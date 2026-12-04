@@ -1,0 +1,182 @@
+// 手机推送: the encryption against RFC 8291's own example (its keys, salt and secret, each step's
+// value and the message it ends with), the Worker's signature (RFC 8292), what a phone may give to
+// be told, and what it's told (src/engine/push.ts, src/server/push.ts).
+import { env } from "cloudflare:workers";
+import { describe, expect, it } from "vitest";
+import { newOrderMessage, orderMessage, readSub } from "../src/engine/push";
+import { takeOrder } from "../src/engine/order";
+import type { OfferBook, Order } from "../src/engine/types";
+import { b64u, encrypt, pushKeys, unb64u, vapid } from "../src/server/push";
+import { ensureSchema } from "../src/server/schema";
+import { sampleBook } from "./sample";
+
+const enc = new TextEncoder();
+const join = (...parts: Uint8Array[]) => Uint8Array.from(parts.flatMap((part) => [...part]));
+const hmac = async (key: Uint8Array, data: Uint8Array) => new Uint8Array(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), data));
+
+/** RFC 8291 section 5 and appendix A. */
+const RFC = {
+  plaintext: "V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24",
+  asPrivate: "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
+  asPublic: "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8",
+  uaPrivate: "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94",
+  uaPublic: "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+  salt: "DGv6ra1nlYgDCS1FRnbzlw",
+  auth: "BTBZMqHH6r4Tts7J_aSIgg",
+  ecdhSecret: "kyrL1jIIOHEzg3sM2ZWRHDRB62YACZhhSlknJ672kSs",
+  prkKey: "Snr3JMxaHVDXHWJn5wdC52WjpCtd2EIEGBykDcZW32k",
+  ikm: "S4lYMb_L0FxCeq0WhDx813KgSYqU26kOyzWUdsXYyrg",
+  prk: "09_eUZGrsvxChDCGRCdkLiDXrReGOEVeSCdCcPBSJSc",
+  cek: "oIhVW04MRdy2XN9CiKLxTg",
+  nonce: "4h_95klXJ5E_qnoN",
+  body: "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN",
+};
+
+/** A P-256 key pair for ECDH from its private value and public point, as the RFC gives them. */
+async function pairOf(privateB64u: string, publicB64u: string): Promise<CryptoKeyPair> {
+  const point = unb64u(publicB64u);
+  const jwk = { kty: "EC", crv: "P-256", d: privateB64u, x: b64u(point.slice(1, 33)), y: b64u(point.slice(33, 65)) };
+  return {
+    privateKey: await crypto.subtle.importKey("jwk", jwk, { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]),
+    publicKey: await crypto.subtle.importKey("raw", point, { name: "ECDH", namedCurve: "P-256" }, true, []),
+  };
+}
+
+/**
+ * The phone's side, written out from the RFC step by step, apart from the Worker's: from the
+ * message's own key (in its header) and the phone's private key and secret, each value on the way,
+ * and what the record said.
+ */
+async function open(body: Uint8Array, phone: CryptoKeyPair, phonePublic: Uint8Array, auth: Uint8Array) {
+  const salt = body.slice(0, 16);
+  const rs = new DataView(body.buffer, body.byteOffset).getUint32(16);
+  const idlen = body[20];
+  const theirs = body.slice(21, 21 + idlen);
+  const record = body.slice(21 + idlen);
+  const them = await crypto.subtle.importKey("raw", theirs, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const ecdhSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: them } as unknown as SubtleCryptoDeriveKeyAlgorithm, phone.privateKey, 256));
+  const prkKey = await hmac(auth, ecdhSecret);
+  const ikm = await hmac(prkKey, join(enc.encode("WebPush: info\0"), phonePublic, theirs, Uint8Array.of(1)));
+  const prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, join(enc.encode("Content-Encoding: aes128gcm\0"), Uint8Array.of(1)))).slice(0, 16);
+  const nonce = (await hmac(prk, join(enc.encode("Content-Encoding: nonce\0"), Uint8Array.of(1)))).slice(0, 12);
+  const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["decrypt"]);
+  const padded = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, key, record));
+  const end = padded.lastIndexOf(2);
+  return { rs, idlen, ecdhSecret: b64u(ecdhSecret), prkKey: b64u(prkKey), ikm: b64u(ikm), prk: b64u(prk), cek: b64u(cek), nonce: b64u(nonce), plain: padded.slice(0, end), tail: padded.slice(end + 1) };
+}
+
+describe("a push, encrypted for one phone (RFC 8291)", () => {
+  it("makes the RFC's own message from its keys, salt and secret, and each step on the way is the RFC's", async () => {
+    const plain = unb64u(RFC.plaintext);
+    expect(new TextDecoder().decode(plain)).toBe("When I grow up, I want to be a watermelon");
+    const body = await encrypt(plain, { p256dh: RFC.uaPublic, auth: RFC.auth }, { salt: unb64u(RFC.salt), keys: await pairOf(RFC.asPrivate, RFC.asPublic) });
+    expect(b64u(body)).toBe(RFC.body);
+    const opened = await open(body, await pairOf(RFC.uaPrivate, RFC.uaPublic), unb64u(RFC.uaPublic), unb64u(RFC.auth));
+    expect({ ...opened, plain: b64u(opened.plain), tail: opened.tail.length }).toEqual({ rs: 4096, idlen: 65, ecdhSecret: RFC.ecdhSecret, prkKey: RFC.prkKey, ikm: RFC.ikm, prk: RFC.prk, cek: RFC.cek, nonce: RFC.nonce, plain: RFC.plaintext, tail: 0 });
+  });
+
+  it("makes a new key and salt for every message, and the phone opens each", async () => {
+    const phone = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const point = new Uint8Array((await crypto.subtle.exportKey("raw", phone.publicKey)) as ArrayBuffer);
+    const auth = crypto.getRandomValues(new Uint8Array(16));
+    const said = enc.encode(JSON.stringify({ t: "新订单 · 本周大米团", b: "第 8 单 · $38.00", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" }));
+    const [one, two] = await Promise.all([encrypt(said, { p256dh: b64u(point), auth: b64u(auth) }), encrypt(said, { p256dh: b64u(point), auth: b64u(auth) })]);
+    expect(b64u(one.slice(0, 16))).not.toBe(b64u(two.slice(0, 16)));
+    expect(b64u(one.slice(21, 86))).not.toBe(b64u(two.slice(21, 86)));
+    for (const body of [one, two]) expect(new TextDecoder().decode((await open(body, phone, point, auth)).plain)).toBe(new TextDecoder().decode(said));
+  });
+});
+
+describe("the Worker's own key, and its word on each push (RFC 8292)", () => {
+  it("is made once and kept: the same key every time after", async () => {
+    await ensureSchema(env.DB);
+    const now = Date.now();
+    const first = await pushKeys(env.DB, now);
+    expect(unb64u(first.publicKey)).toHaveLength(65);
+    expect((await pushKeys(env.DB, now + 1000)).publicKey).toBe(first.publicKey);
+  });
+
+  it("signs for one push service, for twelve hours, and the signature checks with the public half", async () => {
+    await ensureSchema(env.DB);
+    const now = Date.UTC(2026, 11, 3, 20);
+    const keys = await pushKeys(env.DB, now);
+    const header = await vapid("https://fcm.googleapis.com/fcm/send/abc:def", keys, now);
+    const [, token, k] = /^vapid t=([^,]+), k=(.+)$/.exec(header) ?? [];
+    expect(k).toBe(keys.publicKey);
+    const [head, claims, signature] = token.split(".");
+    expect(JSON.parse(new TextDecoder().decode(unb64u(head)))).toEqual({ typ: "JWT", alg: "ES256" });
+    expect(JSON.parse(new TextDecoder().decode(unb64u(claims)))).toEqual({ aud: "https://fcm.googleapis.com", exp: now / 1000 + 12 * 3600, sub: "https://changle.ca/tuan" });
+    const pub = await crypto.subtle.importKey("raw", unb64u(keys.publicKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    expect(await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, pub, unb64u(signature), enc.encode(`${head}.${claims}`))).toBe(true);
+  });
+});
+
+describe("what a phone may give to be told", () => {
+  const keys = { p256dh: RFC.uaPublic, auth: RFC.auth };
+  it("takes the push services of the browsers there are", () => {
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/dGVzdA:APA91bH",
+      "https://updates.push.services.mozilla.com/wpush/v2/gAAAAAB",
+      "https://web.push.apple.com/QGQ8-Bc9vX",
+      "https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB",
+    ])
+      expect(readSub({ endpoint, keys })?.endpoint).toBe(endpoint);
+  });
+
+  it("refuses any other address, anything not https, keys of the wrong size, and the tests' push service unless it's the tests", () => {
+    const bad = [
+      { endpoint: "http://fcm.googleapis.com/fcm/send/x", keys },
+      { endpoint: "https://fcm.googleapis.com.example.com/x", keys },
+      { endpoint: "https://example.com/push", keys },
+      { endpoint: "https://fcm.googleapis.com:8443/x", keys },
+      { endpoint: "https://user:pw@fcm.googleapis.com/x", keys },
+      { endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: RFC.auth, auth: RFC.auth } },
+      { endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: RFC.uaPublic, auth: RFC.uaPublic } },
+      { endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: `${RFC.uaPublic}=`, auth: RFC.auth } },
+      { endpoint: `https://fcm.googleapis.com/${"x".repeat(1000)}`, keys },
+      { endpoint: "https://push.test/phone", keys },
+      { endpoint: 42, keys },
+      null,
+    ];
+    for (const one of bad) expect(readSub(one)).toBeNull();
+    expect(readSub({ endpoint: "https://push.test/phone", keys }, "push.test")?.endpoint).toBe("https://push.test/phone");
+  });
+});
+
+describe("what a phone is told", () => {
+  const NOW = Date.UTC(2026, 11, 3, 20);
+  const book = (): OfferBook => sampleBook(NOW);
+  const orderOf = (more: Record<string, unknown> = {}, extra: Partial<Order> = {}): Order => {
+    const taken = takeOrder({ name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: "west", lines: [{ itemId: "rice", qty: 1000 }], ...more }, book(), NOW);
+    if (!taken.ok) throw new Error(taken.error);
+    return { code: "ABC123", offerId: "aaaa2222", seq: 8, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note, status: "new", paidAt: null, pickedAt: null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, off: taken.off, deals: taken.deals, dealCode: taken.dealCode, pieces: taken.pieces, rev: 0, createdAt: NOW, updatedAt: NOW, lines: taken.lines.map((line) => ({ ...line, actual: null })), ...extra };
+  };
+
+  it("a merchant: the new order's number, what it comes to and how it goes, never who it's from", () => {
+    const order = orderOf();
+    expect(newOrderMessage("zh", book(), order)).toEqual({ t: "新订单 · 本周大米团 · 周五到货", b: "第 8 单 · $38.00 · 自提 温哥华西区", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
+    expect(newOrderMessage("en", book(), order)).toEqual({ t: "New order · 本周大米团 · 周五到货", b: "No. 8 · $38.00 · pickup (温哥华西区)", u: "/tuan/my/t/aaaa2222", g: "order-ABC123" });
+    const delivered = orderOf({ how: "delivery", pickupId: undefined, ruleId: "rmd", address: "123 Main St, Richmond" });
+    expect(newOrderMessage("zh", book(), delivered).b).toBe("第 8 单 · $43.00 · 送货 列治文");
+    for (const said of [newOrderMessage("zh", book(), delivered), newOrderMessage("en", book(), delivered)]) expect(JSON.stringify(said)).not.toMatch(/王阿姨|604|0134|Main St/);
+    const store: OfferBook = { ...book(), offer: { ...book().offer, kind: "store" } };
+    expect(newOrderMessage("zh", store, order).t).toBe("新订单 · 店里的商品");
+  });
+
+  it("a buyer: each move of their order, in their language, and where and when once the goods are in", () => {
+    const order = orderOf();
+    const said = (event: Parameters<typeof orderMessage>[0], b: OfferBook = book(), o: Order = order) => [orderMessage(event, "zh", b, o), orderMessage(event, "en", b, o)].map(({ t, b: line }) => `${t} | ${line}`);
+    expect(said("confirmed")).toEqual(["商家确认了你的订单 | 大米团（测试） · 本周大米团 · 周五到货 · 付款时在备注里写订单号 ABC123", "Your order is confirmed | 大米团（测试） · 本周大米团 · 周五到货 · Put ABC123 in the payment note"]);
+    expect(said("paid")).toEqual(["商家收到了你的付款 | 大米团（测试） · 本周大米团 · 周五到货", "The merchant got your payment | 大米团（测试） · 本周大米团 · 周五到货"]);
+    expect(said("cancelled")).toEqual(["订单被取消了 | 大米团（测试） · 本周大米团 · 周五到货 · ABC123", "Your order was cancelled | 大米团（测试） · 本周大米团 · 周五到货 · ABC123"]);
+    // the goods in: the pickup point and its hours, or the merchant's own line on when
+    expect(said("arrived")).toEqual(["到货了，可以去取了 | 温哥华西区 · 周五 4–7pm", "In: ready to pick up | 温哥华西区 · 周五 4–7pm"]);
+    const arrived: OfferBook = { ...book(), offer: { ...book().offer, arrived: { at: NOW, note: "周六上午 10 点到 12 点" } } };
+    expect(said("arrived", arrived)[0]).toBe("到货了，可以去取了 | 温哥华西区 · 周六上午 10 点到 12 点");
+    const delivered = orderOf({ how: "delivery", pickupId: undefined, ruleId: "rmd", address: "123 Main St, Richmond" });
+    expect(said("arrived", arrived, delivered)).toEqual(["到货了，按约好的时间送 | 周六上午 10 点到 12 点", "In: coming as arranged | 周六上午 10 点到 12 点"]);
+    expect(said("sent", book(), { ...delivered, track: "Canada Post 1234 5678" })).toEqual(["已寄出 | 大米团（测试） · 本周大米团 · 周五到货 · 单号 Canada Post 1234 5678", "Posted | 大米团（测试） · 本周大米团 · 周五到货 · Tracking Canada Post 1234 5678"]);
+    expect(orderMessage("paid", "zh", book(), order)).toMatchObject({ u: "/tuan/o/ABC123", g: "order-ABC123" });
+  });
+});

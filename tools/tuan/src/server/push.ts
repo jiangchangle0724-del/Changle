@@ -1,0 +1,191 @@
+// 手机推送, sent (src/engine/push.ts says what): Web Push as the browsers take it.
+//   - The Worker's own key pair (VAPID, RFC 8292) is made the first time it's needed and kept in
+//     the database (push_keys, migrations/0023_push.sql): nothing to set on Cloudflare. Only its
+//     public half leaves the Worker (GET /tuan/api/push): phones subscribe with it, and each push
+//     is signed with the private half, so a push service takes it as ours.
+//   - Each message is encrypted for its phone alone (RFC 8291, one aes128gcm record), so the push
+//     service carries it unread.
+//   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
+// The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
+// which only they have; with it, its host (push.test) is the one more a phone may give.
+import { ORDERS_PER_PHONE, PUSH_SENDS_MAX, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub } from "../engine/push";
+
+/** The record size this sends with: every message here is one record, well under it. */
+const RECORD_SIZE = 4096;
+/** How long a push service keeps a message for a phone that's off: a day. */
+const TTL_S = 86_400;
+/** Who's sending, for a push service that wants to say something about it (RFC 8292 "sub"). */
+const SENDER = "https://changle.ca/tuan";
+/** The stand-in push service's host, in the tests only. */
+export const TEST_PUSH_HOST = "push.test";
+
+const enc = new TextEncoder();
+
+export function b64u(bytes: Uint8Array | ArrayBuffer): string {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let text = "";
+  for (const byte of view) text += String.fromCharCode(byte);
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function unb64u(text: string): Uint8Array {
+  const raw = atob(text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+const join = (...parts: Uint8Array[]): Uint8Array => {
+  const out = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+};
+
+async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, length: number): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8));
+}
+
+/**
+ * RFC 8291: `plain` for one phone (its public key and secret), as one aes128gcm record: the salt,
+ * the record size, this message's own public key, then the record. A new key pair and salt for each
+ * message; `fixed` gives them, for the tests only (the RFC's own example).
+ */
+export async function encrypt(plain: Uint8Array, phone: Pick<PushSub, "p256dh" | "auth">, fixed?: { salt: Uint8Array; keys: CryptoKeyPair }): Promise<Uint8Array> {
+  const theirs = unb64u(phone.p256dh);
+  const keys = fixed?.keys ?? ((await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair);
+  const ours = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer);
+  const them = await crypto.subtle.importKey("raw", theirs, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  // (the Workers types call the field "$public"; the runtime, as every browser, reads "public")
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: them } as unknown as SubtleCryptoDeriveKeyAlgorithm, keys.privateKey, 256));
+  const ikm = await hkdf(unb64u(phone.auth), shared, join(enc.encode("WebPush: info\0"), theirs, ours), 32);
+  const salt = fixed?.salt ?? crypto.getRandomValues(new Uint8Array(16));
+  const cek = await hkdf(salt, ikm, enc.encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(salt, ikm, enc.encode("Content-Encoding: nonce\0"), 12);
+  const key = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  // (the one record is the last: its padding starts with 2)
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, key, join(plain, Uint8Array.of(2))));
+  const head = new Uint8Array(16 + 4 + 1 + ours.length);
+  head.set(salt, 0);
+  new DataView(head.buffer).setUint32(16, RECORD_SIZE);
+  head[20] = ours.length;
+  head.set(ours, 21);
+  return join(head, sealed);
+}
+
+export interface PushKeys {
+  /** the public key, as a phone subscribes with it: the uncompressed point, base64url */
+  publicKey: string;
+  privateJwk: JsonWebKey;
+}
+
+/** This Worker's key pair, made and kept the first time it's asked for (two at once: the one that went in). */
+export async function pushKeys(db: D1Database, now: number): Promise<PushKeys> {
+  const read = () => db.prepare("SELECT public_key, private_jwk FROM push_keys WHERE id = 1").first<{ public_key: string; private_jwk: string }>();
+  let row = await read();
+  if (!row) {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+    const publicKey = b64u((await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer);
+    const privateJwk = (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey;
+    await db.prepare("INSERT OR IGNORE INTO push_keys (id, public_key, private_jwk, created_at) VALUES (1, ?, ?, ?)").bind(publicKey, JSON.stringify(privateJwk), now).run();
+    row = await read();
+    if (!row) throw new Error("push keys");
+  }
+  return { publicKey: row.public_key, privateJwk: JSON.parse(row.private_jwk) as JsonWebKey };
+}
+
+/** RFC 8292: this Worker vouches for a push, to one push service, for twelve hours. */
+export async function vapid(endpoint: string, keys: PushKeys, now: number): Promise<string> {
+  const part = (data: unknown) => b64u(enc.encode(JSON.stringify(data)));
+  const signed = `${part({ typ: "JWT", alg: "ES256" })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: SENDER })}`;
+  const key = await crypto.subtle.importKey("jwk", keys.privateJwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(signed));
+  return `vapid t=${signed}.${b64u(signature)}, k=${keys.publicKey}`;
+}
+
+// ---------- the phones that asked ----------
+
+export type PushKind = "merchant" | "order";
+export interface KeptSub extends PushSub {
+  lang: PushLang;
+  /** the account's email, or the order's code */
+  ref: string;
+}
+
+/** The stand-in push service, in the tests only. */
+const sinkOf = (env: Env): Fetcher | undefined => (env as Env & { PUSH_SINK?: Fetcher }).PUSH_SINK;
+/** The one more host a phone may give: the stand-in's, where there is one. */
+export const testHostOf = (env: Env): string | undefined => (sinkOf(env) ? TEST_PUSH_HOST : undefined);
+
+/** A phone asks to be told of an account's new orders, or of an order: kept (again, with its keys and language as now), the oldest beyond the limits let go. */
+export async function keepSub(db: D1Database, kind: PushKind, ref: string, sub: PushSub, lang: PushLang, now: number): Promise<void> {
+  await db.batch([
+    db
+      .prepare("INSERT INTO push_subs (kind, ref, endpoint, p256dh, auth, lang, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (kind, ref, endpoint) DO UPDATE SET p256dh = ?4, auth = ?5, lang = ?6, created_at = ?7")
+      .bind(kind, ref, sub.endpoint, sub.p256dh, sub.auth, lang, now),
+    // (a browser that subscribed anew gave new keys: wherever else this phone is kept too)
+    db.prepare("UPDATE push_subs SET p256dh = ?2, auth = ?3 WHERE endpoint = ?1").bind(sub.endpoint, sub.p256dh, sub.auth),
+    db
+      .prepare("DELETE FROM push_subs WHERE kind = ?1 AND ref = ?2 AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE kind = ?1 AND ref = ?2 ORDER BY created_at DESC LIMIT ?3)")
+      .bind(kind, ref, kind === "order" ? SUBS_PER_ORDER : SUBS_PER_ACCOUNT),
+    db
+      .prepare("DELETE FROM push_subs WHERE kind = 'order' AND endpoint = ?1 AND ref NOT IN (SELECT ref FROM push_subs WHERE kind = 'order' AND endpoint = ?1 ORDER BY created_at DESC LIMIT ?2)")
+      .bind(sub.endpoint, ORDERS_PER_PHONE),
+  ]);
+}
+
+export async function dropSub(db: D1Database, kind: PushKind, ref: string, endpoint: string): Promise<void> {
+  await db.prepare("DELETE FROM push_subs WHERE kind = ? AND ref = ? AND endpoint = ?").bind(kind, ref, endpoint).run();
+}
+
+/** The phones kept for these accounts or orders. */
+export async function subsOf(db: D1Database, kind: PushKind, refs: readonly string[]): Promise<KeptSub[]> {
+  if (!refs.length) return [];
+  const marks = refs.map((_, at) => `?${at + 2}`).join(", ");
+  const { results } = await db
+    .prepare(`SELECT ref, endpoint, p256dh, auth, lang FROM push_subs WHERE kind = ?1 AND ref IN (${marks}) ORDER BY created_at DESC`)
+    .bind(kind, ...refs)
+    .all<{ ref: string; endpoint: string; p256dh: string; auth: string; lang: string }>();
+  return results.map((row) => ({ ...row, lang: row.lang === "en" ? "en" : "zh" }));
+}
+
+/** The order codes of a group buy, standing and not yet handed over, that some phone asked to be told of. */
+export async function toldOrders(db: D1Database, offerId: string): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT DISTINCT o.code AS code FROM orders o JOIN push_subs s ON s.kind = 'order' AND s.ref = o.code WHERE o.offer_id = ? AND o.status != 'cancelled' AND o.picked_at IS NULL")
+    .bind(offerId)
+    .all<{ code: string }>();
+  return results.map((row) => row.code);
+}
+
+/**
+ * Each phone its own message (one phone once, whatever it was kept for), PUSH_SENDS_MAX at most;
+ * best effort: a push that fails is noted and passed by, and a phone its service says is gone is
+ * let go. `urgent`: a new order, which a merchant should hear of at once.
+ */
+export async function sendPushes(env: Env, sends: readonly { sub: KeptSub; message: PushMessage }[], now: number, urgent = false): Promise<void> {
+  const once = [...new Map(sends.map((send) => [send.sub.endpoint, send])).values()].slice(0, PUSH_SENDS_MAX);
+  if (!once.length) return;
+  if (sends.length > PUSH_SENDS_MAX) console.error("tuan push: more phones than one go takes", sends.length);
+  const keys = await pushKeys(env.DB, now);
+  const sink = sinkOf(env);
+  const gone: string[] = [];
+  await Promise.all(
+    once.map(async ({ sub, message }) => {
+      try {
+        const body = await encrypt(enc.encode(JSON.stringify(message)), sub);
+        const init: RequestInit = {
+          method: "POST",
+          headers: { authorization: await vapid(sub.endpoint, keys, now), "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: String(TTL_S), urgency: urgent ? "high" : "normal" },
+          body,
+        };
+        const res = sink ? await sink.fetch(sub.endpoint, init) : await fetch(sub.endpoint, init);
+        if (res.status === 404 || res.status === 410) gone.push(sub.endpoint);
+        else if (!res.ok) console.error("tuan push", res.status, new URL(sub.endpoint).host);
+      } catch (e) {
+        console.error("tuan push", e);
+      }
+    }),
+  );
+  if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+}
