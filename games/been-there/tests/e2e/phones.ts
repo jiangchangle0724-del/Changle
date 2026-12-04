@@ -132,8 +132,10 @@ export async function joinWithTeam(p: Phone, code: string) {
  */
 export async function quizOff(host: Phone) {
   const box = host.page.getByRole("checkbox", { name: /城市抢答|City trivia/ });
-  await box.uncheck();
-  await expect(box).not.toBeChecked();
+  // (the box shows what the room says, which comes back a moment after the tap: tapped, then waited
+  // for; `uncheck` wants it changed the instant it has tapped, and failed on a busy machine)
+  if (await box.isChecked()) await box.click();
+  await expect(box).not.toBeChecked({ timeout: 10_000 });
 }
 
 /**
