@@ -54,6 +54,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
+import { Room, type RoomNow } from "./room";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
 export interface CamIn {
@@ -124,6 +125,8 @@ export interface FrameIn {
   mask: string;
   /** The globe in the middle: the team on turn's city, the latest flight, the table's rest (globe.ts). */
   globe?: GlobeIn | null;
+  /** How far through its day the room is (0 to 1: room.ts), the game's time. */
+  day?: number;
 }
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -149,6 +152,10 @@ export interface WorldOptions {
   globe?: GlobeOptions;
   /** The step of `QUALITY` to start at (this visit found it slow before: ui/World3D.tsx). */
   quality?: number;
+  /** The room the board sits in (room.ts): a wooden table under it, the window's sun and the lamp.
+   * `soft`: the table ends softly round the board (the big screen's, its board unframed in the page).
+   * `onLook`: the room looks different now (the far wall and its glow, for the haze of a move). */
+  room?: { soft: boolean; onLook(now: RoomNow): void };
 }
 export interface WorldApi {
   dispose(): void;
@@ -898,6 +905,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   );
   face.rotation.x = -Math.PI / 2;
   face.renderOrder = -10;
+  // (the board's own shadow on the table)
+  face.castShadow = !!o.room;
   const edge = new Mesh(
     new CylinderGeometry(R, R, T, 192, 1, true),
     new MeshStandardMaterial({
@@ -908,6 +917,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   );
   edge.position.y = -T / 2;
   edge.receiveShadow = true;
+  edge.castShadow = !!o.room;
   const lip = new Mesh(
     new CylinderGeometry(R + 0.25, R + 0.25, 2.2, 192, 1, true),
     new MeshStandardMaterial({
@@ -947,7 +957,23 @@ export function mountWorld(o: WorldOptions): WorldApi {
   contact.rotation.x = -Math.PI / 2;
   contact.position.y = -T + 0.2;
   contact.renderOrder = -5;
+  // (on the room's table the board casts a real shadow: this is only the dark where the two meet)
+  if (o.room) {
+    (contact.material as MeshBasicMaterial).color.set("#2a1608");
+    (contact.material as MeshBasicMaterial).opacity = 0.55;
+    contact.scale.setScalar(0.965);
+    contact.position.y = -T + 0.6;
+  }
   scene.add(face, edge, lip, contact);
+  const room = o.room ? new Room(R, T, o.room.soft) : null;
+  if (room) {
+    scene.add(room.root);
+    // (the lamp's shadows reach the things on the table round the board)
+    kc.left = kc.bottom = -860;
+    kc.right = kc.top = 860;
+    kc.updateProjectionMatrix();
+  }
+  let look = "";
 
   const town = new Town(scene);
   // (each city's landmark on its space: static, built once)
@@ -1075,6 +1101,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       shownH = f.h;
       renderer.setPixelRatio(dpr);
       renderer.setSize(f.w, f.h, false);
+      room?.size(f.w, f.h, dpr);
     }
     if (f.mask !== maskShown) {
       maskShown = f.mask;
@@ -1097,6 +1124,21 @@ export function mountWorld(o: WorldOptions): WorldApi {
       );
     at(0.75, 0.95, 1400, key.position);
     at(Math.PI - 0.4, 0.5, 1400, rim.position);
+    if (room) {
+      // (the room's own light for this moment of its day: the sun through the window, or the lamp)
+      const r = room.update(f.day ?? 0, yaw, key, hemi);
+      rim.intensity = 1.5 * (0.35 + 0.65 * Math.min(1, r.sun / 2));
+      scene.environmentIntensity = 0.25 + 0.4 * hemi.intensity;
+      renderer.toneMappingExposure = r.exposure;
+      (catcher.material as ShadowMaterial).opacity = 0.42 * Math.min(1, Math.max(0.35, r.keyI / 1.3));
+      const said = `${r.wall}${r.glow}`;
+      if (said !== look) {
+        look = said;
+        o.room!.onLook(r);
+      }
+      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
+        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall };
+    }
     globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
@@ -1209,6 +1251,16 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     renderer.render(scene, camera);
     o.canvas.style.visibility = "";
+    // (tests: what was drawn at spots of the frame, read while the drawing is still there)
+    const spots = (window as unknown as { __w3dLook?: [number, number][] }).__w3dLook;
+    if (spots && (window as unknown as { __w3dDebug?: boolean }).__w3dDebug) {
+      const gl = renderer.getContext();
+      const px = new Uint8Array(4);
+      (window as unknown as { __w3dSeen: number[][] }).__w3dSeen = spots.map(([fx, fy]) => {
+        gl.readPixels(Math.round(fx * gl.drawingBufferWidth), Math.round((1 - fy) * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        return [...px];
+      });
+    }
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
       (window as unknown as { __w3dQuality: number }).__w3dQuality = level;
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug && globe)

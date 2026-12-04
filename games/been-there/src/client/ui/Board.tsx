@@ -590,7 +590,7 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} onShown={setW3d} onGlobe={setGlobe3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} soft={!zoomable} onShown={setW3d} onGlobe={setGlobe3d} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
         <div class="board-cam">

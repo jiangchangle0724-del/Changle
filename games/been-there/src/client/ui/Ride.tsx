@@ -417,6 +417,12 @@ export function Ride({
     const board = $<HTMLElement>(".ride-board");
     const rowEls = Array.from(el.querySelectorAll<HTMLElement>(".ride-board .row"));
     const sky = el.parentElement?.querySelector<HTMLElement>(".ride-sky") ?? null;
+    // (with the 3D board, what the camera looks into far off is the room the board sits in: its wall
+    // and the window's glow on it, as its day has them now; styles.css .boardwrap.w3d .ride-sky)
+    if (sky && stage.room) {
+      sky.style.setProperty("--room-wall", stage.room.wall);
+      sky.style.setProperty("--room-glow", stage.room.glow);
+    }
     const wrapEl = el.parentElement;
     // (the camera moves the board's frame, not the drawing itself: a browser lays SVG text out again
     // whenever the drawing's own transform changes)

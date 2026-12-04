@@ -137,7 +137,7 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 | `src/client/art/satellite.ts`, `SatMap.ts`, `src/client/media/map/`, `scripts/satellite.mjs` | The real world in the middle: where the sun is, the pictures (made by the script from NASA's), and their painting under the board. |
 | `src/client/art/dice.tsx`, `Passport.tsx`, `LandingCard.tsx`, `icons.tsx`, `texture.ts` | Dice, the passport, the arrival card, small icons, paper grain and stamp speckle. |
 | `src/client/globe/` | The big screen's 3D globe (three.js): the real world day and night, city lights, flights. |
-| `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/travelers/` | The board in 3D: the travelers (real people, their moves, their things), the light and shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
+| `src/client/world3d/`, `ui/World3D.tsx`, `ui/stage3d.ts`, `src/client/media/3d/`, `scripts/travelers/` | The board in 3D: the travelers (real people, their moves, their things), the globe in the middle, the room it sits in (`room.ts`: the table, the window's sun through the day, the lamp at night), the shadows, the board's edge; how the layer is fed from the 2D board, and how the models are made. |
 | `src/client/ui/` | The screens: `Game.tsx` (phone), `Screen.tsx` (big screen), `Board.tsx` and `mapView.ts` (the board, and its size and drag on a phone), `Decision.tsx` (the questions a team answers; `aim.ts` the spaces they're about, lit on the board), `Trivia.tsx` (the waiting teams' quiz: the pop-up and the card to read), `TurnClock.tsx` (the turn clock's countdown), `Moments.tsx` (dice, banknotes, cards; `notes.ts` the bills a sum is paid in), `Ride.tsx` and `ridePlan.ts` (the first-person move), `Touchdown.tsx`, `Finale.tsx`, `Lobby.tsx`, `Home.tsx`, `Settings.tsx`, `Fullscreen.tsx`, `common.tsx` (team colours, chips, buttons). |
 | `src/client/sound.ts`, `controls.ts`, `fullscreen.ts`, `keyboard.ts` | Sounds; vibration and shake to roll; full screen; sheets above a phone's keyboard. |
 | `src/client/music.ts`, `ui/localSong.ts`, `ui/Local.tsx`, `src/client/local.ts`, `src/client/songs.json` | Being there: the local hit a second visit plays (the player; which song, when, on which device; "Now playing"), the arrival card's local part, prices in local money, and the data (songs, hellos, exchange rates). |
@@ -645,10 +645,35 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   A token's walk writes where it is as it goes (`data-x`, `data-y`); a walk cut short by the next move
   puts the token where the board has it now (`data-hx`, `data-hy`, its own spot as last drawn), so
   neither it nor its traveler is left part of the way, or on another team's spot.
-* **The board is a thing on the table.** A real edge goes down from its rim (its top a lit line), and
-  its soft shadow lies on the table round it; the 2D board's drawn edge and shadow step aside.
-* **Light.** A warm lamp up behind the viewer's left (it stays put in the room as the table turns), a
-  cool sky, a blue rim light from across the table; soft shadows fall on the board.
+* **The board is a thing on a table, in a room** (`world3d/room.ts`). A real edge goes down from its
+  rim (its top a lit line) onto a wooden table (planks of oak, their grain drawn once: no picture
+  file), which takes the board's real shadow and the travelers'; the 2D board's drawn edge and shadow
+  step aside. The board turns on the table as a lazy Susan does: the room stays put on the screen
+  (the table, the light and the things on it are turned with the camera each frame). A traveler's
+  things lie round the board where a phone's corners show the table: a passport on a boarding pass
+  (护照 PASSPORT, 登机牌 BOARDING PASS), a pack of the game's cards (a gold compass rose on the
+  night's blue), a cup of tea. Far off the table goes into the room's haze, the colour of its far
+  wall; a move's low camera looks into that (`.ride-sky` wears the wall and the window's glow on it as
+  they are when the move begins: `stage.room` in `ui/stage3d.ts`, `--room-wall`, `--room-glow`), not
+  into a night sky, and the board's middle is its own dark base
+  there, not a hole to the map under it.
+* **Light, and the time of day.** The room has a day of 24 minutes (`DAY_MS`), on the game's own
+  clock (from when it started: every screen in a room is at the same moment): early afternoon, a
+  golden hour, sunset, dusk, a night under the lamp over the table, dawn, morning, round again
+  (`DAY` in `room.ts`, `lightAt`: nothing jumps, `tests/room3d.test.ts`). A quick game sees the sun
+  go down; a long one, the morning. By day the sun comes through a window behind the viewer's right:
+  the scene's one shadow-casting light, so the travelers' shadows grow long and warm as it sinks; at
+  night that light is the lamp. The board's face is the page's own, under the canvas, so the room's
+  light reaches it as a wash drawn over it and over the table alike: the window's six panes of sun
+  with the bars' shadows between them (kept on the board, where a phone looks: low on the right in
+  the afternoon, in long shafts across to the left by sunset), the lamp's pool, and a tint of shade
+  where neither reaches (most at night, when the table's corners go dark). The sun shows stronger on
+  the wood than on the board, whose names stay easy to read at every hour. The air (a sky light from
+  above, the table's warmth from below), the blue rim light and the exposure follow the hour too.
+  A test can hold the hour (`window.__w3dDay`, 0 to 1) and read it (`window.__w3dRoom`).
+* **On the big screen** the board stands in the page with no frame round it: the table ends softly
+  round the board and at the edge of the board's box, a round table lit in the dark, and nothing lies
+  on it (`soft`).
 * **When it shows.** The setting (Settings, "3D board and real travellers": on unless turned off;
   off on a phone with little memory or data saver unless turned on), WebGL, motion not reduced, a
   leaning board. Frames taking more than 30 ms on average over four seconds, it draws less, a step at
@@ -661,7 +686,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 195 KB gzipped, the globe's two pictures 200 KB, all loaded once the game is up; a
+  `world3d.js` 202 KB gzipped (the room is drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.
