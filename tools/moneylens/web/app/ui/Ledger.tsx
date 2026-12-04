@@ -174,7 +174,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       }} />}
       <div class="ledger-filters">
       <div class="field">
-        <label class="field-label" for="ledger-account">
+        <label class="field-label sr-only" for="ledger-account">
           {t("ledgerAccount")}
         </label>
         <select id="ledger-account" value={filter} onChange={(e) => (setFilter((e.currentTarget as HTMLSelectElement).value), setMost(PAGE), setOpen(null))}>
@@ -188,12 +188,12 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
         </select>
       </div>
       <div class="field">
-        <label class="field-label" for="ledger-search">
+        <label class="field-label sr-only" for="ledger-search">
           {t("ledgerSearch")}
         </label>
         <span class="search-box">
           <svg class="search-sign" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 1 0 0-13ZM15.5 15.5 20 20" /></svg>
-          <input id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" onInput={(e) => (setSearch((e.currentTarget as HTMLInputElement).value), setMost(PAGE))} aria-describedby="ledger-count" />
+          <input id="ledger-search" type="search" value={search} maxLength={100} autoComplete="off" placeholder={t("ledgerFindHint")} onInput={(e) => (setSearch((e.currentTarget as HTMLInputElement).value), setMost(PAGE))} aria-describedby="ledger-count" />
         </span>
       </div>
       </div>
