@@ -4,6 +4,7 @@
 // Also what the mails about new reviews say, and the 每日小结 a shop can ask for each morning.
 import { amountText, dollars, MILLI } from "./money";
 import type { Pulse } from "./pulse";
+import { slotOf, slotText } from "./slots";
 import { dueOf } from "./summary";
 import { weighed, type OfferBook, type Order } from "./types";
 
@@ -30,9 +31,11 @@ function orderText(book: OfferBook, order: Order, zh: boolean): string {
   const rule = order.how === "delivery" ? book.rules.find((r) => r.id === order.ruleId) : undefined;
   const place = order.how === "pickup" ? (book.points.find((p) => p.id === order.pickupId)?.name ?? "") : (rule?.label ?? "");
   const head = zh ? `第 ${order.seq} 位 ${order.name}：` : `No. ${order.seq} ${order.name}: `;
+  // (预约时间: the time booked, after the place)
+  const slot = slotOf(order);
   const tail = zh
-    ? `，${order.final === null ? "预估 " : ""}${amount}，${order.how === "pickup" ? "自提" : rule?.kind === "post" ? "邮寄" : "送货"} ${place}`
-    : `, ${order.final === null ? "about " : ""}${amount}, ${order.how === "pickup" ? "pickup at" : rule?.kind === "post" ? "by post to" : "delivery to"} ${place}`;
+    ? `，${order.final === null ? "预估 " : ""}${amount}，${order.how === "pickup" ? "自提" : rule?.kind === "post" ? "邮寄" : "送货"} ${place}${slot ? `，约 ${slotText(slot, "zh")}` : ""}`
+    : `, ${order.final === null ? "about " : ""}${amount}, ${order.how === "pickup" ? "pickup at" : rule?.kind === "post" ? "by post to" : "delivery to"} ${place}${slot ? `, booked ${slotText(slot, "en")}` : ""}`;
   return `${head}${clip(items, Math.max(20, 200 - Array.from(head).length - Array.from(tail).length))}${tail}`;
 }
 

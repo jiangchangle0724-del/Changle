@@ -12,9 +12,9 @@ import { centsOf, multiFor } from "../../engine/multi";
 import { fullName, weighed } from "../../engine/types";
 import { allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
 import { MyCoupon } from "./Deals";
-import { dayText, t, whenText } from "../i18n";
+import { dayText, slotWords, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconClock, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
 import { InstallCard } from "./install";
 import { pushCan, PushToggle } from "./push";
@@ -169,6 +169,13 @@ export function Me() {
                       <span class={`chip${stageOf(card) === "review" ? " chip-new" : stageOf(card) === "cancelled" ? " chip-bad" : stageOf(card) === "done" ? " chip-good" : ""}`}>{standing(card)}</span>
                     </span>
                     <span>{card.store ? t("shopGoods") : card.title}</span>
+                    {/* 预约时间: the time booked, while it's still to come */}
+                    {card.slot && stageOf(card) === "going" && (
+                      <span class="order-slot">
+                        <IconClock size={14} />
+                        {t("orderSlot", { when: slotWords(card.slot) })}
+                      </span>
+                    )}
                     <span class="hint">
                       {t("cartCount", { n: card.pieces })} · {money(card.due)} · {dayText(card.createdAt)} · {card.code}
                     </span>

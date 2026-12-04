@@ -1,0 +1,129 @@
+// 预约时间 (Steve's "继续", 2026-12-04): a group buy, or a shop's own goods, may let buyers book the
+// time they pick up or get their order, as Uber Eats schedules one. The merchant says the days of the
+// week, the hours, how long each time is, how many orders one takes, how soon it may be booked and
+// how many days ahead; the buyer picks one at checkout. Times are Vancouver's (src/engine/time.ts).
+// Pure rules: the server keeps the plan with its group buy and each order's time with the order.
+
+import { vancouverClock, vancouverDay, vancouverTime } from "./time";
+
+export interface SlotPlan {
+  /** the days of the week it runs: 0 Sunday to 6 Saturday */
+  days: number[];
+  /** minutes into the day the first time starts, and the last one ends */
+  from: number;
+  to: number;
+  /** each time's length, in minutes */
+  length: number;
+  /** the most orders one time takes (0: no limit) */
+  cap: number;
+  /** the least minutes from now to a time's start */
+  lead: number;
+  /** the days that can be booked, today the first */
+  ahead: number;
+}
+
+/** A time a buyer may book: when it starts and ends, and whether it's taken up. */
+export interface Slot {
+  at: number;
+  end: number;
+  full: boolean;
+}
+
+/** A day's times (its date on Vancouver's clock: "2026-12-05"). */
+export interface SlotDay {
+  day: string;
+  slots: Slot[];
+}
+
+export const SLOT_LENGTHS = [15, 30, 60, 120] as const;
+export const SLOT_CAP_MAX = 99;
+export const SLOT_LEAD_MAX = 48 * 60;
+export const SLOT_AHEAD_MAX = 14;
+/** The most times a plan makes in a day (fifteen minutes from midnight to midnight). */
+const DAY_MINUTES = 24 * 60;
+
+const whole = (value: unknown, least: number, most: number): value is number => typeof value === "number" && Number.isInteger(value) && value >= least && value <= most;
+
+/** A plan as the merchant's editor sends it: null for none (off), "bad" for one that doesn't hold. */
+export function readSlotPlan(input: unknown): SlotPlan | null | "bad" {
+  if (input === null || input === undefined || input === "") return null;
+  if (typeof input !== "object" || Array.isArray(input)) return "bad";
+  const raw = input as Record<string, unknown>;
+  const days = Array.isArray(raw.days) ? [...new Set(raw.days)] : null;
+  if (!days || !days.length || !days.every((day) => whole(day, 0, 6))) return "bad";
+  if (!whole(raw.length, 15, 120) || !(SLOT_LENGTHS as readonly number[]).includes(raw.length)) return "bad";
+  if (!whole(raw.from, 0, DAY_MINUTES) || !whole(raw.to, 0, DAY_MINUTES) || raw.to - raw.from < raw.length || raw.from % 15 || raw.to % 15) return "bad";
+  if (!whole(raw.cap, 0, SLOT_CAP_MAX) || !whole(raw.lead, 0, SLOT_LEAD_MAX) || !whole(raw.ahead, 1, SLOT_AHEAD_MAX)) return "bad";
+  return { days: (days as number[]).sort((a, b) => a - b), from: raw.from, to: raw.to, length: raw.length, cap: raw.cap, lead: raw.lead, ahead: raw.ahead };
+}
+
+/** A plan as the database keeps it (JSON, "" for none): the same rules, and none for one that doesn't hold. */
+export function slotPlanIn(kept: unknown): SlotPlan | null {
+  if (typeof kept !== "string" || !kept) return null;
+  try {
+    const plan = readSlotPlan(JSON.parse(kept));
+    return plan === "bad" ? null : plan;
+  } catch {
+    return null;
+  }
+}
+
+const WEEK_ZH = "日一二三四五六";
+const WEEK_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTH_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A moment's time on Vancouver's clock: "11:30". */
+export const clockOf = (ms: number): string => vancouverClock(ms).slice(11, 16);
+
+/** An order's booked time, or null (none booked). */
+export const slotOf = (order: { slotAt?: number | null; slotEnd?: number | null }): { at: number; end: number } | null => (order.slotAt != null && order.slotEnd != null ? { at: order.slotAt, end: order.slotEnd } : null);
+
+/** A booked time as an order, a mail or a phone says it: "12月5日 周六 11:00–11:30", "Sat Dec 5, 11:00–11:30". */
+export function slotText(slot: { at: number; end: number }, lang: "zh" | "en"): string {
+  const day = vancouverDay(slot.at);
+  const [, month, date] = day.split("-").map(Number);
+  const week = weekdayOf(day);
+  const time = `${clockOf(slot.at)}–${clockOf(slot.end)}`;
+  return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${time}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${time}`;
+}
+
+/** The weekday of a Vancouver date ("2026-12-05": 6, a Saturday). */
+export const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
+/** The Vancouver date so many days after this one. */
+const dayAfter = (day: string, days: number): string => new Date(Date.parse(`${day}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * The times that can be booked now, by day: from today for `ahead` days, on the plan's days of the
+ * week, each starting at least `lead` minutes from now; a time with as many orders as it takes is
+ * full (`taken`: how many orders that stand each time has, by its start). Days with none are left out.
+ */
+export function slotDays(plan: SlotPlan, now: number, taken: ReadonlyMap<number, number>): SlotDay[] {
+  const out: SlotDay[] = [];
+  const today = vancouverDay(now);
+  for (let n = 0; n < plan.ahead; n++) {
+    const day = dayAfter(today, n);
+    if (!plan.days.includes(weekdayOf(day))) continue;
+    const slots: Slot[] = [];
+    for (let start = plan.from; start + plan.length <= plan.to; start += plan.length) {
+      const at = vancouverTime(day, Math.floor(start / 60), start % 60);
+      if (at < now + plan.lead * 60_000) continue;
+      slots.push({ at, end: at + plan.length * 60_000, full: plan.cap > 0 && (taken.get(at) ?? 0) >= plan.cap });
+    }
+    if (slots.length) out.push({ day, slots });
+  }
+  return out;
+}
+
+/**
+ * The time a buyer picked, as the plan has it now: "slot" when the plan has no such time (or not
+ * now), "slotfull" when it's taken up. `kept`: the time the order being changed already has, which
+ * it keeps even once it's too soon to book.
+ */
+export function slotFor(plan: SlotPlan, at: unknown, now: number, taken: ReadonlyMap<number, number>, kept: number | null = null): { at: number; end: number } | "slot" | "slotfull" {
+  if (typeof at !== "number" || !Number.isSafeInteger(at)) return "slot";
+  if (kept !== null && at === kept) return { at, end: at + plan.length * 60_000 };
+  const slot = slotDays(plan, now, taken)
+    .flatMap((day) => day.slots)
+    .find((one) => one.at === at);
+  if (!slot) return "slot";
+  return slot.full ? "slotfull" : { at: slot.at, end: slot.end };
+}

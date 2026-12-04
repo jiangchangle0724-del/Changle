@@ -7,6 +7,7 @@ import type { ShopError } from "./engine/shop";
 import type { Summary } from "./engine/summary";
 import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
+import type { SlotDay } from "./engine/slots";
 import type { Pulse } from "./engine/pulse";
 import type { Applied, Coupon, Deal, SpendDeal } from "./engine/deals";
 import type { Multi } from "./engine/multi";
@@ -127,6 +128,8 @@ export interface OfferPage {
   roster: RosterRow[];
   /** orders that stand */
   orders: number;
+  /** 预约时间: the times that can be booked now, by day (full ones said so); null when there are none to pick */
+  slots: SlotDay[] | null;
   /** the server's clock, for the countdown */
   now: number;
 }
@@ -245,6 +248,8 @@ export interface MineCard {
   mayReview: boolean;
   /** its group buy still takes orders */
   open: boolean;
+  /** 预约时间: the time booked, or null */
+  slot?: { at: number; end: number } | null;
 }
 
 /** A review as anyone sees it, on its shop's page (src/engine/review.ts): no order code, the name kept short. */
@@ -400,6 +405,8 @@ export interface OrderInput {
   lines: { itemId: string; qty: number; price?: number; multi?: string }[];
   /** a code (src/engine/deals.ts): "" or none for none; changing an order, "" takes its code out */
   code?: string;
+  /** 预约时间: the start of the time picked, where the group buy has times to book (not for what's mailed) */
+  slot?: number;
 }
 
 /** An order as its buyer sees it. */
@@ -427,6 +434,8 @@ export interface BuyerOrder {
   createdAt: number;
   updatedAt: number;
   lines: (OrderLine & { amount: number })[];
+  /** 预约时间: the time booked, or null */
+  slot: { at: number; end: number } | null;
 }
 
 export interface OrderPage {
@@ -554,7 +563,7 @@ export interface MyOfferPage {
  */
 export interface MyOfferDoc {
   shop: Pick<Shop, "slug" | "name">;
-  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "roster">;
+  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "roster" | "slots">;
   items: (Item & { used: boolean })[];
   points: (PickupPoint & { used: boolean })[];
   rules: (DeliveryRule & { used: boolean })[];

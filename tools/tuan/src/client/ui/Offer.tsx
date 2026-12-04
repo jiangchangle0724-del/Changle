@@ -12,8 +12,10 @@ import { deliveryFee } from "../../engine/order";
 import { phoneDigits, phoneText } from "../../engine/phone";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
+import { clockOf, type SlotDay } from "../../engine/slots";
+import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
-import { leftText, t, unitName, whenText } from "../i18n";
+import { leftText, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
 import { GoodGone, GoodPage } from "./GoodPage";
@@ -979,7 +981,7 @@ function Roster({ page }: { page: OfferPage }) {
   );
 }
 
-type Problems = Partial<Record<"name" | "phone" | "where" | "address" | "code" | "form", string>>;
+type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form", string>>;
 
 /** A coupon as checkout holds a code. */
 const couponCheck = (coupon: Coupon | null): CodeCheck | null => coupon && { code: coupon.code, off: coupon.off, percent: coupon.percent, min: coupon.min };
@@ -1006,6 +1008,70 @@ interface Typed {
   /** a code the server said this group buy has (src/client/ui/Deals.tsx CodeField); `codeSet`: the buyer chose it (or took it out), so no claimed coupon takes its place */
   code: CodeCheck | null;
   codeSet: boolean;
+  /** 预约时间: the start of the time picked, or null */
+  slot: number | null;
+}
+
+/**
+ * 预约时间 at checkout: the days that have times, sideways (today, tomorrow, then weekdays), and the
+ * picked day's times in a grid; a full one can't be picked, nor one found taken up a moment ago. An
+ * order being changed keeps its own time, even one too soon to book now. No days: it says so.
+ */
+function SlotPicker({ title, days, now, picked, kept, takenUp, problem, onPick }: { title: string; days: readonly SlotDay[]; now: number; picked: number | null; kept: { at: number; end: number } | null; takenUp: ReadonlySet<number>; problem: string | null; onPick: (at: number) => void }) {
+  const today = vancouverDay(now);
+  const keptShown = kept && !days.some((day) => day.slots.some((slot) => slot.at === kept.at)) ? kept : null;
+  const [day, setDay] = useState(() => days.find((one) => one.slots.some((slot) => slot.at === picked))?.day ?? days[0]?.day ?? "");
+  const shown = days.find((one) => one.day === day) ?? days[0];
+  return (
+    <section class="panel" aria-labelledby="slot-title">
+      <h2 class="panel-title" id="slot-title">
+        {title}
+      </h2>
+      {keptShown && (
+        <button type="button" class="slot slot-kept" aria-pressed={picked === keptShown.at} onClick={() => onPick(keptShown.at)}>
+          {t("slotKept", { when: slotWords(keptShown) })}
+        </button>
+      )}
+      {days.length === 0 && !keptShown ? (
+        <p class="problem">{t("slotNone")}</p>
+      ) : (
+        days.length > 0 && (
+          <>
+            <div class="slot-days" role="group" aria-label={t("slotDays")}>
+              {days.map((one) => {
+                const words = slotDayWords(one.day, today);
+                return (
+                  <button type="button" key={one.day} class="slot-day" aria-pressed={one.day === shown?.day} onClick={() => setDay(one.day)}>
+                    <strong>{words.top}</strong>
+                    <span>{words.date}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div class="slot-times" role="group" aria-label={title}>
+              {shown?.slots.map((slot) => {
+                // (an order being changed holds its own time: that one's never full for it)
+                const full = (slot.full && slot.at !== kept?.at) || takenUp.has(slot.at);
+                return (
+                  <button type="button" key={slot.at} class="slot" aria-pressed={picked === slot.at} disabled={full && picked !== slot.at} aria-label={`${slotWords(slot)}${full ? ` · ${t("slotFull")}` : ""}`} onClick={() => onPick(slot.at)}>
+                    <span class="slot-time">
+                      {clockOf(slot.at)}–{clockOf(slot.end)}
+                    </span>
+                    {full && <span class="slot-full">{t("slotFull")}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )
+      )}
+      {problem && (
+        <p class="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </section>
+  );
 }
 
 /** One screen: how to get it, who you are, a note, what it comes to, and the button. */
@@ -1055,12 +1121,16 @@ function Checkout({
         phone: was ? "" : me.phone,
         wechat: was?.wechat ?? me.wechat,
         note: was?.note ?? "",
-        // (an order being changed keeps its code, as it was given)
+        // (an order being changed keeps its code, as it was given; and its time)
         code: was ? codeOf(was.deals) : null,
         codeSet: false,
+        slot: was?.slot?.at ?? null,
       },
   );
   const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
+  // 预约时间: this group buy has times to book, and they're not for what's mailed
+  const booking = page.slots !== null && how !== "post";
+  const [takenUp, setTakenUp] = useState<ReadonlySet<number>>(new Set());
   // who's ordering, as this phone last ordered: a card to check at a glance, opened to change
   // (an order being changed shows its fields, its number fixed); the extras, folded until wanted
   const digitsKnown = !was && phoneDigits(me.phone);
@@ -1132,10 +1202,11 @@ function Checkout({
     if (how !== "pickup" && rule && short > 0) found.where = t("short", { m: money(short) });
     if (how !== "pickup" && !address.trim()) found.address = t("needAddress");
     else if (how === "post" && !POSTCODE_RE.test(address)) found.address = t("needPostcode");
+    if (booking && form.slot === null) found.slot = t("needSlot");
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "" };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1154,6 +1225,12 @@ function Checkout({
       if (why === "item" || why === "qty" || why === "empty") return void onAdjust([], t("errGone"));
       // (a price that moved since the page was read: a sale started or over, or the merchant's change; read again, and said)
       if (why === "price") return void onAdjust([], t("errPrice"));
+      // (预约时间: a time gone or filled meanwhile: marked so here, and another to pick)
+      if (why === "slot" || why === "slotfull") {
+        if (form.slot !== null) setTakenUp((had) => new Set([...had, form.slot as number]));
+        set({ slot: null });
+        return turnBack({ slot: t(why === "slotfull" ? "errSlotFull" : "errSlot") });
+      }
       // (a code it can't have: said by it, and taken back unless it only needs more goods)
       if (why === "code" || why === "codeused" || why === "codeonce" || why === "codemin") {
         if (why !== "codemin") set({ code: null, codeSet: true });
@@ -1239,6 +1316,20 @@ function Checkout({
         )}
         {how !== "pickup" && rule && short > 0 && !problems.where && <p class="problem">{t("short", { m: money(short) })}</p>}
       </section>
+
+      {/* 预约时间: a day, then a time (full ones can't be picked); what's mailed books none */}
+      {booking && (
+        <SlotPicker
+          title={t(how === "pickup" ? "slotPickup" : "slotDelivery")}
+          days={page.slots ?? []}
+          now={page.now}
+          picked={form.slot}
+          kept={was?.slot ?? null}
+          takenUp={takenUp}
+          problem={problems.slot ?? null}
+          onPick={(at) => set({ slot: at })}
+        />
+      )}
 
       <section class="panel">
         <h2 class="panel-title">{t("contactLabel")}</h2>

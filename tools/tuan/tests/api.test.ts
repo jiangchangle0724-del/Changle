@@ -819,7 +819,7 @@ describe("changing a group buy", () => {
     // read, then someone orders the eggs, then the change that drops the eggs arrives: as the tables see it
     const { saveEdit } = await import("../src/server/store");
     await place(at, [["土鸡蛋", 1000]]);
-    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
+    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], slots: null, gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
     expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true), Date.now())).toBe(false);
     expect((await page(at)).items).toHaveLength(5);
     // …and a limit set below what has just been ordered
@@ -1106,7 +1106,7 @@ describe("this phone's orders on its 我的 page", () => {
     const got = await mine();
     // the newest first; the one with the wrong last four isn't there
     expect(got.map((one) => [one.code, one.picked, one.mayReview, one.stars])).toEqual([[second, true, true, null], [first, false, false, null]]);
-    expect(got[1]).toEqual({ code: first, offerId: at.id, title: "本周大米团 · 周五到货", store: false, shop: { slug: at.slug, name: "大米团（测试）" }, status: "new", picked: false, how: "pickup", due: 3800, pieces: 1, createdAt: expect.any(Number), stars: null, mayReview: false, open: true });
+    expect(got[1]).toEqual({ code: first, offerId: at.id, title: "本周大米团 · 周五到货", store: false, shop: { slug: at.slug, name: "大米团（测试）" }, status: "new", picked: false, how: "pickup", due: 3800, pieces: 1, createdAt: expect.any(Number), stars: null, mayReview: false, open: true, slot: null });
     expect(said(await post(`/orders/${second}/review`, { stars: 5 }, { tail: "0102" }))).toBe("ok");
     expect((await mine())[0]).toMatchObject({ code: second, stars: 5, mayReview: false });
     expect(said(await post("/orders/mine", { orders: "everything" }))).toBe("400 bad");
@@ -1160,6 +1160,60 @@ describe("what buyers say", () => {
     expect((await post<MyReview>(`/my/reviews/${third}`, { hidden: true }, { session: SESSION.owner })).data.hidden).toBe(true);
     expect(await shop()).toMatchObject({ stars: null, count: 2 });
     expect((await get<{ reviews: MyReview[] }>(`/my/shops/${at.slug}/reviews`, { session: SESSION.leader })).data.reviews.find((one) => one.code === third)?.hidden).toBe(true);
+  });
+});
+
+describe("预约时间", () => {
+  const PLAN = { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 24 * 60, length: 60, cap: 1, lead: 0, ahead: 2 };
+
+  it("a group buy's plan: its page lists the times, an order books one (no more than a time takes), changes or frees it; what's mailed books none", async () => {
+    const rules = [...offerDoc(Date.now() + DAY).rules, { kind: "post", label: "邮寄", fee: 1500 }];
+    const at = await start({ slots: PLAN, rules });
+    const times = (await page(at)).slots?.flatMap((day) => day.slots) ?? [];
+    expect(times.length).toBeGreaterThan(2);
+    const [first, second] = times;
+    expect(first).toEqual({ at: first.at, end: first.at + 3_600_000, full: false });
+    // none picked, or one the plan hasn't
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0141" }))).toBe("400 slot");
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0141", slot: first.at + 60_000 }))).toBe("400 slot");
+    const one = await place(at, [["五常大米", 1000]], { phone: "604-555-0141", slot: first.at });
+    expect(one.status).toBe(201);
+    expect(one.data.order.slot).toEqual({ at: first.at, end: first.end });
+    // a time takes one order here: the next is turned down, and the page says it's full
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0142", slot: first.at }))).toBe("409 slotfull");
+    expect((await page(at)).slots?.flatMap((day) => day.slots).find((slot) => slot.at === first.at)?.full).toBe(true);
+    // changed to another time: the first frees up; kept as it is: still its own
+    const code = one.data.order.code;
+    const moved = await post<OrderPage>(`/orders/${code}`, order(at, [["五常大米", 1000]], { phone: "604-555-0141", slot: second.at }), { tail: "0141" });
+    expect(moved.data.order.slot).toEqual({ at: second.at, end: second.end });
+    expect((await page(at)).slots?.flatMap((day) => day.slots).find((slot) => slot.at === first.at)?.full).toBe(false);
+    expect(said(await post(`/orders/${code}`, order(at, [["五常大米", 2000]], { phone: "604-555-0141", slot: second.at }), { tail: "0141" }))).toBe("ok");
+    // another order can't take the time it has
+    expect(said(await post(`/orders/${(await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0143", slot: first.at })).data.order.code}`, order(at, [["土鸡蛋", 1000]], { phone: "604-555-0143", slot: second.at }), { tail: "0143" }))).toBe("409 slotfull");
+    // cancelled: its time frees up
+    expect(said(await post(`/orders/${code}/cancel`, {}, { tail: "0141" }))).toBe("ok");
+    expect((await page(at)).slots?.flatMap((day) => day.slots).find((slot) => slot.at === second.at)?.full).toBe(false);
+    // mailed: no time
+    const mailed = await place(at, [["五常大米", 1000]], { phone: "604-555-0144", how: "delivery", ruleId: at.rule("邮寄"), address: "123 Main St, Victoria BC V8W 1A1" });
+    expect(mailed.status).toBe(201);
+    expect(mailed.data.order.slot).toBeNull();
+    // the merchant's page has each order's time; the editor its plan
+    expect((await sheets(at)).orders.find((one) => one.code === code)).toMatchObject({ slotAt: second.at, slotEnd: second.end });
+    expect((await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data.offer.slots).toEqual(PLAN);
+  });
+
+  it("a plan that doesn't hold is turned down; one taken away leaves the orders their times", async () => {
+    const at = await start({ slots: PLAN });
+    const first = (await page(at)).slots?.[0].slots[0];
+    const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0151", slot: first?.at })).data.order.code;
+    const doc = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, { session: SESSION.leader })).data;
+    const save = (slots: unknown) => post(`/my/offers/${at.id}/doc`, { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items: doc.items.map(({ used: _u, ...item }) => item), points: doc.points.map(({ used: _u, ...point }) => point), rules: doc.rules.map(({ used: _u, ...rule }) => rule), deals: doc.deals, slots }, { session: SESSION.leader });
+    expect(said(await save({ ...PLAN, length: 45 }))).toBe("400 slots");
+    expect(said(await save(null))).toBe("ok");
+    expect((await page(at)).slots).toBeNull();
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0151" })).data.order.slot).toEqual({ at: first?.at, end: first?.end });
+    // no plan: an order books no time, whatever it sends
+    expect((await place(at, [["五常大米", 1000]], { phone: "604-555-0152", slot: first?.at })).data.order.slot).toBeNull();
   });
 });
 

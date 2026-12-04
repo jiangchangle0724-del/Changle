@@ -12,12 +12,22 @@ import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
 import { ApiFail, cancelOrder, getOrderHere, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
-import { t, unitName, whenText, type Key } from "../i18n";
+import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { ReviewPanel } from "./Reviews";
-import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, IconClock, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+
+/** 预约时间: the time the buyer booked, where the hours would say when. */
+function SlotLine({ slot }: { slot: { at: number; end: number } }) {
+  return (
+    <p class="order-slot">
+      <IconClock size={14} />
+      {t("orderSlot", { when: slotWords(slot) })}
+    </p>
+  );
+}
 
 export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   useLang();
@@ -249,7 +259,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
               {t("pickup")} · {point?.name ?? ""}
             </h3>
             {point?.address && <Lines text={point.address} />}
-            {point?.hours && <p class="hint">{point.hours}</p>}
+            {order.slot ? <SlotLine slot={order.slot} /> : point?.hours && <p class="hint">{point.hours}</p>}
           </div>
         ) : (
           <div class="fact">
@@ -257,7 +267,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
               {t(rule?.kind === "post" ? "post" : "delivery")} · {rule?.label ?? ""}
             </h3>
             <Lines text={order.address} />
-            {rule?.hours && <p class="hint">{rule.hours}</p>}
+            {order.slot ? <SlotLine slot={order.slot} /> : rule?.hours && <p class="hint">{rule.hours}</p>}
             {order.track && (
               <div class="fact">
                 <h3>{t("trackLabel")}</h3>

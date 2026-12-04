@@ -16,10 +16,11 @@ import { amountText, MILLI, QTY_MAX } from "../../engine/money";
 import { ITEMS_MAX, MONEY_MAX, OFFER_NOTE_MAX, OPEN_FOR_MAX_MS, PHOTOS_MORE, PLACES_MAX, STOCK_MAX, TITLE_MAX, VARIANT_MAX, WEIGHED_STEPS } from "../../engine/offer";
 import { MULTI_CHOICES, multiKey, type Multi } from "../../engine/multi";
 import { SALE_MAX_MS, type Sale } from "../../engine/sale";
+import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engine/slots";
 import { fromField, toField } from "../../engine/time";
 import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
-import { t, unitName, type Key } from "../i18n";
+import { slotWords, t, unitName, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
@@ -84,9 +85,15 @@ interface Draft {
   rules: RuleDraft[];
   /** 满减 and codes (src/engine/deals.ts) */
   deals: Deal[];
+  /** 预约时间 (src/engine/slots.ts): whether buyers book a time; the plan stays while it's off, for turning it on again */
+  slotsOn?: boolean;
+  slotPlan?: SlotPlan;
 }
 
 const DAY = 86_400_000;
+/** 预约时间 as it starts: every day, 10:00 to 20:00, an hour each, no limit, an hour's notice, a week ahead. */
+const SLOT_START: SlotPlan = { days: [0, 1, 2, 3, 4, 5, 6], from: 600, to: 1200, length: 60, cap: 0, lead: 60, ahead: 7 };
+const planOf = (draft: Draft): SlotPlan => draft.slotPlan ?? SLOT_START;
 const blank = (now: number): Draft => ({ title: "", note: "", closes: `${toField(now + 7 * DAY).slice(0, 11)}20:00`, roster: "names", items: [], points: [], rules: [], deals: [] });
 
 /** What the server read out, as the page holds it. `fresh`: for a new group buy, so no part carries an id, and the closing time moves on a week at a time until it is ahead. */
@@ -103,6 +110,8 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
     rules: doc.rules.map(({ id, used, ...rule }) => (fresh ? rule : { ...rule, id, used })),
     // (a new group buy from an old one has its deals too: each code's uses start again there)
     deals: doc.deals,
+    slotsOn: doc.offer.slots != null,
+    slotPlan: doc.offer.slots ?? undefined,
   };
 }
 
@@ -135,6 +144,125 @@ function Field({ label, problem, hint, children }: { label: string; problem?: st
       {children}
       {problem ? <span class="problem">{problem}</span> : hint && <span class="hint">{hint}</span>}
     </label>
+  );
+}
+
+// 预约时间's choices: the week from Monday, how much notice, how far ahead, how many orders a time takes
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const LEADS = [0, 30, 60, 120, 240, 720, 1440, 2880];
+const AHEADS = [1, 2, 3, 7, 14];
+const CAPS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50];
+/** "11:00" from minutes into the day (the day's end, 24:00, is shown as 00:00); and back, to the quarter hour (00:00 as an end is midnight). */
+const clockText = (minutes: number): string => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+function minutesOf(text: string, end: boolean): number | null {
+  const m = /^(\d{1,2}):(\d{2})/.exec(text);
+  if (!m) return null;
+  const minutes = Math.round((Number(m[1]) * 60 + Number(m[2])) / 15) * 15;
+  return end && minutes === 0 ? 24 * 60 : Math.min(minutes, 24 * 60);
+}
+/** A span of time as the choices say it: 30 分钟, 2 小时, 1 天. */
+const spanText = (minutes: number): string => (minutes < 60 ? t("editSlotsMin", { n: minutes }) : minutes < 1440 ? t("editSlotsHr", { n: minutes / 60 }) : t(minutes === 1440 ? "editSlotsDay" : "editSlotsDays", { n: minutes / 1440 }));
+
+/**
+ * 预约时间: whether buyers book the time they pick up or get their order, and when they may. Days of
+ * the week as toggles, the hours, then how long a time is, how many orders it takes, how much notice
+ * and how far ahead; under them, the soonest time a buyer could book with what's set.
+ */
+function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChange: (on: boolean, plan: SlotPlan) => void }) {
+  const set = (change: Partial<SlotPlan>) => onChange(on, { ...plan, ...change });
+  const held = readSlotPlan(plan);
+  const soon = held === "bad" || held === null ? null : (slotDays(held, Date.now(), new Map())[0]?.slots[0] ?? null);
+  const perDay = Math.max(0, Math.floor((plan.to - plan.from) / plan.length));
+  const weekName = (day: number) => t("editSlotsWeek").split(" ")[day];
+  return (
+    <section class="panel" aria-labelledby="slots-title">
+      <div class="stack">
+        <h2 class="panel-title" id="slots-title">
+          {t("editSlots")}
+        </h2>
+        <label class="choice choice-tick">
+          <input type="checkbox" name="slots-on" checked={on} onChange={(event) => onChange(event.currentTarget.checked, plan)} />
+          <span class="tick" aria-hidden="true">
+            <IconCheck size={14} />
+          </span>
+          <span class="choice-what">
+            {t("editSlotsOn")}
+            <span class="hint">{t("editSlotsOnHint")}</span>
+          </span>
+        </label>
+        {on && (
+          <>
+            <fieldset class="choices">
+              <legend class="field-label">{t("editSlotsWhichDays")}</legend>
+              <div class="week">
+                {WEEK.map((day) => (
+                  <button type="button" key={day} class="week-day" aria-pressed={plan.days.includes(day)} onClick={() => set({ days: plan.days.includes(day) ? plan.days.filter((one) => one !== day) : [...plan.days, day].sort((a, b) => a - b) })}>
+                    {weekName(day)}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div class="slot-hours">
+              <Field label={t("editSlotsFrom")}>
+                <input type="time" name="slots-from" step={900} value={clockText(plan.from)} onChange={(event) => set({ from: minutesOf(event.currentTarget.value, false) ?? plan.from })} />
+              </Field>
+              <Field label={t("editSlotsTo")}>
+                <input type="time" name="slots-to" step={900} value={clockText(plan.to)} onChange={(event) => set({ to: minutesOf(event.currentTarget.value, true) ?? plan.to })} />
+              </Field>
+            </div>
+            <div class="slot-hours">
+              <Field label={t("editSlotsLength")}>
+                <select name="slots-length" value={plan.length} onChange={(event) => set({ length: Number(event.currentTarget.value) })}>
+                  {SLOT_LENGTHS.map((length) => (
+                    <option key={length} value={length}>
+                      {spanText(length)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("editSlotsCap")}>
+                <select name="slots-cap" value={plan.cap} onChange={(event) => set({ cap: Number(event.currentTarget.value) })}>
+                  {(CAPS.includes(plan.cap) ? CAPS : [...CAPS, plan.cap].sort((a, b) => a - b)).map((cap) => (
+                    <option key={cap} value={cap}>
+                      {cap === 0 ? t("editSlotsCapAny") : t("editSlotsCapN", { n: cap })}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <div class="slot-hours">
+              <Field label={t("editSlotsLead")}>
+                <select name="slots-lead" value={plan.lead} onChange={(event) => set({ lead: Number(event.currentTarget.value) })}>
+                  {(LEADS.includes(plan.lead) ? LEADS : [...LEADS, plan.lead].sort((a, b) => a - b)).map((lead) => (
+                    <option key={lead} value={lead}>
+                      {lead === 0 ? t("editSlotsLeadNone") : spanText(lead)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("editSlotsAhead")}>
+                <select name="slots-ahead" value={plan.ahead} onChange={(event) => set({ ahead: Number(event.currentTarget.value) })}>
+                  {(AHEADS.includes(plan.ahead) ? AHEADS : [...AHEADS, plan.ahead].sort((a, b) => a - b)).map((ahead) => (
+                    <option key={ahead} value={ahead}>
+                      {ahead === 1 ? t("editSlotsAheadToday") : ahead === 2 ? t("editSlotsAheadTomorrow") : t("editSlotsAheadDays", { n: ahead })}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            {held === "bad" ? (
+              <p class="problem">{t("editErrSlots")}</p>
+            ) : (
+              <p class="hint">
+                {t("editSlotsPerDay", { n: perDay })}
+                {" · "}
+                {soon ? t("editSlotsSoonest", { when: slotWords(soon) }) : t("editSlotsNoneSoon")}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -746,6 +874,8 @@ function whyNot(e: unknown, draft: Draft): string {
       return t("editErrPlace");
     case "deal":
       return t("editErrDeal", { n: at + 1 });
+    case "slots":
+      return t("editErrSlots");
     case "sold":
       return t("editErrSold", { name: draft.items[at]?.name ?? "" });
     case "inuse":
@@ -848,7 +978,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     // left as it was read, it goes back exactly as it was (it may have passed)
     const closesAt = closedAt !== null && draft.closes === toField(closedAt) ? closedAt : fromField(draft.closes);
     const ahead = closesAt !== null && (closesAt === closedAt || (closesAt > now && closesAt <= now + OPEN_FOR_MAX_MS));
-    const problem = !draft.title.trim() ? t("editErrTitle") : !ahead ? t("editErrCloses") : draft.items.length === 0 ? t("editErrItems") : draft.points.length + draft.rules.length === 0 ? t("editErrPlaces") : null;
+    const slots = draft.slotsOn ? readSlotPlan(planOf(draft)) : null;
+    const problem = !draft.title.trim() ? t("editErrTitle") : !ahead ? t("editErrCloses") : draft.items.length === 0 ? t("editErrItems") : draft.points.length + draft.rules.length === 0 ? t("editErrPlaces") : slots === "bad" ? t("editErrSlots") : null;
     if (problem || closesAt === null) return setSaid(problem);
     const doc = {
       title: draft.title.trim(),
@@ -860,6 +991,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       points: draft.points.map(({ used: _used, ...point }) => point),
       rules: draft.rules.map(({ used: _used, ...rule }) => rule),
       deals: draft.deals,
+      slots,
     };
     setBusy(true);
     setSaid(null);
@@ -1034,6 +1166,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               )}
             </div>
           </section>
+
+          <SlotsPanel on={draft.slotsOn ?? false} plan={planOf(draft)} onChange={(on, plan) => setDraft({ ...draft, slotsOn: on, slotPlan: plan })} />
 
           {/* 满减 and codes (src/engine/deals.ts) */}
           <section class="panel">

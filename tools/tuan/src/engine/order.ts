@@ -1,5 +1,6 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
+import { slotFor } from "./slots";
 import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
@@ -53,6 +54,8 @@ export interface Taken {
   deals: Applied[];
   dealCode: string;
   pieces: number;
+  /** 预约时间: the time booked, or none (no plan, or mailed) */
+  slot: { at: number; end: number } | null;
 }
 
 export type RefusalCode =
@@ -74,7 +77,9 @@ export type RefusalCode =
   | "codemin" // goods under the code's minimum (min: that minimum)
   | "codeused" // the code has been given as many times as it may
   | "codeonce" // the code goes once a phone number, and this one has had it
-  | "price"; // a price that isn't what the phone showed: a sale started or over, or the merchant changed it (prices: what they are now)
+  | "price" // a price that isn't what the phone showed: a sale started or over, or the merchant changed it (prices: what they are now)
+  | "slot" // 预约时间: no time picked, or one the group buy doesn't have now
+  | "slotfull"; // 预约时间: a time that took as many orders as it takes
 
 /** A tracking number and its carrier, as a merchant writes it on a sent order: "加拿大邮政 7012 3456 7890 1234". */
 export const TRACK_MAX = 60;
@@ -109,8 +114,12 @@ export interface Before {
   items: ReadonlyMap<string, number>;
   /** the code being typed: how many orders that stand have it, and how many of them are this number's */
   code?: { used: number; mine: number };
+  /** 预约时间: how many orders that stand each time has (by its start), the order being changed aside; and the time that order has */
+  slots?: ReadonlyMap<number, number>;
+  slotKept?: number | null;
 }
 const NOTHING: Before = { orders: 0, items: new Map() };
+const NO_SLOTS: ReadonlyMap<number, number> = new Map();
 
 const refuse = (error: RefusalCode, more: Omit<Refused, "ok" | "error"> = {}): Refused => ({ ok: false, error, ...more });
 
@@ -200,12 +209,20 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   }
   const { off, applied } = dealsFor(book.deals, left, code);
 
-  // ---- how it gets to the buyer ----
+  // ---- how it gets to the buyer, and when (预约时间: none for what's mailed) ----
   const taken = { ok: true as const, name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  const when = (mailed: boolean): { at: number; end: number } | null | Refused => {
+    const plan = book.offer.slots;
+    if (!plan || mailed) return null;
+    const got = slotFor(plan, raw.slot, now, had.slots ?? NO_SLOTS, had.slotKept ?? null);
+    return typeof got === "string" ? refuse(got) : got;
+  };
   if (raw.how === "pickup") {
     const point = book.points.find((p) => p.id === raw.pickupId);
     if (!point) return refuse("how");
-    return { ...taken, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods };
+    const slot = when(false);
+    if (slot && "error" in slot) return slot;
+    return { ...taken, how: "pickup", pickupId: point.id, ruleId: null, address: "", fee: 0, final: weighedGoods, slot };
   }
   if (raw.how === "delivery") {
     const rule = book.rules.find((r) => r.id === raw.ruleId);
@@ -215,8 +232,10 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
     // (what's mailed needs the whole address: a postal code at least)
     if (rule.kind === "post" && !POSTCODE_RE.test(address)) return refuse("postcode");
     if (goods < rule.min) return refuse("min", { min: rule.min });
+    const slot = when(rule.kind === "post");
+    if (slot && "error" in slot) return slot;
     const fee = deliveryFee(rule, goods);
-    return { ...taken, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee };
+    return { ...taken, how: "delivery", pickupId: null, ruleId: rule.id, address, fee, final: weighedGoods === null ? null : weighedGoods + fee, slot };
   }
   return refuse("how");
 }

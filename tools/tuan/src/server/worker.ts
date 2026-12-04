@@ -124,6 +124,7 @@ import {
   goodTalk,
   forYouGoods,
   lookCoupons,
+  slotsTaken,
   lookGoods,
   shopNews,
   codeUses,
@@ -198,12 +199,12 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
   bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
-  title: 400, closes: 400, items: 400, places: 400, place: 400, slug: 400, members: 400, declare: 400, reply: 400,
+  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
   notfound: 404,
   // fine as a request, but not as things stand
-  codeused: 409, codeonce: 409, price: 409,
+  codeused: 409, codeonce: 409, price: 409, slot: 400, slotfull: 409,
   closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
@@ -418,8 +419,8 @@ async function offerData(db: D1Database, offerId: string, now: number, read?: Of
   if (!book) return null;
   // (a coupon that can be used up says so: its uses counted only then)
   const counted = book.deals.some((deal) => deal.kind === "code" && deal.shown && deal.uses !== null);
-  const [roster, uses] = await Promise.all([rosterOf(db, offerId), counted ? codeUses(db, offerId) : {}]);
-  return offerPage(book, roster, now, uses) satisfies OfferPage;
+  const [roster, uses, taken] = await Promise.all([rosterOf(db, offerId), counted ? codeUses(db, offerId) : {}, book.offer.slots ? slotsTaken(db, offerId, now) : new Map<number, number>()]);
+  return offerPage(book, roster, now, uses, taken) satisfies OfferPage;
 }
 
 /**
@@ -476,7 +477,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null)) {
+    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0)) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));
       if (ctx) ctx.waitUntil(told);
@@ -716,7 +717,7 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     // taken again, against the group buy as it would stand without this order; the phone number stays
     const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, had);
     if (!taken.ok) return refused(taken);
-    if (await replaceOrder(db, order, taken, now)) {
+    if (await replaceOrder(db, order, taken, now, book.offer.slots?.cap ?? 0)) {
       const fresh = await orderByCode(db, order.code);
       if (fresh) return json(orderPage(book, fresh, now) satisfies OrderPage);
     }
@@ -933,7 +934,7 @@ function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: n
   const { shop, offer } = book;
   return {
     shop: { slug: shop.slug, name: shop.name },
-    offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, roster: offer.roster },
+    offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, roster: offer.roster, slots: offer.slots ?? null },
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
     points: book.points.map((point) => ({ ...point, used: used.points.has(point.id) })),
     rules: book.rules.map((rule) => ({ ...rule, used: used.rules.has(rule.id) })),

@@ -8,6 +8,7 @@ import { dollars } from "./money";
 import { dueOf } from "./summary";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
+import { slotOf, slotText } from "./slots";
 import { weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
@@ -119,9 +120,11 @@ export function newOrderMessage(lang: PushLang, book: OfferBook, order: Order): 
   const place = order.how === "pickup" ? (placeOf(book, order)?.name ?? "") : (rule?.label ?? "");
   const way = order.how === "pickup" ? (zh ? "自提" : "pickup") : rule?.kind === "post" ? (zh ? "邮寄" : "by post") : zh ? "送货" : "delivery";
   const amount = `${order.final === null && order.lines.some((line) => weighed(line.unit)) ? (zh ? "约 " : "about ") : ""}${dollars(dueOf(order))}`;
+  // (预约时间: the time booked, after the way)
+  const slot = slotOf(order);
   return {
     t: `${zh ? "新订单" : "New order"} · ${offerName(book, zh)}`,
-    b: zh ? `第 ${order.seq} 单 · ${amount} · ${way}${place ? ` ${place}` : ""}` : `No. ${order.seq} · ${amount} · ${way}${place ? ` (${place})` : ""}`,
+    b: (zh ? `第 ${order.seq} 单 · ${amount} · ${way}${place ? ` ${place}` : ""}` : `No. ${order.seq} · ${amount} · ${way}${place ? ` (${place})` : ""}`) + (slot ? ` · ${slotText(slot, lang)}` : ""),
     u: `/tuan/my/t/${book.offer.id}`,
     g: `order-${order.code}`,
     a: [{ action: "confirm", title: zh ? "确认订单" : "Confirm" }],

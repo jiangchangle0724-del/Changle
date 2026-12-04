@@ -1,6 +1,7 @@
 // Who is shown what. A group buy's page is public: the goods, how much is left, and a list of who's
 // in (as the merchant chose to show it). A buyer's phone number and address go to the buyer and to
 // the merchant, nobody else.
+import { slotDays, slotOf } from "./slots";
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow } from "../api";
 import { couponsOf, hasCodes, spendSteps } from "./deals";
 import { lineAmount } from "./money";
@@ -15,7 +16,7 @@ export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): O
 export type RosterEntry = Pick<Order, "seq" | "name" | "pieces">;
 
 /** The group buy's own page. `standing`: its orders that stand, in the order they came; `uses`: how many of them have each code. */
-export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}): OfferPage {
+export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map()): OfferPage {
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
@@ -49,6 +50,8 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
     coupons: couponsOf(book.deals, uses),
     roster,
     orders: standing.length,
+    // (预约时间: the times that can be booked now; a plan with none left says so as an empty list)
+    slots: offer.slots ? slotDays(offer.slots, now, slotTaken) : null,
     now,
   };
 }
@@ -75,8 +78,11 @@ export function buyerOrder(order: Order): BuyerOrder {
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     lines: order.lines.map((line) => ({ ...line, amount: lineAmount(line.price, line.qty) })),
+    slot: slotOf(order),
   };
 }
+
+/** 预约时间: an order's time, or null. */
 
 /** An order's own page, for whoever holds its code and the phone number's last four digits. */
 export function orderPage(book: OfferBook, order: Order, now: number): OrderPage {

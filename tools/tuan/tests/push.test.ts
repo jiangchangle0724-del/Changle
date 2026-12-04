@@ -167,6 +167,10 @@ describe("what a phone is told", () => {
     for (const said of [newOrderMessage("zh", book(), delivered), newOrderMessage("en", book(), delivered)]) expect(JSON.stringify(said)).not.toMatch(/王阿姨|604|0134|Main St/);
     const store: OfferBook = { ...book(), offer: { ...book().offer, kind: "store" } };
     expect(newOrderMessage("zh", store, order).t).toBe("新订单 · 店里的商品");
+    // 预约时间: the time booked comes after the way
+    const booked = { ...order, slotAt: vancouverTime("2026-12-05", 11, 0), slotEnd: vancouverTime("2026-12-05", 11, 30) };
+    expect(newOrderMessage("zh", book(), booked).b).toBe("第 8 单 · $38.00 · 自提 温哥华西区 · 12月5日 周六 11:00–11:30");
+    expect(newOrderMessage("en", book(), booked).b).toBe("No. 8 · $38.00 · pickup (温哥华西区) · Sat Dec 5, 11:00–11:30");
   });
 
   it("a buyer: each move of their order, in their language, and where and when once the goods are in", () => {
