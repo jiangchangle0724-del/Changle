@@ -334,6 +334,6 @@ describe("the calendar subscription through the Worker", () => {
     // A subscription is served from the published cache, without any more fetches (the run's: 11,
     // the colleges' 7: the two teams, Capilano, Langara's two lists, Douglas, VCC's list; the 11
     // Meetup groups' calendars; the three venues' and Coquitlam's; the four tourism boards', Capilano Suspension Bridge's and Vancouver Opera's posts).
-    expect(fetched.mock.calls.length).toBe(44);
+    expect(fetched.mock.calls.length).toBe(48);
   });
 });

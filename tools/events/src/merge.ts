@@ -4,7 +4,7 @@
 // different sources, starting within 90 minutes, in the same area, at a place with a word in
 // common), then their names are weighed. Cheap on purpose: the publish step has 10 ms of CPU for
 // 800 events and more, so no similarity() (src/dedupe.ts, 13 to 16 µs a pair) for every pair.
-import { READ_BY_AI_IDS } from "./sources";
+import { DAY_ONLY_IDS } from "./sources";
 import type { PublicEvent } from "./types";
 
 /** Another source's listing of an event merged into it. */
@@ -80,7 +80,7 @@ function samePlace(a: Place, b: Place): string | null {
  * Showpass, then a tourism board's (its times are the AI's reading of its words: src/aiRead.ts).
  */
 const RANK: Record<string, number> = { submitted: 0, ticketmaster: 2, showpass: 3, "showpass-season": 3 };
-const rankOf = (c: Card) => (READ_BY_AI_IDS.has(c.source) ? 4 : (RANK[c.source] ?? 1));
+const rankOf = (c: Card) => (DAY_ONLY_IDS.has(c.source) ? 4 : (RANK[c.source] ?? 1));
 const fuller = (e: PublicEvent) => (e.titleZh ? 1 : 0) + (e.summaryZh ? 1 : 0) + (e.imageUrl ? 1 : 0) + (e.priceMin !== null || e.isFree !== null ? 1 : 0);
 
 /** Why two listings are one event, or null. */
@@ -92,7 +92,7 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   const one = a.source === b.source;
   // a day the AI read off a tourism board's words and a ticket seller's time, for one show (BCMFF at
   // Centennial Theatre on 4 December 2026): the day and the place have to do
-  const dayAndTime = !one && a.e.allDay !== b.e.allDay && (READ_BY_AI_IDS.has(a.source) || READ_BY_AI_IDS.has(b.source));
+  const dayAndTime = !one && a.e.allDay !== b.e.allDay && (DAY_ONLY_IDS.has(a.source) || DAY_ONLY_IDS.has(b.source));
   if (a.e.allDay !== b.e.allDay && !dayAndTime) return null;
   const minutes = dayAndTime ? 0 : Math.abs(a.ms - b.ms) / 60_000;
   if (minutes > 90 || (one && minutes !== 0)) return null;
@@ -188,7 +188,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
       for (let y = x + 1; y < list.length && cards[list[y]].ms - cards[list[x]].ms <= 90 * 60_000; y++) join(list[x], list[y]);
     }
     // a day the AI read (no time): against every timed listing of that day
-    for (const x of list) if (cards[x].e.allDay && READ_BY_AI_IDS.has(cards[x].source)) for (const y of list) if (!cards[y].e.allDay) join(y, x);
+    for (const x of list) if (cards[x].e.allDay && DAY_ONLY_IDS.has(cards[x].source)) for (const y of list) if (!cards[y].e.allDay) join(y, x);
   }
   const groups = new Map<number, number[]>();
   for (const i of why.keys()) {

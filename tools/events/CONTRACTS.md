@@ -192,6 +192,24 @@ The PNE (3 December 2026): its iCal export (`pne.ca/events/list/?ical=1&tribe-ba
 Calendar; its REST API hangs up on robots), 30 events from a date on, a part each two days of the
 window while an answer is full and ends inside it: the Pacific Coliseum, the PNE Forum, the Freedom
 Mobile Arch.
+Big venues and clubs (Steve, 3 December 2026: "the Orpheum, VIFF Centre, Fortune Sound, Rogers Arena,
+Mansion… nightclubs"; `src/parsers/venues.ts`). Rogers Arena and Mansion aren't sources of their own:
+their events come through Ticketmaster and Showpass, and their sites refuse robots (403). Fortune
+Sound Club and Celebrities Nightclub: their own Squarespace event lists (`<site>/events`, the page:
+Squarespace's terms forbid `?format=json`), one part each: each night's name, page (its slug the
+source's id), date, start and end, poster and words; "sold out" or "cancelled" in a name says so;
+from 8 pm a club night (`nightlife`), earlier `concerts`; a page that isn't such a list is an error.
+The Vancouver Civic Theatres (the Orpheum, the Queen Elizabeth Theatre, the Vancouver Playhouse, the
+ANNEX): their site's list of every event since 2019 (`/umbraco/api/eventsListing/GetAllEvents/`, 2,718
+in date order, 1.5 MB, on 3 December 2026), parsed only from the first month starting at most 120
+days before the window (170 KB); days only (`allDay`, `timeTBD`), so ranked last in a merge
+(`DAY_ONLY_IDS`); their types decide the category: for children `family`; classical, opera, or a
+choir or chorus in the words, `shows`; popular music `concerts`; comedy, dance, Broadway, theatre,
+variety `shows`; film, visual arts, talks `arts`. VIFF Centre (1181 Seymour St): its What's On, a
+page a part (12 films a page, 5 pages on 3 December), each screening a card lists an event of its own
+(its instance id), the year the window's or the next for a date more than 60 days before it, free
+ones said so, the picture at 600 wide; VIFF Live `concerts`, Kids `family`, else `arts`; a page that
+isn't What's On is an error.
 The newcomers' organizations on The Events Calendar (`tribeOrg`, 3 December 2026: MOSAIC, ISSofBC,
 S.U.C.C.E.S.S.): the same API and fortnight, but only what's in person: not `is_virtual`, not a name
 saying online, on line, webinar, virtual or Zoom, not one with no place in Greater Vancouver, not a
@@ -216,7 +234,7 @@ answered fails (publish keeps the source's events from before). The name is the 
 last colon, the place after it, else the place read, else an attraction's own (`home`); a tourism
 board's event the AI puts outside its part of Greater Vancouver stays in the board's city
 (`ownArea`); one post twice (same name and start) is one event; listed unchecked (Steve, 1 December
-2026), ranked last in a merge (`READ_BY_AI_IDS`).
+2026), ranked last in a merge (`DAY_ONLY_IDS`, with the Civic Theatres').
 Meetup (0010, `meetup_groups`): the groups followed (`MEETUP_GROUPS` in `src/follows.ts`, put in
 on part 0, and a group whose event is let in from a submission), one group a part, each read from
 its own public calendar, `https://www.meetup.com/<group>/events/ical/` (`src/parsers/meetup.ts`):
@@ -241,7 +259,7 @@ category, place), and their links go in `alsoOn` ("也在 Showpass" on the page,
 calendar). Since 2 December also: one source's two listings of one event (UBC's calendar listing an
 opera for two departments; Meetup, Wesbrook's market): the very same time and place, every word of
 one name in the other's and the rest only framing ("presents"), so "(Ages 8-15)" or a second session
-stays; and a day the AI read (no time) with another source's timed listing that day, same place and
+stays; and a day the AI read or the Civic Theatres' list gives (no time; `DAY_ONLY_IDS`) with another source's timed listing that day, same place and
 most of the name (North Shore Tourism's "BCMFF World Tour" and Showpass's 19:30), the timed one kept.
 A group with two listings from one source that aren't each other's twins (a doubleheader joined
 through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
