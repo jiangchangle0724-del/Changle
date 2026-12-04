@@ -651,8 +651,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the travelers'; the 2D board's drawn edge and shadow step aside. The board turns on the table as a
   lazy Susan does: the room stays put on the screen (the table, the light and the things on it are
   turned with the camera each frame). A traveler's things lie round the board where a phone's
-  corners show the table: a passport on a boarding pass (护照 PASSPORT, 登机牌 BOARDING PASS), a
-  pack of the game's cards (a gold compass rose on the night's blue), a cup of tea.
+  corners show the table: the game's two decks off the near corners (below), a cup of tea at the
+  far left, a passport on a boarding pass (护照 PASSPORT, 登机牌 BOARDING PASS) up the left side.
 * **The room beyond the table** (`world3d/backdrop.ts`; not on the big screen). Three chairs drawn
   up to the table's far side, their slatted backs showing over its edge; the floor (dark boards, a
   rug under the table) 75 cm down; and a wall that curves round the far side three metres off,
@@ -745,6 +745,26 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   they are (`layThrow`'s `held`), eased out of the shake in 150 ms; the hand opening with nothing
   thrown (a lost connection: 1.5 s), they shrink away. A game on one phone answers in the same
   breath and never shows it (a test holds it open: `window.__w3dHand`).
+* **The decks are real, and a card is drawn from one** (`world3d/cards.ts`; not on the big screen,
+  whose table has nothing on it). Two piles lie on the table off the board's near corners: the
+  journey cards on the right (a gold compass rose on the night's blue), the postcards on the left
+  (the game's coral, written on as a postcard's back is: a stamp, a postmark, lines for the
+  address). A card is 144 by 98 units, a postcard to the travelers' scale. Drawn, the top card
+  leaves its pile with its back up (170 ms), comes up to the viewer turning over (by 660 ms) and
+  is held facing them, 70% of the frame's width (no wider than 330 px; another team's 58%), in
+  the middle of what the play window leaves of the board (`stage.cover`), a soft shade behind it.
+  Its face is printed here, in the page's language: cream paper and navy ink (`--print-paper`,
+  `--print-ink`), the deck's name on a strip in the deck's own colours, the title in the display
+  face as big as fits, the text under it (Chinese breaks between characters, English at spaces:
+  `wrap`); its own colours whatever the room's hour, like the dice's sign. This phone's own card
+  (the play window's: `ui/Moments.tsx` `CardFace` tells the layer, `stage.draw`) goes down out of
+  the frame toward the window at 1.4 s, and the page's card is there as it lands (`.drawn-card.real`:
+  no pile and no turn of its own, in at 1.48 s). Another team's (`ui/Board.tsx` `useOthersDraw`)
+  comes off the deck as their token gets to the card's space (`cardDrawnAt`: before a card's own
+  move), is held to 1.9 s for this phone to read, and goes back onto its pile by 2.3 s. The beats
+  are in `world3d/beats.ts`, plain numbers the page reads too. A card held up is drawn after the
+  dice's sign, which would otherwise show through it. A test holds a draw at a moment
+  (`window.__w3dDraw`) and reads the card (`window.__w3dCard`); `tests/cards3d.test.ts`.
 * **On the big screen** the board stands in the page with no frame round it: the table ends softly
   round the board and at the edge of the board's box, a round table lit in the dark; nothing lies
   on it and there's no room beyond it (`soft`), and a move's camera and its fade are the drawn
@@ -766,7 +786,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 210 KB gzipped (the room, what's beyond the table, the dice and the pins are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
+  `world3d.js` 215 KB gzipped (the room, what's beyond the table, the dice, the pins and the cards are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.

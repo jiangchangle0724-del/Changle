@@ -15,6 +15,7 @@ import type {
 } from "../world3d/main";
 import type { OwnerIn } from "../world3d/pins";
 import type { DiceIn } from "../world3d/dice";
+import type { DrawIn } from "../world3d/cards";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
 import { BOARD, CITIES, CITY_AT } from "../../engine";
 import { DUSK, MAP_FILES, lightDevice, mapUrl, sunNow } from "../art/satellite";
@@ -98,6 +99,14 @@ function tossNow(): DiceIn | null {
 function heldForTest(): { seat: number } | null {
   const w = window as unknown as { __w3dDebug?: boolean; __w3dHand?: number };
   return w.__w3dDebug && typeof w.__w3dHand === "number" ? { seat: w.__w3dHand } : null;
+}
+
+/** A test can hold a card's draw at a moment of it (`window.__w3dDraw`: the draw as the layer takes it,
+ * `t` and all; with `__w3dDebug`): a draw is over in two seconds, and a test machine may draw one
+ * frame in that. */
+function drawForTest(): DrawIn | null {
+  const w = window as unknown as { __w3dDebug?: boolean; __w3dDraw?: DrawIn };
+  return w.__w3dDebug && w.__w3dDraw ? w.__w3dDraw : null;
 }
 
 function roomDay(startedAt: number): number {
@@ -377,6 +386,8 @@ export function World3D({
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
         dice: stage.dice ?? (stage.hand ? null : tossNow()),
         hand: stage.hand ?? heldForTest(),
+        covered: stage.cover,
+        draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine } : drawForTest(),
         owners,
         orbit: stage.orbit,
       };
@@ -446,6 +457,15 @@ export function World3D({
               edgeHi: c("--board-ink", "#c9c2ad"),
               shade: c("--night-shade", "#03050c"),
               die: { face: c("--die-face", "#f4ead5"), edge: c("--die-edge", "#c9b994"), pip: c("--die-pip", "#1d2340"), red: c("--die-red", "#c8102e"), paper: c("--board-paper", "#1c2238"), ink: c("--board-ink", "#f1e6cf"), font: c("--display", "system-ui, sans-serif") },
+              card: {
+                paper: c("--print-paper", "#f1e6cf"),
+                ink: c("--print-ink", "#1d2340"),
+                accent: c("--accent", "#ff8a6b"),
+                onAccent: c("--on-accent", "#0e0c22"),
+                display: c("--display", "system-ui, sans-serif"),
+                text: c("--font", "system-ui, sans-serif"),
+                mono: c("--mono", "ui-monospace, monospace"),
+              },
             };
           })(),
           // (the real world as a globe in the middle: the big screen's pictures, the cities in their

@@ -5566,6 +5566,25 @@ h2.departures {
     transform: translateY(16px) scale(0.92);
   }
 }
+/* With the 3D board on a phone the card comes off the real deck on the table and turns over in front
+   of the viewer, then comes down toward the window (world3d/cards.ts; ui/Moments.tsx CardFace): the
+   page's card is simply there as it lands, with no deck or turn of its own. */
+.drawn-card.real .card-deck {
+  display: none;
+}
+.drawn-card.real .card-turn {
+  animation: card-land 0.34s ease-out 1.48s both;
+}
+@keyframes card-land {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .card-front,
 .card-back {
   border-radius: 10px;

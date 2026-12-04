@@ -375,6 +375,14 @@ export function moveInPlay(v: RoomView, now = serverNow()): { key: number; seat:
   return now < ready ? { key: raw.key, seat: raw.seat, dice: raw.start + t.dice, land: raw.start + t.land, ready } : null;
 }
 
+/** Server time a move's card is drawn: as the token gets to the card's space (a card that sends it on
+ * is drawn before it goes on), or 0 if the move drew none. */
+export function cardDrawnAt(p: RidePlan): number {
+  const k = p.legs.findIndex((l) => l.by === "card");
+  if (k > 0) return p.start + p.t.legs[k].at - BEAT.pause;
+  return p.card ? p.start + p.t.land : 0;
+}
+
 /** Server time this ride is over (a touchdown and the city's sound wait for it), or 0. */
 export const rideEnd = (plan: RidePlan | null) => (plan ? plan.start + plan.t.end : 0);
 

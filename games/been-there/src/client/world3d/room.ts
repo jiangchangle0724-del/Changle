@@ -210,8 +210,9 @@ function slab(w: number, d: number, h: number, top: Texture, side: string): Mesh
 }
 
 /** A traveler's things on the table, round the board where a phone's corners show the table: a
- * passport on its boarding pass, a pack of cards, a cup of tea. To the size of the board's own
- * pieces (a traveler some 6 cm high: a unit is 0.6 mm). */
+ * passport on its boarding pass, a cup of tea (the two decks of cards are cards.ts's, put among
+ * them by main.ts). To the size of the board's own pieces (a traveler some 6 cm high: a unit is
+ * 0.6 mm). */
 function things(R: number): { all: Group; steam: Sprite[] } {
   const out = new Group();
   const gold = "#d9b86a";
@@ -277,43 +278,10 @@ function things(R: number): { all: Group; steam: Sprite[] } {
     "#d8d2c2",
   );
   slip.rotation.y = 0.62;
-  slip.position.set(-R - 34, 1, R + 52);
+  // (up the table's left side: the near corners are the two decks', cards.ts)
+  slip.position.set(-R - 96, 1, R - 150);
   pass.rotation.y = 0.3;
-  pass.position.set(-R - 22, 6.5, R + 44);
-  // The pack of cards: a compass rose in gold on the night's blue, a few of them not quite square.
-  const back = drawn(210, 294, (g) => {
-    g.fillStyle = "#f4efe2";
-    g.fillRect(0, 0, 210, 294);
-    g.fillStyle = "#1d2452";
-    g.fillRect(10, 10, 190, 274);
-    g.strokeStyle = gold;
-    g.fillStyle = gold;
-    g.lineWidth = 2.5;
-    g.strokeRect(20, 20, 170, 254);
-    g.translate(105, 147);
-    for (let i = 0; i < 8; i++) {
-      const long = i % 2 === 0;
-      g.rotate(Math.PI / 4);
-      g.beginPath();
-      g.moveTo(0, long ? -70 : -40);
-      g.lineTo(9, 0);
-      g.lineTo(-9, 0);
-      g.closePath();
-      g.fill();
-    }
-    g.beginPath();
-    g.arc(0, 0, 50, 0, 6.283);
-    g.stroke();
-  });
-  const pack = new Group();
-  for (let i = 0; i < 5; i++) {
-    const card = slab(105, 147, i ? 2.2 : 26, back, "#e9e3d3");
-    card.position.y = (i ? 26 + (i - 1) * 2.2 : 0) + (i ? 1.1 : 13);
-    card.rotation.y = i ? (((i * 37) % 11) - 5) * 0.012 : 0;
-    pack.add(card);
-  }
-  pack.rotation.y = -0.3;
-  pack.position.set(R - 44, 0, R + 2);
+  pass.position.set(-R - 84, 6.5, R - 158);
   // The cup of tea on its saucer: white china, the tea dark amber in it.
   const china = new MeshStandardMaterial({ color: "#f3efe6", roughness: 0.22 });
   const cup = new Group();
@@ -347,7 +315,7 @@ function things(R: number): { all: Group; steam: Sprite[] } {
     cup.add(wisp);
     return wisp;
   });
-  out.add(slip, pass, pack, cup);
+  out.add(slip, pass, cup);
   return { all: out, steam };
 }
 
@@ -611,6 +579,8 @@ export class Room {
       const dust = new Points(geo, this.dust);
       dust.frustumCulled = false;
       dust.renderOrder = 3;
+      // (they lie on the table, the board's thickness under its face)
+      on.all.position.y = -T;
       this.root.add(on.all, dust);
     }
   }

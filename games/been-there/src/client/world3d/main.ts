@@ -55,6 +55,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { landmarkTown } from "./landmarks";
 import { Globe, type GlobeIn, type GlobeOptions } from "./globe";
 import { Dice3D, type DiceIn } from "./dice";
+import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Pins, type OwnerIn } from "./pins";
 import { Room, type RoomNow } from "./room";
 
@@ -134,6 +135,10 @@ export interface FrameIn {
   /** No throw in play, and this team's dice are in the hand (its throw hasn't been answered yet):
    * they shake in the air beside it. */
   hand?: { seat: number } | null;
+  /** A card being drawn (cards.ts): it comes off its pile on the table and up to the viewer. */
+  draw?: DrawIn | null;
+  /** How much of the canvas, from its bottom, the page has something over (px: a phone's play window). */
+  covered?: number;
   /** Who owns what (pins.ts): a pin in the owner's colour stands at each place. */
   owners?: OwnerIn[];
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
@@ -155,7 +160,7 @@ export interface WorldOptions {
   /** Lighter: a smaller shadow map and drawing pixels. */
   light?: boolean;
   /** The board's own colours (art/art.css): its edge, the edge's lit top, the shade it casts. */
-  colors: { edge: string; edgeHi: string; shade: string; die?: { face: string; edge: string; pip: string; red: string; paper?: string; ink?: string; font?: string } };
+  colors: { edge: string; edgeHi: string; shade: string; die?: { face: string; edge: string; pip: string; red: string; paper?: string; ink?: string; font?: string }; card?: CardColors };
   /** Where each city's landmark stands (board units, the table unturned) and its space's angle (radians). */
   landmarks?: {
     id: string;
@@ -1020,6 +1025,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
   scene.add(dice.root);
   const seen3 = new Vector3();
+  // The two decks on the table and the card drawn from one (cards.ts): where the table has things on it.
+  const cards = room && !o.room!.soft && o.colors.card ? new Cards(R, o.colors.card) : null;
+  if (cards) {
+    cards.root.position.y = -T;
+    room!.root.add(cards.root);
+    scene.add(cards.card);
+  }
   // A pin in every place a team owns (pins.ts).
   const pins = new Pins();
   scene.add(pins.root);
@@ -1081,6 +1093,17 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const view = new Matrix4();
   const proj = new Matrix4();
   const eye = new Vector3();
+  // (what the camera says to the cards each frame; `pxK`: how many px a board unit shows as, a view's
+  // unit away)
+  let pxK = 0;
+  const camNow: CamNow = {
+    eye,
+    world: camera.matrixWorld,
+    w: 0,
+    h: 0,
+    through: (fx, fy, out) => out.set(fx * 2 - 1, 1 - fy * 2, 0.5).unproject(camera),
+    px: (p) => pxK / Math.max(1e-6, -seen3.copy(p).applyMatrix4(view).z),
+  };
   let raf = 0;
   let last = 0;
   let disposed = false;
@@ -1125,6 +1148,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         globeBusy ||
         dice.leaving ||
         dice.moving ||
+        !!f.draw ||
         pins.busy ||
         [...travelers.values()].some(
           (t) =>
@@ -1216,6 +1240,15 @@ export function mountWorld(o: WorldOptions): WorldApi {
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) {
       (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
       (window as unknown as { __w3dToss: unknown }).__w3dToss = dice.debugToss();
+    }
+    if (cards) {
+      // (a view's unit is `s` of the board's, and shows `m L / d` px long a depth `d` away: cameraFor)
+      const mz = f.cam.mz ?? 1;
+      pxK = f.cam.z * (f.size / 1000) * f.cam.g * f.m * mz * f.lens * f.size;
+      camNow.w = f.w;
+      camNow.h = f.h;
+      cards.update(f.draw ?? null, camNow, f.covered ?? 0);
+      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dCard: unknown }).__w3dCard = cards.debug(camNow);
     }
     pins.update(f.owners ?? [], dt);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPins: unknown }).__w3dPins = pins.debug();

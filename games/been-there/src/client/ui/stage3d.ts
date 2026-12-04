@@ -38,6 +38,22 @@ export interface TossNow {
   doubles: boolean;
 }
 
+/** A card being drawn, for the 3D layer to draw off the real deck on its table (world3d/cards.ts):
+ * this phone's team's own (ui/Moments.tsx CardFace), or another team's (ui/Board.tsx useOthersDraw). */
+export interface DrawNow {
+  /** The card's feed id. */
+  key: number;
+  deck: "journey" | "postcard";
+  /** When it began (this page's clock, performance.now()). */
+  at: number;
+  /** The deck's name, the card's title and what it says, in the page's language. */
+  label: string;
+  title: string;
+  text: string;
+  /** This phone's own: it comes down to the play window, where the page's card is. */
+  mine: boolean;
+}
+
 export const stage: {
   /** The camera over the board, the board's width it was worked out for, and the element it moved. */
   cam: { c: Cam; size: number; el: Element } | null;
@@ -61,7 +77,17 @@ export const stage: {
   /** This phone has thrown and the server hasn't answered yet: its team's dice are in the hand
    * (ui/throwing.ts). Written by the board, read by the layer. */
   hand: { seat: number } | null;
-} = { cam: null, ride: null, room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null };
+  /** The card being drawn now. Written by the page, read by the layer. */
+  draw: DrawNow | null;
+  /** How much of the board's box, from its bottom, a phone's play window is over (px: ui/Board.tsx
+   * useCover): a card is held up in what's left. Written by the board, read by the layer. */
+  cover: number;
+} = { cam: null, ride: null, room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, cover: 0 };
+
+/** Whether a drawn card comes off a real deck on this screen now (the 3D layer is drawing a table
+ * with things on it: not the big screen's): the page's card then waits for it (ui/Moments.tsx). Read
+ * as a card is drawn, not watched. */
+export const realCards = (): boolean => !!stage.room?.walls;
 
 /** Whether throws are thrown with real dice on this screen now (the 3D layer is drawing its room):
  * the drawn pairs then stay away (ui/Moments.tsx). Read as a throw comes in, not watched. */

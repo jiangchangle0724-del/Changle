@@ -8,6 +8,7 @@ import {
   BEAT,
   MAX_EXTRA,
   OLD_MOMENT,
+  cardDrawnAt,
   paceOf,
   perSpace,
   planMove,
@@ -98,6 +99,39 @@ test("a card drawn where the token lands, one that doesn't send it on, is the la
   );
   assert.equal(plan?.card, true);
   assert.equal(plan?.cardId, null);
+});
+
+test("a move's card is drawn as the token gets to the card's space: before a card's own move, at the landing otherwise", () => {
+  // A card that sends the token on: drawn the pause before its move begins, well before the last landing.
+  const on = withTimes(
+    planRide(
+      view([
+        ev({ t: "roll", p: 0, dice: [3, 4], steps: 7 }),
+        ev({ t: "move", p: 0, from: 0, to: 7 }),
+        ev({ t: "land", p: 0, at: 7 }),
+        ev({ t: "card", p: 0, deck: "journey", id: "redeye" }),
+        ev({ t: "move", p: 0, from: 7, to: 4 }),
+        ev({ t: "land", p: 0, at: 4 }),
+      ]),
+    )!,
+  );
+  assert.equal(cardDrawnAt(on), on.start + on.t.legs[1].at - BEAT.pause);
+  assert.ok(cardDrawnAt(on) > on.start + on.t.walk && cardDrawnAt(on) < on.start + on.t.land);
+  // A card that leaves it there: drawn as it lands.
+  const stay = withTimes(
+    planRide(
+      view([
+        ev({ t: "roll", p: 0, dice: [3, 4], steps: 7 }),
+        ev({ t: "move", p: 0, from: 0, to: 7 }),
+        ev({ t: "land", p: 0, at: 7 }),
+        ev({ t: "card", p: 0, deck: "journey", id: "rate" }),
+      ]),
+    )!,
+  );
+  assert.equal(cardDrawnAt(stay), stay.start + stay.t.land);
+  // No card: nothing to draw.
+  const none = withTimes(planRide(view([ev({ t: "roll", p: 0, dice: [1, 2], steps: 3 }), ev({ t: "move", p: 0, from: 0, to: 3 }), ev({ t: "land", p: 0, at: 3 })]))!);
+  assert.equal(cardDrawnAt(none), 0);
 });
 
 test("the dice always walk forward (Sydney turns the order of play round, not the board)", () => {
