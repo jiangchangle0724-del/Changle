@@ -21,7 +21,7 @@ import { pdfPages } from "../../../src/web/pdf";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { IconBack, moneyText, Note, Title, useLang } from "./common";
+import { Head, moneyText, Note, Title, useLang } from "./common";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, sampleStatement, type Room } from "./room";
 
@@ -463,11 +463,7 @@ function categoryName(book: ReturnType<typeof bookOf>, id: string | null): strin
 function Shell({ back, children }: { back: () => void; children: ComponentChildren }) {
   return (
     <section class="hero">
-      <button type="button" class="link-btn back" onClick={back}>
-        <IconBack />
-        {t("back")}
-      </button>
-      <Title>{t("importTitle")}</Title>
+      <Head back={back}>{t("importTitle")}</Head>
       {children}
     </section>
   );
@@ -539,7 +535,7 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
       <button type="submit" class="btn btn-primary btn-block">
         {t("importApply")}
       </button>
-      <button type="button" class="link-btn" onClick={cancel}>{t("importKeepTarget")}</button>
+      <button type="button" class="btn btn-quiet btn-block" onClick={cancel}>{t("importKeepTarget")}</button>
     </form>
   );
 }
@@ -791,7 +787,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change }: { change: () 
     <div class="panel">
       <div class="import-destination">
         <p>{t("fresh" in step.target ? "importIntoNew" : step.target.because === "number" ? "importIntoNumber" : step.target.because === "layout" ? "importIntoLayout" : "importInto", { name: nameOf(step.target) })}</p>
-        <button type="button" class="link-btn" onClick={change}>{t("importOtherAccount")}</button>
+        <button type="button" class="btn btn-quiet btn-small" onClick={change}>{t("importOtherAccount")}</button>
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       <p class="facts">
@@ -837,7 +833,7 @@ function PreviewView({ step, book, toggle, keep, cancel, change }: { change: () 
           {t("previewSave", { n: taking })}
         </button>
       )}
-      <button type="button" class="link-btn" onClick={cancel}>
+      <button type="button" class="btn btn-quiet btn-block" onClick={cancel}>
         {t("previewCancel")}
       </button>
     </div>

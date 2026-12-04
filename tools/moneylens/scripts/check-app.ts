@@ -1591,7 +1591,7 @@ try {
   await page.getByRole("button", { name: "English", exact: true }).click();
   await title(page, "Budgets").waitFor();
   await page.locator(".budget-row").filter({ hasText: "Eating out" }).getByText("$300.00 a month", { exact: true }).waitFor();
-  await page.locator(".budget-row").filter({ hasText: "Fees and interest" }).getByText("Last three months: $1.33 a month", { exact: true }).waitFor();
+  await page.locator(".budget-row").filter({ hasText: "Fees and interest" }).getByText("3-month average $1.33", { exact: true }).waitFor();
   await screen(page, "budgets-en");
   await page.getByRole("button", { name: "中文", exact: true }).click();
   await page.goBack();
@@ -1805,6 +1805,7 @@ try {
   const mostMonth = yearOut.slice(0, 12).reduce((best, cell, i, all) => (dollars(cell) > dollars(all[best]!) ? i : best), 0);
   await glance.getByText(new RegExp(`^花得最多：${mostMonth + 1}月，${yearOut[mostMonth]!.replace(/[$.]/g, "\\$&")}$`)).waitFor();
   await glance.getByText(/^最大的一类：.+，占支出的 \d+%$/).waitFor();
+  await page.locator(".report-about summary").getByText("这张表怎么算", { exact: true }).click(); // (the method is folded under its question)
   await page.getByText("自己账户之间转的钱不算收入和支出", { exact: false }).waitFor(); // words that describe, and no advice
   // the table is wider than the phone: it scrolls in its panel (screen() checks the page does not)
   assert.ok(await page.locator(".report-wrap").first().evaluate((el) => el.scrollWidth > el.clientWidth), "the table scrolls inside its panel");
@@ -2236,8 +2237,8 @@ try {
     demo.on("pageerror", (e) => demoErrors.push(String(e)));
     demo.on("console", (m) => { if (m.type() === "error") demoErrors.push(m.text()); });
     await demo.clock.setFixedTime(new Date("2026-11-28T12:00:00-08:00"));
-    const noticeZh = "这是演示：账都是编的，只存在这个页面里，关掉或刷新就没了，什么都不会送到服务器。";
-    const noticeEn = "This is a demo: the money is invented and lives only in this page. Close or reload it and it is gone; nothing is sent to the server.";
+    const noticeZh = "账都是编的，只存在这个页面里：关掉或刷新就没了，什么都不会送到服务器。";
+    const noticeEn = "Invented money, kept only in this page: close or reload it and it is gone. Nothing goes to the server.";
     const banner = async (english = false): Promise<void> => {
       await demo.locator(".demo-notice").getByText(english ? noticeEn : noticeZh, { exact: true }).waitFor();
       assert.equal(await demo.getByRole("link", { name: english ? "About MoneyLens" : "了解心里有数", exact: true }).getAttribute("href"), "https://changle.ca/tools/finance");

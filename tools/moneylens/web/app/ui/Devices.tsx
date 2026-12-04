@@ -9,7 +9,7 @@ import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf,
 import type { Ask } from "../../../src/app/door";
 import type { Pending } from "../../../src/app/erase";
 import { t, type Key } from "../i18n";
-import { IconBack, Note, Title, dateText, named, sentences, useLang } from "./common";
+import { Head, Note, dateText, named, sentences, useLang } from "./common";
 import { MARK, Sign, deviceMark } from "./glyphs";
 
 const HAPPENED: Record<Kind, Key> = {
@@ -209,11 +209,7 @@ export function Devices({ ask, back, signedOut }: { ask: Ask; back: () => void; 
 
   const top = (
     <>
-      <button type="button" class="link-btn back" onClick={back}>
-        <IconBack />
-        {t("back")}
-      </button>
-      <Title>{t("devices")}</Title>
+      <Head back={back}>{t("devices")}</Head>
     </>
   );
   if (state === null)

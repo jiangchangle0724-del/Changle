@@ -47,6 +47,7 @@
   --fan-step: 66px;
   --app-max: 1120px;
   --read-max: 760px;
+  --wide-max: 1040px;
   /* a corner that is not one: the rows of a sheet; and the least of one, for the calendar's key */
   --r-none: 0px;
   --r-tiny: 3px;
@@ -717,6 +718,8 @@ noscript {
 /* on the ground rather than on a sheet, a quiet button is a white one */
 .hero > .btn-quiet,
 .hero > .row > .btn-quiet,
+.overview-head > .row > .btn-quiet,
+.overview-pick > .btn-quiet,
 .more-ways > .btn-quiet {
   background: var(--color-sheet);
   box-shadow: var(--shadow-flat);
@@ -786,15 +789,22 @@ ul {
   overflow-wrap: anywhere;
 }
 /* several short facts in one line (when, on which device): a fact that does not fit moves to the next line whole */
+/* where the lines will go, and the way to send them elsewhere, on one line while there is room */
 .import-destination {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.import-destination .link-btn {
+.import-destination > p {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-weight: 600;
+}
+.import-destination .btn {
   min-height: var(--tap-crowded);
 }
 .import-account-editor,
@@ -938,36 +948,90 @@ ul {
   font-weight: 600;
 }
 /* back to the screen behind this one */
-.link-btn.back {
-  align-self: flex-start;
-  gap: var(--space-1);
-  padding-left: 0;
-  color: var(--color-text-2);
-  text-decoration: none;
+/* a screen's head (common.tsx, Head): the way back, a round button level with the title, as the bar's language is */
+.hero-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--tap);
+}
+/* (the mark of where the records stand sits at the end of the head's line, level with it: a long title wraps short
+   of it) */
+.hero:has(> .sync-state) > .hero-head {
+  padding-inline-end: calc(var(--space-12) * 2 + var(--space-2));
+}
+.hero:has(> .hero-head) > .sync-state {
+  inset-block-start: calc(var(--space-4) + (var(--tap) - 32px) / 2);
+}
+.back-btn {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
 }
 
+/* the demo's note: one slim line over the screen, its tag, what it is, and the way to read more */
 .demo-notice {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 var(--space-3);
-  margin-bottom: var(--space-4);
-  padding: var(--space-2) var(--space-4);
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border-radius: var(--r-field);
   background: color-mix(in oklab, var(--cobalt) 8%, var(--color-paper));
   font-size: var(--text-sm);
-  line-height: var(--leading);
+  line-height: var(--leading-tight);
 }
-.demo-notice p { margin: 0; }
+.demo-tag {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--cobalt);
+  color: var(--color-paper);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.demo-notice p { margin: 0; color: var(--color-text-2); }
 .demo-notice a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: var(--tap);
   min-height: var(--tap);
+  padding-inline: var(--space-2);
+  border-radius: var(--r-pill);
   color: var(--cobalt);
-  font-weight: 600;
+  font-weight: 700;
+  white-space: nowrap;
 }
-
-
+.demo-notice svg {
+  inline-size: 20px;
+  block-size: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* words a phone leaves to a button's sign alone, which stay its name for whoever hears the page */
+@media (max-width: 639px) {
+  .wide-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 
 /* ---------- importing a statement ---------- */
 /* a group of choices: a legend over radios, without the browser's own frame */
@@ -1000,6 +1064,7 @@ ul {
   pointer-events: none;
 }
 .field select {
+  -webkit-appearance: none;
   appearance: none;
   width: 100%;
   min-height: 50px;
@@ -1198,14 +1263,38 @@ label.btn {
 }
 /* the transactions' account and search, side by side where there is room; the search with its sign inside */
 /* the account and the search in one toolbar row: their names are read out, not shown (the field says what it holds) */
+/* on a phone the account and the way to add a line share a row, and the search has the next to itself; from 640px
+   all three are one row */
 .ledger-filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
 }
+.ledger-filters > .ledger-find {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
 @media (min-width: 640px) {
-  .ledger-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--space-3); }
+  .ledger-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: var(--space-3); }
+  .ledger-filters > .ledger-find { grid-column: auto; grid-row: auto; }
+}
+/* entering a line by hand: at the end of the filters, white as the fields are and as tall; on a phone its sign alone,
+   and dark while its form is open */
+.ledger-add {
+  min-width: 50px;
+  min-height: 50px;
+  padding: 0 var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.ledger-add[aria-expanded="true"] {
+  background: var(--press);
+  color: var(--on-press);
+}
+@media (max-width: 639px) {
+  .ledger-add { padding: 0; }
 }
 .search-box {
   position: relative;
@@ -1364,7 +1453,11 @@ label.btn {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* (on a phone, two to a row: each name on its line, never broken inside a word) */
+@media (max-width: 479px) {
+  .privacy-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .privacy-counts dd {
   margin: 0;
@@ -1589,7 +1682,9 @@ label.btn {
 .glance-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
 .glance-facts { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 /* ---------- the overview's month (Overview.tsx): stepped through, and its spending first ---------- */
-.overview-pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+/* the month and the ways on from it: one row while there is room, the month's picker never wider than a month needs */
+.overview-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.overview-pick { display: grid; flex: 1 1 18rem; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); max-width: 26rem; }
 .overview-pick .field { min-width: 0; }
 .overview-step { display: grid; place-items: center; width: var(--tap); min-height: var(--tap); padding: 0; border-radius: var(--r-pill); }
 .overview-step svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1768,14 +1863,16 @@ label.btn {
   border-radius: var(--r-pill);
   transition: background-color var(--dur-enter) var(--ease-out), color var(--dur-enter) var(--ease-out);
 }
+/* where the person is: the one filled place. Importing, what the app is for, keeps a tint of the accent when it is not
+   where they are, so that it is found without looking chosen */
 .nav .nav-item[aria-current] {
   color: var(--color-text);
 }
-.nav .nav-item[aria-current]:not(.nav-import) .nav-icon {
-  background: var(--color-raised);
-}
-/* importing is what the app is for: the one filled place */
 .nav .nav-import .nav-icon {
+  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+}
+.nav .nav-item[aria-current] .nav-icon {
   background: var(--press);
   color: var(--on-press);
 }
@@ -1861,9 +1958,16 @@ label.btn {
     max-width: var(--app-max);
     margin-inline: auto;
   }
-  .page-nav .main > .hero {
+  /* a screen's column stands in the middle of the room the rail leaves, the demo's note over it as wide; the overview
+     and the year's report, whose charts and table want the room, take more of it, and the home's dashboard all of it */
+  .page-nav .main > :is(.hero, .demo-notice) {
     max-width: var(--read-max);
+    margin-inline: auto;
   }
+  .page-nav:is([data-at="overview"], [data-at="report"]) .main > :is(.hero, .demo-notice) {
+    max-width: var(--wide-max);
+  }
+  .page-nav[data-at="home"] .main > .demo-notice,
   .page-nav .main > .hero:has(> .dashboard) {
     max-width: none;
   }
@@ -1912,6 +2016,9 @@ label.btn {
   }
   .nav .nav-item[aria-current] {
     background: var(--color-raised);
+  }
+  .nav .nav-item[aria-current] .nav-icon {
+    color: var(--color-accent);
   }
   .nav-foot {
     display: flex;
@@ -2361,6 +2468,33 @@ html.moving-step::view-transition-new(first-steps) {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
     align-items: start;
   }
+  /* the overview on a wide screen: the month's spending across the top, where it went beside where it came from,
+     then the months and the regular payments across again */
+  .overview-currency {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .overview-currency > * {
+    grid-column: 1 / -1;
+  }
+  .overview-currency > :is(.overview-where, .overview-shares) {
+    grid-column: auto;
+  }
+  .overview-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    column-gap: var(--space-8);
+  }
+  .overview-hero > * {
+    grid-column: 1;
+  }
+  .overview-hero > .overview-totals {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    margin-top: 0;
+  }
 }
 .insight-list {
   display: grid;
@@ -2389,9 +2523,16 @@ html.moving-step::view-transition-new(first-steps) {
   background: none;
   box-shadow: none;
 }
-/* a place the navigation reaches has no back of its own: the bar or the rail says where it is (Nav.tsx) */
-.page-nav:is([data-at="ledger"], [data-at="import"], [data-at="budgets"], [data-at="more"]) .main > .hero > .link-btn.back {
+/* a place the navigation reaches has no back of its own: the bar or the rail says where it is (Nav.tsx); on a phone
+   the bar holds four of them, and on a computer the rail holds them all (a screen inside one, as the passphrase's in
+   privacy, is named for itself: App.tsx) */
+.page-nav:is([data-at="ledger"], [data-at="import"], [data-at="budgets"], [data-at="more"]) .main > .hero > .hero-head > .back-btn {
   display: none;
+}
+@media (min-width: 900px) {
+  .page-nav:is([data-at="goals"], [data-at="overview"], [data-at="report"], [data-at="privacy"], [data-at="devices"]) .main > .hero > .hero-head > .back-btn {
+    display: none;
+  }
 }
 .insight-list li {
   padding: var(--space-3) 0;
