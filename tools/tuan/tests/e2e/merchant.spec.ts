@@ -1141,6 +1141,37 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   await expect(panel.locator(".desk-chip")).toHaveText(/^评价\s*1 条评价$/);
   await buyer.reload();
   await expect(buyer.locator("#reviews .review-reply")).toContainText("谢谢！下周还有新米");
+
+  // 大家晒的图: the good's page has the picture in a row; tapped, large, with what they said
+  const offer = (await (await request.get(`/tuan/api/offers/${at.id}`)).json()) as { items: { id: string; name: string }[] };
+  const rice = offer.items.find((item) => item.name === "五常大米 10kg");
+  await buyer.goto(`/tuan/t/${at.id}/${rice?.id}`);
+  const shots = buyer.locator("section[aria-labelledby='good-shots']");
+  await expect(shots.locator(".panel-title")).toHaveText("大家晒的图");
+  await expect(shots.locator(".row-between .hint")).toHaveText("1 条带图评价");
+  await shots.getByRole("button", { name: "王*美 的第 1 张照片" }).click();
+  await expect(buyer.locator(".sheet .shot-said .review-words")).toHaveText("米很香，下次还买");
+  await fits(buyer, "a good's buyer pictures, large");
+  await buyer.keyboard.press("Escape");
+
+  // three more reviews, without pictures: the shop's sheet of them all, or those with pictures only
+  for (const [phone, words] of [["604 555 0102", "好吃"], ["604 555 0103", "很新鲜"], ["604 555 0104", "下次还买"]]) {
+    const more = (await order(request, at.id, { name: "李明", phone }, [["土鸡蛋 30 枚", 1000]])).order.code;
+    expect((await request.post(`/tuan/api/my/orders/${more}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+    expect((await request.post(`/tuan/api/orders/${more}/review`, { headers: { "x-tail": phone.slice(-4) }, data: { stars: 5, words } })).ok()).toBe(true);
+  }
+  await buyer.goto(`/tuan/s/${at.slug}`);
+  await buyer.getByRole("button", { name: "看全部 4 条评价" }).click();
+  const sheet = buyer.locator(".sheet");
+  await expect(sheet.getByRole("button", { name: "全部 4" })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "有图 1" }).click();
+  await expect(sheet.locator(".review")).toHaveCount(1);
+  await expect(sheet.locator(".review-words")).toHaveText("米很香，下次还买");
+  // back to all: the first three, then the rest
+  await sheet.getByRole("button", { name: "全部 4" }).click();
+  await expect(sheet.locator(".review")).toHaveCount(3);
+  await sheet.getByRole("button", { name: "再看一些" }).click();
+  await expect(sheet.locator(".review")).toHaveCount(4);
 });
 
 test("the orders download as a spreadsheet; in WeChat, which can't save files, the page says where to do it", async ({ browser, request }) => {

@@ -4,6 +4,8 @@
 // shop's answer, and all of them in a sheet a page at a time. A buyer writes theirs on their order's
 // page once the order is in their hands (handed over or sent): stars, a few words if they like, and
 // up to three pictures (评价带照片), sent as they're picked; a review's pictures open large, sideways.
+// A good's page has a row of the pictures in its reviews (大家晒的图), each opening large with its
+// review; the shop's reviews can be only those with pictures.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage, PublicReview } from "../../api";
@@ -67,7 +69,7 @@ export function ReviewItem({ review, children }: { review: PublicReview; childre
           ))}
         </ul>
       )}
-      {looking !== null && <ReviewPhotos name={review.name} photos={photos} first={looking} onClose={() => setLooking(null)} />}
+      {looking !== null && <PhotoSheet title={t("reviewPhotosOf", { name: review.name })} shots={photos.map((photo) => ({ photo, review }))} first={looking} onClose={() => setLooking(null)} />}
       {review.goods && <p class="hint">{t("reviewBought", { goods: review.goods })}</p>}
       {review.reply && (
         <div class="review-reply">
@@ -80,54 +82,123 @@ export function ReviewItem({ review, children }: { review: PublicReview; childre
   );
 }
 
-/** A review's pictures, large, one after another sideways: the one tapped first. */
-function ReviewPhotos({ name, photos, first, onClose }: { name: string; photos: readonly string[]; first: number; onClose: () => void }) {
+/** A picture in a review, and the review. */
+interface Shot {
+  photo: string;
+  review: PublicReview;
+}
+
+/** Pictures in reviews, large, one after another sideways (the one tapped first); with `caption`, the review of the one shown under it. */
+function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: string; shots: readonly Shot[]; first: number; caption?: boolean; onClose: () => void }) {
   const track = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(first);
   useEffect(() => {
     const strip = track.current;
     if (strip) strip.scrollLeft = first * strip.clientWidth;
   }, []);
+  const shown = shots[Math.min(seen, shots.length - 1)];
+  // (the n-th of its own review's pictures, as its small one says)
+  const nth = (shot: Shot) => (shot.review.photos ?? []).indexOf(shot.photo) + 1;
   return (
-    <Sheet title={t("reviewPhotosOf", { name })} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <div class="gallery">
         <div class="gallery-track" ref={track} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
-          {photos.map((id, at) => (
-            <div key={id} class="look-frame gallery-slide" style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
-              <img class="look-photo" src={photoUrl(id, false)} alt={t("reviewPhotoOf", { name, n: at + 1 })} decoding="async" />
+          {shots.map((shot) => (
+            <div key={`${shot.review.at}:${shot.photo}`} class="look-frame gallery-slide" style={{ "--look-bg": `url("${photoUrl(shot.photo, true)}")` }}>
+              <img class="look-photo" src={photoUrl(shot.photo, false)} alt={t("reviewPhotoOf", { name: shot.review.name, n: nth(shot) })} decoding="async" />
             </div>
           ))}
         </div>
-        {photos.length > 1 && (
+        {shots.length > 1 && (
           <span class="gallery-count" aria-hidden="true">
-            {Math.min(seen, photos.length - 1) + 1}/{photos.length}
+            {Math.min(seen, shots.length - 1) + 1}/{shots.length}
           </span>
         )}
       </div>
+      {caption && shown && (
+        <div class="shot-said" aria-live="polite">
+          <div class="review-head">
+            <strong class="review-name">{shown.review.name}</strong>
+            <Stars n={shown.review.stars} />
+            <span class="hint review-at">{dayText(shown.review.at)}</span>
+          </div>
+          {shown.review.words && <Lines class="review-words shot-words" text={shown.review.words} />}
+          {shown.review.goods && <p class="hint">{t("reviewBought", { goods: shown.review.goods })}</p>}
+        </div>
+      )}
     </Sheet>
   );
 }
 
-/** All of a shop's reviews, the newest first, a page at a time. */
-export function ReviewsSheet({ slug, shop, first, count, onClose }: { slug: string; shop: string; first: PublicReview[]; count: number; onClose: () => void }) {
+/** 大家晒的图, on a good's page: the pictures in its reviews in a row, newest first, each opening them all large with its review. */
+export function BuyerShots({ reviews, count }: { reviews: readonly PublicReview[]; count: number }) {
+  const [looking, setLooking] = useState<number | null>(null);
+  const shots = reviews.flatMap((review) => (review.photos ?? []).map((photo) => ({ photo, review })));
+  if (!shots.length) return null;
+  return (
+    <section class="panel" aria-labelledby="good-shots">
+      <div class="row-between">
+        <h2 class="panel-title" id="good-shots">
+          {t("goodShots")}
+        </h2>
+        <span class="hint">{t("goodShotsCount", { n: count })}</span>
+      </div>
+      <ul class="shots">
+        {shots.map((shot, at) => (
+          <li key={`${shot.review.at}:${shot.photo}`}>
+            <button type="button" class="shot" aria-label={t("reviewPhotoOf", { name: shot.review.name, n: (shot.review.photos ?? []).indexOf(shot.photo) + 1 })} onClick={() => setLooking(at)}>
+              <img src={photoUrl(shot.photo, true)} alt="" width={96} height={96} loading="lazy" decoding="async" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {looking !== null && <PhotoSheet title={t("goodShots")} shots={shots} first={looking} caption onClose={() => setLooking(null)} />}
+    </section>
+  );
+}
+
+/** All of a shop's reviews, the newest first, a page at a time; with some that have pictures, those only at a tap (有图). */
+export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: { slug: string; shop: string; first: PublicReview[]; count: number; shots?: number; onClose: () => void }) {
+  const [only, setOnly] = useState(false);
   const [reviews, setReviews] = useState(first);
   const [more, setMore] = useState(count > first.length);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  async function next() {
+  async function next(had: PublicReview[], pictures: boolean) {
     setBusy(true);
     setFailed(false);
     try {
-      const page = await getShopReviews(slug, reviews[reviews.length - 1]?.at ?? Date.now() + 1);
-      setReviews([...reviews, ...page.reviews]);
+      const page = await getShopReviews(slug, had[had.length - 1]?.at ?? Date.now() + 1, pictures);
+      setReviews([...had, ...page.reviews]);
       setMore(page.more);
     } catch {
       setFailed(true);
     }
     setBusy(false);
   }
+  function pick(pictures: boolean) {
+    if (pictures === only) return;
+    setOnly(pictures);
+    if (pictures) {
+      setReviews([]);
+      void next([], true);
+    } else {
+      setReviews(first);
+      setMore(count > first.length);
+    }
+  }
   return (
     <Sheet title={t("reviewsOf", { shop, n: count })} onClose={onClose}>
+      {shots > 0 && (
+        <div class="tabs review-filter" role="group" aria-label={t("reviewsOf", { shop, n: count })}>
+          <button type="button" class="tab" aria-pressed={!only} onClick={() => pick(false)}>
+            {t("reviewsEvery", { n: count })}
+          </button>
+          <button type="button" class="tab" aria-pressed={only} onClick={() => pick(true)}>
+            {t("reviewsShots", { n: shots })}
+          </button>
+        </div>
+      )}
       <ul class="reviews">
         {reviews.map((review) => (
           <ReviewItem key={`${review.at}:${review.name}`} review={review} />
@@ -139,7 +210,7 @@ export function ReviewsSheet({ slug, shop, first, count, onClose }: { slug: stri
         </p>
       )}
       {more && (
-        <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void next()}>
+        <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void next(reviews, only)}>
           {t(busy ? "loading" : "reviewsMore")}
         </button>
       )}

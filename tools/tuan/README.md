@@ -353,6 +353,13 @@ pictures are, as the shop's. The review then names them (`photos`, in order, eac
 must be ones kept as its shop's. Each review shows them small under its words (72 px squares);
 tapped, they open large in a sheet, sideways, the one tapped first.
 
+大家晒的图 (Steve's "继续", 2026-12-04): a good's page has a row of the pictures in the reviews of
+orders that had it, before its reviews (the latest twelve reviews with pictures, newest first, and
+how many there are: `shots` and `shotCount` in its talk). Tapped, they all open large, sideways,
+the tapped one first, with the review of the one shown under it. The shop counts its reviews with
+pictures (`shots` in its page's `reviews`); its sheet of all of them then has 全部 · 有图, and 有图
+lists only those (`GET /tuan/api/shops/<slug>/reviews?photos=1`).
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.
