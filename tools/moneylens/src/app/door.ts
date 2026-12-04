@@ -21,6 +21,7 @@ import { createVault, isWrapper, rewrap, unlock, type OpenVault, type Secret, ty
 import { weakness, type Weak } from "../vault/passphrase";
 import { isProofParams, newProof, proofOf, type ProofParams } from "../vault/proof";
 import { CONSENT_ITEMS, type ConsentItem } from "../core/consent";
+import { isId, newId } from "../core/ids";
 
 /**
  * One request to the server's /api: what came back, or null when nothing did (no network, no answer in time, an
@@ -126,6 +127,23 @@ export async function standing(ask: Ask): Promise<Standing> {
 // Making a vault
 // ---------------------------------------------------------------------------------------------
 
+/** D1′: no personally held secret. Raw bytes survive only while this in-memory draft awaits a reply. */
+export type AccountDraft = { vault: OpenVault };
+const accountDrafts = new WeakMap<AccountDraft, Uint8Array<ArrayBuffer>>();
+
+export async function draftAccount(): Promise<AccountDraft> {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  try {
+    const key = await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+    const made = { vault: { id: newId(), key } };
+    accountDrafts.set(made, bytes);
+    return made;
+  } catch (error) {
+    bytes.fill(0);
+    throw error;
+  }
+}
+
 /**
  * A vault that exists on this device only: its key, its two wrappers with a proof for each, and the recovery code.
  * The screen shows the code and has the person keep it before the vault is sent to the server (`keep`), so that a
@@ -159,14 +177,21 @@ export async function draft(passphrase: string): Promise<{ ok: true; draft: Draf
  * holds as it answered the first time. "another": this account already has another vault (made on another device
  * since this page was opened): this draft is to be dropped, and that vault opened.
  */
-export async function keep(ask: Ask, made: Draft): Promise<"ok" | "another" | "consent" | "signed-out" | "busy" | "offline" | "server"> {
-  const answer = await ask("vault/start", { vault: made.vault.id, ways: made.ways });
+export async function keep(ask: Ask, made: Draft | AccountDraft): Promise<"ok" | "another" | "consent" | "signed-out" | "busy" | "offline" | "server"> {
+  const bytes = accountDrafts.get(made);
+  const discard = (): void => { bytes?.fill(0); accountDrafts.delete(made); };
+  const ways = "ways" in made ? made.ways : bytes ? [{ kind: "account", key: btoa(String.fromCharCode(...bytes)) }] : null;
+  if (!ways) return "server";
+  const answer = await ask("vault/start", { vault: made.vault.id, ways });
   if (!answer) return "offline";
-  if (answer.status === 200 && answer.json.ok === true && answer.json.vault === made.vault.id) return "ok";
-  if (answer.status === 409) return "another";
+  if (answer.status === 200 && answer.json.ok === true && answer.json.vault === made.vault.id) {
+    discard();
+    return "ok";
+  }
+  if (answer.status === 409) { discard(); return "another"; }
   // (the account has not agreed to what MoneyLens asks, or to a newer version of it: asked first, then made again)
-  if (answer.status === 428) return "consent";
-  if (answer.status === 401 || answer.status === 403) return "signed-out";
+  if (answer.status === 428) { discard(); return "consent"; }
+  if (answer.status === 401 || answer.status === 403) { discard(); return "signed-out"; }
   // (too many requests from this address in a minute: nothing was kept, and nothing is wrong with the server)
   if (answer.status === 429) return "busy";
   return "server";
@@ -251,12 +276,32 @@ async function showProof(ask: Ask, vault: string, secret: Secret, passkey?: stri
  * Opens the vault with one of its secrets: asks for the proof's parameters, shows the proof, and opens the wrapper that
  * comes back. A passkey's secret comes with the id of its way in (`passkey`).
  */
-export async function open(ask: Ask, vault: string, secret: Secret, passkey?: string): Promise<Opened> {
+export async function open(ask: Ask, vault: string, secret?: Secret, passkey?: string): Promise<Opened> {
+  if (!secret) return openAccount(ask, vault);
   const shown = await showProof(ask, vault, secret, passkey);
   if (!shown.ok) return shown;
   const opened = await unlock(shown.wrapper, secret, vault);
   if (opened.ok) return shown.calledOff ? { ...opened, calledOff: true } : opened;
   return { ok: false, why: opened.why === "unsupported" ? "unsupported" : "changed" };
+}
+
+/** Account sign-in opens this exact vault. The imported key cannot be exported or persisted by this code. */
+async function openAccount(ask: Ask, vault: string): Promise<Opened> {
+  if (!isId(vault)) return { ok: false, why: "server" };
+  const answer = await ask("vault/open", { vault });
+  if (!answer) return { ok: false, why: "offline" };
+  if (answer.status === 401 || answer.status === 403) return { ok: false, why: "signed-out" };
+  if (answer.status === 429) return { ok: false, why: "busy" };
+  if (answer.status === 404 || answer.status === 409) return { ok: false, why: "no-way" };
+  if (answer.status !== 200 || answer.json.ok !== true || typeof answer.json.key !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(answer.json.key)) return { ok: false, why: "server" };
+  const raw = Uint8Array.from(atob(answer.json.key), (c) => c.charCodeAt(0));
+  try {
+    if (raw.length !== 32 || btoa(String.fromCharCode(...raw)) !== answer.json.key) return { ok: false, why: "server" };
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+    return { ok: true, vault: { id: vault, key } };
+  } finally {
+    raw.fill(0);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
