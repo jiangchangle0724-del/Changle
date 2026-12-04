@@ -43,7 +43,12 @@ interface Pin {
   /** Being pulled: 0 to 1, then gone. */
   out: number;
   pulled: boolean;
+  /** It has struck the board (put in while watching: sparks fly off it, sparks.ts). */
+  struck: boolean;
 }
+
+/** How far in (of `into`) a pin coming down meets the board. */
+const STRIKES = 0.58;
 
 const UP = new Vector3(0, 1, 0);
 const GREY = new Color("#8d8a9c");
@@ -62,6 +67,8 @@ export class Pins {
   private s = new Vector3();
   private axis = new Vector3();
   private c = new Color();
+  /** Pins that have just struck the board, for whoever takes them (main.ts: sparks off each). */
+  hits: { x: number; y: number; color: Color }[] = [];
 
   constructor() {
     this.heads = new InstancedMesh(new SphereGeometry(HEAD, 16, 12), new MeshStandardMaterial({ roughness: 0.22, metalness: 0 }), MOST);
@@ -97,7 +104,7 @@ export class Pins {
         continue;
       }
       if (this.pins.length >= MOST) continue;
-      this.pins.push({ at: o.at, x: o.x, y: o.y, angle: o.angle, color: new Color(o.color), into: this.first ? 1 : 0, flat: this.first && o.down ? 1 : 0, down: o.down, out: 0, pulled: false });
+      this.pins.push({ at: o.at, x: o.x, y: o.y, angle: o.angle, color: new Color(o.color), into: this.first ? 1 : 0, flat: this.first && o.down ? 1 : 0, down: o.down, out: 0, pulled: false, struck: this.first });
     }
     this.first = false;
     let n = 0;
@@ -105,6 +112,10 @@ export class Pins {
       if (p.pulled) p.out = Math.min(1, p.out + dt / OUT);
       else {
         p.into = Math.min(1, p.into + dt / IN);
+        if (!p.struck && p.into >= STRIKES) {
+          p.struck = true;
+          this.hits.push({ x: p.x, y: p.y, color: p.color });
+        }
         p.flat = Math.max(0, Math.min(1, p.flat + ((p.down ? 1 : -1) * dt) / LAY));
       }
       // It leans a little outward (about the rim's own line there), each its own way; flat, it has

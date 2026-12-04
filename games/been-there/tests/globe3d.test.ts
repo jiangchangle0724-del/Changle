@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Vector3 } from "three";
-import { turnToward } from "../src/client/world3d/globe";
+import { cloudAt, turnToward } from "../src/client/world3d/globe";
 
 const RAD = Math.PI / 180;
 const unit = (lat: number, lon: number) =>
@@ -42,3 +42,45 @@ for (const [rest, lean] of [
     }
   });
 }
+
+test("the clouds over the world: clear sky and cloud both, most of it clear; soft banks, not speckle; the same on both sides of the date line and round each pole", () => {
+  let clear = 0;
+  let thick = 0;
+  let sum = 0;
+  let n = 0;
+  let rough = 0;
+  let count = 0;
+  for (let lat = -88; lat <= 88; lat += 2)
+    for (let lon = -180; lon < 180; lon += 2) {
+      const p = unit(lat, lon);
+      const c = cloudAt(p.x, p.y, p.z);
+      assert.ok(c >= 0 && c <= 1);
+      // (weighed by how much of the world each stands for)
+      const w = Math.cos(lat * RAD);
+      sum += c * w;
+      n += w;
+      if (c === 0) clear++;
+      if (c > 0.9) thick++;
+      // (a degree on: much the same sky, a bank's edge at its sharpest)
+      const q = unit(lat, lon + 1);
+      const step = Math.abs(cloudAt(q.x, q.y, q.z) - c);
+      assert.ok(step < 0.8, `a cliff at ${lat}, ${lon}`);
+      rough += step;
+      count++;
+    }
+  assert.ok(rough / count < 0.06, `soft, not speckled: ${(rough / count).toFixed(3)} a degree`);
+  const cover = sum / n;
+  assert.ok(cover > 0.12 && cover < 0.5, `how much of the sky: ${cover.toFixed(2)}`);
+  assert.ok(clear > 2000 && thick > 200, `clear ${clear}, thick ${thick}`);
+  // (the picture's two edges are the same place, and a pole is one point whatever the longitude)
+  for (const lat of [-60, 0, 45]) {
+    const a = unit(lat, -180);
+    const b = unit(lat, 180);
+    assert.ok(Math.abs(cloudAt(a.x, a.y, a.z) - cloudAt(b.x, b.y, b.z)) < 1e-9);
+  }
+  const pole = [0, 90, 200].map((lon) => {
+    const p = unit(89.99, lon);
+    return cloudAt(p.x, p.y, p.z);
+  });
+  assert.ok(Math.max(...pole) - Math.min(...pole) < 0.02);
+});

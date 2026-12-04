@@ -1,6 +1,6 @@
 import type { ComponentChildren, RefObject, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOARD, CITY_AT, JOURNEY_CARDS, POSTCARDS, ROUTES, ROUTE_SPACES, SERVICES, groupAt, priceOf, rentAt, type GameEvent } from "../../engine";
+import { BOARD, CITY_AT, GROUPS, JOURNEY_CARDS, POSTCARDS, ROUTES, ROUTE_SPACES, SERVICES, groupAt, priceOf, rentAt, type GameEvent } from "../../engine";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import type { Mood } from "../art/characters";
 import { Dice } from "../art/dice";
@@ -11,7 +11,7 @@ import { MAP_SIZES, prefs, type MapSize } from "../prefs";
 import { GroupIcon, Money, SeatChip, Sheet, TEAM_COLORS, TEAM_LETTERS, teamOf } from "./common";
 import { GlobeLayer } from "./GlobeLayer";
 import { ZOOM, useMapView } from "./mapView";
-import { litSets, useNewSets } from "./Sets";
+import { LATE_MS, litSets, useNewSets } from "./Sets";
 import { currentNews, newsTag } from "./News";
 import { reducedMotion } from "../motion";
 import { serverNow, update } from "../store";
@@ -543,8 +543,13 @@ export function Board({
   const [globe3d, setGlobe3d] = useState(false);
   // (the team dancing Rio's samba dances it on the board too: the layer reads the lesson's clock itself)
   const dance = v.game?.dance ?? null;
-  // (a full set just made lights up its spaces: ui/Sets.tsx)
+  // (a full set just made lights up its spaces: ui/Sets.tsx; and over the middle of the 3D board,
+  // fireworks in the team's colour and the set's, as the spaces light up: world3d/sparks.ts)
   const sets = useNewSets(v);
+  const made = sets.length ? sets[sets.length - 1] : null;
+  const cheer = made
+    ? { key: made.key, colors: [TEAM_COLORS[teamOf(v, made.seat)?.color ?? 0], GROUPS.find((x) => x.id === made.group)?.color ?? TEAM_COLORS[0]], at: Number(made.key.split("@")[1]) + 500 + (made.late ? LATE_MS : 0) }
+    : null;
   // (the spaces the question in play is about, lit: where a jump would land; or, for a moment, a city
   // this phone tapped in Mine or a trade: ui/spot.ts)
   const spotted = useSpot();
@@ -749,7 +754,7 @@ export function Board({
           ))}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} soft={!zoomable} onShown={setW3d} onGlobe={setGlobe3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} globe={globe ? null : { focus: CITY_AT[focus]?.id ?? null, flight: flightToFly(v), glows: cityGlows, visited }} startedAt={v.game?.startedAt ?? 0} soft={!zoomable} cheer={cheer} onShown={setW3d} onGlobe={setGlobe3d} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
         <div class="board-cam">

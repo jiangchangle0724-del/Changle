@@ -48,6 +48,10 @@ const RISE_MS = 1500;
 const AMBIENT = { fly: 7600, gap: [5000, 11000] as [number, number] };
 /** How quickly it turns toward where it's going (s): at rest, and following a flight. */
 const SETTLE = { rest: 0.45, fly: 0.16 };
+/** The clouds over it: how far off the ground they float (of its radius), how long they take to drift
+ * once round the world (s), how long they take to gather once they're drawn (s), and their picture's
+ * size (a light phone's is half). */
+const CLOUDS = { high: 1.013, round: 520, gather: 2.5, size: [512, 256] as [number, number] };
 
 export interface GlobeOptions {
   /** The day and night pictures, of the whole world (art/satellite.ts MAP_FILES.globe). */
@@ -149,6 +153,116 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+}`,
+};
+
+/** Noise in space: a number from 0 to 1 at every point, the same each time, changing smoothly. */
+function noise3(x: number, y: number, z: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const xf = x - xi;
+  const yf = y - yi;
+  const zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = yf * yf * (3 - 2 * yf);
+  const w = zf * zf * (3 - 2 * zf);
+  const h = (a: number, b: number, c: number) => {
+    let n = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177);
+    n = Math.imul(n ^ (n >>> 13), 1103515245);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  };
+  const x00 = h(xi, yi, zi) + (h(xi + 1, yi, zi) - h(xi, yi, zi)) * u;
+  const x10 = h(xi, yi + 1, zi) + (h(xi + 1, yi + 1, zi) - h(xi, yi + 1, zi)) * u;
+  const x01 = h(xi, yi, zi + 1) + (h(xi + 1, yi, zi + 1) - h(xi, yi, zi + 1)) * u;
+  const x11 = h(xi, yi + 1, zi + 1) + (h(xi + 1, yi + 1, zi + 1) - h(xi, yi + 1, zi + 1)) * u;
+  const y0 = x00 + (x10 - x00) * v;
+  const y1 = x01 + (x11 - x01) * v;
+  return y0 + (y1 - y0) * w;
+}
+
+/** How much cloud there is over a point of the world (a unit vector), 0 to 1: banks and wisps of soft
+ * noise worked out on the sphere itself (no seam, no pinch at the poles), more of it along the
+ * equator and the temperate belts than over the deserts between and the poles. */
+export function cloudAt(x: number, y: number, z: number): number {
+  // (pushed about a little first, so the banks trail off in wisps)
+  const wx = x + 0.28 * (noise3(x * 3.1 + 7, y * 3.1, z * 3.1) - 0.5);
+  const wy = y + 0.2 * (noise3(x * 3.1, y * 3.1 + 13, z * 3.1) - 0.5);
+  const wz = z + 0.28 * (noise3(x * 3.1, y * 3.1, z * 3.1 + 29) - 0.5);
+  let n = 0;
+  let amp = 0.5;
+  let f = 2.3;
+  for (let o = 0; o < 5; o++) {
+    n += amp * noise3(wx * f + 11.3, wy * f * 1.5 + 5.1, wz * f + 3.7);
+    f *= 2.07;
+    amp *= 0.52;
+  }
+  const lat = Math.asin(Math.max(-1, Math.min(1, y)));
+  const belt = 1 + 0.15 * Math.cos(6 * lat);
+  const c = (n * belt - 0.52) / 0.24;
+  return c <= 0 ? 0 : c >= 1 ? 1 : c * c * (3 - 2 * c);
+}
+
+/** The clouds' picture (the whole world, as the day's and night's pictures are laid out), drawn a few
+ * rows at a time so no frame waits for it; `done` once it's whole. */
+function drawClouds(w: number, h: number, done: (cv: HTMLCanvasElement) => void) {
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const g = cv.getContext("2d");
+  if (!g) return;
+  const img = g.createImageData(w, h);
+  let row = 0;
+  const some = () => {
+    const till = Math.min(h, row + 12);
+    for (; row < till; row++) {
+      const lat = (0.5 - (row + 0.5) / h) * Math.PI;
+      const cl = Math.cos(lat);
+      const sl = Math.sin(lat);
+      for (let i = 0; i < w; i++) {
+        // (as toVec: lon 0 toward +z; the picture starts at lon -180)
+        const lon = ((i + 0.5) / w) * Math.PI * 2 - Math.PI;
+        const c = Math.round(255 * cloudAt(cl * Math.sin(lon), sl, cl * Math.cos(lon)));
+        const k = (row * w + i) * 4;
+        img.data[k] = img.data[k + 1] = img.data[k + 2] = c;
+        img.data[k + 3] = 255;
+      }
+    }
+    if (row < h) setTimeout(some, 0);
+    else {
+      g.putImageData(img, 0, 0);
+      done(cv);
+    }
+  };
+  setTimeout(some, 0);
+}
+
+const CLOUD_SHADER = {
+  vertex: `varying vec2 vUv;
+varying vec3 vNormal;
+void main() {
+  vUv = uv;
+  vNormal = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+  fragment: (dusk: [number, number]) => `uniform sampler2D map;
+uniform vec3 sunW;
+uniform vec3 light;
+uniform float show;
+varying vec2 vUv;
+varying vec3 vNormal;
+void main() {
+  float c = texture2D(map, vUv).r;
+  vec3 n = normalize(vNormal);
+  float lit = max(dot(n, normalize(light)), 0.0);
+  // (white in the day's light, as the ground under them is lit; after dark a thin veil over the lights)
+  float d = smoothstep(${dusk[0].toFixed(3)}, ${dusk[1].toFixed(3)}, dot(n, sunW));
+  vec3 col = mix(vec3(0.03, 0.04, 0.08), vec3(0.6 + 0.5 * lit), d);
+  float a = c * show * mix(0.3, 0.86, d);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
 }`,
 };
 
@@ -275,6 +389,12 @@ export class Globe {
   private o: GlobeOptions;
 
   private teams: string[];
+  /** The clouds: their shell (it drifts round the world), its material, and since when they've been
+   * drawn (ms; 0: not yet). */
+  private clouds: Mesh;
+  private cloudMat: ShaderMaterial;
+  private cloudsAt = 0;
+  private sunW = new Vector3();
 
   /** `teams`: the teams' colours, by kind (a flight's trail). */
   constructor(o: GlobeOptions, teams: string[], anisotropy: number) {
@@ -299,6 +419,20 @@ export class Globe {
     // (no shadow of its own: low and lit from high up, it would fall on its own ring and the dark round it)
     const earth = new Mesh(geo, this.mat as Material);
     this.world.add(earth);
+    // Clouds over it, drifting slowly round: drawn in code once the globe is up (below), gathering in.
+    const shell = new SphereGeometry(GLOBE_R * CLOUDS.high, 64, 40);
+    shell.rotateY(-Math.PI / 2);
+    this.cloudMat = new ShaderMaterial({
+      uniforms: { map: { value: blank }, sunW: { value: this.sunW }, light: { value: new Vector3(0, 1, 0) }, show: { value: 0 } },
+      vertexShader: CLOUD_SHADER.vertex,
+      fragmentShader: CLOUD_SHADER.fragment(o.dusk),
+      transparent: true,
+      premultipliedAlpha: true,
+      depthWrite: false,
+    });
+    this.clouds = new Mesh(shell, this.cloudMat as Material);
+    this.clouds.visible = false;
+    this.world.add(this.clouds);
     // The ring it sits in on the board, as a desk globe's horizon ring (it doesn't rise with it): brass
     // with its degrees cut in, every 10 and longer every 30, and the earth's own blue light on the table
     // round it.
@@ -369,6 +503,13 @@ export class Globe {
         this.mat.uniforms.day.value = day;
         this.mat.uniforms.night.value = night;
         this.up = 1;
+        drawClouds(CLOUDS.size[0] >> (o.light ? 1 : 0), CLOUDS.size[1] >> (o.light ? 1 : 0), (cv) => {
+          const t = new CanvasTexture(cv);
+          t.anisotropy = Math.min(4, anisotropy);
+          this.cloudMat.uniforms.map.value = t;
+          this.clouds.visible = true;
+          this.cloudsAt = -1;
+        });
       })
       .catch(() => {
         // (no pictures, no globe: the flat map stays)
@@ -440,6 +581,17 @@ export class Globe {
       this.mat.uniforms.sun.value.copy(toVec(s.lat, s.lon));
     }
     this.mat.uniforms.light.value.copy(light);
+    // The clouds: gathering once they're drawn, drifting round the world, lit as the ground is (their
+    // day and night are the world's, wherever the globe has turned).
+    if (this.cloudsAt) {
+      if (this.cloudsAt < 0) this.cloudsAt = now;
+      const gathered = Math.min(1, (now - this.cloudsAt) / (CLOUDS.gather * 1000));
+      this.cloudMat.uniforms.show.value = gathered * gathered * (3 - 2 * gathered);
+      if (gathered < 1) busy = true;
+      this.clouds.rotation.y += (dt * Math.PI * 2) / CLOUDS.round;
+      this.cloudMat.uniforms.light.value.copy(light);
+      this.sunW.copy(this.mat.uniforms.sun.value).applyQuaternion(this.world.quaternion);
+    }
 
     // A new flight (not the one there when it came up: an old one is only drawn).
     const f = g.flight;
@@ -631,6 +783,9 @@ export class Globe {
       glows: this.glows.count,
       ambients: this.ambients,
       ambient: !!this.ambient,
+      // (the clouds: drawn and gathered over it, and how far round the world they've drifted, radians)
+      clouds: this.clouds.visible && this.cloudMat.uniforms.show.value >= 1,
+      drift: +this.clouds.rotation.y.toFixed(4),
     };
   }
 }
