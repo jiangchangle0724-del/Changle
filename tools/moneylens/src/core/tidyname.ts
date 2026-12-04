@@ -40,6 +40,11 @@ export function tidyName(wording: string): string {
     if (PLACES.some((place) => place.toUpperCase() === end.toUpperCase())) break;
     const match = PLACE.exec(end);
     if (!match) break;
+    // (a place that belongs to the name stays: after "of", "the", "and", "de" or "la", as in Bank of Montreal and City
+    // of Vancouver, or when all that would be left is one short word, as in Air Canada)
+    const left = edges(match[1]!);
+    const words = left.split(" ");
+    if (SMALL.has(words.at(-1)!.toUpperCase()) || (words.length === 1 && left.length <= 3 && !left.includes("&") && !KEPT.has(left.toUpperCase()))) break;
     name = match[1]!;
   }
   name = edges(name);

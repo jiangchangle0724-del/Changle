@@ -51,3 +51,15 @@ test("acronyms stay uppercase and a tidy title never grows", () => {
     assert.ok(tidyName(sample).length <= Math.min(200, sample.length));
   }
 });
+
+test("a place that belongs to the name stays (Claude's review)", () => {
+  for (const [wording, name] of [
+    ["BANK OF MONTREAL", "Bank of Montreal"],
+    ["ROYAL BANK OF CANADA", "Royal Bank of Canada"],
+    ["CITY OF VANCOUVER", "City of Vancouver"],
+    ["AIR CANADA", "Air Canada"],
+    ["AIR CANADA #1234 RICHMOND BC", "Air Canada"],
+    ["KFC SURREY", "KFC"],
+    ["A&W #55 BURNABY", "A&W"],
+  ] as const) assert.equal(tidyName(wording), name, wording);
+});
