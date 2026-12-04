@@ -13,7 +13,7 @@ import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
-import { actPass, pushKeys, tellKeepers } from "../src/server/push";
+import { actPass, pushKeys, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
@@ -2538,6 +2538,52 @@ describe("手机推送", () => {
     await set("UPDATE offers SET status = 'draft' WHERE id = ?", at.id);
     await tellKeepers(env, Date.now());
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE kind = 'good' AND endpoint = ?").bind(keeper.endpoint).first<{ n: number }>())?.n).toBe(0);
+  });
+
+  it("上新提醒: a phone told of what's new at the shops it kept, by the timer: a group buy opened, goods of the shop's own added; once each, and not after it asks no more", async () => {
+    const at = await start();
+    const keeper = await phone("shopper");
+    const ask = (on: boolean, shops = [at.slug], lang = "zh") => post<PushState>("/shops/push", { do: on ? "on" : "off", sub: keeper.sub, lang, shops });
+    // (a shop not there isn't counted)
+    expect((await ask(true, [at.slug, "no-such-shop"])).data).toEqual({ on: true, shops: 1 });
+    expect(said(await post("/shops/push", { do: "on", sub: keeper.sub, shops: ["Not A Shop!"] }))).toBe("400 bad");
+    expect(said(await post("/shops/push", { do: "on", sub: keeper.sub, shops: Array.from({ length: 31 }, (_, n) => `shop-${n}`) }))).toBe("400 bad");
+    await pushed();
+    const look = async () => {
+      await tellShopKeepers(env, Date.now());
+      return (await Promise.all(to(await pushed(), keeper.endpoint).map(keeper.read))).map((one) => `${one.t} | ${one.b} | ${one.u}`);
+    };
+    // what it had before it asked: nothing said
+    expect(await look()).toEqual([]);
+    // a new group buy: said once
+    const lead = { session: SESSION.leader };
+    const seafood = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), title: "下周海鲜团", open: true }, lead)).data.id;
+    expect(await look()).toEqual([`你收藏的店开新团了 | 大米团（测试） · 下周海鲜团 | /tuan/t/${seafood}`]);
+    expect(await look()).toEqual([]);
+    // the shop's own goods: the first two and how many, once
+    const store = (await post<Made>(`/my/shops/${at.slug}/store`, {}, lead)).data.id;
+    const doc = async () => (await get<MyOfferDoc>(`/my/offers/${store}/doc`, lead)).data;
+    const title = (await doc()).offer.title;
+    expect(said(await post(`/my/offers/${store}/doc`, { ...offerDoc(Date.now() + DAY), title, open: true }, lead))).toBe("ok");
+    expect(await look()).toEqual([`你收藏的店上新了 | 大米团（测试） · 五常大米 10kg、东北珍珠米 15lb 等 5 样 | /tuan/s/${at.slug}`]);
+    expect(await look()).toEqual([]);
+    // both at once, in English: the group buy, the good after it
+    expect((await ask(true, [at.slug], "en")).data).toEqual({ on: true, shops: 1 });
+    const bbq = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), title: "周末烧烤团", open: true }, lead)).data.id;
+    const had = await doc();
+    const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
+    const more = { ...strip(had.items[0]), id: undefined, name: "新疆羊肉串", photo: null, photos: [] };
+    expect(said(await post(`/my/offers/${store}/doc`, { title, note: had.offer.note, closesAt: had.offer.closesAt, roster: had.offer.roster, open: true, items: [...had.items.map(strip), more], points: had.points.map(strip), rules: had.rules.map(strip), deals: had.deals }, lead))).toBe("ok");
+    expect(await look()).toEqual([`A shop you kept started a group buy | 大米团（测试） · 周末烧烤团 · also new: 新疆羊肉串 | /tuan/t/${bbq}`]);
+    // asked no more: nothing
+    expect((await ask(false)).data).toEqual({ on: false, shops: 1 });
+    await post(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), title: "又一个团", open: true }, lead);
+    expect(await look()).toEqual([]);
+    // a shop gone lets its phones go
+    expect((await ask(true)).data).toEqual({ on: true, shops: 1 });
+    await env.DB.prepare("UPDATE shops SET slug = ? WHERE slug = ?").bind(`${at.slug}-gone`, at.slug).run();
+    await tellShopKeepers(env, Date.now());
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE kind = 'shop' AND endpoint = ?").bind(keeper.endpoint).first<{ n: number }>())?.n).toBe(0);
   });
 
   it("a buyer's phone that asked, with the order's four digits, hears it confirmed, paid and the goods in (once), in its language; a phone its service says is gone is let go", async () => {

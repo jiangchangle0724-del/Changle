@@ -727,6 +727,18 @@ home screen (iOS 16.4 and later; in Safari the bell says to put it there first).
   next run, first in line); a good no longer up anywhere is let go.
   The price it's told from then on is the lowest it was told of, so a sale that ends and starts
   again isn't told twice.
+- **上新提醒, the shops a phone keeps** (Steve's "继续", 2026-12-04): turned on under 收藏的店 on 我的,
+  every shop kept there is asked for (`POST /tuan/api/shops/push`, the live ones, 30 a phone, as
+  many as it keeps; `0025_push_shops.sql` adds the kind `shop` and from when it's to be told), and
+  each shop kept or let go later (its page's heart, home's card) joins or leaves by itself. The
+  timer (`tellShopKeepers`, after the kept goods) looks at 80 a run, the longest waiting first: a
+  group buy opened there since the phone was last told (still taking orders), or goods of the
+  shop's own added (that can be had), are told once (`shopNewsMessage`: the group buy, or the first
+  two goods and how many), one shop a phone a run; then from just after the newest of it. A shop
+  that's gone lets its phones go.
+- **By day only**: 收藏提醒 and 上新提醒 are looked at from 9 in the morning to 9 at night on
+  Vancouver's clock (`byDay`); what comes in the night is told in the morning. An order's news goes
+  at once, any hour.
 - **Tests**: the unit tests send to a stand-in push service (`PUSH_SINK`, the stand-in rooms server
   in `vitest.config.ts`, whose host `push.test` only they may give) and open each push as the phone
   would. A browser's real subscription can't be made in the browser tests (no push service there):

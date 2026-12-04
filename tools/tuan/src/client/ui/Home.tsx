@@ -18,6 +18,7 @@ import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar
 import { spendText } from "./Deals";
 import { Good, tilesOf } from "./Good";
 import { Rating } from "./Reviews";
+import { keptShopToo } from "./push";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -44,7 +45,11 @@ export function Home() {
   const [finding, setFinding] = useState(false);
   // the shops kept on this phone
   const [kept, setKept] = useState(keptShops);
-  const keep = (shop: HomeShop, on: boolean) => setKept(keepShop(shop.slug, on, { name: shop.name, kind: shop.kind, logo: shop.logo, color: shop.color }));
+  const keep = (shop: HomeShop, on: boolean) => {
+    setKept(keepShop(shop.slug, on, { name: shop.name, kind: shop.kind, logo: shop.logo, color: shop.color }));
+    // (上新提醒 on: this one joins it, or leaves)
+    void keptShopToo(shop.slug, on);
+  };
   const hero = useRef<HTMLElement>(null);
   /** Searching from further down: back up to where what's found begins, under the search. */
   const toFound = () => {
