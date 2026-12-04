@@ -145,7 +145,7 @@ a {
   gap: var(--space-3);
   text-align: center;
 }
-.hero-radar { width: calc(var(--tap) * 4.4); }
+.hero-radar { width: calc(var(--tap) * 3.4); }
 .hero-blip {
   font-size: var(--text-2xl);
   text-anchor: middle;
@@ -159,7 +159,7 @@ a {
 }
 @keyframes blip-in { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
 .tagline {
-  font-size: var(--text-2xl);
+  font-size: var(--text-xl);
   font-weight: 700;
   line-height: var(--leading-tight);
   text-wrap: balance;
@@ -260,22 +260,39 @@ a {
   font-size: var(--text-xs);
   min-width: var(--tap);
 }
+/* The dock floats as one glass bar over the page, as iOS 26's bars do (Codex's review, 2026-12-03:
+   the broad fade washed out the cards' votes). Only the bar takes taps; the page shows around it. */
 .dock {
   position: fixed;
   inset: auto 0 0;
   z-index: 11;
-  min-height: calc(var(--dock-h) + var(--safe-bottom));
-  padding: var(--space-4) var(--gutter) calc(var(--space-2) + var(--safe-bottom));
-  background: linear-gradient(to top, var(--color-bg) 72%, transparent);
+  padding: 0 var(--space-2) calc(var(--space-2) + var(--safe-bottom));
   pointer-events: none;
-  view-transition-name: dock;
 }
+/* The name sits on the glass itself: on the dock it would be the glass's backdrop root, and the
+   blur would see nothing behind it (as with the top bar). */
 .dock-content {
-  max-width: calc(var(--page-max) - var(--gutter) * 2);
+  view-transition-name: dock;
+  max-width: calc(var(--page-max) - var(--space-2) * 2);
   margin: 0 auto;
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--r-sheet);
+  background: color-mix(in oklab, var(--color-surface) 80%, transparent);
+  backdrop-filter: var(--blur-glass);
+  -webkit-backdrop-filter: var(--blur-glass);
+  box-shadow: var(--shadow-float);
+  pointer-events: auto;
 }
+/* A lone button floats by itself, as iOS 26's do: the glass is for words or several buttons. */
+.dock-content:not(:has(.dock-status)):has(.dock-actions > :only-child) {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.dock-content:not(:has(.dock-status)) .dock-actions > .primary:only-child { box-shadow: var(--shadow-float); }
 .dock-status {
   text-align: center;
   font-size: var(--text-sm);
@@ -292,8 +309,8 @@ a {
 }
 .dock-actions > .primary {
   flex: 1;
-  min-height: calc(var(--tap) + var(--space-3));
-  font-size: var(--text-lg);
+  min-height: var(--tap-crowded);
+  font-size: var(--text-md);
   font-weight: 700;
 }
 .dock-actions > .quiet {
@@ -558,9 +575,6 @@ select {
   list-style: none;
 }
 .rules li {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-surface);
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading);
@@ -862,6 +876,7 @@ select {
   line-height: var(--leading-tight);
   /* A long English word ("Mediterranean") breaks inside the chip instead of running past it. */
   overflow-wrap: break-word;
+  word-break: keep-all;
   -webkit-hyphens: auto;
   hyphens: auto;
   max-width: 100%;
@@ -1190,6 +1205,7 @@ select {
 .legal-links a,
 a.badge {
   min-height: var(--tap);
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   border-radius: var(--r-pill);
@@ -1276,6 +1292,7 @@ a.badge {
   justify-content: center;
   gap: var(--space-4);
 }
+.legal-links a { min-width: var(--tap); padding-inline: var(--space-2); }
 
 /* how far: walk / drive / any, then the minutes */
 .range {
@@ -1315,6 +1332,12 @@ a.badge {
   gap: var(--space-2);
   margin: 0;
 }
+.reasons { align-items: center; gap: var(--space-1) var(--space-2); }
+.reason + .reason::before {
+  content: "·";
+  margin-right: var(--space-2);
+  color: var(--color-text-3);
+}
 .badge {
   display: inline-flex;
   align-items: center;
@@ -1327,18 +1350,18 @@ a.badge {
   text-decoration: none;
 }
 .reason {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--r-pill);
-  background: var(--color-raised);
-  color: var(--color-text);
-  font-size: var(--text-xs);
+  padding: 0;
+    background: none;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
 }
 .reason.liked {
-  background: color-mix(in oklab, var(--color-success) 16%, var(--color-surface));
+  background: none;
+  font-weight: 600;
   color: var(--color-success-ink);
 }
 .reason.fits {
-  background: color-mix(in oklab, var(--gel) 16%, var(--color-surface));
+  background: none;
   color: var(--color-gel-ink);
 }
 .about {
@@ -1611,8 +1634,7 @@ a.badge {
 }
 .matched-tag {
   flex: none;
-  margin-left: auto;
-  padding: var(--space-1) var(--space-2);
+    padding: var(--space-1) var(--space-2);
   border-radius: var(--r-pill);
   background: var(--color-success);
   color: var(--color-on-accent);
@@ -1757,10 +1779,10 @@ a.badge {
   inset: calc(var(--safe-top) + var(--space-6)) 0 0;
   z-index: 30;
   display: grid;
-  align-content: center;
+  align-content: start;
   justify-items: center;
   gap: var(--space-4);
-  padding: var(--space-8) var(--gutter) calc(var(--safe-bottom) + var(--gutter));
+  padding: 0 var(--gutter) calc(var(--safe-bottom) + var(--gutter));
   overflow-y: auto;
   border-top-left-radius: var(--r-sheet);
   border-top-right-radius: var(--r-sheet);
@@ -1768,8 +1790,29 @@ a.badge {
   box-shadow: var(--shadow-sheet);
   animation: sheet-up var(--dur-emphasis) var(--ease-out) backwards;
 }
-.poster-sheet::before {
-  content: "";
+/* Its head: the grabber, which drags it down, the title, and a close button where iOS puts it. */
+.sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: var(--tap) 1fr var(--tap);
+  align-items: center;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: var(--space-4) var(--space-2) var(--space-2);
+  background: var(--color-bg);
+  touch-action: none;
+  cursor: grab;
+}
+.sheet-head h2 {
+  grid-column: 2;
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.sheet-head .grabber {
   position: absolute;
   top: var(--space-2);
   left: 50%;
@@ -1779,6 +1822,28 @@ a.badge {
   border-radius: var(--r-pill);
   background: var(--color-line);
 }
+.sheet-close {
+  grid-column: 3;
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--color-text-2);
+}
+.sheet-close svg.lucide {
+  box-sizing: content-box;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  padding: calc(var(--space-1) + var(--space-1) / 2);
+  border-radius: var(--r-pill);
+  background: var(--color-raised);
+}
+.poster-sheet.settling,
+.sheet-scrim.settling { transition: transform var(--dur-exit) var(--ease-out), opacity var(--dur-exit) var(--ease-out); }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 .poster-img {
   width: 100%;
@@ -1896,8 +1961,7 @@ a.badge {
 /* Round 2, live: how many want a place, and who's leading (Steve, 2026-12-02). */
 .heat {
   flex: none;
-  margin-left: auto;
-  padding: var(--space-1) var(--space-2);
+    padding: var(--space-1) var(--space-2);
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--gel) 18%, var(--color-surface));
   color: var(--color-text);
@@ -2201,16 +2265,16 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
 .wheel-fade { animation: fade var(--dur-enter) var(--ease-out); }
 
 .reveal-scrim {
-  --fade-opacity: 0.22;
+  --fade-opacity: 0;
   position: fixed;
   inset: 0;
   z-index: -1;
   background: var(--color-scrim);
-  opacity: 0.22;
+  opacity: 0;
   pointer-events: none;
 }
 .reveal-scrim[data-anim="dim"] { animation: room-dim calc(var(--dur-emphasis) * 2) var(--ease-out); }
-@keyframes room-dim { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0.22; } }
+@keyframes room-dim { 0% { opacity: 0; } 50% { opacity: 1; } 100% { opacity: 0; } }
 .winner-card[data-anim="winner"] { animation: winner var(--dur-emphasis) var(--ease-pop) var(--dur-exit) backwards; }
 @keyframes winner {
   from { opacity: 0; transform: scale(0.86) translateY(calc(var(--motion-shift) * 2)); }
@@ -2302,6 +2366,7 @@ html[data-nav="back"]::view-transition-new(root) { animation-name: pop-under; }
   .topbar.large .topbar-title { transform: none; transition: opacity var(--dur-enter) var(--ease-out); }
   .switch::after { transition: opacity var(--dur-enter) var(--ease-out); }
   .toast, .poster-sheet { animation: fade var(--dur-enter) var(--ease-out) backwards; }
+  .poster-sheet.settling { transition: opacity var(--dur-enter) var(--ease-out); }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   .wheel-in, .wheel-out, .wheel-drum.turning { animation: none; }
   .wheel-out, .spark-burst { display: none; }

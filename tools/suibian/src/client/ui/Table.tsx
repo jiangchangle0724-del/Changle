@@ -1,5 +1,5 @@
 // One table on a phone: lobby → round 1 (mood) → round 2 (cards) → spinner → result.
-import { Check, Copy, Share2, TriangleAlert } from "lucide-preact";
+import { Check, Copy, Navigation, Share2, TriangleAlert, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
@@ -26,6 +26,7 @@ import { RankedList } from "./RankedList";
 import { OccasionPicker } from "./OccasionPicker";
 import { WhenPicker } from "./WhenPicker";
 import { whenLabel } from "../when";
+import { directionsUrl } from "../maps";
 
 /**
  * What places for each occasion usually cost a person at least: a diet card budget below it would
@@ -753,29 +754,30 @@ function Result({ v }: { v: RoomView }) {
         <span class="spark-burst" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} class="spark" data-reveal-move="spark" style={{ "--a": `${i * 30}deg`, "--spark-color": SPARK_GELS[i % SPARK_GELS.length] }} />)}</span>
         <span class="stamp" data-reveal-move="stamp" aria-hidden="true">{t("stamp")}</span>
       </div>
+      {/* Where and how to get there come right under the pass (Codex's review, 2026-12-03). */}
+      <p class="links winner-links" data-reveal-move="tail">
+        {win.place.mapsUrl && <a class="btn quiet press" href={win.place.mapsUrl} target="_blank" rel="noopener">{t("map")}</a>}
+        {win.place.phone && <a class="btn quiet press" href={`tel:${win.place.phone.replace(/[^\d+]/g, "")}`}>{t("call")}</a>}
+        {meal && (
+          // A planned meal into the calendar: iPhone and Mac open the .ics themselves, the rest get Google's page.
+          <a
+            class="btn quiet press"
+            href={googleCalendarUrl(meal)}
+            target="_blank"
+            rel="noopener"
+            onClick={(e) => {
+              if (!opensIcs()) return;
+              e.preventDefault();
+              location.href = URL.createObjectURL(new Blob([ics(meal)], { type: "text/calendar" }));
+            }}
+          >
+            {t("calendarAdd")}
+          </a>
+        )}
+      </p>
       <Diners v={v} />
       <div class="reveal-tail" data-reveal-move="tail">
         <p class="muted small center">{t("votes", { yes: s.yes, veto: s.vetoes })}</p>
-        <p class="links winner-links">
-          {win.place.mapsUrl && <a class="btn quiet press" href={win.place.mapsUrl} target="_blank" rel="noopener">{t("map")}</a>}
-          {win.place.phone && <a class="btn quiet press" href={`tel:${win.place.phone.replace(/[^\d+]/g, "")}`}>{t("call")}</a>}
-          {meal && (
-            // A planned meal into the calendar: iPhone and Mac open the .ics themselves, the rest get Google's page.
-            <a
-              class="btn quiet press"
-              href={googleCalendarUrl(meal)}
-              target="_blank"
-              rel="noopener"
-              onClick={(e) => {
-                if (!opensIcs()) return;
-                e.preventDefault();
-                location.href = URL.createObjectURL(new Blob([ics(meal)], { type: "text/calendar" }));
-              }}
-            >
-              {t("calendarAdd")}
-            </a>
-          )}
-        </p>
         {v.winner?.unsafe && <Message>{t(v.winner.unsafe === "budget" ? "winnerOverBudget" : "winnerUnsafe")}</Message>}
         {needsServer(v) && (
           <>
@@ -803,7 +805,15 @@ function Result({ v }: { v: RoomView }) {
           </>
         )}
       </div>
-      <Dock><Btn kind="primary" wide reveal onClick={() => setPoster(true)}><Share2 aria-hidden="true" />{t("share")}</Btn></Dock>
+      {/* Getting there is what everyone needs next; the poster for the group sits beside it (Codex's review, 2026-12-03). */}
+      <Dock>
+        {win.place.mapsUrl && (
+          <a class="btn primary press" href={directionsUrl(win.place, win.drive)} target="_blank" rel="noopener" data-reveal-move="tail">
+            <Navigation aria-hidden="true" />{t("directions")}
+          </a>
+        )}
+        <Btn kind={win.place.mapsUrl ? "quiet" : "primary"} wide={!win.place.mapsUrl} reveal onClick={() => setPoster(true)}><Share2 aria-hidden="true" />{t("share")}</Btn>
+      </Dock>
       {poster && <PosterSheet v={v} win={win} close={() => setPoster(false)} words={() => void share()} />}
     </Reveal>
   );
@@ -880,11 +890,57 @@ function PosterSheet({ v, win, close, words }: { v: RoomView; win: CardView; clo
     };
   }, []);
   const canSend = !!file && !!navigator.canShare?.({ files: [file] });
+  // Pulled down by its head, it goes, as an iOS sheet does; let go early and it settles back
+  // (Codex's review, 2026-12-03: the grabber only looked like one). The page brightens as it goes.
+  const sheet = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; t: number } | null>(null);
+  const gone = useRef(false);
+  const pulled = (dy: number) => {
+    if (sheet.current) sheet.current.style.transform = dy ? `translateY(${dy}px)` : "";
+    if (scrim.current) scrim.current.style.opacity = dy && sheet.current ? String(Math.max(0, 1 - dy / sheet.current.offsetHeight)) : "";
+  };
+  const settling = (on: boolean) => [sheet.current, scrim.current].forEach((el) => el?.classList.toggle("settling", on));
+  const letGo = (e: PointerEvent, cancel = false) => {
+    const d = drag.current;
+    drag.current = null;
+    const el = sheet.current;
+    if (!d || !el) return;
+    const dy = cancel ? 0 : Math.max(0, e.clientY - d.y);
+    const flick = dy > 24 && dy / Math.max(1, e.timeStamp - d.t) > 0.6;
+    settling(true);
+    if (dy < el.offsetHeight / 4 && !flick) return pulled(0);
+    const done = () => {
+      if (gone.current) return;
+      gone.current = true;
+      close();
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return done();
+    el.addEventListener("transitionend", done, { once: true });
+    setTimeout(done, 600);
+    pulled(el.offsetHeight);
+  };
   return (
     <>
     {/* An iOS sheet: it comes up from the bottom over a dimmed page; a tap on the page closes it. */}
-    <div class="sheet-scrim" aria-hidden="true" onClick={close} />
-    <div class="poster-sheet" role="dialog" aria-modal="true" aria-label={t("share")}>
+    <div class="sheet-scrim" ref={scrim} aria-hidden="true" onClick={close} />
+    <div class="poster-sheet" ref={sheet} role="dialog" aria-modal="true" aria-labelledby="poster-title">
+      <div
+        class="sheet-head"
+        onPointerDown={(e) => {
+          if ((e.target as Element).closest("button")) return;
+          drag.current = { y: e.clientY, t: e.timeStamp };
+          e.currentTarget.setPointerCapture(e.pointerId);
+          settling(false);
+        }}
+        onPointerMove={(e) => drag.current && pulled(Math.max(0, e.clientY - drag.current.y))}
+        onPointerUp={(e) => letGo(e)}
+        onPointerCancel={(e) => letGo(e, true)}
+      >
+        <i class="grabber" aria-hidden="true" />
+        <h2 id="poster-title">{t("share")}</h2>
+        <button type="button" class="sheet-close press" aria-label={t("posterClose")} onClick={close}><X aria-hidden="true" /></button>
+      </div>
       {url ? (
         <img class="poster-img" src={url} alt={t("posterAlt", { name: win.place.name })} />
       ) : (
@@ -903,7 +959,6 @@ function PosterSheet({ v, win, close, words }: { v: RoomView; win: CardView; clo
         )}
         {url && <p class="muted small center">{t("posterHold")}</p>}
         <Btn kind="quiet" wide onClick={words}>{t("posterWords")}</Btn>
-        <Btn kind="quiet" wide onClick={close}>{t("posterClose")}</Btn>
       </div>
     </div>
     </>
