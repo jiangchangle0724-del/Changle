@@ -338,6 +338,7 @@ export function World3D({
             : null,
         day: roomDay(startedRef.current),
         dice: stage.dice,
+        orbit: stage.orbit,
       };
     };
     const stop = () => {

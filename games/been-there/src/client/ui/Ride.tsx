@@ -132,7 +132,7 @@ export const rest = (rot: number, lean = 0): Cam => {
 // (with the 3D board in its room the camera comes down lower, `low`: there's a room to look across
 // the table into, where the drawn board had a sky)
 const ridePose = (rot: number): Cam => ({ z: CAM.z, tx: CAM.ax + CAM.z * TOKEN_R, ty: CAM.ay, rot, tilt: stage.room?.walls ? CAM.low : CAM.tilt, g: CAM.grow, fade: 1 });
-const mix = (a: Cam, b: Cam, p: number): Cam => ({
+export const mix = (a: Cam, b: Cam, p: number): Cam => ({
   z: lerp(a.z, b.z, p),
   tx: lerp(a.tx, b.tx, p),
   ty: lerp(a.ty, b.ty, p),

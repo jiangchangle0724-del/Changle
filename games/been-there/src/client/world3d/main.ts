@@ -130,6 +130,9 @@ export interface FrameIn {
   day?: number;
   /** The throw in play (dice.ts): the dice fly in and lie on the board beside the thrower. */
   dice?: DiceIn | null;
+  /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
+   * with the board by that much, where otherwise it stays put on the screen as the board turns. */
+  orbit?: number;
 }
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -211,6 +214,11 @@ const BASES = ["idle", "walk", "run", "samba"] as const;
 type Base = (typeof BASES)[number];
 /** Walking and running speeds the clips are made for (board units a second at a phone's size, per metre). */
 const WALK_MPS = 1.35;
+/** The layer's own clock (ms): the time its moves have been given, a slow frame counting for no more
+ * than 60 ms of it. How long a talk between two travelers lasts is kept on it, so on a slow screen a
+ * talk lasts as many frames as on a quick one: long enough to turn to each other and say their piece.
+ * (When one begins goes by the real clock, like every pause between a traveler's looks about.) */
+let clock = 0;
 /** How near (metres, at a traveler's size) another traveler stands for the two to talk now and then:
  * on the same space. */
 const CHAT_R = 1.6;
@@ -1128,6 +1136,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     const dt = last ? Math.min(0.06, (now - last) / 1000) : 0;
     last = now;
+    clock += dt * 1000;
     if (!f || f.cam.tilt < 0.05 || f.w < 2 || f.h < 2) {
       o.canvas.style.visibility = "hidden";
       return;
@@ -1150,8 +1159,10 @@ export function mountWorld(o: WorldOptions): WorldApi {
     camera.projectionMatrix.copy(proj);
     camera.projectionMatrixInverse.copy(proj).invert();
     eye.setFromMatrixPosition(camera.matrixWorld);
-    // the lights stay where they are in the room as the table turns under them
-    const yaw = Math.atan2(eye.x, eye.z);
+    // the lights stay where they are in the room as the table turns under them (`yaw`: the camera's
+    // way round the board; the room's: less what the camera itself has gone round the table)
+    const camYaw = Math.atan2(eye.x, eye.z);
+    const yaw = camYaw - ((f.orbit ?? 0) * Math.PI) / 180;
     const at = (az: number, el: number, d: number, out: Vector3) =>
       out.set(
         Math.sin(yaw + az) * Math.cos(el) * d,
@@ -1173,12 +1184,12 @@ export function mountWorld(o: WorldOptions): WorldApi {
         o.room!.onLook(r);
       }
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
-        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall };
+        (window as unknown as { __w3dRoom: unknown }).__w3dRoom = { p: +r.p.toFixed(3), sun: +r.sun.toFixed(2), lamp: +r.lamp.toFixed(2), key: +r.keyI.toFixed(2), wall: r.wall, orbit: Math.round(f.orbit ?? 0) || 0 };
     }
     globeBusy = !!(globe && f.globe && globe.update(f.globe, now, dt, key.position));
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
-    if (dice.update(f.dice ?? null, thrower, f.tokens, yaw, dt) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
+    if (dice.update(f.dice ?? null, thrower, f.tokens, camYaw, dt) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dDice: unknown }).__w3dDice = dice.debug();
     // (the big screen's 2D tokens are drawn smaller; its travelers, seen from across the room, less so)
     const scale = (UNITS_PER_M * Math.max(f.scale, 0.76)) / 0.88;
@@ -1211,7 +1222,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       } else {
         // standing: facing the table's edge nearest the viewer (dancing Rio's samba, for the table too),
         // or, talking with another traveler on its space, that one
-        const other = tr.chat && now < tr.chat.until ? travelers.get(tr.chat.other) : undefined;
+        const other = tr.chat && clock < tr.chat.until ? travelers.get(tr.chat.other) : undefined;
         goal = other
           ? Math.atan2(other.pos.x - tr.pos.x, other.pos.z - tr.pos.z)
           : Math.atan2(eye.x - tr.pos.x, eye.z - tr.pos.z);
@@ -1220,8 +1231,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       // (a talk ends when its time is up, or either of them moves on or has its turn)
       if (tr.chat) {
         const o = travelers.get(tr.chat.other);
-        if (now > tr.chat.until || t.now || tr.speed > 4 || !o || o.speed > 4 || o.now) tr.chat = null;
-        else if (tr.chat.answer && now > tr.chat.answer && tr.baseNow === "idle") {
+        if (clock > tr.chat.until || t.now || tr.speed > 4 || !o || o.speed > 4 || o.now) tr.chat = null;
+        else if (tr.chat.answer && clock > tr.chat.answer && tr.baseNow === "idle") {
           tr.chat.answer = 0;
           tr.gesture(Math.random() < 0.7 ? "nod" : "shake");
         }
@@ -1252,11 +1263,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
               if (o !== tr && !o.now && !o.chat && o.baseNow === "idle" && o.speed < 1 && o.pos.distanceTo(tr.pos) < CHAT_R * scale)
                 mate = o;
           if (mate && Math.random() < 0.65) {
-            const until = now + 4200 + Math.random() * 1800;
+            const until = clock + 4200 + Math.random() * 1800;
             tr.chat = { other: mate.seat, until, answer: 0 };
-            mate.chat = { other: tr.seat, until, answer: now + 1300 + Math.random() * 500 };
+            mate.chat = { other: tr.seat, until, answer: clock + 1300 + Math.random() * 500 };
             tr.gesture(Math.random() < 0.5 ? "think" : "nod");
-            mate.fidget = Math.max(mate.fidget, until + 2000);
+            mate.fidget = Math.max(mate.fidget, now + (until - clock) + 2000);
           } else tr.gesture(Math.random() < 0.7 ? "look" : "nod");
         }
         tr.fidget = now + 8000 + Math.random() * 10000;

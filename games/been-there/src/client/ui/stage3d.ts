@@ -37,4 +37,8 @@ export const stage: {
   /** Where the 3D layer has thrown that throw's dice (the middle of them, board units). Written by the
    * layer, read by the ride, whose sum pops over them. Null: no real dice (the drawn ones show). */
   diceAt: { key: number; x: number; y: number } | null;
-} = { cam: null, ride: null, room: null, dice: null, diceAt: null };
+  /** How far round the table the camera has gone (degrees), on a game's opening shot (ui/Board.tsx):
+   * the room turns with the board then, where a table turned by two fingers turns in a room that
+   * stays put. Written by the board, read by the layer. */
+  orbit: number;
+} = { cam: null, ride: null, room: null, dice: null, diceAt: null, orbit: 0 };

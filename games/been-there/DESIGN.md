@@ -669,6 +669,15 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the wall and the window's glow (`--room-wall`, `--room-glow`, as they are when the move begins:
   `stage.room` in `ui/stage3d.ts`), and the board's middle is its own dark base, not a hole to the
   map under it.
+* **A game's opening shot** (`ui/Board.tsx`, `OPENING`; with the room, so not on the big screen).
+  When the 3D board comes up on a new game (40 s old at most), the camera goes out and down from
+  where the board rests, round the table by 58 degrees and down to 63 from overhead (0.66 s, as the
+  layer fades in), then rises back in 3.7 s: the whole board small on its table, the passport in
+  front of it, a chair and the wall beyond. The camera is the one going round: the room turns with
+  the board for it (`stage.orbit`), where a table turned by two fingers turns in a room that stays
+  put. Once a game (`bt.opening` in sessionStorage: not again on a reload); a move, or two fingers
+  on the board, ends it; a screen that joins later just sees the board. Off under a test robot
+  unless a test asks (`window.__w3dOpening`).
 * **Light, and the time of day.** The room has a day of 24 minutes (`DAY_MS`), on the game's own
   clock (from when it started: every screen in a room is at the same moment): early afternoon, a
   golden hour, sunset, dusk, a night under the lamp over the table, dawn, morning, round again

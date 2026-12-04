@@ -88,7 +88,7 @@ function wallPaint(g: CanvasRenderingContext2D) {
     let u = 0.592;
     while (u < 0.705) {
       const w = 0.006 + r() * 0.009;
-      g.fillStyle = `hsl(${Math.round(r() * 360)} ${28 + r() * 30}% ${32 + r() * 30}%)`;
+      g.fillStyle = `hsl(${Math.round(r() * 360)} ${16 + r() * 22}% ${30 + r() * 24}%)`;
       g.fillRect(px(u), py(v + 0.13 + r() * 0.05), px(w) - 1.5, py(v) - py(v + 0.13 + r() * 0.05));
       u += w;
     }

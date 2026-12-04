@@ -448,8 +448,9 @@ test("站在一起的旅行者有时会转向对方说两句：一个托腮或�
       return Math.max(off(a, b), off(b, a));
     });
   await expect.poll(talk, { timeout: 60_000, intervals: [250] }).not.toBeNull();
-  // (turned to each other within a second or two)
-  await expect.poll(async () => (await talk()) ?? 9, { timeout: 4_000, intervals: [200] }).toBeLessThan(0.6);
+  // (turned to each other: within a second or two on a phone; a test machine drawing in software takes
+  // a second a frame at its slowest, and a talk lasts as many frames there as anywhere)
+  await expect.poll(async () => (await talk()) ?? 9, { timeout: 30_000, intervals: [200] }).toBeLessThan(0.6);
   expect(p.errors).toEqual([]);
 });
 
@@ -606,5 +607,39 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   // The move over, the dice are taken off the board.
   await expect.poll(() => p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length), { timeout: 45_000 }).toBe(0);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
+  expect(p.errors).toEqual([]);
+});
+
+test("开场镜头：新的一局，立体棋盘出来时镜头先绕到桌子侧面压低（看得到房间），再升回棋盘平时的样子；同一局刷新不再放", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "开场", { ...iphone, locale: "zh-CN" });
+  // (the opening shot is off under a test robot unless a test asks for it; how far round the table the
+  // camera is, noted frame by frame)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true; window.__w3dOpening = true;
+    window.__round = [];
+    (function look() { const o = window.__w3dRoom && window.__w3dRoom.orbit; if (typeof o === "number" && window.__round[window.__round.length - 1] !== o) window.__round.push(o); requestAnimationFrame(look); })();
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  const round = () => p.page.evaluate(() => (window as unknown as { __round: number[] }).__round);
+  const view = () => p.page.evaluate(() => document.querySelector<HTMLElement>(".board-view")?.style.transform ?? "");
+  // The camera goes well round the table, and comes back to where the board rests.
+  await expect.poll(async () => Math.min(0, ...(await round())), { timeout: 30_000 }).toBeLessThan(-40);
+  await expect.poll(async () => (await round()).slice(-1)[0], { timeout: 30_000 }).toBe(0);
+  const rested = await view();
+  expect(rested).not.toBe("");
+  // The same game again (the page reloaded): no opening shot, and the board rests as it did.
+  await p.page.reload();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await p.page.waitForTimeout(3000);
+  expect((await round()).every((o) => o === 0)).toBe(true);
+  expect(await view()).toBe(rested);
   expect(p.errors).toEqual([]);
 });
