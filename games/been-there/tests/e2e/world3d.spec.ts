@@ -627,18 +627,24 @@ test("骰子是真的：从自己这边扔上棋盘，停在掷骰那一队旁�
   await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
   // No dice on the board before a throw.
   expect(await p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length)).toBe(0);
-  // (noted in the page, frame by frame: the dice once they lie flat on the board and the sum is up,
-  // with where the thrower's token stood and what the page shows of its drawn dice then)
+  // (noted in the page, frame by frame: the dice once they lie still, flat on the board, and the sum is
+  // up, with where the thrower's token stood and what the page shows of its drawn dice then. Still:
+  // where they were a frame ago. A die has turned flat a few ms before its last bounce is down, the sum
+  // already up: a frame drawn just then, on a busy page, found it a little over the board.)
   await p.page.evaluate(() => {
     type Die = { x: number; y: number; z: number; up: number; flat: number };
     const w = window as unknown as { __w3dDice?: Die[]; __lain?: unknown };
     const me = document.querySelector<SVGGElement>('.roundboard [data-seat="0"]')!;
     const from = { x: Number(me.dataset.x), y: Number(me.dataset.y) };
+    let last = "";
     const look = () => {
       const dice = w.__w3dDice ?? [];
       const sum = document.querySelector<HTMLElement>(".ride-dice .dice-sum");
       const pair = document.querySelector<HTMLElement>(".ride-dice .dice3d");
-      if (!w.__lain && dice.length === 2 && dice.every((d) => d.flat > 0.999) && sum && getComputedStyle(sum).opacity === "1")
+      const at = JSON.stringify(dice.map((d) => [d.x, d.y, d.z]));
+      const still = at === last;
+      last = at;
+      if (!w.__lain && still && dice.length === 2 && dice.every((d) => d.flat > 0.999) && sum && getComputedStyle(sum).opacity === "1")
         w.__lain = {
           ups: dice.map((d) => d.up).sort(),
           high: dice.map((d) => d.y),
@@ -779,7 +785,7 @@ test("桌上的两叠牌是真的：抽牌时最上面一张离开牌堆（背�
   // (a draw is over in two seconds and a test machine may draw one frame in that: held here at
   // moments of it, as the layer takes it, and read back)
   const hold = (deck: string, t: number, mine: boolean) =>
-    p.page.evaluate((d) => ((window as unknown as { __w3dDraw?: unknown }).__w3dDraw = d), { key: deck === "postcard" ? 1 : 2, deck, t, label: "明信片", title: "锦鲤附体", text: "留着用：免付一次租金。", mine });
+    p.page.evaluate((d) => ((window as unknown as { __w3dDraw?: unknown }).__w3dDraw = d), { key: deck === "postcard" ? 1 : 2, deck, t, label: "明信片", title: "锦鲤附体", text: "留着用：免付一次租金。", mine, who: { letter: "B", name: "电脑 · 稳健", color: "#8a4fc4" } });
   const at = async (deck: string, t: number, mine: boolean, phase: string | null) => {
     await hold(deck, t, mine);
     await expect.poll(async () => (await card())?.phase ?? null, { timeout: 30_000, message: `${deck} at ${t} ms` }).toBe(phase);
@@ -816,7 +822,9 @@ test("桌上的两叠牌是真的：抽牌时最上面一张离开牌堆（背�
   await p.page.locator(ROLL).click({ timeout: 30_000 });
   const mine = p.page.locator(".drawn-card.real");
   await expect(mine).toBeVisible({ timeout: 60_000 });
-  await expect(mine).toHaveClass(/deck-journey/);
+  // (a journey card, or the postcard a journey card can send for: "lost luggage" draws one, and the
+  // window shows the turn's latest card)
+  await expect(mine).toHaveClass(/deck-(journey|postcard)/);
   expect(await mine.locator(".card-deck").evaluate((el) => getComputedStyle(el).display)).toBe("none");
   await expect.poll(() => mine.locator(".card-turn").evaluate((el) => getComputedStyle(el).opacity), { timeout: 20_000 }).toBe("1");
   expect(await mine.locator(".card-turn").evaluate((el) => getComputedStyle(el).animationName)).toBe("card-land");

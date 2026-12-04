@@ -8,7 +8,7 @@ import { RoundBoard, STRAIGHT_MS, TOKEN_R, TOKEN_SCALE, angleOf, rentSpace, xy, 
 import type { Flight } from "../art/RouteMap";
 import { colon, getLang, groupName, money, spaceName, t, tx, type Key } from "../i18n";
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
-import { GroupIcon, Money, SeatChip, Sheet, TEAM_COLORS, TEAM_LETTERS, teamOf } from "./common";
+import { GroupIcon, Money, SeatChip, Sheet, TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
 import { GlobeLayer } from "./GlobeLayer";
 import { ZOOM, useMapView } from "./mapView";
 import { LATE_MS, litSets, useNewSets } from "./Sets";
@@ -393,7 +393,17 @@ function useOthersDraw(v: RoomView, on: boolean) {
     const start = window.setTimeout(() => {
       // (this phone's own card is in the air: theirs is left to the log)
       if (stage.draw) return;
-      draw = { key: theirs.id, deck: theirs.e.deck, at: performance.now(), label: t(theirs.e.deck === "journey" ? "journey" : "postcard"), title: tx(c.title), text: tx(c.text), mine: false };
+      const team = teamOf(v, theirs.e.p);
+      draw = {
+        key: theirs.id,
+        deck: theirs.e.deck,
+        at: performance.now(),
+        label: t(theirs.e.deck === "journey" ? "journey" : "postcard"),
+        title: tx(c.title),
+        text: tx(c.text),
+        mine: false,
+        ...(team ? { who: { letter: TEAM_LETTERS[team.color] ?? "", name: seatName(v, theirs.e.p), color: TEAM_COLORS[team.color] ?? TEAM_COLORS[0] } } : {}),
+      };
       stage.draw = draw;
       off = window.setTimeout(() => {
         if (stage.draw === draw) stage.draw = null;
