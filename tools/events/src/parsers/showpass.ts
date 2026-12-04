@@ -79,7 +79,10 @@ export function spPrices(item: SpItem): { priceMin: number | null; priceMax: num
 
 /** By Showpass's own categories (discovery has them), where they say it plainly; the rest is the AI's. */
 function categoryOf(cats: string[]): Category | null {
-  if (cats.some((c) => /^(comedy|music|arts_and_theatres)$/.test(c))) return "shows";
+  // music on a theatre's bill (a choir, an a cappella night) is a stage show; music alone, a concert
+  // (src/music.ts decides again when publishing: a club's night is 电音夜店)
+  if (cats.some((c) => /^(comedy|arts_and_theatres)$/.test(c))) return "shows";
+  if (cats.includes("music")) return "concerts";
   if (cats.some((c) => /^(seasonal_and_holiday|fairs_and_festivals)$/.test(c))) return "festivals";
   if (cats.includes("food_and_beverage")) return "food";
   if (cats.includes("family_friendly")) return "family";

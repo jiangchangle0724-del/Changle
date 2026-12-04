@@ -29,12 +29,12 @@ export interface TmPage {
 
 const STATUS: Record<string, EventStatus> = { onsale: "scheduled", offsale: "soldout", canceled: "cancelled", cancelled: "cancelled", postponed: "postponed", rescheduled: "rescheduled" };
 
-/** Ticketmaster's segment and genre to one of the 9 categories (none of its are `career`). */
+/** Ticketmaster's segment and genre to one of the 10 categories (none of its are `career`). Music is 演唱会, or 舞台演出 for classical; when publishing, src/music.ts may make a club's night 电音夜店. */
 export function tmCategory(segment?: string, genre?: string): Category | null {
   const g = (genre ?? "").toLowerCase();
   switch ((segment ?? "").toLowerCase()) {
     case "music":
-      return "shows";
+      return g === "classical" ? "shows" : "concerts";
     case "sports":
       return "outdoors";
     case "arts & theatre":
