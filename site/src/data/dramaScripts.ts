@@ -2517,6 +2517,252 @@ export const SCRIPTS: Record<string, SceneScript> = {
       t("指着回收桶一脸淡定地瞎编：「那个空玻璃瓶上礼拜大扫除就在桶底了，谁还没倒垃圾！」", "Wave casually at the bin: “That empty sauce jar has been sitting in the recycling since last Tuesday!”"),
     ],
   },
+  "family-paternity-at-the-party": {
+    roles: [
+      r(
+        t("一直轻晃怀里的宝宝，越紧张笑得越响，话越快", "Keep rocking the baby; the more nervous you get, the louder you laugh and the faster you talk."),
+        s(t("哈哈，奶奶真会开玩笑，这有什么好鉴定的！", "Ha! Grandma's such a joker. What's there to test?"), t("爸爸最好的兄弟，你红包还没放下，怎么又来接信封？", "Best mate, you've still got your red envelope. Why reach for this one too?")),
+        s(t("我这几天忙着摆酒，连我大学那张证……咳，菜单都没空找。", "I've been planning this party all week. Couldn't even find my university cert... uh, the menu."), t("爸爸最好的兄弟，你红包怎么鼓成这样，钱叠了几层？", "Best mate, how many layers are in that red envelope? It's practically a sandwich.")),
+        s(t("宝宝和狗？难道报告里写的亲子活动，是一起遛弯？", "The baby and the dog? Is this a DNA report or a family dog-walking plan?"), t("爸爸最好的兄弟，先看清样本那栏，写的是头发还是狗毛？", "Best mate, read the sample box. Does it say hair or fur?")),
+        s(t("（举杯）祝宝宝健康长大，以后的证书都靠自己挣！", "(raise your glass) To a healthy baby! May every certificate you earn be the real deal!"), t("爸爸最好的兄弟，你也给宝宝说句祝福，别光看他妈妈呀？", "Best mate, got a wish for the baby? You're looking at Mum again.")),
+      ),
+      r(
+        t("每次开口先摸摸红包，再忍不住往宝宝妈妈那边看", "Pat your red envelope before speaking, then let your eyes drift towards the baby's mum."),
+        s(t("兄弟，信封给我，我帮你收着。", "Here, mate, give me that. I'll hold on to it for you."), t("宝宝的爸爸，你抱着孩子还抢信封，不怕把桌子撞翻？", "Dad, you've got a baby in your arms. Must you grab the envelope as well?")),
+        s(t("我最近一直挑红包，里面的话……里面的钱，得放平整。", "I've spent days choosing this envelope. The words inside... the notes, I mean, need to sit flat."), t("宝宝的爸爸，你听见证书两个字，怎么比听见鉴定还紧张？", "Dad, why does “certificate” make you jump even more than “DNA test”?")),
+        s(t("干爹我还没当热乎，狗倒先拿到全家福的主位了？", "I've barely started being godfather and the dog gets the best seat in the family photo?"), t("宝宝的爸爸，这家鉴定机构，是给人看的还是给宠物看的？", "Dad, is this a human testing lab or a vet's office?")),
+        s(t("（举杯）祝宝宝被很多人疼爱，红包里的祝福慢慢看。", "(raise your glass) May this baby always feel loved. Take your time reading the good wishes."), t("宝宝的爸爸，干杯以后能先收红包，再研究信封吗？", "Dad, can we put the gifts away before we start another envelope investigation?")),
+      ),
+    ],
+    culprit: [
+      t("伸手要信封，说：「这种鉴定哪能全信？先给我看看是不是寄错了。」", "Reach for the envelope: “These tests aren't always reliable. Let me check it's even addressed to us.”"),
+      t("一听到「样本」就又伸手拿报告，改口说：「我只是看看有没有印错。」", "At “sample”, reach for the report again, then cover: “Just checking for a printing error.”"),
+    ],
+  },
+
+  "love-knock-on-the-brides-door": {
+    roles: [
+      r(
+        t("隔着墨镜慢慢抬头，说一句就揉一次太阳穴", "Slowly look up through your sunglasses and rub your temples after every line."),
+        s(t("我十一点就睡了，真的，睡得特别死。", "I was asleep by eleven. Out cold. I swear."), t("伴娘，你在隔壁，听见的是敲门还是有人找房卡？", "Maid of honour, you were next door. Was it a knock or someone fumbling for a key card?")),
+        s(t("半夜我在床上，电话那头……咳，床头的钟一直响。", "At midnight I was in bed. The voice on the phone... sorry, the bedside clock kept going."), t("伴郎，你说没出门，怎么知道每层电梯在哪边？", "Best man, if you never left your room, how do you know every floor's layout?")),
+        s(t("她听出声音了？我这嗓子现在只适合报修，不适合唱情歌。", "She recognised the voice? My throat's fit for a noise complaint, not a love song."), t("伴娘，你昨晚跟着派对音乐哼过吧，能替大家试个音？", "Maid of honour, weren't you humming that party tune? Want to give us a sound check?")),
+        s(t("（对着门）今天我会好好说誓词，先让我喝口水。", "(to the door) You'll get proper vows today. First, I may need a large glass of water."), t("新娘，你想先听一句保证，还是先听我们排练？", "Bride, would you like a promise first, or a very rough rehearsal?")),
+      ),
+      r(
+        t("每次说话前清嗓子，两手轮流拍口袋", "Clear your throat before every sentence and keep checking one pocket, then the other."),
+        s(t("戒指？戒指在啊，在……在一个安全的地方。", "The rings? The rings are fine. They're in... a safe place."), t("新郎，你昨晚睡前最后一个电话打给谁了？", "Groom, who got your last phone call before bed?")),
+        s(t("半夜我在房间附近，三楼、四楼……我只是记一下消防路线。", "At midnight I was near my room. Third floor, fourth floor... just learning the fire exits."), t("伴娘，你房间怎么还能听见单身派对那首舞曲？", "Maid of honour, how could you hear the bachelor party's dance track from your room?")),
+        s(t("婚宴还要唱歌？我能不能只负责拿话筒，别让我拿别的。", "Singing at the reception too? Let me hold the mic. Please don't put anything else in my care."), t("新郎，你跟新娘最熟，这首情歌是不是该你领唱？", "Groom, you know the bride best. Surely you can lead the song?")),
+        s(t("（对着门清嗓子）祝你们百年好合，我会把每个环节看紧。", "(clear your throat at the door) Here's to a lifetime together. I'll keep a close eye on every little detail."), t("新娘，唱歌的人能不做敲门动作，只唱一句吗？", "Bride, can the singer skip the knocking routine and just do one verse?")),
+      ),
+      r(
+        t("扶着空气面膜，谁说完都探头插一句「等一下」", "Keep smoothing an imaginary face mask and butt in with “Hang on” whenever someone finishes."),
+        s(t("我整晚都在敷面膜，你们看我的脸就知道！", "I was doing face masks all night! Just look at my skin!"), t("新郎，新娘说半夜有人问她想好了没，你先别揉头，听清了吗？", "Groom, someone asked the bride if she was sure. Stop rubbing your head. Did you hear me?")),
+        s(t("半夜我在隔壁补水，那首舞曲……隔音确实不太好。", "At midnight I was next door moisturising. That dance track... these walls really are thin."), t("伴郎，你说戒指安全，为什么一层一层往口袋里找？", "Best man, if the rings are safe, why are you searching your pockets like a lost-property desk?")),
+        s(t("认出声音还让唱情歌？新娘这是把证据搬上舞台啊。", "She knows the voice and wants a love song? That's evidence with a spotlight on it."), t("伴郎，你清嗓子清了一早上，是不是已经在热身了？", "Best man, all that throat-clearing. Have you been warming up for your solo?")),
+        s(t("（对着门）宝贝，婚宴你坐着听，今天我们都听你的。", "(to the door) Love, just sit back at the reception. Today you get to call the tune."), t("新娘，要不让我们仨先各唱一句，你来挑？", "Bride, how about one line from each of us, and you choose?")),
+      ),
+    ],
+    culprit: [
+      t("装没听懂，指身边的人问：「敲门？你怎么对昨晚那条走廊那么熟？」", "Act baffled and ask whoever's beside you: “A knock? How come you know that hallway so well?”"),
+      t("听到要唱歌，差点哼出第一句又停住，说：「我只是替别人试试调。」", "Start humming the first note, catch yourself, then say: “Just checking the key for whoever sings.”"),
+    ],
+  },
+
+  "palace-left-handed-consort": {
+    roles: [
+      r(
+        t("右手始终举得很高，左手藏进袖子，说话先抬下巴", "Keep your right hand raised and your left tucked into your sleeve; lift your chin before speaking."),
+        s(t("本宫用右手，用了二十年了。", "I have used my right hand for twenty years."), t("敬事房太监，你那册子记的是谁来，还是哪只手来？", "Record keeper, does your book record visitors, or just their pouring hands?")),
+        s(t("昨晚本宫在宫里等宵……等消息。（左右手各倒一次茶）", "Last night I was waiting for a late-night sna... a message. (pour tea once with each hand)"), t("贵妃的贴身宫女，换岗时你往侍卫手里塞的是什么？", "Maid, what were you passing to that guard at the change of watch?")),
+        s(t("有喜当然是本宫的喜事，至于左手，倒茶也算得这么细？", "The happy news belongs to me, naturally. Must we audit every cup as well?"), t("敬事房太监，你把日子翻准了，别只顾着翻牌子？", "Record keeper, can you find the right date without rearranging the names again?")),
+        s(t("（磕头）臣妾愿日日奉茶，恳请皇上先让茶凉一凉。", "(kowtow) I shall serve tea daily, Majesty. Please let this pot cool before passing judgement."), t("皇上，能否先听完三个人，再定谁的手不老实？", "Majesty, will you hear all three of us before judging whose hands have been busy?")),
+      ),
+      r(
+        t("低着头用贵妃的腔调说话，说完立刻捂嘴换回小声", "Speak with your head down in the consort's grand voice, then cover your mouth and switch to a whisper."),
+        s(t("奴婢……奴婢一直守在门外。", "This servant... was outside the door all night."), t("贵妃，您要奴婢从门开着的时候说，还是从关着的时候说？", "My lady, shall I start with the door open, or with the door shut?")),
+        s(t("昨晚换岗时我在门口等回……等人。（左右手各倒一次茶）", "At the change of watch I waited for a rep... for someone. (pour tea once with each hand)"), t("敬事房太监，册子旁的钱袋怎么比茶壶还沉？", "Record keeper, why is that purse beside your book heavier than the teapot?")),
+        s(t("恭喜娘娘！奴婢的左手只是拿壶稳，不能拿来算日子。", "Congratulations, my lady! My left hand steadies a pot. It isn't a calendar."), t("贵妃，太医说的是喜脉，您怎么先把左手收回去了？", "My lady, the physician said baby news. Why did your left hand disappear?")),
+        s(t("（磕头）奴婢愿守好宫门，求皇上别凭声音认人。", "(kowtow) I shall guard the door, Majesty. Please don't identify people by their voices alone."), t("皇上，奴婢能先放下茶壶，再答下一句吗？", "Majesty, may I put down the teapot before answering anything else?")),
+      ),
+      r(
+        t("不停翻空气册子，一被追问就说「奴才记性不好」", "Flip through an imaginary record book; whenever pressed, say “My memory is poor.”"),
+        s(t("回皇上，册子上写得清清楚楚。", "Your Majesty, it's all written down here."), t("贵妃，您说右手二十年，昨晚那杯能不能再倒一次？", "My lady, twenty years right-handed? Could you pour last night's cup again?")),
+        s(t("昨晚我在案边排牌子，银……灯光晃眼。（左右手各倒一次茶）", "I was sorting names at my desk. The silv... the lamplight dazzled me. (pour tea with each hand)"), t("贵妃，昨晚您宫门口那股夜宵香，是从哪儿飘进来的？", "My lady, where did that late-night snack smell by your door come from?")),
+        s(t("有喜该另开一页，左手右手这一栏，本来就没印啊。", "Baby news needs a fresh page. There's no box for left or right hands on this form."), t("贵妃的贴身宫女，先别学娘娘声音，皇上问的是哪一晚？", "Maid, stop borrowing her voice a moment. Which night is His Majesty asking about?")),
+        s(t("（磕头）奴才愿把每一页重抄，只求皇上别先抄家。", "(kowtow) I'll rewrite every record, Majesty. Please don't start by crossing out my family."), t("皇上，能否先核对日期，再核对人名？", "Majesty, may we check the dates before we check the names?")),
+      ),
+    ],
+    culprit: [
+      t("说「皇上怕是太累，看花了眼」，再指身边的人：「这位昨晚才该问问。」", "Say “His Majesty must have been tired. A trick of the light.” Then point beside you: “Ask this one about last night.”"),
+      t("听见「左手」就急着把身边人的手举起来，说：「不如先验这一双！」", "At “left hand”, hurry to display the hands of whoever's beside you: “Perhaps inspect these first!”"),
+    ],
+  },
+
+  "love-two-boyfriends-one-birthday": {
+    roles: [
+      r(
+        t("两手各抱一束空气花，笑着说「聊得来」，一束也不肯放", "Hug an imaginary bouquet in each arm, repeat “We just talk”, and refuse to put either down."),
+        s(t("我们只是聊得来！聊得来懂吗！", "We just talk! We're just people who TALK!"), t("闺蜜，你发请柬的时候，没把聊过天的全算上吧？", "Best friend, did your guest list include everyone who's ever sent me a message?")),
+        s(t("我跟他们都聊过，那个包和手机……先别碰礼物袋。", "Yes, I talk to both. The bag and phone... could we leave the gift bags alone?"), t("室友，你上次拿我手机，为什么对着聊天框笑？", "Roommate, why were you smiling at my chats when you borrowed my phone?")),
+        s(t("同一张网图？我本人就在这儿，照片还替我加班呢？", "The same stock photo? I'm right here. Is my profile picture working a second shift?"), t("闺蜜，你给他们发请柬时，看到的头像也长这样吗？", "Best friend, was that the profile picture you saw when you sent their invites?")),
+        s(t("（切蛋糕）我许愿，今年每个祝福都冲着本人来。", "(cut the cake) My wish is for birthday messages addressed to the actual me."), t("小美的前任，这刀切哪里安全，你怎么一直盯着中间？", "Ex, where should I cut? You look very invested in the middle of this cake.")),
+      ),
+      r(
+        t("把空气名单攥紧，每问一句就重新数一遍人数", "Clutch an imaginary guest list and count the guests again after every question."),
+        s(t("请柬我是发了，可我没写他俩的名字啊！", "I sent the invites, but I didn't put their names on them!"), t("寿星小美，你说一个都没请，他们怎么都知道几点来？", "Mia, if you invited neither, how did they both know the time?")),
+        s(t("我和他们就是见过，咖啡那次……反正没聊派对。", "I've met them, that's all. That coffee... anyway, we didn't discuss this party."), t("寿星小美，他们送的包和手机，退货单放哪儿了？", "Mia, where are the return receipts for their bag and phone?")),
+        s(t("拿网图聊天还同一天来？这名单像是自动合并的。", "Stock photos and matching arrival times? This guest list has merged itself into a disaster."), t("室友，你用小美手机回消息时，头像有没有换过？", "Roommate, when you used Mia's phone, did the profile picture change?")),
+        s(t("（切蛋糕）我许愿，以后请柬都写全名，别只写宝贝。", "(cut the cake) I wish every invite came with a full name. “Babe” isn't enough to go on."), t("小美的前任，你的愿望能不能等刀放下再说？", "Ex, can your wish wait until we've put the knife down?")),
+      ),
+      r(
+        t("抱着胳膊看热闹，一提手机就转头问「蛋糕切了吗」", "Watch with folded arms; whenever phones come up, ask “Have we cut the cake yet?”"),
+        s(t("我就是个合租的，别算上我。", "I just rent the spare room. Leave me out of it."), t("闺蜜，请柬是你发的，要不先查查发给哪个账号？", "Best friend, you sent the invitations. Can you check which accounts got them?")),
+        s(t("我和他们不熟，上回手机亮了，我只回了想……想吃蛋糕。", "I barely know them. Her phone lit up, I typed “miss...” I mean, I missed dessert."), t("闺蜜，那位怎么连你喝咖啡不加糖都知道？", "Best friend, how does that guy know you take your coffee without sugar?")),
+        s(t("同一张网图不等于同一个人吧，连外卖头像都能撞。", "A shared stock photo doesn't prove a shared person. Half my delivery drivers use the same sunset."), t("寿星小美，你能当着大家打开自己的头像看看吗？", "Mia, can you show everyone your actual profile picture?")),
+        s(t("（切蛋糕）我许愿，合租房的手机以后各管各的。", "(cut the cake) My wish is a household rule: everyone handles their own phone."), t("寿星小美，你许愿时要不要先把两束花放下？", "Mia, want to put the bouquets down before making your wish?")),
+      ),
+      r(
+        t("双手端着空气蛋糕，谁要切中间就把盘子转半圈", "Hold an imaginary cake with both hands; rotate it whenever someone aims for the middle."),
+        s(t("蛋糕是我买的，先吃蛋糕好不好？", "I brought cake. Can we just have cake first?"), t("寿星小美，花先放下，能给我留个放蛋糕的位置吗？", "Mia, could you put the flowers down and make room for the cake?")),
+        s(t("我不认识他们，我跟小美的关系……蛋糕上还没写完呢。", "I don't know those two. As for Mia and me... I haven't finished the icing yet."), t("室友，你说没关系，怎么一看聊天记录就问切蛋糕？", "Roommate, why does every mention of the chat make you ask about cake?")),
+        s(t("网图还能聊成男朋友？看来本人送蛋糕都落后了。", "A stock photo got two boyfriends? Apparently showing up with a real cake is old-fashioned."), t("闺蜜，那两张请柬的收件账号，能摆一块比比吗？", "Best friend, can you put the two invitation recipients side by side?")),
+        s(t("（护着蛋糕）我许愿，有些关系还有重新点蜡烛的机会。", "(guard the cake) I wish some things could get a fresh candle and another chance."), t("寿星小美，能先听完愿望，再切正中间那一刀吗？", "Mia, can you hear my wish before cutting straight through the middle?")),
+      ),
+    ],
+    culprit: [
+      t("比别人更吃惊，指着身边的人抢问：「到底是谁请的？你刚才怎么不吭声？」", "Look more shocked than everyone and ask whoever's beside you: “Who invited them? Why are you so quiet?”"),
+      t("一说要查请柬就抢着主持：「先对头像，别翻发送记录，蜡烛都要烧完了！」", "Take charge when invites come up: “Compare the photos first, not the sent messages. The candles are melting!”"),
+    ],
+  },
+
+  "family-two-lost-heiresses": {
+    roles: [
+      r(
+        t("张开双臂想抱两个人，每次开口先用袖口擦眼泪", "Spread your arms to hug both women and dab your eyes with your cuff before every line."),
+        s(t("女儿！不管你是哪个，爸爸都爱你！", "My girl! Whichever one you are, Daddy loves you!"), t("富豪夫人，你求了这么多年，今天这两张照片你怎么看？", "Darling, after all those prayers, what do you make of these two photos?")),
+        s(t("那天下午我也在商场，陪人……等消息，茶都凉了。", "That afternoon I was at the mall too, keeping someone... waiting for news. My tea went cold."), t("老管家，你离开的五分钟，手里多了哪张小纸片？", "Butler, after those five minutes away, what was that little slip of paper in your hand?")),
+        s(t("日薪两百？我找女儿二十年，今天成了按天付费的爸爸？", "Two hundred a day? Twenty years searching, and now fatherhood comes with a day rate?"), t("富豪夫人，你那只旧信封，能不能给找人的事添条线索？", "Darling, could that old envelope of yours give the search a new lead?")),
+        s(t("（对镜头）女儿，爸爸等的是真正的你，不是一场发布会。", "(to the camera) My girl, I'm waiting for you, not for a press conference."), t("各位，谁还记得那天下午一个能核实的细节？", "Everyone, who has one detail from that afternoon we can actually check?")),
+      ),
+      r(
+        t("不停捻空气佛珠，一听见新消息就捻得更快", "Keep turning imaginary prayer beads, faster every time another piece of news lands."),
+        s(t("我求了二十年的签，签上没说会来两个啊。", "Twenty years of prayers, and none of them said there'd be two."), t("老管家，当年孩子你抱过，先说你记得什么？", "Butler, you held her that day. What do you remember?")),
+        s(t("那天下午我在家等电话，后来那封结果……先说当天。", "That afternoon I was home waiting by the phone. The results that came later... let's stay with that day."), t("富豪，你说在商场等消息，为什么偏偏坐在双人桌？", "Darling, if you were waiting for news at the mall, why a table for two?")),
+        s(t("两个人都拿合同，那真正的孩子会不会根本没收到消息？", "Both have acting contracts. What if our real daughter never heard about this?"), t("富豪的弟弟，先别算股份，找人的消息还能往哪儿发？", "Brother-in-law, put the shares aside. Where else can we send the search notice?")),
+        s(t("（对镜头）女儿，不管你在哪里，这个家愿意等你开口。", "(to the camera) Wherever you are, my girl, this family is ready to listen."), t("各位，能先把寻人电话留在画面上，再争照片吗？", "Everyone, can we keep the contact number on screen before arguing about the photos?")),
+      ),
+      r(
+        t("站得笔直，一听「商场」就掏空气手帕擦汗", "Stand rigidly upright and mop your brow with an imaginary handkerchief whenever you hear “mall”."),
+        s(t("那天，我只离开了五分钟。", "That day, I only stepped away for five minutes."), t("富豪，您当时在商场哪家店门口，能说具体点吗？", "Sir, which shop were you outside at the mall? Can you be specific?")),
+        s(t("那天下午我去小卖部看号……看钟，回来就乱了。", "That afternoon I checked the numbers at the kiosk... the clock. When I came back, everything was chaos."), t("富豪夫人，您抽屉里那封没拆的结果，是哪年寄来的？", "Madam, what year did that unopened results envelope arrive?")),
+        s(t("合同能找出两个演员，可找不出二十年前那条回家的路。", "A contract can find two actors. It can't find the way home from twenty years ago."), t("富豪，当年的商场记录，能不能从那张双人桌查起？", "Sir, could we start checking the old mall records with that table for two?")),
+        s(t("（对镜头）小姐，若你记得一点回家的路，我们愿意去接。", "(to the camera) Miss, if you remember any part of the way home, we'll come and meet you."), t("各位，谁能把那天下午的时间再对一遍？", "Everyone, can we compare the times from that afternoon once more?")),
+      ),
+      r(
+        t("嘴上不停说「恭喜」，手指却在掌心算股份", "Keep saying “Congratulations” while calculating shares on your palm."),
+        s(t("恭喜大哥！那个……股份怎么分？", "Congratulations, brother! So... about the shares?"), t("富豪夫人，先别认两个，照片是不是同一份底片？", "Sister-in-law, before we welcome two daughters, are those photos from the same original?")),
+        s(t("那天下午我在公司等大哥，现在的家事……别往后问了。", "That afternoon I was at the office waiting for my brother. My family these days... let's not jump ahead."), t("老管家，你那张小票上的一百，是买东西还是中奖了？", "Butler, that hundred on your little slip. Was it a purchase or a prize?")),
+        s(t("一天两百，这继承人还带试用期？真孩子可得继续找。", "Two hundred a day? Are heirs on probation now? We still need to find the real one."), t("富豪夫人，旧鉴定和今天的照片，能不能先对日期？", "Sister-in-law, could we compare the dates on the old test and today's photos?")),
+        s(t("（对镜头）侄女，家门给你留着，股份的事回家再谈。", "(to the camera) Niece, the door is open. We can discuss the shares once you're home."), t("大哥，寻人启事要不要再发一次，别急着关镜头？", "Brother, shall we send the search notice out again before switching off the cameras?")),
+      ),
+      r(
+        t("不断翻空气小本子，每翻一页就偷看富豪夫人", "Flip through an imaginary notebook and steal a glance at the tycoon's wife with every page."),
+        s(t("二十年前那天的事，我本子上都记着。", "I wrote down everything about that day. It's all in here."), t("富豪夫人，您想从哪一页听起，找人还是等电话？", "Madam, which page would you like first? The search, or waiting for the phone?")),
+        s(t("那天下午我在商场记行程，夫人的消息……我总要先看。", "That afternoon I was logging the mall visit. Messages from Madam... I always check those first."), t("富豪，双人桌那一段，要按本子上的时间念吗？", "Sir, shall I read the time of that table-for-two stop from my notes?")),
+        s(t("两份合同都能核日期，真孩子的线索还得往前翻。", "We can date both acting contracts. For the real daughter, we need to turn back a few pages."), t("富豪夫人，您那封旧结果，愿意先看寄件日期吗？", "Madam, would you start by checking the postmark on those old results?")),
+        s(t("（对镜头）小姐，你妈妈等你的每一年，这里都有记录。", "(to the camera) Miss, every year your mother waited is written down here."), t("富豪夫人，您还有哪句话想让镜头带给她？", "Madam, what else would you like the camera to carry to her?")),
+      ),
+      r(
+        t("拿空气流程单敲掌心，一有空隙就伸手要话筒", "Tap an imaginary run sheet against your palm and reach for the mic whenever there's a pause."),
+        s(t("我们先按流程走，下一项是……合影！", "Let's stick to the schedule. Next up is... photos!"), t("富豪，合影先留空位，还是先核实两位的资料？", "Sir, leave a space in the photo, or check both women's details first?")),
+        s(t("那天下午我不在商场，今天的转播去向……先对旧事吧。", "I wasn't at the mall that afternoon. As for where today's feed is going... let's stick to the old facts."), t("老管家，能对着话筒说清，是几点离开那五分钟？", "Butler, into the mic please. What time did those five minutes start?")),
+        s(t("日薪两百不在我的流程单上，这项不能直接剪成结局。", "Two hundred a day isn't on my run sheet. We can't edit that into a happy ending."), t("富豪，真女儿可能正在看，能否先把寻人信息再念一遍？", "Sir, your real daughter might be watching. Can we read the search notice again?")),
+        s(t("（对镜头）这位女儿，你有话可以慢慢说，镜头先等你。", "(to the camera) To the daughter watching: take your time. We can keep the camera here."), t("富豪夫人，最后这句给女儿的话，您愿意再说一次吗？", "Madam, would you like to say your message to your daughter once more?")),
+      ),
+    ],
+    culprit: [
+      t("反复说「两个都像」，再指最紧张的人：「倒是这位，怎么一直冒汗？」", "Keep saying “They both look like her”, then point at whoever seems most nervous: “Why all the sweating?”"),
+      t("听见演员合同还脱口说「两个都像」，马上改口：「我是说，看照片都像。」", "Blurt “They both look like her” even after the contracts appear, then cover: “I meant in the photographs.”"),
+    ],
+  },
+
+  "show-the-top-tipper": {
+    roles: [
+      r(
+        t("正对镜头就甜笑，转开脸立刻翻白眼，再把笑容装回去", "Smile sweetly at the camera, roll your eyes when you turn away, then put the smile straight back on."),
+        s(t("谢谢大哥！但我真的不认识你哦！", "Thank you so much! But I really don't know you, okay?"), t("运营小哥，这账号的手机号，你能先核对最后四位吗？", "Tech guy, can you check the last four digits of that account's phone number?")),
+        s(t("刚才我对着镜头，手机在支架上；别碰那三层……菜单。", "I was on camera, phone on its stand. Don't touch those three layers of... menus."), t("经纪人，后台收入和你给我的表，怎么又对不上？", "Manager, why don't the earnings on screen match the sheet you gave me?")),
+        s(t("（看左边）点个赞就叫老婆？这直播间得先补个标点。", "(look left) One like and suddenly it's “babe”? This chat needs a punctuation lesson."), t("我左边这位，你点赞前读完整句话了吗？", "Person on my left, did you read the whole message before liking it?")),
+        s(t("（对镜头）家人们，称呼不是证据，礼物也不包售后约会。", "(to the camera) Folks, pet names aren't proof, and gifts don't come with an after-stream date."), t("运营小哥，能把账号核清楚，再让弹幕编下一集吗？", "Tech guy, can we check the account before the chat writes episode two?")),
+      ),
+      r(
+        t("端着空气水杯躲镜头，一听自己的称呼就往旁边缩", "Hold an imaginary glass of water off camera and duck sideways whenever anyone addresses you."),
+        s(t("我、我就是递水的，别拍我。", "I-I just bring the water. Don't film me."), t("女主播，这杯水放哪儿，才不会又把我拍进去？", "Streamer, where can I put this water without ending up in the shot again?")),
+        s(t("刚才我在支架旁递水，手机亮了别的直播……我马上关了。", "I was handing over water by the stand. Another stream lit up my phone... I closed it right away."), t("运营小哥，那五千个粉丝，怎么连招呼都打得一模一样？", "Tech guy, why do five thousand followers say hello in exactly the same words?")),
+        s(t("（看左边）连点赞都查？我现在连水杯都不敢点头了。", "(look left) We're investigating likes now? I'm scared to nod at the water glass."), t("我左边这位，你点赞的手指能先离开屏幕吗？", "Person on my left, could your liking finger step away from the screen a moment?")),
+        s(t("（朝镜头外说）我递的是水，不负责替任何账号认领称呼。", "(from off camera) I deliver water. I don't assign pet names to accounts."), t("女主播，能不能先把谁用了这个账号说清楚？", "Streamer, can we establish who used this account first?")),
+      ),
+      r(
+        t("在掌心按空气计算器，一听金额就说「先算一下」", "Tap an imaginary calculator on your palm and say “Let's do the maths” whenever money comes up."),
+        s(t("先别慌，一百万是好事，我们先分一下。", "Don't panic. A million is good news. Let's divide it up first."), t("女主播，先别谢第二遍，这笔礼物到账了吗？", "Streamer, before you thank them twice, has the gift actually cleared?")),
+        s(t("刚才我在桌边算分成，手机压着表；少的那栏……还没对。", "I was at the desk doing the split, phone on the sheet. The missing column... hasn't been reconciled."), t("女主播，你说没开滤镜，那三层开关怎么都亮着？", "Streamer, if the filters are off, why are all three switches lit up?")),
+        s(t("（看左边）一个赞要算几个人情？我这计算器没有这键。", "(look left) What's one like worth in favours? My calculator doesn't have that button."), t("我左边这位，点的是赞还是付款，敢确认一遍吗？", "Person on my left, was that a like or a payment? Want to double-check?")),
+        s(t("（对镜头）礼物我们核账，感情不能按五五分成。", "(to the camera) We'll reconcile the gift. Feelings don't split fifty-fifty."), t("运营小哥，能把账号和设备对上，别先让我算恋爱账？", "Tech guy, match the account to a device before making me calculate anyone's love life?")),
+      ),
+      r(
+        t("两手抱着三部空气手机，一被问就举起一部说「调设备」", "Juggle three imaginary phones; whenever questioned, hold one up and say “Adjusting the gear.”"),
+        s(t("数据是正常的，绝对正常。", "The numbers are normal. Totally normal."), t("经纪人，这一百万你要先核账号，还是先按计算器？", "Manager, are we checking the account first, or going straight to the calculator?")),
+        s(t("刚才我在支架边调三部手机，五千个新粉……先别展开。", "I was by the stand adjusting three phones. Those five thousand new followers... separate discussion."), t("主播的老公，你手机里那个送礼页面，怎么不是咱们直播间？", "Husband, why is the gift screen on your phone showing a different stream?")),
+        s(t("（看左边）我管三部手机，也没教过点赞自动认亲啊。", "(look left) I run three phones, and none has a “like to join the family” setting."), t("我左边这位，刚才点赞的是哪部手机，能指一下吗？", "Person on my left, which phone did you use for that like? Can you point to it?")),
+        s(t("（对镜头）账号还在核对，点赞不能代替本人签字。", "(to the camera) We're checking the account. A like isn't a signed statement."), t("各位，谁愿意先说清手机在哪，别只说数据正常？", "Everyone, who'll tell us where their phone was, rather than just calling the numbers normal?")),
+      ),
+      r(
+        t("抱着空气保温盒，见人就递饭，一开口先夸女儿", "Hug an imaginary lunch box, offer everyone dinner, and start each turn by praising your daughter."),
+        s(t("我女儿这么漂亮，有人喜欢正常嘛！", "My daughter's gorgeous. Of course someone likes her!"), t("女主播，先吃饭行不行，那个大哥还能隔着屏幕闻见菜香？", "Sweetheart, can you eat first? Can that top tipper smell dinner through the screen?")),
+        s(t("刚才我在门口摆饭，手机在盒旁；夸她那条……谁都能夸嘛。", "I was setting dinner by the door, phone beside the box. That lovely comment... anyone could've written it."), t("经纪人，女儿后台那笔收入，怎么又没上你的表？", "Manager, why is that payment on her dashboard missing from your sheet again?")),
+        s(t("（看左边）我带的是两盒饭，没想到还得按点赞来认人。", "(look left) I brought two dinners. Didn't know the seating plan depended on likes."), t("我左边这位，你夸我女儿，还是在夸那个账号？", "Person on my left, were you praising my daughter or that account?")),
+        s(t("（对镜头）我是来送饭的，饭要趁热，话要查清再说。", "(to the camera) I'm delivering dinner. Food should be hot; claims should be checked."), t("女主播，查完账号能不能先吃一口，别让饭也上热搜？", "Sweetheart, after checking the account, can you eat before dinner gets its own gossip thread?")),
+      ),
+    ],
+    culprit: [
+      t("把手机屏幕朝下扣住，指身边的人：「先查这位的，我这部快没电了。」", "Put your phone face down and point beside you: “Check this one's first. My battery's nearly dead.”"),
+      t("听见要核账号就把手机藏到背后，说：「黑屏了，充上电再说吧。」", "When anyone asks to check the account, hide your phone behind you: “Screen's dead. Let's wait till it's charged.”"),
+    ],
+  },
+
+  "solo-paternity-results": {
+    roles: [
+      r(
+        t("装得很轻松，报告念一个词就推一次空气眼镜", "Act breezy and push up imaginary glasses after every few words of the report."),
+        s(t("好，我念了啊，大家别紧张。", "Okay, I'm reading it now. Nobody panic."), t("各位，我从来没怀疑过，图个安心也要这么多人围观吗？", "Everyone, I never had a doubt. Does peace of mind really need this big an audience?")),
+        s(t("送检日期，周一。样本编号，零三。受检人……我再看一眼。", "Submitted Monday. Sample number, zero three. Person tested... let me look at that again."), t("各位，能先让我把这一行念完，再问下一行吗？", "Everyone, can I finish this line before you ask about the next one?")),
+        s(t("妈，是你寄的？那你递到窗口的时候，信封已经封好了吧？", "Mum, you mailed it? Was the envelope already sealed when you handed it over?"), t("奶奶，你记得寄件日期吗，咱们先对日期？", "Grandma, do you remember the mailing date? Could we start there?")),
+        s(t("（举杯）我们永远是一家人，今天这顿饭不能凉。", "(raise your glass) We'll always be a family. Let's not let dinner go cold."), t("各位，能不能先碰个杯，再问我刚才为什么停了？", "Everyone, can we clink glasses before asking about those pauses?")),
+      ),
+    ],
+    culprit: [
+      t("念报告时停很久，两次；再说一次「这种东西也不一定准」，别解释停顿。", "While reading, pause far too long twice. Say “These things aren't always accurate” once. Don't explain the pauses."),
+      t("装作早看过结果，说「这行我三天前就……算了，继续念」，用熟悉的口气掩饰。", "Sound as if you've known for days: “This bit, three days ago I... never mind. Reading on.” Use familiarity as cover."),
+    ],
+  },
+
+  "solo-ceo-surprise-wedding": {
+    roles: [
+      r(
+        t("双手插兜冷着脸，每次说「夫人」又忍不住笑一下", "Keep your hands in your pockets and your face stern, except for a little smile whenever you say “my wife”."),
+        s(t("我只说一次：我结婚了。", "I'll say this once. I'm married."), t("各位，昨天办的事，今天宣布，有谁需要我再说一次？", "Everyone, it happened yesterday. I'm announcing it today. Does anyone need me to repeat that?")),
+        s(t("我们在咖啡馆认识，她说先谈条件，我说先别让咖啡凉。", "We met at a coffee shop. She wanted to discuss terms. I wanted to drink my flat white while it was hot."), t("各位，认识的经过说完了，谁还想追问那杯咖啡的钱？", "Everyone, that's how we met. Who still has questions about the coffee bill?")),
+        s(t("一年改一辈子？夫人这次的修改意见，倒是很有魄力。", "One year to forever? My wife certainly knows how to ask for a revision."), t("秘书，她是在楼下等我，还是等我先答应这一条？", "Assistant, is she waiting downstairs for me, or waiting for me to agree to that revision?")),
+        s(t("今天加班取消，我下楼接夫人，你们准点回家。", "No overtime tonight. I'm going downstairs to meet my wife. You can all go home on time."), t("各位，谁能先鼓掌，别把这场大会开成财务问答？", "Everyone, can someone clap before this turns into a financial Q and A?")),
+      ),
+    ],
+    culprit: [
+      t("讲相识时叫错一次新娘名字，马上改正；掏手机看「条款」两次，再装镇定。", "While telling how you met, get your wife's name wrong once, then correct it. Check “the terms” on your phone twice. Stay calm."),
+      t("一提钱就打哈哈：「哈哈，资金的事改天再谈」，让人以为你在躲公司的账。", "Dodge money questions with “Ha, let's discuss funding another day”, so they think you're hiding the company's finances."),
+    ],
+  },
 };
 
 /**
