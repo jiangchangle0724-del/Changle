@@ -977,6 +977,84 @@ test("大屏也在房间里：抽到的牌从桌上的牌堆上来，举给全�
   expect(p.errors).toEqual([]);
 });
 
+test("开场不卡：浏览器能在一边建画图程序的时候，立体棋盘先把要用的都要来，等全建好才画第一帧，建好之前一个都不用；第一次掷骰也不再建", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "开场", { ...iphone, locale: "zh-CN" });
+  // A test's browser builds a drawing program as it's first used, the page waiting. Here it's made to
+  // say what most browsers say: that it builds them off to one side (KHR_parallel_shader_compile), and,
+  // asked, whether one is built yet: 300 ms after it was asked for. A program used sooner than that is
+  // one the page would have stood still for: noted (`early`), with how many were made (`made`). At its
+  // finest, shadows and all (not LIGHT): the shadows' programs are the ones three makes last.
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}
+    window.__aside = { made: 0, early: 0 };
+    for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+      if (!C) continue;
+      const P = C.prototype;
+      const DONE = 0x91b1;
+      const at = new WeakMap();
+      const soon = (program) => program && performance.now() - (at.get(program) ?? -1e9) < 300;
+      const ext = P.getExtension;
+      P.getExtension = function (name) { return name === "KHR_parallel_shader_compile" ? { COMPLETION_STATUS_KHR: DONE } : ext.call(this, name); };
+      const link = P.linkProgram;
+      P.linkProgram = function (program) { at.set(program, performance.now()); window.__aside.made++; return link.call(this, program); };
+      const param = P.getProgramParameter;
+      P.getProgramParameter = function (program, name) { if (name === DONE) return !soon(program); if (soon(program)) window.__aside.early++; return param.call(this, program, name); };
+      for (const k of ["useProgram", "getProgramInfoLog", "getUniformLocation", "getActiveUniform", "getAttribLocation"]) {
+        const f = P[k];
+        P[k] = function (program, ...rest) { if (soon(program)) window.__aside.early++; return f.call(this, program, ...rest); };
+      }
+    }`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 120_000 });
+  type Start = { aside: boolean; env: number; asking: number; built: number; first: number; programs: number; pictures: number };
+  const start = await p.page.evaluate(() => (window as unknown as { __w3dStart: Start }).__w3dStart);
+  const aside = () => p.page.evaluate(() => (window as unknown as { __aside: { made: number; early: number } }).__aside);
+  const up = await aside();
+  // It came up in stages: the room's reflections' programs waited for, then everything else's.
+  expect(start.aside, "the layer took the browser at its word").toBe(true);
+  expect(start.env, "it waited for the reflections' programs").toBeGreaterThanOrEqual(250);
+  expect(start.built, "and for the rest").toBeGreaterThanOrEqual(250);
+  expect(up.made, "the layer's programs are counted").toBeGreaterThan(20);
+  expect(up.early, `no program was used before it was built (${JSON.stringify({ ...start, ...up })})`).toBe(0);
+  // (and its pictures went to the graphics card meanwhile, not all with the first frame)
+  expect(start.pictures, "the scene's pictures were sent while it waited").toBeGreaterThan(10);
+  console.log("coming up took " + JSON.stringify(start));
+  // The first throw makes none (they were all asked for as the board came up, the shadows' too), so
+  // uses none early either. Counted from when the middle of the board is up, as in the dice's test.
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
+  await expect
+    .poll(() => p.page.evaluate(() => { const g = (window as unknown as { __w3dGlobe?: { risen: boolean; clouds: boolean } }).__w3dGlobe; return !!g?.risen && !!g?.clouds; }), { timeout: 45_000 })
+    .toBe(true);
+  const before = await aside();
+  await p.page.locator(ROLL).click();
+  await expect.poll(() => p.page.evaluate(() => ((window as unknown as { __w3dDice?: unknown[] }).__w3dDice ?? []).length), { timeout: 30_000, message: "the dice are thrown" }).toBe(2);
+  await expect(p.page.locator(".stage .ride")).toHaveCount(0, { timeout: 60_000 });
+  const after = await aside();
+  expect(after.made, "no drawing program was made for the throw, nor for its shadows").toBe(before.made);
+  expect(after.early).toBe(0);
+  // Nor does a card held up: its shadow's program, cut out by the card's own picture, was the one the
+  // layer still made in the middle of play.
+  await p.page.evaluate(() => {
+    (window as unknown as { __w3dDraw: unknown }).__w3dDraw = { key: 1, deck: "journey", t: 1000, label: "旅途卡", title: "免签卡", text: "留着用：出入境审查时交回这张卡。", mine: true };
+  });
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __w3dCard?: { phase: string } | null }).__w3dCard?.phase ?? ""), { timeout: 30_000, message: "a card is held up" }).toBe("held");
+  // (and a frame or two of it drawn, its shadow with it)
+  const drawn = await p.page.evaluate(() => (window as unknown as { __w3dDrawn?: number }).__w3dDrawn ?? 0);
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __w3dDrawn?: number }).__w3dDrawn ?? 0), { timeout: 30_000 }).toBeGreaterThan(drawn + 1);
+  const held = await aside();
+  expect(held.made, "no drawing program was made for the card").toBe(before.made);
+  expect(held.early).toBe(0);
+  expect(p.errors).toEqual([]);
+});
+
 test("开场镜头：新的一局，立体棋盘出来时镜头先绕到桌子侧面压低（看得到房间），再升回棋盘平时的样子；同一局刷新不再放", async ({ browser }) => {
   test.setTimeout(150_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];

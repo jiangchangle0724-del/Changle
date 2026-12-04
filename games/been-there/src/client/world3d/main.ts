@@ -44,6 +44,7 @@ import {
   WebGLRenderer,
   type KeyframeTrack,
   type SkinnedMesh,
+  type Texture,
 } from "three";
 import {
   GLTFLoader,
@@ -59,6 +60,7 @@ import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Sparks } from "./sparks";
 import { Pins, type OwnerIn } from "./pins";
 import { Room, type RoomNow } from "./room";
+import { askOnly, askShadows, built, pictures } from "./warm";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
 export interface CamIn {
@@ -196,6 +198,10 @@ export interface WorldApi {
   probe(): void;
 }
 
+/** Coming up (warm.ts): the longest the layer waits for the browser to build what it asked for (ms),
+ * the room's reflections' programs and then everything else's, before going on anyway; and how long
+ * of a frame it spends sending pictures to the graphics card meanwhile (ms). */
+const WARM = { env: 4000, set: Infinity, asked: 8000, send: 4 };
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
  * (frames, not seconds: ui/World3D.tsx counts the same way how long it waits for them). */
 const PROBE = 6;
@@ -900,10 +906,41 @@ export function mountWorld(o: WorldOptions): WorldApi {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const scene = new Scene();
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.6;
-  pmrem.dispose();
+  // Coming up without holding the page (warm.ts), where the browser builds drawing programs off to one
+  // side: the room's reflections are asked for and then made ("env"), the layer waits for its travelers
+  // ("set"), every program it will ever draw with is asked for, the scene's and then its shadows'
+  // ("asked"), and once they're all built it draws ("live"). Nothing is drawn before: on a computer
+  // with nothing cached the page used to stand still for nearly four seconds as the board came up.
+  // Where the browser can't build them aside, it's live from the start, as it always was.
+  let aside = renderer.extensions.has("KHR_parallel_shader_compile");
+  let stage: "env" | "set" | "asked" | "live" = "live";
+  /** When the stage began (performance.now()), what's still to ask for in it, and what coming up took
+   * (ms: tests and measuring). */
+  let staged = 0;
+  const toAsk: (() => void)[] = [];
+  /** The scene's pictures still to go to the graphics card, a few a frame while the programs are built. */
+  let toSend: Texture[] = [];
+  const took = { env: 0, asking: 0, built: 0, first: 0, sent: 0 };
+  const pmrem = new PMREMGenerator(renderer);
+  const around = new RoomEnvironment();
+  /** The room's reflections: what the polish of the table, the dice and the pins shows. */
+  const reflect = () => {
+    scene.environment = pmrem.fromScene(around, 0.04).texture;
+    pmrem.dispose();
+    around.dispose();
+  };
+  if (aside) {
+    try {
+      askOnly(renderer, () => pmrem.fromScene(around, 0.04)).dispose();
+      stage = "env";
+      staged = performance.now();
+    } catch {
+      // (then as it always was, below and from here on)
+      aside = false;
+    }
+  }
+  if (stage === "live") reflect();
 
   const camera = new PerspectiveCamera();
   camera.matrixAutoUpdate = false;
@@ -1022,7 +1059,15 @@ export function mountWorld(o: WorldOptions): WorldApi {
   // (each city's landmark on its space: static, built once)
   if (o.landmarks?.length) scene.add(landmarkTown(o.landmarks));
   const globe = o.globe
-    ? new Globe(o.globe, COLORS, renderer.capabilities.getMaxAnisotropy())
+    ? new Globe(o.globe, COLORS, renderer.capabilities.getMaxAnisotropy(), (t) => {
+        // (each picture goes to the graphics card as it arrives, a task of its own, not all of them in
+        // the frame the globe first shows in)
+        try {
+          if (!disposed) renderer.initTexture(t);
+        } catch {
+          // (then with its first frame, as before)
+        }
+      })
     : null;
   if (globe) scene.add(globe.root);
   let globeBusy = false;
@@ -1380,7 +1425,66 @@ export function mountWorld(o: WorldOptions): WorldApi {
         travelers.delete(seat);
       }
     }
+    // Coming up (above): nothing is drawn until what it's drawn with is built. A stage that takes too
+    // long is given up on, and what isn't built by then is built as it's first used.
+    if (stage !== "live") {
+      const clock = performance.now();
+      const late = clock - staged > WARM[stage];
+      if (stage === "env") {
+        if (!built(renderer) && !late) return;
+        took.env = Math.round(clock - staged);
+        try {
+          reflect();
+        } catch {
+          // (no reflections then: the room's own lights still fall on everything)
+        }
+        stage = "set";
+        // (asked for a frame apart: the scene's own programs, then its shadows')
+        toAsk.push(
+          () => renderer.compile(scene, camera),
+          () => askShadows(renderer, scene, camera, [key]),
+        );
+        return;
+      }
+      if (stage === "set") {
+        if (!f.tokens.length || !f.tokens.every((t) => travelers.has(t.seat))) return;
+        const ask = toAsk.shift();
+        try {
+          ask?.();
+        } catch {
+          // (then they're built as they're first drawn)
+        }
+        took.asking += performance.now() - clock;
+        if (toAsk.length) return;
+        stage = "asked";
+        staged = performance.now();
+        try {
+          toSend = pictures(scene);
+        } catch {
+          // (then they go with the first frame, as before)
+        }
+        took.sent = toSend.length;
+        return;
+      }
+      // (while the browser builds: the pictures, a few thousandths of a second's worth a frame)
+      while (toSend.length && performance.now() - clock < WARM.send) {
+        try {
+          renderer.initTexture(toSend.pop()!);
+        } catch {
+          toSend.length = 0;
+        }
+      }
+      if ((toSend.length || !built(renderer)) && !late) return;
+      took.built = Math.round(clock - staged);
+      stage = "live";
+    }
+    const drawing = took.first ? 0 : performance.now();
     renderer.render(scene, camera);
+    if (drawing) {
+      took.first = Math.max(1, Math.round(performance.now() - drawing));
+      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
+        (window as unknown as { __w3dStart: unknown }).__w3dStart = { aside, env: took.env, asking: Math.round(took.asking), built: took.built, first: took.first, programs: renderer.info.programs?.length ?? 0, pictures: took.sent };
+    }
     drew = true;
     o.canvas.style.visibility = "";
     if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) {
@@ -1451,19 +1555,23 @@ export function mountWorld(o: WorldOptions): WorldApi {
     ) {
       ready = true;
       // What first shows in the middle of play (the dice and their sum's sign, the walls a ride looks
-      // at, a drawn card, the sparks, the pins) has its drawing programs made now, while the board is
-      // still coming up: the browser has them built by the time they're first drawn. Made at their
-      // first draw, each held the page up right then (the first throw's three for a tenth of a second
-      // and more on a computer, measured). Not the ones that draw shadows: those are only made as a
-      // shadow is first drawn.
-      const asked = performance.now();
-      try {
-        renderer.compile(scene, camera);
-      } catch {
-        // (then they're made as they're first drawn, as before)
+      // at, a drawn card, the sparks, the pins) has its drawing programs made by now, the board still
+      // coming up: made at their first draw, each held the page up right then (the first throw's three
+      // for a tenth of a second and more on a computer, measured). Where the layer came up in stages
+      // they were asked for with everything else, and are built (above). Elsewhere they're asked for
+      // here, the browser building them as it can before they're first drawn; not the ones that draw
+      // shadows, which three only makes as a shadow is first drawn.
+      if (!aside) {
+        const asked = performance.now();
+        try {
+          renderer.compile(scene, camera);
+        } catch {
+          // (then they're made as they're first drawn, as before)
+        }
+        took.asking = performance.now() - asked;
       }
       // (tests: how long the asking itself held the page, ms)
-      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dWarm?: number }).__w3dWarm = +(performance.now() - asked).toFixed(1);
+      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dWarm?: number }).__w3dWarm = +took.asking.toFixed(1);
       o.onReady();
     }
   };
