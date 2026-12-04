@@ -3,7 +3,7 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1160,6 +1160,31 @@ describe("what buyers say", () => {
     expect((await post<MyReview>(`/my/reviews/${third}`, { hidden: true }, { session: SESSION.owner })).data.hidden).toBe(true);
     expect(await shop()).toMatchObject({ stars: null, count: 2 });
     expect((await get<{ reviews: MyReview[] }>(`/my/shops/${at.slug}/reviews`, { session: SESSION.leader })).data.reviews.find((one) => one.code === third)?.hidden).toBe(true);
+  });
+});
+
+describe("为你推荐", () => {
+  it("from what the phone remembers (its orders with their last four, kept shops and goods): goods taking orders now at those shops, the likeliest first, four a shop, each with why", async () => {
+    const a = await start();
+    const code = (await place(a, [["五常大米", 1000]], { phone: "604-555-0121" })).data.order.code;
+    const now = Date.now();
+    const b = await start({ items: offerDoc(now + DAY).items.map((item, n) => (n === 2 ? { ...item, sale: { price: 700, from: now - 60_000, until: now + DAY } } : item)) });
+    const ask = (input: unknown) => post<ForYouPage>("/foryou", input);
+    const got = (await ask({ orders: [{ code, tail: "0121" }], shops: [b.slug], goods: [] })).data.goods;
+    // the rice bought before; the millet on sale at the shop kept; then the newest (all of them here are)
+    expect(got.map((good) => good.why)).toEqual(["again", "sale", "new", "new", "new", "new", "new", "new"]);
+    expect(got[0]).toMatchObject({ offerId: a.id, name: "五常大米 10kg", store: false, shop: { slug: a.slug, name: "大米团（测试）" } });
+    expect(got[1]).toMatchObject({ offerId: b.id, name: "黄小米 2lb", price: 700 });
+    expect(got.filter((good) => good.offerId === a.id)).toHaveLength(4);
+    // a good kept: said as kept, at its shop
+    const pearl = (await page(b)).items.find((item) => item.name.startsWith("东北珍珠米"));
+    const kept = (await ask({ goods: [{ offerId: b.id, itemId: pearl?.id }] })).data.goods;
+    expect(kept[0]).toMatchObject({ id: pearl?.id, why: "kept" });
+    // the wrong four digits: left out (and counted), so nothing from that shop
+    expect((await ask({ orders: [{ code, tail: "9999" }] })).data.goods).toEqual([]);
+    // nothing remembered: nothing; what isn't asked right
+    expect((await ask({})).data.goods).toEqual([]);
+    for (const bad of [{ shops: ["Not A Shop!"] }, { goods: [{ offerId: "nope", itemId: "x" }] }, { orders: Array(31).fill({ code, tail: "0121" }) }]) expect(said(await ask(bad))).toBe("400 bad");
   });
 });
 

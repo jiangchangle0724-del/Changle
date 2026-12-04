@@ -1,0 +1,94 @@
+// 为你推荐 on home (Steve's "继续", 2026-12-04): goods taking orders now at the shops a phone kept or
+// bought from, the likeliest first. Pure rules; the server finds the goods (src/server/store.ts
+// forYouGoods) and the phone says what it remembers (its orders, with their last four; the shops and
+// goods it kept). Nothing is kept about the phone.
+
+import type { ForYouWhy } from "../api";
+
+/** Goods it's said of, in tiles (a good's options are one), and the most of one shop's. */
+export const FOR_YOU_TILES = 12;
+export const FOR_YOU_EACH = 4;
+/** Goods put up this lately are new. */
+export const NEW_FOR = 14 * 24 * 3_600_000;
+
+/** How likely each why is: the lower, the sooner. */
+const RANK: Record<ForYouWhy, number> = { again: 0, kept: 1, sale: 2, new: 3, keptShop: 4, boughtShop: 5 };
+
+/** A good's name without the option an order line adds after " · ". */
+export const baseName = (line: string): string => line.split(" · ")[0].trim();
+
+/** What the phone remembers, as the server read it: per shop, the names it bought and kept, and whether it kept the shop. */
+export interface Remembered {
+  bought: Map<string, Set<string>>;
+  kept: Map<string, Set<string>>;
+  keptGoods: Set<string>;
+  keptShops: Set<string>;
+}
+
+export interface Candidate {
+  offerId: string;
+  id: string;
+  name: string;
+  shopId: string;
+  onSale: boolean;
+  addedAt: number;
+  /** among equals: one with a picture first, then the one most of which went */
+  pictured?: boolean;
+  sold: number;
+}
+
+/** Why this good, for this phone (null: not at a shop it knows). */
+export function whyOf(good: Candidate, phone: Remembered, now: number): ForYouWhy | null {
+  const name = baseName(good.name);
+  if (phone.bought.get(good.shopId)?.has(name)) return "again";
+  if (phone.keptGoods.has(`${good.offerId}:${good.id}`) || phone.kept.get(good.shopId)?.has(name)) return "kept";
+  const known = phone.keptShops.has(good.shopId) || phone.bought.has(good.shopId) || phone.kept.has(good.shopId);
+  if (!known) return null;
+  if (good.onSale) return "sale";
+  if (now - good.addedAt < NEW_FOR) return "new";
+  return phone.keptShops.has(good.shopId) || phone.kept.has(good.shopId) ? "keptShop" : "boughtShop";
+}
+
+/**
+ * The goods to say, in order: the likeliest why first, then one with a picture, then the most gone; one shop's at most a
+ * few, a name once a shop (a good in two of its group buys is one), its options together; so many
+ * tiles at most. Each comes back with its why.
+ */
+export function forYouOrder<T extends Candidate>(goods: readonly T[], phone: Remembered, now: number, tiles = FOR_YOU_TILES, each = FOR_YOU_EACH): (T & { why: ForYouWhy })[] {
+  const told = goods.flatMap((good) => {
+    const why = whyOf(good, phone, now);
+    return why ? [{ ...good, why }] : [];
+  });
+  // (a good's tile goes as its likeliest option does)
+  const best = new Map<string, number>();
+  for (const good of told) {
+    const tile = `${good.shopId}\n${baseName(good.name)}`;
+    best.set(tile, Math.min(best.get(tile) ?? Infinity, RANK[good.why]));
+  }
+  const ranked = [...told].sort((a, b) => (best.get(`${a.shopId}\n${baseName(a.name)}`) ?? 9) - (best.get(`${b.shopId}\n${baseName(b.name)}`) ?? 9) || Number(!!b.pictured) - Number(!!a.pictured) || b.sold - a.sold);
+  const names = new Map<string, Map<string, string>>();
+  const out: (T & { why: ForYouWhy })[] = [];
+  let count = 0;
+  for (const good of ranked) {
+    const shop = names.get(good.shopId) ?? new Map<string, string>();
+    names.set(good.shopId, shop);
+    const name = baseName(good.name);
+    const offer = shop.get(name);
+    if (offer !== undefined) {
+      // (an option of a tile already in: with it; the same good in another group buy: not again)
+      if (offer === good.offerId) out.push(good);
+      continue;
+    }
+    if (shop.size >= each || count >= tiles) continue;
+    shop.set(name, good.offerId);
+    count += 1;
+    out.push(good);
+  }
+  // (options next to their tile's first, as home shows them)
+  const order = new Map<string, number>();
+  out.forEach((good, at) => {
+    const tile = `${good.offerId}\n${good.name}`;
+    if (!order.has(tile)) order.set(tile, at);
+  });
+  return out.sort((a, b) => (order.get(`${a.offerId}\n${a.name}`) ?? 0) - (order.get(`${b.offerId}\n${b.name}`) ?? 0));
+}

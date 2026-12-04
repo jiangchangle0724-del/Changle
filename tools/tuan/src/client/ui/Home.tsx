@@ -8,11 +8,11 @@
 // here, picture or not, a group buy's too: GET /tuan/api/search); it stays in the address (?q=), so
 // back from a good finds the same, and this phone keeps its last few searches to tap again.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
+import type { ForYouPage, ForYouWhy, HomeOffer, HomePage, HomeShop, SearchPage } from "../../api";
 import { BASE } from "../../base";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { booted, forgetSearches, getHome, keepShop, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
+import { booted, forgetSearches, getForYou, getHome, keepShop, keptGoods, keptShops, myOrders, photoUrl, recentSearches, rememberSearch, searchGoods } from "../api";
 import { leftText, t, whenText } from "../i18n";
 import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar, useLang, useTitle } from "./common";
 import { spendText } from "./Deals";
@@ -28,6 +28,16 @@ const SEARCH_WAIT = 250;
 
 /** Whether what's typed is in any of these words (case and width set aside, as a buyer types). */
 const has = (query: string, ...words: string[]) => words.some((word) => word.normalize("NFKC").toLowerCase().includes(query));
+
+/** 为你推荐's why, as its tile says it beside the shop. */
+const WHY: Record<ForYouWhy, "whyAgain" | "whyKept" | "whySale" | "whyNew" | "whyKeptShop" | "whyBoughtShop"> = {
+  again: "whyAgain",
+  kept: "whyKept",
+  sale: "whySale",
+  new: "whyNew",
+  keptShop: "whyKeptShop",
+  boughtShop: "whyBoughtShop",
+};
 
 export function Home() {
   useLang();
@@ -105,9 +115,25 @@ export function Home() {
   }, [page, kind, ended]);
   const deals = tilesOf(sales, (good) => `${good.offerId}\n${good.name}`);
   const nextEnd = Math.min(...sales.map((good) => good.sale?.until ?? Infinity));
+  // 为你推荐: what this phone may like at the shops it kept or bought from (asked as home opens; a phone
+  // that remembers nothing asks nothing), by the kind picked, the ones in 限时特价 there only
+  const [forYou, setForYou] = useState<ForYouPage["goods"] | null>(null);
+  useEffect(() => {
+    const orders = myOrders().map(({ code, tail }) => ({ code, tail }));
+    const shops = keptShops().slice(0, 30);
+    const kept = keptGoods().map(({ offerId, itemId }) => ({ offerId, itemId }));
+    if (!orders.length && !shops.length && !kept.length) return;
+    getForYou({ orders, shops, goods: kept }).then((got) => setForYou(got.goods), () => undefined);
+  }, []);
+  const inSales = new Set(sales.map((good) => `${good.offerId}:${good.id}`));
+  const picks = useMemo(() => {
+    const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
+    return (forYou ?? []).filter((good) => !inSales.has(`${good.offerId}:${good.id}`) && (!kind || kindOf.get(good.shop.slug) === kind));
+  }, [forYou, page, kind, sales]);
+  const liked = tilesOf(picks, (good) => `${good.offerId}\n${good.name}`);
   const words = q.split(" ").filter(Boolean);
-  // (a good's options are one tile; not searching, the ones in 限时特价 are there only)
-  const onSale = new Set(q ? [] : sales.map((good) => `${good.offerId}:${good.id}`));
+  // (a good's options are one tile; not searching, the ones in 限时特价 and 为你推荐 are there only)
+  const onSale = new Set(q ? [] : [...inSales, ...picks.map((good) => `${good.offerId}:${good.id}`)]);
   const finds = tilesOf(
     goods.filter((good) => !onSale.has(`${good.offerId}:${good.id}`)),
     (good) => `${good.offerId}\n${good.name}`,
@@ -231,6 +257,20 @@ export function Home() {
           <ul class={deals.length > 2 ? "goods goods-row" : "goods"}>
             {deals.map(({ good, options }) => (
               <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* 为你推荐: each with why, beside its shop */}
+      {!q && liked.length > 0 && (
+        <section class="home-block for-you" aria-labelledby="home-for-you">
+          <h2 class="home-title" id="home-for-you">
+            {t("homeForYou")}
+          </h2>
+          <ul class={liked.length > 2 ? "goods goods-row" : "goods"}>
+            {liked.map(({ good, options }) => (
+              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={`${good.shop.name} · ${t(WHY[good.why])}`} />
             ))}
           </ul>
         </section>

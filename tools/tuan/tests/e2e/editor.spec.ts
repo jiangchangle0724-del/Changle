@@ -1107,6 +1107,33 @@ test("coupons: a code the merchant shows is claimed with a tap on the shop's pag
   await expect(buyer.locator(".coupon-take")).toHaveText("领取");
 });
 
+test("为你推荐 on home: from this phone's orders and the shops it kept, goods it may like, each saying why", async ({ browser, request }) => {
+  const at = await start(request);
+  const { slug, name } = await shopOnly(request);
+  await storeOf(request, slug);
+  const buyer = await phone(browser);
+  // a phone that remembers nothing: no row
+  await buyer.goto("/tuan/");
+  await expect(buyer.locator(".home-title").first()).toBeVisible();
+  await expect(buyer.locator("#home-for-you")).toHaveCount(0);
+  // an order from this phone (as the order page remembers it), and a shop kept with its heart
+  const placed = (await order(request, at.id, { name: "王小美", phone: "604 555 0131" }, [["五常大米 10kg", 1000]])).order;
+  await buyer.evaluate((mine) => localStorage.setItem("tuan.orders", JSON.stringify([mine])), { code: placed.code, tail: "0131", offerId: at.id, title: "本周大米团", shop: "大米团（测试）", at: Date.now() });
+  await buyer.goto(`/tuan/s/${slug}`);
+  await buyer.getByRole("button", { name: `收藏 ${name}` }).click();
+  await buyer.goto("/tuan/");
+  const liked = buyer.locator("section[aria-labelledby='home-for-you']");
+  await expect(liked.locator(".home-title")).toHaveText("为你推荐");
+  // the rice bought before first; then the new goods at the shops it knows, four a shop
+  await expect(liked.locator(".good-name").first()).toHaveText("五常大米 10kg");
+  await expect(liked.locator(".good-shop").first()).toHaveText("大米团（测试） · 你买过");
+  await expect(liked.locator(".good-shop").filter({ hasText: `${name} · 新品` })).toHaveCount(4);
+  await fits(buyer, "home with 为你推荐");
+  // a tap: the good's page
+  await liked.locator("a.good").first().click();
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${at.id}/`));
+});
+
 test("我的券: the coupons claimed on this phone, each to use where it's from; one that can't be used any more says why, and is cleared", async ({ browser, request }) => {
   const { slug, name } = await shopOnly(request);
   const id = await storeOf(request, slug);
