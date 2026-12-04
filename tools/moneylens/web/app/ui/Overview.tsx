@@ -87,22 +87,22 @@ export function Overview({ vault, back, report, review, locked, gone, signedOut 
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {view.month === null ? <p class="lead">{t("overviewEmpty")}</p> : <>
-      <div class="row overview-ways">
-        <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
-        {review && view.month < monthOf(todayHere()) && <button type="button" class="btn btn-quiet" onClick={() => review(view.month!)}>{t("reviewOpen", { month: monthName(view.month) })}</button>}
-      </div>
       {/* (the month, chosen from the list or stepped through one at a time, in the order of time whatever the list's) */}
       <div class="overview-pick">
         <button type="button" class="btn btn-quiet overview-step" aria-label={t("overviewMonthBefore")} disabled={earlier === undefined} onClick={() => setMonth(earlier)}>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14.5 6 8.5 12l6 6" /></svg>
         </button>
         <div class="field">
-          <label class="field-label" for="overview-month">{t("overviewMonth")}</label>
+          <label class="field-label sr-only" for="overview-month">{t("overviewMonth")}</label>
           <select id="overview-month" value={view.month} onChange={(e) => setMonth(e.currentTarget.value)}>{view.months.map((m) => <option key={m} value={m}>{monthText(m)}</option>)}</select>
         </div>
         <button type="button" class="btn btn-quiet overview-step" aria-label={t("overviewMonthAfter")} disabled={later === undefined} onClick={() => setMonth(later)}>
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9.5 6 6 6-6 6" /></svg>
         </button>
+      </div>
+      <div class="row overview-ways">
+        <button type="button" class="btn btn-quiet overview-report" onClick={report}>{t("overviewReport")}</button>
+        {review && view.month < monthOf(todayHere()) && <button type="button" class="btn btn-quiet" onClick={() => review(view.month!)}>{t("reviewOpen", { month: monthName(view.month) })}</button>}
       </div>
       {view.currencies.map((c) => <section class="overview-currency" key={c.currency} aria-label={c.currency}>
         {view.currencies.length > 1 && <h2 class="sub">{c.currency}</h2>}

@@ -21,7 +21,7 @@ import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
 import { HttpRemote } from "../../../src/web/remote";
 import { t, type Key } from "../i18n";
-import { IconLock, IconOpen, Note, SecretField, Title, TopBar, WEAK, dateText, isWeak, sayOf, useLang } from "./common";
+import { IconLock, IconOpen, Note, SecretField, SyncLine, Title, TopBar, WEAK, dateText, isWeak, sayOf, useLang } from "./common";
 import { FirstSteps, Matches, PassphraseGauge, RecoveryCard } from "./first";
 import { More, Nav, type Place } from "./Nav";
 import { Passkeys } from "./Passkeys";
@@ -699,13 +699,9 @@ function Home({ ask, vault, note, lock: lockNow, locked, gone, signedOut, import
       {note && <Note tone="done">{t(note)}</Note>}
       <ErasingNotice ask={ask} vault={vault.id} open signedOut={signedOut} startOver={gone} />
       {sync === undefined || sync === "syncing" ? (
-        <p class="hint" role="status">
-          {t("working")}
-        </p>
+        <SyncLine sync="working" />
       ) : sync === "done" ? (
-        <p class="hint" role="status">
-          {t("syncDone")}
-        </p>
+        <SyncLine sync="done" />
       ) : sync === "offline" ? (
         <Note tone="warn">{t("syncOffline")}</Note>
       ) : "pending" in sync ? (

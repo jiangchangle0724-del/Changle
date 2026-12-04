@@ -70,8 +70,12 @@ export function TopBar() {
         <IconBack />
         {t("backToTools")}
       </a>
-      <span class="bar-brand" lang={lang === "zh" ? "zh-CN" : "en"}>
-        {t("brand")}
+      <span class="bar-brand">
+        <svg class="bar-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect width="64" height="64" rx="16" /><circle cx="28" cy="28" r="13" /><path d="M38 38l12 12" /></svg>
+        <span class="bar-names">
+          <span class="bar-name" lang={lang === "zh" ? "zh-CN" : "en"}>{t("brand")}</span>
+          <span class="bar-name-other" lang={lang === "zh" ? "en" : "zh-CN"}>{t("brandOther")}</span>
+        </span>
       </span>
       <button type="button" class="bar-lang" lang={lang === "zh" ? "en" : "zh-CN"} onClick={() => setLang(lang === "zh" ? "en" : "zh")}>
         {t("switchLang")}
@@ -284,17 +288,16 @@ export function downloadText(text: string, name: string, type: string): void {
   }
 }
 
+/**
+ * Where the records stand with the server. In step, or on the way there, it is a small mark at the screen's top right,
+ * out of the content's way (the screen's `.hero` holds it); anything to act on is a note in the screen itself.
+ */
 export function SyncLine({ sync }: { sync: Sync }) {
-  if (sync === "working")
+  if (sync === "working" || sync === "done")
     return (
-      <p class="hint" role="status">
-        {t("working")}
-      </p>
-    );
-  if (sync === "done")
-    return (
-      <p class="hint" role="status">
-        {t("syncDone")}
+      <p class={sync === "done" ? "sync-state" : "sync-state is-syncing"} role="status">
+        <span class="sync-dot" aria-hidden="true" />
+        {t(sync === "done" ? "syncDone" : "syncing")}
       </p>
     );
   if (sync === "offline") return <Note tone="warn">{t("syncOffline")}</Note>;
