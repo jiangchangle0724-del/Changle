@@ -1,11 +1,16 @@
 // The last look before publishing (3 December 2026): what a source lists that isn't an event to go
-// to, or that can't be right, is held back, and the log says how many of each (src/publish.ts). An
+// to (a pass, a company's own party), or that can't be right, is held back, and the log says how many of each (src/publish.ts). An
 // end before its start is dropped, the event kept. Nothing is guessed: a name is never made up, a
 // time never moved.
 import type { PublicEvent } from "./types";
 
 /** A pack of tickets, a season's package, a pass or a subscription: sold, not gone to ("6 Ticket Flex Pack - 2026-2027 Season", "ALL SPORTS PASS 2026-27", "Ballet Vancouver's 2026/27 Season"). */
 const SOLD_NOT_GONE = /\b(pass(es)?|packs?|packages?|subscriptions?|memberships?|flex|\d{4}\s*[/–-]\s*\d{2,4}\s+season)\b/i;
+/**
+ * A company's own party, sold through a ticket seller to its people ("BP Holiday Mixer 2026 (TEAM)"
+ * and "(GUESTS)" on TicketWeb, 4 December 2026): not for everyone, so not listed.
+ */
+const OWN_PEOPLE = /\((team|staff|employees?|guests|members only|invite only|invitation only|private( event)?)\)\s*$|\b(staff|employee) (party|appreciation)\b/i;
 /** Days a pass or a package runs past before it's taken for one (a market's season pass, a month of lights, is an outing). */
 const PASS_DAYS = 31;
 /** Days nothing runs past: a listing "from February 2025 to February 2027" is a series of dates, not one event. */
@@ -22,17 +27,23 @@ export interface Held {
   overAYear: number;
   /** A pass, a pack or a season's package, running more than a month. */
   pass: number;
+  /** A company's own party: for its team, its staff or their guests. */
+  own: number;
   /** Kept, its end (before its start) dropped. */
   endDropped: number;
 }
 
 /** The events that pass, and how many were held back (or put right) for each reason. */
 export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held } {
-  const held: Held = { noName: 0, overAYear: 0, pass: 0, endDropped: 0 };
+  const held: Held = { noName: 0, overAYear: 0, pass: 0, own: 0, endDropped: 0 };
   const out: PublicEvent[] = [];
   for (const e of events) {
     if (!/[\p{L}\p{N}]/u.test(e.title ?? "")) {
       held.noName++;
+      continue;
+    }
+    if (OWN_PEOPLE.test(e.title)) {
+      held.own++;
       continue;
     }
     let ev = e;
@@ -60,8 +71,9 @@ export function heldNote(h: Held): string | null {
     h.pass ? `${h.pass} ${h.pass === 1 ? "pass or package" : "passes or packages"}` : null,
     h.overAYear ? `${h.overAYear} over a year` : null,
     h.noName ? `${h.noName} with no name` : null,
+    h.own ? `${h.own} for a company's own people` : null,
   ].filter(Boolean);
-  const n = h.pass + h.overAYear + h.noName;
+  const n = h.pass + h.overAYear + h.noName + h.own;
   const parts = [n ? `held back ${n}: ${back.join(", ")}` : null, h.endDropped ? `${h.endDropped} end${h.endDropped === 1 ? "" : "s"} before ${h.endDropped === 1 ? "its start" : "their starts"} dropped` : null].filter(Boolean);
   return parts.length ? parts.join("; ") : null;
 }

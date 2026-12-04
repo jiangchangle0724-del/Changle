@@ -15,9 +15,19 @@ import type { Category } from "./types";
 const MUSIC = /^music$/i;
 /** Classical, choral or on a theatre's bill: a stage show (Ticketmaster's genre, Showpass's "arts_and_theatres"). */
 const STAGE_LABEL = /^(classical|opera|arts_and_theatres|theatre|choral)$/i;
-const STAGE_NAME = /\b(choirs?|chor(al|us|ale)|symphon(y|ic)|orchestras?|philharmonic|quartets?|chamber|recital|messiah|nutcracker|a ?cappella|opera|oratorio|cantata|ballet)\b/i;
-/** A place for dancing, not for watching: a nightclub, a cabaret, a lounge, a supper club. */
-const CLUB = /\b(night ?club|cabaret|club|lounge|supper ?club|disco(theque)?)\b|\bcelebrities\b|\bmansion\b/i;
+// a singer's own band ("Jann Arden and Her Holiday Orchestra", 4 December 2026) isn't an orchestra's concert
+const STAGE_NAME = /\b(choirs?|chor(al|us|ale)|symphon(y|ic)|(?<!\b(?:her|his|their|holiday)\s)orchestras?|philharmonic|quartets?|chamber|recital|messiah|nutcracker|a ?cappella|opera|oratorio|cantata|ballet)\b/i;
+/**
+ * A room built for watching a show: an arena, a theatre, a hall. A band there at 9 pm is a concert
+ * (Victoria Monét at UBC's Thunderbird Sports Centre, 4 December 2026); a club's, a bar's or a
+ * studio's 9 pm is a night out.
+ */
+const STAGE_ROOM = /\b(arenas?|stadium|coliseum|colosseum|theat(re|er)s?|centre|center|hall|auditorium|ballroom|church|cathedral|amphitheat(re|er)|bowl|forum|pavilion|place)\b/i;
+/** Their labels for a fair, a season or the outdoors: what a run of days labelled music is instead. */
+const FAIR = /^(fairs_and_festivals|seasonal_and_holiday|festivals?)$/i;
+const OUTDOOR = /^(travel_and_outdoor)$/i;
+/** A listing running longer than this isn't one night's music (Astra Lumina's night walk, November to New Year's). */
+const RUN_MS = 36 * 3_600_000;
 
 /** The hour it starts in Vancouver ("2026-12-05T22:30:00-07:00" → 22); noon for a day with no time. */
 function hourOf(start: string, allDay: boolean): number {
@@ -26,13 +36,18 @@ function hourOf(start: string, allDay: boolean): number {
 
 /**
  * The category an event the sources call music is published in: a classical or choral one, or one
- * on a theatre's bill, 舞台演出; one at a club from 8 pm, or anywhere from 9 pm to 4 am, 电音夜店; the
- * rest 演唱会. Not music by its labels: the one it has. 求职就业 and 亲子家庭 stay.
+ * on a theatre's bill, 舞台演出; a run of days isn't a night's music: a fair's or a season's 节日庆典,
+ * the outdoors' 户外, else 文化展览; from 10 pm to 4 am, or from 9 pm anywhere but an arena, a
+ * theatre or a hall, 电音夜店; the rest 演唱会. Not music by its labels: the one it has. 求职就业 and
+ * 亲子家庭 stay.
  */
-export function withMusic(category: Category | null, title: string, labels: readonly string[], venue: string | null, start: string, allDay = false): Category | null {
+export function withMusic(category: Category | null, title: string, labels: readonly string[], venue: string | null, start: string, allDay = false, end: string | null = null): Category | null {
   if (category === "career" || category === "family" || !labels.some((l) => MUSIC.test(l))) return category;
   if (labels.some((l) => STAGE_LABEL.test(l)) || STAGE_NAME.test(title)) return "shows";
+  if (end && Date.parse(end) - Date.parse(start.length === 10 ? `${start}T00:00:00-07:00` : start) > RUN_MS) {
+    return labels.some((l) => FAIR.test(l)) ? "festivals" : labels.some((l) => OUTDOOR.test(l)) ? "outdoors" : "arts";
+  }
   const hour = hourOf(start, allDay);
-  if ((CLUB.test(venue ?? "") && hour >= 20) || hour >= 21 || hour < 4) return "nightlife";
+  if (hour >= 22 || hour < 4 || (hour >= 21 && !STAGE_ROOM.test(venue ?? ""))) return "nightlife";
   return "concerts";
 }

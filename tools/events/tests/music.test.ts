@@ -40,9 +40,29 @@ describe("three kinds of music, one each", () => {
     expect(withMusic("shows", "Neon Steve with Burchill at SUBculture Saturdays", ["film_media_and_entertainment", "music"], "The Red Room", "2026-12-05T22:30:00-07:00")).toBe("nightlife");
     expect(withMusic("concerts", "SIAAH", ["music"], "Monarca", "2026-12-04T21:30:00-07:00")).toBe("nightlife");
     expect(withMusic("shows", "Jazz at the Pearl", ["music"], "The Pearl", "2026-12-06T19:30:00-07:00")).toBe("concerts");
-    // a club at 8 pm is a club's night; anywhere after 9 too; a matinee isn't
-    expect(withMusic("shows", "Early Show", ["music"], "Fox Cabaret", "2026-12-06T20:00:00-07:00")).toBe("nightlife");
+    // a matinee isn't a night out
     expect(withMusic("shows", "Sunday Matinee", ["music"], "Fox Cabaret", "2026-12-06T15:00:00-07:00")).toBe("concerts");
+  });
+
+  it("from 10 pm a night out anywhere, from 9 anywhere but an arena, a theatre or a hall: a band at a club at 8 is a concert", () => {
+    // Ticketmaster's on 4 December 2026
+    expect(withMusic("concerts", "Victoria Monét: Frequency Of Love Tour", ["Music", "R&B", "R&B"], "UBC - Doug Mitchell Thunderbird Sports Centre", "2026-12-12T21:00:00-07:00")).toBe("concerts");
+    expect(withMusic("concerts", "WHY? with Kitty Ray", ["Music", "Hip-Hop/Rap"], "Fortune Sound Club", "2026-12-05T20:00:00-07:00")).toBe("concerts");
+    expect(withMusic("concerts", "Ruby Haunt with VHS Ghost", ["Music", "Rock"], "The Fox Cabaret", "2026-12-11T20:00:00-07:00")).toBe("concerts");
+    expect(withMusic("concerts", "Crush3d (Free RSVP)", ["Music", "Dance/Electronic"], "Fortune Sound Club", "2026-12-12T21:00:00-07:00")).toBe("nightlife");
+    expect(withMusic("concerts", "The Emo Nightmare Before Christmas", ["Music", "Rock"], "Hollywood Theatre", "2026-12-12T22:00:00-07:00")).toBe("nightlife");
+    expect(withMusic("concerts", "Charlie Shell", ["Music", "Dance/Electronic"], "Village Studios", "2026-12-04T21:00:00-07:00")).toBe("nightlife");
+    // a singer and her band isn't an orchestra's concert; a youth orchestra's is
+    expect(withMusic("shows", "Jann Arden and Her Holiday Orchestra", ["Music", "Pop"], "Orpheum Theatre", "2026-12-15T19:30:00-07:00")).toBe("concerts");
+    expect(withMusic("concerts", "Vancouver Youth Orchestra: Winter Concert", ["Music", "Other"], "Orpheum Theatre", "2026-12-14T19:30:00-07:00")).toBe("shows");
+  });
+
+  it("a run of days isn't a night's music: a fair's or a season's 节日庆典, else 文化展览", () => {
+    // Showpass's Astra Lumina, a night walk at Stanley Park from 8 November to New Year's Eve
+    expect(withMusic("concerts", "Astra Lumina at Stanley Park", ["music", "film_media_and_entertainment", "hobbies_and_special_interests"], "Stanley Park", "2026-11-08T17:45:00-07:00", false, "2026-12-31T21:15:00-07:00")).toBe("arts");
+    expect(withMusic("concerts", "Summer Sounds Weekend", ["music", "fairs_and_festivals"], "PNE", "2026-08-21T12:00:00-07:00", false, "2026-08-23T23:00:00-07:00")).toBe("festivals");
+    // a club night that ends at 3 am is one night
+    expect(withMusic("concerts", "PYRAMIDO", ["music"], "Aura Nightclub", "2026-12-04T22:00:00-07:00", false, "2026-12-05T03:00:00-07:00")).toBe("nightlife");
   });
 
   it("leaves alone what the sources don't call music, and 求职就业 and 亲子家庭", () => {

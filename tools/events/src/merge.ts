@@ -127,13 +127,43 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   return null;
 }
 
+/** What a concert or a club night is: its kind, and the words that only say what kind of night it is. */
+const NIGHT_KINDS = new Set(["concerts", "nightlife"]);
+const NIGHT_WORDS = new Set([
+  "party", "parties", "dance", "dancing", "rave", "dj", "djs", "club", "music", "concert", "concerts", "shows",
+  "christmas", "xmas", "holiday", "holidays", "nye", "new", "year", "years", "eve", "friday", "fridays", "saturday",
+  "saturdays", "sunday", "sundays", "monday", "mondays", "tuesday", "tuesdays", "wednesday", "wednesdays", "thursday",
+  "thursdays", "free", "rsvp", "pres", "present", "presented", "vol", "special", "world", "hits", "after", "afterparty",
+  "late", "early", "matinee", "evening", "all", "ages", "guest", "guests", "list", "vip", "feat", "ft", "featuring",
+  "official", "release", "album", "edm", "house", "techno", "tribute", "band", "dec", "december",
+]);
+
+/**
+ * A concert or a club night that the venue names one way and a ticket seller another (Fortune Sound
+ * Club's "PROPAGATE PRES. CRUSH3d" at 10 pm and Ticketmaster's "Crush3d (Free RSVP)" at 9; its "WHY?"
+ * at 7 and Ticketmaster's "WHY? with Kitty Ray" at 8, 4 December 2026): two sources, both music, at
+ * one place, within the 90 minutes, sharing a word that isn't only the kind of night, or a number.
+ */
+function musicNight(a: Card, b: Card, words: Words): string | null {
+  if (a.source === b.source || a.day !== b.day || a.e.allDay || b.e.allDay) return null;
+  if (!NIGHT_KINDS.has(a.e.category ?? "") || !NIGHT_KINDS.has(b.e.category ?? "")) return null;
+  const minutes = Math.abs(a.ms - b.ms) / 60_000;
+  if (minutes > 90 || (a.e.area && b.e.area && a.e.area !== b.e.area)) return null;
+  const place = a.e.venue && b.e.venue ? samePlace(words.place(a), words.place(b)) : null;
+  if (!place) return null;
+  const tb = words.title(b);
+  const word = words.title(a).find((w) => tb.includes(w) && !NIGHT_WORDS.has(w) && !/^\d+$/.test(w));
+  return word ? `same place ("${place}"), ${minutes} min apart, both music, name sharing "${word}"` : null;
+}
+
 /**
  * The events with the listings of one event by several sources merged: the one kept is the
  * organizer's own where there is one, given what it lacks from the others (a picture, the Chinese,
  * the price), and their links in `alsoOn`. One source's two listings of one event (the same time,
  * place and name) are merged too, without a link to itself; but a group with two listings of one
  * source at different times isn't (a doubleheader, two shows of one night): which of them another
- * source's is can't be told.
+ * source's is can't be told. A list's day (no time) that the others show as two shows that day (a
+ * matinee and an evening) is left out, both shows kept, each with its link.
  */
 export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[]; merges: Merge[] } {
   const cards: Card[] = events.map((e) => ({
@@ -173,6 +203,8 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
   // one source's listings judged the same event between themselves (src: "listed twice")
   const twin = cards.map((_, i) => i);
   const twinOf = (i: number): number => (twin[i] === i ? i : (twin[i] = twinOf(twin[i])));
+  // a list's day that is two of the others' shows: the shows it is
+  const covered = new Map<number, number[]>();
   for (const list of byDay.values()) {
     if (list.length < 2) continue;
     list.sort((x, y) => cards[x].ms - cards[y].ms);
@@ -187,8 +219,28 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
     for (let x = 0; x < list.length; x++) {
       for (let y = x + 1; y < list.length && cards[list[y]].ms - cards[list[x]].ms <= 90 * 60_000; y++) join(list[x], list[y]);
     }
-    // a day the AI read (no time): against every timed listing of that day
-    for (const x of list) if (cards[x].e.allDay && DAY_ONLY_IDS.has(cards[x].source)) for (const y of list) if (!cards[y].e.allDay) join(y, x);
+    // a day the AI read or a list gives (no time): against every timed listing of that day; when the
+    // ones it matches are two shows, not one (the Civic Theatres' "Chelsea Handler" on 6 December 2026,
+    // Ticketmaster's at 7 and at 9:30), it's both, so it joins neither
+    for (const x of list) {
+      if (!cards[x].e.allDay || !DAY_ONLY_IDS.has(cards[x].source)) continue;
+      const shows = list.filter((y) => !cards[y].e.allDay && sameEvent(cards[y], cards[x], words));
+      if (new Set(shows.map(root)).size > 1 && !why.has(x)) covered.set(x, shows);
+      else for (const y of shows) join(y, x);
+    }
+    // a concert or a club night named one way by the venue and another by a ticket seller, between
+    // listings nothing else was joined to (a seller's second listing of the night can't undo the first)
+    for (let x = 0; x < list.length; x++) {
+      for (let y = x + 1; y < list.length && cards[list[y]].ms - cards[list[x]].ms <= 90 * 60_000; y++) {
+        const [a, b] = [list[x], list[y]];
+        if (why.has(a) || why.has(b) || covered.has(a) || covered.has(b)) continue;
+        const reason = musicNight(cards[a], cards[b], words);
+        if (!reason) continue;
+        why.set(a, reason);
+        why.set(b, reason);
+        parent[root(b)] = root(a);
+      }
+    }
   }
   const groups = new Map<number, number[]>();
   for (const i of why.keys()) {
@@ -198,6 +250,8 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
   }
   const dropped = new Set<number>();
   const kept = new Map<number, PublicEvent>();
+  // a dropped listing's: the one kept for it
+  const keptFor = new Map<number, number>();
   const merges: Merge[] = [];
   for (const members of groups.values()) {
     if (members.length < 2) continue;
@@ -221,10 +275,24 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
       keep.area ??= o.area;
       if (keep.lat === undefined && o.lat !== undefined) [keep.lat, keep.lon] = [o.lat, o.lon];
       dropped.add(i);
+      keptFor.set(i, first);
       merges.push({ keep: keep.id, drop: o.id, why: why.get(i) ?? "" });
     }
     if (!keep.alsoOn!.length) delete keep.alsoOn;
     kept.set(first, keep);
+  }
+  for (const [x, shows] of covered) {
+    const day = cards[x].e;
+    const keeps = [...new Set(shows.map((y) => keptFor.get(y) ?? y))];
+    for (const k of keeps) {
+      const e = kept.get(k) ?? cards[k].e;
+      const alsoOn = [...(e.alsoOn ?? [])];
+      if (cards[k].source !== cards[x].source && !alsoOn.some((a) => a.url === day.url)) alsoOn.push({ source: day.sourceName, url: day.url });
+      const zh = !e.titleZh && day.titleZh ? { titleZh: day.titleZh, summaryZh: day.summaryZh } : {};
+      kept.set(k, { ...e, ...zh, imageUrl: e.imageUrl ?? day.imageUrl, ...(alsoOn.length ? { alsoOn } : {}) });
+    }
+    dropped.add(x);
+    merges.push({ keep: kept.get(keeps[0])!.id, drop: day.id, why: `a day listed, and ${keeps.length} shows that day: the day's listing left out` });
   }
   return { events: cards.flatMap((c, i) => (dropped.has(i) ? [] : [kept.get(i) ?? c.e])), merges };
 }

@@ -105,4 +105,49 @@ describe("more listings of one event (2 December 2026)", () => {
     expect(mergeDuplicates([read, { ...sold, venue: "Kay Meek Arts Centre" }]).merges).toEqual([]);
     expect(mergeDuplicates([{ ...read, id: "showpass:8", sourceName: "Showpass" }, { ...sold, id: "ticketmaster:7", sourceName: "Ticketmaster" }]).merges).toEqual([]);
   });
+
+  it("a day a list gives that the others show as two shows that day: the day's listing left out, both shows kept, each with its link", () => {
+    // the Civic Theatres' "Chelsea Handler" on 6 December 2026, and Ticketmaster's shows at 7 and 9:30
+    const day: PublicEvent = { ...base, id: "civic-theatres:chelsea-handler-dec-6-2026", title: "Chelsea Handler: The High and Mighty Tour", start: "2026-12-06", end: null, allDay: true, timeTBD: true, venue: "Queen Elizabeth Theatre", address: "630 Hamilton St", sourceName: "Vancouver Civic Theatres", url: "https://vancouvercivictheatres.com/events/chelsea-handler-dec-6-2026/", imageUrl: "https://vancouvercivictheatres.com/media/chelsea.jpg" };
+    const seven: PublicEvent = { ...base, id: "ticketmaster:1", title: "CHELSEA HANDLER: THE HIGH AND MIGHTY TOUR", start: "2026-12-06T19:00:00-07:00", end: null, venue: "Queen Elizabeth Theatre", sourceName: "Ticketmaster", url: "https://www.ticketmaster.ca/event/1" };
+    const late: PublicEvent = { ...seven, id: "ticketmaster:2", start: "2026-12-06T21:30:00-07:00", url: "https://www.ticketmaster.ca/event/2" };
+    const r = mergeDuplicates([day, seven, late]);
+    expect(r.events.map((e) => e.id)).toEqual(["ticketmaster:1", "ticketmaster:2"]);
+    for (const e of r.events) expect(e).toMatchObject({ alsoOn: [{ source: "Vancouver Civic Theatres", url: day.url }], imageUrl: day.imageUrl });
+    expect(r.merges).toEqual([{ keep: "ticketmaster:1", drop: day.id, why: "a day listed, and 2 shows that day: the day's listing left out" }]);
+    // one show that day: the day's listing merged into it, as before
+    expect(mergeDuplicates([day, seven]).events.map((e) => e.id)).toEqual(["ticketmaster:1"]);
+  });
+});
+
+describe("a concert or a club night the venue names one way and a ticket seller another", () => {
+  const night = (id: string, title: string, start: string, venue = "Fortune Sound Club", category: PublicEvent["category"] = "nightlife"): PublicEvent => ({
+    id, title, titleZh: null, summaryZh: null, summaryEn: null, start, end: null, allDay: false, timeTBD: false, status: "scheduled",
+    venue, address: "147 E Pender St", area: "vancouver", areaCheck: false, category, tags: [], priceMin: null, isFree: null, lang: "en",
+    url: `https://example.com/${id}`, imageUrl: null, sourceName: id.startsWith("fortune") ? "Fortune Sound Club" : "Ticketmaster", featured: false, updatedAt: "2026-12-04T14:21:00Z",
+  });
+
+  it("one place, both music, within 90 minutes, a word of the name in common: one, the venue's kept (Fortune's and Ticketmaster's, 4 December 2026)", () => {
+    const crush = mergeDuplicates([night("fortune:crush3d", "PROPAGATE PRES. CRUSH3d", "2026-12-12T22:00:00-07:00"), night("ticketmaster:c", "Crush3d (Free RSVP)", "2026-12-12T21:00:00-07:00")]);
+    expect(crush.events.map((e) => e.id)).toEqual(["fortune:crush3d"]);
+    expect(crush.merges[0].why).toBe('same place ("fortune"), 60 min apart, both music, name sharing "crush3d"');
+    const why = mergeDuplicates([night("fortune:why", "WHY?", "2026-12-05T19:00:00-07:00", undefined, "concerts"), night("ticketmaster:w", "WHY? with Kitty Ray", "2026-12-05T20:00:00-07:00"), night("fortune:after", "Propagate Pres. AFTERLIFE AFTERPARTY: FROST CHILDREN", "2026-12-05T23:00:00-07:00")]);
+    expect(why.events.map((e) => e.id)).toEqual(["fortune:why", "fortune:after"]);
+  });
+
+  it("not: only the kind of night in common, another place, two hours apart, or not music", () => {
+    expect(mergeDuplicates([night("fortune:a", "Christmas Social", "2026-12-18T21:00:00-07:00"), night("ticketmaster:b", "Christmas Rave: Bass Edition", "2026-12-18T22:00:00-07:00")]).merges).toEqual([]);
+    expect(mergeDuplicates([night("fortune:a", "CRUSH3d", "2026-12-12T22:00:00-07:00"), night("ticketmaster:b", "Crush3d", "2026-12-12T22:00:00-07:00", "The Pearl")]).merges).toEqual([]);
+    expect(mergeDuplicates([night("fortune:a", "SNAK THE RIPPER", "2026-12-11T19:00:00-07:00", undefined, "concerts"), night("ticketmaster:b", "Snak the Ripper Afterparty", "2026-12-11T22:00:00-07:00")]).merges).toEqual([]);
+    expect(mergeDuplicates([night("vpl:a", "Knitting Circle", "2026-12-11T14:00:00-07:00", "Central Library", "social"), night("bpl:b", "Knitting for Beginners", "2026-12-11T14:30:00-07:00", "Central Library", "arts")]).merges).toEqual([]);
+  });
+
+  it("a seller's second listing of a night already joined to the venue's stays apart, and doesn't undo the first", () => {
+    const r = mergeDuplicates([
+      night("fortune:2000", "2000: Y2K HITS AND FITS AT HAPPY ENDING FRIDAYS", "2026-12-11T22:00:00-07:00"),
+      night("ticketmaster:a", "2000: Y2K Hits and Fits at Happy Ending Fridays", "2026-12-11T22:00:00-07:00"),
+      night("ticketmaster:b", "2000s: Y2K Party", "2026-12-11T22:00:00-07:00"),
+    ]);
+    expect(r.events.map((e) => e.id)).toEqual(["fortune:2000", "ticketmaster:b"]);
+  });
 });

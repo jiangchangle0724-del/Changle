@@ -1,5 +1,5 @@
 // The last look before publishing (src/quality.ts): the passes and packages Showpass lists for months,
-// a listing over a year, one with no name, held back; an end before its start dropped.
+// a listing over a year, one with no name, a company's own party, held back; an end before its start dropped.
 import { describe, expect, it } from "vitest";
 import { gate, heldNote } from "../src/quality";
 import type { PublicEvent } from "../src/types";
@@ -22,24 +22,29 @@ describe("the last look before publishing", () => {
       ev("p5", "Cozy Christmas Pack", "2026-09-19T19:00:00-07:00", "2027-04-01T22:00:00-07:00"),
       ev("y1", "Candlelight Valentine's Day: Classical Romance at Christ Church Cathedral", "2025-02-14T20:45:00-08:00", "2027-02-13T22:45:00-07:00"),
       ev("n1", " – ", "2026-12-05T10:00:00-07:00"),
+      // TicketWeb's on 4 December 2026: a company's party for its team and their guests
+      ev("o1", "BP Holiday Mixer 2026 (TEAM)", "2026-12-14T19:00:00-07:00"),
+      ev("o2", "BP Holiday Mixer 2026 (GUESTS)", "2026-12-14T19:00:00-07:00"),
       // kept: the season of lights, the market, a pass for one evening, a show tonight
       ev("k1", "VANDUSEN FESTIVAL OF LIGHTS", "2026-12-02T16:00:00-07:00", "2027-01-03T22:00:00-07:00"),
       ev("k2", "Vancouver Christmas Market 2026", "2026-11-21", "2026-12-24"),
       ev("k3", "Holiday Lights Pass: Opening Night", "2026-12-05T17:00:00-07:00", "2026-12-05T21:00:00-07:00"),
       ev("k4", "温哥华加人队对阵卡尔加里火焰队", "2026-12-05T19:00:00-07:00", "2026-12-05T22:00:00-07:00"),
+      ev("k5", "Team Trivia Night (Guests Welcome)", "2026-12-05T19:00:00-07:00"),
+      ev("k6", "Ugly Sweater Party for Teams", "2026-12-05T19:00:00-07:00"),
       // an end before its start: kept, the end dropped
       ev("e1", "Jazz Night", "2026-12-05T20:00:00-07:00", "2026-12-05T18:00:00-07:00"),
     ]);
-    expect(events.map((e) => e.id)).toEqual(["k1", "k2", "k3", "k4", "e1"]);
+    expect(events.map((e) => e.id)).toEqual(["k1", "k2", "k3", "k4", "k5", "k6", "e1"]);
     expect(events.find((e) => e.id === "e1")!.end).toBeNull();
-    expect(held).toEqual({ noName: 1, overAYear: 1, pass: 5, endDropped: 1 });
-    expect(heldNote(held)).toBe("held back 7: 5 passes or packages, 1 over a year, 1 with no name; 1 end before its start dropped");
+    expect(held).toEqual({ noName: 1, overAYear: 1, pass: 5, own: 2, endDropped: 1 });
+    expect(heldNote(held)).toBe("held back 9: 5 passes or packages, 1 over a year, 1 with no name, 2 for a company's own people; 1 end before its start dropped");
   });
 
   it("says nothing when nothing was held back", () => {
     const { events, held } = gate([ev("k", "Jazz Night", "2026-12-05T20:00:00-07:00", "2026-12-05T23:00:00-07:00")]);
     expect(events).toHaveLength(1);
     expect(heldNote(held)).toBeNull();
-    expect(heldNote({ noName: 0, overAYear: 2, pass: 1, endDropped: 2 })).toBe("held back 3: 1 pass or package, 2 over a year; 2 ends before their starts dropped");
+    expect(heldNote({ noName: 0, overAYear: 2, pass: 1, own: 0, endDropped: 2 })).toBe("held back 3: 1 pass or package, 2 over a year; 2 ends before their starts dropped");
   });
 });

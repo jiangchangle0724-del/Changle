@@ -95,7 +95,7 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     areaCheck: !!r.venue_area_check,
     // about work, by its name or its source's labels: 求职就业, whatever the AI chose (src/career.ts)
     // and music, by the source's label, the name, the place and the hour (src/music.ts)
-    category: withMusic(withCareer(r.category, r.title, storedLabels(r.source_categories), r.category_by), r.title, storedLabels(r.source_categories), r.venue_name, r.start_at, r.all_day === 1),
+    category: withMusic(withCareer(r.category, r.title, storedLabels(r.source_categories), r.category_by), r.title, storedLabels(r.source_categories), r.venue_name, r.start_at, r.all_day === 1, r.end_at),
     tags: JSON.parse(r.tags) as Tag[],
     priceMin: r.price_min,
     isFree: r.is_free == null ? null : !!r.is_free,
