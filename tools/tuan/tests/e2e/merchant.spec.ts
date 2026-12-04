@@ -13,7 +13,7 @@ import { vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, start, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, phone, putAway, shopOnly, start, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -1029,6 +1029,39 @@ test("new orders on the merchant's home: it looks again every minute, says how m
   await expect(merchant.locator(".toast")).toHaveText("来了 2 个新订单");
   await expect(row).toHaveAttribute("data-came", "");
   await fits(merchant, "the merchant's home, new orders come in");
+});
+
+test("a merchant who runs several shops sees one at a time, picked along the top with what waits in each; the pick stays on the phone, and ?shop= picks one", async ({ browser, request }) => {
+  const older = await shopOnly(request);
+  const made = await request.post(`/tuan/api/my/shops/${older.slug}/offers`, { headers: as(SESSION.leader), data: offerDoc(Date.now() + DAY) });
+  expect(made.status(), await made.text()).toBe(201);
+  const olderOffer = ((await made.json()) as { id: string }).id;
+  const newer = await shopOnly(request);
+  await order(request, olderOffer, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);
+
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  const tabs = merchant.locator(".shop-tabs");
+  const panel = (name: string) => merchant.locator(".panel-title", { hasText: name });
+  // the newest first, alone
+  await expect(tabs.getByRole("button", { name: newer.name })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel(newer.name)).toBeVisible();
+  await expect(panel(older.name)).toHaveCount(0);
+  // the other: one order waiting to be confirmed, said on its button
+  const olderTab = tabs.getByRole("button", { name: older.name });
+  await expect(olderTab.locator(".tab-count")).toHaveText("1");
+  await olderTab.click();
+  await expect(olderTab).toHaveAttribute("aria-pressed", "true");
+  await expect(panel(older.name)).toBeVisible();
+  await expect(panel(newer.name)).toHaveCount(0);
+  await fits(merchant, "the merchant's home, one of several shops");
+  // kept on this phone
+  await merchant.reload();
+  await expect(tabs.getByRole("button", { name: older.name })).toHaveAttribute("aria-pressed", "true");
+  // a link can pick one: the address loses it once read
+  await merchant.goto(`/tuan/my?shop=${newer.slug}`);
+  await expect(tabs.getByRole("button", { name: newer.name })).toHaveAttribute("aria-pressed", "true");
+  await expect(merchant).toHaveURL(/\/tuan\/my$/);
 });
 
 test("what buyers say: a buyer reviews an order in their hands from its page; the shop's page shows it; the merchant answers from their home, and the buyer sees the answer", async ({ browser, request }) => {

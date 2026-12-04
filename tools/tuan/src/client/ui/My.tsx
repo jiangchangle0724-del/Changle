@@ -13,7 +13,7 @@ import { REPLY_MAX } from "../../engine/review";
 import type { Pulse } from "../../engine/pulse";
 import { weighed } from "../../engine/types";
 import { BASE } from "../../base";
-import { answerReview, ApiFail, dingOn, getMy, getMyReviews, session, startStore } from "../api";
+import { answerReview, ApiFail, dingOn, getMy, getMyReviews, keepMyShop, myShopHere, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
@@ -437,8 +437,19 @@ export function My() {
   const [home, setHome] = useState<MyHome | null>(null);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // new orders at a shop not shown: the toast that says so takes you to it
+  const [see, setSee] = useState<{ slug: string; text: string } | null>(null);
   // group buys whose orders went up while the page was open (ringed while some wait to be confirmed)
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
+  // an account that runs several shops sees one at a time, as a takeaway app's store picker does:
+  // the one asked for (?shop=), else the one shown last on this phone, else the newest
+  const [chosen, setChosen] = useState(() => new URLSearchParams(location.search).get("shop") ?? myShopHere());
+  useEffect(() => {
+    const asked = new URLSearchParams(location.search).get("shop");
+    if (asked === null) return;
+    keepMyShop(asked);
+    history.replaceState(history.state, "", location.pathname);
+  }, []);
   /** each group buy's orders at the last look (null before the first) */
   const counts = useRef<Map<string, number> | null>(null);
   useSoundReady();
@@ -460,7 +471,10 @@ export function My() {
       setTrouble(null);
       if (n > 0) {
         setCame((had) => new Set([...had, ...more.map((offer) => offer.id)]));
-        setToast(t(n === 1 ? "dingOne" : "dingMany", { n }));
+        const text = t(n === 1 ? "dingOne" : "dingMany", { n });
+        const at = got.shops.find((shop) => shop.offers.some((offer) => offer.id === more[0].id));
+        setSee(at ? { slug: at.slug, text } : null);
+        setToast(text);
         ding(n);
       }
     } catch (e) {
@@ -485,6 +499,9 @@ export function My() {
     return () => clearTimeout(timer);
   }, [toast]);
   const taking = !!home?.shops.some((shop) => shop.offers.some((offer) => offerState(offer, home.now) === "open"));
+  const shops = home?.shops ?? [];
+  const current = shops.find((shop) => shop.slug === chosen) ?? shops[0];
+  const shown = shops.length > 1 && current ? [current] : shops;
 
   return (
     <div class="page page-grouped">
@@ -499,14 +516,49 @@ export function My() {
 
       {home?.applications && home.applications.length > 0 && <Review applications={home.applications} onChange={() => void load()} />}
       {home && home.shops.length === 0 && (home.me.owner ? <p class="hint">{t("noShops", { email: home.me.email })}</p> : <ApplyIntro />)}
-      {home?.shops.map((shop) => (
-        // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
-        <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} />
-      ))}
+      {/* several shops: one at a time, each with what waits to be confirmed in it (and ringed when new orders came to it) */}
+      {shops.length > 1 && (
+        <div class="tabs shop-tabs" role="group" aria-label={t("myShops")}>
+          {shops.map((shop) => {
+            const fresh = shop.offers.reduce((n, offer) => n + offer.fresh, 0);
+            return (
+              <button
+                type="button"
+                key={shop.slug}
+                class="tab"
+                aria-pressed={shop === current}
+                data-came={shop !== current && shop.offers.some((offer) => came.has(offer.id) && offer.fresh > 0) ? "" : undefined}
+                onClick={() => {
+                  setChosen(shop.slug);
+                  keepMyShop(shop.slug);
+                }}
+              >
+                {shop.name}
+                {fresh > 0 && <span class="tab-count">{fresh}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {home &&
+        shown.map((shop) => (
+          // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
+          <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} />
+        ))}
 
       {home?.me.owner && <OwnerPanel home={home} onChange={() => void load()} />}
       <p class="foot">{t("footMoney")}</p>
-      <Toast text={toast} />
+      <Toast
+        text={toast}
+        action={see && see.text === toast && shops.length > 1 && see.slug !== current?.slug ? t("dingSee") : undefined}
+        onAction={() => {
+          if (see) {
+            setChosen(see.slug);
+            keepMyShop(see.slug);
+          }
+          setToast(null);
+        }}
+      />
     </div>
   );
 }

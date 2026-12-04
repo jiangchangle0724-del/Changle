@@ -50,6 +50,9 @@ export function pushedHere(): Pushed {
   return { merchant: kept.merchant === true, orders: Array.isArray(kept.orders) ? kept.orders.filter((code): code is string => typeof code === "string").slice(0, 30) : [] };
 }
 export const notePushed = (pushed: Pushed): void => write("tuan.push", JSON.stringify(pushed));
+/** The shop a merchant's home showed last, of the several an account runs (My.tsx): its address. */
+export const myShopHere = (): string => read("tuan.myshop") ?? "";
+export const keepMyShop = (slug: string): void => write("tuan.myshop", slug);
 
 /** The shops kept on this phone (收藏), the last kept first: their addresses. */
 export const keptShops = (): string[] => keptCards().map((card) => card.slug);
