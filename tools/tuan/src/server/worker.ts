@@ -43,7 +43,7 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -53,7 +53,7 @@ import { codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { photosOf, readLook } from "../engine/look";
@@ -67,7 +67,7 @@ import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { flush, notify, notifyReviews } from "./notify";
-import { dropSub, keepSub, pushKeys, sendPushes, subsOf, testHostOf, toldOrders, type PushKind } from "./push";
+import { actPass, dropSub, keepSub, pushKeys, readActPass, sendPushes, subsOf, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -657,10 +657,68 @@ async function pushSwitch(req: Request, env: Env, kind: PushKind, ref: string, n
   return json({ on: input.do === "on" } satisfies PushState);
 }
 
-/** A new order: the phones of the shop's people that asked hear of it at once. */
+/** A phone asks to be told of all its orders at once (我的), or not any more: each with its four digits, as 我的 reads them; the ones that don't hold are left out and counted. */
+async function minePush(req: Request, env: Env, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, PUSH_BODY_MAX + MINE_MAX * 60);
+  const sub = readSub(input?.sub, testHostOf(env));
+  const asked = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
+  if (!input || (input.do !== "on" && input.do !== "off") || !sub || !asked || asked.length > MINE_MAX) return refuse("bad");
+  const network = `find:${await networkOf(req)}`;
+  if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
+  const wanted = new Map<string, string>();
+  for (const one of asked) {
+    const raw = one && typeof one === "object" ? (one as Record<string, unknown>) : {};
+    const code = tidyOrderCode(typeof raw.code === "string" ? raw.code : "");
+    if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
+  }
+  const lang = readLang(input.lang);
+  let held = 0;
+  for (const { phone, code } of await mineCards(db, [...wanted.keys()], now)) {
+    if (wanted.get(code) !== tailOf(phone)) {
+      await bump(db, network, now);
+      continue;
+    }
+    held++;
+    if (input.do === "on") await keepSub(db, "order", code, sub, lang, now);
+    else await dropSub(db, "order", code, sub.endpoint);
+  }
+  return json({ on: input.do === "on", orders: held } satisfies PushState);
+}
+
+/** A new order: the phones of the shop's people that asked hear of it at once, each with a pass to confirm it from there. */
 async function tellMerchants(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
   const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED));
-  await sendPushes(env, subs.map((sub) => ({ sub, message: newOrderMessage(sub.lang, book, order) })), now, true);
+  if (!subs.length) return;
+  const keys = await pushKeys(env.DB, now);
+  const sends = await Promise.all(subs.map(async (sub) => ({ sub, message: { ...newOrderMessage(sub.lang, book, order), k: await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now) } })));
+  await sendPushes(env, sends, now, true);
+}
+
+/**
+ * 确认订单, pressed on a new order's notification: the pass it carried says which order and whose
+ * phone (still one of the shop's people); the order is confirmed as from its page (its buyer's
+ * phones told), and the notification says so, or why not: already confirmed, or cancelled.
+ */
+async function pushAct(req: Request, env: Env, ctx: ExecutionContext | undefined, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, PUSH_BODY_MAX);
+  const act = input?.do === "confirm" ? await readActPass(await pushKeys(db, now), input.pass, now) : null;
+  if (!act) return refuse("bad");
+  const order = await orderByCode(db, act.code);
+  const book = order && (await loadBook(db, order.offerId));
+  if (!order || !book || !(await isMember(db, book.shop.id, act.email))) return refuse("notfound");
+  const said = (outcome: Parameters<typeof actedMessage>[0], latest: Order) => json(actedMessage(outcome, act.lang, book, latest) satisfies PushActed);
+  if (order.status === "cancelled") return said("cancelled", order);
+  if (order.status === "confirmed") return said("already", order);
+  if (!(await markOrder(db, order, { status: "confirmed" }, now))) {
+    // (it moved meanwhile: as it is now)
+    const latest = await orderByCode(db, act.code);
+    return latest ? said(latest.status === "cancelled" ? "cancelled" : "already", latest) : refuse("notfound");
+  }
+  const fresh = (await orderByCode(db, act.code)) ?? order;
+  await afterwards(ctx, tellBuyer(env, book, fresh, "confirmed", now));
+  return said("confirmed", fresh);
 }
 
 /** An order moved: the phones that asked to be told of it are. */
@@ -1231,6 +1289,9 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
+  if (n === 2 && a === "orders" && b === "push" && post) return minePush(req, env, now);
+  // a button pressed on a merchant's notification (src/client/sw.js): what its pass allows
+  if (n === 2 && a === "push" && b === "act" && post) return pushAct(req, env, ctx, now);
   if (a === "orders" && b) {
     if (n === 2 && get) return seeOrder(req, db, b, now);
     if (n === 2 && post) return changeOrder(req, db, b, now);

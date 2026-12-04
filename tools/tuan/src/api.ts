@@ -484,6 +484,13 @@ export interface PushInput {
 }
 export interface PushState {
   on: boolean;
+  /** all of a phone's orders at once (POST /tuan/api/orders/push): how many held */
+  orders?: number;
+}
+/** What a merchant's notification says once its button was pressed (POST /tuan/api/push/act). */
+export interface PushActed {
+  t: string;
+  b: string;
 }
 
 /** One group buy with every order in it, cancelled ones too, and the sheets. Only for those who run the shop. */
