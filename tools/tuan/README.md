@@ -563,6 +563,12 @@ set in its editor:
   phone (`localStorage` `tuan.coupons`, by group buy); checkout puts the best kept one the cart
   reaches in the code's place by itself, until the buyer types or takes away a code, and an order
   that used it takes it off the phone. It's still a code: checked and counted as above.
+* **凑单** (Steve's "继续", 2026-12-04): the cart says what it's a little short of (`fillGoal`): the
+  next 满减 up, or a coupon claimed on the phone the goods don't reach yet that would take off more
+  than the best one they reach ("再买 $16.50 就能用减 $5.00 的券"), whichever needs less. Under it, a
+  row of goods not in the cart yet that can be had (`fillOrder`): the ones one tap of fills it
+  first, the nearest above it first, then the biggest short of it, eight at most; each picture has
+  its + on it. Reached, the row goes.
 * **我的券** (Steve's "都要", 2026-12-03): 我的 lists the coupons kept on the phone, as they stand
   (`POST /tuan/api/coupons/look`, the last 40 group buys with any, ten codes each): each a ticket
   with what it takes off, from how much, whose it is (the shop, and a group buy's title and the time

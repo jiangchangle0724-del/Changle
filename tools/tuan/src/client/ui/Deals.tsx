@@ -1,15 +1,15 @@
 // 满减, codes and 多件优惠 as buyers and merchants read them (the rules: src/engine/deals.ts and
 // src/engine/multi.ts). A group buy's 满减 and a good's 多件优惠 show as tags; the cart says what they
-// get now and what a little more would; checkout takes a code, which the server checks there and
-// again as the order goes in; an order lists what came off.
+// get now and what a little more would, with goods to fill it (凑单); checkout takes a code, which
+// the server checks there and again as the order goes in; an order lists what came off.
 import { useState } from "preact/hooks";
 import type { CodeCheck, CouponsPage } from "../../api";
 import { BASE } from "../../base";
 import { bestSpend, nextSpend, type Applied, type CodeDeal, type Coupon, type SpendDeal } from "../../engine/deals";
 import type { Multi } from "../../engine/multi";
-import { ApiFail, checkCode, claimCoupon, claimedCoupons } from "../api";
+import { ApiFail, checkCode, claimCoupon, claimedCoupons, photoUrl } from "../api";
 import { leftText, t } from "../i18n";
-import { money } from "./common";
+import { IconPlus, money } from "./common";
 
 /** 满 $50.00 减 $5.00 */
 export const spendText = (deal: Pick<SpendDeal, "min" | "off">): string => t("dealSpend", { min: money(deal.min), off: money(deal.off) });
@@ -65,6 +65,44 @@ export function SpendNudge({ deals, goods }: { deals: readonly SpendDeal[]; good
       {got && <span class="save-got">{t("dealGot", { m: money(got.off) })}</span>}
       {next && <span>{t("dealMore", { m: money(next.need), off: money(next.off) })}</span>}
     </p>
+  );
+}
+
+/** A good the cart could take to reach what it's short of (凑单): its name, price as the page says it, picture, and what a tap adds. */
+export interface FillGood {
+  id: string;
+  name: string;
+  price: string;
+  photo: string | null;
+}
+
+/**
+ * 凑单, under the cart: what it's a little short of (a claimed coupon's says so here; the 满减's is
+ * the line above), and a row of goods that fill it, the ones that fill it first, each added in a tap.
+ */
+export function FillUp({ goal, goods, onAdd }: { goal: { need: number; off: number; coupon: boolean }; goods: readonly FillGood[]; onAdd: (id: string) => void }) {
+  if (!goods.length) return null;
+  return (
+    <section class="fill" aria-labelledby="fill-title">
+      {goal.coupon && <p class="save-nudge">{t("couponMore", { m: money(goal.need), off: money(goal.off) })}</p>}
+      <h3 class="fill-title" id="fill-title">
+        {t("fillTitle")}
+      </h3>
+      <ul class="fill-row">
+        {goods.map((good) => (
+          <li key={good.id} class="fill-good">
+            <span class="fill-pic">
+              {good.photo ? <img src={photoUrl(good.photo, true)} alt="" decoding="async" loading="lazy" /> : <span class="good-initial">{[...good.name.trim()][0] ?? ""}</span>}
+              <button type="button" class="fill-add" aria-label={t("fillAdd", { name: good.name })} onClick={() => onAdd(good.id)}>
+                <IconPlus size={18} />
+              </button>
+            </span>
+            <span class="fill-name">{good.name}</span>
+            <span class="fill-price">{good.price}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

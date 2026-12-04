@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appliedIn, bestCoupon, bestSpend, codeCents, couponsOf, dealsFor, dealsIn, DEALS_MAX, nextSpend, readDeals, typedCode, type CodeDeal, type Deal } from "../src/engine/deals";
+import { appliedIn, bestCoupon, bestSpend, codeCents, couponsOf, dealsFor, dealsIn, DEALS_MAX, fillGoal, fillOrder, nextSpend, readDeals, typedCode, type CodeDeal, type Coupon, type Deal } from "../src/engine/deals";
 import { MONEY_MAX } from "../src/engine/offer";
 import { takeOrder, type Before } from "../src/engine/order";
 import { sampleBook } from "./sample";
@@ -140,3 +140,40 @@ describe("coupons: codes shown to claim with a tap", () => {
   });
 });
 
+describe("凑单: what a cart is a little short of, and the goods to fill it", () => {
+  const spend: Deal[] = [
+    { kind: "spend", min: 5000, off: 500 },
+    { kind: "spend", min: 10000, off: 1500 },
+  ];
+  const coupon = (code: string, off: number, min: number, more: Partial<Coupon> = {}): Coupon => ({ code, off, percent: 0, min, gone: false, ...more });
+
+  it("is the next 满减 up, or a claimed coupon the goods don't reach yet, whichever is nearer", () => {
+    expect(fillGoal(spend, [], [], 4200)).toEqual({ need: 800, off: 500, coupon: false });
+    expect(fillGoal(spend, [], [], 6000)).toEqual({ need: 4000, off: 1500, coupon: false });
+    expect(fillGoal(spend, [], [], 12000)).toBeNull();
+    // a claimed coupon from $45: nearer than the 满减 at $50
+    const ten = coupon("TEN", 1000, 4500);
+    expect(fillGoal(spend, [ten], ["TEN"], 4200)).toEqual({ need: 300, off: 1000, coupon: true });
+    // not claimed, used up, already reached: not a goal
+    expect(fillGoal(spend, [ten], [], 4200)).toEqual({ need: 800, off: 500, coupon: false });
+    expect(fillGoal(spend, [{ ...ten, gone: true }], ["TEN"], 4200)).toEqual({ need: 800, off: 500, coupon: false });
+    expect(fillGoal([], [ten], ["TEN"], 4600)).toBeNull();
+    // one that takes off no more than the coupon the goods already reach isn't either; 10% off at its least
+    const five = coupon("FIVE", 500, 2000);
+    expect(fillGoal([], [five, coupon("SMALL", 300, 4000)], ["FIVE", "SMALL"], 3000)).toBeNull();
+    expect(fillGoal([], [five, coupon("PCT", 0, 8000, { percent: 10 })], ["FIVE", "PCT"], 3000)).toEqual({ need: 5000, off: 800, coupon: true });
+  });
+
+  it("fills the gap with the goods that fill it first, the nearest above it first; then the biggest under it", () => {
+    const choices = [
+      { item: "eggs", adds: 1350 },
+      { item: "rice", adds: 3800 },
+      { item: "millet", adds: 880 },
+      { item: "pearl", adds: 2250 },
+      { item: "free", adds: 0 },
+    ];
+    expect(fillOrder(choices, 2000, 8)).toEqual(["pearl", "rice", "eggs", "millet"]);
+    expect(fillOrder(choices, 500, 2)).toEqual(["millet", "eggs"]);
+    expect(fillOrder(choices, 9000, 8)).toEqual(["rice", "pearl", "eggs", "millet"]);
+  });
+});

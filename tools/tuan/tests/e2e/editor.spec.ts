@@ -1008,6 +1008,16 @@ test("满减 and codes: the merchant sets them in the editor; buyers see the 满
   await buyer.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
   await buyer.locator(".dock-cart").click();
   await expect(buyer.locator(".sheet .save-nudge")).toHaveText("再买 $12.00 减 $5.00");
+  // 凑单: the goods that fill it, the nearest above first; one tap and it's in
+  const fill = buyer.locator(".sheet .fill");
+  await expect(fill.locator(".fill-title")).toHaveText("凑单推荐");
+  await expect(fill.locator(".fill-name").first()).toHaveText("土鸡蛋 30 枚");
+  await expect(fill.locator(".fill-price").first()).toHaveText("$13.50 / 盒");
+  await fits(buyer, "the cart with 凑单");
+  await fill.getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
+  await expect(buyer.locator(".sheet .save-nudge")).toHaveText("已减 $5.00");
+  await expect(fill).toHaveCount(0);
+  await buyer.locator(".sheet").getByRole("button", { name: "减少 土鸡蛋 30 枚" }).click();
   await buyer.locator(".sheet").getByRole("button", { name: "增加 五常大米 10kg" }).click();
   await expect(buyer.locator(".sheet .save-nudge")).toHaveText("已减 $5.00");
   await buyer.locator(".sheet").getByRole("button", { name: "去结算 · $71.00" }).click();
@@ -1073,6 +1083,11 @@ test("coupons: a code the merchant shows is claimed with a tap on the shop's pag
   await expect(buyer.locator(".hero .coupon-take")).toHaveText("已领");
   // checkout: under its minimum, nothing; back for more, used by itself
   await buyer.getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
+  // the cart says how much more the coupon needs, and what would fill it (凑单)
+  await buyer.locator(".dock-cart").click();
+  await expect(buyer.locator(".sheet .fill .save-nudge")).toHaveText("再买 $16.50 就能用减 $5.00 的券");
+  await expect(buyer.locator(".sheet .fill-name").first()).toHaveText("手切羊肉片");
+  await buyer.locator(".sheet").getByRole("button", { name: "关闭" }).click();
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
   await expect(buyer.locator(".save-code .item-tag")).toHaveCount(0);
   await buyer.getByRole("button", { name: "返回" }).click();
