@@ -690,6 +690,15 @@ taking the plan away leaves orders' times as they were. The time is on the buyer
 on 我的 while it's under way, on the merchant's order card, in the new-order push and mail, and in
 the spreadsheet's 预约时间 column.
 
+预约提醒 (the next "继续", 2026-12-04): each run of the timer (every ten minutes, night or day), an
+order whose time starts within the hour tells the phones that asked to hear of it, once
+("快到你约的取货时间了 · 温哥华西区 · 11:00–11:30"; `remindSlots` in `src/server/push.ts`,
+`orders.slot_told`). Not one booked less than an hour and a half before its time (its buyer knows),
+nor one cancelled or handed over. Once the goods are in, the order page and its push say the time
+booked rather than the point's hours. The merchant's list of orders goes by booked time when there
+are some (each time heads its orders, those with none last; or 按下单顺序), with the next time that
+has orders to hand over above it, a tap away (`slotGroups`, `nextSlot`).
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

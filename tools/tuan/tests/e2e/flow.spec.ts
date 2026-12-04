@@ -817,6 +817,15 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   // the merchant's card has it, under where it goes
   await merchant.goto(`/tuan/my/t/${booked}`);
   await expect(merchant.locator(".order .order-slot")).toHaveText(when);
+  // the list is by time (each time heads its orders), and the next time with orders to hand over is a tap away
+  await expect(merchant.locator(".slot-head h3")).toHaveText(/^(今天|明天) 23:00–00:00$/);
+  await expect(merchant.locator(".slot-next")).toHaveText(/^接下来 (今天|明天) 23:00–00:00 · 1 单要交$/);
+  await fits(merchant, "the merchant's orders by booked time");
+  await merchant.getByRole("button", { name: "按下单顺序" }).click();
+  await expect(merchant.locator(".slot-head")).toHaveCount(0);
+  await merchant.locator(".slot-next").click();
+  await expect(merchant.getByRole("button", { name: "按预约时间" })).toHaveAttribute("aria-pressed", "true");
+  await expect(merchant.locator(".slot-head")).toHaveCount(1);
 
   // another buyer: that time is taken up (one order a time), so it can't be picked
   const other = await phone(browser);

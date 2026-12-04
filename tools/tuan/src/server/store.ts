@@ -16,7 +16,7 @@ import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
 import { reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
 import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
-import { slotOf, slotPlanIn } from "../engine/slots";
+import { REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn } from "../engine/slots";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
 import type { Before, Taken } from "../engine/order";
@@ -261,6 +261,24 @@ async function oneOrder(db: D1Database, where: string, ...binds: unknown[]): Pro
 }
 
 export const orderByCode = (db: D1Database, code: string): Promise<Order | null> => oneOrder(db, "code = ?", code);
+
+/**
+ * 预约提醒: the orders whose booked time starts within the hour, booked well before it, standing,
+ * not handed over and not yet told of it; the soonest first (without their lines: the words need none).
+ */
+export async function slotsSoon(db: D1Database, now: number, limit: number): Promise<Order[]> {
+  const { results } = await db
+    .prepare(`SELECT ${ORDER_COLS} FROM orders WHERE slot_at IS NOT NULL AND slot_told IS NULL AND slot_at > ?1 AND slot_at <= ?2 AND status != 'cancelled' AND picked_at IS NULL AND created_at <= slot_at - ?3 ORDER BY slot_at, seq LIMIT ?4`)
+    .bind(now, now + REMIND_MS, REMIND_BOOKED_MS, limit)
+    .all<Row>();
+  return results.map((row) => orderOf(row, []));
+}
+
+/** 预约提醒: these orders' buyers were told (or had no phone to tell). */
+export async function markSlotsTold(db: D1Database, codes: readonly string[], now: number): Promise<void> {
+  if (!codes.length) return;
+  await db.prepare(`UPDATE orders SET slot_told = ? WHERE code IN (${codes.map(() => "?").join(", ")})`).bind(now, ...codes).run();
+}
 /** The order a phone already made with this key, if it did (the same order sent twice). */
 export const orderByKey = (db: D1Database, offerId: string, key: string): Promise<Order | null> => oneOrder(db, "offer_id = ? AND client_key = ?", offerId, key);
 

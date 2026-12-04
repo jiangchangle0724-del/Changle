@@ -36,6 +36,10 @@ export interface SlotDay {
 }
 
 export const SLOT_LENGTHS = [15, 30, 60, 120] as const;
+/** 预约提醒: a buyer's phone is told this long before their time starts (src/server/push.ts remindSlots)... */
+export const REMIND_MS = 60 * 60_000;
+/** ...where they booked at least this long before it (one who booked nearer knows already). */
+export const REMIND_BOOKED_MS = 90 * 60_000;
 export const SLOT_CAP_MAX = 99;
 export const SLOT_LEAD_MAX = 48 * 60;
 export const SLOT_AHEAD_MAX = 14;
@@ -76,6 +80,40 @@ export const clockOf = (ms: number): string => vancouverClock(ms).slice(11, 16);
 
 /** An order's booked time, or null (none booked). */
 export const slotOf = (order: { slotAt?: number | null; slotEnd?: number | null }): { at: number; end: number } | null => (order.slotAt != null && order.slotEnd != null ? { at: order.slotAt, end: order.slotEnd } : null);
+
+/** A booked time and its orders, as the merchant's list shows them under it (src/client/ui/MyOffer.tsx); none: those that booked no time. */
+export interface SlotGroup<T> {
+  slot: { at: number; end: number } | null;
+  orders: T[];
+}
+type Booked = { slotAt?: number | null; slotEnd?: number | null; seq: number };
+
+/** Orders by the time they booked, the soonest first and each time's in the order they came; those that booked none last. */
+export function slotGroups<T extends Booked>(orders: readonly T[]): SlotGroup<T>[] {
+  const byTime = new Map<number, SlotGroup<T>>();
+  const none: T[] = [];
+  for (const order of [...orders].sort((a, b) => a.seq - b.seq)) {
+    const slot = slotOf(order);
+    if (!slot) none.push(order);
+    else {
+      const group = byTime.get(slot.at);
+      if (group) group.orders.push(order);
+      else byTime.set(slot.at, { slot, orders: [order] });
+    }
+  }
+  const timed = [...byTime.values()].sort((a, b) => a.slot!.at - b.slot!.at);
+  return none.length ? [...timed, { slot: null, orders: none }] : timed;
+}
+
+/** The next booked time not yet over with orders still to hand over, and how many there are; null when there's none. */
+export function nextSlot<T extends Booked & { status: string; pickedAt: number | null }>(orders: readonly T[], now: number): { slot: { at: number; end: number }; waiting: number } | null {
+  for (const { slot, orders: theirs } of slotGroups(orders)) {
+    if (!slot || slot.end <= now) continue;
+    const waiting = theirs.filter((order) => order.status !== "cancelled" && order.pickedAt === null).length;
+    if (waiting) return { slot, waiting };
+  }
+  return null;
+}
 
 /** A booked time as an order, a mail or a phone says it: "12月5日 周六 11:00–11:30", "Sat Dec 5, 11:00–11:30". */
 export function slotText(slot: { at: number; end: number }, lang: "zh" | "en"): string {

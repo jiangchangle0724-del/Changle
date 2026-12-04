@@ -13,10 +13,11 @@ import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { dueOf, summarize } from "../../engine/summary";
-import { vancouverClock } from "../../engine/time";
+import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
+import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
 import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
-import { inWeChat, slotWords, t, unitName, whenText } from "../i18n";
+import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
@@ -40,6 +41,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [tab, setTab] = useState<Tab>("orders");
   const [filter, setFilter] = useState<Filter>("all");
   const [place, setPlace] = useState("");
+  // 预约时间: the orders under the times they booked (the first time there are some), or in the order they came
+  const [byTime, setByTime] = useState<boolean | null>(null);
   // what's typed in the search: a name, a phone's digits, an order's code
   const [find, setFind] = useState("");
   /** the order being changed right now (its code), or "offer" */
@@ -218,6 +221,25 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       : order.status !== "cancelled" && (filter === "all" || (filter === "new" && order.status === "new") || (filter === "unpaid" && order.paidAt === null) || (filter === "unpicked" && order.pickedAt === null))) &&
     (!place || placeKey(order) === place);
   const listed = page.orders.filter(passes);
+  // 预约时间: orders that booked a time, the list by time, and the next time still to come with orders to hand over
+  const timed = page.orders.some((order) => order.slotAt != null);
+  const grouped = timed && (byTime ?? true);
+  const next = timed && filter !== "cancelled" ? nextSlot(page.orders.filter((order) => !place || placeKey(order) === place), now) : null;
+  const today = vancouverDay(now);
+  /** A booked time as the list heads it: 今天 or 明天 and its hours, else its date and weekday too. */
+  const slotHead = (slot: { at: number; end: number }): string => {
+    const day = vancouverDay(slot.at);
+    const words = slotDayWords(day, today);
+    const time = `${clockOf(slot.at)}–${clockOf(slot.end)}`;
+    return day === today || day === vancouverDay(now + 86_400_000) ? `${words.top} ${time}` : `${words.date} ${words.top} ${time}`;
+  };
+  /** Bring a time's orders into view: the list by time, everything shown, then scrolled to its heading. */
+  const toSlot = (at: number) => {
+    setByTime(true);
+    if (filter === "cancelled") setFilter("all");
+    setFind("");
+    requestAnimationFrame(() => document.getElementById(`slot-${at}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
+  };
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
   const trackingOrder = page.orders.find((order) => order.code === tracking) ?? null;
@@ -398,10 +420,40 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               </select>
             </label>
           )}
+          {/* 预约时间: the next time with orders to hand over, a tap away; the list by time or as they came */}
+          {next && (
+            <button type="button" class="slot-next" onClick={() => toSlot(next.slot.at)}>
+              <IconClock size={18} />
+              <span>{t("slotNext", { when: slotHead(next.slot), n: next.waiting })}</span>
+            </button>
+          )}
+          {timed && (
+            <div class="seg" role="group" aria-label={t("slotSort")}>
+              <button type="button" class="seg-btn" aria-pressed={!grouped} onClick={() => setByTime(false)}>
+                {t("slotByOrder")}
+              </button>
+              <button type="button" class="seg-btn" aria-pressed={grouped} onClick={() => setByTime(true)}>
+                {t("slotByTime")}
+              </button>
+            </div>
+          )}
           {page.orders.length === 0 ? (
             <p class="hint center">{t("noOrdersYet")}</p>
           ) : listed.length === 0 ? (
             <p class="hint center">{t("noneMatch")}</p>
+          ) : grouped ? (
+            <ul class="orders">
+              {slotGroups(listed).map((group) => [
+                <li key={`slot-${group.slot?.at ?? "none"}`} id={group.slot ? `slot-${group.slot.at}` : undefined} class={`slot-head${group.slot && group.slot.end <= now ? " slot-head-past" : ""}`}>
+                  <h3>
+                    {group.slot && <IconClock size={16} />}
+                    {group.slot ? slotHead(group.slot) : t("slotNoTime")}
+                  </h3>
+                  <span class="home-count">{group.orders.length}</span>
+                </li>,
+                ...group.orders.map(cardOf),
+              ])}
+            </ul>
           ) : (
             <ul class="orders">
               {listed.map(cardOf)}

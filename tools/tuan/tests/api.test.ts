@@ -13,7 +13,8 @@ import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
-import { actPass, pushKeys, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, pushKeys, remindSlots, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { clockOf } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
@@ -2692,6 +2693,50 @@ describe("手机推送", () => {
     await set("UPDATE offers SET status = 'draft' WHERE id = ?", at.id);
     await tellKeepers(env, Date.now());
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE kind = 'good' AND endpoint = ?").bind(keeper.endpoint).first<{ n: number }>())?.n).toBe(0);
+  });
+
+  it("预约提醒: within the hour before the time booked, the phones that asked of an order are told once; not one booked late, cancelled or handed over", async () => {
+    const at = await start({ slots: { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 24 * 60, length: 60, cap: 0, lead: 0, ahead: 2 } });
+    const slot = (await page(at)).slots!.flatMap((day) => day.slots)[3];
+    const book = async (digits: string) => (await place(at, [["五常大米", 1000]], { phone: `604-555-${digits}`, slot: slot.at })).data.order.code;
+    const [told, late, gone, handed] = [await book("0151"), await book("0152"), await book("0153"), await book("0154")];
+    const asked = await phone("soon");
+    const orders = [
+      { code: told, tail: "0151" },
+      { code: late, tail: "0152" },
+      { code: gone, tail: "0153" },
+      { code: handed, tail: "0154" },
+    ];
+    expect((await post<PushState>("/orders/push", { do: "on", sub: asked.sub, lang: "zh", orders })).data).toEqual({ on: true, orders: 4 });
+    const set = (sql: string, ...values: unknown[]) => env.DB.prepare(sql).bind(...values).run();
+    // three booked three hours before their time, one only 45 minutes before; one cancelled, one handed over
+    await set("UPDATE orders SET created_at = ? WHERE code IN (?, ?, ?)", slot.at - 3 * 3_600_000, told, gone, handed);
+    await set("UPDATE orders SET created_at = ? WHERE code = ?", slot.at - 45 * 60_000, late);
+    expect(said(await post(`/orders/${gone}/cancel`, {}, { tail: "0153" }))).toBe("ok");
+    expect(said(await move(handed, { do: "picked", on: true }))).toBe("ok");
+    await pushed();
+    const look = async (now: number) => {
+      await remindSlots(env, now);
+      return Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
+    };
+    // more than an hour before: nothing yet
+    expect(await look(slot.at - 2 * 3_600_000)).toEqual([]);
+    // within the hour: said once, with the hours and where
+    expect(await look(slot.at - 50 * 60_000)).toEqual([{ t: "快到你约的取货时间了", b: `温哥华西区 · ${clockOf(slot.at)}–${clockOf(slot.end)}`, u: `/tuan/o/${told}`, g: `order-${told}` }]);
+    expect(await look(slot.at - 40 * 60_000)).toEqual([]);
+    const tells = await env.DB.prepare("SELECT code, slot_told FROM orders WHERE offer_id = ? ORDER BY seq").bind(at.id).all<{ code: string; slot_told: number | null }>();
+    expect(tells.results.map((row) => [row.code, row.slot_told])).toEqual([
+      [told, slot.at - 50 * 60_000],
+      [late, null],
+      [gone, null],
+      [handed, null],
+    ]);
+    // an order no phone asked of is marked too, and its time once begun says nothing
+    const quiet = await book("0155");
+    await set("UPDATE orders SET created_at = ? WHERE code = ?", slot.at - 3 * 3_600_000, quiet);
+    expect(await look(slot.at - 30 * 60_000)).toEqual([]);
+    expect((await env.DB.prepare("SELECT slot_told FROM orders WHERE code = ?").bind(quiet).first<{ slot_told: number | null }>())?.slot_told).toBe(slot.at - 30 * 60_000);
+    expect(await look(slot.at + 60_000)).toEqual([]);
   });
 
   it("上新提醒: a phone told of what's new at the shops it kept, by the timer: a group buy opened, goods of the shop's own added; once each, and not after it asks no more", async () => {
