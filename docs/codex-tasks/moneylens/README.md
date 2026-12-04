@@ -61,6 +61,7 @@ Always:
 | [C35](C35-known-devices.md) | A known device has its own count of wrong proofs, kept apart from strangers; tokens remembered per vault | `src/server/ways.ts`, `account.ts`, `src/app/door.ts`, new `tests/known.test.ts`, existing tests only for answers carrying `known`, this card and table row | 2026-12-03, with Codex; Claude review required before merge (SEC-9) |
 | [C36](C36-tidy-names.md) | A tidy name for lines no merchant name was found for (display only): processor prefixes, store numbers and places go, ALL CAPS becomes Title Case | new `src/core/tidyname.ts`, new `tests/tidyname.test.ts`, `web/app/ui/Ledger.tsx`, `Sort.tsx` and any other place a line is titled by its wording | 2026-12-03 |
 | [C37](C37-english-counts.md) | English that counts right (`{n:one|other}` picks in `t`) and a sorting counter that says what was skipped | `web/app/i18n.ts`, `web/app/ui/Sort.tsx`, `src/app/sorting.ts` (if needed), `tests/design.test.ts`, new `tests/counts.test.ts` | 2026-12-03 |
+| [C38](C38-account-key.md) | Open the vault with the changle.ca sign-in (D1′): the server keeps the vault key; no passphrase, recovery code, passkeys or locking in the screens; old vaults erased and started again | `src/server/*.ts`, `src/app/door.ts`, `web/app/ui/*.tsx`, `web/app/i18n.ts`, `web/app/styles.css`, `tests/**`, `scripts/check-app.ts` | 2026-12-03 |
 
 **Since 2026-11-25 the app is different.** After its update, a task in the app's Work tab cannot
 write to the old checkout of the repository, and its shell cannot reach the network (no
