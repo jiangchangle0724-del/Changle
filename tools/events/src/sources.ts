@@ -18,6 +18,7 @@ import { followedGroups, followedVenues, MEETUP_GROUPS } from "./follows";
 import { readPosts } from "./aiRead";
 import { parseTicketmaster, type TmPage } from "./parsers/ticketmaster";
 import { parseHarbour } from "./parsers/harbour";
+import { parseCivic, parseSquarespaceEvents, parseViff } from "./parsers/venues";
 import { resolveArea } from "./area";
 import { addDays, fromVan, vanIso, vanParts } from "./time";
 import type { Category, NormalizedEvent, Place, Source } from "./types";
@@ -296,7 +297,68 @@ const MUSIC_VENUES: SourceDef[] = [
       return { events: here(all), more: count >= 30 && last < w.toMs };
     },
   },
+  // Steve, 3 December 2026: "the Orpheum, VIFF Centre, Fortune Sound, Rogers Arena, Mansion…
+  // nightclubs". Rogers Arena's (Ticketmaster) and Mansion's (Showpass) were in already; their own
+  // sites turn robots away (HTTP 403).
+  squarespaceClub("fortune", "Fortune Sound Club", "https://www.fortunesoundclub.com", { name: "Fortune Sound Club", address: "147 E Pender St", city: "Vancouver" }),
+  squarespaceClub("celebrities", "Celebrities Nightclub", "https://www.celebritiesnightclub.com", { name: "Celebrities Nightclub", address: "1022 Davie St", city: "Vancouver" }),
+  {
+    // The Vancouver Civic Theatres (src/parsers/venues.ts, parseCivic): the Orpheum, the Queen
+    // Elizabeth Theatre, the Vancouver Playhouse, the ANNEX; the VSO's concerts, the Nutcrackers,
+    // the touring shows, 141 to come on 3 December 2026. The JSON its own events page asks for.
+    id: "civic-theatres",
+    name: "Vancouver Civic Theatres",
+    kind: "json",
+    tier: 1,
+    lang: "en",
+    url: "https://vancouvercivictheatres.com/umbraco/api/eventsListing/GetAllEvents/",
+    maxParts: 1,
+    request() {
+      return this.url;
+    },
+    parse(raw, _part, w) {
+      if (!raw.trimStart().startsWith("[")) throw new Error("not the Civic Theatres' list");
+      return { events: here(parseCivic(raw, { source: this.id, base: "https://vancouvercivictheatres.com", fromMs: w.fromMs, toMs: w.toMs })), more: false };
+    },
+  },
+  {
+    // VIFF Centre (src/parsers/venues.ts, parseViff): its "What's On", 12 films a page (51 on 3
+    // December 2026: five pages), each with its next three screenings.
+    id: "viff",
+    name: "VIFF",
+    kind: "html",
+    tier: 1,
+    lang: "en",
+    url: "https://viff.org/whats-on/",
+    maxParts: 8,
+    request(part) {
+      return part ? `${this.url}page/${part + 1}/` : this.url;
+    },
+    parse(raw, part, w) {
+      const { events, pages } = parseViff(raw, { source: this.id, fromMs: w.fromMs });
+      return { events: here(events), more: part + 1 < pages };
+    },
+  },
 ];
+
+/** A club's own event list on Squarespace (src/parsers/venues.ts): its /events page, one part. */
+function squarespaceClub(id: string, name: string, base: string, place: Place): SourceDef {
+  return {
+    id,
+    name,
+    kind: "html",
+    tier: 1,
+    lang: "en",
+    url: `${base}/events`,
+    maxParts: 1,
+    request() {
+      return this.url;
+    },
+    parse(raw) {
+      return { events: here(parseSquarespaceEvents(raw, { source: this.id, base, place })), more: false };
+    },
+  };
+}
 
 const VENUE_CALENDARS: SourceDef[] = [
   tribeVenue("roundhouse", "Roundhouse", "https://www.roundhouse.ca/wp-json/tribe/events/v1/events", {
@@ -396,6 +458,8 @@ const READ_BY_AI: SourceDef[] = [
 
 /** The sources read by the AI: in a merge, their listing is the last kept (src/merge.ts). */
 export const READ_BY_AI_IDS: ReadonlySet<string> = new Set(READ_BY_AI.map((s) => s.id));
+/** Sources that give a day and no time: one of their events is one with a ticket seller's of the same name, place and day (src/merge.ts). */
+export const DAY_ONLY_IDS: ReadonlySet<string> = new Set([...READ_BY_AI_IDS, "civic-theatres"]);
 
 export const SOURCES: SourceDef[] = [
   {

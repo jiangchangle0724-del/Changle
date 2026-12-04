@@ -67,6 +67,8 @@ export const SOURCE_ZH: Record<string, string> = {
   ISSofBC: "卑诗移民服务协会 ISSofBC",
   "S.U.C.C.E.S.S.": "中侨互助会",
   PNE: "PNE 太平洋国家展览会",
+  "Vancouver Civic Theatres": "温哥华市政剧院",
+  VIFF: "温哥华国际电影节 VIFF",
 };
 
 export const STATUS_LABEL: Record<Exclude<EventStatus, "scheduled">, Pair> = {
