@@ -433,7 +433,7 @@ export function World3D({
           room: {
             soft,
             onLook: (now) => {
-              stage.room = { wall: now.wall, glow: now.glow };
+              stage.room = { wall: now.wall, glow: now.glow, walls: !soft };
             },
           },
           onReady: () => {

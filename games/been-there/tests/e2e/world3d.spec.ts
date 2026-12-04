@@ -513,14 +513,29 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   // night sky; and it goes as any other, the board still in its room.
   await at(0.7);
   await p.page.evaluate(() => {
-    const w = window as unknown as { __skyWall?: string };
+    const w = window as unknown as { __skyWall?: string; __w3dSeen?: number[][]; __rideTop?: number[]; __rideMask?: string };
     new MutationObserver(() => {
       const wall = document.querySelector<HTMLElement>(".ride-sky")?.style.getPropertyValue("--room-wall");
       if (wall) w.__skyWall = wall;
     }).observe(document.querySelector(".boardwrap")!, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    // (and, the camera right down on the move: what's drawn along the top of the frame, and whether
+    // the board's far side is faded out)
+    const look = () => {
+      const sky = document.querySelector<HTMLElement>(".ride-sky");
+      if (sky && Number(sky.style.opacity) > 0.99 && w.__w3dSeen) {
+        w.__rideTop = [0, 5, 10, 15, 20].map((i) => w.__w3dSeen![i][3]);
+        w.__rideMask = document.querySelector<HTMLElement>(".board-pan")?.dataset.mask ?? "";
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
   });
   await p.page.locator(ROLL).click({ timeout: 30_000 });
   await expect.poll(() => p.page.evaluate(() => (window as unknown as { __skyWall?: string }).__skyWall ?? null), { timeout: 30_000 }).toBe(night.now!.wall);
+  // Past the table's far edge is the room (chairs, the floor, the wall): the drawing is solid right
+  // across the top of the frame, and the board isn't faded into a sky.
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __rideTop?: number[] }).__rideTop ?? null), { timeout: 30_000 }).toEqual([255, 255, 255, 255, 255]);
+  expect(await p.page.evaluate(() => (window as unknown as { __rideMask?: string }).__rideMask)).toBe("");
   await expect(p.page.locator(ROLL)).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(async () => (await room()).now?.lamp, { timeout: 20_000 }).toBe(1);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();

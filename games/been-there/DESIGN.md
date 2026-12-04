@@ -646,17 +646,29 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   puts the token where the board has it now (`data-hx`, `data-hy`, its own spot as last drawn), so
   neither it nor its traveler is left part of the way, or on another team's spot.
 * **The board is a thing on a table, in a room** (`world3d/room.ts`). A real edge goes down from its
-  rim (its top a lit line) onto a wooden table (planks of oak, their grain drawn once: no picture
-  file), which takes the board's real shadow and the travelers'; the 2D board's drawn edge and shadow
-  step aside. The board turns on the table as a lazy Susan does: the room stays put on the screen
-  (the table, the light and the things on it are turned with the camera each frame). A traveler's
-  things lie round the board where a phone's corners show the table: a passport on a boarding pass
-  (护照 PASSPORT, 登机牌 BOARDING PASS), a pack of the game's cards (a gold compass rose on the
-  night's blue), a cup of tea. Far off the table goes into the room's haze, the colour of its far
-  wall; a move's low camera looks into that (`.ride-sky` wears the wall and the window's glow on it as
-  they are when the move begins: `stage.room` in `ui/stage3d.ts`, `--room-wall`, `--room-glow`), not
-  into a night sky, and the board's middle is its own dark base
-  there, not a hole to the map under it.
+  rim (its top a lit line) onto a round wooden table some two boards across (1180 units: 1.4 m;
+  planks of oak, their grain drawn once: no picture file), which takes the board's real shadow and
+  the travelers'; the 2D board's drawn edge and shadow step aside. The board turns on the table as a
+  lazy Susan does: the room stays put on the screen (the table, the light and the things on it are
+  turned with the camera each frame). A traveler's things lie round the board where a phone's
+  corners show the table: a passport on a boarding pass (护照 PASSPORT, 登机牌 BOARDING PASS), a
+  pack of the game's cards (a gold compass rose on the night's blue), a cup of tea.
+* **The room beyond the table** (`world3d/backdrop.ts`; not on the big screen). Three chairs drawn
+  up to the table's far side, their slatted backs showing over its edge; the floor (dark boards, a
+  rug under the table) 75 cm down; and a wall that curves round the far side three metres off,
+  painted soft as things that far behind a board game are out of focus: a console with a lamp, two
+  pictures leant on it and two suitcases beside it, a plant and a lamp on a stand, a tall window
+  with its curtains, a bookcase and a door further round. The wall takes the day's light: its paint
+  in the room's colour (`wall`), the sky in its window (`out`: blue, gold, rose, night) with the
+  town's lights in it after dark, its lamps lit as the table's is, and toward sunset the low sun's
+  panes thrown across it. All painted in code where a move's camera looks (from a little under the
+  table's top to some way over it, left of straight ahead). A move's camera comes down lower with
+  the room there (`CAM.low`, 62 degrees from overhead, to the drawn board's 52) and looks across
+  the table into it: the tea cup, a chair, the wall. The board's far side isn't faded out there
+  (`stage.room.walls`): it ends at its rim on the table. Behind the canvas `.ride-sky` still wears
+  the wall and the window's glow (`--room-wall`, `--room-glow`, as they are when the move begins:
+  `stage.room` in `ui/stage3d.ts`), and the board's middle is its own dark base, not a hole to the
+  map under it.
 * **Light, and the time of day.** The room has a day of 24 minutes (`DAY_MS`), on the game's own
   clock (from when it started: every screen in a room is at the same moment): early afternoon, a
   golden hour, sunset, dusk, a night under the lamp over the table, dawn, morning, round again
@@ -690,8 +702,9 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   move is over. A throw that moves no token (out of Immigration without doubles) still shows the
   drawn dice.
 * **On the big screen** the board stands in the page with no frame round it: the table ends softly
-  round the board and at the edge of the board's box, a round table lit in the dark, and nothing lies
-  on it (`soft`).
+  round the board and at the edge of the board's box, a round table lit in the dark; nothing lies
+  on it and there's no room beyond it (`soft`), and a move's camera and its fade are the drawn
+  board's.
 * **When it shows.** The setting (Settings, "3D board and real travellers": on unless turned off;
   off on a phone with little memory or data saver unless turned on), WebGL, motion not reduced, a
   leaning board. Frames that follow a drawn frame taking more than 30 ms on average over four
@@ -709,7 +722,7 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   it's off unless a test turns it on (`bt.w3d` = "1"; `bt.w3d.keep` = "1" stops the frame-time
   check, `window.__w3dDebug` lists each traveler's state: `tests/e2e/world3d.spec.ts`).
 * **Weight.** Each traveler about 15,000 triangles and 300 KB (textures 512 px), the moves 200 KB,
-  `world3d.js` 205 KB gzipped (the room and the dice are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
+  `world3d.js` 208 KB gzipped (the room, what's beyond the table and the dice are drawn in code: no files), the globe's two pictures 200 KB, all loaded once the game is up; a
   team's traveler loads only if it plays. A team's portraits 26 to 44 KB, loaded where its face
   first shows (the lobby); the big happy one only at the medal. Drawn at the screen's pixel ratio up to 2 (1.5 on a light phone), shadow map 2048 (1024),
   30 frames a second when nothing but breathing moves.

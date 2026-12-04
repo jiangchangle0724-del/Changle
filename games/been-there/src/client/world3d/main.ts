@@ -279,7 +279,8 @@ function cameraFor(f: FrameIn, view: Matrix4, proj: Matrix4) {
   const Tx = f.ox + f.m * (hh + (c.mx ?? 0) * k + mz * (ox - hh));
   const Ty = f.oy + f.m * (hh + (c.my ?? 0) * k + mz * (oy - hh));
   const n = 0.08 * L;
-  const fa = 6 * L;
+  // (far enough for the room beyond the table: its wall is some three metres off)
+  const fa = 40 * L;
   const W = f.w,
     H = f.h;
   proj.set(

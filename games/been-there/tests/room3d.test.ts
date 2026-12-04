@@ -70,5 +70,8 @@ test("the sun stays over the window sill, and its light stays on the board where
     // (from behind the viewer's right: its shadows fall away from the viewer, to the left)
     assert.ok(l.sun.x > 0 && l.sun.z > 0, `the sun's side at ${p}`);
     assert.ok(Math.hypot(l.at[0], l.at[1]) < 260, `its light at ${p}`);
+    assert.ok(l.low >= 0 && l.low <= 1, `how low at ${p}`);
   });
+  // (high in the early afternoon, down at the sill by sunset: its panes reach the far wall then)
+  assert.ok(lightAt(0).low < 0.05 && lightAt(0.47).low > 0.95);
 });
