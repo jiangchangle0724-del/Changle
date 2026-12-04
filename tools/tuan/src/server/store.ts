@@ -639,6 +639,33 @@ export async function findGoods(db: D1Database, words: string[], whole: string, 
   return results.map((row) => ({ offerId: text(row.offer_id), store: row.offer_kind === "store", shop: { slug: text(row.slug), name: text(row.shop_name) }, ...shopGoodOf(row, now) }));
 }
 
+/**
+ * 限时特价 on home: goods on sale this moment at the shops shown there that can be had, a group buy's
+ * while it takes orders and a shop's own any day; the soonest to end first (a group buy's sale ends
+ * for its buyers when it closes, so that's when it's said to end).
+ */
+export async function saleGoods(db: D1Database, now: number, limit: number): Promise<({ offerId: string; store: boolean; shop: { slug: string; name: string } } & ShopGood)[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT i.offer_id, i.id, i.name, i.variant, i.section, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, i.multi_n, i.multi_pct, i.unit, i.photo, i.step, i.least, i.stock, i.sold, i.per_buyer, f.kind AS offer_kind, f.closes_at, s.slug, s.name AS shop_name
+       FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
+       WHERE s.status = 'live' AND s.listed = 1 AND f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?)
+         AND i.sale_price IS NOT NULL AND i.sale_price < i.price AND i.sale_from <= ? AND i.sale_until > ?
+         AND (i.stock IS NULL OR i.stock - i.sold >= i.least)
+       ORDER BY CASE WHEN f.kind = 'store' THEN i.sale_until ELSE MIN(i.sale_until, f.closes_at) END, s.created_at DESC, i.offer_id, i.pos
+       LIMIT ?`,
+    )
+    .bind(now, now, now, limit)
+    .all<Row>();
+  return results.map((row) => {
+    const good = shopGoodOf(row, now);
+    const store = row.offer_kind === "store";
+    // (a group buy closing before its sale ends: the sale ends then, for its buyers)
+    const sale = good.sale && !store ? { ...good.sale, until: Math.min(good.sale.until, num(row.closes_at)) } : good.sale;
+    return { offerId: text(row.offer_id), store, shop: { slug: text(row.slug), name: text(row.shop_name) }, ...good, sale };
+  });
+}
+
 /** The shops' own goods taking orders at the live shops shown on home: their ids, the newest shops first, and each shop's slug and name. */
 export async function homeStores(db: D1Database, limit: number): Promise<{ id: string; slug: string; name: string }[]> {
   const { results } = await db.prepare("SELECT f.id, s.slug, s.name FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.kind = 'store' AND f.status = 'open' AND s.status = 'live' AND s.listed = 1 ORDER BY s.created_at DESC LIMIT ?").bind(limit).all<Row>();

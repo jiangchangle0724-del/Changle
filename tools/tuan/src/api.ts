@@ -181,6 +181,8 @@ export interface HomePage {
   shops: HomeShop[];
   /** goods from the shops' own (taking orders, shown on home), each with its shop and its group buy's id */
   goods: (ShopGood & { offerId: string; shop: { slug: string; name: string } })[];
+  /** 限时特价: goods on sale now at the shops shown on home (a group buy's, or a shop's own), the soonest to end first; a group buy's sale ends when it closes, if that's sooner */
+  sales: SearchPage["goods"];
   now: number;
 }
 

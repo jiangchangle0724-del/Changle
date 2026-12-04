@@ -674,6 +674,40 @@ test("限时特价: the merchant gives a good a sale price for a while; buyers s
   await expect(pearl.locator(".was")).toHaveCount(0);
 });
 
+test("限时特价 on home: what's on sale now in a row near the top, the next to end counting down beside it; one that ends leaves the row", async ({ browser, request }) => {
+  const { slug, name } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  // the rice on sale for an hour, the pearl rice for a few seconds
+  const auth = as(SESSION.leader);
+  const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: auth })).json()) as MyOfferDoc;
+  const strip = <T extends { used?: boolean; sold?: number }>({ used, sold, ...rest }: T) => rest;
+  const now = Date.now();
+  const sale = (item: MyOfferDoc["items"][number]) => (item.name.startsWith("五常大米") ? { price: 2980, from: now - 60_000, until: now + 3_600_000 } : item.name.startsWith("东北珍珠米") ? { price: 1990, from: now - 60_000, until: now + 9000 } : null);
+  const items = doc.items.map((item) => strip({ ...item, sale: sale(item) }));
+  const body = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, open: true, items, points: doc.points.map(strip), rules: doc.rules.map(strip), deals: doc.deals };
+  expect((await request.post(`/tuan/api/my/offers/${id}/doc`, { headers: auth, data: body })).ok()).toBe(true);
+
+  const buyer = await phone(browser);
+  await buyer.goto("/tuan/");
+  const deals = buyer.locator("section[aria-labelledby='home-sales']");
+  await expect(deals.locator(".home-title")).toHaveText("限时特价");
+  await expect(deals.locator(".sale-clock")).toHaveText(/^最快 \d\d:\d\d:\d\d 结束$/);
+  const ours = deals.locator(".good-cell").filter({ hasText: name });
+  const rice = ours.filter({ hasText: "五常大米 10kg" });
+  await expect(rice.locator(".good-price")).toContainText("$29.80");
+  await expect(rice.locator(".was")).toHaveText("原价 $38.00");
+  await expect(rice.locator(".good-tag-sale")).toHaveText(/^限时 · 还剩 /);
+  await expect(ours.filter({ hasText: "东北珍珠米" })).toHaveCount(1);
+  await fits(buyer, "home with 限时特价");
+  // the pearl rice's sale over: gone from the row, the rice still there
+  await expect(ours.filter({ hasText: "东北珍珠米" })).toHaveCount(0, { timeout: 15_000 });
+  await expect(rice).toHaveCount(1);
+  // a tap: its page, the sale counting down
+  await rice.locator("a.good").click();
+  await expect(buyer).toHaveURL(new RegExp(`/tuan/t/${id}/`));
+  await expect(buyer.locator(".sale-band")).toHaveText(/限时特价\s*距结束 00:5\d:\d\d/);
+});
+
 test("多件优惠: the merchant makes every second box of eggs half price; buyers see it on the good, the cart says how many more and then what it saves, and checkout and the order list it", async ({ browser, request }) => {
   const { slug } = await shopOnly(request);
   const id = await storeOf(request, slug);

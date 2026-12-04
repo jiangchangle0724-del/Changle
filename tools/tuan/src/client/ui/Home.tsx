@@ -18,6 +18,7 @@ import { brandStyle, IconSearch, Keep, KindIcon, kindWord, money, TabBar, TopBar
 import { spendText } from "./Deals";
 import { Good, tilesOf } from "./Good";
 import { Rating } from "./Reviews";
+import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -86,9 +87,26 @@ export function Home() {
     const all: SearchPage["goods"] = q && found?.q === q ? found.page.goods : (page?.goods ?? []).map((good) => ({ ...good, store: true }));
     return all.filter((good) => (!kind || kindOf.get(good.shop.slug) === kind) && (!q || found?.q === q || has(q, good.name, good.shop.name)));
   }, [page, kind, q, found]);
+  // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
+  // from the row as it ends (`ended` counts them, so the row is looked at again)
+  const [ended, setEnded] = useState(0);
+  useEffect(() => {
+    if (page) heardNow(page.now);
+  }, [page]);
+  const sales = useMemo(() => {
+    const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
+    const at = saleNow();
+    return (page?.sales ?? []).filter((good) => saleState(good.sale, at) === "on" && (!kind || kindOf.get(good.shop.slug) === kind));
+  }, [page, kind, ended]);
+  const deals = tilesOf(sales, (good) => `${good.offerId}\n${good.name}`);
+  const nextEnd = Math.min(...sales.map((good) => good.sale?.until ?? Infinity));
   const words = q.split(" ").filter(Boolean);
-  // (a good's options are one tile)
-  const finds = tilesOf(goods, (good) => `${good.offerId}\n${good.name}`);
+  // (a good's options are one tile; not searching, the ones in 限时特价 are there only)
+  const onSale = new Set(q ? [] : sales.map((good) => `${good.offerId}:${good.id}`));
+  const finds = tilesOf(
+    goods.filter((good) => !onSale.has(`${good.offerId}:${good.id}`)),
+    (good) => `${good.offerId}\n${good.name}`,
+  );
   const nothing = page !== null && !shops.length && !offers.length && !goods.length;
   // (nothing open and no shop: nothing to search)
   const bare = page !== null && !page.offers.length && !page.shops.length;
@@ -196,7 +214,24 @@ export function Home() {
       <Mine />
       {page && <Kept shops={kept.map((slug) => page.shops.find((shop) => shop.slug === slug)).filter((shop): shop is HomeShop => shop !== undefined)} />}
 
-      {/* goods first, pictures: the shops' own, to order any day; more than a few, a row that scrolls
+      {/* 限时特价 first: what's on sale now, a row that scrolls sideways, the next to end counting down */}
+      {!q && deals.length > 0 && (
+        <section class="home-block" aria-labelledby="home-sales">
+          <div class="home-head">
+            <h2 class="home-title" id="home-sales">
+              {t("homeSales")}
+            </h2>
+            <SaleClock until={nextEnd} onEnd={() => setEnded((n) => n + 1)} />
+          </div>
+          <ul class={deals.length > 2 ? "goods goods-row" : "goods"}>
+            {deals.map(({ good, options }) => (
+              <Good key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* goods, pictures: the shops' own, to order any day; more than a few, a row that scrolls
           sideways, so the shops and the group buys stay near */}
       {finds.length > 0 && (
         <section class="home-block" aria-labelledby="home-goods">
