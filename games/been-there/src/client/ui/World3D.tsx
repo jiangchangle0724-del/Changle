@@ -66,6 +66,13 @@ const SLOW_MS = 48;
 const QUALITY_KEY = "bt.w3d.q";
 /** A frame this long after the last is the browser pausing the page, not counted (ms). */
 const PAUSED_MS = 500;
+/** Frame times are judged over this long (ms); with no frame the layer didn't draw to compare with, it
+ * is asked to hold a few back, and they're waited for this much longer. */
+const WATCH_MS = 4000;
+const PROBE_WAIT_MS = 3500;
+/** This many frames without the drawing say what a frame takes without it, believed for this long (ms). */
+const IDLE_FRAMES = 4;
+const AMBIENT_MS = 120_000;
 
 /** How far through its day the room is (0 to 1), a game that started at `startedAt` (the server's
  * clock); a test can hold it still (`window.__w3dDay`). */
@@ -144,12 +151,21 @@ export function World3D({
       shown = on;
       shownRef.current(on);
     };
-    // (a slow phone: frame times watched once the travelers are up)
+    // (a slow phone: frame times watched once the travelers are up. Frames that followed a drawn frame
+    // and frames that followed one the layer held back are counted apart: what a frame takes with the
+    // drawing, and without)
     let since = 0;
-    let frames = 0;
     let lastT = 0;
-    let spent = 0;
-    const read = (): FrameIn | null => {
+    let drawnN = 0;
+    let drawnMs = 0;
+    let idleN = 0;
+    let idleMs = 0;
+    // (what a frame takes on this page with nothing drawn, as last seen, and until when that holds)
+    let ambient = 0;
+    let ambientTill = 0;
+    let probing = false;
+    let windows = 0;
+    const read = (drew: boolean): FrameIn | null => {
       const cam = stage.cam;
       const p = pan.current;
       const svg = rig.current?.svg;
@@ -164,33 +180,57 @@ export function World3D({
         // being slow, so not counted; and too few frames counted is no verdict)
         const gap = now - lastT;
         if (gap < PAUSED_MS) {
-          spent += gap;
-          frames++;
+          if (drew) {
+            drawnMs += gap;
+            drawnN++;
+          } else {
+            idleMs += gap;
+            idleN++;
+          }
         }
         if (!since) since = now;
-        if (now - since > 4000) {
-          // (heavy going: it draws less, a step at a time, remembered for the visit; still slow with
-          // nothing left to give up, the 2D board)
-          const avg = frames >= 8 ? spent / frames : 0;
-          const step = avg > HEAVY_MS ? (api?.lighten() ?? null) : null;
-          if (step !== null) {
-            try {
-              sessionStorage.setItem(QUALITY_KEY, String(step));
-            } catch {
-              // (private mode: this game only)
-            }
-          } else if (avg > SLOW_MS) {
-            try {
-              sessionStorage.setItem(SLOW_KEY, "1");
-            } catch {
-              // (private mode: this game only)
-            }
-            stop();
-            return null;
+        const over = now - since;
+        if (over > WATCH_MS && (!probing || idleN >= IDLE_FRAMES || over > WATCH_MS + PROBE_WAIT_MS)) {
+          const avg = drawnN >= 8 ? drawnMs / drawnN : 0;
+          if (idleN >= IDLE_FRAMES) {
+            ambient = idleMs / idleN;
+            ambientTill = now + AMBIENT_MS;
           }
-          since = now;
-          spent = 0;
-          frames = 0;
+          const idle = now < ambientTill ? ambient : 0;
+          if (avg > HEAVY_MS && !idle && !probing) {
+            // (heavy going, and no frame without the drawing to compare with, the scene busy all the
+            // while: the layer holds a few back, and this looks again once they're in)
+            api?.probe();
+            probing = true;
+          } else {
+            // (heavy going and the drawing's doing, frames without it being quicker: it draws less, a
+            // step at a time, remembered for the visit; still slow with nothing left to give up, the 2D
+            // board. Frames as slow without the drawing are the browser's doing, a phone saving its
+            // battery at 30 a second or a window out of sight: nothing to give up for that. With none
+            // to compare with even after asking, it's taken for the drawing's)
+            const ours = avg > HEAVY_MS && (!idle || avg > idle * 1.25 + 2);
+            if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
+              (window as unknown as { __w3dWatch: unknown }).__w3dWatch = { n: ++windows, drawn: Math.round(avg), idle: Math.round(idle), ours };
+            const step = ours ? (api?.lighten() ?? null) : null;
+            if (step !== null) {
+              try {
+                sessionStorage.setItem(QUALITY_KEY, String(step));
+              } catch {
+                // (private mode: this game only)
+              }
+            } else if (ours && avg > SLOW_MS) {
+              try {
+                sessionStorage.setItem(SLOW_KEY, "1");
+              } catch {
+                // (private mode: this game only)
+              }
+              stop();
+              return null;
+            }
+            since = now;
+            drawnN = drawnMs = idleN = idleMs = 0;
+            probing = false;
+          }
         }
       }
       lastT = document.hidden ? 0 : now;

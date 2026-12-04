@@ -343,13 +343,16 @@ test("慢的屏幕：先少画一点（像素少一点，再去掉影子），�
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
   // (a slow phone, the same on every test browser and however fast the machine draws in software:
-  // the page's clock says 450 ms went by between each frame and the next. Under half a second, which
-  // the page takes for the browser holding its frames back, and doesn't count.)
+  // the page's clock says a frame the layer drew took 450 ms, and one it didn't draw 16. Under half a
+  // second, which the page takes for the browser holding its frames back, and doesn't count.)
   await p.page.evaluate(() => {
+    const w = window as unknown as { __w3dDrawn?: number };
     let now = performance.now();
+    let drawn = w.__w3dDrawn ?? 0;
     performance.now = () => now;
     const tick = () => {
-      now += 450;
+      now += (w.__w3dDrawn ?? 0) !== drawn ? 450 : 16;
+      drawn = w.__w3dDrawn ?? 0;
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -368,6 +371,50 @@ test("慢的屏幕：先少画一点（像素少一点，再去掉影子），�
   await expect.poll(async () => (await state()).slow, { timeout: 30_000 }).toBe("1");
   await expect(p.page.locator(".boardwrap.w3d")).toHaveCount(0);
   await expect(p.page.locator(".roundboard [data-seat] .token").first()).toBeVisible();
+  expect(p.errors).toEqual([]);
+});
+
+test("浏览器自己把每一帧都拖慢（省电模式一秒 30 帧、窗口被挡住）：画不画都一样慢，不是 3D 画得慢，画质不降", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "省电", { ...iphone, locale: "zh-CN" });
+  // (no `bt.w3d.keep`: the frame times are watched)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  // (every frame a third of a second after the last by the page's clock, drawn or not)
+  await p.page.evaluate(() => {
+    let now = performance.now();
+    performance.now = () => now;
+    const tick = () => {
+      now += 330;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  type Watch = { n: number; drawn: number; idle: number; ours: boolean };
+  const watch = () => p.page.evaluate(() => (window as unknown as { __w3dWatch?: Watch }).__w3dWatch ?? null);
+  // Three times over, the frames are found slow, as slow without the drawing, and nothing is given up.
+  await expect.poll(async () => (await watch())?.n ?? 0, { timeout: 120_000, intervals: [500] }).toBeGreaterThanOrEqual(3);
+  const seen = (await watch())!;
+  expect(seen.drawn).toBeGreaterThan(48);
+  expect(seen.idle).toBeGreaterThan(48);
+  expect(seen.ours).toBe(false);
+  expect(
+    await p.page.evaluate(() => ({
+      quality: (window as unknown as { __w3dQuality?: number }).__w3dQuality ?? 0,
+      kept: sessionStorage.getItem("bt.w3d.q"),
+      slow: sessionStorage.getItem("bt.w3d.slow"),
+    })),
+  ).toEqual({ quality: 0, kept: null, slow: null });
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
   expect(p.errors).toEqual([]);
 });
 
