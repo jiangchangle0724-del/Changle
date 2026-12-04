@@ -60,7 +60,7 @@ import { Cards, type CamNow, type CardColors, type DrawIn } from "./cards";
 import { Sparks } from "./sparks";
 import { Pins, type OwnerIn } from "./pins";
 import { Room, type RoomNow } from "./room";
-import { askOnly, askShadows, built, pictures } from "./warm";
+import { askOnly, askScene, askShadows, built, open, pictures } from "./warm";
 
 /** The board camera as ui/Ride.tsx keeps it (its `Cam`). */
 export interface CamIn {
@@ -198,10 +198,12 @@ export interface WorldApi {
   probe(): void;
 }
 
-/** Coming up (warm.ts): the longest the layer waits for the browser to build what it asked for (ms),
- * the room's reflections' programs and then everything else's, before going on anyway; and how long
- * of a frame it spends sending pictures to the graphics card meanwhile (ms). */
-const WARM = { env: 4000, set: Infinity, asked: 8000, send: 4 };
+/** Coming up (warm.ts): the longest the layer waits (ms) for the browser to build what it asked for,
+ * the room's reflections' programs (`env`) and then everything else's (`asked`), and for the graphics
+ * card to finish its first frame (`drawn`), before going on anyway; how much of a frame it spends
+ * asking, sending pictures and looking into programs (`slice`); and how long the pictures still to
+ * send keep it waiting once the programs are there (`grace`: the rest go with the first frame). */
+const WARM = { env: 4000, set: Infinity, asked: 8000, drawn: 2000, slice: 6, grace: 300 };
 /** A probe: this many frames not drawn, after waiting no more than this many for the camera to rest
  * (frames, not seconds: ui/World3D.tsx counts the same way how long it waits for them). */
 const PROBE = 6;
@@ -909,19 +911,31 @@ export function mountWorld(o: WorldOptions): WorldApi {
   scene.environmentIntensity = 0.6;
   // Coming up without holding the page (warm.ts), where the browser builds drawing programs off to one
   // side: the room's reflections are asked for and then made ("env"), the layer waits for its travelers
-  // ("set"), every program it will ever draw with is asked for, the scene's and then its shadows'
-  // ("asked"), and once they're all built it draws ("live"). Nothing is drawn before: on a computer
-  // with nothing cached the page used to stand still for nearly four seconds as the board came up.
-  // Where the browser can't build them aside, it's live from the start, as it always was.
+  // and asks for every program it will ever draw with, the scene's and then its shadows', a few at a
+  // time ("set"), sends its pictures and looks into the programs as they're built ("asked"), draws its
+  // first frame and waits for the graphics card to finish it ("drawn"), and shows ("live"). Nothing is
+  // drawn before: on a computer with nothing cached the page used to stand still for nearly four
+  // seconds as the board came up. Where the browser can't build them aside, it's live from the start,
+  // as it always was.
   let aside = renderer.extensions.has("KHR_parallel_shader_compile");
-  let stage: "env" | "set" | "asked" | "live" = "live";
+  let stage: "env" | "set" | "asked" | "drawn" | "live" = "live";
   /** When the stage began (performance.now()), what's still to ask for in it, and what coming up took
    * (ms: tests and measuring). */
   let staged = 0;
+  let asking = false;
   const toAsk: (() => void)[] = [];
-  /** The scene's pictures still to go to the graphics card, a few a frame while the programs are built. */
+  /** The scene's pictures still to go to the graphics card, a few a frame while the programs are built;
+   * when the programs were all built and looked into; the mark the graphics card passes as it finishes
+   * the first frame. */
   let toSend: Texture[] = [];
-  const took = { env: 0, asking: 0, built: 0, first: 0, sent: 0 };
+  let builtAt = 0;
+  let fence: WebGLSync | null = null;
+  const took = { env: 0, asking: 0, built: 0, first: 0, shown: 0, sent: 0, late: 0 };
+  /** (tests and measuring: what coming up took, ms) */
+  const note = () => {
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
+      (window as unknown as { __w3dStart: unknown }).__w3dStart = { aside, stage, env: took.env, asking: Math.round(took.asking), built: took.built, first: took.first, shown: took.shown, programs: renderer.info.programs?.length ?? 0, pictures: took.sent, late: took.late };
+  };
   const pmrem = new PMREMGenerator(renderer);
   const around = new RoomEnvironment();
   /** The room's reflections: what the polish of the table, the dice and the pins shows. */
@@ -1439,20 +1453,26 @@ export function mountWorld(o: WorldOptions): WorldApi {
           // (no reflections then: the room's own lights still fall on everything)
         }
         stage = "set";
-        // (asked for a frame apart: the scene's own programs, then its shadows')
-        toAsk.push(
-          () => renderer.compile(scene, camera),
-          () => askShadows(renderer, scene, camera, [key]),
-        );
         return;
       }
       if (stage === "set") {
         if (!f.tokens.length || !f.tokens.every((t) => travelers.has(t.seat))) return;
-        const ask = toAsk.shift();
+        if (!asking) {
+          // (the scene's own programs, a few things' at a time, and then its shadows')
+          asking = true;
+          try {
+            toAsk.push(...askScene(renderer, scene, camera));
+          } catch {
+            toAsk.push(() => renderer.compile(scene, camera));
+          }
+          toAsk.push(() => askShadows(renderer, scene, camera, [key]));
+        }
         try {
-          ask?.();
+          do toAsk.shift()?.();
+          while (toAsk.length && performance.now() - clock < WARM.slice);
         } catch {
-          // (then they're built as they're first drawn)
+          // (then the rest are built as they're first drawn)
+          toAsk.length = 0;
         }
         took.asking += performance.now() - clock;
         if (toAsk.length) return;
@@ -1466,24 +1486,70 @@ export function mountWorld(o: WorldOptions): WorldApi {
         took.sent = toSend.length;
         return;
       }
-      // (while the browser builds: the pictures, a few thousandths of a second's worth a frame)
-      while (toSend.length && performance.now() - clock < WARM.send) {
+      if (stage === "asked") {
+        // While the browser builds: each program is looked into as it's built (warm.ts `open`), and the
+        // pictures go to the graphics card, a few thousandths of a second's worth a frame in all.
+        const until = clock + WARM.slice;
+        let all = true;
         try {
-          renderer.initTexture(toSend.pop()!);
+          all = open(renderer, until);
         } catch {
-          toSend.length = 0;
+          // (then as they're first drawn with)
         }
+        while (toSend.length && performance.now() < until) {
+          try {
+            renderer.initTexture(toSend.pop()!);
+          } catch {
+            toSend.length = 0;
+          }
+        }
+        if (all && !builtAt) builtAt = clock;
+        if (!late && !(all && (!toSend.length || clock - builtAt > WARM.grace))) return;
+        if (late) took.late = 1;
+        took.built = Math.round(clock - staged);
+        // (the first frame, below; then the layer waits for the graphics card to have done with it)
+        stage = "drawn";
+        staged = clock;
+      } else {
+        const gl = renderer.getContext() as WebGL2RenderingContext;
+        let done = true;
+        try {
+          // (looked for without waiting: passed, or not yet)
+          done = !fence || gl.clientWaitSync(fence, gl.SYNC_FLUSH_COMMANDS_BIT, 0) !== gl.TIMEOUT_EXPIRED;
+        } catch {
+          // (no telling: it shows now)
+        }
+        if (!done && !late) return;
+        if (!done) took.late = 2;
+        try {
+          if (fence) gl.deleteSync(fence);
+        } catch {
+          // (gone with the context)
+        }
+        fence = null;
+        took.shown = Math.round(clock - staged);
+        stage = "live";
+        note();
       }
-      if ((toSend.length || !built(renderer)) && !late) return;
-      took.built = Math.round(clock - staged);
-      stage = "live";
     }
     const drawing = took.first ? 0 : performance.now();
     renderer.render(scene, camera);
     if (drawing) {
       took.first = Math.max(1, Math.round(performance.now() - drawing));
-      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug)
-        (window as unknown as { __w3dStart: unknown }).__w3dStart = { aside, env: took.env, asking: Math.round(took.asking), built: took.built, first: took.first, programs: renderer.info.programs?.length ?? 0, pictures: took.sent };
+      if (stage === "drawn") {
+        // The first frame is with the graphics card, which takes its time over a program's first
+        // drawing: a mark behind it says when it's all done, and the layer shows then, not before.
+        try {
+          const gl = renderer.getContext() as WebGL2RenderingContext;
+          if (typeof gl.fenceSync === "function") {
+            fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            gl.flush();
+          }
+        } catch {
+          fence = null;
+        }
+      }
+      note();
     }
     drew = true;
     o.canvas.style.visibility = "";
@@ -1550,6 +1616,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       }));
     if (
       !ready &&
+      stage === "live" &&
       f.tokens.length &&
       f.tokens.every((t) => travelers.has(t.seat))
     ) {
