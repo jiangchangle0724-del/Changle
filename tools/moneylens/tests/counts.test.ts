@@ -43,7 +43,8 @@ const source = readFileSync(new URL("../web/app/i18n.ts", import.meta.url), "utf
 const strings = [...source.matchAll(/^  (\w+): \{ zh: ("(?:[^"\\]|\\.)*"), en: ("(?:[^"\\]|\\.)*") \},/gm)]
   .map((m) => ({ key: m[1]! as Key, zh: JSON.parse(m[2]!) as string, en: JSON.parse(m[3]!) as string }));
 const counted = strings.filter(({ en }) => /\{\w+:/.test(en));
-assert.ok(counted.length >= 30);
+// Secret-screen copy is gone in C38; the remaining count-bearing strings are all still checked.
+for (const key of ["ledgerCount", "walletCounts", "sortDone"]) assert.ok(counted.some((line) => line.key === key));
 
 for (const { key, zh, en } of counted) test(`${key}: every pick is filled in English and shares Chinese placeholders`, () => {
   const picks = [...en.matchAll(/\{(\w+):([^{}|]*)\|([^{}|]*)\}/g)];

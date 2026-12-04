@@ -33,7 +33,7 @@ import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
 import { checkSession, crowded, endAllSessions, endSession, hashOf, listSessions, newToken, openSession, sessionTables, type Session } from "./sessions";
-import { addWay, isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, paramsOf, rememberDevice, removeWay, replaceWay, startWays, tidyUnlocked, tryUnlock, turnedAwayUntil, unlockedSessions, unlockMaker, wayTables, TRIES_PER_DAY } from "./ways";
+import { accountWay, openAccountWay, sealAccountWay, startAccountWay, type AccountPrepared, addWay, isUnlocked, listWays, lock, openedBeforeSessions, openedSessions, paramsOf, rememberDevice, removeWay, replaceWay, startWays, tidyUnlocked, tryUnlock, turnedAwayUntil, unlockedSessions, unlockMaker, wayTables, TRIES_PER_DAY } from "./ways";
 import { packPulled, packPushed, unpackPush } from "./wire";
 
 /** Sign-ins one account may make in an hour. Eight sessions are kept, so signing in over and over pushes other devices out. */
@@ -342,7 +342,7 @@ export function heldElsewhere(db: Db, until: number, now: number): boolean {
  * What a request asks, once the Worker has let it through: whose database it thinks this is, the hash of its token,
  * the body as it came, and the hashes of the proofs in that body, in the body's order (`proofsIn`).
  */
-export type Asked = { account: string; hash: string; action: string; body: Uint8Array; proofs?: readonly string[] };
+export type Asked = { account: string; hash: string; action: string; body: Uint8Array; proofs?: readonly string[]; accountKey?: AccountPrepared | null };
 /**
  * What is answered: a status with JSON, or with a frame (wire.ts). `signedOut`: the cookie is to be cleared. `wake`:
  * an erasing is asked for, and the object's alarm is to be set no later than this: the due time, or within the hour
@@ -350,7 +350,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; wake?: number };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove", "consent", "consents", "sync/pull", "sync/push", "events"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/way", "vault/unlock", "vault/lock", "vault/erase", "vault/erase-later", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove", "consent", "consents", "sync/pull", "sync/push", "events"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -380,6 +380,7 @@ const freshKnown = new WeakMap<readonly string[], { token: string; hash: string 
 export async function proofsIn(action: string, body: Uint8Array): Promise<readonly string[] | null> {
   if (action !== "vault/unlock" && action !== "vault/start" && action !== "vault/replace" && action !== "vault/add" && action !== "vault/remove") return [];
   const read = said(body);
+  if (action === "vault/start" && accountStart(read)) return [];
   const shown: unknown[] =
     action === "vault/unlock" || action === "vault/remove"
       ? [read?.proof]
@@ -396,6 +397,23 @@ export async function proofsIn(action: string, body: Uint8Array): Promise<readon
     freshKnown.set(hashes, { token, hash: (await hashOf(token))! });
   }
   return hashes;
+}
+
+function accountStart(body: Record<string, unknown> | null): boolean {
+  return Array.isArray(body?.ways) && body.ways.length === 1 && body.ways[0]?.kind === "account";
+}
+
+/** Crypto waits outside act. No state is written here; act rechecks the session, gate, vault and snapshot. */
+export async function prepareAccountKey(db: Db, asked: Pick<Asked, "account" | "action" | "body">, server: () => Promise<CryptoKey>): Promise<AccountPrepared | null> {
+  if (asked.action === "vault/start") {
+    const body = said(asked.body);
+    if (!accountStart(body) || !isId(body?.vault)) return null;
+    return sealAccountWay(asked.account, body.vault, (body!.ways as { key?: unknown }[])[0]?.key, await server());
+  }
+  if (asked.action !== "vault/open" || !isSetUp(db)) return null;
+  const vault = vaultHeld(db);
+  const way = vault && accountWay(db, asked.account, vault);
+  return way ? openAccountWay(way, await server()) : null;
 }
 
 /** The server's day (UTC), and never an earlier one than the last day this vault was written on: a clock set back does not hand out a second day's writes. */
@@ -453,7 +471,7 @@ export function act(db: Db, asked: Asked, now: number, config: Config): Answer {
  * (asking again writes nothing), each agreement once per language, signing out. Signing out and locking are never
  * counted: they always work.
  */
-const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/unlock", "vault/erase", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove"]);
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/unlock", "vault/erase", "vault/erase-cancel", "vault/exported", "vault/replace", "vault/add", "vault/remove"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -534,10 +552,13 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       // asks is not unlocked by asking. Another vault is a reset, which is not done here (VAULT-5, VAULT-7).
       if (before !== null) return before === vault ? { status: 200, json: { ok: true, vault } } : no(409, "another-vault");
       const ways = body.ways.map((way: unknown, i: number) => ({ wrapper: (way as { wrapper?: unknown } | null)?.wrapper, params: (way as { params?: unknown } | null)?.params, verifier: asked.proofs?.[i] }));
+      const prepared = asked.accountKey;
+      const byAccount = accountStart(body);
+      if (byAccount && (!prepared || prepared.account !== asked.account || prepared.vault !== vault || prepared.key !== undefined)) return no(400, "bad-request");
       // the vault, its ways in, and the session that made it unlocked: all of it or none of it
       try {
         db.atomically(() => {
-          if (!startVault(db, vault) || !startWays(db, vault, ways, now)) throw REFUSED;
+          if (!startVault(db, vault) || !(byAccount ? startAccountWay(db, prepared!, now) : startWays(db, vault, ways, now))) throw REFUSED;
           // (a vault made after one was erased goes on from the day's writes of the one before: erase.ts)
           carrySpent(db);
           unlockMaker(db, session.id, now);
@@ -548,6 +569,24 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
         throw error;
       }
       return { status: 200, json: { ok: true, vault } };
+    }
+    case "vault/open": {
+      const vault = vaultHeld(db);
+      if (!vault) return no(404, "no-vault");
+      const body = said(asked.body);
+      if (!body || !isId(body.vault)) return no(400, "bad-request");
+      if (body.vault !== vault) return no(409, "another-vault");
+      const way = accountWay(db, asked.account, vault);
+      if (!way) return no(409, "old-vault");
+      const prepared = asked.accountKey;
+      if (!prepared || prepared.account !== asked.account || prepared.vault !== vault || prepared.id !== way.id || prepared.wrapper !== way.wrapper || typeof prepared.key !== "string") return no(409, "another-vault");
+      db.atomically(() => {
+        unlockMaker(db, session.id, now);
+        note(db, "unlocked", session, now);
+        tidyUnlocked(db);
+      });
+      // Account sign-in is no proof of a personally held secret: keep a pending erasing.
+      return { status: 200, json: { ok: true, key: prepared.key } };
     }
     case "vault/way": {
       const body = said(asked.body);
@@ -594,7 +633,7 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       const held = vaultHeld(db);
       if (held === null) return no(404, "no-vault");
       if (held !== body.vault) return no(409, "another-vault");
-      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      if (accountWay(db, asked.account, held) && !isUnlocked(db, session.id)) return no(423, "locked");
       db.atomically(() => {
         eraseVault(db);
         note(db, "vault-erased", session, now);

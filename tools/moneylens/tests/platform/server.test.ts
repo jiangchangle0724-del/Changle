@@ -933,3 +933,59 @@ test("with no origin set, nothing is answered at all", async () => {
     rmSync(unset.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
+
+test("D1′ on the platform: account isolation, encrypted storage, restart, erasing and daily opening limits", async () => {
+  const [accountA, accountB] = ["utestkeya1", "utestkeyb2"];
+  const vars = { GATE: "list", ALLOWED_ACCOUNTS: `${accountA},${accountB}`, QUOTA_ACTS_PER_DAY: "50" };
+  let run = await start(8838, vars);
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const key = Buffer.from(raw).toString("base64");
+  const vault = newId();
+  try {
+    const owner = await signInAs(run, accountA), other = await signInAs(run, accountA), foreign = await signInAs(run, accountB);
+    const call = (action: string, jar: Jar, body: unknown = { vault }) => send(run, `/api/${action}`, JSON.stringify(body), jar);
+    assert.equal((await call("vault/start", owner.jar, { vault, ways: [{ kind: "account", key }] })).status, 200);
+    assert.deepEqual(await said(await call("vault/open", new Map())), [401, "signed-out"]);
+    assert.deepEqual(await said(await call("vault/open", foreign.jar)), [404, "no-vault"]);
+    const stolen = owner.jar.get("__Host-ml")!.split(".")[1]!;
+    assert.deepEqual(await said(await call("vault/open", new Map([["__Host-ml", `${accountB}.${stolen}`]]))), [401, "signed-out"]);
+    assert.deepEqual(await said(await send(run, "/api/vault/open", JSON.stringify({ vault }), owner.jar, { origin: "https://foreign.invalid" })), [403, "origin"]);
+    assert.equal((await call("vault/erase", other.jar)).status, 423);
+    assert.deepEqual(await (await call("vault/open", other.jar)).json(), { ok: true, key });
+    const ways = (await (await call("vault", owner.jar, {})).json() as { ways: object[] }).ways;
+    assert.equal(ways.length, 1);
+    assert.deepEqual(Object.keys(ways[0]!).sort(), ["id", "kind", "made"]);
+    assert.equal((await call("vault/erase-later", owner.jar)).status, 200);
+    const pending = (await (await call("vault", owner.jar, {})).json() as { erasing: unknown }).erasing;
+    assert.deepEqual(await (await call("vault/open", other.jar)).json(), { ok: true, key });
+    assert.deepEqual((await (await call("vault", owner.jar, {})).json() as { erasing: unknown }).erasing, pending);
+    // Stopping flushes every Registry/vault file. No vault key spelling may be present in any of them.
+    await run.stop();
+    const files: string[] = [];
+    const walk = (dir: string) => { for (const name of readdirSync(dir)) { const path = join(dir, name); if (statSync(path).isDirectory()) walk(path); else files.push(path); } };
+    walk(join(run.kept, "state"));
+    assert.ok(files.length > 0);
+    for (const path of files) {
+      const kept = readFileSync(path);
+      for (const needle of [Buffer.from(raw), Buffer.from(key), Buffer.from(raw).toString("hex"), Buffer.from(raw).toString("base64url")]) assert.equal(kept.includes(needle), false, "a persisted file holds the vault key");
+    }
+    run = await start(8838, vars, run.kept);
+    // A new object asks the persistent Registry for the same server key, then decrypts the existing account way.
+    assert.deepEqual(await (await call("vault/open", owner.jar)).json(), { ok: true, key });
+    assert.equal((await call("vault/erase", owner.jar)).status, 200);
+    assert.deepEqual(await said(await call("vault/open", other.jar)), [404, "no-vault"]);
+    assert.equal((await beginVault(run, owner.jar, newId())).status, 200);
+    const old = (await (await call("vault", other.jar, {})).json() as { vault: string }).vault;
+    assert.deepEqual(await said(await call("vault/open", other.jar, { vault: old })), [409, "old-vault"]);
+    assert.equal((await call("vault/erase", other.jar, { vault: old })).status, 200);
+    const next = newId();
+    assert.equal((await call("vault/start", owner.jar, { vault: next, ways: [{ kind: "account", key }] })).status, 200);
+    // Successful starts, opens and erases share the independent day's count, even across a reset.
+    for (let i = 0; i < 42; i++) assert.deepEqual(await (await call("vault/open", other.jar, { vault: next })).json(), { ok: true, key });
+    assert.deepEqual(await said(await call("vault/open", other.jar, { vault: next })), [429, "slow-down"]);
+  } finally {
+    raw.fill(0);
+    await run.stop();
+    rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});

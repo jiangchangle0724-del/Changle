@@ -49,13 +49,13 @@
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
 import { newId } from "../core/ids";
 import { LIMITS } from "../vault/protocol";
-import { ACTIONS, accountOf, act, heldElsewhere, proofsIn, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
+import { ACTIONS, accountOf, act, heldElsewhere, prepareAccountKey, proofsIn, sessionFor, signEveryoneOut, signIn, wakeErase, type Answer, type SignIn } from "./account";
 import { mailSent, mailToSend, mailWaiting, type Facts, type What } from "./mail";
 import type { Db } from "./chunks";
 import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type Entered } from "./flows";
 import { configOf, listed, NOTICE, type Config, type Settings } from "./gate";
 import { disclosure } from "./disclosure";
-import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, missingSince, noteAccount, noteMissing, registryTables, setStamp, stampOf } from "./registry";
+import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, missingSince, noteAccount, noteMissing, registryTables, serverKey, setStamp, stampOf } from "./registry";
 import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
@@ -293,6 +293,21 @@ const dbOf = (storage: DurableObjectStorage): Db => ({ sql: storage.sql as unkno
 export class VaultDO extends DurableObject<Env> {
   /** How many times a notice has done its work here since this object was loaded (flows.ts, `signInHere`). */
   private noticed = 0;
+  private accountServerKey?: Promise<CryptoKey>;
+
+  private serverKey(): Promise<CryptoKey> {
+    return this.accountServerKey ??= (async () => {
+      const raw = await this.env.REGISTRY.get(this.env.REGISTRY.idFromName("registry")).serverKey();
+      try {
+        return await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+      } finally {
+        raw.fill(0);
+      }
+    })().catch((error: unknown) => {
+      this.accountServerKey = undefined;
+      throw error;
+    });
+  }
 
   /**
    * From the Worker, once a handoff code has been traded for this account. `stamp` is the registry's stamp as the
@@ -417,8 +432,9 @@ export class VaultDO extends DurableObject<Env> {
           else {
             // (MoneyLens closing: the time everything goes, as the registry has it, is what every signed-in screen is told: ADM-5)
             const told = config.closing !== null && action === "vault" ? { ...config, closing: await this.closingAt(config.closing) } : config;
+            const accountKey = await prepareAccountKey(db, { account, action, body }, () => this.serverKey());
             const waited = mailWaiting(db);
-            answer = act(db, { account, hash, action, body, proofs }, Date.now(), told);
+            answer = act(db, { account, hash, action, body, proofs, accountKey }, Date.now(), told);
             queued = mailWaiting(db) > waited;
           }
           // An erasing asked for wakes this object every hour, and when it is due (account.ts, `nextWake`). An alarm
@@ -480,6 +496,10 @@ const SWEEP_AGAIN = 24 * 3_600_000;
 
 /** The accounts that have signed in (registry.ts). One object for all of them, named "registry". */
 export class Registry extends DurableObject<Env> {
+  /** RPC for vault objects only; never routed by the public Worker or Internal entrypoint. */
+  serverKey(): Uint8Array<ArrayBuffer> {
+    return serverKey(this.open());
+  }
   private open(): Db {
     const db = dbOf(this.ctx.storage);
     registryTables(db);

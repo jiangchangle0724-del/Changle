@@ -12,7 +12,6 @@ import { CONSENT_ITEMS, CURRENT, type ConsentItem } from "../../../src/core/cons
 import { getLang, t, type Key } from "../i18n";
 import { TEXTS, appVersion, partsOf, type Document } from "../legal";
 import { Note, Shell, Title, useLang } from "./common";
-import { FirstSteps } from "./first";
 import { MARK, Sign } from "./glyphs";
 
 const LABEL: Record<Document, Key> = { terms: "consentTerms", privacy: "consentPrivacy", disclaimers: "consentDisclaimers" };
@@ -27,10 +26,9 @@ const isDocument = (item: ConsentItem): item is Document => item === "terms" || 
 
 /**
  * `ticked`: the boxes ticked so far, kept by the page, so that reading a document laid over this screen and coming back
- * leaves them as they were (the review of 1.22, finding 9); the page empties them when this screen is left. `making`:
- * a vault is made next, and this is the first of its steps.
+ * leaves them as they were (the review of 1.22, finding 9); the page empties them when this screen is left.
  */
-export function Consent({ ask, needed, opening, making = false, done, later, signedOut, signOut, read, ticked, setTicked }: { ask: Ask; needed: ConsentItem[]; opening: boolean; making?: boolean; done: () => void; later?: () => void; signedOut: () => void; signOut: () => Promise<boolean>; read: (document: Document) => void; ticked: ConsentItem[]; setTicked: (change: (was: ConsentItem[]) => ConsentItem[]) => void }) {
+export function Consent({ ask, needed, opening, done, later, signedOut, signOut, read, ticked, setTicked }: { ask: Ask; needed: ConsentItem[]; opening: boolean; done: () => void; later?: () => void; signedOut: () => void; signOut: () => Promise<boolean>; read: (document: Document) => void; ticked: ConsentItem[]; setTicked: (change: (was: ConsentItem[]) => ConsentItem[]) => void }) {
   const lang = useLang();
   // (nothing agreed to yet, a vault or not: the first time, with what matters said first; otherwise what changed)
   const first = needed.length === CONSENT_ITEMS.length;
@@ -72,7 +70,6 @@ export function Consent({ ask, needed, opening, making = false, done, later, sig
   const toggle = (item: ConsentItem, on: boolean): void => setTicked((was) => (on ? [...was.filter((one) => one !== item), item] : was.filter((one) => one !== item)));
   return (
     <form class="hero" onSubmit={submit} noValidate>
-      {making && <FirstSteps at={0} />}
       <Title>{t(first ? "consentTitle" : "consentTitleAgain")}</Title>
       <p class="lead">{t(first ? "consentLead" : "consentLeadAgain")}</p>
       {first && (

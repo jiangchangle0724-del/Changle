@@ -42,7 +42,7 @@ export function ExportButtons({ onExport }: { onExport: (kind: ExportKind) => vo
   </>;
 }
 
-export function Privacy({ vault, ask, read, back, erase, secrets, locked, gone, signedOut }: { vault: OpenVault; ask?: Ask; read?: (document: Document) => void; back: () => void; erase: () => void; secrets?: (what: "passphrase" | "recovery" | "passkeys") => void; locked: () => void; gone: () => void; signedOut: () => void }) {
+export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut }: { vault: OpenVault; ask?: Ask; read?: (document: Document) => void; back: () => void; erase: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   const lang = useLang();
   /** What the account agreed to, and when (CON-4): read once, for the terms and notices (DOC-5). */
   const [given, setGiven] = useState<Given[]>([]);
@@ -170,15 +170,6 @@ export function Privacy({ vault, ask, read, back, erase, secrets, locked, gone, 
       <h2 class="sub" id="privacy-ai">{t("privacyAiTitle")}</h2>
       <p>{t("privacyAiCopy")}</p>
     </section>
-    {!isDemo() && secrets && <section class="panel privacy-section" aria-labelledby="privacy-secrets">
-      <h2 class="sub" id="privacy-secrets">{t("privacySecrets")}</h2>
-      <p>{t("privacySecretsCopy")}</p>
-      <div class="row">
-        <button type="button" class="btn btn-quiet" onClick={() => secrets("passphrase")}>{t("secretsPassphraseTitle")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => secrets("recovery")}>{t("secretsCodeTitle")}</button>
-        <button type="button" class="btn btn-quiet" onClick={() => secrets("passkeys")}>{t("passkeysTitle")}</button>
-      </div>
-    </section>}
     {read && <section class="panel privacy-section" aria-labelledby="privacy-legal">
       <h2 class="sub" id="privacy-legal">{t("privacyLegal")}</h2>
       <p>{t("privacyLegalCopy")}</p>

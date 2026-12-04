@@ -33,7 +33,7 @@
  * Plain synchronous functions on a `Db`, like chunks.ts. The proof arrives here already hashed
  * (`hashOf`, sessions.ts): hashing waits, and nothing here does.
  */
-import { fromBase64url, isId } from "../core/ids";
+import { base64url, fromBase64url, isId, newId } from "../core/ids";
 import type { Db } from "./chunks";
 
 /** Wrong proofs each count may show in an hour, and in a day. */
@@ -123,6 +123,55 @@ function same(a: string, b: string): boolean {
 
 /** A way in as a device hands it over: the wrapper and the proof's parameters as it made them, and the hash of the proof. */
 export type NewWay = { wrapper: unknown; params: unknown; verifier: unknown };
+
+/** D1′ account ways hold only AES-GCM ciphertext, authenticated to both ids. */
+export type AccountWay = { account: string; vault: string; id: string; wrapper: string };
+export type AccountPrepared = AccountWay & { key?: string };
+
+function accountBytes(key: unknown): Uint8Array<ArrayBuffer> | null {
+  if (typeof key !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(key)) return null;
+  const bytes = Uint8Array.from(atob(key), (c) => c.charCodeAt(0));
+  return bytes.length === 32 && btoa(String.fromCharCode(...bytes)) === key ? bytes : null;
+}
+const accountData = (account: string, vault: string) => new TextEncoder().encode(JSON.stringify(["moneylens/account/v1", account, vault]));
+
+/** Before authorization's synchronous stretch. The raw bytes are cleared even if encryption fails. */
+export async function sealAccountWay(account: string, vault: string, key: unknown, server: CryptoKey): Promise<AccountWay | null> {
+  const bytes = accountBytes(key);
+  if (!bytes) return null;
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: accountData(account, vault) }, server, bytes);
+    return { account, vault, id: newId(), wrapper: JSON.stringify({ iv: base64url(iv), sealed: base64url(new Uint8Array(sealed)) }) };
+  } finally {
+    bytes.fill(0);
+  }
+}
+
+/** Snapshot checked again by act after decryption, so an erase or reset during the wait wins. */
+export function accountWay(db: Db, account: string, vault: string): AccountWay | null {
+  const row = db.sql.exec(`SELECT id, wrapper FROM ways WHERE kind = 'account'`).toArray()[0];
+  return row ? { account, vault, id: String(row.id), wrapper: String(row.wrapper) } : null;
+}
+
+export async function openAccountWay(way: AccountWay, server: CryptoKey): Promise<AccountPrepared> {
+  const kept = JSON.parse(way.wrapper) as { iv: string; sealed: string };
+  const iv = fromBase64url(kept.iv), sealed = fromBase64url(kept.sealed);
+  if (!iv || iv.length !== 12 || !sealed || sealed.length !== 48) throw new Error("account way unavailable");
+  const raw = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(iv), additionalData: accountData(way.account, way.vault) }, server, new Uint8Array(sealed)));
+  try {
+    if (raw.length !== 32) throw new Error("account way unavailable");
+    return { ...way, key: btoa(String.fromCharCode(...raw)) };
+  } finally {
+    raw.fill(0);
+  }
+}
+
+export function startAccountWay(db: Db, way: AccountWay, now: number): boolean {
+  if (!isId(way.vault) || !isId(way.id) || !isTime(now) || listWays(db).length !== 0) return false;
+  db.sql.exec(`INSERT INTO ways (id, kind, wrapper, params, verifier, made) VALUES (?, 'account', ?, '{}', '', ?)`, way.id, way.wrapper, now);
+  return true;
+}
 
 /**
  * What the server checks of a way in, which is only what it goes by: whose it is, of which kind, and that it is not long.
