@@ -239,6 +239,8 @@ test("飞行：从上一座城市沿大圆航线飞到这一座，这一队自�
   });
   if (webgl) {
     await expect(tv.page.locator("canvas.globe.on")).toHaveAttribute("data-world", "real", { timeout: 30_000 });
+    // (its two pictures decoded off the page's thread, from the files' bytes, not as images on it)
+    await expect(tv.page.locator("canvas.globe")).toHaveAttribute("data-pictures", "bitmaps");
     // (the token's picture is made from its drawing; a browser that won't hand that to the graphics card
     // gets the little plane instead, the designed fallback: Chromium flies the token)
     await expect(tv.page.locator("canvas.globe")).toHaveAttribute("data-flier", browserName === "chromium" ? "token" : /^(token|plane)$/, { timeout: 60_000 });

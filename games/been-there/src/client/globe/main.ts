@@ -203,64 +203,50 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 /** A moment for the page to get on with something else. */
 const later = (ms = 0) => new Promise<void>((done) => setTimeout(done, ms));
 
-/** Whether the browser can hand a picture over upside down as it decodes it (`createImageBitmap`'s
- * `imageOrientation`; some take the word and don't do it): found out once, with a picture of two dots,
- * red over blue, loaded as the real ones are. */
-let flips: Promise<boolean> | null = null;
-function canFlip(): Promise<boolean> {
-  return (flips ??= (async () => {
-    try {
-      if (typeof createImageBitmap !== "function") return false;
-      const two = document.createElement("canvas");
-      two.width = 1;
-      two.height = 2;
-      const g = two.getContext("2d");
-      if (!g) return false;
-      g.fillStyle = "#f00";
-      g.fillRect(0, 0, 1, 1);
-      g.fillStyle = "#00f";
-      g.fillRect(0, 1, 1, 1);
-      const dots = await loadPicture(two.toDataURL("image/png"));
-      const turned = await createImageBitmap(dots, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
-      const seen = document.createElement("canvas");
-      seen.width = 1;
-      seen.height = 2;
-      const h = seen.getContext("2d");
-      if (!h) return false;
-      h.drawImage(turned, 0, 0);
-      turned.close();
-      const top = h.getImageData(0, 0, 1, 1).data;
-      return top[2] > 200 && top[0] < 50;
-    } catch {
-      return false;
-    }
-  })());
-}
-
 /**
- * One of the real world's pictures, as the graphics card takes it. Where the browser can, decoded off
- * the page's thread into the very pixels the card gets, the way up it gets them (a bitmap, let go of
- * once it's sent: 33 MB for a big one). Handed over as an image, the browser turns and copies a big
- * picture on the page's thread as it's sent: a sixth of a second, and a tenth for the second, on a
- * computer (measured, 12-04). Elsewhere, the image, as before.
+ * The real world's two pictures, as the graphics card takes them. Where the browser can, each is
+ * fetched and decoded off the page's thread into the very pixels the card gets (a bitmap, from the
+ * file's bytes, let go of once it's sent: 33 MB for a big one), `turned`: the top of the picture is the
+ * card's first row, not its last as an image's is, and the shader reads it the other way up. Elsewhere,
+ * as images, as before.
+ *
+ * Measured on a computer, a 4096x2048 picture (12-04): sent as an image, the browser decoded, turned
+ * and copied it on the page's thread, a sixth of a second (a tenth for the second); made into a
+ * bitmap from the image, the same work a moment earlier, a tenth each; from the file's bytes, about
+ * 10 ms of the page's time (three times that if the browser is asked to turn it, so it isn't).
  */
-async function worldPicture(url: string): Promise<Texture> {
-  const img = await loadPicture(url);
-  if (await canFlip()) {
-    try {
-      const bitmap = await createImageBitmap(img, { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
-      const t = new Texture(bitmap as unknown as HTMLImageElement);
-      t.flipY = false;
-      t.onUpdate = () => {
-        t.onUpdate = null as unknown as () => void;
-        bitmap.close();
-      };
-      return t;
-    } catch {
-      // (then as an image)
+async function worldPictures(urls: [string, string]): Promise<{ pictures: [Texture, Texture]; turned: boolean }> {
+  if (typeof createImageBitmap === "function" && typeof fetch === "function") {
+    // (both, or neither: one that came is let go of if the other didn't)
+    const got = await Promise.allSettled(
+      urls.map(async (url) => {
+        const file = await fetch(url);
+        if (!file.ok) throw new Error(`${url} did not load`);
+        return createImageBitmap(await file.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      }),
+    );
+    const bitmaps = got.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []));
+    if (bitmaps.length === urls.length) {
+      const pictures = bitmaps.map((bitmap) => {
+        const t = new Texture(bitmap as unknown as HTMLImageElement);
+        t.flipY = false;
+        // (let go of once the graphics card has it, or with the globe if it never gets it)
+        const drop = () => {
+          t.onUpdate = null as unknown as () => void;
+          t.removeEventListener("dispose", drop);
+          bitmap.close();
+        };
+        t.onUpdate = drop;
+        t.addEventListener("dispose", drop);
+        return t;
+      }) as [Texture, Texture];
+      return { pictures, turned: true };
     }
+    // (then as images)
+    for (const bitmap of bitmaps) bitmap.close();
   }
-  return new Texture(img);
+  const imgs = await Promise.all(urls.map(loadPicture));
+  return { pictures: [new Texture(imgs[0]), new Texture(imgs[1])], turned: false };
 }
 
 export function mountGlobe(canvas: HTMLCanvasElement, opts: GlobeOptions): GlobeApi {
@@ -335,6 +321,8 @@ void main() {
       sun: { value: new Vector3(0, 0, 1) },
       light: { value: new Vector3(-2, 3, 4).normalize() },
       fade: { value: 0 },
+      // (1: the pictures came as bitmaps, their top row first: read the other way up, `worldPictures`)
+      turned: { value: 0 },
     },
     vertexShader: `varying vec2 vUv;
 varying vec3 vPos;
@@ -354,6 +342,7 @@ uniform sampler2D paper;
 uniform vec3 sun;
 uniform vec3 light;
 uniform float fade;
+uniform float turned;
 varying vec2 vUv;
 varying vec3 vPos;
 varying vec3 vNormal;
@@ -362,7 +351,8 @@ void main() {
   vec3 n = normalize(vNormal);
   float lit = max(dot(n, light), 0.0);
   float d = smoothstep(${DUSK[0].toFixed(3)}, ${DUSK[1].toFixed(3)}, dot(normalize(vPos), sun));
-  vec3 col = mix(texture2D(night, vUv).rgb * 1.2, texture2D(day, vUv).rgb * (0.8 + 0.32 * lit), d);
+  vec2 at = vec2(vUv.x, mix(vUv.y, 1.0 - vUv.y, turned));
+  vec3 col = mix(texture2D(night, at).rgb * 1.2, texture2D(day, at).rgb * (0.8 + 0.32 * lit), d);
   col += vec3(0.32, 0.12, 0.03) * d * (1.0 - d) * 1.2;
   float rim = pow(1.0 - max(dot(n, normalize(vView)), 0.0), 2.6);
   col += vec3(0.28, 0.52, 1.0) * rim * (0.1 + 0.3 * d);
@@ -539,8 +529,14 @@ void main() {
       const software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu);
       const [dayUrl, nightUrl] = renderer.capabilities.maxTextureSize >= 4096 && !w.light && !software ? w.big : w.small;
       try {
-        const [day, night] = await Promise.all([worldPicture(dayUrl), worldPicture(nightUrl)]);
-        if (gone) return false;
+        const world = await worldPictures([dayUrl, nightUrl]);
+        if (gone) {
+          for (const t of world.pictures) t.dispose();
+          return false;
+        }
+        const [day, night] = world.pictures;
+        satMat.uniforms.turned.value = world.turned ? 1 : 0;
+        canvas.dataset.pictures = world.turned ? "bitmaps" : "images";
         for (const t of [day, night]) {
           t.colorSpace = SRGBColorSpace;
           t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());

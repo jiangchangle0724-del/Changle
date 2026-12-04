@@ -479,12 +479,16 @@ Issue #44's part 1: the world inside the printed ring is real.
   phone's does. It comes up without holding the page, as the board's 3D layer does (below, "Coming up
   without holding the page"; `globe/main.ts`): everything it's ever drawn with is asked for as it's
   made, the real world's shader too, and `ready` waits for the browser to have built it (3 s at the
-  most); and each picture is decoded off the page's thread into the very pixels the graphics card
-  takes, the way up it takes them (`createImageBitmap`, turned as it's decoded; where a browser
-  doesn't turn it, found out with two dots, the image as before), sent a task each, and let go of
-  once sent. On a computer with nothing cached the globe's first frame held the page a fifth of a
-  second, and its two big pictures a quarter between them (a sixth and a tenth: the browser turned
-  and copied each on the page's thread as it was sent) (measured, 12-04).
+  most); and each picture is fetched and decoded off the page's thread into the very pixels the
+  graphics card takes (`createImageBitmap` on the file's bytes), sent a task each, and let go of
+  once sent. A bitmap's top row is the card's first, where an image's is its last, so the shader
+  reads these the other way up (`turned`); the browser isn't asked to turn them, which it does on
+  the page's thread. Where a browser can't, images as before. On a computer with nothing cached
+  the globe's first frame held the page a fifth of a second, and its two 4096x2048 pictures a
+  quarter between them, sent as images (the browser decoded, turned and copied each on the page's
+  thread as it was sent). Made into bitmaps from the images, the same work came a moment earlier,
+  a tenth each; from the files' bytes, about 10 ms each (three times that if the browser is asked
+  to turn them), and 0.04 and 0.02 s to send (measured, 12-04).
 * **The ring's colours.** Each city's space is washed in its region's colour, mixed into the navy as light
   mixes (20%, `tint` in `RoundBoard.tsx`), so the ring reads as the regions' posters round the world; the
   names stay at 4.4:1 or more against it.
