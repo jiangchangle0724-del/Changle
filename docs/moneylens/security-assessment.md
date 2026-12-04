@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.39, 3 December 2026. It records the choices the requirements leave to this document
+Version 0.40, 3 December 2026. It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -88,7 +88,9 @@ since 27 November, and deleting an account waits seven days since 29 November (#
 `accounts-requests.md` item 5), and puts an erasing off as what is done here does (1.11). Version
 0.39 adds closing MoneyLens (1.23), and what the independent review before Phase 3 changed: a
 day's count of writes (section 3), and a count of wrong proofs for each device that has opened
-the vault, apart from the strangers' (1.9, card C35).
+the vault, apart from the strangers' (1.9, card C35). Version 0.40 records D1′ (1.24): the
+changle.ca sign-in opens the vault and the server keeps its key, which changes what this
+document's first sections promise for every vault made from 3 December 2026 on.
 
 ## 1. The vault
 
@@ -2477,6 +2479,56 @@ shut, everything after, the closing called off; a shut gate taking the cookie
 `reviews/closing-sonnet.md`). In the browser: the notice on the screen asking
 for the passphrase, on the open vault with its button to Privacy and data, and the screen that
 would make a vault (`npm run test:app`, three pictures, axe).
+
+### 1.24 Opening with the sign-in (D1′, card C38)
+
+Steve's decision of 3 December 2026 (`account-key.md`, `docs/moneylens.md` D1): a vault opens with
+the changle.ca sign-in, and there is no passphrase, recovery code or passkey to keep. Records are
+still sealed on the device with the vault's key (1.1, 1.6 unchanged); what changes is who holds
+that key.
+
+**The key, kept.** A new kind of way in, `account`. The device makes the 32-byte key as before
+and sends it once, with `vault/start`. The server seals it with AES-GCM under the server key (a
+fresh 12-byte IV; additional data the JSON array `["moneylens/account/v1", account, vault]`) and
+keeps the IV and the 48 sealed bytes in `ways`. The key is never stored, logged or echoed in the
+clear; the bytes that held it are zeroed once sealed.
+
+**The server key.** 32 random bytes made by the Registry the first time a vault object asks, in a
+one-row table of its own, apart from every account's records. Only the vault objects reach it, by
+a call between objects; no route of the Worker and nothing in the `Internal` entrypoint does. Each
+vault object imports it once as a non-exportable AES-GCM key and keeps that in memory. No
+Cloudflare secret was added: the point is that the key and the records are in different stores.
+
+**Opening.** `vault/open` gives the key, as standard base64, to a signed-in session of the account
+and marks that session unlocked, as a right proof did. It is counted in the day's writes, noted as
+`unlocked`, and it does not call off an erasing (nothing was shown that only the person has).
+The sealing and opening wait on the crypto, so they run before `act`, and only for a request whose
+session checked; `act` then checks again, without waiting, the session, the gate, the vault held,
+and that the way's id and sealed bytes are still those that were opened, so an erase or a new
+vault in between wins. A vault with no `account` way answers `409 old-vault`.
+
+**Old vaults.** A vault made with a passphrase can't be opened by the screens any more (they ask
+for no secret). It can be erased at once by a signed-in session of its account: under D1′ the
+account is what opens a vault, so it may erase one it can't open. A vault with an `account` way
+still needs its session unlocked to be erased. The old kinds' server code (proofs, `vault/replace`,
+passkeys, known devices) stays, unused by the screens.
+
+**What it gives up.** Section 2's first point stands, and two promises go: a copy of both stores
+(in practice, the Cloudflare account) reads every vault, and whoever can sign in to the changle.ca
+account (its mailbox) can open it. The operator is able to read stored records; the privacy notice
+(version 3) and the terms (version 2) say so, and that no tool for it exists. Losing a secret no
+longer loses a vault, and losing the mailbox is losing the way in.
+
+**Tested.** On Node (`tests/account-key.test.ts`): the stored row and every table never hold the
+key's bytes (raw, hex or base64); a session of another account, a signed-out request and a request
+after the erase can't open it; the server key is made once and kept; opening counts in the day's
+writes; an old vault erased by a signed-in session at once, an account vault not without being
+unlocked; making and opening again gives the same records. Through the platform
+(`tests/platform/server.test.ts`): the key kept across the server stopping and starting. In the
+browser (`npm run test:app`): a vault made without a passphrase, opened by itself on reload and
+after signing in again, and an old vault erased and started again. Written by Codex, reviewed by
+Claude Opus 5.5 (SEC-9, `reviews/c38-account-key-claude.md`). A second look at the server half by
+another model is still to come (Antigravity's quota is out until 5 December).
 
 ## 2. Limits (the reason for VAULT-6's wording)
 
