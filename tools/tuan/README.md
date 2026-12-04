@@ -150,7 +150,11 @@ tests), a picture tapped grows into the details sheet on a copy over everything 
 back-button step come at once, as every sheet's do), and the details show all of the picture on a
 blur of itself. A new order's page draws its tick and lets off a short burst of paper
 (`ui/confetti.ts`), and every order shows its way as five steps: placed, confirmed, paid, arrived,
-picked up or delivered.
+picked up or delivered. Above them, as a delivery app does, a line says where the order is and what
+comes next (waiting for the merchant, pay with the order's code, waiting for the goods, come to the
+pickup point in its hours, picked up: `stageOf` in `ui/Order.tsx`). Until it's handed over or
+cancelled, the page asks again every 20 seconds while it's on screen and as soon as it's looked at
+again (`LIVE_MS`), says what changed in a toast (`changeOf`), and the step that came fills in.
 
 A shop dresses its own page (`src/engine/look.ts`, kept as JSON on its row, `migrations/0009_look.sql`;
 the page to do it is `/tuan/my/s/<shop>`, 装修店铺): a style (clean, warm, bold), a color from the
@@ -351,8 +355,9 @@ they agree after a crowd of orders, changes and cancellations at once.
 - **The goods are in**: a merchant says so on the group buy's page (货到了), with a line on when
   and where if they like (200 characters at most; `offers.arrived_at`, `arrived_note`,
   `migrations/0008_arrived.sql`). The group buy's page shows it at the top, and each order's page
-  too (come and pick yours up, or it's on its way), but not once the order is handed over or if it
-  was cancelled. The merchant's page has a note to copy for the group (the group buy, the line, the
+  says it in its line on where the order is (come to your pickup point, or it's coming as
+  arranged, with the merchant's line), but not once the order is handed over or if it was
+  cancelled. The merchant's page has a note to copy for the group (the group buy, the line, the
   link), a way to change the line, and one to take it all back. Nobody is messaged: buyers learn it
   from the group and the pages. A card says only what the group
   buy's own page already shows: the order count is left out where the list of who's in is off.
