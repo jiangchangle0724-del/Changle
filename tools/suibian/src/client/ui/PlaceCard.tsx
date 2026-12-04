@@ -147,7 +147,6 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
             </span>
           )}
           <h3>{p.name}</h3>
-          {matched ? <span class="matched-tag" ref={tagEl}>{t("matchTag")}</span> : heat > 0 && <span class="heat num" ref={heatEl}>{t("heat", { n: heat })}</span>}
         </div>
         {!!p.badges?.length && (
           <p class="badges">
@@ -200,8 +199,10 @@ export function PlaceCard({ c, ranked, compact, occasion, children, vetoed, matc
               ))}
           </>
         )}
-        {!!c.reasons.length && (
+        {/* Who wants it leads the reasons' line, so the name keeps the whole width (Codex's review, 2026-12-03). */}
+        {(matched || heat > 0 || !!c.reasons.length) && (
           <p class="reasons">
+            {matched ? <span class="matched-tag" ref={tagEl}>{t("matchTag")}</span> : heat > 0 && <span class="heat num" ref={heatEl}>{t("heat", { n: heat })}</span>}
             {c.reasons.map((r) => (
               <span key={r} class={`reason ${r}`}>
                 {reasonText(r, c, occasion)}
