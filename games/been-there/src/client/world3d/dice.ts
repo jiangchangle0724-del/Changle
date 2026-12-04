@@ -3,7 +3,11 @@
 // faces up are the throw's, the same on every screen). Where they are is worked out from the time
 // since they left the hand, not stepped frame by frame: a screen that comes in late sees them where
 // they are by then, and one that comes in after sees them lying there.
-import { CanvasTexture, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Vector3 } from "three";
+// Every throw's dice are these: a move's (the ride tells the layer, ui/Ride.tsx), and any other's (another
+// team's on a phone, a throw that moved no token: ui/Board.tsx useToss), whose sum pops over the dice
+// here, a little sign facing the viewer. And while a phone's own throw waits for the server's answer
+// the dice shake in the air (in the hand), and are thrown from there.
+import { CanvasTexture, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Sprite, SpriteMaterial, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 const RAD = Math.PI / 180;
@@ -35,6 +39,15 @@ const KNOCK_MS = 280;
 const KNOCK_UP = 20;
 /** Gone: they shrink away in this long (s). */
 const LEAVE = 0.26;
+/** A throw no ride plays: its sum pops over the dice this long after they left the hand (they lie
+ * still by then), in this long (ms). */
+export const SUM_AT = 760;
+const SUM_IN = 220;
+/** In the hand, the throw not answered yet: the dice shake in the air this far back toward the viewer
+ * from where they'll lie and this high, going round each other this far apart so many times a second,
+ * bobbing this much; they come in this long (s). A throw within `soon` (s) of the hand is thrown from
+ * it, eased out of the shake in `blend` (ms). */
+const HELD = { back: 170, high: 150, apart: 46, round: 2.1, bob: 12, grow: 0.12, soon: 0.3, blend: 150 };
 
 /** The local direction of each face's value (opposite faces add up to 7), and which of the cube's
  * six sides (+x, -x, +y, -y, +z, -z) wears it. */
@@ -75,22 +88,18 @@ export interface DiceIn {
   seat: number;
   /** Doubles: ms since the two knocked together; null: not (yet). */
   knock: number | null;
+  /** What the throw makes ("7", or "7 → 0"), to pop over the dice once they lie: for a throw no ride
+   * plays (a ride's sum is the page's own). */
+  sum?: string;
 }
 
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 
-/**
- * Lay a throw out: `values` thrown by the team standing at `mover` (board units, the table unturned),
- * the camera's `yaw`, everyone's tokens at `tokens`. The dice come from the viewer's side and lie on
- * the board's inner band beside the thrower, clear of the tokens, on whichever side has room.
- */
-export function layThrow(key: number, values: number[], mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number): Throw[] {
-  const r = rand(key * 7919 + 13);
+/** Beside the thrower at `mover`: the nearest stretch of the band with room for `n` dice clear of the
+ * `tokens`, the viewer's side of it for choice (an angle round the board). */
+function spot(mover: { x: number; y: number }, tokens: { x: number; y: number }[], toViewer: Vector3, n: number): number {
   const phi = Math.atan2(mover.y, mover.x);
-  const toViewer = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-  const n = values.length;
-  // Beside the thrower: the nearest stretch of the band with room, the viewer's side of it for choice.
   let best = { score: -Infinity, a: phi };
   for (const d of [24, -24, 38, -38, 52, -52, 68, -68, 90, -90]) {
     const a = phi + d * RAD;
@@ -108,7 +117,20 @@ export function layThrow(key: number, values: number[], mover: { x: number; y: n
     const score = (room >= CLEAR ? 1000 : room) - Math.abs(d) * 2 + 20 * (Math.cos(a) * toViewer.x + Math.sin(a) * toViewer.z);
     if (score > best.score) best = { score, a };
   }
-  const a = best.a;
+  return best.a;
+}
+
+/**
+ * Lay a throw out: `values` thrown by the team standing at `mover` (board units, the table unturned),
+ * the camera's `yaw`, everyone's tokens at `tokens`. The dice come from the viewer's side and lie on
+ * the board's inner band beside the thrower, clear of the tokens, on whichever side has room. `held`:
+ * where each die is in the hand, if they were shaking there (they're let go from where they are).
+ */
+export function layThrow(key: number, values: number[], mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, held?: Vector3[]): Throw[] {
+  const r = rand(key * 7919 + 13);
+  const toViewer = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+  const n = values.length;
+  const a = spot(mover, tokens, toViewer, n);
   const out: Throw[] = [];
   for (let i = 0; i < n; i++) {
     const o = (i - (n - 1) / 2) * (DIE + 12);
@@ -118,6 +140,7 @@ export function layThrow(key: number, values: number[], mover: { x: number; y: n
     const back = toViewer.clone().applyAxisAngle(Y, (r() - 0.5) * 30 * RAD);
     const from = to.clone().addScaledVector(back, BACK * (0.92 + r() * 0.16));
     from.y = HIGH * (0.9 + r() * 0.2);
+    if (held?.[i]) from.copy(held[i]);
     // How it lies: its roll up, turned any way round.
     const up = new Vector3(...(FACES[values[i]] ?? FACES[1]));
     const rest = new Quaternion().setFromUnitVectors(up, Y).premultiply(new Quaternion().setFromAxisAngle(Y, r() * Math.PI * 2));
@@ -129,8 +152,23 @@ export function layThrow(key: number, values: number[], mover: { x: number; y: n
   return out;
 }
 
+/** Where the hand is over the board: the viewer's side of where a throw by the team at `mover` would lie. */
+export function handOver(mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, out: Vector3): Vector3 {
+  const toViewer = out.set(Math.sin(yaw), 0, Math.cos(yaw));
+  const a = spot(mover, tokens, toViewer, 2);
+  return out.set(Math.cos(a) * BAND + toViewer.x * HELD.back, HELD.high, Math.sin(a) * BAND + toViewer.z * HELD.back);
+}
+
 const M = new Matrix4();
 const SPIN = new Quaternion();
+const TUMBLE = [new Vector3(1, 0.45, 0.2).normalize(), new Vector3(-0.3, 0.5, 1).normalize()];
+
+/** A die in the hand, `s` seconds into the shake: the `i`th of `n` going round the hand's middle `over`. */
+export function heldAt(i: number, n: number, s: number, over: Vector3, pos: Vector3, quat: Quaternion): void {
+  const a = s * Math.PI * 2 * HELD.round + (i * Math.PI * 2) / n;
+  pos.set(over.x + Math.cos(a) * HELD.apart, over.y + Math.sin(a * 2 + i * 1.7) * HELD.bob, over.z + Math.sin(a) * HELD.apart);
+  quat.setFromAxisAngle(TUMBLE[i % 2], s * Math.PI * 2 * (2.1 + i * 0.5)).premultiply(SPIN.setFromAxisAngle(Y, s * 4 + i * 2));
+}
 
 /**
  * Where a die is `ms` after its throw began: its middle into `pos`, how it's turned into `quat`. In the
@@ -204,6 +242,50 @@ function face(v: number, c: { face: string; edge: string; pip: string; red: stri
   return t;
 }
 
+/** A throw's sum on a little sign: the page's .dice-sum (the board's paper, its ink round it and in
+ * the number), drawn here because it stands in the room, over the dice, facing the viewer. */
+function sign(c: { paper: string; ink: string; font: string }) {
+  const W = 384;
+  const H = 128;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  const g = cv.getContext("2d")!;
+  const tex = new CanvasTexture(cv);
+  tex.colorSpace = SRGBColorSpace;
+  const font = `800 78px ${c.font}`;
+  // (the sign's height of the picture's: the pill and the ink round it)
+  const h = H - 22;
+  const write = (text: string) => {
+    g.clearRect(0, 0, W, H);
+    g.font = font;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const w = Math.min(W - 14, Math.max(h * 1.25, g.measureText(text).width + 62));
+    const x = (W - w) / 2;
+    const y = (H - h) / 2;
+    const r = h / 2;
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+    g.fillStyle = c.paper;
+    g.fill();
+    g.lineWidth = 8;
+    g.strokeStyle = c.ink;
+    g.stroke();
+    g.fillStyle = c.ink;
+    g.fillText(text, W / 2, H / 2 + 5);
+    tex.needsUpdate = true;
+  };
+  return { tex, write, font, ratio: W / H, fill: (h + 8) / H };
+}
+
+const Q = new Quaternion();
+
 /** The dice on the board: one or two, made once and thrown again and again. */
 export class Dice3D {
   root = new Group();
@@ -213,10 +295,31 @@ export class Dice3D {
   private gone = 1;
   private glow = new Color("#ffcf7a");
   private pos = new Vector3();
+  /** The throw's age as last told (ms), and whether its doubles are knocking: for `moving`. */
+  private t = 0;
+  private knocking = false;
+  /** In the hand: for how long (s; 0: not), where its middle is, and how long a throw is still thrown
+   * from it (s). */
+  private held = 0;
+  private over = new Vector3();
+  private soon = 0;
+  /** Out of the hand into the throw: where each die was let go and how it was turned, and how far the
+   * easing out of the shake has got (1: done). */
+  private letGo = [
+    { p: new Vector3(), q: new Quaternion() },
+    { p: new Vector3(), q: new Quaternion() },
+  ];
+  private ease = 1;
+  /** The sum's sign: what it says, how far it has popped out (of 1), and whether it's fading away. */
+  sum: Sprite;
+  private sayer: ReturnType<typeof sign>;
+  private said = "";
+  private pop = 1;
+  private fading = false;
   /** Where the dice of the throw in play lie (the middle of them, board units), for the page's sum. */
   at: { x: number; y: number } | null = null;
 
-  constructor(colors: { face: string; edge: string; pip: string; red: string }) {
+  constructor(colors: { face: string; edge: string; pip: string; red: string; paper?: string; ink?: string; font?: string }) {
     const geo = new RoundedBoxGeometry(DIE, DIE, DIE, 4, DIE * 0.14);
     const faces = [1, 2, 3, 4, 5, 6].map((v) => face(v, colors));
     for (let i = 0; i < 2; i++) {
@@ -228,28 +331,70 @@ export class Dice3D {
       this.root.add(mesh);
       this.dice.push({ mesh, mats });
     }
+    this.sayer = sign({ paper: colors.paper ?? "#1c2238", ink: colors.ink ?? "#f1e6cf", font: colors.font || "system-ui, sans-serif" });
+    // (a sign, not a thing in the room's light: its own colours whatever the hour, over everything)
+    this.sum = new Sprite(new SpriteMaterial({ map: this.sayer.tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.sum.center.set(0.5, -0.3);
+    this.sum.renderOrder = 30;
+    this.sum.visible = false;
+    this.root.add(this.sum);
+    // (the page's display face in the sign's weight, if the page hasn't asked for it yet)
+    try {
+      void document.fonts?.load(this.sayer.font, "0123456789").catch(() => {});
+    } catch {
+      // (no font loading here: the sign is written in whatever the browser has)
+    }
   }
 
   /**
    * A frame. `d`: the throw in play (null: none, the dice leave). `mover`: where its thrower stands,
    * `tokens` where everyone does (board units), `yaw` the camera's, `dt` seconds since the last frame.
-   * True: a new throw has just been laid out (`at` says where).
+   * `holder`: with no throw in play, where the team stands whose dice are in the hand (the throw
+   * hasn't been answered yet), or null. True: a new throw has just been laid out (`at` says where).
    */
-  update(d: DiceIn | null, mover: { x: number; y: number } | null, tokens: { x: number; y: number }[], yaw: number, dt: number): boolean {
+  update(d: DiceIn | null, mover: { x: number; y: number } | null, tokens: { x: number; y: number }[], yaw: number, dt: number, holder: { x: number; y: number } | null = null): boolean {
     const was = this.key;
-    this.step(d, mover, tokens, yaw, dt);
+    this.step(d, mover, tokens, yaw, dt, holder);
+    this.label(d, dt);
     return this.key !== null && this.key !== was;
   }
 
-  private step(d: DiceIn | null, mover: { x: number; y: number } | null, tokens: { x: number; y: number }[], yaw: number, dt: number): void {
+  private step(d: DiceIn | null, mover: { x: number; y: number } | null, tokens: { x: number; y: number }[], yaw: number, dt: number, holder: { x: number; y: number } | null): void {
     if (d && mover && d.key !== this.key) {
       this.key = d.key;
-      this.lay = layThrow(d.key, d.values, mover, tokens, yaw);
+      // (shaking in the hand a moment ago: let go from where they are)
+      const held = this.soon > 0 && d.values.length === this.dice.length && this.dice.every((x) => x.mesh.visible);
+      if (held)
+        this.dice.forEach((x, i) => {
+          this.letGo[i].p.copy(x.mesh.position);
+          this.letGo[i].q.copy(x.mesh.quaternion);
+        });
+      this.lay = layThrow(d.key, d.values, mover, tokens, yaw, held ? this.letGo.map((l) => l.p) : undefined);
+      this.ease = held ? 0 : 1;
       this.gone = 0;
       this.at = { x: this.lay.reduce((s, t) => s + t.to.x, 0) / this.lay.length, y: this.lay.reduce((s, t) => s + t.to.z, 0) / this.lay.length };
     }
     if (!d || d.key !== this.key) {
-      // (the throw is over: they shrink away where they lie)
+      this.knocking = false;
+      if (!d && holder) {
+        // In the hand: the two go round each other in the air, tumbling, until the throw comes.
+        this.key = null;
+        this.held += dt;
+        this.soon = HELD.soon;
+        handOver(holder, tokens, yaw, this.over);
+        const k = Math.min(1, this.held / HELD.grow);
+        this.dice.forEach((die, i) => {
+          die.mesh.visible = true;
+          heldAt(i, this.dice.length, this.held, this.over, die.mesh.position, die.mesh.quaternion);
+          die.mesh.scale.setScalar(Math.max(0.001, k * (2 - k)));
+          for (const m of die.mats) m.emissiveIntensity = 0;
+        });
+        this.gone = 0;
+        return;
+      }
+      this.held = 0;
+      this.soon = Math.max(0, this.soon - dt);
+      // (the throw is over, or the hand opened with nothing thrown: they shrink away where they are)
       if (this.gone < 1) {
         this.gone = Math.min(1, this.gone + dt / LEAVE);
         const k = 1 - this.gone * this.gone;
@@ -261,15 +406,25 @@ export class Dice3D {
       if (!d) this.key = null;
       return;
     }
+    this.held = 0;
+    this.soon = 0;
+    this.t = d.t;
     const n = this.lay.length;
     // Doubles: a hop toward each other and a glow, once.
     const kn = d.knock !== null && n === 2 ? Math.min(1, d.knock / KNOCK_MS) : null;
     const hop = kn !== null && kn < 1 ? Math.sin(kn * Math.PI) : 0;
+    this.knocking = kn !== null && kn < 1;
+    // (out of the hand: eased from the shake into the throw's own way)
+    const w = this.ease < 1 ? this.ease * this.ease * (3 - 2 * this.ease) : 1;
     this.dice.forEach((die, i) => {
       const th = this.lay[i];
       die.mesh.visible = !!th;
       if (!th) return;
       dieAt(th, d.t, die.mesh.position, die.mesh.quaternion);
+      if (w < 1) {
+        die.mesh.position.lerpVectors(this.letGo[i].p, die.mesh.position, w);
+        die.mesh.quaternion.copy(Q.slerpQuaternions(this.letGo[i].q, die.mesh.quaternion, w));
+      }
       die.mesh.scale.setScalar(1);
       if (hop) {
         const other = this.lay[1 - i].to;
@@ -280,11 +435,48 @@ export class Dice3D {
       }
       for (const m of die.mats) m.emissiveIntensity = hop * 0.26;
     });
+    if (this.ease < 1) this.ease = Math.min(1, this.ease + (dt * 1000) / HELD.blend);
+  }
+
+  /** The sum's sign: it pops out over the dice once they lie, and goes with them. */
+  private label(d: DiceIn | null, dt: number): void {
+    const mat = this.sum.material;
+    const on = !!d && d.key === this.key && d.sum !== undefined && d.t >= SUM_AT && !!this.at;
+    if (on) {
+      if (d!.sum !== this.said) {
+        this.said = d!.sum!;
+        this.sayer.write(this.said);
+      }
+      const p = Math.min(1, (d!.t - SUM_AT) / SUM_IN);
+      // (a little past its size and back)
+      const c = 1.70158;
+      this.pop = 0.55 + 0.45 * (1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2));
+      mat.opacity = Math.min(1, p * 4);
+      this.sum.position.set(this.at!.x, DIE, this.at!.y);
+      this.sum.visible = true;
+      this.fading = false;
+    } else if (this.sum.visible) {
+      mat.opacity = Math.max(0, mat.opacity - dt / LEAVE);
+      this.fading = mat.opacity > 0;
+      if (!this.fading) this.sum.visible = false;
+    }
+  }
+
+  /** How big the sum's sign is drawn: `px` high on the screen, where a screen pixel there is `perPx`
+   * of the view's own units (a sprite's size is the view's, not the board's: main.ts). */
+  sumSize(perPx: number, px: number): void {
+    const h = (px / this.sayer.fill) * perPx * this.pop;
+    this.sum.scale.set(h * this.sayer.ratio, h, 1);
   }
 
   /** Shrinking away: the scene isn't at rest yet. */
   get leaving(): boolean {
-    return this.gone > 0 && this.gone < 1;
+    return (this.gone > 0 && this.gone < 1) || this.fading;
+  }
+
+  /** In the hand, in the air, knocking together or the sum popping out: the scene isn't at rest. */
+  get moving(): boolean {
+    return this.held > 0 || this.ease < 1 || this.knocking || (this.key !== null && this.t < SUM_AT + SUM_IN + 60);
   }
 
   /** For tests: each die on the board now, where it is and which face is up. */
@@ -304,5 +496,10 @@ export class Dice3D {
         }
         return { x: Math.round(d.mesh.position.x), y: +d.mesh.position.y.toFixed(1), z: Math.round(d.mesh.position.z), up: best, flat: +most.toFixed(3) };
       });
+  }
+
+  /** For tests: what the sum's sign says (null: it isn't up), and whether the dice are in the hand. */
+  debugToss(): { sum: string | null; hand: boolean } {
+    return { sum: this.sum.visible && !this.fading ? this.said : null, hand: this.held > 0 };
   }
 }

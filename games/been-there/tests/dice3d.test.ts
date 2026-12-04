@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { DIE, HITS, dieAt, layThrow } from "../src/client/world3d/dice";
+import { DIE, HITS, dieAt, handOver, heldAt, layThrow } from "../src/client/world3d/dice";
 
 const RAD = Math.PI / 180;
 const HALF = DIE / 2;
@@ -103,4 +103,51 @@ test("a throw is the same on every screen: the same key lays the same throw, ano
     assert.ok(th.from.equals(b[i].from) && th.to.equals(b[i].to) && th.axis.equals(b[i].axis) && th.rest.equals(b[i].rest));
     assert.ok(!th.axis.equals(c[i].axis));
   });
+});
+
+test("in the hand the dice shake in the air on the viewer's side of where they'll lie, apart; thrown, they leave from where they are and lie where any throw would", () => {
+  const over = new Vector3();
+  const p = [new Vector3(), new Vector3()];
+  const q = new Quaternion();
+  const pos = new Vector3();
+  const quat = new Quaternion();
+  const was = [new Vector3(), new Vector3()];
+  for (let key = 1; key <= 30; key++) {
+    const yaw = key * 0.37;
+    const at = key * 47;
+    const tokens = [spot(at), spot(at + 20), spot(at + 170)];
+    const plain = layThrow(key, [3, 4], tokens[0], tokens, yaw);
+    handOver(tokens[0], tokens, yaw, over);
+    // The hand: back toward the viewer from where the two will lie.
+    const lie = plain[0].to.clone().add(plain[1].to).multiplyScalar(0.5);
+    const off = over.clone().sub(lie).setY(0);
+    assert.ok(off.length() > 120 && off.length() < 220, `how far back: ${off.length().toFixed(0)}`);
+    assert.ok(off.normalize().dot(new Vector3(Math.sin(yaw), 0, Math.cos(yaw))) > 0.97, "on the viewer's side");
+    for (let s = 0; s <= 1.5; s += 0.008) {
+      for (const i of [0, 1]) {
+        heldAt(i, 2, s, over, p[i], q);
+        assert.ok(p[i].y - reach(q) > 60, "well off the board");
+        if (s) assert.ok(p[i].distanceTo(was[i]) < 12, `a die jumped in the hand at ${s.toFixed(2)} s`);
+        was[i].copy(p[i]);
+      }
+      assert.ok(p[0].distanceTo(p[1]) > DIE * 1.5, `apart at ${s.toFixed(2)} s`);
+    }
+    // Thrown from there: each leaves from where it was, and the throw ends as it would have.
+    const held = layThrow(key, [3, 4], tokens[0], tokens, yaw, [p[0].clone(), p[1].clone()]);
+    held.forEach((th, i) => {
+      assert.ok(th.from.equals(p[i]), "let go from where it was");
+      assert.ok(th.to.equals(plain[i].to) && th.rest.equals(plain[i].rest), "lying as any throw");
+      dieAt(th, th.later, pos, quat);
+      assert.ok(Math.hypot(pos.x - p[i].x, pos.z - p[i].z) < 1e-6 && Math.abs(pos.y - p[i].y) < 22, "the throw starts at the hand");
+      let highest = 0;
+      for (let ms = 0; ms <= 1000; ms += 4) {
+        dieAt(th, ms, pos, quat);
+        assert.ok(pos.y - reach(quat) > -1e-6, `through the board at ${ms} ms`);
+        highest = Math.max(highest, pos.y);
+      }
+      assert.ok(highest < 520, `how high: ${highest.toFixed(0)}`);
+      dieAt(th, LONG, pos, quat);
+      assert.ok(new Vector3(...FACES[i ? 4 : 3]).applyQuaternion(quat).y > 0.999999 && Math.abs(pos.y - HALF) < 1e-6);
+    });
+  }
 });

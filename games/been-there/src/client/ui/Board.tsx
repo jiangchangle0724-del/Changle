@@ -18,13 +18,13 @@ import { serverNow, update } from "../store";
 import { LocalMoney } from "./Local";
 import { SheetFrame } from "./Photo";
 import { LandStamp, Ride, mix, placeCamLayers, project, rest, viewBoard } from "./Ride";
-import { stage } from "./stage3d";
+import { stage, type TossNow } from "./stage3d";
 import { moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
 import { globeWanted } from "./GlobeLayer";
 import { World3D } from "./World3D";
 import { world3dWanted } from "./want3d";
-import { useThrowing } from "./throwing";
+import { thrownAt, useThrowing } from "./throwing";
 import { useWorldMoment } from "./World";
 import { aimOf, type Aim } from "./aim";
 import { SPOT_MS, justSpotted, useSpot } from "./spot";
@@ -320,6 +320,50 @@ function useFocus(v: RoomView, tv: boolean): { focus: number; at: number } {
   return { focus: turnRef.current.pos, at: 180 };
 }
 
+/** How long a throw no ride plays stays on the 3D board (ms): its dice fly in and lie there, their sum
+ * over them; doubles a little longer, for their call. */
+const TOSS_MS = { plain: 2800, doubles: 3600 };
+
+type Thrown = { id: number; at: number; e: Extract<GameEvent, { t: "roll" }> };
+/** The table's latest throw, anyone's. */
+function latestThrow(v: RoomView): Thrown | null {
+  for (let i = v.feed.length - 1; i >= 0; i--) {
+    const f = v.feed[i];
+    if (f.t === "game" && f.e.t === "roll") return { id: f.id, at: f.at, e: f.e };
+  }
+  return null;
+}
+
+/**
+ * With the 3D board every throw's dice are real ones on it (world3d/dice.ts). A move this screen plays
+ * tells the layer of its throw itself (ui/Ride.tsx); any other is told here (`stage.toss`), for as
+ * long as it's fresh: another team's on a phone, and a throw that moved no token or that no ride
+ * played (the third doubles, a car permit's, one with something on a clock up). `hit`: the table's
+ * latest throw; `ride`: the move this screen is playing; `on`: the 3D board is up.
+ */
+function useToss(hit: Thrown | null, ride: RidePlan | null, on: boolean) {
+  // (a throw a ride has played, even one cut short, isn't thrown again)
+  const ridden = useRef(-1);
+  if (ride?.rolled) ridden.current = ride.key;
+  const key = on && hit && hit.id !== ridden.current ? hit.id : null;
+  useEffect(() => {
+    if (key === null || !hit) return;
+    const doubles = !!hit.e.doubles && hit.e.dice.length === 2;
+    const left = hit.at + (doubles ? TOSS_MS.doubles : TOSS_MS.plain) - serverNow();
+    if (left <= 0) return;
+    const sum = hit.e.dice.reduce((a, b) => a + b, 0);
+    const toss: TossNow = { key: hit.id, values: hit.e.dice, at: hit.at, seat: hit.e.p, sum: hit.e.steps === sum ? `${sum}` : `${sum} → ${hit.e.steps}`, doubles };
+    stage.toss = toss;
+    const id = window.setTimeout(() => {
+      if (stage.toss === toss) stage.toss = null;
+    }, left);
+    return () => {
+      clearTimeout(id);
+      if (stage.toss === toss) stage.toss = null;
+    };
+  }, [key]);
+}
+
 export function Board({
   v,
   big,
@@ -432,6 +476,25 @@ export function Board({
   // tokens step aside while they show.
   const w3dWanted = world3dWanted();
   const [w3d, setW3d] = useState(false);
+  // Real dice for every throw (world3d/dice.ts): the ones no ride here plays; and this phone's own,
+  // in the hand from the tap until the server's answer (a throw by anyone since the tap) comes.
+  const thrown = latestThrow(v);
+  useToss(thrown, ride ?? null, w3d);
+  // (the table's latest throw as the tap found it is the one this page had drawn before: a game played
+  // on this phone alone answers in the same breath, and its dice are never in the hand)
+  const tap = useRef({ at: -Infinity, last: -1 });
+  const drawnThrow = useRef(-1);
+  if (tap.current.at !== thrownAt()) tap.current = { at: thrownAt(), last: drawnThrow.current };
+  drawnThrow.current = thrown?.id ?? -1;
+  const holding = w3d && throwing && !ride && tap.current.last === drawnThrow.current && v.you.seats.includes(s.turn) ? s.turn : null;
+  useEffect(() => {
+    if (holding === null) return;
+    const hand = { seat: holding };
+    stage.hand = hand;
+    return () => {
+      if (stage.hand === hand) stage.hand = null;
+    };
+  }, [holding]);
   // (the 3D board's globe has come up in the middle: the flat map steps aside)
   const [globe3d, setGlobe3d] = useState(false);
   // (the team dancing Rio's samba dances it on the board too: the layer reads the lesson's clock itself)

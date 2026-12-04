@@ -4461,6 +4461,11 @@ h2.departures {
   pointer-events: none;
   animation: moment-out 2.8s linear both;
 }
+/* (the 3D board's dice are real ones, lying beside the thrower at the bottom: only the doubles' call
+   is drawn, higher, where a move's is: .ride-doubles.big) */
+.tv-dice.real {
+  top: 30%;
+}
 /* Phone: the team that rolled sees its throw in the middle of the screen. */
 .roll-moment {
   position: fixed;

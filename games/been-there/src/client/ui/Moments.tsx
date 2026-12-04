@@ -13,6 +13,7 @@ import { reducedMotion } from "./Board";
 import { SeatChip } from "./common";
 import { rideUrgent, type RidePlan } from "./ridePlan";
 import { DoublesCall, Police, doublesKind } from "./Doubles";
+import { realDice } from "./stage3d";
 import { notesFor } from "./notes";
 
 interface Hit<T> {
@@ -65,10 +66,14 @@ export function TvDice({ v, played }: { v: RoomView; played?: RidePlan | null })
   if (played?.rolled && hit.at >= played.start - 50 && hit.at - played.start <= 1000) return null;
   const roll = hit.x;
   const dbl = doublesKind(roll);
+  // (with the 3D board the dice are real ones thrown onto it, their sum over them: world3d/dice.ts,
+  // ui/Board.tsx useToss; what's left for the page is the doubles' call and lights)
+  const real = realDice();
+  if (real && !dbl) return null;
   return (
-    <div class={`tv-dice${dbl ? " knock" : ""}`} key={hit.id} aria-hidden="true">
-      <Dice dice={roll.dice} seed={hit.id} size={70} />
-      <p class="dice-sum num">{thrown(roll)}</p>
+    <div class={`tv-dice${dbl ? " knock" : ""}${real ? " real" : ""}`} key={hit.id} aria-hidden="true">
+      {!real && <Dice dice={roll.dice} seed={hit.id} size={70} />}
+      {!real && <p class="dice-sum num">{thrown(roll)}</p>}
       {dbl && <DoublesCall kind={dbl} />}
       {dbl === "speeding" && <Police />}
     </div>
@@ -89,10 +94,13 @@ export function RollMoment({ v, short }: { v: RoomView; short?: boolean }) {
   const ms = dbl ? 2700 : short ? 1350 : 1700;
   const roll = useFresh(v, mine, ms);
   if (!roll || rideUrgent(v)) return null;
+  // (real dice on the 3D board, as the big screen's above: only the doubles' call is the page's)
+  const real = realDice();
+  if (real && !dbl) return null;
   return (
     <div class={`roll-moment${dbl ? " knock" : ""}`} key={roll.id} aria-hidden="true" style={{ "--moment": `${ms}ms` }}>
-      <Dice dice={roll.x.dice} seed={roll.id} size={76} />
-      <p class="dice-sum num">{thrown(roll.x)}</p>
+      {!real && <Dice dice={roll.x.dice} seed={roll.id} size={76} />}
+      {!real && <p class="dice-sum num">{thrown(roll.x)}</p>}
       {dbl && <DoublesCall kind={dbl} />}
     </div>
   );

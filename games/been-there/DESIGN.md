@@ -728,8 +728,23 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the frame once the camera has left them behind, and the drawn pair doesn't show (nor the pair that
   tumbles while the server answers). Doubles: the two hop toward each other and glow. They stay
   where they lie while the token walks, the camera coming down beside them, and shrink away when the
-  move is over. A throw that moves no token (out of Immigration without doubles) still shows the
-  drawn dice.
+  move is over.
+* **Every throw is thrown with them.** A throw no ride on this screen plays is told to the layer by
+  the board (`ui/Board.tsx` `useToss`, `stage.toss`): another team's on a phone, and one that moved
+  no token or that no ride played (the third doubles, a car permit's, one with something on a
+  clock up). Its dice fly in beside the thrower the same way, and its sum stands over them on a
+  little sign that faces the viewer (the page's `.dice-sum` drawn in the room: the board's paper,
+  its ink round it; "7", or "7 → 0"), 36 px high on a phone and 58 on the big screen whatever the
+  camera, popping out 760 ms after the throw; they stay 2.8 s (doubles 3.6 s, the two knocking
+  together at 980 ms with the page's call) and shrink away. The drawn pairs (`.roll-moment`,
+  `.tv-dice`) then show only the doubles' call and the police lights (`realDice()`), the big
+  screen's call higher up, clear of the dice.
+* **In the hand.** From the tap (or the shake) until the server answers, this phone's dice shake in
+  the air beside its team: the two going round each other, tumbling, 170 units back toward the
+  viewer from where they'll lie (`stage.hand`; `ui/throwing.ts`). The throw is let go from where
+  they are (`layThrow`'s `held`), eased out of the shake in 150 ms; the hand opening with nothing
+  thrown (a lost connection: 1.5 s), they shrink away. A game on one phone answers in the same
+  breath and never shows it (a test holds it open: `window.__w3dHand`).
 * **On the big screen** the board stands in the page with no frame round it: the table ends softly
   round the board and at the edge of the board's box, a round table lit in the dark; nothing lies
   on it and there's no room beyond it (`soft`), and a move's camera and its fade are the drawn
