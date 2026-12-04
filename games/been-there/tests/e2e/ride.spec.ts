@@ -46,14 +46,17 @@ type Feedback = { total: number; queued: number; script: number };
 /** Every frame: how far the board leans, whether the page got wider; and the press's feedback. */
 async function probe(p: Phone) {
   await p.page.evaluate(() => {
-    const w = window as unknown as { lean: number; wider: number; feedback: Feedback[]; marks: Record<string, number> };
+    const w = window as unknown as { lean: number; wider: number; feedback: Feedback[]; marks: Record<string, number>; landedAt: string };
     w.lean = 0;
     w.wider = 0;
     w.feedback = [];
     w.marks = {};
-    // (and the departures board as it was then: the move may be put away before the test reads it)
+    w.landedAt = "";
+    // (and the departures board as it was then, and where the stamp says the token has landed: the
+    // move may be put away before the test reads them)
     const landed = () => {
       w.marks.land = Date.now();
+      w.landedAt = document.querySelector(".stage .ride .ride-land b")?.textContent ?? "";
       w.marks.passed = document.querySelectorAll(".stage .ride .ride-board .row.pass").length;
       w.marks.lit = document.querySelectorAll(".stage .ride .ride-board .row.pass.on").length;
     };
@@ -117,8 +120,10 @@ test("我们掷骰：骰子当场就转，镜头推进、跟走、出发牌逐�
   await expect(ride).toHaveClass(/mode-fp/);
   // The play window steps aside while it plays.
   await expect(p.page.locator(".playwin")).toHaveAttribute("data-open", "0");
-  await expect(ride.locator(".ride-land")).toHaveClass(/\bon\b/, { timeout: 8_000 });
-  await expect(ride.locator(".ride-land b")).toHaveText("墨西哥城");
+  // The stamp comes down on Mexico City (noted in the page the moment it does: a page too busy to draw,
+  // GitHub's WebKit run, can have the stamp down and the move put away between two looks from here).
+  await expect.poll(async () => (await read<Record<string, number>>(p, "marks")).land ?? 0, { timeout: 8_000, message: "the stamp comes down" }).toBeGreaterThan(0);
+  expect(await read<string>(p, "landedAt")).toBe("墨西哥城");
   // The departures board flipped up the three cities on the way, each as the token got there (as it
   // was when the stamp came down: on a busy page the move can be put away before the test looks).
   const atLand = await read<Record<string, number>>(p, "marks");
