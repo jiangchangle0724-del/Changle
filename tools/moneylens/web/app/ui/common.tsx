@@ -3,8 +3,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { partsOf } from "../../../src/app/devices";
-import type { Opened } from "../../../src/app/door";
-import type { Weak } from "../../../src/vault/passphrase";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../i18n";
 
@@ -143,77 +141,6 @@ export function Note({ tone = "plain", quiet = false, children }: { tone?: "plai
       {tone === "done" ? <IconCheck /> : tone !== "plain" && <IconWarn />}
       <span>{children}</span>
     </p>
-  );
-}
-
-type SecretProps = {
-  id: string;
-  label: Key;
-  value: string;
-  onInput: (value: string) => void;
-  /** "new-password" where one is being chosen, "current-password" where one is being entered, "off" for a recovery code. */
-  autoComplete: "new-password" | "current-password" | "off";
-  /** A recovery code is shown as it is typed, whole (it is longer than a line on a phone), in the type that tells 0 from O. */
-  plain?: boolean;
-  invalid?: boolean;
-  describedBy?: string;
-  focus?: boolean;
-  disabled?: boolean;
-};
-
-/**
- * A field for a passphrase or a recovery code. A passphrase is hidden until "show" is pressed; shown, the field is
- * an ordinary one, which is also what a passphrase in Chinese needs (an input method does not work in a hidden
- * field). Nothing corrects or capitalizes what is typed: the keys pressed are the passphrase.
- */
-export function SecretField({ id, label, value, onInput, autoComplete, plain = false, invalid = false, describedBy, focus = false, disabled = false }: SecretProps) {
-  useLang();
-  const [shown, setShown] = useState(false);
-  const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (focus) ref.current?.focus();
-  }, [focus]);
-  const shared = {
-    id,
-    ref,
-    value,
-    autoComplete,
-    autoCorrect: "off",
-    spellcheck: false,
-    "aria-invalid": invalid ? ("true" as const) : undefined,
-    "aria-describedby": describedBy,
-    disabled,
-  };
-  return (
-    <div class="field">
-      <label class="field-label" for={id}>
-        {t(label)}
-      </label>
-      <div class="field-row">
-        {plain ? (
-          <textarea
-            {...shared}
-            class="code-input"
-            rows={2}
-            autoCapitalize="characters"
-            onInput={(event) => onInput(event.currentTarget.value)}
-            // (a code has no lines: Enter is "go", as in a field of one line)
-            onKeyDown={(event) => {
-              if (event.key !== "Enter" || event.isComposing) return;
-              event.preventDefault();
-              event.currentTarget.form?.requestSubmit();
-            }}
-          />
-        ) : (
-          <input {...shared} type={shown ? "text" : "password"} autoCapitalize="off" onInput={(event) => onInput(event.currentTarget.value)} />
-        )}
-        {!plain && (
-          <button type="button" class="field-toggle" aria-pressed={shown} onClick={() => setShown(!shown)}>
-            {t(shown ? "hide" : "show")}
-          </button>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -365,38 +292,4 @@ export function Head({ back, children }: { back: () => void; children: Component
       <Title>{children}</Title>
     </div>
   );
-}
-
-/** What to say of a passphrase too weak to keep (VAULT-7), by why. */
-export const WEAK: Record<Weak, Key> = { "too-short": "weakTooShort", "too-long": "weakTooLong", pattern: "weakPattern", common: "weakCommon", "few-words": "weakFewWords" };
-/** Whether what was said is what the check says of a new passphrase (its gauge says it too, under the field). */
-export const isWeak = (key: Key | null | undefined): boolean => key != null && (Object.values(WEAK) as Key[]).includes(key);
-
-/** What to say when a vault did not open. Never that the vault is lost, and a wrapper that does not fit is never a wrong passphrase. */
-export function sayOf(result: Exclude<Opened, { ok: true }>, byCode: boolean): { key: Key; values?: Record<string, number>; more?: { key: Key; values?: Record<string, number> } } {
-  switch (result.why) {
-    case "wrong-secret": {
-      const key: Key = byCode ? "wrongCode" : "wrongPassphrase";
-      if (result.left === null || result.left > 3) return { key };
-      return { key, more: result.left === 0 ? { key: "triesNone" } : { key: "triesLeft", values: { n: result.left } } };
-    }
-    case "too-many": {
-      const minutes = Math.ceil(result.again / 60_000);
-      return minutes > 90 ? { key: "tooManyHours", values: { n: Math.ceil(minutes / 60) } } : { key: "tooManyMinutes", values: { n: Math.max(1, minutes) } };
-    }
-    case "no-secret":
-      return { key: "codeTypo" };
-    case "no-way":
-      return { key: "noWay" };
-    case "unsupported":
-      return { key: "unsupported" };
-    case "changed":
-      return { key: "changed" };
-    case "busy":
-      return { key: "busy" };
-    case "offline":
-      return { key: "offlineBody" };
-    default:
-      return { key: "serverBody" };
-  }
 }

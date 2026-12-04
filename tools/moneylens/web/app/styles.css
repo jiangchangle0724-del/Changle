@@ -297,8 +297,7 @@ noscript {
   color: var(--color-text-2);
   font-size: var(--text-sm);
 }
-/* making a vault (first.tsx): its three steps, a line each, filled up to this screen's; the step itself fills in as
-   the screen arrives. Between steps the screens move on and the steps stay where they are (App.tsx, move.ts). */
+/* Shared step bar: the import screen keeps its three steps (StepBar in common.tsx). */
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -348,81 +347,6 @@ noscript {
   from {
     transform: scaleX(0);
   }
-}
-/* a new passphrase (first.tsx): a mark for each character still needed, lit as it is typed; enough, and the marks
-   close up into one line, then take the colour of what the check says once the typing stops, with its words and sign */
-.gauge {
-  display: grid;
-  gap: var(--space-2);
-}
-.gauge-marks {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  column-gap: var(--space-1);
-  height: var(--space-1);
-  transition: column-gap var(--dur-enter) var(--ease-out);
-}
-.gauge-marks span {
-  border-radius: var(--r-pill);
-  background: var(--color-line);
-  transition: background-color var(--dur-exit) var(--ease-out);
-}
-.gauge-marks .is-on {
-  background: var(--cobalt);
-}
-.gauge:not(.is-short) .gauge-marks {
-  column-gap: 0;
-}
-.gauge:not(.is-short) .gauge-marks span {
-  border-radius: var(--r-none);
-}
-.gauge:not(.is-short) .gauge-marks span:first-child {
-  border-start-start-radius: var(--r-pill);
-  border-end-start-radius: var(--r-pill);
-}
-.gauge:not(.is-short) .gauge-marks span:last-child {
-  border-start-end-radius: var(--r-pill);
-  border-end-end-radius: var(--r-pill);
-}
-.gauge.is-good .gauge-marks span {
-  background: var(--success-ink);
-}
-.gauge.is-bad .gauge-marks span {
-  background: var(--color-warning);
-}
-.gauge-said,
-.matches {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-1);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-}
-.gauge-said svg,
-.matches svg {
-  flex: none;
-  width: var(--space-4);
-  height: var(--space-4);
-  margin-top: calc(var(--space-1) / 2);
-}
-.gauge.is-good .gauge-said,
-.matches {
-  color: var(--success-ink);
-  font-weight: 600;
-}
-.gauge.is-bad .gauge-said {
-  color: var(--color-text);
-}
-.gauge.is-bad .gauge-said svg,
-.gauge.is-told .gauge-said svg {
-  color: var(--color-warning);
-}
-.gauge.is-told.is-short .gauge-marks .is-on {
-  background: var(--color-warning);
-}
-.gauge.is-told .gauge-said {
-  color: var(--color-text);
 }
 /* what to know, or what went wrong: a sign and a line, never a color alone */
 .note {
@@ -548,90 +472,10 @@ noscript {
 .field textarea:disabled {
   color: var(--color-text-2);
 }
-.field-toggle {
-  flex-shrink: 0;
-  min-width: 64px;
-  min-height: 50px;
-  padding: 0 var(--space-3);
-  border-radius: var(--r-field);
-  background: var(--color-raised);
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-/* a recovery code, typed or shown: in the type that tells 0 from O and 1 from l */
-.code-input,
-.code,
+/* copied text in a type that tells 0 from O and 1 from l */
 .copy-manual input {
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   letter-spacing: 0.04em;
-}
-/* a recovery code to write down (first.tsx): a card of its own, with the wallet's soft light; its groups in rows of
-   three, each numbered in the order it is typed (drawn only: not read out, not copied) */
-.code-card {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  gap: var(--space-4);
-  overflow: hidden;
-  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
-  border-radius: var(--r-tile);
-  background: var(--color-paper);
-  box-shadow: var(--shadow-card);
-}
-.code-card-light {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  opacity: 0.4;
-  filter: blur(var(--space-6));
-  pointer-events: none;
-}
-.code-card-light circle {
-  fill: currentColor;
-}
-.code-card-light .is-near {
-  color: var(--gel-periwinkle);
-}
-.code-card-light .is-far {
-  color: var(--gel-aqua);
-}
-.code-card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-}
-.code-card-brand {
-  color: var(--color-text);
-  font-size: var(--text-sm);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.code {
-  display: grid;
-  grid-template-columns: repeat(3, max-content);
-  gap: var(--space-4) var(--space-6);
-  counter-reset: code-group;
-  font-size: var(--text-xl);
-  font-weight: 700;
-  line-height: var(--leading-tight);
-}
-.code span {
-  display: grid;
-  gap: var(--space-1);
-  counter-increment: code-group;
-}
-.code span::before {
-  content: counter(code-group) / "";
-  color: var(--color-text-2);
-  font-family: var(--font-text);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0;
 }
 .copy {
   display: flex;
@@ -889,20 +733,6 @@ ul {
 .legal-point {
   padding-left: var(--space-4);
   border-left: 2px solid var(--color-line);
-}
-/* "or", between opening with a passkey and typing the passphrase */
-.or-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-}
-.or-line::before,
-.or-line::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--color-line);
 }
 /* the two quiet ways out of a screen, side by side: the devices, and signing out */
 .ways-out {
@@ -3054,23 +2884,6 @@ html.moving-sort::view-transition-new(sort-card) {
   stroke-linejoin: round;
 }
 
-/* A key waiting to be added, in the same quiet ink as the device signs. */
-.passkeys-empty {
-  align-items: center;
-  text-align: center;
-  gap: var(--space-3);
-  padding: var(--space-8) var(--pad-card);
-  background: radial-gradient(ellipse at top, var(--color-raised), var(--color-sheet));
-}
-.passkeys-empty .passkeys-empty-sign {
-  width: calc(var(--space-12) + var(--space-6));
-  height: calc(var(--space-12) + var(--space-6));
-  margin-bottom: var(--space-2);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-flat);
-}
-.passkeys-empty p { margin: 0; line-height: var(--leading); }
-
 /* ---------- the front card's line (pace.tsx, MonthLine): run along it with a finger, the pointer or the keys ---------- */
 .month-line {
   position: relative;
@@ -3680,10 +3493,6 @@ html.moving-sort::view-transition-new(sort-card) {
   html.moving-step::view-transition-new(first-steps),
   .step.is-now::before {
     animation: none;
-  }
-  .gauge-marks,
-  .gauge-marks span {
-    transition: none;
   }
   .btn {
     transition: none;
