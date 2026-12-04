@@ -154,3 +154,14 @@ test("plan: a business dinner's searches leave out bagel shops, cafés, bakeries
   for (const o of ["casual", "latenight", "solo"] as const) assert.deepEqual(excludedFor(o, DINNER), []);
   assert.deepEqual(excludedFor(undefined, DINNER), []);
 });
+
+test("plan: someone eats halal only, so halal places get a Text Search of their own, right after the whole circle's most popular (Steve, 2026-12-03)", () => {
+  for (const range of ranges) {
+    for (const liked of likedSets) {
+      const plan = searchPlan(metrotown, range, { liked, occasion: "business", halal: true }, () => 0.3);
+      assert.deepEqual(plan[1], { center: middle, radius: RANGES[range].meters, rank: "POPULARITY", text: "halal restaurant", halal: true });
+      assert.ok(plan.length <= SEARCHES_PER_PICK && plan.filter((c) => c.text).length <= TEXT_SEARCHES_PER_PICK, `${range} ${liked}`);
+    }
+  }
+  assert.ok(!searchPlan(metrotown, "walk10", { liked: ["hotpot"] }).some((c) => c.halal), "only when someone eats halal");
+});

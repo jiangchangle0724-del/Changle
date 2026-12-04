@@ -111,7 +111,7 @@ export interface Place {
   traits?: Traits;
   /** Google's servesVegetarianFood; undefined when Google doesn't say. */
   veg?: boolean;
-  /** "yes": says halal in its name or description. */
+  /** "yes": says halal in its name or description. "maybe": the search for halal places found it. */
   halal?: "yes" | "maybe";
   phone?: string;
   mapsUrl?: string;

@@ -109,6 +109,7 @@ const S = {
   ],
   removeItem: ["去掉{name}", "Remove {name}"],
   halal: ["只吃清真", "Halal only"],
+  why_halal: ["写着清真", "Says halal"],
   vegetarian: ["吃素", "Vegetarian"],
   budget: ["人均预算", "Budget per person"],
   budgetAny: ["不限", "Any"],

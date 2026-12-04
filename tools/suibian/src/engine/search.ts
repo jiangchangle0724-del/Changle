@@ -33,6 +33,8 @@ export interface SearchCall {
   occasion?: OccasionId;
   /** Google main types it leaves out (Nearby Search only): kinds of place plainly not for the occasion. */
   exclude?: string[];
+  /** The search for halal places, for a table where someone eats halal only. */
+  halal?: boolean;
 }
 
 export interface PlanOptions {
@@ -41,6 +43,8 @@ export interface PlanOptions {
   /** What the meal is for, and when (ms since epoch; the meal decides what's left out at dinner). */
   occasion?: OccasionId;
   at?: number;
+  /** Someone at the table eats halal only. */
+  halal?: boolean;
 }
 
 /** Kinds of place each occasion looks for in a search of its own (all in Google's Table A). */
@@ -123,9 +127,16 @@ export function searchPlan(center: Point, range: RangeId, o: PlanOptions = {}, r
     return exclude.length && c.types ? { ...c, exclude } : c;
   };
   const calls: SearchCall[] = [general({ center: middle, radius: r.meters, rank: "POPULARITY", types: RESTAURANT })];
+  let texts = 0;
+  // Someone eats halal only: halal places get a search of their own, before the occasion's (Steve,
+  // 2026-12-03: the most popular nearby had none, and Hui Flavor, halal in its name, never came in).
+  // Google has no halal type to search by, so it's by words.
+  if (o.halal) {
+    calls.push({ center: middle, radius: r.meters, rank: "POPULARITY", text: "halal restaurant", halal: true });
+    texts += 1;
+  }
   const kinds = o.occasion && OCCASION_TYPES[o.occasion];
   if (kinds) calls.push(general({ center: middle, radius: r.meters, rank: "POPULARITY", types: [...kinds], occasion: o.occasion }));
-  let texts = 0;
   for (const c of o.liked ?? []) {
     const want = CUISINES[c]?.search;
     if (!want) continue;

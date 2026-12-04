@@ -284,6 +284,8 @@ export interface SearchOptions {
   at?: number;
   /** Turns the parts of the area each time (see searchPlan); fixed without it, as in tests. */
   random?: () => number;
+  /** Someone at the table eats halal only: a search for halal places (see searchPlan). */
+  halal?: boolean;
 }
 
 /** A Text Search can't take a circle: the square around it, and what lands outside the circle is dropped. */
@@ -323,7 +325,7 @@ function call(key: string, c: SearchCall, lang: Lang): Promise<{ places?: GPlace
  * all of them failing is thrown, for the room or the page to report.
  */
 export async function searchGoogle(key: string, center: Center, range: RangeId, lang: Lang, opts: SearchOptions = {}): Promise<Place[]> {
-  const plan = searchPlan(center, range, { liked: opts.liked, occasion: opts.occasion, at: opts.at }, opts.random ?? (() => 0));
+  const plan = searchPlan(center, range, { liked: opts.liked, occasion: opts.occasion, at: opts.at, halal: opts.halal }, opts.random ?? (() => 0));
   const got = await Promise.allSettled(plan.map((c) => call(key, c, lang)));
   const failed = got.flatMap((g) => (g.status === "rejected" ? [g.reason] : []));
   if (failed.length === got.length) throw failed[0];
@@ -331,6 +333,8 @@ export async function searchGoogle(key: string, center: Center, range: RangeId, 
   const seen = new Map<string, { p: Place; guess: CuisineGuess; g: GPlace }>();
   /** Places a Text Search for a cuisine found ("Sichuan restaurant"), whichever search found them first. */
   const found: [string, CuisineId][] = [];
+  /** Places the search for halal places found: likely halal, even where the name doesn't say. */
+  const halal = new Set<string>();
   got.forEach((r, i) => {
     if (r.status !== "fulfilled") return;
     const c = plan[i];
@@ -340,12 +344,17 @@ export async function searchGoogle(key: string, center: Center, range: RangeId, 
       if (c.text && distanceMeters(c.center, it.p) > c.radius) continue;
       if (!seen.has(x.id)) seen.set(x.id, { ...it, g: x });
       if (c.text && c.cuisine) found.push([x.id, c.cuisine]);
+      if (c.halal) halal.add(x.id);
     }
   });
   // What those searches say about places nothing else said much about (foundBy).
   for (const [id, c] of found) {
     const it = seen.get(id)!;
     it.guess = foundBy(it.guess, c);
+  }
+  for (const id of halal) {
+    const it = seen.get(id)!;
+    if (it.p.halal !== "yes") it.p = { ...it.p, halal: "maybe" };
   }
   return [...seen.values()].map(({ p, guess, g }) => {
     if (guess.cuisine === p.cuisine && guess.also.join() === (p.also ?? []).join()) return p;

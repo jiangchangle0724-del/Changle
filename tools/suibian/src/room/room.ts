@@ -101,7 +101,7 @@ export interface RoomState {
 
 /** Work the room needs from outside: a Google search (for the cuisines round 1 liked, most liked first), or details for the cards. */
 export type Want =
-  | { k: "search"; center: E.Center; range: E.RangeId; lang: Lang; liked: E.CuisineId[]; occasion: E.OccasionId; at: number }
+  | { k: "search"; center: E.Center; range: E.RangeId; lang: Lang; liked: E.CuisineId[]; occasion: E.OccasionId; at: number; halal: boolean }
   | { k: "details"; ids: string[] };
 
 export interface Flush {
@@ -481,7 +481,7 @@ export class Room {
 
   /** The search to run now: also what a restarted server runs again. */
   searchWant(): Want {
-    return { k: "search", center: this.st.center, range: this.st.range, lang: this.st.lang ?? "zh", liked: this.liked(), occasion: this.st.occasion ?? "casual", at: this.when() };
+    return { k: "search", center: this.st.center, range: this.st.range, lang: this.st.lang ?? "zh", liked: this.liked(), occasion: this.st.occasion ?? "casual", at: this.when(), halal: this.table().halal };
   }
 
   /**
