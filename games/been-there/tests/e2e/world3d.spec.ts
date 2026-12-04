@@ -494,7 +494,7 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   test.skip(!gl, "this browser has no WebGL");
   await p.page.getByRole("button", { name: "开始", exact: true }).click();
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
-  type Now = { p: number; sun: number; lamp: number; key: number; wall: string };
+  type Now = { p: number; sun: number; lamp: number; key: number; wall: string; dark: number; leak: number };
   const room = () =>
     p.page.evaluate(() => {
       const w = window as unknown as { __w3dRoom?: Now; __w3dSeen?: number[][] };
@@ -509,6 +509,9 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   await expect.poll(async () => (await room()).now?.sun ?? 0, { timeout: 20_000 }).toBeGreaterThan(2);
   const day = await room();
   expect(day.now!.lamp).toBe(0);
+  // (drawn at its least here, the picture has no grade laid over it: the test after this one)
+  expect(day.now!.dark).toBe(0);
+  expect(day.now!.leak).toBe(0);
   const wood = day.seen!.findIndex((px) => px[3] === 255 && px[0] - px[2] > 40);
   expect(wood, "the table shows somewhere round the board").toBeGreaterThanOrEqual(0);
   expect(day.seen!.some((px) => px[3] < 120), "the board's face shows through the drawing").toBe(true);
@@ -564,6 +567,46 @@ test("房间：立体棋盘放在木桌上，窗外的太阳照进来；这一�
   await expect(p.page.locator(ROLL)).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(async () => (await room()).now?.lamp, { timeout: 20_000 }).toBe(1);
   await expect(p.page.locator(".boardwrap.w3d")).toBeVisible();
+  expect(p.errors).toEqual([]);
+});
+
+test("调色：画面四角暗一点，夜里更暗；太阳低的时候窗户那一侧漏进一点光，太阳高或者落了就没有；画得最省的那一档不加", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "调色", { ...iphone, locale: "zh-CN" });
+  // (a step above the least it draws: the grade is laid over the picture there; the hour held at an
+  // early afternoon)
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true; window.__w3dDay = 0.1;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); sessionStorage.setItem("bt.w3d.q", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  type Now = { p: number; sun: number; dark: number; leak: number };
+  const room = () => p.page.evaluate(() => (window as unknown as { __w3dRoom?: Now }).__w3dRoom ?? null);
+  const at = async (day: number) => {
+    await p.page.evaluate((d) => ((window as unknown as { __w3dDay: number }).__w3dDay = d), day);
+    await expect.poll(async () => (await room())?.p, { timeout: 30_000 }).toBe(day);
+    return (await room())!;
+  };
+  // The afternoon: the corners a little dark, no leak while the sun is high.
+  await expect.poll(async () => (await room())?.sun ?? 0, { timeout: 30_000 }).toBeGreaterThan(2);
+  const day = (await room())!;
+  expect(day.dark).toBeGreaterThan(0.1);
+  expect(day.dark).toBeLessThan(0.16);
+  expect(day.leak).toBe(0);
+  // Sunset: the low sun leaks in. Night: the corners at their darkest, no sun to leak.
+  const dusk = await at(0.47);
+  expect(dusk.leak).toBeGreaterThan(0.02);
+  expect(dusk.dark).toBeGreaterThanOrEqual(day.dark);
+  const night = await at(0.7);
+  expect(night.dark).toBeGreaterThan(0.28);
+  expect(night.leak).toBe(0);
+  expect(await p.page.evaluate(() => (window as unknown as { __w3dQuality?: number }).__w3dQuality)).toBe(1);
   expect(p.errors).toEqual([]);
 });
 

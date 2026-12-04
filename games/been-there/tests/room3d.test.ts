@@ -2,7 +2,7 @@
 // afternoon, a sunset, a night under the lamp, a morning.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DAY_MS, lightAt } from "../src/client/world3d/room";
+import { DAY_MS, gradeAt, lightAt } from "../src/client/world3d/room";
 
 const RAD = Math.PI / 180;
 const STEPS = 4800;
@@ -74,4 +74,31 @@ test("the sun stays over the window sill, and its light stays on the board where
   });
   // (high in the early afternoon, down at the sill by sunset: its panes reach the far wall then)
   assert.ok(lightAt(0).low < 0.05 && lightAt(0.47).low > 0.95);
+});
+
+test("the grade follows the day: the frame's corners a little dark by day and darker at night, never much; the sun leaks in at the side only when it's low and still up", () => {
+  let leaked = 0;
+  let most = 0;
+  let was = gradeAt(lightAt(0));
+  each((p) => {
+    const l = lightAt(p);
+    const g = gradeAt(l);
+    assert.ok(g.dark >= 0.1 && g.dark <= 0.32, `corners at ${p}: ${g.dark.toFixed(2)}`);
+    assert.ok(g.leak >= 0 && g.leak <= 0.14, `leak at ${p}: ${g.leak.toFixed(2)}`);
+    if (l.sunI <= 0.001) assert.equal(g.leak, 0, `no sun, no leak (${p})`);
+    if (l.low < 0.3) assert.equal(g.leak, 0, `a high sun doesn't leak (${p})`);
+    // (and nothing jumps)
+    assert.ok(Math.abs(g.dark - was.dark) < 0.01 && Math.abs(g.leak - was.leak) < 0.01, `a jump at ${p}`);
+    was = g;
+    if (g.leak > 0.02) leaked++;
+    most = Math.max(most, g.leak);
+  });
+  // The early afternoon: light corners, no leak. Night: the darkest. Some of the day, a sunset and a
+  // morning, has the leak.
+  const noon = gradeAt(lightAt(0));
+  const night = gradeAt(lightAt(0.7));
+  assert.ok(noon.dark < 0.16 && noon.leak === 0);
+  assert.ok(night.dark > 0.28 && night.leak === 0);
+  assert.ok(leaked > STEPS * 0.05 && leaked < STEPS * 0.6, `how much of the day leaks: ${(leaked / STEPS).toFixed(2)}`);
+  assert.ok(most > 0.08);
 });

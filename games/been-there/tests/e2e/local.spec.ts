@@ -118,7 +118,10 @@ test("第二次到开普敦放当地热歌：只在一台设备上放（有大�
     const time = (await arrival.locator(".arrival-time").textContent())?.match(/当地时间 (\d\d):(\d\d)/);
     expect(time, "the local time").toBeTruthy();
     const [h, m] = there.format(new Date()).split(":").map(Number);
-    expect(Math.abs((Number(time![1]) * 60 + Number(time![2]) - (h * 60 + m) + 1440) % 1440), "Cape Town's time, give or take a minute").toBeLessThanOrEqual(1);
+    // (a minute either way: the card was written a moment before this looks at the clock, and the
+    // minute may have turned between the two; a minute behind is 1439 ahead, the day going round)
+    const ahead = (Number(time![1]) * 60 + Number(time![2]) - (h * 60 + m) + 1440) % 1440;
+    expect(Math.min(ahead, 1440 - ahead), "Cape Town's time, give or take a minute").toBeLessThanOrEqual(1);
     await expect(arrival.locator(".arrival-wx")).toHaveText("此刻 雨 12°C");
     await expect(arrival.locator(".arrival-cur")).toHaveText("南非兰特$1 约 17 兰特");
     // A first visit: the city's recording (the touchdown), no song anywhere, nothing asked of Apple.

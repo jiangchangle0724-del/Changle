@@ -727,6 +727,17 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   the wood than on the board, whose names stay easy to read at every hour. The air (a sky light from
   above, the table's warmth from below), the blue rim light and the exposure follow the hour too.
   A test can hold the hour (`window.__w3dDay`, 0 to 1) and read it (`window.__w3dRoom`).
+* **The grade** (`world3d/room.ts`, `GRADE`, `gradeAt`; `tests/room3d.test.ts`). Three things laid
+  over the picture, each following the room's day. The panes of sun glow: their light spills past
+  their edges and over their bars (a quarter of their own light, fading over some 170 units), as a
+  bright thing does in an eye or a lens. The frame's corners are a little darker than its middle
+  (the room's own shade, 14% by day to 30% at night, from half way out to the corners), so the eye
+  goes to the board; not on the big screen, whose table already ends in the dark. And while the
+  sun is low and still up, its light leaks in from the window's side of the frame (up to 13%, in
+  the sun's colour then), wherever the window is on the screen as the camera stands. All of it is
+  drawn in the layer's own pass (one quad over the frame, under a card held up to be read): no
+  second pass over the picture. At the least a screen draws (`QUALITY`'s last step) the quad is
+  left out: one whole layer of the picture less to lay down.
 * **The dice are real** (`world3d/dice.ts`): a move's throw is two ivory dice (one for jet lag), the
   one and the four red as on the drawn ones (`--die-face`, `--die-pip`, `--die-red`), 54 units to
   an edge, thrown from the viewer's side of the table up and over onto the board. They lie on the
