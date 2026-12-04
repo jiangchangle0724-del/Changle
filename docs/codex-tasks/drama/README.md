@@ -28,6 +28,8 @@ Always:
 | [drama-C12](C12-spicy-readings.md) | 辣 (Dec 2): 24 spicy pieces to read aloud, 12 for the English set and 12 for the shared one (done by Claude on Dec 3: Steve's computer was locked) | `site/src/data/dramaReadings{En,Both}.ts` |
 | [drama-C13](C13-spicy-classics.md) | 辣: spicy famous scenes (done by Claude on Dec 3: 9 Chinese, 10 English) | `site/src/data/dramaClassics.ts`, `dramaMusic.ts` |
 | [drama-C14](C14-spicy-scenes.md) | 辣: 16 soap-opera scenes with their guides (done by Claude on Dec 3, in `dramaHot.ts` and `dramaHotGuides.ts`) | `site/src/data/drama.ts`, `dramaGuide.ts` |
+| [drama-C15](C15-scripts-hot.md) | 新手 scripts for the 8 easy 辣 scenes of Dec 3 | `site/src/data/dramaScripts.ts` |
+| [drama-C16](C16-art-hot.md) | A set of its own for each of the 16 辣 scenes of Dec 3 | `site/public/drama/`, `site/src/data/dramaArt.ts` |
 
 C2 to C7 need the game to ask for `scene-<id>` first; it does once the PR that brought these cards is
 merged. They all add names to `DRAWN_ART`, so send them one at a time: the next once the last is
