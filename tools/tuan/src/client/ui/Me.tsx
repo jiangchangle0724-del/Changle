@@ -15,6 +15,7 @@ import { dayText, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, kindWord, money, qtyText, TabBar, TopBar, useLang, useTitle } from "./common";
 import { Stars } from "./Reviews";
+import { InstallCard } from "./install";
 
 type Stage = "cancelled" | "going" | "review" | "done";
 const stageOf = (card: MineCard): Stage => (card.status === "cancelled" ? "cancelled" : !card.picked ? "going" : card.mayReview ? "review" : "done");
@@ -78,6 +79,7 @@ export function Me() {
         <h1>{t("tabMe")}</h1>
         <p class="hint">{t("meHint")}</p>
       </section>
+      <InstallCard />
 
       {news && news.shops.length > 0 && (
         <section class="home-block" aria-labelledby="me-news">
