@@ -88,7 +88,7 @@ async function lockedVault(db: Store) {
 // Who may erase, and when
 // ---------------------------------------------------------------------------------------------
 
-test("no session without the vault open erases it before its seven days, by any request, the alarm, or a clock gone back", async () => {
+test("a legacy vault’s scheduled erasing keeps its seven days through wrong-vault requests, the alarm, and a clock gone back", async () => {
   const db = sqlite();
   const maker = await device(db, T0, "Safari on iPhone");
   const vault = newId();
@@ -112,7 +112,8 @@ test("no session without the vault open erases it before its seven days, by any 
   let at = T1 + 1;
   for (const d of locked) {
     // at once, for this vault, another, none, or a vault named as something else
-    for (const body of [{ vault }, { vault: newId() }, {}, { vault: [vault] }, { vault: `${vault} ` }]) assert.notEqual((await d.ask("vault/erase", at++, body)).status, 200, JSON.stringify(body));
+    // C38 makes an explicit erase of the correct legacy vault immediate; tested in account-key.test.ts.
+    for (const body of [{ vault: newId() }, {}, { vault: [vault] }, { vault: `${vault} ` }]) assert.notEqual((await d.ask("vault/erase", at++, body)).status, 200, JSON.stringify(body));
     // asked again, or for another vault: the same day, never sooner
     assert.equal((await d.ask("vault/erase-later", at++, { vault: newId() })).status, 409);
     const again = await d.ask("vault/erase-later", at++, { vault });
@@ -124,14 +125,14 @@ test("no session without the vault open erases it before its seven days, by any 
     assert.equal((await d.ask("vault/start", at++, { vault: other, ways: [way(other, "passphrase"), way(other, "recovery")] })).status, 409);
     assert.equal((await d.ask("vault/unlock", at++, { id: ways[1]!.wrapper.id, proof: newToken() })).status, 422);
     // and starting it again did not open it for them
-    assert.equal((await d.ask("vault/erase", at++, { vault })).status, 423);
+    assert.equal((await d.ask("vault/erase-cancel", at++, { vault })).status, 423);
   }
   // (a session cannot ask under a clock set back past its own last request, sessions.ts: each moment is a new sign-in)
   for (const when of [T1 - DAY, T1 - 1, due - HOUR, due - 1]) {
     assert.equal(dueErase(db, when), due);
     const comer = await device(db, when, "Opera on Android");
     assert.equal((await comer.ask("vault", when)).status, 200);
-    assert.equal((await comer.ask("vault/erase", when, { vault })).status, 423);
+    assert.equal((await comer.ask("vault/erase-cancel", when, { vault })).status, 423);
   }
   assert.deepEqual(held(), [1, 3, 2]);
   assert.equal(pendingErase(db)!.due, due);
@@ -418,7 +419,7 @@ function stream(seed: number): () => number {
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 }
 
-test("whatever someone with only the mailbox does in MoneyLens, an erasing is never brought nearer, and goes through only seven days after nobody was kept out (random runs)", async () => {
+test("a legacy vault’s delayed erasing, without an explicit immediate erase, is never brought nearer by mailbox requests (random runs)", async () => {
   // What keeps someone out, written here apart from the server's code (1.9, 1.11): the count of wrong proofs full (ten
   // in an hour, thirty in a day), the hour's twelve sign-ins, a sign-in that pushes a live session out, and a session
   // signing another out. The server is to put the erasing off for each; this checks that it never does less.
@@ -501,7 +502,7 @@ test("whatever someone with only the mailbox does in MoneyLens, an erasing is ne
       } else if (action === 4) {
         if ((await s.ask("vault", t)).status === 401) drop(s.id);
       } else if (action === 5) {
-        const tried = await s.ask(rand() < 0.5 ? "vault/erase" : "vault/erase-cancel", t, { vault });
+        const tried = await s.ask("vault/erase-cancel", t, { vault });
         assert.ok(tried.status === 423 || tried.status === 401, String(tried.status));
         if (tried.status === 401) drop(s.id);
       }

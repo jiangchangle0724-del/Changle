@@ -93,3 +93,11 @@ In `tools/moneylens` (Node 22): `npm ci`, `npm run typecheck`, `npm test`, `npm 
 `npx tsx --test tests/design.test.ts`, and `SHOTS=<a folder outside the repo> npm run test:app` all pass. Paste their
 outputs in the PR, and say in the PR what you decided where this card or the design left something open. No real
 financial data anywhere; no keys or secrets in code or commits. Don't merge, don't push to `main`, don't deploy.
+
+## Implementation note (Codex, 2026-12-03)
+
+Implemented on `codex/moneylens-c38-account-key` in the separate `changle-c38` worktree. Latest `origin/main`,
+including #1265, was merged before completing the screens. `FirstSteps` is removed; the shared `StepBar` and
+`PeriodPick`, and the import/review/report callers, remain. Server, device, screens and tests are separate commits.
+The PR records validation output and implementation choices. Claude's non-author security review (SEC-9), the second
+look at the server, and the coordinated wording change are still required before merging. Not merged or deployed.

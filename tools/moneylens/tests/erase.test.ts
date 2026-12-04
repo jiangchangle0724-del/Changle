@@ -74,7 +74,8 @@ test("erased at once by a session that has the vault open: the vault and all tha
   assert.deepEqual(left(db), { chunks: 3, vault: 1, ways: 2, tries: 1, unlocked: 1, opened: 2 });
 
   // what is not an erasing of this vault by a session that has it open does nothing
-  assert.deepEqual(said(await other.ask("vault/erase", T0 + 7, { vault })), [423, "locked"]);
+  // C38 allows this signed-in session to erase the legacy vault; wrong vault ids still do nothing.
+  assert.deepEqual(said(await other.ask("vault/erase", T0 + 7, { vault: newId() })), [409, "another-vault"]);
   for (const body of [{}, { vault: "no" }, { vault: 7 }, { vault: null }, []]) assert.deepEqual(said(await maker.ask("vault/erase", T0 + 8, body)), [400, "bad-request"], JSON.stringify(body));
   assert.deepEqual(said(await maker.ask("vault/erase", T0 + 9, { vault: newId() })), [409, "another-vault"]);
   assert.deepEqual(left(db), { chunks: 3, vault: 1, ways: 2, tries: 1, unlocked: 1, opened: 2 });
@@ -476,8 +477,8 @@ test("the app's side, against the server's own code: asking, seeing, calling off
   assert.equal(await keepVault(mine, vault), "ok");
   assert.equal(await keepVault(mine, vault), "none");
   assert.deepEqual(await erasing(theirs), { ok: true, vault, pending: null });
-  // erasing at once: not from the device that has not opened it, not another vault, and then this one
-  assert.equal(await eraseNow(theirs, vault), "locked");
+  // C38 permits a signed-in session to erase a legacy vault. A different vault is still refused.
+  assert.equal(await eraseNow(theirs, newId()), "another");
   assert.equal(await eraseNow(mine, newId()), "another");
   assert.equal(await eraseNow(mine, vault), "ok");
   // gone, and said to be gone whoever asks (the review of this slice, finding 3): erasing it again is what was

@@ -88,8 +88,13 @@ export async function start(port: number, vars: Record<string, string | undefine
     kept,
     stop: async () => {
       if (windows) {
-        // (the shell, wrangler and the runtime under it, as one tree)
-        await new Promise((done) => spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" }).on("exit", done).on("error", done));
+        // npm's shell can leave before workerd does. Match this run's unique temporary path, then stop only its
+        // descendants, deepest first. A stale shell pid alone is not enough and can leave SQLite files locked.
+        const path = kept.replaceAll("'", "''");
+        const stop = `$all = @(Get-CimInstance Win32_Process); $ids = [System.Collections.Generic.List[int]]::new(); foreach ($p in $all) { if ($p.Name -in @('node.exe','cmd.exe') -and $p.CommandLine -and $p.CommandLine.Contains('${path}')) { $ids.Add([int]$p.ProcessId) } }; do { $added = $false; foreach ($p in $all) { if ($ids.Contains([int]$p.ParentProcessId) -and -not $ids.Contains([int]$p.ProcessId)) { $ids.Add([int]$p.ProcessId); $added = $true } } } while ($added); for ($i = $ids.Count - 1; $i -ge 0; $i--) { Stop-Process -Id $ids[$i] -Force -ErrorAction SilentlyContinue }; exit 0`;
+        await new Promise<void>((done, failed) => spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", stop], { stdio: "ignore", windowsHide: true }).on("exit", (code) => code === 0 ? done() : failed(new Error("test runtime cleanup failed"))).on("error", failed));
+        for (let n = 0; n < 40 && await listening(port); n++) await new Promise((r) => setTimeout(r, 100));
+        if (await listening(port)) throw new Error("test runtime port is still in use");
         return;
       }
       // wrangler and the runtime it started are one group: ask, then insist

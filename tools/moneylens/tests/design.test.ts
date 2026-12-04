@@ -96,8 +96,9 @@ test("every word a person reads is there in both languages", () => {
 
 test("what is said about the encryption is what may be said (VAULT-6)", () => {
   const source = read("../web/app/i18n.ts");
-  assert.ok(source.includes("stored is encrypted with a key that stays on your devices; the operator cannot read your stored transactions"));
-  for (const not of [/zero.knowledge/i, /impossible to access/i, /bank.level/i, /military.grade/i, /unhackable/i, /零知识/, /银行级/, /军用级/, /绝对安全/]) assert.ok(!not.test(source), `the app says ${not}`);
+  assert.ok(source.includes("What is stored is encrypted. The key is kept by the server, apart from the records, and is used only to open them once you have signed in. We don't look at your records."));
+  assert.ok(source.includes("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。"));
+  for (const not of [/stays on your devices/i, /cannot read/i, /钥匙只在你的设备上/, /读不了你存的账/, /读不了你存的交易/, /zero.knowledge/i, /impossible to access/i, /bank.level/i, /military.grade/i, /unhackable/i, /零知识/, /银行级/, /军用级/, /绝对安全/]) assert.ok(!not.test(source), `the app says ${not}`);
 });
 
 test("the screens write nothing into the page to run or to style: the page's policy would stop it", () => {
@@ -127,4 +128,16 @@ test("every place the app keeps something in the browser is one of the two it sa
   const keeps = screens.concat([{ path: "../web/app/i18n.ts", text: read("../web/app/i18n.ts") }]).flatMap(({ path, text }) => (text.match(/localStorage|sessionStorage|indexedDB|document\.cookie|caches\.|serviceWorker/g) ?? []).map((what) => `${path.split("/").pop()}: ${what}`));
   assert.deepEqual([...new Set(keeps)], ["i18n.ts: localStorage"]);
   assert.deepEqual([...new Set(read("../web/app/i18n.ts").match(/localStorage\.\w+\("[^"]+"/g))], ['localStorage.getItem("moneylens.lang"', 'localStorage.setItem("moneylens.lang"']);
+});
+
+
+test("C38 keeps the shared import steps and period pickers, and retires secret and idle-lock screens", () => {
+  const common = read("../web/app/ui/common.tsx");
+  assert.ok(common.includes("export function StepBar"));
+  assert.ok(common.includes("export function PeriodPick"));
+  assert.ok(read("../web/app/ui/Import.tsx").includes("<StepBar"));
+  for (const screen of ["Overview", "Review", "Report"]) assert.ok(read(`../web/app/ui/${screen}.tsx`).includes("<PeriodPick"));
+  for (const screen of ["first", "Passkeys", "Secrets"]) assert.equal(existsSync(here(`../web/app/ui/${screen}.tsx`)), false);
+  assert.ok(!read("../web/app/ui/App.tsx").includes("watchIdle"));
+  for (const screen of ["App", "Nav"]) assert.ok(!read(`../web/app/ui/${screen}.tsx`).includes('t("lockNow")'));
 });
