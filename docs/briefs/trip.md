@@ -156,6 +156,7 @@
   - 地球上的生活（12-03）：和平面地图一样，盖了房子的城市在地球上亮灯（酒店的光大一点）；回合之间偶尔有一架小客机在两个去过的城市之间飞，白色尾迹慢慢淡掉（飞 7.6 秒，隔 5 到 11 秒；只挑正对人的那一面；队伍自己飞的时候不出来；地球不跟着转）。测试：`tests/e2e/world3d.spec.ts` 第二条（三座城亮灯、至少飞过一架）。
   - 走一半被打断的棋子（12-03）：一队还在走，下一队就动了，原来那队的棋子会停在半路（或者和别的队重在一个位置），3D 旅行者跟着它站错地方，直到下一次重画。现在走被打断时，棋子直接放回棋盘给它的位置（`data-hx`、`data-hy`）。测试：`tests/e2e/world3d.spec.ts` 第五条最后，玩了好几轮之后每个棋子的位置都和棋盘一致（这个毛病看时机，测试不一定每次都能碰上）。
   - 慢手机先降画质再退 2D（12-03 Steve：「继续」）：以前平均一帧超过 48 毫秒就直接退回 2D 棋盘。现在超过 30 毫秒先少画一点，一步一步：像素从 2 倍降到 1.5 倍、影子贴图变小，再降到 1 倍、去掉影子（`world3d/main.ts` 的 `QUALITY`；轻的手机从第二步开始），降到哪一步这次访问都记着（`bt.w3d.q`）；降到底还超过 48 毫秒才退 2D。真手机上更多人能留在 3D。测试：`tests/e2e/world3d.spec.ts` 第六条，每帧故意卡 60 毫秒，看它降两步再退 2D（Chromium 和 WebKit 都过）。
+  - 旅行者聊天（12-03）：站得近的旅行者（同一格或旁边一格）偶尔转向对方说两句：一个托腮或点头，另一个过一会儿点头或摇头，四到六秒后都转回来看桌子。轮到的那队和正在走的不聊。测试：`tests/e2e/world3d.spec.ts` 第七条（开局大家都在起点，等两个人转向对方）。
   - 12-02 在 Steve 的电脑上（AMD 集成显卡）看过线上版：WebGL 正常、没有报错，每个文件 0.1 到 0.3 秒下完。发现一个毛病：浏览器窗口藏起来时，它把页面的画面压到每秒一帧，却不说页面被藏了，「慢就换回 2D」把它当成了慢手机。现在隔半秒以上的那一帧不算（是浏览器在停，不是画得慢），太少的帧不下结论。
   - 下载：`world3d.js` 压缩后约 175 KB，动作 200 KB，每队一个人约 300 KB，开局后才下，只下场上有的队。手机上最多按 2 倍像素画（轻的手机 1.5 倍），什么都不动只有呼吸时每秒 30 帧，省电。
   - 怎么重新做这些人：`games/been-there/scripts/travelers/README.md`（不在构建和 CI 里跑）。
@@ -257,6 +258,7 @@ Steve 当晚在自己的 iPhone 上玩单机试玩，开着测速：平时每帧
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-03 到此一游: 3D travelers standing near one another now and then turn to each other and have a word
 - 2026-12-03 到此一游: a slow phone's 3D board draws less, a step at a time, before it gives way to the 2D board
 - 2026-12-03 到此一游 fix: a token's walk cut short by the next move no longer leaves it (or its 3D traveler) part of the way
 - 2026-12-03 到此一游: the 3D globe's cities built on glow, and little airliners fly between cities been to

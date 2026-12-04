@@ -580,6 +580,10 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   camera follows the runner from behind. A new mood plays its gesture once, standing: happy, both arms
   up and a hop; smug, hands on hips; sad, head down and a slow shake; shock, hands up and a step back;
   curious, a hand to the chin. A turn coming waves (the flag goes up with it). Rio's lesson: samba.
+  Travelers standing about near one another (within 1.6 m of their size: on the same space, or the
+  next) now and then have a word: they turn to each other, one puts a hand to its chin or nods, the
+  other nods or shakes its head a moment later, and after four to six seconds both turn back to the
+  table (never the team on turn's, nor anyone moving on).
   Each traveler makes its gestures from its own copy of the clips: making a clip additive changes its
   tracks, and the clips are everyone's (shared, a second traveler's turned every gesture into legs
   over the head). `tests/e2e/world3d.spec.ts` plays till each has made a gesture or two and checks
@@ -635,7 +639,8 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   turned or leaned by two fingers (above, "The map's size"), and on every frame of a ride. The canvas
   wears the ride's far-side fade too.
 * **The 2D board still says where everyone is.** The tokens stay in the page (hidden while the 3D
-  shows, `.boardwrap.w3d`): the layer reads each one's spot, size and mood, and the ride's token from
+  shows, `.boardwrap.w3d`; the layer fades in over them once its travelers are all there, and they
+  step aside when it has: `--dur-emphasis`): the layer reads each one's spot, size and mood, and the ride's token from
   `stage3d.ts`. Everything else on the board (buildings, stamps, lit spaces) is still the 2D board's.
   A token's walk writes where it is as it goes (`data-x`, `data-y`); a walk cut short by the next move
   puts the token where the board has it now (`data-hx`, `data-hy`, its own spot as last drawn), so

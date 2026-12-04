@@ -367,3 +367,38 @@ test("慢的屏幕：先少画一点（像素少一点，再去掉影子），�
   await expect(p.page.locator(".roundboard [data-seat] .token").first()).toBeVisible();
   expect(p.errors).toEqual([]);
 });
+
+test("站在一起的旅行者有时会转向对方说两句：一个托腮或点头，另一个点头或摇头，再转回来", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "聊天", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5], speed: 0.5 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  // Everyone starts on the same space; while our team thinks about its throw, the others stand about.
+  type T = { seat: number; chat: number | null; at: number[]; head: number };
+  const talk = () =>
+    p.page.evaluate(() => {
+      const ts = ((window as unknown as { __w3d?: T[] }).__w3d ?? []) as T[];
+      const a = ts.find((t) => t.chat !== null);
+      const b = a && ts.find((t) => t.seat === a.chat);
+      if (!a || !b || b.chat !== a.seat) return null;
+      // (each turned toward the other: its heading against the way to the other, in radians)
+      const off = (x: T, y: T) => {
+        const want = Math.atan2(y.at[0] - x.at[0], y.at[2] - x.at[2]);
+        return Math.abs(((((x.head - want) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      };
+      return Math.max(off(a, b), off(b, a));
+    });
+  await expect.poll(talk, { timeout: 60_000, intervals: [250] }).not.toBeNull();
+  // (turned to each other within a second or two)
+  await expect.poll(async () => (await talk()) ?? 9, { timeout: 4_000, intervals: [200] }).toBeLessThan(0.6);
+  expect(p.errors).toEqual([]);
+});
