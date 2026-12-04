@@ -1,6 +1,6 @@
 import type { ComponentChildren, RefObject, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BOARD, CITY_AT, ROUTES, ROUTE_SPACES, SERVICES, groupAt, priceOf, rentAt, type GameEvent } from "../../engine";
+import { BOARD, CITY_AT, JOURNEY_CARDS, POSTCARDS, ROUTES, ROUTE_SPACES, SERVICES, groupAt, priceOf, rentAt, type GameEvent } from "../../engine";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import type { Mood } from "../art/characters";
 import { Dice } from "../art/dice";
@@ -18,8 +18,9 @@ import { serverNow, update } from "../store";
 import { LocalMoney } from "./Local";
 import { SheetFrame } from "./Photo";
 import { LandStamp, Ride, mix, placeCamLayers, project, rest, viewBoard } from "./Ride";
-import { stage, type TossNow } from "./stage3d";
-import { moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
+import { stage, type DrawNow, type TossNow } from "./stage3d";
+import { CARD_DRAW } from "../world3d/beats";
+import { cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
 import { globeWanted } from "./GlobeLayer";
 import { World3D } from "./World3D";
@@ -364,6 +365,48 @@ function useToss(hit: Thrown | null, ride: RidePlan | null, on: boolean) {
   }, [key]);
 }
 
+/**
+ * Another team's card, on a phone with the 3D board: it comes off the real deck on the table as their
+ * token gets to the card's space, is held up a moment for this phone to read, and goes back onto its
+ * pile (world3d/cards.ts, `stage.draw`). This phone's own team's card is the play window's to tell
+ * (ui/Moments.tsx CardFace), and comes first. `on`: the 3D board is up, with a table that has things
+ * on it.
+ */
+function useOthersDraw(v: RoomView, on: boolean) {
+  let hit: { id: number; at: number; e: Extract<GameEvent, { t: "card" }> } | null = null;
+  for (let i = v.feed.length - 1; i >= 0 && !hit; i--) {
+    const f = v.feed[i];
+    if (f.t === "game" && f.e.t === "card") hit = { id: f.id, at: f.at, e: f.e };
+  }
+  const theirs = on && hit && v.you.seats.length > 0 && !v.you.seats.includes(hit.e.p) ? hit : null;
+  const key = theirs?.id ?? null;
+  useEffect(() => {
+    if (!theirs) return;
+    const now = serverNow();
+    const c = (theirs.e.deck === "journey" ? JOURNEY_CARDS : POSTCARDS).find((x) => x.id === theirs.e.id);
+    // (a card drawn a while ago is history: a phone coming back to the page)
+    if (!c || now - theirs.at > 9000) return;
+    const plan = planMove(v, [theirs.e.p], now);
+    const wait = Math.max(0, (plan ? cardDrawnAt(withTimes(plan)) : 0) - now);
+    let draw: DrawNow | null = null;
+    let off = 0;
+    const start = window.setTimeout(() => {
+      // (this phone's own card is in the air: theirs is left to the log)
+      if (stage.draw) return;
+      draw = { key: theirs.id, deck: theirs.e.deck, at: performance.now(), label: t(theirs.e.deck === "journey" ? "journey" : "postcard"), title: tx(c.title), text: tx(c.text), mine: false };
+      stage.draw = draw;
+      off = window.setTimeout(() => {
+        if (stage.draw === draw) stage.draw = null;
+      }, CARD_DRAW.otherOut + 60);
+    }, wait);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(off);
+      if (draw && stage.draw === draw) stage.draw = null;
+    };
+  }, [key]);
+}
+
 export function Board({
   v,
   big,
@@ -480,6 +523,7 @@ export function Board({
   // in the hand from the tap until the server's answer (a throw by anyone since the tap) comes.
   const thrown = latestThrow(v);
   useToss(thrown, ride ?? null, w3d);
+  useOthersDraw(v, w3d && !big);
   // (the table's latest throw as the tap found it is the one this page had drawn before: a game played
   // on this phone alone answers in the same breath, and its dice are never in the hand)
   const tap = useRef({ at: -Infinity, last: -1 });
@@ -553,6 +597,7 @@ export function Board({
   const moving = !!ride || throwing;
   const onTurn = s.ps[s.turn] && !s.ps[s.turn].out ? s.turn : null;
   const cover = useCover(wrap, zoomable ? covered ?? null : null);
+  stage.cover = cover;
   const map = useMapView(wrap, pan, rig, {
     cover,
     // (under a half sheet nothing of the board is seen: a city at its bottom can come up above the sheet)

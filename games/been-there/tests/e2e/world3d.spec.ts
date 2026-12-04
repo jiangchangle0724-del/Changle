@@ -711,6 +711,72 @@ test("每一次掷骰都是真骰子：服务器还没回答时骰子在手里�
   expect(p.errors).toEqual([]);
 });
 
+test("桌上的两叠牌是真的：抽牌时最上面一张离开牌堆（背面朝上），翻到正面举在镜头前，自己的落向行动窗口、别队的放回牌堆；页面上的牌等它落下才出现，不再自己翻", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "抽牌", { ...iphone, locale: "zh-CN" });
+  // 3 + 4 from Departure: the journey cards' space.
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [3, 4], speed: 0.5 }; window.__w3dDebug = true;
+    try { localStorage.setItem("bt.w3d", "1"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+  await p.page.goto("/trip/demo");
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 60_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 30_000 });
+  type Card = { deck: string; phase: string; facing: number; wide: number; y: number };
+  const card = () => p.page.evaluate(() => (window as unknown as { __w3dCard?: Card | null }).__w3dCard ?? null);
+  // (a draw is over in two seconds and a test machine may draw one frame in that: held here at
+  // moments of it, as the layer takes it, and read back)
+  const hold = (deck: string, t: number, mine: boolean) =>
+    p.page.evaluate((d) => ((window as unknown as { __w3dDraw?: unknown }).__w3dDraw = d), { key: deck === "postcard" ? 1 : 2, deck, t, label: "明信片", title: "锦鲤附体", text: "留着用：免付一次租金。", mine });
+  const at = async (deck: string, t: number, mine: boolean, phase: string | null) => {
+    await hold(deck, t, mine);
+    await expect.poll(async () => (await card())?.phase ?? null, { timeout: 30_000, message: `${deck} at ${t} ms` }).toBe(phase);
+    return card();
+  };
+  expect(await card()).toBeNull();
+  const box = (await p.page.locator(".boardwrap").first().boundingBox())!;
+  for (const deck of ["postcard", "journey"]) {
+    // Off its own pile, its back to the viewer, small on the table.
+    const lift = (await at(deck, 20, true, "lift"))!;
+    expect(lift.deck).toBe(deck);
+    expect(lift.facing).toBeLessThan(-0.3);
+    expect(lift.y).toBeLessThan(60);
+    expect(lift.wide).toBeLessThan(box.width * 0.25);
+    // Held up: its face square to the viewer, most of the board's width, far above the board.
+    const held = (await at(deck, 1000, true, "held"))!;
+    expect(held.facing).toBeGreaterThan(0.9);
+    expect(held.wide).toBeGreaterThan(box.width * 0.45);
+    expect(held.wide).toBeLessThanOrEqual(box.width * 0.72);
+    expect(held.y).toBeGreaterThan(300);
+  }
+  // This phone's own goes down and is gone; another team's is held longer, goes back, and is gone.
+  await at("journey", 1600, true, "out");
+  await at("journey", 1750, true, null);
+  expect((await at("journey", 1750, false, "held"))!.wide).toBeLessThan(box.width * 0.62);
+  const back = (await at("journey", 2280, false, "out"))!;
+  expect(back.y).toBeLessThan(120);
+  expect(back.facing).toBeLessThan(0);
+  await at("journey", 2400, false, null);
+  await p.page.evaluate(() => ((window as unknown as { __w3dDraw?: unknown }).__w3dDraw = undefined));
+
+  // Played: our throw lands on the journey cards' space. The page's card is told to wait for the real
+  // one (no pile, no turn of its own), and is there to read once it has landed.
+  await p.page.locator(ROLL).click({ timeout: 30_000 });
+  const mine = p.page.locator(".drawn-card.real");
+  await expect(mine).toBeVisible({ timeout: 60_000 });
+  await expect(mine).toHaveClass(/deck-journey/);
+  expect(await mine.locator(".card-deck").evaluate((el) => getComputedStyle(el).display)).toBe("none");
+  await expect.poll(() => mine.locator(".card-turn").evaluate((el) => getComputedStyle(el).opacity), { timeout: 20_000 }).toBe("1");
+  expect(await mine.locator(".card-turn").evaluate((el) => getComputedStyle(el).animationName)).toBe("card-land");
+  await expect(mine.locator(".card-front h3")).not.toBeEmpty();
+  expect(p.errors).toEqual([]);
+});
+
 test("开场镜头：新的一局，立体棋盘出来时镜头先绕到桌子侧面压低（看得到房间），再升回棋盘平时的样子；同一局刷新不再放", async ({ browser }) => {
   test.setTimeout(150_000);
   const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];

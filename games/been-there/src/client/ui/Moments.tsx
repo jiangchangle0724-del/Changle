@@ -13,7 +13,8 @@ import { reducedMotion } from "./Board";
 import { SeatChip } from "./common";
 import { rideUrgent, type RidePlan } from "./ridePlan";
 import { DoublesCall, Police, doublesKind } from "./Doubles";
-import { realDice } from "./stage3d";
+import { realCards, realDice, stage, type DrawNow } from "./stage3d";
+import { CARD_DRAW } from "../world3d/beats";
 import { notesFor } from "./notes";
 
 interface Hit<T> {
@@ -145,9 +146,27 @@ export function cardThisTurn(v: RoomView): Hit<CardEvent> | null {
 export function CardFace({ v, card, big }: { v: RoomView; card: Hit<CardEvent>; big?: boolean }) {
   const e = card.x;
   const c = (e.deck === "journey" ? JOURNEY_CARDS : POSTCARDS).find((x) => x.id === e.id);
+  // With the 3D board on a phone the card comes off the real deck on the table, turns over in front of
+  // the viewer and comes down toward the window (world3d/cards.ts, told here): the page's card is
+  // there as it lands, with no deck or turn of its own (styles.css .drawn-card.real).
+  const real = useRef<{ id: number; on: boolean } | null>(null);
+  if (real.current?.id !== card.id) real.current = { id: card.id, on: !big && !!c && realCards() };
+  const on = real.current.on;
+  useEffect(() => {
+    if (!on || !c) return;
+    const draw: DrawNow = { key: card.id, deck: e.deck, at: performance.now(), label: t(e.deck === "journey" ? "journey" : "postcard"), title: tx(c.title), text: tx(c.text), mine: true };
+    stage.draw = draw;
+    const id = window.setTimeout(() => {
+      if (stage.draw === draw) stage.draw = null;
+    }, CARD_DRAW.mineOut + 60);
+    return () => {
+      clearTimeout(id);
+      if (stage.draw === draw) stage.draw = null;
+    };
+  }, [card.id]);
   if (!c) return null;
   return (
-    <div class={`drawn-card deck-${e.deck}${big ? " big" : ""}`} key={card.id}>
+    <div class={`drawn-card deck-${e.deck}${big ? " big" : ""}${on ? " real" : ""}`} key={card.id}>
       {/* (the deck it's drawn from: the backs under it, which sink away once it's off: styles.css) */}
       <div class="card-deck" aria-hidden="true">
         <i />
