@@ -564,6 +564,33 @@ describe("the tool's home", () => {
     expect(shown.now).toBeTypeOf("number");
   });
 
+  it("限时特价: the goods on sale this moment at the shops there that can be had, the soonest to end first; a group buy's sale ends for its buyers when it closes", async () => {
+    const now = Date.now();
+    const HOUR = 3_600_000;
+    const sale = (price: number, until: number, from = now - 60_000) => ({ price, from, until });
+    // a group buy closing in two hours, its rice on sale for a day (so: two hours); its pearl rice's sale is to come, its millet's no lower than its price
+    const a = await start({
+      closesAt: now + 2 * HOUR,
+      items: offerDoc(now + DAY).items.map((item, n) => (n === 0 ? { ...item, sale: sale(2980, now + DAY) } : n === 1 ? { ...item, sale: sale(2000, now + 3 * HOUR, now + HOUR) } : n === 2 ? { ...item, sale: sale(880, now + HOUR) } : item)),
+    });
+    // another, open a day: its millet's sale ends in an hour, its eggs' in five; its mutton's in half an hour, but there's none left
+    const b = await start({
+      items: offerDoc(now + DAY).items.map((item, n) => (n === 2 ? { ...item, sale: sale(700, now + HOUR) } : n === 3 ? { ...item, sale: sale(1100, now + 5 * HOUR) } : n === 4 ? { ...item, stock: 0, sale: sale(1500, now + HOUR / 2) } : item)),
+    });
+    await only(a.slug, b.slug);
+    const { sales } = await home();
+    const closes = (await page(a)).offer.closesAt;
+    expect(sales.map((good) => [good.name, good.offerId, good.store, good.price, good.compareAt, good.sale?.until])).toEqual([
+      ["黄小米 2lb", b.id, false, 700, 880, now + HOUR],
+      ["五常大米 10kg", a.id, false, 2980, 3800, closes],
+      ["土鸡蛋 30 枚", b.id, false, 1100, 1350, now + 5 * HOUR],
+    ]);
+    expect(sales[1].shop).toEqual({ slug: a.slug, name: "大米团（测试）" });
+    // a shop kept off home: its sales too
+    await only(b.slug);
+    expect((await home()).sales.map((good) => good.name)).toEqual(["黄小米 2lb", "土鸡蛋 30 枚"]);
+  });
+
   it("shows a group buy's first picture, wherever among its goods it is", async () => {
     const at = await start();
     // (a picture of its own: the photo tests count on sending theirs first)

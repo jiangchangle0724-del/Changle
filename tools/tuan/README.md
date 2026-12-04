@@ -585,6 +585,13 @@ so keeping the good drops it). Kept as `items.sale_price`, `sale_from`, `sale_un
   "限时 · 还剩 5 小时"; the good's page and its details have a band counting down to the second
   (on the server's clock, `now`), or say when one to come starts and its price. The group buy's
   page and the shop's read their goods again a second after a sale starts or ends.
+* **On home** (Steve's "都要", 2026-12-03): a 限时特价 row under the kinds, of what's on sale now at
+  the shops shown there and can be had, a group buy's while it takes orders and a shop's own any
+  day (`saleGoods` in `src/server/store.ts`): the soonest to end first, four a group buy at most
+  (a good's options one tile), 24 sent. A group buy that closes before its sale ends ends the sale
+  then, for its buyers, and the row says so. Beside its title, the next to end counts down to the
+  second (`SaleClock`); as each ends it leaves the row, and the clock counts the next. A good in
+  the row isn't shown again among 好物 below it.
 * **An order** is priced at the moment it goes in (`priceAt` in `takeOrder`), the same rule. Each
   line says what the phone showed for one unit (`lines[].price`); a price that has moved since (a
   sale over, the merchant's change) is refused (`409 price`, with what each costs now), and the page

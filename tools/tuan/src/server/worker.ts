@@ -105,6 +105,7 @@ import {
   setOfferStatus,
   goodsOf,
   homeStores,
+  saleGoods,
   insertStore,
   offerFaces,
   storeOf,
@@ -157,6 +158,9 @@ const STORE_GOODS_MAX = 48;
 const HOME_STORES_MAX = 12;
 const HOME_GOODS_EACH = 4;
 const HOME_GOODS_MAX = 12;
+/** 限时特价 on home: the goods on sale looked at, and the most sent (a good's options are one tile there). */
+const HOME_SALES_LOOKED = 60;
+const HOME_SALES_MAX = 24;
 const OFFER_BODY_MAX = 200_000;
 /** What one network may do in a day: orders sent, wrong tries at orders, sessions that are nobody's. */
 const ORDERS_PER_NETWORK = 300;
@@ -341,22 +345,29 @@ async function homeData(db: D1Database, now: number): Promise<HomePage> {
   // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
   const stores = await homeStores(db, HOME_STORES_MAX);
   const shopOfStore = new Map(stores.map((store) => [store.id, { slug: store.slug, name: store.name }]));
-  // (a good's options count as one good: home shows them as one tile)
-  const named = new Map<string, Set<string>>();
-  const goods = (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now))
-    .filter((good) => {
-      if (!good.photo || !good.left) return false;
-      const names = named.get(good.offerId) ?? new Set<string>();
-      named.set(good.offerId, names);
-      const one = good.variant ? good.name : `#${good.id}`;
-      if (names.has(one)) return true;
-      if (names.size >= HOME_GOODS_EACH) return false;
-      names.add(one);
-      return true;
-    })
+  const goods = fewEach(
+    (await goodsOf(db, stores.map((store) => store.id), HOME_STORES_MAX * STORE_GOODS_MAX, now)).filter((good) => good.photo && good.left),
+    HOME_GOODS_EACH,
+  )
     .slice(0, HOME_GOODS_MAX)
     .map((good) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
-  return { ...(await homeBook(db, now)), goods, now } satisfies HomePage;
+  // (限时特价: what's on sale now, a few a group buy, the soonest to end first)
+  const sales = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED), HOME_GOODS_EACH).slice(0, HOME_SALES_MAX);
+  return { ...(await homeBook(db, now)), goods, sales, now } satisfies HomePage;
+}
+
+/** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
+function fewEach<T extends { offerId: string; id: string; name: string; variant: string }>(goods: T[], each: number): T[] {
+  const named = new Map<string, Set<string>>();
+  return goods.filter((good) => {
+    const names = named.get(good.offerId) ?? new Set<string>();
+    named.set(good.offerId, names);
+    const one = good.variant ? good.name : `#${good.id}`;
+    if (names.has(one)) return true;
+    if (names.size >= each) return false;
+    names.add(one);
+    return true;
+  });
 }
 
 /** A shop's own goods: the ones there are, or a new, empty one (not taking orders yet) for it to fill. */
