@@ -200,6 +200,54 @@ export function CardFace({ v, card, big }: { v: RoomView; card: Hit<CardEvent>; 
   );
 }
 
+/**
+ * The big screen with the 3D board in its room: a card drawn comes off the real deck on the table, is
+ * held up for the room to read, whose it is written on it, and goes back onto its pile
+ * (world3d/cards.ts, told here), in place of the page's card over the middle of the board. `card`: the
+ * card while it's fresh and nothing else has the middle of the board (useFreshCard: till the next
+ * throw); it's held that long, CARD_DRAW.far at the most, and goes back from where it is when
+ * something takes its place sooner. Says whether the real deck has this card (settled as it comes up:
+ * the page's own otherwise).
+ */
+export function useTableCard(v: RoomView, card: Hit<CardEvent> | null): boolean {
+  const real = useRef<{ id: number; on: boolean } | null>(null);
+  if (card && real.current?.id !== card.id) real.current = { id: card.id, on: realCards() };
+  const id = card && real.current?.on ? card.id : null;
+  useEffect(() => {
+    if (id === null || !card) return;
+    const e = card.x;
+    const c = (e.deck === "journey" ? JOURNEY_CARDS : POSTCARDS).find((x) => x.id === e.id);
+    if (!c) return;
+    const team = teamOf(v, e.p);
+    const draw: DrawNow = {
+      key: card.id,
+      deck: e.deck,
+      at: performance.now(),
+      label: t(e.deck === "journey" ? "journey" : "postcard"),
+      title: tx(c.title),
+      text: tx(c.text),
+      mine: false,
+      far: true,
+      ...(team ? { who: { letter: TEAM_LETTERS[team.color] ?? "", name: seatName(v, e.p), color: TEAM_COLORS[team.color] ?? TEAM_COLORS[0] } } : {}),
+    };
+    stage.draw = draw;
+    const gone = (after: number) =>
+      window.setTimeout(() => {
+        if (stage.draw === draw) stage.draw = null;
+      }, Math.max(0, after) + 60);
+    const timer = gone(CARD_DRAW.far + CARD_DRAW.farBack);
+    return () => {
+      clearTimeout(timer);
+      if (stage.draw !== draw) return;
+      const now = performance.now() - draw.at;
+      // (sent back now, unless it's on its way already)
+      if (now < CARD_DRAW.far) draw.back = Math.max(CARD_DRAW.up, now);
+      gone((draw.back ?? CARD_DRAW.far) + CARD_DRAW.farBack - now);
+    };
+  }, [id]);
+  return id !== null;
+}
+
 /** Big screen: the card in the middle of the board for a few seconds after it's drawn (until the
  * next throw). On a move it turns over when the token gets to it (`showAt`, server time), and stays
  * as long. */

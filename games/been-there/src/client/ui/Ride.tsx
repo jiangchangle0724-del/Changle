@@ -4,7 +4,8 @@
 //    (without turning). One camera move at a time, never a shake.
 //  - "flat", the same beats on the board as it rests (leaning back as on a table, and no further):
 //    reduced motion, the menu's setting off, a throw that stays put, or a tap that skipped the ride.
-//  - "tv", the big screen: a small push in (1.4×) and a pan after the token, flat.
+//  - "tv", the big screen: a small push in (1.4×) and a pan after the token, flat; with the 3D board
+//    in its room the camera comes down as well (TV, below).
 // The token is drawn here, standing over the board; so are the dice, the departures board that
 // flips up the cities passed (a real split-flap module turns a flap every 0.1 s: two flaps a space;
 // a phone's own, in the corner of the sky: the big screen has its own, ui/Departures.tsx),
@@ -36,8 +37,10 @@ export const CAM = { z: 1.9, ax: 40, ay: 250, tilt: 52, lens: 1.6, grow: 1.25, l
 /** Where the far side of a first-person ride's board goes into the haze, down the board's frame on the
  * screen (%): gone above `from`, all there below `to`. */
 const FOG = { from: 24, to: 46 };
-/** The big screen only pushes in this far, flat, and pans this much of the way to the token. */
-const TV = { z: 1.4, pan: 0.55 };
+/** The big screen only pushes in this far, flat, and pans this much of the way to the token. With the
+ * 3D board in its room it comes down too, `low` degrees lower, and closer (`zLow`): a camera at the
+ * table's edge, looking across the board at the travelers and into the room beyond. */
+const TV = { z: 1.4, pan: 0.55, low: 24, zLow: 1.7 };
 /** The camera turns 60 degrees a second at most, and eases in and out of it. */
 export const TURN = { max: 60, accel: 300 };
 /** Where the stamp comes down: beside the token, on the plain band inside the ring. */
@@ -163,14 +166,17 @@ const onScreen = (pos: number, rot: number, lean = 0): [number, number] => {
   const a = (rot * Math.PI) / 180;
   return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
 };
-/** The big screen's push in, after the token: on the board as it rests (leaning back, `lean`). */
+/** The big screen's push in, after the token: on the board as it rests (leaning back, `lean`), or from
+ * lower down where the 3D board is in its room. */
 function tvPose(pos: number, rot: number, lean = 0): Cam {
   const [bx, by] = xy(angleOf(pos), TOKEN_R);
   const a = (rot * Math.PI) / 180;
   const rx = bx * Math.cos(a) - by * Math.sin(a);
   const ry = bx * Math.sin(a) + by * Math.cos(a);
-  const base = rest(rot, lean);
-  return { ...base, z: TV.z, tx: -rx * TV.z * TV.pan, ty: base.ty - ry * TV.z * TV.pan };
+  const room = !!stage.room?.walls && lean >= 0.05;
+  const z = room ? TV.zLow : TV.z;
+  const base = rest(rot, lean + (room ? TV.low : 0));
+  return { ...base, z, tx: -rx * z * TV.pan, ty: base.ty - ry * z * TV.pan };
 }
 
 /** Where a point of the board (board units, before the table turns) shows on screen, in px from the

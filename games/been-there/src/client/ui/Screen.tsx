@@ -18,7 +18,7 @@ import { Over } from "./Finale";
 import { Arrival, Clock, Feed, Standings, lastId, useRerenderAt } from "./Game";
 import { joinUrl, tableFrom } from "../base";
 import { Qr } from "./Lobby";
-import { CardFace, MoneyFx, TvDice, useFreshCard } from "./Moments";
+import { CardFace, MoneyFx, TvDice, useFreshCard, useTableCard } from "./Moments";
 import { doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
 import { DealCall } from "./Deal";
@@ -100,6 +100,11 @@ function TvGame({ v }: { v: RoomView }) {
   useRerenderAt(landAt);
   const dance = useDanceClock(v);
   const idle = useIdleWarn(v);
+  // With the 3D board in its room a drawn card comes off the real deck on the table and is held up for
+  // the room to read (world3d/cards.ts), not laid over the middle of the board: unless the middle is
+  // showing something else (TvCenter, below: an auction, a quiz, the silence, the turn clock).
+  const midBusy = !!g.auction || !!g.quiz || (!!g.silenceUntil && g.silenceUntil > v.now) || !!idle;
+  const onTable = useTableCard(v, midBusy ? null : card);
   return (
     <main class="screen">
       <div class="tv-board">
@@ -107,7 +112,7 @@ function TvGame({ v }: { v: RoomView }) {
           v={v}
           big
           globe
-          center={TvCenter({ v, card, idle })}
+          center={TvCenter({ v, card: onTable ? null : card, idle })}
           over={
             <>
               <TvDice v={v} played={lastMove.current} />
