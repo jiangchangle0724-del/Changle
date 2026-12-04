@@ -1169,6 +1169,12 @@ try {
   assert.equal(await overviewMonth.inputValue(), "2026-10");
   const feeShare = page.locator(".overview-share").filter({ hasText: "手续费和利息" });
   assert.match(await feeShare.innerText(), /(^|[^+\-$])\$4\.00 · /); // how much, with no plus sign
+  // a row lights its part of the ring when it is pressed (on a phone nothing hovers), and a key puts it back
+  const firstShare = page.locator(".chart-list .share-pick").first();
+  await firstShare.click();
+  assert.equal(await firstShare.getAttribute("aria-pressed"), "true");
+  await firstShare.press("Enter");
+  assert.equal(await firstShare.getAttribute("aria-pressed"), "false");
   const flow = page.getByRole("table", { name: "这几个月", exact: true });
   await flow.waitFor();
   await flow.getByRole("rowheader", { name: "2026年10月", exact: true }).waitFor();

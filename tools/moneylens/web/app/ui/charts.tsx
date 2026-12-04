@@ -50,8 +50,12 @@ export function Ring({ rows, total, currency, categoryText }: { rows: Share[]; t
     </div> : <p class="hint">{rows.some((r) => r.amount < 0) ? t("chartRefunds") : t("overviewNoShares")}</p>}
     {rows.length > 0 && <ul class="list chart-list">{rows.map((r) => {
       const key = r.category ?? "";
+      const words = <div class="overview-share-words"><span class="chart-category"><Swatch category={r.category} />{categoryText(r.category)}</span><span>{amountText(r.amount, currency)} · {percentOf(r.amount)}</span></div>;
+      // (a row with its own part of the ring brings that part forward when it is pressed, as the part itself does:
+      // on a phone, where nothing hovers, this is the way to light the ring from the list. A tap or a key puts it back;
+      // a mouse, whose hovering already brought it forward, keeps it there)
       return <li class={`overview-share${at === key ? " is-at" : ""}`} key={key} onPointerEnter={(e) => { if (e.pointerType === "mouse" && drawable && r.amount > 0) setAt(key); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
-        <div class="overview-share-words"><span class="chart-category"><Swatch category={r.category} />{categoryText(r.category)}</span><span>{amountText(r.amount, currency)} · {percentOf(r.amount)}</span></div>
+        {drawable && r.amount > 0 ? <button type="button" class="share-pick" aria-pressed={at === key} onClick={(e) => setAt((e as unknown as PointerEvent).pointerType === "mouse" || at !== key ? key : null)}>{words}</button> : words}
       </li>;
     })}</ul>}
   </div>;
