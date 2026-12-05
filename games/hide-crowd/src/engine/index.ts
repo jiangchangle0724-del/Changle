@@ -53,10 +53,11 @@ export const HIDE_AWAY_DISTANCE = 24;
  */
 export const TAGGER_SHOWN_MS = 2_600;
 /**
- * The announcer, as in Honor of Kings (Steve, 2026-11-25): a tag this soon after your last one makes
- * a double, then a triple, a quadra, a penta. Getting tagged ends your run.
+ * The announcer (Steve, 2026-12-04, the rules of Honor of Kings and League of Legends): a run of
+ * two or more tags without being spotted between them is a streak worth ending; tagging someone on
+ * one is a shutdown (终结).
  */
-export const MULTI_TAG_MS = 10_000;
+export const SHUTDOWN_FROM = 2;
 /** How many places a whole match visits (the room's settings.match): the lobby's pick, then others. */
 export const MATCH_PLACES = 3;
 
@@ -130,31 +131,30 @@ function thinLeave(game: Pick<MatchState, "seed" | "startedAt" | "endsAt">, id: 
 }
 
 /**
- * What the announcer calls out on a tag, the biggest one only: the round's first tag (first blood),
- * two or more in a row within MULTI_TAG_MS, three or four tags without being spotted in between (a
- * spree, a rampage), or tagging someone on a spree (a shutdown).
+ * What the announcer calls out on a tag: every tag, and who made it (Steve, 2026-12-04: "击中了都要
+ * 显示哪个玩家有了一杀", the rules of Honor of Kings and League of Legends). The round's first tag
+ * is first blood; after that, the tagger's run of tags since they were last spotted: a kill (一杀),
+ * a double (二连杀), a triple, a quadra, a penta (五连杀: in a match, five in a row is five points
+ * and wins it), and past five (a knockout's stage runs its whole time) a rampage (杀人如麻). A tag
+ * on someone with a run of SHUTDOWN_FROM or more ends it: the event's `ended` says how long it was,
+ * and the announcer calls the shutdown (终结) first.
  */
-export type TagCall = "first" | "double" | "triple" | "quadra" | "penta" | "spree" | "rampage" | "shutdown";
+export type TagCall = "first" | "kill" | "double" | "triple" | "quadra" | "penta" | "rampage";
 
-/** A player's run of tags: since they were last spotted, in a row, until when the next one counts, the best row. */
+/** A player's run of tags this round: since they were last spotted, and the best they've had. */
 export interface Run {
   streak: number;
-  chain: number;
-  until: number;
   best: number;
 }
 
-const NO_RUN: Run = { streak: 0, chain: 0, until: 0, best: 0 };
-const CHAIN_CALLS: TagCall[] = ["double", "triple", "quadra", "penta"];
+const NO_RUN: Run = { streak: 0, best: 0 };
+const STREAK_CALLS: TagCall[] = ["kill", "double", "triple", "quadra", "penta"];
 
-/** The biggest call for a tag: a row first, then first blood, a shutdown, a spree. */
-export function tagCall(chain: number, streak: number, theirStreak: number, first: boolean): TagCall | null {
-  if (chain >= 2) return CHAIN_CALLS[Math.min(chain, 5) - 2];
+/** The call for a tag: first blood for the round's first, otherwise the tagger's run, this tag in it. */
+export function tagCall(streak: number, first: boolean): TagCall {
   if (first) return "first";
-  if (theirStreak >= 3) return "shutdown";
-  if (streak === 3) return "spree";
-  if (streak === 4) return "rampage";
-  return null;
+  if (streak > STREAK_CALLS.length) return "rampage";
+  return STREAK_CALLS[Math.max(1, streak) - 1];
 }
 /**
  * Every place's side quest, four spots along the back, left to right (their middles): the night
@@ -383,8 +383,10 @@ export interface MatchEvent {
   stall?: number;
   /** blast, bike: the players it knocked down (each phone is told only whether it was them) */
   targets?: string[];
-  /** tag: what the announcer calls out, if anything */
+  /** tag: what the announcer calls out (every tag has one) */
   call?: TagCall;
+  /** tag: the run it ended, when the tagged player had one (SHUTDOWN_FROM or more): a shutdown */
+  ended?: number;
 }
 
 /** Someone knocked down: where, when, and who (they don't stare at themselves). */
@@ -1298,19 +1300,19 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
   target.recoil = { x: Math.cos(attacker.facing) * 17, y: Math.sin(attacker.facing) * 17 };
   target.pose = "stunned";
   addEvent(state, "tag", attacker.ownerId, target.ownerId);
-  // the announcer: the tagger's run grows, the tagged player's ends
+  // the announcer: the tagger's run grows, the tagged player's ends (a shutdown, if it was one)
   const run = state.runs?.[hunter] ?? NO_RUN;
   const ended = state.runs?.[hunted] ?? NO_RUN;
-  const chain = now <= run.until ? run.chain + 1 : 1;
   const streak = run.streak + 1;
   state.runs = {
     ...state.runs,
-    [hunter]: { streak, chain, until: now + MULTI_TAG_MS, best: Math.max(run.best, chain) },
-    [hunted]: { ...ended, streak: 0, chain: 0, until: 0 }
+    [hunter]: { streak, best: Math.max(run.best, streak) },
+    [hunted]: { ...ended, streak: 0 }
   };
-  const call = tagCall(chain, streak, ended.streak, !state.firstBlood);
+  const tagged = state.events[state.events.length - 1];
+  tagged.call = tagCall(streak, !state.firstBlood);
+  if (ended.streak >= SHUTDOWN_FROM) tagged.ended = ended.streak;
   state.firstBlood ??= hunter;
-  if (call) state.events[state.events.length - 1].call = call;
   if (attacker.score >= (state.scoreToWin === undefined ? SCORE_TO_WIN : state.scoreToWin ?? Infinity)) {
     state.phase = "over";
     state.winnerId = attacker.ownerId;
@@ -1710,7 +1712,7 @@ export type AwardKey = "double" | "triple" | "quadra" | "penta" | "trickster" | 
 export function roundAwards(state: Pick<MatchState, "characters" | "runs">): { owner: string; award: AwardKey }[] {
   const players = state.characters.filter((character) => character.kind === "player" && character.ownerId);
   const given = new Map<string, AwardKey>();
-  // (a double kill or better is a title of its own, ahead of the rest: the best row of tags this round)
+  // (a double kill or better is a title of its own, ahead of the rest: the best run of tags this round)
   for (const player of players) {
     const best = state.runs?.[player.ownerId!]?.best ?? 0;
     if (best >= 2) given.set(player.ownerId!, (["double", "triple", "quadra", "penta"] as const)[Math.min(best, 5) - 2]);

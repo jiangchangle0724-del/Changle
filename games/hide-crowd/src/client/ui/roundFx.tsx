@@ -6,7 +6,7 @@
 // theatre's drill, counted big in the middle of the screen.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, type ArenaId, type TagCall } from "../../engine";
+import { BLACKOUT_MS, DRILL_BEAT_MS, DRILL_GO_MS, DRILL_MS, DRILL_WINDOW, PUNCH_WINDUP_MS, SPOT_MS, THIN_MS, tagCall, type ArenaId, type TagCall } from "../../engine";
 import type { AvatarView, AwardView, EventView, GameView, RoomView } from "../../room/protocol";
 import { other, t, type Key } from "../i18n";
 import { BASE } from "../base";
@@ -256,66 +256,92 @@ export function DrillCall(props: { drill: Drill | null; tv?: boolean }) {
   );
 }
 
-export const CALL: Record<TagCall, Key> = {
+/** What the announcer can call: a tag's call (engine TagCall), or a shutdown said before it. */
+export type CallName = TagCall | "shutdown";
+
+export const CALL: Record<CallName, Key> = {
   first: "callFirst",
+  kill: "callKill",
   double: "callDouble",
   triple: "callTriple",
   quadra: "callQuadra",
   penta: "callPenta",
-  spree: "callSpree",
   rampage: "callRampage",
   shutdown: "callShutdown"
 };
-/** How big a moment each call is: its sound, from a first blood or a double up to a penta. */
-const TIER: Record<TagCall, number> = { first: 1, double: 1, spree: 2, triple: 2, shutdown: 2, rampage: 3, quadra: 3, penta: 4 };
+/** How big a moment each call is: its sound, from a kill or a first blood up to a penta. */
+const TIER: Record<CallName, number> = { kill: 1, first: 1, double: 1, triple: 2, shutdown: 2, quadra: 3, rampage: 3, penta: 4 };
 /** How long a call stays up (its CSS fades it out over the last --dur-exit). */
 const CALL_MS = 1_900;
+/** At most this many calls wait their turn: the announcer never falls far behind the game. */
+const CALLS_WAITING = 3;
 
 export interface Callout {
-  call: TagCall;
+  call: CallName;
   who?: string;
   you: boolean;
   id: number;
+  /** a shutdown: whose run it ended (终结了 Mia 的三连杀) */
+  sub?: string;
 }
 
 /**
- * The announcer, as in Honor of Kings (Steve, 2026-11-25): when a tag makes a call (engine tagCall:
- * first blood, a double kill and on, a spree, a rampage, a shutdown), every screen shows it for a
- * moment with who made it, and plays its stab; the one who made it feels it too.
- */
-/**
- * The call of the latest tag, on screen for a moment, and said: the announcer's voice (`say`) on the big
- * screen for every call, on a phone for the calls about it (its tags, or a tag on it), or for every call
- * when the room has no big screen (a phone plays only its own things beside one). Before the voice has
- * loaded, the synthesised stinger instead.
+ * The announcer, by the rules of Honor of Kings and League of Legends (Steve, 2026-11-25, and every
+ * tag since 2026-12-04): every tag is called on every screen for a moment with who made it (first
+ * blood, then the tagger's run: 一杀, 二连杀 up to 五连杀, past it 杀人如麻), a shutdown (终结) first
+ * when it ended someone's run, one call after another; and said: the announcer's voice (`say`) on the
+ * big screen for every call, on a phone for the calls about it (its tags, or a tag on it), or for
+ * every call when the room has no big screen (a phone plays only its own things beside one). Before
+ * the voice has loaded, the synthesised stinger instead. The one who made it feels it too.
  */
 export function useCallout(events: readonly EventView[], hears: { screen: boolean; screens: number }): Callout | null {
   const last = events.length ? events[events.length - 1].id : 0;
   const seen = useRef(last);
   const [shown, setShown] = useState<Callout | null>(null);
+  const waiting = useRef<{ callout: Callout; mine: boolean }[]>([]);
+  const timer = useRef(0);
+  const busy = useRef(false);
+  const hearing = useRef(hears);
+  hearing.current = hears;
   useEffect(() => {
     loadVoices(BASE);
+    return () => window.clearTimeout(timer.current);
   }, []);
+  /** the next call up: on screen, said, felt; then the one after it, CALL_MS on */
+  const next = () => {
+    const item = waiting.current.shift();
+    if (!item) {
+      busy.current = false;
+      setShown(null);
+      return;
+    }
+    busy.current = true;
+    setShown(item.callout);
+    // (and if the sound was only unlocked since the round began, the voice starts loading now)
+    loadVoices(BASE);
+    const ears = hearing.current;
+    if (ears.screen || item.mine || ears.screens === 0) {
+      if (!say(item.callout.call)) sfx.callout(TIER[item.callout.call]);
+    }
+    if (item.callout.you && item.callout.call !== "shutdown") buzz([20, 40, 20, 40, 70]);
+    timer.current = window.setTimeout(next, CALL_MS);
+  };
   useEffect(() => {
     const fresh = events.filter((event) => event.id > seen.current);
     if (!fresh.length) return;
     seen.current = fresh[fresh.length - 1].id;
-    const called = [...fresh].reverse().find((event) => event.call);
-    if (!called?.call) return;
-    setShown({ call: called.call, who: called.who, you: called.byYou, id: called.id });
-    const mine = called.byYou || called.onYou;
-    // (and if the sound was only unlocked since the round began, the voice starts loading now)
-    loadVoices(BASE);
-    if (hears.screen || mine || hears.screens === 0) {
-      if (!say(called.call)) sfx.callout(TIER[called.call]);
+    for (const event of fresh) {
+      if (!event.call) continue;
+      const mine = event.byYou || event.onYou;
+      if (event.ended) {
+        const run = t(CALL[tagCall(event.ended, false)]);
+        waiting.current.push({ callout: { call: "shutdown", who: event.who, you: event.byYou, id: event.id * 2, sub: t("callShutdownOf", { name: event.whom ?? "?", run }) }, mine });
+      }
+      waiting.current.push({ callout: { call: event.call, who: event.who, you: event.byYou, id: event.id * 2 + 1 }, mine });
     }
-    if (called.byYou) buzz([20, 40, 20, 40, 70]);
+    if (waiting.current.length > CALLS_WAITING) waiting.current.splice(0, waiting.current.length - CALLS_WAITING);
+    if (!busy.current) next();
   }, [last]);
-  useEffect(() => {
-    if (!shown) return;
-    const timer = window.setTimeout(() => setShown(null), CALL_MS);
-    return () => window.clearTimeout(timer);
-  }, [shown?.id]);
   return shown;
 }
 
@@ -449,6 +475,7 @@ export function CalloutBanner(props: { callout: Callout | null; tv?: boolean }) 
     <div class={`callout is-${callout.call}${callout.you ? " is-you" : ""}${props.tv ? " is-tv" : ""}`} role="status" key={callout.id}>
       {(callout.you || callout.who) && <span class="callout-who">{callout.you ? t("marker") : callout.who}</span>}
       <strong class="callout-call">{t(CALL[callout.call])}</strong>
+      {callout.sub && <span class="callout-why">{callout.sub}</span>}
       <span class="callout-other" aria-hidden="true">
         {other(CALL[callout.call])}
       </span>

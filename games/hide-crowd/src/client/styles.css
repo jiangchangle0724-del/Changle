@@ -3631,9 +3631,15 @@ html.is-tv body::before {
 .callout.is-rampage .callout-call {
   color: var(--color-danger);
 }
-.callout.is-triple .callout-call,
-.callout.is-spree .callout-call {
+.callout.is-triple .callout-call {
   color: var(--color-warning);
+}
+/* a kill (one in a run): the plainest call, a size down (every tag is called, 2026-12-04) */
+.callout.is-kill .callout-call {
+  font-size: var(--text-2xl);
+}
+.callout.is-tv.is-kill .callout-call {
+  font-size: var(--text-4xl);
 }
 .callout.is-shutdown .callout-call {
   color: var(--color-text);
