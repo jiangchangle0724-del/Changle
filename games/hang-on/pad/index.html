@@ -265,6 +265,8 @@
   body.viewing .vonly { display: inline-flex !important; }
   body.viewing .bar { background: linear-gradient(rgba(16, 20, 40, .7), rgba(16, 20, 40, 0)); padding-bottom: 14px; }
   body.viewing #pad .hand, body.viewing #pad .chip:has(.hand) { display: none; }
+  /* 手机局的大厅（12-04）：别的手机也出大厅菜单（谁按开始都行），「等房主开始」那条就不要了，不然压在菜单上 */
+  body.viewing:has(#pad.menuing) #vWait { display: none; }
   .vwait { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); background: var(--panel); border-radius: 999px;
     padding: 8px 16px; font-size: 14px; white-space: nowrap; pointer-events: none; }
   .vwait.bad { top: 50%; transform: translate(-50%, -50%); background: var(--bad); color: var(--card-ink); font-weight: 700; white-space: normal; text-align: center; max-width: calc(100vw - 48px); }
