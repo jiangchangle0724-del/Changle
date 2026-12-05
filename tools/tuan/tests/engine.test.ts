@@ -692,7 +692,7 @@ describe("who is shown what", () => {
     b.items[0].sold = 38_000;
     const page = offerPage(b, [{ seq: 7, name: "王阿姨", pieces: 2 }], NOW);
     expect(page.offer).toEqual({ id: "aaaa2222", kind: "group", title: "本周大米团 · 周五到货", note: "", closesAt: NOW + 86_400_000, state: "open", roster: "names", arrived: null });
-    expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, photos: [], price: 3800, compareAt: null, sale: null, multi: null, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "" });
+    expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, photos: [], price: 3800, compareAt: null, sale: null, multi: null, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "", ordered: 0 });
     expect(page.items[1].left).toBeNull();
     expect(page.roster).toEqual([{ seq: 7, name: "王阿姨", pieces: 2 }]);
     expect(page.orders).toBe(1);

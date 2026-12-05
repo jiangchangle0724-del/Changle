@@ -23,3 +23,23 @@ export function hotRanks(goods: readonly { id: string; name: string; variant: st
     .slice(0, HOT_MAX);
   return new Map(best.flatMap((tile, at) => tile.ids.map((id) => [id, at + 1] as const)));
 }
+
+// 已售 and 回头客 (Steve's "继续", 2026-12-04), as a shop window shows them (淘宝's 已售 1000+): how
+// many orders that stand have had a good, on its tile and its row once there are SOLD_SHOWN (its own
+// page says it from fewer); and a shop's share of buyers that came back, once it has REPEAT_BUYERS.
+
+/** The orders a good is in before its tile and its row say so. */
+export const SOLD_SHOWN = 10;
+/** The buyers (phone numbers) a shop has before its page says how many came back. */
+export const REPEAT_BUYERS = 10;
+
+/** A count as a shop window rounds it: 87, 300+, 2000+, then 1万+ (in English 10k+). */
+export function roundedCount(n: number, lang: "zh" | "en"): string {
+  if (n < 100) return String(n);
+  if (n < 1000) return `${Math.floor(n / 100) * 100}+`;
+  if (n < 10_000) return `${Math.floor(n / 1000) * 1000}+`;
+  return lang === "zh" ? `${Math.floor(n / 10_000)}万+` : `${Math.floor(n / 1000)}k+`;
+}
+
+/** 回头客: the share of a shop's buyers with two orders or more that stand, in percent (rounded), once it has enough buyers; else null. */
+export const repeatShare = (buyers: number, again: number): number | null => (buyers >= REPEAT_BUYERS ? Math.round((again * 100) / buyers) : null);

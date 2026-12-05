@@ -715,6 +715,17 @@ of that number at the shop, one this phone holds (`OrderInput.stampProof`; 我�
 coupons a number has used are counted as the order goes in, so two at once can't both have its
 last. Turning the card off ends its stamps and coupons.
 
+## 已售 and 回头客
+
+A good says how many orders have had it (Steve's "继续", 2026-12-04), as a shop window does: on its
+tile (home, 限时特价, 为你推荐, search, a shop's page) and its row on a group buy, once there are
+10 (`SOLD_SHOWN`), rounded (87, 300+, 2000+, 1万+; `roundedCount` in `src/engine/hot.ts`); its own
+page says it from 3, rounded too. It counts the orders that stand at its shop with a good of its
+name (an option of it too) from any of the shop's group buys (`soldCounts` in
+`src/server/store.ts`, `ordered` on a good and an item; an item's `sold`, how much of it went, stays
+the merchant's). A shop's page says how many of its buyers came back, once it has 10 buyers (phone
+numbers with an order that stands): "33% 的顾客回头买过" (`repeatOf`, `repeatShare`, `again`).
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

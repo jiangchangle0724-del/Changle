@@ -107,6 +107,8 @@ export interface PublicItem {
   case: number | null;
   held: number | null;
   allergens: string;
+  /** 已售: the orders that stand at its shop that have had it, from any of its group buys (not how much of it went: that's the merchant's) */
+  ordered?: number;
 }
 
 /** One line of the public list of who's in. */
@@ -219,6 +221,8 @@ export interface ShopGood {
   step: number;
   least: number;
   most: number;
+  /** 已售: the orders that stand at its shop that have had it (src/server/store.ts soldCounts) */
+  ordered?: number;
 }
 
 export interface ShopPage {
@@ -229,6 +233,8 @@ export interface ShopPage {
   offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
   reviews: { stars: number | null; count: number; shots: number; latest: PublicReview[] };
+  /** 回头客: the share of its buyers with two orders or more, in percent, or null (too few buyers yet: src/engine/hot.ts) */
+  again: number | null;
   now: number;
 }
 

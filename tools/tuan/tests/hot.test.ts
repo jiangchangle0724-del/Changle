@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HOT_LEAST, HOT_MAX, hotRanks } from "../src/engine/hot";
+import { HOT_LEAST, HOT_MAX, hotRanks, repeatShare, REPEAT_BUYERS, roundedCount } from "../src/engine/hot";
 
 const good = (id: string, name = id, variant = "") => ({ id, name, variant });
 
@@ -28,5 +28,19 @@ describe("a shop's best sellers", () => {
   it("doesn't take goods of one name without options as one good", () => {
     const goods = [good("x1", "礼盒"), good("x2", "礼盒")];
     expect([...hotRanks(goods, new Map([["x1", 1], ["x2", 1]]))]).toEqual([]);
+  });
+});
+
+describe("已售 and 回头客", () => {
+  it("rounds a count as a shop window does", () => {
+    expect([0, 9, 87, 99, 100, 199, 350, 999, 1000, 2400, 9999, 10_000, 34_500].map((n) => roundedCount(n, "zh"))).toEqual(["0", "9", "87", "99", "100+", "100+", "300+", "900+", "1000+", "2000+", "9000+", "1万+", "3万+"]);
+    expect([87, 350, 2400, 34_500].map((n) => roundedCount(n, "en"))).toEqual(["87", "300+", "2000+", "34k+"]);
+  });
+
+  it("says how many buyers came back only once a shop has enough of them", () => {
+    expect(repeatShare(REPEAT_BUYERS - 1, 5)).toBeNull();
+    expect(repeatShare(REPEAT_BUYERS, 0)).toBe(0);
+    expect(repeatShare(12, 5)).toBe(42);
+    expect(repeatShare(3, 1)).toBeNull();
   });
 });

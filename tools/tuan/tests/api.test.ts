@@ -1219,6 +1219,30 @@ describe("预约时间", () => {
   });
 });
 
+describe("已售 and 回头客", () => {
+  it("counts the orders at a shop that had a good (its options too, from any group buy, none cancelled) on its rows; and the share of its buyers that came back", async () => {
+    const at = await start();
+    // twelve buyers; three of them order again, with eggs; one order cancelled
+    for (let n = 0; n < 12; n++) expect((await place(at, [["五常大米", 1000]], { phone: `604-555-02${String(n).padStart(2, "0")}` })).status).toBe(201);
+    for (let n = 0; n < 3; n++) expect((await place(at, [["五常大米", 1000], ["土鸡蛋", 1000]], { phone: `604-555-02${String(n).padStart(2, "0")}` })).status).toBe(201);
+    const gone = (await place(at, [["五常大米", 1000]], { phone: "604-555-0299" })).data.order.code;
+    expect(said(await post(`/orders/${gone}/cancel`, {}, { tail: "0299" }))).toBe("ok");
+    const sold = (items: OfferPage["items"]) => Object.fromEntries(items.map((item) => [`${item.name}${item.variant ? ` · ${item.variant}` : ""}`, item.ordered]));
+    expect(sold((await page(at)).items)).toMatchObject({ "五常大米 10kg": 15, "土鸡蛋 30 枚": 3, "黄小米 2lb": 0 });
+    // the shop's next group buy: a good of the same name counts what came before; a good's options count together
+    const next = await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), items: [{ section: "", name: "五常大米 10kg", price: 3800, unit: "bag" }, { section: "", name: "手工唇膏", variant: "玫瑰", price: 800, unit: "each" }, { section: "", name: "手工唇膏", variant: "薄荷", price: 800, unit: "each" }] }, { session: SESSION.leader });
+    expect(next.status).toBe(201);
+    const later = (await get<OfferPage>(`/offers/${next.data.id}`)).data;
+    const balm = (variant: string) => later.items.find((item) => item.variant === variant)!.id;
+    for (const variant of ["玫瑰", "薄荷"]) expect((await post<OrderPage>(`/offers/${next.data.id}/orders`, { key: key(), name: "Leo", phone: "778-555-0199", how: "pickup", pickupId: later.points[0].id, lines: [{ itemId: balm(variant), qty: 1000 }] })).status).toBe(201);
+    expect(sold((await get<OfferPage>(`/offers/${next.data.id}`)).data.items)).toEqual({ "五常大米 10kg": 15, "手工唇膏 · 玫瑰": 2, "手工唇膏 · 薄荷": 2 });
+    // 回头客: 13 buyers with an order standing (the one whose only order was cancelled isn't one); 4 came back (Leo's two count)
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.again).toBe(31);
+    // a shop with too few buyers yet doesn't say
+    expect((await get<ShopPage>(`/shops/${(await start()).slug}`)).data.again).toBeNull();
+  });
+});
+
 describe("集点卡", () => {
   const TERMS = { need: 2, off: 500, min: 0 };
   const card = async (at: Started, stamps: unknown) => {

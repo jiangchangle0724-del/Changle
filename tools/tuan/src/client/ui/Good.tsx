@@ -7,10 +7,11 @@
 // weight or the option is chosen).
 import type { ShopGood } from "../../api";
 import { BASE } from "../../base";
+import { SOLD_SHOWN } from "../../engine/hot";
 import { multiKey } from "../../engine/multi";
 import { weighed } from "../../engine/types";
 import { photoUrl } from "../api";
-import { t, unitName } from "../i18n";
+import { soldWords, t, unitName } from "../i18n";
 import { IconPlus, Price, qtyText, Stepper, useDrawn, Was } from "./common";
 import { multiText } from "./Deals";
 import { SaleTag } from "./Sale";
@@ -91,6 +92,8 @@ export function Good({ good, options = null, offerId, shop, qty = 0, onMore, onL
           {/* (its price before, where its options cost the same) */}
           {all.every((one) => one.price === low) && <Was price={low} compareAt={good.compareAt} />}
         </span>
+        {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
+        {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}
         {shop && <span class="good-shop">{shop}</span>}
         {/* (what's said of it: cheaper since it was kept; else its 多件优惠, where it can be had and its options share one) */}
         {(note ?? (left && good.multi && all.every((one) => multiKey(one.multi) === multiKey(good.multi)) ? multiText(good.multi) : null)) && <span class={noteBack ? "item-tag item-tag-back good-note" : "item-tag item-tag-deal good-note"}>{note ?? multiText(good.multi!)}</span>}
