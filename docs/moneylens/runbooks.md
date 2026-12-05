@@ -58,6 +58,13 @@ expected, a report from a user, a letter about an erasing nobody asked for.
      "the sweep did not believe the accounts service" and "the sweep found every account
      missing" (security assessment 1.8, the weekly sweep); `moneylens: closed: N erased, none
      left` (a closing has finished).
+   - A monitor email (the four under "Set up outside the repository" below): first split the
+     counted requests by `requestSource` (Cloudflare's SQL, dataset `events.httpRequests`). Only
+     `eyeball` requests are visitors. `earlyHintsCache` is Cloudflare looking up its own Early
+     Hints: a miss is logged as a 504 that nobody sees. On 4 December 2026 five of those in five
+     minutes set off "server errors" while the Worker answered every request, so that monitor
+     leaves them out since then. `edgeWorkerFetch` is a request from a Worker, ours or someone
+     else's.
    - Error 1027 on `money.changle.ca` means the site's daily Worker requests are used up
      (server-shell.md, "What the platform allows"). Go to [`cost-sheet.md`](cost-sheet.md).
    - The status pages of Cloudflare and GitHub, and whether `changle.ca` signs in. If one of
@@ -212,7 +219,8 @@ on in a pull request.
 - Four Cloudflare monitors (Notifications, Monitors) email the operator when money.changle.ca has more than usual of:
   5xx answers ("server errors", from 3 in five minutes); 401, 403 and 422 answers ("refused sign-ins and wrong
   proofs", from 10); 429 answers ("limits reached", from 3); requests to `/api/` ("unusual request volume", from 300)
-  (SEC-16). They look at counts only, never at a request's contents.
+  (SEC-16). They look at counts only, never at a request's contents. "Server errors" leaves out Cloudflare's own
+  Early Hints lookups (`requestSource` `earlyHintsCache`) since 4 December 2026 (runbook 1, step 4).
 - A configuration rule ("MoneyLens: nothing added to its pages") keeps Cloudflare's Web Analytics beacon, Zaraz,
   email obfuscation and Rocket Loader off money.changle.ca. Bot fight mode and continuous script monitoring can only
   be switched for all of changle.ca on the free plan and are left on: the bot script is blocked by MoneyLens's CSP,
