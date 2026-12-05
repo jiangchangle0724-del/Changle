@@ -190,6 +190,9 @@ export interface Order {
   slotEnd?: number | null;
   /** 商家发券: the shop's coupon it used, or none */
   giftId?: string | null;
+  /** 拼单: its public name, for the link that invites friends (never its code); and the code of the order whose link it was placed from, or none */
+  ref?: string;
+  invitedBy?: string | null;
 }
 
 /** What an item is called where it's ordered, listed or counted: its name, and its option where it has one ("淡水珍珠项链 · 45cm"). */

@@ -11,13 +11,61 @@ import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
-import { ApiFail, cancelOrder, getOrderHere, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
+import { ApiFail, cancelOrder, getOrderHere, keepMyRef, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { ReviewPanel } from "./Reviews";
-import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, IconClock, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, IconClock, IconShare, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
+
+/**
+ * 拼单: this group buy, sent to friends from the order's own link (the phone's share sheet, else the
+ * link copied, as WeChat wants); who ordered from it, their names kept short; whose link it came from.
+ * Once the group buy no longer takes orders, only who came.
+ */
+function InvitePanel({ page }: { page: OrderPage }) {
+  const { order, offer, shop } = page;
+  const open = offer.state === "open";
+  const invited = page.invited ?? { count: 0, names: [] };
+  if (!order.ref || (!open && !invited.count)) return null;
+  const link = `${location.origin}${BASE}/t/${offer.id}?from=${order.ref}`;
+  const named = invited.names.slice(0, 3).join(t("homeAnd"));
+  const share = async () => {
+    try {
+      await navigator.share({ title: `${shop.name} · ${offer.title}`, text: t("inviteText", { shop: shop.name }), url: link });
+    } catch {
+      // (put away without sending: nothing to do)
+    }
+  };
+  return (
+    <section class="panel invite">
+      <h2 class="panel-title">{t("inviteTitle")}</h2>
+      <div class="invite-row">
+        <span class="invite-faces" aria-hidden="true">
+          <span class="invite-face invite-me">{t("inviteMe")}</span>
+          {invited.names.slice(0, 4).map((name, at) => (
+            <span key={at} class="invite-face">
+              {[...name][0]}
+            </span>
+          ))}
+          {open && <span class="invite-face invite-more">+</span>}
+        </span>
+        <p class="invite-line">{!invited.count ? t("inviteNone") : invited.count > 3 ? t("invitedMore", { names: named, n: invited.count }) : t("invitedSome", { names: named })}</p>
+      </div>
+      {page.joined && <p class="hint">{t("joinedFrom", { name: page.joined })}</p>}
+      {open &&
+        (typeof navigator.share === "function" ? (
+          <button type="button" class="btn btn-primary btn-block" onClick={() => void share()}>
+            <IconShare />
+            {t("inviteSend")}
+          </button>
+        ) : (
+          <CopyButton text={link} label={t("inviteCopy")} />
+        ))}
+    </section>
+  );
+}
 
 /** 预约时间: the time the buyer booked, where the hours would say when. */
 function SlotLine({ slot }: { slot: { at: number; end: number } }) {
@@ -78,6 +126,11 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
+  // (拼单: this phone's own link invites no one here)
+  const ref = page?.order.ref;
+  useEffect(() => {
+    if (ref) keepMyRef(ref);
+  }, [ref]);
 
   // ---- live: while it can still move, asked again every 20 seconds it's in sight, and as it comes back in sight ----
   const shown = useRef(page);
@@ -282,6 +335,9 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
         </p>
         {order.note && <Lines text={order.note} class="hint" />}
       </section>
+
+      {/* 拼单: the group buy, sent to friends from this order's own link */}
+      {!gone && <InvitePanel page={page} />}
 
       <section class="panel">
         <h2 class="panel-title">{t("itemsTitle")}</h2>

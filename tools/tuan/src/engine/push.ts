@@ -174,6 +174,13 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
   return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
 }
 
+/** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */
+export function joinMessage(lang: PushLang, book: OfferBook, code: string, friend: string): PushMessage {
+  const zh = lang === "zh";
+  const where = `${book.shop.name} · ${offerName(book, zh)}`;
+  return { t: zh ? `${friend} 跟你一起拼了` : `${friend} joined your group buy`, b: where, u: `/tuan/o/${code}`, g: `join-${code}` };
+}
+
 /**
  * 商家发券: a shop sent this phone's number a coupon ("大米团 送你一张券", "减 $5.00 · 满 $30.00 可用 ·
  * 有效期至 12月18日", the shop's line after). A tap opens 我的, where its coupons are.

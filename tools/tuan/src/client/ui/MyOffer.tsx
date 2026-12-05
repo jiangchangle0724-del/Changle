@@ -193,6 +193,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     unpicked: standing.filter((order) => order.pickedAt === null).length,
     cancelled: page.orders.length - standing.length,
   };
+  // 拼单: how many orders that stand each order's link brought
+  const brought = new Map<string, number>();
+  for (const order of standing) if (order.invitedBy) brought.set(order.invitedBy, (brought.get(order.invitedBy) ?? 0) + 1);
   /** An order's card, with what the merchant does to it: in the list, and at the pickup point. */
   const cardOf = (order: Order) => (
     <OrderCard
@@ -201,6 +204,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       place={placeName(order)}
       post={wayOf(page, order.how, order.ruleId) === "post"}
       repeat={page.repeats[order.code] ?? 0}
+      joined={order.invitedBy ? (page.orders.find((one) => one.code === order.invitedBy)?.name ?? null) : null}
+      brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       onTrack={() => setTracking(order.code)}
       busy={busy !== null}
@@ -799,6 +804,8 @@ function OrderCard({
   place,
   post,
   repeat,
+  joined,
+  brought,
   notice,
   onTrack,
   busy,
@@ -815,6 +822,9 @@ function OrderCard({
   post: boolean;
   /** how many orders its buyer placed at this shop before it, still standing */
   repeat: number;
+  /** 拼单: the name on the order whose link it came from, or null; how many that stand came from its own */
+  joined: string | null;
+  brought: number;
   /** a delivery with its tracking number: the words to send its buyer, or null */
   notice: string | null;
   onTrack: () => void;
@@ -836,6 +846,8 @@ function OrderCard({
         <div class="order-who">
           <strong>{order.name}</strong>
           {repeat > 0 && <span class="order-again">{t("repeatBuyer", { n: repeat + 1 })}</span>}
+          {joined && <span class="order-again">{t("joinedBy", { name: joined })}</span>}
+          {brought > 0 && <span class="order-again">{t("brought", { n: brought })}</span>}
           <span class="hint">
             {order.code} · {whenText(order.createdAt)}
           </span>

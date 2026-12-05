@@ -18,13 +18,15 @@
 //   GET  /tuan/api/home                       home: the group buys open now at the shops shown there, and those shops
 //   GET  /tuan/api/offers/<id>                a group buy: the goods, what's left, who's in
 //   GET  /tuan/api/shops/<slug>               a shop and its group buys
-//   POST /tuan/api/offers/<id>/orders         place an order
+//   POST /tuan/api/offers/<id>/orders         place an order (拼单: { from } the public name of the order whose link it came from)
+//   GET  /tuan/api/offers/<id>/invites/<ref>  拼单: whose link to the group buy this is (kept short), and how many ordered from it
 //   GET  /tuan/api/orders/<code>              the buyer's own order (the phone number's last four digits in the x-tail header)
 //   POST /tuan/api/orders/<code>              the buyer changes it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
-//   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures)
+//   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
+//   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
 //   POST /tuan/api/shops/push                 上新提醒: tell this phone what's new at the shops it kept ({ do, sub, lang, shops: [slug] }, 30 at most), or not any more
 //   POST /tuan/api/foryou                     为你推荐: goods this phone may like ({ orders: [{ code, tail }], shops: [slug], goods: [{ offerId, itemId }] })
@@ -49,7 +51,7 @@
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -59,12 +61,12 @@ import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { actedMessage, byDay, newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, byDay, joinMessage, newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
 import { photosOf, readLook } from "../engine/look";
-import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, starsOf } from "../engine/review";
+import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf } from "../engine/review";
 import { readShop, readShopWords } from "../engine/shop";
 import { summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
@@ -123,6 +125,9 @@ import {
   answerReview,
   hideReview,
   orderReview,
+  inviterOf,
+  invitesOf,
+  nameOfOrder,
   reviewSums,
   goodTalk,
   forYouGoods,
@@ -325,8 +330,9 @@ async function seeReviews(db: D1Database, slug: string, url: URL): Promise<Respo
 
 /** 有用: the most reviews a page of the most helpful skips; a phone's word for itself; the votes a network may give in a day. */
 const REVIEWS_SKIP_MAX = 2000;
-/** A review's public name (lower(hex(randomblob(6))), src/server/store.ts addReview). */
+/** A review's public name (lower(hex(randomblob(6))), src/server/store.ts addReview); an order's, for its 拼单 link (insertOrder). */
 const REVIEW_REF_RE = /^[0-9a-f]{12}$/;
+const ORDER_REF_RE = /^[0-9a-f]{12}$/;
 const VOTER_RE = /^[a-z0-9]{16,32}$/;
 const VOTES_PER_NETWORK = 200;
 
@@ -339,6 +345,14 @@ async function helpOne(req: Request, db: D1Database, ref: string, now: number): 
   await bump(db, network, now);
   const helpful = await voteHelpful(db, ref, input.voter, input.on, now);
   return helpful === null ? refuse("notfound") : json({ on: input.on, helpful } satisfies HelpfulState);
+}
+
+/** 拼单: a friend's link to a group buy: whose it is (kept short) and how many ordered from it; not found for one that isn't this group buy's, or whose order was cancelled. */
+async function seeInvite(db: D1Database, offerId: string, ref: string): Promise<Response> {
+  const inviter = await inviterOf(db, offerId, ref);
+  if (!inviter) return refuse("notfound");
+  const { count } = await invitesOf(db, inviter.code, 1);
+  return json({ name: shortName(inviter.name), friends: count } satisfies InviteCard);
 }
 
 /** Goods a search lists; the most of what's typed it reads, and of its words. */
@@ -552,7 +566,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     if (!book) return refuse("notfound");
     // the same order, sent again (a weak signal, a second tap): it's already in
     const again = await orderByKey(db, offerId, input.key);
-    if (again) return json(orderPage(book, again, now) satisfies OrderPage);
+    if (again) return json((await withOwn(db, book, again, now)) satisfies OrderPage);
 
     // (集点卡 and 店铺券: theirs go to a phone that holds an earlier order of this number at the shop, by its code)
     const kept = typed === STAMP_CODE || typed === GIFT_CODE ? proofOf(input) : null;
@@ -562,19 +576,23 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
     if (ever >= ORDERS_MAX) return refuse("full");
+    // (拼单: placed from a friend's link, it keeps whose it was; a link of one's own, or a wrong one, is let go)
+    const inviter = typeof input.from === "string" && ORDER_REF_RE.test(input.from) ? await inviterOf(db, offerId, input.from) : null;
+    const invitedBy = inviter && inviter.phoneKey !== taken.phoneKey ? inviter.code : null;
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null)) {
+    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null, taken.dealCode === GIFT_CODE ? gift : null, invitedBy)) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));
       if (ctx) ctx.waitUntil(told);
       else await told;
       const order = await orderByCode(db, code);
       if (order) {
-        // (and the phones of the shop's people that asked are told at once, the same way)
+        // (and the phones of the shop's people that asked are told at once, the same way; and the friend's whose link it was)
         await afterwards(ctx, tellMerchants(env, book, order, now));
-        return json(orderPage(book, order, now) satisfies OrderPage, 201);
+        if (invitedBy) await afterwards(ctx, tellInviter(env, book, invitedBy, order, now));
+        return json((await withOwn(db, book, order, now)) satisfies OrderPage, 201);
       }
     }
     // it didn't go in (something ran out a moment ago, or it arrived twice at once): read again and say which
@@ -646,13 +664,25 @@ async function reread(db: D1Database, order: Order): Promise<{ book: OfferBook; 
 
 async function seeOrder(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
   const found = await findMine(req, db, code, now);
-  return found instanceof Response ? found : json((await withReview(db, found.book, found.order, now)) satisfies OrderPage);
+  return found instanceof Response ? found : json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage);
 }
 
-/** A buyer's own order with their review of it, and whether they may write one now. */
-async function withReview(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
-  const review = await orderReview(db, order.code);
-  return { ...orderPage(book, order, now), review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful }, mayReview: !review && reviewShut(order) === null };
+/** 拼单: the names an order's page shows of the friends who ordered from its link (the latest). */
+const INVITES_SHOWN = 6;
+
+/**
+ * A buyer's own order with their review of it and whether they may write one now; and 拼单: the
+ * friends who ordered from its link, and whose link it came from (names kept short).
+ */
+async function withOwn(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
+  const [review, invites, inviter] = await Promise.all([orderReview(db, order.code), invitesOf(db, order.code, INVITES_SHOWN), order.invitedBy ? nameOfOrder(db, order.invitedBy) : null]);
+  return {
+    ...orderPage(book, order, now),
+    review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
+    mayReview: !review && reviewShut(order) === null,
+    invited: { count: invites.count, names: invites.names.map(shortName) },
+    joined: inviter === null ? null : shortName(inviter),
+  };
 }
 
 /**
@@ -744,7 +774,7 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
   const told = notifyReviews(env, found.book.shop.id, now).catch((e) => console.error("tuan review notice", e));
   if (ctx) ctx.waitUntil(told);
   else await told;
-  return json((await withReview(db, found.book, found.order, now)) satisfies OrderPage, 201);
+  return json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage, 201);
 }
 
 /**
@@ -827,7 +857,7 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     if (!taken.ok) return refused(taken);
     if (await replaceOrder(db, order, taken, now, book.offer.slots?.cap ?? 0, taken.dealCode === GIFT_CODE ? gift : null)) {
       const fresh = await orderByCode(db, order.code);
-      if (fresh) return json(orderPage(book, fresh, now) satisfies OrderPage);
+      if (fresh) return json((await withOwn(db, book, fresh, now)) satisfies OrderPage);
     }
     at = await reread(db, order);
   }
@@ -840,12 +870,12 @@ async function cancelMine(req: Request, db: D1Database, code: string, now: numbe
   let at: { book: OfferBook; order: Order } | null = found;
   for (let tries = 0; at && tries < 2; tries++) {
     const { book, order } = at;
-    if (order.status === "cancelled") return json(orderPage(book, order, now) satisfies OrderPage);
+    if (order.status === "cancelled") return json((await withOwn(db, book, order, now)) satisfies OrderPage);
     const why = shut(book, order, now);
     if (why) return refuse(why);
     const done = await cancelOrder(db, order, now);
     at = await reread(db, order);
-    if (done && at) return json(orderPage(at.book, at.order, now) satisfies OrderPage);
+    if (done && at) return json((await withOwn(db, at.book, at.order, now)) satisfies OrderPage);
   }
   return at ? refuse("busy") : refuse("notfound");
 }
@@ -981,6 +1011,12 @@ async function pushAct(req: Request, env: Env, ctx: ExecutionContext | undefined
 async function tellBuyer(env: Env, book: OfferBook, order: Order, event: OrderEvent, now: number): Promise<void> {
   const subs = await subsOf(env.DB, "order", [order.code]);
   await sendPushes(env, subs.map((sub) => ({ sub, message: orderMessage(event, sub.lang, book, order) })), now);
+}
+
+/** 拼单: a friend ordered from an order's link: the phones that asked to be told of that order are. */
+async function tellInviter(env: Env, book: OfferBook, code: string, friend: Order, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "order", [code]);
+  await sendPushes(env, subs.map((sub) => ({ sub, message: joinMessage(sub.lang, book, code, shortName(friend.name)) })), now);
 }
 
 /** The goods are in: each order still to hand over that a phone asked about, in its own words (where to go for it, or that it's coming). */
@@ -1551,6 +1587,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
     if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, b, d);
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
+    if (n === 4 && c === "invites" && ORDER_REF_RE.test(d ?? "") && get) return seeInvite(db, b, d);
   }
   if (n === 2 && a === "orders" && b === "mine" && post) return seeMine(req, db, now);
   if (n === 1 && a === "foryou" && post) return seeForYou(req, db, now);

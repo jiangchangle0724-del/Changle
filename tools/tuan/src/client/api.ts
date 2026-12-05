@@ -4,7 +4,7 @@
 import type { Color, ShopLook } from "../engine/look";
 import type { StampTerms } from "../engine/stamps";
 import type { GiftTerms } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type GiftsPage, type HelpfulState, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { OFFER_RE } from "../engine/ids";
@@ -381,7 +381,6 @@ export const changeOrder = (code: string, tail: string, order: OrderInput): Prom
 export const cancelOrder = (code: string, tail: string): Promise<OrderPage> => ask(`/orders/${code}/cancel`, { method: "POST", body: {}, tail });
 /** The buyer reviews their order, once it's in their hands (src/engine/review.ts): their order's page, with the review. */
 export const reviewOrder = (code: string, tail: string, review: { stars: number; words: string; photos: string[] }): Promise<OrderPage> => ask(`/orders/${code}/review`, { method: "POST", body: review, tail });
-/** More of a shop's reviews, older than the last one shown. */
 /** A shop's reviews, a page at a time: the newest first after `before`; or (有用) the most helpful first after `skip` of them. */
 export const getShopReviews = (slug: string, after: { before: number } | { skip: number }, shots = false): Promise<ReviewsPage> =>
   ask(`/shops/${slug}/reviews?${"skip" in after ? `sort=helpful&skip=${after.skip}` : `before=${after.before}`}${shots ? "&photos=1" : ""}`);
@@ -402,6 +401,28 @@ export const keepReviewed = (ref: string): void => {
   if (!reviewedHere().includes(ref)) write("tuan.reviewed", JSON.stringify([ref, ...reviewedHere()].slice(0, VOTES_KEPT)));
 };
 export const voteHelpful = (ref: string, on: boolean): Promise<HelpfulState> => ask(`/reviews/${ref}/helpful`, { method: "POST", body: { voter: voterId(), on } });
+/** 拼单: whose link to a group buy this is (kept short), and how many ordered from it. */
+export const getInvite = (offerId: string, ref: string): Promise<InviteCard> => ask(`/offers/${offerId}/invites/${ref}`);
+/** 拼单: the friend's link each group buy was opened from on this phone (a week, till an order goes in from it); and this phone's own orders' links, which invite no one here. */
+const FROM_MS = 7 * 86_400_000;
+const FROMS_KEPT = 20;
+type Froms = Record<string, { ref: string; at: number }>;
+export const REF_RE = /^[0-9a-f]{12}$/;
+export function fromOf(offerId: string): string | null {
+  const kept = readJson<Froms>("tuan.from", {})[offerId];
+  return kept && typeof kept.ref === "string" && REF_RE.test(kept.ref) && Date.now() - kept.at < FROM_MS && !myRefs().includes(kept.ref) ? kept.ref : null;
+}
+export function keepFrom(offerId: string, ref: string | null): void {
+  const all = readJson<Froms>("tuan.from", {});
+  if (ref) all[offerId] = { ref, at: Date.now() };
+  else delete all[offerId];
+  write("tuan.from", JSON.stringify(Object.fromEntries(Object.entries(all).sort(([, a], [, b]) => b.at - a.at).slice(0, FROMS_KEPT))));
+}
+const MY_REFS_KEPT = 100;
+export const myRefs = (): string[] => readJson<string[]>("tuan.myrefs", []).filter((ref) => typeof ref === "string");
+export const keepMyRef = (ref: string): void => {
+  if (!myRefs().includes(ref)) write("tuan.myrefs", JSON.stringify([ref, ...myRefs()].slice(0, MY_REFS_KEPT)));
+};
 /** This phone's orders, where each stands (the 我的 page): each with its last four. */
 export const lookMine = (orders: { code: string; tail: string }[]): Promise<MinePage> => ask("/orders/mine", { method: "POST", body: { orders } });
 

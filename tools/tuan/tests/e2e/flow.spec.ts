@@ -999,3 +999,57 @@ test("有用: the shop's reviews sort by the most helpful, and a 有用 taken ba
   await expect(oldest).toHaveAttribute("aria-pressed", "false");
   await expect(oldest).toHaveText("有用 1");
 });
+
+test("拼单: an order's page sends its group buy to friends; a friend's page says whose link it is; their order shows on both, and the merchant sees who brought whom", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const mine = await order(request, id, { name: "王小美", phone: "604 555 0161" }, [["五常大米", 1000]]);
+  const buyer = await phone(browser);
+  // (the phone's share sheet, caught)
+  await buyer.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: async (data: ShareData) => void ((window as unknown as { shared: ShareData }).shared = data) });
+  });
+  await buyer.goto(`/tuan/o/${mine.order.code}`);
+  await buyer.fill('input[name="tail"]', "0161");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  const panel = buyer.locator(".invite");
+  await expect(panel.getByRole("heading", { name: "邀朋友一起拼" })).toBeVisible();
+  await expect(panel.locator(".invite-line")).toHaveText("把这个团发给朋友，从你的链接下的单会显示在这里");
+  await expect(panel.locator(".invite-face")).toHaveText(["我", "+"]);
+  await panel.getByRole("button", { name: "发给朋友" }).click();
+  const shared = await buyer.evaluate(() => (window as unknown as { shared?: ShareData }).shared);
+  const link = `${new URL(buyer.url()).origin}/tuan/t/${id}?from=${mine.order.ref}`;
+  expect(shared?.url).toBe(link);
+  expect(shared?.text).toBe("一起在 大米团（测试） 下单吧");
+  await fits(buyer, "an order's page, inviting friends");
+
+  // a friend opens it: whose link it is, then orders
+  const friend = await phone(browser);
+  await catchCopies(friend);
+  await friend.goto(link);
+  await expect(friend.locator(".invite-from")).toContainText("王*美 邀你一起拼");
+  await expect(friend.locator(".invite-from")).toContainText("你下单后，会显示在 TA 的订单里");
+  await fits(friend, "a group buy opened from a friend's link");
+  await orderRice(friend, link, { name: "李雷", phone: "604 555 0162" });
+  const theirs = friend.locator(".invite");
+  await expect(theirs).toContainText("你是跟 王*美 一起拼的");
+  // (no share sheet on this phone: its own link, copied)
+  await theirs.getByRole("button", { name: "复制邀请链接" }).click();
+  expect(await copied(friend)).toMatch(new RegExp(`/tuan/t/${id}\\?from=[0-9a-f]{12}$`));
+  expect(await copied(friend)).not.toBe(link);
+
+  // the friend shows on the order whose link it was
+  await buyer.reload();
+  await expect(panel.locator(".invite-line")).toHaveText("李* 跟你一起拼了");
+  await expect(panel.locator(".invite-face")).toHaveText(["我", "李", "+"]);
+  // a link opened on the phone that holds its order invites no one there
+  await buyer.goto(link);
+  await expect(buyer.locator(".hero h1")).toBeVisible();
+  await expect(buyer.locator(".invite-from")).toHaveCount(0);
+
+  // the merchant: who came from whose link, and how many each brought
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${id}`);
+  const card = (name: string) => merchant.locator(".order", { has: merchant.locator(".order-who strong", { hasText: name }) });
+  await expect(card("李雷").locator(".order-who")).toContainText("王小美 邀请来的");
+  await expect(card("王小美").locator(".order-who")).toContainText("邀来 1 位朋友");
+});

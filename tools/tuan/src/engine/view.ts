@@ -81,6 +81,7 @@ export function buyerOrder(order: Order): BuyerOrder {
     updatedAt: order.updatedAt,
     lines: order.lines.map((line) => ({ ...line, amount: lineAmount(line.price, line.qty) })),
     slot: slotOf(order),
+    ...(order.ref ? { ref: order.ref } : {}),
   };
 }
 

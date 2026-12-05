@@ -64,6 +64,9 @@ export const MY_STRINGS = {
   editErrSalePast: { zh: "结束的时间已经过了", en: "That end has already passed" },
   editRowSale: { zh: "限时 {m}", en: "sale {m}" },
   repeatBuyer: { zh: "回头客 · 第 {n} 次", en: "Back again · order {n}" },
+  // 拼单: an order placed from another's link, and how many came from one's own
+  joinedBy: { zh: "{name} 邀请来的", en: "Invited by {name}" },
+  brought: { zh: "邀来 {n} 位朋友", en: "Brought {n} friend(s)" },
   pulseToday: { zh: "今天", en: "Today" },
   pulseWeek: { zh: "近 7 天", en: "Last 7 days" },
   pulseOrders: { zh: "{n} 单", en: "{n} order(s)" },
