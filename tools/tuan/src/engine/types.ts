@@ -1,6 +1,7 @@
 // What a group buy is made of. Plain data: no browser and no Cloudflare in src/engine.
 // Money is whole cents (CAD). Amounts of goods are whole thousandths of the item's unit
 // (1500 = 1.5 lb, 2000 = 2 bags). Times are milliseconds since 1970.
+import type { StampTerms } from "./stamps";
 import type { SlotPlan } from "./slots";
 import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
@@ -36,6 +37,8 @@ export interface Shop {
   tagline: string;
   /** how its page is dressed (src/engine/look.ts) */
   look: ShopLook;
+  /** 集点卡 (src/engine/stamps.ts): its stamp card's terms, or none */
+  stamps?: StampTerms | null;
 }
 
 export type OfferStatus = "draft" | "open" | "closed";

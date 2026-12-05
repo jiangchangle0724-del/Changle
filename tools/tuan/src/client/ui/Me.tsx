@@ -5,7 +5,7 @@
 // stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
-import type { CouponsPage, LookPage, MineCard, NewsPage, OfferPage, ShopNews } from "../../api";
+import type { CouponsPage, LookPage, MineCard, NewsPage, OfferPage, ShopNews, StampView } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
@@ -15,6 +15,7 @@ import { MyCoupon } from "./Deals";
 import { dayText, slotWords, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconClock, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
+import { StampCard } from "./Stamps";
 import { Stars } from "./Reviews";
 import { InstallCard } from "./install";
 import { pushCan, PushToggle } from "./push";
@@ -36,6 +37,7 @@ export function Me() {
   useTitle(t("tabMe"));
   const mine = myOrders();
   const [cards, setCards] = useState<MineCard[] | null>(mine.length ? null : []);
+  const [stamps, setStamps] = useState<StampView[]>([]);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "going" | "review">("all");
   const [toast, setToast] = useState<string | null>(null);
@@ -86,11 +88,17 @@ export function Me() {
   useEffect(() => {
     if (!mine.length) return;
     lookMine(mine.map(({ code, tail }) => ({ code, tail }))).then(
-      (got) => setCards(got.orders),
+      (got) => {
+        setCards(got.orders);
+        setStamps(got.stamps);
+      },
       () => setFailed(true),
     );
   }, []);
   const count = (stage: "going" | "review") => (cards ?? []).filter((card) => stageOf(card) === stage).length;
+  // 集点卡: the cards with coupons to use first; a shop this phone ordered from with two numbers shows which is which
+  const cardsShown = [...stamps].sort((a, b) => b.rewards - a.rewards);
+  const twice = (slug: string) => stamps.filter((card) => card.shop.slug === slug).length > 1;
   const shown = (cards ?? []).filter((card) => filter === "all" || stageOf(card) === filter);
   const reviewed = (cards ?? []).filter((card) => card.stars !== null);
 
@@ -191,6 +199,22 @@ export function Me() {
           </>
         )}
       </section>
+
+      {cardsShown.length > 0 && (
+        <section class="home-block" aria-labelledby="me-stamps">
+          <h2 class="home-title" id="me-stamps">
+            {t("meStamps")}
+            {cardsShown.some((card) => card.rewards > 0) && <span class="home-count">{cardsShown.reduce((sum, card) => sum + card.rewards, 0)}</span>}
+          </h2>
+          <ul class="me-stamps">
+            {cardsShown.map((card) => (
+              <li key={`${card.shop.slug} ${card.tail}`}>
+                <StampCard name={twice(card.shop.slug) ? `${card.shop.name} · ···· ${card.tail}` : card.shop.name} terms={card} have={card.have} rewards={card.rewards} href={`${BASE}/s/${card.shop.slug}`} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {tickets.length > 0 && (
         <section class="home-block" aria-labelledby="me-coupons">

@@ -1,6 +1,7 @@
 // Taking an order: what a buyer's phone sent, checked against the group buy as it stands, and
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
 import { slotFor } from "./slots";
+import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
 import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
@@ -117,6 +118,8 @@ export interface Before {
   /** 预约时间: how many orders that stand each time has (by its start), the order being changed aside; and the time that order has */
   slots?: ReadonlyMap<number, number>;
   slotKept?: number | null;
+  /** 集点卡: the terms of the coupon this number has to use at the shop (the order being changed aside), or none */
+  stamp?: StampTerms | null;
 }
 const NOTHING: Before = { orders: 0, items: new Map() };
 const NO_SLOTS: ReadonlyMap<number, number> = new Map();
@@ -200,7 +203,8 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const typed = typedCode(raw.code);
   let code: CodeDeal | null = null;
   if (typed !== null) {
-    code = codeDeal(book.deals, typed);
+    // (集点卡: the shop's card's coupon, where this number has one to use)
+    code = typed === STAMP_CODE ? (had.stamp ? stampDeal(had.stamp) : null) : codeDeal(book.deals, typed);
     if (!code) return refuse("code");
     if (left < code.min) return refuse("codemin", { min: code.min });
     const uses = had.code ?? { used: 0, mine: 0 };

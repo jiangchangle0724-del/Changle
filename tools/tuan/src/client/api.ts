@@ -2,7 +2,8 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { Color, ShopLook } from "../engine/look";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import type { StampTerms } from "../engine/stamps";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { OFFER_RE } from "../engine/ids";
@@ -382,7 +383,7 @@ export const reviewOrder = (code: string, tail: string, review: { stars: number;
 /** More of a shop's reviews, older than the last one shown. */
 export const getShopReviews = (slug: string, before: number, shots = false): Promise<ReviewsPage> => ask(`/shops/${slug}/reviews?before=${before}${shots ? "&photos=1" : ""}`);
 /** This phone's orders, where each stands (the 我的 page): each with its last four. */
-export const lookMine = (orders: { code: string; tail: string }[]): Promise<{ orders: MineCard[] }> => ask("/orders/mine", { method: "POST", body: { orders } });
+export const lookMine = (orders: { code: string; tail: string }[]): Promise<MinePage> => ask("/orders/mine", { method: "POST", body: { orders } });
 
 // ---------- a merchant, signed in with their changle.ca account ----------
 
@@ -394,7 +395,7 @@ export const startStore = (slug: string): Promise<Made> => ask(`/my/shops/${slug
 export const getMyReviews = (slug: string): Promise<{ reviews: MyReview[] }> => ask(`/my/shops/${slug}/reviews`, { signedIn: true });
 export const answerReview = (code: string, move: { reply?: string; hidden?: boolean }): Promise<MyReview> => ask(`/my/reviews/${code}`, { method: "POST", body: move, signedIn: true });
 export const getMyShop = (slug: string): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { signedIn: true });
-export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look">, look: ShopLook, listed: boolean, summary: boolean): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary }, signedIn: true });
+export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" | "stamps">, look: ShopLook, listed: boolean, summary: boolean, stamps: StampTerms | null): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary, stamps }, signedIn: true });
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { signedIn: true });
 export const moveOffer = (offerId: string, move: OfferMove): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { method: "POST", body: move, signedIn: true });
 export const moveOrder = (code: string, move: OrderMove): Promise<Moved> => ask(`/my/orders/${code}`, { method: "POST", body: move, signedIn: true });

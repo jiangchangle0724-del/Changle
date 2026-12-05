@@ -699,6 +699,22 @@ booked rather than the point's hours. The merchant's list of orders goes by book
 are some (each time heads its orders, those with none last; or 按下单顺序), with the next time that
 has orders to hand over above it, a tap away (`slotGroups`, `nextSlot`).
 
+## 集点卡
+
+A shop may give a stamp card (Steve's "继续", 2026-12-04), as a tea shop does: in its settings
+(集点卡), how many orders fill a card (2 to 10), what its coupon takes off and, if it says, from how
+much; a preview shows the card as buyers will (`src/engine/stamps.ts`, `shops.stamps` and
+`stamps_since`, 0029). An order counts once it's in the buyer's hands (handed over, not cancelled),
+by its phone number, from the day the card started; each full card is a coupon, used on a next
+order at the shop as the code 集点卡 (one an order, beside any 满减), and given back if that order
+is cancelled. The card's terms are a tag on the shop's group buys and its page; 我的 shows a card
+per shop the phone ordered from (dots filled as orders count, then its coupon and 去使用), and
+checkout puts the coupon on by itself when it takes more off than a claimed one. Knowing someone's
+number isn't enough to spend their coupon: an order using it must show the code of an earlier order
+of that number at the shop, one this phone holds (`OrderInput.stampProof`; 我的 gives it), and the
+coupons a number has used are counted as the order goes in, so two at once can't both have its
+last. Turning the card off ends its stamps and coupons.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

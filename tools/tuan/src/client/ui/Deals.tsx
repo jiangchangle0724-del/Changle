@@ -2,6 +2,7 @@
 // src/engine/multi.ts). A group buy's 满减 and a good's 多件优惠 show as tags; the cart says what they
 // get now and what a little more would, with goods to fill it (凑单); checkout takes a code, which
 // the server checks there and again as the order goes in; an order lists what came off.
+import { STAMP_CODE } from "../../engine/stamps";
 import { useState } from "preact/hooks";
 import type { CodeCheck, CouponsPage } from "../../api";
 import { BASE } from "../../base";
@@ -33,7 +34,15 @@ export function DealLines({ deals }: { deals: readonly Applied[] }) {
     <>
       {deals.map((deal) => (
         <div key={`${deal.kind}:${deal.code}:${deal.name}`} class="sums-saved">
-          <dt>{deal.kind === "multi" ? t("dealMultiLine", { deal: multiText({ n: deal.min, pct: deal.percent }), name: deal.name }) : deal.kind === "spend" ? t("dealSpendLine", { deal: spendText(deal) }) : t("dealCodeLine", { code: deal.code, terms: codeTerms(deal) })}</dt>
+          <dt>
+            {deal.kind === "multi"
+              ? t("dealMultiLine", { deal: multiText({ n: deal.min, pct: deal.percent }), name: deal.name })
+              : deal.kind === "spend"
+                ? t("dealSpendLine", { deal: spendText(deal) })
+                : deal.code === STAMP_CODE
+                  ? t("dealStampLine", { terms: codeTerms(deal) })
+                  : t("dealCodeLine", { code: deal.code, terms: codeTerms(deal) })}
+          </dt>
           <dd>−{money(deal.cents)}</dd>
         </div>
       ))}
@@ -198,13 +207,13 @@ export function CodeField({ offerId, phone, goods, applied, auto = false, proble
         <span class="field-label">{t("dealCodeLabel")}</span>
         <div class="save-code">
           <span class="item-tag item-tag-deal">
-            {applied.code} · {codeTerms(applied)}
+            {applied.code === STAMP_CODE ? t("stampCoupon") : applied.code} · {codeTerms(applied)}
           </span>
-          <button type="button" class="link-btn" aria-label={t("dealCodeRemove", { code: applied.code })} onClick={() => onApplied(null)}>
+          <button type="button" class="link-btn" aria-label={t("dealCodeRemove", { code: applied.code === STAMP_CODE ? t("stampCoupon") : applied.code })} onClick={() => onApplied(null)}>
             {t("dealCodeOff")}
           </button>
         </div>
-        {auto && <p class="hint">{t("dealCodeAuto")}</p>}
+        {auto && <p class="hint">{t(applied.code === STAMP_CODE ? "stampAuto" : "dealCodeAuto")}</p>}
         {goods < applied.min && <p class="problem">{t("dealCodeMin", { m: money(applied.min) })}</p>}
         {problem && goods >= applied.min && <p class="problem">{problem}</p>}
       </div>
