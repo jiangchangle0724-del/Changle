@@ -146,6 +146,17 @@ export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l1
 export const IconPlus = ({ size = 20 }: IconProps) => svg(size, <path d="M12 5v14M5 12h14" />, 2.8);
 export const IconMinus = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12h14" />, 2.8);
 export const IconNext = ({ size = 18 }: IconProps) => svg(size, <path d="M9.5 5.5L16 12l-6.5 6.5" />);
+/** sending a link on (a good's page; 拼单, an order's) */
+export const IconShare = ({ size = 18 }: IconProps) =>
+  svg(
+    size,
+    <>
+      <path d="M12 14.5v-11" />
+      <path d="M7.5 8L12 3.5 16.5 8" />
+      <path d="M5 12.5v5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-5" />
+    </>,
+    2,
+  );
 /** being told: a bell (the sound of new orders, ding.tsx; a phone told of an order, push.tsx), struck through when off */
 export const IconBell = () => svg(18, <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />, 2.2);
 export const IconBellOff = () => svg(18, <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0M4 4l16 16" />, 2.2);

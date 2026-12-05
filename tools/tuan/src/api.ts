@@ -322,6 +322,12 @@ export interface HelpfulState {
   helpful: number;
 }
 
+/** 拼单: a friend's link to a group buy: whose it is, kept short (王*美), and how many have ordered from it. */
+export interface InviteCard {
+  name: string;
+  friends: number;
+}
+
 /** More of a shop's reviews, older than the last shown. */
 /**
  * What a good's own page shows besides its group buy (GET /offers/<group buy>/goods/<good>): what
@@ -469,6 +475,8 @@ export interface OrderInput {
   stampProof?: string;
   /** 店铺券: with its code, the coupon's id */
   gift?: string;
+  /** 拼单: the public name of the order whose link this came from (a friend's), if any */
+  from?: string;
 }
 
 /** An order as its buyer sees it. */
@@ -498,6 +506,8 @@ export interface BuyerOrder {
   lines: (OrderLine & { amount: number })[];
   /** 预约时间: the time booked, or null */
   slot: { at: number; end: number } | null;
+  /** 拼单: its public name, for the link that invites friends */
+  ref?: string;
 }
 
 export interface OrderPage {
@@ -511,6 +521,9 @@ export interface OrderPage {
   /** (on the buyer's own page) their review of it, or null; and whether they may write one now: it's in their hands and has none */
   review?: { stars: number; words: string; reply: string; photos: string[]; at: number; ref?: string; helpful?: number } | null;
   mayReview?: boolean;
+  /** 拼单 (on the buyer's own page): the orders that stand placed from its link, and the latest of their names, kept short (王*美); and whose link it came from, kept short, or null */
+  invited?: { count: number; names: string[] };
+  joined?: string | null;
   now: number;
 }
 

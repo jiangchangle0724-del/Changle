@@ -200,7 +200,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 
 // ---------- orders ----------
 
-const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id";
+const ORDER_COLS = "code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, gift_id, ref, invited_by";
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual";
 
 const lineOf = (r: Row): OrderLine => ({ itemId: text(r.item_id), name: text(r.name), unit: r.unit as OrderLine["unit"], price: num(r.price), qty: num(r.qty), actual: numOrNull(r.actual) });
@@ -234,6 +234,8 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   slotAt: numOrNull(r.slot_at),
   slotEnd: numOrNull(r.slot_end),
   giftId: textOrNull(r.gift_id),
+  ref: text(r.ref ?? ""),
+  invitedBy: textOrNull(r.invited_by),
 });
 
 function withLines(orders: Row[], lines: Row[]): Order[] {
@@ -468,6 +470,27 @@ export async function ordersOfNumber(db: D1Database, shopId: string, phoneKey: s
   return results.map((r) => text(r.code));
 }
 
+/** 拼单: the order a link's public name belongs to, standing, in this group buy; or null. */
+export async function inviterOf(db: D1Database, offerId: string, ref: string): Promise<{ code: string; name: string; phoneKey: string } | null> {
+  const row = await db.prepare("SELECT code, name, phone_key FROM orders WHERE ref = ? AND offer_id = ? AND status != 'cancelled'").bind(ref, offerId).first<Row>();
+  return row ? { code: text(row.code), name: text(row.name), phoneKey: text(row.phone_key) } : null;
+}
+
+/** 拼单: the orders that stand placed from an order's link: how many, and the names of the latest. */
+export async function invitesOf(db: D1Database, code: string, shown: number): Promise<{ count: number; names: string[] }> {
+  const { results } = await db
+    .prepare("SELECT name, COUNT(*) OVER () AS n FROM orders WHERE invited_by = ? AND status != 'cancelled' ORDER BY created_at DESC LIMIT ?")
+    .bind(code, shown)
+    .all<Row>();
+  return { count: results.length ? num(results[0].n) : 0, names: results.map((r) => text(r.name)) };
+}
+
+/** An order's buyer's name, by its code; or null. */
+export async function nameOfOrder(db: D1Database, code: string): Promise<string | null> {
+  const row = await db.prepare("SELECT name FROM orders WHERE code = ?").bind(code).first<Row>();
+  return row ? text(row.name) : null;
+}
+
 /** 集点卡: a shop's card set (started now, or kept from when it was), or taken away. */
 export async function setShopStamps(db: D1Database, shopId: string, terms: StampTerms | null, now: number): Promise<void> {
   await db
@@ -507,20 +530,20 @@ function refusedByTable(e: unknown): false {
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null): Promise<boolean> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null): Promise<boolean> {
   try {
     const done = await db.batch([
       db
         .prepare(
-          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id)
-           SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29 FROM orders WHERE offer_id = ?2
+          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by)
+           SELECT ?1, ?2, COALESCE(MAX(seq), 0) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30 FROM orders WHERE offer_id = ?2
            HAVING COALESCE(MAX(seq), 0) < ?18
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND status != 'cancelled') < ?22)
                AND (?23 = 0 OR NOT EXISTS (SELECT 1 FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND phone_key = ?6 AND status != 'cancelled'))))
              AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
              AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy),
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
     ]);

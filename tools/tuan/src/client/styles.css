@@ -6226,3 +6226,69 @@ html[data-step="back"]::view-transition-new(apply-step) {
   justify-content: space-between;
   gap: var(--space-2);
 }
+
+/* 拼单: an order's own link, sent to friends: who came, as faces in a row (this phone's first, in the
+   tools' amber; a free place at the end while orders are taken), and the way to send it. A group buy
+   opened from a friend's link says whose it is, under its name. */
+.invite {
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--type-tool) 10%, var(--color-sheet)), var(--color-sheet) 70%);
+}
+.invite-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.invite-faces {
+  display: flex;
+  flex: none;
+}
+.invite-face {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.invite-face + .invite-face {
+  margin-left: calc(var(--space-2) * -1);
+}
+.invite-me {
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+  color: var(--gel-ink);
+}
+.invite-more {
+  border: 2px dashed var(--color-text-3);
+  background: var(--color-sheet);
+  color: var(--color-text-3);
+}
+.invite-line {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+}
+.invite-from {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--type-tool) 12%, var(--color-surface));
+  box-shadow: var(--shadow-flat);
+}
+.invite-from-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .invite-from {
+    animation: rise var(--dur-enter) var(--ease-out) both;
+  }
+}

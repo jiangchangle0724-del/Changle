@@ -5,7 +5,7 @@ import { STAMP_CODE } from "../src/engine/stamps";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1281,6 +1281,50 @@ describe("有用", () => {
     expect(said(await vote("第 3 条", "phoneaaaaaaaaaaaaa"))).toBe("404 notfound");
     // its buyer's own page says how many found it helpful
     expect((await get<OrderPage>(`/orders/${written[0]}`, { tail: "0191" })).data.review).toMatchObject({ ref: ref("第 1 条"), helpful: 2 });
+  });
+});
+
+describe("拼单", () => {
+  it("an order's link brings friends: whose it is, kept short; their orders say so, and its page counts them; its own number, a cancelled order or another group buy's link doesn't", async () => {
+    const at = await start();
+    const mine = (await place(at, [["五常大米", 1000]], { name: "王小美", phone: "604-555-0171" })).data;
+    const ref = mine.order.ref!;
+    expect(ref).toMatch(/^[0-9a-f]{12}$/);
+    expect(ref).not.toBe(mine.order.code.toLowerCase());
+    expect(mine.invited).toEqual({ count: 0, names: [] });
+    expect(mine.joined).toBeNull();
+    // the link's card: whose (kept short), how many came
+    expect((await get<InviteCard>(`/offers/${at.id}/invites/${ref}`)).data).toEqual({ name: "王*美", friends: 0 });
+    // a friend orders from it: their page says whose; the card and the order's own page count them
+    const friend = (await place(at, [["五常大米", 1000]], { name: "李雷", phone: "604-555-0172", from: ref })).data;
+    expect(friend.joined).toBe("王*美");
+    expect((await get<InviteCard>(`/offers/${at.id}/invites/${ref}`)).data).toEqual({ name: "王*美", friends: 1 });
+    const own = async () => (await get<OrderPage>(`/orders/${mine.order.code}`, { tail: "0171" })).data;
+    expect((await own()).invited).toEqual({ count: 1, names: ["李*"] });
+    // the same number from its own link (another phone of theirs) isn't a friend; a link that isn't there, a wrong one, nobody's
+    expect((await place(at, [["五常大米", 1000]], { name: "王小美", phone: "(604) 555-0171", from: ref })).data.joined).toBeNull();
+    expect((await place(at, [["五常大米", 1000]], { name: "韩梅梅", phone: "604-555-0173", from: "0123456789ab" })).data.joined).toBeNull();
+    expect(said(await place(at, [["五常大米", 1000]], { name: "韩梅梅", phone: "604-555-0174", from: "<not a ref>" }))).toBe("ok");
+    expect((await own()).invited).toEqual({ count: 1, names: ["李*"] });
+    // another group buy's order: its link doesn't bring friends here
+    const other = await start();
+    const there = (await place(other, [["五常大米", 1000]], { name: "张三丰", phone: "604-555-0175" })).data.order.ref!;
+    expect(said(await get(`/offers/${at.id}/invites/${there}`))).toBe("404 notfound");
+    expect((await place(at, [["五常大米", 1000]], { name: "赵六", phone: "604-555-0176", from: there })).data.joined).toBeNull();
+    // the merchant sees whose link each came from
+    const listed = (await sheets(at)).orders;
+    expect(listed.find((one) => one.code === friend.order.code)?.invitedBy).toBe(mine.order.code);
+    expect(listed.filter((one) => one.invitedBy).length).toBe(1);
+    // the public page carries no order's link
+    expect(JSON.stringify((await page(at))).includes(ref)).toBe(false);
+    // a friend's order cancelled isn't counted; the order cancelled, its link brings no one
+    expect(said(await post(`/orders/${friend.order.code}/cancel`, {}, { tail: "0172" }))).toBe("ok");
+    expect((await own()).invited).toEqual({ count: 0, names: [] });
+    expect(said(await post(`/orders/${mine.order.code}/cancel`, {}, { tail: "0171" }))).toBe("ok");
+    expect(said(await get(`/offers/${at.id}/invites/${ref}`))).toBe("404 notfound");
+    expect((await place(at, [["五常大米", 1000]], { name: "孙七", phone: "604-555-0177", from: ref })).data.joined).toBeNull();
+    // (a link that isn't a link's shape isn't looked for)
+    expect(said(await get(`/offers/${at.id}/invites/NOT-A-REF`))).toBe("404 notfound");
   });
 });
 
@@ -2961,6 +3005,19 @@ describe("手机推送", () => {
     // both coupons are marked, the one with no phone too
     const { results } = await env.DB.prepare("SELECT told FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE s.slug = ?").bind(at.slug).all<{ told: number | null }>();
     expect(results.map((row) => row.told !== null)).toEqual([true, true]);
+  });
+
+  it("拼单: a friend's order from an order's link tells the phones that asked of that order, at once; its own number's doesn't", async () => {
+    const at = await start();
+    const mine = (await place(at, [["五常大米", 1000]], { name: "王小美", phone: "604-555-0191" })).data.order;
+    const asked = await phone("invite");
+    expect((await post<PushState>("/orders/push", { do: "on", sub: asked.sub, lang: "zh", orders: [{ code: mine.code, tail: "0191" }] })).data).toEqual({ on: true, orders: 1 });
+    await pushed();
+    await place(at, [["五常大米", 1000]], { name: "李雷", phone: "604-555-0192", from: mine.ref });
+    const told = await Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
+    expect(told).toEqual([{ t: "李* 跟你一起拼了", b: expect.stringMatching(/^大米团（测试） · /), u: `/tuan/o/${mine.code}`, g: `join-${mine.code}` }]);
+    await place(at, [["五常大米", 1000]], { name: "王小美", phone: "604-555-0191", from: mine.ref });
+    expect(to(await pushed(), asked.endpoint)).toEqual([]);
   });
 
   it("上新提醒: a phone told of what's new at the shops it kept, by the timer: a group buy opened, goods of the shop's own added; once each, and not after it asks no more", async () => {

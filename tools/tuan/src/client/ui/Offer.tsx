@@ -2,7 +2,7 @@
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { CodeCheck, GiftView, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
+import type { CodeCheck, GiftView, GoodTalk, InviteCard, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
 import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
@@ -17,7 +17,7 @@ import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
+import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, fromOf, getGood, getInvite, getOffer, getOrder, handOver, keepFrom, lookMine, myOrders, newKey, photoUrl, placeOrder, REF_RE, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
@@ -67,6 +67,21 @@ const FILL_MAX = 8;
 /** A good with options, wherever its options are: its section and its name. */
 const goodOf = (item: PublicItem): string => `${item.section}\n${item.name}`;
 
+/** 拼单: opened from a friend's link: whose it is (kept short), and how many ordered from it. */
+function InviteFrom({ invite }: { invite: InviteCard }) {
+  return (
+    <p class="invite-from">
+      <span class="invite-face invite-me" aria-hidden="true">
+        {[...invite.name][0]}
+      </span>
+      <span class="invite-from-words">
+        <strong>{t("inviteFrom", { name: invite.name })}</strong>
+        <span class="hint">{invite.friends ? t("inviteFriends", { n: invite.friends }) : t("inviteFirst")}</span>
+      </span>
+    </p>
+  );
+}
+
 /**
  * A group buy's page (or a shop's goods'): its goods, the cart, checkout. With `goodId`, one of its
  * goods on a page of its own (GoodPage.tsx), with the same cart and checkout.
@@ -115,6 +130,17 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     void flip.finished.finally(() => delete root.dataset.flip);
   };
   const [toast, setToast] = useState<{ text: string; undo?: Cart } | null>(null);
+  // 拼单: opened from a friend's link (?from=): kept on this phone for this group buy, and whose it is
+  const [invite, setInvite] = useState<InviteCard | null>(null);
+  useEffect(() => {
+    const from = new URLSearchParams(location.search).get("from");
+    if (from && REF_RE.test(from)) keepFrom(offerId, from);
+    const ref = changeCode ? null : fromOf(offerId);
+    if (ref)
+      getInvite(offerId, ref).then(setInvite, (e) => {
+        if (e instanceof ApiFail && e.code === "notfound") keepFrom(offerId, null);
+      });
+  }, []);
   const [tick, setTick] = useState(0);
   const skew = useRef(page ? page.now - Date.now() : 0);
   /** what's been typed at checkout: kept while the buyer goes back to the goods for one more thing */
@@ -354,7 +380,11 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         }}
         onDone={(order) => {
           rememberOrder({ code: order.order.code, tail: order.order.tail, offerId, title: order.offer.title, shop: order.shop.name, at: order.order.createdAt });
-          if (!changeCode) saveCart(offerId, {});
+          // (拼单: the friend's link has done its part)
+          if (!changeCode) {
+            saveCart(offerId, {});
+            keepFrom(offerId, null);
+          }
           handOver(order);
           location.assign(`${BASE}/o/${order.order.code}${changeCode ? "" : "?new=1"}`);
         }}
@@ -551,6 +581,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         </a>
         <h1 ref={titleRef}>{changing ? t("changeTitle", { code: changing.order.code }) : store ? t("shopGoods") : page.offer.title}</h1>
         {changing && <p class="hint">{page.offer.title}</p>}
+        {invite && !changing && <InviteFrom invite={invite} />}
         {changing && (
           <a class="link-btn" href={`${BASE}/o/${changing.order.code}`}>
             {t("leaveAsIs")}
@@ -1242,7 +1273,9 @@ function Checkout({
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}) };
+    // (拼单: from a friend's link, it says whose)
+    const from = was ? null : fromOf(page.offer.id);
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}), ...(from ? { from } : {}) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });

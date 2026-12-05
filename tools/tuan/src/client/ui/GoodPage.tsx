@@ -18,23 +18,13 @@ import { SaleBand } from "./Sale";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
-import { CopyButton, IconClock, IconNext, Keep, Lines, money, Price, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
+import { CopyButton, IconClock, IconNext, IconShare, Keep, Lines, money, Price, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
 /** Of the rest of the group buy's goods, how many go along the foot of the page. */
 const MORE_MAX = 10;
 
-const IconShare = () =>
-  svg(
-    18,
-    <>
-      <path d="M12 14.5v-11" />
-      <path d="M7.5 8L12 3.5 16.5 8" />
-      <path d="M5 12.5v5A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-5" />
-    </>,
-    2,
-  );
 
 export interface GoodPageProps {
   page: OfferPage;

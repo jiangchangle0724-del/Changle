@@ -748,6 +748,20 @@ index (`orders.gift_id`); a cancelled order gives it back; as 集点卡, it need
 that number this phone holds (`OrderInput.proof`). The timer tells, by day, the phones that asked
 to hear of that number's orders at the shop ("大米团 送你一张券").
 
+## 拼单
+
+A buyer sends their group buy to friends from their order's page (Steve's "继续", 2026-12-04; 邀朋友一起拼:
+the phone's share sheet, or the link copied where there is none, as in WeChat). The link is the group
+buy's with the order's public name (`?from=<ref>`, `migrations/0032_invites.sql`: never its code,
+which with the last four opens the order). Opened, the group buy's page says whose it is, the name
+kept short (王*美 邀你一起拼), and how many ordered from it (`GET /tuan/api/offers/<id>/invites/<ref>`);
+the phone keeps it for that group buy a week, till an order goes in from it, and a phone's own
+orders' links invite no one there. The order placed from it keeps whose it was (`orders.invited_by`;
+not for the same phone number, a cancelled order's link, or another group buy's), and the phones
+that asked to hear of that order are told at once ("李* 跟你一起拼了"). The order's page shows who
+came, as faces with their names kept short; the friend's says whose link it was. The merchant's
+order cards say whose link each came from and how many each brought.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",
