@@ -479,4 +479,4 @@ Phase 1（合成数据上搭）：
   - 文字：隐私说明第 3 版、条款第 2 版（我们打得开但不看、没做打开别人保险库的工具、代码公开、法律要求时可能要交、谁能登录谁就能打开），介绍页「账怎么保管」，账号被盗的运维手册（#1267，并进 #1269 一起上线）。两份都是要紧的改动，所有人重新同意一次。
   - 没加 Cloudflare 的 secret：服务器钥匙在 Registry 的存储里，和每个人的记录分开（`wrangler.jsonc` 仍然没有 secret）。
 - **2026-12-03 22:19，Steve：「继续未完成的」**：第七轮（#1275）：看板「花在哪」的每一行在手机上点一下就点亮圆环里那一块（`aria-pressed`；鼠标点不会把它关掉），年度报告的月份柱子颜色深一点；设计审查记录的第 7、10、12 条都结了。C39（删掉 D1′ 留下没用的口令、恢复码、通行密钥代码）卡写好了（#1276），**12-10 20:17 以后**跑：那时 Steve 的旧保险库已经清掉。给账号对话加了第 7 条：关停时给每个账号发信（`accounts-requests.md`，#1280），并说明以后不再调 `asked`。GitHub 的密钥扫描：Claude 应用的浏览器里开着 GitHub 登录页，等 Steve 登录一次就能打开。
-
+- **2026-12-04 18:59，Steve 发来 Cloudflare 的告警邮件「MoneyLens: server errors」**（12-05 01:54 UTC 起）。查了，是误报：money.changle.ca 上所有 5xx 都是 Cloudflare 自己查 Early Hints 缓存（`requestSource` 是 `earlyHintsCache`）没查到记下的 504，每一条同一秒都有一个 200 给了真浏览器；Worker 那几个小时的调用全部成功；12-01 以来访客没收到过一个 5xx。01:50 到 01:52 有五条，够了「五分钟三条」的门槛。改了：这个告警的查询不再数 `earlyHintsCache`（Cloudflare，Notifications → Monitors，12-05 02:05 UTC，说明里写了原因），邮件、灵敏度、门槛都没动。另外三个告警数的请求里没有这种，没改；被拒的那个里有两条 `edgeWorkerFetch`（Worker 发来的请求），不是访客，留着照数。运维手册第 1 节第 4 步加了收到告警先按 `requestSource` 分开看。Cloudflare 的 Early Hints 没关：它不影响访客。
