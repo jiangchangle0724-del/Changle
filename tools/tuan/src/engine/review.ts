@@ -16,6 +16,9 @@ export const STARS_FROM = 3;
 /** The latest reviews its page shows; the rest come a page at a time. */
 export const REVIEWS_SHOWN = 3;
 export const REVIEWS_PAGE = 20;
+/** 评价提醒: an order in its buyer's hands this long with no review is asked about, once; not one handed over longer ago than this. */
+export const REVIEW_ASK_AFTER_MS = 3 * 3_600_000;
+export const REVIEW_ASK_WITHIN_MS = 3 * 86_400_000;
 
 export interface NewReview {
   stars: number;

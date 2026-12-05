@@ -3,7 +3,7 @@
 // be told, and what it's told (src/engine/push.ts, src/server/push.ts).
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { actedMessage, byDay, keptMessage, newOrderMessage, orderMessage, readSub, shopNewsMessage, type KeptNow } from "../src/engine/push";
+import { actedMessage, byDay, joinMessage, keptMessage, newOrderMessage, orderMessage, readSub, reviewAskMessage, shopNewsMessage, type KeptNow } from "../src/engine/push";
 import { vancouverTime } from "../src/engine/time";
 import { takeOrder } from "../src/engine/order";
 import type { OfferBook, Order } from "../src/engine/types";
@@ -197,6 +197,14 @@ describe("what a phone is told", () => {
     expect(said("arrived", arrived, delivered)).toEqual(["到货了，按约好的时间送 | 周六上午 10 点到 12 点", "In: coming as arranged | 周六上午 10 点到 12 点"]);
     expect(said("sent", book(), { ...delivered, track: "Canada Post 1234 5678" })).toEqual(["已寄出 | 大米团（测试） · 本周大米团 · 周五到货 · 单号 Canada Post 1234 5678", "Posted | 大米团（测试） · 本周大米团 · 周五到货 · Tracking Canada Post 1234 5678"]);
     expect(orderMessage("paid", "zh", book(), order)).toMatchObject({ u: "/tuan/o/ABC123", g: "order-ABC123" });
+  });
+
+  it("评价提醒 and 拼单: a review asked of an order in their hands, opening its form; a friend who ordered from their link", () => {
+    const order = orderOf();
+    expect(reviewAskMessage("zh", book(), order)).toEqual({ t: "这一单怎么样？", b: "大米团（测试） · 本周大米团 · 周五到货 · 点一下写评价", u: "/tuan/o/ABC123?review=1", g: "review-ABC123" });
+    expect(reviewAskMessage("en", book(), order)).toMatchObject({ t: "How was your order?", b: "大米团（测试） · 本周大米团 · 周五到货 · Tap to review it" });
+    expect(joinMessage("zh", book(), "ABC123", "李*")).toEqual({ t: "李* 跟你一起拼了", b: "大米团（测试） · 本周大米团 · 周五到货", u: "/tuan/o/ABC123", g: "join-ABC123" });
+    expect(joinMessage("en", book(), "ABC123", "李*").t).toBe("李* joined your group buy");
   });
 
   it("a good someone kept (收藏提醒): what it costs now and what it cost, where it's sold, how long a sale has left; its page on a tap", () => {

@@ -174,6 +174,13 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
   return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
 }
 
+/** 评价提醒: an order in their hands a few hours: "这一单怎么样？", the shop and the group buy; a tap opens its review. */
+export function reviewAskMessage(lang: PushLang, book: OfferBook, order: Order): PushMessage {
+  const zh = lang === "zh";
+  const where = `${book.shop.name} · ${offerName(book, zh)}`;
+  return { t: zh ? "这一单怎么样？" : "How was your order?", b: zh ? `${where} · 点一下写评价` : `${where} · Tap to review it`, u: `/tuan/o/${order.code}?review=1`, g: `review-${order.code}` };
+}
+
 /** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */
 export function joinMessage(lang: PushLang, book: OfferBook, code: string, friend: string): PushMessage {
   const zh = lang === "zh";

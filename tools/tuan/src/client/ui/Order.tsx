@@ -86,7 +86,7 @@ function SlotLine({ slot }: { slot: { at: number; end: number } }) {
   );
 }
 
-export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
+export function OrderView({ code, fresh, asked = false }: { code: string; fresh: boolean; asked?: boolean }) {
   useLang();
   const [tail, setTail] = useState(tailOf(code) ?? "");
   const [typed, setTyped] = useState("");
@@ -126,8 +126,8 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
   }
 
   useEffect(() => {
-    // ("just placed" is said once: the address loses its ?new=1, so a reload or a shared link doesn't say it again)
-    if (fresh) history.replaceState(history.state, "", location.pathname);
+    // ("just placed" is said once: the address loses its ?new=1, so a reload or a shared link doesn't say it again; 评价提醒's ?review=1 the same)
+    if (fresh || asked) history.replaceState(history.state, "", location.pathname);
     if (tail && !page) void open(tail);
   }, []);
   useEffect(() => {
@@ -386,6 +386,7 @@ export function OrderView({ code, fresh }: { code: string; fresh: boolean }) {
         page={page}
         code={code}
         tail={tail}
+        asked={asked}
         onPage={(got) => {
           setPage(got);
           setToast(t("reviewThanks"));

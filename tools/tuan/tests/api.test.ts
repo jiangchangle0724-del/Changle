@@ -16,7 +16,7 @@ import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
-import { actPass, pushKeys, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, askReviews, pushKeys, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { clockOf } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -3079,6 +3079,37 @@ describe("手机推送", () => {
     // both coupons are marked, the one with no phone too
     const { results } = await env.DB.prepare("SELECT told FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE s.slug = ?").bind(at.slug).all<{ told: number | null }>();
     expect(results.map((row) => row.told !== null)).toEqual([true, true]);
+  });
+
+  it("评价提醒: an order in its buyer's hands three hours with no review is asked about once, on the phones that follow it; not sooner, not long after, not one reviewed or cancelled", async () => {
+    const at = await start();
+    const asked = await phone("review");
+    const held = async (n: string, hours: number) => {
+      const code = (await place(at, [["五常大米", 1000]], { phone: `604-555-01${n}` })).data.order.code;
+      expect((await post<PushState>("/orders/push", { do: "on", sub: asked.sub, lang: "zh", orders: [{ code, tail: `01${n}` }] })).data.on).toBe(true);
+      expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+      await env.DB.prepare("UPDATE orders SET picked_at = ? WHERE code = ?").bind(Date.now() - hours * 3_600_000, code).run();
+      return code;
+    };
+    const due = await held("61", 4);
+    const soon = await held("62", 1);
+    const long = await held("63", 24 * 5);
+    const reviewed = await held("64", 5);
+    expect(said(await post(`/orders/${reviewed}/review`, { stars: 5 }, { tail: "0164" }))).toBe("ok");
+    const cancelled = await held("65", 6);
+    await env.DB.prepare("UPDATE orders SET status = 'cancelled' WHERE code = ?").bind(cancelled).run();
+    await pushed();
+    const look = async () => {
+      await askReviews(env, Date.now());
+      return Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
+    };
+    expect(await look()).toEqual([{ t: "这一单怎么样？", b: expect.stringMatching(/^大米团（测试） · .+ · 点一下写评价$/), u: `/tuan/o/${due}?review=1`, g: `review-${due}` }]);
+    expect(await look()).toEqual([]);
+    // the one handed over an hour ago, three hours on
+    await env.DB.prepare("UPDATE orders SET picked_at = ? WHERE code = ?").bind(Date.now() - 3 * 3_600_000 - 60_000, soon).run();
+    expect((await look()).map((one) => one.u)).toEqual([`/tuan/o/${soon}?review=1`]);
+    const marks = await env.DB.prepare(`SELECT code, review_told FROM orders WHERE code IN (?, ?, ?, ?)`).bind(due, soon, long, reviewed).all<{ code: string; review_told: number | null }>();
+    expect(Object.fromEntries(marks.results.map((row) => [row.code, row.review_told !== null]))).toEqual({ [due]: true, [soon]: true, [long]: false, [reviewed]: false });
   });
 
   it("拼单: a friend's order from an order's link tells the phones that asked of that order, at once; its own number's doesn't", async () => {

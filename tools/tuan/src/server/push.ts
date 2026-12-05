@@ -8,9 +8,9 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { giftMessage, GOODS_PER_PHONE, keptMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import { giftMessage, GOODS_PER_PHONE, keptMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import type { OfferBook } from "../engine/types";
-import { loadBook, lookGoods, markGiftsTold, markSlotsTold, ordersOfNumber, slotsSoon, untoldGifts } from "./store";
+import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, ordersOfNumber, reviewsDue, slotsSoon, untoldGifts } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -287,6 +287,40 @@ export async function remindSlots(env: Env, now: number): Promise<void> {
   }
   // (marked first: a run cut short tells no one twice)
   await markSlotsTold(env.DB, told, now);
+  await sendPushes(env, sends, now);
+}
+
+// ---------- 评价提醒: an order in its buyer's hands a few hours ----------
+
+/** Orders looked at in one run of the timer, and phones asked. */
+const REVIEW_ORDERS_MAX = 40;
+const REVIEW_PHONES_PER_RUN = 10;
+
+/**
+ * Each run of the timer by day: the orders in their buyers' hands three hours or more (up to three
+ * days), with no review, the longest held first. The phones that follow each are asked once
+ * ("这一单怎么样？"); an order no phone follows is marked too. One whose phones don't fit this run
+ * waits for the next.
+ */
+export async function askReviews(env: Env, now: number): Promise<void> {
+  const orders = await reviewsDue(env.DB, now, REVIEW_ORDERS_MAX);
+  if (!orders.length) return;
+  const subs = await subsOf(env.DB, "order", orders.map((order) => order.code));
+  const books = new Map<string, OfferBook | null>();
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const asked: string[] = [];
+  for (const order of orders) {
+    const phones = subs.filter((sub) => sub.ref === order.code);
+    if (phones.length) {
+      if (sends.length + phones.length > REVIEW_PHONES_PER_RUN) continue;
+      if (!books.has(order.offerId)) books.set(order.offerId, await loadBook(env.DB, order.offerId));
+      const book = books.get(order.offerId);
+      if (book) for (const sub of phones) sends.push({ sub, message: reviewAskMessage(sub.lang, book, order) });
+    }
+    asked.push(order.code);
+  }
+  // (marked first: a run cut short asks no one twice)
+  await markReviewsAsked(env.DB, asked, now);
   await sendPushes(env, sends, now);
 }
 

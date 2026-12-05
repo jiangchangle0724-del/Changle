@@ -14,7 +14,7 @@ import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/offer";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
-import { reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
+import { REVIEW_ASK_AFTER_MS, REVIEW_ASK_WITHIN_MS, reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
 import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn } from "../engine/slots";
 import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms } from "../engine/stamps";
@@ -280,6 +280,21 @@ export async function slotsSoon(db: D1Database, now: number, limit: number): Pro
     .bind(now, now + REMIND_MS, REMIND_BOOKED_MS, limit)
     .all<Row>();
   return results.map((row) => orderOf(row, []));
+}
+
+/** 评价提醒: orders in their buyers' hands long enough, not so long ago, with no review and not asked about yet; the longest held first. */
+export async function reviewsDue(db: D1Database, now: number, limit: number): Promise<Order[]> {
+  const { results } = await db
+    .prepare(`SELECT ${ORDER_COLS} FROM orders o WHERE o.picked_at IS NOT NULL AND o.review_told IS NULL AND o.picked_at <= ?1 AND o.picked_at > ?2 AND o.status != 'cancelled' AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.order_code = o.code) ORDER BY o.picked_at LIMIT ?3`)
+    .bind(now - REVIEW_ASK_AFTER_MS, now - REVIEW_ASK_WITHIN_MS, limit)
+    .all<Row>();
+  return results.map((row) => orderOf(row, []));
+}
+
+/** 评价提醒: these orders were asked about (or had no phone to ask). */
+export async function markReviewsAsked(db: D1Database, codes: readonly string[], now: number): Promise<void> {
+  if (!codes.length) return;
+  await db.prepare(`UPDATE orders SET review_told = ? WHERE code IN (${codes.map(() => "?").join(", ")})`).bind(now, ...codes).run();
 }
 
 /** 预约提醒: these orders' buyers were told (or had no phone to tell). */

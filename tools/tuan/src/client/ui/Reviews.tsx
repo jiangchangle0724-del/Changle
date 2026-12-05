@@ -280,7 +280,7 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
 }
 
 /** On a buyer's order page: their review, or, once the order is in their hands, the way to write one. */
-export function ReviewPanel({ page, code, tail, onPage }: { page: OrderPage; code: string; tail: string; onPage: (page: OrderPage) => void }) {
+export function ReviewPanel({ page, code, tail, asked = false, onPage }: { page: OrderPage; code: string; tail: string; asked?: boolean; onPage: (page: OrderPage) => void }) {
   const [stars, setStars] = useState(0);
   const [words, setWords] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
@@ -288,6 +288,16 @@ export function ReviewPanel({ page, code, tail, onPage }: { page: OrderPage; cod
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const mine = page.review ?? null;
+  // 评价提醒: opened from it, the form comes into sight with its stars ready to pick, once
+  const form = useRef<HTMLFormElement>(null);
+  const shown = useRef(false);
+  const open = !mine && page.mayReview === true;
+  useEffect(() => {
+    if (!asked || !open || shown.current || !form.current) return;
+    shown.current = true;
+    form.current.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    form.current.querySelector<HTMLInputElement>('input[name="stars"]')?.focus({ preventScroll: true });
+  }, [asked, open]);
   // (有用: a review written on this phone is its own, everywhere it's shown: no 有用 to say to it)
   useEffect(() => {
     if (mine?.ref) keepReviewed(mine.ref);
@@ -333,7 +343,7 @@ export function ReviewPanel({ page, code, tail, onPage }: { page: OrderPage; cod
     setBusy(false);
   }
   return (
-    <form class="panel" onSubmit={(event) => void send(event)}>
+    <form ref={form} class={asked ? "panel review-asked" : "panel"} onSubmit={(event) => void send(event)}>
       <h2 class="panel-title">{t("reviewAsk")}</h2>
       <fieldset class="star-picks">
         <legend class="field-label">{t("reviewStars")}</legend>
