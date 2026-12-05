@@ -16,6 +16,7 @@ import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
+import { IconPresent } from "./Stamps";
 import { ReviewPanel } from "./Reviews";
 import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, IconClock, IconShare, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
@@ -53,6 +54,14 @@ function InvitePanel({ page }: { page: OrderPage }) {
         </span>
         <p class="invite-line">{!invited.count ? t("inviteNone") : invited.count > 3 ? t("invitedMore", { names: named, n: invited.count }) : t("invitedSome", { names: named })}</p>
       </div>
+      {/* 邀请有礼: what the shop gives for a new friend, and the coupons friends brought */}
+      {open && shop.invite && (
+        <p class="invite-reward">
+          <IconPresent size={16} />
+          {t(shop.invite.min ? "inviteRewardMin" : "inviteReward", { off: money(shop.invite.off), min: money(shop.invite.min) })}
+        </p>
+      )}
+      {invited.rewarded ? <p class="hint">{t("inviteRewarded", { n: invited.rewarded })}</p> : null}
       {page.joined && <p class="hint">{t("joinedFrom", { name: page.joined })}</p>}
       {open &&
         (typeof navigator.share === "function" ? (

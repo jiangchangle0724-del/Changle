@@ -185,14 +185,16 @@ export function joinMessage(lang: PushLang, book: OfferBook, code: string, frien
  * 商家发券: a shop sent this phone's number a coupon ("大米团 送你一张券", "减 $5.00 · 满 $30.00 可用 ·
  * 有效期至 12月18日", the shop's line after). A tap opens 我的, where its coupons are.
  */
-export function giftMessage(lang: PushLang, gift: { id: string; off: number; min: number; until: number; note: string; name: string }): PushMessage {
+export function giftMessage(lang: PushLang, gift: { id: string; off: number; min: number; until: number; note: string; name: string; invite?: boolean }): PushMessage {
   const zh = lang === "zh";
   const [, month, date] = vancouverDay(gift.until).split("-").map(Number);
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const terms = zh
     ? [`减 ${dollars(gift.off)}`, gift.min ? `满 ${dollars(gift.min)} 可用` : "", `有效期至 ${month}月${date}日`]
     : [`${dollars(gift.off)} off`, gift.min ? `from ${dollars(gift.min)}` : "", `good through ${MONTHS[month - 1]} ${date}`];
-  return { t: zh ? `${gift.name} 送你一张券` : `${gift.name} sent you a coupon`, b: [...terms, gift.note].filter(Boolean).join(" · "), u: "/tuan/me", g: `gift-${gift.id}` };
+  // (邀请有礼's says why, in the phone's language)
+  const note = gift.invite ? (zh ? "谢谢你邀请朋友来下单" : "Thanks for bringing a friend") : gift.note;
+  return { t: zh ? `${gift.name} 送你一张券` : `${gift.name} sent you a coupon`, b: [...terms, note].filter(Boolean).join(" · "), u: "/tuan/me", g: `gift-${gift.id}` };
 }
 
 /**

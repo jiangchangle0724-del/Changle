@@ -723,7 +723,7 @@ describe("who is shown what", () => {
     const page = orderPage(b, mine, NOW);
     expect(page.point).toMatchObject({ id: "west", name: "温哥华西区" });
     expect(page.rule).toBeNull();
-    expect(page.shop).toEqual({ slug: "rice-test", name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com" });
+    expect(page.shop).toEqual({ slug: "rice-test", name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", invite: null });
     expect(page.mayChange).toBe(true);
     expect(orderPage(b, { ...mine, paidAt: NOW }, NOW).mayChange).toBe(false);
   });

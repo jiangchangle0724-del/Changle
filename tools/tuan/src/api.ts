@@ -1,5 +1,6 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
+import type { InviteTerms } from "./engine/invite";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
@@ -40,6 +41,7 @@ export type ApiErrorCode =
   | "reply" // sending an application back needs a word on what to change
   | "decided" // the application was answered already
   | "stamps" // 集点卡 terms that don't hold (src/engine/stamps.ts)
+  | "invite" // 邀请有礼 terms that don't hold (src/engine/invite.ts)
   | "gift" // 商家发券: a coupon that doesn't hold (src/engine/gifts.ts)
   | "giftnone" // 商家发券: no buyer of the shop is one of those chosen
   | "giftlimit" // 商家发券: the shop has sent as many times as it may today
@@ -80,6 +82,8 @@ export interface ShopCard {
   look: ShopLook;
   /** 集点卡 (src/engine/stamps.ts): its stamp card's terms, or none */
   stamps?: StampTerms | null;
+  /** 邀请有礼 (src/engine/invite.ts): its reward for a buyer whose link brings a new customer, or none */
+  invite?: InviteTerms | null;
 }
 
 export interface PublicItem {
@@ -276,6 +280,8 @@ export interface MinePage {
 /** 商家发券 (src/engine/gifts.ts): a coupon a shop sent this phone's number, the number's last four, and one of this phone's orders of it at the shop (what an order using it shows). */
 export interface GiftView extends Gift {
   shop: { slug: string; name: string };
+  /** 邀请有礼's: a thank-you for a friend brought (its line is said in the buyer's language) */
+  invite?: boolean;
   tail: string;
   proof: string;
 }
@@ -285,6 +291,8 @@ export interface GiftsPage {
   buyers: Record<GiftWho, number>;
   batches: { at: number; off: number; min: number; until: number; note: string; sent: number; used: number }[];
   left: number;
+  /** 邀请有礼: the coupons it gave for friends brought, and how many were used */
+  invites?: { sent: number; used: number };
 }
 
 /**
@@ -449,6 +457,8 @@ export interface MyShopPage {
   summary: boolean;
   /** 集点卡: its stamp card's terms, or none */
   stamps: StampTerms | null;
+  /** 邀请有礼: its reward for a buyer whose link brings a new customer, or none */
+  invite?: InviteTerms | null;
 }
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */
@@ -513,7 +523,7 @@ export interface BuyerOrder {
 export interface OrderPage {
   order: BuyerOrder;
   offer: { id: string; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
-  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay">;
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "invite">;
   point: PickupPoint | null;
   rule: DeliveryRule | null;
   /** the buyer may still change or cancel it themselves */
@@ -522,7 +532,7 @@ export interface OrderPage {
   review?: { stars: number; words: string; reply: string; photos: string[]; at: number; ref?: string; helpful?: number } | null;
   mayReview?: boolean;
   /** 拼单 (on the buyer's own page): the orders that stand placed from its link, and the latest of their names, kept short (王*美); and whose link it came from, kept short, or null */
-  invited?: { count: number; names: string[] };
+  invited?: { count: number; names: string[]; rewarded?: number };
   joined?: string | null;
   now: number;
 }

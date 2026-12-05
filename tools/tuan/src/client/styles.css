@@ -6292,3 +6292,18 @@ html[data-step="back"]::view-transition-new(apply-step) {
     animation: rise var(--dur-enter) var(--ease-out) both;
   }
 }
+
+/* 邀请有礼 (Stamps.tsx, Order.tsx): what a shop gives for a new friend, under 邀朋友一起拼's faces */
+.invite-reward {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.invite-reward svg {
+  flex-shrink: 0;
+  margin-top: var(--space-1);
+}

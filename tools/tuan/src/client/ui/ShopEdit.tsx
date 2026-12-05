@@ -11,15 +11,18 @@ import { BASE } from "../../base";
 import { COLORS, FONTS, GALLERY_MAX, HOURS_MAX, LOOK, PARTS, THEMES, type Color, type Part, type ShopLook } from "../../engine/look";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import type { StampTerms } from "../../engine/stamps";
+import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
+import type { InviteTerms } from "../../engine/invite";
 import { ApiFail, getMyShop, photoUrl, saveMyShop, session } from "../api";
 import { t, type Key } from "../i18n";
 import { brandStyle, IconBack, IconCheck, kindWord, svg, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
+import { GiftTicket } from "./Deals";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
-type Words = Omit<ShopCard, "slug" | "look" | "stamps">;
-const wordsOf = ({ slug: _slug, look: _look, stamps: _stamps, ...words }: ShopCard): Words => words;
+type Words = Omit<ShopCard, "slug" | "look" | "stamps" | "invite">;
+const wordsOf = ({ slug: _slug, look: _look, stamps: _stamps, invite: _invite, ...words }: ShopCard): Words => words;
 
 /** 集点卡 as the page holds it: on or not, how many orders, and the coupon's amounts as typed. */
 interface StampsTyped {
@@ -38,6 +41,22 @@ function stampsOf(typed: StampsTyped): StampTerms | null | "bad" {
   return off !== null && min !== null && off > 0 && (min === 0 || min > off) ? { need: typed.need, off, min } : "bad";
 }
 
+/** 邀请有礼 as the page holds it: on or not, the coupon's amounts as typed, and how long it's good for. */
+interface InviteTyped {
+  on: boolean;
+  off: string;
+  min: string;
+  days: number;
+}
+const inviteTyped = (terms: InviteTerms | null): InviteTyped => ({ on: terms !== null, off: terms ? centsText(terms.off) : "5", min: terms?.min ? centsText(terms.min) : "", days: terms?.days ?? 14 });
+/** The reward typed, or "bad" where it doesn't hold (as 集点卡's coupon). */
+function inviteOf(typed: InviteTyped): InviteTerms | null | "bad" {
+  if (!typed.on) return null;
+  const off = cents(typed.off);
+  const min = typed.min.trim() ? cents(typed.min) : 0;
+  return off !== null && min !== null && off > 0 && (min === 0 || min > off) ? { off, min, days: typed.days } : "bad";
+}
+
 const THEME_WORDS: Record<ShopLook["theme"], Key> = { clean: "themeClean", warm: "themeWarm", bold: "themeBold" };
 const COLOR_WORDS: Record<Color, Key> = { amber: "colorAmber", coral: "colorCoral", rose: "colorRose", jade: "colorJade", sky: "colorSky", violet: "colorViolet", ink: "colorInk" };
 const FONT_WORDS: Record<ShopLook["font"], Key> = { sans: "fontSans", serif: "fontSerif" };
@@ -53,6 +72,8 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [summary, setSummary] = useState(false);
   // 集点卡: a coupon for every so many orders a buyer gets here
   const [stamps, setStamps] = useState<StampsTyped>(() => stampsTyped(null));
+  // 邀请有礼: a coupon for a buyer whose link brings a new customer
+  const [invite, setInvite] = useState<InviteTyped>(() => inviteTyped(null));
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -67,6 +88,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       setListed(mine.listed);
       setSummary(mine.summary);
       setStamps(stampsTyped(mine.stamps));
+      setInvite(inviteTyped(mine.invite ?? null));
       loaded.current = true;
       setTrouble(null);
     } catch (e) {
@@ -84,21 +106,24 @@ export function ShopEdit({ slug }: { slug: string }) {
     if (!typed.name.trim()) return setSaid({ ok: false, text: t("editErrName") });
     const terms = stampsOf(stamps);
     if (terms === "bad") return setSaid({ ok: false, text: t("stampErr") });
+    const reward = inviteOf(invite);
+    if (reward === "bad") return setSaid({ ok: false, text: t("inviteErr") });
     setBusy(true);
     setSaid(null);
     try {
-      const saved = await saveMyShop(slug, typed, look, listed, summary, terms);
+      const saved = await saveMyShop(slug, typed, look, listed, summary, terms, reward);
       setTyped(wordsOf(saved.shop));
       setLook(saved.shop.look);
       setListed(saved.listed);
       setSummary(saved.summary);
       setStamps(stampsTyped(saved.stamps));
+      setInvite(inviteTyped(saved.invite ?? null));
       setSaid({ ok: true, text: t("shopSaved") });
     } catch (e) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
       if (shutOut(why)) setTrouble(why);
-      else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
+      else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
     }
     setBusy(false);
   }
@@ -353,6 +378,16 @@ export function ShopEdit({ slug }: { slug: string }) {
             }}
           />
 
+          <InviteGiftPanel
+            slug={slug}
+            name={typed.name}
+            typed={invite}
+            onChange={(more) => {
+              setInvite({ ...invite, ...more });
+              setSaid(null);
+            }}
+          />
+
           {said && (
             <p class={said.ok ? "hint" : "problem"} role="status">
               {said.text}
@@ -426,6 +461,65 @@ function StampsPanel({ name, typed, onChange }: { name: string; typed: StampsTyp
             )
           )}
           <p class="hint">{t("shopStampsOffNote")}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** 邀请有礼: on or off; the coupon (as 集点卡's) and how long it's good for; the ticket the one who invited gets. */
+function InviteGiftPanel({ slug, name, typed, onChange }: { slug: string; name: string; typed: InviteTyped; onChange: (more: Partial<InviteTyped>) => void }) {
+  const terms = inviteOf(typed);
+  return (
+    <section class="panel stack" aria-labelledby="invite-title">
+      <h2 class="panel-title" id="invite-title">
+        {t("shopInvite")}
+      </h2>
+      <label class="choice choice-tick">
+        <input type="checkbox" name="invite-on" checked={typed.on} onChange={(event) => onChange({ on: event.currentTarget.checked })} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+        <span class="choice-what">
+          {t("shopInviteOn")}
+          <span class="hint">{t("shopInviteHint")}</span>
+        </span>
+      </label>
+      {typed.on && (
+        <>
+          <div class="fields-two">
+            <label class="field">
+              <span class="field-label">{t("shopStampsOff")}</span>
+              <input type="text" name="invite-off" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.off} aria-invalid={terms === "bad" && !(cents(typed.off) ?? 0) ? "true" : undefined} onInput={(event) => onChange({ off: event.currentTarget.value })} />
+            </label>
+            <label class="field">
+              <span class="field-label">{t("giftDays")}</span>
+              <select name="invite-days" value={typed.days} onChange={(event) => onChange({ days: Number(event.currentTarget.value) })}>
+                {GIFT_DAYS.map((days) => (
+                  <option key={days} value={days}>
+                    {t("giftDaysN", { n: days })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">{t("shopStampsMin")}</span>
+            <input type="text" name="invite-min" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.min} onInput={(event) => onChange({ min: event.currentTarget.value })} />
+            <span class="hint">{t("shopStampsMinHint")}</span>
+          </label>
+          {terms === "bad" ? (
+            <p class="problem">{t("inviteErr")}</p>
+          ) : (
+            terms && (
+              <div class="stack">
+                <span class="field-label">{t("shopStampsPreview")}</span>
+                <ul class="me-coupons">
+                  <GiftTicket gift={{ id: "preview", shop: { slug, name: name || t("shopInvite") }, off: terms.off, min: terms.min, until: giftUntil(Date.now(), terms.days), note: "", invite: true, tail: "", proof: "" }} />
+                </ul>
+              </div>
+            )
+          )}
         </>
       )}
     </section>

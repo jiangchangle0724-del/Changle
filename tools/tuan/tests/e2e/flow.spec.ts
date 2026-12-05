@@ -1053,3 +1053,46 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   await expect(card("李雷").locator(".order-who")).toContainText("王小美 邀请来的");
   await expect(card("王小美").locator(".order-who")).toContainText("邀来 1 位朋友");
 });
+
+test("邀请有礼: the merchant thanks buyers who bring new friends; the order's page says so, and once the friend's first order is in their hands the coupon is on 我的券", async ({ browser, request }) => {
+  const { id, url, slug } = await start(request);
+  // the merchant turns it on: $5 off from $30, good for 14 days; the ticket as it'll be got under the fields
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/s/${slug}`);
+  const panel = merchant.locator('section[aria-labelledby="invite-title"]');
+  await panel.getByText("顾客邀来新朋友，送他一张券").click();
+  await panel.locator('input[name="invite-off"]').fill("5");
+  await panel.locator('input[name="invite-min"]').fill("5");
+  await expect(panel.locator(".problem")).toHaveText("邀请有礼没设好：券要减一些钱；写了满多少，要比减的多。");
+  await panel.locator('input[name="invite-min"]').fill("30");
+  await expect(panel.locator(".coupon-gift .coupon-note")).toHaveText("谢谢你邀请朋友来下单");
+  await expect(panel.locator('select[name="invite-days"]')).toHaveValue("14");
+  await fits(merchant, "the shop's 邀请有礼");
+  await merchant.getByRole("button", { name: "保存" }).click();
+  await expect(merchant.getByText("存好了。")).toBeVisible();
+
+  // the buyer: on the group buy, and under 邀朋友一起拼 on her order's page
+  const page = await phone(browser);
+  await page.goto(url);
+  await expect(page.locator(".item-tag-stamp")).toHaveText("邀请有礼 · 邀来新朋友送 $5.00 券（满 $30.00 可用）");
+  const code = await orderRice(page, url, { name: "王小美", phone: "604 555 0171" });
+  const invite = page.locator(".invite");
+  await expect(invite.locator(".invite-reward")).toHaveText("朋友第一次在这家店下单，拿到货后你得一张 $5.00 券（满 $30.00 可用）");
+  await fits(page, "an order's page with 邀请有礼");
+
+  // a new friend orders from her link; nothing until it's handed over, then a coupon
+  const ref = ((await (await request.get(`/tuan/api/orders/${code}`, { headers: { "x-tail": "0171" } })).json()) as { order: { ref: string } }).order.ref;
+  const friend = (await order(request, id, { name: "李雷", phone: "604 555 0172" }, [["五常大米", 1000]], { from: ref })).order.code;
+  expect((await request.post(`/tuan/api/my/orders/${friend}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  await page.reload();
+  await expect(invite).toContainText("朋友帮你赢了 1 张券，在「我的券」里");
+  await page.goto("/tuan/me");
+  const ticket = page.locator(".coupon-gift");
+  await expect(ticket.locator(".coupon-off")).toHaveText("$5.00");
+  await expect(ticket.locator(".coupon-note")).toHaveText("谢谢你邀请朋友来下单");
+
+  // the merchant's coupon sheet counts it apart
+  await merchant.goto("/tuan/my");
+  await merchant.getByRole("button", { name: "给顾客发券" }).first().click();
+  await expect(merchant.locator(".sheet")).toContainText("邀请有礼：送出 1 张，用了 0 张");
+});

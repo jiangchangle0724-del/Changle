@@ -18,7 +18,8 @@ import { reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewRe
 import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn } from "../engine/slots";
 import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms } from "../engine/stamps";
-import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, type Gift, type GiftTerms } from "../engine/gifts";
+import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
+import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
 import type { Before, Taken } from "../engine/order";
@@ -50,6 +51,7 @@ const shopOf = (r: Row): Shop => ({
   tagline: text(r.tagline),
   look: lookOf(text(r.look)),
   stamps: stampTermsIn(r.stamps),
+  invite: inviteTermsIn(r.invite_gift),
 });
 /** The merchant's word that the goods are in, as a group buy's row keeps it. */
 const arrivedOf = (r: Row): Arrived | null => (r.arrived_at === null || r.arrived_at === undefined ? null : { at: num(r.arrived_at), note: text(r.arrived_note) });
@@ -87,7 +89,7 @@ const itemOf = (r: Row): Item => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, status, tagline, look, stamps FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, status, tagline, look, stamps, invite_gift FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -96,7 +98,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look, s.stamps FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look, s.stamps, s.invite_gift FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -407,9 +409,53 @@ export async function sendGifts(db: D1Database, shopId: string, batch: string, t
   return done.meta.changes ?? 0;
 }
 
+/** 邀请有礼's coupons are sendings of their own, one for each friend's order (src/engine/invite.ts). */
+const NOT_INVITE = "substr(batch, 1, 7) != 'invite:'";
+
+/** 邀请有礼: the coupons a shop gave for friends brought, and how many orders that stand used one. */
+export async function inviteGiftsOf(db: D1Database, shopId: string): Promise<{ sent: number; used: number }> {
+  const row = await db
+    .prepare(`SELECT COUNT(*) AS sent, COALESCE(SUM(EXISTS (SELECT 1 FROM orders o WHERE o.gift_id = g.id AND o.status != 'cancelled')), 0) AS used FROM gifts g WHERE g.shop_id = ? AND substr(g.batch, 1, 7) = 'invite:'`)
+    .bind(shopId)
+    .first<Row>();
+  return { sent: num(row?.sent), used: num(row?.used) };
+}
+
+/**
+ * 邀请有礼: a friend's order in their hands thanks the number whose link it came from with a coupon,
+ * once for each friend's order (the index on its sending), when it's the friend's first order at the
+ * shop, not the same number's, and the number had fewer than INVITE_GIFTS_MAX in the last
+ * INVITE_WINDOW_DAYS there. True when it gave one.
+ */
+export async function rewardInvite(db: D1Database, code: string, terms: InviteTerms, now: number): Promise<boolean> {
+  try {
+    const done = await db
+      .prepare(
+        `INSERT INTO gifts (id, batch, shop_id, phone_key, off, min, until, note, created_at)
+         SELECT lower(hex(randomblob(8))), ?2, f.shop_id, inv.phone_key, ?3, ?4, ?5, '', ?6
+         FROM orders o JOIN offers f ON f.id = o.offer_id JOIN orders inv ON inv.code = o.invited_by
+         WHERE o.code = ?1 AND o.status != 'cancelled' AND o.picked_at IS NOT NULL AND inv.phone_key != o.phone_key
+           AND NOT EXISTS (SELECT 1 FROM gifts WHERE batch = ?2)
+           AND NOT EXISTS (SELECT 1 FROM offers g JOIN orders e ON e.offer_id = g.id WHERE g.shop_id = f.shop_id AND e.phone_key = o.phone_key AND e.status != 'cancelled' AND e.created_at < o.created_at)
+           AND (SELECT COUNT(*) FROM gifts WHERE shop_id = f.shop_id AND phone_key = inv.phone_key AND substr(batch, 1, 7) = 'invite:' AND created_at >= ?7) < ?8`,
+      )
+      .bind(code, inviteBatch(code), terms.off, terms.min, giftUntil(now, terms.days), now, now - INVITE_WINDOW_DAYS * 86_400_000, INVITE_GIFTS_MAX)
+      .run();
+    return (done.meta.changes ?? 0) === 1;
+  } catch (e) {
+    // (the same order's, given a moment ago)
+    return refusedByTable(e);
+  }
+}
+
+/** 邀请有礼: a shop's reward set (as JSON), or taken away. */
+export async function setShopInvite(db: D1Database, shopId: string, terms: InviteTerms | null): Promise<void> {
+  await db.prepare("UPDATE shops SET invite_gift = ? WHERE id = ?").bind(terms ? JSON.stringify(terms) : "", shopId).run();
+}
+
 /** The sendings a shop made since a moment (its day's start). */
 export async function sendsSince(db: D1Database, shopId: string, since: number): Promise<number> {
-  const row = await db.prepare("SELECT COUNT(DISTINCT batch) AS n FROM gifts WHERE shop_id = ? AND created_at >= ?").bind(shopId, since).first<Row>();
+  const row = await db.prepare(`SELECT COUNT(DISTINCT batch) AS n FROM gifts WHERE shop_id = ? AND created_at >= ? AND ${NOT_INVITE}`).bind(shopId, since).first<Row>();
   return num(row?.n);
 }
 
@@ -419,7 +465,7 @@ export async function giftBatches(db: D1Database, shopId: string, limit: number)
     .prepare(
       `SELECT MIN(g.created_at) AS at, MIN(g.off) AS off, MIN(g.min) AS min, MIN(g.until) AS until, MIN(g.note) AS note, COUNT(*) AS sent,
          COALESCE(SUM(EXISTS (SELECT 1 FROM orders o WHERE o.gift_id = g.id AND o.status != 'cancelled')), 0) AS used
-       FROM gifts g WHERE g.shop_id = ? GROUP BY g.batch ORDER BY at DESC LIMIT ?`,
+       FROM gifts g WHERE g.shop_id = ? AND ${NOT_INVITE} GROUP BY g.batch ORDER BY at DESC LIMIT ?`,
     )
     .bind(shopId, limit)
     .all<Row>();
@@ -430,29 +476,29 @@ export async function giftBatches(db: D1Database, shopId: string, limit: number)
  * 我的券: for each shop a phone's orders are at and the number they were placed with, the coupons
  * that shop sent the number, still good and not on an order that stands (the soonest to run out first).
  */
-export async function giftsOf(db: D1Database, held: readonly { slug: string; phoneKey: string }[], now: number): Promise<(Gift & { slug: string; name: string; phoneKey: string })[]> {
+export async function giftsOf(db: D1Database, held: readonly { slug: string; phoneKey: string }[], now: number): Promise<(Gift & { invite: boolean; slug: string; name: string; phoneKey: string })[]> {
   if (!held.length) return [];
   const read = await db.batch<Row>(
     held.map(({ slug, phoneKey }) =>
       db
         .prepare(
-          `SELECT g.id, g.off, g.min, g.until, g.note, s.slug, s.name FROM gifts g JOIN shops s ON s.id = g.shop_id
+          `SELECT g.id, g.off, g.min, g.until, g.note, g.batch, s.slug, s.name FROM gifts g JOIN shops s ON s.id = g.shop_id
            WHERE s.slug = ?1 AND g.phone_key = ?2 AND g.until > ?3 AND s.status = 'live' AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.gift_id = g.id AND o.status != 'cancelled')
            ORDER BY g.until LIMIT 10`,
         )
         .bind(slug, phoneKey, now),
     ),
   );
-  return read.flatMap((result, at) => result.results.map((r) => ({ id: text(r.id), off: num(r.off), min: num(r.min), until: num(r.until), note: text(r.note), slug: text(r.slug), name: text(r.name), phoneKey: held[at].phoneKey })));
+  return read.flatMap((result, at) => result.results.map((r) => ({ id: text(r.id), off: num(r.off), min: num(r.min), until: num(r.until), note: text(r.note), invite: isInviteBatch(text(r.batch)), slug: text(r.slug), name: text(r.name), phoneKey: held[at].phoneKey })));
 }
 
 /** Coupons sent since a moment that no phone was told of yet, the oldest first; with their shop. */
-export async function untoldGifts(db: D1Database, since: number, limit: number): Promise<(Gift & { shopId: string; phoneKey: string; slug: string; name: string })[]> {
+export async function untoldGifts(db: D1Database, since: number, limit: number): Promise<(Gift & { invite: boolean; shopId: string; phoneKey: string; slug: string; name: string })[]> {
   const { results } = await db
-    .prepare(`SELECT g.id, g.off, g.min, g.until, g.note, g.shop_id, g.phone_key, s.slug, s.name FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE g.told IS NULL AND g.created_at >= ? ORDER BY g.created_at LIMIT ?`)
+    .prepare(`SELECT g.id, g.off, g.min, g.until, g.note, g.batch, g.shop_id, g.phone_key, s.slug, s.name FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE g.told IS NULL AND g.created_at >= ? ORDER BY g.created_at LIMIT ?`)
     .bind(since, limit)
     .all<Row>();
-  return results.map((r) => ({ id: text(r.id), off: num(r.off), min: num(r.min), until: num(r.until), note: text(r.note), shopId: text(r.shop_id), phoneKey: text(r.phone_key), slug: text(r.slug), name: text(r.name) }));
+  return results.map((r) => ({ id: text(r.id), off: num(r.off), min: num(r.min), until: num(r.until), note: text(r.note), invite: isInviteBatch(text(r.batch)), shopId: text(r.shop_id), phoneKey: text(r.phone_key), slug: text(r.slug), name: text(r.name) }));
 }
 
 /** These coupons' numbers were told (or had no phone to tell). */
@@ -476,13 +522,13 @@ export async function inviterOf(db: D1Database, offerId: string, ref: string): P
   return row ? { code: text(row.code), name: text(row.name), phoneKey: text(row.phone_key) } : null;
 }
 
-/** 拼单: the orders that stand placed from an order's link: how many, and the names of the latest. */
-export async function invitesOf(db: D1Database, code: string, shown: number): Promise<{ count: number; names: string[] }> {
-  const { results } = await db
-    .prepare("SELECT name, COUNT(*) OVER () AS n FROM orders WHERE invited_by = ? AND status != 'cancelled' ORDER BY created_at DESC LIMIT ?")
-    .bind(code, shown)
-    .all<Row>();
-  return { count: results.length ? num(results[0].n) : 0, names: results.map((r) => text(r.name)) };
+/** 拼单: the orders that stand placed from an order's link: how many, the names of the latest; and (邀请有礼) the coupons they brought. */
+export async function invitesOf(db: D1Database, code: string, shown: number): Promise<{ count: number; names: string[]; rewarded: number }> {
+  const [{ results }, rewarded] = await db.batch<Row>([
+    db.prepare("SELECT name, COUNT(*) OVER () AS n FROM orders WHERE invited_by = ? AND status != 'cancelled' ORDER BY created_at DESC LIMIT ?").bind(code, shown),
+    db.prepare("SELECT COUNT(*) AS n FROM gifts g JOIN orders o ON g.batch = 'invite:' || o.code WHERE o.invited_by = ?").bind(code),
+  ]);
+  return { count: results.length ? num(results[0].n) : 0, names: results.map((r) => text(r.name)), rewarded: num(rewarded.results[0]?.n) };
 }
 
 /** An order's buyer's name, by its code; or null. */

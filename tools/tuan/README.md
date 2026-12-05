@@ -762,6 +762,20 @@ that asked to hear of that order are told at once ("李* 跟你一起拼了"). T
 came, as faces with their names kept short; the friend's says whose link it was. The merchant's
 order cards say whose link each came from and how many each brought.
 
+## 邀请有礼
+
+A shop may thank buyers whose link brings it a new customer (Steve's "继续", 2026-12-04; the shop's
+page for its people, 邀请有礼, by 集点卡: what the coupon takes off, from how much, 7, 14 or 30 days,
+and the ticket as it's got; `src/engine/invite.ts`, `shops.invite_gift`, `0033_invite_gifts.sql`).
+When a friend's order from the link is handed over, and it's the friend's first order at the shop
+that stands, the number whose order the link was gets a coupon (店铺券, one for each friend's order,
+its sending `invite:<code>`, once by a unique index; not the same number's; at most 10 for one number
+at a shop in 30 days). It's on that number's 我的券 like any shop's coupon, its line said in the
+phone's language (谢谢你邀请朋友来下单), and the timer tells by day. The group buy's and the shop's pages
+have a tag (邀请有礼 · 邀来新朋友送 $5.00 券); an order's 邀朋友一起拼 says what a friend brings and how
+many coupons friends brought. The shop's coupon sheet counts them apart from its own sendings
+(邀请有礼：送出 3 张，用了 1 张), and they're not among its three sendings a day.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",
