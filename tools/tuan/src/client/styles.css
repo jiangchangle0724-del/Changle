@@ -3538,7 +3538,8 @@ button.setup-step:active {
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
 .desk-chip,
 .gift-chip,
-.cust-chip {
+.cust-chip,
+.ask-chip {
   margin-top: var(--space-2);
 }
 .how-chip .rating {
@@ -6404,4 +6405,52 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .cust-tag-add .btn {
   flex: none;
   white-space: nowrap;
+}
+
+/* ---------- 商品问答 (GoodPage.tsx, Order.tsx, My.tsx): a question and its answers, each after a
+   small mark (问 in the tools' amber, 答 plain), as Taobao's 问大家 ---------- */
+.questions {
+  display: flex;
+  flex-direction: column;
+}
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.question + .question {
+  border-top: 1px solid var(--line-soft);
+}
+.question-words,
+.answer {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.question-words {
+  font-weight: 700;
+}
+.qa-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: var(--space-1);
+  border-radius: var(--r-small);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1;
+}
+.qa-ask {
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+  color: var(--gel-ink);
+}
+.answer-words {
+  white-space: pre-line;
 }

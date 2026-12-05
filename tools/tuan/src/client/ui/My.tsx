@@ -8,18 +8,19 @@
 // waiting, what sells best (src/engine/pulse.ts).
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Application, MyHome, MyOffer, MyReview, MyShop } from "../../api";
+import type { Application, MyHome, MyOffer, MyQuestion, MyReview, MyShop } from "../../api";
 import { REPLY_MAX } from "../../engine/review";
+import { ANSWER_MAX } from "../../engine/questions";
 import type { Pulse } from "../../engine/pulse";
 import { weighed } from "../../engine/types";
 import { BASE } from "../../base";
-import { answerReview, ApiFail, dingOn, getMy, getMyReviews, keepMyShop, myShopHere, session, startStore } from "../api";
+import { answerReview, ApiFail, dingOn, getMy, getMyQuestions, getMyReviews, hideAnswer, keepMyShop, moveQuestion, myShopHere, session, startStore } from "../api";
 import { t, unitName, whenText, type Key } from "../i18n";
 import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
-import { IconBox, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
+import { IconBox, IconChat, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { GiftSheet } from "./Gifts";
 import { OwnerPanel } from "./Owner";
@@ -275,6 +276,113 @@ function ReviewsDesk({ slug, name, owner, onClose, onChange }: { slug: string; n
   );
 }
 
+/** 商品问答: a shop's questions, the latest first, each to answer (or change its answer), hide, or show again; buyers' answers each to hide. */
+function QuestionsDesk({ slug, name, onClose, onChange }: { slug: string; name: string; onClose: () => void; onChange: () => void }) {
+  const [questions, setQuestions] = useState<MyQuestion[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    getMyQuestions(slug).then(
+      (got) => setQuestions(got.questions),
+      () => setFailed(true),
+    );
+  }, []);
+  const done = (got: { questions: MyQuestion[] }) => {
+    setQuestions(got.questions);
+    onChange();
+  };
+  return (
+    <Sheet title={t("askDesk", { shop: name })} onClose={onClose}>
+      {failed ? (
+        <p class="problem" role="alert">
+          {t("failed")}
+        </p>
+      ) : questions === null ? (
+        <p class="loading">{t("loading")}</p>
+      ) : questions.length === 0 ? (
+        <p class="hint">{t("askDeskNone")}</p>
+      ) : (
+        <ul class="questions">
+          {/* (those waiting for the shop's answer first, then the rest, each the latest first) */}
+          {[...questions]
+            .sort((a, b) => Number(waits(b)) - Number(waits(a)))
+            .map((one) => (
+              <DeskQuestion key={one.id} question={one} onDone={done} />
+            ))}
+        </ul>
+      )}
+    </Sheet>
+  );
+}
+
+/** A question still waiting for its shop's answer (one hidden doesn't wait). */
+const waits = (one: MyQuestion): boolean => !one.hidden && !one.answers.some((answer) => answer.shop);
+
+/** One question on its shop's desk: the shop's answer to write or change; it or a buyer's answer hidden or shown. */
+function DeskQuestion({ question: one, onDone }: { question: MyQuestion; onDone: (got: { questions: MyQuestion[] }) => void }) {
+  const ours = one.answers.find((answer) => answer.shop);
+  const [answer, setAnswer] = useState(ours?.words ?? "");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function send(move: () => Promise<{ questions: MyQuestion[] }>) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      onDone(await move());
+    } catch {
+      setFailed(true);
+    }
+    setBusy(false);
+  }
+  return (
+    <li class="question">
+      <p class="hint">
+        {one.good} · {whenText(one.at)}
+      </p>
+      <p class="question-words">
+        <span class="qa-mark qa-ask" aria-hidden="true">
+          {t("askMarkQ")}
+        </span>
+        <span>{one.words}</span>
+      </p>
+      {one.hidden && <span class="chip chip-bad review-hidden">{t("askHidden")}</span>}
+      {one.answers
+        .filter((each) => !each.shop)
+        .map((each) => (
+          <div key={each.id} class="answer">
+            <span class="qa-mark" aria-hidden="true">
+              {t("askMarkA")}
+            </span>
+            <span class="grow">
+              <span class="answer-words">{each.words}</span>
+              <span class="hint"> · {t("askByBuyer", { name: each.name })}</span>
+              {each.hidden && <span class="hint"> · {t("askHidden")}</span>}
+            </span>
+            <button type="button" class="link-btn" disabled={busy} onClick={() => void send(() => hideAnswer(each.id, !each.hidden))}>
+              {t(each.hidden ? "askShow" : "askHide")}
+            </button>
+          </div>
+        ))}
+      <label class="field">
+        <span class="field-label">{t("askShopAnswer")}</span>
+        <textarea name="answer" rows={2} maxLength={ANSWER_MAX} value={answer} onInput={(event) => setAnswer(event.currentTarget.value)} />
+      </label>
+      <div class="row">
+        <button type="button" class="btn btn-primary btn-sm" disabled={busy || answer.trim() === (ours?.words ?? "")} onClick={() => void send(() => moveQuestion(one.id, { answer }))}>
+          {t(ours ? "askChange" : "askAnswer")}
+        </button>
+        <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={() => void send(() => moveQuestion(one.id, { hidden: !one.hidden }))}>
+          {t(one.hidden ? "askShow" : "askHideQuestion")}
+        </button>
+      </div>
+      {failed && (
+        <p class="problem" role="alert">
+          {t("failed")}
+        </p>
+      )}
+    </li>
+  );
+}
+
 /** One review on its shop's desk: its answer to write or change; taken down or put back by the site's owner. */
 function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolean; onDone: (review: MyReview) => void }) {
   const [reply, setReply] = useState(review.reply);
@@ -319,6 +427,8 @@ function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolea
 function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
   const [desk, setDesk] = useState(false);
+  // 商品问答: what buyers ask about its goods
+  const [asking, setAsking] = useState(false);
   // 商家发券: a coupon for some of its buyers
   const [gifting, setGifting] = useState(false);
   const chip = chipOf(shop, asked);
@@ -398,6 +508,14 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
           <IconNext size={16} />
         </button>
       )}
+      {/* 商品问答: what's asked about its goods, how many wait for its answer; the way to answer them */}
+      {!asked && shop.status !== "pending" && (
+        <button type="button" class="how-chip ask-chip" onClick={() => setAsking(true)}>
+          <IconChat />
+          <span>{shop.questions.waiting ? t("askTileWaiting", { n: shop.questions.waiting }) : t("askTile")}</span>
+          <IconNext size={16} />
+        </button>
+      )}
       {/* 商家发券: a coupon for its buyers, to their 我的券 */}
       {!asked && shop.status === "live" && (
         <button type="button" class="how-chip gift-chip" onClick={() => setGifting(true)}>
@@ -416,6 +534,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
       )}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {gifting && <GiftSheet slug={shop.slug} name={shop.name} onClose={() => setGifting(false)} />}
+      {asking && <QuestionsDesk slug={shop.slug} name={shop.name} onClose={() => setAsking(false)} onChange={onChange} />}
       {desk && <ReviewsDesk slug={shop.slug} name={shop.name} owner={owner} onClose={() => setDesk(false)} onChange={onChange} />}
     </section>
   );

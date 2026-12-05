@@ -6,11 +6,12 @@
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import type { GoodTalk, OfferPage, PublicItem, ShopGood } from "../../api";
+import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
-import { keepGood, keptGoods, photoUrl } from "../api";
+import { QUESTION_MAX } from "../../engine/questions";
+import { ApiFail, askQuestion, keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
 import { soldWords, t, unitName } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
@@ -18,7 +19,7 @@ import { SaleBand } from "./Sale";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { HowChip } from "./Ways";
-import { CopyButton, IconClock, IconNext, IconShare, Keep, Lines, money, Price, qtyText, Roll, Stepper, svg, TopBar, Was } from "./common";
+import { CopyButton, IconCheck, IconClock, IconNext, IconShare, Keep, Lines, money, Price, qtyText, Roll, Sheet, Stepper, svg, TopBar, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -221,6 +222,9 @@ export function GoodPage(props: GoodPageProps) {
         </section>
       )}
 
+      {/* 问大家: what's been asked about it and answered, and a question of one's own */}
+      {talk && <AskPanel offerId={page.offer.id} itemId={item.id} name={name} talk={talk} />}
+
       {tiles.length > 0 && (
         <section class="detail-more">
           <h2 class="section-title">{t(store ? "goodMoreShop" : "goodMoreGroup")}</h2>
@@ -276,5 +280,148 @@ export function GoodGone({ page }: { page: OfferPage }) {
         </a>
       </div>
     </div>
+  );
+}
+
+/** 问大家's few on the page; the rest open in a sheet. */
+const ASKED_SHOWN = 3;
+
+/**
+ * 商品问答 (问大家): the questions about this good that have an answer, and this phone's own waiting,
+ * the latest first: a few here, all of them in a sheet; and the way to ask one.
+ */
+function AskPanel({ offerId, itemId, name, talk }: { offerId: string; itemId: string; name: string; talk: GoodTalk }) {
+  const [mine, setMine] = useState<PublicQuestion[]>([]);
+  const [asking, setAsking] = useState(false);
+  const [all, setAll] = useState(false);
+  const [sent, setSent] = useState(false);
+  const known = talk.questions ?? [];
+  const list = [...mine.filter((one) => !known.some((had) => had.id === one.id)), ...known];
+  const answered = talk.questionCount ?? 0;
+  return (
+    <section class="panel" id="good-questions">
+      <div class="row-between">
+        <h2 class="panel-title">{answered ? t("askTitleN", { n: answered }) : t("askTitle")}</h2>
+        <button type="button" class="btn btn-quiet btn-sm" onClick={() => setAsking(true)}>
+          {t("askButton")}
+        </button>
+      </div>
+      {sent && (
+        <p class="gift-sent" role="status">
+          <IconCheck size={16} />
+          {t("askSent")}
+        </p>
+      )}
+      {list.length ? (
+        <ul class="questions">
+          {list.slice(0, ASKED_SHOWN).map((one) => (
+            <QuestionItem key={one.id} question={one} />
+          ))}
+        </ul>
+      ) : (
+        !sent && <p class="hint">{t("askNone")}</p>
+      )}
+      {list.length > ASKED_SHOWN && (
+        <button type="button" class="btn btn-quiet btn-block" onClick={() => setAll(true)}>
+          {t("askAll", { n: list.length })}
+        </button>
+      )}
+      {asking && (
+        <AskSheet
+          offerId={offerId}
+          itemId={itemId}
+          name={name}
+          onClose={() => setAsking(false)}
+          onAsked={(question) => {
+            setMine((had) => [question, ...had]);
+            setAsking(false);
+            setSent(true);
+          }}
+        />
+      )}
+      {all && (
+        <Sheet title={t("askAllTitle", { name })} onClose={() => setAll(false)}>
+          <ul class="questions">
+            {list.map((one) => (
+              <QuestionItem key={one.id} question={one} />
+            ))}
+          </ul>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
+/** A question and its answers (the shop's first), each saying whose; one of this phone's own, waiting, says so. */
+function QuestionItem({ question: one }: { question: PublicQuestion }) {
+  return (
+    <li class="question">
+      <p class="question-words">
+        <span class="qa-mark qa-ask" aria-hidden="true">
+          {t("askMarkQ")}
+        </span>
+        <span>{one.words}</span>
+      </p>
+      {one.answers.length ? (
+        one.answers.map((answer, at) => (
+          <p key={at} class="answer">
+            <span class="qa-mark" aria-hidden="true">
+              {t("askMarkA")}
+            </span>
+            <span>
+              <span class="answer-words">{answer.words}</span>
+              <span class="hint"> · {answer.shop ? t("askByShop") : t("askByBuyer", { name: answer.name })}</span>
+            </span>
+          </p>
+        ))
+      ) : (
+        <p class="hint">{t("askWaiting")}</p>
+      )}
+      {one.count > one.answers.length && <p class="hint">{t("askMore", { n: one.count })}</p>}
+    </li>
+  );
+}
+
+/** A question of one's own about the good: a line, sent; it waits for an answer, seen on this phone. */
+function AskSheet({ offerId, itemId, name, onClose, onAsked }: { offerId: string; itemId: string; name: string; onClose: () => void; onAsked: (question: PublicQuestion) => void }) {
+  const [words, setWords] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function send(event: Event) {
+    event.preventDefault();
+    if (!words.trim()) return setProblem(t("askEmpty"));
+    setBusy(true);
+    setProblem(null);
+    try {
+      onAsked(await askQuestion(offerId, itemId, words));
+    } catch (e) {
+      const why = e instanceof ApiFail ? e.code : "failed";
+      setProblem(t(why === "limit" ? "askLimit" : why === "network" ? "netDown" : "failed"));
+    }
+    setBusy(false);
+  }
+  return (
+    <Sheet
+      title={t("askSheetTitle")}
+      onClose={onClose}
+      footer={
+        <button type="submit" form="ask-form" class="btn btn-primary btn-block" disabled={busy}>
+          {t("askSend")}
+        </button>
+      }
+    >
+      <form id="ask-form" class="stack" onSubmit={(event) => void send(event)}>
+        <p class="hint">{t("askLead", { name })}</p>
+        <label class="field">
+          <span class="field-label">{t("askField")}</span>
+          <textarea name="question" rows={3} maxLength={QUESTION_MAX} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
+        </label>
+        {problem && (
+          <p class="problem" role="alert">
+            {problem}
+          </p>
+        )}
+      </form>
+    </Sheet>
   );
 }

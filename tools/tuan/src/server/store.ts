@@ -6,7 +6,7 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, CouponsPage, Customer, ForYouPage, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
+import type { Application, ApplicationState, AskedQuestion, CouponsPage, Customer, ForYouPage, MyQuestion, PublicAnswer, PublicQuestion, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -20,6 +20,7 @@ import { REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn } from "../engine/slots
 import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms } from "../engine/stamps";
 import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
 import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
+import { ANSWERS_SHOWN } from "../engine/questions";
 import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
@@ -1169,6 +1170,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
   );
   const offers = shops.map((_, at) => read[at * 4]);
   const said = await reviewSums(db, shops.map((shop) => text(shop.id)));
+  const asked = await questionSums(db, shops.map((shop) => text(shop.id)));
   const pulses = shops.map((_, at) => pulseFrom(read.slice(at * 4 + 1, at * 4 + 4), now));
   return shops.map((shop, at) => ({
     slug: text(shop.slug),
@@ -1179,6 +1181,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
     offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), total: num(r.total) })),
     pulse: pulses[at],
     reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(said.get(text(shop.id))),
+    questions: asked.get(text(shop.id)) ?? { count: 0, waiting: 0 },
     // (once let in, the asking is history: nothing more to show)
     ...(shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),
   }));
@@ -1466,6 +1469,135 @@ export async function allReviews(db: D1Database, shopId: string): Promise<MyRevi
 }
 
 /** For each of these shops, its reviews that are up: how many, their stars together, how many still unanswered, how many with pictures. */
+// ---------- 商品问答 (src/engine/questions.ts) ----------
+
+/** A good's line on an order: the good's name, or the name of one of its options ("name · option"). */
+const LINE_OF = (good: string) => `(l.name = ${good} OR substr(l.name, 1, length(${good}) + 3) = ${good} || ' · ')`;
+
+/** A phone's question about a shop's good: as it shows on that phone, waiting. */
+export async function addQuestion(db: D1Database, shopId: string, good: string, words: string, asker: string, now: number): Promise<PublicQuestion> {
+  const row = await db
+    .prepare("INSERT INTO questions (id, shop_id, good, words, asker, created_at) VALUES (lower(hex(randomblob(8))), ?, ?, ?, ?, ?) RETURNING id")
+    .bind(shopId, good, words, asker, now)
+    .first<Row>();
+  return { id: text(row?.id), words, at: now, answers: [], count: 0, mine: true };
+}
+
+/** The visible answers of these questions, the shop's first, then the latest; ANSWERS_SHOWN of each, and how many each has. */
+async function answersOf(db: D1Database, ids: readonly string[]): Promise<Map<string, { answers: PublicAnswer[]; count: number }>> {
+  const of = new Map<string, { answers: PublicAnswer[]; count: number }>(ids.map((id) => [id, { answers: [], count: 0 }]));
+  if (!ids.length) return of;
+  const { results } = await db
+    .prepare(`SELECT question_id, by_shop, name, words, created_at FROM answers WHERE hidden = 0 AND question_id IN (${ids.map(() => "?").join(", ")}) ORDER BY by_shop DESC, created_at DESC`)
+    .bind(...ids)
+    .all<Row>();
+  for (const r of results) {
+    const one = of.get(text(r.question_id));
+    if (!one) continue;
+    one.count++;
+    if (one.answers.length < ANSWERS_SHOWN) one.answers.push({ shop: num(r.by_shop) === 1, name: text(r.name), words: text(r.words), at: num(r.created_at) });
+  }
+  return of;
+}
+
+/** A good's questions that have an answer (and those this phone asked, waiting), the latest first; and how many are answered. */
+export async function goodQuestions(db: D1Database, shopId: string, good: string, asker: string, limit: number): Promise<{ questions: PublicQuestion[]; count: number }> {
+  const answered = "EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id AND a.hidden = 0)";
+  const [listed, counted] = await db.batch<Row>([
+    db.prepare(`SELECT q.id, q.words, q.created_at, q.asker FROM questions q WHERE q.shop_id = ?1 AND q.good = ?2 AND q.hidden = 0 AND (${answered} OR (?3 != '' AND q.asker = ?3)) ORDER BY q.created_at DESC LIMIT ?4`).bind(shopId, good, asker, limit),
+    db.prepare(`SELECT COUNT(*) AS n FROM questions q WHERE q.shop_id = ?1 AND q.good = ?2 AND q.hidden = 0 AND ${answered}`).bind(shopId, good),
+  ]);
+  const said = await answersOf(db, listed.results.map((r) => text(r.id)));
+  return {
+    questions: listed.results.map((r) => ({ id: text(r.id), words: text(r.words), at: num(r.created_at), ...said.get(text(r.id))!, ...(asker && text(r.asker) === asker ? { mine: true } : {}) })),
+    count: num(counted.results[0]?.n),
+  };
+}
+
+/** 商品问答 on an order's page: questions about its goods, at its shop, that it hasn't answered (those with the fewest answers first). */
+export async function orderQuestions(db: D1Database, code: string, limit: number): Promise<AskedQuestion[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT q.id, q.good, q.words, q.created_at, (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.id AND a.hidden = 0) AS n
+       FROM orders o JOIN offers f ON f.id = o.offer_id JOIN questions q ON q.shop_id = f.shop_id
+       WHERE o.code = ?1 AND q.hidden = 0
+         AND EXISTS (SELECT 1 FROM order_items l WHERE l.order_code = o.code AND ${LINE_OF("q.good")})
+         AND NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id AND a.order_code = o.code)
+       ORDER BY n, q.created_at DESC LIMIT ?2`,
+    )
+    .bind(code, limit)
+    .all<Row>();
+  return results.map((r) => ({ id: text(r.id), good: text(r.good), words: text(r.words), at: num(r.created_at), count: num(r.n) }));
+}
+
+/** A buyer's answer from their order: a question about one of its goods, at its shop, not hidden; once an order. True when it went in. */
+export async function answerAsBuyer(db: D1Database, questionId: string, code: string, name: string, words: string, now: number): Promise<boolean> {
+  try {
+    const done = await db
+      .prepare(
+        `INSERT INTO answers (id, question_id, by_shop, order_code, name, words, created_at)
+         SELECT lower(hex(randomblob(8))), q.id, 0, o.code, ?3, ?4, ?5
+         FROM questions q JOIN offers f ON f.shop_id = q.shop_id JOIN orders o ON o.offer_id = f.id
+         WHERE q.id = ?1 AND o.code = ?2 AND q.hidden = 0 AND EXISTS (SELECT 1 FROM order_items l WHERE l.order_code = o.code AND ${LINE_OF("q.good")})`,
+      )
+      .bind(questionId, code, name, words, now)
+      .run();
+    return (done.meta.changes ?? 0) === 1;
+  } catch (e) {
+    // (answered already)
+    return refusedByTable(e);
+  }
+}
+
+/** 商品问答, for a shop's people: its questions, the latest first, each with every answer, hidden ones too. */
+export async function shopQuestions(db: D1Database, shopId: string, limit: number): Promise<MyQuestion[]> {
+  const { results } = await db.prepare("SELECT id, good, words, created_at, hidden FROM questions WHERE shop_id = ? ORDER BY created_at DESC LIMIT ?").bind(shopId, limit).all<Row>();
+  const ids = results.map((r) => text(r.id));
+  const answers = ids.length
+    ? (await db.prepare(`SELECT id, question_id, by_shop, name, words, created_at, hidden FROM answers WHERE question_id IN (${ids.map(() => "?").join(", ")}) ORDER BY by_shop DESC, created_at DESC`).bind(...ids).all<Row>()).results
+    : [];
+  return results.map((r) => ({
+    id: text(r.id),
+    good: text(r.good),
+    words: text(r.words),
+    at: num(r.created_at),
+    hidden: num(r.hidden) === 1,
+    answers: answers.filter((a) => text(a.question_id) === text(r.id)).map((a) => ({ id: text(a.id), shop: num(a.by_shop) === 1, name: text(a.name), words: text(a.words), at: num(a.created_at), hidden: num(a.hidden) === 1 })),
+  }));
+}
+
+/** The shop's own answer to one of its questions, written or changed ("" takes it away); false when the question isn't the shop's. */
+export async function answerAsShop(db: D1Database, questionId: string, shopId: string, words: string, now: number): Promise<boolean> {
+  const mine = await db.prepare("SELECT 1 FROM questions WHERE id = ? AND shop_id = ?").bind(questionId, shopId).first();
+  if (!mine) return false;
+  if (!words) await db.prepare("DELETE FROM answers WHERE question_id = ? AND by_shop = 1").bind(questionId).run();
+  else
+    await db
+      .prepare("INSERT INTO answers (id, question_id, by_shop, words, created_at) VALUES (lower(hex(randomblob(8))), ?1, 1, ?2, ?3) ON CONFLICT (question_id) WHERE by_shop = 1 DO UPDATE SET words = ?2, created_at = ?3, hidden = 0")
+      .bind(questionId, words, now)
+      .run();
+  return true;
+}
+
+/** A shop hides one of its questions, or one of their answers, or shows it again; false when it isn't the shop's. */
+export async function hideAsked(db: D1Database, kind: "question" | "answer", id: string, shopId: string, hidden: boolean): Promise<boolean> {
+  const done =
+    kind === "question"
+      ? await db.prepare("UPDATE questions SET hidden = ? WHERE id = ? AND shop_id = ?").bind(hidden ? 1 : 0, id, shopId).run()
+      : await db.prepare("UPDATE answers SET hidden = ? WHERE id = ? AND question_id IN (SELECT id FROM questions WHERE shop_id = ?)").bind(hidden ? 1 : 0, id, shopId).run();
+  return (done.meta.changes ?? 0) === 1;
+}
+
+/** 商品问答 on the merchant's home: for each shop, its questions (not hidden), and those it hasn't answered. */
+export async function questionSums(db: D1Database, shopIds: string[]): Promise<Map<string, { count: number; waiting: number }>> {
+  if (!shopIds.length) return new Map();
+  const { results } = await db
+    .prepare(`SELECT q.shop_id, COUNT(*) AS n, COALESCE(SUM(NOT EXISTS (SELECT 1 FROM answers a WHERE a.question_id = q.id AND a.by_shop = 1)), 0) AS waiting FROM questions q WHERE q.hidden = 0 AND q.shop_id IN (${shopIds.map(() => "?").join(", ")}) GROUP BY q.shop_id`)
+    .bind(...shopIds)
+    .all<Row>();
+  return new Map(results.map((r) => [text(r.shop_id), { count: num(r.n), waiting: num(r.waiting) }]));
+}
+
 export async function reviewSums(db: D1Database, shopIds: string[]): Promise<Map<string, { count: number; total: number; waiting: number; shots: number }>> {
   if (!shopIds.length) return new Map();
   const { results } = await db

@@ -6,7 +6,7 @@ import type { CustomerNote } from "../engine/customers";
 import type { InviteTerms } from "../engine/invite";
 import type { StampTerms } from "../engine/stamps";
 import type { GiftTerms } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type CustomersPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type CustomersPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { OFFER_RE } from "../engine/ids";
@@ -325,7 +325,12 @@ export function booted<T>(path: string): T | null {
   }
 }
 /** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it. */
-export const getGood = (offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}`);
+/** A good's own page's talk; with this phone's word for itself, its own questions waiting (商品问答). */
+export const getGood = (offerId: string, itemId: string): Promise<GoodTalk> => ask(`/offers/${offerId}/goods/${itemId}?asker=${voterId()}`);
+/** 商品问答: a question about a good, from this phone. */
+export const askQuestion = (offerId: string, itemId: string, words: string): Promise<PublicQuestion> => ask(`/offers/${offerId}/goods/${itemId}/questions`, { method: "POST", body: { words, asker: voterId() } });
+/** 商品问答: the buyer answers, from their order (its last four), a question about one of its goods: their order's page again. */
+export const answerQuestion = (code: string, tail: string, question: string, words: string): Promise<OrderPage> => ask(`/orders/${code}/answers`, { method: "POST", body: { question, words }, tail });
 /** A shop's own page. */
 export const getShop = (slug: string): Promise<ShopPage> => ask(`/shops/${slug}`);
 export const getHome = (): Promise<HomePage> => ask("/home");
@@ -436,6 +441,10 @@ export const getMy = (): Promise<MyHome> => ask("/my", { signedIn: true });
 export const startStore = (slug: string): Promise<Made> => ask(`/my/shops/${slug}/store`, { method: "POST", body: {}, signedIn: true });
 /** All of a shop's reviews, to answer them; answering one ({ reply }), or taking it down ({ hidden }, the site's owner). */
 export const getMyReviews = (slug: string): Promise<{ reviews: MyReview[] }> => ask(`/my/shops/${slug}/reviews`, { signedIn: true });
+/** 商品问答, for a shop's people: its questions; one answered ({ answer }) or hidden ({ hidden }); an answer hidden. */
+export const getMyQuestions = (slug: string): Promise<QuestionsPage> => ask(`/my/shops/${slug}/questions`, { signedIn: true });
+export const moveQuestion = (id: string, move: { answer?: string; hidden?: boolean }): Promise<QuestionsPage> => ask(`/my/questions/${id}`, { method: "POST", body: move, signedIn: true });
+export const hideAnswer = (id: string, hidden: boolean): Promise<QuestionsPage> => ask(`/my/answers/${id}`, { method: "POST", body: { hidden }, signedIn: true });
 export const answerReview = (code: string, move: { reply?: string; hidden?: boolean }): Promise<MyReview> => ask(`/my/reviews/${code}`, { method: "POST", body: move, signedIn: true });
 export const getMyShop = (slug: string): Promise<MyShopPage> => ask(`/my/shops/${slug}`, { signedIn: true });
 /** 商家发券: the shop's buyers by choice, its sendings; and a sending. */

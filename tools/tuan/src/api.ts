@@ -373,7 +373,54 @@ export interface InviteCard {
  * buyers who had it say, how many orders had it, the shop's stars. A good is known by its name, so
  * every option of it counts, in every one of the shop's group buys.
  */
+/** 商品问答 (src/engine/questions.ts): an answer as anyone sees it: the shop's, or a buyer's who got the good (their name kept short). */
+export interface PublicAnswer {
+  shop: boolean;
+  name: string;
+  words: string;
+  at: number;
+}
+
+/** A question about a good, with its answers (the shop's first, then the latest); `mine`: this phone asked it. */
+export interface PublicQuestion {
+  id: string;
+  words: string;
+  at: number;
+  answers: PublicAnswer[];
+  /** how many answers it has */
+  count: number;
+  mine?: boolean;
+}
+
+/** 商品问答, on a buyer's order once it's in their hands: a question about one of its goods they haven't answered. */
+export interface AskedQuestion {
+  id: string;
+  good: string;
+  words: string;
+  at: number;
+  /** answers it has so far */
+  count: number;
+}
+
+/** 商品问答, for a shop's people: its questions, the latest first. */
+export interface QuestionsPage {
+  questions: MyQuestion[];
+}
+
+/** 商品问答, for a shop's people: a question with every answer, hidden or not. */
+export interface MyQuestion {
+  id: string;
+  good: string;
+  words: string;
+  at: number;
+  hidden: boolean;
+  answers: (PublicAnswer & { id: string; hidden: boolean })[];
+}
+
 export interface GoodTalk {
+  /** 商品问答: the questions answered (and this phone's own waiting), the latest first; how many are answered */
+  questions: PublicQuestion[];
+  questionCount: number;
   /** the shop's: from three reviews (null before), and how many it has */
   stars: number | null;
   count: number;
@@ -564,6 +611,8 @@ export interface OrderPage {
   mayReview?: boolean;
   /** 拼单 (on the buyer's own page): the orders that stand placed from its link, and the latest of their names, kept short (王*美); and whose link it came from, kept short, or null */
   invited?: { count: number; names: string[]; rewarded?: number };
+  /** 商品问答 (once in their hands): questions about its goods for its buyer to answer */
+  asked?: AskedQuestion[];
   joined?: string | null;
   now: number;
 }
@@ -602,6 +651,8 @@ export interface MyShop {
   pulse: Pulse;
   /** what buyers say: its stars added up (or null), how many reviews, how many still unanswered */
   reviews: { stars: number | null; count: number; waiting: number };
+  /** 商品问答: questions asked (not hidden), and how many the shop hasn't answered */
+  questions: { count: number; waiting: number };
   /** the asking, when the shop came from an application not yet let in (or turned down) */
   application?: Application;
 }
