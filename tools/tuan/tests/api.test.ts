@@ -7,7 +7,7 @@ import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -870,7 +870,7 @@ describe("a good's own page", () => {
     const [short, long] = shown.items;
     const eggs = shown.items.find((item) => item.name.startsWith("土鸡蛋"))!;
     const talk = (item: string, offer = id) => get<GoodTalk>(`/offers/${offer}/goods/${item}`);
-    expect((await talk(long.id)).data).toEqual({ stars: null, count: 0, reviews: [], shots: [], shotCount: 0, sold: 0 });
+    expect((await talk(long.id)).data).toEqual({ stars: null, count: 0, reviews: [], shots: [], shotCount: 0, sold: 0, questions: [], questionCount: 0 });
     const buy = async (lines: { itemId: string; qty: number }[], name: string, phone: string, offer = id) => {
       const points = offer === id ? shown.points : (await get<OfferPage>(`/offers/${offer}`)).data.points;
       const placed = await post<OrderPage>(`/offers/${offer}/orders`, { key: key(), name, phone, how: "pickup", pickupId: points[0].id, lines });
@@ -1466,6 +1466,74 @@ describe("顾客备注和标签", () => {
     expect(Object.keys((await sheets(at)).notes)).toEqual(["6045550161"]);
     // (the buyer sees none of it)
     expect(JSON.stringify((await get<OrderPage>(`/orders/${mine.code}`, { tail: "0161" })).data)).not.toContain("香菜");
+  });
+});
+
+describe("商品问答", () => {
+  const ASKER = "askeraaaaaaaaaaaaa";
+  it("anyone asks about a good; it shows once answered (its asker sees it before); the shop answers from its desk, and a buyer who got the good from their order's page, once; the shop hides a question or an answer", async () => {
+    const at = await start();
+    const shown = await page(at);
+    const rice = shown.items.find((item) => item.name.startsWith("五常大米"))!;
+    const eggs = shown.items.find((item) => item.name.startsWith("土鸡蛋"))!;
+    const ask = (item: string, words: unknown, asker: unknown = ASKER) => post<PublicQuestion>(`/offers/${at.id}/goods/${item}/questions`, { words, asker });
+    expect(said(await ask(rice.id, "   "))).toBe("400 bad");
+    expect(said(await ask(rice.id, "有点硬吗", "short"))).toBe("400 bad");
+    expect(said(await ask("zzzzzzzzzz", "有点硬吗"))).toBe("404 notfound");
+    const q1 = await ask(rice.id, "  这个米煮粥好吃吗？  ");
+    expect(q1.status).toBe(201);
+    expect(q1.data).toMatchObject({ words: "这个米煮粥好吃吗？", answers: [], count: 0, mine: true });
+    const talk = async (item: string, asker = "") => (await get<GoodTalk>(`/offers/${at.id}/goods/${item}${asker ? `?asker=${asker}` : ""}`)).data;
+    // not answered yet: only the phone that asked sees it, waiting
+    expect(await talk(rice.id)).toMatchObject({ questions: [], questionCount: 0 });
+    expect((await talk(rice.id, ASKER)).questions).toEqual([{ id: q1.data.id, words: "这个米煮粥好吃吗？", at: q1.data.at, answers: [], count: 0, mine: true }]);
+    // the shop's desk: every question; it answers
+    const desk = async () => (await get<QuestionsPage>(`/my/shops/${at.slug}/questions`, { session: SESSION.leader })).data.questions;
+    expect(said(await get(`/my/shops/${at.slug}/questions`, { session: SESSION.visitor }))).toBe("403 forbidden");
+    expect(await desk()).toEqual([{ id: q1.data.id, good: rice.name, words: "这个米煮粥好吃吗？", at: q1.data.at, hidden: false, answers: [] }]);
+    const deskMove = (kind: "questions" | "answers", id: string, body: unknown, session: string = SESSION.leader) => post<QuestionsPage>(`/my/${kind}/${id}`, body, { session });
+    expect(said(await deskMove("questions", q1.data.id, { answer: "好吃" }, SESSION.visitor))).toBe("404 notfound");
+    expect(said(await deskMove("questions", q1.data.id, { answer: 5 }))).toBe("400 bad");
+    expect((await deskMove("questions", q1.data.id, { answer: " 煮粥很香，米油多 " })).data.questions[0].answers).toMatchObject([{ shop: true, words: "煮粥很香，米油多", hidden: false }]);
+    // answered: everyone sees it; the merchant's home counts it, answered
+    expect(await talk(rice.id)).toMatchObject({ questionCount: 1, questions: [{ words: "这个米煮粥好吃吗？", count: 1, answers: [{ shop: true, name: "", words: "煮粥很香，米油多" }] }] });
+    const home = async () => (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug)!.questions;
+    expect(await home()).toEqual({ count: 1, waiting: 0 });
+    // a buyer who got it answers from their order's page once it's in their hands; once; not a question about another good
+    const order = (await place(at, [["五常大米", 1000]], { name: "李雷", phone: "604-555-0171" })).data.order;
+    const own = async () => (await get<OrderPage>(`/orders/${order.code}`, { tail: "0171" })).data;
+    const answer = (question: string, words: string) => post<OrderPage>(`/orders/${order.code}/answers`, { question, words }, { tail: "0171" });
+    expect((await own()).asked).toEqual([]);
+    expect(said(await answer(q1.data.id, "好吃"))).toBe("409 notyet");
+    expect(said(await move(order.code, { do: "picked", on: true }))).toBe("ok");
+    const q2 = (await ask(eggs.id, "鸡蛋新鲜吗")).data;
+    expect(await home()).toEqual({ count: 2, waiting: 1 });
+    expect((await own()).asked).toEqual([{ id: q1.data.id, good: rice.name, words: "这个米煮粥好吃吗？", at: q1.data.at, count: 1 }]);
+    expect(said(await answer(q2.id, "很新鲜"))).toBe("404 notfound");
+    expect(said(await answer(q1.data.id, "  "))).toBe("400 bad");
+    expect(said(await post(`/orders/${order.code}/answers`, { question: q1.data.id, words: "好吃" }, { tail: "0000" }))).toBe("404 notfound");
+    const answered = await answer(q1.data.id, "  我煮过，很香  ");
+    expect(said(answered)).toBe("ok");
+    expect(answered.data.asked).toEqual([]);
+    expect(said(await answer(q1.data.id, "再说一次"))).toBe("404 notfound");
+    expect((await talk(rice.id)).questions[0]).toMatchObject({ count: 2, answers: [{ shop: true }, { shop: false, name: "李*", words: "我煮过，很香" }] });
+    // the shop hides the buyer's answer; then the question
+    const theirs = (await desk()).find((one) => one.id === q1.data.id)!.answers.find((one) => !one.shop)!;
+    expect(said(await deskMove("answers", theirs.id, { hidden: true }))).toBe("ok");
+    expect((await talk(rice.id)).questions[0]).toMatchObject({ count: 1 });
+    expect(said(await deskMove("questions", q1.data.id, { hidden: true }))).toBe("ok");
+    expect(await talk(rice.id)).toMatchObject({ questions: [], questionCount: 0 });
+    expect((await desk()).find((one) => one.id === q1.data.id)).toMatchObject({ hidden: true });
+    // its answer taken away, the question shown again waits for one
+    expect(said(await deskMove("questions", q1.data.id, { hidden: false, answer: "" }))).toBe("ok");
+    expect(await home()).toEqual({ count: 2, waiting: 2 });
+  });
+
+  it("a few questions a day from one network", async () => {
+    const at = await start();
+    const rice = (await page(at)).items.find((item) => item.name.startsWith("五常大米"))!;
+    for (let n = 0; n < 10; n++) expect((await post(`/offers/${at.id}/goods/${rice.id}/questions`, { words: `问题 ${n}`, asker: ASKER })).status).toBe(201);
+    expect(said(await post(`/offers/${at.id}/goods/${rice.id}/questions`, { words: "再问一个", asker: ASKER }))).toBe("429 limit");
   });
 });
 
@@ -3147,6 +3215,17 @@ describe("手机推送", () => {
     // both coupons are marked, the one with no phone too
     const { results } = await env.DB.prepare("SELECT told FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE s.slug = ?").bind(at.slug).all<{ told: number | null }>();
     expect(results.map((row) => row.told !== null)).toEqual([true, true]);
+  });
+
+  it("商品问答: a question tells the phones of the shop's people that asked to be told, at once", async () => {
+    const at = await start();
+    const mine = await phone("asked");
+    expect((await post<PushState>("/my/push", { do: "on", sub: mine.sub, lang: "zh" }, { session: SESSION.leader })).data).toEqual({ on: true });
+    await pushed();
+    const rice = (await page(at)).items.find((item) => item.name.startsWith("五常大米"))!;
+    const q = (await post<PublicQuestion>(`/offers/${at.id}/goods/${rice.id}/questions`, { words: "煮粥好吃吗？", asker: "askerbbbbbbbbbbbbb" })).data;
+    const told = await Promise.all(to(await pushed(), mine.endpoint).map(mine.read));
+    expect(told).toEqual([{ t: `有人问：${rice.name}`, b: "煮粥好吃吗？", u: "/tuan/my", g: `question-${q.id}` }]);
   });
 
   it("评价提醒: an order in its buyer's hands three hours with no review is asked about once, on the phones that follow it; not sooner, not long after, not one reviewed or cancelled", async () => {

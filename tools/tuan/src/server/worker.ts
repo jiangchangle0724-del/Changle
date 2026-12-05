@@ -20,6 +20,8 @@
 //   GET  /tuan/api/shops/<slug>               a shop and its group buys
 //   POST /tuan/api/offers/<id>/orders         place an order (拼单: { from } the public name of the order whose link it came from)
 //   GET  /tuan/api/offers/<id>/invites/<ref>  拼单: whose link to the group buy this is (kept short), and how many ordered from it
+//   POST /tuan/api/offers/<id>/goods/<item>/questions 商品问答: ask about a good ({ words, asker }); its page's GET says what's answered (?asker=: and this phone's own)
+//   POST /tuan/api/orders/<code>/answers      商品问答: its buyer answers a question about one of its goods (x-tail), once it's in their hands
 //   GET  /tuan/api/orders/<code>              the buyer's own order (the phone number's last four digits in the x-tail header)
 //   POST /tuan/api/orders/<code>              the buyer changes it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
@@ -39,6 +41,8 @@
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
 //   POST /tuan/api/my/shops/<slug>/customers/<number> 顾客备注和标签: a customer's { note, tags } (src/engine/customers.ts)
+//   GET  /tuan/api/my/shops/<slug>/questions  商品问答: its questions, each with every answer (src/engine/questions.ts)
+//   POST /tuan/api/my/questions/<id>          answer one ({ answer }, "" takes it away), or hide it ({ hidden }); /my/answers/<id> hides an answer
 //   GET  /tuan/api/my/shops/<slug>/gifts      商家发券: who each choice reaches, the sendings; POST sends one ({ who, phones?, off, min, days, note })
 //   POST /tuan/api/my/reviews/<code>          answer a review ({ reply }); the site's owner also takes one down ({ hidden })
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
@@ -55,8 +59,9 @@
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
+import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard, type CustomersPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -66,7 +71,7 @@ import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { actedMessage, byDay, joinMessage, newOrderMessage, orderMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, byDay, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
@@ -160,6 +165,13 @@ import {
   isCustomer,
   setCustomerNote,
   notesOfOffer,
+  addQuestion,
+  goodQuestions,
+  orderQuestions,
+  answerAsBuyer,
+  shopQuestions,
+  answerAsShop,
+  hideAsked,
   stampsOf,
   soldCounts,
   repeatOf,
@@ -520,6 +532,39 @@ async function noteCustomer(req: Request, db: D1Database, who: Who, slug: string
   return json(note satisfies CustomerNote);
 }
 
+/** 商品问答: the most questions a shop's desk shows (the latest first). */
+const QUESTIONS_SHOWN = 100;
+
+/** 商品问答: a shop's questions, for its own people. */
+async function myQuestions(db: D1Database, who: Who, slug: string): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  return json({ questions: await shopQuestions(db, shop.id, QUESTIONS_SHOWN) } satisfies QuestionsPage);
+}
+
+/** 商品问答: the shop answers one of its questions ({ answer }: "" takes it away), or hides it or one of its answers ({ hidden }, { answer: id, hidden }); its desk again. */
+async function moveAsked(req: Request, db: D1Database, who: Who, kind: "question" | "answer", id: string, now: number): Promise<Response> {
+  const row = await db
+    .prepare(kind === "question" ? "SELECT shop_id FROM questions WHERE id = ?" : "SELECT q.shop_id FROM answers a JOIN questions q ON q.id = a.question_id WHERE a.id = ?")
+    .bind(id)
+    .first<{ shop_id: string }>();
+  if (!row || !(await runs(db, who, row.shop_id))) return refuse("notfound");
+  const input = await body(req, REVIEW_BODY_MAX);
+  if (!input) return refuse("bad");
+  if (kind === "question" && "answer" in input) {
+    if (typeof input.answer !== "string") return refuse("bad");
+    const words = input.answer.trim() ? readAnswer(input.answer) : "";
+    if (words === "bad") return refuse("bad");
+    await answerAsShop(db, id, row.shop_id, words, now);
+  }
+  if ("hidden" in input) {
+    if (typeof input.hidden !== "boolean") return refuse("bad");
+    await hideAsked(db, kind, id, row.shop_id, input.hidden);
+  }
+  return json({ questions: await shopQuestions(db, row.shop_id, QUESTIONS_SHOWN) } satisfies QuestionsPage);
+}
+
 /** 顾客名单: a shop's customers, for its own people. */
 async function myCustomers(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
   const shop = await shopBySlug(db, slug);
@@ -576,13 +621,50 @@ const GOOD_REVIEWS = 6;
 const GOOD_SHOTS = 12;
 
 /** What a good's own page shows besides its group buy: what buyers who had it say, how many orders had it, the shop's stars. */
-async function seeGood(db: D1Database, offerId: string, itemId: string): Promise<Response> {
+async function seeGood(db: D1Database, url: URL, offerId: string, itemId: string): Promise<Response> {
   const book = await publicBook(db, offerId);
   const item = book?.items.find((one) => one.id === itemId);
   if (!book || !item) return refuse("notfound");
-  const [talk, sums] = await Promise.all([goodTalk(db, book.shop.id, item.name, GOOD_REVIEWS, GOOD_SHOTS), reviewSums(db, [book.shop.id])]);
+  // (商品问答: ?asker=, this phone's word for itself: its own questions too, waiting)
+  const asker = url.searchParams.get("asker") ?? "";
+  const [talk, sums, asked] = await Promise.all([goodTalk(db, book.shop.id, item.name, GOOD_REVIEWS, GOOD_SHOTS), reviewSums(db, [book.shop.id]), goodQuestions(db, book.shop.id, item.name, ASKER_RE.test(asker) ? asker : "", QUESTIONS_KEPT)]);
   const { stars, reviews: count } = sumsOf(sums.get(book.shop.id));
-  return json({ stars, count, reviews: talk.reviews, shots: talk.shots, shotCount: talk.shotCount, sold: talk.sold } satisfies GoodTalk);
+  return json({ stars, count, reviews: talk.reviews, shots: talk.shots, shotCount: talk.shotCount, sold: talk.sold, questions: asked.questions, questionCount: asked.count } satisfies GoodTalk);
+}
+
+/** 商品问答: a phone asks about a good (a few a day from one network); the shop's people that asked to be told are, at once. */
+async function askOne(req: Request, env: Env, ctx: ExecutionContext | undefined, offerId: string, itemId: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = readQuestion(await body(req, CODE_BODY_MAX));
+  if (input === "bad") return refuse("bad");
+  const network = `ask:${await networkOf(req)}`;
+  if ((await used(db, network, now)) >= ASKS_PER_NETWORK) return refuse("limit");
+  const book = await publicBook(db, offerId);
+  const item = book?.items.find((one) => one.id === itemId);
+  if (!book || !item) return refuse("notfound");
+  await bump(db, network, now);
+  const question = await addQuestion(db, book.shop.id, item.name, input.words, input.asker, now);
+  await afterwards(ctx, tellAsked(env, book.shop.id, question.id, item.name, input.words, now));
+  return json(question satisfies PublicQuestion, 201);
+}
+
+/** 商品问答: the phones of a shop's people that asked to be told hear of a question. */
+async function tellAsked(env: Env, shopId: string, id: string, good: string, words: string, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, shopId, MEMBERS_PUSHED));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: questionMessage(sub.lang, id, good, words) })), now);
+}
+
+/** 商品问答: a buyer answers, from their order once it's in their hands, a question about one of its goods; their order's page again. */
+async function answerMine(req: Request, db: D1Database, code: string, now: number): Promise<Response> {
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const why = reviewShut(found.order);
+  if (why) return refuse(why);
+  const input = await body(req, REVIEW_BODY_MAX);
+  const words = readAnswer(input?.words);
+  if (typeof input?.question !== "string" || !QUESTION_ID_RE.test(input.question) || words === "bad") return refuse("bad");
+  if (!(await answerAsBuyer(db, input.question, found.order.code, shortName(found.order.name), words, now))) return refuse("notfound");
+  return json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage);
 }
 
 async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, offerId: string, now: number): Promise<Response> {
@@ -710,13 +792,14 @@ const INVITES_SHOWN = 6;
  * friends who ordered from its link, and whose link it came from (names kept short).
  */
 async function withOwn(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
-  const [review, invites, inviter] = await Promise.all([orderReview(db, order.code), invitesOf(db, order.code, INVITES_SHOWN), order.invitedBy ? nameOfOrder(db, order.invitedBy) : null]);
+  const [review, invites, inviter, asked] = await Promise.all([orderReview(db, order.code), invitesOf(db, order.code, INVITES_SHOWN), order.invitedBy ? nameOfOrder(db, order.invitedBy) : null, reviewShut(order) === null ? orderQuestions(db, order.code, ORDER_QUESTIONS) : []]);
   return {
     ...orderPage(book, order, now),
     review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
     mayReview: !review && reviewShut(order) === null,
     invited: { count: invites.count, names: invites.names.map(shortName), rewarded: invites.rewarded },
     joined: inviter === null ? null : shortName(inviter),
+    asked,
   };
 }
 
@@ -1626,7 +1709,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (a === "offers" && OFFER_RE.test(b ?? "")) {
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
-    if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, b, d);
+    if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, url, b, d);
+    if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "questions" && post) return askOne(req, env, ctx, b, d, now);
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
     if (n === 4 && c === "invites" && ORDER_REF_RE.test(d ?? "") && get) return seeInvite(db, b, d);
   }
@@ -1640,6 +1724,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 2 && post) return changeOrder(req, db, b, now);
     if (n === 3 && c === "cancel" && post) return cancelMine(req, db, b, now);
     if (n === 3 && c === "review" && post) return reviewMine(req, env, ctx, b, now);
+    if (n === 3 && c === "answers" && post) return answerMine(req, db, b, now);
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }
@@ -1675,6 +1760,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "reviews" && get) return myReviews(db, who, c);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "questions" && get) return myQuestions(db, who, c);
+    if (n === 3 && (b === "questions" || b === "answers") && QUESTION_ID_RE.test(c ?? "") && post) return moveAsked(req, db, who, b === "questions" ? "question" : "answer", c, now);
     if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && /^\d{10}$/.test(parts[4] ?? "") && post) return noteCustomer(req, db, who, c, parts[4], now);
     if (n === 3 && b === "reviews" && post) return answerOne(req, db, who, c, now);
     if (n === 3 && b === "offers" && OFFER_RE.test(c ?? "")) {

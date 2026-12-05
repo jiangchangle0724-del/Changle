@@ -181,6 +181,12 @@ export function reviewAskMessage(lang: PushLang, book: OfferBook, order: Order):
   return { t: zh ? "这一单怎么样？" : "How was your order?", b: zh ? `${where} · 点一下写评价` : `${where} · Tap to review it`, u: `/tuan/o/${order.code}?review=1`, g: `review-${order.code}` };
 }
 
+/** 商品问答: someone asked about one of a shop's goods ("有人问：五常大米", the question under it); a tap opens the shop's people's home. */
+export function questionMessage(lang: PushLang, id: string, good: string, words: string): PushMessage {
+  const zh = lang === "zh";
+  return { t: zh ? `有人问：${good}` : `A question about ${good}`, b: words, u: "/tuan/my", g: `question-${id}` };
+}
+
 /** 拼单: a friend ordered from this order's link ("李* 跟你一起拼了", the shop and the group buy under it); a tap opens the order. */
 export function joinMessage(lang: PushLang, book: OfferBook, code: string, friend: string): PushMessage {
   const zh = lang === "zh";

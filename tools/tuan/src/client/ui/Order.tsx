@@ -11,7 +11,8 @@ import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { PushToggle } from "./push";
-import { ApiFail, cancelOrder, getOrderHere, keepMyRef, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
+import { ANSWER_MAX } from "../../engine/questions";
+import { answerQuestion, ApiFail, cancelOrder, getOrderHere, keepMyRef, rememberOrder, saveCart, tailOf, takeHanded } from "../api";
 import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
@@ -73,6 +74,66 @@ function InvitePanel({ page }: { page: OrderPage }) {
           <CopyButton text={link} label={t("inviteCopy")} />
         ))}
     </section>
+  );
+}
+
+/** 商品问答: once in their hands, questions others asked about its goods, each to answer once. */
+function AnswerPanel({ page, code, tail, onPage }: { page: OrderPage; code: string; tail: string; onPage: (page: OrderPage) => void }) {
+  const asked = page.asked ?? [];
+  if (!asked.length) return null;
+  return (
+    <section class="panel">
+      <h2 class="panel-title">{t("answerTitle")}</h2>
+      <p class="hint">{t("answerLead")}</p>
+      <ul class="questions">
+        {asked.map((one) => (
+          <AnswerItem key={one.id} question={one} code={code} tail={tail} onPage={onPage} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullable<OrderPage["asked"]>[number]; code: string; tail: string; onPage: (page: OrderPage) => void }) {
+  const [words, setWords] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function send() {
+    if (!words.trim() || busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      onPage(await answerQuestion(code, tail, one.id, words));
+    } catch (e) {
+      setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setBusy(false);
+    }
+  }
+  return (
+    <li class="question">
+      <p class="hint">{one.good}</p>
+      <p class="question-words">
+        <span class="qa-mark qa-ask" aria-hidden="true">
+          {t("askMarkQ")}
+        </span>
+        <span>{one.words}</span>
+      </p>
+      <label class="field">
+        <span class="hidden-words">{t("answerField", { q: one.words })}</span>
+        <textarea name="answer" rows={2} maxLength={ANSWER_MAX} placeholder={t("answerPlaceholder")} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
+      </label>
+      <div class="row">
+        <button type="button" class="btn btn-quiet btn-sm" disabled={busy || !words.trim()} onClick={() => void send()}>
+          {t("answerSend")}
+        </button>
+        {one.count > 0 && <span class="hint">{t("answerCount", { n: one.count })}</span>}
+      </div>
+      {problem && (
+        <p class="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </li>
   );
 }
 
@@ -390,6 +451,17 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         onPage={(got) => {
           setPage(got);
           setToast(t("reviewThanks"));
+        }}
+      />
+
+      {/* 商品问答: questions about its goods, for the one who got them to answer */}
+      <AnswerPanel
+        page={page}
+        code={code}
+        tail={tail}
+        onPage={(got) => {
+          setPage(got);
+          setToast(t("answerThanks"));
         }}
       />
 

@@ -9,7 +9,7 @@ import type { OfferPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -1118,4 +1118,61 @@ test("评价提醒: opened from the reminder, an order in her hands goes straigh
   await page.reload();
   await expect(page.locator("form.review-asked")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "这一单怎么样？" })).toBeVisible();
+});
+
+test("商品问答: someone asks on a good's page and sees it waiting; the shop answers from its home, a buyer who got it from their order; then everyone sees both", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const rice = (await offerOf(request, id)).items.find((item) => item.name.startsWith("五常大米"))!;
+  const placed = await order(request, id, { name: "李雷", phone: "604 555 0171" }, [["五常大米", 1000]]);
+  expect((await request.post(`/tuan/api/my/orders/${placed.order.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+
+  // someone asks on the good's page; it waits, seen on that phone only
+  const asker = await phone(browser);
+  await asker.goto(`/tuan/t/${id}/${rice.id}`);
+  const panel = asker.locator("#good-questions");
+  await expect(panel).toContainText("还没有人问过");
+  await panel.getByRole("button", { name: "我要提问" }).click();
+  const sheet = asker.locator(".sheet");
+  await sheet.locator('textarea[name="question"]').fill("这个米煮粥好吃吗？");
+  await fits(asker, "asking about a good");
+  await sheet.getByRole("button", { name: "提问", exact: true }).click();
+  await expect(panel.locator(".gift-sent")).toContainText("问题发出了");
+  await expect(panel.locator(".question")).toContainText("这个米煮粥好吃吗？");
+  await expect(panel.locator(".question")).toContainText("你问的，等商家或买过的人回答。");
+  await asker.reload();
+  await expect(asker.locator("#good-questions .question")).toContainText("你问的");
+  const other = await phone(browser);
+  await other.goto(`/tuan/t/${id}/${rice.id}`);
+  await expect(other.locator("#good-questions")).toContainText("还没有人问过");
+
+  // the shop answers from its home
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  await merchant.getByRole("button", { name: "问答 · 1 个等你回答" }).first().click();
+  const desk = merchant.locator(".sheet");
+  await expect(desk.locator(".question-words")).toHaveText("问这个米煮粥好吃吗？");
+  await desk.locator('textarea[name="answer"]').fill("煮粥很香，米油多");
+  await desk.getByRole("button", { name: "回答", exact: true }).click();
+  await expect(desk.getByRole("button", { name: "改回答" })).toBeVisible();
+  await fits(merchant, "the shop's questions");
+
+  // the buyer who got it answers from their order's page
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/o/${placed.order.code}`);
+  await buyer.fill('input[name="tail"]', "0171");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  await expect(buyer.getByRole("heading", { name: "买过的人来回答" })).toBeVisible();
+  await buyer.locator('textarea[name="answer"]').fill("我煮过，很香");
+  await buyer.getByRole("button", { name: "回答", exact: true }).click();
+  await expect(buyer.getByText("谢谢你的回答！")).toBeVisible();
+  await expect(buyer.getByRole("heading", { name: "买过的人来回答" })).toHaveCount(0);
+
+  // everyone sees it, answered
+  await other.reload();
+  await expect(other.locator("#good-questions h2")).toHaveText("问大家（1）");
+  const answers = other.locator("#good-questions .question .answer");
+  await expect(answers).toHaveCount(2);
+  await expect(answers.first()).toContainText("煮粥很香，米油多 · 商家");
+  await expect(answers.nth(1)).toContainText("我煮过，很香 · 买过的 李*");
+  await fits(other, "a good's questions, answered");
 });

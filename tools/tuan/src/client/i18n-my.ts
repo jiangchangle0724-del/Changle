@@ -336,6 +336,18 @@ export const MY_STRINGS = {
   custPickNone: { zh: "全不选", en: "Clear" },
   custPicked: { zh: "已选 {n} 位", en: "{n} picked" },
   custGift: { zh: "给他们发券", en: "Send them a coupon" },
+  // 商品问答: what buyers ask about a shop's goods, on its home
+  askTile: { zh: "问答", en: "Questions" },
+  askTileWaiting: { zh: "问答 · {n} 个等你回答", en: "Questions · {n} to answer" },
+  askDesk: { zh: "{shop} 的问答", en: "{shop}'s questions" },
+  askDeskNone: { zh: "还没有人问。买家在商品页提问后，会出现在这里。", en: "No questions yet. They show here once buyers ask on a good's page." },
+  askShopAnswer: { zh: "你的回答", en: "Your answer" },
+  askAnswer: { zh: "回答", en: "Answer" },
+  askChange: { zh: "改回答", en: "Change answer" },
+  askHide: { zh: "隐藏", en: "Hide" },
+  askHideQuestion: { zh: "隐藏问题", en: "Hide question" },
+  askShow: { zh: "显示", en: "Show" },
+  askHidden: { zh: "已隐藏", en: "Hidden" },
   // 顾客备注和标签: the shop's own word about a customer
   custEdit: { zh: "{name} 的备注和标签", en: "{name}'s note and tags" },
   custTags: { zh: "标签", en: "Tags" },

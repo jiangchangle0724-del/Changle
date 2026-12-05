@@ -807,6 +807,22 @@ shop's tags (each with how many have it) to see one group, to pick them and send
 group buy's order cards show the tags and note of their number (`MyOfferPage.notes`). Buyers never
 see any of it.
 
+## 商品问答
+
+As Taobao's 问大家 (Steve's "继续", 2026-12-04; `src/engine/questions.ts`, `questions` and `answers`,
+`0036_questions.sql`). Anyone may ask about a good from its page (问大家 · 我要提问: a line of 100
+characters, from the phone's own word for itself; ten a day from one network;
+`POST /tuan/api/offers/<id>/goods/<item>/questions`); a question is about the shop's good by its
+name, as its group buys come and go. The shop's people that asked to be told are told at once
+("有人问：五常大米"). A question shows on the good's page once it has an answer (`GoodTalk.questions`,
+the latest 20, three on the page and the rest in a sheet, three answers each, the shop's first); the
+phone that asked sees it before, waiting. The shop answers from its home (问答 · 2 个等你回答, its desk:
+those waiting first; `GET /tuan/api/my/shops/<slug>/questions`, `POST /tuan/api/my/questions/<id>`),
+changes its answer or takes it away, and hides a question or a buyer's answer
+(`POST /tuan/api/my/answers/<id>`). A buyer whose order is in their hands answers from its page (买过的人来回答:
+up to three questions about its goods it hasn't answered, the least answered first;
+`POST /tuan/api/orders/<code>/answers`), once an order, their name kept short (李*).
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",
