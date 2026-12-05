@@ -164,7 +164,7 @@ const FAKE_YT = `(() => {
   const nowS = await speaker.evaluate(() => window.partyDebug.now());
   const k0 = Math.ceil((nowS + 600 - (fakeZero + FIRST)) / beatMs);
   const beats = Array.from({ length: 16 }, (_, i) => fakeZero + FIRST + (k0 + i) * beatMs + audioOffsetMs);
-  await ann.evaluate((ts) => { for (const t of ts) setTimeout(() => document.querySelector(".dance-pad")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), t - performance.now()); }, beats.map((t) => t - annTruth));
+  await ann.evaluate((ts) => { for (const t of ts) setTimeout(() => window.partyDebug.tap(), t - performance.now()); }, beats.map((t) => t - annTruth));
   // (her last tapped beat, judged once its window has closed)
   await speaker.waitForTimeout(beats[15] - nowS + 450);
   const judged = await ann.evaluate(() => window.partyDebug.judged());

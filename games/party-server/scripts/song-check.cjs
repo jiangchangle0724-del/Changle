@@ -84,7 +84,7 @@ async function hold(page, name) {
     const times = run.filter((b) => b.score).map((b) => b.t + audioOffsetMs + late - truths[i]);
     await phones[i].evaluate((ts) => {
       for (const id of window.__taps ?? []) clearTimeout(id);
-      window.__taps = ts.filter((t) => t > performance.now() + 20).map((t) => setTimeout(() => document.querySelector(".dance-pad")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), t - performance.now()));
+      window.__taps = ts.filter((t) => t > performance.now() + 20).map((t) => setTimeout(() => window.partyDebug.tap(), t - performance.now()));
     }, times);
   };
   const phase = () => speaker.evaluate(() => window.partyDebug.state()?.phase);

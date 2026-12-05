@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { METRONOME_ID } from "../src/shared/catalog";
 import type { ServerMsg } from "../src/shared/protocol";
 import { anchorsOf, buildShow, cachedShows, danceStart } from "../src/shared/show";
-import { COUNT_LEAD_MS, IDLE_MS, LEAD_IN_MS, PLAYER_GRACE_MS, POSE_GAP_MS, POSE_LEN, PULSE_GAP_MS, RESUME_LEAD_MS, SPEAKER_GRACE_MS, Session, cleanName, makeCode, validPlayerId, type From, type Out } from "../src/server/session";
+import { COUNT_LEAD_MS, HOST_BYE_MS, IDLE_MS, LEAD_IN_MS, PLAYER_GRACE_MS, POSE_GAP_MS, POSE_LEN, PULSE_GAP_MS, RESUME_LEAD_MS, SPEAKER_GRACE_MS, Session, cleanName, makeCode, validPlayerId, type From, type Out } from "../src/server/session";
 
 const SPEAKER: From = { role: "speaker", playerId: null };
 const ANN: From = { role: "player", playerId: "ann-000001" };
@@ -585,12 +585,12 @@ describe("the TV's delay, the TV's language, and 暂停", () => {
     s.handle(ANN, { t: "lang", lang: "fr" as never });
     s.handle(SPEAKER, { t: "lang", lang: "en" });
     assert.deepEqual(s.flush().out, [], "only zh or en, only from a phone");
-    // Ann leaves: Bob is the host, and his language is the TV's
-    s.disconnect(ANN);
+    // Bob leaves for good: forgotten, and the TV keeps the host's language
+    s.disconnect(BOB);
     clock.advance(PLAYER_GRACE_MS);
     s.tick();
-    assert.equal(last(s.flush().out, "state")?.lang, "en");
-    assert.equal(s.d.langs?.["ann-000001"], undefined, "a phone gone for good is forgotten");
+    assert.equal(last(s.flush().out, "state")?.lang, "zh");
+    assert.equal(s.d.langs?.["bob-000002"], undefined, "a phone gone for good is forgotten");
   });
 
   it("a room that hasn't measured its TV learns the delay from the dance: the next one is judged on the beat as heard", () => {
@@ -767,23 +767,68 @@ describe("pages that drop", () => {
     assert.equal(s.d.finishAt, null);
   });
 
-  it("a phone keeps its seat for a while; gone for good, the next one in becomes host", () => {
+  it("a phone keeps its seat for a while; gone for good, it's gone", () => {
     const { s, clock } = ready();
-    s.disconnect(ANN);
+    s.disconnect(BOB);
     clock.advance(PLAYER_GRACE_MS - 1);
     s.tick();
     assert.equal(s.d.state.players.length, 2);
-    s.connect(ANN, "Ann");
+    s.connect(BOB, "Bob");
     clock.advance(PLAYER_GRACE_MS);
     s.tick();
     assert.equal(s.d.state.players.length, 2, "came back in time");
-    s.disconnect(ANN);
+    s.disconnect(BOB);
     clock.advance(PLAYER_GRACE_MS);
     s.tick();
     assert.deepEqual(
       s.d.state.players.map((p) => [p.id, p.isHost]),
-      [["bob-000002", true]],
+      [["ann-000001", true]],
     );
+    assert.equal(s.d.state.phase, "lobby");
+  });
+
+  it("the host gone for good ends the room for everyone, the TV too, not handed on", () => {
+    const { s, clock } = ready();
+    s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: "square-easy" } });
+    s.flush();
+    s.disconnect(ANN);
+    clock.advance(PLAYER_GRACE_MS - 1);
+    s.tick();
+    assert.equal(s.d.state.phase, "learning", "a dropped connection keeps the room a while");
+    clock.advance(1);
+    s.tick();
+    assert.equal(s.d.state.phase, "ended");
+    const out = s.flush().out;
+    assert.equal(last(out, "state")?.state.phase, "ended", "the phones and the TV are told");
+    assert.equal(s.d.routine?.leadStartAt ?? null, null);
+  });
+
+  it("the host's goodbye (the page closed) ends the room a few seconds after, unless it's back (a reload)", () => {
+    const { s, clock } = ready();
+    // a reload: goodbye, the connection drops, back within HOST_BYE_MS
+    s.handle(ANN, { t: "bye" });
+    s.disconnect(ANN);
+    clock.advance(HOST_BYE_MS - 1);
+    s.connect(ANN, "Ann");
+    clock.advance(PLAYER_GRACE_MS);
+    s.tick();
+    assert.equal(s.d.state.phase, "lobby", "back in time");
+    // closed: goodbye, gone (the dropped connection doesn't put it off to PLAYER_GRACE_MS)
+    s.handle(ANN, { t: "bye" });
+    s.disconnect(ANN);
+    clock.advance(HOST_BYE_MS);
+    s.tick();
+    assert.equal(s.d.state.phase, "ended");
+  });
+
+  it("a goodbye from anyone but the host changes nothing", () => {
+    const { s, clock } = ready();
+    s.handle(BOB, { t: "bye" });
+    s.handle(SPEAKER, { t: "bye" });
+    clock.advance(HOST_BYE_MS);
+    s.tick();
+    assert.equal(s.d.state.players.length, 2);
+    assert.equal(s.d.state.phase, "lobby");
   });
 
   it("a room nobody uses is cleared after 12 hours", () => {
