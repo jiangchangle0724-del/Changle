@@ -18,7 +18,7 @@ import { dueOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
-import { ApiFail, getMyOffer, moveOffer, moveOrder, session } from "../api";
+import { ApiFail, getMyOffer, moveOffer, moveOrder, moveOrders, session } from "../api";
 import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
@@ -68,6 +68,9 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     if (new URLSearchParams(location.search).has("pick")) history.replaceState(history.state, "", location.pathname);
   }, []);
   const [toast, setToast] = useState<string | null>(null);
+  // 订单批量操作: picking orders to move together, and those picked
+  const [bulk, setBulk] = useState(false);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   // new orders, come in while the page was open: theirs are ringed, and the toast that said so takes you to the first
   const [came, setCame] = useState<ReadonlySet<string>>(() => new Set());
   const [see, setSee] = useState<{ code: string; text: string } | null>(null);
@@ -160,6 +163,20 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     }
   }
 
+  /** 订单批量操作: the orders picked confirmed, marked paid or handed over, together; then the page read again. */
+  async function moveChosen(move: "confirm" | "paid" | "picked") {
+    setBusy("bulk");
+    try {
+      const got = await moveOrders(offerId, move, [...chosen]);
+      setToast(`${t(move === "confirm" ? "bulkDoneConfirm" : move === "paid" ? "bulkDonePaid" : "bulkDonePicked", { n: got.done })}${got.passed ? t("bulkPassed", { n: got.passed }) : ""}`);
+      setChosen(new Set());
+      await load();
+    } catch (e) {
+      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+    }
+    setBusy(null);
+  }
+
   /** The goods are in, said with a line on when and where (or taken back). */
   async function arrive(move: OfferMove) {
     setBusy("offer");
@@ -218,6 +235,20 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onWeigh={() => setWeighing(order.code)}
       onCancel={() => setCancelling(order.code)}
       came={came.has(order.code)}
+      pick={
+        bulk && order.status !== "cancelled"
+          ? {
+              on: chosen.has(order.code),
+              set: (on) =>
+                setChosen((had) => {
+                  const next = new Set(had);
+                  if (on) next.add(order.code);
+                  else next.delete(order.code);
+                  return next;
+                }),
+            }
+          : null
+      }
     />
   );
   // items whose last case the orders haven't filled
@@ -259,7 +290,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const cancellingOrder = page.orders.find((order) => order.code === cancelling) ?? null;
 
   return (
-    <div class="page page-grouped">
+    <div class={bulk && chosen.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
       <header class="bar">
         <a class="bar-back" href={`${BASE}/my`}>
           <IconBack />
@@ -415,6 +446,31 @@ export function MyOfferView({ offerId }: { offerId: string }) {
                 </button>
               ))}
           </div>
+          {/* 订单批量操作: pick orders to confirm, mark paid or hand over together */}
+          {standing.length > 1 && (
+            <div class="row-between bulk-bar">
+              {bulk ? (
+                <>
+                  <button type="button" class="link-btn" onClick={() => setChosen(chosen.size ? new Set() : new Set(listed.filter((one) => one.status !== "cancelled").map((one) => one.code)))}>
+                    {t(chosen.size ? "bulkNone" : "bulkAll")}
+                  </button>
+                  <button type="button" class="link-btn" onClick={() => {
+                    setBulk(false);
+                    setChosen(new Set());
+                  }}>
+                    {t("bulkDone")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span class="hint">{t("bulkOrdersHint")}</span>
+                  <button type="button" class="link-btn" onClick={() => setBulk(true)}>
+                    {t("bulkStart")}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {summary.places.length > 1 && (
             <label class="field">
               <span class="field-label">{t("placeLabel")}</span>
@@ -647,6 +703,21 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       {/* (a shop's own goods: the shop's poster, its goods on it and a code to its page) */}
       {poster && (store ? <ShopPoster slug={page.shop.slug} name={page.shop.name} onClose={() => setPoster(false)} /> : <PosterSheet page={page} link={link} onClose={() => setPoster(false)} />)}
       {picking !== null && <PickSheet orders={page.orders} first={picking} render={cardOf} onClose={() => setPicking(null)} />}
+      {/* 订单批量操作: how many picked, and what to do with them together */}
+      {tab === "orders" && bulk && chosen.size > 0 && (
+        <div class="dock bulk-dock">
+          <span class="cust-picked">{t("bulkPicked", { n: chosen.size })}</span>
+          <button type="button" class="btn btn-primary btn-sm" disabled={busy !== null} onClick={() => void moveChosen("confirm")}>
+            {t("bulkConfirm")}
+          </button>
+          <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("paid")}>
+            {t("bulkPaid")}
+          </button>
+          <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void moveChosen("picked")}>
+            {t("bulkHanded")}
+          </button>
+        </div>
+      )}
       {arriving && <ArriveSheet first={offer.arrived?.note ?? ""} busy={busy !== null} onSend={(note) => void arrive({ do: "arrived", note })} onClose={() => setArriving(false)} />}
       {elsewhere && (
         <Sheet title={t("csvWeChatTitle")} onClose={() => setElsewhere(false)}>
@@ -810,6 +881,7 @@ function OrderCard({
   joined,
   brought,
   note,
+  pick,
   notice,
   onTrack,
   busy,
@@ -831,6 +903,8 @@ function OrderCard({
   brought: number;
   /** 顾客备注和标签: the shop's word about its number, or null */
   note: CustomerNote | null;
+  /** 订单批量操作: picked or not, while picking; null when not */
+  pick: { on: boolean; set: (on: boolean) => void } | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
   notice: string | null;
   onTrack: () => void;
@@ -847,7 +921,15 @@ function OrderCard({
   const byWeight = order.lines.some((line) => weighed(line.unit));
   return (
     <li id={`order-${order.code}`} class={`order${gone ? " order-gone" : order.status === "confirmed" ? " order-ok" : " order-new"}`} data-came={came && order.status === "new" ? "" : undefined}>
-      <div class="order-head">
+      <div class={pick ? "order-head order-head-pick" : "order-head"}>
+        {pick && (
+          <label class="cust-pick order-pick">
+            <input type="checkbox" checked={pick.on} aria-label={t("bulkPick", { n: order.seq, name: order.name })} onChange={(event) => pick.set(event.currentTarget.checked)} />
+            <span class="tick" aria-hidden="true">
+              <IconCheck size={14} />
+            </span>
+          </label>
+        )}
         <span class="order-n">{order.seq}</span>
         <div class="order-who">
           <strong>{order.name}</strong>

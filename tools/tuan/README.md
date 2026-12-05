@@ -823,6 +823,15 @@ changes its answer or takes it away, and hides a question or a buyer's answer
 up to three questions about its goods it hasn't answered, the least answered first;
 `POST /tuan/api/orders/<code>/answers`), once an order, their name kept short (李*).
 
+## 订单批量操作
+
+On a group buy's orders (Steve's "继续", 2026-12-04; `MyOffer.tsx`), 批量处理 puts a box on each order
+that stands; 全选 picks those listed (as filtered and found). A bar along the bottom says how many are
+picked and confirms them, marks them paid or handed over together (`POST /tuan/api/my/offers/<id>/orders`,
+`{ do, codes }`, 200 at most): each as from its own card (`applyMove`: its buyer's phones told, 邀请有礼's
+thanks), one already so, cancelled, or another group buy's passed by and counted ("确认了 2 单（1 单本来就是，
+或已取消）"). 完成 puts the boxes away.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

@@ -402,6 +402,15 @@ export interface AskedQuestion {
   count: number;
 }
 
+/** 订单批量操作: the moves many orders may take together. */
+export type BulkMove = "confirm" | "paid" | "picked";
+
+/** 订单批量操作: how many orders moved, and how many were passed by (as asked already, cancelled, or not the group buy's). */
+export interface BulkMoved {
+  done: number;
+  passed: number;
+}
+
 /** 商品问答, for a shop's people: its questions, the latest first. */
 export interface QuestionsPage {
   questions: MyQuestion[];

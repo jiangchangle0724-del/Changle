@@ -6,7 +6,7 @@ import type { CustomerNote } from "../engine/customers";
 import type { InviteTerms } from "../engine/invite";
 import type { StampTerms } from "../engine/stamps";
 import type { GiftTerms } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type CustomersPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type BulkMove, type BulkMoved, type CustomersPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
 import { BASE } from "../base";
 import { CODE_RE } from "../engine/deals";
 import { OFFER_RE } from "../engine/ids";
@@ -459,6 +459,8 @@ export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" |
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { signedIn: true });
 export const moveOffer = (offerId: string, move: OfferMove): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { method: "POST", body: move, signedIn: true });
 export const moveOrder = (code: string, move: OrderMove): Promise<Moved> => ask(`/my/orders/${code}`, { method: "POST", body: move, signedIn: true });
+/** 订单批量操作: one move on many of a group buy's orders: how many moved, how many were passed by. */
+export const moveOrders = (offerId: string, move: BulkMove, codes: string[]): Promise<BulkMoved> => ask(`/my/offers/${offerId}/orders`, { method: "POST", body: { do: move, codes }, signedIn: true });
 /** A group buy as its document, each part under its id: to change it, or to start the next one from. */
 export const getMyDoc = (offerId: string): Promise<MyOfferDoc> => ask(`/my/offers/${offerId}/doc`, { signedIn: true });
 /** Change a group buy: the whole document again, the parts that stay under their ids (src/engine/edit.ts). */

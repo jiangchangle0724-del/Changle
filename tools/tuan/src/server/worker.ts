@@ -50,6 +50,7 @@
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
 //   GET  /tuan/api/my/offers/<id>             every order in it, and the sheets (src/engine/summary.ts)
 //   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back
+//   POST /tuan/api/my/offers/<id>/orders      订单批量操作: one move on many of its orders ({ do: confirm | paid | picked, codes })
 //   GET  /tuan/api/my/offers/<id>/doc         the group buy as its document, each part under its id (to change it, or to start the next one from)
 //   POST /tuan/api/my/offers/<id>/doc         change it: the whole document again (src/engine/edit.ts)
 //   POST /tuan/api/my/orders/<code>           confirm, mark paid or handed over, cancel, weigh
@@ -61,7 +62,7 @@ import { readInviteTerms } from "../engine/invite";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -1297,6 +1298,53 @@ function readWeights(input: unknown, order: Order): { itemId: string; actual: nu
   return weights;
 }
 
+/**
+ * One move a merchant makes on an order (src/client/ui/MyOffer.tsx): the order as it stands after;
+ * an error's code for one it can't take; null when the order changed while this was on its way (to
+ * be read again and tried once more). What its buyer's phones hear goes with it, and 邀请有礼's thanks.
+ */
+async function applyMove(env: Env, ctx: ExecutionContext | undefined, book: OfferBook, order: Order, input: Record<string, unknown>, now: number): Promise<Order | ApiErrorCode | null> {
+  const db = env.DB;
+  let ok: boolean;
+  if (input.do === "cancel") {
+    if (order.status === "cancelled") return order;
+    ok = await cancelOrder(db, order, now);
+  } else if (order.status === "cancelled") {
+    return "cancelled";
+  } else if (input.do === "confirm") {
+    if (order.status === "confirmed") return order;
+    ok = await markOrder(db, order, { status: "confirmed" }, now);
+  } else if (input.do === "paid" && typeof input.on === "boolean") {
+    if ((order.paidAt !== null) === input.on) return order;
+    ok = await markOrder(db, order, { paidAt: input.on ? now : null }, now);
+  } else if (input.do === "picked" && typeof input.on === "boolean") {
+    if ((order.pickedAt !== null) === input.on) return order;
+    ok = await markOrder(db, order, { pickedAt: input.on ? now : null }, now);
+  } else if (input.do === "track" && typeof input.track === "string") {
+    // a delivery's tracking number (and carrier): one line, no longer than allowed; "" takes it off
+    const track = cleanLine(input.track, TRACK_MAX) ?? "";
+    if (order.how !== "delivery") return "bad";
+    if (track === order.track) return order;
+    ok = await markOrder(db, order, { track }, now);
+  } else if (input.do === "weigh") {
+    const weights = readWeights(input.lines, order);
+    if (!weights) return "bad";
+    const said = new Map(weights.map((w) => [w.itemId, w.actual]));
+    const goods = finalGoods(order.lines.map((line) => (said.has(line.itemId) ? { ...line, actual: said.get(line.itemId) ?? null } : line)));
+    ok = await weighOrder(db, order, weights, goods === null ? null : goods + order.fee, now);
+  } else {
+    return "bad";
+  }
+  const fresh = ok ? await orderByCode(db, order.code) : null;
+  if (!fresh) return null;
+  // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
+  const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "paid" && input.on === true ? "paid" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track ? "sent" : null;
+  if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
+  // (邀请有礼: a friend's order in their hands thanks the number whose link it came from)
+  if (input.do === "picked" && fresh.pickedAt !== null && fresh.invitedBy && book.shop.invite) await rewardInvite(db, fresh.code, book.shop.invite, now);
+  return fresh;
+}
+
 async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, codeText: string, now: number): Promise<Response> {
   const db = env.DB;
   const input = await body(req, ORDER_BODY_MAX);
@@ -1309,52 +1357,51 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
     const book = order && (await loadBook(db, order.offerId));
     // (someone else's order and no order at all are answered alike: a code isn't confirmed to anyone but its shop)
     if (!order || !book || !(await runs(db, who, book.shop.id))) return refuse("notfound");
-    const done = () => json({ order } satisfies Moved);
-
-    let ok: boolean;
-    if (input.do === "cancel") {
-      if (order.status === "cancelled") return done();
-      ok = await cancelOrder(db, order, now);
-    } else if (order.status === "cancelled") {
-      return refuse("cancelled");
-    } else if (input.do === "confirm") {
-      if (order.status === "confirmed") return done();
-      ok = await markOrder(db, order, { status: "confirmed" }, now);
-    } else if (input.do === "paid" && typeof input.on === "boolean") {
-      if ((order.paidAt !== null) === input.on) return done();
-      ok = await markOrder(db, order, { paidAt: input.on ? now : null }, now);
-    } else if (input.do === "picked" && typeof input.on === "boolean") {
-      if ((order.pickedAt !== null) === input.on) return done();
-      ok = await markOrder(db, order, { pickedAt: input.on ? now : null }, now);
-    } else if (input.do === "track" && typeof input.track === "string") {
-      // a delivery's tracking number (and carrier): one line, no longer than allowed; "" takes it off
-      const track = cleanLine(input.track, TRACK_MAX) ?? "";
-      if (order.how !== "delivery") return refuse("bad");
-      if (track === order.track) return done();
-      ok = await markOrder(db, order, { track }, now);
-    } else if (input.do === "weigh") {
-      const weights = readWeights(input.lines, order);
-      if (!weights) return refuse("bad");
-      const said = new Map(weights.map((w) => [w.itemId, w.actual]));
-      const goods = finalGoods(order.lines.map((line) => (said.has(line.itemId) ? { ...line, actual: said.get(line.itemId) ?? null } : line)));
-      ok = await weighOrder(db, order, weights, goods === null ? null : goods + order.fee, now);
-    } else {
-      return refuse("bad");
-    }
-    if (ok) {
-      const fresh = await orderByCode(db, code);
-      if (fresh) {
-        // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
-        const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "paid" && input.on === true ? "paid" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track ? "sent" : null;
-        if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
-        // (邀请有礼: a friend's order in their hands thanks the number whose link it came from)
-        if (input.do === "picked" && fresh.pickedAt !== null && fresh.invitedBy && book.shop.invite) await rewardInvite(db, fresh.code, book.shop.invite, now);
-        return json({ order: fresh } satisfies Moved);
-      }
-    }
+    const got = await applyMove(env, ctx, book, order, input, now);
+    if (typeof got === "string") return refuse(got);
+    if (got) return json({ order: got } satisfies Moved);
     // it changed while this was on its way: once more, from what it is now
   }
   return refuse("busy");
+}
+
+/** 订单批量操作: the most orders one move takes, and the moves it may be. */
+const BULK_MAX = 200;
+const BULK_MOVES = ["confirm", "paid", "picked"] as const;
+
+/**
+ * 订单批量操作: one move on many of a group buy's orders at once (confirmed, paid, handed over; as
+ * each from its card). Orders of another group buy, and cancelled ones, are passed by. How many
+ * moved, and how many were as asked already or couldn't be.
+ */
+async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, offerId: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, ORDER_BODY_MAX);
+  const codes = Array.isArray(input?.codes) ? (input.codes as unknown[]).map((one) => (typeof one === "string" ? tidyOrderCode(one) : "")) : [];
+  if (!input || !(BULK_MOVES as readonly unknown[]).includes(input.do) || !codes.length || codes.length > BULK_MAX || new Set(codes).size !== codes.length || !codes.every((one) => ORDER_RE.test(one))) return refuse("bad");
+  const book = await loadBook(db, offerId);
+  if (!book) return refuse("notfound");
+  if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
+  const move = { do: input.do, on: true };
+  /** Already as the move would leave it. */
+  const already = (order: Order) => (move.do === "confirm" ? order.status === "confirmed" : move.do === "paid" ? order.paidAt !== null : order.pickedAt !== null);
+  let done = 0;
+  let passed = 0;
+  for (const code of codes) {
+    let moved = false;
+    // (once more, from what it is now, when it changed while this was on its way)
+    for (let tries = 0; tries < 2; tries++) {
+      const order = await orderByCode(db, code);
+      if (!order || order.offerId !== offerId || order.status === "cancelled" || already(order)) break;
+      const got = await applyMove(env, ctx, book, order, move, now);
+      if (got === null) continue;
+      moved = typeof got !== "string";
+      break;
+    }
+    if (moved) done++;
+    else passed++;
+  }
+  return json({ done, passed } satisfies BulkMoved);
 }
 
 // ---------- asking to open a shop ----------
@@ -1773,6 +1820,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (post) return saveDoc(req, db, who, c, now);
     }
     if (n === 3 && b === "orders" && post) return moveOrder(req, env, ctx, who, c, now);
+    if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "orders" && post) return moveOrders(req, env, ctx, who, c, now);
     if (n === 2 && b === "push" && post) return pushSwitch(req, env, "merchant", who.email, now);
   }
   return refuse("notfound");
