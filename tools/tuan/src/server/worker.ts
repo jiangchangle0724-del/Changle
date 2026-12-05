@@ -77,7 +77,7 @@ import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, dropSub, keepGoodSub, keepShopSub, keepSub, pushKeys, readActPass, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
+import { actPass, askReviews, dropSub, keepGoodSub, keepShopSub, keepSub, pushKeys, readActPass, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -1693,6 +1693,8 @@ export default {
         await tellShopKeepers(env, Date.now()).catch((e) => console.error("tuan kept shops", e));
         // 商家发券: the coupons shops sent, told by day like the rest of what isn't an order's own
         await tellGifts(env, Date.now()).catch((e) => console.error("tuan gifts", e));
+        // 评价提醒: orders in their buyers' hands a few hours, asked about once
+        await askReviews(env, Date.now()).catch((e) => console.error("tuan review ask", e));
       }
     })();
     if (ctx) ctx.waitUntil(run);

@@ -83,7 +83,7 @@ function Page() {
     return <OfferView offerId={b} changeCode={ORDER_RE.test(change) ? change : null} />;
   }
   if (parts.length === 3 && a === "t" && OFFER_RE.test(b) && ITEM_RE.test(parts[2])) return <OfferView offerId={b} changeCode={null} goodId={parts[2]} />;
-  if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return <OrderView code={tidyOrderCode(b)} fresh={query.get("new") === "1"} />;
+  if (parts.length === 2 && a === "o" && ORDER_RE.test(tidyOrderCode(b))) return <OrderView code={tidyOrderCode(b)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} />;
   if (parts.length === 2 && a === "s" && SLUG_RE.test(b)) return <ShopView slug={b} />;
   return <NotFound />;
 }

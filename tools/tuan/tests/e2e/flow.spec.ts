@@ -1096,3 +1096,26 @@ test("邀请有礼: the merchant thanks buyers who bring new friends; the order'
   await merchant.getByRole("button", { name: "给顾客发券" }).first().click();
   await expect(merchant.locator(".sheet")).toContainText("邀请有礼：送出 1 张，用了 0 张");
 });
+
+test("评价提醒: opened from the reminder, an order in her hands goes straight to its review form, its stars ready, and the address loses the reminder's mark", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const placed = await order(request, id, { name: "王小美", phone: "604 555 0181" }, [["五常大米", 1000]]);
+  const code = placed.order.code;
+  expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  const page = await phone(browser);
+  // (this phone holds it: opened once with its last four)
+  await page.goto(`/tuan/o/${code}`);
+  await page.fill('input[name="tail"]', "0181");
+  await page.getByRole("button", { name: "打开" }).click();
+  await expect(page.locator(".track")).toBeVisible();
+  await page.goto(`/tuan/o/${code}?review=1`);
+  const form = page.locator("form.review-asked");
+  await expect(form).toBeInViewport();
+  await expect(form.getByRole("radio", { name: "1 星" })).toBeFocused();
+  await expect(page).toHaveURL(new RegExp(`/tuan/o/${code}$`));
+  await fits(page, "the review a reminder opened");
+  // without the reminder's mark, the form is as it was
+  await page.reload();
+  await expect(page.locator("form.review-asked")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "这一单怎么样？" })).toBeVisible();
+});

@@ -368,6 +368,13 @@ network a day. The phone remembers what it said; its own reviews (from their ord
 the count instead of the button (3 人觉得有用). The sheet of all of a shop's reviews sorts 最新 ·
 最有用 (`?sort=helpful`, by votes then newest, paged by how many are shown).
 
+评价提醒 (Steve's "继续", 2026-12-04; `migrations/0034_review_ask.sql`): an order in its buyer's hands
+three hours (up to three days ago), with no review, is asked about once on the phones that follow it
+("这一单怎么样？", the shop and the group buy), by the timer by day only, ten phones a run
+(`src/server/push.ts askReviews`, `orders.review_told`). A tap opens the order with `?review=1`: its
+review form comes into sight ringed in amber, the first star ready to pick, and the address loses the
+mark.
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.
