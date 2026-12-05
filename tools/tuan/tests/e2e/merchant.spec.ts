@@ -1122,7 +1122,8 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   await expect(buyer.locator("#reviews .helpful")).toHaveCount(0);
   const other = await phone(browser);
   await other.goto(`/tuan/s/${at.slug}`);
-  await other.locator("#reviews .helpful").click();
+  // (its answer waited for: a reload doesn't cut it short)
+  await Promise.all([other.waitForResponse((res) => res.url().endsWith("/helpful") && res.ok()), other.locator("#reviews .helpful").click()]);
   await expect(other.locator("#reviews .helpful")).toHaveAttribute("aria-pressed", "true");
   await expect(other.locator("#reviews .helpful")).toHaveText("有用 1");
   await other.reload();
