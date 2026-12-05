@@ -16,7 +16,7 @@ export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): O
 export type RosterEntry = Pick<Order, "seq" | "name" | "pieces">;
 
 /** The group buy's own page. `standing`: its orders that stand, in the order they came; `uses`: how many of them have each code. */
-export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map()): OfferPage {
+export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now: number, uses: Readonly<Record<string, number>> = {}, slotTaken: ReadonlyMap<number, number> = new Map(), sold: ReadonlyMap<string, number> = new Map()): OfferPage {
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
@@ -42,6 +42,8 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
       case: item.case,
       held: item.case === null ? null : item.sold,
       allergens: item.allergens,
+      // (已售: the orders at its shop that had a good of its name, from any group buy)
+      ordered: sold.get(item.name) ?? 0,
     })),
     points: book.points,
     rules: book.rules,

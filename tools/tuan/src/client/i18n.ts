@@ -8,6 +8,7 @@
 // merchant's pages use come with those pages (src/client/i18n-my.ts), so a buyer never downloads
 // them.
 import { slotText, weekdayOf } from "../engine/slots";
+import { roundedCount } from "../engine/hot";
 import type { Unit } from "../engine/types";
 import type { MY_STRINGS } from "./i18n-my";
 
@@ -200,6 +201,8 @@ const STRINGS = {
   errCodeUsed: { zh: "这个优惠码已经用完了", en: "That code has been used up." },
   errCodeOnce: { zh: "这个电话号码已经用过这个优惠码了", en: "This phone number has used that code already." },
   goodSold: { zh: "已售 {n} 单", en: "Ordered {n} times" },
+  soldTile: { zh: "已售 {n} 单", en: "{n} orders" },
+  shopAgain: { zh: "{p}% 的顾客回头买过", en: "{p}% of buyers came back" },
   goodShare: { zh: "分享", en: "Share" },
   goodCopyLink: { zh: "复制链接", en: "Copy the link" },
   goodAbout: { zh: "商品介绍", en: "About it" },
@@ -541,6 +544,8 @@ const UNITS: Record<Unit, { zh: string; en: string }> = {
 };
 /** "袋", "lb" */
 export const unitName = (unit: Unit): string => UNITS[unit][lang];
+/** 已售: a count as a shop window rounds it (87, 300+, 1万+). */
+export const soldWords = (n: number): string => roundedCount(n, lang);
 /** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30"). */
 export const slotWords = (slot: { at: number; end: number }): string => slotText(slot, lang);
 /** 预约时间, a day to pick at checkout: 今天 / 明天 / its weekday, and its date ("12月5日", "Dec 5"). */

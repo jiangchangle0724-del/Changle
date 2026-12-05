@@ -53,7 +53,7 @@ import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
 import { ITEM_RE, makeCode, OFFER_LENGTH, OFFER_RE, ORDER_LENGTH, ORDER_RE, PHOTO_RE, SLUG_RE, tidyOrderCode } from "../engine/ids";
-import { hotRanks } from "../engine/hot";
+import { hotRanks, repeatShare } from "../engine/hot";
 import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
@@ -142,6 +142,8 @@ import {
   setShopSummary,
   setShopStamps,
   stampsOf,
+  soldCounts,
+  repeatOf,
   shopSummary,
   shopBySlug,
   listedShops,
@@ -283,15 +285,18 @@ async function shopData(db: D1Database, slug: string, now: number): Promise<Shop
   let store: ShopPage["store"] = null;
   if (own && own.status === "open") {
     // (with how they get to the buyer, and its best sellers first: src/engine/hot.ts)
-    const [goods, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX, now), storeWays(db, own.id)]);
+    const [found, ways] = await Promise.all([goodsOf(db, [own.id], STORE_GOODS_MAX, now), storeWays(db, own.id)]);
+    const goods = await withSold(db, found);
     const hot = hotRanks(goods, ways.orders);
     store = { id: own.id, goods: goods.map(({ offerId: _offer, ...good }) => ({ ...good, hot: hot.get(good.id) ?? 0 })), points: ways.points, rules: ways.rules, deals: ways.deals, coupons: ways.coupons };
   }
+  // 回头客: the share of its buyers that came back, once it has enough of them
+  const { buyers, again } = await repeatOf(db, shop.id);
   // what buyers say: the stars, how many, the latest
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
   const sum = said.get(shop.id);
   const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, shots: sum?.shots ?? 0, latest };
-  return { shop: cardOf(shop), store, offers, reviews, now } satisfies ShopPage;
+  return { shop: cardOf(shop), store, offers, reviews, again: repeatShare(buyers, again), now } satisfies ShopPage;
 }
 
 /** More of a shop's reviews: the next page, older than the last one shown. */
@@ -316,7 +321,7 @@ async function seeSearch(db: D1Database, url: URL, now: number): Promise<Respons
   const words = [...new Set(whole.split(" ").filter(Boolean))].slice(0, SEARCH_WORDS);
   if (!words.length) return refuse("bad");
   const found = await findGoods(db, words, whole, now, SEARCH_MAX + 1);
-  return json({ goods: found.slice(0, SEARCH_MAX), more: found.length > SEARCH_MAX } satisfies SearchPage);
+  return json({ goods: await withSold(db, found.slice(0, SEARCH_MAX)), more: found.length > SEARCH_MAX } satisfies SearchPage);
 }
 
 /** Goods one look may ask for: as many as a phone keeps. */
@@ -372,6 +377,12 @@ async function seeHome(db: D1Database, now: number): Promise<Response> {
   return json(await homeData(db, now));
 }
 
+/** 已售: goods (each with its group buy) with how many orders at their shop have had them. */
+async function withSold<T extends { offerId: string; name: string }>(db: D1Database, goods: T[]): Promise<(T & { ordered: number })[]> {
+  const sold = await soldCounts(db, goods);
+  return goods.map((good) => ({ ...good, ordered: sold.get(`${good.offerId}\n${good.name}`) ?? 0 }));
+}
+
 /** Home: what's open now (also sent inside the page itself). */
 async function homeData(db: D1Database, now: number): Promise<HomePage> {
   // (and goods from the shops' own: the ones with a picture, a few a shop, the newest shops first)
@@ -385,7 +396,9 @@ async function homeData(db: D1Database, now: number): Promise<HomePage> {
     .map((good) => ({ ...good, shop: shopOfStore.get(good.offerId) ?? { slug: "", name: "" } }));
   // (限时特价: what's on sale now, a few a group buy, the soonest to end first)
   const sales = fewEach(await saleGoods(db, now, HOME_SALES_LOOKED), HOME_GOODS_EACH).slice(0, HOME_SALES_MAX);
-  return { ...(await homeBook(db, now)), goods, sales, now } satisfies HomePage;
+  // (已售: how many orders have had each, counted once for both rows)
+  const [sold, onSale] = await Promise.all([withSold(db, goods), withSold(db, sales)]);
+  return { ...(await homeBook(db, now)), goods: sold, sales: onSale, now } satisfies HomePage;
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -422,8 +435,14 @@ async function offerData(db: D1Database, offerId: string, now: number, read?: Of
   if (!book) return null;
   // (a coupon that can be used up says so: its uses counted only then)
   const counted = book.deals.some((deal) => deal.kind === "code" && deal.shown && deal.uses !== null);
-  const [roster, uses, taken] = await Promise.all([rosterOf(db, offerId), counted ? codeUses(db, offerId) : {}, book.offer.slots ? slotsTaken(db, offerId, now) : new Map<number, number>()]);
-  return offerPage(book, roster, now, uses, taken) satisfies OfferPage;
+  const [roster, uses, taken, sold] = await Promise.all([
+    rosterOf(db, offerId),
+    counted ? codeUses(db, offerId) : {},
+    book.offer.slots ? slotsTaken(db, offerId, now) : new Map<number, number>(),
+    // (已售: each item's name, at its shop)
+    soldCounts(db, book.items.map((item) => ({ offerId, name: item.name }))),
+  ]);
+  return offerPage(book, roster, now, uses, taken, new Map(book.items.map((item) => [item.name, sold.get(`${offerId}\n${item.name}`) ?? 0]))) satisfies OfferPage;
 }
 
 /**
@@ -635,7 +654,7 @@ async function seeForYou(req: Request, db: D1Database, now: number): Promise<Res
   }
   const held = orders.length ? await ordersHeld(req, db, orders, now) : [];
   if (held instanceof Response) return held;
-  return json({ goods: await forYouGoods(db, { codes: held.map((card) => card.code), slugs: [...new Set(shops)], goods: kept }, now) } satisfies ForYouPage);
+  return json({ goods: await withSold(db, await forYouGoods(db, { codes: held.map((card) => card.code), slugs: [...new Set(shops)], goods: kept }, now)) } satisfies ForYouPage);
 }
 
 /** The buyer reviews their order, once it's in their hands; once. Its shop's people are told by mail (src/server/notify.ts notifyReviews). */

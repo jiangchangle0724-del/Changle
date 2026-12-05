@@ -25,7 +25,7 @@ import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
 import { StampTag } from "./Stamps";
-import { brandStyle, Copyable, CopyButton, emailIn, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, TopBar, useLang, useTitle } from "./common";
+import { brandStyle, Copyable, CopyButton, emailIn, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
 type Tile = ReturnType<typeof tilesOf<ShopGood>>[number];
@@ -47,6 +47,18 @@ function shelvesOf(tiles: Tile[]): { key: string; name: string; tiles: Tile[] }[
   const hot = tiles.filter((tile) => (first(tile).hot ?? 0) > 0 && (tile.options ?? [tile.good]).some((one) => one.left)).sort((a, b) => (first(a).hot ?? 0) - (first(b).hot ?? 0));
   return tiles.length >= 5 && hot.length >= 2 ? [{ key: "hot", name: t("shopHot"), tiles: hot.slice(0, hot.length >= 4 ? 4 : 2) }, ...parts] : parts;
 }
+
+/** Two arrows going round: buyers who came back. */
+const IconAgainBuyer = () =>
+  svg(
+    16,
+    <>
+      <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" />
+      <path d="M20 4v5h-5" />
+      <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15" />
+      <path d="M4 20v-5h5" />
+    </>,
+  );
 
 export function ShopView({ slug }: { slug: string }) {
   useLang();
@@ -326,6 +338,13 @@ export function ShopView({ slug }: { slug: string }) {
             </span>
             <IconNext size={16} />
           </button>
+        )}
+        {/* 回头客: how many of its buyers came back, once it has enough of them */}
+        {page.again !== null && page.again !== undefined && (
+          <p class="shop-again">
+            <IconAgainBuyer />
+            {t("shopAgain", { p: page.again })}
+          </p>
         )}
         {/* how its own goods get to the buyer, before the goods */}
         {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}

@@ -1258,6 +1258,36 @@ export async function goodTalk(db: D1Database, shopId: string, name: string, lim
   return { reviews: read(said.results), shots: read(shown.results), shotCount: num(counted.results[0]?.n ?? 0), sold: num(sold.results[0]?.n ?? 0) };
 }
 
+/**
+ * 已售: for each good (its group buy, and its name), how many orders that stand at its shop have had
+ * a good of that name (an option of it too), from any of the shop's group buys: what goodTalk says
+ * for one, for many at once. Keyed `${offerId}\n${name}`.
+ */
+export async function soldCounts(db: D1Database, goods: readonly { offerId: string; name: string }[]): Promise<Map<string, number>> {
+  const wanted = [...new Map(goods.map((good) => [`${good.offerId}\n${good.name}`, [good.offerId, good.name]])).values()];
+  if (!wanted.length) return new Map();
+  const { results } = await db
+    .prepare(
+      `SELECT json_extract(w.value, '$[0]') AS offer_id, json_extract(w.value, '$[1]') AS name,
+         (SELECT COUNT(DISTINCT o.code) FROM offers g JOIN orders o ON o.offer_id = g.id JOIN order_items l ON l.order_code = o.code
+          WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = json_extract(w.value, '$[0]')) AND o.status != 'cancelled'
+            AND (l.name = json_extract(w.value, '$[1]') OR substr(l.name, 1, length(json_extract(w.value, '$[1]')) + 3) = json_extract(w.value, '$[1]') || ' · ')) AS n
+       FROM json_each(?1) AS w`,
+    )
+    .bind(JSON.stringify(wanted))
+    .all<Row>();
+  return new Map(results.map((row) => [`${text(row.offer_id)}\n${text(row.name)}`, num(row.n)]));
+}
+
+/** 回头客: a shop's buyers (phone numbers with an order that stands), and how many of them have two or more. */
+export async function repeatOf(db: D1Database, shopId: string): Promise<{ buyers: number; again: number }> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS buyers, COALESCE(SUM(n >= 2), 0) AS again FROM (SELECT COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.status != 'cancelled' GROUP BY o.phone_key)")
+    .bind(shopId)
+    .first<Row>();
+  return { buyers: num(row?.buyers), again: num(row?.again) };
+}
+
 /** A shown shop's own goods (its shop's goods, not a group buy's), each good once (its first option): their pages, for the sitemap. */
 export async function listedGoods(db: D1Database, limit: number): Promise<{ offerId: string; itemId: string }[]> {
   const { results } = await db

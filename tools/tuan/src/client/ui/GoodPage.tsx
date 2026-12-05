@@ -12,7 +12,7 @@ import { lineAmount } from "../../engine/money";
 import { fullName, weighed } from "../../engine/types";
 import { keepGood, keptGoods, photoUrl } from "../api";
 import { keptToo } from "./push";
-import { t, unitName } from "../i18n";
+import { soldWords, t, unitName } from "../i18n";
 import { Coupons, multiText, SpendTags } from "./Deals";
 import { SaleBand } from "./Sale";
 import { Good, tilesOf } from "./Good";
@@ -171,7 +171,7 @@ export function GoodPage(props: GoodPageProps) {
               ) : (
                 <Rating stars={talk.stars} count={talk.count} />
               ))}
-            {talk.sold >= SOLD_FROM && <span>{t("goodSold", { n: talk.sold })}</span>}
+            {talk.sold >= SOLD_FROM && <span>{t("goodSold", { n: soldWords(talk.sold) })}</span>}
           </p>
         )}
         {props.options}

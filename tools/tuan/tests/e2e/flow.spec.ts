@@ -9,7 +9,7 @@ import type { OfferPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, order, ORDER_URL, phone, putAway, sheets, start, typeWho, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -893,4 +893,28 @@ test("集点卡: the merchant gives a stamp card; the buyer sees it on the group
   await toCheckout(page);
   await choose(page, "温哥华西区");
   await expect(page.locator(".save-code .item-tag-deal")).toHaveCount(0);
+});
+
+test("已售 and 回头客: a good in enough orders says so on its row and its tile; a shop with enough buyers says how many came back", async ({ browser, request }) => {
+  const { id, url, slug } = await start(request);
+  // twelve buyers with rice; four of them again, with eggs
+  for (let n = 0; n < 12; n++) await order(request, id, { name: `买家${n}`, phone: `604-555-03${String(n).padStart(2, "0")}` }, [["五常大米", 1000]]);
+  for (let n = 0; n < 4; n++) await order(request, id, { name: `买家${n}`, phone: `604-555-03${String(n).padStart(2, "0")}` }, [["土鸡蛋", 1000]]);
+  const page = await phone(browser);
+  await page.goto(url);
+  await expect(row(page, "五常大米 10kg").locator(".item-sold")).toHaveText("已售 12 单");
+  // (too few to say)
+  await expect(row(page, "土鸡蛋").locator(".item-sold")).toHaveCount(0);
+  await fits(page, "a group buy with 已售");
+  // the shop's own goods: a good of the same name says what it went to in every group buy
+  await storeOf(request, slug);
+  await page.goto(`/tuan/s/${slug}`);
+  await expect(page.locator(".good-cell", { hasText: "五常大米 10kg" }).locator(".good-sold")).toHaveText("已售 12 单");
+  await expect(page.locator(".shop-again")).toHaveText("33% 的顾客回头买过");
+  await fits(page, "a shop with 已售 and 回头客");
+  // in English
+  await page.evaluate(() => localStorage.setItem("tuan.lang", "en"));
+  await page.reload();
+  await expect(page.locator(".shop-again")).toHaveText("33% of buyers came back");
+  await expect(page.locator(".good-cell", { hasText: "五常大米 10kg" }).locator(".good-sold")).toHaveText("12 orders");
 });
