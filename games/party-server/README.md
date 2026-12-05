@@ -14,7 +14,11 @@ instead, `site/src/party/dj/`.)
   `src/server/session.ts` (the session: pure, tested). Every page message from the host becomes a
   party-base `RoomEvent`, stamped in speaker time, through `reduce()`; the new state is stored and
   sent to every page. A page that drops gets a grace period (speaker 8 s, phone 45 s) before it
-  counts as gone. What the pages and the room say: `src/shared/protocol.ts`.
+  counts as gone. The host gone for good ends the room for everyone, the TV too (Steve, 12-04: not
+  handed to the next phone): their page says goodbye as it goes (`{t:"bye"}` on `pagehide`: closed,
+  or another page) and the room ends `HOST_BYE_MS` (8 s) later unless the page is back (a reload);
+  a dropped connection without a goodbye, after the 45 s. What the pages and the room say:
+  `src/shared/protocol.ts`.
 - **The room's one clock** is the speaker page's (`pageClock()` in `src/client/common.ts`: its
   `performance.timeOrigin` plus `performance.now()`, so a reload of the page doesn't move it). The speaker pings the room
   every second, works out its offset to the room's clock (party-base's `estimateClockOffset`) and
@@ -35,9 +39,11 @@ instead, `site/src/party/dj/`.)
 - **The beats**: each phone judges its player's moves against the beat as the room hears it (the
   speaker's grid plus the TV's delay; `src/shared/taps.ts`, party-base's scoring windows) and sends
   the dance's beats a bar at a time (`beats`); after a dropped connection it sends them all again
-  (the room keeps the newest of each beat, so twice does no harm). For now a move is a tap on the phone's big button,
-  standing in for the motion sensor (the plan's 假体感); task A2 feeds the same judge the sensor's
-  peaks. The room keeps the beats (`src/server/tally.ts`), sends the speaker the floor together
+  (the room keeps the newest of each beat, so twice does no harm). A move is a peak of the phone's
+  motion (the motion sensor, phone in hand) or a beat the camera judged (the camera mode, below):
+  there's nothing to tap while a dance plays (Steve, 12-04); the box where the big button was only
+  shows each beat's verdict, small enough for a camera's preview to show under it. (The checks make
+  moves with `partyDebug.tap()`. The host's TV-delay measurement still taps along to the TV's clicks.) The room keeps the beats (`src/server/tally.ts`), sends the speaker the floor together
   after each bar (the streak bar; full at 32 beats: fireworks), and at the end works out the
   results: each dancer's participation (party-base's `summarize`), and 最稳 (closest to the beat),
   最嗨 (the longest run on the beat), 最努力 (moved on the most beats). Easy dances show only the
@@ -145,8 +151,8 @@ instead, `site/src/party/dj/`.)
   there for someone who has never danced (`src/shared/steps.ts`: how to stand, what to
   do on each count, a tip), the count being danced lit up; on a phone as the stage, only that line. Along the bottom, everyone's little dancer
   (`src/client/coach/crowd.ts`): a neon stick figure in their colour doing the coach's move as hard
-  as they are moving, from their phone's `pulse` (8 a second at most: the sensor's energy, or their
-  taps, and each beat's verdict; the room passes it to the speaker and keeps nothing), sparking on
+  as they are moving, from their phone's `pulse` (8 a second at most: the sensor's or the camera's
+  energy, and each beat's verdict; the room passes it to the speaker and keeps nothing), sparking on
   each beat they hit. Sounds for the room (`synth.ts`): a pop for a hit (a note higher for each in
   a row), bells every 8 beats of the floor's streak, a boom with the fireworks, a fanfare for the
   results. Then the results.
@@ -216,7 +222,7 @@ instead, `site/src/party/dj/`.)
   photographing it.
 - **`/party/join`**, a phone (`src/client/join.ts`): code and name, clock sync, a flash on every
   beat the room hears, 我在, the motion sensor's switch (开体感); while a dance plays, the move, the
-  count, what's next, the big button and how hard you're moving; the player's own results. For the host: pick a dance or a song, steer it, measure
+  count, what's next, each beat's verdict and how hard you're moving; the player's own results. For the host: pick a dance or a song, steer it, measure
   the TV's delay, the 120 BPM metronome (the timing test in `docs/field-notes/2026-11-01.md`), end
   the room. Each phone tells the room its language (`lang`): the TV speaks the host's.
 - **From a changle.ca table** (the site's `site/src/party/dance/link.ts`): the phones come with
@@ -240,7 +246,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars: 133 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars: 136 tests
 npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```

@@ -62,7 +62,7 @@ async function hold(page, name) {
     }, 16);
   }, run.map((b) => b.t + off - truths[0]));
   // Bob taps 90 ms late on the scored beats
-  await bob.evaluate((ts) => { for (const t of ts) if (t > performance.now()) setTimeout(() => document.querySelector(".dance-pad")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), t - performance.now()); }, run.filter((b) => b.score).map((b) => b.t + off + 90 - truths[1]));
+  await bob.evaluate((ts) => { for (const t of ts) if (t > performance.now()) setTimeout(() => window.partyDebug.tap(), t - performance.now()); }, run.filter((b) => b.score).map((b) => b.t + off + 90 - truths[1]));
   await speaker.waitForTimeout(5000);
   await speaker.screenshot({ path: `${OUT}/motion-warmup.png` });
   // (the energy rises and falls with each beat: its highest over two seconds)

@@ -14,6 +14,12 @@ import { addBeats, clearFrom, emptyScores, floorOf, learnedShift, resultsOf, typ
 export const SPEAKER_GRACE_MS = 8_000;
 /** A phone that drops (screen locked, bad Wi-Fi) keeps its seat this long. */
 export const PLAYER_GRACE_MS = 45_000;
+/**
+ * The host's page said goodbye (closed, or gone to another page): the room ends for everyone this
+ * long after, unless the page is back by then (a reload). Without a goodbye (a dropped connection),
+ * PLAYER_GRACE_MS. Steve (12-04): the host gone, the other phones and the TV go too.
+ */
+export const HOST_BYE_MS = 8000;
 /** A room nobody has used for this long is cleared away. */
 export const IDLE_MS = 12 * 3_600_000;
 /** A routine's first warm-up beat comes this long after the host starts it: time for every page to hear of it. */
@@ -155,8 +161,32 @@ export class Session {
       this.d.speakerGoneAt = this.now();
       this.changed = true;
     } else if (from.playerId && this.d.state.players.some((p) => p.id === from.playerId)) {
-      this.d.leaving[from.playerId] = this.now() + PLAYER_GRACE_MS;
+      // (a goodbye before it keeps its earlier deadline)
+      this.d.leaving[from.playerId] = Math.min(this.d.leaving[from.playerId] ?? Infinity, this.now() + PLAYER_GRACE_MS);
       this.changed = true;
+    }
+  }
+
+  /** A phone's page going away (closed, or gone to another page). The host's: the room ends soon after, unless it's back. */
+  private bye(from: From): void {
+    if (from.role !== "player" || !from.playerId || !this.isHost(from.playerId) || this.d.state.phase === "ended") return;
+    const until = this.now() + HOST_BYE_MS;
+    this.d.leaving[from.playerId] = Math.min(this.d.leaving[from.playerId] ?? until, until);
+    this.changed = true;
+  }
+
+  /** The room over for everyone (the TV and the phones show it ended), as the host's 结束房间 does. */
+  private endRoom(by: string): void {
+    const r = this.d.routine;
+    if (r) {
+      const { pausedAt: _paused, ...rest } = r;
+      this.d.routine = { ...rest, leadStartAt: null, fromBeat: 0 };
+    }
+    this.d.results = null;
+    if (this.apply({ type: "END_ROOM", at: this.speakerNow(), byPlayerId: by })) {
+      this.d.danceAt = null;
+      this.d.finishAt = null;
+      this.resetScores();
     }
   }
 
@@ -184,6 +214,9 @@ export class Session {
         return;
       case "tap":
         this.tap(from, msg.at);
+        return;
+      case "bye":
+        this.bye(from);
         return;
       case "calibrated": {
         if (from.role !== "speaker" || !fin(msg.audioOffsetMs)) return;
@@ -532,6 +565,12 @@ export class Session {
     for (const [id, until] of Object.entries(this.d.leaving)) {
       if (now < until) continue;
       delete this.d.leaving[id];
+      // the host gone for good: the room ends for everyone, the TV too (not handed to the next phone)
+      if (this.isHost(id) && this.d.state.phase !== "ended") {
+        this.changed = true;
+        this.endRoom(id);
+        continue;
+      }
       if (this.d.langs) delete this.d.langs[id];
       this.changed = true;
       this.apply({ type: "PLAYER_LEFT", at: this.speakerNow(), playerId: id });

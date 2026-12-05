@@ -39,6 +39,13 @@ let endArmed = false;
 let pick = ROUTINES[0]?.id ?? "";
 let mode: Mode = "learn";
 const awake = new ScreenAwake();
+
+// The host's page going away (closed, or gone to another page, the table's included): the room ends
+// for everyone, the TV too, a few seconds later, unless this page is back by then (a reload). Steve
+// (12-04): the host gone, the others go with them. (A dropped connection: after the room's grace.)
+addEventListener("pagehide", () => {
+  if (myId && state?.players.some((p) => p.id === myId && p.isHost) && sock?.isOpen) sock.send({ t: "bye" });
+});
 const sync = new ClockSync((id) => sock?.send({ t: "ping", id }), 16);
 let est = sync.estimate();
 let waitingForSpeaker = false;
@@ -56,12 +63,12 @@ const speakerNow = (local = performance.now()): number | null => (clockSet() ? l
 /** Back on the room after a drop: once its state is in, the dance's bars sent so far go again. */
 let resend = false;
 
-/** The motion sensor: each peak of the phone's motion is a move, as a tap of the big button is. */
+/** The motion sensor: each peak of the phone's motion is a move. */
 const motion = new MotionSense((local) => {
   tapMove(local);
   padPop();
 });
-/** When the big button was last tapped (this page's clock): the TV's energy for a player who taps. */
+/** When the checks last tapped (partyDebug.tap: this page's clock): the TV's energy for that pretend player. */
 let tappedAt = -1e9;
 
 /**
@@ -304,7 +311,7 @@ function track() {
   if (!tracking.judge && tracking.heard.length && now !== null && s?.difficulty) tracking.judge = new BeatJudge(tracking.heard, s.difficulty, now);
 }
 
-/** The big button bounces: a tap, or a move the sensor felt. */
+/** The verdict's box bounces: a move the sensor felt. */
 function padPop() {
   const pad = parts.pad;
   if (!pad) return;
@@ -313,7 +320,7 @@ function padPop() {
   pad.classList.add("hit");
 }
 
-/** A tap on the big button, or a peak of the phone's motion (at `local`, this page's clock): a move. */
+/** A peak of the phone's motion (at `local`, this page's clock): a move. */
 function tapMove(local: number) {
   const at = speakerNow(local);
   if (at === null || !tracking.judge) return;
@@ -528,7 +535,11 @@ function tapPad(): HTMLElement {
   return pad;
 }
 
-/** While a dance plays: the move and the count (filled every frame), the big button, this player's meter. */
+/**
+ * While a dance plays: the move and the count (filled every frame), the verdict on each beat, this
+ * player's meter. Nothing to tap: the phone in hand (the motion sensor) or its camera does the
+ * dancing (Steve, 12-04: no tapping on the beat).
+ */
 function dancePanel(): HTMLElement {
   const box = el("section", "dance");
   parts.stage = el("p", "dance-stage");
@@ -536,23 +547,9 @@ function dancePanel(): HTMLElement {
   parts.body = el("p", "dance-body");
   parts.count = el("div", "count");
   parts.next = el("p", "dance-next");
-  const pad = el("button", "btn dance-pad");
-  pad.setAttribute("aria-label", tr("跟着拍子点", "Tap on the beat"));
+  const pad = el("div", "dance-pad");
   parts.verdict = el("span", "dance-verdict", verdictText(null));
   pad.append(parts.verdict);
-  // pointerdown, not click: a click comes after the finger lifts, later than the tap
-  pad.addEventListener("pointerdown", (e) => {
-    tapMove(tapTime(e));
-    tappedAt = performance.now();
-    padPop();
-  });
-  // (a keyboard works too: space or enter, held keys not repeated)
-  pad.addEventListener("keydown", (e) => {
-    if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-      e.preventDefault();
-      tapMove(tapTime(e));
-    }
-  });
   parts.pad = pad;
   parts.meter = el("p", "dance-meter");
   box.append(parts.stage, parts.move, parts.body, parts.count, parts.next, pad, parts.meter);
@@ -675,7 +672,7 @@ function myResults(r: Results): HTMLElement {
   if (r.remind) box.append(remindBox(r.remind));
   const me = r.players.find((p) => p.id === myId);
   if (!me) {
-    box.append(el("p", "lead", tr("这一首你没有动手机。下一首拿着手机跳，或者每一拍点一下，就能上榜。", "Your phone didn't move this time. Dance with it in hand, or tap on every beat, to get on the board.")));
+    box.append(el("p", "lead", tr("这一首你没有动手机。下一首拿着手机跳，或者开摄像头跳，就能上榜。", "Your phone didn't move this time. Dance with it in hand, or with its camera on, to get on the board.")));
   } else {
     // (your stars, as the TV lights them: shared/stars.ts)
     const { stars, superstar } = starsOf(me.participation);
@@ -1048,6 +1045,12 @@ Object.assign(window, {
     drop: (ms: number) => sock?.pause(ms),
     /** a pretend hand: a reading of the motion sensor (m/s², gravity out) at this page's time */
     motion: (a: number, t: number) => motion.feed(a, t),
+    /** a pretend move now (the checks: a player moving on the times they're given) */
+    tap: () => {
+      tapMove(performance.now());
+      tappedAt = performance.now();
+      padPop();
+    },
     energy: energyNow,
     /** a pretend camera and player (camera.ts pretend): the coach's moves `lagMs` late, a `wrong` move all along, or `still` */
     camera: async (how?: { lagMs?: number; wrong?: string; still?: boolean }) => {

@@ -60,6 +60,8 @@ export type ClientMsg =
   | { t: "pulse"; e: number; v?: Verdict | null; g?: true; r?: number; o?: number }
   /** A camera player's joints for the TV, a dozen times a second (client/camera/body.ts liveJoints: 15 joints, x then y, cm). */
   | { t: "pose"; p: number[] }
+  /** The page going away (closed, or another page): the host's ends the room soon after, unless it's back (HOST_BYE_MS). */
+  | { t: "bye" }
   /**
    * The speaker, while a song plays from YouTube: when the dance's first beat is (speaker time), as
    * its video is really playing. The room moves the beat there if it's off.

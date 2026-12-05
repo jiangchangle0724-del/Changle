@@ -857,7 +857,7 @@ function resultsCard(r: Results): HTMLElement {
   // every few dances: have some water, or a rest
   if (r.remind) box.append(remindBox(r.remind));
   if (!r.players.length) {
-    box.append(el("p", "lead", tr("这一首没有人跟着动手机。下一首拿着手机跳，或者每一拍点一下，就能上榜。", "No phone moved this time. Dance with your phone in hand, or tap it on every beat, to get on the board.")));
+    box.append(el("p", "lead", tr("这一首没有人跟着动手机。下一首拿着手机跳，或者开摄像头跳，就能上榜。", "No phone moved this time. Dance with your phone in hand, or with its camera on, to get on the board.")));
     return box;
   }
   const awards = el("ul", "awards");
@@ -962,7 +962,7 @@ function renderStatus() {
     const fill = parts.floorBar.firstElementChild as HTMLElement | null;
     const share = f && f.streak ? (f.streak % COMBO_FULL === 0 ? 1 : (f.streak % COMBO_FULL) / COMBO_FULL) : 0;
     if (fill) fill.style.width = `${Math.round(share * 100)}%`;
-    parts.floorText.textContent = f && f.dancers ? tr(`全场连击 ${f.streak} · ${f.dancers} 人在跳`, `Floor streak ${f.streak} · ${f.dancers} dancing`) : tr("拿着手机跳，或者每一拍点一下：全场一起涨连击", "Dance with your phone, or tap it on every beat: the whole floor builds the streak");
+    parts.floorText.textContent = f && f.dancers ? tr(`全场连击 ${f.streak} · ${f.dancers} 人在跳`, `Floor streak ${f.streak} · ${f.dancers} dancing`) : tr("拿着手机跳，或者开摄像头跳：全场一起涨连击", "Dance with your phone, or with its camera on: the whole floor builds the streak");
   }
 }
 

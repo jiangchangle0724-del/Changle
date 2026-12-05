@@ -31,20 +31,20 @@ export function stageName(s: Stage): string {
 
 /** One line under the stage on the TV: what to do now. */
 export function stageHint(s: Stage, metronome: boolean): string {
-  if (metronome) return s === "countdown" ? tr("要开始了", "Here it comes") : tr("每一拍点一下手机", "Tap your phone on every beat");
+  if (metronome) return s === "countdown" ? tr("要开始了", "Here it comes") : tr("每一拍动一下手机", "Move your phone on every beat");
   switch (s) {
     case "warmup":
       return tr("跟着拍子慢慢动，活动开", "Move gently with the beat to loosen up");
     case "watch":
       return tr("先看，放慢了", "Watch first, slowed down");
     case "follow":
-      return tr("跟着做：手机拿在手里跳，或者每一拍点一下", "Do it with me: dance with your phone in hand, or tap it on every beat");
+      return tr("跟着做：手机拿在手里跳，或者开摄像头跳", "Do it with me: dance with your phone in hand, or with its camera on");
     case "intro":
       return tr("听前奏，准备好", "The intro: get ready");
     case "countdown":
       return tr("要开始了", "Here it comes");
     case "dance":
-      return tr("手机拿在手里跳，或者每一拍点一下", "Dance with your phone in hand, or tap it on every beat");
+      return tr("手机拿在手里跳，或者开摄像头跳", "Dance with your phone in hand, or with its camera on");
     case "cooldown":
       return tr("慢下来，深呼吸", "Slow down and breathe");
   }
@@ -114,7 +114,7 @@ export function verdictText(v: Verdict | null): string {
   if (v === "hit") return tr("踩准了", "On the beat");
   if (v === "close") return tr("差一点", "Almost");
   if (v === "miss") return tr("动起来", "Move it");
-  return tr("跟着拍子点", "Tap with the beat");
+  return tr("跟着老师跳", "Dance with the coach");
 }
 
 /** A gold move coming (show.ts goldIn): `k` beats away, 0 on it. */
