@@ -98,7 +98,7 @@ try {
     check(`手机 ${i + 1} 知道自己是第几个人`, me === seat, `${me}`);
     const names = await pad.page.evaluate(() => hangOnPad.view.sim.players.length);
     check(`手机 ${i + 1} 画面里有三个人`, names === 3, `${names}`);
-    check(`手机 ${i + 1} 显示「等房主开始」`, await shown(pad.page, '#vWait'));
+    check(`手机 ${i + 1} 在大厅：出大厅菜单（和房主一样能选关、按开始），不出「等房主开始」`, (await shown(pad.page, '#mStart')) && !(await shown(pad.page, '#vWait')));
     check(`手机 ${i + 1} 没下载物理（Rapier）`, !pad.requests.some((u) => /\/world-[^/]*\.js/.test(u)));
     await screenshot(pad.page, `pad${i + 1}-lobby`);
   }
@@ -242,7 +242,14 @@ try {
   check('房主手机：倒数时「回大厅」按一下不算，键变成「再按一下回大厅」', (await host.evaluate(() => hangOn.phase !== 'lobby')) && /再按一下/.test(await host.locator('#lobbyBtn').textContent()));
   await host.locator('#lobbyBtn').tap();
   assert(check('再按一下回大厅', (await phase('lobby')) >= 0));
-  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 回到「等房主开始」`, (await until(() => shown(pad.page, '#vWait'), 3000)) >= 0);
+  // 房主回了大厅，别的手机也跟着回大厅（12-04 Steve）：出大厅菜单，和房主一样能选关、按开始；「等房主开始」那条收起
+  for (const [i, pad] of pads.entries()) {
+    check(`手机 ${i + 1} 跟着回到大厅：出大厅菜单，「等房主开始」收起`, (await until(async () => (await shown(pad.page, '#menu')) && (await shown(pad.page, '#mStart')) && !(await shown(pad.page, '#vWait')), 3000)) >= 0);
+  }
+  await screenshot(pads[0].page, 'pad1-lobby');
+  await pads[0].page.locator('#mStart').tap();
+  assert(check('手机局里别的手机按大厅的「开始」也能开局', (await phase('countdown')) >= 0));
+  for (const [i, pad] of pads.entries()) check(`手机 ${i + 1} 开局后大厅菜单收起`, (await until(async () => !(await shown(pad.page, '#menu')), 3000)) >= 0);
 
   // ---------- 电视局的手柄不下载画面 ----------
   const tv = await context({ viewport: { width: 1280, height: 720 } }, 'tv');

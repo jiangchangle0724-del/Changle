@@ -565,13 +565,17 @@ function radio(box: HTMLElement, label: string, on: boolean, click: () => void):
   b.addEventListener('click', click);
   box.append(b);
 }
-/** 菜单：电视局里大厅、结算时盖在摇杆和抓键那块上；手机局里结算页下面的三个键；玩的时候顶上的「回大厅」。 */
+/**
+ * 菜单：大厅、电视局的结算时盖在摇杆和抓键那块上；手机局里结算页下面的三个键；玩的时候顶上的「回大厅」。
+ * 手机局的大厅（12-04，Steve：房主回了大厅，别的玩家还停在画面上「等房主开始」，不像跟着回了大厅）：别的手机也出大厅菜单，
+ * 和房主看到的一样能选玩法、选关、按开始。
+ */
 function renderMenu(): void {
   const m = lastMenu;
   const viewing = document.body.classList.contains('viewing');
   const lobby = m?.phase === 'lobby';
   const results = m?.phase === 'results';
-  const show = !!m && !viewing && (lobby || results);
+  const show = !!m && (lobby || (results && !viewing));
   $('menu').hidden = !show;
   pad.classList.toggle('menuing', show);
   $('mLobby').hidden = !lobby;
