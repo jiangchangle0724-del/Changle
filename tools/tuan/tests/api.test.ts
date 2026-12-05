@@ -1400,6 +1400,16 @@ describe("邀请有礼", () => {
     await handOver((await place(at, [["五常大米", 1000]], { name: "韩梅梅", phone: "604-555-0193", from: mine.ref })).data.order.code);
     expect((await given())?.n).toBe(INVITE_GIFTS_MAX + 1);
   });
+
+  it("a friend's order handed over in a batch (订单批量操作) thanks the number as from its card", async () => {
+    const at = await start();
+    await reward(at, TERMS);
+    const mine = (await place(at, [["五常大米", 1000]], { name: "王小美", phone: "604-555-0196" })).data.order;
+    const friend = (await place(at, [["五常大米", 1000]], { name: "韩梅梅", phone: "604-555-0197", from: mine.ref })).data.order.code;
+    const batch = await post<BulkMoved>(`/my/offers/${at.id}/orders`, { do: "picked", codes: [mine.code, friend] }, { session: SESSION.leader });
+    expect(batch.data).toEqual({ done: 2, passed: 0 });
+    expect(await gifts([{ code: mine.code, tail: "0196" }])).toMatchObject([{ off: 500, invite: true }]);
+  });
 });
 
 describe("顾客名单", () => {
@@ -3141,6 +3151,21 @@ describe("手机推送", () => {
     expect(said(await move(one, { do: "paid", on: true }))).toBe("ok");
     expect(to(await pushed(), mine.endpoint)).toHaveLength(0);
     expect(said(await post("/orders/push", { do: "on", sub: mine.sub, orders: Array.from({ length: 31 }, () => orders[0]) }))).toBe("400 bad");
+  });
+
+  it("a batch move (订单批量操作) tells each buyer as its card would", async () => {
+    const at = await start();
+    const one = (await place(at, [["五常大米", 1000]])).data.order.code;
+    const two = (await place(at, [["五常大米", 1000]], { phone: "604-555-0138" })).data.order.code;
+    const first = await phone("first");
+    const second = await phone("second");
+    expect(said(await post("/orders/push", { do: "on", sub: first.sub, lang: "en", orders: [{ code: one, tail: "0134" }] }))).toBe("ok");
+    expect(said(await post("/orders/push", { do: "on", sub: second.sub, lang: "en", orders: [{ code: two, tail: "0138" }] }))).toBe("ok");
+    await pushed();
+    expect((await post<BulkMoved>(`/my/offers/${at.id}/orders`, { do: "confirm", codes: [one, two] }, { session: SESSION.leader })).data).toEqual({ done: 2, passed: 0 });
+    const all = await pushed();
+    expect((await Promise.all(to(all, first.endpoint).map(first.read))).map((push) => `${push.t} ${push.u}`)).toEqual([`Your order is confirmed /tuan/o/${one}`]);
+    expect((await Promise.all(to(all, second.endpoint).map(second.read))).map((push) => `${push.t} ${push.u}`)).toEqual([`Your order is confirmed /tuan/o/${two}`]);
   });
 
   it("收藏提醒: a phone told of the goods it kept, by the timer: costing less (a sale's price too), back after it couldn't be had; once each, and not after it asks no more", async () => {
