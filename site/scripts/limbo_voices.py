@@ -21,7 +21,7 @@ Options:
     --cn                   the mainland endpoint (api.minimaxi.com) instead of api.minimax.io
     --only zh|en           one language of the cues
     --hype                 record the announcer's shouts instead of the cues
-    --hype-voice ID        the announcer's voice (default English_ImposingManner)
+    --hype-voice ID        the announcer's voice (default English_PassionateWarrior)
     --dry-run              show what would be asked for, make no requests
 
 Stdlib only. With ffmpeg on the path, silence over 0.15 s at the start and end is trimmed.
@@ -45,7 +45,7 @@ HYPE_TS = SITE / "src" / "party" / "limbo" / "hype.ts"
 OUT = SITE / "public" / "sounds" / "limbo"
 MODEL = "speech-02-hd"
 DEFAULT_VOICES = {"zh": "female-tianmei", "en": "English_Graceful_Lady"}
-DEFAULT_HYPE_VOICE = "English_ImposingManner"
+DEFAULT_HYPE_VOICE = "English_PassionateWarrior"
 BOOST = {"zh": "Chinese", "en": "English"}
 # how the announcer says each tier: louder and more worked up the deeper the bar; a miss is a let-down
 HYPE_STYLE = {

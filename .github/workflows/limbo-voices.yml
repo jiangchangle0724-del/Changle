@@ -28,7 +28,7 @@ on:
         options: [cues, hype, voices]
       hype_voice:
         description: hype only. the announcer's voice id
-        default: English_ImposingManner
+        default: English_PassionateWarrior
 
 permissions:
   contents: write
