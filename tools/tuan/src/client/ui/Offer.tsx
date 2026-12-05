@@ -2,22 +2,24 @@
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { CodeCheck, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood } from "../../api";
+import type { CodeCheck, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
 import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
 import { centsOf, multiCents, multiFor, multiKey, multiNeed } from "../../engine/multi";
 import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
-import { phoneDigits, phoneText } from "../../engine/phone";
+import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
+import { STAMP_CODE } from "../../engine/stamps";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
 import { clockOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
+import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, getGood, getOffer, getOrder, handOver, lookMine, myOrders, newKey, photoUrl, placeOrder, rememberOrder, saveCart, savedCart, savedMe, saveMe, tailOf } from "../api";
 import { leftText, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
+import { StampTag } from "./Stamps";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
@@ -566,6 +568,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         {page.offer.note && !changing && <Note text={page.offer.note} />}
         <HowChip points={page.points} rules={page.rules} onOpen={() => setHowOpen(true)} />
         <SpendTags deals={page.deals} />
+        <StampTag terms={page.shop.stamps} />
         <Coupons offerId={page.offer.id} coupons={page.coupons} />
       </section>
 
@@ -983,6 +986,14 @@ function Roster({ page }: { page: OfferPage }) {
 
 type Problems = Partial<Record<"name" | "phone" | "where" | "slot" | "address" | "code" | "form", string>>;
 
+/** What a code takes off so much goods (none under its minimum). */
+const worth = (check: CodeCheck | null, goods: number): number => (!check || goods < check.min ? 0 : check.percent ? Math.floor((goods * check.percent) / 100) : Math.min(check.off, goods));
+/** Of two codes, the one that takes more off so much goods (the first where they're alike); null when neither takes anything. */
+const better = (a: CodeCheck | null, b: CodeCheck | null, goods: number): CodeCheck | null => {
+  const best = worth(b, goods) > worth(a, goods) ? b : a;
+  return worth(best, goods) > 0 ? best : null;
+};
+
 /** A coupon as checkout holds a code. */
 const couponCheck = (coupon: Coupon | null): CodeCheck | null => coupon && { code: coupon.code, off: coupon.off, percent: coupon.percent, min: coupon.min };
 
@@ -1144,7 +1155,20 @@ function Checkout({
     (id) => lines.find((line) => line.item.id === id)?.qty ?? 0,
   );
   const left = goods - centsOf(multi);
-  const auto = was || form.codeSet ? null : couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), left));
+  // 集点卡: this phone's cards at the shop (one for each number it ordered with), and the one for the number now, with a coupon to use
+  const [stampCards, setStampCards] = useState<StampView[]>([]);
+  useEffect(() => {
+    const held = myOrders();
+    if (!page.shop.stamps || !held.length) return;
+    lookMine(held.map(({ code, tail }) => ({ code, tail }))).then(
+      (got) => setStampCards(got.stamps.filter((card) => card.shop.slug === page.shop.slug)),
+      () => undefined,
+    );
+  }, []);
+  const stampCard = stampCards.find((card) => card.rewards > 0 && card.tail === (was ? was.tail : lastFour(phoneDigits(phone) ?? ""))) ?? null;
+  const stamp: CodeCheck | null = stampCard && { code: STAMP_CODE, off: stampCard.off, percent: 0, min: stampCard.min };
+  // what goes on by itself: the claimed coupon or the card's, whichever takes more off now
+  const auto = was || form.codeSet ? null : better(couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), left)), stamp, left);
   const code = was || form.codeSet ? form.code : auto;
   const [problems, setProblems] = useState<Problems>({});
   /** how many times sending it has been turned back */
@@ -1206,7 +1230,7 @@ function Checkout({
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}) };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { stampProof: stampCard.proof } : {}) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1234,7 +1258,7 @@ function Checkout({
       // (a code it can't have: said by it, and taken back unless it only needs more goods)
       if (why === "code" || why === "codeused" || why === "codeonce" || why === "codemin") {
         if (why !== "codemin") set({ code: null, codeSet: true });
-        return turnBack({ code: why === "codemin" ? t("dealCodeMin", { m: money(detail.min ?? 0) }) : codeTrouble(why) });
+        return turnBack({ code: why === "codemin" ? t("dealCodeMin", { m: money(detail.min ?? 0) }) : code?.code === STAMP_CODE ? t("stampGone") : codeTrouble(why) });
       }
       const words: Problems =
         why === "name"

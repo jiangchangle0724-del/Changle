@@ -47,7 +47,8 @@
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage } from "../api";
+import { readStampTerms, STAMP_CODE } from "../engine/stamps";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -139,6 +140,8 @@ import {
   sentForReview,
   setShopListed,
   setShopSummary,
+  setShopStamps,
+  stampsOf,
   shopSummary,
   shopBySlug,
   listedShops,
@@ -199,7 +202,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
   bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
-  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, slug: 400, members: 400, declare: 400, reply: 400,
+  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
   notfound: 404,
@@ -258,7 +261,7 @@ async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | 
 
 // ---------- buyers ----------
 
-const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look });
+const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null });
 
 /** A shop's own page. A shop the owner hasn't let in yet isn't there. */
 async function seeShop(db: D1Database, slug: string, now: number): Promise<Response> {
@@ -469,7 +472,8 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
     const again = await orderByKey(db, offerId, input.key);
     if (again) return json(orderPage(book, again, now) satisfies OrderPage);
 
-    const { had, ever } = await before(db, offerId, phone && phoneKey(phone), null, typed);
+    // (集点卡: its coupon goes to a phone that holds an earlier order of this number at the shop, by its code)
+    const { had, ever, stamp } = await before(db, offerId, phone && phoneKey(phone), null, typed, typed === STAMP_CODE && typeof input.stampProof === "string" ? tidyOrderCode(input.stampProof) : null);
     const taken = takeOrder(input, book, now, had);
     if (!taken.ok && taken.error === "code") await bump(db, `code:${net}`, now);
     if (!taken.ok) return refused(taken);
@@ -477,7 +481,7 @@ async function placeOrder(req: Request, env: Env, ctx: ExecutionContext | undefi
 
     const code = makeCode(rand, ORDER_LENGTH);
     // (a code's uses are kept to as the order goes in: two orders at once can't both have its last)
-    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0)) {
+    if (await insertOrder(db, offerId, input.key, taken, code, ORDERS_MAX, now, taken.dealCode ? codeDeal(book.deals, taken.dealCode) : null, book.offer.slots?.cap ?? 0, taken.dealCode === STAMP_CODE ? stamp : null)) {
       // the merchant is told by mail, after the buyer has their answer; a mail that fails doesn't fail the order
       const told = notify(env, offerId, now).catch((e) => console.error("tuan notice", e));
       if (ctx) ctx.waitUntil(told);
@@ -576,13 +580,25 @@ async function seeMine(req: Request, db: D1Database, now: number): Promise<Respo
   const input = await body(req, REVIEW_BODY_MAX);
   const asked = Array.isArray(input?.orders) ? (input.orders as unknown[]) : null;
   if (!asked || asked.length > MINE_MAX) return refuse("bad");
-  const mine = await ordersHeld(req, db, asked, now);
-  if (mine instanceof Response) return mine;
-  return json({ orders: mine.sort((a, b) => b.createdAt - a.createdAt) });
+  const held = await ordersHeld(req, db, asked, now);
+  if (held instanceof Response) return held;
+  // 集点卡: each shop's card for each number these orders were placed with, and one of the orders that shows it's this phone's
+  const pairs = new Map<string, { slug: string; phoneKey: string; tail: string; proof: string }>();
+  for (const card of held) {
+    const key = `${card.shop.slug} ${phoneKey(card.phone)}`;
+    if (!pairs.has(key)) pairs.set(key, { slug: card.shop.slug, phoneKey: phoneKey(card.phone), tail: tailOf(card.phone), proof: card.code });
+  }
+  const cards = await stampsOf(db, [...pairs.values()]);
+  const stamps = cards.map((card): StampView => {
+    const pair = pairs.get(`${card.slug} ${card.phoneKey}`)!;
+    return { shop: { slug: card.slug, name: card.name }, ...card.terms, ...card.state, tail: pair.tail, proof: pair.proof };
+  });
+  const orders = held.map(({ phone: _phone, ...card }) => card).sort((a, b) => b.createdAt - a.createdAt);
+  return json({ orders, stamps } satisfies MinePage);
 }
 
 /** The orders a phone asks of, each with its last four: the ones that hold (a wrong one is counted, as a wrong try at it would be). */
-async function ordersHeld(req: Request, db: D1Database, asked: unknown[], now: number): Promise<MineCard[] | Response> {
+async function ordersHeld(req: Request, db: D1Database, asked: unknown[], now: number): Promise<(MineCard & { phone: string })[] | Response> {
   const network = `find:${await networkOf(req)}`;
   if ((await used(db, network, now)) >= WRONG_PER_NETWORK) return refuse("limit");
   const wanted = new Map<string, string>();
@@ -592,9 +608,9 @@ async function ordersHeld(req: Request, db: D1Database, asked: unknown[], now: n
     if (ORDER_RE.test(code) && typeof raw.tail === "string" && TAIL_RE.test(raw.tail)) wanted.set(code, raw.tail);
   }
   const cards = await mineCards(db, [...wanted.keys()], now);
-  const mine: MineCard[] = [];
-  for (const { phone, ...card } of cards) {
-    if (wanted.get(card.code) === tailOf(phone)) mine.push(card);
+  const mine: (MineCard & { phone: string })[] = [];
+  for (const card of cards) {
+    if (wanted.get(card.code) === tailOf(card.phone)) mine.push(card);
     else await bump(db, network, now);
   }
   return mine;
@@ -713,7 +729,8 @@ async function changeOrder(req: Request, db: D1Database, code: string, now: numb
     const { book, order } = at;
     const why = shut(book, order, now);
     if (why) return refuse(why);
-    const { had } = await before(db, order.offerId, phoneKey(order.phone), order.code, typedCode(input.code));
+    // (集点卡: the order itself shows this phone holds one of the number's orders)
+    const { had } = await before(db, order.offerId, phoneKey(order.phone), order.code, typedCode(input.code), order.code);
     // taken again, against the group buy as it would stand without this order; the phone number stays
     const taken = takeOrder({ ...input, phone: order.phone }, without(book, order), now, had);
     if (!taken.ok) return refused(taken);
@@ -969,7 +986,7 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
-  return json({ shop: cardOf(shop), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id) } satisfies MyShopPage);
+  return json({ shop: cardOf(shop), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null } satisfies MyShopPage);
 }
 
 async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
@@ -983,12 +1000,16 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   const look = raw?.look === undefined ? null : readLook(raw.look);
   if (look && !look.ok) return refuse("bad");
   if (look?.ok && !(await knownPhotos(db, photosOf(look.look)))) return refuse("photo");
+  // (集点卡: its terms, or null to take it away; only when it's sent, and nothing's kept when they don't hold)
+  const stamps = raw && "stamps" in raw ? readStampTerms(raw.stamps) : undefined;
+  if (stamps === "bad") return refuse("stamps");
   await saveShopWords(db, shop.id, read.words);
   if (look?.ok) await saveShopLook(db, shop.id, look.look);
   // (shown on the tool's home or not: only when it's said, as a yes or a no)
   if (typeof raw?.listed === "boolean") await setShopListed(db, shop.id, raw.listed);
   // (the 每日小结 by mail each morning, the same way)
   if (typeof raw?.summary === "boolean") await setShopSummary(db, shop.id, raw.summary);
+  if (stamps !== undefined) await setShopStamps(db, shop.id, stamps, Date.now());
   return myShop(db, who, slug);
 }
 

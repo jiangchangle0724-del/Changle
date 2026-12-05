@@ -839,3 +839,58 @@ test("预约时间: the merchant lets buyers book a time; a buyer picks a day an
   await expect(full).toHaveAttribute("aria-label", `${when} · 已满`);
   await expect(full.locator(".slot-full")).toHaveText("已满");
 });
+
+test("集点卡: the merchant gives a stamp card; the buyer sees it on the group buy, fills it as orders reach her, and its coupon goes on at checkout by itself", async ({ browser, request }) => {
+  const { id, url, slug } = await start(request);
+  // the merchant turns it on: every 2 orders, $5 off; the card as buyers will see it is under the fields
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/s/${slug}`);
+  const panel = merchant.locator('section[aria-labelledby="stamps-title"]');
+  await panel.getByText("开集点卡").click();
+  await panel.locator('select[name="stamps-need"]').selectOption("2");
+  await panel.locator('input[name="stamps-off"]').fill("5");
+  await panel.locator('input[name="stamps-min"]').fill("5");
+  await expect(panel.locator(".problem")).toHaveText("集点卡没设好：券要减一些钱；写了满多少，要比减的多。");
+  await panel.locator('input[name="stamps-min"]').fill("");
+  await expect(panel.locator(".stamp-card .stamp-dot")).toHaveCount(2);
+  await expect(panel.locator(".stamp-card")).toContainText("每满 2 单送 $5.00 券");
+  await fits(merchant, "the shop's 集点卡");
+  await merchant.getByRole("button", { name: "保存" }).click();
+  await expect(merchant.getByText("存好了。")).toBeVisible();
+
+  // the buyer sees it on the group buy; two orders, handed over
+  const page = await phone(browser);
+  await page.goto(url);
+  await expect(page.locator(".item-tag-stamp")).toHaveText("集点卡 · 每满 2 单送 $5.00 券");
+  const first = await orderRice(page, url);
+  const second = await orderRice(page, url);
+  for (const code of [first, second]) expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+
+  // 我的: the card full, with a coupon to use
+  await page.goto("/tuan/me");
+  const card = page.locator(".stamp-card");
+  await expect(card.locator(".stamp-dot-on")).toHaveCount(2);
+  await expect(card.locator(".stamp-ready")).toContainText("有 1 张 $5.00 券，下单时自动用上");
+  await fits(page, "我的 with a stamp card");
+  await card.getByRole("link", { name: "去使用" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
+
+  // checkout: it goes on by itself, and the order has it
+  await page.goto(url);
+  await add(page, "五常大米 10kg");
+  await toCheckout(page);
+  await choose(page, "温哥华西区");
+  await expect(page.locator(".save-code .item-tag-deal")).toHaveText("集点卡券 · 减 $5.00");
+  await expect(page.getByText("已自动用上你的集点卡券")).toBeVisible();
+  await page.getByRole("button", { name: "提交订单 · $33.00" }).click();
+  await expect(page).toHaveURL(ORDER_URL);
+  await expect(page.locator(".sums-saved")).toHaveText("集点卡券（减 $5.00）−$5.00");
+  expect((await sheets(request, id)).orders.find((one) => one.code === (/\/o\/(\w+)$/.exec(page.url())?.[1] ?? ""))).toMatchObject({ dealCode: "集点卡", off: 500 });
+
+  // used: the next checkout has none
+  await page.goto(url);
+  await add(page, "五常大米 10kg");
+  await toCheckout(page);
+  await choose(page, "温哥华西区");
+  await expect(page.locator(".save-code .item-tag-deal")).toHaveCount(0);
+});

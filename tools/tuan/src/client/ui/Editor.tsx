@@ -123,13 +123,13 @@ function kept(slug: string): Draft | null {
 }
 
 /** "12", "12.5", "$12.50": cents. Null when it isn't an amount of money this takes. */
-function cents(text: string): number | null {
+export function cents(text: string): number | null {
   const m = /^\$?\s*(\d{1,5})(?:\.(\d{1,2}))?$/.exec(text.trim().replace(",", "."));
   if (!m) return null;
   const value = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
   return value <= MONEY_MAX ? value : null;
 }
-const centsText = (value: number): string => (value % 100 === 0 ? String(value / 100) : (value / 100).toFixed(2));
+export const centsText = (value: number): string => (value % 100 === 0 ? String(value / 100) : (value / 100).toFixed(2));
 /** "2", "1.5": thousandths of the unit. Null when it isn't an amount. */
 function amount(text: string): number | null {
   const m = /^(\d{1,6})(?:\.(\d{1,3}))?$/.exec(text.trim().replace(",", "."));
@@ -202,7 +202,7 @@ function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onCha
                 ))}
               </div>
             </fieldset>
-            <div class="slot-hours">
+            <div class="fields-two">
               <Field label={t("editSlotsFrom")}>
                 <input type="time" name="slots-from" step={900} value={clockText(plan.from)} onChange={(event) => set({ from: minutesOf(event.currentTarget.value, false) ?? plan.from })} />
               </Field>
@@ -210,7 +210,7 @@ function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onCha
                 <input type="time" name="slots-to" step={900} value={clockText(plan.to)} onChange={(event) => set({ to: minutesOf(event.currentTarget.value, true) ?? plan.to })} />
               </Field>
             </div>
-            <div class="slot-hours">
+            <div class="fields-two">
               <Field label={t("editSlotsLength")}>
                 <select name="slots-length" value={plan.length} onChange={(event) => set({ length: Number(event.currentTarget.value) })}>
                   {SLOT_LENGTHS.map((length) => (
@@ -230,7 +230,7 @@ function SlotsPanel({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onCha
                 </select>
               </Field>
             </div>
-            <div class="slot-hours">
+            <div class="fields-two">
               <Field label={t("editSlotsLead")}>
                 <select name="slots-lead" value={plan.lead} onChange={(event) => set({ lead: Number(event.currentTarget.value) })}>
                   {(LEADS.includes(plan.lead) ? LEADS : [...LEADS, plan.lead].sort((a, b) => a - b)).map((lead) => (

@@ -1,9 +1,10 @@
 // The Worker itself, inside the Workers runtime with a local D1 (the tables are made by the Worker,
 // from migrations/). The rooms server it asks about sign-ins is a stand-in (tests/rooms/worker.ts).
 // Every test starts its own shop and group buy, and comes from a network of its own.
+import { STAMP_CODE } from "../src/engine/stamps";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -473,7 +474,7 @@ describe("a shop's own page", () => {
     expect(said(draft)).toBe("ok");
     const shop = await get<ShopPage>(`/shops/${at.slug}`);
     expect(said(shop)).toBe("ok");
-    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } });
+    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null });
     expect(shop.data.offers.map((one) => [one.id, one.title, one.state])).toEqual([[later.data.id, "下周的团", "open"], [at.id, "本周大米团 · 周五到货", "closed"]]);
     // nothing about orders or buyers
     expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "photo", "state", "title"]);
@@ -507,10 +508,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true, summary: false });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null }, status: "live", listed: true, summary: false, stamps: null });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" } }, status: "live", listed: true, summary: false });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null }, status: "live", listed: true, summary: false, stamps: null });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -1215,6 +1216,78 @@ describe("预约时间", () => {
     expect((await get<OrderPage>(`/orders/${code}`, { tail: "0151" })).data.order.slot).toEqual({ at: first?.at, end: first?.end });
     // no plan: an order books no time, whatever it sends
     expect((await place(at, [["五常大米", 1000]], { phone: "604-555-0152", slot: first?.at })).data.order.slot).toBeNull();
+  });
+});
+
+describe("集点卡", () => {
+  const TERMS = { need: 2, off: 500, min: 0 };
+  const card = async (at: Started, stamps: unknown) => {
+    const mine = (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    const { slug: _slug, look, stamps: _was, ...words } = mine.shop;
+    return post<MyShopPage>(`/my/shops/${at.slug}`, { ...words, look, listed: mine.listed, summary: mine.summary, stamps }, { session: SESSION.leader });
+  };
+  /** 我的 for these orders (each with its last four): the cards. */
+  const cards = async (held: { code: string; tail: string }[]) => (await post<MinePage>("/orders/mine", { orders: held })).data.stamps;
+  const handOver = async (code: string) => expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+
+  it("a shop's card: set by its people (terms that hold), on its pages; a number's handed-over orders since it started earn a coupon, used once at checkout by a phone that holds one of its orders", async () => {
+    const at = await start();
+    // an order handed over before the card started counts for nothing
+    const early = (await place(at, [["五常大米", 1000]], { phone: "604-555-0161" })).data.order.code;
+    await handOver(early);
+    // terms that don't hold change nothing
+    expect(said(await card(at, { need: 2, off: 500, min: 400 }))).toBe("400 stamps");
+    expect(said(await card(at, { need: 1, off: 500, min: 0 }))).toBe("400 stamps");
+    expect((await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data.stamps).toBeNull();
+    const saved = await card(at, TERMS);
+    expect(saved.data.stamps).toEqual(TERMS);
+    expect(saved.data.shop.stamps).toEqual(TERMS);
+    expect((await page(at)).shop.stamps).toEqual(TERMS);
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.stamps).toEqual(TERMS);
+    // two orders, the card's first: nothing until they're in her hands
+    const one = (await place(at, [["五常大米", 1000]], { phone: "604-555-0161" })).data.order.code;
+    const two = (await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0161" })).data.order.code;
+    const held = [{ code: early, tail: "0161" }, { code: one, tail: "0161" }, { code: two, tail: "0161" }];
+    expect(await cards(held)).toEqual([{ shop: { slug: at.slug, name: "大米团（测试）" }, ...TERMS, have: 0, rewards: 0, tail: "0161", proof: expect.stringMatching(/^[2-9A-HJKMNP-Z]{6}$/) }]);
+    await handOver(one);
+    expect(await cards(held)).toMatchObject([{ have: 1, rewards: 0 }]);
+    await handOver(two);
+    const [full] = await cards(held);
+    expect(full).toMatchObject({ have: 0, rewards: 1 });
+    // its coupon: not for a phone that only knows the number, nor with someone else's order
+    const other = (await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0162" })).data.order.code;
+    const using = (more: Record<string, unknown>) => place(at, [["五常大米", 1000]], { phone: "604-555-0161", code: STAMP_CODE, ...more });
+    expect(said(await using({}))).toBe("400 code");
+    expect(said(await using({ stampProof: other }))).toBe("400 code");
+    const used = await using({ stampProof: full.proof });
+    expect(used.status).toBe(201);
+    expect(used.data.order).toMatchObject({ goods: 3800, off: 500, deals: [{ kind: "code", code: STAMP_CODE, off: 500, cents: 500 }] });
+    // once: then it's used; the card says so
+    expect(said(await using({ stampProof: full.proof }))).toBe("400 code");
+    const after = [...held, { code: used.data.order.code, tail: "0161" }];
+    expect(await cards(after)).toMatchObject([{ have: 0, rewards: 0 }]);
+    // changed, the order keeps it (it's its own); cancelled, the coupon's back
+    expect(said(await post(`/orders/${used.data.order.code}`, order(at, [["五常大米", 2000]], { phone: "604-555-0161", code: STAMP_CODE }), { tail: "0161" }))).toBe("ok");
+    expect(said(await post(`/orders/${used.data.order.code}/cancel`, {}, { tail: "0161" }))).toBe("ok");
+    expect(await cards(after)).toMatchObject([{ rewards: 1 }]);
+    // another number's card is its own
+    expect(await cards([{ code: other, tail: "0162" }])).toMatchObject([{ have: 0, rewards: 0, tail: "0162" }]);
+    // the card taken away: no card, no coupon
+    expect((await card(at, null)).data.stamps).toBeNull();
+    expect(await cards(after)).toEqual([]);
+    expect(said(await using({ stampProof: full.proof }))).toBe("400 code");
+    expect((await page(at)).shop.stamps).toBeNull();
+  });
+
+  it("keeps a card's coupons to what was earned when two orders want the last at once", async () => {
+    const at = await start();
+    expect(said(await card(at, TERMS))).toBe("ok");
+    const codes: string[] = [];
+    for (const item of ["五常大米", "土鸡蛋"] as const) codes.push((await place(at, [[item, 1000]], { phone: "604-555-0163" })).data.order.code);
+    for (const code of codes) await handOver(code);
+    const using = () => place(at, [["五常大米", 1000]], { phone: "604-555-0163", code: STAMP_CODE, stampProof: codes[0] });
+    const both = await Promise.all([using(), using()]);
+    expect(both.map(said).sort()).toEqual(["400 code", "ok"]);
   });
 });
 

@@ -17,6 +17,7 @@ import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder
 import { reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
 import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn } from "../engine/slots";
+import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms } from "../engine/stamps";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
 import type { Before, Taken } from "../engine/order";
@@ -47,6 +48,7 @@ const shopOf = (r: Row): Shop => ({
   status: r.status as Shop["status"],
   tagline: text(r.tagline),
   look: lookOf(text(r.look)),
+  stamps: stampTermsIn(r.stamps),
 });
 /** The merchant's word that the goods are in, as a group buy's row keeps it. */
 const arrivedOf = (r: Row): Arrived | null => (r.arrived_at === null || r.arrived_at === undefined ? null : { at: num(r.arrived_at), note: text(r.arrived_note) });
@@ -84,7 +86,7 @@ const itemOf = (r: Row): Item => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, status, tagline, look FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, status, tagline, look, stamps FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -93,7 +95,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look, s.stamps FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -292,8 +294,8 @@ export async function rosterOf(db: D1Database, offerId: string): Promise<RosterE
  * What one phone number already has standing in a group buy, leaving out one order (the one being
  * changed); and how many orders the group buy has ever taken. (No phone number: nothing standing.)
  */
-export async function before(db: D1Database, offerId: string, phoneKey: string | null, except: string | null, dealCode: string | null = null): Promise<{ had: Before; ever: number }> {
-  const [count, items, last, code, slots, kept] = await db.batch<Row>([
+export async function before(db: D1Database, offerId: string, phoneKey: string | null, except: string | null, dealCode: string | null = null, stampProof: string | null = null): Promise<{ had: Before; ever: number; stamp: StampGuard | null }> {
+  const [count, items, last, code, slots, kept, card] = await db.batch<Row>([
     db.prepare("SELECT COUNT(*) AS n FROM orders WHERE offer_id = ?1 AND phone_key = ?2 AND status != 'cancelled' AND code != ?3").bind(offerId, phoneKey ?? "", except ?? ""),
     db
       .prepare(
@@ -308,12 +310,65 @@ export async function before(db: D1Database, offerId: string, phoneKey: string |
     // (预约时间: how many orders that stand each time to come has, and the time of the order being changed)
     db.prepare("SELECT slot_at, COUNT(*) AS n FROM orders WHERE offer_id = ?1 AND slot_at IS NOT NULL AND status != 'cancelled' AND code != ?2 GROUP BY slot_at").bind(offerId, except ?? ""),
     db.prepare("SELECT slot_at FROM orders WHERE code = ?").bind(except ?? ""),
+    // (集点卡, when its code is being used: the shop's card, this number's orders that count and the coupons it has used, the order being changed aside;
+    // only for a phone that holds an order of this number at the shop, by its code: knowing someone's number isn't enough to spend their coupon)
+    db
+      .prepare(
+        `SELECT s.stamps AS terms, s.stamps_since AS since, ${STAMPS_OF("s.id", "?2", "?4")}, ${STAMPS_USED("s.id", "?2", "?4", "?3")} FROM offers f JOIN shops s ON s.id = f.shop_id
+         WHERE f.id = ?1 AND s.stamps != '' AND ?5 = ?4 AND EXISTS (SELECT 1 FROM orders p JOIN offers q ON q.id = p.offer_id WHERE p.code = ?6 AND p.phone_key = ?2 AND q.shop_id = s.id)`,
+      )
+      .bind(offerId, phoneKey ?? "", except ?? "", STAMP_CODE, dealCode ?? "", stampProof ?? ""),
   ]);
   const had: Before = { orders: num(count.results[0]?.n), items: new Map(items.results.map((r) => [text(r.item_id), num(r.qty)])) };
   if (dealCode) had.code = { used: num(code.results[0]?.n), mine: num(code.results[0]?.mine) };
   had.slots = new Map(slots.results.map((r) => [num(r.slot_at), num(r.n)]));
   had.slotKept = numOrNull(kept.results[0]?.slot_at);
-  return { had, ever: num(last.results[0]?.ever) };
+  const terms = stampTermsIn(card.results[0]?.terms);
+  let stamp: StampGuard | null = null;
+  if (terms && phoneKey) {
+    const stamps = num(card.results[0]?.stamps);
+    if (stampState(terms, stamps, num(card.results[0]?.used)).rewards > 0) had.stamp = terms;
+    stamp = { since: num(card.results[0]?.since), earned: Math.floor(stamps / terms.need) };
+  }
+  return { had, ever: num(last.results[0]?.ever), stamp };
+}
+
+/** 集点卡: what keeps a card's coupons to what was earned as an order goes in (two orders at once can't both have the last). */
+export interface StampGuard {
+  since: number;
+  earned: number;
+}
+/** A number's orders at a shop that count toward its card: in their hands, from the day the card started. (`shop`, `key`, `stamp`: where the statement binds them; the shop's row is `s`.) */
+const STAMPS_OF = (shop: string, key: string, _stamp: string) =>
+  `(SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = ${shop} AND o.phone_key = ${key} AND o.status != 'cancelled' AND o.picked_at IS NOT NULL AND o.created_at >= s.stamps_since) AS stamps`;
+/** …and its coupons used, on orders that stand (one aside: `except`). */
+const STAMPS_USED = (shop: string, key: string, stamp: string, except = "''") =>
+  `(SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = ${shop} AND o.phone_key = ${key} AND o.status != 'cancelled' AND o.deal_code = ${stamp} AND o.code != ${except} AND o.created_at >= s.stamps_since) AS used`;
+
+/**
+ * 集点卡 on 我的: for each shop a phone's orders are at and the number they were placed with, the
+ * shop's card (where it has one, and is open) and where that number stands on it.
+ */
+export async function stampsOf(db: D1Database, held: readonly { slug: string; phoneKey: string }[]): Promise<{ slug: string; name: string; phoneKey: string; terms: StampTerms; state: StampState }[]> {
+  if (!held.length) return [];
+  const read = await db.batch<Row>(
+    held.map(({ slug, phoneKey }) =>
+      db.prepare(`SELECT s.slug, s.name, s.stamps AS terms, ${STAMPS_OF("s.id", "?2", "?3")}, ${STAMPS_USED("s.id", "?2", "?3")} FROM shops s WHERE s.slug = ?1 AND s.stamps != '' AND s.status = 'live'`).bind(slug, phoneKey, STAMP_CODE),
+    ),
+  );
+  return read.flatMap((result, at) => {
+    const row = result.results[0];
+    const terms = row && stampTermsIn(row.terms);
+    return row && terms ? [{ slug: text(row.slug), name: text(row.name), phoneKey: held[at].phoneKey, terms, state: stampState(terms, num(row.stamps), num(row.used)) }] : [];
+  });
+}
+
+/** 集点卡: a shop's card set (started now, or kept from when it was), or taken away. */
+export async function setShopStamps(db: D1Database, shopId: string, terms: StampTerms | null, now: number): Promise<void> {
+  await db
+    .prepare("UPDATE shops SET stamps = ?2, stamps_since = CASE WHEN ?2 = '' THEN NULL ELSE COALESCE(stamps_since, ?3) END WHERE id = ?1")
+    .bind(shopId, terms ? JSON.stringify(terms) : "", now)
+    .run();
 }
 
 /** The lines of an order as one JSON value, for the statements below. */
@@ -347,7 +402,7 @@ function refusedByTable(e: unknown): false {
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0): Promise<boolean> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, most: number, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null): Promise<boolean> {
   try {
     const done = await db.batch([
       db
@@ -357,9 +412,10 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
            HAVING COALESCE(MAX(seq), 0) < ?18
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND status != 'cancelled') < ?22)
                AND (?23 = 0 OR NOT EXISTS (SELECT 1 FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND phone_key = ?6 AND status != 'cancelled'))))
-             AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)`,
+             AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
+             AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, most, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0),
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
     ]);

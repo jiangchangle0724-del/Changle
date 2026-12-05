@@ -10,14 +10,33 @@ import type { ShopCard } from "../../api";
 import { BASE } from "../../base";
 import { COLORS, FONTS, GALLERY_MAX, HOURS_MAX, LOOK, PARTS, THEMES, type Color, type Part, type ShopLook } from "../../engine/look";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
+import type { StampTerms } from "../../engine/stamps";
 import { ApiFail, getMyShop, photoUrl, saveMyShop, session } from "../api";
 import { t, type Key } from "../i18n";
 import { brandStyle, IconBack, IconCheck, kindWord, svg, useLang, useTitle } from "./common";
-import { PhotoAlbum, PhotoField } from "./Editor";
+import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
+import { StampCard } from "./Stamps";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
-type Words = Omit<ShopCard, "slug" | "look">;
-const wordsOf = ({ slug: _slug, look: _look, ...words }: ShopCard): Words => words;
+type Words = Omit<ShopCard, "slug" | "look" | "stamps">;
+const wordsOf = ({ slug: _slug, look: _look, stamps: _stamps, ...words }: ShopCard): Words => words;
+
+/** 集点卡 as the page holds it: on or not, how many orders, and the coupon's amounts as typed. */
+interface StampsTyped {
+  on: boolean;
+  need: number;
+  off: string;
+  min: string;
+}
+const STAMP_NEEDS = [2, 3, 4, 5, 6, 8, 10];
+const stampsTyped = (terms: StampTerms | null): StampsTyped => ({ on: terms !== null, need: terms?.need ?? 5, off: terms ? centsText(terms.off) : "5", min: terms?.min ? centsText(terms.min) : "" });
+/** The terms typed, or "bad" where they don't hold (a coupon takes something off, less than its minimum). */
+function stampsOf(typed: StampsTyped): StampTerms | null | "bad" {
+  if (!typed.on) return null;
+  const off = cents(typed.off);
+  const min = typed.min.trim() ? cents(typed.min) : 0;
+  return off !== null && min !== null && off > 0 && (min === 0 || min > off) ? { need: typed.need, off, min } : "bad";
+}
 
 const THEME_WORDS: Record<ShopLook["theme"], Key> = { clean: "themeClean", warm: "themeWarm", bold: "themeBold" };
 const COLOR_WORDS: Record<Color, Key> = { amber: "colorAmber", coral: "colorCoral", rose: "colorRose", jade: "colorJade", sky: "colorSky", violet: "colorViolet", ink: "colorInk" };
@@ -32,6 +51,8 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [listed, setListed] = useState(true);
   // 每日小结: yesterday's business by mail each morning, off unless asked for
   const [summary, setSummary] = useState(false);
+  // 集点卡: a coupon for every so many orders a buyer gets here
+  const [stamps, setStamps] = useState<StampsTyped>(() => stampsTyped(null));
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -45,6 +66,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       setLook(mine.shop.look);
       setListed(mine.listed);
       setSummary(mine.summary);
+      setStamps(stampsTyped(mine.stamps));
       loaded.current = true;
       setTrouble(null);
     } catch (e) {
@@ -60,20 +82,23 @@ export function ShopEdit({ slug }: { slug: string }) {
   async function save() {
     if (!typed) return;
     if (!typed.name.trim()) return setSaid({ ok: false, text: t("editErrName") });
+    const terms = stampsOf(stamps);
+    if (terms === "bad") return setSaid({ ok: false, text: t("stampErr") });
     setBusy(true);
     setSaid(null);
     try {
-      const saved = await saveMyShop(slug, typed, look, listed, summary);
+      const saved = await saveMyShop(slug, typed, look, listed, summary, terms);
       setTyped(wordsOf(saved.shop));
       setLook(saved.shop.look);
       setListed(saved.listed);
       setSummary(saved.summary);
+      setStamps(stampsTyped(saved.stamps));
       setSaid({ ok: true, text: t("shopSaved") });
     } catch (e) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
       if (shutOut(why)) setTrouble(why);
-      else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
+      else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
     }
     setBusy(false);
   }
@@ -319,6 +344,15 @@ export function ShopEdit({ slug }: { slug: string }) {
             <p class="hint">{t("shopEditNote")}</p>
           </section>
 
+          <StampsPanel
+            name={typed.name}
+            typed={stamps}
+            onChange={(more) => {
+              setStamps({ ...stamps, ...more });
+              setSaid(null);
+            }}
+          />
+
           {said && (
             <p class={said.ok ? "hint" : "problem"} role="status">
               {said.text}
@@ -337,6 +371,67 @@ export function ShopEdit({ slug }: { slug: string }) {
 }
 
 /** The shop's album: its photos (up to nine), each to take out, and one more from the phone, sent at once. */
+/**
+ * 集点卡: on or off; how many orders fill a card, what its coupon takes off and from how much; and
+ * the card as buyers see it on 我的, a few in, to see it before saving.
+ */
+function StampsPanel({ name, typed, onChange }: { name: string; typed: StampsTyped; onChange: (more: Partial<StampsTyped>) => void }) {
+  const terms = stampsOf(typed);
+  return (
+    <section class="panel stack" aria-labelledby="stamps-title">
+      <h2 class="panel-title" id="stamps-title">
+        {t("shopStamps")}
+      </h2>
+      <label class="choice choice-tick">
+        <input type="checkbox" name="stamps-on" checked={typed.on} onChange={(event) => onChange({ on: event.currentTarget.checked })} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+        <span class="choice-what">
+          {t("shopStampsOn")}
+          <span class="hint">{t("shopStampsHint")}</span>
+        </span>
+      </label>
+      {typed.on && (
+        <>
+          <div class="fields-two">
+            <label class="field">
+              <span class="field-label">{t("shopStampsNeed")}</span>
+              <select name="stamps-need" value={typed.need} onChange={(event) => onChange({ need: Number(event.currentTarget.value) })}>
+                {(STAMP_NEEDS.includes(typed.need) ? STAMP_NEEDS : [...STAMP_NEEDS, typed.need].sort((a, b) => a - b)).map((need) => (
+                  <option key={need} value={need}>
+                    {t("shopStampsNeedN", { n: need })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">{t("shopStampsOff")}</span>
+              <input type="text" name="stamps-off" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.off} aria-invalid={terms === "bad" && !(cents(typed.off) ?? 0) ? "true" : undefined} onInput={(event) => onChange({ off: event.currentTarget.value })} />
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">{t("shopStampsMin")}</span>
+            <input type="text" name="stamps-min" inputMode="decimal" maxLength={9} autocomplete="off" value={typed.min} onInput={(event) => onChange({ min: event.currentTarget.value })} />
+            <span class="hint">{t("shopStampsMinHint")}</span>
+          </label>
+          {terms === "bad" ? (
+            <p class="problem">{t("stampErr")}</p>
+          ) : (
+            terms && (
+              <div class="stack">
+                <span class="field-label">{t("shopStampsPreview")}</span>
+                <StampCard name={name || t("shopStamps")} terms={terms} have={Math.min(2, terms.need - 1)} rewards={0} href={null} />
+              </div>
+            )
+          )}
+          <p class="hint">{t("shopStampsOffNote")}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Gallery({ slug, photos, onChange }: { slug: string; photos: string[]; onChange: (photos: string[]) => void }) {
   return (
     <section class="panel">

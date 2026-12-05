@@ -1,5 +1,6 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
+import type { StampState, StampTerms } from "./engine/stamps";
 import type { ApplyError } from "./engine/apply";
 import type { OfferError } from "./engine/offer";
 import type { RefusalCode } from "./engine/order";
@@ -37,6 +38,7 @@ export type ApiErrorCode =
   | "applied" // this account runs a shop already, or has asked for one before
   | "reply" // sending an application back needs a word on what to change
   | "decided" // the application was answered already
+  | "stamps" // 集点卡 terms that don't hold (src/engine/stamps.ts)
   | "notyet" // a review waits until the order is in its buyer's hands (handed over or sent)
   | "reviewed" // this order has its review already
   | "photo" // not a picture this keeps: a JPEG or WebP, its two copies no bigger than allowed (src/server/photos.ts)
@@ -72,6 +74,8 @@ export interface ShopCard {
   tagline: string;
   /** how its page is dressed (src/engine/look.ts) */
   look: ShopLook;
+  /** 集点卡 (src/engine/stamps.ts): its stamp card's terms, or none */
+  stamps?: StampTerms | null;
 }
 
 export interface PublicItem {
@@ -252,6 +256,23 @@ export interface MineCard {
   slot?: { at: number; end: number } | null;
 }
 
+/** 我的: the orders this phone holds, and 集点卡: each shop's card for each number they were placed with. */
+export interface MinePage {
+  orders: MineCard[];
+  stamps: StampView[];
+}
+
+/**
+ * A buyer's 集点卡 at a shop (src/engine/stamps.ts): its terms, the orders toward the next coupon
+ * and the coupons to use; the number's last four, and one of this phone's orders of it at the
+ * shop (what an order using a coupon shows: OrderInput.stampProof).
+ */
+export interface StampView extends StampTerms, StampState {
+  shop: { slug: string; name: string };
+  tail: string;
+  proof: string;
+}
+
 /** A review as anyone sees it, on its shop's page (src/engine/review.ts): no order code, the name kept short. */
 export interface PublicReview {
   stars: number;
@@ -386,6 +407,8 @@ export interface MyShopPage {
   listed: boolean;
   /** Its people get yesterday's business by mail each morning (每日小结; off unless they turn it on). */
   summary: boolean;
+  /** 集点卡: its stamp card's terms, or none */
+  stamps: StampTerms | null;
 }
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */
@@ -407,6 +430,8 @@ export interface OrderInput {
   code?: string;
   /** 预约时间: the start of the time picked, where the group buy has times to book (not for what's mailed) */
   slot?: number;
+  /** 集点卡: with the code 集点卡, the code of an earlier order of this number at the shop that this phone holds */
+  stampProof?: string;
 }
 
 /** An order as its buyer sees it. */
