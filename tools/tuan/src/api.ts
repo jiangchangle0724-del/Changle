@@ -1,5 +1,6 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
+import type { CustomerNote } from "./engine/customers";
 import type { InviteTerms } from "./engine/invite";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
@@ -300,6 +301,9 @@ export interface Customer {
   /** 拼单: orders their links brought; 商家发券: the shop's coupons they hold, good and unused */
   brought: number;
   coupons: number;
+  /** 顾客备注和标签: the shop's own word about them (src/engine/customers.ts) */
+  note: string;
+  tags: string[];
 }
 
 /** 顾客名单, for the shop's people: its customers (the latest first, CUSTOMERS_SHOWN at most), how many in all and how many came back. */
@@ -309,6 +313,8 @@ export interface CustomersPage {
   customers: Customer[];
   total: number;
   again: number;
+  /** the shop's tags in use, the most used first */
+  tags: { tag: string; n: number }[];
 }
 
 /** 商家发券, for the shop's people: how many each choice of who reaches, the latest sendings, and how many more it may make today. */
@@ -663,6 +669,8 @@ export interface MyOfferPage {
   orders: Order[];
   /** by order code, how many orders its buyer (by phone) had placed at this shop before it, still standing: a buyer coming back (only those with one) */
   repeats: Record<string, number>;
+  /** 顾客备注和标签: the shop's word about the numbers in it, by their last ten digits */
+  notes: Record<string, CustomerNote>;
   summary: Summary;
   now: number;
 }

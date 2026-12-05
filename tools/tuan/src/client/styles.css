@@ -6346,7 +6346,9 @@ html[data-step="back"]::view-transition-new(apply-step) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  align-items: flex-start;
   min-width: 0;
+  text-align: left;
   overflow-wrap: anywhere;
 }
 .customer-tags {
@@ -6360,4 +6362,46 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .cust-picked {
   flex: 1 1 auto;
   font-weight: 700;
+}
+
+/* 顾客备注和标签 (Customers.tsx, MyOffer.tsx): the shop's tags for a customer as small pills, its
+   note under them; the row a tap away from them; the shop's tags to see a group by */
+.cust-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-1) 0;
+}
+.cust-tag {
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 18%, var(--color-surface));
+  color: var(--gel-ink);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: var(--leading);
+}
+.cust-note {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.cust-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.cust-tag-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cust-tag-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cust-tag-add .btn {
+  flex: none;
+  white-space: nowrap;
 }

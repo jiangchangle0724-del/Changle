@@ -2,6 +2,7 @@
 // name and phone number last ordered with, and the orders placed from here (each with the last
 // four digits that open it). Nothing is kept anywhere else: a buyer has no account.
 import type { Color, ShopLook } from "../engine/look";
+import type { CustomerNote } from "../engine/customers";
 import type { InviteTerms } from "../engine/invite";
 import type { StampTerms } from "../engine/stamps";
 import type { GiftTerms } from "../engine/gifts";
@@ -441,6 +442,8 @@ export const getMyShop = (slug: string): Promise<MyShopPage> => ask(`/my/shops/$
 export const getMyGifts = (slug: string): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { signedIn: true });
 /** 顾客名单: a shop's customers, for its people. */
 export const getMyCustomers = (slug: string): Promise<CustomersPage> => ask(`/my/shops/${slug}/customers`, { signedIn: true });
+/** 顾客备注和标签: a customer's note and tags, kept (by their number's last ten digits). */
+export const noteCustomer = (slug: string, key: string, note: CustomerNote): Promise<CustomerNote> => ask(`/my/shops/${slug}/customers/${key}`, { method: "POST", body: note, signedIn: true });
 export const sendMyGifts = (slug: string, terms: GiftTerms): Promise<GiftsPage> => ask(`/my/shops/${slug}/gifts`, { method: "POST", body: terms, signedIn: true });
 export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" | "stamps" | "invite">, look: ShopLook, listed: boolean, summary: boolean, stamps: StampTerms | null, invite: InviteTerms | null): Promise<MyShopPage> =>
   ask(`/my/shops/${slug}`, { method: "POST", body: { ...words, look, listed, summary, stamps, invite }, signedIn: true });

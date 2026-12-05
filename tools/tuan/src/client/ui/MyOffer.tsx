@@ -7,11 +7,13 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { MyOfferPage, OfferMove, OrderMove } from "../../api";
 import { BASE } from "../../base";
 import { chainText, type ChainWords } from "../../engine/chain";
+import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
+import { phoneKey } from "../../engine/phone";
 import { dueOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
@@ -205,6 +207,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       post={wayOf(page, order.how, order.ruleId) === "post"}
       repeat={page.repeats[order.code] ?? 0}
       joined={order.invitedBy ? (page.orders.find((one) => one.code === order.invitedBy)?.name ?? null) : null}
+      note={page.notes[phoneKey(order.phone)] ?? null}
       brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       onTrack={() => setTracking(order.code)}
@@ -806,6 +809,7 @@ function OrderCard({
   repeat,
   joined,
   brought,
+  note,
   notice,
   onTrack,
   busy,
@@ -825,6 +829,8 @@ function OrderCard({
   /** 拼单: the name on the order whose link it came from, or null; how many that stand came from its own */
   joined: string | null;
   brought: number;
+  /** 顾客备注和标签: the shop's word about its number, or null */
+  note: CustomerNote | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
   notice: string | null;
   onTrack: () => void;
@@ -848,6 +854,16 @@ function OrderCard({
           {repeat > 0 && <span class="order-again">{t("repeatBuyer", { n: repeat + 1 })}</span>}
           {joined && <span class="order-again">{t("joinedBy", { name: joined })}</span>}
           {brought > 0 && <span class="order-again">{t("brought", { n: brought })}</span>}
+          {note && note.tags.length > 0 && (
+            <span class="cust-tags">
+              {note.tags.map((tag) => (
+                <span key={tag} class="cust-tag">
+                  {tag}
+                </span>
+              ))}
+            </span>
+          )}
+          {note?.note && <span class="cust-note">{note.note}</span>}
           <span class="hint">
             {order.code} · {whenText(order.createdAt)}
           </span>

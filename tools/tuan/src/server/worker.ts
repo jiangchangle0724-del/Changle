@@ -38,6 +38,7 @@
 //   POST /tuan/api/my/shops/<slug>/store      its own goods, to order any day: the id of the ones there are, or of new empty ones
 //   GET  /tuan/api/my/shops/<slug>/reviews    all of a shop's reviews, to answer them (taken down ones too)
 //   GET  /tuan/api/my/shops/<slug>/customers  顾客名单: its customers, each number once (src/server/store.ts customersOf)
+//   POST /tuan/api/my/shops/<slug>/customers/<number> 顾客备注和标签: a customer's { note, tags } (src/engine/customers.ts)
 //   GET  /tuan/api/my/shops/<slug>/gifts      商家发券: who each choice reaches, the sendings; POST sends one ({ who, phones?, off, min, days, note })
 //   POST /tuan/api/my/reviews/<code>          answer a review ({ reply }); the site's owner also takes one down ({ hidden })
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
@@ -53,6 +54,7 @@
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
+import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
 import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard, type CustomersPage } from "../api";
 import { BASE } from "../base";
@@ -155,6 +157,9 @@ import {
   rewardInvite,
   inviteGiftsOf,
   customersOf,
+  isCustomer,
+  setCustomerNote,
+  notesOfOffer,
   stampsOf,
   soldCounts,
   repeatOf,
@@ -502,6 +507,18 @@ async function sendMyGifts(req: Request, db: D1Database, who: Who, slug: string,
 
 /** 顾客名单: the most customers a shop's list shows (the latest first). */
 const CUSTOMERS_SHOWN = 500;
+
+/** 顾客备注和标签: a customer's note and tags, by their number's last ten digits; only a number with an order at the shop. */
+async function noteCustomer(req: Request, db: D1Database, who: Who, slug: string, key: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  const note = readCustomerNote(await body(req, REVIEW_BODY_MAX));
+  if (note === "bad") return refuse("bad");
+  if (!(await isCustomer(db, shop.id, key))) return refuse("notfound");
+  await setCustomerNote(db, shop.id, key, note, now);
+  return json(note satisfies CustomerNote);
+}
 
 /** 顾客名单: a shop's customers, for its own people. */
 async function myCustomers(db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -1072,10 +1089,10 @@ async function myOffer(db: D1Database, who: Who, offerId: string, now: number): 
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
-  const [orders, repeats] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId)]);
+  const [orders, repeats, notes] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId)]);
   // seen here is as good as told by mail
   await markNoticed(db, offerId, null);
-  return json({ ...book, orders, repeats, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  return json({ ...book, orders, repeats, notes, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -1658,6 +1675,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "reviews" && get) return myReviews(db, who, c);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && get) return myCustomers(db, who, c, now);
+    if (n === 5 && b === "shops" && SLUG_RE.test(c ?? "") && d === "customers" && /^\d{10}$/.test(parts[4] ?? "") && post) return noteCustomer(req, db, who, c, parts[4], now);
     if (n === 3 && b === "reviews" && post) return answerOne(req, db, who, c, now);
     if (n === 3 && b === "offers" && OFFER_RE.test(c ?? "")) {
       if (get) return myOffer(db, who, c, now);

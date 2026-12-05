@@ -1333,3 +1333,36 @@ test("顾客名单: the merchant finds each customer once, sorts them, calls one
   expect(again?.status()).toBe(200);
   await expect(merchant.locator(".customer")).toHaveCount(2);
 });
+
+test("顾客备注和标签: the merchant tags a customer and notes something; the list finds them by the tag, and their order card says it", async ({ browser, request }) => {
+  const at = await start(request);
+  await order(request, at.id, { name: "王阿姨", phone: "604 555 0161" }, [["五常大米 10kg", 1000]]);
+  await order(request, at.id, { name: "李雷", phone: "604 555 0162" }, [["五常大米 10kg", 1000]]);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/s/${at.slug}/customers`);
+  await merchant.getByRole("button", { name: "王阿姨 的备注和标签" }).click();
+  const sheet = merchant.locator(".sheet");
+  await sheet.getByRole("button", { name: "+ 熟客" }).click();
+  await sheet.locator('input[name="tag"]').fill("VIP");
+  await sheet.getByRole("button", { name: "加上" }).click();
+  await expect(sheet.getByRole("button", { name: "去掉标签 VIP" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "+ VIP" })).toHaveCount(0);
+  await sheet.locator('textarea[name="note"]').fill("不要香菜，送到楼下");
+  await fits(merchant, "a customer's note and tags");
+  await sheet.getByRole("button", { name: "保存" }).click();
+  await expect(sheet.getByText("存好了。")).toBeVisible();
+  await merchant.keyboard.press("Escape");
+  const row = merchant.locator(".customer", { hasText: "王阿姨" });
+  await expect(row.locator(".cust-tag")).toHaveText(["熟客", "VIP"]);
+  await expect(row.locator(".cust-note")).toHaveText("不要香菜，送到楼下");
+  // the shop's tags, each to see who has it
+  await merchant.getByRole("button", { name: "VIP · 1" }).click();
+  await expect(merchant.locator(".customer-who strong")).toHaveText(["王阿姨"]);
+  await merchant.getByRole("button", { name: "全部" }).click();
+  await expect(merchant.locator(".customer")).toHaveCount(2);
+  // on her order's card
+  await merchant.goto(`/tuan/my/t/${at.id}`);
+  const card = merchant.locator(".order", { has: merchant.locator(".order-who strong", { hasText: "王阿姨" }) });
+  await expect(card.locator(".cust-tag")).toHaveText(["熟客", "VIP"]);
+  await expect(card.locator(".cust-note")).toHaveText("不要香菜，送到楼下");
+});
