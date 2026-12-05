@@ -6,7 +6,7 @@ import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1398,6 +1398,39 @@ describe("邀请有礼", () => {
     await env.DB.prepare("UPDATE gifts SET created_at = ? WHERE batch LIKE 'invite:EARLIER%'").bind(Date.now() - 31 * DAY).run();
     await handOver((await place(at, [["五常大米", 1000]], { name: "韩梅梅", phone: "604-555-0193", from: mine.ref })).data.order.code);
     expect((await given())?.n).toBe(INVITE_GIFTS_MAX + 1);
+  });
+});
+
+describe("顾客名单", () => {
+  it("a shop's customers, each number once: the latest name, how many orders that stand and what they came to, the first and the latest, friends brought, coupons held; the latest first; for its people only; and a coupon to the ones picked", async () => {
+    const at = await start();
+    const a1 = (await place(at, [["五常大米", 1000]], { name: "王阿姨", phone: "604-555-0151", wechat: "wang-ayi" })).data.order;
+    const b1 = (await place(at, [["土鸡蛋", 1000]], { name: "李雷", phone: "604-555-0152", from: a1.ref })).data.order;
+    const a2 = (await place(at, [["五常大米", 2000]], { name: "王小美", phone: "(604) 555-0151" })).data.order;
+    // a number whose only order was cancelled isn't a customer
+    const c1 = (await place(at, [["五常大米", 1000]], { name: "赵六", phone: "604-555-0153" })).data.order;
+    expect(said(await post(`/orders/${c1.code}/cancel`, {}, { tail: "0153" }))).toBe("ok");
+    const list = (session: string = SESSION.leader) => get<CustomersPage>(`/my/shops/${at.slug}/customers`, { session });
+    expect(said(await list(SESSION.visitor))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/${at.slug}/customers`))).toBe("401 signin");
+    const came = (order: { goods: number; fee: number; final: number | null; off: number }) => (order.final ?? order.goods + order.fee) - order.off;
+    const first = (await list()).data;
+    expect({ total: first.total, again: first.again }).toEqual({ total: 2, again: 1 });
+    expect(first.customers).toEqual([
+      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0 },
+      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0 },
+    ]);
+    // a coupon to the ones picked: only the shop's own customers get one
+    const send = (phones: unknown) => post<GiftsPage>(`/my/shops/${at.slug}/gifts`, { who: "picked", phones, off: 500, min: 0, days: 7, note: "" }, { session: SESSION.leader });
+    expect(said(await send([]))).toBe("400 gift");
+    expect(said(await send(["604555015"]))).toBe("400 gift");
+    expect(said(await send(["6045550199"]))).toBe("400 giftnone");
+    const sent = await send(["6045550152", "6045550199"]);
+    expect(said(sent)).toBe("ok");
+    expect(sent.data.batches[0]).toMatchObject({ sent: 1, used: 0 });
+    expect((await list()).data.customers.map((one) => one.coupons)).toEqual([0, 1]);
+    // (and it's on that number's 我的券)
+    expect((await post<MinePage>("/orders/mine", { orders: [{ code: b1.code, tail: "0152" }] })).data.gifts).toHaveLength(1);
   });
 });
 

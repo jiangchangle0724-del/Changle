@@ -6,7 +6,7 @@
 // Every order carries a `rev` that goes up with each change; a change made from an older reading
 // changes nothing and says so, and the caller reads again.
 import { appliedIn, couponsOf, dealsIn, spendSteps, type CodeDeal, type Coupon, type SpendDeal } from "../engine/deals";
-import type { Application, ApplicationState, CouponsPage, ForYouPage, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
+import type { Application, ApplicationState, CouponsPage, Customer, ForYouPage, HomeOffer, HomeShop, LookedGood, MineCard, MyOffer, MyReview, MyShop, PublicReview, ShopGood, ShopNews } from "../api";
 import { DECLARATION, type Decision, type NewApplication } from "../engine/apply";
 import type { Edit, Used } from "../engine/edit";
 import { PHOTO_RE } from "../engine/ids";
@@ -400,6 +400,41 @@ export async function stampsOf(db: D1Database, held: readonly { slug: string; ph
 /** A shop's buyers by number (with an order that stands, the latest last order first), as who a sending reaches: `all`, `again` (two orders or more) or `recent`. */
 const BUYERS_OF = `SELECT o.phone_key, COUNT(*) AS n, MAX(o.created_at) AS last FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND o.phone_key != '' GROUP BY o.phone_key`;
 
+/**
+ * 顾客名单: a shop's customers, one for each number with an order there that stands, the latest
+ * first (`limit` at most): the name, number and WeChat of their latest order; how many orders and
+ * what they came to (less what deals took off; weighed goods as weighed, else as ordered); their
+ * first and latest (the latest WeChat they gave, where their latest order has none); how many
+ * orders their links brought (拼单); and the shop's coupons they hold,
+ * good and unused. And how many customers there are, and how many came back.
+ */
+export async function customersOf(db: D1Database, shopId: string, now: number, limit: number): Promise<{ customers: Customer[]; total: number; again: number }> {
+  const [rows, counts, brought, held] = await db.batch<Row>([
+    db
+      .prepare(
+        `SELECT k, name, phone, wechat, n, spent, first, last FROM (
+           SELECT o.phone_key AS k, o.name, o.phone, o.created_at AS last,
+             FIRST_VALUE(o.wechat) OVER (PARTITION BY o.phone_key ORDER BY o.wechat = '', o.created_at DESC ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS wechat,
+             COUNT(*) OVER w AS n, SUM(COALESCE(o.final, o.goods + o.fee) - o.off) OVER w AS spent, MIN(o.created_at) OVER w AS first,
+             ROW_NUMBER() OVER (PARTITION BY o.phone_key ORDER BY o.created_at DESC) AS r
+           FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ?1 AND o.status != 'cancelled' AND o.phone_key != ''
+           WINDOW w AS (PARTITION BY o.phone_key)
+         ) WHERE r = 1 ORDER BY last DESC LIMIT ?2`,
+      )
+      .bind(shopId, limit),
+    db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(n >= 2), 0) AS again FROM (${BUYERS_OF})`).bind(shopId),
+    db.prepare("SELECT inv.phone_key AS k, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN orders inv ON inv.code = o.invited_by WHERE f.shop_id = ? AND o.status != 'cancelled' GROUP BY inv.phone_key").bind(shopId),
+    db.prepare("SELECT g.phone_key AS k, COUNT(*) AS n FROM gifts g WHERE g.shop_id = ? AND g.until > ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.gift_id = g.id AND o.status != 'cancelled') GROUP BY g.phone_key").bind(shopId, now),
+  ]);
+  const by = (result: D1Result<Row>) => new Map(result.results.map((r) => [text(r.k), num(r.n)]));
+  const [friends, coupons] = [by(brought), by(held)];
+  return {
+    customers: rows.results.map((r) => ({ key: text(r.k), name: text(r.name), phone: text(r.phone), wechat: text(r.wechat), orders: num(r.n), spent: num(r.spent), first: num(r.first), last: num(r.last), brought: friends.get(text(r.k)) ?? 0, coupons: coupons.get(text(r.k)) ?? 0 })),
+    total: num(counts.results[0]?.total),
+    again: num(counts.results[0]?.again),
+  };
+}
+
 /** How many numbers each choice of who reaches, at most GIFT_TO_MAX each. */
 export async function giftBuyers(db: D1Database, shopId: string, now: number): Promise<Record<"all" | "again" | "recent", number>> {
   const row = await db
@@ -416,10 +451,10 @@ export async function sendGifts(db: D1Database, shopId: string, batch: string, t
     .prepare(
       `INSERT INTO gifts (id, batch, shop_id, phone_key, off, min, until, note, created_at)
        SELECT lower(hex(randomblob(8))), ?2, ?1, k.phone_key, ?3, ?4, ?5, ?6, ?7 FROM (${BUYERS_OF}) AS k
-       WHERE ?8 = 'all' OR (?8 = 'again' AND k.n >= 2) OR (?8 = 'recent' AND k.last >= ?9)
+       WHERE ?8 = 'all' OR (?8 = 'again' AND k.n >= 2) OR (?8 = 'recent' AND k.last >= ?9) OR (?8 = 'picked' AND k.phone_key IN (SELECT value FROM json_each(?11)))
        ORDER BY k.last DESC LIMIT ?10`,
     )
-    .bind(shopId, batch, terms.off, terms.min, until, terms.note, now, terms.who, now - GIFT_RECENT_DAYS * 86_400_000, GIFT_TO_MAX)
+    .bind(shopId, batch, terms.off, terms.min, until, terms.note, now, terms.who, now - GIFT_RECENT_DAYS * 86_400_000, GIFT_TO_MAX, JSON.stringify(terms.phones))
     .run();
   return done.meta.changes ?? 0;
 }

@@ -15,6 +15,9 @@ export const GIFT_CODE = "店铺券";
 /** Who a shop sends to: everyone who has an order that stands, those with two or more, those with one in the last GIFT_RECENT_DAYS. */
 export type GiftWho = "all" | "again" | "recent";
 export const GIFT_WHO: readonly GiftWho[] = ["all", "again", "recent"];
+/** Or the numbers the merchant picked from its customers (顾客名单): their keys, the last ten digits. */
+export type GiftTo = GiftWho | "picked";
+const KEY_RE = /^\d{10}$/;
 export const GIFT_RECENT_DAYS = 30;
 /** How long a coupon may be good for, in days. */
 export const GIFT_DAYS = [7, 14, 30] as const;
@@ -25,7 +28,9 @@ export const GIFT_SENDS_A_DAY = 3;
 
 /** A sending as the merchant's sheet sends it. */
 export interface GiftTerms {
-  who: GiftWho;
+  who: GiftTo;
+  /** with "picked", the numbers (keys), each once */
+  phones: string[];
   /** cents off, and from how much goods (0: any) */
   off: number;
   min: number;
@@ -48,13 +53,17 @@ const whole = (value: unknown, least: number, most: number): value is number => 
 export function readGift(input: unknown): GiftTerms | "bad" {
   if (!input || typeof input !== "object" || Array.isArray(input)) return "bad";
   const raw = input as Record<string, unknown>;
-  if (!GIFT_WHO.includes(raw.who as GiftWho)) return "bad";
+  const picked = raw.who === "picked";
+  if (!picked && !GIFT_WHO.includes(raw.who as GiftWho)) return "bad";
+  // (picked: one number or more, each a key, each once, GIFT_TO_MAX at most)
+  const phones = picked ? raw.phones : [];
+  if (!Array.isArray(phones) || (picked && (phones.length === 0 || phones.length > GIFT_TO_MAX || new Set(phones).size !== phones.length || !phones.every((one) => typeof one === "string" && KEY_RE.test(one))))) return "bad";
   if (!whole(raw.off, 1, MONEY_MAX) || !whole(raw.min, 0, MONEY_MAX) || (raw.min > 0 && raw.min <= raw.off)) return "bad";
   if (!(GIFT_DAYS as readonly unknown[]).includes(raw.days)) return "bad";
   if (raw.note !== undefined && typeof raw.note !== "string") return "bad";
   // (a line, cut to its length; none is fine)
   const note = cleanLine(raw.note ?? "", GIFT_NOTE_MAX) ?? "";
-  return { who: raw.who as GiftWho, off: raw.off, min: raw.min, days: raw.days as number, note };
+  return { who: raw.who as GiftTo, phones: phones as string[], off: raw.off, min: raw.min, days: raw.days as number, note };
 }
 
 /** When a coupon sent now for so many days runs out: the end of that day on Vancouver's clock (a coupon is good through its last day). */

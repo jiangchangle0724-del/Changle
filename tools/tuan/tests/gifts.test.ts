@@ -13,8 +13,13 @@ const TERMS = { who: "again", off: 500, min: 3000, days: 14, note: "谢谢支持
 
 describe("商家发券", () => {
   it("takes a sending only as it holds: someone to send to, a coupon that takes something off (less than its minimum), one of the lengths, a line cut to its length", () => {
-    expect(readGift(TERMS)).toEqual(TERMS);
-    expect(readGift({ ...TERMS, min: 0, note: undefined })).toEqual({ ...TERMS, min: 0, note: "" });
+    expect(readGift(TERMS)).toEqual({ ...TERMS, phones: [] });
+    expect(readGift({ ...TERMS, min: 0, note: undefined })).toEqual({ ...TERMS, phones: [], min: 0, note: "" });
+    // 顾客名单: to the numbers picked, each a key (the last ten digits), each once, one at least
+    expect(readGift({ ...TERMS, who: "picked", phones: ["6045550171", "7785550102"] })).toMatchObject({ who: "picked", phones: ["6045550171", "7785550102"] });
+    for (const phones of [[], ["604555017"], ["6045550171", "6045550171"], [6045550171], "6045550171", Array.from({ length: 501 }, (_, n) => `${6045550000 + n}`)]) expect(readGift({ ...TERMS, who: "picked", phones })).toBe("bad");
+    // (the others' phones aren't kept)
+    expect(readGift({ ...TERMS, phones: ["6045550171"] })).toMatchObject({ who: "again", phones: [] });
     expect(readGift({ ...TERMS, note: `  谢谢\n${"好".repeat(80)}` })).toMatchObject({ note: `谢谢 ${"好".repeat(57)}` });
     for (const bad of [{ ...TERMS, who: "vip" }, { ...TERMS, off: 0 }, { ...TERMS, min: 500 }, { ...TERMS, days: 10 }, { ...TERMS, note: 5 }, { ...TERMS, off: "5" }, null, "all", [TERMS]]) expect(readGift(bad)).toBe("bad");
   });

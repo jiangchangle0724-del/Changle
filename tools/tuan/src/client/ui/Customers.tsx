@@ -1,0 +1,167 @@
+// 顾客名单 (Steve's "继续", 2026-12-04; /tuan/my/s/<shop>/customers), for a shop's people, as a
+// store's own customer list (Shopify's Customers): each phone number once, with the latest name, how
+// to reach them, how many orders and what they came to, when they last ordered, the friends they
+// brought (拼单) and the shop's coupons they hold. Found by a name, a number or a WeChat ID; sorted by
+// the latest, the most orders or the most spent; some picked, then a coupon for just them (商家发券,
+// Gifts.tsx). Only the merchant's pages download it.
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { Customer, CustomersPage } from "../../api";
+import { BASE } from "../../base";
+import { getMyCustomers, session } from "../api";
+import { dayText, t, type Key } from "../i18n";
+import { IconBack, IconCheck, money, useLang, useTitle } from "./common";
+import { GiftSheet } from "./Gifts";
+import { IconPhone } from "./icons-my";
+import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { phoneLink, phoneText } from "./sheets";
+
+type Sort = "last" | "orders" | "spent";
+const SORTS: readonly Sort[] = ["last", "orders", "spent"];
+const SORT_WORDS: Record<Sort, Key> = { last: "custSortLast", orders: "custSortOrders", spent: "custSortSpent" };
+const ORDER_BY: Record<Sort, (a: Customer, b: Customer) => number> = {
+  last: (a, b) => b.last - a.last,
+  orders: (a, b) => b.orders - a.orders || b.last - a.last,
+  spent: (a, b) => b.spent - a.spent || b.last - a.last,
+};
+
+/** What's typed, as a list is searched: case and width set aside, and a number by its digits. */
+const plain = (text: string): string => text.normalize("NFKC").toLowerCase().trim();
+
+export function Customers({ slug }: { slug: string }) {
+  useLang();
+  useTitle(t("custTitle"));
+  const [page, setPage] = useState<CustomersPage | null>(null);
+  const [trouble, setTrouble] = useState<Trouble | null>(null);
+  const [typed, setTyped] = useState("");
+  const [sort, setSort] = useState<Sort>("last");
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [gifting, setGifting] = useState(false);
+
+  async function load() {
+    if (!session()) return setTrouble("signin");
+    try {
+      setPage(await getMyCustomers(slug));
+      setTrouble(null);
+    } catch (e) {
+      setTrouble(troubleOf(e));
+    }
+  }
+  useEffect(() => {
+    void load();
+    return onReturn(() => void load());
+  }, []);
+
+  const shown = useMemo(() => {
+    const wanted = plain(typed);
+    const digits = wanted.replace(/\D/g, "");
+    const found = (page?.customers ?? []).filter((one) => !wanted || plain(one.name).includes(wanted) || plain(one.wechat).includes(wanted) || (digits.length >= 3 && one.phone.includes(digits)));
+    return [...found].sort(ORDER_BY[sort]);
+  }, [page, typed, sort]);
+  const pick = (key: string, on: boolean) =>
+    setPicked((had) => {
+      const next = new Set(had);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  const allShown = shown.length > 0 && shown.every((one) => picked.has(one.key));
+
+  return (
+    <div class={picked.size ? "page page-grouped page-with-dock" : "page page-grouped"}>
+      <header class="bar">
+        <a class="bar-back" href={`${BASE}/my`}>
+          <IconBack />
+          {t("myTitle")}
+        </a>
+      </header>
+      <section class="hero">
+        <h1>{page ? t("custOf", { shop: page.name }) : t("custTitle")}</h1>
+        <p>{t("custLead")}</p>
+      </section>
+      {trouble ? (
+        <TroublePanel trouble={trouble} onRetry={() => void load()} />
+      ) : !page ? (
+        <p class="loading">{t("loading")}</p>
+      ) : !page.customers.length ? (
+        <div class="empty">
+          <p>{t("custNone")}</p>
+        </div>
+      ) : (
+        <section class="panel">
+          <div class="row-between">
+            <p class="hint">{t("custCount", { n: page.total, again: page.again })}</p>
+            <button type="button" class="link-btn" onClick={() => setPicked(allShown ? new Set() : new Set([...picked, ...shown.map((one) => one.key)]))}>
+              {t(allShown ? "custPickNone" : "custPickAll")}
+            </button>
+          </div>
+          <label class="field">
+            <span class="hidden-words">{t("custFind")}</span>
+            <input type="search" name="find" autocomplete="off" enterkeyhint="search" placeholder={t("custFind")} value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
+          </label>
+          <div class="tabs cust-sort" role="group" aria-label={t("custSort")}>
+            {SORTS.map((one) => (
+              <button key={one} type="button" class="tab" aria-pressed={sort === one} onClick={() => setSort(one)}>
+                {t(SORT_WORDS[one])}
+              </button>
+            ))}
+          </div>
+          {shown.length ? (
+            <ul class="customers">
+              {shown.map((one) => (
+                <CustomerRow key={one.key} customer={one} picked={picked.has(one.key)} onPick={(on) => pick(one.key, on)} />
+              ))}
+            </ul>
+          ) : (
+            <p class="hint">{t("custNoneFound")}</p>
+          )}
+          {page.total > page.customers.length && <p class="hint">{t("custMore", { n: page.customers.length })}</p>}
+        </section>
+      )}
+      {/* some picked: how many, and a coupon for just them */}
+      {picked.size > 0 && (
+        <div class="dock">
+          <span class="cust-picked">{t("custPicked", { n: picked.size })}</span>
+          <button type="button" class="link-btn" onClick={() => setPicked(new Set())}>
+            {t("custPickNone")}
+          </button>
+          <button type="button" class="btn btn-primary" onClick={() => setGifting(true)}>
+            {t("custGift")}
+          </button>
+        </div>
+      )}
+      {gifting && page && <GiftSheet slug={slug} name={page.name} picked={[...picked]} onClose={() => setGifting(false)} onSent={() => void load()} />}
+    </div>
+  );
+}
+
+/** One customer: a box to pick them, who they are and what they've had, and a call. */
+function CustomerRow({ customer: one, picked, onPick }: { customer: Customer; picked: boolean; onPick: (on: boolean) => void }) {
+  return (
+    <li class="customer">
+      <label class="cust-pick">
+        <input type="checkbox" checked={picked} aria-label={t("custPick", { name: one.name })} onChange={(event) => onPick(event.currentTarget.checked)} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+      </label>
+      <div class="customer-who">
+        <strong>{one.name}</strong>
+        {(one.orders > 1 || one.brought > 0 || one.coupons > 0) && (
+          <span class="customer-tags">
+            {one.orders > 1 && <span class="order-again">{t("custAgain")}</span>}
+            {one.brought > 0 && <span class="order-again">{t("brought", { n: one.brought })}</span>}
+            {one.coupons > 0 && <span class="order-again">{t("custCoupons", { n: one.coupons })}</span>}
+          </span>
+        )}
+        <span class="hint">{t("custLine", { n: one.orders, spent: money(one.spent), when: dayText(one.last) })}</span>
+        <span class="hint">
+          {phoneText(one.phone)}
+          {one.wechat ? ` · ${t("custWechat", { id: one.wechat })}` : ""}
+        </span>
+      </div>
+      <a class="icon-btn customer-call" href={phoneLink(one.phone)} aria-label={t("callPhone", { name: one.name, phone: phoneText(one.phone) })}>
+        <IconPhone />
+      </a>
+    </li>
+  );
+}

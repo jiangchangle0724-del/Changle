@@ -286,6 +286,31 @@ export interface GiftView extends Gift {
   proof: string;
 }
 
+/** 顾客名单: one of a shop's customers (src/server/store.ts customersOf); `key`, their number's last ten digits. */
+export interface Customer {
+  key: string;
+  name: string;
+  phone: string;
+  wechat: string;
+  orders: number;
+  /** cents, less what deals took off */
+  spent: number;
+  first: number;
+  last: number;
+  /** 拼单: orders their links brought; 商家发券: the shop's coupons they hold, good and unused */
+  brought: number;
+  coupons: number;
+}
+
+/** 顾客名单, for the shop's people: its customers (the latest first, CUSTOMERS_SHOWN at most), how many in all and how many came back. */
+export interface CustomersPage {
+  /** the shop's name */
+  name: string;
+  customers: Customer[];
+  total: number;
+  again: number;
+}
+
 /** 商家发券, for the shop's people: how many each choice of who reaches, the latest sendings, and how many more it may make today. */
 export interface GiftsPage {
   buyers: Record<GiftWho, number>;
