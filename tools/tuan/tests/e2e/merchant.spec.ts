@@ -1328,4 +1328,8 @@ test("顾客名单: the merchant finds each customer once, sorts them, calls one
   await expect(sheet.locator(".gift-sent")).toBeVisible();
   await merchant.keyboard.press("Escape");
   await expect(merchant.locator(".customer", { hasText: "李雷" })).toContainText("有 1 张券没用");
+  // its own address, opened again, is the same page
+  const again = await merchant.reload();
+  expect(again?.status()).toBe(200);
+  await expect(merchant.locator(".customer")).toHaveCount(2);
 });
