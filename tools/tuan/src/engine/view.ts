@@ -20,7 +20,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
-    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null },
+    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null },
     offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived },
     items: book.items.map((item) => ({
       id: item.id,
@@ -93,7 +93,7 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
   return {
     order: buyerOrder(order),
     offer: { id: offer.id, title: offer.title, closesAt: offer.closesAt, state: stateOf(book, now), arrived: offer.arrived },
-    shop: { slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay },
+    shop: { slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, invite: shop.invite ?? null },
     point: book.points.find((p) => p.id === order.pickupId) ?? null,
     rule: book.rules.find((r) => r.id === order.ruleId) ?? null,
     mayChange: buyerMayChange(book, order, now),

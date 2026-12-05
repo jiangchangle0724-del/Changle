@@ -50,6 +50,7 @@
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
+import { readInviteTerms } from "../engine/invite";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
 import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard } from "../api";
 import { BASE } from "../base";
@@ -148,6 +149,9 @@ import {
   setShopListed,
   setShopSummary,
   setShopStamps,
+  setShopInvite,
+  rewardInvite,
+  inviteGiftsOf,
   stampsOf,
   soldCounts,
   repeatOf,
@@ -218,7 +222,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
   bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
-  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
+  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
   notfound: 404,
@@ -277,7 +281,7 @@ async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | 
 
 // ---------- buyers ----------
 
-const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null });
+const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null });
 
 /** A shop's own page. A shop the owner hasn't let in yet isn't there. */
 async function seeShop(db: D1Database, slug: string, now: number): Promise<Response> {
@@ -476,8 +480,8 @@ async function myGifts(db: D1Database, who: Who, slug: string, now: number, shop
   const found = shop ?? (await shopBySlug(db, slug));
   if (!found) return refuse("notfound");
   if (!(await runs(db, who, found.id))) return refuse("forbidden");
-  const [buyers, batches, sends] = await Promise.all([giftBuyers(db, found.id, now), giftBatches(db, found.id, GIFT_BATCHES_SHOWN), sendsSince(db, found.id, vancouverTime(vancouverDay(now), 0, 0))]);
-  return json({ buyers, batches, left: Math.max(0, GIFT_SENDS_A_DAY - sends) } satisfies GiftsPage);
+  const [buyers, batches, sends, invites] = await Promise.all([giftBuyers(db, found.id, now), giftBatches(db, found.id, GIFT_BATCHES_SHOWN), sendsSince(db, found.id, vancouverTime(vancouverDay(now), 0, 0)), inviteGiftsOf(db, found.id)]);
+  return json({ buyers, batches, left: Math.max(0, GIFT_SENDS_A_DAY - sends), invites } satisfies GiftsPage);
 }
 
 /** 商家发券: a coupon to each of the buyers chosen (a live shop's people only, a few times a day). */
@@ -680,7 +684,7 @@ async function withOwn(db: D1Database, book: OfferBook, order: Order, now: numbe
     ...orderPage(book, order, now),
     review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
     mayReview: !review && reviewShut(order) === null,
-    invited: { count: invites.count, names: invites.names.map(shortName) },
+    invited: { count: invites.count, names: invites.names.map(shortName), rewarded: invites.rewarded },
     joined: inviter === null ? null : shortName(inviter),
   };
 }
@@ -1113,7 +1117,7 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
-  return json({ shop: cardOf(shop), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null } satisfies MyShopPage);
+  return json({ shop: cardOf(shop), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null } satisfies MyShopPage);
 }
 
 async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
@@ -1130,6 +1134,9 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   // (集点卡: its terms, or null to take it away; only when it's sent, and nothing's kept when they don't hold)
   const stamps = raw && "stamps" in raw ? readStampTerms(raw.stamps) : undefined;
   if (stamps === "bad") return refuse("stamps");
+  // (邀请有礼 the same way)
+  const invite = raw && "invite" in raw ? readInviteTerms(raw.invite) : undefined;
+  if (invite === "bad") return refuse("invite");
   await saveShopWords(db, shop.id, read.words);
   if (look?.ok) await saveShopLook(db, shop.id, look.look);
   // (shown on the tool's home or not: only when it's said, as a yes or a no)
@@ -1137,6 +1144,7 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   // (the 每日小结 by mail each morning, the same way)
   if (typeof raw?.summary === "boolean") await setShopSummary(db, shop.id, raw.summary);
   if (stamps !== undefined) await setShopStamps(db, shop.id, stamps, Date.now());
+  if (invite !== undefined) await setShopInvite(db, shop.id, invite);
   return myShop(db, who, slug);
 }
 
@@ -1225,6 +1233,8 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
         // what its buyer's phones hear, if they asked: confirmed, paid, posted (a tracking number given), cancelled
         const event: OrderEvent | null = input.do === "confirm" ? "confirmed" : input.do === "paid" && input.on === true ? "paid" : input.do === "cancel" ? "cancelled" : input.do === "track" && fresh.track ? "sent" : null;
         if (event) await afterwards(ctx, tellBuyer(env, book, fresh, event, now));
+        // (邀请有礼: a friend's order in their hands thanks the number whose link it came from)
+        if (input.do === "picked" && fresh.pickedAt !== null && fresh.invitedBy && book.shop.invite) await rewardInvite(db, fresh.code, book.shop.invite, now);
         return json({ order: fresh } satisfies Moved);
       }
     }

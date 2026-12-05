@@ -2,6 +2,7 @@
 // good for, an order that uses one (src/engine/order.ts takeOrder), and its push (src/engine/push.ts).
 import { describe, expect, it } from "vitest";
 import { GIFT_CODE, giftUntil, readGift } from "../src/engine/gifts";
+import { inviteBatch, inviteTermsIn, isInviteBatch, readInviteTerms } from "../src/engine/invite";
 import { takeOrder } from "../src/engine/order";
 import { giftMessage } from "../src/engine/push";
 import { vancouverClock, vancouverTime } from "../src/engine/time";
@@ -36,5 +37,27 @@ describe("商家发券", () => {
     const gift = { id: "0123456789abcdef", off: 500, min: 3000, until: giftUntil(NOW, 14), note: "谢谢支持！", name: "大米团" };
     expect(giftMessage("zh", gift)).toEqual({ t: "大米团 送你一张券", b: "减 $5.00 · 满 $30.00 可用 · 有效期至 12月18日 · 谢谢支持！", u: "/tuan/me", g: "gift-0123456789abcdef" });
     expect(giftMessage("en", { ...gift, min: 0, note: "" })).toEqual({ t: "大米团 sent you a coupon", b: "$5.00 off · good through Dec 18", u: "/tuan/me", g: "gift-0123456789abcdef" });
+  });
+});
+
+describe("邀请有礼 (src/engine/invite.ts)", () => {
+  it("a reward holds when it takes something off, less than its minimum, for one of the lengths; none is none", () => {
+    expect(readInviteTerms({ off: 500, min: 3000, days: 14 })).toEqual({ off: 500, min: 3000, days: 14 });
+    expect(readInviteTerms({ off: 500, min: 0, days: 7 })).toEqual({ off: 500, min: 0, days: 7 });
+    for (const bad of [{ off: 0, min: 0, days: 7 }, { off: 500, min: 500, days: 7 }, { off: 500, min: 0, days: 10 }, { off: 5.5, min: 0, days: 7 }, [], "yes"]) expect(readInviteTerms(bad)).toBe("bad");
+    for (const none of [null, undefined, ""]) expect(readInviteTerms(none)).toBeNull();
+    expect(inviteTermsIn(JSON.stringify({ off: 500, min: 0, days: 30 }))).toEqual({ off: 500, min: 0, days: 30 });
+    expect(inviteTermsIn("")).toBeNull();
+    expect(inviteTermsIn("{not json")).toBeNull();
+    expect(inviteTermsIn(JSON.stringify({ off: 500, min: 100, days: 7 }))).toBeNull();
+    expect(inviteBatch("ABC234")).toBe("invite:ABC234");
+    expect(isInviteBatch(inviteBatch("ABC234"))).toBe(true);
+    expect(isInviteBatch("0123abcd")).toBe(false);
+  });
+
+  it("its coupon's push says why, in the phone's language", () => {
+    const gift = { id: "0123456789abcdef", off: 500, min: 0, until: NOW + 7 * 86_400_000, note: "", name: "大米团", invite: true };
+    expect(giftMessage("zh", gift).b).toMatch(/^减 \$5\.00 · 有效期至 \d{1,2}月\d{1,2}日 · 谢谢你邀请朋友来下单$/);
+    expect(giftMessage("en", gift).b).toMatch(/^\$5\.00 off · good through [A-Z][a-z]{2} \d{1,2} · Thanks for bringing a friend$/);
   });
 });

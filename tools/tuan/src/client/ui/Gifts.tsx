@@ -112,6 +112,8 @@ export function GiftSheet({ slug, name, onClose }: { slug: string; name: string;
           {done ? t("giftDone") : reach ? t("giftSend", { n: reach }) : t("giftNone")}
         </button>
         <p class="hint">{page && (page.left ? t("giftHow", { n: page.left }) : t("giftLimit"))}</p>
+        {/* (邀请有礼's coupons, apart from these sendings) */}
+        {page?.invites?.sent ? <p class="hint">{t("giftInvites", { n: page.invites.sent, used: page.invites.used })}</p> : null}
         {page && page.batches.length > 0 && (
           <>
             <h3 class="field-label">{t("giftBatches")}</h3>

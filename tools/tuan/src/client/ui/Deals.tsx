@@ -184,14 +184,16 @@ const codeName = (code: string): string => (code === STAMP_CODE ? t("stampCoupon
 /** 店铺券 on 我的券: a coupon a shop sent this phone's number, from how much and through when, the shop's line under it; the way to the shop. */
 export function GiftTicket({ gift }: { gift: GiftView }) {
   const terms = gift.min ? t("couponMin", { m: money(gift.min) }) : t("couponAny");
+  // (邀请有礼's says why)
+  const note = gift.invite ? t("giftInviteNote") : gift.note;
   return (
-    <li class={`coupon coupon-mine coupon-gift${gift.note ? " coupon-noted" : ""}`}>
+    <li class={`coupon coupon-mine coupon-gift${note ? " coupon-noted" : ""}`}>
       <span class="coupon-off">{money(gift.off)}</span>
       <span class="coupon-terms">{terms}</span>
       <span class="coupon-where">
         {t("giftFrom", { shop: gift.shop.name })} · {t("giftUntil", { date: dayText(gift.until) })}
       </span>
-      {gift.note && <span class="coupon-note">{gift.note}</span>}
+      {note && <span class="coupon-note">{note}</span>}
       <a class="coupon-take" href={`${BASE}/s/${gift.shop.slug}`} aria-label={t("giftUseLabel", { shop: gift.shop.name, what: `${codeTerms({ off: gift.off, percent: 0 })} · ${terms}` })}>
         {t("couponUse")}
       </a>

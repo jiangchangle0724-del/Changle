@@ -24,7 +24,7 @@ import { HowChip, HowSheet } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { t, whenText } from "../i18n";
 import { Coupons, SpendTags } from "./Deals";
-import { StampTag } from "./Stamps";
+import { InviteTag, StampTag } from "./Stamps";
 import { brandStyle, Copyable, CopyButton, emailIn, Ghosts, IconClock, IconNext, IconSearch, Keep, kindWord, Lines, money, Roll, Sheet, svg, TopBar, useLang, useTitle } from "./common";
 
 type Offer = ShopPage["offers"][number];
@@ -350,6 +350,7 @@ export function ShopView({ slug }: { slug: string }) {
         {store && store.points.length + store.rules.length > 0 && <HowChip points={store.points} rules={store.rules} onOpen={() => setHowOpen(true)} />}
         {store && <SpendTags deals={store.deals} />}
         <StampTag terms={page.shop.stamps} />
+        <InviteTag terms={page.shop.invite} />
         {store && <Coupons offerId={store.id} coupons={store.coupons} />}
         {reach && (
           <div class="shop-reach">

@@ -21,7 +21,7 @@ import { ApiFail, booted, type Cart, changeOrder, claimCoupon, claimedCoupons, f
 import { leftText, slotDayWords, slotWords, soldWords, t, unitName, whenText } from "../i18n";
 import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
-import { StampTag } from "./Stamps";
+import { InviteTag, StampTag } from "./Stamps";
 import { GoodGone, GoodPage } from "./GoodPage";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
@@ -602,6 +602,7 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         <HowChip points={page.points} rules={page.rules} onOpen={() => setHowOpen(true)} />
         <SpendTags deals={page.deals} />
         <StampTag terms={page.shop.stamps} />
+        <InviteTag terms={page.shop.invite} />
         <Coupons offerId={page.offer.id} coupons={page.coupons} />
       </section>
 
