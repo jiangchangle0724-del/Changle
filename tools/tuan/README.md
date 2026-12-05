@@ -726,6 +726,20 @@ name (an option of it too) from any of the shop's group buys (`soldCounts` in
 the merchant's). A shop's page says how many of its buyers came back, once it has 10 buyers (phone
 numbers with an order that stands): "33% 的顾客回头买过" (`repeatOf`, `repeatShare`, `again`).
 
+## 商家发券
+
+A shop's people can send its buyers a coupon (Steve's "继续", 2026-12-04), from their home
+(给顾客发券): who (everyone with an order that stands, those with two or more, those of the last 30
+days, each with how many it reaches, the latest 500 at most), what it takes off and from how much,
+7, 14 or 30 days (through the end of the last), and a line; the ticket as buyers will see it; at
+most 3 sendings a day, each listed with how many were used (`src/engine/gifts.ts`, `gifts`, 0030,
+`/tuan/api/my/shops/<slug>/gifts`). Each number reached gets a coupon, 店铺券: on 我的券 for a
+phone holding an order of that number at the shop (the soonest to run out first), and put on at
+checkout by itself where it takes the most off. One order that stands a coupon, kept by a unique
+index (`orders.gift_id`); a cancelled order gives it back; as 集点卡, it needs an earlier order of
+that number this phone holds (`OrderInput.proof`). The timer tells, by day, the phones that asked
+to hear of that number's orders at the shop ("大米团 送你一张券").
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

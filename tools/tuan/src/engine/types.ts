@@ -188,6 +188,8 @@ export interface Order {
   /** 预约时间: the time booked, when it starts and ends (src/engine/slots.ts), or none */
   slotAt?: number | null;
   slotEnd?: number | null;
+  /** 商家发券: the shop's coupon it used, or none */
+  giftId?: string | null;
 }
 
 /** What an item is called where it's ordered, listed or counted: its name, and its option where it has one ("淡水珍珠项链 · 45cm"). */

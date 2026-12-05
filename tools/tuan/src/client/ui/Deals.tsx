@@ -3,13 +3,14 @@
 // get now and what a little more would, with goods to fill it (凑单); checkout takes a code, which
 // the server checks there and again as the order goes in; an order lists what came off.
 import { STAMP_CODE } from "../../engine/stamps";
+import { GIFT_CODE } from "../../engine/gifts";
 import { useState } from "preact/hooks";
-import type { CodeCheck, CouponsPage } from "../../api";
+import type { CodeCheck, CouponsPage, GiftView } from "../../api";
 import { BASE } from "../../base";
 import { bestSpend, nextSpend, type Applied, type CodeDeal, type Coupon, type SpendDeal } from "../../engine/deals";
 import type { Multi } from "../../engine/multi";
 import { ApiFail, checkCode, claimCoupon, claimedCoupons, photoUrl } from "../api";
-import { leftText, t } from "../i18n";
+import { dayText, leftText, t } from "../i18n";
 import { IconPlus, money } from "./common";
 
 /** 满 $50.00 减 $5.00 */
@@ -35,7 +36,9 @@ export function DealLines({ deals }: { deals: readonly Applied[] }) {
       {deals.map((deal) => (
         <div key={`${deal.kind}:${deal.code}:${deal.name}`} class="sums-saved">
           <dt>
-            {deal.kind === "multi"
+            {deal.kind === "code" && deal.code === GIFT_CODE
+              ? t("dealGiftLine", { terms: codeTerms(deal) })
+              : deal.kind === "multi"
               ? t("dealMultiLine", { deal: multiText({ n: deal.min, pct: deal.percent }), name: deal.name })
               : deal.kind === "spend"
                 ? t("dealSpendLine", { deal: spendText(deal) })
@@ -175,6 +178,27 @@ export function MyCoupon({ offer, coupon, now }: { offer: CouponsPage["offers"][
   );
 }
 
+/** A code as checkout names it: the ones a phone's number has, by what they are (集点卡券, 店铺券); a typed one as typed. */
+const codeName = (code: string): string => (code === STAMP_CODE ? t("stampCoupon") : code === GIFT_CODE ? t("giftCoupon") : code);
+
+/** 店铺券 on 我的券: a coupon a shop sent this phone's number, from how much and through when, the shop's line under it; the way to the shop. */
+export function GiftTicket({ gift }: { gift: GiftView }) {
+  const terms = gift.min ? t("couponMin", { m: money(gift.min) }) : t("couponAny");
+  return (
+    <li class={`coupon coupon-mine coupon-gift${gift.note ? " coupon-noted" : ""}`}>
+      <span class="coupon-off">{money(gift.off)}</span>
+      <span class="coupon-terms">{terms}</span>
+      <span class="coupon-where">
+        {t("giftFrom", { shop: gift.shop.name })} · {t("giftUntil", { date: dayText(gift.until) })}
+      </span>
+      {gift.note && <span class="coupon-note">{gift.note}</span>}
+      <a class="coupon-take" href={`${BASE}/s/${gift.shop.slug}`} aria-label={t("giftUseLabel", { shop: gift.shop.name, what: `${codeTerms({ off: gift.off, percent: 0 })} · ${terms}` })}>
+        {t("couponUse")}
+      </a>
+    </li>
+  );
+}
+
 /** What a code the server turned down was. */
 export function codeTrouble(code: string): string {
   return t(code === "code" ? "errCode" : code === "codeused" ? "errCodeUsed" : code === "codeonce" ? "errCodeOnce" : code === "limit" ? "limit" : code === "network" ? "netDown" : "failed");
@@ -207,13 +231,13 @@ export function CodeField({ offerId, phone, goods, applied, auto = false, proble
         <span class="field-label">{t("dealCodeLabel")}</span>
         <div class="save-code">
           <span class="item-tag item-tag-deal">
-            {applied.code === STAMP_CODE ? t("stampCoupon") : applied.code} · {codeTerms(applied)}
+            {codeName(applied.code)} · {codeTerms(applied)}
           </span>
-          <button type="button" class="link-btn" aria-label={t("dealCodeRemove", { code: applied.code === STAMP_CODE ? t("stampCoupon") : applied.code })} onClick={() => onApplied(null)}>
+          <button type="button" class="link-btn" aria-label={t("dealCodeRemove", { code: codeName(applied.code) })} onClick={() => onApplied(null)}>
             {t("dealCodeOff")}
           </button>
         </div>
-        {auto && <p class="hint">{t(applied.code === STAMP_CODE ? "stampAuto" : "dealCodeAuto")}</p>}
+        {auto && <p class="hint">{t(applied.code === STAMP_CODE ? "stampAuto" : applied.code === GIFT_CODE ? "giftAuto" : "dealCodeAuto")}</p>}
         {goods < applied.min && <p class="problem">{t("dealCodeMin", { m: money(applied.min) })}</p>}
         {problem && goods >= applied.min && <p class="problem">{problem}</p>}
       </div>

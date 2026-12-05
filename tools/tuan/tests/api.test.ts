@@ -2,9 +2,10 @@
 // from migrations/). The rooms server it asks about sign-ins is a stand-in (tests/rooms/worker.ts).
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { STAMP_CODE } from "../src/engine/stamps";
+import { GIFT_CODE } from "../src/engine/gifts";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -14,7 +15,7 @@ import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
-import { actPass, pushKeys, remindSlots, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { actPass, pushKeys, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { clockOf } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
@@ -1240,6 +1241,72 @@ describe("已售 and 回头客", () => {
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.again).toBe(31);
     // a shop with too few buyers yet doesn't say
     expect((await get<ShopPage>(`/shops/${(await start()).slug}`)).data.again).toBeNull();
+  });
+});
+
+describe("商家发券", () => {
+  const gifts = (at: Started, session: string = SESSION.leader) => get<GiftsPage>(`/my/shops/${at.slug}/gifts`, { session });
+  const send = (at: Started, terms: Record<string, unknown>) => post<GiftsPage>(`/my/shops/${at.slug}/gifts`, terms, { session: SESSION.leader });
+  const mine = async (held: { code: string; tail: string }[]) => (await post<MinePage>("/orders/mine", { orders: held })).data.gifts;
+  const TERMS = { who: "again", off: 500, min: 0, days: 7, note: "谢谢支持！" };
+
+  it("a shop's people send a coupon to the buyers they choose; it's on those numbers' 我的券, used once at checkout by a phone that holds one of the number's orders", async () => {
+    const at = await start();
+    // three buyers: one twice, one once, one long ago
+    const a1 = (await place(at, [["五常大米", 1000]], { phone: "604-555-0171" })).data.order.code;
+    const a2 = (await place(at, [["土鸡蛋", 1000]], { phone: "604-555-0171" })).data.order.code;
+    const b1 = (await place(at, [["五常大米", 1000]], { phone: "604-555-0172" })).data.order.code;
+    const c1 = (await place(at, [["五常大米", 1000]], { phone: "604-555-0173" })).data.order.code;
+    await env.DB.prepare("UPDATE orders SET created_at = ? WHERE code = ?").bind(Date.now() - 40 * DAY, c1).run();
+    expect((await gifts(at)).data).toEqual({ buyers: { all: 3, again: 1, recent: 2 }, batches: [], left: 3 });
+    expect(said(await gifts(at, SESSION.visitor))).toBe("403 forbidden");
+    // terms that don't hold, and no one to send to
+    expect(said(await send(at, { ...TERMS, off: 0 }))).toBe("400 gift");
+    expect(said(await send(at, { ...TERMS, min: 300 }))).toBe("400 gift");
+    // to the one who came back
+    const sent = await send(at, TERMS);
+    expect(sent.data.batches).toEqual([{ at: expect.any(Number), off: 500, min: 0, until: expect.any(Number), note: "谢谢支持！", sent: 1, used: 0 }]);
+    expect(sent.data.left).toBe(2);
+    const [gift] = await mine([{ code: a1, tail: "0171" }]);
+    expect(gift).toEqual({ id: expect.stringMatching(/^[0-9a-f]{16}$/), off: 500, min: 0, until: sent.data.batches[0].until, note: "谢谢支持！", shop: { slug: at.slug, name: "大米团（测试）" }, tail: "0171", proof: a1 });
+    expect(await mine([{ code: b1, tail: "0172" }])).toEqual([]);
+    // used: not without the phone's order, nor by another number, nor with another's coupon
+    const using = (more: Record<string, unknown>) => place(at, [["五常大米", 1000]], { phone: "604-555-0171", code: GIFT_CODE, gift: gift.id, ...more });
+    expect(said(await using({}))).toBe("400 code");
+    expect(said(await using({ proof: b1 }))).toBe("400 code");
+    expect(said(await place(at, [["五常大米", 1000]], { phone: "604-555-0172", code: GIFT_CODE, gift: gift.id, proof: b1 }))).toBe("400 code");
+    const used = await using({ proof: a2 });
+    expect(used.status).toBe(201);
+    expect(used.data.order).toMatchObject({ goods: 3800, off: 500, deals: [{ kind: "code", code: GIFT_CODE, off: 500, cents: 500 }] });
+    // once; then it's off 我的券, and the sending says it was used
+    expect(said(await using({ proof: a2 }))).toBe("400 code");
+    expect(await mine([{ code: a1, tail: "0171" }])).toEqual([]);
+    expect((await gifts(at)).data.batches[0]).toMatchObject({ sent: 1, used: 1 });
+    // changed, the order keeps it; cancelled, it's back
+    const code = used.data.order.code;
+    expect(said(await post(`/orders/${code}`, order(at, [["五常大米", 2000]], { phone: "604-555-0171", code: GIFT_CODE }), { tail: "0171" }))).toBe("ok");
+    expect((await sheets(at)).orders.find((one) => one.code === code)).toMatchObject({ dealCode: GIFT_CODE, giftId: gift.id, off: 500 });
+    expect(said(await post(`/orders/${code}/cancel`, {}, { tail: "0171" }))).toBe("ok");
+    expect(await mine([{ code: a1, tail: "0171" }])).toMatchObject([{ id: gift.id }]);
+    // run out: gone from 我的券, and no use
+    await env.DB.prepare("UPDATE gifts SET until = ? WHERE id = ?").bind(Date.now() - 1, gift.id).run();
+    expect(await mine([{ code: a1, tail: "0171" }])).toEqual([]);
+    expect(said(await using({ proof: a2 }))).toBe("400 code");
+    // everyone, then a third sending: then no more today
+    expect((await send(at, { ...TERMS, who: "all" })).data.batches[0]).toMatchObject({ sent: 3 });
+    expect((await send(at, { ...TERMS, who: "recent" })).data).toMatchObject({ left: 0, batches: [{ sent: 2 }, { sent: 3 }, { sent: 1 }] });
+    expect(said(await send(at, TERMS))).toBe("429 giftlimit");
+  });
+
+  it("says when no buyer is one of those chosen, and keeps a coupon to one order when two want it at once", async () => {
+    const at = await start();
+    const one = (await place(at, [["五常大米", 1000]], { phone: "604-555-0174" })).data.order.code;
+    expect(said(await send(at, TERMS))).toBe("400 giftnone");
+    expect(said(await send(at, { ...TERMS, who: "all" }))).toBe("ok");
+    const [gift] = await mine([{ code: one, tail: "0174" }]);
+    const using = () => place(at, [["五常大米", 1000]], { phone: "604-555-0174", code: GIFT_CODE, gift: gift.id, proof: one });
+    const both = await Promise.all([using(), using()]);
+    expect(both.map(said).sort()).toEqual(["400 code", "ok"]);
   });
 });
 
@@ -2834,6 +2901,26 @@ describe("手机推送", () => {
     expect(await look(slot.at - 30 * 60_000)).toEqual([]);
     expect((await env.DB.prepare("SELECT slot_told FROM orders WHERE code = ?").bind(quiet).first<{ slot_told: number | null }>())?.slot_told).toBe(slot.at - 30 * 60_000);
     expect(await look(slot.at + 60_000)).toEqual([]);
+  });
+
+  it("商家发券: the timer tells the phones that asked of a number's orders at the shop of the coupon it was sent, once; not a number with none", async () => {
+    const at = await start();
+    const one = (await place(at, [["五常大米", 1000]], { phone: "604-555-0181" })).data.order.code;
+    await place(at, [["五常大米", 1000]], { phone: "604-555-0182" });
+    const asked = await phone("gift");
+    expect((await post<PushState>("/orders/push", { do: "on", sub: asked.sub, lang: "zh", orders: [{ code: one, tail: "0181" }] })).data).toEqual({ on: true, orders: 1 });
+    expect(said(await post(`/my/shops/${at.slug}/gifts`, { who: "all", off: 500, min: 3000, days: 7, note: "谢谢支持！" }, { session: SESSION.leader }))).toBe("ok");
+    await pushed();
+    const look = async () => {
+      await tellGifts(env, Date.now());
+      return Promise.all(to(await pushed(), asked.endpoint).map(asked.read));
+    };
+    const [told] = await look();
+    expect(told).toEqual({ t: "大米团（测试） 送你一张券", b: expect.stringMatching(/^减 \$5\.00 · 满 \$30\.00 可用 · 有效期至 \d{1,2}月\d{1,2}日 · 谢谢支持！$/), u: "/tuan/me", g: expect.stringMatching(/^gift-[0-9a-f]{16}$/) });
+    expect(await look()).toEqual([]);
+    // both coupons are marked, the one with no phone too
+    const { results } = await env.DB.prepare("SELECT told FROM gifts g JOIN shops s ON s.id = g.shop_id WHERE s.slug = ?").bind(at.slug).all<{ told: number | null }>();
+    expect(results.map((row) => row.told !== null)).toEqual([true, true]);
   });
 
   it("上新提醒: a phone told of what's new at the shops it kept, by the timer: a group buy opened, goods of the shop's own added; once each, and not after it asks no more", async () => {

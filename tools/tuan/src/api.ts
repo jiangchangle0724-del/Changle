@@ -1,6 +1,7 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { StampState, StampTerms } from "./engine/stamps";
+import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
 import type { OfferError } from "./engine/offer";
 import type { RefusalCode } from "./engine/order";
@@ -39,6 +40,9 @@ export type ApiErrorCode =
   | "reply" // sending an application back needs a word on what to change
   | "decided" // the application was answered already
   | "stamps" // 集点卡 terms that don't hold (src/engine/stamps.ts)
+  | "gift" // 商家发券: a coupon that doesn't hold (src/engine/gifts.ts)
+  | "giftnone" // 商家发券: no buyer of the shop is one of those chosen
+  | "giftlimit" // 商家发券: the shop has sent as many times as it may today
   | "notyet" // a review waits until the order is in its buyer's hands (handed over or sent)
   | "reviewed" // this order has its review already
   | "photo" // not a picture this keeps: a JPEG or WebP, its two copies no bigger than allowed (src/server/photos.ts)
@@ -262,10 +266,25 @@ export interface MineCard {
   slot?: { at: number; end: number } | null;
 }
 
-/** 我的: the orders this phone holds, and 集点卡: each shop's card for each number they were placed with. */
+/** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
 export interface MinePage {
   orders: MineCard[];
   stamps: StampView[];
+  gifts: GiftView[];
+}
+
+/** 商家发券 (src/engine/gifts.ts): a coupon a shop sent this phone's number, the number's last four, and one of this phone's orders of it at the shop (what an order using it shows). */
+export interface GiftView extends Gift {
+  shop: { slug: string; name: string };
+  tail: string;
+  proof: string;
+}
+
+/** 商家发券, for the shop's people: how many each choice of who reaches, the latest sendings, and how many more it may make today. */
+export interface GiftsPage {
+  buyers: Record<GiftWho, number>;
+  batches: { at: number; off: number; min: number; until: number; note: string; sent: number; used: number }[];
+  left: number;
 }
 
 /**
@@ -436,8 +455,11 @@ export interface OrderInput {
   code?: string;
   /** 预约时间: the start of the time picked, where the group buy has times to book (not for what's mailed) */
   slot?: number;
-  /** 集点卡: with the code 集点卡, the code of an earlier order of this number at the shop that this phone holds */
+  /** 集点卡 and 店铺券: with their code, the code of an earlier order of this number at the shop that this phone holds (`stampProof`: as pages before 店铺券 sent it) */
+  proof?: string;
   stampProof?: string;
+  /** 店铺券: with its code, the coupon's id */
+  gift?: string;
 }
 
 /** An order as its buyer sees it. */
