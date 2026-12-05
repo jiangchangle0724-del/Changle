@@ -1366,3 +1366,31 @@ test("顾客备注和标签: the merchant tags a customer and notes something; t
   await expect(card.locator(".cust-tag")).toHaveText(["熟客", "VIP"]);
   await expect(card.locator(".cust-note")).toHaveText("不要香菜，送到楼下");
 });
+
+test("订单批量操作: the merchant picks several orders and confirms them, then picks all and hands them over, together", async ({ browser, request }) => {
+  const at = await start(request);
+  for (const [name, tail] of [["王阿姨", "61"], ["李雷", "62"], ["韩梅梅", "63"]]) await order(request, at.id, { name, phone: `604 555 01${tail}` }, [["五常大米 10kg", 1000]]);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${at.id}`);
+  await expect(merchant.locator(".order-pick")).toHaveCount(0);
+  await merchant.getByRole("button", { name: "批量处理" }).click();
+  await merchant.locator(".order", { hasText: "王阿姨" }).locator(".order-pick").click();
+  await merchant.locator(".order", { hasText: "李雷" }).locator(".order-pick").click();
+  await expect(merchant.getByRole("checkbox", { name: "选第 1 单（王阿姨）" })).toBeChecked();
+  await expect(merchant.locator(".bulk-dock")).toContainText("已选 2 单");
+  await fits(merchant, "orders picked to move together");
+  await merchant.locator(".bulk-dock").getByRole("button", { name: "确认" }).click();
+  await expect(merchant.getByText("确认了 2 单")).toBeVisible();
+  await expect(merchant.locator(".order.order-ok")).toHaveCount(2);
+  await expect(merchant.locator(".bulk-dock")).toHaveCount(0);
+  // all of them, handed over
+  await merchant.getByRole("button", { name: "全选" }).click();
+  await expect(merchant.locator(".bulk-dock")).toContainText("已选 3 单");
+  await merchant.locator(".bulk-dock").getByRole("button", { name: "已取货" }).click();
+  await expect(merchant.getByText("3 单标为已取货")).toBeVisible();
+  const picked = await (await request.get(`/tuan/api/my/offers/${at.id}`, { headers: as(SESSION.leader) })).json();
+  expect((picked as { orders: { pickedAt: number | null }[] }).orders.every((one) => one.pickedAt !== null)).toBe(true);
+  // done: the boxes go
+  await merchant.getByRole("button", { name: "完成" }).click();
+  await expect(merchant.locator(".order-pick")).toHaveCount(0);
+});

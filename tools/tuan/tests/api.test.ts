@@ -7,7 +7,7 @@ import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1534,6 +1534,34 @@ describe("商品问答", () => {
     const rice = (await page(at)).items.find((item) => item.name.startsWith("五常大米"))!;
     for (let n = 0; n < 10; n++) expect((await post(`/offers/${at.id}/goods/${rice.id}/questions`, { words: `问题 ${n}`, asker: ASKER })).status).toBe(201);
     expect(said(await post(`/offers/${at.id}/goods/${rice.id}/questions`, { words: "再问一个", asker: ASKER }))).toBe("429 limit");
+  });
+});
+
+describe("订单批量操作", () => {
+  it("one move on many of a group buy's orders: each as from its card (its buyer told, 邀请有礼 thanked); those already so, cancelled, or another group buy's passed by; its people only", async () => {
+    const at = await start();
+    const codes: string[] = [];
+    for (const n of ["61", "62", "63"]) codes.push((await place(at, [["五常大米", 1000]], { name: `买家${n}`, phone: `604-555-01${n}` })).data.order.code);
+    const gone = (await place(at, [["五常大米", 1000]], { phone: "604-555-0164" })).data.order.code;
+    expect(said(await post(`/orders/${gone}/cancel`, {}, { tail: "0164" }))).toBe("ok");
+    const other = await start();
+    const elsewhere = (await place(other, [["五常大米", 1000]], { phone: "604-555-0165" })).data.order.code;
+    const bulk = (body: unknown, session: string = SESSION.leader) => post<BulkMoved>(`/my/offers/${at.id}/orders`, body, { session });
+    expect(said(await bulk({ do: "confirm", codes }, SESSION.visitor))).toBe("403 forbidden");
+    expect(said(await bulk({ do: "cancel", codes }))).toBe("400 bad");
+    expect(said(await bulk({ do: "confirm", codes: [] }))).toBe("400 bad");
+    expect(said(await bulk({ do: "confirm", codes: [codes[0], codes[0]] }))).toBe("400 bad");
+    // one confirmed by hand first: passed by, as are the cancelled one and another group buy's
+    expect(said(await move(codes[0], { do: "confirm" }))).toBe("ok");
+    expect((await bulk({ do: "confirm", codes: [...codes, gone, elsewhere] })).data).toEqual({ done: 2, passed: 3 });
+    const status = async () => Object.fromEntries((await sheets(at)).orders.map((one) => [one.code, [one.status, one.paidAt !== null, one.pickedAt !== null]]));
+    expect(await status()).toEqual({ [codes[0]]: ["confirmed", false, false], [codes[1]]: ["confirmed", false, false], [codes[2]]: ["confirmed", false, false], [gone]: ["cancelled", false, false] });
+    expect((await bulk({ do: "paid", codes: codes.slice(1) })).data).toEqual({ done: 2, passed: 0 });
+    expect((await bulk({ do: "picked", codes })).data).toEqual({ done: 3, passed: 0 });
+    expect((await bulk({ do: "picked", codes })).data).toEqual({ done: 0, passed: 3 });
+    expect(await status()).toMatchObject({ [codes[0]]: ["confirmed", false, true], [codes[1]]: ["confirmed", true, true], [codes[2]]: ["confirmed", true, true] });
+    // (another group buy's order wasn't touched)
+    expect((await sheets(other)).orders[0]).toMatchObject({ status: "new", pickedAt: null });
   });
 });
 
