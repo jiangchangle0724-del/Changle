@@ -19,7 +19,7 @@ import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
-import { IconBox, IconEye, IconLink, IconPalette, IconPoster, IconTicket } from "./icons-my";
+import { IconBox, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { GiftSheet } from "./Gifts";
 import { OwnerPanel } from "./Owner";
@@ -405,6 +405,14 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
           <span>{t("giftTile")}</span>
           <IconNext size={16} />
         </button>
+      )}
+      {/* 顾客名单: each customer once, to find, call, and send some a coupon */}
+      {!asked && shop.status !== "pending" && (
+        <a class="how-chip cust-chip" href={`${BASE}/my/s/${shop.slug}/customers`}>
+          <IconPeople />
+          <span>{t("custTile")}</span>
+          <IconNext size={16} />
+        </a>
       )}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
       {gifting && <GiftSheet slug={shop.slug} name={shop.name} onClose={() => setGifting(false)} />}

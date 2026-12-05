@@ -5,6 +5,7 @@
 //   /tuan/my/t/<group buy>/edit  changing it
 //   /tuan/my/new/<shop>          starting one in a shop (…?from=<group buy> starts from that one)
 //   /tuan/my/s/<shop>            what a shop says about itself
+//   /tuan/my/s/<shop>/customers  顾客名单: its customers, to find, sort, call, and send some a coupon
 //   /tuan/my/apply               asking to open a shop, a step at a time
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
 import "./i18n-my";
@@ -13,6 +14,7 @@ import { Editor } from "./ui/Editor";
 import { NotFound } from "./ui/Home";
 import { My } from "./ui/My";
 import { MyOfferView } from "./ui/MyOffer";
+import { Customers } from "./ui/Customers";
 import { ShopEdit } from "./ui/ShopEdit";
 
 /** `parts`: the address after /tuan, the first being "my". */
@@ -23,6 +25,7 @@ export function MyPage({ parts, query }: { parts: string[]; query: URLSearchPara
   if (parts.length === 3 && b === "t" && OFFER_RE.test(c)) return <MyOfferView offerId={c} />;
   if (parts.length === 4 && b === "t" && OFFER_RE.test(c) && d === "edit") return <Editor slug={null} from={null} offerId={c} />;
   if (parts.length === 3 && b === "s" && SLUG_RE.test(c)) return <ShopEdit slug={c} />;
+  if (parts.length === 4 && b === "s" && SLUG_RE.test(c) && d === "customers") return <Customers slug={c} />;
   if (parts.length === 3 && b === "new" && SLUG_RE.test(c)) {
     const from = query.get("from") ?? "";
     return <Editor slug={c} from={OFFER_RE.test(from) ? from : null} offerId={null} />;

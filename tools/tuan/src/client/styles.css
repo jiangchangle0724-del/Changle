@@ -1672,7 +1672,8 @@ a.shop-name {
 .choice-tick {
   position: relative;
 }
-.choice-tick input {
+.choice-tick input,
+.cust-pick input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1691,15 +1692,18 @@ a.shop-name {
 .tick svg {
   visibility: hidden;
 }
-.choice-tick input:checked + .tick {
+.choice-tick input:checked + .tick,
+.cust-pick input:checked + .tick {
   border-color: var(--press);
   background: var(--press);
   color: var(--on-press);
 }
-.choice-tick input:checked + .tick svg {
+.choice-tick input:checked + .tick svg,
+.cust-pick input:checked + .tick svg {
   visibility: visible;
 }
-.choice-tick:has(input:focus-visible) {
+.choice-tick:has(input:focus-visible),
+.cust-pick:has(input:focus-visible) {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -3465,7 +3469,8 @@ button.setup-step:active {
 }
 /* the shop's reviews: all, or those with pictures; not stuck to the top in a sheet */
 .review-filter,
-.review-sort {
+.review-sort,
+.cust-sort {
   position: static;
   margin: 0;
   padding: 0 0 var(--space-2);
@@ -3532,7 +3537,8 @@ button.setup-step:active {
 }
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
 .desk-chip,
-.gift-chip {
+.gift-chip,
+.cust-chip {
   margin-top: var(--space-2);
 }
 .how-chip .rating {
@@ -6311,4 +6317,47 @@ html[data-step="back"]::view-transition-new(apply-step) {
 /* 评价提醒 (Reviews.tsx): the review form a reminder opened, ringed in the tools' amber */
 .review-asked {
   box-shadow: inset 0 0 0 2px var(--type-tool);
+}
+
+/* ---------- 顾客名单 (Customers.tsx): each customer once, a box to pick them, a call ---------- */
+.customers {
+  display: flex;
+  flex-direction: column;
+}
+.customer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.customer + .customer {
+  border-top: 1px solid var(--line-soft);
+}
+.cust-pick {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  border-radius: var(--r-pill);
+}
+.customer-who {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.customer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+}
+.customer-call {
+  flex: none;
+}
+.cust-picked {
+  flex: 1 1 auto;
+  font-weight: 700;
 }

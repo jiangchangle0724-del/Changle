@@ -783,6 +783,18 @@ have a tag (邀请有礼 · 邀来新朋友送 $5.00 券); an order's 邀朋友�
 many coupons friends brought. The shop's coupon sheet counts them apart from its own sendings
 (邀请有礼：送出 3 张，用了 1 张), and they're not among its three sendings a day.
 
+## 顾客名单
+
+A shop's people see its customers (Steve's "继续", 2026-12-04; `/tuan/my/s/<shop>/customers`, from
+their home's 顾客名单; `src/client/ui/Customers.tsx`, `GET /tuan/api/my/shops/<slug>/customers`), as
+a store's own customer list: each phone number with an order that stands once, the latest first (500
+at most): the name of their latest order, their number to call and the WeChat they last gave, how many
+orders and what they came to (less what deals took off), their latest, the friends their links
+brought (拼单) and the shop's coupons they hold unused; how many customers in all and how many came
+back. Found by a name, a number or a WeChat ID, sorted by the latest, the most orders or the most
+spent. Some picked (or all shown), 给他们发券 opens the coupon sheet for just them (`who: "picked"`,
+the numbers' last ten digits, only the shop's own customers reached).
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

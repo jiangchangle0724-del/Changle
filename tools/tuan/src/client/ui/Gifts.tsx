@@ -14,7 +14,7 @@ import { IconCheck, money, Sheet } from "./common";
 const WHO_WORDS: Record<GiftWho, Key> = { all: "giftAll", again: "giftAgain", recent: "giftRecent" };
 
 /** A coupon for some of a shop's buyers: chosen, written, seen as they'll see it, sent. */
-export function GiftSheet({ slug, name, onClose }: { slug: string; name: string; onClose: () => void }) {
+export function GiftSheet({ slug, name, picked = null, onClose, onSent }: { slug: string; name: string; picked?: string[] | null; onClose: () => void; onSent?: () => void }) {
   const [page, setPage] = useState<GiftsPage | null>(null);
   const [who, setWho] = useState<GiftWho>("all");
   const [off, setOff] = useState("5");
@@ -32,7 +32,8 @@ export function GiftSheet({ slug, name, onClose }: { slug: string; name: string;
   const offCents = cents(off);
   const minCents = min.trim() ? cents(min) : 0;
   const holds = offCents !== null && offCents > 0 && minCents !== null && (minCents === 0 || minCents > offCents);
-  const reach = page?.buyers[who] ?? 0;
+  // (顾客名单: to the ones picked there, rather than a choice of who)
+  const reach = picked ? picked.length : (page?.buyers[who] ?? 0);
   const asNow = JSON.stringify([who, off, min, days, note.trim()]);
   const done = sentAs === asNow;
   async function send() {
@@ -40,10 +41,11 @@ export function GiftSheet({ slug, name, onClose }: { slug: string; name: string;
     setBusy(true);
     setSaid(null);
     try {
-      const sent = await sendMyGifts(slug, { who, off: offCents!, min: minCents!, days, note: note.trim() });
+      const sent = await sendMyGifts(slug, { ...(picked ? { who: "picked" as const, phones: picked } : { who, phones: [] }), off: offCents!, min: minCents!, days, note: note.trim() });
       setPage(sent);
       setSentAs(asNow);
       setSaid({ ok: true, text: t("giftSent", { n: sent.batches[0]?.sent ?? reach }) });
+      onSent?.();
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setSaid({ ok: false, text: t(why === "giftlimit" ? "giftLimit" : why === "giftnone" ? "giftNone" : why === "gift" ? "giftErr" : why === "network" ? "netDown" : "editErrFailed") });
@@ -53,20 +55,24 @@ export function GiftSheet({ slug, name, onClose }: { slug: string; name: string;
   return (
     <Sheet title={t("giftTitle")} onClose={onClose}>
       <div class="stack">
-        <fieldset class="choices">
-          <legend class="field-label">{t("giftWho")}</legend>
-          {GIFT_WHO.map((one) => (
-            <label key={one} class="choice">
-              <input type="radio" name="gift-who" checked={who === one} onChange={() => setWho(one)} />
-              <span class="choice-what">
-                <span class="row-between">
-                  <strong>{t(WHO_WORDS[one])}</strong>
-                  <span class="hint">{page ? t("giftCount", { n: page.buyers[one] }) : "…"}</span>
+        {picked ? (
+          <p class="field-label">{t("giftPicked", { n: picked.length })}</p>
+        ) : (
+          <fieldset class="choices">
+            <legend class="field-label">{t("giftWho")}</legend>
+            {GIFT_WHO.map((one) => (
+              <label key={one} class="choice">
+                <input type="radio" name="gift-who" checked={who === one} onChange={() => setWho(one)} />
+                <span class="choice-what">
+                  <span class="row-between">
+                    <strong>{t(WHO_WORDS[one])}</strong>
+                    <span class="hint">{page ? t("giftCount", { n: page.buyers[one] }) : "…"}</span>
+                  </span>
                 </span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div class="fields-two">
           <label class="field">
             <span class="field-label">{t("giftOff")}</span>

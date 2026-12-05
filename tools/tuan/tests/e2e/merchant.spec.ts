@@ -1291,3 +1291,41 @@ test("on a small phone: the merchant's pages fit, and everything to tap is big e
   await expect(out.locator(".panel-title")).toHaveText("商家请先登录");
   await fits(out, "the sign-in prompt");
 });
+
+test("顾客名单: the merchant finds each customer once, sorts them, calls one, and sends the ones picked a coupon", async ({ browser, request }) => {
+  const at = await start(request);
+  await order(request, at.id, { name: "王阿姨", phone: "604 555 0151" }, [["五常大米 10kg", 1000]]);
+  await order(request, at.id, { name: "李雷", phone: "604 555 0152" }, [["五常大米 10kg", 3000]]);
+  await order(request, at.id, { name: "王小美", phone: "604 555 0151" }, [["五常大米 10kg", 1000]]);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  await merchant.locator(`a.cust-chip[href="/tuan/my/s/${at.slug}/customers"]`).click();
+  await expect(merchant).toHaveURL(new RegExp(`/tuan/my/s/${at.slug}/customers$`));
+  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） 的顾客");
+  await expect(merchant.getByText("共 2 位顾客 · 1 位回头客")).toBeVisible();
+  // the latest first; each number once, by its latest name
+  await expect(merchant.locator(".customer-who strong")).toHaveText(["王小美", "李雷"]);
+  await expect(merchant.locator(".customer").first()).toContainText("回头客");
+  await expect(merchant.locator(".customer").first()).toContainText("2 单 · $76.00");
+  // the most spent first
+  await merchant.getByRole("button", { name: "花得最多" }).click();
+  await expect(merchant.locator(".customer-who strong")).toHaveText(["李雷", "王小美"]);
+  // found by a number; called from the row
+  await merchant.locator('input[name="find"]').fill("0151");
+  await expect(merchant.locator(".customer-who strong")).toHaveText(["王小美"]);
+  await expect(merchant.locator(".customer-call")).toHaveAttribute("href", "tel:+16045550151");
+  await merchant.locator('input[name="find"]').fill("");
+  // one picked: a coupon for just them
+  await merchant.locator(".customer", { hasText: "李雷" }).locator(".cust-pick").click();
+  await expect(merchant.getByRole("checkbox", { name: "选 李雷" })).toBeChecked();
+  await expect(merchant.locator(".dock")).toContainText("已选 1 位");
+  await fits(merchant, "the customer list, one picked");
+  await merchant.getByRole("button", { name: "给他们发券" }).click();
+  const sheet = merchant.locator(".sheet");
+  await expect(sheet).toContainText("发给你选的 1 位顾客");
+  await sheet.locator('input[name="gift-off"]').fill("5");
+  await sheet.getByRole("button", { name: "发给 1 位顾客" }).click();
+  await expect(sheet.locator(".gift-sent")).toBeVisible();
+  await merchant.keyboard.press("Escape");
+  await expect(merchant.locator(".customer", { hasText: "李雷" })).toContainText("有 1 张券没用");
+});
