@@ -918,3 +918,49 @@ test("已售 and 回头客: a good in enough orders says so on its row and its t
   await expect(page.locator(".shop-again")).toHaveText("33% of buyers came back");
   await expect(page.locator(".good-cell", { hasText: "五常大米 10kg" }).locator(".good-sold")).toHaveText("12 orders");
 });
+
+test("商家发券: the merchant sends its buyers a coupon from home; the buyer finds it on 我的券 and it goes on at checkout by itself", async ({ browser, request }) => {
+  const { url } = await start(request);
+  const page = await phone(browser);
+  await orderRice(page, url);
+
+  // the merchant: who gets it (with how many), the coupon, its line, the ticket as buyers will see it; sent
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  await merchant.getByRole("button", { name: "给顾客发券" }).first().click();
+  const sheet = merchant.locator(".sheet");
+  await expect(sheet.locator(".choice", { hasText: "所有买过的顾客" })).toContainText("1 位");
+  await sheet.locator('input[name="gift-off"]').fill("5");
+  await sheet.locator('input[name="gift-note"]').fill("谢谢支持！");
+  await expect(sheet.locator(".coupon-gift")).toContainText("$5.00");
+  await expect(sheet.locator(".coupon-gift .coupon-note")).toHaveText("谢谢支持！");
+  await fits(merchant, "the coupon sheet");
+  await sheet.getByRole("button", { name: "发给 1 位顾客" }).click();
+  await expect(sheet.locator(".gift-sent")).toHaveText("发好了：1 位顾客会在「我的券」里看到。");
+  await expect(sheet.locator(".gift-batches li")).toHaveCount(1);
+  await expect(sheet.locator(".gift-batches li")).toContainText("发了 1 张，用了 0 张");
+  // (sent: the button rests, so a second tap doesn't send it again)
+  await expect(sheet.getByRole("button", { name: "已发出" })).toBeDisabled();
+
+  // the buyer: on 我的券, the way to the shop
+  await page.goto("/tuan/me");
+  const ticket = page.locator(".coupon-gift");
+  await expect(ticket.locator(".coupon-off")).toHaveText("$5.00");
+  await expect(ticket.locator(".coupon-where")).toContainText("大米团（测试） 送你的 · 有效期至");
+  await expect(ticket.locator(".coupon-note")).toHaveText("谢谢支持！");
+  await fits(page, "我的券 with a shop's coupon");
+
+  // checkout: on by itself
+  await page.goto(url);
+  await add(page, "五常大米 10kg");
+  await toCheckout(page);
+  await choose(page, "温哥华西区");
+  await expect(page.locator(".save-code .item-tag-deal")).toHaveText("店铺券 · 减 $5.00");
+  await expect(page.getByText("已自动用上店家送的券")).toBeVisible();
+  await page.getByRole("button", { name: "提交订单 · $33.00" }).click();
+  await expect(page).toHaveURL(ORDER_URL);
+  await expect(page.locator(".sums-saved")).toHaveText("店铺券（减 $5.00）−$5.00");
+  // used: off 我的券
+  await page.goto("/tuan/me");
+  await expect(page.locator(".coupon-gift")).toHaveCount(0);
+});

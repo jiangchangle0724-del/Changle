@@ -22,3 +22,5 @@ export const IconPalette = () =>
     2,
   );
 
+/** 商家发券: a ticket, its tear dashed. */
+export const IconTicket = () => svg(20, <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h13A1.5 1.5 0 0 1 20 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 16.5V14a2 2 0 0 0 0-4zM14.5 6.5v1.5M14.5 11.25v1.5M14.5 16v1.5" />, 2);

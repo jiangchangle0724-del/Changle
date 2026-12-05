@@ -2,6 +2,7 @@
 // priced. Pure rules; the server keeps the result (src/server/store.ts).
 import { slotFor } from "./slots";
 import { STAMP_CODE, stampDeal, type StampTerms } from "./stamps";
+import { GIFT_CODE, giftDeal, type Gift } from "./gifts";
 import { codeDeal, dealsFor, typedCode, type Applied, type CodeDeal } from "./deals";
 import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
@@ -120,6 +121,8 @@ export interface Before {
   slotKept?: number | null;
   /** 集点卡: the terms of the coupon this number has to use at the shop (the order being changed aside), or none */
   stamp?: StampTerms | null;
+  /** 商家发券: the shop's coupon this number was sent and asks to use (not used by another order, not run out), or none */
+  gift?: Pick<Gift, "off" | "min"> | null;
 }
 const NOTHING: Before = { orders: 0, items: new Map() };
 const NO_SLOTS: ReadonlyMap<number, number> = new Map();
@@ -203,8 +206,8 @@ export function takeOrder(input: unknown, book: OfferBook, now: number, had: Bef
   const typed = typedCode(raw.code);
   let code: CodeDeal | null = null;
   if (typed !== null) {
-    // (集点卡: the shop's card's coupon, where this number has one to use)
-    code = typed === STAMP_CODE ? (had.stamp ? stampDeal(had.stamp) : null) : codeDeal(book.deals, typed);
+    // (集点卡: the shop's card's coupon, where this number has one to use; 店铺券: the one the shop sent it)
+    code = typed === STAMP_CODE ? (had.stamp ? stampDeal(had.stamp) : null) : typed === GIFT_CODE ? (had.gift ? giftDeal(had.gift) : null) : codeDeal(book.deals, typed);
     if (!code) return refuse("code");
     if (left < code.min) return refuse("codemin", { min: code.min });
     const uses = had.code ?? { used: 0, mine: 0 };

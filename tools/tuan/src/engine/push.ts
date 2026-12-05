@@ -7,7 +7,7 @@
 import { dollars } from "./money";
 import { dueOf } from "./summary";
 import type { Sale } from "./sale";
-import { vancouverHour } from "./time";
+import { vancouverDay, vancouverHour } from "./time";
 import { clockOf, slotOf, slotText } from "./slots";
 import { weighed, type OfferBook, type Order, type Unit } from "./types";
 
@@ -172,6 +172,20 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
     return zh ? ["到货了，按约好的时间送", line || where] : ["In: coming as arranged", line || where];
   })();
   return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
+}
+
+/**
+ * 商家发券: a shop sent this phone's number a coupon ("大米团 送你一张券", "减 $5.00 · 满 $30.00 可用 ·
+ * 有效期至 12月18日", the shop's line after). A tap opens 我的, where its coupons are.
+ */
+export function giftMessage(lang: PushLang, gift: { id: string; off: number; min: number; until: number; note: string; name: string }): PushMessage {
+  const zh = lang === "zh";
+  const [, month, date] = vancouverDay(gift.until).split("-").map(Number);
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const terms = zh
+    ? [`减 ${dollars(gift.off)}`, gift.min ? `满 ${dollars(gift.min)} 可用` : "", `有效期至 ${month}月${date}日`]
+    : [`${dollars(gift.off)} off`, gift.min ? `from ${dollars(gift.min)}` : "", `good through ${MONTHS[month - 1]} ${date}`];
+  return { t: zh ? `${gift.name} 送你一张券` : `${gift.name} sent you a coupon`, b: [...terms, gift.note].filter(Boolean).join(" · "), u: "/tuan/me", g: `gift-${gift.id}` };
 }
 
 /**

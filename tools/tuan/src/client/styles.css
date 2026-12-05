@@ -3528,8 +3528,9 @@ button.setup-step:active {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
-/* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right */
-.desk-chip {
+/* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
+.desk-chip,
+.gift-chip {
   margin-top: var(--space-2);
 }
 .how-chip .rating {
@@ -6141,4 +6142,47 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--success-ink);
   font-size: var(--text-sm);
   font-weight: 700;
+}
+
+/* ---------- 商家发券 (Gifts.tsx, Deals.tsx GiftTicket): a shop's coupon on 我的券, and the sheet that sends it ---------- */
+.coupon-gift.coupon-noted {
+  grid-template-rows: auto auto auto auto;
+}
+.coupon-gift.coupon-noted .coupon-where {
+  padding-bottom: 0;
+}
+.coupon-gift.coupon-noted .coupon-take {
+  grid-row: 1 / span 4;
+}
+.coupon-note {
+  grid-row: 4;
+  padding-bottom: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.gift-sent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--success-ink);
+  font-weight: 700;
+}
+.gift-batches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gift-batches li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
 }

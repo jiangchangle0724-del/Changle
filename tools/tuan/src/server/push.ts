@@ -8,9 +8,9 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { GOODS_PER_PHONE, keptMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import { giftMessage, GOODS_PER_PHONE, keptMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
 import type { OfferBook } from "../engine/types";
-import { loadBook, lookGoods, markSlotsTold, slotsSoon } from "./store";
+import { loadBook, lookGoods, markGiftsTold, markSlotsTold, ordersOfNumber, slotsSoon, untoldGifts } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -287,6 +287,35 @@ export async function remindSlots(env: Env, now: number): Promise<void> {
   }
   // (marked first: a run cut short tells no one twice)
   await markSlotsTold(env.DB, told, now);
+  await sendPushes(env, sends, now);
+}
+
+// ---------- 商家发券: a shop sent a number a coupon ----------
+
+/** Phones told of a coupon in one run of the timer, coupons looked at, and how long one stays worth telling of. */
+const GIFT_PHONES_PER_RUN = 10;
+const GIFTS_LOOKED_MAX = 100;
+const GIFT_TELL_WITHIN = 3 * 86_400_000;
+
+/**
+ * Each run of the timer by day: the coupons sent lately that no phone was told of, the oldest first.
+ * Each number's phones that asked to hear of its orders at that shop are told once ("大米团 送你一张券");
+ * a number with none is marked too. A coupon whose phones don't fit this run waits for the next.
+ */
+export async function tellGifts(env: Env, now: number): Promise<void> {
+  const gifts = await untoldGifts(env.DB, now - GIFT_TELL_WITHIN, GIFTS_LOOKED_MAX);
+  if (!gifts.length) return;
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const told: string[] = [];
+  for (const gift of gifts) {
+    const codes = await ordersOfNumber(env.DB, gift.shopId, gift.phoneKey, ORDERS_PER_PHONE);
+    const phones = [...new Map((codes.length ? await subsOf(env.DB, "order", codes) : []).map((sub) => [sub.endpoint, sub])).values()];
+    if (phones.length && sends.length + phones.length > GIFT_PHONES_PER_RUN) continue;
+    for (const sub of phones) sends.push({ sub, message: giftMessage(sub.lang, gift) });
+    told.push(gift.id);
+  }
+  // (marked first: a run cut short tells no one twice)
+  await markGiftsTold(env.DB, told, now);
   await sendPushes(env, sends, now);
 }
 

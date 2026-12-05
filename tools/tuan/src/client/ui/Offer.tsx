@@ -2,7 +2,7 @@
 // the bottom, who's in, and checkout on one screen. The same page changes an order that was placed
 // from this phone (…/t/<group buy>?change=<order code>).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { CodeCheck, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
+import type { CodeCheck, GiftView, GoodTalk, OfferPage, OrderInput, OrderPage, PublicItem, ShopGood, StampView } from "../../api";
 import { BASE } from "../../base";
 import { bestCoupon, bestSpend, dealsFor, fillGoal, fillOrder, type Applied, type Coupon } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
@@ -11,6 +11,7 @@ import { caseFill } from "../../engine/cases";
 import { deliveryFee } from "../../engine/order";
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import { STAMP_CODE } from "../../engine/stamps";
+import { GIFT_CODE } from "../../engine/gifts";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { POSTCODE_RE } from "../../engine/order";
 import { fullName, weighed, type How } from "../../engine/types";
@@ -1158,19 +1159,28 @@ function Checkout({
   );
   const left = goods - centsOf(multi);
   // 集点卡: this phone's cards at the shop (one for each number it ordered with), and the one for the number now, with a coupon to use
+  // (and 店铺券: the coupons the shop sent those numbers)
   const [stampCards, setStampCards] = useState<StampView[]>([]);
+  const [gifts, setGifts] = useState<GiftView[]>([]);
   useEffect(() => {
     const held = myOrders();
-    if (!page.shop.stamps || !held.length) return;
+    if (!held.length) return;
     lookMine(held.map(({ code, tail }) => ({ code, tail }))).then(
-      (got) => setStampCards(got.stamps.filter((card) => card.shop.slug === page.shop.slug)),
+      (got) => {
+        setStampCards(got.stamps.filter((card) => card.shop.slug === page.shop.slug));
+        setGifts(got.gifts.filter((gift) => gift.shop.slug === page.shop.slug));
+      },
       () => undefined,
     );
   }, []);
-  const stampCard = stampCards.find((card) => card.rewards > 0 && card.tail === (was ? was.tail : lastFour(phoneDigits(phone) ?? ""))) ?? null;
+  const tailNow = was ? was.tail : lastFour(phoneDigits(phone) ?? "");
+  const stampCard = stampCards.find((card) => card.rewards > 0 && card.tail === tailNow) ?? null;
   const stamp: CodeCheck | null = stampCard && { code: STAMP_CODE, off: stampCard.off, percent: 0, min: stampCard.min };
-  // what goes on by itself: the claimed coupon or the card's, whichever takes more off now
-  const auto = was || form.codeSet ? null : better(couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), left)), stamp, left);
+  // (of the shop's coupons for this number, the one that takes most off now)
+  const giftCard = gifts.filter((gift) => gift.tail === tailNow && left >= gift.min).sort((a, b) => b.off - a.off)[0] ?? null;
+  const gift: CodeCheck | null = giftCard && { code: GIFT_CODE, off: giftCard.off, percent: 0, min: giftCard.min };
+  // what goes on by itself: the claimed coupon, the card's or the shop's, whichever takes most off now
+  const auto = was || form.codeSet ? null : better(better(couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), left)), stamp, left), gift, left);
   const code = was || form.codeSet ? form.code : auto;
   const [problems, setProblems] = useState<Problems>({});
   /** how many times sending it has been turned back */
@@ -1232,7 +1242,7 @@ function Checkout({
     if (Object.keys(found).length) return turnBack(found);
     setProblems({});
 
-    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { stampProof: stampCard.proof } : {}) };
+    const order: OrderInput = { key: key.current, name, phone: was ? "" : phone, wechat, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address }), note, lines: lines.map(({ item, qty }) => ({ itemId: item.id, qty, price: item.price, multi: multiKey(item.multi) })), code: code?.code ?? "", ...(booking && form.slot !== null ? { slot: form.slot } : {}), ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}), ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}) };
     setBusy(true);
     // (kept on this phone for next time, whether or not this order goes through)
     if (!was) saveMe({ name: name.trim(), phone, wechat: wechat.trim(), how, address: how !== "pickup" ? address.trim() : me.address, pickup: how === "pickup" ? (page.points.find((point) => point.id === pickupId)?.name ?? me.pickup) : me.pickup });
@@ -1260,7 +1270,7 @@ function Checkout({
       // (a code it can't have: said by it, and taken back unless it only needs more goods)
       if (why === "code" || why === "codeused" || why === "codeonce" || why === "codemin") {
         if (why !== "codemin") set({ code: null, codeSet: true });
-        return turnBack({ code: why === "codemin" ? t("dealCodeMin", { m: money(detail.min ?? 0) }) : code?.code === STAMP_CODE ? t("stampGone") : codeTrouble(why) });
+        return turnBack({ code: why === "codemin" ? t("dealCodeMin", { m: money(detail.min ?? 0) }) : code?.code === STAMP_CODE ? t("stampGone") : code?.code === GIFT_CODE ? t("giftGone") : codeTrouble(why) });
       }
       const words: Problems =
         why === "name"

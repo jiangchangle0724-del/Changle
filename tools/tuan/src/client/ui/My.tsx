@@ -19,8 +19,9 @@ import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
-import { IconBox, IconEye, IconLink, IconPalette, IconPoster } from "./icons-my";
+import { IconBox, IconEye, IconLink, IconPalette, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
+import { GiftSheet } from "./Gifts";
 import { OwnerPanel } from "./Owner";
 import { Review } from "./Review";
 import { SignInForm } from "./SignIn";
@@ -318,6 +319,8 @@ function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolea
 function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
   const [desk, setDesk] = useState(false);
+  // 商家发券: a coupon for some of its buyers
+  const [gifting, setGifting] = useState(false);
   const chip = chipOf(shop, asked);
   const declined = asked?.state === "declined";
   return (
@@ -395,7 +398,16 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
           <IconNext size={16} />
         </button>
       )}
+      {/* 商家发券: a coupon for its buyers, to their 我的券 */}
+      {!asked && shop.status === "live" && (
+        <button type="button" class="how-chip gift-chip" onClick={() => setGifting(true)}>
+          <IconTicket />
+          <span>{t("giftTile")}</span>
+          <IconNext size={16} />
+        </button>
+      )}
       {poster && <ShopPoster slug={shop.slug} name={shop.name} onClose={() => setPoster(false)} />}
+      {gifting && <GiftSheet slug={shop.slug} name={shop.name} onClose={() => setGifting(false)} />}
       {desk && <ReviewsDesk slug={shop.slug} name={shop.name} owner={owner} onClose={() => setDesk(false)} onChange={onChange} />}
     </section>
   );

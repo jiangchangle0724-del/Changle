@@ -5,13 +5,13 @@
 // stands; the shops kept; the reviews written. The carts: every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useState } from "preact/hooks";
-import type { CouponsPage, LookPage, MineCard, NewsPage, OfferPage, ShopNews, StampView } from "../../api";
+import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, OfferPage, ShopNews, StampView } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount, MILLI } from "../../engine/money";
 import { centsOf, multiFor } from "../../engine/multi";
 import { fullName, weighed } from "../../engine/types";
 import { allCarts, BACK_MS, claimedEvery, dropClaimed, getOffer, keepGood, keptCards, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myOrders, photoUrl, saveCart, shopNews, type Cart } from "../api";
-import { MyCoupon } from "./Deals";
+import { GiftTicket, MyCoupon } from "./Deals";
 import { dayText, slotWords, t, whenText } from "../i18n";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconClock, IconNext, kindWord, money, qtyText, TabBar, Toast, TopBar, useLang, useTitle } from "./common";
@@ -38,6 +38,8 @@ export function Me() {
   const mine = myOrders();
   const [cards, setCards] = useState<MineCard[] | null>(mine.length ? null : []);
   const [stamps, setStamps] = useState<StampView[]>([]);
+  // 店铺券: the coupons shops sent the numbers this phone ordered with
+  const [gifts, setGifts] = useState<GiftView[]>([]);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "going" | "review">("all");
   const [toast, setToast] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export function Me() {
       (got) => {
         setCards(got.orders);
         setStamps(got.stamps);
+        setGifts(got.gifts);
       },
       () => setFailed(true),
     );
@@ -216,13 +219,17 @@ export function Me() {
         </section>
       )}
 
-      {tickets.length > 0 && (
+      {tickets.length + gifts.length > 0 && (
         <section class="home-block" aria-labelledby="me-coupons">
           <h2 class="home-title" id="me-coupons">
             {t("meCoupons")}
-            {tickets.some((ticket) => ticket.usable) && <span class="home-count">{tickets.filter((ticket) => ticket.usable).length}</span>}
+            {gifts.length + tickets.filter((ticket) => ticket.usable).length > 0 && <span class="home-count">{gifts.length + tickets.filter((ticket) => ticket.usable).length}</span>}
           </h2>
           <ul class="me-coupons">
+            {/* (the shops' own, sent to this phone's numbers: the soonest to run out first) */}
+            {gifts.map((gift) => (
+              <GiftTicket key={gift.id} gift={gift} />
+            ))}
             {tickets.map(({ offer, coupon }) => (
               <MyCoupon key={`${offer.offerId}:${coupon.code}`} offer={offer} coupon={coupon} now={Date.now()} />
             ))}
