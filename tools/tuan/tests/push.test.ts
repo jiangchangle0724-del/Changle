@@ -243,7 +243,7 @@ describe("the pass a new order's notification carries, to confirm it from there"
     expect(await readActPass(keys, pass, now + 3 * 24 * 3600 * 1000 + 1)).toBeNull();
     const [said, signature] = pass.split(".");
     const other = b64u(new TextEncoder().encode(JSON.stringify({ c: "XYZ789", m: "leader@example.com", l: "zh", e: now + 1000 })));
-    for (const bad of [`${other}.${signature}`, `${said}.${signature.slice(0, -2)}AA`, said, `${pass}.more`, 42, "", "x".repeat(700)]) expect(await readActPass(keys, bad, now)).toBeNull();
+    for (const bad of [`${other}.${signature}`, `${said}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`, said, `${pass}.more`, 42, "", "x".repeat(700)]) expect(await readActPass(keys, bad, now)).toBeNull();
     // another Worker's key makes another pass
     const elsewhere = { ...keys, privateJwk: { ...keys.privateJwk, d: b64u(crypto.getRandomValues(new Uint8Array(32))) } };
     expect(await readActPass(keys, await actPass(elsewhere, { code: "ABC123", email: "leader@example.com", lang: "zh" }, now), now)).toBeNull();
