@@ -34,8 +34,10 @@ function Helpful({ review, count }: { review: PublicReview; count: boolean }) {
     if (busy) return;
     const next = !on;
     setBusy(true);
+    // (said at once, and remembered at once: a page left before the answer still knows what it said)
     setOn(next);
     setN((was) => Math.max(0, was + (next ? 1 : -1)));
+    keepVote(review.ref, next);
     try {
       const got = await voteHelpful(review.ref, next);
       setOn(got.on);
@@ -44,6 +46,7 @@ function Helpful({ review, count }: { review: PublicReview; count: boolean }) {
     } catch {
       setOn(!next);
       setN((was) => Math.max(0, was + (next ? -1 : 1)));
+      keepVote(review.ref, !next);
     }
     setBusy(false);
   }
