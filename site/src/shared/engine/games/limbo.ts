@@ -26,7 +26,14 @@ import { t, type Api, type GameDef } from "../api";
  * running. Blind lean isn't in the draw: it ranks players instead of passing or failing them.
  */
 
-export const LIMBO_ANGLES = [20, 30, 38, 45, 51, 56, 60, 64, 67, 70, 73, 76, 79, 82];
+export const LIMBO_ANGLES = [20, 30, 38, 45, 51, 56, 60, 64, 67, 70, 73, 76, 79, 82, 85, 88, 90];
+/**
+ * The last bar is the floor: a phone flat on the chest reads 90 and can't read more (Steve,
+ * 2026-12-04: it used to stop at 82 and three people lay there passing it for ever). From the floor
+ * on, a bar everyone gets under puts the slowest of them out, so the game ends: `atFloor`.
+ */
+export const FLOOR_LEVEL = LIMBO_ANGLES.length - 1;
+export const atFloor = (level: number) => level >= FLOOR_LEVEL;
 /** Blind lean targets: moderate on purpose, the skill is the feel, not the depth. */
 export const BLIND_TARGETS = [25, 30, 35, 40, 45, 50, 55, 60];
 
@@ -195,6 +202,14 @@ function settle(s: S, api: Api) {
     s.out.push(...failed);
     api.fx("out", failed[0]);
     api.penalty(failed, "sip", t("林波舞：没过去", "Limbo: didn't make it under"), { delay: 600 });
+  } else if (atFloor(s.level) && s.alive.length > 1 && barOf(s).kind !== "moving") {
+    // the bar can't go lower and everyone got under it: the last one under is out (`passed` is in
+    // the order the phones reported; a moving bar's are all reported when it stops, so not there)
+    const last = s.passed[s.passed.length - 1];
+    s.alive = s.alive.filter((pid) => pid !== last);
+    s.out.push(last);
+    api.fx("out", last);
+    api.penalty([last], "sip", t("林波舞：杆子到底了，最慢到位的出局", "Limbo: the bar's on the floor, the slowest under is out"), { delay: 600 });
   } else api.fx("level");
   if (s.alive.length <= 1 && s.out.length) {
     s.phase = "end";

@@ -12,8 +12,9 @@ import type { LimboKind, LimboView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { useSecondsLeft } from "../common";
 import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors";
-import { LIMBO_MODES, blindError, classicBar } from "../../shared/engine/games/limbo";
+import { LIMBO_MODES, atFloor, blindError, classicBar } from "../../shared/engine/games/limbo";
 import { QUIET, coaching, useCoach } from "./coach";
+import { cheerFor, groanFor, preloadHype } from "./hype";
 import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
 import { usePortrait } from "./portrait";
 import {
@@ -100,11 +101,18 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     sfx.correct();
     crowdFor(v.level);
     haptic([12, 30, 12]);
+    // the announcer, after the chime
+    window.setTimeout(() => cheerFor(v.angle), 320);
   });
   useCue(failed, () => {
     sfx.sadTrombone(0.7);
     haptic([60, 40, 60]);
+    window.setTimeout(() => groanFor(), 700);
   });
+  // the announcer's lines load once the music is on (the first shout shouldn't be late)
+  useEffect(() => {
+    if (playing) preloadHype();
+  }, [playing]);
 
   // this phone measures its own player, whichever kind of bar it is
   const trying = !blind && v.phase === "go" && open && alive && !passed && !failed && sensors === "on";
@@ -398,7 +406,9 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
               : // everyone still in missed it and nobody leaned at all: the same bar again
                 v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id))
                 ? zh ? "谁都没过，这一杆再来……" : "Nobody made it. Same bar again…"
-                : zh ? "杆子要降了……" : "Lowering the bar…"}
+                : atFloor(v.level)
+                  ? zh ? "杆子到底了：都过的话，最慢到位的出局……" : "The bar's on the floor: if everyone gets under, the slowest is out…"
+                  : zh ? "杆子要降了……" : "Lowering the bar…"}
           </p>
         )}
 

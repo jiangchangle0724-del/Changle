@@ -5,12 +5,13 @@ import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
 import { holdBackground } from "../../lib/music";
 import { haptic, sfx } from "../../lib/sfx";
-import { BLIND_TARGETS, barFor, barWindowMs, blindError, classicBar, kindFor, limboAngle } from "../../shared/engine/games/limbo";
+import { BLIND_TARGETS, atFloor, barFor, barWindowMs, blindError, classicBar, kindFor, limboAngle } from "../../shared/engine/games/limbo";
 import type { LimboBar, LimboKind } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NameFace } from "../common";
 import { enableSensors, sensorStatus, useSensorStatus, useWakeLock } from "../sensors";
 import { QUIET, coaching, useCoach } from "./coach";
+import { cheerFor, groanFor, preloadHype } from "./hype";
 import { usePortrait } from "./portrait";
 import { barDrops, crowdFor, riser, useLimboMusic } from "./music";
 import {
@@ -68,6 +69,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const [alive, setAlive] = useState<string[]>(saved?.alive ?? people.map((p) => p.id));
   const [passed, setPassed] = useState<string[]>(saved?.passed ?? []);
   const [failed, setFailed] = useState<string[]>(saved?.failed ?? []);
+  /** how long each person took to get under the current bar, ms from the bar opening (on the floor, the slowest is out) */
+  const [took, setTook] = useState<Record<string, number>>({});
   /** how far each person leaned at the current bar (the tiebreak when nobody gets under it) */
   const [best, setBest] = useState<Record<string, number>>(saved?.best ?? {});
   const [phase, setPhase] = useState<Phase>(saved?.phase ?? { k: "setup" });
@@ -205,14 +208,18 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (ok) {
       setPassed((p) => [...p, id]);
       setBest((b) => ({ ...b, [id]: deg || angle }));
+      if (phase.k === "try") setTook((t) => ({ ...t, [id]: performance.now() - phase.t0 }));
       sfx.correct();
       crowdFor(level);
       haptic([12, 30, 12]);
+      // the announcer, after the chime (a real bar is the table's call: it says nothing)
+      if (!realBar) window.setTimeout(() => cheerFor(angle), 320);
     } else {
       setFailed((f) => [...f, id]);
       setBest((b) => ({ ...b, [id]: deg ?? Math.round(leanBest.current) }));
       sfx.sadTrombone(0.7);
       haptic([60, 40, 60]);
+      if (!realBar) window.setTimeout(() => groanFor(), 700);
     }
     setPhase({ k: "verdict", i, ok });
   };
@@ -265,9 +272,19 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   };
 
   const settle = (fails: string[], passes: string[]) => {
-    const stay = alive.filter((id) => passes.includes(id));
-    const losers = alive.filter((id) => fails.includes(id) || !passes.includes(id));
+    let stay = alive.filter((id) => passes.includes(id));
+    let losers = alive.filter((id) => fails.includes(id) || !passes.includes(id));
     const solo = people.length === 1;
+    // the bar can't go lower (90°, the phone flat) and everyone got under it: the slowest is out,
+    // so the game ends (a moving bar is everyone's at once, a real bar isn't timed: those just go on)
+    const slowest =
+      atFloor(level) && !moving && !realBar && !solo && stay.length === alive.length && alive.length > 1 && alive.every((id) => took[id] !== undefined)
+        ? alive.reduce((a, b) => (took[a] >= took[b] ? a : b))
+        : null;
+    if (slowest) {
+      stay = alive.filter((id) => id !== slowest);
+      losers = [slowest];
+    }
     // nobody made it under: the deepest lean at this bar wins and everyone else drinks; with
     // no leans measured (a real bar, or no motion sensor) they all drink and try this bar again
     const top = Math.max(...alive.map((id) => best[id] ?? 0));
@@ -286,7 +303,14 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     };
     if (drinkers.length && !solo) {
       setPending(again ? { k: "retry" } : stay.length <= 1 ? { k: "end", winner: stay[0] ?? deepest } : { k: "level", stay });
-      penalty.show({ who: drinkers.map((id) => name[id]), kind: "sip", note: again ? (zh ? `${angle}° 谁都没过，再来一次` : `Nobody made ${angle}°. Try it again`) : zh ? `${angle}° 没过去` : `Missed the ${angle}° bar` }, () => { setPending(null); after(); });
+      const note = slowest
+        ? zh
+          ? `杆子到底了，都过了：${name[slowest]} 最慢（${(took[slowest] / 1000).toFixed(1)} 秒），出局`
+          : `The bar's on the floor and everyone got under: ${name[slowest]} was slowest (${(took[slowest] / 1000).toFixed(1)}s) and is out`
+        : again
+          ? zh ? `${angle}° 谁都没过，再来一次` : `Nobody made ${angle}°. Try it again`
+          : zh ? `${angle}° 没过去` : `Missed the ${angle}° bar`;
+      penalty.show({ who: drinkers.map((id) => name[id]), kind: "sip", note }, () => { setPending(null); after(); });
     }
     else after();
   };
@@ -295,6 +319,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPassed([]);
     setFailed([]);
     setBest({});
+    setTook({});
     setPhase(realBar ? { k: "bar" } : { k: "ready", i: 0 });
   };
 
@@ -303,6 +328,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPassed([]);
     setFailed([]);
     setBest({});
+    setTook({});
     setLevel(level + 1);
     setBar(makeBar(level + 1, bar.kind));
     barDrops();
@@ -332,8 +358,10 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setPassed([]);
     setFailed([]);
     setBest({});
+    setTook({});
     setLevel(0);
     playMusic();
+    preloadHype();
     setPhase(realBar ? { k: "bar" } : { k: "ready", i: 0 });
   };
 
@@ -362,8 +390,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <>
       <p>
         {zh
-          ? `经典：手机竖着贴在胸前，屏幕朝外，背面贴着胸口，往后仰到横杆的角度并坚持一秒多就算过，手机传给下一个人。每一杆要仰得更多，没过的出局${drink}，最后剩下的人赢。手机就是裁判：开始前要允许动作感应，测不了角度的手机玩不了（可以选真杆子）。`
-          : `Classic: hold the phone upright against your chest, screen facing out and its back against you, lean back to the bar's angle and hold it for a second, then pass the phone on. Every bar needs a deeper lean. Miss and you're out (${drink}). Last one standing wins. The phone is the judge: motion sensing has to be allowed before a game starts, and a phone that can't measure can't play (pick Real bar instead).`}
+          ? `经典：手机竖着贴在胸前，屏幕朝外，背面贴着胸口，往后仰到横杆的角度并坚持一秒多就算过，手机传给下一个人。每一杆要仰得更多，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺），到了底谁都过的话，最慢到位的出局。手机就是裁判：开始前要允许动作感应，测不了角度的手机玩不了（可以选真杆子）。`
+          : `Classic: hold the phone upright against your chest, screen facing out and its back against you, lean back to the bar's angle and hold it for a second, then pass the phone on. Every bar needs a deeper lean. Miss and you're out (${drink}). The bar stops at 90° (the phone flat); once it's there and everyone gets under, the slowest is out. Last one standing wins. The phone is the judge: motion sensing has to be allowed before a game starts, and a phone that can't measure can't play (pick Real bar instead).`}
       </p>
       <p>
         {zh

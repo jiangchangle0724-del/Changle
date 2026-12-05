@@ -277,6 +277,13 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     [0.5, "rgba(0,0,0,0.35)"],
     [1, "rgba(0,0,0,0)"],
   ]);
+  // the bar's shadow on the floor, under it: from the stands' side the bar and the legs cross
+  // whether a figure is in front of it or behind it, and the floor says which (Steve, 2026-12-04,
+  // three people through, the bar at their knees: 「穿杆子」); tighter and darker the lower it is
+  const barShadow = new THREE.Mesh(new THREE.PlaneGeometry(BAR_LEN + 0.3, 0.3), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: 0.5 }));
+  barShadow.rotation.x = -Math.PI / 2;
+  barShadow.position.set(0, 0.004, 0);
+  scene.add(barShadow);
   const figures: Figure[] = [];
   const figureOf = (id: string) => figures.find((f) => f.spec.id === id);
 
@@ -393,11 +400,12 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
 
   // ---- the camera: three-quarters from the front, a little above, framing the stands
   const camera = new THREE.PerspectiveCamera(27, 1, 0.1, 40);
-  const look = new THREE.Vector3(0, 0.92, -0.05);
+  const look = new THREE.Vector3(0, 0.98, -0.05);
   // (the checks can look from elsewhere: window.__limboCam = { yaw, pitch } in degrees; 90, 0 is straight from the side)
   const dbg = import.meta.env.DEV ? (window as unknown as { __limboCam?: { yaw: number; pitch: number } }).__limboCam : undefined;
   const yaw = (dbg?.yaw ?? 48) * RAD;
-  const pitch = (dbg?.pitch ?? 4) * RAD;
+  // (a little from above: the floor shows who stands in front of the bar and who behind it)
+  const pitch = (dbg?.pitch ?? 9) * RAD;
   let camDist = 6;
   const placeCamera = () => {
     camera.position.set(Math.sin(yaw) * Math.cos(pitch) * camDist, Math.sin(pitch) * camDist + look.y, Math.cos(yaw) * Math.cos(pitch) * camDist + look.z);
@@ -415,7 +423,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     const tanV = Math.tan((camera.fov * RAD) / 2);
     const tanH = tanV * camera.aspect;
     // the stands and a step either side across, the stands' height down
-    camDist = Math.max(1.62 / tanH, 1.13 / tanV) * 1.02;
+    camDist = Math.max(1.62 / tanH, 1.13 / tanV) * 1.07;
     camera.updateProjectionMatrix();
     placeCamera();
   };
@@ -503,6 +511,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     }
     barGroup.position.set(x, y, 0);
     barGroup.rotation.set(0, 0, rz + (fallen ? 0 : -barSide * RAD * 0.5));
+    const high = Math.min(1, y / POLE_H);
+    barShadow.scale.set(1, 0.55 + 0.75 * high, 1);
+    (barShadow.material as THREE.MeshBasicMaterial).opacity = fallen ? 0.12 : 0.62 - 0.3 * high;
     // lit up for a moment when someone clears it
     const lit = Math.max(0, 1 - (t - litAt) / 1.1);
     barMat.emissiveIntensity = 0.55 + lit * 1.6;
