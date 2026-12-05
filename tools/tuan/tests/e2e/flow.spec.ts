@@ -964,3 +964,38 @@ test("商家发券: the merchant sends its buyers a coupon from home; the buyer 
   await page.goto("/tuan/me");
   await expect(page.locator(".coupon-gift")).toHaveCount(0);
 });
+
+test("有用: the shop's reviews sort by the most helpful, and a 有用 taken back is taken back", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  // four reviews (the page shows the latest three, the rest in the sheet)
+  for (const [n, words] of [[1, "第一条"], [2, "第二条"], [3, "第三条"], [4, "第四条"]] as const) {
+    const code = (await order(request, id, { name: `买家${n}`, phone: `604-555-04${n}0` }, [["五常大米", 1000]])).order.code;
+    expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+    expect((await request.post(`/tuan/api/orders/${code}/review`, { headers: { "x-tail": `04${n}0` }, data: { stars: 5, words } })).ok()).toBe(true);
+  }
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  await page.getByRole("button", { name: "看全部 4 条评价" }).click();
+  const sheet = page.locator(".sheet");
+  await expect(sheet.locator(".review-words")).toHaveText(["第四条", "第三条", "第二条"]);
+  // the most helpful first: none yet, so the newest; all four
+  await sheet.getByRole("button", { name: "最有用" }).click();
+  await expect(sheet.locator(".review-words")).toHaveText(["第四条", "第三条", "第二条", "第一条"]);
+  // this phone says the oldest helped it; another phone too
+  const oldest = sheet.locator(".review", { hasText: "第一条" }).locator(".helpful");
+  await oldest.click();
+  await expect(oldest).toHaveText("有用 1");
+  const ref = ((await (await request.get(`/tuan/api/shops/${slug}/reviews?sort=helpful`)).json()) as { reviews: { words: string; ref: string }[] }).reviews.find((one) => one.words === "第一条")!.ref;
+  expect((await request.post(`/tuan/api/reviews/${ref}/helpful`, { data: { voter: "anotherphone00000", on: true } })).ok()).toBe(true);
+  // sorted again: the oldest first now
+  await sheet.getByRole("button", { name: "最新" }).click();
+  await sheet.getByRole("button", { name: "最有用" }).click();
+  await expect(sheet.locator(".review-words")).toHaveText(["第一条", "第四条", "第三条", "第二条"]);
+  await expect(oldest).toHaveText("有用 2");
+  await expect(oldest).toHaveAttribute("aria-pressed", "true");
+  await fits(page, "the reviews, the most helpful first");
+  // taken back
+  await oldest.click();
+  await expect(oldest).toHaveAttribute("aria-pressed", "false");
+  await expect(oldest).toHaveText("有用 1");
+});

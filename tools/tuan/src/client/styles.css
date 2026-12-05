@@ -3464,10 +3464,12 @@ button.setup-step:active {
   overflow: hidden;
 }
 /* the shop's reviews: all, or those with pictures; not stuck to the top in a sheet */
-.review-filter {
+.review-filter,
+.review-sort {
   position: static;
   margin: 0;
   padding: 0 0 var(--space-2);
+  overflow: visible; /* (two tabs, never scrolled; a scrolling strip would shave their rings at its edge) */
 }
 
 /* a review's pictures (评价带照片): small squares in a row, each opening them large */
@@ -6185,4 +6187,42 @@ html[data-step="back"]::view-transition-new(apply-step) {
   padding: var(--space-3);
   border-radius: var(--r-field);
   background: var(--color-surface);
+}
+
+/* ---------- 有用 (Reviews.tsx): a review's 有用, and the reviews sheet's ways to sort ---------- */
+.helpful {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.helpful[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+  color: var(--gel-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .helpful[aria-pressed="true"] svg {
+    animation: pop-in var(--dur-emphasis) var(--ease-pop) both;
+  }
+}
+.helpful-count {
+  margin: 0;
+}
+.review-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }

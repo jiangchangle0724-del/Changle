@@ -291,7 +291,7 @@ function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolea
     setBusy(false);
   }
   return (
-    <ReviewItem review={review}>
+    <ReviewItem review={review} helpful="count">
       {review.hidden && <span class="chip chip-bad review-hidden">{t("reviewHidden")}</span>}
       <label class="field">
         <span class="field-label">{t("replyField")}</span>

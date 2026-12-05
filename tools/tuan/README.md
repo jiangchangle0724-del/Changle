@@ -360,6 +360,14 @@ the tapped one first, with the review of the one shown under it. The shop counts
 pictures (`shots` in its page's `reviews`); its sheet of all of them then has 全部 · 有图, and 有图
 lists only those (`GET /tuan/api/shops/<slug>/reviews?photos=1`).
 
+有用 (Steve's "继续", 2026-12-04; `migrations/0031_helpful.sql`): under each review a phone can say
+it helped (有用 3), and take that back. Each review has a public reference of its own (`ref`, never
+its order's code), and each vote a phone's own random name kept on it (`tuan.voter`; one vote a
+phone, `review_votes`, the count kept on the review): `POST /tuan/api/reviews/<ref>/helpful`, 200 a
+network a day. The phone remembers what it said; its own reviews (from their order's page) show
+the count instead of the button (3 人觉得有用). The sheet of all of a shop's reviews sorts 最新 ·
+最有用 (`?sort=helpful`, by votes then newest, paged by how many are shown).
+
 ### Stock, and two people at once
 
 Each item has a `sold` column, and the table itself refuses a row where `sold` passes `stock`.

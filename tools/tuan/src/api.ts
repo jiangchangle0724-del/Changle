@@ -311,6 +311,15 @@ export interface PublicReview {
   /** its pictures (评价带照片), in order: none, or up to three */
   photos: string[];
   at: number;
+  /** 有用: its public name (to say it helped), and how many phones said so */
+  ref: string;
+  helpful: number;
+}
+
+/** 有用: a phone's word on a review, as it now stands. */
+export interface HelpfulState {
+  on: boolean;
+  helpful: number;
 }
 
 /** More of a shop's reviews, older than the last shown. */
@@ -500,7 +509,7 @@ export interface OrderPage {
   /** the buyer may still change or cancel it themselves */
   mayChange: boolean;
   /** (on the buyer's own page) their review of it, or null; and whether they may write one now: it's in their hands and has none */
-  review?: { stars: number; words: string; reply: string; photos: string[]; at: number } | null;
+  review?: { stars: number; words: string; reply: string; photos: string[]; at: number; ref?: string; helpful?: number } | null;
   mayReview?: boolean;
   now: number;
 }
