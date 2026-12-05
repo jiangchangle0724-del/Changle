@@ -22,6 +22,7 @@ rng = np.random.default_rng(7)
 # the calls: what's said, how big the stinger is (1..5), its chord (semitones over D2), its colour
 LINES = {
     "first":      ("First blood!",   3, [0, 3, 7, 12],          "dark"),
+    "kill":       ("Enemy slain!",   1, [0, 7, 12],             "bright"),
     "double":     ("Double kill!",   2, [0, 4, 7, 12],          "bright"),
     "triple":     ("Triple kill!",   3, [2, 6, 9, 14],          "bright"),
     "quadra":     ("Quadra kill!",   4, [4, 8, 11, 16],         "bright"),

@@ -280,34 +280,36 @@ test("a tagger named on a phone stops being named if that body stops being their
   assert.equal(avatars.some((avatar) => avatar.by === "Ari"), false);
 });
 
-test("the announcer: first blood, a double kill within ten seconds, a spree; every screen gets the call and who made it", () => {
+test("the announcer calls every tag on every screen with who made it: first blood, then each run (二连杀, 三连杀), and a shutdown with whose run it ended", () => {
   const room = twoPlayerRoom();
   room.join(third, "Cy", "en", "player", 3);
   room.handle(first, { t: "start" }, 10);
   const called = (viewer: string, role: "player" | "screen", when: number) =>
-    room.view(viewer, role, when).game!.events.filter((item) => item.call).map((item) => [item.call, item.who]);
+    room.view(viewer, role, when).game!.events.filter((item) => item.call).map((item) => [item.call, item.who, item.ended, item.whom]);
   tag(room, first, second, 20);
   let at = 20 + 170 + STUN_MS + 100;
   room.advance(at);
   for (const [viewer, role] of [[first, "player"], [second, "player"], [third, "player"], [screen, "screen"]] as const) {
-    assert.deepEqual(called(viewer, role, at), [["first", "Ari"]], `${viewer} sees first blood`);
+    assert.deepEqual(called(viewer, role, at), [["first", "Ari", undefined, undefined]], `${viewer} sees first blood`);
   }
   tag(room, first, third, at);
   at += 170 + STUN_MS + 100;
   room.advance(at);
-  assert.deepEqual(called(screen, "screen", at), [["first", "Ari"], ["double", "Ari"]]);
-  // more than ten seconds on, a third tag is no triple: it's a spree (three without being spotted)
-  at += 10_500;
+  assert.deepEqual(called(screen, "screen", at).at(-1), ["double", "Ari", undefined, undefined]);
+  // however long after, a third is a triple: a run lasts until its player is spotted
+  at += 20_000;
   room.advance(at);
   tag(room, first, second, at);
   at += 170 + STUN_MS + 100;
   room.advance(at);
-  assert.deepEqual(called(second, "player", at).at(-1), ["spree", "Ari"]);
-  // and the one on a spree, tagged, is shut down
+  assert.deepEqual(called(second, "player", at).at(-1), ["triple", "Ari", undefined, undefined]);
+  // Cy tags Ari: Cy's first (一杀), and the end of Ari's triple (终结), on every screen
   tag(room, third, first, at);
   at += 170 + STUN_MS + 100;
   room.advance(at);
-  assert.deepEqual(called(first, "player", at).at(-1), ["shutdown", "Cy"]);
+  for (const [viewer, role] of [[first, "player"], [second, "player"], [screen, "screen"]] as const) {
+    assert.deepEqual(called(viewer, role, at).at(-1), ["kill", "Cy", 3, "Ari"], `${viewer} hears the shutdown`);
+  }
 });
 
 test("the results tell each player who spotted them and whom they spotted; a big screen gets neither", () => {

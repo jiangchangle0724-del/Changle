@@ -105,8 +105,11 @@ export interface EventView {
    * punch a trickster drew, likewise: who threw it, or which trickster it was)
    */
   name?: string;
-  /** a tag the announcer calls out (engine TagCall), on every screen */
+  /** a tag: what the announcer calls out (engine TagCall; every tag has one), on every screen */
   call?: TagCall;
+  /** a tag that ended a run of two or more (a shutdown): how long it was, and whose */
+  ended?: number;
+  whom?: string;
   /**
    * with a call: who made it (every screen sees it, as every screen sees the score go up); a punch a
    * trickster drew: the trickster (never who threw it)

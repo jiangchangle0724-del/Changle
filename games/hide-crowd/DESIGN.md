@@ -342,9 +342,9 @@ game's does at the start and the end of a round, and players get the Steam origi
   the round's best moment again, before the penalty and the results. While a round is on it keeps the
   last few seconds of the crowd as they came (every update, twenty a second); a called tag (first
   blood, a double kill and up, a shutdown), a punch a trickster drew, or a tag in overtime keeps the
-  2.6 s before it and the 1.4 s after as the round's clip, if it beats the clip kept so far (penta,
-  quadra, rampage, triple, shutdown, spree, double, a trickster's, first blood; overtime's above its
-  call; a tie goes to the later one). Played back at half speed, about eight seconds: a flash, bars
+  2.6 s before it and the 1.4 s after as the round's clip, if it beats the clip kept so far (rampage,
+  penta, quadra, triple, double, a trickster's, first blood, a kill; a shutdown above its call,
+  overtime's above that; a tie goes to the later one). Played back at half speed, about eight seconds: a flash, bars
   top and bottom, 精彩回放 / REPLAY with a blinking red light, the HUD gone; the arena slows its
   animation to match and the camera eases down low and near to the blow (halfway between the one who
   threw it and the one it hit, `focusOf`), drifting slowly round it; as it lands again the hit-stop,
@@ -715,28 +715,35 @@ wins. With the whole-match switch on and four or more players at the start, the 
 
 ## The announcer
 
-As in Honor of Kings (Steve, 2026-11-25): a tag can make a call, and every phone and the big screen
-show it in the middle for 1.9 s on a dark band, with who made it ("你" on your own phone), the call
-big in the player's language and small in the other, and a stab that grows with the moment
-(`sfx.callout`); the one who made it feels it too. One call per tag, the biggest (engine `tagCall`):
+By the rules of Honor of Kings and League of Legends (Steve, 2026-11-25; every tag since 2026-12-04:
+"击中了都要显示哪个玩家有了一杀"): every tag is called, and every phone and the big screen show it in
+the middle for 1.9 s on a dark band, with who made it ("你" on your own phone), the call big in the
+player's language and small in the other, and a stab that grows with the moment (`sfx.callout`); the
+one who made it feels it too. A tag's call (engine `tagCall`):
 
-* two or more tags in a row, each within 10 s of the last (`MULTI_TAG_MS`): 双杀 Double Kill, 三杀
-  Triple Kill, 四杀 Quadra Kill, 五杀 Penta Kill (green, amber, red, a gel-to-red gradient);
 * the round's first tag: 第一滴血 First Blood (red);
-* tagging someone who had three or more without being spotted: 终结 Shut Down (white);
-* three, then four tags without being spotted in between: 大杀特杀 Killing Spree (amber), 杀人如麻
-  Rampage (red).
+* after that, the tagger's run of tags since they were last spotted, however far apart: 一杀 Kill
+  (green, a size down), 二连杀 Double Kill (green), 三连杀 Triple Kill (amber), 四连杀 Quadra Kill
+  (red), 五连杀 Penta Kill (a gel-to-red gradient: in a match, five in a row is five points and wins
+  it), and past five, in a knockout's stage that runs its whole time, 杀人如麻 Rampage (red);
+* a tag on someone with a run of two or more ends it (`SHUTDOWN_FROM`, the event's `ended`): 终结
+  Shut Down (white) is called first, with whose run it was under it (终结了 Mia 的三连杀), then the
+  tagger's own call.
 
+Calls queue (`useCallout`): one after another, 1.9 s each, never more than three waiting, so two tags
+at once are both heard. (Until 2026-12-04 a double needed its tags within ten seconds of each other,
+so a second tag later on was only "打中了", and a tag with no call showed nothing to anyone else.)
 Getting tagged ends your run. Naming who made a call tells nobody anything new: everyone sees the
-score go up. The best row of the round is a title of its own (双杀 to 五杀), ahead of the others.
+score go up. The best run of the round is a title of its own (双杀 to 五杀), ahead of the others.
 
 **The voice** (Steve, 2026-11-26: "like League of Legends", in English on every screen). Each call is
 said by an announcer: an original English line spoken by the open Kokoro speech model (Apache 2.0,
 voice am_onyx, the deep one Steve picked, pitched down a semitone), compressed, doubled and echoed round a stadium, over a
 stinger made with it (a riser, a hit, a sub drop, a brass stab whose chord climbs with the tier, a choir
 and a crash at the top), the stinger ducking under the words. `tools/voice/make.py` makes them (the
-model is downloaded beside it, never committed); they ship as `art/voice/*.mp3` (thirteen, about 400 KB:
-the eight calls, and Final Round, Qualified, Eliminated, Champion and Overtime for the knockout), fetched once the
+model is downloaded beside it, never committed); they ship as `art/voice/*.mp3` (fourteen, about 430 KB:
+the calls, "Enemy slain!" for a kill since 2026-12-04, and Final Round, Qualified, Eliminated, Champion
+and Overtime for the knockout; Killing Spree's is kept but no longer said), fetched once the
 sound is unlocked (`loadVoices`, `say`). The big screen says every call; a phone says the calls about
 it (its tags, or a tag on it), or every call when the room has no big screen. Until the files have
 loaded, the synthesised stab plays instead.
@@ -803,7 +810,7 @@ Every round ends in a penalty moment, as on the rest of changle.ca:
 | `seawall-dressing.glb` | 390 KB | The seawall's 3D set: cedars, benches, railing, lamps, signs | Made from scratch by `tools/blender/generate_arena_dressing.py` (Blender 5.2), no outside models or textures | ours |
 | `transit-dressing.glb` | 262 KB | The transit hall's 3D set: carriage, canopy, platform edge | The same script | ours |
 | `courtyard-dressing.glb` | 354 KB | The courtyard's 3D set: stage, pavilion, curtains, lanterns | The same script | ours |
-| `voice/*.mp3` | 26 to 33 KB each, 400 KB in all | The announcer's thirteen English calls, each with its stinger | **AI-made**: spoken by the open Kokoro speech model (kokoro-v1.0, voice am_onyx), then pitched, echoed and given stingers synthesised by `tools/voice/make.py`; no recordings from any game | Kokoro is Apache 2.0; the calls are ours |
+| `voice/*.mp3` | 26 to 33 KB each, 430 KB in all | The announcer's fourteen English calls, each with its stinger | **AI-made**: spoken by the open Kokoro speech model (kokoro-v1.0, voice am_onyx), then pitched, echoed and given stingers synthesised by `tools/voice/make.py`; no recordings from any game | Kokoro is Apache 2.0; the calls are ours |
 | `market-dressing.glb` | 100 KB | The night market's 3D set: four stalls and their snacks, string lights, lanterns, tables | The same script (as the `bpy` module, which can't compress meshes: glTF-Transform's meshopt does, through npx) | ours |
 | `fonts/unbounded.woff2`, `fonts/figtree.woff2` | 30 KB, 23 KB | Unbounded and Figtree, Latin subsets | Google Fonts, via `games/been-there` | SIL Open Font License 1.1 |
 

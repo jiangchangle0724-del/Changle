@@ -188,7 +188,7 @@ export function matchAwards(stats: Record<string, MatchStats>): { owner: string;
     ([owner, item]) =>
       ({ kind: item.tricksterOnly ? "trickster" : "player", ownerId: owner, score: item.score, feasts: item.feasts, tagged: item.tagged, fouls: item.fouls, swings: item.swings, snacks: item.snacks, fooled: item.fooled ?? 0 }) as unknown as Character
   );
-  const runs = Object.fromEntries(Object.entries(stats).map(([owner, item]) => [owner, { streak: 0, chain: 0, until: 0, best: item.best }]));
+  const runs = Object.fromEntries(Object.entries(stats).map(([owner, item]) => [owner, { streak: 0, best: item.best }]));
   return roundAwards({ characters, runs });
 }
 
@@ -761,11 +761,17 @@ export class Room {
             const who = nameOf(event.target);
             if (who) item.who = who;
           }
-          // (the announcer: every screen, with who it was, as everyone sees the score go up anyway)
+          // (the announcer: every screen, with who it was, as everyone sees the score go up anyway; a
+          // shutdown says whose run it ended, a run every screen has heard called)
           if (event.call) {
             item.call = event.call;
             const who = nameOf(event.actor);
             if (who) item.who = who;
+          }
+          if (event.ended) {
+            item.ended = event.ended;
+            const whom = nameOf(event.target);
+            if (whom) item.whom = whom;
           }
           // (which stall was tasted is for everyone; who tasted it, only for them)
           if (event.stall !== undefined) item.stall = event.stall;

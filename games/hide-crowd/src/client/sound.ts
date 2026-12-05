@@ -95,11 +95,11 @@ function now(): number | null {
  */
 export type VoiceLine =
   | "first"
+  | "kill"
   | "double"
   | "triple"
   | "quadra"
   | "penta"
-  | "spree"
   | "rampage"
   | "shutdown"
   | "final"
@@ -107,7 +107,8 @@ export type VoiceLine =
   | "eliminated"
   | "champion"
   | "overtime";
-const VOICE_LINES: readonly VoiceLine[] = ["first", "double", "triple", "quadra", "penta", "spree", "rampage", "shutdown", "final", "qualified", "eliminated", "champion", "overtime"];
+// (spree.mp3 stays in the art, unused since every run has its own call: 2026-12-04)
+const VOICE_LINES: readonly VoiceLine[] = ["first", "kill", "double", "triple", "quadra", "penta", "rampage", "shutdown", "final", "qualified", "eliminated", "champion", "overtime"];
 const voices = new Map<VoiceLine, AudioBuffer>();
 let voicesAsked = false;
 let speaking: AudioBufferSourceNode | null = null;

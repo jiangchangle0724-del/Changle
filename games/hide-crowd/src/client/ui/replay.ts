@@ -20,7 +20,9 @@ export const REPLAY_PACE = 0.5;
 export const REPLAY_HOLD_MS = 700;
 
 /** what makes the best moment: the bigger the call, the better (a punch a trickster drew is a laugh) */
-const RANK: Record<TagCall | "tag" | "fooled", number> = { tag: 1, first: 2, fooled: 2.5, double: 3, spree: 4, shutdown: 5, triple: 6, rampage: 7, quadra: 8, penta: 9 };
+const RANK: Record<TagCall | "fooled", number> = { kill: 1, first: 2, fooled: 2.5, double: 3, triple: 6, quadra: 8, penta: 9, rampage: 9.5 };
+/** ending someone's run (a shutdown) is worth more than its own call */
+const SHUTDOWN_RANK = 3;
 /** a tag in overtime decides a stage: worth more than its call */
 const OVERTIME_RANK = 4;
 
@@ -77,7 +79,7 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
     seen.current = fresh[fresh.length - 1].id;
     for (const event of fresh) {
       if (event.t !== "tag" && event.t !== "fooled") continue;
-      const rank = (event.t === "fooled" ? RANK.fooled : RANK[event.call ?? "tag"]) + (game.overtime ? OVERTIME_RANK : 0);
+      const rank = (event.t === "fooled" ? RANK.fooled : RANK[event.call ?? "kill"]) + (event.ended ? SHUTDOWN_RANK : 0) + (game.overtime ? OVERTIME_RANK : 0);
       // (the same or better than the best so far: the later one wins a tie, it's fresher)
       const top = Math.max(best.current?.rank ?? 0, pending.current?.rank ?? 0);
       if (rank < top) continue;

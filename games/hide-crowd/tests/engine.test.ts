@@ -571,19 +571,46 @@ test("the round's titles: the sharpest eye, the ones never spotted, the most pas
   assert.deepEqual(titles, { "player-one": "eagleEye", "player-two": "friendlyFire", "player-three": "airPunch", "player-four": "ghost" });
 });
 
-test("the announcer calls the biggest thing a tag makes: a row first, then first blood, a shutdown, a spree", () => {
-  assert.equal(tagCall(1, 1, 0, true), "first");
-  assert.equal(tagCall(2, 2, 0, false), "double");
-  assert.equal(tagCall(3, 3, 0, false), "triple");
-  assert.equal(tagCall(4, 4, 0, false), "quadra");
-  assert.equal(tagCall(5, 5, 0, false), "penta");
-  assert.equal(tagCall(7, 7, 0, false), "penta", "past five, still a penta");
-  assert.equal(tagCall(2, 3, 4, false), "double", "a row beats a shutdown");
-  assert.equal(tagCall(1, 1, 3, false), "shutdown");
-  assert.equal(tagCall(1, 3, 0, false), "spree");
-  assert.equal(tagCall(1, 4, 0, false), "rampage");
-  assert.equal(tagCall(1, 2, 0, false), null);
-  assert.equal(tagCall(1, 5, 2, false), null);
+test("the announcer calls every tag: first blood, then the tagger's run since last spotted, one to five, then a rampage", () => {
+  assert.equal(tagCall(1, true), "first");
+  assert.equal(tagCall(1, false), "kill");
+  assert.equal(tagCall(2, false), "double");
+  assert.equal(tagCall(3, false), "triple");
+  assert.equal(tagCall(4, false), "quadra");
+  assert.equal(tagCall(5, false), "penta");
+  assert.equal(tagCall(6, false), "rampage", "past five (a knockout's stage runs its whole time)");
+});
+
+test("a run grows with each tag however far apart they are, ends when its player is spotted (a shutdown from two), and five in a row wins a match", () => {
+  const three = [...players, { id: "player-three", name: "Three" }];
+  let match: MatchState = createMatch(three, 0, 5);
+  const land = (attacker: string, target: string, at: number) => {
+    // (the crowd wanders until then; then the two face each other, everyone else well away)
+    match = advanceMatch(match, at, {});
+    const actor = characterForOwner(match, attacker)!;
+    const victim = characterForOwner(match, target)!;
+    Object.assign(actor, { x: 40, y: 28, facing: 0, cooldownUntil: 0, stunnedUntil: 0, hideAt: null });
+    Object.assign(victim, { x: 45, y: 28, stunnedUntil: 0, hideAt: null });
+    for (const other of match.characters) if (other !== actor && other !== victim) Object.assign(other, { x: 8, y: 8 });
+    match = advanceMatch(startPunch(match, attacker, at), at + 160, {});
+    return match.events.filter((event) => event.t === "tag").at(-1)!;
+  };
+  assert.equal(land("player-one", "player-two", 1_000).call, "first");
+  // a minute later it's still a run: a double (no ten-second window any more)
+  assert.equal(land("player-one", "player-three", 61_000).call, "double");
+  const tagged = land("player-two", "player-one", 62_000);
+  assert.equal(tagged.call, "kill", "spotted once before, Two's run starts at one");
+  assert.equal(tagged.ended, 2, "and it ended One's double: a shutdown");
+  assert.equal(land("player-one", "player-three", 63_000).call, "kill", "One starts again");
+  const plain = land("player-three", "player-two", 64_000);
+  assert.equal(plain.ended, undefined, "a run of one is no run to end");
+  // a new match: five in a row from nothing is a penta, five points, and the match is won
+  match = createMatch(three, 0, 6);
+  const calls = [0, 1, 2, 3, 4].map((index) => land("player-one", index % 2 ? "player-two" : "player-three", 1_000 + index * 2_000).call);
+  assert.deepEqual(calls, ["first", "double", "triple", "quadra", "penta"]);
+  assert.equal(match.phase, "over");
+  assert.equal(match.winnerId, "player-one");
+  assert.equal(match.runs!["player-one"].best, 5);
 });
 
 test("a double kill or better is a round's title of its own, ahead of the sharpest eye", () => {
@@ -592,8 +619,8 @@ test("a double kill or better is a round's title of its own, ahead of the sharpe
   owner("player-one").score = 3;
   owner("player-two").score = 2;
   match.runs = {
-    "player-one": { streak: 3, chain: 1, until: 0, best: 3 },
-    "player-two": { streak: 0, chain: 0, until: 0, best: 1 }
+    "player-one": { streak: 3, best: 3 },
+    "player-two": { streak: 0, best: 1 }
   };
   const titles = roundAwards(match);
   assert.deepEqual(titles[0], { owner: "player-one", award: "triple" });
