@@ -2273,12 +2273,12 @@ describe("the pages", () => {
     expect(titleOf(shopPage.html)).toBe("大米团（测试） · 温村好物 Van Finds");
     expect((await open("/tuan/s/no-such-shop")).status).toBe(404);
     expect((await open("/tuan/s/Not%20A%20Shop")).status).toBe(404);
-    // changing a group buy, starting one, and what a shop says about itself are the same page again
-    for (const path of [`/tuan/my/t/${at.id}/edit`, "/tuan/my/t/zzzz9999/edit", `/tuan/my/new/${at.slug}`, "/tuan/my/new/no-such-shop", `/tuan/my/s/${at.slug}`, "/tuan/my/s/no-such-shop"]) {
+    // changing a group buy, starting one, what a shop says about itself and its customers are the same page again
+    for (const path of [`/tuan/my/t/${at.id}/edit`, "/tuan/my/t/zzzz9999/edit", `/tuan/my/new/${at.slug}`, "/tuan/my/new/no-such-shop", `/tuan/my/s/${at.slug}`, "/tuan/my/s/no-such-shop", `/tuan/my/s/${at.slug}/customers`]) {
       const res = await open(path);
       expect([path, res.status, res.html === real.html]).toEqual([path, 200, true]);
     }
-    for (const path of [`/tuan/my/t/${at.id}/orders`, "/tuan/my/new", "/tuan/my/new/Not%20A%20Shop", `/tuan/my/new/${at.slug}/more`]) expect([path, (await open(path)).status]).toEqual([path, 404]);
+    for (const path of [`/tuan/my/t/${at.id}/orders`, "/tuan/my/new", "/tuan/my/new/Not%20A%20Shop", `/tuan/my/new/${at.slug}/more`, `/tuan/my/s/${at.slug}/more`]) expect([path, (await open(path)).status]).toEqual([path, 404]);
     // …and the API still wants the sign-in
     expect(said(await get(`/my/offers/${at.id}`))).toBe("401 signin");
     expect(said(await get(`/my/offers/${at.id}`, { session: SESSION.visitor }))).toBe("403 forbidden");

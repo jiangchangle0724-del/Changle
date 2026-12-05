@@ -1492,8 +1492,8 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
   // a merchant's pages say nothing by themselves: what they show comes from the API, once signed in
   if (a === "my") {
     const group = b === "t" && OFFER_RE.test(parts[2] ?? "");
-    // home; asking to open a shop; a group buy's orders; changing it; starting one in a shop; what a shop says about itself
-    if (n === 1 || (n === 2 && b === "apply") || (n === 3 && group) || (n === 4 && group && parts[3] === "edit") || (n === 3 && (b === "new" || b === "s") && SLUG_RE.test(parts[2]))) return shell(env, url, null, 200);
+    // home; asking to open a shop; a group buy's orders; changing it; starting one in a shop; what a shop says about itself; its customers (顾客名单)
+    if (n === 1 || (n === 2 && b === "apply") || (n === 3 && group) || (n === 4 && group && parts[3] === "edit") || (n === 3 && (b === "new" || b === "s") && SLUG_RE.test(parts[2])) || (n === 4 && b === "s" && SLUG_RE.test(parts[2]) && parts[3] === "customers")) return shell(env, url, null, 200);
   }
   if (n === 2 && a === "s" && SLUG_RE.test(b)) {
     let shop: Shop | null;
