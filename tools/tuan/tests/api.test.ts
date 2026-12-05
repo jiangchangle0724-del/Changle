@@ -5,7 +5,7 @@ import { STAMP_CODE } from "../src/engine/stamps";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1144,7 +1144,9 @@ describe("what buyers say", () => {
     expect(three.latest.map((one) => one.name).sort()).toEqual(["A*e", "李*生", "王*姨"]);
     expect(three.latest.find((one) => one.name === "王*姨")).toMatchObject({ stars: 5, words: "米很香", goods: "五常大米 10kg", reply: "" });
     // nothing that finds an order or its buyer
-    expect(Object.keys(three.latest[0]).sort()).toEqual(["at", "goods", "name", "photos", "reply", "stars", "words"]);
+    expect(Object.keys(three.latest[0]).sort()).toEqual(["at", "goods", "helpful", "name", "photos", "ref", "reply", "stars", "words"]);
+    // (有用's name for it is its own: not its order's code)
+    for (const one of three.latest) expect([first, second, third]).not.toContain(one.ref);
     expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)).toMatchObject({ stars: 4, reviews: 3 });
     // older ones, a page at a time
     expect((await get<ReviewsPage>(`/shops/${at.slug}/reviews?before=${Date.now() + 1000}`)).data).toMatchObject({ more: false });
@@ -1241,6 +1243,44 @@ describe("已售 and 回头客", () => {
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.again).toBe(31);
     // a shop with too few buyers yet doesn't say
     expect((await get<ShopPage>(`/shops/${(await start()).slug}`)).data.again).toBeNull();
+  });
+});
+
+describe("有用", () => {
+  it("a phone says a review helped it, once (and takes it back); the reviews sort by the most helpful; a review taken down takes no word", async () => {
+    const at = await start();
+    const written: string[] = [];
+    for (const [n, stars] of [[1, 5], [2, 4], [3, 3]] as const) {
+      const code = (await place(at, [["五常大米", 1000]], { phone: `604-555-019${n}` })).data.order.code;
+      expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+      expect(said(await post(`/orders/${code}/review`, { stars, words: `第 ${n} 条` }, { tail: `019${n}` }))).toBe("ok");
+      written.push(code);
+    }
+    const reviews = (await get<ShopPage>(`/shops/${at.slug}`)).data.reviews.latest;
+    const ref = (words: string) => reviews.find((one) => one.words === words)!.ref;
+    expect(reviews.map((one) => one.helpful)).toEqual([0, 0, 0]);
+    const vote = (which: string, voter: string, on = true) => post<HelpfulState>(`/reviews/${ref(which)}/helpful`, { voter, on });
+    // two phones say the oldest helped them; one phone the second; the same phone twice is once
+    expect((await vote("第 1 条", "phoneaaaaaaaaaaaaa")).data).toEqual({ on: true, helpful: 1 });
+    expect((await vote("第 1 条", "phonebbbbbbbbbbbbb")).data).toEqual({ on: true, helpful: 2 });
+    expect((await vote("第 1 条", "phonebbbbbbbbbbbbb")).data).toEqual({ on: true, helpful: 2 });
+    expect((await vote("第 2 条", "phoneaaaaaaaaaaaaa")).data).toEqual({ on: true, helpful: 1 });
+    // taken back
+    expect((await vote("第 2 条", "phoneaaaaaaaaaaaaa", false)).data).toEqual({ on: false, helpful: 0 });
+    expect((await vote("第 2 条", "phonecccccccccccccc")).data).toEqual({ on: true, helpful: 1 });
+    // the newest first, or the most helpful (a page after `skip` of them)
+    const page = async (query: string) => (await get<ReviewsPage>(`/shops/${at.slug}/reviews?${query}`)).data.reviews.map((one) => `${one.words}:${one.helpful}`);
+    expect(await page(`before=${Date.now() + 1000}`)).toEqual(["第 3 条:0", "第 2 条:1", "第 1 条:2"]);
+    expect(await page("sort=helpful")).toEqual(["第 1 条:2", "第 2 条:1", "第 3 条:0"]);
+    expect(await page("sort=helpful&skip=2")).toEqual(["第 3 条:0"]);
+    // a word that isn't one, a review there isn't, one taken down
+    expect(said(await post(`/reviews/${ref("第 3 条")}/helpful`, { voter: "short", on: true }))).toBe("400 bad");
+    expect(said(await post(`/reviews/${ref("第 3 条")}/helpful`, { voter: "phoneaaaaaaaaaaaaa", on: "yes" }))).toBe("400 bad");
+    expect(said(await post("/reviews/000000000000/helpful", { voter: "phoneaaaaaaaaaaaaa", on: true }))).toBe("404 notfound");
+    expect(said(await post(`/my/reviews/${written[2]}`, { hidden: true }, { session: SESSION.owner }))).toBe("ok");
+    expect(said(await vote("第 3 条", "phoneaaaaaaaaaaaaa"))).toBe("404 notfound");
+    // its buyer's own page says how many found it helpful
+    expect((await get<OrderPage>(`/orders/${written[0]}`, { tail: "0191" })).data.review).toMatchObject({ ref: ref("第 1 条"), helpful: 2 });
   });
 });
 

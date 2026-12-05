@@ -1118,6 +1118,19 @@ test("what buyers say: a buyer reviews an order in their hands from its page; th
   await expect(buyer.locator("#reviews .review")).toHaveCount(1);
   await expect(buyer.locator("#reviews .review-name")).toHaveText("王*美");
   await expect(buyer.locator("#reviews .review")).toContainText("买了：五常大米 10kg");
+  // (有用: not to one's own review; another phone can say it)
+  await expect(buyer.locator("#reviews .helpful")).toHaveCount(0);
+  const other = await phone(browser);
+  await other.goto(`/tuan/s/${at.slug}`);
+  // (its answer waited for: a reload doesn't cut it short)
+  await Promise.all([other.waitForResponse((res) => res.url().endsWith("/helpful") && res.ok()), other.locator("#reviews .helpful").click()]);
+  await expect(other.locator("#reviews .helpful")).toHaveAttribute("aria-pressed", "true");
+  await expect(other.locator("#reviews .helpful")).toHaveText("有用 1");
+  await other.reload();
+  await expect(other.locator("#reviews .helpful")).toHaveAttribute("aria-pressed", "true");
+  await expect(other.locator("#reviews .helpful")).toHaveText("有用 1");
+  await buyer.reload();
+  await expect(buyer.locator("#reviews .helpful-count")).toHaveText("1 人觉得有用");
   // its picture, small; tapped, large
   await buyer.locator("#reviews").getByRole("button", { name: "王*美 的第 1 张照片" }).click();
   await expect(buyer.locator(".sheet .look-photo")).toHaveAttribute("alt", "王*美 的第 1 张照片");

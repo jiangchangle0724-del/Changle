@@ -49,7 +49,7 @@
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -147,6 +147,8 @@ import {
   soldCounts,
   repeatOf,
   giftsOf,
+  helpfulReviews,
+  voteHelpful,
   giftBuyers,
   sendGifts,
   sendsSince,
@@ -311,9 +313,32 @@ async function seeReviews(db: D1Database, slug: string, url: URL): Promise<Respo
   const shop = await shopBySlug(db, slug);
   if (!shop || shop.status === "pending") return refuse("notfound");
   const before = Number(url.searchParams.get("before"));
-  // (?photos=1: those with pictures only)
-  const reviews = await shopReviews(db, shop.id, REVIEWS_PAGE + 1, Number.isSafeInteger(before) && before > 0 ? before : undefined, url.searchParams.get("photos") === "1");
+  // (?photos=1: those with pictures only; ?sort=helpful: the most helpful first, the next page after `skip` of them)
+  const shots = url.searchParams.get("photos") === "1";
+  const skip = Number(url.searchParams.get("skip"));
+  const reviews =
+    url.searchParams.get("sort") === "helpful"
+      ? await helpfulReviews(db, shop.id, REVIEWS_PAGE + 1, Number.isSafeInteger(skip) && skip > 0 ? Math.min(skip, REVIEWS_SKIP_MAX) : 0, shots)
+      : await shopReviews(db, shop.id, REVIEWS_PAGE + 1, Number.isSafeInteger(before) && before > 0 ? before : undefined, shots);
   return json({ reviews: reviews.slice(0, REVIEWS_PAGE), more: reviews.length > REVIEWS_PAGE } satisfies ReviewsPage);
+}
+
+/** 有用: the most reviews a page of the most helpful skips; a phone's word for itself; the votes a network may give in a day. */
+const REVIEWS_SKIP_MAX = 2000;
+/** A review's public name (lower(hex(randomblob(6))), src/server/store.ts addReview). */
+const REVIEW_REF_RE = /^[0-9a-f]{12}$/;
+const VOTER_RE = /^[a-z0-9]{16,32}$/;
+const VOTES_PER_NETWORK = 200;
+
+/** 有用: a phone says a review helped it (or takes that back): how many have said so now. */
+async function helpOne(req: Request, db: D1Database, ref: string, now: number): Promise<Response> {
+  const input = await body(req, CODE_BODY_MAX);
+  if (!input || typeof input.voter !== "string" || !VOTER_RE.test(input.voter) || typeof input.on !== "boolean") return refuse("bad");
+  const network = `helpful:${await networkOf(req)}`;
+  if ((await used(db, network, now)) >= VOTES_PER_NETWORK) return refuse("limit");
+  await bump(db, network, now);
+  const helpful = await voteHelpful(db, ref, input.voter, input.on, now);
+  return helpful === null ? refuse("notfound") : json({ on: input.on, helpful } satisfies HelpfulState);
 }
 
 /** Goods a search lists; the most of what's typed it reads, and of its words. */
@@ -627,7 +652,7 @@ async function seeOrder(req: Request, db: D1Database, code: string, now: number)
 /** A buyer's own order with their review of it, and whether they may write one now. */
 async function withReview(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
   const review = await orderReview(db, order.code);
-  return { ...orderPage(book, order, now), review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at }, mayReview: !review && reviewShut(order) === null };
+  return { ...orderPage(book, order, now), review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful }, mayReview: !review && reviewShut(order) === null };
 }
 
 /**
@@ -1520,6 +1545,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (n === 2 && a === "shops" && b === "news" && post) return seeNews(req, db, now);
   if (n === 2 && a === "shops" && SLUG_RE.test(b ?? "") && get) return seeShop(db, b, now);
   if (n === 3 && a === "shops" && SLUG_RE.test(b ?? "") && c === "reviews" && get) return seeReviews(db, b, url);
+  if (n === 3 && a === "reviews" && REVIEW_REF_RE.test(b ?? "") && c === "helpful" && post) return helpOne(req, db, b, now);
   if (a === "offers" && OFFER_RE.test(b ?? "")) {
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);

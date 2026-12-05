@@ -1266,15 +1266,15 @@ export async function setOfferStatus(db: D1Database, offerId: string, status: "o
 
 // ---------- what buyers say (src/engine/review.ts) ----------
 
-const myReviewOf = (r: Row): MyReview => ({ code: text(r.order_code), stars: num(r.stars), words: text(r.words), name: text(r.name), goods: text(r.goods), reply: text(r.reply), photos: reviewPhotosIn(r.photos), at: num(r.created_at), hidden: num(r.hidden) === 1 });
+const myReviewOf = (r: Row): MyReview => ({ code: text(r.order_code), stars: num(r.stars), words: text(r.words), name: text(r.name), goods: text(r.goods), reply: text(r.reply), photos: reviewPhotosIn(r.photos), at: num(r.created_at), ref: text(r.ref), helpful: num(r.helpful), hidden: num(r.hidden) === 1 });
 /** A review as anyone sees it: no order code, nothing about its being taken down. */
 export const publicReview = ({ code: _code, hidden: _hidden, ...review }: MyReview): PublicReview => review;
-const REVIEW_COLUMNS = "order_code, stars, words, name, goods, reply, photos, hidden, created_at";
+const REVIEW_COLUMNS = "order_code, stars, words, name, goods, reply, photos, hidden, created_at, ref, helpful";
 
 /** Keep an order's review, its buyer's name as it shows and what the order held: false when it has one already. */
 export async function addReview(db: D1Database, order: Order, shopId: string, review: NewReview, now: number): Promise<boolean> {
   const done = await db
-    .prepare("INSERT INTO reviews (order_code, shop_id, stars, words, name, goods, photos, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_code) DO NOTHING")
+    .prepare("INSERT INTO reviews (order_code, shop_id, stars, words, name, goods, photos, created_at, ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(6)))) ON CONFLICT (order_code) DO NOTHING")
     .bind(order.code, shopId, review.stars, review.words, shortName(order.name), reviewGoods(order.lines), JSON.stringify(review.photos), now)
     .run();
   return done.meta.changes === 1;
@@ -1290,6 +1290,24 @@ export async function orderReview(db: D1Database, code: string): Promise<(MyRevi
 export async function shopReviews(db: D1Database, shopId: string, limit: number, before = Number.MAX_SAFE_INTEGER, shots = false): Promise<PublicReview[]> {
   const { results } = await db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? AND hidden = 0 AND created_at < ?${shots ? " AND photos != '[]'" : ""} ORDER BY created_at DESC LIMIT ?`).bind(shopId, before, limit).all<Row>();
   return results.map((row) => publicReview(myReviewOf(row)));
+}
+
+/** 有用: a shop's reviews the most helpful first (then the newest), skipping the ones shown already; with pictures only, or all. */
+export async function helpfulReviews(db: D1Database, shopId: string, limit: number, skip: number, shots = false): Promise<PublicReview[]> {
+  const { results } = await db.prepare(`SELECT ${REVIEW_COLUMNS} FROM reviews WHERE shop_id = ? AND hidden = 0${shots ? " AND photos != '[]'" : ""} ORDER BY helpful DESC, created_at DESC LIMIT ? OFFSET ?`).bind(shopId, limit, skip).all<Row>();
+  return results.map((row) => publicReview(myReviewOf(row)));
+}
+
+/** 有用: a phone says a review helped it, or takes that back; how many have said so now. Null: no such review shown. */
+export async function voteHelpful(db: D1Database, ref: string, voter: string, on: boolean, now: number): Promise<number | null> {
+  const shown = await db.prepare("SELECT 1 AS ok FROM reviews WHERE ref = ? AND hidden = 0").bind(ref).first<Row>();
+  if (!shown) return null;
+  const [, , counted] = await db.batch<Row>([
+    on ? db.prepare("INSERT INTO review_votes (ref, voter, created_at) VALUES (?, ?, ?) ON CONFLICT (ref, voter) DO NOTHING").bind(ref, voter, now) : db.prepare("DELETE FROM review_votes WHERE ref = ? AND voter = ?").bind(ref, voter),
+    db.prepare("UPDATE reviews SET helpful = (SELECT COUNT(*) FROM review_votes WHERE ref = ?1) WHERE ref = ?1").bind(ref),
+    db.prepare("SELECT helpful FROM reviews WHERE ref = ?").bind(ref),
+  ]);
+  return num(counted.results[0]?.helpful);
 }
 
 /** All of a shop's reviews, taken down too, the newest first (its people's list, 200 at most). */

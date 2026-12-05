@@ -5,14 +5,58 @@
 // page once the order is in their hands (handed over or sent): stars, a few words if they like, and
 // up to three pictures (评价带照片), sent as they're picked; a review's pictures open large, sideways.
 // A good's page has a row of the pictures in its reviews (大家晒的图), each opening large with its
-// review; the shop's reviews can be only those with pictures.
+// review; the shop's reviews can be only those with pictures. Each review shown to the public has a
+// 有用 a phone can say once (and take back), and the shop's reviews sort by the most helpful too.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage, PublicReview } from "../../api";
 import { REVIEW_PHOTOS_MAX, REVIEW_WORDS_MAX } from "../../engine/review";
-import { ApiFail, getShopReviews, photoUrl, reviewOrder, uploadReviewPhoto } from "../api";
+import { ApiFail, getShopReviews, keepReviewed, keepVote, photoUrl, reviewedHere, reviewOrder, uploadReviewPhoto, votedHelpful, voteHelpful } from "../api";
 import { dayText, t } from "../i18n";
-import { IconClose, IconPlus, Lines, Sheet } from "./common";
+import { IconClose, IconPlus, Lines, Sheet, svg } from "./common";
+
+/** A thumb up: 有用, filled once said. */
+const IconThumb = ({ filled }: { filled: boolean }) =>
+  svg(16, <path d="M7.5 10.5V20H5a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 5 10.5zM7.5 10.5l3.6-6.3a1.6 1.6 0 0 1 2.9 1.1L13.4 9h5a2 2 0 0 1 2 2.3l-1.1 6.8A2.2 2.2 0 0 1 17.1 20H7.5" fill={filled ? "currentColor" : "none"} />, 2);
+
+/**
+ * 有用 on a review: tapped, it's said (once a phone) or taken back, the count moving at once and
+ * set right by the answer. A review written on this phone, or `count`, only says how many found it
+ * helpful, where some did.
+ */
+function Helpful({ review, count }: { review: PublicReview; count: boolean }) {
+  const [on, setOn] = useState(() => votedHelpful().includes(review.ref));
+  const [n, setN] = useState(review.helpful ?? 0);
+  const [busy, setBusy] = useState(false);
+  if (!review.ref) return null;
+  if (count || reviewedHere().includes(review.ref)) return n > 0 ? <p class="hint helpful-count">{t("helpfulCount", { n })}</p> : null;
+  async function toggle() {
+    if (busy) return;
+    const next = !on;
+    setBusy(true);
+    // (said at once, and remembered at once: a page left before the answer still knows what it said)
+    setOn(next);
+    setN((was) => Math.max(0, was + (next ? 1 : -1)));
+    keepVote(review.ref, next);
+    try {
+      const got = await voteHelpful(review.ref, next);
+      setOn(got.on);
+      setN(got.helpful);
+      keepVote(review.ref, got.on);
+    } catch {
+      setOn(!next);
+      setN((was) => Math.max(0, was + (next ? -1 : 1)));
+      keepVote(review.ref, !next);
+    }
+    setBusy(false);
+  }
+  return (
+    <button type="button" class="helpful" aria-pressed={on} aria-label={t("helpfulLabel", { n })} onClick={() => void toggle()}>
+      <IconThumb filled={on} />
+      <span>{n > 0 ? t("helpfulN", { n }) : t("helpful")}</span>
+    </button>
+  );
+}
 
 /** A star: filled, or an outline. */
 export const IconStar = ({ size = 16, filled = true }: { size?: number; filled?: boolean }) => (
@@ -46,7 +90,7 @@ export function Rating({ stars, count }: { stars: number | null; count: number }
 }
 
 /** One review: who (kept short), its stars, when; its words; its pictures, small, each opening them large; what they bought; the shop's answer. */
-export function ReviewItem({ review, children }: { review: PublicReview; children?: ComponentChildren }) {
+export function ReviewItem({ review, helpful = "vote", children }: { review: PublicReview; helpful?: "vote" | "count"; children?: ComponentChildren }) {
   const [looking, setLooking] = useState<number | null>(null);
   // (an order's page kept on the phone from before reviews had pictures has none)
   const photos = review.photos ?? [];
@@ -77,6 +121,7 @@ export function ReviewItem({ review, children }: { review: PublicReview; childre
           <Lines text={review.reply} />
         </div>
       )}
+      <Helpful review={review} count={helpful === "count"} />
       {children}
     </li>
   );
@@ -160,15 +205,17 @@ export function BuyerShots({ reviews, count }: { reviews: readonly PublicReview[
 /** All of a shop's reviews, the newest first, a page at a time; with some that have pictures, those only at a tap (有图). */
 export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: { slug: string; shop: string; first: PublicReview[]; count: number; shots?: number; onClose: () => void }) {
   const [only, setOnly] = useState(false);
+  // 有用: the newest first, or the most helpful
+  const [sort, setSort] = useState<"new" | "helpful">("new");
   const [reviews, setReviews] = useState(first);
   const [more, setMore] = useState(count > first.length);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  async function next(had: PublicReview[], pictures: boolean) {
+  async function next(had: PublicReview[], pictures: boolean, by: "new" | "helpful") {
     setBusy(true);
     setFailed(false);
     try {
-      const page = await getShopReviews(slug, had[had.length - 1]?.at ?? Date.now() + 1, pictures);
+      const page = await getShopReviews(slug, by === "helpful" ? { skip: had.length } : { before: had[had.length - 1]?.at ?? Date.now() + 1 }, pictures);
       setReviews([...had, ...page.reviews]);
       setMore(page.more);
     } catch {
@@ -176,12 +223,14 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
     }
     setBusy(false);
   }
-  function pick(pictures: boolean) {
-    if (pictures === only) return;
+  /** All or those with pictures, the newest or the most helpful first: the first page again (the shop's page's, where it's that). */
+  function pick(pictures: boolean, by: "new" | "helpful") {
+    if (pictures === only && by === sort) return;
     setOnly(pictures);
-    if (pictures) {
+    setSort(by);
+    if (pictures || by === "helpful") {
       setReviews([]);
-      void next([], true);
+      void next([], pictures, by);
     } else {
       setReviews(first);
       setMore(count > first.length);
@@ -189,16 +238,28 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
   }
   return (
     <Sheet title={t("reviewsOf", { shop, n: count })} onClose={onClose}>
-      {shots > 0 && (
-        <div class="tabs review-filter" role="group" aria-label={t("reviewsOf", { shop, n: count })}>
-          <button type="button" class="tab" aria-pressed={!only} onClick={() => pick(false)}>
-            {t("reviewsEvery", { n: count })}
-          </button>
-          <button type="button" class="tab" aria-pressed={only} onClick={() => pick(true)}>
-            {t("reviewsShots", { n: shots })}
-          </button>
-        </div>
-      )}
+      <div class="review-tools">
+        {shots > 0 && (
+          <div class="tabs review-filter" role="group" aria-label={t("reviewsOf", { shop, n: count })}>
+            <button type="button" class="tab" aria-pressed={!only} onClick={() => pick(false, sort)}>
+              {t("reviewsEvery", { n: count })}
+            </button>
+            <button type="button" class="tab" aria-pressed={only} onClick={() => pick(true, sort)}>
+              {t("reviewsShots", { n: shots })}
+            </button>
+          </div>
+        )}
+        {count > 1 && (
+          <div class="tabs review-sort" role="group" aria-label={t("reviewsSort")}>
+            <button type="button" class="tab" aria-pressed={sort === "new"} onClick={() => pick(only, "new")}>
+              {t("reviewsNewest")}
+            </button>
+            <button type="button" class="tab" aria-pressed={sort === "helpful"} onClick={() => pick(only, "helpful")}>
+              {t("reviewsHelpful")}
+            </button>
+          </div>
+        )}
+      </div>
       <ul class="reviews">
         {reviews.map((review) => (
           <ReviewItem key={`${review.at}:${review.name}`} review={review} />
@@ -210,7 +271,7 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
         </p>
       )}
       {more && (
-        <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void next(reviews, only)}>
+        <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void next(reviews, only, sort)}>
           {t(busy ? "loading" : "reviewsMore")}
         </button>
       )}
@@ -227,12 +288,16 @@ export function ReviewPanel({ page, code, tail, onPage }: { page: OrderPage; cod
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const mine = page.review ?? null;
+  // (有用: a review written on this phone is its own, everywhere it's shown: no 有用 to say to it)
+  useEffect(() => {
+    if (mine?.ref) keepReviewed(mine.ref);
+  }, [mine?.ref]);
   if (mine) {
     return (
       <section class="panel">
         <h2 class="panel-title">{t("reviewMine")}</h2>
         <ul class="reviews">
-          <ReviewItem review={{ ...mine, name: page.order.name, goods: "" }} />
+          <ReviewItem review={{ ...mine, name: page.order.name, goods: "", ref: mine.ref ?? "", helpful: mine.helpful ?? 0 }} helpful="count" />
         </ul>
       </section>
     );
