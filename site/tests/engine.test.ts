@@ -3032,6 +3032,39 @@ test("limbo: lean to pass, miss and drink, last one wins", () => {
   ok(v.phase === "end" && v.winner === "p1", "time up: p0 misses, p1 wins");
 });
 
+test("limbo: the bar goes down to the floor, and there the slowest under it is out, so the game ends", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  // everyone gets under every bar
+  const bars: number[] = [];
+  for (let i = 0; i < 16; i++) {
+    const v = t.view<V<"limbo">>("p0");
+    bars.push(v.angle);
+    t.advance(3600);
+    for (const p of ["p0", "p1", "p2"]) t.g(p, "pass", { deg: 90 });
+    t.advance(7100);
+  }
+  ok(bars.join() === "20,30,38,45,51,56,60,64,67,70,73,76,79,82,85,88", `the bars kept coming down past 82 (${bars.slice(-4).join(", ")})`);
+  let v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "go" && v.angle === 90 && v.alive.length === 3, "bar 17 is the floor, 90 degrees, all three still in");
+  t.advance(3600);
+  t.g("p1", "pass", { deg: 90 });
+  t.g("p0", "pass", { deg: 90 });
+  t.g("p2", "pass", { deg: 90 });
+  v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "result" && v.out.includes("p2") && v.alive.length === 2, "everyone got under the floor bar: p2, last to report, is out");
+  t.advance(7100);
+  v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "go" && v.angle === 90, "the bar stays on the floor");
+  t.advance(3600);
+  t.g("p0", "pass", { deg: 90 });
+  t.g("p1", "pass", { deg: 90 });
+  v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "end" && v.winner === "p0", "p1 was slower this time: p0 wins");
+});
+
 test("limbo: the phone is the judge: two measuring phones to start, the others watch that game", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });
@@ -3260,7 +3293,8 @@ test("limbo party: a random variant each bar, never the same twice running, neve
   for (const p of ["p0", "p1"]) t.g(p, "sensor", { on: true });
   t.g("p0", "go");
   const kinds: string[] = [];
-  for (let i = 0; i < 20; i++) {
+  // (16 bars: from the 17th, the floor, a bar everyone gets under puts the slowest out)
+  for (let i = 0; i < 16; i++) {
     const v = t.view<V<"limbo">>("p0");
     const b = v.bar;
     kinds.push(b.kind);

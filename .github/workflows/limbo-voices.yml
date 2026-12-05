@@ -1,8 +1,11 @@
 name: limbo voices
 
-# 林波舞's spoken cues, recorded with MiniMax voices by site/scripts/limbo_voices.py. Run by hand
-# (Actions → limbo voices → Run workflow); it needs the repository secrets MINIMAX_API_KEY and
-# MINIMAX_GROUP_ID. The files land on a branch of their own with a pull request to merge.
+# 林波舞's spoken lines (the coach's cues, the announcer's shouts), recorded with MiniMax voices by
+# site/scripts/limbo_voices.py. Run by hand (Actions → limbo voices → Run workflow, or
+# `gh api -X POST repos/…/actions/workflows/limbo-voices.yml/dispatches -f ref=main -f 'inputs[what]=hype'`);
+# it needs the repository secrets MINIMAX_API_KEY and MINIMAX_GROUP_ID. The files land on a branch
+# of their own; the pull request is opened by hand (the repository doesn't let Actions open one).
+# `what: voices` only prints the voices the account can use, in the log, and records nothing.
 
 on:
   workflow_dispatch:
@@ -14,10 +17,18 @@ on:
         description: the English voice id
         default: English_Graceful_Lady
       only:
-        description: which language to record (a language without recordings speaks English in the game)
+        description: cues only. which language to record (a language without recordings speaks English in the game)
         type: choice
         default: en
         options: [en, zh, both]
+      what:
+        description: what to record. cues are the coach's lines, hype the announcer's shouts; voices only lists the voices
+        type: choice
+        default: cues
+        options: [cues, hype, voices]
+      hype_voice:
+        description: hype only. the announcer's voice id
+        default: English_PassionateWarrior
 
 permissions:
   contents: write
@@ -33,14 +44,24 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: python3 scripts/limbo_voices.py --zh-voice "${{ inputs.zh_voice }}" --en-voice "${{ inputs.en_voice }}" ${{ inputs.only != 'both' && format('--only {0}', inputs.only) || '' }}
+      - if: inputs.what == 'voices'
+        run: python3 scripts/limbo_voices.py --list-voices
         env:
           MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
           MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
-      - name: Open a pull request with the recordings
-        working-directory: .
+      - if: inputs.what == 'cues'
+        run: python3 scripts/limbo_voices.py --zh-voice "${{ inputs.zh_voice }}" --en-voice "${{ inputs.en_voice }}" ${{ inputs.only != 'both' && format('--only {0}', inputs.only) || '' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
+      - if: inputs.what == 'hype'
+        run: python3 scripts/limbo_voices.py --hype --hype-voice "${{ inputs.hype_voice }}"
+        env:
+          MINIMAX_API_KEY: ${{ secrets.MINIMAX_API_KEY }}
+          MINIMAX_GROUP_ID: ${{ secrets.MINIMAX_GROUP_ID }}
+      - name: Push the recordings on a branch of their own
+        if: inputs.what != 'voices'
+        working-directory: .
         run: |
           set -e
           branch="claude/limbo-voices-${{ github.run_id }}"
@@ -48,6 +69,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
           git add site/public/sounds/limbo
-          git commit -m "林波舞：教练的语音提示（MiniMax ${{ inputs.zh_voice }} / ${{ inputs.en_voice }}）"
+          git commit -m "林波舞：${{ inputs.what == 'hype' && format('解说的喊话（MiniMax {0}）', inputs.hype_voice) || format('教练的语音提示（MiniMax {0} / {1}）', inputs.zh_voice, inputs.en_voice) }}"
           git push origin "$branch"
-          gh pr create --base main --head "$branch" --title "林波舞：教练的语音提示（MiniMax 人声）" --body "由 limbo voices workflow 录的：\`site/scripts/limbo_voices.py\`，中文 \`${{ inputs.zh_voice }}\`，英文 \`${{ inputs.en_voice }}\`。台词在 \`site/src/party/limbo/voice.ts\` 的 LINES 表里。"
+          echo "pushed $branch: open the pull request by hand (gh api repos/${{ github.repository }}/pulls -f head=$branch -f base=main -f title=…)"
