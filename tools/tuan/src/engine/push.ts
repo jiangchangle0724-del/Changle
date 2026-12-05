@@ -8,7 +8,7 @@ import { dollars } from "./money";
 import { dueOf } from "./summary";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
-import { slotOf, slotText } from "./slots";
+import { clockOf, slotOf, slotText } from "./slots";
 import { weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
@@ -32,7 +32,8 @@ export interface PushSub {
   p256dh: string;
   auth: string;
 }
-export type OrderEvent = "confirmed" | "paid" | "arrived" | "sent" | "cancelled";
+/** `soon`: 预约提醒, the time the buyer booked starts within the hour (src/server/push.ts remindSlots). */
+export type OrderEvent = "confirmed" | "paid" | "arrived" | "sent" | "cancelled" | "soon";
 /** A good a phone kept, as it stands now (src/server/store.ts lookGoods). */
 export interface KeptNow {
   offerId: string;
@@ -147,18 +148,28 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
   const said = book.offer.arrived?.note.trim() ?? "";
   const place = placeOf(book, order);
   const post = ruleOf(book, order)?.kind === "post";
+  // 预约时间: the time booked, where there is one (the hours it's ready for say less)
+  const slot = slotOf(order);
+  const booked = slot ? slotText(slot, lang) : "";
   const [t, b] = ((): [string, string] => {
+    if (event === "soon") {
+      // (an hour before: the hours alone, and where)
+      const line = [order.how === "pickup" ? place?.name : ruleOf(book, order)?.label, slot ? `${clockOf(slot.at)}–${clockOf(slot.end)}` : ""].filter(Boolean).join(" · ");
+      if (order.how === "pickup") return zh ? ["快到你约的取货时间了", line || where] : ["Your pickup time is coming up", line || where];
+      return zh ? ["快到你约的送达时间了", line || where] : ["Your delivery time is coming up", line || where];
+    }
     if (event === "confirmed") return zh ? ["商家确认了你的订单", `${where} · 付款时在备注里写订单号 ${order.code}`] : ["Your order is confirmed", `${where} · Put ${order.code} in the payment note`];
     if (event === "paid") return zh ? ["商家收到了你的付款", where] : ["The merchant got your payment", where];
     if (event === "sent") return zh ? ["已寄出", `${where}${order.track ? ` · 单号 ${order.track}` : ""}`] : ["Posted", `${where}${order.track ? ` · Tracking ${order.track}` : ""}`];
     if (event === "cancelled") return zh ? ["订单被取消了", `${where} · ${order.code}`] : ["Your order was cancelled", `${where} · ${order.code}`];
     // the goods are in
     if (order.how === "pickup") {
-      const line = [place?.name, said || place?.hours].filter(Boolean).join(" · ");
+      const line = [place?.name, booked, said || (booked ? "" : place?.hours)].filter(Boolean).join(" · ");
       return zh ? ["到货了，可以去取了", line || where] : ["In: ready to pick up", line || where];
     }
     if (post) return zh ? ["到货了，就要寄出", said || where] : ["In: about to be posted", said || where];
-    return zh ? ["到货了，按约好的时间送", said || where] : ["In: coming as arranged", said || where];
+    const line = [booked, said].filter(Boolean).join(" · ");
+    return zh ? ["到货了，按约好的时间送", line || where] : ["In: coming as arranged", line || where];
   })();
   return { t, b, u: `/tuan/o/${order.code}`, g: `order-${order.code}` };
 }

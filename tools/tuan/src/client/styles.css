@@ -5999,3 +5999,41 @@ html[data-step="back"]::view-transition-new(apply-step) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
+/* the merchant's orders under their booked times (MyOffer.tsx), and the next time a tap away */
+.slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1) 0;
+  scroll-margin-top: var(--space-12);
+}
+.slot-head h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.slot-head-past h3 {
+  color: var(--color-text-2);
+}
+.slot-next {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 22%, var(--color-paper));
+  color: var(--color-text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+.slot-next svg {
+  flex-shrink: 0;
+}

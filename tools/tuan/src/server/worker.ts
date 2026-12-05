@@ -71,7 +71,7 @@ import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, dropSub, keepGoodSub, keepShopSub, keepSub, pushKeys, readActPass, sendPushes, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
+import { actPass, dropSub, keepGoodSub, keepShopSub, keepSub, pushKeys, readActPass, remindSlots, sendPushes, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -1520,6 +1520,8 @@ export default {
     const run = (async () => {
       await ensureSchema(env.DB);
       await flush(env, Date.now());
+      // 预约提醒: booked times within the hour, any time of day (an order's own words)
+      await remindSlots(env, Date.now()).catch((e) => console.error("tuan slots soon", e));
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
       // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
       if (byDay(Date.now())) {

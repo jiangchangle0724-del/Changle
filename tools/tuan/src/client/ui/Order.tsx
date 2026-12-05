@@ -432,8 +432,10 @@ function stageOf({ order, offer, point, rule }: OrderPage): { title: Key; line: 
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : post ? "stageSent" : "stageDelivered", line: t("stageThanks") };
   if (offer.arrived) {
     const said = offer.arrived.note.trim();
-    if (order.how === "pickup") return { title: "stageArrivedPickup", line: [point?.name, said || point?.hours].filter(Boolean).join(" · ") };
-    return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: said };
+    // (预约时间: the time booked, before the merchant's words; it says more than the hours)
+    const booked = order.slot ? t("orderSlot", { when: slotWords(order.slot) }) : "";
+    if (order.how === "pickup") return { title: "stageArrivedPickup", line: [point?.name, booked, said || (booked ? "" : point?.hours)].filter(Boolean).join(" · ") };
+    return { title: post ? "stageArrivedPost" : "stageArrivedDelivery", line: post ? said : [booked, said].filter(Boolean).join(" · ") };
   }
   if (order.paid) return { title: "stageWaitGoods", line: t("stageWaitGoodsLine") };
   if (order.status === "confirmed") return { title: "stagePay", line: t("stagePayLine", { code: order.code }) };

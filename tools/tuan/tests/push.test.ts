@@ -171,6 +171,16 @@ describe("what a phone is told", () => {
     const booked = { ...order, slotAt: vancouverTime("2026-12-05", 11, 0), slotEnd: vancouverTime("2026-12-05", 11, 30) };
     expect(newOrderMessage("zh", book(), booked).b).toBe("第 8 单 · $38.00 · 自提 温哥华西区 · 12月5日 周六 11:00–11:30");
     expect(newOrderMessage("en", book(), booked).b).toBe("No. 8 · $38.00 · pickup (温哥华西区) · Sat Dec 5, 11:00–11:30");
+    // 预约提醒: the hours and where, an hour before
+    expect(orderMessage("soon", "zh", book(), booked)).toEqual({ t: "快到你约的取货时间了", b: "温哥华西区 · 11:00–11:30", u: "/tuan/o/ABC123", g: "order-ABC123" });
+    expect(orderMessage("soon", "en", book(), booked).t).toBe("Your pickup time is coming up");
+    const bookedDelivery = { ...orderOf({ how: "delivery", pickupId: undefined, ruleId: "rmd", address: "123 Main St, Richmond" }), slotAt: booked.slotAt, slotEnd: booked.slotEnd };
+    expect(orderMessage("soon", "zh", book(), bookedDelivery)).toMatchObject({ t: "快到你约的送达时间了", b: "列治文 · 11:00–11:30" });
+    expect(orderMessage("soon", "en", book(), bookedDelivery).t).toBe("Your delivery time is coming up");
+    expect(JSON.stringify(orderMessage("soon", "zh", book(), bookedDelivery))).not.toMatch(/Main St|王阿姨|0134/);
+    // the goods in: the time booked says more than the point's hours; the merchant's words still come after it
+    expect(orderMessage("arrived", "zh", book(), booked).b).toBe("温哥华西区 · 12月5日 周六 11:00–11:30");
+    expect(orderMessage("arrived", "zh", book(), bookedDelivery).b).toBe("12月5日 周六 11:00–11:30");
   });
 
   it("a buyer: each move of their order, in their language, and where and when once the goods are in", () => {

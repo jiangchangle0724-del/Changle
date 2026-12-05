@@ -8,8 +8,9 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { GOODS_PER_PHONE, keptMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
-import { lookGoods } from "./store";
+import { GOODS_PER_PHONE, keptMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import type { OfferBook } from "../engine/types";
+import { loadBook, lookGoods, markSlotsTold, slotsSoon } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -251,6 +252,42 @@ export async function sendPushes(env: Env, sends: readonly { sub: KeptSub; messa
     }),
   );
   if (gone.length) await env.DB.prepare(`DELETE FROM push_subs WHERE endpoint IN (${gone.map(() => "?").join(", ")})`).bind(...gone).run();
+}
+
+// ---------- 预约提醒: a buyer's booked time is near ----------
+
+/** Phones told of a booked time near in one run of the timer (the run shares its requests with the mail and the kept goods). */
+const SLOT_PHONES_PER_RUN = 10;
+/** Orders looked at in one run. */
+const SLOT_ORDERS_MAX = 40;
+
+/**
+ * Each run of the timer (every ten minutes, night or day: it's the buyer's own time): the orders
+ * whose booked time starts within the hour, booked well before it (src/engine/slots.ts REMIND_MS,
+ * REMIND_BOOKED_MS), standing and not handed over. Each is told once to the phones that asked to
+ * hear of it ("快到你约的取货时间了 · 温哥华西区 · 11:00–11:30"); one no phone asked of is marked told
+ * too. One whose phones don't fit this run waits for the next.
+ */
+export async function remindSlots(env: Env, now: number): Promise<void> {
+  const orders = await slotsSoon(env.DB, now, SLOT_ORDERS_MAX);
+  if (!orders.length) return;
+  const subs = await subsOf(env.DB, "order", orders.map((order) => order.code));
+  const books = new Map<string, OfferBook | null>();
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const told: string[] = [];
+  for (const order of orders) {
+    const phones = subs.filter((sub) => sub.ref === order.code);
+    if (phones.length) {
+      if (sends.length + phones.length > SLOT_PHONES_PER_RUN) continue;
+      if (!books.has(order.offerId)) books.set(order.offerId, await loadBook(env.DB, order.offerId));
+      const book = books.get(order.offerId);
+      if (book) for (const sub of phones) sends.push({ sub, message: orderMessage("soon", sub.lang, book, order) });
+    }
+    told.push(order.code);
+  }
+  // (marked first: a run cut short tells no one twice)
+  await markSlotsTold(env.DB, told, now);
+  await sendPushes(env, sends, now);
 }
 
 // ---------- 收藏提醒: the goods phones kept ----------

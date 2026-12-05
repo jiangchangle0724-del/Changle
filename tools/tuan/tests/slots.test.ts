@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readSlotPlan, slotDays, slotFor, slotOf, slotPlanIn, slotText, type SlotPlan } from "../src/engine/slots";
+import { nextSlot, readSlotPlan, slotDays, slotFor, slotGroups, slotOf, slotPlanIn, slotText, type SlotPlan } from "../src/engine/slots";
 import { vancouverTime } from "../src/engine/time";
 
 // Friday 4 December 2026, 9:20 in the morning in Vancouver
@@ -51,5 +51,23 @@ describe("预约时间", () => {
     expect(slotOf({ slotAt: slot.at, slotEnd: slot.end })).toEqual(slot);
     expect(slotOf({ slotAt: null, slotEnd: null })).toBeNull();
     expect(slotOf({})).toBeNull();
+  });
+
+  it("puts the merchant's orders under their times, soonest first, those with none last; and finds the next time with orders to hand over", () => {
+    const at = (hour: number) => vancouverTime("2026-12-05", hour, 0);
+    const one = (seq: number, hour: number | null, more: { status?: string; pickedAt?: number | null } = {}) => ({ seq, slotAt: hour === null ? null : at(hour), slotEnd: hour === null ? null : at(hour) + 3_600_000, status: "new", pickedAt: null, ...more });
+    const orders = [one(1, 12), one(2, null), one(3, 11), one(4, 12), one(5, 11, { status: "cancelled" }), one(6, 13, { pickedAt: 1 })];
+    expect(slotGroups(orders).map((group) => [group.slot?.at ?? null, group.orders.map((order) => order.seq)])).toEqual([
+      [at(11), [3, 5]],
+      [at(12), [1, 4]],
+      [at(13), [6]],
+      [null, [2]],
+    ]);
+    expect(slotGroups([])).toEqual([]);
+    // the next time: not over, with something to hand over (a cancelled or handed over one doesn't count)
+    expect(nextSlot(orders, at(10))).toEqual({ slot: { at: at(11), end: at(12) }, waiting: 1 });
+    expect(nextSlot(orders, at(11) + 60_000)).toEqual({ slot: { at: at(11), end: at(12) }, waiting: 1 });
+    expect(nextSlot(orders, at(12))).toEqual({ slot: { at: at(12), end: at(13) }, waiting: 2 });
+    expect(nextSlot(orders, at(13))).toBeNull();
   });
 });
