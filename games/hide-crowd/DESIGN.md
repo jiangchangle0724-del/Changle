@@ -868,7 +868,18 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 * **Without WebGL** (an old phone, a lost GPU context) the flat arena draws the same crowd from
   above with plain elements. `?flat=1` asks for it on purpose (the browser tests use it).
 * **The server sends each phone a small frame 20 times a second** (positions rounded to
-  hundredths): about 2 KB a frame.
+  hundredths): about 2 KB a frame, compressed on the way (the WebSocket's permessage-deflate).
+* **Between frames, nothing waits for the network** (Steve, 2026-12-04: lag and stutter with
+  several phones; `src/client/predict.ts`). Frames come unevenly over the air, so each is placed by
+  when the room made it (`Room.tsx`: its clock less the quickest frame's trip), not when it came, and
+  every body moves on from it at the speed it had (`coast`, at most 200 ms): a late frame no longer
+  stops the crowd and then jumps it. A phone's own body is drawn a round trip further on, by the
+  stick as it actually moved since the room last heard it (`ahead`, the room's own steering, at most
+  350 ms): it starts, stops and turns with the thumb, not a round trip later. The round trip is the
+  quickest of the last six pings (one every 2 s, answered by the room without waking it,
+  `setWebSocketAutoResponse`). A punch winds up on its own phone at once and the room's frames take
+  over when they come; a stick that moves after a quiet moment goes out at once, not on the next
+  50 ms beat. `?fps=1` shows the round trip and how late the latest frames came (往返, 晚到).
 
 ## What a design change has to keep
 

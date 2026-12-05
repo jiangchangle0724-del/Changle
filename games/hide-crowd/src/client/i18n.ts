@@ -386,7 +386,7 @@ const S = {
   creditsCodeBody: ["Preact、three.js、qrcode-generator，都是 MIT 许可。全文在 licences.txt。", "Preact, three.js and qrcode-generator, all under the MIT licence. The full texts are in licences.txt."],
   licences: ["许可全文", "Licence texts"],
   // the frame meter (?fps=1 on a room's address), for measuring a real phone
-  fpsStats: ["FPS {fps} · 均 {avg}ms · P95 {p95}ms · 峰 {slow}ms · {quality} {dpr}× · 绘制 {draws} · 脚本 {js}ms", "FPS {fps} · avg {avg}ms · P95 {p95}ms · max {slow}ms · {quality} {dpr}× · draws {draws} · js {js}ms"],
+  fpsStats: ["FPS {fps} · 均 {avg}ms · P95 {p95}ms · 峰 {slow}ms · {quality} {dpr}× · 绘制 {draws} · 脚本 {js}ms · 往返 {trip}ms · 晚到 {late}ms", "FPS {fps} · avg {avg}ms · P95 {p95}ms · max {slow}ms · {quality} {dpr}× · draws {draws} · js {js}ms · trip {trip}ms · late {late}ms"],
   qualityHigh: ["高", "High"],
   qualityBalanced: ["中", "Balanced"],
   qualityEfficient: ["省", "Efficient"]

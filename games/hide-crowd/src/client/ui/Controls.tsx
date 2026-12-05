@@ -10,6 +10,7 @@ import type { ClientMsg, MeView } from "../../room/protocol";
 import { t } from "../i18n";
 import { Icon } from "./chrome";
 import type { Drill } from "./roundFx";
+import { noteStick } from "../predict";
 
 type Vec = { x: number; y: number };
 const ZERO: Vec = { x: 0, y: 0 };
@@ -17,7 +18,7 @@ const ZERO: Vec = { x: 0, y: 0 };
 const KEEPALIVE_MS = 150;
 const quantize = (v: Vec): Vec => ({ x: Math.round(v.x * 20) / 20, y: Math.round(v.y * 20) / 20 });
 
-export function Controls(props: { me: MeView; now: number; send: (message: ClientMsg) => void; onVector: (value: Vec) => void; drill?: Drill | null }) {
+export function Controls(props: { me: MeView; now: number; send: (message: ClientMsg) => void; drill?: Drill | null }) {
   const [vector, setVector] = useState<Vec>(ZERO);
   const root = useRef<HTMLDivElement>(null);
   const vectorRef = useRef(vector);
@@ -25,28 +26,35 @@ export function Controls(props: { me: MeView; now: number; send: (message: Clien
   const heldKeys = useRef(new Set<string>());
   const gamepadButtons = useRef({ punch: false, blend: false, distract: false, lights: false });
   const gamepadDriving = useRef(false);
-  const { send, onVector } = props;
-  vectorRef.current = vector;
+  const { send } = props;
+
+  /** the stick out to the room, if it changed (or now and then while it's held) */
+  const flush = (keepalive: boolean) => {
+    const current = quantize(vectorRef.current);
+    const last = lastSent.current;
+    const moving = Math.hypot(current.x, current.y) > 0.05;
+    const changed = current.x !== last.v.x || current.y !== last.v.y;
+    const now = Date.now();
+    if (changed || (keepalive && moving && now - last.at >= KEEPALIVE_MS)) {
+      send({ t: "move", x: current.x, y: current.y });
+      lastSent.current = { v: current, at: now };
+    }
+  };
 
   const apply = (next: Vec) => {
+    vectorRef.current = next;
     setVector(next);
-    onVector(next);
+    // (this phone draws its own body by the stick as it moves: predict.ts)
+    noteStick(quantize(next));
+    // a stick that moves after a quiet moment goes out at once; while it keeps moving, once a frame
+    if (Date.now() - lastSent.current.at >= SIMULATION_STEP_MS) flush(false);
   };
 
   // movement goes out once a frame at most: when it changed, and now and then while held
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      const current = quantize(vectorRef.current);
-      const last = lastSent.current;
-      const moving = Math.hypot(current.x, current.y) > 0.05;
-      const changed = current.x !== last.v.x || current.y !== last.v.y;
-      const now = Date.now();
-      if (changed || (moving && now - last.at >= KEEPALIVE_MS)) {
-        send({ t: "move", x: current.x, y: current.y });
-        lastSent.current = { v: current, at: now };
-      }
-    }, SIMULATION_STEP_MS);
+    const timer = window.setInterval(() => flush(true), SIMULATION_STEP_MS);
     return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [send]);
 
   const updatePointer = (event: PointerEvent) => {

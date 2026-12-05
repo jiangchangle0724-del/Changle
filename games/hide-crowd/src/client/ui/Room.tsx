@@ -23,11 +23,26 @@ export interface Session {
   view: RoomView | null;
   status: ConnectionState;
   fatal: "noRoom" | "full" | "identity" | null;
+  /**
+   * the moment of the latest frame, on this device's clock: when it would have come had it come as quickly
+   * as the quickest lately (a frame held up on the way is still drawn as of when it was made)
+   */
   receivedAt: number;
   /** server clock minus this device's */
   offset: number;
+  /** the line to the room: its quickest round trip lately, and how late the latest frames came (ms) */
+  net: NetStats;
   send: (message: ClientMsg) => void;
 }
+
+export interface NetStats {
+  trip: number;
+  late: number;
+}
+
+/** a frame this much later than the quickest is taken as made this long ago, no more */
+const LATE_MAX_MS = 250;
+const FRAMES_KEPT = 20;
 
 function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (status: ConnectionState) => void) => RoomConnection, key: string): Session {
   const [view, setView] = useState<RoomView | null>(null);
@@ -36,8 +51,10 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   const [receivedAt, setReceivedAt] = useState(0);
   const offset = useRef(0);
   const connection = useRef<RoomConnection | null>(null);
+  const late = useRef<number[]>([]);
   useEffect(() => {
     const samples: number[] = [];
+    late.current = [];
     const conn = open(
       (message) => {
         if (message.t === "fatal") return setFatal(message.key);
@@ -45,10 +62,14 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
         const now = Date.now();
         // the quickest of the last few frames is the truest measure of the server's clock
         samples.push(message.view.now - now);
-        if (samples.length > 20) samples.shift();
+        if (samples.length > FRAMES_KEPT) samples.shift();
         offset.current = Math.max(...samples);
+        // (frames come unevenly over the air: each is placed by when it was made, so the crowd moves on evenly)
+        const madeAt = Math.max(now - LATE_MAX_MS, Math.min(now, message.view.now - offset.current));
+        late.current.push(now - madeAt);
+        if (late.current.length > FRAMES_KEPT) late.current.shift();
         setView(message.view);
-        setReceivedAt(now);
+        setReceivedAt(madeAt);
         // (for the browser tests and anyone curious: what this page was last told)
         (window as unknown as { __hide?: RoomView }).__hide = message.view;
       },
@@ -62,7 +83,8 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const send = useCallback((message: ClientMsg) => connection.current?.send(message), []);
-  return { view, status, fatal, receivedAt, offset: offset.current, send };
+  const net = { trip: connection.current?.roundTrip?.() ?? 0, late: late.current.length ? Math.max(...late.current) : 0 };
+  return { view, status, fatal, receivedAt, offset: offset.current, net, send };
 }
 
 export function useRoomSession(code: string, role: Role, lang: Lang): Session {
@@ -171,7 +193,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
   }, [view?.ended]);
 
   const fatalText = session.fatal ? t(session.fatal) : view?.ended ? t(props.role === "screen" ? "wentBack" : "ended") : null;
-  if (props.role === "screen") return <TvPage view={view} receivedAt={session.receivedAt} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
+  if (props.role === "screen") return <TvPage view={view} receivedAt={session.receivedAt} net={session.net} table={table} notice={fatalText ?? (session.status === "offline" && !view ? t("reconnecting") : null)} />;
   return <PhoneRoom {...props} session={session} table={table} fatalText={fatalText} />;
 }
 
@@ -315,7 +337,7 @@ function PhoneRoom(props: PageProps & { code: string; role: Role; session: Sessi
   return (
     <>
     <main class="room-play" inert={upright}>
-      <Play view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} coach={props.practice} fullGuide={home.wanted ? home.show : undefined}>
+      <Play view={view} game={view.game} receivedAt={session.receivedAt} serverOffset={session.offset} net={session.net} send={send} onMenu={() => setMenu(true)} fullscreen={full} music={props.practice} coach={props.practice} fullGuide={home.wanted ? home.show : undefined}>
         {session.status === "offline" && (
           <p class="conn-banner is-floating" role="status">
             {t("reconnecting")}
