@@ -795,6 +795,18 @@ back. Found by a name, a number or a WeChat ID, sorted by the latest, the most o
 spent. Some picked (or all shown), 给他们发券 opens the coupon sheet for just them (`who: "picked"`,
 the numbers' last ten digits, only the shop's own customers reached).
 
+## 顾客备注和标签
+
+A shop's people keep their own word about a customer (Steve's "继续", 2026-12-04; a tap on one in
+顾客名单; `src/engine/customers.ts`, `customer_notes`, `0035_customer_notes.sql`,
+`POST /tuan/api/my/shops/<slug>/customers/<number>`): up to five tags (each a line of twelve
+characters at most, the same one once; typed, or one of the shop's own or a few ideas: 熟客, VIP,
+忌口, 送上楼) and a note of a few lines. Only for a number with an order at the shop; nothing kept
+for none. The list shows each one's tags and note, finds them by a note too, and has a row of the
+shop's tags (each with how many have it) to see one group, to pick them and send them a coupon. The
+group buy's order cards show the tags and note of their number (`MyOfferPage.notes`). Buyers never
+see any of it.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

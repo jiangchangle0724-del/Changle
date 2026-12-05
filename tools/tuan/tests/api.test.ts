@@ -4,6 +4,7 @@
 import { STAMP_CODE } from "../src/engine/stamps";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
+import type { CustomerNote } from "../src/engine/customers";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage } from "../src/api";
@@ -1417,8 +1418,8 @@ describe("顾客名单", () => {
     const first = (await list()).data;
     expect({ total: first.total, again: first.again }).toEqual({ total: 2, again: 1 });
     expect(first.customers).toEqual([
-      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0 },
-      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0 },
+      { key: "6045550151", name: "王小美", phone: "6045550151", wechat: "wang-ayi", orders: 2, spent: came(a1) + came(a2), first: a1.createdAt, last: a2.createdAt, brought: 1, coupons: 0, note: "", tags: [] },
+      { key: "6045550152", name: "李雷", phone: "6045550152", wechat: "", orders: 1, spent: came(b1), first: b1.createdAt, last: b1.createdAt, brought: 0, coupons: 0, note: "", tags: [] },
     ]);
     // a coupon to the ones picked: only the shop's own customers get one
     const send = (phones: unknown) => post<GiftsPage>(`/my/shops/${at.slug}/gifts`, { who: "picked", phones, off: 500, min: 0, days: 7, note: "" }, { session: SESSION.leader });
@@ -1431,6 +1432,40 @@ describe("顾客名单", () => {
     expect((await list()).data.customers.map((one) => one.coupons)).toEqual([0, 1]);
     // (and it's on that number's 我的券)
     expect((await post<MinePage>("/orders/mine", { orders: [{ code: b1.code, tail: "0152" }] })).data.gifts).toHaveLength(1);
+  });
+});
+
+describe("顾客备注和标签", () => {
+  it("a shop's people keep a note and tags for a customer: on its customer list (its tags counted) and on that number's order cards; a number with no order there, or another shop's people, may not", async () => {
+    const at = await start();
+    const mine = (await place(at, [["五常大米", 1000]], { name: "王阿姨", phone: "604-555-0161" })).data.order;
+    await place(at, [["五常大米", 1000]], { name: "李雷", phone: "604-555-0162" });
+    const note = (key: string, body: unknown, session: string = SESSION.leader) => post<CustomerNote>(`/my/shops/${at.slug}/customers/${key}`, body, { session });
+    expect(said(await note("6045550161", { note: "不要香菜", tags: ["VIP"] }, SESSION.visitor))).toBe("403 forbidden");
+    expect(said(await note("6045550199", { note: "", tags: ["VIP"] }))).toBe("404 notfound");
+    expect(said(await note("6045550161", { tags: ["好".repeat(13)] }))).toBe("400 bad");
+    expect(said(await post(`/my/shops/${at.slug}/customers/604555016`, { tags: [] }, { session: SESSION.leader }))).toBe("404 notfound");
+    expect((await note("6045550161", { note: " 不要香菜，送到楼下 ", tags: ["VIP", "熟客", "vip"] })).data).toEqual({ note: "不要香菜，送到楼下", tags: ["VIP", "熟客"] });
+    expect((await note("6045550162", { tags: ["熟客"] })).data).toEqual({ note: "", tags: ["熟客"] });
+    // on the customer list: each one's own, and the shop's tags, the most used first
+    const list = (await get<CustomersPage>(`/my/shops/${at.slug}/customers`, { session: SESSION.leader })).data;
+    expect(list.customers.map((one) => [one.name, one.note, one.tags])).toEqual([
+      ["李雷", "", ["熟客"]],
+      ["王阿姨", "不要香菜，送到楼下", ["VIP", "熟客"]],
+    ]);
+    expect(list.tags).toEqual([
+      { tag: "熟客", n: 2 },
+      { tag: "VIP", n: 1 },
+    ]);
+    // on the group buy's orders, by number (another order of that number has it too)
+    const again = (await place(at, [["土鸡蛋", 1000]], { name: "王阿姨", phone: "(604) 555-0161" })).data.order;
+    expect(again.code).not.toBe(mine.code);
+    expect((await sheets(at)).notes).toEqual({ "6045550161": { note: "不要香菜，送到楼下", tags: ["VIP", "熟客"] }, "6045550162": { note: "", tags: ["熟客"] } });
+    // taken away: nothing kept
+    expect((await note("6045550162", { note: "", tags: [] })).data).toEqual({ note: "", tags: [] });
+    expect(Object.keys((await sheets(at)).notes)).toEqual(["6045550161"]);
+    // (the buyer sees none of it)
+    expect(JSON.stringify((await get<OrderPage>(`/orders/${mine.code}`, { tail: "0161" })).data)).not.toContain("香菜");
   });
 });
 

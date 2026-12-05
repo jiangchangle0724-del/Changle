@@ -19,6 +19,7 @@ import { baseName, forYouOrder, type Remembered } from "../engine/foryou";
 import { REMIND_BOOKED_MS, REMIND_MS, slotOf, slotPlanIn } from "../engine/slots";
 import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms } from "../engine/stamps";
 import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
+import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
 import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
@@ -408,8 +409,8 @@ const BUYERS_OF = `SELECT o.phone_key, COUNT(*) AS n, MAX(o.created_at) AS last 
  * orders their links brought (拼单); and the shop's coupons they hold,
  * good and unused. And how many customers there are, and how many came back.
  */
-export async function customersOf(db: D1Database, shopId: string, now: number, limit: number): Promise<{ customers: Customer[]; total: number; again: number }> {
-  const [rows, counts, brought, held] = await db.batch<Row>([
+export async function customersOf(db: D1Database, shopId: string, now: number, limit: number): Promise<{ customers: Customer[]; total: number; again: number; tags: { tag: string; n: number }[] }> {
+  const [rows, counts, brought, held, kept] = await db.batch<Row>([
     db
       .prepare(
         `SELECT k, name, phone, wechat, n, spent, first, last FROM (
@@ -425,14 +426,43 @@ export async function customersOf(db: D1Database, shopId: string, now: number, l
     db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(n >= 2), 0) AS again FROM (${BUYERS_OF})`).bind(shopId),
     db.prepare("SELECT inv.phone_key AS k, COUNT(*) AS n FROM offers f JOIN orders o ON o.offer_id = f.id JOIN orders inv ON inv.code = o.invited_by WHERE f.shop_id = ? AND o.status != 'cancelled' GROUP BY inv.phone_key").bind(shopId),
     db.prepare("SELECT g.phone_key AS k, COUNT(*) AS n FROM gifts g WHERE g.shop_id = ? AND g.until > ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.gift_id = g.id AND o.status != 'cancelled') GROUP BY g.phone_key").bind(shopId, now),
+    db.prepare("SELECT phone_key AS k, note, tags FROM customer_notes WHERE shop_id = ?").bind(shopId),
   ]);
+  const notes = new Map(kept.results.map((r): [string, CustomerNote] => [text(r.k), { note: text(r.note), tags: tagsIn(r.tags) }]));
   const by = (result: D1Result<Row>) => new Map(result.results.map((r) => [text(r.k), num(r.n)]));
   const [friends, coupons] = [by(brought), by(held)];
   return {
-    customers: rows.results.map((r) => ({ key: text(r.k), name: text(r.name), phone: text(r.phone), wechat: text(r.wechat), orders: num(r.n), spent: num(r.spent), first: num(r.first), last: num(r.last), brought: friends.get(text(r.k)) ?? 0, coupons: coupons.get(text(r.k)) ?? 0 })),
+    customers: rows.results.map((r) => ({ key: text(r.k), name: text(r.name), phone: text(r.phone), wechat: text(r.wechat), orders: num(r.n), spent: num(r.spent), first: num(r.first), last: num(r.last), brought: friends.get(text(r.k)) ?? 0, coupons: coupons.get(text(r.k)) ?? 0, note: notes.get(text(r.k))?.note ?? "", tags: notes.get(text(r.k))?.tags ?? [] })),
     total: num(counts.results[0]?.total),
     again: num(counts.results[0]?.again),
+    tags: tagsInUse([...notes.values()]),
   };
+}
+
+/** 顾客备注和标签: a number is a shop's customer when it has an order there, standing or not. */
+export async function isCustomer(db: D1Database, shopId: string, key: string): Promise<boolean> {
+  return (await db.prepare("SELECT 1 FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.phone_key = ? LIMIT 1").bind(shopId, key).first()) !== null;
+}
+
+/** 顾客备注和标签: a customer's note and tags kept (nothing kept for none). */
+export async function setCustomerNote(db: D1Database, shopId: string, key: string, note: CustomerNote, now: number): Promise<void> {
+  if (!note.note && !note.tags.length) {
+    await db.prepare("DELETE FROM customer_notes WHERE shop_id = ? AND phone_key = ?").bind(shopId, key).run();
+    return;
+  }
+  await db
+    .prepare("INSERT INTO customer_notes (shop_id, phone_key, note, tags, updated_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (shop_id, phone_key) DO UPDATE SET note = ?3, tags = ?4, updated_at = ?5")
+    .bind(shopId, key, note.note, JSON.stringify(note.tags), now)
+    .run();
+}
+
+/** 顾客备注和标签: the shop's word about a group buy's buyers, by number. */
+export async function notesOfOffer(db: D1Database, offerId: string): Promise<Record<string, CustomerNote>> {
+  const { results } = await db
+    .prepare("SELECT n.phone_key AS k, n.note, n.tags FROM customer_notes n JOIN offers f ON f.shop_id = n.shop_id WHERE f.id = ? AND n.phone_key IN (SELECT phone_key FROM orders WHERE offer_id = ?)")
+    .bind(offerId, offerId)
+    .all<Row>();
+  return Object.fromEntries(results.map((r) => [text(r.k), { note: text(r.note), tags: tagsIn(r.tags) }]));
 }
 
 /** How many numbers each choice of who reaches, at most GIFT_TO_MAX each. */

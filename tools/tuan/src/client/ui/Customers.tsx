@@ -2,14 +2,16 @@
 // store's own customer list (Shopify's Customers): each phone number once, with the latest name, how
 // to reach them, how many orders and what they came to, when they last ordered, the friends they
 // brought (拼单) and the shop's coupons they hold. Found by a name, a number or a WeChat ID; sorted by
-// the latest, the most orders or the most spent; some picked, then a coupon for just them (商家发券,
-// Gifts.tsx). Only the merchant's pages download it.
+// the latest, the most orders or the most spent, or by one of the shop's tags; some picked, then a
+// coupon for just them (商家发券, Gifts.tsx). A tap on one opens their note and tags (顾客备注和标签).
+// Only the merchant's pages download it.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Customer, CustomersPage } from "../../api";
 import { BASE } from "../../base";
-import { getMyCustomers, session } from "../api";
+import { CUSTOMER_NOTE_MAX, TAG_MAX, TAGS_MAX, tagsInUse, type CustomerNote } from "../../engine/customers";
+import { ApiFail, getMyCustomers, noteCustomer, session } from "../api";
 import { dayText, t, type Key } from "../i18n";
-import { IconBack, IconCheck, money, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, money, Sheet, useLang, useTitle } from "./common";
 import { GiftSheet } from "./Gifts";
 import { IconPhone } from "./icons-my";
 import { onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
@@ -36,6 +38,9 @@ export function Customers({ slug }: { slug: string }) {
   const [sort, setSort] = useState<Sort>("last");
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [gifting, setGifting] = useState(false);
+  // 顾客备注和标签: one of the shop's tags to see, and the customer whose note is open
+  const [tag, setTag] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
 
   async function load() {
     if (!session()) return setTrouble("signin");
@@ -54,9 +59,17 @@ export function Customers({ slug }: { slug: string }) {
   const shown = useMemo(() => {
     const wanted = plain(typed);
     const digits = wanted.replace(/\D/g, "");
-    const found = (page?.customers ?? []).filter((one) => !wanted || plain(one.name).includes(wanted) || plain(one.wechat).includes(wanted) || (digits.length >= 3 && one.phone.includes(digits)));
+    const found = (page?.customers ?? []).filter((one) => (!tag || one.tags.includes(tag)) && (!wanted || plain(one.name).includes(wanted) || plain(one.wechat).includes(wanted) || plain(one.note).includes(wanted) || (digits.length >= 3 && one.phone.includes(digits))));
     return [...found].sort(ORDER_BY[sort]);
-  }, [page, typed, sort]);
+  }, [page, typed, sort, tag]);
+  const open = page?.customers.find((one) => one.key === editing) ?? null;
+  /** A customer's note kept: on their row, and the shop's tags counted again. */
+  const kept = (key: string, note: CustomerNote) =>
+    setPage((was) => {
+      if (!was) return was;
+      const customers = was.customers.map((one) => (one.key === key ? { ...one, ...note } : one));
+      return { ...was, customers, tags: tagsInUse(customers) };
+    });
   const pick = (key: string, on: boolean) =>
     setPicked((had) => {
       const next = new Set(had);
@@ -98,6 +111,19 @@ export function Customers({ slug }: { slug: string }) {
             <span class="hidden-words">{t("custFind")}</span>
             <input type="search" name="find" autocomplete="off" enterkeyhint="search" placeholder={t("custFind")} value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
           </label>
+          {/* 顾客备注和标签: the shop's tags, each to see who has it */}
+          {page.tags.length > 0 && (
+            <div class="tabs cust-sort cust-tag-row" role="group" aria-label={t("custTags")}>
+              <button type="button" class="tab" aria-pressed={tag === null} onClick={() => setTag(null)}>
+                {t("custTagsAll")}
+              </button>
+              {page.tags.map((one) => (
+                <button key={one.tag} type="button" class="tab" aria-pressed={tag === one.tag} onClick={() => setTag(tag === one.tag ? null : one.tag)}>
+                  {one.tag} · {one.n}
+                </button>
+              ))}
+            </div>
+          )}
           <div class="tabs cust-sort" role="group" aria-label={t("custSort")}>
             {SORTS.map((one) => (
               <button key={one} type="button" class="tab" aria-pressed={sort === one} onClick={() => setSort(one)}>
@@ -108,7 +134,7 @@ export function Customers({ slug }: { slug: string }) {
           {shown.length ? (
             <ul class="customers">
               {shown.map((one) => (
-                <CustomerRow key={one.key} customer={one} picked={picked.has(one.key)} onPick={(on) => pick(one.key, on)} />
+                <CustomerRow key={one.key} customer={one} picked={picked.has(one.key)} onPick={(on) => pick(one.key, on)} onOpen={() => setEditing(one.key)} />
               ))}
             </ul>
           ) : (
@@ -129,13 +155,14 @@ export function Customers({ slug }: { slug: string }) {
           </button>
         </div>
       )}
+      {open && page && <CustomerSheet slug={slug} customer={open} ideas={page.tags.map((one) => one.tag)} onClose={() => setEditing(null)} onSaved={(note) => kept(open.key, note)} />}
       {gifting && page && <GiftSheet slug={slug} name={page.name} picked={[...picked]} onClose={() => setGifting(false)} onSent={() => void load()} />}
     </div>
   );
 }
 
-/** One customer: a box to pick them, who they are and what they've had, and a call. */
-function CustomerRow({ customer: one, picked, onPick }: { customer: Customer; picked: boolean; onPick: (on: boolean) => void }) {
+/** One customer: a box to pick them, who they are and what they've had (a tap opens their note), and a call. */
+function CustomerRow({ customer: one, picked, onPick, onOpen }: { customer: Customer; picked: boolean; onPick: (on: boolean) => void; onOpen: () => void }) {
   return (
     <li class="customer">
       <label class="cust-pick">
@@ -144,8 +171,17 @@ function CustomerRow({ customer: one, picked, onPick }: { customer: Customer; pi
           <IconCheck size={14} />
         </span>
       </label>
-      <div class="customer-who">
+      <button type="button" class="customer-who" aria-label={t("custEdit", { name: one.name })} onClick={onOpen}>
         <strong>{one.name}</strong>
+        {one.tags.length > 0 && (
+          <span class="cust-tags">
+            {one.tags.map((tag) => (
+              <span key={tag} class="cust-tag">
+                {tag}
+              </span>
+            ))}
+          </span>
+        )}
         {(one.orders > 1 || one.brought > 0 || one.coupons > 0) && (
           <span class="customer-tags">
             {one.orders > 1 && <span class="order-again">{t("custAgain")}</span>}
@@ -158,10 +194,116 @@ function CustomerRow({ customer: one, picked, onPick }: { customer: Customer; pi
           {phoneText(one.phone)}
           {one.wechat ? ` · ${t("custWechat", { id: one.wechat })}` : ""}
         </span>
-      </div>
+        {one.note && <span class="cust-note">{one.note}</span>}
+      </button>
       <a class="icon-btn customer-call" href={phoneLink(one.phone)} aria-label={t("callPhone", { name: one.name, phone: phoneText(one.phone) })}>
         <IconPhone />
       </a>
     </li>
+  );
+}
+
+/** The ideas a tag may start from: the shop's own first, then a few of the page's (熟客, VIP, 忌口). */
+const ideasOf = (shop: readonly string[]): string[] => [...new Set([...shop, ...t("custTagIdeas").split(/[、,]\s*/)])].filter(Boolean);
+
+/**
+ * 顾客备注和标签: a customer's tags (each taken off with a tap; one typed, or one of the ideas, added)
+ * and a note, kept for the shop's people only.
+ */
+function CustomerSheet({ slug, customer, ideas, onClose, onSaved }: { slug: string; customer: Customer; ideas: string[]; onClose: () => void; onSaved: (note: CustomerNote) => void }) {
+  const [tags, setTags] = useState<string[]>(customer.tags);
+  const [typed, setTyped] = useState("");
+  const [note, setNote] = useState(customer.note);
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const full = tags.length >= TAGS_MAX;
+  const add = (tag: string) => {
+    const one = Array.from(tag.trim().replace(/\s+/g, " ")).slice(0, TAG_MAX).join("");
+    if (!one || full || tags.some((had) => had.toLowerCase() === one.toLowerCase())) return;
+    setTags([...tags, one]);
+    setTyped("");
+    setSaid(null);
+  };
+  async function save() {
+    if (busy) return;
+    setBusy(true);
+    setSaid(null);
+    try {
+      const saved = await noteCustomer(slug, customer.key, { note, tags });
+      onSaved(saved);
+      setTags(saved.tags);
+      setNote(saved.note);
+      setSaid({ ok: true, text: t("custSaved") });
+    } catch (e) {
+      setSaid({ ok: false, text: t(e instanceof ApiFail && e.code === "network" ? "netDown" : "editErrFailed") });
+    }
+    setBusy(false);
+  }
+  return (
+    <Sheet
+      title={customer.name}
+      onClose={onClose}
+      footer={
+        <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={() => void save()}>
+          {t("custSave")}
+        </button>
+      }
+    >
+      <div class="stack">
+        <p class="hint">
+          {phoneText(customer.phone)} · {t("custLine", { n: customer.orders, spent: money(customer.spent), when: dayText(customer.last) })}
+        </p>
+        <div class="field">
+          <span class="field-label">{t("custTags")}</span>
+          {tags.length > 0 && (
+            <div class="cust-tag-row">
+              {tags.map((tag) => (
+                <button key={tag} type="button" class="tab" aria-pressed="true" aria-label={t("custTagDrop", { tag })} onClick={() => setTags(tags.filter((one) => one !== tag))}>
+                  {tag} ×
+                </button>
+              ))}
+            </div>
+          )}
+          <div class="cust-tag-add">
+            <input type="text" name="tag" maxLength={TAG_MAX} autocomplete="off" enterkeyhint="done" placeholder={t("custTagPlaceholder")} value={typed} disabled={full} onInput={(event) => setTyped(event.currentTarget.value)} onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                add(typed);
+              }
+            }} />
+            <button type="button" class="btn btn-quiet" disabled={full || !typed.trim()} onClick={() => add(typed)}>
+              {t("custTagAdd")}
+            </button>
+          </div>
+          {!full && (
+            <div class="cust-tag-row">
+              {ideasOf(ideas)
+                .filter((idea) => !tags.some((tag) => tag.toLowerCase() === idea.toLowerCase()))
+                .slice(0, 8)
+                .map((idea) => (
+                  <button key={idea} type="button" class="tab" onClick={() => add(idea)}>
+                    + {idea}
+                  </button>
+                ))}
+            </div>
+          )}
+          <span class="hint">{t("custTagsHint", { n: TAGS_MAX })}</span>
+        </div>
+        <label class="field">
+          <span class="field-label">{t("custNote")}</span>
+          <textarea name="note" rows={3} maxLength={CUSTOMER_NOTE_MAX} placeholder={t("custNotePlaceholder")} value={note} onInput={(event) => {
+            setNote(event.currentTarget.value);
+            setSaid(null);
+          }} />
+          <span class="hint">{t("custNoteHint")}</span>
+        </label>
+        {said && (
+          <p class={said.ok ? "gift-sent" : "problem"} role="status">
+            {said.ok && <IconCheck size={16} />}
+            {said.text}
+          </p>
+        )}
+      </div>
+    </Sheet>
   );
 }
