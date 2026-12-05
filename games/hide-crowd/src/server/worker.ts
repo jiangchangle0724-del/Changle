@@ -37,6 +37,9 @@ const BASE = "/hide";
 /** the game's card on changle.ca */
 const CARD = "/g/hide-in-the-crowd";
 const WATCHDOG_MS = 5_000;
+/** a screen's ping (net.ts: how far away the room is) and the room's answer, given without waking it */
+const PING = JSON.stringify({ t: "ping" } satisfies ClientMsg);
+const PONG = JSON.stringify({ t: "pong" });
 const ROOM_KEY = "room";
 
 const json = (body: unknown, status = 200) =>
@@ -110,6 +113,7 @@ export class HideRoom extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get<RoomState>(ROOM_KEY);
       if (!saved) return;
@@ -171,7 +175,7 @@ export class HideRoom extends DurableObject<Env> {
     }
     if (!message || typeof message !== "object" || typeof message.t !== "string") return;
     if (message.t === "ping") {
-      socket.send(JSON.stringify({ t: "pong", now: Date.now() }));
+      socket.send(PONG);
       return;
     }
     const wasPlaying = this.room.playing;

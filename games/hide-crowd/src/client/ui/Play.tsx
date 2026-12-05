@@ -4,7 +4,7 @@
 // Sideways the arena fills the screen; upright it sits above the controls. A phone that joined during
 // the round watches until the next one.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { ARENAS, MATCH_MS, type ArenaId } from "../../engine";
 import type { ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
 import { t, type Key } from "../i18n";
@@ -12,6 +12,7 @@ import { Arena } from "./Arena";
 import { ArenaFallback } from "./ArenaFallback";
 import { Icon, IconButton } from "./chrome";
 import { Controls } from "./Controls";
+import type { NetStats } from "./Room";
 import { BarsHint } from "./HomeScreen";
 import { Coach, COACH, useCoach } from "./Coach";
 import { QUESTS } from "./quest";
@@ -212,6 +213,8 @@ export function Play(props: {
   game: GameView;
   receivedAt: number;
   serverOffset: number;
+  /** the line to the room (Room.tsx): how far ahead this phone draws its own body */
+  net?: NetStats;
   send: (message: ClientMsg) => void;
   onMenu: () => void;
   /** full screen, or on an iPhone the Home Screen guide; null where neither helps (already from the Home Screen) */
@@ -224,8 +227,16 @@ export function Play(props: {
   coach?: boolean;
   children?: ComponentChildren;
 }) {
-  const { view, game, send } = props;
-  const [vector, setVector] = useState({ x: 0, y: 0 });
+  const { view, game } = props;
+  // a punch shows its wind-up here at once, before the room's frame of it comes (Arena3D)
+  const [punchAt, setPunchAt] = useState(0);
+  const send = useCallback(
+    (message: ClientMsg) => {
+      if (message.t === "punch") setPunchAt(Date.now());
+      props.send(message);
+    },
+    [props.send]
+  );
   // Safari's pinch zoom, off during a round (two thumbs on the glass look like a pinch to it)
   useEffect(() => {
     const stop = (event: Event) => event.preventDefault();
@@ -258,9 +269,11 @@ export function Play(props: {
     avatars: named(game.avatars),
     arena: game.arena,
     drift: game.drift,
-    localVector: me ? vector : { x: 0, y: 0 },
     maxSpeed: me?.maxSpeed ?? 0,
     receivedAt: props.receivedAt,
+    lead: me ? props.net?.trip ?? 0 : 0,
+    net: props.net,
+    punchAt: me ? punchAt : 0,
     impactId: shown.impactId,
     impactType: shown.impactType,
     flash: shown.flash,
@@ -326,7 +339,7 @@ export function Play(props: {
       )}
       {game.phase === "playing" &&
         (me ? (
-          <Controls me={me} now={Date.now() + props.serverOffset} send={send} onVector={setVector} drill={drill} />
+          <Controls me={me} now={Date.now() + props.serverOffset} send={send} drill={drill} />
         ) : (
           <p class="play-watching" role="status">
             <Icon name="eye" size={18} />

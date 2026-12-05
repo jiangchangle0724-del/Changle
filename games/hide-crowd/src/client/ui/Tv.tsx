@@ -41,6 +41,7 @@ import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from ".
 import { openDemo } from "../practice";
 import { reducedNow } from "../prefs";
 import { installAudioUnlock, say, sfx, soundOn, unlockAudio } from "../sound";
+import type { NetStats } from "./Room";
 
 const STAGE_W = 1920;
 const STAGE_H = 1080;
@@ -130,7 +131,6 @@ function DemoBackdrop(props: { demo: { view: RoomView; receivedAt: number } }) {
     avatars: game.avatars,
     arena: game.arena,
     drift: game.drift,
-    localVector: { x: 0, y: 0 },
     maxSpeed: 0,
     receivedAt: props.demo.receivedAt,
     impactId: shown.impactId,
@@ -319,7 +319,7 @@ function ReplayOverlay(props: { playing: Playing | null }) {
   );
 }
 
-function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
+function TvRound({ view, receivedAt, net }: { view: RoomView; receivedAt: number; net?: NetStats }) {
   const game = view.game!;
   const remaining = useClock(game, receivedAt);
   const seconds = Math.ceil(remaining / 1_000);
@@ -352,7 +352,6 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
     avatars: playing ? playing.avatars : named(game.avatars),
     arena: game.arena,
     drift: playing ? { x: game.drift.x * REPLAY_PACE, y: game.drift.y * REPLAY_PACE } : game.drift,
-    localVector: { x: 0, y: 0 },
     maxSpeed: 0,
     receivedAt: playing ? playing.receivedAt : receivedAt,
     impactId: shown.impactId,
@@ -363,7 +362,8 @@ function TvRound({ view, receivedAt }: { view: RoomView; receivedAt: number }) {
     lights: playing ? null : game.lights ?? null,
     intro,
     replay: playing ? { focus: playing.clip.focus, pace: REPLAY_PACE, hit: playing.hit, tag: !playing.clip.fooled } : null,
-    bigScreen: true
+    bigScreen: true,
+    net
   } as const;
   return (
     <>
@@ -441,7 +441,7 @@ function tvAwards(view: RoomView) {
   return view.players.filter((player) => player.inRound || player.rank !== undefined).length > 5 ? awards.slice(0, 4) : awards;
 }
 
-export function TvPage({ view, receivedAt, table, notice }: { view: RoomView | null; receivedAt: number; table: string | null; notice: string | null }) {
+export function TvPage({ view, receivedAt, net, table, notice }: { view: RoomView | null; receivedAt: number; net?: NetStats; table: string | null; notice: string | null }) {
   useEffect(() => {
     document.documentElement.classList.add("is-tv");
     return () => document.documentElement.classList.remove("is-tv");
@@ -459,7 +459,7 @@ export function TvPage({ view, receivedAt, table, notice }: { view: RoomView | n
     );
   return (
     <main class={`tv is-${view.phase}`} data-phase={view.phase}>
-      {view.game ? <TvRound view={view} receivedAt={receivedAt} /> : <TvLobby view={view} table={table} />}
+      {view.game ? <TvRound view={view} receivedAt={receivedAt} net={net} /> : <TvLobby view={view} table={table} />}
     </main>
   );
 }

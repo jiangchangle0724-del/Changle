@@ -311,7 +311,8 @@ export function openPractice(
         if (room.st.game?.phase === "over") room.handle(ME, { t: "lobby" }, now);
       }
       room.handle(ME, message, now);
-      send();
+      // (a move counts from the next frame, as in the room: nothing new to show before it)
+      if (message.t !== "move") send();
     },
     close() {
       stopped = true;

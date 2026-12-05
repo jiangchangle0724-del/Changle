@@ -10,9 +10,11 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, type FloorBox, type ScreenMargins } from "../camera";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
-import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PLAYER_ACCELERATION, PLAYER_BRAKING, PUNCH_WINDUP_MS, STALLS, stallAt, steerVelocity } from "../../engine";
+import { ahead, AHEAD_MS, coast, COAST_MS } from "../predict";
+import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PUNCH_WINDUP_MS, STALLS, stallAt } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
+import type { NetStats } from "./Room";
 import { BASE } from "../base";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
@@ -44,10 +46,16 @@ interface Props {
   avatars: AvatarView[];
   arena: ArenaId;
   drift: { x: number; y: number };
-  localVector: { x: number; y: number };
   /** this phone's top speed (for predicting its own body between frames) */
   maxSpeed: number;
+  /** when the latest frame was made, on this device's clock (Room.tsx) */
   receivedAt: number;
+  /** this phone's round trip to the room (ms): its own body is drawn that much further on (predict.ts) */
+  lead?: number;
+  /** the line to the room, for the ?fps=1 numbers */
+  net?: NetStats;
+  /** this phone's latest punch (its clock): the wind-up shows at once, before the room's frame of it */
+  punchAt?: number;
   impactId: number;
   impactType: "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
   /** the night market: the latest stall tasted (it flashes for everyone), and whether that bite was a feast */
@@ -84,7 +92,7 @@ interface Visual {
   pose: Pose;
   poseStartedAt: number;
 }
-type FrameMetrics = { fps: number; avg: number; p95: number; slow: number; quality: RenderQuality; dpr: number; draws: number; js: number };
+type FrameMetrics = { fps: number; avg: number; p95: number; slow: number; quality: RenderQuality; dpr: number; draws: number; js: number; trip: number; late: number };
 interface Palette {
   bg: string;
   sky: string;
@@ -1007,10 +1015,12 @@ function writeInstance(mesh: THREE.InstancedMesh, index: number, dummy: THREE.Ob
 export function Arena3D(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const targets = useRef(props.avatars);
-  const vector = useRef(props.localVector);
   const maxSpeed = useRef(props.maxSpeed);
   const drift = useRef(props.drift);
   const receivedAt = useRef(props.receivedAt);
+  const lead = useRef(props.lead ?? 0);
+  const net = useRef(props.net);
+  const punchAt = useRef(props.punchAt ?? 0);
   const impact = useRef(props.impactId);
   const impactType = useRef(props.impactType);
   const youLabel = useRef(props.youLabel);
@@ -1023,10 +1033,12 @@ export function Arena3D(props: Props) {
   const [frameMetrics, setFrameMetrics] = useState<FrameMetrics | null>(null);
   const showFps = new URLSearchParams(window.location.search).get("fps") === "1";
   targets.current = props.avatars;
-  vector.current = props.localVector;
   maxSpeed.current = props.maxSpeed;
   drift.current = props.drift;
   receivedAt.current = props.receivedAt;
+  lead.current = props.lead ?? 0;
+  net.current = props.net;
+  punchAt.current = props.punchAt ?? 0;
   impact.current = props.impactId;
   impactType.current = props.impactType;
   youLabel.current = props.youLabel;
@@ -1420,6 +1432,18 @@ export function Arena3D(props: Props) {
     let drillCalled = false;
     /** a tag has just come in: the body it knocks down bursts into confetti */
     let tagPop = false;
+    /** this phone's punch whose wind-up the room's frames have shown (from then on, theirs is the pose) */
+    let punchShown = 0;
+    /** this phone's own body: a punch winds up at once, until the room's frames of it come (a punch the rules turn down unwinds) */
+    const ownPose = (pose: Pose, now: number): Pose => {
+      const at = punchAt.current;
+      if (!at || punchShown === at) return pose;
+      if (pose === "windup" || pose === "punch" || pose === "stunned") {
+        punchShown = at;
+        return pose;
+      }
+      return (pose === "idle" || pose === "walk") && now - at < PUNCH_WINDUP_MS + lead.current + 150 ? "windup" : pose;
+    };
     // what each body's face and head react to (people.ts): the bangs of the last moment or so, the
     // fireworks overhead, the horn or the gong to watch. Worked out from where a body is, the same for all.
     const bangs: Array<{ x: number; z: number; at: number }> = [];
@@ -1483,7 +1507,10 @@ export function Arena3D(props: Props) {
             quality: qualityState.level,
             dpr: Math.round(renderer.getPixelRatio() * 100) / 100,
             draws,
-            js: Math.round((fpsWorkMs / fpsSamples) * 10) / 10
+            js: Math.round((fpsWorkMs / fpsSamples) * 10) / 10,
+            // (the line to the room: its round trip, and how late the latest frames came)
+            trip: Math.round(net.current?.trip ?? 0),
+            late: Math.round(net.current?.late ?? 0)
           });
         }
         fpsStartedAt = time;
@@ -1610,9 +1637,12 @@ export function Arena3D(props: Props) {
       standInBodies.count = kit ? 0 : snapshot.length;
       standInHeads.count = standInBodies.count;
       let activeImpactRings = 0;
-      const input = vector.current;
-      const prediction = Math.min(125, Math.max(0, Date.now() - receivedAt.current));
-      const predictionSeconds = prediction / 1000;
+      // everyone else moves on from the latest frame at the speed they had, and this phone's body on by
+      // its stick, a round trip further (predict.ts); a replay plays its own frames as they come
+      const wallNow = Date.now();
+      const sinceFrame = Math.max(0, wallNow - receivedAt.current);
+      const coastMs = replay ? 0 : Math.min(COAST_MS, sinceFrame);
+      const aheadMs = Math.min(AHEAD_MS, sinceFrame + lead.current);
       const clock = reduced ? 0 : time / 1000;
       let localVisual: Visual | undefined;
       let winnerVisual: Visual | undefined;
@@ -1631,20 +1661,22 @@ export function Arena3D(props: Props) {
         let worldY = avatar.y;
         let velocityX = avatar.vx;
         let velocityY = avatar.vy;
-        // (no guessing ahead while stunned: the rules ignore the stick then)
-        if (avatar.me && prediction > 0 && avatar.p !== "stunned") {
-          const top = maxSpeed.current;
-          const predicted = steerVelocity(
-            { x: avatar.vx, y: avatar.vy },
-            { x: input.x * top + drift.current.x, y: input.y * top + drift.current.y },
-            predictionSeconds,
-            PLAYER_ACCELERATION,
-            PLAYER_BRAKING
-          );
-          worldX += (avatar.vx + predicted.x) * 0.5 * predictionSeconds;
-          worldY += (avatar.vy + predicted.y) * 0.5 * predictionSeconds;
-          velocityX = predicted.x;
-          velocityY = predicted.y;
+        let facing = avatar.f;
+        let pose = avatar.p;
+        // (no guessing ahead while stunned, the rules ignore the stick then, nor once the round is over)
+        if (avatar.me && avatar.p !== "stunned" && !over && !replay) {
+          const on = ahead(avatar, aheadMs, wallNow, maxSpeed.current, drift.current);
+          worldX = on.x;
+          worldY = on.y;
+          velocityX = on.vx;
+          velocityY = on.vy;
+          // (it faces the way it goes now, as the rules will turn it, not the way the room last saw)
+          if (Math.hypot(on.vx, on.vy) > 0.65) facing = Math.atan2(on.vy, on.vx);
+          pose = ownPose(avatar.p, wallNow);
+        } else if (coastMs > 0 && avatar.p !== "stunned" && !over) {
+          const on = coast(avatar, coastMs);
+          worldX = on.x;
+          worldY = on.y;
         }
         worldX = Math.max(ARENA.marginX, Math.min(ARENA.width - ARENA.marginX, worldX));
         worldY = Math.max(ARENA.marginY, Math.min(ARENA.height - ARENA.marginY, worldY));
@@ -1652,39 +1684,39 @@ export function Arena3D(props: Props) {
         const targetZ = sceneZ(worldY);
         // how fast the legs go: over the floor under the feet (the transit hall's walkway carries everyone on
         // it, so someone standing on it glides; the rules count the walkway in the body's speed)
-        const targetSpeed = avatar.p === "stunned" || over ? 0 : Math.hypot(velocityX - drift.current.x, velocityY - drift.current.y);
+        const targetSpeed = pose === "stunned" || over ? 0 : Math.hypot(velocityX - drift.current.x, velocityY - drift.current.y);
         const visual = visuals[index] ?? (visuals[index] = {
           x: targetX,
           z: targetZ,
-          facing: Math.PI / 2 - avatar.f,
+          facing: Math.PI / 2 - facing,
           speed: targetSpeed,
           lean: 0,
           roll: 0,
           push: null,
-          pose: avatar.p,
+          pose,
           poseStartedAt: time
         });
         const aheadX = targetX - visual.x;
         const aheadZ = targetZ - visual.z;
         visual.x += aheadX * ease;
         visual.z += aheadZ * ease;
-        if (visual.pose !== avatar.p) {
+        if (visual.pose !== pose) {
           // (the stand-ins have no fall of their own: a burst where they were hit)
-          if (avatar.p === "stunned" && !kit && !reduced) burst(visual.x, visual.z, time, "spark");
+          if (pose === "stunned" && !kit && !reduced) burst(visual.x, visual.z, time, "spark");
           // a fist out: its swoosh, the same for everyone (a puncher who hit a passer-by is stopped mid-punch)
-          if (avatar.p === "punch" || (avatar.p === "stunned" && visual.pose === "windup")) effects.punch(visual.x, visual.z, visual.facing, time);
+          if (pose === "punch" || (pose === "stunned" && visual.pose === "windup")) effects.punch(visual.x, visual.z, visual.facing, time);
           // the tagged player bursts into confetti as they go down
-          if (avatar.p === "stunned" && tagPop) {
+          if (pose === "stunned" && tagPop) {
             tagPop = false;
             cinema.pop(time, visual.x, visual.z, reduced);
           }
-          visual.pose = avatar.p;
+          visual.pose = pose;
           visual.poseStartedAt = time;
         }
         // knocked back, a body turns to face the blow and falls away from it (the rules push it, it doesn't steer)
-        if (avatar.p !== "stunned") visual.push = null;
+        if (pose !== "stunned") visual.push = null;
         else if (Math.hypot(aheadX, aheadZ) > 0.02) visual.push = Math.atan2(-aheadX, -aheadZ);
-        const yaw = visual.push ?? Math.PI / 2 - avatar.f;
+        const yaw = visual.push ?? Math.PI / 2 - facing;
         const angularDelta = Math.atan2(Math.sin(yaw - visual.facing), Math.cos(yaw - visual.facing));
         const turning = reduced ? 0 : angularDelta * (1 - Math.exp(-delta / (visual.push === null ? 82 : 40)));
         if (!reduced) visual.facing += turning;
@@ -1694,7 +1726,7 @@ export function Arena3D(props: Props) {
         // a body leans into a start and into a turn (a turn to its left, a bigger facing, leans it left: a negative roll)
         visual.lean += ((reduced ? 0 : Math.max(-0.08, Math.min(0.1, accelerating * 0.0025))) - visual.lean) * (1 - Math.exp(-delta / 120));
         visual.roll += ((reduced ? 0 : Math.max(-0.12, Math.min(0.12, -(turning / Math.max(1, delta)) * visual.speed * 1.4))) - visual.roll) * (1 - Math.exp(-delta / 120));
-        const staggered = avatar.p === "stunned";
+        const staggered = pose === "stunned";
         const ringPulse = staggered && !reduced ? 1 + Math.abs(Math.sin(clock * 12 + index)) * 0.55 : 0;
         if (ringPulse > 0) writeInstance(impactRings, activeImpactRings++, dummy, visual.x, 0.055, visual.z, 0, ringPulse, ringPulse, ringPulse);
         writeInstance(shadows, index, dummy, visual.x + 0.12, SHADOW_Y, visual.z - 0.08, 0, staggered ? 1.0 : 0.78, 1, staggered ? 0.86 : 0.7);
@@ -1706,7 +1738,7 @@ export function Arena3D(props: Props) {
           person.root.rotation.set(visual.lean, visual.facing, visual.roll, "YXZ");
           // (at the night market, anyone standing at a stall eats: the same rule as the tasting, for every body)
           const atStall = props.arena === "market" && stallAt(worldX, worldY) >= 0;
-          person.update((delta * pace) / 1000, time, visual.speed, avatar.p, impactType.current, moodAt(visual.x, visual.z, time), reduced, atStall);
+          person.update((delta * pace) / 1000, time, visual.speed, pose, impactType.current, moodAt(visual.x, visual.z, time), reduced, atStall);
           // (the lights out: whoever looks at their phone lights it)
           if (phones && person.phoneLit > 0.02) phones.add(person.phonePosition(headAt), visual.facing, person.phoneLit, camera);
           if (person.hitFx) {

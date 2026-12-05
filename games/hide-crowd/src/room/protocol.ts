@@ -31,7 +31,7 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: "view"; view: RoomView }
   | { t: "fatal"; key: "noRoom" | "full" | "identity" }
-  | { t: "pong"; now: number };
+  | { t: "pong" };
 
 export interface PlayerView {
   name: string;

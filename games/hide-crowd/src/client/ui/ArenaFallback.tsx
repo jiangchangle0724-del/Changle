@@ -4,10 +4,11 @@
 // then every player's name, the winner's in the gel. The night market's four stalls sit along the
 // top, and light up when someone tastes one.
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ARENA, BIKE_REACH, bikeX, LIGHT_SWITCHES, PLAYER_ACCELERATION, PLAYER_BRAKING, SPOT_RADIUS, spotAt, steerVelocity, type ArenaId, type MomentKind } from "../../engine";
+import { ARENA, BIKE_REACH, bikeX, LIGHT_SWITCHES, SPOT_RADIUS, spotAt, type ArenaId, type MomentKind } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
+import { ahead, AHEAD_MS, coast, COAST_MS } from "../predict";
 
 interface VisualAvatar {
   x: number;
@@ -18,9 +19,12 @@ export function ArenaFallback(props: {
   avatars: AvatarView[];
   arena: ArenaId;
   drift: { x: number; y: number };
-  localVector: { x: number; y: number };
   maxSpeed: number;
   receivedAt: number;
+  /** this phone's round trip to the room: its own body is drawn that much further on (predict.ts) */
+  lead?: number;
+  /** the big screen's replay, while it plays: its frames are shown as they come */
+  replay?: { pace: number } | null;
   impactId: number;
   impactType: "tag" | "foul" | "swing" | "hide" | "blast" | "bike" | "over";
   flash?: { id: number; stall: number; feast: boolean } | null;
@@ -33,7 +37,8 @@ export function ArenaFallback(props: {
   const avatarNodes = useRef<Array<HTMLDivElement | null>>([]);
   const turnNodes = useRef<Array<HTMLSpanElement | null>>([]);
   const avatarTargets = useRef(props.avatars);
-  const vectorRef = useRef(props.localVector);
+  const leadRef = useRef(props.lead ?? 0);
+  const replayRef = useRef(props.replay ?? null);
   const speedRef = useRef(props.maxSpeed);
   const driftRef = useRef(props.drift);
   const receivedAtRef = useRef(props.receivedAt);
@@ -42,7 +47,8 @@ export function ArenaFallback(props: {
   const [lit, setLit] = useState<number | null>(null);
   const flashId = useRef(props.flash?.id ?? 0);
   avatarTargets.current = props.avatars;
-  vectorRef.current = props.localVector;
+  leadRef.current = props.lead ?? 0;
+  replayRef.current = props.replay ?? null;
   speedRef.current = props.maxSpeed;
   driftRef.current = props.drift;
   receivedAtRef.current = props.receivedAt;
@@ -60,26 +66,20 @@ export function ArenaFallback(props: {
       previous = time;
       const ease = reducedNow() ? 1 : 1 - Math.exp(-delta / 44);
       const snapshot = avatarTargets.current;
-      const vector = vectorRef.current;
-      const predictionMs = Math.min(125, Math.max(0, Date.now() - receivedAtRef.current));
-      const predictionSeconds = predictionMs / 1000;
+      // the crowd on from the latest frame at the speed it had, this phone's body by its stick (predict.ts)
+      const now = Date.now();
+      const sinceFrame = Math.max(0, now - receivedAtRef.current);
+      const over = snapshot.some((avatar) => avatar.n !== undefined);
       for (let index = 0; index < snapshot.length; index++) {
         const avatar = snapshot[index];
         const node = avatarNodes.current[index];
         if (!node) continue;
         let targetX = avatar.x;
         let targetY = avatar.y;
-        if (avatar.me && predictionMs > 0) {
-          const top = speedRef.current;
-          const predicted = steerVelocity(
-            { x: avatar.vx, y: avatar.vy },
-            { x: vector.x * top + driftRef.current.x, y: vector.y * top + driftRef.current.y },
-            predictionSeconds,
-            PLAYER_ACCELERATION,
-            PLAYER_BRAKING
-          );
-          targetX += (avatar.vx + predicted.x) * 0.5 * predictionSeconds;
-          targetY += (avatar.vy + predicted.y) * 0.5 * predictionSeconds;
+        if (avatar.p !== "stunned" && !over && !replayRef.current) {
+          const on = avatar.me ? ahead(avatar, Math.min(AHEAD_MS, sinceFrame + leadRef.current), now, speedRef.current, driftRef.current) : coast(avatar, Math.min(COAST_MS, sinceFrame));
+          targetX = on.x;
+          targetY = on.y;
         }
         targetX = Math.max(5, Math.min(95, targetX));
         targetY = Math.max(6, Math.min(52, targetY));

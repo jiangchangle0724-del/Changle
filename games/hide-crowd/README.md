@@ -66,8 +66,9 @@ From a phone on the same Wi-Fi: `npm run dev -- --ip 0.0.0.0` and the computer's
 (`npx wrangler dev --port 8797 --var STANDALONE:1`; the site's `/hide` is proxied there), then
 `python3 scripts/hide_test.py` in `site` plays the whole hand-off.
 
-`?fps=1` on a room's address shows the frame meter (for a real phone); `?flat=1` draws the flat
-arena instead of 3D.
+`?fps=1` on a room's address shows the frame meter (for a real phone), with the line to the room:
+its round trip and how late the latest frames came (`DESIGN.md`, between frames); `?flat=1` draws
+the flat arena instead of 3D.
 
 ## Check it
 
