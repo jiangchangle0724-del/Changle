@@ -54,16 +54,19 @@ describe("an event nobody gave a category", () => {
   it("one that has a category keeps it, whatever its name says", () => {
     expect(withName("arts", "Swan Lake from the Paris Ballet")).toBe("arts");
     expect(withName("social", "Holiday Party with Live Music")).toBe("social");
+    expect(withName("arts", "Family Art Workshop")).toBe("arts");
     expect(withName(null, "Holiday Party with Live Music")).toBe("concerts");
     expect(withName(null, "Tech Help")).toBeNull();
   });
 
-  it("a story time the AI filed elsewhere is for families; a source's or Steve's own choice stays", () => {
+  it("a story time filed elsewhere, by its source's labels or the AI, is for families; Steve's own choice stays", () => {
     expect(withName("arts", "Family Storytime", "ai")).toBe("family");
     expect(withName("arts", "Babytime", "ai")).toBe("family");
+    // Richmond's library: its own labels read as 文化展览 (10 December 2026)
+    expect(withName("arts", "Family Storytime", null)).toBe("family");
     expect(withName("arts", "Family Storytime", "steve")).toBe("arts");
-    expect(withName("arts", "Family Storytime", null)).toBe("arts");
     expect(withName("arts", "Author Talk: Stories of Food", "ai")).toBe("arts");
+    expect(withName("arts", "Author Talk: Stories of Food", null)).toBe("arts");
   });
 });
 
