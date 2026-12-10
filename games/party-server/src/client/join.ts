@@ -1,5 +1,5 @@
 // A phone's page, /party/join: join with the code, set its clock by the speaker's (8 pings, then a
-// few every 15 s), flash on every beat the room hears, and the 我在 button the big screen shows.
+// few every 15 s), and flash on every beat the room hears.
 // The first one in is the host: they pick a dance or a song and steer it, everything the room does
 // (the TV has no buttons, and speaks the host's language); they can measure the TV's delay too (a
 // big button to tap along with the TV). While a dance plays, the phone shows the move and the count and has one big button
@@ -403,14 +403,11 @@ function render() {
       const c = cameraSwitch();
       if (c) main.append(c);
     }
-    const here = el("button", "btn here", tr("我在", "I'm here"));
-    here.onclick = () => {
-      sock?.send({ t: "here" });
-      say(tr("大屏上你的名字亮了", "Your name lit up on the big screen"));
-    };
-    main.append(here);
   }
   if (isHost()) main.append(hostPanel());
+  // the host's pick: what to do with it, over the page (danceSheet)
+  if (sheetOpen && isHost() && state?.phase === "lobby") app.append(danceSheet());
+  else sheetOpen = false;
   if (notice) main.append(el("p", "notice", notice));
   if (state && !run) main.append(playerList());
   if (measure) {
@@ -578,7 +575,7 @@ function motionSwitch(): HTMLElement | null {
   const b = el("button", "btn motion-btn", tr("开体感：手机拿在手里跟着跳", "Use motion: hold your phone and dance"));
   b.onclick = async () => {
     const ok = await motion.start();
-    if (!ok) say(motion.denied ? tr("没拿到体感权限。可以在设置里允许，或者点大按钮跳。", "No motion access. Allow it in Settings, or tap the big button.") : tr("这台手机读不到体感，点大按钮跳也行。", "This phone has no motion sensor: tap the big button instead."));
+    if (!ok) say(motion.denied ? tr("没拿到体感权限。可以在设置里允许，或者开摄像头跳。", "No motion access. Allow it in Settings, or use the camera.") : tr("这台手机读不到体感，开摄像头跳也行。", "This phone has no motion sensor: use the camera instead."));
     render();
   };
   box.append(b);
@@ -637,9 +634,9 @@ function cameraSwitch(): HTMLElement | null {
 
 /** Why the camera didn't open. */
 function cameraProblem(status: string): string {
-  if (status === "denied") return tr("没拿到摄像头权限：在设置里允许，或者用体感、点大按钮跳。", "No camera access: allow it in Settings, or use motion or the big button.");
-  if (status === "noCamera") return tr("这台手机打不开摄像头，用体感或者点大按钮跳吧。", "This phone can't open its camera: use motion or the big button.");
-  return tr("这台手机跑不动摄像头模式，用体感或者点大按钮跳吧。", "The camera mode can't run on this phone: use motion or the big button.");
+  if (status === "denied") return tr("没拿到摄像头权限：在设置里允许，或者开体感跳。", "No camera access: allow it in Settings, or use motion.");
+  if (status === "noCamera") return tr("这台手机打不开摄像头，开体感跳吧。", "This phone can't open its camera: use motion.");
+  return tr("这台手机跑不动摄像头模式，开体感跳吧。", "The camera mode can't run on this phone: use motion.");
 }
 
 /** The camera's lines, every frame: whether it sees all of the player, and how like the coach they look. */
@@ -749,8 +746,6 @@ function hostPanel(): HTMLElement {
   switch (phase) {
     case "lobby": {
       box.append(routinePicker());
-      const name = danceName(pick);
-      if (name) button(`${tr("开始：", "Start: ")}${name}`, { type: "START_LEARNING", routineId: pick, mode }, "btn primary");
       button(tr("校准电视延迟", "Calibrate the TV delay"), { type: "START_CALIBRATION" });
       // (the timing test of docs/field-notes/2026-11-01.md)
       button(tr("开始：120 拍节拍器", "Start: 120 BPM metronome"), { type: "START_LEARNING", routineId: METRONOME_ID }, "btn quiet");
@@ -821,10 +816,7 @@ function routinePicker(): HTMLElement {
     b.append(el("span", "pick-name", `${songTitle(song)} · ${songArtist(song)}`));
     const own = song.aligned ? ` · ${tr("原版舞", "its own dance")}` : "";
     b.append(el("span", "pick-meta", `${difficultyName(song.difficulty)} · ${Math.round(song.bpm)} BPM${own}`));
-    b.onclick = () => {
-      pick = song.id;
-      render();
-    };
+    b.onclick = () => openSheet(song.id);
     songs.append(b);
   }
   box.append(songs);
@@ -836,28 +828,78 @@ function routinePicker(): HTMLElement {
     b.append(el("span", "pick-name", routineName(r)));
     const show = buildShow(r.id, mode);
     b.append(el("span", "pick-meta", `${difficultyName(r.difficulty)} · ${styleName(r.style)} · ${r.bpm} BPM${show ? ` · ${showMinutes(show)}` : ""}`));
-    b.onclick = () => {
-      pick = r.id;
-      render();
-    };
+    b.onclick = () => openSheet(r.id);
     list.append(b);
   }
   box.append(list);
-  const modes = el("div", "picker-modes");
+  return box;
+}
+
+/**
+ * The host picked a song or a dance: what to do with it comes up over the page, so nobody scrolls to
+ * the bottom for it (Steve, 12-04): learn it first, or just dance, either one starting it; or pick
+ * another. It closes on the phone's back button too.
+ */
+let sheetOpen = false;
+let sheetInHistory = false;
+function openSheet(id: string) {
+  pick = id;
+  sheetOpen = true;
+  if (!sheetInHistory) {
+    history.pushState({ sheet: true }, "");
+    sheetInHistory = true;
+  }
+  render();
+}
+function closeSheet() {
+  sheetOpen = false;
+  // (the back button's entry goes too; its popstate finds the sheet closed)
+  if (sheetInHistory) {
+    sheetInHistory = false;
+    history.back();
+  }
+  render();
+}
+addEventListener("popstate", () => {
+  sheetInHistory = false;
+  if (sheetOpen) {
+    sheetOpen = false;
+    render();
+  }
+});
+
+function danceSheet(): HTMLElement {
+  const wrap = el("div", "sheet-wrap");
+  const backdrop = el("div", "sheet-backdrop");
+  backdrop.onclick = () => closeSheet();
+  const box = el("section", "sheet");
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  const song = SONGS.find((s) => s.id === pick);
+  const r = ROUTINES.find((x) => x.id === pick);
+  const title = song ? `${songTitle(song)} · ${songArtist(song)}` : r ? routineName(r) : danceName(pick) ?? "";
+  box.setAttribute("aria-label", title);
+  box.append(el("p", "sheet-title", title));
+  if (song) box.append(el("p", "sheet-meta", `${difficultyName(song.difficulty)} · ${Math.round(song.bpm)} BPM${song.aligned ? ` · ${tr("原版舞", "its own dance")}` : ""}`));
+  else if (r) box.append(el("p", "sheet-meta", `${difficultyName(r.difficulty)} · ${styleName(r.style)} · ${r.bpm} BPM`));
   for (const [m, label] of [
     ["learn", tr("先学再跳", "Learn it first")],
     ["dance", tr("直接跳", "Just dance")],
   ] as const) {
-    const b = el("button", m === mode ? "chip is-on" : "chip", label);
-    b.setAttribute("aria-pressed", String(m === mode));
+    const show = buildShow(pick, m);
+    const b = el("button", m === "learn" ? "btn primary sheet-go" : "btn sheet-go", show ? `${label} · ${showMinutes(show)}` : label);
     b.onclick = () => {
       mode = m;
-      render();
+      act({ type: "START_LEARNING", routineId: pick, mode: m });
+      closeSheet();
     };
-    modes.append(b);
+    box.append(b);
   }
-  box.append(modes);
-  return box;
+  const other = el("button", "btn quiet", tr("换一首", "Pick another"));
+  other.onclick = () => closeSheet();
+  box.append(other);
+  wrap.append(backdrop, box);
+  return wrap;
 }
 
 function playerList(): HTMLElement {

@@ -64,8 +64,16 @@ export function NetStage({ v, link, onLeave }: { v: DanceView | HangOnView; link
     if (!v.code || !table) return;
     // the game sent us back: it's over
     if (cameBackFromEnd(link.id, v.code)) return setState("over");
-    // a seat that only watches stays here, with the way to the game's stage
-    if (watching) return setState("back");
+    // a seat that only watches stays here, with the way to the game's stage (or, where the game says
+    // so, goes to it now, as the TV does: once; back here after, the button)
+    if (watching) {
+      if (link.watchGoes && !phone && !wentTo(link.id, v.code, true)) {
+        markWent(link.id, v.code, true);
+        window.location.assign(link.stageUrl(v.code, table));
+        return;
+      }
+      return setState("back");
+    }
     if (wentTo(link.id, v.code)) return setState("back");
     // where the game's host is whoever joins first, the table's host goes first and the others a moment later
     if (link.hostFirst && !isHost) {

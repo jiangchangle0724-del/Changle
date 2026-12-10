@@ -63,4 +63,6 @@ export const DANCE: StageLink = {
   },
   phase: dancePhase,
   hostFirst: true,
+  // (a phone or iPad that only watches is the stage: it goes there by itself, as the TV does)
+  watchGoes: true,
 };

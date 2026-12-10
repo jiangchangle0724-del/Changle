@@ -129,7 +129,7 @@ instead, `site/src/party/dj/`.)
   plays a page's sound only after a tap on it, so the first tap anywhere starts the audio and keeps
   the screen on (Chrome come from a tap on /party's link may need none); on an iPhone, an iPad or in
   Safari, one more on a video it shows for that (YouTube's player wants its own tap, once). Then the
-  room code and QR code, the players (a phone's 我在 lights its name), and the TV's delay when the
+  room code and QR code, the players , and the TV's delay when the
   host measures it from their phone (校准电视延迟, in the lobby: 8 clicks 1.2 s apart, the host's
   taps in speaker time, `calibrateFromTaps()`; three tries; the host can skip). Nothing waits for
   it: a dance starts as soon as it's picked. A room that hasn't measured it learns it as each dance
@@ -221,7 +221,7 @@ instead, `site/src/party/dj/`.)
   checks' Chromium); `window.coachShow(id, beat)` and `coachTick(id, beat, count, ms)` are for
   photographing it.
 - **`/party/join`**, a phone (`src/client/join.ts`): code and name, clock sync, a flash on every
-  beat the room hears, 我在, the motion sensor's switch (开体感); while a dance plays, the move, the
+  beat the room hears, the motion sensor's switch (开体感); while a dance plays, the move, the
   count, what's next, each beat's verdict and how hard you're moving; the player's own results. For the host: pick a dance or a song, steer it, measure
   the TV's delay, the 120 BPM metronome (the timing test in `docs/field-notes/2026-11-01.md`), end
   the room. Each phone tells the room its language (`lang`): the TV speaks the host's.
@@ -253,7 +253,7 @@ BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 
 `scripts/timing-check.cjs` plays the metronome in Chromium on one machine (a speaker page, three
 phones): each phone's clock error against the truth, calibration with taps 180 ms after the
-clicks, the flashes against the beats, 我在, a phone reloaded mid-dance, the end. It prints the
+clicks, the flashes against the beats, a phone reloaded mid-dance, the end. It prints the
 numbers and OK or FAILED. Results: `docs/field-notes/`.
 
 `scripts/song-check.cjs` plays a whole dance the same way: the short test dance (two moves, 16
