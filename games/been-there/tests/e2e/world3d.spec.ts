@@ -118,6 +118,62 @@ test("立体棋盘：真人旅行者站上棋盘，2D 棋子让开；掷骰走�
   expect(p.errors).toEqual([]);
 });
 
+test("立体棋盘出来以后，看不见的 2D 棋子不再蹦：等掷骰的时候棋盘上没有一个动画在跑（以前轮到的那个一直蹦，浏览器每一帧都把整张棋盘重排重画）；不开 3D，它照样蹦", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const open = async (name: string, on: boolean) => {
+    const p = await newPhone(browser, name, { ...iphone, locale: "zh-CN" });
+    await p.ctx.addInitScript(`window.__demoTest = { dice: [2, 1], speed: 0.5 };
+    try { localStorage.setItem("bt.w3d", "${on ? 1 : 0}"); localStorage.setItem("bt.w3d.keep", "1"); localStorage.setItem("bt.muted", "1"); ${LIGHT} } catch {}`);
+    await p.page.goto("/trip/demo");
+    return p;
+  };
+  /** The animations running on the board right now (by name), and what the token on turn's hop is set to. */
+  const moving = (p: Phone) =>
+    p.page.evaluate(() => {
+      const board = document.querySelector(".roundboard");
+      if (!board) return null;
+      const names = document
+        .getAnimations()
+        .filter((a) => a.playState === "running" && board.contains((a.effect as KeyframeEffect | null)?.target ?? null))
+        .map((a) => (a as CSSAnimation).animationName ?? "other");
+      const hop = board.querySelector(".token.now > .hop");
+      return { names, hop: hop ? getComputedStyle(hop).animationName : null };
+    });
+
+  const p = await open("立体", true);
+  const gl = await p.page.evaluate(() => {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") || c.getContext("webgl"));
+  });
+  test.skip(!gl, "this browser has no WebGL");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".boardwrap.w3d")).toBeVisible({ timeout: 45_000 });
+  await expect(p.page.locator(ROLL)).toBeVisible({ timeout: 20_000 });
+  // (what the start plays, a stamp, a ring, runs out; then nothing on the board moves by itself)
+  await expect.poll(() => moving(p), { timeout: 30_000 }).toEqual({ names: [], hop: "none" });
+  // A token that waits is told to nod now and then (data-idle): out of sight, that starts nothing either.
+  const nods = await p.page.evaluate(() => {
+    const idle = document.querySelector<SVGGElement>(".roundboard .token:not(.now) > .hop");
+    if (!idle) return null;
+    idle.dataset.idle = "bob";
+    return getComputedStyle(idle).animationName;
+  });
+  expect(nods).toBe("none");
+  expect(p.errors).toEqual([]);
+
+  // Without the 3D picture the 2D token is what shows whose turn it is: it hops as before.
+  const q = await open("平面", false);
+  await q.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(q.page.locator(ROLL)).toBeVisible({ timeout: 20_000 });
+  await expect(q.page.locator(".boardwrap.w3d")).toHaveCount(0);
+  await expect.poll(async () => (await moving(q))?.hop, { timeout: 20_000 }).toBe("hop");
+  expect((await moving(q))?.names).toContain("hop");
+  expect(q.errors).toEqual([]);
+});
+
 test("立体棋盘上的房子：开罗三栋、开普敦两栋、墨西哥城一座酒店，都立在格子上，每处有主人颜色的图钉，地球上这三座城亮灯，去过的城市之间有小飞机；再盖一栋马上升起来", async ({
   browser,
 }) => {
