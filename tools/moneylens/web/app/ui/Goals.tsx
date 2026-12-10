@@ -18,10 +18,10 @@ type Draft = { id: string | null; name: string; amount: string; account: string;
 type Wrong = { name: boolean; amount: boolean };
 const NEW = "new";
 
-/** The level a goal's row fills to, `share` (0 to 100) of the way up, its top a gentle wave. */
-function levelPath(share: number): string {
+/** The level a goal's row fills to, `share` (0 to 100) of the way up, its top a gentle wave: the wave alone, and the water under it. */
+function levelWave(share: number): string {
   const top = 100 - Math.max(0, Math.min(100, share));
-  return `M0 ${top}C20 ${top - 4} 30 ${top + 4} 50 ${top}S80 ${top - 4} 100 ${top}V100H0Z`;
+  return `M0 ${top}C20 ${top - 4} 30 ${top + 4} 50 ${top}S80 ${top - 4} 100 ${top}`;
 }
 
 export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVault; back: () => void; locked: () => void; gone: () => void; signedOut: () => void }) {
@@ -186,7 +186,7 @@ export function Goals({ vault, back, locked, gone, signedOut }: { vault: OpenVau
         return <li key={g.id}>
           <button type="button" class="list-item pick goal-row" ref={remember(g.id)} aria-expanded={open} aria-controls={open ? "goal-" + g.id : undefined} onClick={() => start(g)}>
             {/* (how far, as a level the row fills to from the bottom, as a jar fills) */}
-            {p.state !== "none" && <svg class="goal-level" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={levelPath(goalShare(p))} /></svg>}
+            {p.state !== "none" && <svg class="goal-level" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d={levelWave(goalShare(p)) + "V100H0Z"} />{goalShare(p) < 100 && <path class="goal-crest" d={levelWave(goalShare(p))} />}</svg>}
             <Ring share={goalShare(p)} tone={tone} label={p.state === "none" ? "" : percent(p.saved, p.target)} />
             <span class="goal-row-main">
               <span class="list-main">{g.name}</span>

@@ -27,6 +27,8 @@ import { unsorted } from "../../../src/app/sorting";
 
 /** How many lines are drawn at first, and added at each "more". */
 const PAGE = 100;
+/** A page's last few lines come with it: never a button to show a handful more. */
+const SPILL = 20;
 
 const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
@@ -128,7 +130,9 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
   // (the names the person gave are shown as written; the dictionary's in the page's language)
   const own = new Set(book.aliases.map((a) => a.name));
   const held = accounts(store);
-  const shown = listed(store, { ...(filter ? { account: filter } : {}), search, most });
+  const asked = { ...(filter ? { account: filter } : {}), search };
+  const first = listed(store, { ...asked, most });
+  const shown = first.total > most && first.total - most <= SPILL ? listed(store, { ...asked, most: first.total }) : first;
   const copies = duplicates.length ? duplicates.filter((r) => (!r.account.closed || r.txn.account === filter) && matchesSearch(r.txn, search)) : duplicates;
   const enteredRow = entered && !shown.rows.some((r) => r.txn.id === entered) ? shownOf(store, entered) : null;
   const extra = enteredRow && (filter ? enteredRow.txn.account === filter : !enteredRow.account.closed) && matchesSearch(enteredRow.txn, search) ? enteredRow : null;

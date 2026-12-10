@@ -168,18 +168,22 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {problem && <Note tone="error">{t(problem)}</Note>}
     {view.year === null ? <p class="lead">{t("reportEmpty")}</p> : <>
-      <PeriodPick id="report-year" label="reportYear" value={view.year} periods={view.years} text={(y) => y} choose={setYear} before="reportYearBefore" after="reportYearAfter" />
-      <details class="chart-details report-about"><summary>{t("reportHow")}</summary><p class="hint">{t("reportAbout")}</p></details>
-      <button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(view.year!)}>{t("reportExport")}</button>
+      {/* (the year and what to do with it on one line; how the table is counted waits under the tables) */}
+      <div class="overview-head">
+        <PeriodPick id="report-year" label="reportYear" value={view.year} periods={view.years} text={(y) => y} choose={setYear} before="reportYearBefore" after="reportYearAfter" />
+        <div class="row overview-ways"><button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(view.year!)}>{t("reportExport")}</button></div>
+      </div>
       {view.currencies.map((c) => {
         const id = `report-${c.currency}`;
         const line = (label: string, row: Row, signed = false, kind = "") => <tr class={kind}>
           <th scope="row">{label}</th>
-          {MONTHS.map((i) => <td key={i}>{signed ? moneyText(row.months[i]!, c.currency) : amountText(row.months[i]!, c.currency)}</td>)}
-          <td class="report-total">{signed ? moneyText(row.total, c.currency) : amountText(row.total, c.currency)}</td>
+          {/* (a month with nothing is drawn as a dash, so the months with something stand out: styles.css) */}
+          {MONTHS.map((i) => <td key={i} class={row.months[i] === 0 ? "report-zero" : undefined}>{signed ? moneyText(row.months[i]!, c.currency) : amountText(row.months[i]!, c.currency)}</td>)}
+          <td class={row.total === 0 ? "report-total report-zero" : "report-total"}>{signed ? moneyText(row.total, c.currency) : amountText(row.total, c.currency)}</td>
         </tr>;
         const group = (heading: Key, rows: { label: string; row: Row }[]) => <tbody>
-          <tr class="report-group"><th scope="rowgroup" colSpan={14}>{t(heading)}</th></tr>
+          {/* (the group's name stays in sight as the months scroll by, as the categories do) */}
+          <tr class="report-group"><th scope="rowgroup" colSpan={14}><span>{t(heading)}</span></th></tr>
           {rows.length === 0 ? <tr><td class="report-none" colSpan={14}>{t("reportNone")}</td></tr> : rows.map((r) => line(r.label, r.row))}
         </tbody>;
         const spent = c.spendingRows.map((r) => ({ label: categoryText(r.category), row: r as Row }));
@@ -214,6 +218,7 @@ export function Report({ vault, back, review, locked, gone, signedOut }: { vault
           {(c.movedOut !== 0 || c.movedIn !== 0) && <p class="hint">{t("overviewMoved", { out: amountText(c.movedOut, c.currency), in: amountText(c.movedIn, c.currency) })}</p>}
         </section>;
       })}
+      <details class="chart-details report-about"><summary>{t("reportHow")}</summary><p class="hint">{t("reportAbout")}</p></details>
     </>}
   </Shell>;
 }

@@ -10,10 +10,12 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { DOCUMENTS, TEXTS, partsOf, type Document } from "../legal";
-import { dateText, downloadText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { dateText, downloadText, IconBin, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 type Undo = { removed: Txn[]; record: ImportRecord };
+/** How many imports the page lists before it is asked for the rest. */
+const FEW = 6;
 
 /**
  * Makes one export file for the person and notes that it was made (src/app/exports.ts), and tells the server, which
@@ -56,6 +58,7 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
   const [, setVersion] = useState(0);
   const [sync, setSync] = useState<Sync>("working");
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [allImports, setAllImports] = useState(false);
   const [undos, setUndos] = useState<Undo[]>([]);
   const [problem, setProblem] = useState<Key | null>(null);
   const alive = useRef(true);
@@ -152,18 +155,19 @@ export function Privacy({ vault, ask, read, back, erase, locked, gone, signedOut
     <section class="panel privacy-section" aria-labelledby="privacy-imports">
       <h2 class="sub" id="privacy-imports">{t("privacyImports")}</h2>
       {history.length === 0 && <p class="hint">{t("privacyNoImports")}</p>}
-      <ul class="list">{history.map((r) => {
+      {/* (each import on two lines, its bin at the row's end; the latest few, and the rest when asked for) */}
+      <ul class="list">{(allImports ? history : history.slice(0, FEW)).map((r) => {
         const n = importCounts.get(r.id) ?? 0;
         return <li class="list-item privacy-import" key={r.id}>
           <span class="list-main">{held.find((a) => a.id === r.account)?.name ?? t("privacyUnknownAccount")}</span>
-          <span class="list-sub">{r.from && r.to ? t("privacyPeriod", { from: r.from, to: r.to }) : dateText(Date.parse(r.at))}</span>
-          <span class="list-sub">{t("privacyLines", { n })}</span>
+          <span class="list-sub">{r.from && r.to ? (r.from === r.to ? r.from : t("privacyPeriod", { from: r.from, to: r.to })) : dateText(Date.parse(r.at))} · <span>{t("privacyLines", { n })}</span></span>
           {confirm === r.id ? <div class="privacy-section">
             <p role="status">{t("privacyConfirm", { n })}</p>
             <div class="row"><button type="button" class="btn btn-danger" onClick={() => take(r.id)}>{t("privacyDeleteConfirm")}</button><button type="button" class="btn btn-quiet" onClick={() => setConfirm(null)}>{t("privacyKeep")}</button></div>
-          </div> : <button type="button" class="btn btn-quiet" onClick={() => setConfirm(r.id)}>{t("privacyDelete")}</button>}
+          </div> : <button type="button" class="privacy-import-delete" aria-label={t("privacyDelete")} title={t("privacyDelete")} onClick={() => setConfirm(r.id)}><IconBin /></button>}
         </li>;
       })}</ul>
+      {!allImports && history.length > FEW && <button type="button" class="btn btn-quiet" onClick={() => setAllImports(true)}>{t("privacyAllImports", { n: history.length })}</button>}
       {undos.map((u) => <div class="privacy-section" key={u.record.id}><Note>{t("privacyRemoved", { n: u.removed.length })}</Note><button type="button" class="btn btn-quiet" onClick={() => undo(u)}>{t("privacyUndo")}</button></div>)}
     </section>
     <section class="panel privacy-section" aria-labelledby="privacy-ai">
