@@ -848,6 +848,19 @@ both sides read (no more than the order came to): the money itself goes however 
 the order's sums don't change. The buyer's page shows the problem with its answer, and keeps itself
 up to date while it waits.
 
+## 订单动态
+
+As Shopify's order timeline (Steve's "继续", 2026-12-10; `src/engine/timeline.ts`, `order_steps`,
+`0038_order_steps.sql`). What happens to an order is kept as it happens, with when and who did it: its
+buyer (placed, changed, cancelled, a review, a problem raised) or one of the shop's people by name
+(confirmed, paid or not after all, handed over or sent or not after all, a tracking number, weighed,
+cancelled, a problem answered with what was given back, settled); a move that changes nothing keeps
+nothing, a move from many orders at once keeps one for each, and a confirm pressed on a notification
+is kept as that phone's account's. The shop's people read it from the order's card (订单动态, a
+cancelled order's too; `GET /tuan/api/my/orders/<code>/steps`): the oldest first, the buyer's steps
+ringed and the shop's filled. An order from before steps were kept says what it still knows of
+itself: when it was placed, paid for and handed over, without a name. Buyers don't see it.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

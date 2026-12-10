@@ -11,6 +11,7 @@ import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
+import type { Step } from "../../engine/timeline";
 import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
@@ -19,11 +20,11 @@ import { dueOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
-import { answerIssue, ApiFail, getMyOffer, moveOffer, moveOrder, moveOrders, session } from "../api";
+import { answerIssue, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders, session } from "../api";
 import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
 import { cents, centsText } from "./Editor";
-import { IssueAnswered, IssueSaid } from "./Issue";
+import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
@@ -72,6 +73,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     if (asks.has("pick") || asks.has("issue")) history.replaceState(history.state, "", location.pathname);
   }, []);
   const [toast, setToast] = useState<string | null>(null);
+  // 订单动态: the order whose timeline is open
+  const [timeline, setTimeline] = useState<string | null>(null);
   // 订单有问题: the order whose problem is being answered; and the one a notification opened the page at (?issue=<code>), until it's been shown
   const [answering, setAnswering] = useState<string | null>(null);
   const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
@@ -260,6 +263,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       note={page.notes[phoneKey(order.phone)] ?? null}
       issue={page.issues[order.code] ?? null}
       onIssue={() => setAnswering(order.code)}
+      onSteps={() => setTimeline(order.code)}
       brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       onTrack={() => setTracking(order.code)}
@@ -319,6 +323,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
   const trackingOrder = page.orders.find((order) => order.code === tracking) ?? null;
+  const timelineOrder = page.orders.find((order) => order.code === timeline) ?? null;
   const answeringOrder = page.orders.find((order) => order.code === answering) ?? null;
   const answeringIssue = answering ? (page.issues[answering] ?? null) : null;
   const shared = state !== "draft" && page.shop.status !== "pending";
@@ -694,6 +699,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         />
       )}
 
+      {timelineOrder && <StepsSheet order={timelineOrder} post={wayOf(page, timelineOrder.how, timelineOrder.ruleId) === "post"} onClose={() => setTimeline(null)} />}
+
       {answeringOrder && answeringIssue && <IssueAnswerSheet order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
 
       {cancellingOrder && (
@@ -924,6 +931,7 @@ function OrderCard({
   note,
   issue,
   onIssue,
+  onSteps,
   pick,
   notice,
   onTrack,
@@ -949,6 +957,8 @@ function OrderCard({
   /** 订单有问题: the problem its buyer raised, or null; and opening the sheet that answers it */
   issue: Issue | null;
   onIssue: () => void;
+  /** 订单动态: opening its timeline */
+  onSteps: () => void;
   /** 订单批量操作: picked or not, while picking; null when not */
   pick: { on: boolean; set: (on: boolean) => void } | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
@@ -1096,7 +1106,88 @@ function OrderCard({
           </button>
         </div>
       )}
+      {/* 订单动态: what happened to it, when, and who did it */}
+      <button type="button" class="link-btn order-steps" onClick={onSteps}>
+        <IconClock size={16} />
+        {t("stepsOpen")}
+      </button>
     </li>
+  );
+}
+
+/** 订单动态: a step in words: who did what ("团长 确认了订单", "顾客下单"); `post`: handed over is sent. */
+function stepWords(step: Step, post: boolean): string {
+  const name = step.name || t("stepSomeone");
+  switch (step.kind) {
+    case "placed":
+      return t("stepPlaced");
+    case "changed":
+      return t("stepChanged");
+    case "confirmed":
+      return t("stepConfirmed", { name });
+    case "paid":
+      return t("stepPaid", { name });
+    case "unpaid":
+      return t("stepUnpaid", { name });
+    case "picked":
+      return t(post ? "stepSent" : "stepPicked", { name });
+    case "unpicked":
+      return t(post ? "stepUnsent" : "stepUnpicked", { name });
+    case "track":
+      return step.note ? t("stepTrack", { name, track: step.note }) : t("stepTrackOff", { name });
+    case "weighed":
+      return t("stepWeighed", { name });
+    case "cancelled":
+      return step.who === "buyer" ? t("stepCancelledBuyer") : t("stepCancelled", { name });
+    case "issue":
+      return t("stepIssue", { kind: issueKindWord(step.note) });
+    case "answered":
+      return /^\d+$/.test(step.note) ? t("stepAnsweredBack", { name, amount: money(Number(step.note)) }) : t("stepAnswered", { name });
+    case "settled":
+      return t("stepSettled", { name });
+    case "reviewed":
+      return /^[1-5]$/.test(step.note) ? t("stepReviewed", { n: step.note }) : t("stepReviewedPlain");
+  }
+}
+
+/** 订单动态: an order's timeline, read when it's opened: each step with when, the oldest first; the shop's own steps marked from its buyer's. */
+function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onClose: () => void }) {
+  const [steps, setSteps] = useState<Step[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    getOrderSteps(order.code)
+      .then((got) => gone || setSteps(got.steps))
+      .catch((e) => gone || setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed")));
+    return () => {
+      gone = true;
+    };
+  }, [order.code]);
+  return (
+    <Sheet title={t("stepsTitle", { n: order.seq, name: order.name })} onClose={onClose}>
+      {problem ? (
+        <p class="problem" role="alert">
+          {problem}
+        </p>
+      ) : !steps ? (
+        <p class="loading">{t("loading")}</p>
+      ) : (
+        <>
+          <ol class="timeline">
+            {steps.map((step, at) => (
+              <li key={`${step.at}:${at}`} class="timeline-step" data-who={step.who}>
+                <span class="timeline-dot" aria-hidden="true" />
+                <span class="timeline-said">
+                  <span>{stepWords(step, post)}</span>
+                  <span class="hint">{whenText(step.at)}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          {steps.some((step) => step.who === "shop" && !step.name) && <p class="hint">{t("stepsOld")}</p>}
+        </>
+      )}
+    </Sheet>
   );
 }
 
