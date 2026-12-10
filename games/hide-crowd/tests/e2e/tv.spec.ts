@@ -70,3 +70,21 @@ test("the big screen shows the whole crowd, fits a 1080p and a 720p TV, and neve
   expect(s.game!.avatars.findIndex((a) => a.me)).not.toBe(m.game!.avatars.findIndex((a) => a.me));
   noErrors(steve, mia, tv);
 });
+
+test("the phones are the announcer until a big screen can be heard: one click on it, and the room knows", async ({ browser, request, browserName }) => {
+  // (a headless WebKit has no sound to unlock)
+  test.skip(browserName !== "chromium", "Chromium only");
+  const code = await newRoom(request);
+  const steve = await phone(browser, "Steve");
+  const tv = await screen(browser);
+  await steve.goto(`/hide/r/${code}?flat=1`);
+  await tv.goto(`/hide/tv/${code}?flat=1`);
+  // a big screen nobody has clicked can't make a sound: it's there, and no speaker
+  await until(steve, (v) => v.screens === 1 && v.speakers === 0);
+  await tv.getByRole("button", { name: "点一下开声音" }).click();
+  await until(steve, (v) => v.speakers === 1);
+  // reloaded, its sound is locked again until the next click
+  await tv.reload();
+  await until(steve, (v) => v.screens === 1 && v.speakers === 0);
+  noErrors(steve, tv);
+});

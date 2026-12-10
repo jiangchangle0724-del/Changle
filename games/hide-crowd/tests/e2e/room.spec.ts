@@ -33,11 +33,12 @@ test("two phones join, vote and play a round: a tag scores, the most spotted tak
   await steve.getByRole("button", { name: "出拳" }).dispatchEvent("pointerdown");
   await until(steve, (v) => v.players.find((p) => p.you)?.score === 1);
   // each knows who it was: Steve whom he got, Mia who got her (and, for a moment, which body it was)
-  // (and the announcer calls first blood on both phones, Steve's own as "you")
+  // (and the announcer calls first blood on every screen, with who got whom: "you" on the two phones)
   await Promise.all([
     expect(steve.locator(".play-notice")).toHaveText("打中 Mia！+1"),
-    expect(steve.locator(".callout")).toContainText("你第一滴血"),
-    expect(mia.locator(".callout")).toContainText("SteveFirst Blood")
+    expect(steve.locator(".callout")).toContainText("你击杀了 Mia第一滴血"),
+    expect(mia.locator(".callout")).toContainText("Steve has slain youFirst Blood"),
+    expect(tv.locator(".callout")).toContainText("Steve 击杀了 Mia第一滴血")
   ]);
   await until(mia, (v) => v.players.find((p) => p.you)?.tagged === 1 && v.game!.avatars.some((a) => a.by === "Steve"));
   expect((await view(steve))!.game!.avatars.some((a) => a.by !== undefined)).toBe(false);
@@ -58,7 +59,7 @@ test("two phones join, vote and play a round: a tag scores, the most spotted tak
   // the big screen plays the round's best moment again first (first blood), then the penalty
   await expect(tv.locator(".replay-tag")).toContainText("精彩回放");
   await expect(tv.locator(".replay-call")).toContainText("第一滴血");
-  await expect(tv.locator(".replay-who")).toHaveText("Steve");
+  await expect(tv.locator(".replay-who")).toHaveText("Steve 击杀了 Mia");
   await shot(tv, "tv-replay");
   await expect(tv.locator(".stamp-tv .stamp-names")).toHaveText("Mia");
   await shot(steve, "phone-stamp");
@@ -87,6 +88,16 @@ test("two phones join, vote and play a round: a tag scores, the most spotted tak
   await until(mia, (v) => v.phase === "playing" && v.round === 2 && v.match?.index === 2);
   await expect(mia.locator(".controls")).toBeVisible();
   await expect(mia.locator(".hud-what")).toContainText("Place 2 of 3");
+  // the second round is called like the first (Steve, 2026-12-04: it had no calls, no notices and no
+  // sounds, every screen still waiting for an event numbered past the first round's last)
+  await steve.getByRole("button", { name: "出拳" }).dispatchEvent("pointerdown");
+  await until(steve, (v) => v.round === 2 && !!v.game?.events.some((e) => e.t === "tag" && e.byYou));
+  await Promise.all([
+    expect(steve.locator(".play-notice")).toHaveText("打中 Mia！+1"),
+    expect(steve.locator(".callout")).toContainText("你击杀了 Mia第一滴血"),
+    expect(mia.locator(".callout")).toContainText("Steve has slain youFirst Blood"),
+    expect(tv.locator(".callout")).toContainText("Steve 击杀了 Mia第一滴血")
+  ]);
   noErrors(steve, mia, tv);
 });
 

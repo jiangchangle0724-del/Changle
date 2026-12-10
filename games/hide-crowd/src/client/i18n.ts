@@ -87,15 +87,25 @@ const S = {
   awards: ["这局的称号", "This round's titles"],
   thinning: ["最后 {n} 秒：路人开始散场", "Last {n} seconds: the crowd is leaving"],
   callFirst: ["第一滴血", "First Blood"],
-  // (every tag is called, by the tagger's run since they were last spotted: Steve, 2026-12-04)
+  // (every tag is called: Steve, 2026-12-04. A clean run by name, 二连杀 to 五连杀; spotted along the
+  // way, by the round's count, as Honor of Kings names them: 大杀特杀, 杀人如麻, 无人能挡, 横扫千军, 天下无双)
   callKill: ["一杀", "Kill"],
   callDouble: ["二连杀", "Double Kill"],
   callTriple: ["三连杀", "Triple Kill"],
   callQuadra: ["四连杀", "Quadra Kill"],
   callPenta: ["五连杀", "Penta Kill"],
+  callSpree: ["大杀特杀", "Killing Spree"],
   callRampage: ["杀人如麻", "Rampage"],
+  callUnstoppable: ["无人能挡", "Unstoppable"],
+  callGodlike: ["横扫千军", "Godlike"],
+  callLegendary: ["天下无双", "Legendary"],
   callShutdown: ["终结", "Shut Down"],
   callShutdownOf: ["终结了 {name} 的{run}", "Ended {name}'s {run}"],
+  callRunOf: ["{n} 连杀", "run of {n}"],
+  // (who got whom, over every call: "也要显示谁杀了谁")
+  callSlain: ["{who} 击杀了 {whom}", "{who} has slain {whom}"],
+  callSlainByYou: ["你击杀了 {whom}", "You have slain {whom}"],
+  callSlainYou: ["{who} 击杀了你", "{who} has slain you"],
   awardDouble: ["双杀", "Double Kill"],
   awardDoubleWhy: ["连着认出两个人，中间不到 10 秒", "Two in a row, under ten seconds apart"],
   awardTriple: ["三杀", "Triple Kill"],

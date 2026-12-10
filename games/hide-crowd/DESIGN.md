@@ -716,37 +716,60 @@ wins. With the whole-match switch on and four or more players at the start, the 
 ## The announcer
 
 By the rules of Honor of Kings and League of Legends (Steve, 2026-11-25; every tag since 2026-12-04:
-"击中了都要显示哪个玩家有了一杀"): every tag is called, and every phone and the big screen show it in
-the middle for 1.9 s on a dark band, with who made it ("你" on your own phone), the call big in the
-player's language and small in the other, and a stab that grows with the moment (`sfx.callout`); the
-one who made it feels it too. A tag's call (engine `tagCall`):
+"击中了都要显示哪个玩家有了一杀", "也要显示谁杀了谁"): every tag is called, and every phone and the big
+screen show it in the middle for 1.9 s on a dark band, with who got whom over it (Steve 击杀了 Mia;
+你击杀了 Mia on the tagger's phone, in the gel; Steve 击杀了你 on the phone of the one spotted, in
+red), the call big in the player's language and small in the other, and a stab that grows with the
+moment (`sfx.callout`); the one who made it feels it too. A tag's call (engine `tagCall`) is as big as
+the tagger's tags this round, and named two ways:
 
 * the round's first tag: 第一滴血 First Blood (red);
-* after that, the tagger's run of tags since they were last spotted, however far apart: 一杀 Kill
-  (green, a size down), 二连杀 Double Kill (green), 三连杀 Triple Kill (amber), 四连杀 Quadra Kill
-  (red), 五连杀 Penta Kill (a gel-to-red gradient: in a match, five in a row is five points and wins
-  it), and past five, in a knockout's stage that runs its whole time, 杀人如麻 Rampage (red);
+* a clean run, every tag of theirs this round without being spotted between, however far apart:
+  二连杀 Double Kill (green), 三连杀 Triple Kill (amber), 四连杀 Quadra Kill (red), 五连杀 Penta Kill (a
+  gel-to-red gradient: in a match, five in a row is five points and wins it);
+* spotted somewhere along the way, the count still stands (Steve: "杀了两个人被终结后还是可以有大杀特杀"),
+  named as Honor of Kings names a streak: three tags in the round 大杀特杀 Killing Spree (amber), four
+  杀人如麻 Rampage (red), five 无人能挡 Unstoppable (red), six 横扫千军 Godlike and seven or more 天下无双
+  Legendary (the gradient; a knockout's stage runs its whole time, so a clean run past five is named
+  from here too);
+* a first or second tag that is neither: 一杀 Kill (green, a size down);
 * a tag on someone with a run of two or more ends it (`SHUTDOWN_FROM`, the event's `ended`): 终结
   Shut Down (white) is called first, with whose run it was under it (终结了 Mia 的三连杀), then the
-  tagger's own call.
+  tagger's own call. Their count stands.
 
 Calls queue (`useCallout`): one after another, 1.9 s each, never more than three waiting, so two tags
 at once are both heard. (Until 2026-12-04 a double needed its tags within ten seconds of each other,
 so a second tag later on was only "打中了", and a tag with no call showed nothing to anyone else.)
-Getting tagged ends your run. Naming who made a call tells nobody anything new: everyone sees the
-score go up. The best run of the round is a title of its own (双杀 to 五杀), ahead of the others.
+Naming who got whom tells nobody anything that lasts: everyone sees the score go up and the body
+fall, and the one spotted gets up in another body. The best run of the round is a title of its own
+(双杀 to 五杀), ahead of the others.
+
+**Every round, not only the first** (Steve, 2026-12-04: "第二局就没有声音"). A screen acts on the
+events numbered past the last it saw (`src/client/fresh.ts`: the calls, the notices, the sounds, the
+big screen's replay), and the play screen stays open from one round into the next (a match, or
+playing again from the results). A round numbers its events from one, so from the second round on
+every screen waited, silent, for a number past the first round's last. A frame now numbers them
+through the whole room (`EVENTS_A_ROUND` in `room.ts`), and a list that ever comes numbered lower is
+taken as a new round's (`tests/room.test.ts`, and the second round of `tests/e2e/room.spec.ts`).
 
 **The voice** (Steve, 2026-11-26: "like League of Legends", in English on every screen). Each call is
 said by an announcer: an original English line spoken by the open Kokoro speech model (Apache 2.0,
 voice am_onyx, the deep one Steve picked, pitched down a semitone), compressed, doubled and echoed round a stadium, over a
 stinger made with it (a riser, a hit, a sub drop, a brass stab whose chord climbs with the tier, a choir
 and a crash at the top), the stinger ducking under the words. `tools/voice/make.py` makes them (the
-model is downloaded beside it, never committed); they ship as `art/voice/*.mp3` (fourteen, about 430 KB:
-the calls, "Enemy slain!" for a kill since 2026-12-04, and Final Round, Qualified, Eliminated, Champion
-and Overtime for the knockout; Killing Spree's is kept but no longer said), fetched once the
-sound is unlocked (`loadVoices`, `say`). The big screen says every call; a phone says the calls about
-it (its tags, or a tag on it), or every call when the room has no big screen. Until the files have
-loaded, the synthesised stab plays instead.
+model is downloaded beside it, never committed); they ship as `art/voice/*.mp3` (seventeen, about 530 KB:
+the calls, "Enemy slain!" for a kill since 2026-12-04, Killing Spree, Rampage, Unstoppable, Godlike and
+Legendary for the count, and Final Round, Qualified, Eliminated, Champion and Overtime for the
+knockout), fetched once the sound is unlocked, which the first touch in the lobby does (`useSoundReady`
+in `Room.tsx`: before 2026-12-10 only a touch during a round did, so its opening whistle was often
+missed and the first calls came before their lines; `loadVoices`, `say`; a line whose fetch failed is
+asked for again with the next call). The big screen says every call; a phone says the calls about
+it (its tags, or a tag on it), or every call when the room has no big screen that can be heard: a
+big screen tells the room once its sound is unlocked and on (`ears`, the view's `speakers`), so
+beside one nobody has clicked, or a muted one, the phones are the announcer. Until the files have
+loaded, the synthesised stab plays instead. An iPhone leaves the sound "interrupted" after a call,
+the lock screen or a moment in another app: the next touch brings it back (`unlockAudio` resumes
+whatever isn't running, not only what is suspended).
 
 ## The crowd leaves at the end
 
@@ -810,7 +833,7 @@ Every round ends in a penalty moment, as on the rest of changle.ca:
 | `seawall-dressing.glb` | 390 KB | The seawall's 3D set: cedars, benches, railing, lamps, signs | Made from scratch by `tools/blender/generate_arena_dressing.py` (Blender 5.2), no outside models or textures | ours |
 | `transit-dressing.glb` | 262 KB | The transit hall's 3D set: carriage, canopy, platform edge | The same script | ours |
 | `courtyard-dressing.glb` | 354 KB | The courtyard's 3D set: stage, pavilion, curtains, lanterns | The same script | ours |
-| `voice/*.mp3` | 26 to 33 KB each, 430 KB in all | The announcer's fourteen English calls, each with its stinger | **AI-made**: spoken by the open Kokoro speech model (kokoro-v1.0, voice am_onyx), then pitched, echoed and given stingers synthesised by `tools/voice/make.py`; no recordings from any game | Kokoro is Apache 2.0; the calls are ours |
+| `voice/*.mp3` | 26 to 36 KB each, 530 KB in all | The announcer's seventeen English calls, each with its stinger | **AI-made**: spoken by the open Kokoro speech model (kokoro-v1.0, voice am_onyx), then pitched, echoed and given stingers synthesised by `tools/voice/make.py`; no recordings from any game | Kokoro is Apache 2.0; the calls are ours |
 | `market-dressing.glb` | 100 KB | The night market's 3D set: four stalls and their snacks, string lights, lanterns, tables | The same script (as the `bpy` module, which can't compress meshes: glTF-Transform's meshopt does, through npx) | ours |
 | `fonts/unbounded.woff2`, `fonts/figtree.woff2` | 30 KB, 23 KB | Unbounded and Figtree, Latin subsets | Google Fonts, via `games/been-there` | SIL Open Font License 1.1 |
 

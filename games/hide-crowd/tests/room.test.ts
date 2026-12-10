@@ -280,36 +280,94 @@ test("a tagger named on a phone stops being named if that body stops being their
   assert.equal(avatars.some((avatar) => avatar.by === "Ari"), false);
 });
 
-test("the announcer calls every tag on every screen with who made it: first blood, then each run (二连杀, 三连杀), and a shutdown with whose run it ended", () => {
+test("the announcer calls every tag on every screen with who got whom: first blood, then each run (二连杀, 三连杀), a shutdown, and the count that stands after it (大杀特杀)", () => {
   const room = twoPlayerRoom();
   room.join(third, "Cy", "en", "player", 3);
   room.handle(first, { t: "start" }, 10);
   const called = (viewer: string, role: "player" | "screen", when: number) =>
-    room.view(viewer, role, when).game!.events.filter((item) => item.call).map((item) => [item.call, item.who, item.ended, item.whom]);
+    room.view(viewer, role, when).game!.events.filter((item) => item.call).map((item) => [item.call, item.who, item.whom, item.ended]);
   tag(room, first, second, 20);
   let at = 20 + 170 + STUN_MS + 100;
   room.advance(at);
   for (const [viewer, role] of [[first, "player"], [second, "player"], [third, "player"], [screen, "screen"]] as const) {
-    assert.deepEqual(called(viewer, role, at), [["first", "Ari", undefined, undefined]], `${viewer} sees first blood`);
+    assert.deepEqual(called(viewer, role, at), [["first", "Ari", "Bo", undefined]], `${viewer} sees first blood, and who got whom`);
   }
   tag(room, first, third, at);
   at += 170 + STUN_MS + 100;
   room.advance(at);
-  assert.deepEqual(called(screen, "screen", at).at(-1), ["double", "Ari", undefined, undefined]);
+  assert.deepEqual(called(screen, "screen", at).at(-1), ["double", "Ari", "Cy", undefined]);
   // however long after, a third is a triple: a run lasts until its player is spotted
   at += 20_000;
   room.advance(at);
   tag(room, first, second, at);
   at += 170 + STUN_MS + 100;
   room.advance(at);
-  assert.deepEqual(called(second, "player", at).at(-1), ["triple", "Ari", undefined, undefined]);
+  assert.deepEqual(called(second, "player", at).at(-1), ["triple", "Ari", "Bo", undefined]);
   // Cy tags Ari: Cy's first (一杀), and the end of Ari's triple (终结), on every screen
   tag(room, third, first, at);
   at += 170 + STUN_MS + 100;
   room.advance(at);
   for (const [viewer, role] of [[first, "player"], [second, "player"], [screen, "screen"]] as const) {
-    assert.deepEqual(called(viewer, role, at).at(-1), ["kill", "Cy", 3, "Ari"], `${viewer} hears the shutdown`);
+    assert.deepEqual(called(viewer, role, at).at(-1), ["kill", "Cy", "Ari", 3], `${viewer} hears the shutdown`);
   }
+  // Ari's run is over, their count is not: the next is their fourth this round (杀人如麻)
+  tag(room, first, third, at);
+  at += 170 + STUN_MS + 100;
+  room.advance(at);
+  assert.deepEqual(called(screen, "screen", at).at(-1), ["rampage", "Ari", "Cy", undefined]);
+});
+
+test("a big screen says whether its sound can be heard: the phones speak for one that can't", () => {
+  const room = twoPlayerRoom();
+  assert.equal(room.join(screen, "", "zh", "screen", 3), "ok");
+  const speakers = () => room.view(first, "player", 10).speakers;
+  assert.equal(room.view(first, "player", 10).screens, 1);
+  assert.equal(speakers(), 0, "nobody has clicked the big screen yet");
+  room.takeDirty();
+  room.handle(screen, { t: "ears", on: false }, 11);
+  assert.equal(room.takeDirty(), false, "nothing new: nothing to store or send");
+  room.handle(screen, { t: "ears", on: true }, 12);
+  assert.equal(speakers(), 1);
+  assert.equal(room.takeDirty(), true);
+  // a phone can't claim to be the room's speaker
+  room.handle(first, { t: "ears", on: true }, 13);
+  assert.equal(speakers(), 1);
+  // gone, it isn't heard; back (a reload: its sound is locked again), not until it says so
+  room.presence(screen, false, 14);
+  assert.equal(speakers(), 0);
+  room.join(screen, "", "zh", "screen", 15);
+  assert.equal(room.view(first, "player", 16).screens, 1);
+  assert.equal(speakers(), 0);
+  room.handle(screen, { t: "ears", on: true }, 17);
+  assert.equal(speakers(), 1);
+  room.handle(screen, { t: "ears", on: false }, 18);
+  assert.equal(speakers(), 0, "muted from its menu");
+});
+
+test("a second round's events are numbered on from the first's: a screen that stays open across rounds takes them as new", () => {
+  const room = twoPlayerRoom();
+  room.handle(first, { t: "start" }, 10);
+  tag(room, first, second, 20);
+  room.advance(20 + 170 + STUN_MS + 100);
+  const before = room.view(screen, "screen", 600).game!.events;
+  assert.ok(before.length >= 2, "a tag, and the tagged player slipping away");
+  const last = before.at(-1)!.id;
+  // the round runs out; the host starts the next straight from its results (no lobby between)
+  const over = 10 + MATCH_MS + 5_000;
+  room.advance(over);
+  assert.equal(room.view(screen, "screen", over).phase, "over");
+  room.handle(first, { t: "start" }, over + 10);
+  assert.equal(room.view(screen, "screen", over + 20).phase, "playing");
+  assert.deepEqual(room.view(screen, "screen", over + 20).game!.events, [], "a new round: nothing has happened yet");
+  tag(room, second, first, over + 30);
+  room.advance(over + 30 + 170 + STUN_MS + 100);
+  const after = room.view(screen, "screen", over + 600).game!.events;
+  assert.ok(after.length >= 1);
+  for (const event of after) assert.ok(event.id > last, `event ${event.id} comes after the first round's last (${last})`);
+  // and it is the new round's first blood, with who got whom
+  assert.deepEqual([after[0].call, after[0].who, after[0].whom], ["first", "Bo", "Ari"]);
+  // the same events are numbered alike on every screen
+  assert.deepEqual(room.view(first, "player", over + 600).game!.events.map((event) => event.id), after.map((event) => event.id));
 });
 
 test("the results tell each player who spotted them and whom they spotted; a big screen gets neither", () => {
