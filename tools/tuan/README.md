@@ -861,6 +861,17 @@ cancelled order's too; `GET /tuan/api/my/orders/<code>/steps`): the oldest first
 ringed and the shop's filled. An order from before steps were kept says what it still knows of
 itself: when it was placed, paid for and handed over, without a name. Buyers don't see it.
 
+## 店铺公告
+
+As a shop's announcement bar (Steve's "继续", 2026-12-10; `src/engine/announce.ts`, `shops.notice`,
+`0039_announce.sql`). In its details (`/tuan/my/s/<shop>`, the first block) a shop's people hang a line
+or two (120 characters at most: "本周六休息，周日照常接单。") with a last day if they like (a day from
+today to a year on, Vancouver's; none: until they take it down), and see it as buyers will. It shows
+at the top of the shop's page and of each of its group buys' (`ShopCard.notice`, only while it hangs:
+through its last day), amber with a megaphone. Its people still read one whose day has passed
+(`MyShopPage.notice`), unticked, its words kept to hang again. Saved with the rest of the shop
+(`{ notice: { text, until } | null }`; left out, it stays as it is); one that doesn't hold is `notice` (400).
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

@@ -26,7 +26,7 @@ import { GoodGone, GoodPage } from "./GoodPage";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
-import { ArrivedNote, Copyable, emailIn, Ghosts, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, Price, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
+import { Announce, ArrivedNote, Copyable, emailIn, Ghosts, kindWord, IconBack, IconClock, IconNext, IconPlus, Lines, money, Price, priceText, qtyText, Roll, Sheet, Stepper, Toast, TopBar, useDrawn, useLang, useTitle, Was } from "./common";
 
 interface Line {
   item: PublicItem;
@@ -592,6 +592,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
           {page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : t("closed")}
         </p>
         {!open && <p class="hint">{page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : t("closedLine")}</p>}
+        {/* 店铺公告: the line its shop hung, while it hangs */}
+        {!changing && <Announce notice={page.shop.notice} />}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}
         {page.offer.roster !== "off" && page.orders > 0 && !changing && (
           <button type="button" class="link-btn joined" onClick={() => document.getElementById("roster")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>

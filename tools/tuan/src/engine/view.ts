@@ -1,6 +1,7 @@
 // Who is shown what. A group buy's page is public: the goods, how much is left, and a list of who's
 // in (as the merchant chose to show it). A buyer's phone number and address go to the buyer and to
 // the merchant, nobody else.
+import { announcedNow } from "./announce";
 import { slotDays, slotOf } from "./slots";
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow } from "../api";
 import { couponsOf, hasCodes, spendSteps } from "./deals";
@@ -20,7 +21,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
   const { shop, offer } = book;
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
-    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null },
+    shop: { slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now) },
     offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived },
     items: book.items.map((item) => ({
       id: item.id,

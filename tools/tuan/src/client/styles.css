@@ -6581,3 +6581,31 @@ html[data-step="back"]::view-transition-new(apply-step) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* 店铺公告 (common.tsx Announce): the line a shop hung, at the top of its page and of its group
+   buys': amber, a megaphone before it, the shop's own words as it broke them */
+.announce {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--type-tool) 20%, var(--color-surface));
+  box-shadow: var(--shadow-flat);
+}
+.announce > svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--gel-ink);
+}
+.announce .announce-words {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  margin-top: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

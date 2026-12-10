@@ -478,7 +478,7 @@ describe("a shop's own page", () => {
     expect(said(draft)).toBe("ok");
     const shop = await get<ShopPage>(`/shops/${at.slug}`);
     expect(said(shop)).toBe("ok");
-    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null });
+    expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null });
     expect(shop.data.offers.map((one) => [one.id, one.title, one.state])).toEqual([[later.data.id, "下周的团", "open"], [at.id, "本周大米团 · 周五到货", "closed"]]);
     // nothing about orders or buyers
     expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "photo", "state", "title"]);
@@ -512,10 +512,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null }, status: "live", listed: true, summary: false, stamps: null, invite: null });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null }, status: "live", listed: true, summary: false, stamps: null, invite: null });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -1630,6 +1630,39 @@ describe("订单有问题", () => {
     expect(said(await move(third, { do: "picked", on: true }))).toBe("ok");
     expect(said(await move(third, { do: "cancel" }))).toBe("ok");
     expect(said(await post(`/orders/${third}/issue`, { kind: "missing" }, { tail: "0145" }))).toBe("409 cancelled");
+  });
+});
+
+describe("店铺公告", () => {
+  it("a shop hangs a notice at the top of its page and its group buys', through its last day; its people take it down or hang it again", async () => {
+    const at = await start();
+    const mine = async () => (await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader })).data;
+    const words = { name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com" };
+    const save = (more: Record<string, unknown>, session: string = SESSION.leader) => post<MyShopPage>(`/my/shops/${at.slug}`, { ...words, ...more }, { session });
+    const shown = async () => [(await get<ShopPage>(`/shops/${at.slug}`)).data.shop.notice, (await page(at)).shop.notice];
+    expect((await mine()).notice).toBeNull();
+    expect(await shown()).toEqual([null, null]);
+    const today = vancouverDay(Date.now());
+    // one that doesn't hold: nothing said, a last day behind us, a day that isn't one
+    for (const bad of [{ text: " " }, { text: "休息", until: vancouverDay(Date.now() - 2 * DAY) }, { text: "休息", until: "2026-02-30" }, "休息"]) expect(said(await save({ notice: bad })), JSON.stringify(bad)).toBe("400 notice");
+    expect((await mine()).notice).toBeNull();
+    // hung through today: on the shop's page and the group buy's
+    const notice = { text: "本周六休息\n周日照常接单", until: today };
+    expect((await save({ notice })).data.notice).toEqual(notice);
+    expect(await shown()).toEqual([notice, notice]);
+    // saved again without a word about it: it stays
+    expect((await save({ about: "每周一团。" })).data.notice).toEqual(notice);
+    // its last day behind us: nobody sees it, its people still have it to hang again
+    await env.DB.prepare("UPDATE shops SET notice = ? WHERE slug = ?").bind(JSON.stringify({ text: "本周六休息", until: "2026-01-03" }), at.slug).run();
+    expect(await shown()).toEqual([null, null]);
+    expect((await mine()).notice).toEqual({ text: "本周六休息", until: "2026-01-03" });
+    expect((await mine()).shop.notice).toBeNull();
+    // with no last day: until it's taken down
+    expect((await save({ notice: { text: "车厘子到了" } })).data.notice).toEqual({ text: "车厘子到了", until: null });
+    expect(await shown()).toEqual([{ text: "车厘子到了", until: null }, { text: "车厘子到了", until: null }]);
+    expect(said(await save({ notice: { text: "不是我的店" } }, SESSION.visitor))).toBe("403 forbidden");
+    expect((await save({ notice: null })).data.notice).toBeNull();
+    expect(await shown()).toEqual([null, null]);
   });
 });
 

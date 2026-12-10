@@ -1499,3 +1499,39 @@ test("订单动态: an order's card opens its timeline: what its buyer and its s
   await merchant.locator(`#order-${code}`).getByRole("button", { name: "订单动态" }).click();
   await expect(merchant.getByRole("dialog").locator(".timeline-step").last()).toContainText("团长 取消了订单");
 });
+
+test("店铺公告: the merchant hangs a notice from the shop's details; buyers see it at the top of the shop's page and of its group buy; taken down, it's gone", async ({ browser, request }) => {
+  const at = await start(request);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/s/${at.slug}`);
+  const hang = merchant.getByRole("checkbox", { name: /在店铺页顶上挂一条公告/ });
+  await hang.check();
+  // nothing said yet: it isn't saved, and says why
+  await merchant.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(merchant.getByText("公告还没写好：写一句话，日期选今天或以后。")).toBeVisible();
+  await merchant.locator('textarea[name="notice-text"]').fill("本周六休息\n周日照常接单");
+  // (as buyers will see it, under the field)
+  await expect(merchant.locator(".panel .announce")).toContainText("本周六休息");
+  await expect(merchant.locator('input[name="notice-until"]')).toHaveAttribute("min", /^\d{4}-\d{2}-\d{2}$/);
+  await fits(merchant, "a shop's notice being written");
+  await merchant.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(merchant.getByText("存好了。")).toBeVisible();
+
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/s/${at.slug}`);
+  await expect(buyer.getByRole("note", { name: "店铺公告" })).toContainText("本周六休息");
+  await fits(buyer, "a shop's page with its notice");
+  await buyer.goto(at.url);
+  await expect(buyer.getByRole("note", { name: "店铺公告" })).toContainText("周日照常接单");
+  await fits(buyer, "a group buy with its shop's notice");
+
+  // read again, it's still hung; taken down, nobody sees it
+  await merchant.reload();
+  await expect(merchant.locator('textarea[name="notice-text"]')).toHaveValue("本周六休息\n周日照常接单");
+  await hang.uncheck();
+  await merchant.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(merchant.getByText("存好了。")).toBeVisible();
+  await buyer.reload();
+  await expect(buyer.locator(".hero-offer h1")).toBeVisible();
+  await expect(buyer.getByRole("note", { name: "店铺公告" })).toHaveCount(0);
+});

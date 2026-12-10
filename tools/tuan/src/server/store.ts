@@ -21,6 +21,7 @@ import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms 
 import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
 import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
 import { ANSWERS_SHOWN } from "../engine/questions";
+import { announcementIn, type Announcement } from "../engine/announce";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, listIn, type Issue, type IssueAnswer, type NewIssue } from "../engine/issue";
 import { STEP_KINDS, STEP_NOTE_MAX, STEPS_MAX, type Step, type StepKind } from "../engine/timeline";
 import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
@@ -56,6 +57,7 @@ const shopOf = (r: Row): Shop => ({
   look: lookOf(text(r.look)),
   stamps: stampTermsIn(r.stamps),
   invite: inviteTermsIn(r.invite_gift),
+  notice: announcementIn(r.notice),
 });
 /** The merchant's word that the goods are in, as a group buy's row keeps it. */
 const arrivedOf = (r: Row): Arrived | null => (r.arrived_at === null || r.arrived_at === undefined ? null : { at: num(r.arrived_at), note: text(r.arrived_note) });
@@ -93,7 +95,7 @@ const itemOf = (r: Row): Item => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, status, tagline, look, stamps, invite_gift FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, status, tagline, look, stamps, invite_gift, notice FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -102,7 +104,7 @@ export async function loadBook(db: D1Database, offerId: string): Promise<OfferBo
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look, s.stamps, s.invite_gift FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ?`,
       )
       .bind(offerId),
     db.prepare("SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, unit, step, least, stock, per_buyer, case_qty, sold, allergens FROM items WHERE offer_id = ? ORDER BY pos").bind(offerId),
@@ -596,6 +598,11 @@ export async function rewardInvite(db: D1Database, code: string, terms: InviteTe
 /** 邀请有礼: a shop's reward set (as JSON), or taken away. */
 export async function setShopInvite(db: D1Database, shopId: string, terms: InviteTerms | null): Promise<void> {
   await db.prepare("UPDATE shops SET invite_gift = ? WHERE id = ?").bind(terms ? JSON.stringify(terms) : "", shopId).run();
+}
+
+/** 店铺公告: the notice a shop hangs (src/engine/announce.ts), or none. */
+export async function setShopNotice(db: D1Database, shopId: string, notice: Announcement | null): Promise<void> {
+  await db.prepare("UPDATE shops SET notice = ? WHERE id = ?").bind(notice ? JSON.stringify(notice) : "", shopId).run();
 }
 
 /** The sendings a shop made since a moment (its day's start). */

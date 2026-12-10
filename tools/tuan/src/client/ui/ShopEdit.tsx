@@ -13,16 +13,18 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import type { StampTerms } from "../../engine/stamps";
 import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
 import type { InviteTerms } from "../../engine/invite";
+import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
+import { vancouverDay } from "../../engine/time";
 import { ApiFail, getMyShop, photoUrl, saveMyShop, session } from "../api";
 import { t, type Key } from "../i18n";
-import { brandStyle, IconBack, IconCheck, kindWord, svg, useLang, useTitle } from "./common";
+import { Announce, brandStyle, IconBack, IconCheck, kindWord, svg, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
 import { StampCard } from "./Stamps";
 import { GiftTicket } from "./Deals";
 import { onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 
-type Words = Omit<ShopCard, "slug" | "look" | "stamps" | "invite">;
-const wordsOf = ({ slug: _slug, look: _look, stamps: _stamps, invite: _invite, ...words }: ShopCard): Words => words;
+type Words = Omit<ShopCard, "slug" | "look" | "stamps" | "invite" | "notice">;
+const wordsOf = ({ slug: _slug, look: _look, stamps: _stamps, invite: _invite, notice: _notice, ...words }: ShopCard): Words => words;
 
 /** 集点卡 as the page holds it: on or not, how many orders, and the coupon's amounts as typed. */
 interface StampsTyped {
@@ -57,6 +59,26 @@ function inviteOf(typed: InviteTyped): InviteTerms | null | "bad" {
   return off !== null && min !== null && off > 0 && (min === 0 || min > off) ? { off, min, days: typed.days } : "bad";
 }
 
+/** 店铺公告 as the page holds it: hung or not, what it says, its last day as its field writes it ("" for none); `over`: the one kept has had its last day. */
+interface NoticeTyped {
+  on: boolean;
+  text: string;
+  until: string;
+  over: boolean;
+}
+const today = (): string => vancouverDay(Date.now());
+function noticeTyped(notice: Announcement | null): NoticeTyped {
+  const over = notice !== null && notice.until !== null && notice.until < today();
+  // (one whose day has passed isn't hanging: its words stay to hang again, its day doesn't)
+  return { on: notice !== null && !over, text: notice?.text ?? "", until: over ? "" : (notice?.until ?? ""), over };
+}
+/** The notice typed, or "bad" where it doesn't hold (it says something; its last day isn't behind us). */
+function noticeOf(typed: NoticeTyped): Announcement | null | "bad" {
+  if (!typed.on) return null;
+  const text = typed.text.trim();
+  return text && (!typed.until || typed.until >= today()) ? { text, until: typed.until || null } : "bad";
+}
+
 const THEME_WORDS: Record<ShopLook["theme"], Key> = { clean: "themeClean", warm: "themeWarm", bold: "themeBold" };
 const COLOR_WORDS: Record<Color, Key> = { amber: "colorAmber", coral: "colorCoral", rose: "colorRose", jade: "colorJade", sky: "colorSky", violet: "colorViolet", ink: "colorInk" };
 const FONT_WORDS: Record<ShopLook["font"], Key> = { sans: "fontSans", serif: "fontSerif" };
@@ -74,6 +96,8 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [stamps, setStamps] = useState<StampsTyped>(() => stampsTyped(null));
   // 邀请有礼: a coupon for a buyer whose link brings a new customer
   const [invite, setInvite] = useState<InviteTyped>(() => inviteTyped(null));
+  // 店铺公告: the line hung at the top of its page
+  const [notice, setNotice] = useState<NoticeTyped>(() => noticeTyped(null));
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -89,6 +113,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       setSummary(mine.summary);
       setStamps(stampsTyped(mine.stamps));
       setInvite(inviteTyped(mine.invite ?? null));
+      setNotice(noticeTyped(mine.notice ?? null));
       loaded.current = true;
       setTrouble(null);
     } catch (e) {
@@ -108,22 +133,25 @@ export function ShopEdit({ slug }: { slug: string }) {
     if (terms === "bad") return setSaid({ ok: false, text: t("stampErr") });
     const reward = inviteOf(invite);
     if (reward === "bad") return setSaid({ ok: false, text: t("inviteErr") });
+    const hung = noticeOf(notice);
+    if (hung === "bad") return setSaid({ ok: false, text: t("shopNoticeErr") });
     setBusy(true);
     setSaid(null);
     try {
-      const saved = await saveMyShop(slug, typed, look, listed, summary, terms, reward);
+      const saved = await saveMyShop(slug, typed, look, listed, summary, terms, reward, hung);
       setTyped(wordsOf(saved.shop));
       setLook(saved.shop.look);
       setListed(saved.listed);
       setSummary(saved.summary);
       setStamps(stampsTyped(saved.stamps));
       setInvite(inviteTyped(saved.invite ?? null));
+      setNotice(noticeTyped(saved.notice ?? null));
       setSaid({ ok: true, text: t("shopSaved") });
     } catch (e) {
       const why = troubleOf(e);
       const code = e instanceof ApiFail ? e.code : "failed";
       if (shutOut(why)) setTrouble(why);
-      else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
+      else setSaid({ ok: false, text: t(code === "name" ? "editErrName" : code === "stamps" ? "stampErr" : code === "invite" ? "inviteErr" : code === "notice" ? "shopNoticeErr" : code === "bad" ? "lookErr" : code === "photo" ? "lookErrPhoto" : code === "network" ? "netDown" : "editErrFailed") });
     }
     setBusy(false);
   }
@@ -189,6 +217,15 @@ export function ShopEdit({ slug }: { slug: string }) {
               <span class="shop-kind-chip">{kindWord(typed.kind)}</span>
             </span>
           </div>
+
+          {/* 店铺公告: first, as the thing changed most often */}
+          <NoticePanel
+            typed={notice}
+            onChange={(more) => {
+              setNotice({ ...notice, ...more });
+              setSaid(null);
+            }}
+          />
 
           <section class="panel">
             <h2 class="panel-title">{t("lookTheme")}</h2>
@@ -461,6 +498,49 @@ function StampsPanel({ name, typed, onChange }: { name: string; typed: StampsTyp
             )
           )}
           <p class="hint">{t("shopStampsOffNote")}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** 店铺公告: hung or not; what it says, its last day (or none: until it's taken down), and how buyers see it at the top of the shop's page. */
+function NoticePanel({ typed, onChange }: { typed: NoticeTyped; onChange: (more: Partial<NoticeTyped>) => void }) {
+  const hung = noticeOf(typed);
+  const first = today();
+  return (
+    <section class="panel stack" aria-labelledby="notice-title">
+      <h2 class="panel-title" id="notice-title">
+        {t("shopNotice")}
+      </h2>
+      <label class="choice choice-tick">
+        <input type="checkbox" name="notice-on" checked={typed.on} onChange={(event) => onChange({ on: event.currentTarget.checked })} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+        <span class="choice-what">
+          {t("shopNoticeOn")}
+          <span class="hint">{t("shopNoticeHint")}</span>
+        </span>
+      </label>
+      {typed.over && !typed.on && <p class="hint">{t("shopNoticeOver")}</p>}
+      {typed.on && (
+        <>
+          <label class="field">
+            <span class="field-label">{t("shopNoticeText")}</span>
+            <textarea name="notice-text" rows={2} maxLength={ANNOUNCE_MAX} placeholder={t("shopNoticePlaceholder")} value={typed.text} aria-invalid={hung === "bad" && !typed.text.trim() ? "true" : undefined} onInput={(event) => onChange({ text: event.currentTarget.value })} />
+          </label>
+          <label class="field">
+            <span class="field-label">{t("shopNoticeUntil")}</span>
+            <input type="date" name="notice-until" min={first} max={vancouverDay(Date.now() + ANNOUNCE_DAYS_MAX * 86_400_000)} value={typed.until} aria-invalid={hung === "bad" && typed.until !== "" && typed.until < first ? "true" : undefined} onInput={(event) => onChange({ until: event.currentTarget.value })} />
+            <span class="hint">{t("shopNoticeUntilHint")}</span>
+          </label>
+          {hung !== "bad" && hung && (
+            <div class="stack">
+              <span class="field-label">{t("shopNoticePreview")}</span>
+              <Announce notice={hung} />
+            </div>
+          )}
         </>
       )}
     </section>

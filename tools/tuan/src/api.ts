@@ -1,6 +1,7 @@
 // What goes between a phone and the server (/tuan/api/…): the shapes both sides agree on.
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { CustomerNote } from "./engine/customers";
+import type { Announcement } from "./engine/announce";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
 import type { Step } from "./engine/timeline";
@@ -45,6 +46,7 @@ export type ApiErrorCode =
   | "decided" // the application was answered already
   | "stamps" // 集点卡 terms that don't hold (src/engine/stamps.ts)
   | "invite" // 邀请有礼 terms that don't hold (src/engine/invite.ts)
+  | "notice" // 店铺公告: a notice that doesn't hold (src/engine/announce.ts)
   | "gift" // 商家发券: a coupon that doesn't hold (src/engine/gifts.ts)
   | "giftnone" // 商家发券: no buyer of the shop is one of those chosen
   | "giftlimit" // 商家发券: the shop has sent as many times as it may today
@@ -89,6 +91,8 @@ export interface ShopCard {
   stamps?: StampTerms | null;
   /** 邀请有礼 (src/engine/invite.ts): its reward for a buyer whose link brings a new customer, or none */
   invite?: InviteTerms | null;
+  /** 店铺公告 (src/engine/announce.ts): the notice hanging at its top now, or none */
+  notice?: Announcement | null;
 }
 
 export interface PublicItem {
@@ -550,6 +554,8 @@ export interface MyShopPage {
   stamps: StampTerms | null;
   /** 邀请有礼: its reward for a buyer whose link brings a new customer, or none */
   invite?: InviteTerms | null;
+  /** 店铺公告: the notice it hung, with its last day (one whose day has passed too, to hang again), or none */
+  notice?: Announcement | null;
 }
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */

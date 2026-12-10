@@ -149,6 +149,11 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.goto(`/tuan/my/s/${at.slug}`);
   await expect(page.locator(".panel").first()).toBeVisible();
   await scan("dressing a shop");
+  // 店铺公告: the notice being written, with how buyers will see it
+  await page.getByRole("checkbox", { name: /在店铺页顶上挂一条公告/ }).check();
+  await page.locator('textarea[name="notice-text"]').fill("本周六休息");
+  await expect(page.locator(".panel .announce")).toBeVisible();
+  await scan("a shop's notice, being written");
 
   // asking to open a shop: the way in, then each step (signed out: nothing is sent)
   const visitor = await phone(browser, { session: SESSION.visitor });
