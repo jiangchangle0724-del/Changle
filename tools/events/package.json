@@ -20,14 +20,14 @@
     "ical.js": "2.2.1"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.4.11",
-    "@types/node": "22.20.5",
+    "@cloudflare/vitest-plugin": "1.11.1",
+    "@types/node": "22.20.8",
     "esbuild": "0.28.2",
     "leaflet": "1.9.4",
     "tsx": "4.23.15",
-    "typescript": "6.0.2",
-    "vite": "8.3.5",
-    "vitest": "5.0.5",
-    "wrangler": "4.151.2"
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.172.1"
   }
 }
