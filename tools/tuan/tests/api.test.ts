@@ -18,6 +18,7 @@ import { STORE_CLOSES } from "../src/engine/offer";
 import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
+import { sendSummaries } from "../src/server/notify";
 import { actPass, askReviews, pushKeys, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
 import { clockOf } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
@@ -2724,7 +2725,6 @@ describe("telling the merchant by mail", () => {
   });
 
   it("sends a shop that asked for it yesterday's business each morning from 8, once a day; nothing unasked, nothing on a quiet day", async () => {
-    const { sendSummaries } = await import("../src/server/notify");
     const at = await start();
     await place(at, [["五常大米", 2000]]);
     await mails();
