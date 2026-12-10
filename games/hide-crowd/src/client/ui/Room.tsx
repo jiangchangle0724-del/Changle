@@ -18,6 +18,7 @@ import { Result } from "./Result";
 import { TurnSideways, useUpright } from "./Sideways";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
+import { audible, installAudioUnlock, loadVoices, watchAudible } from "../sound";
 
 export interface Session {
   view: RoomView | null;
@@ -175,12 +176,37 @@ export interface PageProps {
   onReduced: (on: boolean) => void;
 }
 
+/**
+ * The sound, ready before the first round: the first touch in the lobby unlocks it (a round's opening
+ * whistle used to wait for a touch during the round), and the announcer's lines load then, not at the
+ * first tag.
+ */
+function useSoundReady(): void {
+  useEffect(() => {
+    installAudioUnlock();
+    loadVoices(BASE);
+  }, []);
+}
+
 /** The phone's or the big screen's page for one room. */
 export function RoomPage(props: PageProps & { code: string; role: Role }) {
+  useSoundReady();
   const session = useRoomSession(props.code, props.role, props.lang);
   const { view } = session;
   const table = tableFrom(view);
   useWakeLock(props.role === "screen" || view?.phase === "playing");
+  // a big screen tells the room whether its sound can be heard (it has been clicked, and is on), now
+  // and after every reconnection: the phones say the announcer's calls for one that can't
+  const online = session.status === "online";
+  useEffect(() => {
+    if (props.role !== "screen" || !online) return;
+    return watchAudible((on) => session.send({ t: "ears", on }));
+  }, [props.role, online, session.send]);
+  // (and should the room ever think no big screen can be heard while this one can, it's told again)
+  const unheard = props.role === "screen" && online && view?.speakers === 0;
+  useEffect(() => {
+    if (unheard && audible()) session.send({ t: "ears", on: true });
+  }, [unheard]);
 
   // the host took everyone back to the table: go there too (or, on a computer by itself, home)
   useEffect(() => {
@@ -198,6 +224,7 @@ export function RoomPage(props: PageProps & { code: string; role: Role }) {
 }
 
 export function PracticePage(props: PageProps) {
+  useSoundReady();
   const session = usePracticeSession(props.lang);
   useWakeLock(session.view?.phase === "playing");
   return <PhoneRoom {...props} code="0000" role="player" session={session} table={null} fatalText={null} practice />;

@@ -32,6 +32,7 @@ import {
   useDrill,
   useRoundSounds
 } from "./roundFx";
+import { freshEvents } from "../fresh";
 
 const NOTICE: Partial<Record<EventView["t"], Key>> = { tag: "hit", foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
 const BAD: readonly Key[] = ["spotted", "spottedBy", "foul", "fooledYou", "blasted", "biked"];
@@ -55,9 +56,8 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
   // word's own timer to run until a newer word takes its place, or the word would never go)
   const latest = events.length ? events[events.length - 1].id : 0;
   useEffect(() => {
-    const fresh = events.filter((event) => event.id > seen.current);
+    const fresh = freshEvents(events, seen);
     if (!fresh.length) return;
-    seen.current = fresh[fresh.length - 1].id;
     const mine = [...fresh].reverse().find((event) => event.onYou || (event.byYou && NOTICE[event.t]));
     if (!mine) return;
     // (the side quest's words are the place's own: a snack tasted, a view snapped, a door, a lantern)
@@ -257,7 +257,8 @@ export function Play(props: {
   const intro = game.phase === "playing" && game.remainingMs > MATCH_MS - INTRO_WINDOW_MS;
   const notice = useNotice(game.events, me, game.arena);
   const drill = useDrill(game, props.receivedAt);
-  const callout = useCallout(game.events, { screen: false, screens: view.screens });
+  // (the announcer is the big screen's, when one can be heard: a silent one, and the phones say every call)
+  const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens });
   useFinalCall(view, false);
   const overtime = useOvertimeCall(game, !!view.knockout?.final, false);
   const fooled = useFooledCall(game.events, { screen: false, screens: view.screens });

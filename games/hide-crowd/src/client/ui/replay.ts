@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { TagCall } from "../../engine";
 import type { AvatarView, GameView } from "../../room/protocol";
 import { reducedNow } from "../prefs";
+import { freshEvents } from "../fresh";
 
 /** how much of the crowd a clip keeps before the blow lands, and after */
 export const REPLAY_BEFORE_MS = 2_600;
@@ -20,7 +21,20 @@ export const REPLAY_PACE = 0.5;
 export const REPLAY_HOLD_MS = 700;
 
 /** what makes the best moment: the bigger the call, the better (a punch a trickster drew is a laugh) */
-const RANK: Record<TagCall | "fooled", number> = { kill: 1, first: 2, fooled: 2.5, double: 3, triple: 6, quadra: 8, penta: 9, rampage: 9.5 };
+const RANK: Record<TagCall | "fooled", number> = {
+  kill: 1,
+  first: 2,
+  fooled: 2.5,
+  double: 3,
+  spree: 5,
+  triple: 6,
+  rampage: 7,
+  quadra: 8,
+  unstoppable: 8.5,
+  penta: 9,
+  godlike: 9.5,
+  legendary: 10
+};
 /** ending someone's run (a shutdown) is worth more than its own call */
 const SHUTDOWN_RANK = 3;
 /** a tag in overtime decides a stage: worth more than its call */
@@ -41,6 +55,8 @@ export interface Clip {
   call: TagCall | null;
   /** whoever made the call, or the trickster who drew the punch */
   who: string | null;
+  /** a tag: whom they got */
+  whom: string | null;
   fooled: boolean;
   rank: number;
 }
@@ -49,6 +65,7 @@ interface Pending {
   hitAt: number;
   call: TagCall | null;
   who: string | null;
+  whom: string | null;
   fooled: boolean;
   rank: number;
 }
@@ -74,9 +91,8 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
   // the blows worth keeping, as they come
   const latest = game.events.length ? game.events[game.events.length - 1].id : 0;
   useEffect(() => {
-    const fresh = game.events.filter((event) => event.id > seen.current);
+    const fresh = freshEvents(game.events, seen);
     if (!fresh.length) return;
-    seen.current = fresh[fresh.length - 1].id;
     for (const event of fresh) {
       if (event.t !== "tag" && event.t !== "fooled") continue;
       const rank = (event.t === "fooled" ? RANK.fooled : RANK[event.call ?? "kill"]) + (event.ended ? SHUTDOWN_RANK : 0) + (game.overtime ? OVERTIME_RANK : 0);
@@ -84,7 +100,7 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
       const top = Math.max(best.current?.rank ?? 0, pending.current?.rank ?? 0);
       if (rank < top) continue;
       if (pending.current) settle();
-      pending.current = { hitAt: receivedAt, call: event.call ?? null, who: event.who ?? null, fooled: event.t === "fooled", rank };
+      pending.current = { hitAt: receivedAt, call: event.call ?? null, who: event.who ?? null, whom: (event.t === "tag" && event.whom) || null, fooled: event.t === "fooled", rank };
     }
   }, [latest]);
 
@@ -95,7 +111,7 @@ export function useHighlight(game: GameView, receivedAt: number, round: number):
     if (!blow) return;
     const kept = frames.current.filter((frame) => frame.at >= blow.hitAt - REPLAY_BEFORE_MS && frame.at <= blow.hitAt + REPLAY_AFTER_MS);
     if (kept.length < 4) return;
-    best.current = { frames: kept, hitAt: blow.hitAt, focus: focusOf(kept, blow.hitAt), call: blow.call, who: blow.who, fooled: blow.fooled, rank: blow.rank };
+    best.current = { frames: kept, hitAt: blow.hitAt, focus: focusOf(kept, blow.hitAt), call: blow.call, who: blow.who, whom: blow.whom, fooled: blow.fooled, rank: blow.rank };
   };
 
   // the crowd as it comes; the round over: the clip

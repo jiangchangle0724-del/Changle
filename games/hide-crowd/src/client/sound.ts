@@ -36,11 +36,32 @@ function keepFlag(key: string, value: boolean): void {
 export const soundOn = () => on;
 export const musicOn = () => music;
 
+/** Whether this screen can be heard now: its sound on, and unlocked by a touch, a click or a key. */
+export const audible = () => on && ctx?.state === "running";
+const audibleWatchers = new Set<(heard: boolean) => void>();
+let lastAudible = false;
+function tellAudible(): void {
+  const heard = audible();
+  if (heard === lastAudible) return;
+  lastAudible = heard;
+  for (const watcher of audibleWatchers) watcher(heard);
+}
+/**
+ * Told now, and each time it changes, whether this screen can be heard (a big screen passes it on to
+ * the room: the phones speak for a big screen that can't). Returns how to stop.
+ */
+export function watchAudible(watcher: (heard: boolean) => void): () => void {
+  audibleWatchers.add(watcher);
+  watcher(audible());
+  return () => void audibleWatchers.delete(watcher);
+}
+
 export function setSound(value: boolean): void {
   on = value;
   keepFlag("hc.sound", value);
   if (master && ctx) master.gain.setTargetAtTime(value ? 0.9 : 0, ctx.currentTime, 0.03);
   if (value) unlockAudio();
+  tellAudible();
 }
 
 export function setMusic(value: boolean): void {
@@ -53,12 +74,15 @@ export function setMusic(value: boolean): void {
 export function unlockAudio(): void {
   try {
     if (ctx) {
-      if (ctx.state === "suspended") void ctx.resume();
+      // (not only "suspended": an iPhone leaves the sound "interrupted" after a call, the lock screen
+      // or a moment in another app, and only a touch brings it back)
+      if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
       return;
     }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
+    ctx.addEventListener("statechange", tellAudible);
     master = ctx.createGain();
     master.gain.value = on ? 0.9 : 0;
     master.connect(ctx.destination);
@@ -70,6 +94,9 @@ export function unlockAudio(): void {
     blip.buffer = ctx.createBuffer(1, 1, 22050);
     blip.connect(ctx.destination);
     blip.start(0);
+    tellAudible();
+    // (the announcer's lines, asked for before the sound could play: they load now)
+    if (voiceBase !== null) loadVoices(voiceBase);
   } catch {
     ctx = null;
   }
@@ -80,6 +107,11 @@ export function installAudioUnlock(): void {
   if (installed || typeof document === "undefined") return;
   installed = true;
   for (const name of ["pointerdown", "touchend", "keydown"]) document.addEventListener(name, unlockAudio, { passive: true });
+  // back on this page from another app or the lock screen: the sound comes back where the browser
+  // lets it without a touch (where it doesn't, the next touch does it, above)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && ctx) unlockAudio();
+  });
 }
 
 /** the audio clock, when sound may play now */
@@ -91,7 +123,7 @@ function now(): number | null {
 /**
  * The announcer's lines (art/voice/*.mp3, English for every screen: made with Kokoro TTS and given a
  * stinger by tools/voice/make.py). Each file is the whole call, its stinger in it. Fetched and decoded
- * once the sound has been unlocked (a round's start asks), about 370 KB for the twelve.
+ * once the sound has been unlocked (a round's start asks), about 525 KB for the seventeen.
  */
 export type VoiceLine =
   | "first"
@@ -100,31 +132,68 @@ export type VoiceLine =
   | "triple"
   | "quadra"
   | "penta"
+  | "spree"
   | "rampage"
+  | "unstoppable"
+  | "godlike"
+  | "legendary"
   | "shutdown"
   | "final"
   | "qualified"
   | "eliminated"
   | "champion"
   | "overtime";
-// (spree.mp3 stays in the art, unused since every run has its own call: 2026-12-04)
-const VOICE_LINES: readonly VoiceLine[] = ["first", "kill", "double", "triple", "quadra", "penta", "rampage", "shutdown", "final", "qualified", "eliminated", "champion", "overtime"];
+const VOICE_LINES: readonly VoiceLine[] = [
+  "first",
+  "kill",
+  "double",
+  "triple",
+  "quadra",
+  "penta",
+  "spree",
+  "rampage",
+  "unstoppable",
+  "godlike",
+  "legendary",
+  "shutdown",
+  "final",
+  "qualified",
+  "eliminated",
+  "champion",
+  "overtime"
+];
 const voices = new Map<VoiceLine, AudioBuffer>();
-let voicesAsked = false;
+/** the lines being fetched now, and when one last failed (it is asked for again, a little later) */
+const voicesComing = new Set<VoiceLine>();
+let voiceFailedAt = 0;
+const VOICE_RETRY_MS = 4_000;
 let speaking: AudioBufferSourceNode | null = null;
 
+/** where the lines are, once anyone has asked for them (they load as soon as the sound is unlocked) */
+let voiceBase: string | null = null;
+
+/**
+ * Fetch the lines not here yet (asked when a room opens, so they are there before the first tag, and
+ * again with every call: a line whose fetch failed, on a train or a weak Wi-Fi, comes the next time
+ * instead of never). Before the sound is unlocked nothing can be decoded: they load at the first touch.
+ */
 export function loadVoices(base: string): void {
-  if (voicesAsked || !ctx || typeof fetch === "undefined") return;
-  voicesAsked = true;
+  voiceBase = base;
+  if (!ctx || typeof fetch === "undefined" || voices.size === VOICE_LINES.length) return;
+  if (Date.now() - voiceFailedAt < VOICE_RETRY_MS) return;
   const context = ctx;
   for (const line of VOICE_LINES) {
+    if (voices.has(line) || voicesComing.has(line)) continue;
+    voicesComing.add(line);
     fetch(`${base}/art/voice/${line}.mp3`)
       .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(String(response.status)))))
       .then((data) => context.decodeAudioData(data))
       .then((buffer) => void voices.set(line, buffer))
       .catch(() => {
-        // (no voice: the calls keep their synthesised stinger)
-      });
+        // (no voice for now: the call keeps its synthesised stinger)
+        voiceFailedAt = Date.now();
+      })
+      .finally(() => voicesComing.delete(line));
   }
 }
 

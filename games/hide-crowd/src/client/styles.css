@@ -3603,16 +3603,24 @@ html.is-tv body::before {
     callout-in var(--dur-emphasis) var(--ease-pop) both,
     fade-out var(--dur-exit) var(--ease-out) calc(var(--dur-emphasis) * 4 + var(--dur-exit)) forwards;
 }
+/* who got whom (Steve 击杀了 Mia): a size up since 2026-12-04, it's what the table reads first */
 .callout-who {
+  max-width: 100%;
   padding: 2px var(--space-3);
   border-radius: var(--r-pill);
   background: var(--color-surface);
   color: var(--color-text);
-  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+  font: 700 var(--text-md) / var(--leading-tight) var(--font-text);
+  overflow-wrap: anywhere;
 }
 .callout.is-you .callout-who {
   background: var(--gel);
   color: var(--on-gel);
+}
+/* the one spotted, on their own phone: in the danger colour */
+.callout.is-on-you .callout-who {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
 }
 .callout-call {
   color: var(--gel);
@@ -3628,10 +3636,12 @@ html.is-tv body::before {
 }
 .callout.is-first .callout-call,
 .callout.is-quadra .callout-call,
-.callout.is-rampage .callout-call {
+.callout.is-rampage .callout-call,
+.callout.is-unstoppable .callout-call {
   color: var(--color-danger);
 }
-.callout.is-triple .callout-call {
+.callout.is-triple .callout-call,
+.callout.is-spree .callout-call {
   color: var(--color-warning);
 }
 /* a kill (one in a run): the plainest call, a size down (every tag is called, 2026-12-04) */
@@ -3644,7 +3654,9 @@ html.is-tv body::before {
 .callout.is-shutdown .callout-call {
   color: var(--color-text);
 }
-.callout.is-penta .callout-call {
+.callout.is-penta .callout-call,
+.callout.is-godlike .callout-call,
+.callout.is-legendary .callout-call {
   background: linear-gradient(90deg, var(--gel), var(--color-warning), var(--color-danger));
   -webkit-background-clip: text;
   background-clip: text;

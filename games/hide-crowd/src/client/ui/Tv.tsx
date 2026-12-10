@@ -36,6 +36,7 @@ import {
   useOvertimeCall,
   useRoundSounds
 } from "./roundFx";
+import { freshEvents } from "../fresh";
 import { useLanded } from "./useLanded";
 import { REPLAY_PACE, useHighlight, useReplay, type Clip, type Playing } from "./replay";
 import { openDemo } from "../practice";
@@ -264,9 +265,8 @@ function useFeast(events: EventView[]): number | null {
   // line's own timer to run, or it would never go)
   const latest = events.length ? events[events.length - 1].id : 0;
   useEffect(() => {
-    const fresh = events.filter((event) => event.id > seen.current);
+    const fresh = freshEvents(events, seen);
     if (!fresh.length) return;
-    seen.current = fresh[fresh.length - 1].id;
     const feast = fresh.find((event) => event.t === "feast");
     if (!feast) return;
     setShown(feast.id);
@@ -311,7 +311,7 @@ function ReplayOverlay(props: { playing: Playing | null }) {
       {playing.hit > 0 && call && (
         <p class={`replay-call${clip.fooled ? " is-fooled" : ""}`}>
           <strong>{call}</strong>
-          {clip.who && <span class="replay-who">{clip.fooled ? t("fooledWho", { name: clip.who }) : clip.who}</span>}
+          {clip.who && <span class="replay-who">{clip.fooled ? t("fooledWho", { name: clip.who }) : clip.whom ? t("callSlain", { who: clip.who, whom: clip.whom }) : clip.who}</span>}
           {second && <small aria-hidden="true">{second}</small>}
         </p>
       )}

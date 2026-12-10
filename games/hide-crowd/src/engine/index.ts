@@ -55,7 +55,7 @@ export const TAGGER_SHOWN_MS = 2_600;
 /**
  * The announcer (Steve, 2026-12-04, the rules of Honor of Kings and League of Legends): a run of
  * two or more tags without being spotted between them is a streak worth ending; tagging someone on
- * one is a shutdown (终结).
+ * one is a shutdown (终结). Their count of tags this round stands, and the calls that go by it.
  */
 export const SHUTDOWN_FROM = 2;
 /** How many places a whole match visits (the room's settings.match): the lobby's pick, then others. */
@@ -131,30 +131,53 @@ function thinLeave(game: Pick<MatchState, "seed" | "startedAt" | "endsAt">, id: 
 }
 
 /**
- * What the announcer calls out on a tag: every tag, and who made it (Steve, 2026-12-04: "击中了都要
- * 显示哪个玩家有了一杀", the rules of Honor of Kings and League of Legends). The round's first tag
- * is first blood; after that, the tagger's run of tags since they were last spotted: a kill (一杀),
- * a double (二连杀), a triple, a quadra, a penta (五连杀: in a match, five in a row is five points
- * and wins it), and past five (a knockout's stage runs its whole time) a rampage (杀人如麻). A tag
- * on someone with a run of SHUTDOWN_FROM or more ends it: the event's `ended` says how long it was,
- * and the announcer calls the shutdown (终结) first.
+ * What the announcer calls out on a tag: every tag, with who made it and whom they got (Steve,
+ * 2026-12-04: "击中了都要显示哪个玩家有了一杀", "也要显示谁杀了谁", the rules of Honor of Kings and
+ * League of Legends). The round's first tag is first blood. After that a call is as big as the
+ * tagger's tags this round, and named two ways:
+ * - a clean run, every tag of theirs since the round began without being spotted between: a double
+ *   (二连杀), a triple, a quadra, a penta (五连杀: in a match, five in a row is five points and wins it);
+ * - spotted somewhere along the way, the count still stands ("杀了两个人被终结后还是可以有大杀特杀"):
+ *   three tags in the round are a killing spree (大杀特杀), four a rampage (杀人如麻), five unstoppable
+ *   (无人能挡), six godlike (横扫千军), seven and up legendary (天下无双); a knockout's stage runs its
+ *   whole time, so a clean run past five is named from here too.
+ * A first or second tag that is neither is a kill (一杀). A tag on someone with a run of SHUTDOWN_FROM
+ * or more ends it: the event's `ended` says how long it was, and the announcer calls the shutdown (终结)
+ * first.
  */
-export type TagCall = "first" | "kill" | "double" | "triple" | "quadra" | "penta" | "rampage";
+export type TagCall = "first" | "kill" | "double" | "triple" | "quadra" | "penta" | "spree" | "rampage" | "unstoppable" | "godlike" | "legendary";
 
-/** A player's run of tags this round: since they were last spotted, and the best they've had. */
+/**
+ * A player's tags this round: the run since they were last spotted, the best run they've had, and
+ * every tag, spotted between or not (missing in a round saved before it was kept: the run stands in).
+ */
 export interface Run {
   streak: number;
   best: number;
+  tags?: number;
 }
 
-const NO_RUN: Run = { streak: 0, best: 0 };
-const STREAK_CALLS: TagCall[] = ["kill", "double", "triple", "quadra", "penta"];
+const NO_RUN: Run = { streak: 0, best: 0, tags: 0 };
+/** a clean run of two to five */
+const RUN_CALLS: TagCall[] = ["double", "triple", "quadra", "penta"];
+/** three, four, five, six, seven and more tags in a round */
+const COUNT_CALLS: TagCall[] = ["spree", "rampage", "unstoppable", "godlike", "legendary"];
 
-/** The call for a tag: first blood for the round's first, otherwise the tagger's run, this tag in it. */
-export function tagCall(streak: number, first: boolean): TagCall {
+/** A run of this many in a row by name (二连杀 to 五连杀), or null (one, or more than five). */
+export function runCall(streak: number): TagCall | null {
+  return RUN_CALLS[streak - 2] ?? null;
+}
+
+/**
+ * The call for a tag: first blood for the round's first; otherwise by the tagger's tags this round,
+ * this one in them (`tags`), and whether they are all one run (`streak`, this tag in it).
+ */
+export function tagCall(streak: number, tags: number, first: boolean): TagCall {
   if (first) return "first";
-  if (streak > STREAK_CALLS.length) return "rampage";
-  return STREAK_CALLS[Math.max(1, streak) - 1];
+  const clean = streak >= tags ? runCall(streak) : null;
+  if (clean) return clean;
+  if (tags >= 3) return COUNT_CALLS[Math.min(tags, COUNT_CALLS.length + 2) - 3];
+  return "kill";
 }
 /**
  * Every place's side quest, four spots along the back, left to right (their middles): the night
@@ -1304,13 +1327,14 @@ function resolvePunch(state: MatchState, attacker: Character, now: number): void
   const run = state.runs?.[hunter] ?? NO_RUN;
   const ended = state.runs?.[hunted] ?? NO_RUN;
   const streak = run.streak + 1;
+  const tags = Math.max(run.tags ?? 0, run.streak) + 1;
   state.runs = {
     ...state.runs,
-    [hunter]: { streak, best: Math.max(run.best, streak) },
+    [hunter]: { streak, best: Math.max(run.best, streak), tags },
     [hunted]: { ...ended, streak: 0 }
   };
   const tagged = state.events[state.events.length - 1];
-  tagged.call = tagCall(streak, !state.firstBlood);
+  tagged.call = tagCall(streak, tags, !state.firstBlood);
   if (ended.streak >= SHUTDOWN_FROM) tagged.ended = ended.streak;
   state.firstBlood ??= hunter;
   if (attacker.score >= (state.scoreToWin === undefined ? SCORE_TO_WIN : state.scoreToWin ?? Infinity)) {

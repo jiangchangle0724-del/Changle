@@ -26,6 +26,8 @@ export type ClientMsg =
   /** the host: everyone goes back to the changle.ca table */
   | { t: "end" }
   | { t: "leave" }
+  /** a big screen: whether its sound can be heard (unlocked by a click, and on); the phones speak for one that can't */
+  | { t: "ears"; on: boolean }
   | { t: "ping" };
 
 export type ServerMsg =
@@ -92,6 +94,7 @@ export interface AvatarView {
 }
 
 export interface EventView {
+  /** higher than every event before it in this room, a round's on from the round before's */
   id: number;
   t: "tag" | "foul" | "fooled" | "swing" | "hide" | "bite" | "feast" | "decoy" | "lights" | "blast" | "bike" | "overtime" | "over";
   /** bite: the night market's stall that was tasted (everyone sees which; only the taster's phone sees byYou) */
@@ -107,8 +110,9 @@ export interface EventView {
   name?: string;
   /** a tag: what the announcer calls out (engine TagCall; every tag has one), on every screen */
   call?: TagCall;
-  /** a tag that ended a run of two or more (a shutdown): how long it was, and whose */
+  /** a tag that ended a run of two or more (a shutdown): how long it was */
   ended?: number;
+  /** with a call: whom it was (every screen: who got whom) */
   whom?: string;
   /**
    * with a call: who made it (every screen sees it, as every screen sees the score go up); a punch a
@@ -263,6 +267,12 @@ export interface RoomView {
   arenaVotes: Record<ArenaId, number>;
   players: PlayerView[];
   screens: number;
+  /**
+   * the big screens whose sound can be heard (they say so: `ears`). A phone beside one leaves the
+   * announcer to it; with none, a big screen nobody has clicked or a muted one, every phone says
+   * every call itself
+   */
+  speakers: number;
   settings: {
     /** the round ends in a penalty moment */
     penalties: boolean;

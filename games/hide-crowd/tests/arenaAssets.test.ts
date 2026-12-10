@@ -76,16 +76,16 @@ test("pictures are WebP and within their budgets", () => {
   assert.ok(total < 2_000_000, `all the art is ${total} bytes`);
 });
 
-test("the announcer's calls are MP3s, small, all fourteen there, and credited", () => {
-  // (spree.mp3 is kept, unused since every run has its own call: 2026-12-04)
-  const lines = ["first", "kill", "double", "triple", "quadra", "penta", "spree", "rampage", "shutdown", "final", "qualified", "eliminated", "champion", "overtime"];
+test("the announcer's calls are MP3s, small, all seventeen there, and credited", () => {
+  const lines = ["first", "kill", "double", "triple", "quadra", "penta", "spree", "rampage", "unstoppable", "godlike", "legendary", "shutdown", "final", "qualified", "eliminated", "champion", "overtime"];
   assert.deepEqual(Object.keys(voices).sort(), lines.map((line) => `${line}.mp3`).sort());
   for (const [name, size] of Object.entries(voices)) {
     assert.ok(size <= 40_000, `${name} is ${size} bytes`);
     const head = readFileSync(dir + "voice/" + name).subarray(0, 3);
     assert.ok(head.toString("ascii") === "ID3" || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0), `${name} is an MP3`);
   }
-  assert.ok(Object.values(voices).reduce((sum, size) => sum + size, 0) < 450_000);
+  // (fetched once the sound is unlocked, never with the page: 31 KB a line)
+  assert.ok(Object.values(voices).reduce((sum, size) => sum + size, 0) < 560_000);
   assert.ok(credits.includes("voice/*.mp3") && design.includes("voice/*.mp3"), "credited");
 });
 

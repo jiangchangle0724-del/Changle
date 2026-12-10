@@ -44,7 +44,7 @@ import {
   createMatch,
   normalizeVector,
   roundAwards,
-  tagCall,
+  runCall, tagCall,
   leavesAt,
   crowdFor,
   knockoutCut,
@@ -571,17 +571,28 @@ test("the round's titles: the sharpest eye, the ones never spotted, the most pas
   assert.deepEqual(titles, { "player-one": "eagleEye", "player-two": "friendlyFire", "player-three": "airPunch", "player-four": "ghost" });
 });
 
-test("the announcer calls every tag: first blood, then the tagger's run since last spotted, one to five, then a rampage", () => {
-  assert.equal(tagCall(1, true), "first");
-  assert.equal(tagCall(1, false), "kill");
-  assert.equal(tagCall(2, false), "double");
-  assert.equal(tagCall(3, false), "triple");
-  assert.equal(tagCall(4, false), "quadra");
-  assert.equal(tagCall(5, false), "penta");
-  assert.equal(tagCall(6, false), "rampage", "past five (a knockout's stage runs its whole time)");
+test("the announcer calls every tag: first blood, a clean run by name (二连杀 to 五连杀), and by the round's count once spotted along the way (大杀特杀 and up)", () => {
+  assert.equal(tagCall(1, 1, true), "first");
+  assert.equal(tagCall(1, 1, false), "kill");
+  // a clean run: every tag of theirs this round, never spotted between
+  assert.equal(tagCall(2, 2, false), "double");
+  assert.equal(tagCall(3, 3, false), "triple");
+  assert.equal(tagCall(4, 4, false), "quadra");
+  assert.equal(tagCall(5, 5, false), "penta");
+  // spotted along the way: the count still stands
+  assert.equal(tagCall(1, 2, false), "kill");
+  assert.equal(tagCall(1, 3, false), "spree", "two, shut down, then a third: 大杀特杀");
+  assert.equal(tagCall(2, 3, false), "spree");
+  assert.equal(tagCall(3, 4, false), "rampage");
+  assert.equal(tagCall(1, 5, false), "unstoppable");
+  assert.equal(tagCall(6, 6, false), "godlike", "a clean run past five (a knockout's stage runs its whole time) goes by the count");
+  assert.equal(tagCall(1, 7, false), "legendary");
+  assert.equal(tagCall(9, 12, false), "legendary");
+  // a run by name, for the shutdown's line
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(runCall), [null, "double", "triple", "quadra", "penta", null]);
 });
 
-test("a run grows with each tag however far apart they are, ends when its player is spotted (a shutdown from two), and five in a row wins a match", () => {
+test("a run grows with each tag however far apart they are, ends when its player is spotted (a shutdown from two) while their count stands, and five in a row wins a match", () => {
   const three = [...players, { id: "player-three", name: "Three" }];
   let match: MatchState = createMatch(three, 0, 5);
   const land = (attacker: string, target: string, at: number) => {
@@ -601,9 +612,16 @@ test("a run grows with each tag however far apart they are, ends when its player
   const tagged = land("player-two", "player-one", 62_000);
   assert.equal(tagged.call, "kill", "spotted once before, Two's run starts at one");
   assert.equal(tagged.ended, 2, "and it ended One's double: a shutdown");
-  assert.equal(land("player-one", "player-three", 63_000).call, "kill", "One starts again");
+  // One's run starts again, but their count stands: a third tag in the round is a killing spree (大杀特杀)
+  assert.equal(land("player-one", "player-three", 63_000).call, "spree");
+  assert.deepEqual(match.runs!["player-one"], { streak: 1, best: 2, tags: 3 });
   const plain = land("player-three", "player-two", 64_000);
+  assert.equal(plain.call, "kill");
   assert.equal(plain.ended, undefined, "a run of one is no run to end");
+  // a fourth is a rampage (杀人如麻), a fifth unstoppable (无人能挡): five points, and the match is won
+  assert.equal(land("player-one", "player-two", 65_000).call, "rampage");
+  assert.equal(land("player-one", "player-three", 66_000).call, "unstoppable");
+  assert.equal(match.winnerId, "player-one");
   // a new match: five in a row from nothing is a penta, five points, and the match is won
   match = createMatch(three, 0, 6);
   const calls = [0, 1, 2, 3, 4].map((index) => land("player-one", index % 2 ? "player-two" : "player-three", 1_000 + index * 2_000).call);

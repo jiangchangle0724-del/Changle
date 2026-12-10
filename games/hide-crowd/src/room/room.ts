@@ -58,6 +58,13 @@ export const HOST_GRACE = 30_000;
 const MAX_SCREENS = 6;
 const TABLE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
+/**
+ * A screen follows what happened by the events' numbers, each higher than the last it saw. A round's
+ * start at one again, so a frame numbers them through the whole room: this many apart, round by round
+ * (Steve, 2026-12-04: a second round with no calls, no notices and no sounds, until its numbers had
+ * passed the first round's).
+ */
+export const EVENTS_A_ROUND = 100_000;
 const r2 = (value: number) => Math.round(value * 100) / 100;
 const r1 = (value: number) => Math.round(value * 10) / 10;
 
@@ -90,6 +97,8 @@ export interface Member {
   online: boolean;
   joinedAt: number;
   lastSeen: number;
+  /** a big screen: its sound can be heard (it says so once it has been clicked, `ears`) */
+  heard?: boolean;
 }
 
 export interface RoundResult {
@@ -324,6 +333,8 @@ export class Room {
       existing.lang = lang;
       existing.online = true;
       existing.lastSeen = now;
+      // (a big screen back after a reload starts silent again, until it says otherwise)
+      delete existing.heard;
     } else {
       this.st.members.push({ id, name: safeName, role, lang, online: true, joinedAt: now, lastSeen: now });
     }
@@ -400,6 +411,15 @@ export class Room {
         this.claimHost(now);
         this.dirty = true;
       } else this.presence(id, false, now);
+      return;
+    }
+    if (message.t === "ears") {
+      // a big screen's sound came on, or went off: the phones are told, and speak for a silent one
+      const heard = member.role === "screen" && message.on === true;
+      if (!!member.heard !== heard) {
+        member.heard = heard;
+        this.dirty = true;
+      }
       return;
     }
     if (member.role !== "player") return;
@@ -642,6 +662,9 @@ export class Room {
     const game = this.st.game;
     const asPlayer = role === "player" && me?.role === "player";
     const nameOf = (owner: string | null) => (owner ? this.member(owner)?.name ?? null : null);
+    // (a round numbers its events from one: on a screen they go on from the round before's, or the
+    // screens of a second round would wait for a number past the first round's last, as they did)
+    const round = this.st.round * EVENTS_A_ROUND;
     const match = this.st.match ?? null;
     const knockout = this.st.knockout ?? null;
     // a knockout's stage: where everyone in it stands (live while it's on; once over, as it ended)
@@ -750,7 +773,7 @@ export class Room {
         events: game.events.filter((event) => (event.t !== "decoy" && event.t !== "lights") || (!!mine && event.actor === id)).map((event) => {
           // (a blast tells each phone only whether it knocked down this phone's player)
           const onYou = !!mine && (event.target === id || (event.targets ?? []).includes(id));
-          const item: EventView = { id: event.id, t: event.t, byYou: !!mine && event.actor === id, onYou };
+          const item: EventView = { id: round + event.id, t: event.t, byYou: !!mine && event.actor === id, onYou };
           // (a tag names the other player on the two phones it concerns: who did it, whom it was; so
           // does a punch a trickster drew, and every screen hears which trickster drew it)
           if ((event.t === "tag" || event.t === "fooled") && (item.onYou || item.byYou)) {
@@ -761,18 +784,16 @@ export class Room {
             const who = nameOf(event.target);
             if (who) item.who = who;
           }
-          // (the announcer: every screen, with who it was, as everyone sees the score go up anyway; a
-          // shutdown says whose run it ended, a run every screen has heard called)
+          // (the announcer: every screen, with who it was and whom they got, "谁杀了谁": everyone sees
+          // the score go up and the body fall anyway, and the one spotted gets up in another)
           if (event.call) {
             item.call = event.call;
             const who = nameOf(event.actor);
             if (who) item.who = who;
-          }
-          if (event.ended) {
-            item.ended = event.ended;
             const whom = nameOf(event.target);
             if (whom) item.whom = whom;
           }
+          if (event.ended) item.ended = event.ended;
           // (which stall was tasted is for everyone; who tasted it, only for them)
           if (event.stall !== undefined) item.stall = event.stall;
           return item;
@@ -831,6 +852,7 @@ export class Room {
       arenaVotes,
       players,
       screens: this.st.members.filter((member) => member.role === "screen" && member.online).length,
+      speakers: this.st.members.filter((member) => member.role === "screen" && member.online && member.heard).length,
       settings: { penalties: this.st.settings.penalties, custom: this.st.settings.custom, match: this.st.settings.match !== false },
       match: matchView,
       knockout: knockoutView,
