@@ -21,6 +21,7 @@ import { STAMP_CODE, stampState, stampTermsIn, type StampState, type StampTerms 
 import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type GiftTerms } from "../engine/gifts";
 import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
 import { ANSWERS_SHOWN } from "../engine/questions";
+import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, listIn, type Issue, type IssueAnswer, type NewIssue } from "../engine/issue";
 import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
@@ -464,6 +465,49 @@ export async function notesOfOffer(db: D1Database, offerId: string): Promise<Rec
     .bind(offerId, offerId)
     .all<Row>();
   return Object.fromEntries(results.map((r) => [text(r.k), { note: text(r.note), tags: tagsIn(r.tags) }]));
+}
+
+// ---------- 订单有问题 (src/engine/issue.ts) ----------
+
+const issueOf = (row: Row): Issue => ({
+  kind: ISSUE_KINDS.find((kind) => kind === row.kind) ?? "other",
+  items: listIn(row.items, 200),
+  words: text(row.words),
+  photos: listIn(row.photos, ISSUE_PHOTOS_MAX, (id) => PHOTO_RE.test(id)),
+  at: num(row.created_at),
+  reply: text(row.reply),
+  refund: numOrNull(row.refund),
+  repliedAt: numOrNull(row.replied_at),
+  closed: row.closed_at !== null && row.closed_at !== undefined,
+});
+
+/** A buyer's problem with their order, kept: false when the order has one already. */
+export async function addIssue(db: D1Database, order: Order, shopId: string, issue: NewIssue, now: number): Promise<boolean> {
+  const done = await db
+    .prepare("INSERT INTO issues (order_code, shop_id, offer_id, kind, items, words, photos, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (order_code) DO NOTHING")
+    .bind(order.code, shopId, order.offerId, issue.kind, JSON.stringify(issue.items), issue.words, JSON.stringify(issue.photos), now)
+    .run();
+  return done.meta.changes === 1;
+}
+
+/** An order's problem with what its shop answered, or null when it has none. */
+export async function orderIssue(db: D1Database, code: string): Promise<Issue | null> {
+  const row = await db.prepare("SELECT * FROM issues WHERE order_code = ?").bind(code).first<Row>();
+  return row ? issueOf(row) : null;
+}
+
+/** The problems raised about a group buy's orders, by order code. */
+export async function issuesOfOffer(db: D1Database, offerId: string): Promise<Record<string, Issue>> {
+  const { results } = await db.prepare("SELECT * FROM issues WHERE offer_id = ?").bind(offerId).all<Row>();
+  return Object.fromEntries(results.map((row) => [text(row.order_code), issueOf(row)]));
+}
+
+/** The shop's answer to an order's problem, as it stands now: its words, what it gave back, settled or not (when it first was). */
+export async function answerIssue(db: D1Database, code: string, answer: IssueAnswer, now: number): Promise<void> {
+  await db
+    .prepare("UPDATE issues SET reply = ?, refund = ?, replied_at = ?, closed_at = CASE WHEN ? = 0 THEN NULL ELSE COALESCE(closed_at, ?) END WHERE order_code = ?")
+    .bind(answer.reply, answer.refund, now, answer.closed ? 1 : 0, now, code)
+    .run();
 }
 
 /** How many numbers each choice of who reaches, at most GIFT_TO_MAX each. */
@@ -1161,6 +1205,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
           `SELECT f.id, f.kind, f.title, f.status, f.closes_at,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS orders,
              (SELECT COUNT(*) FROM orders o WHERE o.offer_id = f.id AND o.status = 'new') AS fresh,
+             (SELECT COUNT(*) FROM issues i WHERE i.offer_id = f.id AND i.closed_at IS NULL) AS issues,
              (SELECT COALESCE(SUM(o.goods + o.fee - o.off), 0) FROM orders o WHERE o.offer_id = f.id AND o.status != 'cancelled') AS total
            FROM offers f WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
@@ -1178,7 +1223,7 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
     kind: shop.kind as MyShop["kind"],
     status: shop.status as MyShop["status"],
     dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
-    offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), total: num(r.total) })),
+    offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total) })),
     pulse: pulses[at],
     reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(said.get(text(shop.id))),
     questions: asked.get(text(shop.id)) ?? { count: 0, waiting: 0 },

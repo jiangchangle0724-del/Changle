@@ -460,6 +460,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
                     <span class="hint">
                       {t("offerRow", { n: offer.orders, m: money(offer.total) })}
                       {offer.fresh > 0 && <strong class="fresh"> · {t("offerFresh", { n: offer.fresh })}</strong>}
+                      {offer.issues > 0 && <strong class="fresh"> · {t("offerIssues", { n: offer.issues })}</strong>}
                     </span>
                   </span>
                   <IconNext />

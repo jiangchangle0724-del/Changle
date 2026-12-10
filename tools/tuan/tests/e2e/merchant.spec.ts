@@ -1394,3 +1394,78 @@ test("订单批量操作: the merchant picks several orders and confirms them, t
   await merchant.getByRole("button", { name: "完成" }).click();
   await expect(merchant.locator(".order-pick")).toHaveCount(0);
 });
+
+test("订单有问题: a buyer says what went wrong from the order's page; the merchant sees it on the order's card and answers with what was given back; the buyer sees the answer", async ({ browser, request }) => {
+  const at = await start(request);
+  const code = (await order(request, at.id, { name: "王小美", phone: "604 555 0171" }, [["五常大米 10kg", 2000], ["土鸡蛋", 1000]])).order.code;
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/o/${code}`);
+  await buyer.fill('input[name="tail"]', "0171");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  await expect(buyer.locator(".track")).toBeVisible();
+  // not in her hands yet: nothing to raise
+  await expect(buyer.getByRole("button", { name: "这一单有问题？" })).toHaveCount(0);
+  expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).ok()).toBe(true);
+  await buyer.reload();
+  await buyer.getByRole("button", { name: "这一单有问题？" }).click();
+  const sheet = buyer.getByRole("dialog");
+  // nothing picked: it says so
+  await sheet.getByRole("button", { name: "告诉商家" }).click();
+  await expect(sheet.getByText("先选一下是什么问题。")).toBeVisible();
+  await sheet.getByRole("radio", { name: "少了东西" }).check();
+  await sheet.getByRole("checkbox", { name: "土鸡蛋 30 枚" }).check();
+  await sheet.locator('textarea[name="issue-words"]').fill("少了一盒鸡蛋");
+  await sheet.locator('input[name="photo"]').setInputFiles({ name: "box.jpg", mimeType: "image/jpeg", buffer: Buffer.from(JPEG_BASE64, "base64") });
+  await expect(sheet.locator(".album-pic")).toHaveCount(1);
+  await fits(buyer, "a problem being raised");
+  await sheet.getByRole("button", { name: "告诉商家" }).click();
+  await expect(buyer.getByText("收到了，已经告诉商家。")).toBeVisible();
+  await expect(buyer.getByRole("heading", { name: "你反馈的问题" })).toBeVisible();
+  await expect(buyer.getByText("等商家回复")).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "这一单有问题？" })).toHaveCount(0);
+  // (waiting for its shop: the page keeps itself up to date again)
+  await expect(buyer.locator(".live")).toHaveText("实时更新");
+  await fits(buyer, "an order with its problem raised");
+
+  // the merchant: home says an order has a problem; opened at it (as its notification does), the orders with one, its card saying what
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  await expect(merchant.getByText("1 单有问题")).toBeVisible();
+  await merchant.goto(`/tuan/my/t/${at.id}?issue=${code}`);
+  await expect(merchant.getByRole("button", { name: "有问题 1" })).toHaveAttribute("aria-pressed", "true");
+  await expect(merchant).toHaveURL(new RegExp(`/tuan/my/t/${at.id}$`));
+  const card = merchant.locator(`#order-${code}`);
+  await expect(card.getByText("顾客说有问题")).toBeVisible();
+  await expect(card.locator(".issue")).toContainText("少了东西");
+  await expect(card.locator(".issue")).toContainText("土鸡蛋 30 枚");
+  await expect(card.locator(".issue")).toContainText("少了一盒鸡蛋");
+  await expect(card.locator(".issue .review-photo")).toHaveCount(1);
+  await card.getByRole("button", { name: "回复", exact: true }).click();
+  const answer = merchant.getByRole("dialog");
+  // more than the order came to isn't given back
+  await answer.locator('input[name="issue-refund"]').fill("999");
+  await answer.getByRole("button", { name: "保存并告诉顾客" }).click();
+  await expect(answer.getByText(/金额不对/)).toBeVisible();
+  await answer.locator('textarea[name="issue-reply"]').fill("不好意思，这盒的钱退给你");
+  await answer.locator('input[name="issue-refund"]').fill("13.50");
+  await answer.getByRole("checkbox", { name: "问题解决了" }).check();
+  await fits(merchant, "a problem being answered");
+  await answer.getByRole("button", { name: "保存并告诉顾客" }).click();
+  await expect(merchant.getByText("保存了，顾客在订单页看得到。")).toBeVisible();
+  // settled: every order again, its card saying so and what was given back
+  await expect(merchant.getByRole("button", { name: /^全部/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(card.getByText("问题已解决")).toBeVisible();
+  await expect(card.getByText("记下退了 $13.50")).toBeVisible();
+  await expect(card.getByRole("button", { name: "改回复" })).toBeVisible();
+  await merchant.goto("/tuan/my");
+  await expect(merchant.locator(`a[href="/tuan/my/t/${at.id}"]`)).toContainText("1 单 · ");
+  await expect(merchant.getByText("单有问题")).toHaveCount(0);
+
+  // the buyer's page, still open, hears of the answer when it's looked at again (and every 20 seconds); then it rests
+  await buyer.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(buyer.locator(".toast")).toHaveText("商家回复了你反馈的问题");
+  await expect(buyer.locator(".chip", { hasText: "已解决" })).toBeVisible();
+  await expect(buyer.locator(".live")).toHaveCount(0);
+  await expect(buyer.getByText("不好意思，这盒的钱退给你")).toBeVisible();
+  await expect(buyer.getByText("商家记下：退回 $13.50")).toBeVisible();
+});

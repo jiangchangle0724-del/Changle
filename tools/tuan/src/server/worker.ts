@@ -27,6 +27,8 @@
 //   POST /tuan/api/orders/<code>/cancel       the buyer cancels it (x-tail), while the group buy is open
 //   POST /tuan/api/orders/<code>/review       the buyer reviews it (x-tail), once it's in their hands; once (src/engine/review.ts)
 //   POST /tuan/api/orders/<code>/photos       a picture for that review (x-tail), before it goes in: its two copies as a form (src/server/photos.ts)
+//   POST /tuan/api/orders/<code>/issue        订单有问题: its buyer says what went wrong (x-tail; { kind, items, words, photos }), once, within two weeks of having it (src/engine/issue.ts)
+//   POST /tuan/api/orders/<code>/issue/photos a picture of what went wrong (x-tail), before the problem goes in
 //   GET  /tuan/api/shops/<slug>/reviews       more of a shop's reviews, older than ?before=<ms> (?photos=1: those with pictures; ?sort=helpful&skip=<n>: the most helpful first)
 //   POST /tuan/api/reviews/<ref>/helpful      有用: this phone says a review helped it, or takes that back ({ voter, on })
 //   POST /tuan/api/orders/mine                this phone's orders ({ orders: [{ code, tail }] }, 30 at most), where each stands
@@ -54,12 +56,14 @@
 //   GET  /tuan/api/my/offers/<id>/doc         the group buy as its document, each part under its id (to change it, or to start the next one from)
 //   POST /tuan/api/my/offers/<id>/doc         change it: the whole document again (src/engine/edit.ts)
 //   POST /tuan/api/my/orders/<code>           confirm, mark paid or handed over, cancel, weigh
+//   POST /tuan/api/my/orders/<code>/issue     订单有问题: answer its problem ({ reply, refund, closed }: words, cents given back or null, settled or not)
 // The site's owner:
 //   POST /tuan/api/admin/shops                set a shop up, or change one
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
+import { issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
 import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved } from "../api";
@@ -72,14 +76,14 @@ import { CODE_RE, codeDeal, typedCode } from "../engine/deals";
 import { dollars, finalGoods, MILLI } from "../engine/money";
 import { ARRIVED_NOTE_MAX, readOffer } from "../engine/offer";
 import { isOpen, KEY_RE, leftOf, LINES_MAX, ORDERS_MAX, takeOrder, TRACK_MAX, without, type Refused } from "../engine/order";
-import { actedMessage, byDay, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
+import { actedMessage, byDay, issueAnswerMessage, issueMessage, joinMessage, newOrderMessage, orderMessage, questionMessage, readLang, readSub, type OrderEvent } from "../engine/push";
 import { onSale, priceAt } from "../engine/sale";
 import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf } from "../engine/review";
 import { readShop, readShopWords } from "../engine/shop";
-import { summarize } from "../engine/summary";
+import { dueOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { weighed, type Item, type OfferBook, type Order, type Shop } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
@@ -166,6 +170,10 @@ import {
   isCustomer,
   setCustomerNote,
   notesOfOffer,
+  addIssue,
+  answerIssue,
+  issuesOfOffer,
+  orderIssue,
   addQuestion,
   goodQuestions,
   orderQuestions,
@@ -249,7 +257,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   notfound: 404,
   // fine as a request, but not as things stand
   codeused: 409, codeonce: 409, price: 409, slot: 400, slotfull: 409,
-  closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, photo: 400,
+  closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
   down: 503,
@@ -793,7 +801,13 @@ const INVITES_SHOWN = 6;
  * friends who ordered from its link, and whose link it came from (names kept short).
  */
 async function withOwn(db: D1Database, book: OfferBook, order: Order, now: number): Promise<OrderPage> {
-  const [review, invites, inviter, asked] = await Promise.all([orderReview(db, order.code), invitesOf(db, order.code, INVITES_SHOWN), order.invitedBy ? nameOfOrder(db, order.invitedBy) : null, reviewShut(order) === null ? orderQuestions(db, order.code, ORDER_QUESTIONS) : []]);
+  const [review, invites, inviter, asked, issue] = await Promise.all([
+    orderReview(db, order.code),
+    invitesOf(db, order.code, INVITES_SHOWN),
+    order.invitedBy ? nameOfOrder(db, order.invitedBy) : null,
+    reviewShut(order) === null ? orderQuestions(db, order.code, ORDER_QUESTIONS) : [],
+    orderIssue(db, order.code),
+  ]);
   return {
     ...orderPage(book, order, now),
     review: review && { stars: review.stars, words: review.words, reply: review.reply, photos: review.photos, at: review.at, ref: review.ref, helpful: review.helpful },
@@ -801,6 +815,8 @@ async function withOwn(db: D1Database, book: OfferBook, order: Order, now: numbe
     invited: { count: invites.count, names: invites.names.map(shortName), rewarded: invites.rewarded },
     joined: inviter === null ? null : shortName(inviter),
     asked,
+    issue,
+    mayIssue: !issue && issueShut(order, now) === null,
   };
 }
 
@@ -902,17 +918,18 @@ async function reviewMine(req: Request, env: Env, ctx: ExecutionContext | undefi
  * its shop's), within the site's pictures a day, and ten a day for one order (a few tries at three);
  * noted as this order's, so its review may name it.
  */
-async function reviewPhoto(req: Request, env: Env, code: string, now: number): Promise<Response> {
+async function reviewPhoto(req: Request, env: Env, code: string, now: number, forIssue = false): Promise<Response> {
   const db = env.DB;
   const found = await findMine(req, db, code, now);
   if (found instanceof Response) return found;
-  const why = reviewShut(found.order);
+  // (订单有问题: a picture of what went wrong is sent the same way, while a problem may be raised and none has been)
+  const why = forIssue ? issueShut(found.order, now) : reviewShut(found.order);
   if (why) return refuse(why);
-  if (await orderReview(db, code)) return refuse("reviewed");
+  if (forIssue ? await orderIssue(db, found.order.code) : await orderReview(db, code)) return refuse(forIssue ? "issued" : "reviewed");
   const copies = await copiesOf(req);
   if (!copies) return refuse("photo");
   const id = await photoId(copies.large);
-  const gate = `rphoto:${code}`;
+  const gate = `${forIssue ? "iphoto" : "rphoto"}:${found.order.code}`;
   if ((await used(db, gate, now)) >= REVIEW_PHOTOS_PER_ORDER || (await used(db, PHOTOS_ALL, now)) >= PHOTOS_PER_DAY) return refuse("limit");
   await bump(db, gate, now);
   if (!(await hasPhoto(db, id))) {
@@ -926,6 +943,62 @@ async function reviewPhoto(req: Request, env: Env, code: string, now: number): P
 }
 /** Pictures one order's review may send in a day: three, and a few more tries. */
 const REVIEW_PHOTOS_PER_ORDER = 10;
+
+/**
+ * 订单有问题: a buyer says what went wrong with their order (src/engine/issue.ts): in their hands, not
+ * longer than two weeks, once an order. The shop's people's phones that asked to be told hear of it;
+ * the order's page again, with it.
+ */
+async function issueMine(req: Request, env: Env, ctx: ExecutionContext | undefined, code: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, REVIEW_BODY_MAX);
+  if (!input) return refuse("bad");
+  const found = await findMine(req, db, code, now);
+  if (found instanceof Response) return found;
+  const why = issueShut(found.order, now);
+  if (why) return refuse(why);
+  const issue = readIssue(input, found.order);
+  if (issue === "bad") return refuse("bad");
+  // (its pictures: ones its buyer sent from its order's page first)
+  if (!(await sentForReview(db, found.order.code, issue.photos))) return refuse("photo");
+  if (!(await addIssue(db, found.order, found.book.shop.id, issue, now))) return refuse("issued");
+  await afterwards(ctx, tellIssue(env, found.book, found.order, issue, now));
+  return json((await withOwn(db, found.book, found.order, now)) satisfies OrderPage, 201);
+}
+
+/** 订单有问题: the phones of a shop's people that asked to be told hear of a problem. */
+async function tellIssue(env: Env, book: OfferBook, order: Order, issue: Pick<Issue, "kind" | "words">, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED));
+  await sendPushes(env, subs.map((sub) => ({ sub, message: issueMessage(sub.lang, book, order, issue) })), now);
+}
+
+/**
+ * 订单有问题: its shop's people answer an order's problem: words, what they gave back (a note: no
+ * more than the order came to), settled or not; as often as they like. The buyer's phones that
+ * asked to be told of the order hear of it. The problem as it stands.
+ */
+async function answerIssueOf(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, codeText: string, now: number): Promise<Response> {
+  const db = env.DB;
+  const input = await body(req, REVIEW_BODY_MAX);
+  if (!input) return refuse("bad");
+  const code = tidyOrderCode(codeText);
+  const order = ORDER_RE.test(code) ? await orderByCode(db, code) : null;
+  const book = order && (await loadBook(db, order.offerId));
+  // (someone else's order, an order with no problem and no order at all are answered alike)
+  if (!order || !book || !(await runs(db, who, book.shop.id)) || !(await orderIssue(db, code))) return refuse("notfound");
+  const answer = readIssueAnswer(input, dueOf(order));
+  if (answer === "bad") return refuse("bad");
+  await answerIssue(db, code, answer, now);
+  const fresh = await orderIssue(db, code);
+  if (!fresh) return refuse("notfound");
+  await afterwards(ctx, tellIssueAnswer(env, book, order, fresh, now));
+  return json(fresh satisfies Issue);
+}
+
+async function tellIssueAnswer(env: Env, book: OfferBook, order: Order, issue: Issue, now: number): Promise<void> {
+  const subs = await subsOf(env.DB, "order", [order.code]);
+  await sendPushes(env, subs.map((sub) => ({ sub, message: issueAnswerMessage(sub.lang, book, order, issue) })), now);
+}
 
 /** All of a shop's reviews, for its people to answer. */
 async function myReviews(db: D1Database, who: Who, slug: string): Promise<Response> {
@@ -1173,10 +1246,10 @@ async function myOffer(db: D1Database, who: Who, offerId: string, now: number): 
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
-  const [orders, repeats, notes] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId)]);
+  const [orders, repeats, notes, issues] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId), issuesOfOffer(db, offerId)]);
   // seen here is as good as told by mail
   await markNoticed(db, offerId, null);
-  return json({ ...book, orders, repeats, notes, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  return json({ ...book, orders, repeats, notes, issues, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -1773,6 +1846,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
     if (n === 3 && c === "review" && post) return reviewMine(req, env, ctx, b, now);
     if (n === 3 && c === "answers" && post) return answerMine(req, db, b, now);
     if (n === 3 && c === "photos" && post) return reviewPhoto(req, env, b, now);
+    if (n === 3 && c === "issue" && post) return issueMine(req, env, ctx, b, now);
+    if (n === 4 && c === "issue" && d === "photos" && post) return reviewPhoto(req, env, b, now, true);
     if (n === 3 && c === "push" && post) return orderPush(req, env, b, now);
   }
   if (a === "my" || a === "admin") {
@@ -1820,6 +1895,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (post) return saveDoc(req, db, who, c, now);
     }
     if (n === 3 && b === "orders" && post) return moveOrder(req, env, ctx, who, c, now);
+    if (n === 4 && b === "orders" && d === "issue" && post) return answerIssueOf(req, env, ctx, who, c, now);
     if (n === 4 && b === "offers" && OFFER_RE.test(c ?? "") && d === "orders" && post) return moveOrders(req, env, ctx, who, c, now);
     if (n === 2 && b === "push" && post) return pushSwitch(req, env, "merchant", who.email, now);
   }

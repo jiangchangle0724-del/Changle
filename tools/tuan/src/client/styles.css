@@ -6470,3 +6470,60 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .bulk-dock {
   flex-wrap: wrap;
 }
+
+/* 订单有问题 (Issue.tsx, MyOffer.tsx): what a buyer said went wrong with an order, on their order's
+   page and on its card at the shop: a block of its own (tinted while it isn't settled), its kind and
+   when, the goods it's about, the words; the kinds and the goods to pick in the sheet that raises it */
+.issue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.issue[data-open] {
+  background: color-mix(in oklab, var(--color-danger) 9%, var(--color-surface));
+}
+.issue .review-reply {
+  background: var(--color-sheet);
+}
+.issue-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+.issue-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.issue-goods {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.issue-words {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.issue-refund {
+  font-weight: 700;
+}
+.issue-set {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.issue-set legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+}

@@ -832,6 +832,22 @@ picked and confirms them, marks them paid or handed over together (`POST /tuan/a
 thanks), one already so, cancelled, or another group buy's passed by and counted ("确认了 2 单（1 单本来就是，
 或已取消）"). 完成 puts the boxes away.
 
+## 订单有问题
+
+As a delivery app's "something's wrong with my order" (Steve's "继续", 2026-12-10; `src/engine/issue.ts`,
+`issues`, `0037_issues.sql`). A buyer whose order is in their hands (handed over or sent, within two
+weeks) says from its page what went wrong (这一单有问题？: 少了东西, 坏了或不新鲜, 给错了 or 别的问题, which of
+its goods, a few words, up to three pictures sent first as a review's;
+`POST /tuan/api/orders/<code>/issue`, `…/issue/photos`), once an order. The shop's people that asked
+to be told are told ("订单有问题 · 本周大米团", "第 8 单：少了东西 · …"; a tap opens the group buy's orders at
+that one, `?issue=<code>`); the group buy's row at their home counts them (2 单有问题), its orders have
+a 有问题 filter, and the order's card shows what was said, tinted until it's settled. They answer from
+the card (`POST /tuan/api/my/orders/<code>/issue`: words, what they gave back, settled or not; as often
+as they like), and the buyer's phones that follow the order are told. What was given back is a note
+both sides read (no more than the order came to): the money itself goes however the shop pays it, and
+the order's sums don't change. The buyer's page shows the problem with its answer, and keeps itself
+up to date while it waits.
+
 ## 每日小结
 
 A shop's people can have yesterday's business mailed to them each morning (Steve's "继续",

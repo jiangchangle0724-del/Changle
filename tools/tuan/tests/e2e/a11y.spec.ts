@@ -78,6 +78,13 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await buyer.getByRole("button", { name: "发表评价" }).click();
   await expect(buyer.locator(".review")).toBeVisible();
   await scan("an order with its review");
+  // 订单有问题: the sheet that says what went wrong, then the order with it
+  await buyer.getByRole("button", { name: "这一单有问题？" }).click();
+  await buyer.getByRole("radio", { name: "少了东西" }).check();
+  await scan("an order's problem, being raised");
+  await buyer.getByRole("button", { name: "告诉商家" }).click();
+  await expect(buyer.getByRole("heading", { name: "你反馈的问题" })).toBeVisible();
+  await scan("an order with its problem");
   await buyer.goto(`/tuan/s/${at.slug}`);
   await expect(buyer.locator("#reviews .review")).toHaveCount(1);
   await scan("a shop's page with a review");
@@ -112,9 +119,17 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await expect(page.locator(".sheet .review")).toHaveCount(1);
   await scan("a shop's reviews to answer");
   await page.keyboard.press("Escape");
+  // (订单有问题: that buyer says something was missing)
+  expect((await request.post(`/tuan/api/orders/${reviewed.order.code}/issue`, { headers: { "x-tail": "0102" }, data: { kind: "missing", words: "少了一袋" } })).ok()).toBe(true);
   await page.goto(`/tuan/my/t/${at.id}`);
   await expect(page.locator(".stats")).toBeVisible();
+  await expect(page.locator(".issue")).toHaveCount(1);
   await scan("a group buy's orders");
+  await page.locator(".issue").getByRole("button", { name: "回复", exact: true }).click();
+  await expect(page.locator(".sheet")).toBeVisible();
+  await scan("a problem's answer");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sheet")).toHaveCount(0);
   await page.getByRole("button", { name: "备货单" }).click();
   await scan("its sheet of goods");
   await page.getByRole("button", { name: "分拣单" }).click();

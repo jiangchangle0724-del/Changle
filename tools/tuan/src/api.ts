@@ -2,6 +2,7 @@
 // A buyer signs in to nothing. A merchant sends their changle.ca session ("Authorization: Bearer …").
 import type { CustomerNote } from "./engine/customers";
 import type { InviteTerms } from "./engine/invite";
+import type { Issue } from "./engine/issue";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
@@ -48,6 +49,8 @@ export type ApiErrorCode =
   | "giftlimit" // 商家发券: the shop has sent as many times as it may today
   | "notyet" // a review waits until the order is in its buyer's hands (handed over or sent)
   | "reviewed" // this order has its review already
+  | "late" // 订单有问题: in its buyer's hands too long for a problem to be raised now (src/engine/issue.ts)
+  | "issued" // 订单有问题: this order has its problem raised already
   | "photo" // not a picture this keeps: a JPEG or WebP, its two copies no bigger than allowed (src/server/photos.ts)
   | "down" // the accounts can't be reached just now
   | "failed"; // something went wrong on the server
@@ -622,6 +625,9 @@ export interface OrderPage {
   invited?: { count: number; names: string[]; rewarded?: number };
   /** 商品问答 (once in their hands): questions about its goods for its buyer to answer */
   asked?: AskedQuestion[];
+  /** 订单有问题 (on the buyer's own page): the problem they raised with what the shop answered, or null; and whether they may raise one now */
+  issue?: Issue | null;
+  mayIssue?: boolean;
   joined?: string | null;
   now: number;
 }
@@ -644,6 +650,8 @@ export interface MyOffer {
   /** orders that stand, and how many of them nobody has confirmed yet */
   orders: number;
   fresh: number;
+  /** 订单有问题: its orders with a problem not settled yet */
+  issues: number;
   /** cents, as ordered: goods and delivery */
   total: number;
 }
@@ -731,6 +739,8 @@ export interface MyOfferPage {
   repeats: Record<string, number>;
   /** 顾客备注和标签: the shop's word about the numbers in it, by their last ten digits */
   notes: Record<string, CustomerNote>;
+  /** 订单有问题: the problems its buyers raised, by order code */
+  issues: Record<string, Issue>;
   summary: Summary;
   now: number;
 }

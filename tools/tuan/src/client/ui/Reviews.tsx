@@ -175,6 +175,28 @@ function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: 
   );
 }
 
+/** Pictures in a row, small, each opening them all large (订单有问题: the pictures of what went wrong; `name`: whose they are). */
+export function PhotoRow({ photos, name }: { photos: readonly string[]; name: string }) {
+  const [looking, setLooking] = useState<number | null>(null);
+  if (!photos.length) return null;
+  // (the large view reads a review: these are shown as one's, with nothing else of it)
+  const review: PublicReview = { name, stars: 0, words: "", goods: "", reply: "", photos: [...photos], at: 0, ref: "", helpful: 0 };
+  return (
+    <>
+      <ul class="review-photos">
+        {photos.map((id, at) => (
+          <li key={id}>
+            <button type="button" class="review-photo" aria-label={t("reviewPhotoOf", { name, n: at + 1 })} onClick={() => setLooking(at)}>
+              <img src={photoUrl(id, true)} alt="" width={72} height={72} loading="lazy" decoding="async" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {looking !== null && <PhotoSheet title={t("reviewPhotosOf", { name })} shots={photos.map((photo) => ({ photo, review }))} first={looking} onClose={() => setLooking(null)} />}
+    </>
+  );
+}
+
 /** 大家晒的图, on a good's page: the pictures in its reviews in a row, newest first, each opening them all large with its review. */
 export function BuyerShots({ reviews, count }: { reviews: readonly PublicReview[]; count: number }) {
   const [looking, setLooking] = useState<number | null>(null);
@@ -279,6 +301,79 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
   );
 }
 
+/**
+ * Pictures to go with a review (or with a problem, 订单有问题): up to `max`, each made ready (the
+ * helper comes only then) and sent as it's picked (`send` answers with its name), then shown among
+ * them; one can be taken off again.
+ */
+export function PhotoPicks({
+  photos,
+  max,
+  sending,
+  send,
+  onPhotos,
+  onSending,
+  onProblem,
+}: {
+  photos: readonly string[];
+  max: number;
+  sending: boolean;
+  send: (large: Blob, small: Blob) => Promise<{ id: string }>;
+  onPhotos: (change: (had: string[]) => string[]) => void;
+  onSending: (on: boolean) => void;
+  onProblem: (text: string | null) => void;
+}) {
+  async function add(file: File | undefined) {
+    if (!file) return;
+    onSending(true);
+    onProblem(null);
+    try {
+      const { readyPhoto } = await import("./photos");
+      const { large, small } = await readyPhoto(file);
+      const { id } = await send(large, small);
+      onPhotos((had) => [...had.filter((one) => one !== id), id].slice(0, max));
+    } catch (e) {
+      const why = e instanceof ApiFail ? e.code : "failed";
+      onProblem(t(why === "limit" ? "reviewPhotoLimit" : why === "network" ? "netDown" : "reviewPhotoFailed"));
+    }
+    onSending(false);
+  }
+  return (
+    <div class="field">
+      <span class="field-label">{t("reviewPhotos")}</span>
+      <ul class="album">
+        {photos.map((id, at) => (
+          <li key={id} class="album-pic">
+            <img src={photoUrl(id, true)} alt="" />
+            <button type="button" class="icon-btn album-out" aria-label={t("reviewPhotoDrop", { n: at + 1 })} onClick={() => onPhotos((had) => had.filter((one) => one !== id))}>
+              <IconClose size={18} />
+            </button>
+          </li>
+        ))}
+        {photos.length < max && (
+          <li>
+            <label class="album-add" aria-busy={sending ? "true" : undefined}>
+              <input
+                type="file"
+                accept="image/*"
+                name="photo"
+                disabled={sending}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  void add(file);
+                }}
+              />
+              <IconPlus />
+              {t(sending ? "reviewPhotoSending" : "reviewPhotoAdd")}
+            </label>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
 /** On a buyer's order page: their review, or, once the order is in their hands, the way to write one. */
 export function ReviewPanel({ page, code, tail, asked = false, onPage }: { page: OrderPage; code: string; tail: string; asked?: boolean; onPage: (page: OrderPage) => void }) {
   const [stars, setStars] = useState(0);
@@ -313,22 +408,6 @@ export function ReviewPanel({ page, code, tail, asked = false, onPage }: { page:
     );
   }
   if (!page.mayReview) return null;
-  /** A picture picked: made ready (the helper comes only now), sent, and shown among the review's. */
-  async function add(file: File | undefined) {
-    if (!file) return;
-    setSending(true);
-    setProblem(null);
-    try {
-      const { readyPhoto } = await import("./photos");
-      const { large, small } = await readyPhoto(file);
-      const { id } = await uploadReviewPhoto(code, tail, large, small);
-      setPhotos((had) => [...had.filter((one) => one !== id), id].slice(0, REVIEW_PHOTOS_MAX));
-    } catch (e) {
-      const why = e instanceof ApiFail ? e.code : "failed";
-      setProblem(t(why === "limit" ? "reviewPhotoLimit" : why === "network" ? "netDown" : "reviewPhotoFailed"));
-    }
-    setSending(false);
-  }
   async function send(event: Event) {
     event.preventDefault();
     if (!stars) return setProblem(t("reviewNeedStars"));
@@ -360,38 +439,7 @@ export function ReviewPanel({ page, code, tail, asked = false, onPage }: { page:
         <textarea name="words" rows={3} maxLength={REVIEW_WORDS_MAX} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
       </label>
       {/* up to three pictures, sent as each is picked */}
-      <div class="field">
-        <span class="field-label">{t("reviewPhotos")}</span>
-        <ul class="album">
-          {photos.map((id, at) => (
-            <li key={id} class="album-pic">
-              <img src={photoUrl(id, true)} alt="" />
-              <button type="button" class="icon-btn album-out" aria-label={t("reviewPhotoDrop", { n: at + 1 })} onClick={() => setPhotos(photos.filter((one) => one !== id))}>
-                <IconClose size={18} />
-              </button>
-            </li>
-          ))}
-          {photos.length < REVIEW_PHOTOS_MAX && (
-            <li>
-              <label class="album-add" aria-busy={sending ? "true" : undefined}>
-                <input
-                  type="file"
-                  accept="image/*"
-                  name="photo"
-                  disabled={sending}
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    void add(file);
-                  }}
-                />
-                <IconPlus />
-                {t(sending ? "reviewPhotoSending" : "reviewPhotoAdd")}
-              </label>
-            </li>
-          )}
-        </ul>
-      </div>
+      <PhotoPicks photos={photos} max={REVIEW_PHOTOS_MAX} sending={sending} send={(large, small) => uploadReviewPhoto(code, tail, large, small)} onPhotos={setPhotos} onSending={setSending} onProblem={setProblem} />
       {problem && (
         <p class="problem" role="alert">
           {problem}

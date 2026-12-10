@@ -10,6 +10,7 @@ import { chainText, type ChainWords } from "../../engine/chain";
 import type { CustomerNote } from "../../engine/customers";
 import { ordersCsv, type CsvWords } from "../../engine/csv";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
+import { ISSUE_REPLY_MAX, type Issue, type IssueAnswer } from "../../engine/issue";
 import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
@@ -18,9 +19,11 @@ import { dueOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
-import { ApiFail, getMyOffer, moveOffer, moveOrder, moveOrders, session } from "../api";
+import { answerIssue, ApiFail, getMyOffer, moveOffer, moveOrder, moveOrders, session } from "../api";
 import { inWeChat, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { DealLines, multiText, spendText } from "./Deals";
+import { cents, centsText } from "./Editor";
+import { IssueAnswered, IssueSaid } from "./Issue";
 import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, IconSearch, Lines, money, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
@@ -31,7 +34,7 @@ import { dingOn } from "../api";
 import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
 
 type Tab = "orders" | "goods" | "places";
-type Filter = "all" | "new" | "unpaid" | "unpicked" | "cancelled";
+type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
 
 /** Where an order goes, as "pickup:<point>" or "delivery:<area>": what the place filter chooses by. */
 const placeKey = (order: Order): string => `${order.how}:${order.how === "pickup" ? order.pickupId : order.ruleId}`;
@@ -64,10 +67,14 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     return pick === null ? null : tidyOrderCode(pick);
   });
   useEffect(() => {
-    // (the address loses it, so a reload doesn't open the sheet again)
-    if (new URLSearchParams(location.search).has("pick")) history.replaceState(history.state, "", location.pathname);
+    // (the address loses it, so a reload doesn't open the sheet again; nor a problem's order, ?issue=)
+    const asks = new URLSearchParams(location.search);
+    if (asks.has("pick") || asks.has("issue")) history.replaceState(history.state, "", location.pathname);
   }, []);
   const [toast, setToast] = useState<string | null>(null);
+  // 订单有问题: the order whose problem is being answered; and the one a notification opened the page at (?issue=<code>), until it's been shown
+  const [answering, setAnswering] = useState<string | null>(null);
+  const asked = useRef<string | null>(tidyOrderCode(new URLSearchParams(location.search).get("issue") ?? "") || null);
   // 订单批量操作: picking orders to move together, and those picked
   const [bulk, setBulk] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
@@ -92,6 +99,13 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       skew.current = got.now - Date.now();
       // a shop's own goods never close: its orders open on the ones still to hand over
       if (!shown.current && got.offer.kind === "store") setFilter("unpicked");
+      // 订单有问题: opened from a problem's notification: the orders with one, that order's card in sight
+      if (!shown.current && asked.current && got.issues[asked.current]) {
+        const code = asked.current;
+        setFilter(got.issues[code].closed ? "all" : "issue");
+        setTimeout(() => document.getElementById(`order-${code}`)?.scrollIntoView({ block: "center" }), 0);
+      }
+      asked.current = null;
       shown.current = true;
       const was = known.current;
       const fresh = was ? got.orders.filter((order) => !was.has(order.code) && order.status !== "cancelled").map((order) => order.code) : [];
@@ -163,6 +177,23 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     }
   }
 
+  /** 订单有问题: the shop's answer to an order's problem kept (its buyer is told), and shown on its card. */
+  async function answer(code: string, said: IssueAnswer) {
+    setBusy(code);
+    try {
+      const issue = await answerIssue(code, said);
+      // (settled while looking at the problems only: every order again, so its card stays in sight)
+      if (issue.closed && filter === "issue") setFilter("all");
+      setPage((was) => (was ? { ...was, issues: { ...was.issues, [code]: issue } } : was));
+      setAnswering(null);
+      setToast(t("issueSaved"));
+    } catch (e) {
+      const why = e instanceof ApiFail ? e.code : "failed";
+      setToast(t(why === "network" ? "netDown" : "failed"));
+    }
+    setBusy(null);
+  }
+
   /** 订单批量操作: the orders picked confirmed, marked paid or handed over, together; then the page read again. */
   async function moveChosen(move: "confirm" | "paid" | "picked") {
     setBusy("bulk");
@@ -210,6 +241,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     new: standing.filter((order) => order.status === "new").length,
     unpaid: standing.filter((order) => order.paidAt === null).length,
     unpicked: standing.filter((order) => order.pickedAt === null).length,
+    // 订单有问题: orders with a problem not settled yet (a cancelled one's too)
+    issue: page.orders.filter((order) => page.issues[order.code]?.closed === false).length,
     cancelled: page.orders.length - standing.length,
   };
   // 拼单: how many orders that stand each order's link brought
@@ -225,6 +258,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       repeat={page.repeats[order.code] ?? 0}
       joined={order.invitedBy ? (page.orders.find((one) => one.code === order.invitedBy)?.name ?? null) : null}
       note={page.notes[phoneKey(order.phone)] ?? null}
+      issue={page.issues[order.code] ?? null}
+      onIssue={() => setAnswering(order.code)}
       brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
       onTrack={() => setTracking(order.code)}
@@ -255,9 +290,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const short = summary.items.filter((item) => item.case !== null && item.case.part > 0).length;
   const passes = (order: Order): boolean =>
     orderFound(find, order) &&
-    (filter === "cancelled"
-      ? order.status === "cancelled"
-      : order.status !== "cancelled" && (filter === "all" || (filter === "new" && order.status === "new") || (filter === "unpaid" && order.paidAt === null) || (filter === "unpicked" && order.pickedAt === null))) &&
+    (filter === "issue"
+      ? page.issues[order.code]?.closed === false
+      : filter === "cancelled"
+        ? order.status === "cancelled"
+        : order.status !== "cancelled" && (filter === "all" || (filter === "new" && order.status === "new") || (filter === "unpaid" && order.paidAt === null) || (filter === "unpicked" && order.pickedAt === null))) &&
     (!place || placeKey(order) === place);
   const listed = page.orders.filter(passes);
   // 预约时间: orders that booked a time, the list by time, and the next time still to come with orders to hand over
@@ -282,6 +319,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const placeName = (order: Order): string => (order.how === "pickup" ? page.points.find((point) => point.id === order.pickupId)?.name : page.rules.find((rule) => rule.id === order.ruleId)?.label) ?? "";
   const weighingOrder = page.orders.find((order) => order.code === weighing) ?? null;
   const trackingOrder = page.orders.find((order) => order.code === tracking) ?? null;
+  const answeringOrder = page.orders.find((order) => order.code === answering) ?? null;
+  const answeringIssue = answering ? (page.issues[answering] ?? null) : null;
   const shared = state !== "draft" && page.shop.status !== "pending";
   // a shop's own goods (to order any day): paused rather than closed, and nothing arrives all at once;
   // their sheets count the orders still to hand over, not every one there has ever been
@@ -438,11 +477,11 @@ export function MyOfferView({ offerId }: { offerId: string }) {
             </label>
           )}
           <div class="filters" role="group" aria-label={t("tabOrders")}>
-            {(["all", "new", "unpaid", "unpicked", "cancelled"] as const)
-              .filter((one) => one !== "cancelled" || count.cancelled > 0)
+            {(["all", "new", "unpaid", "unpicked", "issue", "cancelled"] as const)
+              .filter((one) => (one !== "cancelled" && one !== "issue") || count[one] > 0 || filter === one)
               .map((one) => (
                 <button type="button" key={one} class="tab" aria-pressed={filter === one} onClick={() => setFilter(one)}>
-                  {t(one === "all" ? "filterAll" : one === "new" ? "filterNew" : one === "unpaid" ? "filterUnpaid" : one === "unpicked" ? "filterUnpicked" : "filterCancelled", { n: count[one] })}
+                  {t(one === "all" ? "filterAll" : one === "new" ? "filterNew" : one === "unpaid" ? "filterUnpaid" : one === "unpicked" ? "filterUnpicked" : one === "issue" ? "filterIssue" : "filterCancelled", { n: count[one] })}
                 </button>
               ))}
           </div>
@@ -654,6 +693,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           }}
         />
       )}
+
+      {answeringOrder && answeringIssue && <IssueAnswerSheet order={answeringOrder} issue={answeringIssue} busy={busy !== null} onClose={() => setAnswering(null)} onSave={(said) => void answer(answeringOrder.code, said)} />}
 
       {cancellingOrder && (
         <Sheet
@@ -881,6 +922,8 @@ function OrderCard({
   joined,
   brought,
   note,
+  issue,
+  onIssue,
   pick,
   notice,
   onTrack,
@@ -903,6 +946,9 @@ function OrderCard({
   brought: number;
   /** 顾客备注和标签: the shop's word about its number, or null */
   note: CustomerNote | null;
+  /** 订单有问题: the problem its buyer raised, or null; and opening the sheet that answers it */
+  issue: Issue | null;
+  onIssue: () => void;
   /** 订单批量操作: picked or not, while picking; null when not */
   pick: { on: boolean; set: (on: boolean) => void } | null;
   /** a delivery with its tracking number: the words to send its buyer, or null */
@@ -960,6 +1006,20 @@ function OrderCard({
         </a>
         {order.wechat && <CopyButton text={order.wechat} label={t("copyWechat", { id: order.wechat })} />}
       </div>
+
+      {/* 订单有问题: what its buyer said went wrong, and what the shop answered */}
+      {issue && (
+        <div class="issue" data-open={issue.closed ? undefined : ""}>
+          <div class="issue-top">
+            <span class={`chip ${issue.closed ? "chip-good" : "chip-bad"}`}>{t(issue.closed ? "issueChipClosed" : "issueChipOpen")}</span>
+            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onIssue}>
+              {t(issue.repliedAt === null ? "issueAnswer" : "issueAnswerEdit")}
+            </button>
+          </div>
+          <IssueSaid issue={issue} lines={order.lines} name={order.name} />
+          <IssueAnswered issue={issue} mine />
+        </div>
+      )}
 
       <div class="fact">
         <h3>
@@ -1041,6 +1101,74 @@ function OrderCard({
 }
 
 /** What the scale said, for each thing in the order sold by weight. Empty means not weighed yet. */
+/**
+ * 订单有问题: the shop's answer to an order's problem: a few words, what it gave back (a note for
+ * both sides: no more than the order came to; the money goes however the shop pays it), and whether
+ * the problem is settled.
+ */
+function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Order; issue: Issue; busy: boolean; onSave: (answer: IssueAnswer) => void; onClose: () => void }) {
+  const [reply, setReply] = useState(issue.reply);
+  const [back, setBack] = useState(issue.refund === null ? "" : centsText(issue.refund));
+  const [closed, setClosed] = useState(issue.closed);
+  const [problem, setProblem] = useState<string | null>(null);
+  const due = dueOf(order);
+  function save() {
+    const refund = back.trim() ? cents(back) : null;
+    if (back.trim() && (refund === null || refund < 1 || refund > due)) return setProblem(t("issueRefundBad", { max: money(due) }));
+    if (!reply.trim() && refund === null && !closed) return setProblem(t("issueAnswerEmpty"));
+    onSave({ reply, refund, closed });
+  }
+  return (
+    <Sheet
+      title={t("issueAnswerTitle", { n: order.seq, name: order.name })}
+      onClose={onClose}
+      footer={
+        <button type="button" class="btn btn-primary btn-block" disabled={busy} onClick={save}>
+          {t("issueSave")}
+        </button>
+      }
+    >
+      <div class="issue">
+        <IssueSaid issue={issue} lines={order.lines} name={order.name} />
+      </div>
+      <label class="field">
+        <span class="field-label">{t("issueReplyField")}</span>
+        <textarea name="issue-reply" rows={3} maxLength={ISSUE_REPLY_MAX} placeholder={t("issueReplyHint")} value={reply} onInput={(event) => setReply(event.currentTarget.value)} />
+      </label>
+      <label class="field">
+        <span class="field-label">{t("issueRefundField")}</span>
+        <input
+          type="text"
+          name="issue-refund"
+          inputMode="decimal"
+          maxLength={9}
+          autocomplete="off"
+          placeholder="0.00"
+          value={back}
+          aria-invalid={problem !== null && back.trim() !== "" ? "true" : undefined}
+          onInput={(event) => {
+            setBack(event.currentTarget.value);
+            setProblem(null);
+          }}
+        />
+        <span class="hint">{t("issueRefundHint", { max: money(due) })}</span>
+      </label>
+      <label class="choice choice-tick">
+        <input type="checkbox" name="issue-closed" checked={closed} onChange={(event) => setClosed(event.currentTarget.checked)} />
+        <span class="tick" aria-hidden="true">
+          <IconCheck size={14} />
+        </span>
+        <span>{t("issueClosedField")}</span>
+      </label>
+      {problem && (
+        <p class="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </Sheet>
+  );
+}
+
 /** A delivery's tracking number and carrier, written once it's sent (or taken off). */
 function Track({ order, busy, onSave, onClose }: { order: Order; busy: boolean; onSave: (track: string) => void; onClose: () => void }) {
   const [typed, setTyped] = useState(order.track);
