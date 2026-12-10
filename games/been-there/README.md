@@ -68,6 +68,11 @@ How the game looks and moves, and what a design change has to keep: [DESIGN.md](
 * **It goes back to the table.** The lobby's and the finale's buttons lead back to the table; the
   finale tells the host's phone the game is over, and everyone lands in the table's lobby. The
   big screen goes back on its own a couple of minutes after the finale.
+* **It follows the table out.** The table's host can end the game from the table's own page ("回大厅")
+  while people are still inside it. A phone or big screen in the game asks its table what it is on
+  every 3 seconds (`https://rooms.changle.ca/room/<table>/info`, `src/client/table.ts`); when the
+  table is back in its lobby or on another game, it says so and goes back to the table. Not from
+  the finale: the results stay to be read and saved, and its buttons lead back.
 * **One phone:** `changle.ca/trip/demo`, the whole game on one page.
 * **Addresses.** The Worker answers `changle.ca/trip` and `changle.ca/trip/*` (the routes in
   `wrangler.jsonc`); the rest of changle.ca is the site. A bare `/trip` leads to the game's card on

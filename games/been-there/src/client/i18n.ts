@@ -26,6 +26,7 @@ const S = {
   tableCode: ["桌号", "Table"],
   backToTable: ["回到这桌", "Back to the table"],
   backToSite: ["回到开席", "Back to changle.ca"],
+  tableEnded: ["主人结束了这局，带你回这桌", "The host ended this game. Taking you back to the table"],
   scanToJoinTable: ["扫码上桌，或在 {host} 输入桌号", "Scan to join the table, or enter its code at {host}"],
   copied: ["已复制", "Copied"],
   teams: ["队伍", "Teams"],
