@@ -16,7 +16,7 @@ const MUSIC = /^music$/i;
 /** Classical, choral or on a theatre's bill: a stage show (Ticketmaster's genre, Showpass's "arts_and_theatres"). */
 const STAGE_LABEL = /^(classical|opera|arts_and_theatres|theatre|choral)$/i;
 // a singer's own band ("Jann Arden and Her Holiday Orchestra", 4 December 2026) isn't an orchestra's concert
-const STAGE_NAME = /\b(choirs?|chor(al|us|ale)|symphon(y|ic)|(?<!\b(?:her|his|their|holiday)\s)orchestras?|philharmonic|quartets?|chamber|recital|messiah|nutcracker|a ?cappella|opera|oratorio|cantata|ballet|classical)\b/i;
+export const STAGE_NAME = /\b(choirs?|chor(al|us|ale)|symphon(y|ic)|(?<!\b(?:her|his|their|holiday)\s)orchestras?|philharmonic|quartets?|chamber|recital|messiah|nutcracker|a ?cappella|opera|oratorio|cantata|ballet|classical)\b/i;
 /**
  * A room built for watching a show: an arena, a theatre, a hall. A band there at 9 pm is a concert
  * (Victoria Monét at UBC's Thunderbird Sports Centre, 4 December 2026); a club's, a bar's or a
