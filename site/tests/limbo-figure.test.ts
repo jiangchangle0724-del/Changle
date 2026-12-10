@@ -16,7 +16,7 @@
  *     bar, clear of the stand, on the mat, and ends in its own place.
  *  Who stands where is `placesFor`: one player to fifteen. Nobody goes through a stand either: the
  *  arm next to one comes in going by it.
- *  As CI runs it (half a minute) it goes through the ends of the rows and a spread of the rest;
+ *  As CI runs it (ten seconds or so) it goes through the ends of the rows and a spread of the rest;
  *  `FULL=1 npx tsx tests/limbo-figure.test.ts` goes through every place and every way under (ten minutes).
  */
 import * as THREE from "three";

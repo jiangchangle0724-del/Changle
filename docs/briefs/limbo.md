@@ -37,7 +37,7 @@
 
 - `site/tests/engine.test.ts` 里名字以 `limbo` 开头的测试
 - `site/tests/limbo-measure.test.ts`：判定的小零件和滤波（`eulerOf` 反得回去；滤波：不动就是原值、±2° 的抖只剩五分之一、仰 30° 在 60 Hz 下 170 ms 内读到、20 Hz 的假传感器 300 ms；迟滞和撑住进度的数）。CI 的 `site.yml` 里有它一行。
-- `site/tests/limbo-figure.test.ts`：3D 小人不穿杆、不穿立柱。用舞台上同一个身体（同样的零件、同样的摆法），每个零件的角和棱上每 4 厘米一个点，照舞台的走法一帧一帧过杆（60 帧和 30 帧，从正好到位、差 2° 的迟滞、躺平三种姿势出发），量每个点离横杆和立柱多远：17 根杆、歪着的杆、前后排、1 到 15 人的站位；还有横杆高度、过杆计划 `planPass`、绕立柱回去的路线、站位 `placesFor` 的数。CI 的 `site.yml` 里有它一行，跑的是每排两头加抽样（半分钟）；`FULL=1 npx tsx tests/limbo-figure.test.ts` 跑每个位置每种过法（十分钟），改 `figure.ts` 的姿势、站位、过杆以后跑一遍。
+- `site/tests/limbo-figure.test.ts`：3D 小人不穿杆、不穿立柱。用舞台上同一个身体（同样的零件、同样的摆法），每个零件的角和棱上每 4 厘米一个点，照舞台的走法一帧一帧过杆（60 帧和 30 帧，从正好到位、差 2° 的迟滞、躺平三种姿势出发），量每个点离横杆和立柱多远：17 根杆、歪着的杆、前后排、1 到 15 人的站位；还有横杆高度、过杆计划 `planPass`、绕立柱回去的路线、站位 `placesFor` 的数。CI 的 `site.yml` 里有它一行，跑的是每排两头加抽样（CI 上 9 秒）；`FULL=1 npx tsx tests/limbo-figure.test.ts` 跑每个位置每种过法（十分钟），改 `figure.ts` 的姿势、站位、过杆以后跑一遍。
 - `site/scripts/limbo3d_check.py`：3D 舞台。无头浏览器只会软件画 WebGL，脚本用 `window.__limboGl` 强行要 3D，单机（七个人的人群、一个人轮流、仰、过、没过、横杆掉地再回来）、联机三部手机、跟着动的杆和歪着过、矮屏，读 `window.__limbo3d`（draw calls、三角形、每个人的姿势）并截图到 `$SHOTS` 下 `lb3d-*.png`，自己看。还有两个只在 dev 里有的钩子：`window.__limboSlow = 0.1` 把舞台的钟放慢（拍动作），`window.__limboCam = { yaw, pitch }` 换个角度看（90, 0 是正侧面）。
 - `site/scripts/watch_test.py limbo`（大屏对话的脚本，林波舞那段归这里）：三部手机加电视，经典两杆再盲仰；手机都开着假传感器，靠仰和超时定过没过。
 - `site/scripts/party_test.py`（单机和联机）：`limbo` 跑经典（单机先试没有传感器开不了、再开传感器玩；联机三部手机，一部不开，主人开始后它当观众）和盲仰，`limbo-variants` 跑稳住、跟着动的杆、歪着过和派对，`limbo-coach` 听提示音（开着声音的手机，记下页面起的每个振荡器，数两个音往下掉、往上走、嗒嗒、三下短响、嗡声和低响各几次）。`limbo-band` 听乐队（一个人连过四杆，每杆倒数时底鼓最短的间隔算出 bpm，一杆比一杆快，倒数底下有 riser）。传感器是假的（脚本发 deviceorientation），还有一个照着屏幕上的量角器做动作的假玩家。
@@ -115,6 +115,8 @@
 
 - 平台 · 全站设计：#261 把联机大厅的格子从 `.tile[data-tile]` 改成了 `.board-cell[data-tile]`，`party_test.py` 和 `watch_test.py` 里点格子的那一行选择器坏了，所有联机测试开不了游戏；这次顺手改成 `.lobby [data-tile=…]`，以后改大厅请一起改这两行。另外 `party_test.py` 的 `ORDER` 就是大厅里游戏的顺序（`ONLINE_GAMES`），不是测试分组的顺序，别往里加别的（林波舞 11-11 加过两个，11-12 拿掉了）。
 - 最佳称号（或打碟）：2026-11-11 晚 main 的 `check` 从 #340 合并起是红的（`engine.test.ts` 里「dj: a night of the host's songs」那条，8 个 FAIL 加一个 TypeError）。#332 合完那次全过，#338 合完也全过，#340 合完就红了：它新加的最佳称号测试走了共用的时钟和骰子，后面打碟那条测试按原来的点数写的。猜歌名的测试有个 `tuneTest` 把种子和时钟放回去，最佳称号的大概也要这么包一下。林波舞的三个 PR 没碰这些。
+- 平台（CI，2026-12-10）：`.github/workflows/site.yml` 的 `check` 里加了一行 `npx tsx tests/limbo-figure.test.ts`（跟在 `limbo-measure` 后面，CI 上跑 9 秒）。同一天 `visual` 红过一次，和代码无关：`npx playwright install --with-deps chromium` 那一步 apt 没取到 Ubuntu 的软件源（只取到 packages.microsoft.com），字体包全找不到；重跑就过。常出的话可以给这一步加个重试。
+- 平台 · 大屏（2026-12-10）：电视上的 3D 舞台跟着手机一起变了（#1365：站位靠左、过杆和跑回去的动作、相机略退远），`TvLimbo.tsx` 没动。
 - 平台 · 大屏（2026-12-10）：横杆到底后「都过了，最慢的出局」是新规则，`TvLimbo.tsx` 里这边加了三小处（有注释）：`slowest`（`v.out` 里又在 `v.passed` 里的人）、结果大字「全都过了！XX 最慢，出局」（红色那档）、底下那行到底时写「杆子到底了……」。电视还没有解说喊话（手机上每部只为自己的人喊，在 `hype.ts`）：要的话电视可以在 `useCue` 里对每个新过的人 `cheerFor(这一杆的角度)`，文件和预加载（`preloadHype()`）都是现成的，注意结果一出 `v.angle` 已经是下一杆的。
 - 平台 · 大屏：`TvLimbo.tsx` 认识四种新玩法（准备页的标签和那句话、杆子开着时的那句话按 `bar.kind` 写，跟着动的杆把 `sway` 传给 `LimboScene`，`parts.tsx` 的 `barTag`、`barHow` 可以直接用）；准备页「手机举在胸前往后仰」改成屏幕朝外、背面贴胸。（2026-11-19 全站设计做了：大屏 #364 的四种玩法搬到了 3D 舞台上，`side`、`sway` 传给 `LimboStage`，#687）
 - 平台 · 大屏：电视的 3D 舞台已经由这边换好（Steve 要同步）。#364（四种玩法）要在 `TvLimbo.tsx` 上重新对一下：那几行现在是 `<LimboStage angle level figures drawn=…>`，`side` 和 `sway` 照样传给它就行（和 `LimboScene` 同名）。`watch_test.py` 电视那段在无头浏览器里还是画出来的那版（没显卡），不用改。（2026-11-19 全站设计照这样做了，#687；电视上 3D 地面的边缘淡出）
