@@ -4,6 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { amountText, dollars, MILLI } from "../../engine/money";
+import type { Announcement } from "../../engine/announce";
 import type { Color } from "../../engine/look";
 import { weighed, type ShopKind, type Unit } from "../../engine/types";
 import { allCarts, copyText } from "../api";
@@ -709,6 +710,20 @@ export function Toast({ text, action, onAction }: { text: string | null; action?
 /** Text a merchant wrote, line breaks kept. Always as text: nothing in it is ever markup. */
 export function Lines({ text, class: className }: { text: string; class?: string }) {
   return <p class={`lines${className ? ` ${className}` : ""}`}>{text}</p>;
+}
+
+/** A megaphone: 店铺公告. */
+export const IconHorn = ({ size = 18 }: IconProps) => svg(size, <path d="M4 10.5v3a1 1 0 0 0 1 1h2.5l7 4V5.5l-7 4H5a1 1 0 0 0-1 1zM18 9.5a4 4 0 0 1 0 5M8.5 14.5V19" />, 2);
+
+/** 店铺公告: the line a shop hangs at the top of its page and of its group buys' (src/engine/announce.ts). Nothing when it has none. */
+export function Announce({ notice }: { notice: Announcement | null | undefined }) {
+  if (!notice) return null;
+  return (
+    <div class="announce" role="note" aria-label={t("announceLabel")}>
+      <IconHorn />
+      <Lines class="announce-words" text={notice.text} />
+    </div>
+  );
 }
 
 /** The merchant's word that the goods are in: what it means here (`line`), their own line on when and where, and anything more (`children`). */

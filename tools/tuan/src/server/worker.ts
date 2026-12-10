@@ -63,6 +63,7 @@
 //   POST /tuan/api/admin/applications/<shop>  answer an application: let the shop in, send it back, or say no
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
+import { announcedNow, readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
 import { timelineOf, type StepKind } from "../engine/timeline";
@@ -166,6 +167,7 @@ import {
   setShopSummary,
   setShopStamps,
   setShopInvite,
+  setShopNotice,
   rewardInvite,
   inviteGiftsOf,
   customersOf,
@@ -255,7 +257,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
   bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
-  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
+  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
   notfound: 404,
@@ -314,7 +316,8 @@ async function publicBook(db: D1Database, offerId: string): Promise<OfferBook | 
 
 // ---------- buyers ----------
 
-const cardOf = (shop: Shop): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null });
+/** A shop as anyone sees it (店铺公告: its notice only while it hangs). */
+const cardOf = (shop: Shop, now: number): ShopCard => ({ slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now) });
 
 /** A shop's own page. A shop the owner hasn't let in yet isn't there. */
 async function seeShop(db: D1Database, slug: string, now: number): Promise<Response> {
@@ -347,7 +350,7 @@ async function shopData(db: D1Database, slug: string, now: number): Promise<Shop
   const [said, latest] = await Promise.all([reviewSums(db, [shop.id]), shopReviews(db, shop.id, REVIEWS_SHOWN)]);
   const sum = said.get(shop.id);
   const reviews = { stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, shots: sum?.shots ?? 0, latest };
-  return { shop: cardOf(shop), store, offers, reviews, again: repeatShare(buyers, again), now } satisfies ShopPage;
+  return { shop: cardOf(shop, now), store, offers, reviews, again: repeatShare(buyers, again), now } satisfies ShopPage;
 }
 
 /** More of a shop's reviews: the next page, older than the last one shown. */
@@ -1330,7 +1333,7 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
-  return json({ shop: cardOf(shop), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null } satisfies MyShopPage);
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null } satisfies MyShopPage);
 }
 
 async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
@@ -1350,6 +1353,9 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   // (邀请有礼 the same way)
   const invite = raw && "invite" in raw ? readInviteTerms(raw.invite) : undefined;
   if (invite === "bad") return refuse("invite");
+  // (店铺公告 the same way: what it says and its last day, or null to take it down)
+  const notice = raw && "notice" in raw ? readAnnouncement(raw.notice, Date.now()) : undefined;
+  if (notice === "bad") return refuse("notice");
   await saveShopWords(db, shop.id, read.words);
   if (look?.ok) await saveShopLook(db, shop.id, look.look);
   // (shown on the tool's home or not: only when it's said, as a yes or a no)
@@ -1358,6 +1364,7 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
   if (typeof raw?.summary === "boolean") await setShopSummary(db, shop.id, raw.summary);
   if (stamps !== undefined) await setShopStamps(db, shop.id, stamps, Date.now());
   if (invite !== undefined) await setShopInvite(db, shop.id, invite);
+  if (notice !== undefined) await setShopNotice(db, shop.id, notice);
   return myShop(db, who, slug);
 }
 

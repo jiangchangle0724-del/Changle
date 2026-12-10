@@ -425,6 +425,8 @@ const STRINGS = {
   issueYourReply: { zh: "你的回复", en: "Your answer" },
   issueRefundNoted: { zh: "记下退了 {amount}", en: "Noted: {amount} given back" },
   liveIssue: { zh: "商家回复了你反馈的问题", en: "The shop answered about your order" },
+  // 店铺公告 (src/engine/announce.ts): what a reader of the screen hears before the shop's line
+  announceLabel: { zh: "店铺公告", en: "Shop notice" },
   giftFrom: { zh: "{shop} 送你的", en: "From {shop}" },
   giftUntil: { zh: "有效期至 {date}", en: "Good through {date}" },
   giftCoupon: { zh: "店铺券", en: "Shop coupon" },
