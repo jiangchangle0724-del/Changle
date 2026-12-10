@@ -8,7 +8,7 @@ import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -1633,6 +1633,53 @@ describe("订单有问题", () => {
   });
 });
 
+describe("订单动态", () => {
+  it("what happens to an order is kept, with when and who did it, for its shop's people to read back", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0151" })).data.order.code;
+    const read = (session?: string, of = code) => get<StepsPage>(`/my/orders/${of}/steps`, session ? { session } : {});
+    const told = async (of = code) => (await read(SESSION.leader, of)).data.steps.map((step) => [step.kind, step.who === "buyer" ? "buyer" : step.name, step.note].filter(Boolean).join(" "));
+    expect(await told()).toEqual(["placed buyer"]);
+    // nobody signed in, someone who doesn't run the shop, a code that's nothing
+    expect(said(await read())).toBe("401 signin");
+    expect(said(await read(SESSION.visitor))).toBe("404 notfound");
+    expect(said(await read(SESSION.leader, "ZZZZZZ"))).toBe("404 notfound");
+    // its buyer changes it; its shop confirms (again changes nothing, and says nothing), takes the money, takes that back, takes it again, hands it over
+    expect(said(await post(`/orders/${code}`, order(at, [["五常大米", 2000]], { phone: "604-555-0151" }), { tail: "0151" }))).toBe("ok");
+    for (const body of [{ do: "confirm" }, { do: "confirm" }, { do: "paid", on: true }, { do: "paid", on: false }, { do: "paid", on: true }]) expect(said(await move(code, body))).toBe("ok");
+    expect(said(await post(`/my/offers/${at.id}/orders`, { do: "picked", codes: [code] }, { session: SESSION.leader }))).toBe("ok");
+    expect(await told()).toEqual(["placed buyer", "changed buyer", "confirmed 团长", "paid 团长", "unpaid 团长", "paid 团长", "picked 团长"]);
+    // in its buyer's hands: a review, a problem, the shop's answer, settled (the same answer again says nothing new)
+    expect(said(await post(`/orders/${code}/review`, { stars: 4 }, { tail: "0151" }))).toBe("ok");
+    expect(said(await post(`/orders/${code}/issue`, { kind: "missing" }, { tail: "0151" }))).toBe("ok");
+    expect(said(await post(`/my/orders/${code}/issue`, { reply: "补给你", refund: 500 }, { session: SESSION.leader }))).toBe("ok");
+    expect(said(await post(`/my/orders/${code}/issue`, { reply: "补给你", refund: 500, closed: true }, { session: SESSION.leader }))).toBe("ok");
+    expect(said(await post(`/my/orders/${code}/issue`, { reply: "补给你", refund: 500, closed: true }, { session: SESSION.leader }))).toBe("ok");
+    expect((await told()).slice(7)).toEqual(["reviewed buyer 4", "issue buyer missing", "answered 团长 500", "settled 团长"]);
+    const steps = (await read(SESSION.leader)).data.steps;
+    expect(steps.every((step, at) => at === 0 || step.at >= steps[at - 1].at)).toBe(true);
+    // cancelled by its buyer, or by its shop; a delivery's tracking number, and what the scale said
+    const gone = (await place(at, [["五常大米", 1000]], { phone: "604-555-0152" })).data.order.code;
+    expect(said(await post(`/orders/${gone}/cancel`, {}, { tail: "0152" }))).toBe("ok");
+    expect(await told(gone)).toEqual(["placed buyer", "cancelled buyer"]);
+    const sent = (await place(at, [["五常大米", 3000], ["手切羊肉片", 1500]], { phone: "604-555-0153", how: "delivery", pickupId: undefined, ruleId: at.rule("列治文"), address: "8888 No. 3 Rd" })).data.order;
+    expect(said(await move(sent.code, { do: "track", track: "CP 1234" }))).toBe("ok");
+    expect(said(await move(sent.code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual: 1400 }] }))).toBe("ok");
+    expect(said(await move(sent.code, { do: "cancel" }))).toBe("ok");
+    expect(await told(sent.code)).toEqual(["placed buyer", "track 团长 CP 1234", "weighed 团长", "cancelled 团长"]);
+  });
+
+  it("an order from before steps were kept still says when it was placed, paid for and handed over", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0154" })).data.order.code;
+    expect(said(await move(code, { do: "paid", on: true }))).toBe("ok");
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    await env.DB.prepare("DELETE FROM order_steps WHERE order_code = ?").bind(code).run();
+    const steps = (await get<StepsPage>(`/my/orders/${code}/steps`, { session: SESSION.leader })).data.steps;
+    expect(steps.map((step) => `${step.kind} ${step.who} ${step.name}`.trim())).toEqual(["placed buyer", "paid shop", "picked shop"]);
+  });
+});
+
 describe("订单批量操作", () => {
   it("one move on many of a group buy's orders: each as from its card (its buyer told, 邀请有礼 thanked); those already so, cancelled, or another group buy's passed by; its people only", async () => {
     const at = await start();
@@ -3208,6 +3255,8 @@ describe("手机推送", () => {
     expect(pressed.data).toEqual({ t: "已确认", b: `本周大米团 · 周五到货 · 第 ${placed.data.order.seq} 单` });
     expect((await get<OrderPage>(`/orders/${code}`, { tail: "0134" })).data.order.status).toBe("confirmed");
     expect((await Promise.all(to(await pushed(), buyer.endpoint).map(buyer.read))).map((one) => one.t)).toEqual(["商家确认了你的订单"]);
+    // (订单动态: confirmed from the notification is kept as that phone's account's doing)
+    expect((await get<StepsPage>(`/my/orders/${code}/steps`, { session: SESSION.leader })).data.steps.map((step) => `${step.kind} ${step.name}`.trim())).toEqual(["placed", "confirmed leader@example.com"]);
     // again: already; cancelled: says so
     expect((await post<PushActed>("/push/act", { do: "confirm", pass: told.k })).data.t).toBe("这一单已经确认过了");
     expect(said(await move(code, { do: "cancel" }))).toBe("ok");

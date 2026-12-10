@@ -130,6 +130,12 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await scan("a problem's answer");
   await page.keyboard.press("Escape");
   await expect(page.locator(".sheet")).toHaveCount(0);
+  // 订单动态: an order's timeline
+  await page.locator(".order", { has: page.locator(".issue") }).getByRole("button", { name: "订单动态" }).click();
+  await expect(page.locator(".sheet .timeline-step").first()).toBeVisible();
+  await scan("an order's timeline");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sheet")).toHaveCount(0);
   await page.getByRole("button", { name: "备货单" }).click();
   await scan("its sheet of goods");
   await page.getByRole("button", { name: "分拣单" }).click();

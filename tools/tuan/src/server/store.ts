@@ -22,6 +22,7 @@ import { GIFT_CODE, GIFT_RECENT_DAYS, GIFT_TO_MAX, giftUntil, type Gift, type Gi
 import { tagsIn, tagsInUse, type CustomerNote } from "../engine/customers";
 import { ANSWERS_SHOWN } from "../engine/questions";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, listIn, type Issue, type IssueAnswer, type NewIssue } from "../engine/issue";
+import { STEP_KINDS, STEP_NOTE_MAX, STEPS_MAX, type Step, type StepKind } from "../engine/timeline";
 import { INVITE_GIFTS_MAX, INVITE_WINDOW_DAYS, inviteBatch, inviteTermsIn, isInviteBatch, type InviteTerms } from "../engine/invite";
 import { multiFrom } from "../engine/multi";
 import { pricedAt, type Sale } from "../engine/sale";
@@ -508,6 +509,25 @@ export async function answerIssue(db: D1Database, code: string, answer: IssueAns
     .prepare("UPDATE issues SET reply = ?, refund = ?, replied_at = ?, closed_at = CASE WHEN ? = 0 THEN NULL ELSE COALESCE(closed_at, ?) END WHERE order_code = ?")
     .bind(answer.reply, answer.refund, now, answer.closed ? 1 : 0, now, code)
     .run();
+}
+
+// ---------- 订单动态 (src/engine/timeline.ts) ----------
+
+/** Something that happened to an order, kept: by its buyer (`name` null) or by one of its shop's people. */
+export async function noteStep(db: D1Database, code: string, kind: StepKind, name: string | null, now: number, note = ""): Promise<void> {
+  await db
+    .prepare("INSERT INTO order_steps (order_code, at, kind, who, name, note) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(code, now, kind, name === null ? "buyer" : "shop", Array.from(name ?? "").slice(0, STEP_NOTE_MAX).join(""), Array.from(note).slice(0, STEP_NOTE_MAX).join(""))
+    .run();
+}
+
+/** The steps kept for an order, in the order they were kept. */
+export async function stepsOf(db: D1Database, code: string): Promise<Step[]> {
+  const { results } = await db.prepare("SELECT at, kind, who, name, note FROM order_steps WHERE order_code = ? ORDER BY id LIMIT ?").bind(code, STEPS_MAX).all<Row>();
+  return results.flatMap((row) => {
+    const kind = STEP_KINDS.find((one) => one === row.kind);
+    return kind ? [{ at: num(row.at), kind, who: row.who === "buyer" ? ("buyer" as const) : ("shop" as const), name: text(row.name), note: text(row.note) }] : [];
+  });
 }
 
 /** How many numbers each choice of who reaches, at most GIFT_TO_MAX each. */

@@ -170,7 +170,8 @@ test("a group buy's orders: confirm, paid, weigh, cancel, and the sheets match a
   await expect(due).toHaveText("应收 $144.02 · 已收款 $89.50");
   await page.getByRole("button", { name: "已取消 1" }).click();
   await expect(card("Leo").locator(".chip")).toHaveText("已取消");
-  await expect(card("Leo").getByRole("button")).toHaveCount(1); // only the address's copy button is left
+  await expect(card("Leo").getByRole("button")).toHaveCount(2); // only the address's copy button and the way to its timeline (订单动态) are left
+  await expect(card("Leo").getByRole("button", { name: "订单动态" })).toBeVisible();
   const theirs = await request.get(`/tuan/api/orders/${leo.order.code}`, { headers: { "x-tail": "0199" } });
   expect(((await theirs.json()) as typeof leo).order.status).toBe("cancelled");
 
@@ -1468,4 +1469,33 @@ test("订单有问题: a buyer says what went wrong from the order's page; the m
   await expect(buyer.locator(".live")).toHaveCount(0);
   await expect(buyer.getByText("不好意思，这盒的钱退给你")).toBeVisible();
   await expect(buyer.getByText("商家记下：退回 $13.50")).toBeVisible();
+});
+
+test("订单动态: an order's card opens its timeline: what its buyer and its shop's people did, in order, each with when", async ({ browser, request }) => {
+  const at = await start(request);
+  const code = (await order(request, at.id, { name: "王小美", phone: "604 555 0181" }, [["五常大米 10kg", 1000]])).order.code;
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${at.id}`);
+  const card = merchant.locator(`#order-${code}`);
+  await card.getByRole("button", { name: "确认", exact: true }).click();
+  await expect(card.locator(".chip-good")).toBeVisible();
+  await card.getByRole("button", { name: "已收款" }).click();
+  await expect(card.getByRole("button", { name: "已收款" })).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: "订单动态" }).click();
+  const sheet = merchant.getByRole("dialog", { name: "第 1 单的动态（王小美）" });
+  await expect(sheet.locator(".timeline-step")).toHaveCount(3);
+  await expect(sheet.locator(".timeline-step").nth(0)).toContainText("顾客下单");
+  await expect(sheet.locator(".timeline-step").nth(1)).toContainText("团长 确认了订单");
+  await expect(sheet.locator(".timeline-step").nth(2)).toContainText("团长 标为已收款");
+  // (the buyer's own steps are told from the shop's)
+  await expect(sheet.locator('.timeline-step[data-who="buyer"]')).toHaveCount(1);
+  await fits(merchant, "an order's timeline");
+  await merchant.keyboard.press("Escape");
+  await expect(merchant.locator(".sheet")).toHaveCount(0);
+  // cancelled: its card still has the way in, and the timeline says who cancelled
+  expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "cancel" } })).ok()).toBe(true);
+  await merchant.reload();
+  await merchant.getByRole("button", { name: /^已取消/ }).click();
+  await merchant.locator(`#order-${code}`).getByRole("button", { name: "订单动态" }).click();
+  await expect(merchant.getByRole("dialog").locator(".timeline-step").last()).toContainText("团长 取消了订单");
 });

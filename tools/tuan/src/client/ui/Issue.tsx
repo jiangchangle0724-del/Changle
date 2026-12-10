@@ -12,6 +12,8 @@ import { IconCheck, Lines, money, Sheet } from "./common";
 import { PhotoPicks, PhotoRow } from "./Reviews";
 
 const KIND_WORDS: Record<IssueKind, Key> = { missing: "issueMissing", damaged: "issueDamaged", wrong: "issueWrong", other: "issueOther" };
+/** A problem's kind in words (订单动态 says it too); one this doesn't know reads as "something else". */
+export const issueKindWord = (kind: string): string => t(KIND_WORDS[ISSUE_KINDS.find((one) => one === kind) ?? "other"]);
 
 /** What was raised, as both sides read it: its kind and when, the goods it's about, the words, the pictures (`name`: whose they are). */
 export function IssueSaid({ issue, lines, name }: { issue: Issue; lines: readonly { itemId: string; name: string }[]; name: string }) {

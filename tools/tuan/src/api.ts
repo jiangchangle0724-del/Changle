@@ -3,6 +3,7 @@
 import type { CustomerNote } from "./engine/customers";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
+import type { Step } from "./engine/timeline";
 import type { StampState, StampTerms } from "./engine/stamps";
 import type { Gift, GiftWho } from "./engine/gifts";
 import type { ApplyError } from "./engine/apply";
@@ -775,6 +776,11 @@ export type OrderMove =
 /** What a merchant does to a group buy. */
 /** What a merchant does to a group buy: open it, close it, say the goods are in (with a line on when and where), or take that back. */
 export type OfferMove = { do: "open" } | { do: "close" } | { do: "arrived"; note: string } | { do: "unarrived" };
+
+/** 订单动态: an order's timeline, the oldest first, for its shop's people (src/engine/timeline.ts). */
+export interface StepsPage {
+  steps: Step[];
+}
 
 /** A new group buy's id, or a shop's address. */
 export interface Made {

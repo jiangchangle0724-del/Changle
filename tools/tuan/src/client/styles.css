@@ -6527,3 +6527,57 @@ html[data-step="back"]::view-transition-new(apply-step) {
   margin-bottom: var(--space-2);
   padding: 0;
 }
+
+/* 订单动态 (MyOffer.tsx): the way in at an order's card's foot; in its sheet each step on a rail down
+   the left, a dot for each (the shop's own filled, its buyer's ringed), what was done and when */
+.order-steps {
+  align-self: flex-start;
+  gap: var(--space-1);
+  color: var(--color-text-2);
+}
+.timeline {
+  display: flex;
+  flex-direction: column;
+}
+.timeline-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--space-4) minmax(0, 1fr);
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+.timeline-step:last-child {
+  padding-bottom: 0;
+}
+.timeline-step::before {
+  content: "";
+  position: absolute;
+  top: var(--space-6);
+  bottom: calc(var(--space-1) * -1);
+  left: calc(var(--space-4) / 2 - 1px);
+  width: 2px;
+  border-radius: var(--r-pill);
+  background: var(--color-line-soft);
+}
+.timeline-step:last-child::before {
+  display: none;
+}
+.timeline-dot {
+  justify-self: center;
+  width: 12px;
+  height: 12px;
+  margin-top: var(--space-2);
+  border: 2px solid var(--color-text-3);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+}
+.timeline-step[data-who="shop"] .timeline-dot {
+  border-color: var(--press);
+  background: var(--press);
+}
+.timeline-said {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
