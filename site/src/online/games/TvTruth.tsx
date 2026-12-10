@@ -1,7 +1,7 @@
 import { Eye, Flame } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { PorcelainDefs } from "../../components/Dish";
-import { BottleBeam, BottleDefs, BottleGhosts, BottleGlass, PlateMarks, useBottleIds, useBottleTrail } from "../../games/TruthBottle";
+import { BottleBeam, BottleDefs, BottleGhosts, BottleGlass, BottleShade, PlateMarks, PlateShadow, useBottleIds, useBottleTrail } from "../../games/TruthBottle";
 import { useFateFlicker } from "../../games/TruthReveal";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { WhisperCoin } from "../../games/TruthWhisper";
@@ -48,7 +48,8 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const bottle = useRef<SVGGElement>(null);
   const ghosts = useRef<(SVGUseElement | null)[]>([]);
   const faces = useRef<(Element | null)[]>([]);
-  const refs = useMemo(() => ({ bottle, ghosts, seats: faces }), []);
+  const shade = useRef<SVGPathElement | null>(null);
+  const refs = useMemo(() => ({ bottle, ghosts, seats: faces, shade }), []);
   useBottleTrail(table.rotation, count, refs);
 
   // the room and its sounds: a heartbeat as the bottle crawls, a flash and the heat's sting when it
@@ -175,7 +176,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
       game="truth"
       className={`tvtd is-${v.phase}`}
       phase={v.phase}
-      set={<TruthRoom className="is-tv" heat={v.heat} mood={mood} flash={flash} />}
+      set={<TruthRoom inline className="is-tv" heat={v.heat} mood={mood} flash={flash} />}
       round={
         <RoundTag>
           {v.heat >= 2 ? <Flame size={26} strokeWidth={2.6} aria-hidden="true" /> : null}
@@ -188,10 +189,12 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           <PorcelainDefs />
           <BottleDefs id={id} reach={REACH} />
           <circle cx={180} cy={180} r={176} fill="url(#lampPool)" />
-          <circle cx={180} cy={180} r={104} fill="url(#plate)" filter="url(#dishShadow)" />
+          <PlateShadow id={id} r={104} />
+          <circle cx={180} cy={180} r={104} fill="url(#plate)" />
           <circle cx={180} cy={180} r={96} fill="none" stroke="var(--line)" strokeWidth={1.6} opacity={0.9} />
           <PlateMarks slots={count} r={104} />
           {pickedAt >= 0 && <BottleBeam id={id} at={pickedAt} slots={count} seat={players[pickedAt].id} reach={REACH} />}
+          <BottleShade refs={shade} />
           <BottleGhosts id={id} refs={ghosts} />
           <g ref={bottle}>
             <BottleGlass id={id} landed={pickedAt >= 0} />

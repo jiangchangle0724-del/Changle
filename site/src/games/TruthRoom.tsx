@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import type { MotionValue } from "motion/react";
 import type { Heat } from "../data/truthDare";
 import { haptic } from "../lib/sfx";
@@ -9,12 +10,13 @@ import "./TruthDare.css";
  * The room around the table, behind everything on the screen: the game's light grows with the heat
  * (a glow at mild, a warm flush at spicy, red light and embers at 特辣), the edges go dark while the
  * bottle spins so the table is all you see, and the room flashes when it lands on someone. Reduced
- * motion keeps the light and drops the movement.
+ * motion keeps the light and drops the movement. `inline`: draw it where it stands (the big screen's
+ * stage) rather than behind the whole page.
  */
 export type RoomMood = "still" | "fast" | "slow" | "picked" | "card" | "secret";
 
 /** where the embers rise from, how big, how fast: fixed, so every screenshot is the same */
-const EMBERS = Array.from({ length: 16 }, (_, i) => ({
+const EMBERS = Array.from({ length: 12 }, (_, i) => ({
   x: (i * 37 + 11) % 100,
   size: 1 + (i % 3),
   dur: 7 + ((i * 53) % 50) / 10,
@@ -22,12 +24,18 @@ const EMBERS = Array.from({ length: 16 }, (_, i) => ({
   sway: ((i % 4) - 1.5) * 2,
 }));
 
-export function TruthRoom({ heat, mood, flash, className = "" }: { heat: Heat; mood: RoomMood; flash: number; className?: string }) {
-  return (
-    <div className={`truth-room ${className}`} data-heat={heat} data-mood={mood} aria-hidden="true">
-      <div className="truth-room-wash" />
+export function TruthRoom({ heat, mood, flash, inline = false, className = "" }: { heat: Heat; mood: RoomMood; flash: number; inline?: boolean; className?: string }) {
+  const room = (
+    <div
+      className={`truth-room ${className}`}
+      data-heat={heat}
+      data-mood={mood}
+      aria-hidden="true"
+      // outside the page the game's gel isn't inherited: the page's light is the same color (App, NetFrame)
+      style={inline ? undefined : ({ "--gel": "var(--light)" } as CSSProperties)}
+    >
+      <div className="truth-room-light" />
       <div className="truth-room-pulse" />
-      <div className="truth-room-lamp" />
       {heat === 3 && (
         <div className="truth-room-embers">
           {EMBERS.map((e, i) => (
@@ -35,10 +43,14 @@ export function TruthRoom({ heat, mood, flash, className = "" }: { heat: Heat; m
           ))}
         </div>
       )}
-      <div className="truth-room-vignette" />
+      <div className="truth-room-shade" />
       {flash > 0 && <div key={flash} className="truth-room-flash" />}
     </div>
   );
+  // On a phone the room sits beside the site's own room light, outside the page: inside it, every
+  // frame of a spin redrew the room under the bottle, six times the work in WebKit at 3x (12-04).
+  // The big screen lights its own stage (`inline`).
+  return inline ? room : createPortal(room, document.body);
 }
 
 /**

@@ -111,9 +111,11 @@ export function startBed(first: Heat): Bed | null {
   let step = 0;
   let next = c.currentTime + 0.1;
   let dead = false;
+  // Notes are booked half a second ahead: a phone busy drawing for a moment must not leave the
+  // groove with gaps (Steve heard the sound stutter after a while, 12-04).
   const timer = window.setInterval(() => {
     if (dead) return;
-    const horizon = c.currentTime + 0.15;
+    const horizon = c.currentTime + 0.5;
     // back from a hidden tab: skip what was missed rather than play it all at once
     if (next < c.currentTime - 0.05) next = c.currentTime + 0.05;
     while (next < horizon) {
@@ -128,7 +130,7 @@ export function startBed(first: Heat): Bed | null {
       step++;
       next += stepS;
     }
-  }, 30);
+  }, 60);
 
   return {
     heat(h) {

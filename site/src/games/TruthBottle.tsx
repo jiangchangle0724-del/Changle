@@ -19,12 +19,12 @@ const OUTLINE = "M 164 236 L 164 152 C 164 134 170 130 174 118 L 174 98 L 186 98
  * phones' TruthBottle and the big screen (online/games/TvTruth.tsx) draw the same bottle with these.
  */
 
-export type BottleIds = { glass: string; wine: string; body: string; clip: string; beam: string; glow: string };
+export type BottleIds = { glass: string; wine: string; body: string; clip: string; beam: string; glow: string; shade: string };
 
 /** ids for one bottle's gradients (several bottles can share a page) */
 export function useBottleIds(): BottleIds {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  return useMemo(() => ({ glass: `tbg${uid}`, wine: `tbw${uid}`, body: `tbb${uid}`, clip: `tbc${uid}`, beam: `tbm${uid}`, glow: `tbl${uid}` }), [uid]);
+  return useMemo(() => ({ glass: `tbg${uid}`, wine: `tbw${uid}`, body: `tbb${uid}`, clip: `tbc${uid}`, beam: `tbm${uid}`, glow: `tbl${uid}`, shade: `tbs${uid}` }), [uid]);
 }
 
 /** The glass, the wine and the light's gradients; `reach`: how far the beam runs from the middle. */
@@ -53,8 +53,26 @@ export function BottleDefs({ id, reach = 150 }: { id: BottleIds; reach?: number 
         <stop offset="0%" className="beam-stop" stopOpacity={0.7} />
         <stop offset="100%" className="beam-stop" stopOpacity={0} />
       </radialGradient>
+      {/* the plate's shadow, soft at the edge */}
+      <radialGradient id={id.shade}>
+        <stop offset="0%" className="shade-stop" stopOpacity={0.6} />
+        <stop offset="82%" className="shade-stop" stopOpacity={0.55} />
+        <stop offset="100%" className="shade-stop" stopOpacity={0} />
+      </radialGradient>
     </defs>
   );
+}
+
+/**
+ * The shadows under the plate and under the bottle, drawn as plain shapes. They used to be an SVG
+ * drop-shadow filter, which made a phone redraw the whole table every frame of a spin with the
+ * room's light behind it (WebKit, three times as long per frame; Steve heard the sound stutter, 12-04).
+ */
+export function PlateShadow({ id, r = 100 }: { id: BottleIds; r?: number }) {
+  return <circle cx={180} cy={186} r={r + 12} fill={`url(#${id.shade})`} />;
+}
+export function BottleShade({ refs }: { refs: MutableRefObject<SVGPathElement | null> }) {
+  return <path ref={refs} d={OUTLINE} className="bottle-shade" />;
 }
 
 /** The plate's rim catching the room's light, and a notch for each seat. */
@@ -108,7 +126,7 @@ export function BottleGhosts({ id, refs }: { id: BottleIds; refs: MutableRefObje
 /** The bottle itself: body, wine, cap, label and the light on the glass. Inside the group that turns. */
 export function BottleGlass({ id, landed }: { id: BottleIds; landed: boolean }) {
   return (
-    <g filter="url(#dishShadow)" className={landed ? "bottle-lands" : undefined}>
+    <g className={landed ? "bottle-lands" : undefined}>
       <g id={id.body}>
         <path d={OUTLINE} fill={`url(#${id.glass})`} />
         {/* the wine inside, lying along the glass; it rocks when the bottle stops */}
@@ -139,7 +157,13 @@ export function BottleGlass({ id, landed }: { id: BottleIds; landed: boolean }) 
 export function useBottleTrail(
   rotation: MotionValue<number>,
   slots: number,
-  refs: { bottle: RefObject<SVGGElement | null>; ghosts: MutableRefObject<(SVGUseElement | null)[]>; seats: MutableRefObject<(Element | null)[]> },
+  refs: {
+    bottle: RefObject<SVGGElement | null>;
+    ghosts: MutableRefObject<(SVGUseElement | null)[]>;
+    seats: MutableRefObject<(Element | null)[]>;
+    /** the bottle's shadow: it turns with the bottle, a little below it */
+    shade?: MutableRefObject<SVGPathElement | null>;
+  },
 ) {
   const n = Math.max(1, slots);
   useEffect(() => {
@@ -158,8 +182,12 @@ export function useBottleTrail(
       for (const g of refs.ghosts.current) if (g) g.style.opacity = "0";
       mark(-1);
     };
-    const apply = (r: number) => {
+    const turn = (r: number) => {
       refs.bottle.current?.setAttribute("transform", `rotate(${-r} 180 180)`);
+      refs.shade?.current?.setAttribute("transform", `translate(0 6) rotate(${-r} 180 180)`);
+    };
+    const apply = (r: number) => {
+      turn(r);
       const t = performance.now();
       const dt = Math.max(1, t - lastT);
       const d = r - last;
@@ -182,7 +210,7 @@ export function useBottleTrail(
       if (idle !== null) window.clearTimeout(idle);
       idle = window.setTimeout(calm, 170);
     };
-    refs.bottle.current?.setAttribute("transform", `rotate(${-rotation.get()} 180 180)`);
+    turn(rotation.get());
     const unsub = rotation.on("change", apply);
     return () => {
       unsub();
@@ -236,7 +264,8 @@ export function TruthBottle({
   const bottle = useRef<SVGGElement>(null);
   const ghosts = useRef<(SVGUseElement | null)[]>([]);
   const seatEls = useRef<(Element | null)[]>([]);
-  const refs = useMemo(() => ({ bottle, ghosts, seats: seatEls }), []);
+  const shade = useRef<SVGPathElement | null>(null);
+  const refs = useMemo(() => ({ bottle, ghosts, seats: seatEls, shade }), []);
   const slots = Math.max(1, count);
   const step = 360 / slots;
   useBottleTrail(rotation, slots, refs);
@@ -265,7 +294,8 @@ export function TruthBottle({
       <PorcelainDefs />
       <BottleDefs id={id} />
       <circle cx={180} cy={180} r={170} fill="url(#lampPool)" />
-      <circle cx={180} cy={180} r={100} fill="url(#plate)" filter="url(#dishShadow)" />
+      <PlateShadow id={id} />
+      <circle cx={180} cy={180} r={100} fill="url(#plate)" />
       <circle cx={180} cy={180} r={92} fill="none" stroke="var(--line)" strokeWidth={1.6} opacity={0.9} />
       <circle cx={180} cy={180} r={86} fill="none" stroke="var(--line)" strokeWidth={0.8} opacity={0.6} />
       <PlateMarks slots={slots} />
@@ -311,6 +341,7 @@ export function TruthBottle({
         );
       })}
 
+      <BottleShade refs={shade} />
       <BottleGhosts id={id} refs={ghosts} />
       {/* the bottle: points up when rotation is 0 */}
       <g ref={bottle} transform={`rotate(${-rotation.get()} 180 180)`}>
