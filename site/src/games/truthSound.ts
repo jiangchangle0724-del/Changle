@@ -21,7 +21,8 @@ function knock(peak: number, at = 0) {
 function crackle(seconds: number, peak: number, at = 0) {
   const b = bus();
   if (!b) return;
-  for (let i = 0; i < Math.round(seconds * 14); i++) {
+  // a handful is enough to hear embers; every spark is a few audio nodes for the phone to run
+  for (let i = 0; i < Math.round(seconds * 6); i++) {
     burst(b, {
       at: at + Math.random() * seconds,
       dur: 0.002,

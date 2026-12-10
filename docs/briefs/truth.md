@@ -86,6 +86,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-10 Truth or Dare: the sound no longer stutters after a while (the room stops redrawing under the spinning bottle)
 - 2026-12-03 Truth or Dare on the big screen: the phones' room and bottle, the beam, and a whisper's name and coin
 - 2026-12-02 Truth or Dare: a room that follows the heat, a bottle you can feel, and a sound for every moment
 - 2026-12-02 Truth or Dare: an extreme heat (特辣) with 78 harsher cards, and a limit to stay out of it
@@ -109,3 +110,4 @@
 - 2026-12-02 特辣合并后，转盘那边同一时间也开始用 `Heat`（只认 1 和 2），main 的类型检查断了一会儿，转盘对话已经修好（624feef6）。以后改 `Heat`、`Prompt` 这类别的游戏也在用的类型，合并前先拉一次最新的 main 跑 tsc。
 - 2026-12-03 大屏照手机做（见「定过的事」）。查过：`watch_test.py truth`（1080p、720p、只看的手机，题目不上屏）全过；四部手机加大屏在特辣连玩：火星、残影、扫过的人、光、两圈、听天由命、发烫的盖子、悄悄话的点名和硬币都截了图；手机的 `truth_check.py` 单机和联机重跑全过（瓶子拆成零件以后手机画面一样）。
 - 2026-12-03 Steve 问要不要转达盖子读屏的事：一行字，这边直接改了。`i18n.ts` 的 `liftLid` 中文从「点开」改成「点一下揭开」，和盖子上写的一样（axe 的 label-content-name-mismatch 没了，用这个盖子的游戏都受益，画面不变）。
+- 2026-12-04 Steve：「玩了一会声音会出现卡顿」。在 WebKit（iPhone Safari 用的引擎）里按 iPhone 的 3 倍清晰度量了每一帧的时间：沉浸感大改之后，转瓶子时一帧要 140 毫秒左右，大改之前是 22 毫秒，选真心话大冒险时也一直很忙。原因有三个：房间放在页面里面，它一呼一吸、火星在飘，瓶子每转一帧都要把瓶子底下的房间重画一遍；被指到的座位光圈一直在一亮一暗，整张桌子每帧重画；瓶子和盘子的影子用的是 SVG 滤镜。手机一直这么忙，背景音乐排音符就会赶不上，听起来就是卡。改了：房间挪到页面外面，和网站自己的房间光放在一起，只剩三层、画一次；瓶子转的时候和刚停下时，房间的呼吸和火星先停住；座位光圈和盘子边不再闪；影子改成普通形状；揭开后卡片的光单独淡入；火花不用模糊阴影。背景音乐提前半秒排好音符（原来 0.15 秒），火花的噼啪声少一半多。改完同样条件下：转瓶子一帧 22 毫秒、选的时候 16 毫秒，和大改之前一样；停下那一下和揭开那一下还有几帧比较重，只是一瞬间。大屏也用同一个房间和瓶子，一起变轻了。量的脚本在 `/home/claude/truth-check/perf_cmp.py`（不在仓库里）：同一台机器上把大改之前的版本和现在的版本各开一个，WebKit、3 倍清晰度轮流量。
