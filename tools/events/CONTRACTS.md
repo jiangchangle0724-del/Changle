@@ -505,8 +505,11 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   in Cloudflare's cache where it was asked (the Cache API) for its `max-age` (five minutes; a
   picture a day), under a key with the language picked and only the address's parts the pages read
   (`area`, `cat`, `day`, `price`, `q`, `view`), so `?utm_source=…` finds the same page; the answer
-  kept says `x-go-kept: 1`. Never the owner's pages, the status, the preview. A kept page can be
-  five minutes behind a publish. And each isolate keeps the list it read for a minute (`published`
+  kept says `x-go-kept: 1`, and how long is left of its own five minutes (`max-age`, counted from
+  its `age`): Cloudflare hands a kept answer back with the zone's own browser time in
+  `cache-control` (four hours on changle.ca), so the copy kept carries what the answer said
+  (`x-go-said`), and one past its time is made again. Never the owner's pages, the status, the
+  preview. A kept page can be five minutes behind a publish. And each isolate keeps the list it read for a minute (`published`
   in `src/worker.ts`). A search looks through each event once (it took 9 of a request's 10 ms).
 - `GET /go/api/events?from=YYYY-MM-DD&to=YYYY-MM-DD&cat=a,b&area=x,y&tag=free,kids`
 - `GET /go/api/events.ics` with the same filters: a calendar to subscribe to (`src/ics.ts`, task C6),

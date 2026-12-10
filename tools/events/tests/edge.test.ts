@@ -45,11 +45,21 @@ describe("the key a page is kept under", () => {
   });
 });
 
-/** A cache of its own, as the Cache API keeps answers: by address. */
-function store() {
+/**
+ * A cache of its own, as Cloudflare's keeps answers: by address, given back with how old the copy is
+ * (`age`) and with the zone's own browser time in `cache-control`, four hours on changle.ca.
+ */
+function store(age = 0) {
   const kept = new Map<string, Response>();
   const cache = {
-    match: async (req: Request) => kept.get(req.url)?.clone(),
+    match: async (req: Request) => {
+      const res = kept.get(req.url)?.clone();
+      if (!res) return undefined;
+      const out = new Response(res.body, res);
+      out.headers.set("cache-control", "public, max-age=14400");
+      out.headers.set("age", String(age));
+      return out;
+    },
     put: async (req: Request, res: Response) => void kept.set(req.url, res),
   } as unknown as Cache;
   return { kept, cache };
@@ -67,10 +77,36 @@ describe("an answer kept at the edge", () => {
     expect(kept.get("https://changle.ca/go?lang=zh")!.headers.get("vary")).toBeNull();
     const again = await edged(cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make);
     expect([again.status, again.headers.get("x-go-kept"), again.headers.get("vary"), again.headers.get("cache-control"), await again.text()]).toEqual([200, "1", "Accept-Language", "public, max-age=300", "<p>page</p>"]);
+    expect([again.headers.get("age"), again.headers.get("x-go-said")]).toEqual([null, null]);
     expect(make).toHaveBeenCalledTimes(1);
     // the other language is another page
     await edged(cache, "https://changle.ca/go?lang=en", (p) => later.push(p), make);
     expect(make).toHaveBeenCalledTimes(2);
+  });
+
+  it("says how long is left of its own five minutes, not the cache's four hours; past them it's made again", async () => {
+    const make = vi.fn(page("public, max-age=300"));
+    const later: Promise<unknown>[] = [];
+    const young = store(0);
+    await edged(young.cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make);
+    await Promise.all(later);
+    // two minutes on: three left
+    const mid = store(120);
+    mid.kept.set("https://changle.ca/go?lang=zh", young.kept.get("https://changle.ca/go?lang=zh")!.clone());
+    const res = await edged(mid.cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make);
+    expect([res.headers.get("x-go-kept"), res.headers.get("cache-control"), res.headers.get("age")]).toEqual(["1", "public, max-age=180", null]);
+    expect(make).toHaveBeenCalledTimes(1);
+    // five minutes on (a cache that kept it longer than it said): made again, and that one kept
+    const old = store(300);
+    old.kept.set("https://changle.ca/go?lang=zh", young.kept.get("https://changle.ca/go?lang=zh")!.clone());
+    const fresh = await edged(old.cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make);
+    expect([fresh.headers.get("x-go-kept"), fresh.headers.get("cache-control")]).toEqual([null, "public, max-age=300"]);
+    expect(make).toHaveBeenCalledTimes(2);
+    // a copy that doesn't say (kept by the first version, for a few minutes of 10 December): made again
+    const bare = store(10);
+    bare.kept.set("https://changle.ca/go?lang=zh", new Response("<p>old</p>", { headers: { "content-type": "text/html", "cache-control": "public, max-age=300" } }));
+    expect(await (await edged(bare.cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make)).text()).toBe("<p>page</p>");
+    await Promise.all(later);
   });
 
   it("not a page that says not to keep it, and not one that isn't there", async () => {
@@ -122,6 +158,7 @@ describe("through the Worker", () => {
       await env.CACHE.put(LIVE_KEY, JSON.stringify(list("The Second Show")));
       const again = await ask("https://changle.ca/go/?cat=concerts&utm_source=wechat", { "accept-language": "en-CA,en;q=0.9" });
       expect([again.res.status, again.res.headers.get("x-go-kept"), again.res.headers.get("vary")]).toEqual([200, "1", "Accept-Language"]);
+      expect(Number(/^public, max-age=(\d+)$/.exec(again.res.headers.get("cache-control") ?? "")?.[1])).toBeLessThanOrEqual(300);
       expect(again.text).toBe(first.text);
       // in Chinese it's another page: drawn now (from the list this Worker read a moment ago)
       const zh = await ask("https://changle.ca/go/?cat=concerts", { "accept-language": "zh-CN" });
