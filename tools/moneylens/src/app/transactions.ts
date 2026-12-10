@@ -129,6 +129,50 @@ export function makeRule(store: Store, rule: Rule): Changed {
   return outcome(store.add("rule", BOOK, { ...rule, made: firstTime(store, rule.made) }));
 }
 
+/**
+ * Words a rule is never learned from by themselves: they say how money moved, not whom it went to. A line of these alone
+ * ("E-TRANSFER TO", "BILL PAYMENT") is filed one at a time, or by a rule the person writes.
+ */
+const HOW_MONEY_MOVES = new Set(["E", "TRANSFER", "TRANSFERS", "TRANSFERT", "ETRANSFER", "ETFR", "TFR", "TRF", "TRSF", "XFER", "VIREMENT", "TO", "FROM", "DE", "A", "AU", "PAYMENT",
+  "PAYMENTS", "PAIEMENT", "PYMT", "PMT", "PAY", "BILL", "DEPOSIT", "DEPOT", "WITHDRAWAL", "RETRAIT", "ATM", "ABM", "CHEQUE", "CHQ", "CHECK", "CASH", "FEE", "FEES", "FRAIS", "INTEREST",
+  "SERVICE", "CHARGE", "CHARGES", "MONTHLY", "ACCOUNT", "BANK", "BANKING", "ONLINE", "INTERNET", "MOBILE", "SEND", "SENT", "RECEIVE", "RECEIVED", "MONEY", "REFUND", "ADJUSTMENT", "MISC",
+  "DIRECT", "DEBIT", "CREDIT", "MEMO", "BRANCH", "TRANSACTION", "PURCHASE", "POS", "INTERAC", "AUTODEPOSIT", "THANK", "YOU", "MERCI", "PREAUTHORIZED", "ADVANCE", "BALANCE", "REVERSAL",
+  "CORRECTION", "THE", "AND", "INC", "LTD", "CORP", "CO"]);
+
+/** Do these words name someone a rule can be learned for without asking: one word at least that is not about how money moves, three letters or more (or not in Latin letters), and not a number? */
+export function learnable(words: string): boolean {
+  return phraseOf(words).split(" ").some((word) => !HOW_MONEY_MOVES.has(word) && !/^\d+$/.test(word) && (word.length >= 3 || /[^\u0000-\u007f]/.test(word)));
+}
+
+/** What was learned from a choice: the rule made, and how many other lines it filed. */
+export type Learned = { rule: Rule; filed: number };
+
+/**
+ * A category chosen for one line, and learned for the lines like it: the line is filed (`choose`), and a rule is made
+ * from its merchant's words, so that the lines of that merchant nothing has filed, and the ones a later statement
+ * brings, are filed the same way without being asked about one by one.
+ *
+ * Learned without asking only where nothing is moved: the rule files lines and re-files none (CLS-2: what a rule would
+ * take out of another category is shown first, as `offer`, for the person to say), its words name someone
+ * (`learnable`), and the person has no rule or name of their own that already files this merchant (then this choice is
+ * an exception to it: `offer` is the rule it could become, or null when theirs says the same).
+ */
+export function chooseAndLearn(store: Store, id: string, category: string | null): { ok: true; learned: Learned | null; offer: Offer | null } | Extract<Changed, { ok: false }> {
+  const chosen = choose(store, id, category);
+  if (!chosen.ok) return chosen;
+  const txn = txns(store).find((t) => t.id === id);
+  if (category === null || !txn || txn.pair !== undefined || txn.splits?.length) return { ok: true, learned: null, offer: null };
+  const offer = offerRule(store, ruleWords(txn), category);
+  if (!offer) return { ok: true, learned: null, offer: null };
+  // (what files this line with the person's choice set aside)
+  const { category: _chosen, ...bare } = txn;
+  const before = classify(bare, bookOf(store));
+  if (before.source === "rule" || before.source === "alias") return { ok: true, learned: null, offer: before.category === category ? null : offer };
+  if (!learnable(offer.rule.text ?? "") || offer.changes.some((change) => change.from.category !== null)) return { ok: true, learned: null, offer };
+  if (!makeRule(store, offer.rule).ok) return { ok: true, learned: null, offer };
+  return { ok: true, learned: { rule: offer.rule, filed: offer.changes.length }, offer: null };
+}
+
 /** The latest time a Date can hold: a rule from another device cannot push a new one past it. */
 const LATEST = 8.64e15;
 
@@ -225,6 +269,58 @@ export function removeLine(store: Store, id: string): { ok: true; removed: Txn }
   if (!txn) return { ok: false, why: "unknown" };
   if (txn.importId !== undefined || !removal(store, [txn], []).ok) return { ok: false, why: "invalid" };
   return { ok: true, removed: txn };
+}
+
+/**
+ * Accounts that look like one account kept more than once: open, of the same kind and currency, with the same last four
+ * digits, and never two different banks named among them. In each group the one to keep comes first: the one with the
+ * shortest name (a card made for a name already taken got a number after it), then the one imported into first, the
+ * name, the id. (Before a file's number alone was enough to find its account, every statement of one card became a
+ * card of its own: whose.ts.)
+ */
+export function sameAccounts(store: Store): Account[][] {
+  const first = new Map<string, string>();
+  for (const r of imports(store)) if (!first.has(r.account) || r.at < first.get(r.account)!) first.set(r.account, r.at);
+  const groups = new Map<string, Account[]>();
+  for (const a of accounts(store)) {
+    if (a.closed || typeof a.last4 !== "string" || a.last4 === "") continue;
+    const key = JSON.stringify([a.kind, a.currency, a.last4]);
+    groups.set(key, [...(groups.get(key) ?? []), a]);
+  }
+  const order = (a: Account, b: Account): number => {
+    const at = first.get(a.id) ?? "\uffff", bt = first.get(b.id) ?? "\uffff";
+    return a.name.length - b.name.length || (at < bt ? -1 : at > bt ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  };
+  const out: Account[][] = [];
+  for (const group of groups.values()) {
+    const banks = new Set(group.map((a) => phraseOf(typeof a.institution === "string" ? a.institution : "")).filter((bank) => bank !== ""));
+    if (group.length > 1 && banks.size <= 1) out.push([...group].sort(order));
+  }
+  return out.sort((a, b) => order(a[0]!, b[0]!));
+}
+
+/**
+ * Puts everything of `others` under `keep`: their lines, their imports, the goals in them and the rules that name them;
+ * then takes the others out. Only accounts `sameAccounts` groups with `keep`. All of it or none of it. The lines keep
+ * their ids, so a move between two accounts stays paired; a statement that was imported into two of them now shows as
+ * copies, which `twice` finds and `removeTwice` takes out.
+ */
+export function mergeAccounts(store: Store, keep: string, others: readonly string[]): Whole {
+  const group = sameAccounts(store).find((accounts) => accounts.some((a) => a.id === keep));
+  if (!group || !others.length || new Set(others).size !== others.length || others.includes(keep) || others.some((id) => !group.some((a) => a.id === id))) return { ok: false, why: "invalid" };
+  const gone = new Set(others);
+  const steps: Step[] = [];
+  for (const t of txns(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
+  for (const r of imports(store)) if (gone.has(r.account)) steps.push(changeStep(store, r.id, { account: keep }));
+  for (const kind of ["goal", "rule"]) for (const v of store.list(kind)) if (typeof v.account === "string" && gone.has(v.account)) steps.push(changeStep(store, v.id, { account: keep }));
+  // (the layout a CSV was read with stays known, when only one of the others had it)
+  const layout = store.get(keep)?.layout === undefined ? others.map((id) => store.get(id)?.layout).find((kept) => kept !== undefined) : undefined;
+  if (layout !== undefined) steps.push(changeStep(store, keep, { layout }));
+  for (const id of others) {
+    const was = store.get(id)!;
+    steps.push({ run: () => store.remove(id), undo: () => { store.add("account", BOOK, was); } });
+  }
+  return whole(steps);
 }
 
 /** Copies across imports, preserving repeated purchases within the keeper's import. */

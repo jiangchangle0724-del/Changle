@@ -76,7 +76,7 @@ Online-banking credentials, bank connections, payments, transfers, investment ex
 - `ACC-1` Money is stored as integers in the currency's smallest unit. No floating point.
 - `ACC-2` Reconciliation is per import: opening balance plus the sum of transactions equals the closing balance, to the cent. PDF statements carry both balances. Many CSV exports do not, so for those the user enters the closing balance shown by the bank. An import that does not reconcile, or has no balance to check, can be saved only with a visible "unreconciled" mark.
 - `ACC-3` Duplicates are detected within a user's own account across overlapping files, and shown before saving.
-- `ACC-4` Transfers between the user's own accounts and credit-card payments are paired and excluded from spending. Refunds and reversals reduce the category they came from.
+- `ACC-4` Transfers between the user's own accounts and credit-card payments are paired and excluded from spending. Refunds and reversals reduce the category they came from. **Amended on 10 December 2026 (the owner's own statements):** a payment to a credit card is also told by its own words, without the line it pairs with: on the card, money in that the card thanks for ("PAYMENT - THANK YOU"); on another account, where the vault holds a card, money out that names a card and paying it. Neither is income or spending (`src/core/classify.ts`, step 5). Pairing the two sides of a move after an import is in the core library and its tests, and not yet run by the app (card C40).
 - `ACC-5` Only posted transactions are imported. Transaction date and posting date are both kept. Default time zone is America/Vancouver.
 - `ACC-6` Foreign-currency purchases keep the original amount and the converted amount printed on the statement. MoneyLens does not re-convert.
 
@@ -139,7 +139,7 @@ Option B, server-readable (alternative):
 ### 4.5 Classification
 
 - `CLS-1` Precedence: the user's own choice on a transaction, then the user's rules, then the user's merchant aliases, then the operator-curated dictionary, then an AI suggestion if enabled. Deterministic steps always run first.
-- `CLS-2` Every automatic result shows where it came from. AI results show a confidence estimate. A correction takes one tap, and turning it into a rule shows which past transactions will change and can be undone.
+- `CLS-2` Every automatic result shows where it came from. AI results show a confidence estimate. A correction takes one tap, and turning it into a rule shows which past transactions will change and can be undone. **Amended on 10 December 2026 by the operator** ("a merchant I filed once should carry to later statements"): a correction is learned for its merchant without asking, when the rule it makes files lines and moves none out of another category; what it filed is said and it is undone at one press. A rule that would move lines is still shown first. A line nothing files may be offered a guess from a word in it ("RESTAURANT"); a guess files nothing until the person takes it.
 - `CLS-3` The product is fully usable with AI off.
 
 ### 4.6 External AI (D5)

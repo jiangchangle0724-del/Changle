@@ -153,3 +153,31 @@ test("a suggestion writes nothing; the existing save creates account and lines t
   assert.equal(whose(store, file).to, "existing");
   if (saved.ok) assert.deepEqual(store.get(saved.account)?.layout, layout);
 });
+
+test("a file that names a number and no bank goes to the account it made before: one card stays one card", async () => {
+  // (the owner's vault, December 2026: each statement of one card had become a card of its own, "·7394", "·7394 1", …)
+  const store = await empty();
+  const file = (posted: string, over: Partial<ParsedStatement> = {}) => statement({ account: { currency: "CAD", kind: "credit", last4: "7394" },
+    lines: [{ posted, description: "MAPLE GROCER", amount: -500 }], ...over });
+  const made = fresh(store, file("2026-09-03"));
+  assert.equal(made.name, "Credit card ·7394");
+  const saved = save(store, preview(store, file("2026-09-03"), ""), { account: made });
+  assert.ok(saved.ok);
+  if (!saved.ok) return;
+  for (const next of [file("2026-10-03"), file("2026-11-03", { parser: "pdf" }), file("2026-11-03", { account: { currency: "CAD", last4: "7394" } })]) {
+    const found = whose(store, next, layout);
+    assert.equal(found.to, "existing");
+    if (found.to === "existing") assert.deepEqual([found.account.id, found.because], [saved.account, "number"]);
+  }
+  assert.equal(accounts(store).length, 1);
+  // a file that names a bank, where the account names none: the number still finds it
+  assert.equal(whose(store, file("2026-10-03", { institution: "Maple Bank" })).to, "existing");
+  // another kind or another currency under the same four digits is another account
+  assert.equal(whose(store, file("2026-10-03", { account: { currency: "CAD", kind: "chequing", last4: "7394" } })).to, "new");
+  assert.equal(whose(store, file("2026-10-03", { account: { currency: "USD", kind: "credit", last4: "7394" } })).to, "new");
+  // once the account names its bank, a file from another bank is not it; a file that names none still is
+  assert.ok(store.change(saved.account, { institution: "Cedar Bank" }).ok);
+  assert.equal(whose(store, file("2026-10-03", { institution: "Maple Bank" })).to, "new");
+  assert.equal(whose(store, file("2026-10-03", { institution: "CEDAR BANK" })).to, "existing");
+  assert.equal(whose(store, file("2026-10-03")).to, "existing");
+});

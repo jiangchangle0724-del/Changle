@@ -6,6 +6,7 @@ import { WalletArt } from "./art";
 import { listing } from "../../../src/app/devices";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, txns } from "../../../src/app/ledger";
+import { mergeAccounts, sameAccounts, twice } from "../../../src/app/transactions";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
@@ -371,8 +372,29 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
   ends.current = { locked, signedOut };
+  const left = useRef(false);
+  /** After this screen changed the vault (cards merged into one): shown at once, kept on this device, and sent. */
+  const changed = async (): Promise<void> => {
+    if (!store || !room) return;
+    const { cache } = room;
+    setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
+    const remote = new HttpRemote();
+    let result: Awaited<ReturnType<Store["sync"]>> | null;
+    try {
+      await store.flush();
+      result = await store.sync(remote);
+    } catch {
+      result = null;
+    }
+    if (left.current) return;
+    if (remote.signedOut !== null) return ends.current.signedOut();
+    if (remote.locked) return ends.current.locked();
+    const { pending } = store.status();
+    setRoom({ cache, sync: result === null ? { why: "device" } : result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why }, accounts: heldOf(store) });
+  };
   useEffect(() => {
     let over = false;
+    left.current = false;
     let release: (() => void) | null = null;
     void (async () => {
       try {
@@ -397,6 +419,7 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
     })();
     return () => {
       over = true;
+      left.current = true;
       release?.();
     };
   }, [vault, ask]);
@@ -430,7 +453,58 @@ function Home({ ask, vault, note, locked, gone, signedOut, importing, ledger, ov
         <Note tone="warn">{t("syncTrouble", { why: sync.why })}</Note>
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
+      {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       <Dashboard store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} />
+    </section>
+  );
+}
+
+/**
+ * Cards that look like one account kept several times (transactions.ts, `sameAccounts`): said over the wallet, and
+ * merged at one press. Before a file's number alone was enough to find its account, each statement of one card became
+ * a card of its own. Every line is kept; a day two of the statements both held then shows as copies, which the
+ * transactions screen takes out.
+ */
+function SameCards({ store, changed, ledger }: { store: Store; changed: () => void; ledger: () => void }) {
+  const [state, setState] = useState<"ask" | "done" | "failed" | "later">("ask");
+  const groups = sameAccounts(store);
+  if (state === "done") {
+    const copies = twice(store).length;
+    return (
+      <section class="panel same-cards">
+        <Note tone="done">{t("sameDone")}</Note>
+        {copies > 0 && <p>{t("sameCopies", { n: copies })}</p>}
+        {copies > 0 && <div class="row"><button type="button" class="btn btn-quiet btn-small" onClick={ledger}>{t("sameSee")}</button></div>}
+      </section>
+    );
+  }
+  if (groups.length === 0 || state === "later") return null;
+  const merge = (): void => {
+    // (each account's cards all at once or not at all; one that could not be merged leaves the others merged)
+    const done = groups.map((group) => mergeAccounts(store, group[0]!.id, group.slice(1).map((a) => a.id)).ok);
+    setState(done.every(Boolean) ? "done" : "failed");
+    if (done.some(Boolean)) changed();
+  };
+  return (
+    <section class="panel same-cards" aria-labelledby="same-cards">
+      <h2 class="sub" id="same-cards">{t("sameTitle")}</h2>
+      <p>{t("sameWhy")}</p>
+      <ul class="list">
+        {groups.map((group) => {
+          const ids = new Set(group.map((a) => a.id));
+          return (
+            <li class="list-item" key={group[0]!.id}>
+              <span class="list-main">{group[0]!.name}</span>
+              <span class="list-sub">{t("sameGroup", { n: group.length, lines: txns(store).filter((l) => ids.has(l.account)).length })}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {state === "failed" && <Note tone="error">{t("sameFailed")}</Note>}
+      <div class="row">
+        <button type="button" class="btn btn-primary" onClick={merge}>{t("sameMerge")}</button>
+        <button type="button" class="btn btn-quiet" onClick={() => setState("later")}>{t("sameLater")}</button>
+      </div>
     </section>
   );
 }

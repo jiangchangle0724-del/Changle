@@ -156,9 +156,10 @@ export type Account = {
 /**
  * Where a transaction's category came from (CLS-2), in CLS-1's order of precedence. "pair" is not
  * in CLS-1's list: it is a move between the user's own accounts (ACC-4), which comes right after
- * the user's own choice.
+ * the user's own choice. Nor is "card": a payment to a credit card, told by its own words (ACC-4),
+ * after the user's rules and names.
  */
-export type Source = "user" | "pair" | "rule" | "alias" | "dictionary" | "ai" | "none";
+export type Source = "user" | "pair" | "rule" | "alias" | "card" | "dictionary" | "ai" | "none";
 
 /** A transaction kept in the vault. */
 export type Txn = {

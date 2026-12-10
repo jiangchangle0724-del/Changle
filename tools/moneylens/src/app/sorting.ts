@@ -7,7 +7,8 @@ import { classify } from "../core/classify";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
-import type { Offer, Shown } from "./transactions";
+import { guessFor, phraseOf } from "../core/classify";
+import { learnable, ruleWords, type Offer, type Shown } from "./transactions";
 
 const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -24,6 +25,26 @@ export function unsorted(store: Store): Shown[] {
     .sort(newestFirst)
     .map((txn) => ({ txn, account: open.get(txn.account)!, classified: classify(txn, book) }))
     .filter((row) => row.classified.category === null);
+}
+
+/** A line waiting to be filed: how many other unfiled lines have its merchant's words, and the category its own words hint at, if any. */
+export type Waiting = { row: Shown; alike: number; guess: { category: string; by: string } | null };
+
+/**
+ * The unfiled lines in the order they are best filed: the merchant with the most of them first, since one choice
+ * files them all (`chooseAndLearn`), then the newest. `alike`: how many other unfiled lines have the same merchant's
+ * words (none for a line whose words name nobody). `guess`: what a word in the line hints at (`guessFor`); it files
+ * nothing until the person takes it.
+ */
+export function queued(store: Store): Waiting[] {
+  const rows = unsorted(store);
+  const book = bookOf(store);
+  const keys = rows.map((row) => { const words = ruleWords(row.txn); return learnable(words) ? phraseOf(words) : ""; });
+  const counts = new Map<string, number>();
+  for (const key of keys) if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  // (the newest of a merchant's lines stands for it, and the others follow it: the order within is the newest first, as before)
+  return rows.map((row, i) => ({ row, alike: keys[i] ? counts.get(keys[i]!)! - 1 : 0, guess: guessFor(row.txn, book), at: i }))
+    .sort((a, b) => b.alike - a.alike || a.at - b.at).map(({ row, alike, guess }) => ({ row, alike, guess }));
 }
 
 /** The kinds of category, in the order they are offered: money out is most likely spending, money in most likely income. */

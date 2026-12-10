@@ -4,7 +4,7 @@
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { accounts, bookOf } from "../../../src/app/ledger";
-import { addLine, choose, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
+import { addLine, choose, chooseAndLearn, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -30,10 +30,12 @@ const PAGE = 100;
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
 
-const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
+const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
-type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
+type Undo = { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
+  /** a category chosen and learned for its merchant at once (`chooseAndLearn`): taken back whole, or the rule alone */
+  | { kind: "learned"; id: string; was: string | null; now: string; rule: Rule; filed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
   | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
 
 /** `sort`: into the quick sort, offered while lines are unfiled (Sort.tsx). */
@@ -210,19 +212,28 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
       {undo && (
         <div class="row">
           <Note tone="done">{undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
+            : undo.kind === "learned" ? t(undo.filed > 0 ? "ledgerLearnedMore" : "ledgerLearned", { category: categoryText(undo.now), words: undo.rule.text ?? "", n: undo.filed })
             : undo.kind === "named" ? t("ledgerNamed", { n: undo.offer.lines, name: undo.offer.alias.name }) : undo.kind === "unnamed" ? t("ledgerUnnamed", { name: undo.was.name })
             : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}</Note>
           <button
             type="button"
             class="btn btn-quiet btn-small"
             onClick={() => {
-              if (did(undo.kind === "choice" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id)
+              // (what was learned goes with the choice it was learned from)
+              if (undo.kind === "learned" && !did(takeBack(store, undo.rule.id))) return;
+              if (did(undo.kind === "choice" || undo.kind === "learned" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id)
                 : undo.kind === "named" ? undoName(store, undo.offer) : undo.kind === "unnamed" ? saveName(store, undo.was)
                 : putBack(store, undo.lines, undo.records))) setUndo(null);
             }}
           >
             {t("ledgerUndo")}
           </button>
+          {/* (the line keeps its category, and its merchant's other lines go back to what they were) */}
+          {undo.kind === "learned" && (
+            <button type="button" class="btn btn-quiet btn-small" onClick={() => { if (did(takeBack(store, undo.rule.id))) setUndo({ kind: "choice", id: undo.id, was: undo.was, now: undo.now }); }}>
+              {t("ledgerJustThis")}
+            </button>
+          )}
         </div>
       )}
       {copies.length > 0 && <div class="panel">
@@ -314,10 +325,12 @@ function Line({ row, all, open, toggle, categoryText, categories, store, own, di
   const current = classified.category;
   const pick = (category: string | null): void => {
     const was = txn.category ?? null;
-    if (!did(choose(store, txn.id, category))) return;
-    made({ kind: "choice", id: txn.id, was, now: category ?? null });
-    // a category chosen by hand: offered as a rule for the lines like it
-    if (category !== null) setWords(ruleWords(txn));
+    // (filed, and learned for its merchant where that moves nothing: the lines like it, and a later statement's, follow)
+    const result = chooseAndLearn(store, txn.id, category);
+    if (!did(result) || !result.ok) return;
+    made(result.learned && category !== null ? { kind: "learned", id: txn.id, was, now: category, rule: result.learned.rule, filed: result.learned.filed } : { kind: "choice", id: txn.id, was, now: category ?? null });
+    // a category chosen by hand that nothing was learned from: offered as a rule for the lines like it, shown first
+    setWords(category !== null && !result.learned ? ruleWords(txn) : null);
     setOffer(null);
   };
   return (
@@ -585,6 +598,8 @@ function why(classified: Classified, store: Store): string {
       const rule = store.list("rule").find((r) => r.id === classified.by) as Rule | undefined;
       return t("whyRule", { words: rule?.text ?? "" });
     }
+    case "card":
+      return t("whyCard");
     case "alias":
     case "dictionary":
       return t("whyMerchant", { name: shownName(classified.merchant ?? "", getLang(), ownNames(store)) });
