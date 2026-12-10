@@ -4,6 +4,7 @@
 import type { Color, ShopLook } from "../engine/look";
 import type { CustomerNote } from "../engine/customers";
 import type { InviteTerms } from "../engine/invite";
+import type { Issue, IssueAnswer, NewIssue } from "../engine/issue";
 import type { StampTerms } from "../engine/stamps";
 import type { GiftTerms } from "../engine/gifts";
 import { TAIL_HEADER, type ApiError, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MinePage, type BulkMove, type BulkMoved, type CustomersPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopPage } from "../api";
@@ -331,6 +332,8 @@ export const getGood = (offerId: string, itemId: string): Promise<GoodTalk> => a
 export const askQuestion = (offerId: string, itemId: string, words: string): Promise<PublicQuestion> => ask(`/offers/${offerId}/goods/${itemId}/questions`, { method: "POST", body: { words, asker: voterId() } });
 /** 商品问答: the buyer answers, from their order (its last four), a question about one of its goods: their order's page again. */
 export const answerQuestion = (code: string, tail: string, question: string, words: string): Promise<OrderPage> => ask(`/orders/${code}/answers`, { method: "POST", body: { question, words }, tail });
+/** 订单有问题: say what went wrong with an order in their hands (its pictures sent first, as a review's); the order's page again. */
+export const raiseIssue = (code: string, tail: string, issue: NewIssue): Promise<OrderPage> => ask(`/orders/${code}/issue`, { method: "POST", body: issue, tail });
 /** A shop's own page. */
 export const getShop = (slug: string): Promise<ShopPage> => ask(`/shops/${slug}`);
 export const getHome = (): Promise<HomePage> => ask("/home");
@@ -459,6 +462,8 @@ export const saveMyShop = (slug: string, words: Omit<ShopCard, "slug" | "look" |
 export const getMyOffer = (offerId: string): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { signedIn: true });
 export const moveOffer = (offerId: string, move: OfferMove): Promise<MyOfferPage> => ask(`/my/offers/${offerId}`, { method: "POST", body: move, signedIn: true });
 export const moveOrder = (code: string, move: OrderMove): Promise<Moved> => ask(`/my/orders/${code}`, { method: "POST", body: move, signedIn: true });
+/** 订单有问题: the shop's answer to an order's problem: words, cents given back (or null), settled or not; the problem as it stands. */
+export const answerIssue = (code: string, answer: IssueAnswer): Promise<Issue> => ask(`/my/orders/${code}/issue`, { method: "POST", body: answer, signedIn: true });
 /** 订单批量操作: one move on many of a group buy's orders: how many moved, how many were passed by. */
 export const moveOrders = (offerId: string, move: BulkMove, codes: string[]): Promise<BulkMoved> => ask(`/my/offers/${offerId}/orders`, { method: "POST", body: { do: move, codes }, signedIn: true });
 /** A group buy as its document, each part under its id: to change it, or to start the next one from. */
@@ -471,6 +476,8 @@ export const startOffer = (slug: string, offer: unknown): Promise<Made> => ask(`
 export const uploadPhoto = (slug: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/my/shops/${slug}/photos`, { authorization: `Bearer ${session()}` }, large, small);
 /** Send a picture for an order's review (评价带照片), with its four digits, before the review goes in. */
 export const uploadReviewPhoto = (code: string, tail: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/photos`, { [TAIL_HEADER]: tail }, large, small);
+/** Send a picture of what went wrong with an order (订单有问题), with its four digits, before the problem goes in. */
+export const uploadIssuePhoto = (code: string, tail: string, large: Blob, small: Blob): Promise<Made> => sendCopies(`${BASE}/api/orders/${code}/issue/photos`, { [TAIL_HEADER]: tail }, large, small);
 async function sendCopies(url: string, headers: Record<string, string>, large: Blob, small: Blob): Promise<Made> {
   const form = new FormData();
   form.append("large", large, "large");

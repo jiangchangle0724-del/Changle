@@ -5,6 +5,7 @@ import { STAMP_CODE } from "../src/engine/stamps";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
+import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved } from "../src/api";
@@ -1547,6 +1548,91 @@ describe("商品问答", () => {
   });
 });
 
+describe("订单有问题", () => {
+  it("a buyer says what went wrong once the order is in their hands, once; its shop sees it, answers, writes down what it gave back, and settles it", async () => {
+    const at = await start();
+    const placed = (await place(at, [["五常大米", 2000], ["土鸡蛋", 1000]], { phone: "604-555-0141" })).data.order;
+    const code = placed.code;
+    const rice = at.item("五常大米");
+    const raise = (body: unknown, tail = "0141") => post<OrderPage>(`/orders/${code}/issue`, body, { tail });
+    // not in its buyer's hands yet: nothing to raise, and its page doesn't offer it
+    expect(said(await raise({ kind: "missing" }))).toBe("409 notyet");
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0141" })).data).toMatchObject({ issue: null, mayIssue: false });
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0141" })).data).toMatchObject({ issue: null, mayIssue: true });
+    // the wrong four digits; not a problem this takes; goods that aren't the order's
+    expect(said(await raise({ kind: "missing" }, "9999"))).toBe("404 notfound");
+    expect(said(await raise({ kind: "broken" }))).toBe("400 bad");
+    expect(said(await raise({ kind: "other" }))).toBe("400 bad");
+    expect(said(await raise({ kind: "missing", items: ["nothere"] }))).toBe("400 bad");
+    expect(said(await raise({ kind: "missing", photos: ["0".repeat(32)] }))).toBe("400 photo");
+    const raised = await raise({ kind: "missing", items: [rice], words: "少了一袋大米" });
+    expect(raised.status).toBe(201);
+    expect(raised.data.issue).toMatchObject({ kind: "missing", items: [rice], words: "少了一袋大米", photos: [], reply: "", refund: null, repliedAt: null, closed: false });
+    expect(raised.data.mayIssue).toBe(false);
+    // once an order
+    expect(said(await raise({ kind: "damaged" }))).toBe("409 issued");
+    // its shop: on the group buy's page by the order's code, and counted on its home
+    expect((await sheets(at)).issues).toEqual({ [code]: raised.data.issue });
+    const home = async () => (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((shop) => shop.slug === at.slug)!.offers.find((offer) => offer.id === at.id)!.issues;
+    expect(await home()).toBe(1);
+    const answer = (body: unknown, session: string = SESSION.leader, of = code) => post<Issue>(`/my/orders/${of}/issue`, body, { session });
+    // someone who doesn't run the shop, an order with no problem, an answer that says nothing, more given back than the order came to
+    expect(said(await answer({ reply: "好" }, SESSION.visitor))).toBe("404 notfound");
+    const other = (await place(at, [["五常大米", 1000]], { phone: "604-555-0142" })).data.order.code;
+    expect(said(await answer({ reply: "好" }, SESSION.leader, other))).toBe("404 notfound");
+    expect(said(await answer({}))).toBe("400 bad");
+    expect(said(await answer({ reply: "好", refund: placed.goods + placed.fee + 1 }))).toBe("400 bad");
+    const answered = await answer({ reply: "不好意思，这袋的钱退给你", refund: 1900 });
+    expect(answered.data).toMatchObject({ reply: "不好意思，这袋的钱退给你", refund: 1900, closed: false });
+    expect(answered.data.repliedAt).toBeGreaterThan(0);
+    // the buyer's page has the answer; still open, so still counted
+    expect((await get<OrderPage>(`/orders/${code}`, { tail: "0141" })).data.issue).toMatchObject({ reply: "不好意思，这袋的钱退给你", refund: 1900, closed: false });
+    expect(await home()).toBe(1);
+    // settled: no longer counted; changed again (the amount taken off, opened again)
+    expect((await answer({ reply: "不好意思，这袋的钱退给你", refund: 1900, closed: true })).data.closed).toBe(true);
+    expect(await home()).toBe(0);
+    expect((await answer({ reply: "再看一下" })).data).toMatchObject({ reply: "再看一下", refund: null, closed: false });
+    expect(await home()).toBe(1);
+  });
+
+  it("not about a cancelled order, nor one in its buyer's hands longer than two weeks; pictures of what went wrong are sent first, as a review's", async () => {
+    const at = await start();
+    const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0143" })).data.order.code;
+    const jpeg = Uint8Array.from(atob(JPEG_BASE64), (char) => char.charCodeAt(0));
+    const send = async (n: number, of = code, tail = "0143") => {
+      const form = new FormData();
+      form.append("large", new File([Uint8Array.from([...jpeg, 4, n])], "large", { type: "image/jpeg" }));
+      form.append("small", new File([jpeg], "small", { type: "image/jpeg" }));
+      const res = await worker.fetch(new Request(`https://changle.ca/tuan/api/orders/${of}/issue/photos`, { method: "POST", headers: { origin: "https://changle.ca", "cf-connecting-ip": network, [TAIL_HEADER]: tail }, body: form }), env);
+      return { status: res.status, data: (await res.json()) as Made & ApiError };
+    };
+    expect((await send(1)).data.error).toBe("notyet");
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    expect((await send(1, code, "9999")).data.error).toBe("notfound");
+    const one = await send(1);
+    expect(one.status).toBe(201);
+    // a picture sent for another order isn't this one's
+    const other = (await place(at, [["五常大米", 1000]], { phone: "604-555-0144" })).data.order.code;
+    expect(said(await move(other, { do: "picked", on: true }))).toBe("ok");
+    expect(said(await post(`/orders/${other}/issue`, { kind: "damaged", photos: [one.data.id] }, { tail: "0144" }))).toBe("400 photo");
+    // longer than two weeks ago: too late for the other one
+    await env.DB.prepare("UPDATE orders SET picked_at = ? WHERE code = ?").bind(Date.now() - 15 * DAY, other).run();
+    expect(said(await post(`/orders/${other}/issue`, { kind: "damaged" }, { tail: "0144" }))).toBe("409 late");
+    expect((await send(2, other, "0144")).data.error).toBe("late");
+    expect((await get<OrderPage>(`/orders/${other}`, { tail: "0144" })).data.mayIssue).toBe(false);
+    const raised = await post<OrderPage>(`/orders/${code}/issue`, { kind: "damaged", photos: [one.data.id] }, { tail: "0143" });
+    expect(raised.data.issue).toMatchObject({ kind: "damaged", photos: [one.data.id] });
+    // raised: no more pictures for it
+    expect((await send(3)).data.error).toBe("issued");
+    // cancelled by its shop: nothing new about it (what was raised stays)
+    const third = (await place(at, [["五常大米", 1000]], { phone: "604-555-0145" })).data.order.code;
+    expect(said(await move(third, { do: "picked", on: true }))).toBe("ok");
+    expect(said(await move(third, { do: "cancel" }))).toBe("ok");
+    expect(said(await post(`/orders/${third}/issue`, { kind: "missing" }, { tail: "0145" }))).toBe("409 cancelled");
+  });
+});
+
 describe("订单批量操作", () => {
   it("one move on many of a group buy's orders: each as from its card (its buyer told, 邀请有礼 thanked); those already so, cancelled, or another group buy's passed by; its people only", async () => {
     const at = await start();
@@ -2065,7 +2151,7 @@ describe("who may do what", () => {
     expect(home.me).toEqual({ name: "团长", email: "leader@example.com", owner: false });
     const shop = home.shops.find((s) => s.slug === at.slug)!;
     expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live" });
-    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), orders: 2, fresh: 2, total: 7600 + 1350 }]);
+    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), orders: 2, fresh: 2, issues: 0, total: 7600 + 1350 }]);
 
     // someone with an account and no shop here sees none of it
     expect((await get<MyHome>("/my", { session: SESSION.visitor })).data.shops.some((s) => s.slug === at.slug)).toBe(false);
@@ -3279,6 +3365,25 @@ describe("手机推送", () => {
     const q = (await post<PublicQuestion>(`/offers/${at.id}/goods/${rice.id}/questions`, { words: "煮粥好吃吗？", asker: "askerbbbbbbbbbbbbb" })).data;
     const told = await Promise.all(to(await pushed(), mine.endpoint).map(mine.read));
     expect(told).toEqual([{ t: `有人问：${rice.name}`, b: "煮粥好吃吗？", u: "/tuan/my", g: `question-${q.id}` }]);
+  });
+
+  it("订单有问题: a problem tells the shop's people's phones; the shop's answer tells the buyer's", async () => {
+    const at = await start();
+    const order = (await place(at, [["五常大米", 1000]], { phone: "604-555-0146" })).data.order;
+    expect(said(await move(order.code, { do: "picked", on: true }))).toBe("ok");
+    const shop = await phone("shop");
+    const buyer = await phone("buyer");
+    expect((await post<PushState>("/my/push", { do: "on", sub: shop.sub, lang: "zh" }, { session: SESSION.leader })).data).toEqual({ on: true });
+    expect(said(await post("/orders/push", { do: "on", sub: buyer.sub, lang: "zh", orders: [{ code: order.code, tail: "0146" }] }))).toBe("ok");
+    await pushed();
+    expect((await post<OrderPage>(`/orders/${order.code}/issue`, { kind: "missing", words: "少了一袋" }, { tail: "0146" })).status).toBe(201);
+    const raised = await pushed();
+    expect(await Promise.all(to(raised, shop.endpoint).map(shop.read))).toEqual([{ t: "订单有问题 · 本周大米团 · 周五到货", b: `第 ${order.seq} 单：少了东西 · 少了一袋`, u: `/tuan/my/t/${at.id}?issue=${order.code}`, g: `issue-${order.code}` }]);
+    expect(to(raised, buyer.endpoint)).toHaveLength(0);
+    expect(said(await post(`/my/orders/${order.code}/issue`, { reply: "不好意思，补给你", refund: 500 }, { session: SESSION.leader }))).toBe("ok");
+    const answered = await pushed();
+    expect(await Promise.all(to(answered, buyer.endpoint).map(buyer.read))).toEqual([{ t: "商家回复了你反馈的问题", b: "不好意思，补给你 · 退回 $5.00", u: `/tuan/o/${order.code}`, g: `order-${order.code}` }]);
+    expect(to(answered, shop.endpoint)).toHaveLength(0);
   });
 
   it("评价提醒: an order in its buyer's hands three hours with no review is asked about once, on the phones that follow it; not sooner, not long after, not one reviewed or cancelled", async () => {

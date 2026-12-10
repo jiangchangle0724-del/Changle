@@ -4,6 +4,7 @@
 // costs less than it was told of (a sale's price counts), or can be had again. On a lock screen anyone near may read
 // it, so a buyer's name, phone and address are never in it: the order's number, what it comes to
 // and how it goes. Each in the language the phone asked in.
+import type { Issue, IssueKind } from "./issue";
 import { dollars } from "./money";
 import { dueOf } from "./summary";
 import type { Sale } from "./sale";
@@ -179,6 +180,34 @@ export function reviewAskMessage(lang: PushLang, book: OfferBook, order: Order):
   const zh = lang === "zh";
   const where = `${book.shop.name} · ${offerName(book, zh)}`;
   return { t: zh ? "这一单怎么样？" : "How was your order?", b: zh ? `${where} · 点一下写评价` : `${where} · Tap to review it`, u: `/tuan/o/${order.code}?review=1`, g: `review-${order.code}` };
+}
+
+const ISSUE_WORDS: Record<IssueKind, [zh: string, en: string]> = { missing: ["少了东西", "Something's missing"], damaged: ["坏了或不新鲜", "Damaged or not fresh"], wrong: ["给错了", "Wrong item"], other: ["别的问题", "Something else"] };
+
+/** 订单有问题, to a merchant's phone: "订单有问题 · 本周大米团", "第 8 单：少了东西 · 少了一袋米"; a tap opens the group buy's orders at that one. */
+export function issueMessage(lang: PushLang, book: OfferBook, order: Order, issue: Pick<Issue, "kind" | "words">): PushMessage {
+  const zh = lang === "zh";
+  const kind = ISSUE_WORDS[issue.kind][zh ? 0 : 1];
+  const said = issue.words.replace(/\s+/g, " ");
+  return {
+    t: `${zh ? "订单有问题" : "A problem with an order"} · ${offerName(book, zh)}`,
+    b: `${zh ? `第 ${order.seq} 单：` : `No. ${order.seq}: `}${kind}${said ? ` · ${said}` : ""}`,
+    u: `/tuan/my/t/${book.offer.id}?issue=${order.code}`,
+    g: `issue-${order.code}`,
+  };
+}
+
+/** 订单有问题, to its buyer's phone: the shop answered ("商家回复了你反馈的问题", its words or what it gave back under it); a tap opens the order. */
+export function issueAnswerMessage(lang: PushLang, book: OfferBook, order: Order, issue: Pick<Issue, "reply" | "refund" | "closed">): PushMessage {
+  const zh = lang === "zh";
+  const back = issue.refund === null ? "" : zh ? `退回 ${dollars(issue.refund)}` : `${dollars(issue.refund)} back`;
+  const said = [issue.reply.replace(/\s+/g, " "), back].filter(Boolean).join(" · ");
+  return {
+    t: issue.closed && !said ? (zh ? "商家说问题解决了" : "The shop says it's settled") : zh ? "商家回复了你反馈的问题" : "The shop answered about your order",
+    b: said || `${book.shop.name} · ${offerName(book, zh)}`,
+    u: `/tuan/o/${order.code}`,
+    g: `order-${order.code}`,
+  };
 }
 
 /** 商品问答: someone asked about one of a shop's goods ("有人问：五常大米", the question under it); a tap opens the shop's people's home. */

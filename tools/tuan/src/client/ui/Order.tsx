@@ -18,6 +18,7 @@ import { confetti } from "./confetti";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
+import { IssuePanel } from "./Issue";
 import { ReviewPanel } from "./Reviews";
 import { Copyable, CopyButton, emailIn, Ghosts, IconCheck, IconClock, IconShare, Lines, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 
@@ -205,7 +206,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   // ---- live: while it can still move, asked again every 20 seconds it's in sight, and as it comes back in sight ----
   const shown = useRef(page);
   shown.current = page;
-  const live = !!page && !!tail && page.order.status !== "cancelled" && !page.order.picked;
+  // (订单有问题: and while a problem raised about it waits for its shop)
+  const live = !!page && !!tail && ((page.order.status !== "cancelled" && !page.order.picked) || (!!page.issue && !page.issue.closed));
   useEffect(() => {
     if (!live) return;
     let stopped = false;
@@ -465,6 +467,17 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
         }}
       />
 
+      {/* 订单有问题: what went wrong with it, said to its shop (src/engine/issue.ts) */}
+      <IssuePanel
+        page={page}
+        code={code}
+        tail={tail}
+        onPage={(got) => {
+          setPage(got);
+          setToast(t("issueSent"));
+        }}
+      />
+
       {!gone &&
         (page.mayChange ? (
           <div class="row">
@@ -587,6 +600,8 @@ function changeOf(was: OrderPage, now: OrderPage): Key | null {
   if (now.offer.arrived && !was.offer.arrived) return "liveArrived";
   if (now.order.paid && !was.order.paid) return "livePaid";
   if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";
+  // 订单有问题: its shop answered (or answered again)
+  if (now.issue && was.issue && now.issue.repliedAt !== was.issue.repliedAt) return "liveIssue";
   return null;
 }
 
