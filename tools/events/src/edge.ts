@@ -36,26 +36,44 @@ export function edgeKey(url: URL, path: string, lang: Lang): string | null {
   return null;
 }
 
-/** Whether an answer may be kept: a 200 that says browsers may keep it a while. */
-const keepable = (res: Response) => res.status === 200 && /\bmax-age=[1-9]/.test(res.headers.get("cache-control") ?? "") && !/\b(no-store|private)\b/.test(res.headers.get("cache-control") ?? "");
+/** How long an answer says a browser may keep it, in seconds; 0 for one that isn't to be kept. */
+function lifeOf(cacheControl: string | null): number {
+  const cc = cacheControl ?? "";
+  return /\b(no-store|private)\b/.test(cc) ? 0 : Number(/\bmax-age=(\d+)/.exec(cc)?.[1] ?? 0);
+}
+
+/** On the copy kept: what the answer itself said of keeping it (the cache rewrites `cache-control`). */
+const SAID = "x-go-said";
 
 /**
- * The answer kept under `key` if there's one (its `vary` put back: the copy kept has none, the key
- * says the language); else what `make` answers, kept for the next asker once this one is answered.
+ * The answer kept under `key` if there's one still within its time; else what `make` answers, kept
+ * for the next asker once this one is answered.
+ *
+ * The copy kept has no `vary` (its key says the language; put back on the way out) and carries what
+ * the answer said of keeping it: Cloudflare gives a kept answer back with the zone's own browser
+ * time in `cache-control` (four hours on changle.ca; the first minutes of 10 December 2026 a kept
+ * page told browsers to keep it that long). So the answer given says how long is left of its own
+ * five minutes, counted from when it was made (`age`), and one past them is made again.
  */
 export async function edged(cache: Cache, key: string, later: (p: Promise<unknown>) => void, make: () => Promise<Response>): Promise<Response> {
   const k = new Request(key);
   const hit = await cache.match(k).catch(() => undefined);
-  if (hit) {
+  const life = lifeOf(hit?.headers.get(SAID) ?? null);
+  const age = Number(hit?.headers.get("age") ?? 0) || 0;
+  if (hit && life > age) {
     const res = new Response(hit.body, hit);
+    res.headers.set("cache-control", `public, max-age=${Math.round(life - age)}`);
+    res.headers.delete("age");
+    res.headers.delete(SAID);
     if (/^text\/html/.test(res.headers.get("content-type") ?? "")) res.headers.set("vary", "Accept-Language");
     res.headers.set("x-go-kept", "1");
     return res;
   }
   const res = await make();
-  if (keepable(res)) {
+  if (res.status === 200 && lifeOf(res.headers.get("cache-control")) > 0) {
     const copy = new Response(res.clone().body, res);
     copy.headers.delete("vary");
+    copy.headers.set(SAID, res.headers.get("cache-control")!);
     later(cache.put(k, copy).catch(() => undefined));
   }
   return res;
