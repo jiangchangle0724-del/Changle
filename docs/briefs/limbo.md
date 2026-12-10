@@ -14,6 +14,8 @@
 - 盲仰：看不到自己的角度，凭感觉仰到目标，离得最远的喝。
 - 真杆子（只有单机）：拉一根真杆子，手机放音乐记分。
 
+横杆从 20° 一路降到 90°（手机平躺，再低测不到了；稳住和歪着过到 82° 为止）：到了底谁都过的话，最慢到位的出局，所以总会有赢家（只有纯「跟着动的杆」到底后不比快慢）。过杆有解说喊话（英文，越深越夸张），没过有叹气。
+
 2 到 15 人。单机：手机传着玩，一个一个测；联机：每人一部手机，主人选玩法。手机就是裁判：除了真杆子，开始前必须允许动作感应，测不了角度的手机玩不了（联机这局当观众）。
 
 ## 文件
@@ -25,7 +27,7 @@
 - 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的，11-19 起画面换成了同一个 3D 舞台 `LimboStage`；它的四种玩法还在大屏对话的 #364 里）
 - 3D 舞台：`site/src/party/limbo/Stage.tsx`（`LimboStage`：有显卡就用 3D，没有、太慢或者加载失败就用画出来的 `LimboScene`；`seatColor`、`nameColor` 是人的颜色）和 `site/src/party/limbo/scene3d/`（`Scene3D.tsx` 管画布、帧循环、按需加载 three.js、头几秒太慢就退回；`world.ts` 是舞台：两根带挂钉的立杆、发光的条纹横杆、地上的光池、灯光、相机、火花、横杆落下 / 被撞 / 掉地的动作；`figure.ts` 是人：胶囊体拼的关节人，`leaning(deg, side)` 从角度算整个姿势，`barHeight(deg)` 算这个角度横杆该多高；`gl.ts` 判断显卡）
 - 提示音（教练）：`site/src/party/limbo/coach.ts`（`coaching()` 从测到的角度算该说什么，`useCoach()` 在音乐的十六分音符格子上说出来，提示一变就说一句话）
-- 语音：`site/src/party/limbo/voice.ts`（台词表 `LINES`，中英各六句；播放 `public/sounds/limbo/<lang>/<line>.mp3` 的录音，没有文件就不说话）；录音由 `site/scripts/limbo_voices.py` 用 MiniMax 生成，GitHub 上有个手动的 workflow `.github/workflows/limbo-voices.yml` 跑它（要仓库 secrets `MINIMAX_API_KEY`、`MINIMAX_GROUP_ID`），生成的文件自己开 PR
+- 语音：`site/src/party/limbo/voice.ts`（台词表 `LINES`，中英各六句；播放 `public/sounds/limbo/<lang>/<line>.mp3` 的录音，没有文件就不说话；一种语言没录音就放英语的）；解说：`site/src/party/limbo/hype.ts`（台词表 `HYPE_LINES`，五档加一个没过的，`cheerFor(angle)` 按角度挑一档随机喊一句不重复上一句，`groanFor()` 叹气，`preloadHype()` 开局时预加载；文件在 `public/sounds/limbo/hype/<id>.mp3`）。录音都由 `site/scripts/limbo_voices.py` 用 MiniMax 生成（`--hype` 录解说，每档情绪、音量、语速不同），GitHub 上有个手动的 workflow `.github/workflows/limbo-voices.yml` 跑它（输入 `what`：cues / hype / voices（只列出可用的人声），要仓库 secrets `MINIMAX_API_KEY`、`MINIMAX_GROUP_ID`），生成的文件推到 `claude/limbo-voices-<run_id>` 分支，PR 手动开
 - 乐队：`site/src/party/limbo/music.ts`（`limboStyle(level)` 把 lib/music 的 calypso 改成这一杆的样子，自己的音序器 `startLimboMusic`、`useLimboMusic`，还有倒数的 riser、降杆的棘轮声、过深杆的欢呼；三个画面都用它，大屏 `TvLimbo.tsx` 只改了那一行）
 - 传感器：`site/src/party/sensors.ts`（共用；歪着过用的 `leanAndSide` 在这里；`smoother()` 是 1€ 滤波，`useTilt(on, true)` 用它，林波舞的四个测量钩子都开着；`eulerOf` 是 `upOf` 的反函数）
 - 联机的画面数据：`site/src/shared/protocol.ts` 里的 `LimboView` 和 `LimboBar`（共用文件，只改这几项）
@@ -65,6 +67,13 @@
   - 贴胸震动（安卓有 `navigator.vibrate`，iPhone 的网页没有）：教练每说一句就震一下，再往后仰一长震、回来两短、往左右歪三短、到位一短，晃了一下重震；没过时震三下（`coach.ts` `FELT`，单机和联机的 `verdict` / `useCue(failed)`）。没录音时也照震，`speak()` 的 `spokeAt` 不再只在有录音时记（以前没录音时 `speak` 每 30 ms 调一次，无害但现在会震，所以改了）。
   - 3D 小人深仰发抖（`world.ts` 帧循环算 `tremor`，`applyJoints` 的第四个参数）：超过 30° 起、到 75° 满幅，两个不成比例的频率叠加（5 和 7 Hz）所以不成节奏，胸和手臂抖、头微晃、胯下沉一点，脚不离地；减少动态效果时不抖。
   - 没做、等 Steve 拍板的两条在「还剩什么」。
+- 2026-12-04 Steve 三个人联机玩到第 23 杆的反馈：
+  - 「最多为什么只到 82 度，如果没有玩家淘汰可以继续加深」：`LIMBO_ANGLES` 原来到 82 就封顶，三个人躺着一直过，永远不结束。现在加到 85、88、90（手机平躺读 90，再低测不到）。到了这局最低的那一杆（`atFloor(level, mode)`）谁都过的话，最慢到位的出局：联机按 `passed` 的先后（引擎 `settle`，跟着动的杆是一起报的，不算），单机按从开杆到过的秒数（`Limbo.tsx` 的 `took`，罚卡上写几秒；真杆子不计时）。规则页（单机和联机）和「杆子要降了……」那行都说了；联机名单上那个人写「最慢，出局」，电视的大字写「全都过了！XX 最慢，出局」「杆子到底了……」。
+    - 哪一杆最低看玩法（`limboAngle(level, mode)`）：经典、跟着动的杆、派对到 90°；稳住和歪着过到 82° 为止（`POSE_DEEPEST`）。原因：这两种的后仰角是按「手机离平躺差多少度」算的（`leanAndSide`，往哪边斜都算），88° 等于要手机离完全放平不到 2°，90° 要一丝不差，根本过不了；而且离平躺那么近时，往旁边歪 25° 只是不到 1° 的侧倾，和抖动分不开。它们靠撑更久、歪更多变难。派对过了 82° 以后只抽经典和跟着动的杆（`kindFor(mode, last, int, level)`），横杆不会又升回去。
+    - 90° 那一杆量角器读到 90 就算到位（`measure.ts` 的 `FLAT_REACH` 89.5）：读数到 90 就封顶，没法「多仰一点」保证过，以前手机差半度没放平时屏幕写着 90° 却一直不算。别的杆不变。
+    - 引擎测试 `limbo: the bar goes down to the floor…`、`limbo steady and tilt: the bar stops at 82…`，派对测试加了「过了 82° 不抽稳住和歪着过」「横杆只降不升」；`limbo-measure.test.ts` 加了 90° 那一杆。真浏览器里走过四遍（临时脚本，没进仓库）：单机经典从 88° 到 90° 再淘汰两轮到冠军，单机稳住和歪着过在 82° 淘汰两轮，联机三部手机加电视从第 1 杆打到 90° 再淘汰两轮。
+  - 「人物会有不符合物理逻辑穿杆子的现象」：过了的人站在横杆前面（Z_AFTER），低杆正好从他们腿后穿过，相机几乎平视（pitch 4°）、地上没有横杆的影子，看着像杆子插在腿里。没有真穿模，是看不出前后。改了三处：过了的人往前走得更远（Z_AFTER 0.62 → 0.95），相机抬高到 9°（`look.y` 0.98、距离 ×1.07，举手的人不出框），地上加了横杆的影子（越低越窄越黑，倒地时几乎看不见）。用存档直接摆出第 14 杆三个人都过的场面核过前后两版截图。
+  - 「英文语音提示，类似英雄联盟激情澎湃的声音…跟着难度升级，叫的越激情词汇越夸张」：解说 `hype.ts`，五档（≤30：Nice / Good job / Clean；38–51：Too easy / Oh yeah / Smooth；56–64：Impressive / Unstoppable / Are you kidding me；67–76：Unbelievable / So crazy / That's insane；79+：Legendary / Godlike / That's not human）加没过的两句（Oh no / Ooh, so close），单机和联机过杆后 0.32 秒喊（先响叮），没过 0.7 秒后叹气；喊的时候音乐压到三成半（喊完再说一遍恢复，防着教练中途停下把预约的恢复清掉）。中英文界面都是英文（游戏解说就是英文）。联机时每部手机只为自己的人喊，按他过的那一杆算档（最后一个过的人收到的已经是下一杆的角度，所以记着正在打的那一杆：`played`）。录音 2026-12-04 用 workflow 的 `what=hype` 录好了（MiniMax `speech-02-hd`，人声 `English_PassionateWarrior`，17 个 mp3 共 400 KB，0.9 到 2.1 秒）：MiniMax 的 `vol` 不管用（头一遍低档比教练的话小 5 dB），所以脚本录完再按档调平（`HYPE_LEVEL`，平均 -16.5 到 -14.5 dB，越深越响，峰值不过 -1 dB）；没录音（离线）时只有原来的叮和掌声。
 - 2026-11-26 晚 Steve 四个人玩完的反馈，三条：
   - 「跟着动的杆子并没有跟着动进行同步」：量角器上目标在 8° 到 20° 之间摆，3D 的横杆却几乎不动。原因是 `barHeight(deg)` 原来是「仰到这个角度时身体最高点的高度」，小角度时余弦很平，8° 到 20° 横杆只下来 4 厘米。现在横杆高度是一条自己的曲线（站直的头顶到完全放平，按 (deg/90)^1.25 往下），第一杆的摆动变成 13 厘米，看得见了；小人的膝盖按横杆高度反算要弯多少（`crouchFor`），身体最高点还是正好在横杆上，像真的林波舞一样蹲着过。电视同一个舞台，一起改了。
   - 「只支持竖屏，手机怎么转都是影响游戏内的动作不会影响屏幕方向」：歪着过的时候手机一歪，iPhone 就把页面转成横屏。网页锁不了方向（iPhone Safari 没有这个 API，安卓要全屏），所以做成「手机转了，页面转回来」：`portrait.ts` 读 `screen.orientation.angle`（90 是顶朝左、逆时针，270 或 -90 是顶朝右），body 画成竖屏大小（宽 100dvh、高 100vw）再 rotate 回去，html 上 `overflow: hidden` 让 body 自己滚（否则 body 的 overflow 会传给视口，sticky 的底栏贴错地方）；安全区的变量跟着换边。传感器读的是手机自己的坐标，游戏逻辑本来就不受影响。只在手机上（短边小于 600），平板不转。查到的坑：全站按视口宽高写的样式都会错判（横屏布局 landscape.css、GameShell.css，桌面布局 GameHeader.css 和 components.css 的 720px、GameHeader.tsx 的 720px 判断、ScreenHints 的「横过来」提示、party.css 自己的矮屏规则），都在 `data-turned` 时让开了。无头浏览器模拟两个方向都截了图，和竖屏一模一样。
@@ -72,7 +81,10 @@
 
 ## 还剩什么
 
-- Steve 真机再试三件：跟着动的杆的横杆现在看得见在动；歪着过时手机歪了页面不转（转了但页面被转回来）；教练的英文人声（音量、每 2.8 秒一句吵不吵、中文界面下听英文顺不顺）。要中文人声就再跑一次 workflow，`only=zh`，`voice.ts` 自动优先用本语言的；换台词改 `voice.ts` 的 `LINES` 再录。
+- 解说的声音要 Steve 听（这边听不了，只量了时长和响度）：线上直接点 `changle.ca/sounds/limbo/hype/godlike.mp3`（还有 nice、good-job、unstoppable、unbelievable、so-crazy、legendary、not-human、oh-no 等 17 个）。嫌不够激情就换人声重录：`gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=main -f 'inputs[what]=hype' -f 'inputs[hype_voice]=<id>'`，等分支 `claude/limbo-voices-<run_id>` 推上来，手动开 PR 合并（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
+- workflow 头一遍录音推上来的分支 `claude/limbo-voices-47484067554` 还在（没调平的那版，没开 PR，内容已经调平后并进主线）：删分支要 Steve 点头，问过了。
+- 纯「跟着动的杆」到了底（70° 到 90° 来回）大家都跟住的话不淘汰人：它的结果是横杆停了一起报的，分不出快慢。要让它也收得了尾，得让手机报「离杆的时间」之类再比，要改协议，没做。
+- Steve 真机再试：横杆降到 90° 以后的最慢出局（躺平时量角器到不到得了 90：到不了就把手机上沿往下压一点；老是到不了就把 `FLAT_REACH` 调低）；过了的人站在杆前面现在看不看得出前后；解说的声音够不够激情、音量；还有上次的三件（跟着动的杆看得见在动、歪着过时页面不转、教练的英文人声）。要中文教练就再跑一次 workflow，`what=cues`、`only=zh`。
 - workflow 自己开不了 PR：仓库设置里 GitHub Actions 不许开 PR（「GitHub Actions is not permitted to create or approve pull requests」）。它把分支推上去就停了，PR 手动开（`gh api repos/…/pulls -f head=claude/limbo-voices-<run_id>`）。要让它自己开，得 Steve 在 GitHub 仓库 Settings → Actions → General 里勾 Allow GitHub Actions to create and approve pull requests（改 GitHub 设置，要他点头）；不改也行。
 - 两条借来的玩法上的主意，改玩法，等 Steve 说了再做（2026-11-26 问过）：A. 站直校准：胸口本来就斜，每个人站直时手机读数可能 5° 到 20° 不等，等于有人起步让了十几度；可以在倒数时记下站直的读数，只扣掉超过 10° 的部分（倒数时弯腰也占不到便宜：弯腰读 0°，扣不了；仰着读得高，只会扣自己）。要动 `useLean`/`usePose`/`useFollow` 的 lean 输入和盲仰，联机时每部手机各自校准就行，不用改协议。B. 仰过头会摔（马里奥派对的林波舞小游戏就这样）：超过横杆 20° 以上算摔倒出局，逼人贴着杆过；要加一个往后摔的姿势（`figure.ts` 现在只有往前撞杆坐地的）和规则里的 fail 原因。
 - 滤波的两个参数（`smoother(1, 0.007)`）和迟滞的 2° 是在电脑上按数定的，要 Steve 真机试：仰到位的那一下有没有拖（有就把 0.007 调大到 0.01）、深仰时量角器还抖不抖（抖就把 1 调小到 0.8）。
@@ -81,7 +93,6 @@
 - Steve 真机再试跟着动的杆：2 秒宽限加提前的小声提醒够不够反应；第四五杆的音乐吵不吵。
 - 提示音的音高和快慢是在电脑上定的，要在真手机上、放着音乐的时候听一遍：听不清就把 `coach.ts` 里 `blip`、`tick`、`clicks` 的 `peak` 调大，或者 `DIP` 调小（音乐压得更低）。
 - 乐队每杆快 6%、第 4 杆起升调、每杆加的层，也是电脑上定的；太吵或太快就改 `music.ts` 的 `limboRate`、`limboLift`、`limboStyle`。电视（大屏对话的）没有加棘轮和掌声，只跟着换挡。
-- 电视（`TvLimbo.tsx`，大屏对话的）还不认识四种新玩法：准备页只写「经典」，杆子开着时只写「往后仰 20°，仰过横杆」，横杆也不跟着动；准备页那句「手机举在胸前往后仰」也该改成屏幕朝外。
 - 稳住的 3°、跟着动的杆的 12° 和 2 秒是在电脑上用假传感器定的，要在真手机上试一试，太难或太容易就调这几个数（`parts.tsx` 的 `STEADY_DEG`，`limbo.ts` 的 `FOLLOW_DEG`、`LOST_MS`）。Steve 2026-11-11 四个人玩跟着动的杆，第一杆就有两个人跟丢，一个人仰到 54°（横杆在 8° 到 20°）；有了提示音以后还是来不及反应，11-12 放宽到 2 秒、±12°，加了先跟上再计时和提前提醒。
 - 跟着动的杆在「减少动态效果」打开时横杆照样动：动就是这个玩法本身。
 
@@ -91,6 +102,7 @@
 
 - 平台 · 全站设计：#261 把联机大厅的格子从 `.tile[data-tile]` 改成了 `.board-cell[data-tile]`，`party_test.py` 和 `watch_test.py` 里点格子的那一行选择器坏了，所有联机测试开不了游戏；这次顺手改成 `.lobby [data-tile=…]`，以后改大厅请一起改这两行。另外 `party_test.py` 的 `ORDER` 就是大厅里游戏的顺序（`ONLINE_GAMES`），不是测试分组的顺序，别往里加别的（林波舞 11-11 加过两个，11-12 拿掉了）。
 - 最佳称号（或打碟）：2026-11-11 晚 main 的 `check` 从 #340 合并起是红的（`engine.test.ts` 里「dj: a night of the host's songs」那条，8 个 FAIL 加一个 TypeError）。#332 合完那次全过，#338 合完也全过，#340 合完就红了：它新加的最佳称号测试走了共用的时钟和骰子，后面打碟那条测试按原来的点数写的。猜歌名的测试有个 `tuneTest` 把种子和时钟放回去，最佳称号的大概也要这么包一下。林波舞的三个 PR 没碰这些。
+- 平台 · 大屏（2026-12-10）：横杆到底后「都过了，最慢的出局」是新规则，`TvLimbo.tsx` 里这边加了三小处（有注释）：`slowest`（`v.out` 里又在 `v.passed` 里的人）、结果大字「全都过了！XX 最慢，出局」（红色那档）、底下那行到底时写「杆子到底了……」。电视还没有解说喊话（手机上每部只为自己的人喊，在 `hype.ts`）：要的话电视可以在 `useCue` 里对每个新过的人 `cheerFor(这一杆的角度)`，文件和预加载（`preloadHype()`）都是现成的，注意结果一出 `v.angle` 已经是下一杆的。
 - 平台 · 大屏：`TvLimbo.tsx` 认识四种新玩法（准备页的标签和那句话、杆子开着时的那句话按 `bar.kind` 写，跟着动的杆把 `sway` 传给 `LimboScene`，`parts.tsx` 的 `barTag`、`barHow` 可以直接用）；准备页「手机举在胸前往后仰」改成屏幕朝外、背面贴胸。（2026-11-19 全站设计做了：大屏 #364 的四种玩法搬到了 3D 舞台上，`side`、`sway` 传给 `LimboStage`，#687）
 - 平台 · 大屏：电视的 3D 舞台已经由这边换好（Steve 要同步）。#364（四种玩法）要在 `TvLimbo.tsx` 上重新对一下：那几行现在是 `<LimboStage angle level figures drawn=…>`，`side` 和 `sway` 照样传给它就行（和 `LimboScene` 同名）。`watch_test.py` 电视那段在无头浏览器里还是画出来的那版（没显卡），不用改。（2026-11-19 全站设计照这样做了，#687；电视上 3D 地面的边缘淡出）
 
@@ -98,6 +110,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-10 林波舞：横杆降到 90° 到底后最慢出局（稳住和歪着过到 82°），过了的人站到杆前看得出前后，解说喊话和 17 句录音（#1340）
 - 2026-11-27 林波舞：教练的英文语音提示（MiniMax English_Graceful_Lady）（#882，workflow 录的）
 - 2026-11-26 林波舞：横杆的摆动看得见，手机转了页面转回来，语音只录英语（#880）
 - 2026-11-26 林波舞：读数过 1€ 滤波，到位有迟滞，撑住进度只掉不清零，安卓贴胸震动，小人深仰发抖
@@ -128,6 +141,8 @@
 - 2026-11-18 Steve 看了联机的准备页和结果页：杆子和人要做 3D、更真实的动画（见「还剩什么」）；开始前必须先同意开 motion sensor，不然没法玩。传感器这条先做了，#622 当晚上线。顺手：`party_test.py` 的 `listen()` 以前在手机还没读到新角度时就开始数提示音，会数进一声说给旧姿势的，`limbo-coach` 时不时红；现在等量角器显示新角度再数（嗡声开始得早也算）。
 - 2026-11-19 装了 Steve 另一个对话也在用的六个 skill（game-feel、threejs-animation、threejs-materials-lighting、threejs-aaa-graphics-builder、threejs-gameplay-systems、threejs-game-director，`npx skills add … -g`），照着它们的路子做 3D：先搭形（有关节的人、带挂钉的立杆），再材质和灯光，最后才是火花和镜头抖。中间踩过的坑：胸的旋转方向写反了（three 里绕 x 正转把直立部件的顶端往 +z 推，是往前弓），人正对镜头往后仰在画面上只是变矮，相机得偏到侧面、人转一点；无头浏览器截一张 WebGL 图要一两秒，拍瞬间动作要把舞台的钟放慢（`__limboSlow`）。
 - 2026-11-19 Steve 真机看了 3D：三条反馈：点了准备好后页面缩小（倒数大数字的弹入动画超出屏幕，iOS 缩页，修了）；跟着动的杆缓冲还是太短（2 秒改 3 秒）；要语音提示往前往后、跟手机语言、用 MiniMax 人声（播放和脚本做好了，录音等 key）。另外他取消了 app 的使用限制，说随便调用。
+- 2026-12-10 Steve：「retry」（12-04 那个 PR 做到一半对话断了）。接着做完：合并前自己再查一遍时发现两处会出事的，一并改了：稳住和歪着过在 85° 以后实际过不了（所以它们停在 82°，派对过了 82° 不抽它们），90° 那一杆手机差半度没放平时写着 90° 却不算（`FLAT_REACH`）。还有解说按「正在打的那一杆」算档、联机名单和电视写明谁最慢出局、录音调平。`limbo3d_check.py` 电视那段原来要求桌上的角度正好等于 14°，其实手机每变 2° 才报一次，桌上可以差 1°，这次分支上画面慢了一点就露出来了，改成差 1° 以内。#1340 合并上线。
+- 2026-12-04 晚 Steve 三个人联机玩到第 23 杆（截图：82° 第 23 杆，三个人 90°、89°、90° 都过了，三个举手的小人站在横杆前面、杆从腿后穿过）：「最多为什么只到 82 度，如果没有玩家淘汰可以继续加深，另外人物会有不符合物理逻辑穿杆子的现象」「能不能也设计一些英文语音提示，类似英雄联盟激情澎湃的声音，比如 unbelievable、unstoppable、so crazy 类似的，good job…跟着难度升级，叫的越激情词汇越夸张」。三条都做了（见「定过的事」），解说录音等 workflow。
 - 2026-11-26 晚 Steve 四个人玩了一局（截图：跟着动的杆 20° 第一杆，量角器 33° 说回来一点；歪着过时 iPhone 转成了横屏）：「跟着动的杆子并没有跟着动进行同步」「MiniMax 我已经充钱了，英语提示就好」「另外检查 bug」「仅这个游戏只支持竖屏，手机怎么转都是影响游戏内的动作不会影响屏幕方向」。三条都做了（见「定过的事」）。
 - 2026-11-26 Steve：「看看 GitHub 或者网上有没有已经类似的开源内容，借鉴一下他们的思路对这个程序进行深度优化」。找了一圈：GitHub 搜 limbo 全是别的东西（Playdead 的游戏、赌场的 limbo、各种项目名），没有手机贴胸测后仰的；最接近的是倾斜控制的小游戏（pocket-gyro-game、tilt labyrinth 那类，都有「校准中立位」）、Heads Up 的开源仿作（举额头：阈值加回中再触发、0.35 的低通、举稳 900 ms 才开始倒数）、Full-Tilt 库（用旋转矩阵/四元数而不是 alpha/beta/gamma，我们的 `upOf` 向量就是这个路子）、PhonePong（手机当球拍：阈值加防抖、命中震动、显示端插值）、体态测量 App（站直归零）、马里奥派对的林波舞小游戏（仰过头会摔）。做了不改规则的四条（见「定过的事」），改玩法的两条问了 Steve，没回就先不做。
 - 2026-11-20 Steve 在手机上把两个 MiniMax secrets 加好了（GroupID 在 MiniMax 的 Teams 页，GID 那串），录音 workflow 跑到 MiniMax 被拒：账户没余额（1008）。等他充值。

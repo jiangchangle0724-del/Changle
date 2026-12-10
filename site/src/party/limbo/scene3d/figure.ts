@@ -181,9 +181,9 @@ const easeOut = (u: number) => 1 - (1 - u) * (1 - u);
 const easeInOut = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 
-/** Where the figure stands: behind the bar before it, in front of it once through, back from it after a miss. */
+/** Where the figure stands: behind the bar before it, in front of it once through (well clear of it: a low bar behind their legs read as through them), back from it after a miss. */
 export const Z_BEFORE = -0.3;
-const Z_AFTER = 0.62;
+const Z_AFTER = 0.95;
 const Z_FALLEN = -0.5;
 
 /**

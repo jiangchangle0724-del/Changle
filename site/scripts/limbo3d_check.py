@@ -206,11 +206,13 @@ def t_tv(browser):
     host.wait_for_selector(".lb .gauge", timeout=8000)
     P.lean_to(host, 34)
     P.lean_to(mia, 14)
-    # (her phone is slow to read and send while it draws in software; the smoothed reading gets to 14° in a third of a second on a real one)
-    ok(until(lambda: P.view(host).get("leans", {}).get(P.me(mia)) == 14, 10000), "Mia's phone tells the table she's at 14°")
+    # (her phone is slow to read and send while it draws in software; the smoothed reading gets to 14° in a third of a second on a real one.
+    # A phone says where it is when that has changed by 2° or more, so the table may stay a degree short of where she stops)
+    said = lambda: P.view(host).get("leans", {}).get(P.me(mia))  # noqa: E731
+    ok(until(lambda: said() is not None and abs(said() - 14) <= 1, 10000), f"Mia's phone tells the table she's at 14°, to a degree ({said()}°)")
     ok(until(lambda: P.me(host) in P.view(host)["passed"], 6000), "Steve through")
-    ok(until(lambda: any(p["id"] == P.me(mia) and p.get("lean") == 14 for p in stats(host)["poses"]), 6000), "her figure on Steve's phone leans 14° with her")
-    ok(until(lambda: any(p["id"] == P.me(mia) and p.get("lean") == 14 for p in stats(tv)["poses"]), 8000), "and so does the TV's")
+    ok(until(lambda: any(p["id"] == P.me(mia) and p.get("lean") == said() for p in stats(host)["poses"]), 6000), f"her figure on Steve's phone leans {said()}° with her")
+    ok(until(lambda: any(p["id"] == P.me(mia) and p.get("lean") == said() for p in stats(tv)["poses"]), 8000), "and so does the TV's")
     ok(until(lambda: any(p["id"] == P.me(host) and p["pose"] == "pass" for p in stats(tv)["poses"]), 8000), "the TV shows Steve through")
     tv.wait_for_timeout(900)
     shot(tv, "40-tv-one-through-one-leaning")

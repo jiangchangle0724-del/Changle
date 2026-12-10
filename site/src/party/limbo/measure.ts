@@ -19,8 +19,15 @@ export const DRAIN = 2;
 
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 
-/** At the bar? Reached at `target`; once there, left only under `target - HYST_DEG`. */
-export const atBar = (was: boolean, lean: number, target: number) => (was ? lean >= target - HYST_DEG : lean >= target);
+/**
+ * A bar at 90, the phone flat, is reached from here: the reading stops at 90, so nobody can lean
+ * past that bar to be sure of it, and a phone lying a hair short of level would show 90° on the
+ * gauge and never count. At that one bar, what the gauge shows is what counts.
+ */
+export const FLAT_REACH = 89.5;
+
+/** At the bar? Reached at `target` (FLAT_REACH for a bar at 90); once there, left only under `target - HYST_DEG`. */
+export const atBar = (was: boolean, lean: number, target: number) => (was ? lean >= target - HYST_DEG : lean >= Math.min(target, FLAT_REACH));
 
 /** Tilted enough to the side asked for (right is positive, 0 asks for nothing)? Reached at `want`; once there, left only HYST_DEG back toward straight. */
 export function atSide(was: boolean, side: number, want: number) {
