@@ -311,6 +311,11 @@ export async function keepWritten(db: D1Database, events: ToWrite[], written: (W
  * branches or in two texts ("婴儿时光", "婴儿时间"), goes the commonest way, a translation before the
  * English kept. Only answers for these instructions count; Ticketmaster's names stay as they are.
  * Only what the page shows, not over yet. Returns how many events it changed.
+ *
+ * (INDEXED BY events_end: the twins are looked for among the events not over yet, by the index on
+ * their end. Left to itself the database took each text's every twin since the first day by the
+ * index on source and text, the past ones only to leave them out: one more row read each hour for
+ * every event ever stored, against the free plan's 5 million a day. 10 December 2026.)
  */
 export async function settle(db: D1Database, fromMs: number, toMs: number): Promise<number> {
   const [twins, names] = await db.batch([
@@ -327,7 +332,8 @@ export async function settle(db: D1Database, fromMs: number, toMs: number): Prom
              JOIN events c ON c.id = d.first
             WHERE d.r = 1
          )
-         UPDATE events SET title_zh = best.title_zh, summary_zh = best.summary_zh, summary_en = best.summary_en, summary_by = 'ai',
+         UPDATE events INDEXED BY events_end
+            SET title_zh = best.title_zh, summary_zh = best.summary_zh, summary_en = best.summary_en, summary_by = 'ai',
                 ai_hash = events.text_hash || ':' || ?3, ai_tries = 0,
                 category = CASE WHEN best.category_by = 'ai' AND (events.category IS NULL OR events.category_by = 'ai') THEN best.category ELSE events.category END,
                 category_by = CASE WHEN best.category_by = 'ai' AND (events.category IS NULL OR events.category_by = 'ai') THEN 'ai' ELSE events.category_by END

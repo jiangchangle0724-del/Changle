@@ -45,6 +45,15 @@ The Worker runs on Cloudflare's free plan (Steve's decision, Oct 31). Per invoca
   over ~650 events takes about a quarter of it, a day's new events a few percent. When it's used up
   the AI answers with an error and the next hour tries again; nothing breaks.
 
+D1's free plan also allows 5 million rows read a day, and nothing is ever deleted: every event of
+every past day is still in `events`. So what runs often reads the events not over yet (the index on
+`end_utc`, `events_end`), never the table: a publish reads some 2,700 rows whatever the history,
+and the hourly settle's two statements some 18,000 for 900 events (`tests/rows.test.ts` counts them
+with D1's own `meta.rows_read`, with and without 1,500 past events). Until 10 December 2026 the
+twins' update took each text's every twin since the first day by the index on source and text: one
+more row read an hour for every event ever stored (`INDEXED BY events_end` since). A new statement
+that runs hourly or per step gets the same check before it merges.
+
 ## Types (`src/types.ts`)
 
 - `NormalizedEvent`: one event as a parser hands it over. Facts from the source only; nothing
