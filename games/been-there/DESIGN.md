@@ -684,6 +684,13 @@ bundle `world3d.js`, loaded only where it's wanted by `ui/World3D.tsx`):
   A token's walk writes where it is as it goes (`data-x`, `data-y`); a walk cut short by the next move
   puts the token where the board has it now (`data-hx`, `data-hy`, its own spot as last drawn), so
   neither it nor its traveler is left part of the way, or on another team's spot.
+  Out of sight the tokens hold still: no animation runs on a hidden one (`animation: none`,
+  styles.css). The hop of the token on turn, and a waiting token's nod, went on under the 3D
+  picture, and each had the browser restyle, lay out and repaint the whole board every frame, all
+  the while the game waited: 60 restyles, 33 layouts and 62 repaints in 60 frames at rest, and 3, 0
+  and 0 in 86 without (Chromium's own trace, 12-10). A move still redraws the 2D board under the
+  picture every frame (each space turning as the table turns, the steps lighting, the map
+  following: 100 repaints in 48 frames); that ends when the 3D layer draws the board itself.
 * **The board is a thing on a table, in a room** (`world3d/room.ts`). A real edge goes down from its
   rim (its top a lit line) onto a round wooden table some two boards across (1180 units: 1.4 m;
   planks of oak, their grain drawn once: no picture file), which takes the board's real shadow and

@@ -1700,6 +1700,14 @@ button.trivia-opt:active {
   visibility: hidden;
   transition: visibility 0s linear var(--dur-emphasis);
 }
+/* …and hold still. The token whose turn it is hops for ever, and one that waits nods now and then:
+   out of sight, each of those still had the browser restyle, lay out and repaint the whole board under
+   the 3D picture, every frame, all the while it waited (measured: 60 restyles and 62 repaints in 60
+   frames at rest; none without). */
+.boardwrap.w3d .roundboard [data-seat] .token,
+.boardwrap.w3d .roundboard [data-seat] .token * {
+  animation: none !important;
+}
 /* With the 3D board the board sits on a table in a room (world3d/room.ts): what a move's camera looks
    into far off is that room, its wall and the window's glow on it (as the room's day has them), not
    the night sky. */
