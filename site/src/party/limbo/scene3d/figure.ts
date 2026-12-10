@@ -23,40 +23,79 @@ export type Wardrobe = { skin: THREE.Material; dark: THREE.Material; shoe: THREE
 
 const RAD = Math.PI / 180;
 
+/**
+ * Which way everyone faces, and walks: a little to the left of straight at the camera. A lean
+ * straight away from the camera can't be seen (it only shortens the body); turned like this, with
+ * the camera off to the right, leaning back reads as the body tipping sideways, the way a limbo
+ * picture does.
+ */
+export const FACE = -24 * RAD;
+export const FWD = { x: Math.sin(FACE), z: Math.cos(FACE) };
+
+/** The bar's radius, and the daylight left between its underside and whoever goes under it (metres). */
+export const BAR_R = 0.034;
+const CLEAR = 0.015;
+/** How far out from the middle the stands are, and how thick. */
+export const POLE_X = 1.18;
+const POLE_R = 0.04;
+
 /** Leg bones (metres), and the ankle's height off the floor. */
 const THIGH = 0.46;
 const SHIN = 0.44;
 const ANKLE = 0.08;
-/** Hips to shoulders, and shoulders to the top of the head. */
+/** Hips to shoulders. */
 const CHEST = 0.52;
-const HEAD_UP = 0.3;
 
 /** Where the hips are, feet planted, for this much knee bend: `t` the thigh's and `s` the shin's angle from vertical (radians). */
 function hips(t: number, s: number) {
   return { y: ANKLE + SHIN * Math.cos(s) + THIGH * Math.cos(t), z: SHIN * Math.sin(s) - THIGH * Math.sin(t) };
 }
 
-/** How the legs fold for a crouch of `k` (0 standing, 1 all the way down): the knees go far forward, the shins tilt. */
-const legsFor = (k: number) => ({ t: k * 80 * RAD, s: k * 50 * RAD });
+/**
+ * How the legs fold for a crouch of `k` (0 standing, 1 all the way down): the knees go far forward,
+ * the shins tilt, and at the bottom the thighs are level and the hips a hand off the floor, the way
+ * a limbo dancer goes under the lowest bar.
+ */
+const FOLD_THIGH = 87;
+const FOLD_SHIN = 61;
+const legsFor = (k: number) => ({ t: k * FOLD_THIGH * RAD, s: k * FOLD_SHIN * RAD });
 
-/** The top of the body above the hips at a lean of `a` radians: the head at a small lean, the chest and chin at a deep one. */
-const topAbove = (a: number) => (CHEST + HEAD_UP) * Math.cos(a) + 0.11 * Math.sin(a);
-
-/** The bar's height standing straight (the top of the head) and flat out (the body folded all the way down). */
-const BAR_TOP = hips(0, 0).y + topAbove(0);
-const BAR_BOTTOM = hips(legsFor(1).t, legsFor(1).s).y + topAbove(90 * RAD);
+/**
+ * The bar's height standing straight and flat out, and how far the top of the body is above the
+ * hips at every degree of lean. Measured on the body as it is built (`topOf`), not worked out from
+ * its bones: the hair, the chin, the chest's thickness and the arms all count, and a guess at them
+ * put the bar through the forehead (Steve, 2026-12-04: 「人物会有不符合物理逻辑穿杆子的现象」).
+ */
+type Dims = { top: number; bottom: number; above: Float32Array };
+let dims: Dims | null = null;
+function measured(): Dims {
+  if (dims) return dims;
+  // the bar standing straight: just over the head; flat out: just over the body folded all the way down
+  const top = topOf(standing()) + CLEAR + BAR_R;
+  const bottom = topOf(leanPose(90, 0, 1)) + CLEAR + BAR_R;
+  const above = new Float32Array(91);
+  for (let d = 0; d <= 90; d++) {
+    // (the body above the hips keeps its shape whatever the legs do: any crouch that keeps the knees under it will do)
+    const j = leanPose(d, 0, 0.5);
+    above[d] = topOf(j) - j.hipY;
+  }
+  dims = { top, bottom, above };
+  return dims;
+}
 
 /**
  * How high the bar sits for a lean of `deg` degrees; the poles' pegs sit here too. Not simply where the
  * top of a body leaning that far would be: that hardly drops in the first thirty degrees (the cosine
  * is flat there), so a moving bar swaying between 8° and 20° moved four centimetres and looked stuck
  * while the gauge swung (Steve, 2026-11-26). The bar comes down a little faster than straight (the
- * 1.25) from the head standing straight to the body folded flat, and the figure bends its knees to
- * put the top of its body exactly there (`leaning`), as a real limbo dancer sinks under a bar.
+ * 1.25) from just over the head standing straight to just over the body folded flat, and the figure
+ * bends its knees to put the top of its body a finger under it (`leaning`), as a real limbo dancer
+ * sinks under a bar.
  */
 export function barHeight(deg: number) {
+  const { top, bottom } = measured();
   const k = Math.max(0, Math.min(1, deg / 90));
-  return BAR_TOP - (BAR_TOP - BAR_BOTTOM) * Math.pow(k, 1.25);
+  return top - (top - bottom) * Math.pow(k, 1.25);
 }
 
 /** How far the legs fold (`legsFor`'s k) to bring the hips down to `y`, feet planted: the hips fall with k, so halve the way in. */
@@ -100,12 +139,28 @@ export function standing(): Joints {
   return { x: 0, z: 0, hipY: y, hipZ: z, pelvisX: 0, chestX: 0, chestZ: 0, neckX: 0, headY: 0, shoulderX: [0, 0], shoulderZ: [-6 * RAD, 6 * RAD], elbow: [-14 * RAD, -14 * RAD], thigh: [0, 0], knee: [0, 0], ankle: [0, 0], scale: 1 };
 }
 
-/** The limbo pose: leaning back `deg` degrees, tilted `side` degrees to the right (negative: left); the top of the body is at `barHeight(deg)`. */
-export function leaning(deg: number, side: number): Joints {
+/** How far the arms are brought in along the body (0 out, 1 all the way in): both, or the left and the right. */
+export type Tuck = number | readonly [number, number];
+
+/**
+ * The limbo pose: leaning back `deg` degrees, tilted `side` degrees to the right (negative: left).
+ * The knees bend as far as it takes to bring the top of the body a finger (CLEAR) under a bar at
+ * `barHeight(deg)`, and `drop` metres lower still; `tuck` brings the arms in along the body. Both
+ * are for going under the bar: where it is lower than this lean's own, or by a stand (`planPass`).
+ */
+export function leaning(deg: number, side: number, drop = 0, tuck: Tuck = 0): Joints {
+  const d = Math.max(0, Math.min(90, deg));
+  const { above } = measured();
+  const i = Math.min(89, Math.floor(d));
+  const up = above[i] + (above[i + 1] - above[i]) * (d - i);
+  return leanPose(d, side, crouchFor(barHeight(d) - BAR_R - CLEAR - up - drop), tuck);
+}
+
+/** The limbo pose with the legs folded `crouch` (`legsFor`'s k) of the way down. */
+function leanPose(deg: number, side: number, crouch: number, tuck: Tuck = 0): Joints {
   const k = Math.max(0, Math.min(1, deg / 90));
   const a = deg * RAD;
-  // the knees bend as far as it takes to bring the top of the body down to the bar
-  const { t, s } = legsFor(crouchFor(barHeight(deg) - topAbove(a)));
+  const { t, s } = legsFor(crouch);
   const h = hips(t, s);
   const j = standing();
   j.hipY = h.y;
@@ -115,13 +170,24 @@ export function leaning(deg: number, side: number): Joints {
   j.chestX = -a * 0.78;
   j.chestZ = -side * RAD * 0.8;
   j.neckX = -a * 0.12;
-  // arms out for balance, higher the deeper the lean, and a little forward
-  const out = (24 + 58 * k) * RAD;
-  j.shoulderZ = [-out, out];
-  j.shoulderX = [-18 * RAD * k, -18 * RAD * k];
-  j.elbow = [-(22 + 18 * k) * RAD, -(22 + 18 * k) * RAD];
-  // legs: knees forward, shins tilted, feet flat on the floor
-  j.thigh = [-t, -t];
+  // arms out for balance, wider the deeper the lean: a little forward of the body at a middling lean,
+  // and flat out beside it at a deep one, the elbows nearly straight (a forearm held up would be the
+  // first thing to meet the bar). Tilted over at a deep lean they come in along the body: lying
+  // back, a tilt turns the shoulders on the spot, and an arm out wide would swing round to the bar.
+  const lying = Math.min(1, Math.abs(side) / 20) * k * k * 0.85;
+  const arm = (i: 0 | 1) => {
+    const tucked = Math.max(typeof tuck === "number" ? tuck : tuck[i], lying);
+    return { out: ((24 + 58 * k) * (1 - tucked) + 12 * tucked) * RAD, fwd: -(36 * k * (1 - k)) * (1 - tucked) * RAD };
+  };
+  const left = arm(0);
+  const right = arm(1);
+  j.shoulderZ = [-left.out, right.out];
+  j.shoulderX = [left.fwd, right.fwd];
+  const bend = -(22 + 18 * k - 32 * k * k) * RAD;
+  j.elbow = [bend, bend];
+  // legs: knees forward, shins tilted, feet flat on the floor (the thighs hang from the pelvis, and
+  // it is tipped back: that comes out again, or the knees ride up as high as the chest)
+  j.thigh = [-t - j.pelvisX, -t - j.pelvisX];
   j.knee = [t + s, t + s];
   j.ankle = [-s, -s];
   return j;
@@ -159,6 +225,23 @@ export function cheering(): Joints {
   return j;
 }
 
+/** Jogging back round the stand to the line: `stride` counts the steps (radians, a full turn every two), the arms pumping, a little bounce. */
+export function jogging(stride: number): Joints {
+  const j = standing();
+  const s = Math.sin(stride);
+  j.hipY -= 0.05 - 0.025 * Math.abs(Math.cos(stride));
+  j.chestX = 7 * RAD;
+  j.neckX = -4 * RAD;
+  // one leg reaching forward as the other trails, its knee tucked up behind
+  j.thigh = [-(12 + 30 * s) * RAD, -(12 - 30 * s) * RAD];
+  j.knee = [(22 + 26 * (1 - s)) * RAD, (22 + 26 * (1 + s)) * RAD];
+  // each arm against its own leg
+  j.shoulderX = [34 * s * RAD, -34 * s * RAD];
+  j.shoulderZ = [-10 * RAD, 10 * RAD];
+  j.elbow = [-75 * RAD, -75 * RAD];
+  return j;
+}
+
 /** `a` toward `b` by `u` (0..1), every joint. */
 export function mix(a: Joints, b: Joints, u: number): Joints {
   const o = { ...a } as Joints;
@@ -181,16 +264,141 @@ const easeOut = (u: number) => 1 - (1 - u) * (1 - u);
 const easeInOut = (u: number) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
 const clamp01 = (u: number) => Math.max(0, Math.min(1, u));
 
-/** Where the figure stands: behind the bar before it, in front of it once through (well clear of it: a low bar behind their legs read as through them), back from it after a miss. */
-export const Z_BEFORE = -0.3;
-const Z_AFTER = 0.95;
-const Z_FALLEN = -0.5;
+/**
+ * Where the figure stands: behind the bar before it (far enough that the hand on the bar's side,
+ * the body turned as it is, stays behind it whatever the arms are doing), in front of it once
+ * through (well clear of it: a low bar behind their legs read as through them), back from it
+ * after a miss.
+ */
+export const Z_BEFORE = -0.45;
+export const Z_AFTER = 0.85;
+const Z_FALLEN = -0.65;
+/** Going under takes this long the plain way (Z_BEFORE to Z_AFTER), and longer in proportion the long way. */
+const PASS_S = 0.75;
+/**
+ * How far past the bar the last of the body is before it straightens up, and how far from a stand
+ * anyone goes under (the arms are still coming in as they get to it: a couple of centimetres of
+ * this is for that).
+ */
+const PAST = 0.1;
+const STAND_CLEAR = 0.05;
+
+/**
+ * The row along the bar: where its left end is (the back row's a little further in), how long it
+ * may get, how far apart people stand, and where one player on their own stands (a little to the
+ * left of the middle: leaning back carries the head toward the near stand).
+ */
+const ROW_LEFT = -0.5;
+const ROW_SPAN = 1.25;
+const ROW_STEP = 0.5;
+const ROW_BACK = -0.32;
+const ALONE = -0.1;
+
+/**
+ * Where `n` players stand along the bar, left to right (`slot`, their x) and in which row (`depth`,
+ * their z: a second row a step back when it's crowded). Not across the whole bar: everyone goes
+ * under it a step to the left of where they stood (they walk the way they face, and it is turned
+ * that way), and nobody's way under may be through a stand. So a row starts as far left as that
+ * allows (the camera looks from the right: whoever stands on the right is behind the near stand, and
+ * lying back their head is out of the picture), and whoever is next to a stand brings that arm in
+ * going by it (`planPass`).
+ */
+export function placesFor(n: number): { slot: number; depth: number }[] {
+  const span = n <= 1 ? 0 : n === 2 ? 0.9 : Math.min(ROW_SPAN, ROW_STEP * (n - 1));
+  const left = n <= 1 ? ALONE : ROW_LEFT;
+  return Array.from({ length: n }, (_, i) => {
+    const slot = left + (n <= 1 ? 0 : (span * i) / (n - 1));
+    // (from the back row it is a longer walk to the bar, and so further to the left by the time they're under it)
+    return n > 5 && i % 2 === 1 ? { slot: Math.max(slot, ROW_LEFT + 0.16), depth: ROW_BACK } : { slot, depth: 0 };
+  });
+}
+
+/**
+ * How one figure gets under the bar: how far back it leans and tilts, how much lower than that
+ * pose it has to sink (`drop`), how far its arms come in (`tuck`: the left one, the right one),
+ * where it comes out (`far`, a `Joints.z`), and how long that takes.
+ */
+export type Pass = { lean: number; side: number; drop: number; tuck: [number, number]; far: number; time: number };
+
+/**
+ * The way under this bar for someone standing at (x, z) on the floor, turned as everyone is: the
+ * bar along x over z = 0, `barY` high in the middle and slanted `barRz` (radians about z). The pose
+ * for this lean fits under a level bar at this lean's own height. Where the bar is lower than that
+ * (a slanted one is, on one side) they go under further back, as anyone would; arms that would
+ * catch the bar's low side come in along the body, and so does the arm next to a stand, as far as
+ * it takes to go by it; flat out and still not under, they sink on their knees. And they go far
+ * enough out that the head is past the bar before the body straightens up (flat out, the head
+ * trails a metre behind the feet).
+ */
+export function planPass(lean: number, side: number, x: number, z: number, barY: number, barRz: number): Pass {
+  const fit = (deg: number, drop: number, tuck: Tuck) => against(leaning(deg, side, drop, tuck), x, z, barY, barRz);
+  /** how much of the body is not a finger clear of the bar (a hair's breadth doesn't count) */
+  const over = (deg: number, drop: number, tuck: Tuck) => fit(deg, drop, tuck).over + CLEAR - 1e-5;
+  const from = Math.max(0, Math.min(90, lean));
+  /** how far back it takes to get under, arms out or in: as it stands if that fits, else further back, as far as flat out */
+  const backTo = (tuck: Tuck) => {
+    if (over(from, 0, tuck) <= 0) return from;
+    if (over(90, 0, tuck) > 0) return 91;
+    let lo = from;
+    let hi = 90;
+    for (let i = 0; i < 9; i++) {
+      const mid = (lo + hi) / 2;
+      if (over(mid, 0, tuck) > 0) lo = mid;
+      else hi = mid;
+    }
+    return hi;
+  };
+  // arms out if that gets under without much more of a lean; else in along the body (a slanted bar
+  // is lower on one side, and arms reach a long way along it)
+  const wide = backTo(0);
+  const both = wide > from + 4 && (wide > 90 || backTo(1) < wide - 1) ? 1 : 0;
+  const tuck: [number, number] = [both, both];
+  // and the arm next to a stand comes in as far as it takes to go by it (no further: arms out is the pose)
+  const inner = POLE_X - POLE_R - STAND_CLEAR;
+  for (const i of [0, 1] as const) {
+    const catches = (k: number) => {
+      const t: [number, number] = i ? [tuck[0], k] : [k, tuck[1]];
+      const f = fit(Math.min(90, backTo(t)), 0, t);
+      return i ? f.hi > inner : f.lo < -inner;
+    };
+    if (tuck[i] >= 1 || !catches(tuck[i])) continue;
+    let lo = tuck[i];
+    let hi = 1;
+    for (let n = 0; n < 5; n++) {
+      const mid = (lo + hi) / 2;
+      if (catches(mid)) lo = mid;
+      else hi = mid;
+    }
+    tuck[i] = hi;
+  }
+  let deg = tuck[0] || tuck[1] ? backTo(tuck) : wide;
+  // flat out and still not under: lower on the knees, if there's any lower to go
+  let drop = 0;
+  if (deg > 90) {
+    deg = 90;
+    drop = Math.max(0, over(90, 0, tuck));
+    drop += Math.max(0, over(90, drop, tuck));
+  }
+  const far = Math.max(Z_AFTER, Z_BEFORE + (BAR_R + PAST - fit(deg, drop, tuck).back - z) / FWD.z);
+  return { lean: deg, side, drop, tuck, far, time: (PASS_S * (far - Z_BEFORE)) / (Z_AFTER - Z_BEFORE) };
+}
+
+/**
+ * How much a bar may slant (radians) when the furthest anyone goes under it is `reach` metres from
+ * its middle: never so much that its low end is lower than a body flat out can get under. (A row of
+ * six under a deep bar slanted the full way had the bar's low end below the last one's chest.)
+ */
+export function slantFor(side: number, barY: number, reach: number) {
+  const most = Math.atan(Math.max(0, barY - barHeight(90) - 0.012) / Math.max(0.3, reach));
+  return -Math.sign(side) * Math.min(Math.abs(side) * RAD * 0.5, most);
+}
 
 /**
  * The pose the body is heading for, from the game's state and how long it has been in it. `phase`
- * is this figure's own offset, so a row of them never moves in step.
+ * is this figure's own offset, so a row of them never moves in step. `pass` is its way under the
+ * bar (`planPass`; without one, the plain way through at its own lean).
  */
-export function targetFor(st: FigureState, since: number, t: number, phase: number): Joints {
+export function targetFor(st: FigureState, since: number, t: number, phase: number, pass?: Pass | null): Joints {
   switch (st.pose) {
     case "lean": {
       const j = leaning(st.lean, st.side);
@@ -203,11 +411,12 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       return j;
     }
     case "pass": {
+      const p = pass ?? { lean: st.lean, side: st.side, drop: 0, tuck: 0, far: Z_AFTER, time: PASS_S };
       // under and through: still leaning while moving forward, then up with a cheer
-      if (since < 0.75) {
-        const j = leaning(st.lean, st.side);
-        const u = easeInOut(clamp01(since / 0.75));
-        j.z = Z_BEFORE + (Z_AFTER - Z_BEFORE) * u;
+      if (since < p.time) {
+        const j = leaning(p.lean, p.side, p.drop, p.tuck);
+        const u = easeInOut(clamp01(since / p.time));
+        j.z = Z_BEFORE + (p.far - Z_BEFORE) * u;
         // stepping through
         const step = Math.sin(since * 11) * 9 * RAD;
         j.thigh[0] += step;
@@ -217,8 +426,9 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
         return j;
       }
       const j = cheering();
-      j.z = Z_AFTER;
-      const u = since - 0.75;
+      const u = since - p.time;
+      // (out from under a deep lean is a long way out: once up, a step back to the line the others stand on)
+      j.z = Z_AFTER + (p.far - Z_AFTER) * (1 - easeInOut(clamp01((u - 0.35) / 0.7)));
       // a little hop as the arms go up, then waving
       j.hipY += Math.max(0, Math.sin(Math.min(u, 0.45) * Math.PI / 0.45)) * 0.07;
       const wave = Math.sin(u * 5.5 + phase) * 14 * RAD;
@@ -258,6 +468,76 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       return j;
     }
   }
+}
+
+/** Where on the floor a figure in this pose stands, from its place along the bar (`slot`) and its row (`depth`): its own steps go the way it faces. */
+export function standAt(j: Joints, slot: number, depth: number) {
+  const along = j.z - Z_BEFORE;
+  return { x: slot + along * FWD.x + j.x * FWD.z, z: Z_BEFORE + depth + along * FWD.z - j.x * FWD.x };
+}
+
+/**
+ * One frame of a figure on its way to its pose: `cur` eased toward `targetFor`. The live lean is
+ * quick to follow and a change of pose flows into the next; going under the bar the body gets down
+ * to its pose a little quicker and its feet keep to the path (a body lagging behind its path would
+ * still be under the bar when it straightens up).
+ */
+export function advance(cur: Joints, st: FigureState, since: number, t: number, phase: number, pass: Pass | null | undefined, dt: number) {
+  const target = targetFor(st, since, t, phase, pass);
+  const under = st.pose === "pass";
+  const z = cur.z;
+  approach(cur, target, st.pose === "lean" ? 11 : under && since < (pass?.time ?? PASS_S) ? 10 : 7, dt);
+  if (under) cur.z = z + (target.z - z) * (1 - Math.exp(-30 * dt));
+}
+
+/** The jog back round the stand: how wide it goes round, how fast (metres a second), and how long a pair of steps is. */
+const BACK_ROUND = 0.55;
+const BACK_SPEED = 3;
+const BACK_STRIDE = 1.5;
+
+/**
+ * The way back behind the bar for someone in front of it: round a stand, never through the bar
+ * (they used to slide straight back through it when the next bar came up). Straight to the stand,
+ * an arc round the outside of it, straight to their place. `from` is where they stand, `to` their
+ * place behind the bar, `poleX` how far out the stands are and `side` which one (-1: the one at -x).
+ * `time` is how long the jog takes; `at(u)`, u from 0 to 1, gives the point on the floor, the way the
+ * path heads there (a yaw, radians) and the strides run so far (`jogging`).
+ */
+export function roundTheStand(from: { x: number; z: number }, to: { x: number; z: number }, poleX: number, side: -1 | 1) {
+  const cx = side * poleX;
+  const d0 = Math.hypot(from.x - cx, from.z);
+  const d1 = Math.hypot(to.x - cx, to.z);
+  // (someone whose own place is right by the stand goes round it closer)
+  const r = Math.min(BACK_ROUND, 0.92 * d0, 0.92 * d1);
+  // where the straights meet the circle: angles measured from the outward side of the stand, front
+  // positive: on at a0 in front, round through 0, off at a1 behind
+  const a0 = Math.atan2(from.z, (from.x - cx) * side) - Math.acos(r / d0);
+  const a1 = Math.atan2(to.z, (to.x - cx) * side) + Math.acos(r / d1);
+  const sweep = Math.max(0, a0 - a1);
+  const t0 = { x: cx + side * r * Math.cos(a0), z: r * Math.sin(a0) };
+  const t1 = { x: cx + side * r * Math.cos(a1), z: r * Math.sin(a1) };
+  const l0 = Math.hypot(t0.x - from.x, t0.z - from.z);
+  const l1 = Math.hypot(to.x - t1.x, to.z - t1.z);
+  const arc = r * sweep;
+  const length = l0 + arc + l1;
+  return {
+    time: Math.max(1, length / BACK_SPEED),
+    at(u: number) {
+      const s = easeInOut(clamp01(u)) * length;
+      const stride = (s / BACK_STRIDE) * Math.PI * 2;
+      if (s <= l0) {
+        const k = l0 ? s / l0 : 0;
+        return { x: from.x + (t0.x - from.x) * k, z: from.z + (t0.z - from.z) * k, yaw: Math.atan2(t0.x - from.x, t0.z - from.z), stride };
+      }
+      if (s <= l0 + arc) {
+        const a = a0 - (s - l0) / r;
+        // (round the circle with a falling: the heading is the circle's tangent that way)
+        return { x: cx + side * r * Math.cos(a), z: r * Math.sin(a), yaw: Math.atan2(side * Math.sin(a), -Math.cos(a)), stride };
+      }
+      const k = l1 ? (s - l0 - arc) / l1 : 1;
+      return { x: t1.x + (to.x - t1.x) * k, z: t1.z + (to.z - t1.z) * k, yaw: Math.atan2(to.x - t1.x, to.z - t1.z), stride };
+    },
+  };
 }
 
 /** One built figure: its root in the scene, and the joints to pose it by. */
@@ -428,4 +708,73 @@ export function applyJoints(rig: Rig, j: Joints, breath: number, tremor = 0) {
   rig.shadow.scale.setScalar((0.75 + 0.45 * lift) * j.scale);
   rig.shadow.position.z = j.hipZ * 0.5 + 0.02;
   (rig.shadow.material as THREE.MeshBasicMaterial).opacity = 0.5 - 0.22 * lift;
+}
+
+
+// ---- measuring a pose: the bar's heights and the way under it come from the body as it is built
+
+type Gauge = { rig: Rig; parts: { mesh: THREE.Mesh; at: ArrayLike<number> }[] };
+let gauge: Gauge | null = null;
+
+/** A figure of its own to measure poses on, turned as the stage turns them; never drawn. */
+function gaugeRig(): Gauge {
+  if (gauge) return gauge;
+  const m = new THREE.MeshBasicMaterial();
+  const rig = buildFigure(makeParts(), { skin: m, dark: m, shoe: m, shirt: m }, m);
+  rig.root.rotation.y = FACE;
+  gauge = { rig, parts: rig.meshes.map((mesh) => ({ mesh, at: mesh.geometry.getAttribute("position").array })) };
+  return gauge;
+}
+
+/** Every point of the body in this pose, standing at (x, z) on the floor, the chest at its fullest breath. */
+function eachPoint(j: Joints, x: number, z: number, see: (x: number, y: number, z: number) => void) {
+  const g = gaugeRig();
+  applyJoints(g.rig, j, 1);
+  g.rig.root.position.set(x, 0, z);
+  g.rig.root.updateMatrixWorld(true);
+  for (const { mesh, at } of g.parts) {
+    const e = mesh.matrixWorld.elements;
+    for (let i = 0; i < at.length; i += 3) {
+      const px = at[i];
+      const py = at[i + 1];
+      const pz = at[i + 2];
+      see(e[0] * px + e[4] * py + e[8] * pz + e[12], e[1] * px + e[5] * py + e[9] * pz + e[13], e[2] * px + e[6] * py + e[10] * pz + e[14]);
+    }
+  }
+}
+
+/** The highest point of this pose (metres off the floor). */
+function topOf(j: Joints) {
+  let top = 0;
+  eachPoint(j, 0, 0, (_x, y) => {
+    if (y > top) top = y;
+  });
+  return top;
+}
+
+/**
+ * This pose against a bar, the figure standing at (x, z) and walking its own way forward (FWD)
+ * under it: the bar along x over z = 0, `barY` high in the middle, slanted `barRz` (radians about
+ * z). `over`: how far the highest point is above the bar's underside where that point goes under
+ * it (negative: that much daylight). `back`: how far behind where it stands the rearmost point is
+ * (negative, metres along z). `lo` and `hi`: how much of the bar's length the body takes up going
+ * under it (x of its leftmost and rightmost points as they cross the bar's line).
+ */
+export function against(j: Joints, x: number, z: number, barY: number, barRz: number) {
+  const slope = Math.tan(barRz);
+  const under = barY - BAR_R / Math.cos(barRz);
+  let over = -Infinity;
+  let back = 0;
+  let lo = Infinity;
+  let hi = -Infinity;
+  eachPoint(j, x, z, (px, py, pz) => {
+    // where along the bar this point is when it gets to it
+    const at = px - (pz * FWD.x) / FWD.z;
+    const o = py - (under + at * slope);
+    if (o > over) over = o;
+    if (pz - z < back) back = pz - z;
+    if (at < lo) lo = at;
+    if (at > hi) hi = at;
+  });
+  return { over, back, lo, hi };
 }
