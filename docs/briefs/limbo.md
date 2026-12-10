@@ -25,7 +25,7 @@
 - 只支持竖屏：`site/src/party/limbo/portrait.ts`（`usePortrait`，单机和联机的手机页都挂着；`<html data-portrait>` 说这页只竖着玩，`data-turned="ccw|cw"` 说手机转到了哪边；`party.css` 林波舞那段把 body 画成竖屏大小再反向转回去）。横屏布局的几个共用文件在 `data-turned` 时让开（`styles/landscape.css`、`games/GameShell.css`、`ui/GameHeader.css` 的 720px 那段、`styles/components.css` 的 720px 那段，都包在零权重的 `:where(html:not([data-turned]))` 里；`ui/GameHeader.tsx` 的桌面判断、`ui/ScreenHints.tsx` 的「横过来」提示也看这两个属性）
 - 判定的小零件：`site/src/party/limbo/measure.ts`（纯函数：`atBar`、`atSide` 到位的迟滞，`holdAfter` 只掉不清零的撑住进度；`parts.tsx` 的 `useLean`、`usePose` 用它）
 - 电视：`site/src/party/limbo/TvLimbo.tsx`（大屏对话写的，11-19 起画面换成了同一个 3D 舞台 `LimboStage`；它的四种玩法还在大屏对话的 #364 里）
-- 3D 舞台：`site/src/party/limbo/Stage.tsx`（`LimboStage`：有显卡就用 3D，没有、太慢或者加载失败就用画出来的 `LimboScene`；`seatColor`、`nameColor` 是人的颜色）和 `site/src/party/limbo/scene3d/`（`Scene3D.tsx` 管画布、帧循环、按需加载 three.js、头几秒太慢就退回；`world.ts` 是舞台：两根带挂钉的立杆、发光的条纹横杆、地上的光池、灯光、相机、火花、横杆落下 / 被撞 / 掉地的动作；`figure.ts` 是人：胶囊体拼的关节人，`leaning(deg, side)` 从角度算整个姿势，`barHeight(deg)` 算这个角度横杆该多高；`gl.ts` 判断显卡）
+- 3D 舞台：`site/src/party/limbo/Stage.tsx`（`LimboStage`：有显卡就用 3D，没有、太慢或者加载失败就用画出来的 `LimboScene`；`seatColor`、`nameColor` 是人的颜色）和 `site/src/party/limbo/scene3d/`（`Scene3D.tsx` 管画布、帧循环、按需加载 three.js、头几秒太慢就退回；`world.ts` 是舞台：两根带挂钉的立杆、发光的条纹横杆、地上的光池、灯光、相机、火花、横杆落下 / 被撞 / 掉地的动作；`figure.ts` 是人：胶囊体拼的关节人，`leaning(deg, side)` 从角度算整个姿势，`barHeight(deg)` 算这个角度横杆该多高（两头的高度是在搭出来的身体上量的，`measured()`）；还有人和杆、立柱的关系：`placesFor(n)` 谁站哪，`planPass` 这个人怎么从这根杆下过去，`advance` 每帧走一步，`roundTheStand` 过完绕立柱跑回去的路线，`against` 量一个姿势离杆多远；`world.ts` 只管照着摆；`gl.ts` 判断显卡）
 - 提示音（教练）：`site/src/party/limbo/coach.ts`（`coaching()` 从测到的角度算该说什么，`useCoach()` 在音乐的十六分音符格子上说出来，提示一变就说一句话）
 - 语音：`site/src/party/limbo/voice.ts`（台词表 `LINES`，中英各六句；播放 `public/sounds/limbo/<lang>/<line>.mp3` 的录音，没有文件就不说话；一种语言没录音就放英语的）；解说：`site/src/party/limbo/hype.ts`（台词表 `HYPE_LINES`，五档加一个没过的，`cheerFor(angle)` 按角度挑一档随机喊一句不重复上一句，`groanFor()` 叹气，`preloadHype()` 开局时预加载；文件在 `public/sounds/limbo/hype/<id>.mp3`）。录音都由 `site/scripts/limbo_voices.py` 用 MiniMax 生成（`--hype` 录解说，每档情绪、音量、语速不同），GitHub 上有个手动的 workflow `.github/workflows/limbo-voices.yml` 跑它（输入 `what`：cues / hype / voices（只列出可用的人声），要仓库 secrets `MINIMAX_API_KEY`、`MINIMAX_GROUP_ID`），生成的文件推到 `claude/limbo-voices-<run_id>` 分支，PR 手动开
 - 乐队：`site/src/party/limbo/music.ts`（`limboStyle(level)` 把 lib/music 的 calypso 改成这一杆的样子，自己的音序器 `startLimboMusic`、`useLimboMusic`，还有倒数的 riser、降杆的棘轮声、过深杆的欢呼；三个画面都用它，大屏 `TvLimbo.tsx` 只改了那一行）
@@ -37,6 +37,7 @@
 
 - `site/tests/engine.test.ts` 里名字以 `limbo` 开头的测试
 - `site/tests/limbo-measure.test.ts`：判定的小零件和滤波（`eulerOf` 反得回去；滤波：不动就是原值、±2° 的抖只剩五分之一、仰 30° 在 60 Hz 下 170 ms 内读到、20 Hz 的假传感器 300 ms；迟滞和撑住进度的数）。CI 的 `site.yml` 里有它一行。
+- `site/tests/limbo-figure.test.ts`：3D 小人不穿杆、不穿立柱。用舞台上同一个身体（同样的零件、同样的摆法），每个零件的角和棱上每 4 厘米一个点，照舞台的走法一帧一帧过杆（60 帧和 30 帧，从正好到位、差 2° 的迟滞、躺平三种姿势出发），量每个点离横杆和立柱多远：17 根杆、歪着的杆、前后排、1 到 15 人的站位；还有横杆高度、过杆计划 `planPass`、绕立柱回去的路线、站位 `placesFor` 的数。CI 的 `site.yml` 里有它一行，跑的是每排两头加抽样（CI 上 9 秒）；`FULL=1 npx tsx tests/limbo-figure.test.ts` 跑每个位置每种过法（十分钟），改 `figure.ts` 的姿势、站位、过杆以后跑一遍。
 - `site/scripts/limbo3d_check.py`：3D 舞台。无头浏览器只会软件画 WebGL，脚本用 `window.__limboGl` 强行要 3D，单机（七个人的人群、一个人轮流、仰、过、没过、横杆掉地再回来）、联机三部手机、跟着动的杆和歪着过、矮屏，读 `window.__limbo3d`（draw calls、三角形、每个人的姿势）并截图到 `$SHOTS` 下 `lb3d-*.png`，自己看。还有两个只在 dev 里有的钩子：`window.__limboSlow = 0.1` 把舞台的钟放慢（拍动作），`window.__limboCam = { yaw, pitch }` 换个角度看（90, 0 是正侧面）。
 - `site/scripts/watch_test.py limbo`（大屏对话的脚本，林波舞那段归这里）：三部手机加电视，经典两杆再盲仰；手机都开着假传感器，靠仰和超时定过没过。
 - `site/scripts/party_test.py`（单机和联机）：`limbo` 跑经典（单机先试没有传感器开不了、再开传感器玩；联机三部手机，一部不开，主人开始后它当观众）和盲仰，`limbo-variants` 跑稳住、跟着动的杆、歪着过和派对，`limbo-coach` 听提示音（开着声音的手机，记下页面起的每个振荡器，数两个音往下掉、往上走、嗒嗒、三下短响、嗡声和低响各几次）。`limbo-band` 听乐队（一个人连过四杆，每杆倒数时底鼓最短的间隔算出 bpm，一杆比一杆快，倒数底下有 riser）。传感器是假的（脚本发 deviceorientation），还有一个照着屏幕上的量角器做动作的假玩家。
@@ -72,7 +73,17 @@
     - 哪一杆最低看玩法（`limboAngle(level, mode)`）：经典、跟着动的杆、派对到 90°；稳住和歪着过到 82° 为止（`POSE_DEEPEST`）。原因：这两种的后仰角是按「手机离平躺差多少度」算的（`leanAndSide`，往哪边斜都算），88° 等于要手机离完全放平不到 2°，90° 要一丝不差，根本过不了；而且离平躺那么近时，往旁边歪 25° 只是不到 1° 的侧倾，和抖动分不开。它们靠撑更久、歪更多变难。派对过了 82° 以后只抽经典和跟着动的杆（`kindFor(mode, last, int, level)`），横杆不会又升回去。
     - 90° 那一杆量角器读到 90 就算到位（`measure.ts` 的 `FLAT_REACH` 89.5）：读数到 90 就封顶，没法「多仰一点」保证过，以前手机差半度没放平时屏幕写着 90° 却一直不算。别的杆不变。
     - 引擎测试 `limbo: the bar goes down to the floor…`、`limbo steady and tilt: the bar stops at 82…`，派对测试加了「过了 82° 不抽稳住和歪着过」「横杆只降不升」；`limbo-measure.test.ts` 加了 90° 那一杆。真浏览器里走过四遍（临时脚本，没进仓库）：单机经典从 88° 到 90° 再淘汰两轮到冠军，单机稳住和歪着过在 82° 淘汰两轮，联机三部手机加电视从第 1 杆打到 90° 再淘汰两轮。
-  - 「人物会有不符合物理逻辑穿杆子的现象」：过了的人站在横杆前面（Z_AFTER），低杆正好从他们腿后穿过，相机几乎平视（pitch 4°）、地上没有横杆的影子，看着像杆子插在腿里。没有真穿模，是看不出前后。改了三处：过了的人往前走得更远（Z_AFTER 0.62 → 0.95），相机抬高到 9°（`look.y` 0.98、距离 ×1.07，举手的人不出框），地上加了横杆的影子（越低越窄越黑，倒地时几乎看不见）。用存档直接摆出第 14 杆三个人都过的场面核过前后两版截图。
+  - 「人物会有不符合物理逻辑穿杆子的现象」，分两次改的：
+    - 第一次（#1340）只当成「看不出前后」：过了的人站在横杆前面，低杆从腿后穿过，相机几乎平视（pitch 4°）、地上没有横杆的影子，看着像杆子插在腿里。改了三处：过了的人往前站，相机抬高到 9°，地上加了横杆的影子（越低越窄越黑，倒地时几乎看不见）。当时这里写的「没有真穿模」是错的。
+    - 第二次（#1365）在搭出来的身体上量了（每个零件的每个点）：横杆高度原来是按骨架估的，没算头发、下巴、胸的厚度和张开的手臂，哪一杆头顶都比杆的下沿高 5 到 8 厘米，胸最多高 11 厘米，手臂最多 22.6 厘米；模拟的每一次过杆都有零件进到杆里 3.3 厘米；下一杆开始时，过了的人是从杆里直接滑回去的；一排四个人以上时最左边那个是从左边立柱里走过去的。现在：
+      - 横杆高度按量出来的身体定（`figure.ts` 的 `measured()`：站直时头顶上方一指，躺平时身体上方一指；一指是 1.5 厘米，`CLEAR`），蹲多少按每一度量出来的「身体最高点比胯高多少」反算（`above[]`），所以仰到哪一度，身体最高点都在那根杆的下沿底下 1.5 厘米。顺带改了两处姿势：大腿没扣掉骨盆后倾的角度，深仰时膝盖会抬到胸口那么高；深仰时小臂是举着的，最先碰杆。
+      - 过杆有计划（`planPass`，出发那一刻按当时的杆算一次，约 1 毫秒）：杆比这个姿势该有的低（歪着过的杆一头低；联机时下一杆的角度已经报上来）就再往后仰一点；手臂会碰到杆低的那头就两只都收到身边；挨着立柱的那只手臂收到刚好过得去为止（只收那一只）；躺平了还过不去才再蹲低。头过了杆才直起来（躺平时头在脚后面将近一米，脚要多走 27 厘米，`far`），起来以后退回杆前那条线。
+      - 杆等人：还有人在杆下面时横杆不降（`world.ts` 的 `held`；联机时最后一个人一到位，下一杆的角度就来了），人过去了再照常落下。同一个人的下一个姿势也等他过完（`pose()` 里先不收）。
+      - 回去：下一杆开始时，过了的人绕离镜头远的那根立柱小跑回杆后（`roundTheStand`：直线、绕立柱外侧一段弧、直线，一个接一个出发；`jogging` 是跑的姿势），不再从杆里滑回去。绕近的那根会从镜头前横穿。减少动态效果时直接回位。
+      - 站位（`placesFor`）：人是朝左前方站的（`FACE` −24°），朝哪站就朝哪走，所以到杆下时比站的地方偏左 20 厘米，出来时偏左半米。一排人不能再铺满整根杆：都从 −0.5 往右排（再往左，收了手臂也过不了左边立柱；尽量靠左是因为镜头在右边，站右边的人在近处立柱后面），间隔 0.5（两个人 0.9），最右 0.75（和原来一样；再往右，躺平时头出画面），6 个人起两排，后排最左 −0.34（后排走得更远，偏得更多）。一个人还是站 −0.1（和原来一样），他要到 70° 以下的杆才把左臂收一点（最多收两成八）。杆后等着的位置从 −0.3 退到 −0.45（`Z_BEFORE`：站着时靠杆那侧的手原来就在杆的平面上），过了以后站 0.85（`Z_AFTER`）。
+      - 歪着过的杆倾斜有上限（`slantFor`）：还是指定角度的一半，但人多、杆低时那样算，杆低的那头比躺平的人还低，所以最多倾斜到「最边上的人躺平刚好过得去」。
+      - 相机看的点往左、往下挪了一点（`look` −0.1, 0.92, −0.1），距离 ×1.12（原来 ×1.07）：人从杆下出来是在画面左下，举手时手不出框。
+      - 没管的：一排人张开的手臂互相穿过（站得近，一直这样）；最右边的人躺平时头在近处立柱后面。
   - 「英文语音提示，类似英雄联盟激情澎湃的声音…跟着难度升级，叫的越激情词汇越夸张」：解说 `hype.ts`，五档（≤30：Nice / Good job / Clean；38–51：Too easy / Oh yeah / Smooth；56–64：Impressive / Unstoppable / Are you kidding me；67–76：Unbelievable / So crazy / That's insane；79+：Legendary / Godlike / That's not human）加没过的两句（Oh no / Ooh, so close），单机和联机过杆后 0.32 秒喊（先响叮），没过 0.7 秒后叹气；喊的时候音乐压到三成半（喊完再说一遍恢复，防着教练中途停下把预约的恢复清掉）。中英文界面都是英文（游戏解说就是英文）。联机时每部手机只为自己的人喊，按他过的那一杆算档（最后一个过的人收到的已经是下一杆的角度，所以记着正在打的那一杆：`played`）。录音 2026-12-04 用 workflow 的 `what=hype` 录好了（MiniMax `speech-02-hd`，人声 `English_PassionateWarrior`，17 个 mp3 共 400 KB，0.9 到 2.1 秒）：MiniMax 的 `vol` 不管用（头一遍低档比教练的话小 5 dB），所以脚本录完再按档调平（`HYPE_LEVEL`，平均 -16.5 到 -14.5 dB，越深越响，峰值不过 -1 dB）；没录音（离线）时只有原来的叮和掌声。
 - 2026-11-26 晚 Steve 四个人玩完的反馈，三条：
   - 「跟着动的杆子并没有跟着动进行同步」：量角器上目标在 8° 到 20° 之间摆，3D 的横杆却几乎不动。原因是 `barHeight(deg)` 原来是「仰到这个角度时身体最高点的高度」，小角度时余弦很平，8° 到 20° 横杆只下来 4 厘米。现在横杆高度是一条自己的曲线（站直的头顶到完全放平，按 (deg/90)^1.25 往下），第一杆的摆动变成 13 厘米，看得见了；小人的膝盖按横杆高度反算要弯多少（`crouchFor`），身体最高点还是正好在横杆上，像真的林波舞一样蹲着过。电视同一个舞台，一起改了。
@@ -82,13 +93,15 @@
 ## 还剩什么
 
 - 解说的声音要 Steve 听（这边听不了，只量了时长和响度）：线上直接点 `changle.ca/sounds/limbo/hype/godlike.mp3`（还有 nice、good-job、unstoppable、unbelievable、so-crazy、legendary、not-human、oh-no 等 17 个）。嫌不够激情就换人声重录：`gh api -X POST repos/jiangchangle0724-del/Changle/actions/workflows/limbo-voices.yml/dispatches -f ref=main -f 'inputs[what]=hype' -f 'inputs[hype_voice]=<id>'`，等分支 `claude/limbo-voices-<run_id>` 推上来，手动开 PR 合并（脚本会自己调平）。人声列表 2026-12-04 跑过（`what=voices`）：现在用 `English_PassionateWarrior`（「energetic and passionate young adult male warrior voice」）；备选 `English_ManWithDeepVoice`（低沉有威严，像英雄联盟的播报）、`English_magnetic_voiced_man`（广告腔）、`English_Debator`（硬朗）。也可以改 `HYPE_STYLE`（脚本里每档的 emotion / speed）或台词（`hype.ts` 的 `HYPE_LINES`）。
-- workflow 头一遍录音推上来的分支 `claude/limbo-voices-47484067554` 还在（没调平的那版，没开 PR，内容已经调平后并进主线）：删分支要 Steve 点头，问过了。
+- workflow 头一遍录音推上来的分支 `claude/limbo-voices-47484067554` 还在（没调平的那版，没开 PR，内容已经调平后并进主线）：删分支要 Steve 点头，2026-12-10 问了，等他回话。
+- 过杆和跑回去的动作要 Steve 真机看（这边只在无头浏览器里一帧一帧拍过）：过杆时身体贴着杆的下沿过（留 1.5 厘米），挨着立柱的人收一只手臂，过完绕左边立柱小跑回去；看着怪就调 `figure.ts` 的 `CLEAR`（离杆多远）、`PASS_S`（过杆多快）、`BACK_SPEED`（跑多快）。改完跑 `FULL=1 npx tsx tests/limbo-figure.test.ts`。
 - 纯「跟着动的杆」到了底（70° 到 90° 来回）大家都跟住的话不淘汰人：它的结果是横杆停了一起报的，分不出快慢。要让它也收得了尾，得让手机报「离杆的时间」之类再比，要改协议，没做。
 - Steve 真机再试：横杆降到 90° 以后的最慢出局（躺平时量角器到不到得了 90：到不了就把手机上沿往下压一点；老是到不了就把 `FLAT_REACH` 调低）；过了的人站在杆前面现在看不看得出前后；解说的声音够不够激情、音量；还有上次的三件（跟着动的杆看得见在动、歪着过时页面不转、教练的英文人声）。要中文教练就再跑一次 workflow，`what=cues`、`only=zh`。
 - workflow 自己开不了 PR：仓库设置里 GitHub Actions 不许开 PR（「GitHub Actions is not permitted to create or approve pull requests」）。它把分支推上去就停了，PR 手动开（`gh api repos/…/pulls -f head=claude/limbo-voices-<run_id>`）。要让它自己开，得 Steve 在 GitHub 仓库 Settings → Actions → General 里勾 Allow GitHub Actions to create and approve pull requests（改 GitHub 设置，要他点头）；不改也行。
 - 两条借来的玩法上的主意，改玩法，等 Steve 说了再做（2026-11-26 问过）：A. 站直校准：胸口本来就斜，每个人站直时手机读数可能 5° 到 20° 不等，等于有人起步让了十几度；可以在倒数时记下站直的读数，只扣掉超过 10° 的部分（倒数时弯腰也占不到便宜：弯腰读 0°，扣不了；仰着读得高，只会扣自己）。要动 `useLean`/`usePose`/`useFollow` 的 lean 输入和盲仰，联机时每部手机各自校准就行，不用改协议。B. 仰过头会摔（马里奥派对的林波舞小游戏就这样）：超过横杆 20° 以上算摔倒出局，逼人贴着杆过；要加一个往后摔的姿势（`figure.ts` 现在只有往前撞杆坐地的）和规则里的 fail 原因。
 - 滤波的两个参数（`smoother(1, 0.007)`）和迟滞的 2° 是在电脑上按数定的，要 Steve 真机试：仰到位的那一下有没有拖（有就把 0.007 调大到 0.01）、深仰时量角器还抖不抖（抖就把 1 调小到 0.8）。
 - 3D 舞台要 Steve 真机看：在 iPhone 上流不流畅（头几秒太慢会自动退回画的那版，退回了说一声）、人的样子和动作像不像、画面会不会太小（现在和原来的画面一样大，`party.css` 里 `.limbo-3d` 的宽度）。可以再加的：过杆时横杆亮得更夸张、人穿的颜色之外加点区别（帽子、发型）、人群多时的站位。
+- `watch_test.py limbo` 盲仰最后一条「正好」偶尔红（2026-12-10 两遍里红了一遍）：假手机摆到目标 30°，电视却写「仰了 29°（少 1°）」，看着像滤波的读数还没走到 30° 就锁了（没往下查）。这次没碰盲仰，重跑就过；要治本就让脚本等读数稳了再不动，或者断言放宽到差 1° 以内。
 - 3D 的测试只在无头浏览器里用软件画过（`limbo3d_check.py`），帧率看不出来；draw call 和三角形数在上面「定过的事」里。
 - Steve 真机再试跟着动的杆：2 秒宽限加提前的小声提醒够不够反应；第四五杆的音乐吵不吵。
 - 提示音的音高和快慢是在电脑上定的，要在真手机上、放着音乐的时候听一遍：听不清就把 `coach.ts` 里 `blip`、`tick`、`clicks` 的 `peak` 调大，或者 `DIP` 调小（音乐压得更低）。
@@ -102,6 +115,8 @@
 
 - 平台 · 全站设计：#261 把联机大厅的格子从 `.tile[data-tile]` 改成了 `.board-cell[data-tile]`，`party_test.py` 和 `watch_test.py` 里点格子的那一行选择器坏了，所有联机测试开不了游戏；这次顺手改成 `.lobby [data-tile=…]`，以后改大厅请一起改这两行。另外 `party_test.py` 的 `ORDER` 就是大厅里游戏的顺序（`ONLINE_GAMES`），不是测试分组的顺序，别往里加别的（林波舞 11-11 加过两个，11-12 拿掉了）。
 - 最佳称号（或打碟）：2026-11-11 晚 main 的 `check` 从 #340 合并起是红的（`engine.test.ts` 里「dj: a night of the host's songs」那条，8 个 FAIL 加一个 TypeError）。#332 合完那次全过，#338 合完也全过，#340 合完就红了：它新加的最佳称号测试走了共用的时钟和骰子，后面打碟那条测试按原来的点数写的。猜歌名的测试有个 `tuneTest` 把种子和时钟放回去，最佳称号的大概也要这么包一下。林波舞的三个 PR 没碰这些。
+- 平台（CI，2026-12-10）：`.github/workflows/site.yml` 的 `check` 里加了一行 `npx tsx tests/limbo-figure.test.ts`（跟在 `limbo-measure` 后面，CI 上跑 9 秒）。同一天 `visual` 红过一次，和代码无关：`npx playwright install --with-deps chromium` 那一步 apt 没取到 Ubuntu 的软件源（只取到 packages.microsoft.com），字体包全找不到；重跑就过。常出的话可以给这一步加个重试。
+- 平台 · 大屏（2026-12-10）：电视上的 3D 舞台跟着手机一起变了（#1365：站位靠左、过杆和跑回去的动作、相机略退远），`TvLimbo.tsx` 没动。
 - 平台 · 大屏（2026-12-10）：横杆到底后「都过了，最慢的出局」是新规则，`TvLimbo.tsx` 里这边加了三小处（有注释）：`slowest`（`v.out` 里又在 `v.passed` 里的人）、结果大字「全都过了！XX 最慢，出局」（红色那档）、底下那行到底时写「杆子到底了……」。电视还没有解说喊话（手机上每部只为自己的人喊，在 `hype.ts`）：要的话电视可以在 `useCue` 里对每个新过的人 `cheerFor(这一杆的角度)`，文件和预加载（`preloadHype()`）都是现成的，注意结果一出 `v.angle` 已经是下一杆的。
 - 平台 · 大屏：`TvLimbo.tsx` 认识四种新玩法（准备页的标签和那句话、杆子开着时的那句话按 `bar.kind` 写，跟着动的杆把 `sway` 传给 `LimboScene`，`parts.tsx` 的 `barTag`、`barHow` 可以直接用）；准备页「手机举在胸前往后仰」改成屏幕朝外、背面贴胸。（2026-11-19 全站设计做了：大屏 #364 的四种玩法搬到了 3D 舞台上，`side`、`sway` 传给 `LimboStage`，#687）
 - 平台 · 大屏：电视的 3D 舞台已经由这边换好（Steve 要同步）。#364（四种玩法）要在 `TvLimbo.tsx` 上重新对一下：那几行现在是 `<LimboStage angle level figures drawn=…>`，`side` 和 `sway` 照样传给它就行（和 `LimboScene` 同名）。`watch_test.py` 电视那段在无头浏览器里还是画出来的那版（没显卡），不用改。（2026-11-19 全站设计照这样做了，#687；电视上 3D 地面的边缘淡出）
@@ -110,6 +125,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2026-12-10 林波舞：小人不再穿过横杆和立柱：横杆高度按身体量，过杆有计划，杆等人，过完绕立柱跑回去（#1365）
 - 2026-12-10 林波舞：横杆降到 90° 到底后最慢出局（稳住和歪着过到 82°），过了的人站到杆前看得出前后，解说喊话和 17 句录音（#1340）
 - 2026-11-27 林波舞：教练的英文语音提示（MiniMax English_Graceful_Lady）（#882，workflow 录的）
 - 2026-11-26 林波舞：横杆的摆动看得见，手机转了页面转回来，语音只录英语（#880）
@@ -141,6 +157,7 @@
 - 2026-11-18 Steve 看了联机的准备页和结果页：杆子和人要做 3D、更真实的动画（见「还剩什么」）；开始前必须先同意开 motion sensor，不然没法玩。传感器这条先做了，#622 当晚上线。顺手：`party_test.py` 的 `listen()` 以前在手机还没读到新角度时就开始数提示音，会数进一声说给旧姿势的，`limbo-coach` 时不时红；现在等量角器显示新角度再数（嗡声开始得早也算）。
 - 2026-11-19 装了 Steve 另一个对话也在用的六个 skill（game-feel、threejs-animation、threejs-materials-lighting、threejs-aaa-graphics-builder、threejs-gameplay-systems、threejs-game-director，`npx skills add … -g`），照着它们的路子做 3D：先搭形（有关节的人、带挂钉的立杆），再材质和灯光，最后才是火花和镜头抖。中间踩过的坑：胸的旋转方向写反了（three 里绕 x 正转把直立部件的顶端往 +z 推，是往前弓），人正对镜头往后仰在画面上只是变矮，相机得偏到侧面、人转一点；无头浏览器截一张 WebGL 图要一两秒，拍瞬间动作要把舞台的钟放慢（`__limboSlow`）。
 - 2026-11-19 Steve 真机看了 3D：三条反馈：点了准备好后页面缩小（倒数大数字的弹入动画超出屏幕，iOS 缩页，修了）；跟着动的杆缓冲还是太短（2 秒改 3 秒）；要语音提示往前往后、跟手机语言、用 MiniMax 人声（播放和脚本做好了，录音等 key）。另外他取消了 app 的使用限制，说随便调用。
+- 2026-12-10（接着）穿杆子那条重做（#1365）。#1340 合并以后又在搭出来的身体上量了一遍，才发现是真穿（见「定过的事」里的数），不是看不出前后。做法：先写量的工具（`against`、测试里的 `points`），再让横杆高度和蹲多少都从量出来的数来，最后才是过杆计划、杆等人、跑回去。中间改过主意的地方：一排人原来想居中在「过杆时正对杆中间」的位置（偏右 20 厘米），拍出来右边的人整个站在近处立柱后面，一个人没过坐地上时也正好被立柱挡住，改回尽量靠左、一个人站原来的位置；挨立柱收手臂原来是两只一起收、要么全收要么不收，看着僵，改成只收挨着的那只、收到刚好够；测试原来只量零件的角，胳膊腿是两头才有角的胶囊，横着压在杆上也量不出来，加了棱上每 4 厘米一个点（加完没量出新问题）。无头浏览器里拍了一个人、两个人、三个人、四个人过杆和跑回去的画面自己看过。
 - 2026-12-10 Steve：「retry」（12-04 那个 PR 做到一半对话断了）。接着做完：合并前自己再查一遍时发现两处会出事的，一并改了：稳住和歪着过在 85° 以后实际过不了（所以它们停在 82°，派对过了 82° 不抽它们），90° 那一杆手机差半度没放平时写着 90° 却不算（`FLAT_REACH`）。还有解说按「正在打的那一杆」算档、联机名单和电视写明谁最慢出局、录音调平。`limbo3d_check.py` 电视那段原来要求桌上的角度正好等于 14°，其实手机每变 2° 才报一次，桌上可以差 1°，这次分支上画面慢了一点就露出来了，改成差 1° 以内。#1340 合并上线。
 - 2026-12-04 晚 Steve 三个人联机玩到第 23 杆（截图：82° 第 23 杆，三个人 90°、89°、90° 都过了，三个举手的小人站在横杆前面、杆从腿后穿过）：「最多为什么只到 82 度，如果没有玩家淘汰可以继续加深，另外人物会有不符合物理逻辑穿杆子的现象」「能不能也设计一些英文语音提示，类似英雄联盟激情澎湃的声音，比如 unbelievable、unstoppable、so crazy 类似的，good job…跟着难度升级，叫的越激情词汇越夸张」。三条都做了（见「定过的事」），解说录音等 workflow。
 - 2026-11-26 晚 Steve 四个人玩了一局（截图：跟着动的杆 20° 第一杆，量角器 33° 说回来一点；歪着过时 iPhone 转成了横屏）：「跟着动的杆子并没有跟着动进行同步」「MiniMax 我已经充钱了，英语提示就好」「另外检查 bug」「仅这个游戏只支持竖屏，手机怎么转都是影响游戏内的动作不会影响屏幕方向」。三条都做了（见「定过的事」）。

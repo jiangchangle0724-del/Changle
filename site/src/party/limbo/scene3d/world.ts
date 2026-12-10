@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { LIMBO_ANGLES } from "../../../shared/engine/games/limbo";
-import { applyJoints, approach, barHeight, buildFigure, makeParts, standing, targetFor, type FigureState, type Joints, type Parts, type Rig, type Wardrobe, Z_BEFORE } from "./figure";
+import { BAR_R, FACE, POLE_X, Z_BEFORE, advance, applyJoints, approach, barHeight, buildFigure, jogging, makeParts, placesFor, planPass, roundTheStand, slantFor, standAt, standing, type FigureState, type Joints, type Parts, type Pass, type Rig, type Wardrobe } from "./figure";
 
 /**
  * The limbo stage in 3D: two stands with a peg for every bar, the striped bar glowing in the game's
@@ -35,19 +35,13 @@ export type World = {
 };
 
 const RAD = Math.PI / 180;
-/** The stands: how far apart, how tall. */
-const POLE_X = 1.18;
+/** The stands: how tall (figure.ts has how far apart: who stands where depends on it), and the bar between them. */
 const POLE_H = 2.0;
 const BAR_LEN = 2.5;
-/** Where the players stand along the bar. */
-const ROW = 0.85;
-/**
- * Which way the players face: a little to the left of straight at the camera. A lean straight away
- * from the camera can't be seen (it only shortens the body); turned like this, with the camera off
- * to the right, leaning back reads as the body tipping sideways, the way a limbo picture does.
- */
-const FACE = -24 * RAD;
-const FWD = { x: Math.sin(FACE), z: Math.cos(FACE) };
+/** How far along the bar a body reaches either side of where it goes under (the slant allows for it: `slantFor`). */
+const REACH = 0.45;
+/** Which stand the way back for the next bar goes round: the one away from the camera (it looks from +x). */
+const BACK_STAND = -1;
 
 const bounceOut = (u: number) => {
   const n = 7.5625;
@@ -125,6 +119,12 @@ type Figure = {
   slot: number; // x along the bar
   depth: number; // z: a second row when it's crowded
   leaving: boolean;
+  /** its way under the bar, planned as it sets off (figure.ts `planPass`) */
+  pass: Pass | null;
+  /** jogging back round the stand for the next bar: since when, from where */
+  back: { at: number; x: number; z: number } | null;
+  /** which way it faces now (FACE, but for the jog back) */
+  yaw: number;
 };
 
 type Spark = { life: number; max: number; v: THREE.Vector3; p: THREE.Vector3; color: THREE.Color; size: number };
@@ -220,7 +220,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
   const barGroup = new THREE.Group();
   const stripeTex = stripes(gel, palette.night);
   const barMat = new THREE.MeshStandardMaterial({ map: stripeTex, color: 0xffffff, emissive: new THREE.Color(gel), emissiveMap: stripeTex, emissiveIntensity: 0.55, roughness: 0.45, metalness: 0.1 });
-  const barGeo = new THREE.CylinderGeometry(0.034, 0.034, BAR_LEN, 14, 1);
+  const barGeo = new THREE.CylinderGeometry(BAR_R, BAR_R, BAR_LEN, 14, 1);
   barGeo.rotateZ(Math.PI / 2);
   const bar = new THREE.Mesh(barGeo, barMat);
   barGroup.add(bar);
@@ -297,7 +297,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     const cur = standing();
     cur.z = Z_BEFORE;
     cur.scale = 0.001;
-    const f: Figure = { spec, rig, shirt, tag: null, state: { pose: "idle", lean: 0, side: 0 }, since: t, phase: Math.random() * Math.PI * 2, cur, slot: 0, depth: 0, leaving: false };
+    const f: Figure = { spec, rig, shirt, tag: null, state: { pose: "idle", lean: 0, side: 0 }, since: t, phase: Math.random() * Math.PI * 2, cur, slot: 0, depth: 0, leaving: false, pass: null, back: null, yaw: FACE };
     figures.push(f);
     return f;
   };
@@ -336,12 +336,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
   let tagScale = 1;
   const reslot = () => {
     const live = figures.filter((f) => !f.leaving);
-    const n = live.length;
-    const span = n <= 1 ? 0 : n === 2 ? 0.9 : Math.min(ROW * 2, 0.55 * (n - 1));
-    live.forEach((f, i) => {
-      // (a little to the left of the middle: leaning back carries the head toward the near stand)
-      f.slot = -0.1 + (n <= 1 ? 0 : -span / 2 + (span * i) / (n - 1));
-      f.depth = n > 5 && i % 2 === 1 ? -0.32 : 0;
+    placesFor(live.length).forEach((p, i) => {
+      live[i].slot = p.slot;
+      live[i].depth = p.depth;
     });
   };
 
@@ -400,7 +397,9 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
 
   // ---- the camera: three-quarters from the front, a little above, framing the stands
   const camera = new THREE.PerspectiveCamera(27, 1, 0.1, 40);
-  const look = new THREE.Vector3(0, 0.98, -0.05);
+  // (a little to the left of the middle and behind the bar, and below the middle of a body: everyone
+  // stands behind the bar and comes out in front of it on the left, where the floor is low in the picture)
+  const look = new THREE.Vector3(-0.1, 0.92, -0.1);
   // (the checks can look from elsewhere: window.__limboCam = { yaw, pitch } in degrees; 90, 0 is straight from the side)
   const dbg = import.meta.env.DEV ? (window as unknown as { __limboCam?: { yaw: number; pitch: number } }).__limboCam : undefined;
   const yaw = (dbg?.yaw ?? 48) * RAD;
@@ -423,7 +422,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     const tanV = Math.tan((camera.fov * RAD) / 2);
     const tanH = tanV * camera.aspect;
     // the stands and a step either side across, the stands' height down
-    camDist = Math.max(1.62 / tanH, 1.13 / tanV) * 1.07;
+    camDist = Math.max(1.62 / tanH, 1.13 / tanV) * 1.12;
     camera.updateProjectionMatrix();
     placeCamera();
   };
@@ -445,7 +444,34 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     barMat.needsUpdate = true;
   };
 
+  /** How far the bar slants now: half the tilt it asks for, less when that would bring its low end down onto the row (`slantFor`). */
+  const slant = (y: number) => {
+    if (!barSide) return 0;
+    let reach = REACH;
+    for (const f of figures) if (!f.leaving) reach = Math.max(reach, Math.abs(f.slot) + REACH);
+    return slantFor(barSide, y, reach);
+  };
+  /** Is this one still on its way under the bar (or about to straighten up from under it)? */
+  const under = (f: Figure, t: number) => !f.leaving && f.state.pose === "pass" && f.pass !== null && t - f.since < f.pass.time + 0.2;
+  /**
+   * Back behind the bar for the next one: round the far stand at a jog (`BACK_STAND`), not straight
+   * back through the bar (Steve, 2026-12-04: 「穿杆子」). With reduced motion, or from no further out
+   * than the bar, it is simply there.
+   */
+  const goBack = (f: Figure, t: number) => {
+    const at = f.rig.root.position;
+    f.cur.z = Z_BEFORE;
+    f.cur.x = 0;
+    if (reduced || at.z < 0.25) return;
+    // (one after another round the stand, the nearest to it first)
+    const rank = figures.filter((o) => o !== f && o.back && o.back.at >= t).length;
+    f.back = { at: t + rank * 0.09, x: at.x, z: at.z };
+  };
+
   let lastT = -1;
+  /** the bar's height last frame, and whether it is being held up for someone under it */
+  let lastY = -1;
+  let held = false;
   let fps = 60;
   const stats: Stats = { calls: 0, tris: 0, figures: 0, bar: barAngle, fps, people: [] };
   const tmp = new THREE.Vector3();
@@ -469,6 +495,26 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       y = barFrom + (barY - barFrom) * (barFrom > barY ? bounceOut(u) : 1 - (1 - u) ** 3);
       if (u >= 1) barAt = -1;
     }
+    // nobody gets the bar lowered onto them: it stays where it is until whoever is under it is through
+    // (online the next bar is set the moment the last one gets under this one), then comes down
+    if (lastY >= 0 && y < lastY && figures.some((f) => under(f, t))) {
+      y = lastY;
+      held = true;
+      if (barSway) swayY = y;
+      else if (barAt >= 0) {
+        barAt = t;
+        barFrom = y;
+      }
+    } else if (held) {
+      held = false;
+      // (a bar that would have jumped down comes down the usual way from where it was held)
+      if (!barSway && barAt < 0 && !reduced && lastY > barY + 0.001) {
+        barFrom = lastY;
+        barAt = t;
+        y = lastY;
+      }
+    }
+    lastY = y;
     if (knockAt >= 0) {
       const k = t - knockAt;
       if (!knockFull || k < 0.22) {
@@ -510,7 +556,7 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       }
     }
     barGroup.position.set(x, y, 0);
-    barGroup.rotation.set(0, 0, rz + (fallen ? 0 : -barSide * RAD * 0.5));
+    barGroup.rotation.set(0, 0, rz + (fallen ? 0 : slant(y)));
     const high = Math.min(1, y / POLE_H);
     barShadow.scale.set(1, 0.55 + 0.75 * high, 1);
     (barShadow.material as THREE.MeshBasicMaterial).opacity = fallen ? 0.12 : 0.62 - 0.3 * high;
@@ -524,23 +570,41 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
     for (let i = figures.length - 1; i >= 0; i--) {
       const f = figures[i];
       const since = t - f.since;
-      const target = f.leaving ? { ...f.cur, scale: 0 } : targetFor(f.state, since, t, f.phase);
-      if (!f.leaving) target.scale = 1;
-      // the live lean is quick to follow; a pose change flows
-      const lambda = f.state.pose === "lean" ? 11 : f.leaving ? 9 : 7;
-      approach(f.cur, target, lambda, dt);
-      if (f.leaving && f.cur.scale < 0.02) {
-        removeFigure(f);
-        continue;
+      // where it stands and which way it faces: its place by the bar, or somewhere on the way back to it
+      let at = standAt(f.cur, f.slot, f.depth);
+      let facing = FACE;
+      if (f.leaving) {
+        approach(f.cur, { ...f.cur, scale: 0 }, 9, dt);
+        if (f.cur.scale < 0.02) {
+          removeFigure(f);
+          continue;
+        }
+        at = { x: f.rig.root.position.x, z: f.rig.root.position.z };
+      } else if (f.back) {
+        // (round the stand away from the camera: round the near one they would run across the picture)
+        const way = roundTheStand(f.back, { x: f.slot, z: Z_BEFORE + f.depth }, POLE_X, BACK_STAND);
+        const u = (t - f.back.at) / way.time;
+        const p = way.at(u);
+        const run = jogging(p.stride + f.phase);
+        run.z = Z_BEFORE;
+        // (waiting its turn to set off, it has stopped waving and turned to go)
+        approach(f.cur, u > 0 ? run : { ...standing(), z: Z_BEFORE }, 12, dt);
+        at = p;
+        facing = p.yaw;
+        if (u >= 1) f.back = null;
+      } else {
+        advance(f.cur, f.state, since, t, f.phase, f.pass, dt);
+        at = standAt(f.cur, f.slot, f.depth);
       }
+      // (turning the short way round)
+      f.yaw += Math.atan2(Math.sin(facing - f.yaw), Math.cos(facing - f.yaw)) * (1 - Math.exp(-14 * dt));
+      f.rig.root.rotation.y = f.yaw;
       const breath = 0.5 + 0.5 * Math.sin(t * 2.3 + f.phase);
       // the strain of a deep lean: a shake that grows past 30° (two tremors, 5 and 7 a second, so it never settles into a rhythm; none with reduced motion)
       const strain = f.state.pose === "lean" && !reduced ? Math.max(0, Math.min(1, (f.state.lean - 30) / 45)) : 0;
       const tremor = strain ? strain * strain * (Math.sin(t * 44 + f.phase) * 0.6 + Math.sin(t * 31 + f.phase * 1.7) * 0.4) : 0;
       applyJoints(f.rig, f.cur, breath, tremor);
-      // where it stands: its place along the bar, then its own steps along the way it faces
-      const along = f.cur.z - Z_BEFORE;
-      f.rig.root.position.set(f.slot + along * FWD.x + f.cur.x * FWD.z, 0, Z_BEFORE + f.depth + along * FWD.z - f.cur.x * FWD.x);
+      f.rig.root.position.set(at.x, 0, at.z);
       if (f.tag) f.tag.position.set(0, f.rig.pelvis.position.y + 0.98 + Math.min(0, 0.3 + f.cur.chestX) * 0.25, Math.min(0, f.cur.chestX) * 0.4);
     }
 
@@ -622,10 +686,14 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
       if (!f) return;
       const t = lastT < 0 ? 0 : lastT;
       const was = f.state.pose;
+      // (someone still on the way under the bar finishes that first: the next bar can come up the moment they're through)
+      if (was === "pass" && st.pose !== "pass" && under(f, t)) return;
       f.state = st;
       if (st.pose === was) return;
       f.since = t;
       if (was === "fail") restore();
+      if (was === "pass") goBack(f, t);
+      if (st.pose !== "idle" && st.pose !== "lean") f.back = null;
       if (st.pose === "fail") {
         knockAt = t;
         knockFull = full;
@@ -633,6 +701,10 @@ export function createWorld(canvas: HTMLCanvasElement, opts: { gel: string; pale
         tmp.set(f.slot, 0.05, Z_BEFORE + f.depth);
         burst(tmp, palette.haze, 10, 0.9, 0.5, 0.8);
       } else if (st.pose === "pass") {
+        // under the bar as it is now (the next one may already be asked for: no shallower than that),
+        // tilted with it if it slants; a bar someone knocked off its pegs is no bar to get under
+        const y = barGroup.position.y;
+        f.pass = fallen ? null : planPass(Math.max(st.lean, barAngle), st.side || barSide, f.slot, Z_BEFORE + f.depth, y, slant(y));
         litAt = t;
         tmp.set(f.slot, barY, 0);
         burst(tmp, gel, 22, 1.7, 0.7);
