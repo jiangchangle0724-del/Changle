@@ -31,14 +31,19 @@ export function kindFromName(title: string): Category | null {
   return null;
 }
 
-/** A story time, a baby time: for families, whatever the AI made of it (Richmond's "Family Storytime", 文化展览 on 10 December 2026). */
+/**
+ * A story time, a baby time: for families, whatever its labels made of it. Richmond's library files
+ * its "Family Storytime" under a type our reading of its labels takes for 文化展览 (12 of them on
+ * 10 December 2026, among 88 story times in 亲子家庭).
+ */
 const STORY_TIME = /\b(story ?times?|baby ?times?|toddler ?times?)\b|故事时间/i;
 
 /**
- * The category an event with none gets from its name; one that has one keeps it, but a library's
- * story time the AI (`by` "ai") filed elsewhere is 亲子家庭.
+ * The category an event with none gets from its name; one that has one keeps it, but a story time
+ * filed elsewhere, by its source's labels or by the AI, is 亲子家庭. Steve's own choice (`by`
+ * "steve") always stays.
  */
 export function withName(category: Category | null, title: string, by: string | null = null): Category | null {
   if (category === null) return kindFromName(title);
-  return by === "ai" && category !== "family" && STORY_TIME.test(title) ? "family" : category;
+  return by !== "steve" && category !== "family" && STORY_TIME.test(title) ? "family" : category;
 }

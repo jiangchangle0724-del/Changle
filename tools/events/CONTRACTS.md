@@ -108,7 +108,7 @@ run club `outdoors`; a tribute, live music, jazz `concerts`; a DJ, a rave `night
 brunch, dim sum `food`; a festival, a market, a parade `festivals`; an exhibition, a film, knitting,
 a book club `arts`; a language exchange, trivia, board games `social`). A class, a clinic or tech
 help says none and stays without; "holiday" and "Christmas" say nothing. And a story time or baby
-time the AI filed elsewhere is `family`. Nothing is written back: the stored category stays.
+time filed elsewhere, by its source's labels or by the AI, is `family` (Steve's own choice stays). Nothing is written back: the stored category stays.
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
 an event is in it when its name says so (a job or career fair, a hiring event, a résumé clinic, a
 mock interview, job search, WorkBC, meet the employer, credential recognition, 招聘 求职 简历 面试
