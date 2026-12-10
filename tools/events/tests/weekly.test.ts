@@ -153,6 +153,27 @@ describe("an event's picture through this Worker", () => {
     expect(asked).toEqual(["https://img.example/lights.jpg"]);
   });
 
+  it("the lighter one where its host makes one; the picture itself if that doesn't come", async () => {
+    const banner = "https://doavub8d2uzrx.cloudfront.net/media/images/events/x/img-banner/a.png";
+    const light = "https://dcm1eeuyachdi.cloudfront.net/fit-in/800x800/filters:format(jpeg)/media/images/events/x/img-banner/a.png";
+    const listed = { ...pub, events: [{ ...events[0], imageUrl: banner }] };
+    const asked: string[] = [];
+    const both = (async (url: string) => {
+      asked.push(url);
+      return new Response(url === light ? "small" : "big", { headers: { "content-type": url === light ? "image/jpeg" : "image/png" } });
+    }) as unknown as typeof fetch;
+    expect(await (await pictureOf(listed, slugOf("tm:lights"), both)).text()).toBe("small");
+    expect(asked).toEqual([light]);
+    asked.length = 0;
+    const lightGone = (async (url: string) => {
+      asked.push(url);
+      return url === light ? new Response("gone", { status: 403 }) : new Response("big", { headers: { "content-type": "image/png" } });
+    }) as unknown as typeof fetch;
+    const res = await pictureOf(listed, slugOf("tm:lights"), lightGone);
+    expect([res.status, res.headers.get("content-type"), await res.text()]).toEqual([200, "image/png", "big"]);
+    expect(asked).toEqual([light, banner]);
+  });
+
   it("not an SVG (it could carry a script), not a page, not too big, not a failure; nothing for a slug not listed", async () => {
     for (const f of [
       answer("<svg/>", { "content-type": "image/svg+xml" }),

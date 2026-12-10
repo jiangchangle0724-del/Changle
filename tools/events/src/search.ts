@@ -7,9 +7,15 @@
 import { AREA_LABEL, CATEGORY_LABEL, SOURCE_ZH, TAG_LABEL } from "./labels";
 import type { PublicEvent } from "./types";
 
-/** Lower case, accents off ("Noël" is "noel"), full-width letters and digits as plain ones. */
-export const fold = (s: string): string =>
-  s.normalize("NFKC").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** Text that folding leaves as it is but for its case: ASCII, Chinese characters, 、。 and plain dashes and quotes. */
+const PLAIN = /^[\x00-\x7f\u3001\u3002\u4e00-\u9fff\u2013\u2014\u2018\u2019\u201c\u201d]*$/;
+
+/**
+ * Lower case, accents off ("Noël" is "noel"), full-width letters and digits as plain ones (NFKD
+ * takes both apart, and it's the same text as composing first would give). Text with nothing to
+ * take apart skips it: every event's text is folded on every search.
+ */
+export const fold = (s: string): string => (PLAIN.test(s) ? s : s.normalize("NFKD").replace(/[̀-ͯ]/g, "")).toLowerCase();
 
 /** Words that mean the same in either language: each finds the others. */
 const SAME: string[][] = [

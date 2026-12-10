@@ -5,6 +5,7 @@
 // phone and a filtered view or a search can be shared. The few lines of script only keep the language
 // in step with the rest of changle.ca.
 import { AREA_LABEL, CATEGORY_LABEL, clock, esc, shortDate, SOURCE_ZH, STATUS_LABEL, TAG_LABEL, two, webUrl, weekday, WEEKDAY, type Lang, type Pair } from "./labels";
+import { imgSrc } from "./pictures";
 import { APP_SCRIPT, appHead } from "./pwa";
 import { dayOf, filterEvents } from "./query";
 import { haystack, matches, searchTerms, SUGGESTIONS } from "./search";
@@ -181,7 +182,7 @@ export function sharedPictures(events: PublicEvent[]): Set<string> {
 function picture(e: PublicEvent, shared: Set<string>): string {
   const src = e.imageUrl && !shared.has(e.imageUrl) ? webUrl(e.imageUrl.replace(/^http:\/\//i, "https://")) : null;
   // decorative (the name says what it is); lazy, and no address of this page sent with it
-  return src ? `<img class="pic" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : "";
+  return src ? `<img class="pic" ${imgSrc(src, esc)} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : "";
 }
 
 const langAttr = (text: string, lang: Lang) => {
@@ -403,15 +404,17 @@ const DRAW: Record<string, number> = { festivals: 0, concerts: 1, shows: 1, arts
 export const PASS = /\b(pass(es)?|season|subscriptions?|memberships?|series|course|classes|workshops?)\b/i;
 
 /** A row of cards: a picture each (its own), the name, and when and where in one line. */
-function cardRow(cls: string, title: string, picks: PublicEvent[], day: string, lang: Lang): string {
+function cardRow(cls: string, title: string, picks: PublicEvent[], day: string, lang: Lang, first = false): string {
   const zh = lang === "zh";
-  const card = (e: PublicEvent) => {
+  const card = (e: PublicEvent, i: number) => {
     const name = zh && e.titleZh ? e.titleZh : e.title;
     const src = webUrl(e.imageUrl!.replace(/^http:\/\//i, "https://"))!;
     const where = e.venue ?? (e.area ? (zh ? AREA_LABEL[e.area][0] : AREA_LABEL[e.area][1]) : "");
     // on for days: until when, not the hour it opened weeks ago
     const when = dayOf(e.start) < day ? until(dayOf(e.end ?? e.start), lang) : clock(e.start, lang);
-    return `<li><a class="hlc" href="${esc(webUrl(e.url)!)}" target="_blank" rel="noopener noreferrer"><img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="t"${langAttr(name, lang)}>${esc(name)}</span><span class="w">${esc([when, where].filter(Boolean).join(" · "))}</span></a></li>`;
+    // the page's first picture is what a phone paints largest: asked for at once, ahead of the rest
+    const load = first && i === 0 ? `fetchpriority="high"` : `loading="lazy"`;
+    return `<li><a class="hlc" href="${esc(webUrl(e.url)!)}" target="_blank" rel="noopener noreferrer"><img ${imgSrc(src, esc)} alt="" ${load} decoding="async" referrerpolicy="no-referrer"><span class="t"${langAttr(name, lang)}>${esc(name)}</span><span class="w">${esc([when, where].filter(Boolean).join(" · "))}</span></a></li>`;
   };
   return `<section class="hl ${cls}" aria-label="${esc(title)}"><h3>${esc(title)}</h3><ul>${picks.map(card).join("")}</ul></section>`;
 }
@@ -431,7 +434,7 @@ function highlights(list: PublicEvent[], shared: Set<string>, day: string, lang:
     .filter((e) => !pictures.has(e.imageUrl!) && !!pictures.add(e.imageUrl!))
     .slice(0, 5)
     .sort((a, b) => cmp(a.start, b.start));
-  return picks.length < 3 ? "" : cardRow("today", lang === "zh" ? "看点" : "Highlights", picks, day, lang);
+  return picks.length < 3 ? "" : cardRow("today", lang === "zh" ? "看点" : "Highlights", picks, day, lang, true);
 }
 
 /**
@@ -825,10 +828,11 @@ main>.evp,main>.plan{grid-column:1/-1;width:100%;max-width:var(--page-max)}
  */
 // (the first line: a double tap never zooms. iPhone Safari honours the touch-action in CSS only on a tap
 // near something that listens for clicks, so the page itself listens. The second: a picture its site
-// won't give (gone, or not for other sites) isn't shown as a broken one: a card's picture is left out,
-// a highlight without its picture leaves the row, and a row with none left goes. It's in the head, so
-// it's listening before the first picture asks.)
-export const SCRIPT = `document.documentElement.addEventListener("click",function(){});document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var c=t.closest(".hl li"),h=c&&c.closest(".hl");if(c){c.hidden=true;if(h&&!h.querySelector("li:not([hidden])"))h.hidden=true}else t.hidden=true},true);(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
+// won't give (gone, or not for other sites) isn't shown as a broken one: a lighter version that
+// doesn't come (src/pictures.ts) is asked for again as the picture itself, once; then a card's picture
+// is left out, a highlight without its picture leaves the row, and a row with none left goes. It's in
+// the head, so it's listening before the first picture asks.)
+export const SCRIPT = `document.documentElement.addEventListener("click",function(){});document.addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="IMG")return;var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f;return}var c=t.closest(".hl li"),h=c&&c.closest(".hl");if(c){c.hidden=true;if(h&&!h.querySelector("li:not([hidden])"))h.hidden=true}else t.hidden=true},true);(function(){var K="lazysusan.settings.v1";try{var u=new URL(location.href),s=JSON.parse(localStorage.getItem(K)||"{}"),l=document.documentElement.getAttribute("data-lang");if(!u.searchParams.has("lang")&&(s.lang==="zh"||s.lang==="en")&&s.lang!==l){u.searchParams.set("lang",s.lang);if(u.pathname==="/go")u.pathname="/go/";location.replace(u.href);return}document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-lang]");if(!a)return;try{var t=JSON.parse(localStorage.getItem(K)||"{}");t.lang=a.getAttribute("data-lang");localStorage.setItem(K,JSON.stringify(t))}catch(_){}})}catch(_){}})();`;
 
 // (at the end of the page: the day chosen is scrolled into the middle of the strip, and a filter's
 // menu closes on a tap anywhere else)
@@ -1071,9 +1075,18 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const texts = new Map<PublicEvent, string>();
   const textOf = (e: PublicEvent) => texts.get(e) ?? texts.set(e, haystack(e)).get(e)!;
   const gone = (e: PublicEvent) => !e.allDay && !e.timeTBD && (e.end !== null && e.end.length > 10 ? Date.parse(e.end) <= now : Date.parse(e.start) + 3 * 3600_000 <= now);
+  // (each event is looked through once, though the list is asked for four times: for the page, and
+  // for each menu's counts without its own filter. Looked through each time, a search took 9 ms of
+  // the 10 a request has, 10 December 2026.)
+  const hits = new Map<PublicEvent, boolean>();
+  const hit = (e: PublicEvent) => {
+    let h = hits.get(e);
+    if (h === undefined) hits.set(e, (h = !gone(e) && matches(textOf(e), terms)));
+    return h;
+  };
   const found = (skip: "cat" | "area" | "price" | null = null) =>
     filterEvents(pub.events, { from: first, to: pub.to, cats: v.cat && skip !== "cat" ? [v.cat] : [], areas: v.area && skip !== "area" ? [v.area] : [], tags: [] }).filter(
-      (e) => priceOk(e, skip === "price" ? null : v.price) && !gone(e) && matches(textOf(e), terms),
+      (e) => priceOk(e, skip === "price" ? null : v.price) && hit(e),
     );
   // the weekend: each of its days' own events (Friday's evening), by the filters, without what's over
   const wk = weekendOf(today, pub.to);

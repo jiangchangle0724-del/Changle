@@ -492,7 +492,22 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   and the AI's sentence (`summaryZh`); the English page shows the source's name. The source's picture
   (`imageUrl`, over https) sits on top of a row, 3:1, lazy, sent without a referrer; none when there's
   none. Pictures: the library's banner, Ticketmaster's smallest 16:9 at least 600 wide, UBC's ATTACH
-  image, SFU's thumbnail, Showpass's banner.
+  image, SFU's thumbnail, Showpass's banner. Since 10 December 2026 the page asks for a lighter
+  version where the picture's host makes one (`src/pictures.ts`; a day's page had 23 MB of pictures):
+  Showpass's banner fit in 800 x 800 from its thumbnails' host (1.4 MB to about 60 KB), Squarespace's
+  at `?format=750w`, and The Events Calendar sites' WordPress size 768 wide, chosen when read
+  (`src/parsers/tribe.ts`). The `<img>` carries the picture itself in `data-full`, and the page's
+  script asks for that, once, if the lighter one doesn't come; `imageUrl` stays the picture as it
+  came. The first highlight is asked for at once (`fetchpriority="high"`): it's what a phone paints
+  largest. No picture goes through this Worker but the weekly pictures' (`/go/img/`, lighter too).
+  Kept at the edge (`src/edge.ts`, 10 December): a GET for the page, an event's page, a list's, the
+  weekly pictures', the form, the API's list and calendar files, answered 200 and keepable, is kept
+  in Cloudflare's cache where it was asked (the Cache API) for its `max-age` (five minutes; a
+  picture a day), under a key with the language picked and only the address's parts the pages read
+  (`area`, `cat`, `day`, `price`, `q`, `view`), so `?utm_source=…` finds the same page; the answer
+  kept says `x-go-kept: 1`. Never the owner's pages, the status, the preview. A kept page can be
+  five minutes behind a publish. And each isolate keeps the list it read for a minute (`published`
+  in `src/worker.ts`). A search looks through each event once (it took 9 of a request's 10 ms).
 - `GET /go/api/events?from=YYYY-MM-DD&to=YYYY-MM-DD&cat=a,b&area=x,y&tag=free,kids`
 - `GET /go/api/events.ics` with the same filters: a calendar to subscribe to (`src/ics.ts`, task C6),
   named by its filters in Chinese and English (`玩什么 · What's On · 亲子家庭 Family & Kids`).

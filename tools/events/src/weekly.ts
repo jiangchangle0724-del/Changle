@@ -16,6 +16,7 @@ import { addDays, vanParts } from "./time";
 import type { PublicEvent, Published } from "./types";
 import { USER_AGENT } from "./sources";
 import type { Weather } from "./weather";
+import { lighter } from "./pictures";
 
 /** One pick as the pictures and the caption show it. */
 export interface WeeklyPick {
@@ -312,8 +313,15 @@ export async function pictureOf(pub: Published | null, slug: string, fetcher: ty
   const e = pub?.events.find((x) => slugOf(x.id) === slug);
   const src = e?.imageUrl ? webUrl(e.imageUrl.replace(/^http:\/\//i, "https://")) : null;
   if (!src) return none();
-  const res = await fetcher(src, { headers: { "user-agent": USER_AGENT, accept: "image/avif,image/webp,image/*;q=0.8" }, cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
-  const type = (res?.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-  if (!res?.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(type) || Number(res.headers.get("content-length") ?? 0) > 8_000_000) return none();
-  return new Response(res.body, { headers: { "content-type": type, "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
+  const ask = (url: string) =>
+    fetcher(url, { headers: { "user-agent": USER_AGENT, accept: "image/avif,image/webp,image/*;q=0.8" }, cf: { cacheTtl: 86400, cacheEverything: true }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  const typeOf = (res: Response | null) => (res?.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  const fine = (res: Response | null): res is Response => !!res?.ok && /^image\/(jpeg|png|webp|gif|avif)$/.test(typeOf(res)) && Number(res.headers.get("content-length") ?? 0) <= 8_000_000;
+  // the lighter one where its host makes one (src/pictures.ts: 800 wide is plenty for a card of the
+  // picture), else, or if that doesn't come, the picture itself
+  const light = lighter(src);
+  let res = await ask(light);
+  if (!fine(res) && light !== src) res = await ask(src);
+  if (!fine(res)) return none();
+  return new Response(res.body, { headers: { "content-type": typeOf(res), "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
 }
