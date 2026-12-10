@@ -28,12 +28,13 @@ import { t, type Api, type GameDef } from "../api";
 
 export const LIMBO_ANGLES = [20, 30, 38, 45, 51, 56, 60, 64, 67, 70, 73, 76, 79, 82, 85, 88, 90];
 /**
- * The last bar is the floor: a phone flat on the chest reads 90 and can't read more (Steve,
- * 2026-12-04: it used to stop at 82 and three people lay there passing it for ever). From the floor
- * on, a bar everyone gets under puts the slowest of them out, so the game ends: `atFloor`.
+ * Hold steady and tilt through stop getting deeper here. Their lean is read off how near flat the
+ * phone is whichever way it tips (sensors.ts `leanAndSide`), so 88 would ask for a phone within two
+ * degrees of dead flat and 90 for one exactly flat, and that close to flat a sideways tilt is too
+ * small to tell from the shake. They get harder their own way (a longer hold, a bigger tilt).
  */
-export const FLOOR_LEVEL = LIMBO_ANGLES.length - 1;
-export const atFloor = (level: number) => level >= FLOOR_LEVEL;
+export const POSE_DEEPEST = 82;
+const poseOnly = (mode: string) => mode === "steady" || mode === "tilt";
 /** Blind lean targets: moderate on purpose, the skill is the feel, not the depth. */
 export const BLIND_TARGETS = [25, 30, 35, 40, 45, 50, 55, 60];
 
@@ -93,8 +94,22 @@ const COUNT_MS = 3500;
 const WINDOW_MS = 15_000;
 const BETWEEN_MS = 7000;
 
-/** How far back to lean at this level (bar 1 is level 0). */
-export const limboAngle = (level: number) => LIMBO_ANGLES[Math.min(level, LIMBO_ANGLES.length - 1)];
+/**
+ * How far back to lean at this level (bar 1 is level 0) in a game of this mode: down the ladder to
+ * 90, the phone flat, which is as far as it can read; a game of hold steady or of tilt through stops
+ * at POSE_DEEPEST. (Party mode goes all the way down: past that depth it stops drawing those two.)
+ */
+export const limboAngle = (level: number, mode: string = "classic") => {
+  const a = LIMBO_ANGLES[Math.min(level, LIMBO_ANGLES.length - 1)];
+  return poseOnly(mode) ? Math.min(a, POSE_DEEPEST) : a;
+};
+
+/**
+ * Is the bar as low as this game's goes (Steve, 2026-12-04: it used to stop at 82 and three people
+ * lay there passing it for ever)? From there on, a bar everyone gets under puts the slowest of them
+ * out, so the game ends.
+ */
+export const atFloor = (level: number, mode: string = "classic") => limboAngle(level, mode) >= limboAngle(LIMBO_ANGLES.length, mode);
 
 /** How far a blind lean ended from the target; no lock at all counts as the worst. */
 export const blindError = (lock: number | undefined, target: number) => (lock === undefined ? 90 : Math.abs(lock - target));
@@ -119,10 +134,15 @@ export function barFor(kind: LimboKind, level: number, int: (n: number) => numbe
   return bar;
 }
 
-/** The next bar's variant: the mode's own, or in party mode a random one, never the one just played. */
-export function kindFor(mode: LimboMode, last: LimboKind | null, int: (n: number) => number): LimboKind {
+/**
+ * The next bar's variant: the mode's own, or in party mode a random one, never the one just played;
+ * and at a `level` deeper than hold steady and tilt through go (POSE_DEEPEST), not those two, so a
+ * party's bar never comes back up.
+ */
+export function kindFor(mode: LimboMode, last: LimboKind | null, int: (n: number) => number, level = 0): LimboKind {
   if (mode !== "party") return PARTY_KINDS.find((k) => k === mode) ?? "classic";
-  const choices = PARTY_KINDS.filter((k) => k !== last);
+  const deep = limboAngle(level) > POSE_DEEPEST;
+  const choices = PARTY_KINDS.filter((k) => k !== last && !(deep && poseOnly(k)));
   return choices[int(choices.length)];
 }
 
@@ -159,7 +179,7 @@ function startLevel(s: S, api: Api) {
     s.target = choices[api.int(choices.length)];
     s.locks = {};
     s.bar = classicBar();
-  } else s.bar = barFor(kindFor(s.mode, s.phase === "ready" ? null : barOf(s).kind, api.int), s.level, api.int);
+  } else s.bar = barFor(kindFor(s.mode, s.phase === "ready" ? null : barOf(s).kind, api.int, s.level), s.level, api.int);
   s.phase = "go";
   s.startAt = api.now + COUNT_MS;
   s.endsAt = s.startAt + (s.mode === "blind" ? WINDOW_MS : barWindowMs(s.bar));
@@ -202,7 +222,7 @@ function settle(s: S, api: Api) {
     s.out.push(...failed);
     api.fx("out", failed[0]);
     api.penalty(failed, "sip", t("林波舞：没过去", "Limbo: didn't make it under"), { delay: 600 });
-  } else if (atFloor(s.level) && s.alive.length > 1 && barOf(s).kind !== "moving") {
+  } else if (atFloor(s.level, s.mode) && s.alive.length > 1 && barOf(s).kind !== "moving") {
     // the bar can't go lower and everyone got under it: the last one under is out (`passed` is in
     // the order the phones reported; a moving bar's are all reported when it stops, so not there)
     const last = s.passed[s.passed.length - 1];
@@ -306,7 +326,7 @@ export const limbo: GameDef<S> = {
       case "pass": {
         if (s.mode === "blind" || s.phase !== "go" || !s.alive.includes(pid) || s.passed.includes(pid) || s.failed.includes(pid) || api.now < passFrom(s)) return;
         s.passed.push(pid);
-        s.best[pid] = Math.max(s.best[pid] ?? 0, deg || limboAngle(s.level));
+        s.best[pid] = Math.max(s.best[pid] ?? 0, deg || limboAngle(s.level, s.mode));
         check(s, api);
         return;
       }
@@ -326,7 +346,7 @@ export const limbo: GameDef<S> = {
         s.failed = s.failed.filter((p) => p !== target);
         if (g.ok) {
           s.passed.push(target);
-          s.best[target] = Math.max(s.best[target] ?? 0, limboAngle(s.level));
+          s.best[target] = Math.max(s.best[target] ?? 0, limboAngle(s.level, s.mode));
         } else s.failed.push(target);
         check(s, api);
         return;
@@ -380,7 +400,7 @@ export const limbo: GameDef<S> = {
       locked: blind ? Object.keys(s.locks) : [],
       locks: blind && s.phase !== "go" ? s.locks : {},
       level: s.level,
-      angle: blind ? s.target || BLIND_TARGETS[0] : limboAngle(s.level),
+      angle: blind ? s.target || BLIND_TARGETS[0] : limboAngle(s.level, s.mode),
       musicAt: s.musicAt,
       startAt: s.startAt,
       endsAt: s.endsAt,

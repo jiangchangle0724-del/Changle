@@ -16,7 +16,7 @@ import { PUNCH_FINAL, PUNCH_PROMPTS } from "../src/data/punchline";
 import { nightAwards } from "../src/party/drama/awards";
 import { ONLINE_GAMES, timesOf, type Action, type GameView, type PenaltyEvent, type RoomEvent } from "../src/shared/protocol";
 import { potStep } from "../src/shared/engine/games/dice";
-import { PARTY_KINDS, TILT_SIDES, barAngleAt, steadyMs } from "../src/shared/engine/games/limbo";
+import { PARTY_KINDS, POSE_DEEPEST, TILT_SIDES, atFloor, barAngleAt, kindFor, limboAngle, steadyMs } from "../src/shared/engine/games/limbo";
 import { CHECK_MS, GROOVE_BPM, POSE_COUNT, SLOW_GRACE_MS } from "../src/shared/engine/games/freeze";
 import { POSES } from "../src/party/freeze/poses";
 import { freezeJudge, slowJudge } from "../src/party/freeze/motion";
@@ -3065,6 +3065,50 @@ test("limbo: the bar goes down to the floor, and there the slowest under it is o
   ok(v.phase === "end" && v.winner === "p0", "p1 was slower this time: p0 wins");
 });
 
+test("limbo steady and tilt: the bar stops at 82, where a tilt can still be told, and there too the slowest is out", () => {
+  ok(POSE_DEEPEST === 82 && limboAngle(13, "steady") === 82 && limboAngle(16, "steady") === 82 && limboAngle(16, "tilt") === 82, "hold steady and tilt through stop at 82 degrees");
+  ok(limboAngle(16) === 90 && limboAngle(16, "moving") === 90 && limboAngle(16, "party") === 90 && limboAngle(14, "party") === 85, "classic, the moving bar and party go on down to 90");
+  ok(!atFloor(15) && atFloor(16) && atFloor(40) && !atFloor(12, "steady") && atFloor(13, "steady") && atFloor(13, "tilt") && !atFloor(15, "party") && atFloor(16, "moving"), "the floor is each game's deepest bar");
+  // a party past 82 draws no hold steady and no tilt through (its bar never comes back up), and still never the same twice
+  const drawn = (last: "classic" | "steady" | "moving" | "tilt", level: number) => [0, 1, 2].map((i) => kindFor("party", last, (n) => i % n, level));
+  ok(drawn("tilt", 14).every((k) => k === "classic" || k === "moving") && drawn("classic", 16).every((k) => k === "moving") && drawn("moving", 15).every((k) => k === "classic"), "past 82 a party's bar is classic or moving, turn about");
+  ok(new Set(drawn("classic", 13)).size === 3 && drawn("classic", 13).includes("tilt") && drawn("classic", 13).includes("steady"), "down to 82 it draws all of them");
+  ok(kindFor("steady", "steady", () => 0, 16) === "steady" && kindFor("tilt", null, () => 0, 16) === "tilt", "a game of one kind keeps its kind at any depth");
+
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  t.g("p0", "mode", { mode: "steady" });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  const bars: number[] = [];
+  for (let i = 0; i < 13; i++) {
+    const v = t.view<V<"limbo">>("p0");
+    bars.push(v.angle);
+    t.advance(3600);
+    for (const p of ["p0", "p1", "p2"]) t.g(p, "pass", { deg: v.angle });
+    t.advance(7100);
+  }
+  ok(bars.join() === "20,30,38,45,51,56,60,64,67,70,73,76,79" && t.view<V<"limbo">>("p0").alive.length === 3, "thirteen bars everyone holds: nobody out on the way down");
+  let v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "go" && v.angle === 82 && v.bar.kind === "steady", "bar 14 is 82 degrees, as deep as hold steady goes");
+  t.advance(3600);
+  t.g("p2", "pass", { deg: 82 });
+  t.g("p0", "pass", { deg: 83 });
+  t.g("p1", "pass", { deg: 82 });
+  v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "result" && v.out.join() === "p1" && v.angle === 82, "all three held it: p1, the last to, is out, and the next bar is 82 again");
+  t.advance(7100);
+  v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "go" && v.angle === 82 && v.bar.kind === "steady" && v.bar.hold === 6000, "bar 15: still 82 degrees, still a six second hold");
+  t.advance(3600);
+  t.g("p0", "judge", { pid: "p2", ok: true });
+  v = t.view<V<"limbo">>("p0");
+  ok(v.best.p2 === 82, "a pass the host calls counts as the bar's own 82 degrees");
+  t.g("p0", "pass", { deg: 82 });
+  v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "end" && v.winner === "p2", "p0 held it second: p2 wins");
+});
+
 test("limbo: the phone is the judge: two measuring phones to start, the others watch that game", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "limbo" });
@@ -3293,11 +3337,13 @@ test("limbo party: a random variant each bar, never the same twice running, neve
   for (const p of ["p0", "p1"]) t.g(p, "sensor", { on: true });
   t.g("p0", "go");
   const kinds: string[] = [];
+  const angles: number[] = [];
   // (16 bars: from the 17th, the floor, a bar everyone gets under puts the slowest out)
   for (let i = 0; i < 16; i++) {
     const v = t.view<V<"limbo">>("p0");
     const b = v.bar;
     kinds.push(b.kind);
+    angles.push(v.angle);
     ok(v.phase === "go" && v.mode === "party", `bar ${i + 1} is on`);
     ok((b.kind === "steady") === (b.hold > 0) && (b.kind === "tilt") === (b.side !== 0) && (b.kind === "moving") === (b.period > 0), `bar ${i + 1} asks what a ${b.kind} bar asks`);
     t.advance(3600 + b.moveMs);
@@ -3307,6 +3353,8 @@ test("limbo party: a random variant each bar, never the same twice running, neve
   }
   ok(kinds.every((k, i) => i === 0 || k !== kinds[i - 1]), "never the same twice running");
   ok(kinds.every((k) => (PARTY_KINDS as string[]).includes(k)) && new Set(kinds).size === 4, `all four come up, and only those (${kinds.join(" ")})`);
+  ok(angles.join() === "20,30,38,45,51,56,60,64,67,70,73,76,79,82,85,88", "whatever the bar, it only comes down");
+  ok(kinds.slice(14).every((k) => k === "classic" || k === "moving"), `past 82 degrees: no hold steady, no tilt through (${kinds.slice(14).join(" ")})`);
   const u = setup(2);
   u.act("p0", { a: "start", game: "limbo" });
   u.g("p0", "mode", { mode: "upside-down" });

@@ -107,7 +107,12 @@ function shout(tier: HypeTier, volume: number) {
   src.start();
   playing = src;
   src.onended = () => {
-    if (playing === src) playing = null;
+    if (playing === src) {
+      playing = null;
+      // (said again here, in case a coach stopping mid-shout cleared what was scheduled below:
+      // the music would stay down)
+      b.music.gain.setTargetAtTime(MUSIC_GAIN, b.c.currentTime, 0.25);
+    }
     window.setTimeout(() => g.disconnect(), 300);
   };
   // the music steps back while it shouts

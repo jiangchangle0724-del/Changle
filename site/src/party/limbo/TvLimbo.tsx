@@ -5,7 +5,7 @@ import { useLimboMusic } from "./music";
 import { sfx } from "../../lib/sfx";
 import { useCue, useReached, useRoom } from "../../online/RoomContext";
 import { SeatFace } from "../../online/People";
-import { blindError, classicBar } from "../../shared/engine/games/limbo";
+import { atFloor, blindError, classicBar } from "../../shared/engine/games/limbo";
 import type { LimboKind, LimboView } from "../../shared/protocol";
 import { Bi, joinNames, RoundTag, TvClock, TvLineup, TvShow, useArrivals, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
@@ -127,6 +127,9 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   // what the phones say once the round is settled (#141: nobody made it and nobody leaned, same bar)
   const again = !blind && v.alive.length > 0 && v.alive.every((id) => v.failed.includes(id));
   const names = joinNames(lost.map((id) => name(id)), zh);
+  // (林波舞对话, 2026-12-10) at the floor, a bar everyone got under puts the slowest of them out
+  // (the engine's settle): under it, and out all the same
+  const slowest = blind || v.phase !== "result" ? [] : v.out.filter((id) => v.passed.includes(id));
 
   return (
     <TvShow game="limbo" className={`tvlb is-${v.phase}`} phase={v.phase} round={tag} clock={v.phase === "go" && open ? <TvClock endsAt={v.endsAt} total={Math.max(1, v.endsAt - v.startAt)} sound={sound} /> : undefined}>
@@ -142,7 +145,7 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
                 : ask}
           </h1>
         ) : (
-          <h1 className={`tvlb-big ${lost.length || again ? "is-out" : "is-in"}`}>
+          <h1 className={`tvlb-big ${lost.length || again || slowest.length ? "is-out" : "is-in"}`}>
             {again
               ? tx("谁都没过，这一杆再来", "Nobody made it. Same bar again")
               : blind
@@ -153,14 +156,16 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
                   ? moving
                     ? tx(`${names} 跟丢了`, `${names} lost it`)
                     : tx(`${names} 没过`, `${names} didn't make it`)
-                  : moving
-                    ? tx("全都跟住了！", "Everyone kept up!")
-                    : tx("全都过了！", "Everyone made it!")}
+                  : slowest.length
+                    ? tx(`全都过了！${joinNames(slowest.map((id) => name(id)), zh)} 最慢，出局`, `Everyone made it! ${joinNames(slowest.map((id) => name(id)), zh)} was slowest: out`)
+                    : moving
+                      ? tx("全都跟住了！", "Everyone kept up!")
+                      : tx("全都过了！", "Everyone made it!")}
           </h1>
         )}
         {/* a variant's bar, while the count runs: what it asks, so the room knows before the music */}
         {v.phase === "go" && !open && kind !== "classic" && <p className="tvlb-line">{ask}</p>}
-        {v.phase === "result" && !again && <p className="tvlb-line">{blind ? tx("下一轮换个角度……", "A new angle next round…") : tx("杆子要降了……", "Lowering the bar…")}</p>}
+        {v.phase === "result" && !again && <p className="tvlb-line">{blind ? tx("下一轮换个角度……", "A new angle next round…") : atFloor(v.level, v.mode) ? tx("杆子到底了……", "The bar's on the floor…") : tx("杆子要降了……", "Lowering the bar…")}</p>}
         {blind && v.phase === "go" && open && (
           <p className="tvlb-locked">
             {v.locked.map((id) => (

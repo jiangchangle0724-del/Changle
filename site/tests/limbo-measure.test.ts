@@ -5,10 +5,11 @@
  *  2. The 1€ smoother: a reading held still comes through as it is; a shake rides on it an eighth as
  *     big; a lean of 30° is there within half a second; the smoothed phone leans forward too.
  *  3. At the bar with a little give: reached at the bar, kept to two degrees back up, lost under that;
- *     a tilt the same, either side.
+ *     a tilt the same, either side. The bar at 90 (the phone flat, where the reading stops) is reached
+ *     when the gauge shows 90.
  *  4. The hold fills in the hold's time, drains twice as fast rather than emptying, never past 0 or 1.
  */
-import { atBar, atSide, holdAfter, HYST_DEG } from "../src/party/limbo/measure";
+import { atBar, atSide, FLAT_REACH, holdAfter, HYST_DEG } from "../src/party/limbo/measure";
 import { eulerOf, leanOf, smoother, upOf } from "../src/party/sensors";
 
 let failed = 0;
@@ -96,6 +97,10 @@ const close = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
 {
   ok(!atBar(false, 29.9, 30) && atBar(false, 30, 30), "not at a 30° bar at 29.9°, at it at 30°");
   ok(atBar(true, 30 - HYST_DEG, 30) && !atBar(true, 30 - HYST_DEG - 0.1, 30), `once there, still there ${HYST_DEG}° back up, gone under that`);
+  // the floor: a flat phone reads 90 at most, so the bar there counts from what the gauge rounds to 90
+  ok(FLAT_REACH === 89.5 && !atBar(false, 89.4, 90) && atBar(false, 89.5, 90) && atBar(false, 90, 90), "the bar at 90: not at it at 89.4°, at it from 89.5° (the gauge reads 90°)");
+  ok(atBar(true, 88, 90) && !atBar(true, 87.9, 90), "and kept to 88° like any other");
+  ok(!atBar(false, 87.9, 88) && atBar(false, 88, 88) && !atBar(false, 84.9, 85), "the bars above it are reached at their own angle, as ever");
   ok(atSide(false, 0, 0) && atSide(true, -40, 0), "a bar that asks for no tilt is always satisfied");
   ok(!atSide(false, 14.9, 15) && atSide(false, 15, 15) && atSide(true, 13, 15) && !atSide(true, 12.9, 15), "tilt right 15: reached at 15, kept to 13, lost under that");
   ok(!atSide(false, -14.9, -15) && atSide(false, -15, -15) && atSide(true, -13, -15) && !atSide(true, -12.9, -15), "tilt left 15: the same the other way");

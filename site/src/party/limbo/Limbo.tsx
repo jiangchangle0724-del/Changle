@@ -89,14 +89,14 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const custom = usePenaltyText().isCustom;
   // No sensor reading or countdown survives: the same person gets ready for the same bar.
   useKeepProgress<Kept>({ mode, level, bar, alive, passed, failed, best, phase: phase.k === "count" || phase.k === "try" ? { k: "ready", i: phase.i } : phase, target, locks, pending }, phase.k !== "setup" && phase.k !== "end");
-  const angle = blind ? target : limboAngle(level);
+  const angle = blind ? target : limboAngle(level, mode);
   const newTarget = () => {
     const choices = BLIND_TARGETS.filter((a) => a !== target);
     setTarget(choices[Math.floor(Math.random() * choices.length)]);
     setLocks({});
   };
   /** the bar at this level: the mode's variant, or in party mode a random one (never `last` again) */
-  const makeBar = (lvl: number, last: LimboKind | null) => (mode === "bar" || mode === "blind" ? classicBar() : barFor(kindFor(mode, last, pick), lvl, pick));
+  const makeBar = (lvl: number, last: LimboKind | null) => (mode === "bar" || mode === "blind" ? classicBar() : barFor(kindFor(mode, last, pick, lvl), lvl, pick));
   useWakeLock(phase.k === "try" || phase.k === "count" || phase.k === "bar");
   usePortrait();
 
@@ -275,10 +275,11 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     let stay = alive.filter((id) => passes.includes(id));
     let losers = alive.filter((id) => fails.includes(id) || !passes.includes(id));
     const solo = people.length === 1;
-    // the bar can't go lower (90°, the phone flat) and everyone got under it: the slowest is out,
-    // so the game ends (a moving bar is everyone's at once, a real bar isn't timed: those just go on)
+    // the bar can't go lower (90°, the phone flat; 82° in hold steady and tilt through) and everyone
+    // got under it: the slowest is out, so the game ends (a moving bar isn't a race and a real bar
+    // isn't timed: those just go on)
     const slowest =
-      atFloor(level) && !moving && !realBar && !solo && stay.length === alive.length && alive.length > 1 && alive.every((id) => took[id] !== undefined)
+      atFloor(level, mode) && !moving && !realBar && !solo && stay.length === alive.length && alive.length > 1 && alive.every((id) => took[id] !== undefined)
         ? alive.reduce((a, b) => (took[a] >= took[b] ? a : b))
         : null;
     if (slowest) {
@@ -390,8 +391,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     <>
       <p>
         {zh
-          ? `经典：手机竖着贴在胸前，屏幕朝外，背面贴着胸口，往后仰到横杆的角度并坚持一秒多就算过，手机传给下一个人。每一杆要仰得更多，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺），到了底谁都过的话，最慢到位的出局。手机就是裁判：开始前要允许动作感应，测不了角度的手机玩不了（可以选真杆子）。`
-          : `Classic: hold the phone upright against your chest, screen facing out and its back against you, lean back to the bar's angle and hold it for a second, then pass the phone on. Every bar needs a deeper lean. Miss and you're out (${drink}). The bar stops at 90° (the phone flat); once it's there and everyone gets under, the slowest is out. Last one standing wins. The phone is the judge: motion sensing has to be allowed before a game starts, and a phone that can't measure can't play (pick Real bar instead).`}
+          ? `经典：手机竖着贴在胸前，屏幕朝外，背面贴着胸口，往后仰到横杆的角度并坚持一秒多就算过，手机传给下一个人。每一杆要仰得更多，没过的出局${drink}，最后剩下的人赢。横杆最低到 90°（手机平躺；稳住和歪着过到 82°），到了底谁都过的话，最慢到位的出局。手机就是裁判：开始前要允许动作感应，测不了角度的手机玩不了（可以选真杆子）。`
+          : `Classic: hold the phone upright against your chest, screen facing out and its back against you, lean back to the bar's angle and hold it for a second, then pass the phone on. Every bar needs a deeper lean. Miss and you're out (${drink}). The bar stops at 90° (the phone flat; 82° in hold steady and tilt through); once it's there and everyone gets under, the slowest is out. Last one standing wins. The phone is the judge: motion sensing has to be allowed before a game starts, and a phone that can't measure can't play (pick Real bar instead).`}
       </p>
       <p>
         {zh
@@ -450,7 +451,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           {zh ? "开启动作感应" : "Turn on motion sensing"}
         </button>
       ) : (
-        <button type="button" className="btn btn-primary btn-lg" onClick={() => { playMusic(); setPhase({ k: "count", i: phase.i, n: 3 }); }}>
+        <button type="button" className="btn btn-primary btn-lg" onClick={() => { playMusic(); preloadHype(); setPhase({ k: "count", i: phase.i, n: 3 }); }}>
           {zh ? "准备好了" : "Ready"}
         </button>
       )

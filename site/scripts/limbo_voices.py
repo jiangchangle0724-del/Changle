@@ -47,7 +47,7 @@ MODEL = "speech-02-hd"
 DEFAULT_VOICES = {"zh": "female-tianmei", "en": "English_Graceful_Lady"}
 DEFAULT_HYPE_VOICE = "English_PassionateWarrior"
 BOOST = {"zh": "Chinese", "en": "English"}
-# how the announcer says each tier: louder and more worked up the deeper the bar; a miss is a let-down
+# how the announcer says each tier: more worked up the deeper the bar; a miss is a let-down
 HYPE_STYLE = {
     "0": {"emotion": "happy", "speed": 1.05, "vol": 1.6},
     "1": {"emotion": "happy", "speed": 1.05, "vol": 1.8},
@@ -56,6 +56,11 @@ HYPE_STYLE = {
     "4": {"emotion": "surprised", "speed": 0.92, "vol": 2.4},
     "miss": {"emotion": "sad", "speed": 1.0, "vol": 1.6},
 }
+# and how loud each tier comes out (mean level in dBFS, as ffmpeg's volumedetect measures it, peaks
+# held under -1 dB): MiniMax's `vol` doesn't do it (the first take came out 5 dB under the coach's
+# lines at the low tiers and level with them at the top), so the files are levelled after, louder
+# the deeper the bar, the coach's lines (about -15) in the middle
+HYPE_LEVEL = {"0": -16.0, "1": -15.5, "2": -15.0, "3": -14.5, "4": -14.0, "miss": -16.5}
 
 
 def lines_from_voice_ts():
@@ -129,8 +134,24 @@ def speak(host, group, key, text, voice, lang, style=None):
         return base64.b64decode(audio)
 
 
-def trim(mp3: bytes) -> bytes:
-    """Silence over 0.15 s at either end, off (ffmpeg, when there is one)."""
+def mean_db(mp3: bytes):
+    """How loud a clip is: ffmpeg volumedetect's mean_volume, in dBFS (None without ffmpeg)."""
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        return None
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "in.mp3"
+        src.write_bytes(mp3)
+        r = subprocess.run([ff, "-v", "info", "-i", str(src), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True)
+    m = re.search(r"mean_volume:\s*(-?[\d.]+) dB", r.stderr)
+    return float(m.group(1)) if m else None
+
+
+def trim(mp3: bytes, level=None) -> bytes:
+    """
+    Silence over 0.15 s at either end, off (ffmpeg, when there is one). With `level`, the clip is
+    also brought to that mean loudness (dBFS), its peaks held under -1 dB.
+    """
     ff = shutil.which("ffmpeg")
     if not ff:
         return mp3
@@ -138,7 +159,12 @@ def trim(mp3: bytes) -> bytes:
         src = Path(d) / "in.mp3"
         dst = Path(d) / "out.mp3"
         src.write_bytes(mp3)
-        flt = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,apad=pad_dur=0.08"
+        flt = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse"
+        if level is not None:
+            now = mean_db(mp3)
+            if now is not None:
+                flt += f",volume={level - now:.2f}dB,alimiter=limit=0.89:level=false"
+        flt += ",apad=pad_dur=0.08"
         r = subprocess.run([ff, "-v", "error", "-y", "-i", str(src), "-af", flt, "-codec:a", "libmp3lame", "-b:a", "128k", str(dst)], capture_output=True)
         if r.returncode != 0 or not dst.exists():
             print("  (ffmpeg could not trim it: kept as made)", file=sys.stderr)
@@ -164,7 +190,7 @@ def main():
     if a.dry_run:
         if a.hype:
             for hid, text, tier in hype_lines():
-                print(f"hype/{hid}.mp3  <- {a.hype_voice} {HYPE_STYLE[tier]}: {text}")
+                print(f"hype/{hid}.mp3  <- {a.hype_voice} {HYPE_STYLE[tier]} at {HYPE_LEVEL[tier]} dB: {text}")
             return
         for lang in langs:
             for line, text in lines.items():
@@ -182,13 +208,14 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
         for hid, text, tier in hype_lines():
             print(f"hype/{hid}: {text} ({a.hype_voice}, {HYPE_STYLE[tier]['emotion']})", flush=True)
-            mp3 = trim(speak(host, group, key, text, a.hype_voice, "en", HYPE_STYLE[tier]))
+            mp3 = trim(speak(host, group, key, text, a.hype_voice, "en", HYPE_STYLE[tier]), HYPE_LEVEL[tier])
             (folder / f"{hid}.mp3").write_bytes(mp3)
-            print(f"  {len(mp3)} bytes")
+            print(f"  {len(mp3)} bytes, {mean_db(mp3)} dB")
         (folder / "README.md").write_text(
             "# 林波舞的解说 / Limbo's announcer\n\n"
             f"Made by `site/scripts/limbo_voices.py --hype` with MiniMax `{MODEL}`, voice `{a.hype_voice}`. "
-            "The lines are the `HYPE_LINES` table in `site/src/party/limbo/hype.ts`; change a line there and run the script again.\n",
+            "The lines are the `HYPE_LINES` table in `site/src/party/limbo/hype.ts`; change a line there and run the script again. "
+            "Each tier's emotion, speed and `vol` are the script's `HYPE_STYLE`, and the clips are levelled after (`HYPE_LEVEL`: louder the deeper the bar, peaks under -1 dB).\n",
             encoding="utf-8",
         )
         print("done:", folder)
