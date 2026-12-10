@@ -1363,8 +1363,13 @@ try {
     assert.ok(tries < 200, "never: the records of the exports were sent");
     await new Promise((done) => setTimeout(done, 50));
   }
+  // (the page lists the latest six imports, and the rest when asked; each on two lines with its bin at the row's end)
+  assert.equal(await page.locator(".privacy-import").count(), 6);
+  await page.getByRole("button", { name: "显示全部 9 次导入", exact: true }).click();
+  assert.equal(await page.locator(".privacy-import").count(), 9);
   const cedarImport = page.locator(".privacy-import").filter({ has: page.getByText("Cedar 支票", { exact: true }) });
   await cedarImport.getByText("11 笔交易", { exact: true }).waitFor();
+  assert.ok((await cedarImport.getByRole("button", { name: "删掉这次导入的交易", exact: true }).boundingBox())!.height >= 48);
   await cedarImport.getByRole("button", { name: "删掉这次导入的交易", exact: true }).click();
   await cedarImport.getByText("会删掉这次导入的 11 笔交易和它的导入记录。确定吗？", { exact: true }).waitFor();
   assert.equal(await privacyCount("交易").innerText(), "34");

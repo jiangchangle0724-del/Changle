@@ -10,6 +10,7 @@ import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, PeriodPick, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { Bars, monthName, monthText, Ring } from "./charts";
+import { dayText } from "./meters";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
 /** The month before `month` (YYYY-MM). */
@@ -120,11 +121,10 @@ export function Overview({ vault, back, report, review, locked, gone, signedOut 
         <section class="panel">
           <h2 class="sub">{t("overviewRecurring")}</h2>
           <p class="hint">{t("overviewPattern")}</p>
-          {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => <li class="list-item" key={`${r.merchant}-${r.first}-${r.typical}`}>
-            <span class="list-main">{shownName(r.merchant, getLang(), own)}</span>
-            <span class="list-sub">{t(RHYTHM[r.rhythm])} · {r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span>
-            <span class="list-sub">{t("overviewNext", { day: r.next })}</span>
-            <span class="list-sub">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span>
+          {/* (a charge on two lines: its name and what it takes; under them how often and when next, and what a year of it comes to) */}
+          {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
+            <span class="recurring-line"><span class="list-main">{shownName(r.merchant, getLang(), own)}</span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
+            <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t("overviewNext", { day: dayText(r.next, today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
           </li>)}</ul>}
           {c.recurring.length > 0 && <p>{t("overviewYearTotal", { amount: amountText(c.recurringYearly, c.currency) })}</p>}
         </section>

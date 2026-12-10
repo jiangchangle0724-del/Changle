@@ -16,7 +16,7 @@ import { unsorted } from "../../../src/app/sorting";
 import { reviewDue } from "../../../src/app/review";
 import { Bars, Spend, monthName } from "./charts";
 import { Wallet, type AccountCard, type Lifted, type MonthCard } from "./Wallet";
-import { BudgetMeter, budgetWords, GoalMeter, goalWords, dayText, percent } from "./meters";
+import { BudgetMeter, budgetBrief, GoalMeter, goalWords, dayText, percent } from "./meters";
 import { Rhythm } from "./pace";
 import { WalletArt } from "./art";
 import { MARK, Sign, SIGN, Swatch } from "./glyphs";
@@ -268,7 +268,7 @@ export function Dashboard({ store, importing, ledger, overview, privacy, budgets
             <div class="overview-share-words"><span class="chart-category">{categoryText(p.category)}</span>{budgetMany && <span class="hint">{p.currency}</span>}</div>
             <p class="budget-spent">{t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) })}</p>
             <BudgetMeter p={p} />
-            <p class="budget-words">{budgetWords(p)}</p>
+            <p class="budget-words">{budgetBrief(p)}</p>
           </li>;
         })}</ul>}
         {progress.length > 0 && <p class="hint budget-tick-hint">{t("budgetsTick")}</p>}

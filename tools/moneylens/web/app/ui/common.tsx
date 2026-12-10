@@ -48,6 +48,16 @@ export const IconOpen = () =>
     </>,
     2,
   );
+/** A bin: taking something out. */
+export const IconBin = () =>
+  svg(
+    20,
+    <>
+      <path d="M4.5 7h15M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7" />
+      <path d="M6.5 7l.8 11.1a2 2 0 0 0 2 1.9h5.4a2 2 0 0 0 2-1.9L17.5 7M10.2 11v5M13.8 11v5" />
+    </>,
+    2,
+  );
 /** A warning is never told by its color alone (amber is also the tools' own color): it carries this sign. */
 export const IconWarn = () =>
   svg(

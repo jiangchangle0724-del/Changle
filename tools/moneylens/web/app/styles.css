@@ -1369,10 +1369,34 @@ label.btn {
   line-height: var(--leading-tight);
   font-variant-numeric: tabular-nums;
 }
+/* one import: its account, then when and how many lines; its bin at the row's end, and the question under the words
+   once the bin is pressed */
 .privacy-import {
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
   min-width: 0;
 }
+.privacy-import > .list-main,
+.privacy-import > .list-sub { grid-column: 1; }
+.privacy-import > .list-sub { font-variant-numeric: tabular-nums; }
+.privacy-import-delete {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--tap-crowded);
+  block-size: var(--tap-crowded);
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  cursor: pointer;
+}
+.privacy-import-delete:active { background: var(--color-raised); color: var(--danger-ink); }
+@media (hover: hover) {
+  .privacy-import-delete:hover { background: var(--color-raised); color: var(--danger-ink); }
+}
+.privacy-import > .privacy-section { grid-column: 1 / -1; margin-block: var(--space-2) var(--space-1); }
 
 /* ---------- the shared dashboard and its charts ---------- */
 .dashboard, .dashboard-insights, .chart-block {
@@ -1516,8 +1540,7 @@ label.btn {
 .budget-progress-row > .overview-share-words { grid-area: name; font-weight: 600; }
 .budget-progress-row p { margin: 0; }
 .budget-spent { grid-area: spent; color: var(--color-text-2); font-size: var(--text-sm); }
-/* (where it stands, at the row's end: a long one, as "left, and more than the days so far", wraps there rather than
-   pushing the row past a phone's edge) */
+/* (where it stands, at the row's end: what is left or how far over, and no more; the bar's mark says how the days stand) */
 .budget-words { grid-area: words; justify-self: end; max-inline-size: 12em; font-size: var(--text-sm); font-weight: 700; text-align: end; text-wrap: balance; }
 .budget-over .budget-words { color: var(--danger-ink); }
 .budget-ahead .budget-words { color: var(--color-warning); }
@@ -1575,6 +1598,11 @@ label.btn {
 /* ---------- a year at a glance (Report.tsx): its totals, its months as bars, and the facts in words ---------- */
 .glance { display: grid; gap: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-line); }
 .glance-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; }
+/* with room, money in and out sit side by side under what was left, and the year's three facts beside its bars */
+@media (min-width: 720px) {
+  .glance { grid-template-columns: minmax(0, calc(var(--tap) * 10)) minmax(0, 1fr); column-gap: var(--space-12); align-items: center; }
+  .glance-totals { grid-column: 1 / -1; grid-template-columns: repeat(2, max-content); column-gap: var(--space-12); }
+}
 /* what was left over in the year first and large, across the top; money in and out under it (the words keep their order) */
 .glance-totals .glance-net { grid-column: 1 / -1; grid-row: 1; }
 .glance-totals .glance-net dd { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: var(--leading-tight); }
@@ -1600,6 +1628,13 @@ label.btn {
    readers, which the heading already says on the screen */
 .overview-flow-panel .chart-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* a charge that comes back: its name and, at the row's end, what it takes; under them how often and when next, and
+   what a year of it comes to */
+.recurring-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); min-width: 0; }
+.recurring-line > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.recurring-amount, .recurring-year { flex: none; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.recurring-amount { font-weight: 700; }
+
 /* ---------- savings goals ---------- */
 .goal-rows, .goal-editor, .goal-progress-row { display: grid; gap: var(--space-3); min-width: 0; }
 /* a row: how far it has come as a ring; beside it the name, how much of how much, the account and day, and the words */
@@ -1609,9 +1644,11 @@ label.btn {
 .goal-row { position: relative; isolation: isolate; overflow: hidden; }
 /* (the level runs to the sheet's edges, and the sheet's corners round it) */
 .goal-rows { overflow: hidden; }
-.list .goal-row { width: calc(100% + var(--space-4) * 2); margin-inline: calc(var(--space-4) * -1); padding-inline: var(--space-4); }
+.list .list-item.goal-row { width: calc(100% + var(--space-4) * 2); margin-inline: calc(var(--space-4) * -1); padding: var(--space-4); }
 .goal-level { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; animation: goal-rise calc(var(--dur-emphasis) * 2) var(--ease-out) both; }
-.goal-level path { fill: color-mix(in oklab, var(--success-ink) 9%, var(--color-paper)); }
+.goal-level path { fill: color-mix(in oklab, var(--gel-mint) 13%, var(--color-sheet)); }
+/* (its surface, a line a little deeper than the water) */
+.goal-level .goal-crest { fill: none; stroke: color-mix(in oklab, var(--gel-mint) 34%, var(--color-sheet)); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 @keyframes goal-rise { from { transform: translateY(100%); } }
 .goal-row-main { display: grid; gap: var(--space-1); min-width: 0; }
 .goal-row-main .list-main { overflow-wrap: break-word; }
@@ -1689,12 +1726,29 @@ label.btn {
 .report-table th:first-child {
   position: sticky;
   left: 0;
+  z-index: 1;
   min-width: 7.5rem;
   max-width: 11rem;
   background: var(--color-surface);
   text-align: left;
   white-space: normal;
   overflow-wrap: break-word;
+}
+/* (the months slip under the category's column rather than being cut at its edge) */
+.report-table tr:not(.report-group) > th:first-child::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 100%;
+  inline-size: var(--space-3);
+  background: linear-gradient(to right, var(--color-surface), transparent);
+  pointer-events: none;
+}
+/* a month with nothing: the amount is still there to be read out, and a dash is what is seen */
+.report-table .report-zero { position: relative; color: transparent; }
+.report-table .report-zero::after { content: "–"; position: absolute; inset-inline-end: var(--space-2); color: var(--color-text-2); font-weight: 400; }
+@media (forced-colors: active) {
+  .report-table .report-zero::after { content: none; }
 }
 .report-table .report-total { font-weight: 700; }
 .report-sums th, .report-sums td { font-weight: 700; }
@@ -1704,6 +1758,9 @@ label.btn {
   color: var(--color-text-2);
   font-weight: 600;
 }
+/* (a group's name runs the table's width: its words stay at the left edge while the months scroll under them) */
+.report-table .report-group th { max-width: none; background: none; }
+.report-group span { position: sticky; left: var(--space-2); display: inline-block; }
 .report-table .report-none { color: var(--color-text-2); text-align: left; }
 
 /* printed, the report is its tables alone, in the words the page shows */
@@ -1717,6 +1774,7 @@ label.btn {
   .report-wrap { overflow: visible; }
   .report-table { font-size: var(--text-xs); }
   .report-table th:first-child { position: static; }
+  .report-table tr:not(.report-group) > th:first-child::after { content: none; }
   .report-month { display: none; }
   .report-month-print { display: inline; }
 }

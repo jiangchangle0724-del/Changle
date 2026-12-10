@@ -18,6 +18,11 @@ export function dayText(day: Day, today: Day): string {
   return new Intl.DateTimeFormat("en-CA", { ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
+/** A budget at a glance (the home's rows): what is left, or how far over. How the days stand, its bar's mark says. */
+export function budgetBrief(p: Progress): string {
+  return p.state === "over" ? t("budgetsOver", { amount: amountText(-p.left, p.currency) }) : t("budgetsWithin", { left: amountText(p.left, p.currency) });
+}
+
 /** What a budget's line under its bar says: what is left, or how far over, in the person's own numbers. */
 export function budgetWords(p: Progress): string {
   const amount = (n: number): string => amountText(n, p.currency);
