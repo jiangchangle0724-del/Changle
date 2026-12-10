@@ -185,9 +185,18 @@ export function Import({ ask, vault, read, back, locked, gone, signedOut }: { as
   /** Reuse a uniquely matched account's confirmed layout before asking any questions. */
   const took = async (reading: Reading & { is: "read" }, statement: ParsedStatement, chosen?: Target): Promise<void> => {
     const target = chosen ?? suggest(statement, reading.layout);
-    if (!chosen && reading.from === "csv" && reading.text !== undefined && "held" in target && target.held.layout) {
+    // (an account found by its number may have been read from another layout, a bank's new export say: its kept layout
+    // is used only for a file laid out the same way; otherwise the file is read as itself, and still goes to that account)
+    if (!chosen && reading.from === "csv" && reading.text !== undefined && "held" in target && target.held.layout
+      && (target.because !== "number" || (reading.layout !== undefined && sameLayout(target.held.layout, reading.layout)))) {
       setStep({ at: "reading", pdf: false });
       return choose(new File([reading.text], "statement.csv"), target, target.held.layout as CsvLayout, statement);
+    }
+    // (found by its number, and the file does not say what kind of account it is: read again as that account's kind,
+    // since a card's export and a bank account's give money out opposite signs)
+    if (!chosen && reading.from === "csv" && reading.text !== undefined && "held" in target && target.because === "number" && statement.account.kind !== target.held.kind) {
+      setStep({ at: "reading", pdf: false });
+      return choose(new File([reading.text], "statement.csv"), target, undefined, statement);
     }
     const questions = questionsOf(statement);
     if (questions.length && reading.layout && reading.text !== undefined) return setStep({ at: "ask", target, text: reading.text, layout: reading.layout, statement, questions });
