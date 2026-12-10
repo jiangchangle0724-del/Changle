@@ -56,6 +56,11 @@ export type StageLink = {
   phase: ((code: string) => Promise<"lobby" | "playing" | "over" | "gone" | null>) | null;
   /** the table's host joins first and the others follow a moment later (where the game's host is whoever joins first) */
   hostFirst: boolean;
+  /**
+   * A seat that only watches goes straight to the stage, as the TV does, instead of waiting for a tap
+   * on 「打开它的舞台」 (一起跳: Steve, 12-04). Back at the table after it, the button again.
+   */
+  watchGoes?: boolean;
 };
 
 export function read(key: string): string | null {

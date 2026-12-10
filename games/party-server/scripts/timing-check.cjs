@@ -8,7 +8,7 @@
 //     late; audioOffsetMs should come out at TV_DELAY plus the host phone's clock error
 //   - the flashes: how far each phone's beat flash lands from the beat the room hears (when the
 //     page sets it; the screen shows it on its next frame)
-// Also: 我在 lights the name up on the big screen, a phone reloaded mid-dance keeps its seat.
+// Also: a phone reloaded mid-dance keeps its seat.
 // Usage: npm run dev, then BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 const { chromium, devices } = require("playwright");
 
@@ -93,10 +93,6 @@ async function hold(page, name) {
   await speaker.waitForFunction(() => window.partyDebug.state()?.phase === "lobby" && window.partyDebug.state().audioOffsetMs !== 0, null, { timeout: 30000 });
   const audioOffsetMs = await speaker.evaluate(() => window.partyDebug.state().audioOffsetMs);
 
-  // 我在
-  await phones[1].getByRole("button", { name: "I'm here" }).click();
-  const lit = await speaker.locator(".player.here", { hasText: "Bob" }).waitFor({ timeout: 3000 }).then(() => true, () => false);
-
   // the 120 BPM metronome
   for (const p of phones) await p.evaluate(() => (window.__flashes = []));
   await ann.getByRole("button", { name: "开始：120 拍节拍器" }).click();
@@ -134,7 +130,7 @@ async function hold(page, name) {
   await ann.getByRole("button", { name: "确定结束房间" }).click();
   const ended = await phones[1].getByText("The room has ended").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
 
-  const result = { code, players, clocks, calibration: { tvDelayMs: TV_DELAY, audioOffsetMs, hostClockErrorMs: clocks[0].errorMs }, here: lit, flashes, seatsAfterReload: seats, ended, errors };
+  const result = { code, players, clocks, calibration: { tvDelayMs: TV_DELAY, audioOffsetMs, hostClockErrorMs: clocks[0].errorMs }, flashes, seatsAfterReload: seats, ended, errors };
   console.log(JSON.stringify(result, null, 2));
   const ok =
     clocks.every((c) => Math.abs(c.errorMs) <= LIMIT_MS) &&
@@ -142,7 +138,6 @@ async function hold(page, name) {
     // (a flash shows on the next frame: one dropped frame on a busy machine is 17 ms more, so the
     // typical flash is judged, not the worst; a reloaded phone skips the beat it came in on)
     flashes.every((f) => f.flashes >= 5 && Math.abs(f.meanMs) <= LIMIT_MS && f.p90AbsMs <= LIMIT_MS + 17) &&
-    lit &&
     seats === 3 &&
     ended &&
     errors.length === 0;

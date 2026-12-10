@@ -42,7 +42,7 @@ export type ClientMsg =
   | { t: "lang"; lang: Lang }
   /** The speaker after calibrateFromTaps(): how late the room hears its sound. */
   | { t: "calibrated"; audioOffsetMs: number }
-  /** A phone's 我在 button: the big screen lights its name up. */
+  /** (was a phone's 我在 button, gone 12-10; old pages may still send it: the big screen lights the name up) */
   | { t: "here" }
   /**
    * A phone, while the dance plays: how its player did on dance beats `from`, `from + 1`, … (at most
