@@ -65,6 +65,10 @@ describe("the daily check", () => {
     // a source not read to the end is said once, as that
     s.sources[0] = { ...s.sources[0], lastOkRun: "2026-11-16", lastError: "HTTP 500" };
     expect(checkHealth(s, NOW).problems.map((p) => p.key)).toEqual(["source:luma-vancouver"]);
+    // a day with no number (its page said "not changed", so it wasn't read): not judged, and not in its usual
+    const unchanged = fine();
+    unchanged.counts = runs.filter((_, i) => i !== 0 && i !== 2).map((run) => ({ run, source: "luma-vancouver", found: 150 }));
+    expect(checkHealth(unchanged, NOW).ok).toBe(true);
     // a new source, with fewer than three days before: not judged yet
     const fresh = fine();
     fresh.counts = [{ run: DAY, source: "ticketmaster", found: 0 }, { run: "2026-11-17", source: "ticketmaster", found: 90 }];

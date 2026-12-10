@@ -131,42 +131,43 @@ async function listEvents(url: URL, env: Env, ics = false): Promise<Response> {
 
 async function status(env: Env): Promise<Response> {
   await ensureSchema(env.DB);
-  const last = await env.DB.prepare("SELECT max(run_id) AS run FROM fetch_log").first<{ run: string | null }>();
-  // how far the run has got: the step it goes on with (null once every source is done), the triggers so far
-  const progress = last?.run
-    ? await env.DB.prepare("SELECT next_source AS nextSource, next_part AS nextPart, steps, triggers, started_at AS startedAt, published_at AS publishedAt FROM runs WHERE run_id = ?1").bind(last.run).first()
-    : null;
-  const steps = last?.run
-    ? (
-        await env.DB.prepare(
-          "SELECT source, part, via, started_at, ms, http_status, not_modified, bytes, found, in_window, added, updated, error, note FROM fetch_log WHERE run_id = ?1 ORDER BY id",
-        )
-          .bind(last.run)
-          .all()
-      ).results
-    : [];
-  const pub = await env.CACHE.get<Published>(LIVE_KEY, "json");
-  // for the daily health check (src/health.ts): how each source in the code's list last went (one
-  // taken off the list keeps its row), and what the last runs published
-  const sources = (await env.DB.prepare("SELECT id, name, enabled, last_ok_run AS lastOkRun, last_error AS lastError FROM sources ORDER BY id").all<{ id: string }>()).results.filter(
-    (s) => SOURCE_BY_ID[s.id],
-  );
-  const history = (
-    await env.DB.prepare("SELECT run_id AS run, max(found) AS count FROM fetch_log WHERE source = 'publish' GROUP BY run_id ORDER BY run_id DESC LIMIT 8").all()
-  ).results;
-  // how many events each source found in each of those runs (its parts added up), for the health
-  // check to set each against its own usual (src/health.ts): a source that suddenly finds next to nothing
-  const counts = (
-    await env.DB.prepare(
-      `SELECT run_id AS run, source, sum(coalesce(found, 0)) AS found FROM fetch_log
-        WHERE run_id IN (SELECT DISTINCT run_id FROM fetch_log WHERE source = 'publish' ORDER BY run_id DESC LIMIT 8)
-        GROUP BY run_id, source`,
-    ).all<{ run: string; source: string; found: number }>()
-  ).results.filter((c) => SOURCE_BY_ID[c.source]);
-  // the listings of one event the last publish merged, and why (src/merge.ts): to check them by eye
-  const merged = await env.CACHE.get<{ runId: string; merges: unknown[] }>(MERGES_KEY, "json");
-  // the weather the page shows (src/weather.ts): when it was asked, and how many days it has
-  const sky = await env.CACHE.get<Weather>(WEATHER_KEY, "json");
+  const LAST = "(SELECT max(run_id) FROM fetch_log)";
+  // One trip to the database for all of it, the stored answers asked beside it (10 December 2026:
+  // one question after another, the status took 2.8 seconds).
+  const [rows, pub, merged, sky] = await Promise.all([
+    env.DB.batch<Record<string, unknown>>([
+      env.DB.prepare("SELECT max(run_id) AS run FROM fetch_log"),
+      // how far the run has got: the step it goes on with (null once every source is done), the triggers so far
+      env.DB.prepare(`SELECT next_source AS nextSource, next_part AS nextPart, steps, triggers, started_at AS startedAt, published_at AS publishedAt FROM runs WHERE run_id = ${LAST}`),
+      env.DB.prepare(`SELECT source, part, via, started_at, ms, http_status, not_modified, bytes, found, in_window, added, updated, error, note FROM fetch_log WHERE run_id = ${LAST} ORDER BY id`),
+      // for the daily health check (src/health.ts): how each source in the code's list last went (one
+      // taken off the list keeps its row), and what the last runs published
+      env.DB.prepare("SELECT id, name, enabled, last_ok_run AS lastOkRun, last_error AS lastError FROM sources ORDER BY id"),
+      env.DB.prepare("SELECT run_id AS run, max(found) AS count FROM fetch_log WHERE source = 'publish' GROUP BY run_id ORDER BY run_id DESC LIMIT 8"),
+      // how many events each source found in each of those runs (its parts added up), for the health
+      // check to set each against its own usual (src/health.ts): a source that suddenly finds next to
+      // nothing. Only the runs that counted them: a page that said "not changed" (304) was never
+      // read, and a step that failed read part of it, so neither day has a number (Fortune's and
+      // Harbour's unchanged pages read as "0 events" on 7 and 8 December and opened issue #1343).
+      env.DB.prepare(
+        `SELECT run_id AS run, source, sum(coalesce(found, 0)) AS found FROM fetch_log
+          WHERE run_id IN (SELECT DISTINCT run_id FROM fetch_log WHERE source = 'publish' ORDER BY run_id DESC LIMIT 8)
+          GROUP BY run_id, source
+         HAVING max(not_modified) = 0 AND sum(error IS NOT NULL) = 0`,
+      ),
+    ]),
+    env.CACHE.get<Published>(LIVE_KEY, "json"),
+    // the listings of one event the last publish merged, and why (src/merge.ts): to check them by eye
+    env.CACHE.get<{ runId: string; merges: unknown[] }>(MERGES_KEY, "json"),
+    // the weather the page shows (src/weather.ts): when it was asked, and how many days it has
+    env.CACHE.get<Weather>(WEATHER_KEY, "json"),
+  ]);
+  const last = rows[0].results[0] as { run: string | null } | undefined;
+  const progress = last?.run ? (rows[1].results[0] ?? null) : null;
+  const steps = last?.run ? rows[2].results : [];
+  const sources = (rows[3].results as { id: string }[]).filter((s) => SOURCE_BY_ID[s.id]);
+  const history = rows[4].results;
+  const counts = (rows[5].results as { run: string; source: string; found: number }[]).filter((c) => SOURCE_BY_ID[c.source]);
   // of the places the published list uses, how many are on the map (src/geo.ts)
   const places = pub ? await placesCount(env.DB, Math.max(Date.now(), windowOf(pub.runId).fromMs), windowOf(pub.runId).toMs) : null;
   return json({

@@ -11,6 +11,18 @@ const SOLD_NOT_GONE = /\b(pass(es)?|packs?|packages?|subscriptions?|memberships?
  * and "(GUESTS)" on TicketWeb, 4 December 2026): not for everyone, so not listed.
  */
 const OWN_PEOPLE = /\((team|staff|employees?|guests|members only|invite only|invitation only|private( event)?)\)\s*$|\b(staff|employee) (party|appreciation)\b/i;
+/** A venue or an address that names no place. */
+const NO_PLACE = /^(tba|tbd|tbc|n\/?a|none|unknown|to be (announced|determined|confirmed)|待定|未定)$/i;
+
+/**
+ * A venue or an address as it's shown, or none when it says nothing: Showpass's "-" for Astra
+ * Lumina's address and "???" for a venue (10 December 2026) were a map link one dash wide.
+ */
+export function placeText(text: string | null): string | null {
+  const t = text?.trim() ?? "";
+  return !t || !/[\p{L}\p{N}]/u.test(t) || NO_PLACE.test(t) ? null : text;
+}
+
 /** Days a pass or a package runs past before it's taken for one (a market's season pass, a month of lights, is an outing). */
 const PASS_DAYS = 31;
 /** Days nothing runs past: a listing "from February 2025 to February 2027" is a series of dates, not one event. */

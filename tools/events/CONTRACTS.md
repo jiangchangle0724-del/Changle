@@ -92,6 +92,14 @@ recital `shows`, a DJ's late night `nightlife`); what it chose as `shows` or `ni
 split is asked again (migration 0014), and its `concerts` once more (0015). Whoever filed it, a
 `concerts` whose name is classical or choral (a choir, a symphony, the Messiah, "classical"…) is
 published as `shows`.
+An event nobody gave a category (the source's labels said nothing, the AI answered none: 42 of 812
+on 10 December 2026) is published in the one its name says, if it says (`src/kind.ts`, the first of:
+for children `family`; comedy, stand-up, improv, a musical, a choir `shows`; "vs", hockey, a hike, a
+run club `outdoors`; a tribute, live music, jazz `concerts`; a DJ, a rave `nightlife`; a tasting,
+brunch, dim sum `food`; a festival, a market, a parade `festivals`; an exhibition, a film, knitting,
+a book club `arts`; a language exchange, trivia, board games `social`). A class, a clinic or tech
+help says none and stays without; "holiday" and "Christmas" say nothing. And a story time or baby
+time the AI filed elsewhere is `family`. Nothing is written back: the stored category stays.
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
 an event is in it when its name says so (a job or career fair, a hiring event, a résumé clinic, a
 mock interview, job search, WorkBC, meet the employer, credential recognition, 招聘 求职 简历 面试
@@ -342,7 +350,8 @@ anything running more than 366 days (Showpass's "Candlelight" listings from 2025
 company's own party (a name ending "(TEAM)", "(STAFF)", "(GUESTS)", "(PRIVATE)"…, or a staff party:
 TicketWeb's "BP Holiday Mixer 2026 (TEAM)", 4 December), and a name with no letter or digit; an end
 before its start is dropped and the event kept. The publish
-row's note says how many ("held back 10: 8 passes or packages, 2 over a year").
+row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). A venue or an
+address that names no place ("-", "???", "TBA", "N/A") is published as none (`placeText`).
 
 ## The API
 
@@ -491,7 +500,9 @@ row's note says how many ("held back 10: 8 passes or packages, 2 over a year").
   `sources` (each source in the code's list: `id`, `name`, `enabled`, `lastOkRun`, the last run it was
   read to the end, and `lastError`) and `history` (the last 8 runs, newest first: `run`, `count`
   published) for the daily health check (`src/health.ts`), which reads it on the Worker's own address;
-  `counts` (for those runs, each source's events found, its parts added up: `run`, `source`, `found`),
+  `counts` (for those runs, each source's events found, its parts added up: `run`, `source`, `found`;
+  a run in which its page said "not changed" (304) or a step of it failed has no row: it wasn't
+  counted, and "0" there opened issue #1343 for Fortune and Harbour on 7 and 8 December),
   which the check sets against the source's own usual: one read to the end that usually finds 8 or
   more and found under a quarter of its median of the 7 runs before is named ("few:<id>"; at least 3
   runs before it are needed); and `merged` (the last publish's merges, below, each with why).

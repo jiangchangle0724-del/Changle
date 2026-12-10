@@ -12,7 +12,10 @@ export interface StatusForHealth {
   sources: { id: string; name: string; enabled: number; lastOkRun: string | null; lastError: string | null }[];
   /** The newest runs first: how many events each run published in the end. */
   history: { run: string; count: number }[];
-  /** How many events each source found in each of the last runs (its parts added up). */
+  /**
+   * How many events each source found in each of the last runs (its parts added up). A run in which
+   * its page said "not changed" (304), or a step of it failed, has no number: it wasn't counted.
+   */
   counts?: { run: string; source: string; found: number }[];
   /** The latest run's steps, the AI's ("ai") among them: what it was asked, wrote, and why not. */
   steps?: { source: string; found: number | null; updated: number | null; error: string | null }[];

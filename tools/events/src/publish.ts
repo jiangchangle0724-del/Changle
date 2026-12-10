@@ -7,10 +7,11 @@
 // the others' links (src/merge.ts). A pass, a package, a listing over a year or one with no name is
 // held back, and an end before its start dropped (src/quality.ts); the log's note says how many.
 import { storedLabels, withCareer } from "./career";
+import { withName } from "./kind";
 import { withMusic } from "./music";
 import { inRegion } from "./geo";
 import { mergeDuplicates } from "./merge";
-import { gate, heldNote } from "./quality";
+import { gate, heldNote, placeText } from "./quality";
 import { ensureSchema } from "./schema";
 import { SOURCE_BY_ID } from "./sources";
 import { windowOf } from "./time";
@@ -89,13 +90,14 @@ export async function publish(env: Env, runId: string, note: string | null = nul
     allDay: !!r.all_day,
     timeTBD: !!r.time_tbd,
     status: r.status,
-    venue: r.venue_name,
-    address: r.venue_address,
+    venue: placeText(r.venue_name),
+    address: placeText(r.venue_address),
     area: r.venue_area,
     areaCheck: !!r.venue_area_check,
+    // one nobody gave a category: what its name says, if it says (src/kind.ts); then
     // about work, by its name or its source's labels: 求职就业, whatever the AI chose (src/career.ts)
     // and music, by the source's label, the name, the place and the hour (src/music.ts)
-    category: withMusic(withCareer(r.category, r.title, storedLabels(r.source_categories), r.category_by), r.title, storedLabels(r.source_categories), r.venue_name, r.start_at, r.all_day === 1, r.end_at),
+    category: withMusic(withCareer(withName(r.category, r.title, r.category_by), r.title, storedLabels(r.source_categories), r.category_by), r.title, storedLabels(r.source_categories), r.venue_name, r.start_at, r.all_day === 1, r.end_at),
     tags: JSON.parse(r.tags) as Tag[],
     priceMin: r.price_min,
     isFree: r.is_free == null ? null : !!r.is_free,

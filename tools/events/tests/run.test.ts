@@ -59,7 +59,7 @@ const SHOWPASS_EMPTY = JSON.stringify({ count: 0, next: null, previous: null, re
 
 function sources(opts: { lumaDown?: boolean; librariesRefuse?: boolean; vplSecond?: "listed" | "fails" } = {}) {
   const calls: string[] = [];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     calls.push(url);
     if (url.includes("events.ubc.ca")) {
@@ -72,7 +72,12 @@ function sources(opts: { lumaDown?: boolean; librariesRefuse?: boolean; vplSecon
     // Showpass, nothing either (its own tests read real pages: tests/parsers/showpass.test.ts)
     if (url.includes("www.showpass.com")) return new Response(SHOWPASS_EMPTY, { headers: { "content-type": "application/json" } });
     for (const [host, empty] of NOTHING_ON) if (host.test(url)) return new Response(empty);
-    if (url.includes("lu.ma")) return opts.lumaDown ? new Response("busy", { status: 503 }) : new Response(luma, { headers: { "content-type": "text/calendar", etag: '"luma-1"' } });
+    if (url.includes("lu.ma")) {
+      if (opts.lumaDown) return new Response("busy", { status: 503 });
+      // asked again with the tag it gave: "not changed", as Luma's own server answers
+      if (new Headers(init?.headers).get("if-none-match") === '"luma-1"') return new Response(null, { status: 304, headers: { etag: '"luma-1"' } });
+      return new Response(luma, { headers: { "content-type": "text/calendar", etag: '"luma-1"' } });
+    }
     const lib = /\/libraries\/(\w+)\/events/.exec(url)?.[1];
     if (lib) {
       if (opts.librariesRefuse) return new Response("Forbidden", { status: 403 });
@@ -168,6 +173,12 @@ describe("a morning run", () => {
     await runDay(steps, env.DB, "2026-11-01");
     const log = (await env.DB.prepare("SELECT source, part, added, updated FROM fetch_log WHERE run_id = '2026-11-01' AND source = 'vpl' AND part = 0").first())!;
     expect(log).toMatchObject({ added: 0, updated: 0 });
+    // the day Luma's calendar said "not changed" it wasn't counted: no "0 events" for the health check
+    // to take for a broken site (Fortune and Harbour, 7 and 8 December 2026); a day it was read has its number
+    expect(await env.DB.prepare("SELECT not_modified, found FROM fetch_log WHERE run_id = '2026-11-01' AND source = 'luma-vancouver'").first()).toEqual({ not_modified: 1, found: 0 });
+    const counts = (await api("/go/api/status")).body.counts as { run: string; source: string; found: number }[];
+    expect(counts.filter((c) => c.source === "luma-vancouver").map((c) => c.run)).toEqual(["2026-10-31"]);
+    expect(counts.filter((c) => c.source === "vpl").map((c) => c.run).sort()).toEqual(["2026-10-31", "2026-11-01"]);
   });
 
   it("takes turns at 06:xx and 07:xx in Vancouver; the last, 07:40 (14:40 UTC), publishes what it has", () => {
