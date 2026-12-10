@@ -511,6 +511,15 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   (`x-go-said`), and one past its time is made again. Never the owner's pages, the status, the
   preview. A kept page can be five minutes behind a publish. And each isolate keeps the list it read for a minute (`published`
   in `src/worker.ts`). A search looks through each event once (it took 9 of a request's 10 ms).
+- Every answer goes out with `x-content-type-options: nosniff`, and every page with a
+  Content-Security-Policy (`src/safety.ts`, 10 December 2026): its own scripts and styles (inline:
+  ours are in the page, and Cloudflare adds its own), pictures from anywhere over https, the visitor
+  statistics' beacon (`static.cloudflareinsights.com`, reporting to `cloudflareinsights.com`), and
+  nothing else from another site; no plugins, no form pointed elsewhere, framed only by changle.ca
+  (`x-frame-options: SAMEORIGIN` too); `referrer-policy: strict-origin-when-cross-origin`; and
+  `permissions-policy`: where the reader is for the map alone, no camera, microphone or payment.
+  A page that needs something from another site has to be added to the policy, or the browser
+  refuses it without a word.
 - `GET /go/api/events?from=YYYY-MM-DD&to=YYYY-MM-DD&cat=a,b&area=x,y&tag=free,kids`
 - `GET /go/api/events.ics` with the same filters: a calendar to subscribe to (`src/ics.ts`, task C6),
   named by its filters in Chinese and English (`玩什么 · What's On · 亲子家庭 Family & Kids`).

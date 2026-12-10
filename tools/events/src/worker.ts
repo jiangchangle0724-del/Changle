@@ -29,6 +29,7 @@ import { pickLang, renderEventPage, renderOffline, renderPage, renderPlan, TOKEN
 import { ICON_PATH, iconOf, manifestOf, SERVICE_WORKER } from "./pwa";
 import { renderPreview } from "./preview";
 import { edged, edgeKey } from "./edge";
+import { safe } from "./safety";
 import { LIVE_KEY, MERGES_KEY, publish } from "./publish";
 import { filterEvents, readQuery } from "./query";
 import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
@@ -261,24 +262,29 @@ async function get(req: Request, env: Env, url: URL, path: string, live: boolean
   return json({ error: "not found" }, 404);
 }
 
+/** A request's answer, before the headers every answer goes out with (src/safety.ts). */
+async function answer(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+  if (path === "/go/api/handoff") return receiveHandoff(req, env, Date.now(), (page) => useArrival(stepsOf(env, ctx), env.DB, page));
+  // The Worker's own address (changle-events.<account>.workers.dev) is only the GitHub jobs' way in:
+  // changle.ca's bot protection answers GitHub's machines with a challenge page (5 November 2026), so
+  // the libraries' job hands its pages over here (wrangler.jsonc: workers_dev), and the daily health
+  // check reads the status here (scripts/health.ts). Nothing else is served on it.
+  if (url.hostname.endsWith(".workers.dev") && path !== "/go/api/status") return json({ error: "not found" }, 404);
+  if (path === "/go/api/submit" && req.method === "POST") return submitted(req, env, ctx);
+  if (path.startsWith("/go/api/admin/")) return admin(req, env, path, ctx);
+  if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "method not allowed" }, 405);
+  // what everyone gets the same is kept at the edge for its five minutes (src/edge.ts); a test
+  // (no context) keeps nothing from one request to the next
+  const key = ctx && req.method === "GET" ? edgeKey(url, path, pickLang(url.searchParams, req.headers.get("accept-language"))) : null;
+  return key ? edged(caches.default, key, (p) => ctx!.waitUntil(p), () => get(req, env, url, path, true)) : get(req, env, url, path, !!ctx);
+}
+
 export default {
   // (ctx is optional for the tests, which call fetch without one: the steps are then called directly)
   async fetch(req, env, ctx?: ExecutionContext) {
-    const url = new URL(req.url);
-    const path = url.pathname.replace(/\/+$/, "") || "/";
-    if (path === "/go/api/handoff") return receiveHandoff(req, env, Date.now(), (page) => useArrival(stepsOf(env, ctx), env.DB, page));
-    // The Worker's own address (changle-events.<account>.workers.dev) is only the GitHub jobs' way in:
-    // changle.ca's bot protection answers GitHub's machines with a challenge page (5 November 2026), so
-    // the libraries' job hands its pages over here (wrangler.jsonc: workers_dev), and the daily health
-    // check reads the status here (scripts/health.ts). Nothing else is served on it.
-    if (url.hostname.endsWith(".workers.dev") && path !== "/go/api/status") return json({ error: "not found" }, 404);
-    if (path === "/go/api/submit" && req.method === "POST") return submitted(req, env, ctx);
-    if (path.startsWith("/go/api/admin/")) return admin(req, env, path, ctx);
-    if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "method not allowed" }, 405);
-    // what everyone gets the same is kept at the edge for its five minutes (src/edge.ts); a test
-    // (no context) keeps nothing from one request to the next
-    const key = ctx && req.method === "GET" ? edgeKey(url, path, pickLang(url.searchParams, req.headers.get("accept-language"))) : null;
-    return key ? edged(caches.default, key, (p) => ctx!.waitUntil(p), () => get(req, env, url, path, true)) : get(req, env, url, path, !!ctx);
+    return safe(await answer(req, env, ctx));
   },
 
 
