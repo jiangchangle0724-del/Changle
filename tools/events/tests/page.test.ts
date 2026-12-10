@@ -3,7 +3,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, describe, expect, it } from "vitest";
 import siteTokens from "../../../site/src/styles/tokens.css?raw";
-import { CSS, pickLang, renderPage, TOKENS, weekendOf } from "../src/page";
+import { CSS, pickLang, renderPage, SCRIPT, TOKENS, weekendOf } from "../src/page";
 import { slugOf } from "../src/share";
 import { LIVE_KEY } from "../src/publish";
 import worker from "../src/worker";
@@ -155,6 +155,17 @@ describe("the page", () => {
       '<img class="pic" src="https://img.example/a&#34;b.png" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">',
       '<img class="pic" src="https://s1.ticketm.net/dam/a/1/x_RETINA_PORTRAIT_16_9.jpg" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">',
     ]);
+  });
+
+  it("a picture whose host makes a lighter one is asked for lighter, with the picture itself to fall back on", () => {
+    // Showpass's banners are 1.4 MB PNGs (10 December 2026); its own thumbnails' host fits them in 800 x 800
+    const banner = "https://doavub8d2uzrx.cloudfront.net/media/images/events/showpass-events/img-banner/de1c12cc-e41.png";
+    const html = render("", "zh", { ...pub, events: [ev({ ...events[0], imageUrl: banner })], count: 1 });
+    expect(html).toContain(
+      `<img class="pic" src="https://dcm1eeuyachdi.cloudfront.net/fit-in/800x800/filters:format(jpeg)/media/images/events/showpass-events/img-banner/de1c12cc-e41.png" data-full="${banner}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`,
+    );
+    // the page's own script puts the picture itself back if the lighter one doesn't come, once
+    expect(SCRIPT).toContain('var f=t.getAttribute("data-full");if(f){t.removeAttribute("data-full");t.src=f;return}');
   });
 
   it("links only to web pages and escapes what the sources wrote", () => {
@@ -349,6 +360,10 @@ describe("the page's look (29 November 2026)", () => {
     const cards = [...html.matchAll(/<a class="hlc" href="([^"]+)"/g)].map((m) => m[1]);
     expect(cards).toEqual(["https://example.com/7", "https://example.com/8", "https://example.com/9", "https://example.com/10", "https://example.com/11"]);
     expect(html).toContain('<section class="hl today" aria-label="看点"><h3>看点</h3>');
+    // the first highlight is the page's first picture: asked for at once, ahead of the others (lazy)
+    const hl = [...html.matchAll(/<a class="hlc"[^>]*><img ([^>]*)>/g)].map((m) => m[1]);
+    expect(hl[0]).toBe('src="https://img.example/7.jpg" alt="" fetchpriority="high" decoding="async" referrerpolicy="no-referrer"');
+    expect(hl.slice(1).every((a) => a.includes('loading="lazy"') && !a.includes("fetchpriority"))).toBe(true);
     // a short day: no highlights, the list is short enough
     expect(render("", "zh", { ...pub, events: many.slice(0, 11), count: 11 })).not.toContain('class="hl today"');
   });

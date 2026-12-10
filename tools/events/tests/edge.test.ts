@@ -1,0 +1,139 @@
+// What everyone gets the same, kept at Cloudflare's edge (src/edge.ts): the key a page is kept
+// under, what is and isn't kept, and a page asked for twice through the Worker itself.
+import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { describe, expect, it, vi } from "vitest";
+import { edged, edgeKey } from "../src/edge";
+import { LIVE_KEY } from "../src/publish";
+import worker from "../src/worker";
+import type { Published } from "../src/types";
+
+const key = (address: string, lang: "zh" | "en" = "zh") => {
+  const url = new URL(address);
+  return edgeKey(url, url.pathname.replace(/\/+$/, "") || "/", lang);
+};
+
+describe("the key a page is kept under", () => {
+  it("has the language picked and only what the pages read from the address", () => {
+    expect(key("https://changle.ca/go/")).toBe("https://changle.ca/go?lang=zh");
+    expect(key("https://changle.ca/go", "en")).toBe("https://changle.ca/go?lang=en");
+    // however the parts are ordered, and whatever a share added
+    expect(key("https://changle.ca/go/?day=2026-12-12&cat=concerts&from=timeline&utm_source=wechat")).toBe("https://changle.ca/go?cat=concerts&day=2026-12-12&lang=zh");
+    expect(key("https://changle.ca/go/?utm_source=wechat&cat=concerts&day=2026-12-12")).toBe("https://changle.ca/go?cat=concerts&day=2026-12-12&lang=zh");
+    // ?lang=en and an English browser are one page
+    expect(key("https://changle.ca/go/?lang=en&q=jazz", "en")).toBe(key("https://changle.ca/go/?q=jazz", "en"));
+    expect(key("https://changle.ca/go/?q=%E5%9C%A3%E8%AF%9E&view=map")).toBe("https://changle.ca/go?q=%E5%9C%A3%E8%AF%9E&view=map&lang=zh");
+    // an event's page, a list's, the weekly pictures', the submission form: by the language alone
+    expect(key("https://changle.ca/go/e/1a2b3c?x=1", "en")).toBe("https://changle.ca/go/e/1a2b3c?lang=en");
+    expect(key("https://changle.ca/go/s/1a2b3c,4d5e6f")).toBe("https://changle.ca/go/s/1a2b3c,4d5e6f?lang=zh");
+    expect(key("https://changle.ca/go/weekly")).toBe("https://changle.ca/go/weekly?lang=zh");
+    expect(key("https://changle.ca/go/submit", "en")).toBe("https://changle.ca/go/submit?lang=en");
+  });
+
+  it("the list, a calendar file and a picture: by everything asked, in one order", () => {
+    expect(key("https://changle.ca/go/api/events")).toBe("https://changle.ca/go/api/events");
+    expect(key("https://changle.ca/go/api/events?cat=family&area=burnaby", "en")).toBe("https://changle.ca/go/api/events?area=burnaby&cat=family");
+    expect(key("https://changle.ca/go/api/events?area=burnaby&cat=family")).toBe("https://changle.ca/go/api/events?area=burnaby&cat=family");
+    expect(key("https://changle.ca/go/api/events.ics?tag=free")).toBe("https://changle.ca/go/api/events.ics?tag=free");
+    expect(key("https://changle.ca/go/e/1a2b3c,4d5e6f.ics?lang=en")).toBe("https://changle.ca/go/e/1a2b3c,4d5e6f.ics?lang=en");
+    expect(key("https://changle.ca/go/img/1a2b3c")).toBe("https://changle.ca/go/img/1a2b3c");
+  });
+
+  it("nothing of the owner's, the status, the preview or a file is kept", () => {
+    for (const path of ["/go/admin", "/go/api/status", "/go/api/admin/submissions", "/go/preview", "/go/sw.js", "/go/manifest.webmanifest", "/go/poster/abc123", "/go/offline", "/go/nothing"])
+      expect(key(`https://changle.ca${path}`), path).toBeNull();
+  });
+});
+
+/** A cache of its own, as the Cache API keeps answers: by address. */
+function store() {
+  const kept = new Map<string, Response>();
+  const cache = {
+    match: async (req: Request) => kept.get(req.url)?.clone(),
+    put: async (req: Request, res: Response) => void kept.set(req.url, res),
+  } as unknown as Cache;
+  return { kept, cache };
+}
+const page = (cache: string, status = 200) => async () => new Response("<p>page</p>", { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache, vary: "Accept-Language" } });
+
+describe("an answer kept at the edge", () => {
+  it("is made once, then given again with its vary back; the copy kept has none (its key says the language)", async () => {
+    const { kept, cache } = store();
+    const later: Promise<unknown>[] = [];
+    const make = vi.fn(page("public, max-age=300"));
+    const first = await edged(cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make);
+    expect([first.status, first.headers.get("x-go-kept"), await first.text()]).toEqual([200, null, "<p>page</p>"]);
+    await Promise.all(later);
+    expect(kept.get("https://changle.ca/go?lang=zh")!.headers.get("vary")).toBeNull();
+    const again = await edged(cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make);
+    expect([again.status, again.headers.get("x-go-kept"), again.headers.get("vary"), again.headers.get("cache-control"), await again.text()]).toEqual([200, "1", "Accept-Language", "public, max-age=300", "<p>page</p>"]);
+    expect(make).toHaveBeenCalledTimes(1);
+    // the other language is another page
+    await edged(cache, "https://changle.ca/go?lang=en", (p) => later.push(p), make);
+    expect(make).toHaveBeenCalledTimes(2);
+  });
+
+  it("not a page that says not to keep it, and not one that isn't there", async () => {
+    for (const make of [page("no-store"), page("private, max-age=300"), page("public, max-age=0"), page("public, max-age=300", 404), page("public, max-age=300", 503)]) {
+      const { kept, cache } = store();
+      const later: Promise<unknown>[] = [];
+      await edged(cache, "https://changle.ca/go?lang=zh", (p) => later.push(p), make);
+      await Promise.all(later);
+      expect(kept.size).toBe(0);
+    }
+  });
+
+  it("a cache that fails is no reason not to answer", async () => {
+    const broken = { match: async () => Promise.reject(new Error("down")), put: async () => Promise.reject(new Error("down")) } as unknown as Cache;
+    const later: Promise<unknown>[] = [];
+    const res = await edged(broken, "https://changle.ca/go?lang=zh", (p) => later.push(p), page("public, max-age=300"));
+    expect(await res.text()).toBe("<p>page</p>");
+    await expect(Promise.all(later)).resolves.toBeDefined();
+  });
+});
+
+describe("through the Worker", () => {
+  const list = (title: string): Published => ({
+    runId: "2026-12-10",
+    generatedAt: "2026-12-10T14:21:00.000Z",
+    from: "2026-12-10",
+    to: "2026-12-23",
+    count: 1,
+    events: [
+      { id: "tm:1", title, titleZh: null, summaryZh: null, summaryEn: null, start: "2026-12-10T19:00:00-07:00", end: null, allDay: false, timeTBD: false, status: "scheduled", venue: "Rogers Arena", address: "800 Griffiths Way", area: "vancouver", areaCheck: false, category: "concerts", tags: [], priceMin: null, isFree: null, lang: "en", url: "https://example.com/1", imageUrl: null, sourceName: "Ticketmaster", featured: false, updatedAt: "2026-12-10T14:21:00Z" },
+    ],
+  });
+  const ask = async (address: string, headers: Record<string, string> = {}) => {
+    const ctx = createExecutionContext();
+    const res = await worker.fetch(new Request(address, { headers }), env, ctx);
+    const text = await res.text();
+    await waitOnExecutionContext(ctx);
+    return { res, text };
+  };
+
+  it("a page asked for again within its five minutes is the one kept, whatever a share added to its address; the status never", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-12-10T16:00:00Z"), toFake: ["Date"] });
+    try {
+      await env.CACHE.put(LIVE_KEY, JSON.stringify(list("The First Show")));
+      const first = await ask("https://changle.ca/go/?lang=en&cat=concerts");
+      expect(first.res.headers.get("x-go-kept")).toBeNull();
+      expect(first.text).toContain("The First Show");
+      // the list is published again; the page kept is still the one given
+      await env.CACHE.put(LIVE_KEY, JSON.stringify(list("The Second Show")));
+      const again = await ask("https://changle.ca/go/?cat=concerts&utm_source=wechat", { "accept-language": "en-CA,en;q=0.9" });
+      expect([again.res.status, again.res.headers.get("x-go-kept"), again.res.headers.get("vary")]).toEqual([200, "1", "Accept-Language"]);
+      expect(again.text).toBe(first.text);
+      // in Chinese it's another page: drawn now (from the list this Worker read a moment ago)
+      const zh = await ask("https://changle.ca/go/?cat=concerts", { "accept-language": "zh-CN" });
+      expect(zh.res.headers.get("x-go-kept")).toBeNull();
+      expect(zh.text).toContain('lang="zh-CN"');
+      const status = await ask("https://changle.ca/go/api/status");
+      expect([status.res.headers.get("x-go-kept"), status.res.headers.get("cache-control")]).toEqual([null, "no-store"]);
+      // a minute on, this Worker reads the list again: a page not yet kept has the new one
+      vi.setSystemTime(Date.parse("2026-12-10T16:01:05Z"));
+      expect((await ask("https://changle.ca/go/?lang=en&cat=concerts&day=2026-12-10")).text).toContain("The Second Show");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

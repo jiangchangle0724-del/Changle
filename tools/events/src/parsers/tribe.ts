@@ -23,7 +23,7 @@ interface TribeEvent {
   all_day?: boolean;
   cost?: string;
   cost_details?: { values?: string[] };
-  image?: { url?: string } | false;
+  image?: { url?: string; sizes?: Record<string, { url?: string } | undefined> } | false;
   venue?: TribeVenue | unknown[];
   categories?: { name: string }[];
   is_virtual?: boolean;
@@ -45,6 +45,16 @@ export function isTribePage(x: unknown): x is TribePage {
  * the time-zone rules of before March 2026 (18:00 for that 10:00 on 29 November), so it isn't used.
  */
 const at = (s: string) => vanIso(fromVan(s.slice(0, 16)));
+
+/**
+ * The event's picture at WordPress's "medium_large" size (768 wide), else "large" (1024), else as
+ * uploaded: Evergreen's uploads are PNGs of up to 4800 x 3200 and 4.4 MB (10 December 2026), and the
+ * page shows them 270 wide.
+ */
+function pictureOf(image: TribeEvent["image"]): string | null {
+  if (!image || typeof image !== "object") return null;
+  return image.sizes?.medium_large?.url ?? image.sizes?.large?.url ?? image.url ?? null;
+}
 
 export function parseTribe(page: TribePage, source: string): NormalizedEvent[] {
   const out: NormalizedEvent[] = [];
@@ -73,7 +83,7 @@ export function parseTribe(page: TribePage, source: string): NormalizedEvent[] {
       priceMax: prices.length ? Math.max(...prices) : null,
       isFree: free ? true : prices.length ? false : null,
       sourceCategories: (e.categories ?? []).map((c) => decodeEntities(c.name)),
-      imageUrl: e.image && typeof e.image === "object" ? (e.image.url ?? null) : null,
+      imageUrl: pictureOf(e.image),
     });
   }
   return out;

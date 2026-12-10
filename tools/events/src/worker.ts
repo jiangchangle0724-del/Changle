@@ -28,6 +28,7 @@ import { noticeOwner, ownerOf } from "./owner";
 import { pickLang, renderEventPage, renderOffline, renderPage, renderPlan, TOKENS } from "./page";
 import { ICON_PATH, iconOf, manifestOf, SERVICE_WORKER } from "./pwa";
 import { renderPreview } from "./preview";
+import { edged, edgeKey } from "./edge";
 import { LIVE_KEY, MERGES_KEY, publish } from "./publish";
 import { filterEvents, readQuery } from "./query";
 import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
@@ -63,7 +64,19 @@ const stepsOf = (env: Env, ctx?: ExecutionContext): StepRunner =>
 const json = (body: unknown, status = 200, cache = "no-store") =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, "access-control-allow-origin": "*" } });
 
-const published = (env: Env) => env.CACHE.get<Published>(LIVE_KEY, { type: "json", cacheTtl: 60 });
+/**
+ * The published list. `live` (a request with its context: not a test, which keeps nothing from one to
+ * the next): as this isolate last read it, for a minute. A reader going from the page to a day to a
+ * search asks three times in that minute, and reading 700 KB of JSON again each time is 1.3 ms of the
+ * 10 a request has. (KV's own copy at the edge is kept a minute too.)
+ */
+let kept: { at: number; pub: Published | null } | null = null;
+async function published(env: Env, live = false): Promise<Published | null> {
+  if (live && kept && Date.now() - kept.at < 60_000) return kept.pub;
+  const pub = await env.CACHE.get<Published>(LIVE_KEY, { type: "json", cacheTtl: 60 });
+  if (live) kept = { at: Date.now(), pub };
+  return pub;
+}
 
 const html = (body: string, cache = "no-store") =>
   new Response(body, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": cache, "x-robots-tag": "noindex" } });
@@ -113,8 +126,8 @@ async function admin(req: Request, env: Env, path: string, ctx?: ExecutionContex
   return json({ error: "not found" }, 404);
 }
 
-async function listEvents(url: URL, env: Env, ics = false): Promise<Response> {
-  const pub = await published(env);
+async function listEvents(url: URL, env: Env, ics = false, live = false): Promise<Response> {
+  const pub = await published(env, live);
   if (!pub) return json({ error: "not ready" }, 503);
   const q = readQuery(url.searchParams, pub);
   const { from, to } = q;
@@ -186,6 +199,68 @@ async function status(env: Env): Promise<Response> {
   });
 }
 
+/** A GET for anything but the hand-over, the owner's own and a submission: the pages, the list, the files. */
+async function get(req: Request, env: Env, url: URL, path: string, live: boolean): Promise<Response> {
+  if (path === "/go/submit") return html(renderSubmit(pickLang(url.searchParams, req.headers.get("accept-language"))), "public, max-age=300");
+  if (path === "/go/admin") return html(renderAdmin());
+  const poster = /^\/go\/poster\/([a-z0-9]{6,16})$/.exec(path);
+  if (poster) {
+    // a poster is everyone's once its submission is let in: the event's picture
+    await ensureSchema(env.DB);
+    const row = await env.DB.prepare("SELECT status FROM submissions WHERE id = ?1").bind(poster[1]).first<{ status: string }>();
+    const p = row?.status === "approved" ? await posterOf(env, poster[1]) : null;
+    return p ? new Response(p.bytes, { headers: { "content-type": p.type, "cache-control": "public, max-age=86400" } }) : json({ error: "not found" }, 404);
+  }
+  if (path === "/go/api/events") return listEvents(url, env, false, live);
+  if (path === "/go/api/events.ics") return listEvents(url, env, true, live);
+  if (path === "/go/api/status") return status(env);
+  if (path === "/go")
+    // what's on, for everyone (src/page.ts); in the language asked for, else the browser's own
+    return new Response(renderPage(await published(env, live), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" },
+    });
+  // 玩什么 as an app on the phone (src/pwa.ts): its manifest, its service worker (scope /go/), its icons, its offline page
+  if (path === "/go/manifest.webmanifest")
+    return new Response(manifestOf(url.searchParams.get("lang") === "en" ? "en" : "zh", TOKENS["--night"]), { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" } });
+  if (path === "/go/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
+  const icon = ICON_PATH.exec(path);
+  if (icon) return iconOf(icon[1]) ?? new Response("not found", { status: 404 });
+  if (path === "/go/offline") return html(renderOffline(url.searchParams.get("lang") === "en" ? "en" : "zh", Date.now()), "public, max-age=86400");
+  // the map's library, from here rather than another site (src/vendor/leaflet.ts): a new version has a new address
+  if (path === `/go/assets/leaflet-${LEAFLET_VERSION}.js` || path === `/go/assets/leaflet-${LEAFLET_VERSION}.css`)
+    return new Response(path.endsWith(".js") ? LEAFLET_JS : LEAFLET_CSS, {
+      headers: { "content-type": path.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "cache-control": "public, max-age=31536000, immutable" },
+    });
+  // 本周末去哪玩: this weekend's picks as pictures for WeChat and Xiaohongshu, and the events' pictures they're drawn with (src/weekly.ts)
+  if (path === "/go/weekly")
+    return html(renderWeekly(await published(env, live), pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), "public, max-age=300");
+  const pic = /^\/go\/img\/([0-9a-z]{1,7})$/.exec(path);
+  if (pic) return pictureOf(await published(env, live), pic[1]);
+  // one event's own page (a shared link), and the calendar file of one or of the saved list (src/share.ts)
+  const one = EVENT_PATH.exec(path);
+  if (one) {
+    const page = renderEventPage(await published(env, live), one[1], pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json"));
+    return new Response(page.html, { status: page.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" } });
+  }
+  const plan = PLAN_PATH.exec(path);
+  if (plan) {
+    const page = renderPlan(await published(env, live), plan[1].split(","), pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json"));
+    return new Response(page.html, { status: page.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" } });
+  }
+  const cal = CALENDAR_PATH.exec(path);
+  if (cal) {
+    const text = calendarOf(await published(env, live), cal[1].split(","), url.searchParams.get("lang") === "en" ? "en" : "zh", new Date());
+    return text
+      ? new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=300" } })
+      : new Response("这些活动已经不在清单上了。These events aren't listed any more.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
+  if (path === "/go/preview")
+    return new Response(renderPreview(await published(env, live), url.searchParams), {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" },
+    });
+  return json({ error: "not found" }, 404);
+}
+
 export default {
   // (ctx is optional for the tests, which call fetch without one: the steps are then called directly)
   async fetch(req, env, ctx?: ExecutionContext) {
@@ -200,65 +275,12 @@ export default {
     if (path === "/go/api/submit" && req.method === "POST") return submitted(req, env, ctx);
     if (path.startsWith("/go/api/admin/")) return admin(req, env, path, ctx);
     if (req.method !== "GET" && req.method !== "HEAD") return json({ error: "method not allowed" }, 405);
-    if (path === "/go/submit") return html(renderSubmit(pickLang(url.searchParams, req.headers.get("accept-language"))), "public, max-age=300");
-    if (path === "/go/admin") return html(renderAdmin());
-    const poster = /^\/go\/poster\/([a-z0-9]{6,16})$/.exec(path);
-    if (poster) {
-      // a poster is everyone's once its submission is let in: the event's picture
-      await ensureSchema(env.DB);
-      const row = await env.DB.prepare("SELECT status FROM submissions WHERE id = ?1").bind(poster[1]).first<{ status: string }>();
-      const p = row?.status === "approved" ? await posterOf(env, poster[1]) : null;
-      return p ? new Response(p.bytes, { headers: { "content-type": p.type, "cache-control": "public, max-age=86400" } }) : json({ error: "not found" }, 404);
-    }
-    if (path === "/go/api/events") return listEvents(url, env);
-    if (path === "/go/api/events.ics") return listEvents(url, env, true);
-    if (path === "/go/api/status") return status(env);
-    if (path === "/go")
-      // what's on, for everyone (src/page.ts); in the language asked for, else the browser's own
-      return new Response(renderPage(await published(env), url.searchParams, pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), {
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" },
-      });
-    // 玩什么 as an app on the phone (src/pwa.ts): its manifest, its service worker (scope /go/), its icons, its offline page
-    if (path === "/go/manifest.webmanifest")
-      return new Response(manifestOf(url.searchParams.get("lang") === "en" ? "en" : "zh", TOKENS["--night"]), { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=86400" } });
-    if (path === "/go/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" } });
-    const icon = ICON_PATH.exec(path);
-    if (icon) return iconOf(icon[1]) ?? new Response("not found", { status: 404 });
-    if (path === "/go/offline") return html(renderOffline(url.searchParams.get("lang") === "en" ? "en" : "zh", Date.now()), "public, max-age=86400");
-    // the map's library, from here rather than another site (src/vendor/leaflet.ts): a new version has a new address
-    if (path === `/go/assets/leaflet-${LEAFLET_VERSION}.js` || path === `/go/assets/leaflet-${LEAFLET_VERSION}.css`)
-      return new Response(path.endsWith(".js") ? LEAFLET_JS : LEAFLET_CSS, {
-        headers: { "content-type": path.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", "cache-control": "public, max-age=31536000, immutable" },
-      });
-    // 本周末去哪玩: this weekend's picks as pictures for WeChat and Xiaohongshu, and the events' pictures they're drawn with (src/weekly.ts)
-    if (path === "/go/weekly")
-      return html(renderWeekly(await published(env), pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json")), "public, max-age=300");
-    const pic = /^\/go\/img\/([0-9a-z]{1,7})$/.exec(path);
-    if (pic) return pictureOf(await published(env), pic[1]);
-    // one event's own page (a shared link), and the calendar file of one or of the saved list (src/share.ts)
-    const one = EVENT_PATH.exec(path);
-    if (one) {
-      const page = renderEventPage(await published(env), one[1], pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json"));
-      return new Response(page.html, { status: page.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" } });
-    }
-    const plan = PLAN_PATH.exec(path);
-    if (plan) {
-      const page = renderPlan(await published(env), plan[1].split(","), pickLang(url.searchParams, req.headers.get("accept-language")), Date.now(), await env.CACHE.get<Weather>(WEATHER_KEY, "json"));
-      return new Response(page.html, { status: page.status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300", vary: "Accept-Language" } });
-    }
-    const cal = CALENDAR_PATH.exec(path);
-    if (cal) {
-      const text = calendarOf(await published(env), cal[1].split(","), url.searchParams.get("lang") === "en" ? "en" : "zh", new Date());
-      return text
-        ? new Response(text, { headers: { "content-type": "text/calendar; charset=utf-8", "cache-control": "public, max-age=300" } })
-        : new Response("这些活动已经不在清单上了。These events aren't listed any more.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
-    }
-    if (path === "/go/preview")
-      return new Response(renderPreview(await published(env), url.searchParams), {
-        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" },
-      });
-    return json({ error: "not found" }, 404);
+    // what everyone gets the same is kept at the edge for its five minutes (src/edge.ts); a test
+    // (no context) keeps nothing from one request to the next
+    const key = ctx && req.method === "GET" ? edgeKey(url, path, pickLang(url.searchParams, req.headers.get("accept-language"))) : null;
+    return key ? edged(caches.default, key, (p) => ctx!.waitUntil(p), () => get(req, env, url, path, true)) : get(req, env, url, path, !!ctx);
   },
+
 
   // At :00, :20 and :40 past 13:00 and 14:00 UTC: the ones at 06:xx and 07:xx in Vancouver run (all
   // six while B.C. keeps UTC-7; src/run.ts, morningTurn). Each goes on with the morning's run where the
