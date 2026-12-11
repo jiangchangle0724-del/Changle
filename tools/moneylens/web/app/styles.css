@@ -2704,6 +2704,13 @@ html.moving-step::view-transition-new(first-steps) {
 .sort-amount.is-in {
   color: var(--success-ink);
 }
+/* (how many more of its merchant's lines one choice files: a quiet line under the amount) */
+.sort-alike {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
 .sort-chosen {
   display: inline-flex;
   align-items: center;
@@ -2716,6 +2723,20 @@ html.moving-step::view-transition-new(first-steps) {
   font-size: var(--text-sm);
   font-weight: 700;
 }
+/* a guess from the line's own words: what it suggests, the press that takes it, and under them the way to take every guess */
+.sort-guess {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.sort-guess .hint { margin: 0; }
+.sort-guess-take {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+}
+.sort-guess-take .chip-sign { background: var(--color-sheet); }
 /* the categories, in groups by kind, the likeliest first */
 .sort-choices {
   display: grid;

@@ -41,11 +41,20 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   const all = store.list("account").filter((value) => (value.kind === "chequing" || value.kind === "savings" || value.kind === "credit")
     && typeof value.currency === "string" && typeof value.name === "string") as unknown as Account[];
   const open = all.filter((account) => !account.closed);
-  if (statement.institution && statement.account.last4) {
-    const found = open.filter((account) => account.last4 === statement.account.last4 && typeof account.institution === "string"
-      && plain(account.institution) === plain(statement.institution!));
+  if (statement.account.last4) {
+    // The number decides; the bank's name only where both the file and the account say one. Most files name no bank
+    // (a CSV, many PDFs), and the account made from the first of them has none either: when a named bank was asked
+    // for here, every later statement of the same card became a card of its own (the owner's vault, December 2026).
+    const same = open.filter((account) => account.last4 === statement.account.last4
+      && (!statement.account.currency || account.currency === statement.account.currency)
+      && (!statement.account.kind || account.kind === statement.account.kind));
+    const bankOf = (account: Account): string | null => typeof account.institution === "string" && plain(account.institution) !== "" ? plain(account.institution) : null;
+    const said = statement.institution ? plain(statement.institution) : "";
+    const named = said ? same.filter((account) => bankOf(account) === said) : [];
+    // (a file that names a bank is never an account of another bank's; one that names none goes by the number alone)
+    const found = !said ? same : named.length ? named : same.filter((account) => bankOf(account) === null);
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "number" };
-  } else if (statement.parser === "csv" && !statement.account.last4 && layout) {
+  } else if (statement.parser === "csv" && layout) {
     const found = open.filter((account) => sameLayout((account as Account & { layout?: unknown }).layout, layout));
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "layout" };
   }
