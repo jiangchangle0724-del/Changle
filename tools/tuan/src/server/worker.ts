@@ -86,7 +86,7 @@ import { vancouverDay, vancouverTime } from "../engine/time";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf } from "../engine/review";
 import { readShop, readShopWords } from "../engine/shop";
-import { dueOf, summarize } from "../engine/summary";
+import { grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { weighed, type Item, type OfferBook, type Order, type Shop } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
@@ -1004,7 +1004,8 @@ async function answerIssueOf(req: Request, env: Env, ctx: ExecutionContext | und
   // (someone else's order, an order with no problem and no order at all are answered alike)
   const was = order && book && (await runs(db, who, book.shop.id)) ? await orderIssue(db, code) : null;
   if (!order || !book || !was) return refuse("notfound");
-  const answer = readIssueAnswer(input, dueOf(order));
+  // (what it gave back: no more than the order came to before anything was)
+  const answer = readIssueAnswer(input, grossOf(order));
   if (answer === "bad") return refuse("bad");
   await answerIssue(db, code, answer, now);
   // (订单动态: an answer that says something new, and the problem settled)

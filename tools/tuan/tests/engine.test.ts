@@ -11,7 +11,7 @@ import { readOffer } from "../src/engine/offer";
 import { buyerMayChange, deliveryFee, isOpen, leftOf, orderFound, ORDERS_PER_PHONE, takeOrder, without, type Taken } from "../src/engine/order";
 import { phoneDigits, phoneKey, tailOf } from "../src/engine/phone";
 import { readShop } from "../src/engine/shop";
-import { dueOf, summarize } from "../src/engine/summary";
+import { dueOf, grossOf, summarize } from "../src/engine/summary";
 import { cleanLine, cleanLines } from "../src/engine/text";
 import { vancouverClock, vancouverDay, vancouverTime } from "../src/engine/time";
 import { fullName, type OfferBook, type Order } from "../src/engine/types";
@@ -54,6 +54,7 @@ function kept(t: Taken, seq: number, more: Partial<Order> = {}): Order {
     goods: t.goods,
     fee: t.fee,
     final: t.final,
+    refunded: 0,
     off: t.off,
     deals: t.deals,
     dealCode: t.dealCode,
@@ -542,6 +543,18 @@ describe("the merchant's sheets", () => {
     expect(sum.places.map((p) => p.name)).toEqual(["温哥华西区", "大学区"]);
     expect(dueOf(wang)).toBe(8950);
     expect(dueOf(weighedChen)).toBe(5452);
+  });
+
+  it("退款入账: what a shop gave back comes off what the order comes to and off the group buy's sums", () => {
+    const [wang, leo, chen] = orders();
+    const back: Order = { ...wang, paidAt: NOW, refunded: 1350 };
+    expect(grossOf(back)).toBe(8950);
+    expect(dueOf(back)).toBe(8950 - 1350);
+    // (never below nothing, whatever was written down)
+    expect(dueOf({ ...wang, refunded: 99_999 })).toBe(0);
+    const sum = summarize(book(), [back, { ...leo, status: "cancelled", refunded: 500 }, chen]);
+    expect(sum).toMatchObject({ refunded: 1350, total: sum.goods + sum.fee - sum.off - 1350, paid: 1, paidTotal: 8950 - 1350 });
+    expect(summarize(book(), orders()).refunded).toBe(0);
   });
 
   it("doesn't give a weighed total until every share of it is weighed", () => {

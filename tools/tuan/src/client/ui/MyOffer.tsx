@@ -16,7 +16,7 @@ import { lineAmount, MILLI } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey } from "../../engine/phone";
-import { dueOf, summarize } from "../../engine/summary";
+import { dueOf, grossOf, summarize } from "../../engine/summary";
 import { clockOf, nextSlot, slotGroups } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, UNITS, weighed, type Order, type Unit } from "../../engine/types";
@@ -187,7 +187,12 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       const issue = await answerIssue(code, said);
       // (settled while looking at the problems only: every order again, so its card stays in sight)
       if (issue.closed && filter === "issue") setFilter("all");
-      setPage((was) => (was ? { ...was, issues: { ...was.issues, [code]: issue } } : was));
+      // (退款入账: what was given back is the order's too, so its card's sum and the page's follow at once)
+      setPage((was) => {
+        if (!was) return was;
+        const orders = was.orders.map((one) => (one.code === code ? { ...one, refunded: issue.refund ?? 0 } : one));
+        return { ...was, orders, summary: summarize(was, orders), issues: { ...was.issues, [code]: issue } };
+      });
       setAnswering(null);
       setToast(t("issueSaved"));
     } catch (e) {
@@ -456,6 +461,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       <p class="hint center">
         {t(summary.unweighed ? "dueEstimate" : "due")} {money(dueAll(standing))} · {t("statPaid")} {money(summary.paidTotal)}
         {summary.unweighed > 0 && ` · ${t("statWeigh")} ${summary.unweighed}`}
+        {/* 退款入账: what was given back, already off both sums */}
+        {summary.refunded > 0 && ` · ${t("statRefunded", { amount: money(summary.refunded) })}`}
       </p>
       {/* (an item that comes only by the case, its last case not full: worth a word in the group before orders close) */}
       {short > 0 && (
@@ -1069,6 +1076,13 @@ function OrderCard({
           </div>
         )}
         <DealLines deals={order.deals} />
+        {/* 退款入账: what the shop gave back for a problem with it comes off what's due */}
+        {order.refunded > 0 && (
+          <div class="sums-saved">
+            <dt>{t("orderRefunded")}</dt>
+            <dd>−{money(order.refunded)}</dd>
+          </div>
+        )}
         <div class="sums-total">
           <dt>{t(order.final === null ? "dueEstimate" : "due")}</dt>
           <dd>{money(dueOf(order))}</dd>
@@ -1202,7 +1216,8 @@ function IssueAnswerSheet({ order, issue, busy, onSave, onClose }: { order: Orde
   const [back, setBack] = useState(issue.refund === null ? "" : centsText(issue.refund));
   const [closed, setClosed] = useState(issue.closed);
   const [problem, setProblem] = useState<string | null>(null);
-  const due = dueOf(order);
+  // (no more than the order came to before anything was given back)
+  const due = grossOf(order);
   function save() {
     const refund = back.trim() ? cents(back) : null;
     if (back.trim() && (refund === null || refund < 1 || refund > due)) return setProblem(t("issueRefundBad", { max: money(due) }));

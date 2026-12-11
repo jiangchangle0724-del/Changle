@@ -76,6 +76,7 @@ export function buyerOrder(order: Order): BuyerOrder {
     goods: order.goods,
     fee: order.fee,
     final: order.final,
+    refunded: order.refunded,
     off: order.off,
     deals: order.deals,
     createdAt: order.createdAt,

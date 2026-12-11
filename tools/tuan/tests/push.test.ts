@@ -151,7 +151,7 @@ describe("what a phone is told", () => {
   const orderOf = (more: Record<string, unknown> = {}, extra: Partial<Order> = {}): Order => {
     const taken = takeOrder({ name: "王阿姨", phone: "604-555-0134", how: "pickup", pickupId: "west", lines: [{ itemId: "rice", qty: 1000 }], ...more }, book(), NOW);
     if (!taken.ok) throw new Error(taken.error);
-    return { code: "ABC123", offerId: "aaaa2222", seq: 8, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note, status: "new", paidAt: null, pickedAt: null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, off: taken.off, deals: taken.deals, dealCode: taken.dealCode, pieces: taken.pieces, rev: 0, createdAt: NOW, updatedAt: NOW, lines: taken.lines.map((line) => ({ ...line, actual: null })), ...extra };
+    return { code: "ABC123", offerId: "aaaa2222", seq: 8, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note, status: "new", paidAt: null, pickedAt: null, track: "", goods: taken.goods, fee: taken.fee, final: taken.final, refunded: 0, off: taken.off, deals: taken.deals, dealCode: taken.dealCode, pieces: taken.pieces, rev: 0, createdAt: NOW, updatedAt: NOW, lines: taken.lines.map((line) => ({ ...line, actual: null })), ...extra };
   };
 
   it("a merchant: the new order's number, what it comes to and how it goes, never who it's from", () => {
