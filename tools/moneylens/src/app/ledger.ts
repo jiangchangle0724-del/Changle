@@ -27,6 +27,7 @@ import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { DICTIONARY } from "./dictionary";
+import { HINTS } from "./hints";
 
 /** The group of everything that is not a transaction: accounts, imports, rules, aliases, categories. */
 export const BOOK = "book";
@@ -65,6 +66,9 @@ export function bookOf(store: Store): Book {
     rules: read<Rule>(store, "rule", isRule).sort((a, b) => madeAt(b) - madeAt(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     aliases: aliasOrder(read<Alias>(store, "alias", isAlias)),
     dictionary: DICTIONARY,
+    hints: HINTS,
+    // (the credit cards kept, closed or not: a card's own line for a payment it received is told on them)
+    cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
   };
 }
 
@@ -108,7 +112,8 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
   for (const d of found.likely) status.set(d.index, { status: "likely", held: d.held });
   const book = bookOf(store);
   const rows = statement.lines.map((line, index): Row => {
-    const classified = classify({ account: account?.id ?? "", amount: line.amount, description: line.description, ...(line.memo ? { memo: line.memo } : {}) }, book);
+    // (for an account not kept yet, the file's own kind says whether it is a card: a payment it thanks for is told in the preview already)
+    const classified = classify({ account: account?.id ?? "", amount: line.amount, description: line.description, ...(line.memo ? { memo: line.memo } : {}), ...(account ? {} : { card: statement.account.kind === "credit" }) }, book);
     return { line, status: "fresh", classified, ...status.get(index) };
   });
   // The balances to check the lines against (ACC-2) are the file's own. Many files state only the balance at the end.

@@ -151,3 +151,37 @@ test("a first guess at the merchant, for the user to confirm", () => {
   ];
   for (const [text, want] of cases) assert.equal(guessMerchant(text), want, text);
 });
+
+test("a payment to a credit card is told by its own words: neither income nor spending (ACC-4)", () => {
+  const cards = book({ cards: new Set(["card"]), dictionary });
+  const onCard = (description: string, amount = 50000, more: Partial<Classifiable> = {}): Classifiable => ({ account: "card", amount, description, ...more });
+  // the card's own line for money it received, as statements word it
+  for (const words of ["PAYMENT - THANK YOU / PAIEMENT - MERCI", "PAYMENT THANK YOU/PAIEMENT MERCI", "Payment received - thank you", "PAIEMENT REÇU", "AUTOPAY", "ONLINE PYMT", "还款", "PAYMENT"]) {
+    assert.deepEqual(classify(onCard(words), cards), { category: CARD_PAYMENT, source: "card" }, words);
+  }
+  // money out on the card is a purchase, whatever its words; a refund names its shop, not a payment
+  assert.equal(classify(onCard("MAPLE PAYMENT SOLUTIONS", -2500), cards).category, null);
+  assert.equal(classify(onCard("MAPLE GROCER REFUND"), cards).category, null);
+  assert.equal(classify(onCard("REPAYMENTS OFFICE"), cards).category, null, "whole words only");
+  // a line of an account not kept yet says itself whether it is a card (a preview)
+  assert.equal(classify(txn("PAYMENT - THANK YOU", 50000, { account: "", card: true }), book()).source, "card");
+  assert.equal(classify(txn("PAYMENT - THANK YOU", 50000, { account: "card", card: false }), cards).category, null);
+  // the person's own choice, a pair, their rule and their name for it come first; the dictionary after
+  assert.equal(classify(onCard("PAYMENT - THANK YOU", 50000, { category: "other-income" }), cards).source, "user");
+  assert.equal(classify(onCard("PAYMENT - THANK YOU", 50000, { pair: "x", pairKind: "card-payment" }), cards).source, "pair");
+  assert.equal(classify(onCard("PAYMENT - THANK YOU"), { ...cards, rules: [{ id: "r1", category: "gifts", text: "thank you" }] }).source, "rule");
+  assert.equal(classify(onCard("PAYMENT - THANK YOU"), { ...cards, aliases: [{ id: "a1", phrase: "THANK YOU", name: "Aunt", category: "gifts" }] }).source, "alias");
+  assert.deepEqual(classify(onCard("SAVE ON FOODS PAYMENT"), cards), { category: CARD_PAYMENT, source: "card", merchant: "Save-On-Foods" });
+
+  // on another account: money out that names a card and paying it, where the vault holds a card
+  for (const words of ["TD VISA PREAUTH PYMT", "MASTERCARD PAYMENT", "INTERNET BILL PAY 0000 TRIANGLE MASTERCARD", "AMEX BILL PYMT", "MB-CREDIT CARD/LOC PAY.", "CREDIT CARD PAYMENT", "信用卡还款"]) {
+    assert.deepEqual(classify(txn(words, -50000), cards), { category: CARD_PAYMENT, source: "card" }, words);
+    assert.equal(classify(txn(words, -50000), book({ cards: new Set() })).category, null, "no card kept: the payment is the only trace of what the card bought");
+    assert.equal(classify(txn(words, -50000), book()).category, null);
+  }
+  // a debit card's purchases name a card too; money in is not a payment out; a card named without paying is not one
+  for (const words of ["VISA DEBIT PURCHASE 1234 MAPLE SHOP PAY", "VISA DEBIT RETAIL PAYMENT", "MASTERCARD DEBIT PAYMENT MAPLE"]) assert.equal(classify(txn(words, -5000), cards).category, null, words);
+  assert.equal(classify(txn("MASTERCARD PAYMENT", 50000), cards).category, null);
+  assert.equal(classify(txn("CIBC VISA", -50000), cards).category, null);
+  assert.equal(classify(txn("PAYMENT MAPLE HYDRO", -9000), cards).category, null);
+});

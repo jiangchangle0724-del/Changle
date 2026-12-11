@@ -6,9 +6,16 @@
  *   2. a move between the user's own accounts (ACC-4);
  *   3. the user's rules, first match in the user's order;
  *   4. the user's merchant aliases, the longest matching phrase;
- *   5. the site's own merchant dictionary (curated by the operator from public information),
+ *   5. a payment to a credit card, told by the line's own words: on the card, money in that the
+ *      card thanks for ("PAYMENT - THANK YOU"); on another account, where the vault holds a card,
+ *      money out that names a card and paying it. Not income and not spending (ACC-4);
+ *   6. the site's own merchant dictionary (curated by the operator from public information),
  *      the longest matching phrase;
- *   6. a category an AI suggested for it, if the user turned that on.
+ *   7. a category an AI suggested for it, if the user turned that on.
+ *
+ * A line nothing files can still be guessed at from a word in it that says what kind of place it
+ * is ("RESTAURANT", "PHARMACY": `guessFor`). A guess files nothing: it is offered to the person,
+ * who takes it with one press or chooses otherwise.
  *
  * Automatic categories are worked out each time and never stored, so adding, changing or removing
  * a rule changes every past transaction it applies to and undoing it puts them back (CLS-2). Only
@@ -79,12 +86,19 @@ export function aliasOrder(aliases: readonly Alias[]): Alias[] {
 /** One line of the site's dictionary. */
 export type DictionaryEntry = { phrase: string; name: string; category: string };
 
+/** A word that says what kind of place a line is, and the category it then usually is; `flow`: only for money that way. Stored as compared (folded). */
+export type Hint = { phrase: string; category: string; flow?: "in" | "out" };
+
 /** What classification reads, besides the transaction: all of it the one user's own, except the dictionary. */
 export type Book = {
   categories: readonly Category[];
   rules: readonly Rule[];
   aliases: readonly Alias[];
   dictionary?: readonly DictionaryEntry[];
+  /** Words to guess by, for a line nothing files (`guessFor`). */
+  hints?: readonly Hint[];
+  /** The ids of the user's credit card accounts: what tells a payment to a card (step 5). Left out, none is told. */
+  cards?: ReadonlySet<string>;
   /** Has the user turned AI suggestions on? Off, a stored suggestion is not used. */
   ai?: boolean;
 };
@@ -95,6 +109,8 @@ export type Classifiable = {
   description: string;
   memo?: string;
   category?: string;
+  /** Is its account a credit card? Said for a line of an account not kept yet (a preview); otherwise `book.cards` says. */
+  card?: boolean;
   suggested?: { category: string; confidence: number };
   pair?: string;
   /** For a paired move: is one side a credit card? */
@@ -166,6 +182,24 @@ export function aliasFinder(aliases: readonly Alias[]): (t: { description: strin
   };
 }
 
+/** A card's own line for a payment it received: "PAYMENT - THANK YOU", "PAIEMENT - MERCI", "PAYMENT RECEIVED", "AUTOPAY", "还款". */
+const CARD_PAID = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|AUTOPAY|THANK YOU|MERCI) |还款|還款|还卡|還卡/;
+/** A payment to a card, as the account it left says it: a card named, and paying it. A debit card's purchases name a card too, and are not one. */
+const CARD_NAMED = / (?:VISA|MASTERCARD|MASTER CARD|MC|AMEX|AMERICAN EXPRESS|CREDIT CARD|CREDIT CARDS|CR CARD|CARTE DE CREDIT) |信用卡/;
+const CARD_PAYING = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|PAY) |还款|還款|还卡|還卡/;
+const DEBIT_CARD = / (?:VISA DEBIT|DEBIT VISA|MASTERCARD DEBIT|DEBIT MASTERCARD|DEBIT CARD|PURCHASE|ACHAT) /;
+
+/**
+ * Is this line a payment to a credit card, by its own words (step 5)? `onCard`: its account is a card, and the line is
+ * the card's own for money it received. Otherwise the account it left: said only where the vault holds a card, since
+ * without one the payment is the only trace of what the card bought.
+ */
+function paysCard(t: Classifiable, hay: string, book: Book): boolean {
+  const onCard = t.card ?? book.cards?.has(t.account) ?? false;
+  if (onCard) return t.amount > 0 && CARD_PAID.test(hay);
+  return t.amount < 0 && (book.cards?.size ?? 0) > 0 && CARD_NAMED.test(hay) && CARD_PAYING.test(hay) && !DEBIT_CARD.test(hay);
+}
+
 export function classify(t: Classifiable, book: Book): Classified {
   const known = new Set(book.categories.map((c) => c.id));
   const hay = haystack(t);
@@ -179,12 +213,30 @@ export function classify(t: Classifiable, book: Book): Classified {
     if (known.has(rule.category) && ruleMatches(rule, t, hay)) return { category: rule.category, source: "rule", by: rule.id, ...named };
   }
   if (alias?.category !== undefined && known.has(alias.category)) return { category: alias.category, source: "alias", by: alias.id, ...named };
+  if (known.has(CARD_PAYMENT) && paysCard(t, hay, book)) return { category: CARD_PAYMENT, source: "card", ...named };
   if (entry && known.has(entry.category)) return { category: entry.category, source: "dictionary", by: phraseOf(entry.phrase), ...named };
+
   if (book.ai && t.suggested && known.has(t.suggested.category)) {
     const confidence = Math.min(1, Math.max(0, Number(t.suggested.confidence) || 0));
     return { category: t.suggested.category, source: "ai", confidence, ...named };
   }
   return { category: null, source: "none", ...named };
+}
+
+/**
+ * A guess at the category of a line nothing files, from a word in its wording that says what kind of place it is: the
+ * longest of the book's hints found (the earlier in the list of two as long), for money going the way the hint is for.
+ * Null when no word says anything. It files nothing: the person takes it or not (Sort.tsx).
+ */
+export function guessFor(t: Classifiable, book: Book): { category: string; by: string } | null {
+  if (!book.hints) return null;
+  const known = new Set(book.categories.map((c) => c.id));
+  const hay = haystack(t);
+  let hint: Hint | undefined;
+  for (const h of book.hints) {
+    if (h.phrase.length > (hint?.phrase.length ?? 0) && (h.flow === undefined || (h.flow === "in" ? t.amount > 0 : t.amount < 0)) && known.has(h.category) && has(hay, h.phrase)) hint = h;
+  }
+  return hint ? { category: hint.category, by: hint.phrase } : null;
 }
 
 /**

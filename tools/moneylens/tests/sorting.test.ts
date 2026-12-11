@@ -15,12 +15,12 @@ import { testVault } from "./vaulthelp";
 const HINTS = { kind: "chequing" as const, currency: "CAD", today: "2026-11-28" };
 const STATEMENT = [
   "Date,Description,Amount,Balance",
-  "2026-10-01,LANTERN NOODLE HOUSE #12,-18.40,981.60",
+  "2026-10-01,LANTERN NUTHATCH HOUSE #12,-18.40,981.60",
   "2026-10-03,TIM HORTONS #1234,-3.25,978.35",
   "2026-10-05,PAYROLL MAPLE CO,2450.00,3428.35",
-  "2026-10-09,LANTERN NOODLE HOUSE #40,-22.10,3406.25",
+  "2026-10-09,LANTERN NUTHATCH HOUSE #40,-22.10,3406.25",
   "2026-10-12,QUILLBRIGHT STATIONERS,-6.50,3399.75",
-  "2026-10-14,LANTERN NOODLE HOUSE #12,-9.80,3389.95",
+  "2026-10-14,LANTERN NUTHATCH HOUSE #12,-9.80,3389.95",
 ].join("\n");
 
 async function filled(): Promise<{ store: Store; account: string }> {

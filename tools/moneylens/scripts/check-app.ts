@@ -1466,6 +1466,47 @@ try {
   await unreadable("after imports and reload");
   await screen(page, "open-en");
 
+  // ---- one card stays one card (the owner's vault, December 2026: each statement of a card had become a card of its
+  // own). The card's PDF again: its number finds the account it made before, though neither names a bank. Kept as a
+  // second card on purpose, as the old matching did by itself, the home says the two look like one account and merges
+  // them at a press; the lines both hold then show as copies, and the transactions screen takes them out.
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await page.setInputFiles("#statement-file", { name: "card.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])) });
+  await page.getByRole("heading", { name: "Check before saving" }).waitFor();
+  await page.getByText("Into: Maple 信用卡 (matched by account number)", { exact: true }).waitFor();
+  await page.getByText("0 new, 5 already in the account, 0 possibly repeated.").waitFor();
+  await page.getByRole("button", { name: "Choose another account", exact: true }).click();
+  await page.getByRole("radio", { name: "A new account" }).check();
+  await page.getByLabel("What to call it").fill("Maple 信用卡 1");
+  await page.getByRole("button", { name: "Use this account", exact: true }).click();
+  await page.getByRole("button", { name: "Save into the vault (5)" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await title(page, "Your vault is open").waitFor();
+  const sameCards = page.locator(".same-cards");
+  await sameCards.getByRole("heading", { name: "Some cards look like the same account", exact: true }).waitFor();
+  await sameCards.getByText("Maple 信用卡", { exact: true }).waitFor();
+  await sameCards.getByText("2 cards, 10 lines in all", { exact: true }).waitFor();
+  await screen(page, "same-cards");
+  const cardsBefore = await page.locator(".wallet-card").count();
+  const pushedBeforeMerge = times("sync/push");
+  await sameCards.getByRole("button", { name: "Merge them", exact: true }).click();
+  await sameCards.getByText("Merged: one card for each account.", { exact: true }).waitFor();
+  await sameCards.getByText("5 lines were in two of the statements and show as copies now. Transactions can remove them at once.", { exact: true }).waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.ok(times("sync/push") > pushedBeforeMerge, "the merge was not sent");
+  assert.equal(await page.locator(".wallet-card").count(), cardsBefore - 1);
+  await sameCards.getByRole("button", { name: "Open Transactions", exact: true }).click();
+  await title(page, "Transactions").waitFor();
+  await page.getByText("5 lines are here twice: the same statement was imported twice (on two devices, say).").waitFor();
+  await page.getByRole("button", { name: "Remove these copies", exact: true }).click();
+  await page.getByText("Removed. You can undo this.").waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  await page.goBack();
+  await title(page, "Your vault is open").waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.equal(await page.locator(".same-cards").count(), 0);
+  assert.equal(await page.locator(".wallet-card").count(), cardsBefore - 1);
+
   // ---- signing out. When the server cannot be told, the page does not say it is done: the session is still there.
   await page.route("**/api/session/end", (route) => route.abort());
   await place(page, "Sign out");
@@ -1717,8 +1758,9 @@ try {
     await demo.getByText("已记在这个演示页面里，关掉或刷新就没了。", { exact: true }).waitFor();
     await banner();
     await demo.getByRole("button", { name: "好了", exact: true }).click();
-    // ---- the quick sort, all the way, on the sample's two lines: one filed and made a rule, shown first for what it
-    // would change (CLS-2); both steps undone, the line back first; then both filed, one at a time, and the end
+    // ---- the quick sort, all the way, on the sample's two lines: one press files a line and is learned for its
+    // merchant without a question, since the rule moves nothing else (CLS-2); undone whole, the line back first; then
+    // both filed, one press each, and the end
     await demo.getByRole("button", { name: "有 2 笔还没分类", exact: true }).click();
     await title(demo, "分一分").waitFor();
     await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
@@ -1726,29 +1768,23 @@ try {
     // (both are today's: money in has income's categories first, money out spending's)
     assert.equal(await demo.locator(".sort-group-name").first().innerText(), firstSorted.includes("退款") ? "进来的" : "花出去的");
     await demo.getByRole("button", { name: "购物", exact: true }).click();
-    await demo.getByText("分到了「购物」。", { exact: true }).waitFor();
-    await demo.locator(".sort-chosen").getByText("购物", { exact: true }).waitFor();
-    await demo.getByText("以前的交易一笔都不会改，以后的会按这条分。", { exact: true }).waitFor();
-    assert.match(await demo.locator("#sort-rule-ask").innerText(), /^以后描述里有「.*LANTERNSEED.*」的，都分到「购物」？$/);
-    await banner();
-    await screen(demo, "demo-sort-rule");
-    await demo.getByRole("button", { name: "以后都这样分", exact: true }).click();
-    await demo.getByText("记住了，以后的会按这条分。", { exact: true }).waitFor();
+    await demo.getByText(/^分到了「购物」。记住了：以后「.*LANTERNSEED.*」都这样分。$/).waitFor();
     await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
     assert.notEqual(await demo.locator("#sort-what").innerText(), firstSorted);
-    // undone: the rule taken back, then the line given back to the rules, and shown again first
+    assert.equal(await demo.locator("#sort-rule-ask").count(), 0, "nothing was moved, so nothing was asked");
+    await banner();
+    await screen(demo, "demo-sort-learned");
+    // undone whole: the rule goes back with the choice it was learned from, and the line is shown again first
     await demo.getByRole("button", { name: "撤销", exact: true }).click();
     await demo.getByText("撤销了。", { exact: true }).waitFor();
-    await demo.getByRole("button", { name: "撤销", exact: true }).click();
     await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
     assert.equal(await demo.locator("#sort-what").innerText(), firstSorted);
     assert.equal(await demo.getByRole("button", { name: "撤销", exact: true }).count(), 0);
-    for (let n = 2; n > 0; n--) {
-      await demo.getByRole("button", { name: "购物", exact: true }).click();
-      await demo.getByRole("button", { name: "只分这一笔", exact: true }).click();
-    }
+    await demo.getByRole("button", { name: "购物", exact: true }).click();
+    await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+    await demo.getByRole("button", { name: "购物", exact: true }).click();
     await demo.getByRole("heading", { name: "都分好了", exact: true }).waitFor();
-    await demo.getByText("这次分了 2 笔。", { exact: true }).waitFor();
+    await demo.getByText("这次分了 2 笔，记了 2 条规则。", { exact: true }).waitFor();
     await banner();
     await screen(demo, "demo-sort-done");
     await demo.getByRole("button", { name: "好了", exact: true }).click();
