@@ -428,6 +428,67 @@ function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolea
   );
 }
 
+/** A group buy's row on the merchant's home: what it is, how it stands, what's come in, what waits. */
+function OfferRow({ offer, now, came }: { offer: MyOffer; now: number; came: ReadonlySet<string> }) {
+  const state = offerState(offer, now);
+  return (
+    <li data-came={came.has(offer.id) && offer.fresh > 0 ? "" : undefined}>
+      <a href={`${BASE}/my/t/${offer.id}`}>
+        <span class="mine-what">
+          <strong>{offer.kind === "store" ? t("shopGoods") : offer.title}</strong>
+          <span class="hint">
+            <span class={state === "open" ? "mine-dot mine-on" : "mine-dot"} />
+            {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
+          </span>
+          <span class="hint">
+            {t("offerRow", { n: offer.orders, m: money(offer.total) })}
+            {offer.fresh > 0 && <strong class="fresh"> · {t("offerFresh", { n: offer.fresh })}</strong>}
+            {offer.issues > 0 && <strong class="fresh"> · {t("offerIssues", { n: offer.issues })}</strong>}
+          </span>
+        </span>
+        <IconNext />
+      </a>
+    </li>
+  );
+}
+
+/**
+ * 店员账号 (src/engine/helpers.ts): a shop as its helper sees it. What waits to be done, and its group
+ * buys, each the way in to its orders; none of what running the shop takes.
+ */
+function HelperPanel({ shop, now, came }: { shop: MyShop; now: number; came: ReadonlySet<string> }) {
+  const waiting = ([["pulseConfirm", shop.pulse.todo.confirm], ["pulsePay", shop.pulse.todo.pay], ["pulseHand", shop.pulse.todo.hand]] as const).filter(([, n]) => n > 0);
+  // (the ones with orders to work on: not drafts)
+  const offers = shop.offers.filter((offer) => offer.status !== "draft");
+  return (
+    <section class="panel">
+      <div class="row-between">
+        <h2 class="panel-title">{shop.name}</h2>
+        <span class="chip">{t("helperChip")}</span>
+      </div>
+      <p class="hint">{t("helperHome")}</p>
+      {waiting.length > 0 && (
+        <p class="pulse-todo">
+          {waiting.map(([key, n]) => (
+            <span key={key} class="chip">
+              {t(key, { n })}
+            </span>
+          ))}
+        </p>
+      )}
+      {offers.length === 0 ? (
+        <p class="hint">{t("noOffers")}</p>
+      ) : (
+        <ul class="mine">
+          {offers.map((offer) => (
+            <OfferRow key={offer.id} offer={offer} now={now} came={came} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: MyShop; asked: Application | undefined; email: string; owner: boolean; now: number; came: ReadonlySet<string>; onChange: () => void }) {
   const [poster, setPoster] = useState(false);
   const [desk, setDesk] = useState(false);
@@ -450,28 +511,9 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
         <p class="hint">{t("noOffers")}</p>
       ) : (
         <ul class="mine">
-          {shop.offers.map((offer) => {
-            const state = offerState(offer, now);
-            return (
-              <li key={offer.id} data-came={came.has(offer.id) && offer.fresh > 0 ? "" : undefined}>
-                <a href={`${BASE}/my/t/${offer.id}`}>
-                  <span class="mine-what">
-                    <strong>{offer.kind === "store" ? t("shopGoods") : offer.title}</strong>
-                    <span class="hint">
-                      <span class={state === "open" ? "mine-dot mine-on" : "mine-dot"} />
-                      {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
-                    </span>
-                    <span class="hint">
-                      {t("offerRow", { n: offer.orders, m: money(offer.total) })}
-                      {offer.fresh > 0 && <strong class="fresh"> · {t("offerFresh", { n: offer.fresh })}</strong>}
-                      {offer.issues > 0 && <strong class="fresh"> · {t("offerIssues", { n: offer.issues })}</strong>}
-                    </span>
-                  </span>
-                  <IconNext />
-                </a>
-              </li>
-            );
-          })}
+          {shop.offers.map((offer) => (
+            <OfferRow key={offer.id} offer={offer} now={now} came={came} />
+          ))}
         </ul>
       )}
       {!declined && !asked && shop.status !== "pending" && !shop.offers.some((offer) => offer.kind === "store") && <StoreStart slug={shop.slug} />}
@@ -687,7 +729,11 @@ export function My() {
       {home &&
         shown.map((shop) => (
           // (the asking, as the merchant who sent it sees it: the owner answers it in the list above)
-          <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} />
+          shop.role === "helper" ? (
+            <HelperPanel key={shop.slug} shop={shop} now={home.now} came={came} />
+          ) : (
+            <ShopPanel key={shop.slug} shop={shop} asked={home.me.owner ? undefined : shop.application} email={home.me.email} owner={home.me.owner} now={home.now} came={came} onChange={() => void load()} />
+          )
         ))}
 
       {home?.me.owner && <OwnerPanel home={home} onChange={() => void load()} />}

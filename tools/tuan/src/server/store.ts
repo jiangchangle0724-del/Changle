@@ -13,6 +13,7 @@ import { PHOTO_RE } from "../engine/ids";
 import { LOOK_VERSION, lookOf, type ShopLook } from "../engine/look";
 import { MONEY_MAX, type NewOffer, STORE_CLOSES, STORE_TITLE } from "../engine/offer";
 import { opensForNew } from "../engine/opens";
+import type { Helper, MemberRole } from "../engine/helpers";
 import { QTY_MAX } from "../engine/money";
 import { LOW_STEPS, PULSE_BEST, pulseOf, pulseSince, type Pulse, type PulseOrder, type StockedGood } from "../engine/pulse";
 import { REVIEW_ASK_AFTER_MS, REVIEW_ASK_WITHIN_MS, reviewGoods, reviewPhotosIn, reviewShut, shortName, starsOf, type NewReview } from "../engine/review";
@@ -852,9 +853,9 @@ export async function unclaimNotice(db: D1Database, offerId: string, now: number
   await db.prepare("UPDATE offers SET mailed_at = ?3 WHERE id = ?1 AND mailed_at = ?2").bind(offerId, now, seen).run();
 }
 
-/** The first accounts that run a shop, by email, in the order the owner listed them. */
-export async function membersOf(db: D1Database, shopId: string, limit: number): Promise<string[]> {
-  return (await db.prepare("SELECT email FROM shop_members WHERE shop_id = ? ORDER BY rowid LIMIT ?").bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
+/** The first accounts that run a shop, by email, in the order the owner listed them; `helpers`: its helpers too, after them (店员账号: src/engine/helpers.ts). */
+export async function membersOf(db: D1Database, shopId: string, limit: number, helpers = false): Promise<string[]> {
+  return (await db.prepare(`SELECT email FROM shop_members WHERE shop_id = ?${helpers ? "" : " AND role = 'full'"} ORDER BY role = 'helper', rowid LIMIT ?`).bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
 }
 
 /** Group buys with orders their merchant hasn't been told of, and no notice since `before`. */
@@ -868,7 +869,7 @@ export async function waitingOffers(db: D1Database, before: number, limit: numbe
 
 // ---------- shops, and who runs them ----------
 
-/** Make a shop, or change the one at this address; the accounts that run it are replaced by the ones given. */
+/** Make a shop, or change the one at this address; the accounts that run it are replaced by the ones given (its helpers stay; one of them given here runs it from now on). */
 export async function saveShop(db: D1Database, shop: NewShop, newId: string, now: number): Promise<void> {
   await db.batch([
     db
@@ -877,8 +878,11 @@ export async function saveShop(db: D1Database, shop: NewShop, newId: string, now
          ON CONFLICT (slug) DO UPDATE SET name = excluded.name, kind = excluded.kind, category = excluded.category, about = excluded.about, contact = excluded.contact, pay = excluded.pay, permit = excluded.permit, tagline = excluded.tagline, status = excluded.status`,
       )
       .bind(newId, shop.slug, shop.name, legacyKind(shop.kind), shop.kind, shop.about, shop.contact, shop.pay, shop.permit, shop.tagline, shop.status, now),
-    db.prepare("DELETE FROM shop_members WHERE shop_id = (SELECT id FROM shops WHERE slug = ?)").bind(shop.slug),
-    db.prepare("INSERT INTO shop_members (shop_id, email, added_at) SELECT (SELECT id FROM shops WHERE slug = ?1), j.value, ?3 FROM json_each(?2) AS j").bind(shop.slug, JSON.stringify(shop.members), now),
+    db.prepare("DELETE FROM shop_members WHERE shop_id = (SELECT id FROM shops WHERE slug = ?) AND role = 'full'").bind(shop.slug),
+    // (WHERE true: without it SQLite reads the ON of ON CONFLICT as the join's)
+    db
+      .prepare("INSERT INTO shop_members (shop_id, email, added_at) SELECT (SELECT id FROM shops WHERE slug = ?1), j.value, ?3 FROM json_each(?2) AS j WHERE true ON CONFLICT (shop_id, email) DO UPDATE SET role = 'full'")
+      .bind(shop.slug, JSON.stringify(shop.members), now),
   ]);
 }
 
@@ -1165,8 +1169,34 @@ export async function offerFaces(db: D1Database, ids: string[]): Promise<Map<str
   return faces;
 }
 
+/** One of the shop's accounts: those that run it, and its helpers. */
 export async function isMember(db: D1Database, shopId: string, email: string): Promise<boolean> {
   return (await db.prepare("SELECT 1 AS yes FROM shop_members WHERE shop_id = ? AND email = ?").bind(shopId, email).first()) !== null;
+}
+/** An account's part in a shop (店员账号: src/engine/helpers.ts), or null when it has none. */
+export async function memberRole(db: D1Database, shopId: string, email: string): Promise<MemberRole | null> {
+  const row = await db.prepare("SELECT role FROM shop_members WHERE shop_id = ? AND email = ?").bind(shopId, email).first<Row>();
+  return row ? (row.role === "helper" ? "helper" : "full") : null;
+}
+
+// ---------- 店员账号 (src/engine/helpers.ts) ----------
+
+/** A shop's helpers, in the order they were added. */
+export async function helpersOf(db: D1Database, shopId: string): Promise<Helper[]> {
+  const { results } = await db.prepare("SELECT email, added_at FROM shop_members WHERE shop_id = ? AND role = 'helper' ORDER BY added_at, rowid").bind(shopId).all<Row>();
+  return results.map((row) => ({ email: text(row.email), addedAt: num(row.added_at) }));
+}
+/** The accounts that run a shop, all of them. */
+export async function fullMembers(db: D1Database, shopId: string): Promise<string[]> {
+  return (await db.prepare("SELECT email FROM shop_members WHERE shop_id = ? AND role = 'full'").bind(shopId).all<{ email: string }>()).results.map((row) => row.email);
+}
+/** An account becomes a shop's helper (one that is already stays as it was). */
+export async function addHelper(db: D1Database, shopId: string, email: string, now: number): Promise<void> {
+  await db.prepare("INSERT OR IGNORE INTO shop_members (shop_id, email, added_at, role) VALUES (?, ?, ?, 'helper')").bind(shopId, email, now).run();
+}
+/** …and stops being one (an account that runs the shop is never taken out this way). */
+export async function dropHelper(db: D1Database, shopId: string, email: string): Promise<void> {
+  await db.prepare("DELETE FROM shop_members WHERE shop_id = ? AND email = ? AND role = 'helper'").bind(shopId, email).run();
 }
 
 /** The shops an account runs (every shop, for the site's owner), each with its latest group buys. */
@@ -1224,6 +1254,8 @@ export async function markSummary(db: D1Database, shopId: string, today: string)
   await db.prepare("UPDATE shops SET summary_day = ? WHERE id = ?").bind(today, shopId).run();
 }
 
+const myOfferOf = (r: Row): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), opensAt: numOrNull(r.opens_at), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total) });
+
 export async function shopsOf(db: D1Database, email: string, all: boolean, now: number): Promise<MyShop[]> {
   const shops = (
     await (all
@@ -1232,6 +1264,9 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
     ).all<Row>()
   ).results;
   if (!shops.length) return [];
+  // 店员账号: the account's part in each (the site's owner: everything, everywhere)
+  const parts = all ? [] : (await db.prepare("SELECT shop_id, role FROM shop_members WHERE email = ?").bind(email).all<Row>()).results;
+  const roleOf = (shopId: string): MemberRole => (parts.find((row) => row.shop_id === shopId)?.role === "helper" ? "helper" : "full");
   // for each shop: its group buys with what's come in; and for its pulse, the window's orders and its goods by orders (src/engine/pulse.ts)
   const since = pulseSince(now);
   const read = await db.batch<Row>(
@@ -1253,19 +1288,38 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
   const said = await reviewSums(db, shops.map((shop) => text(shop.id)));
   const asked = await questionSums(db, shops.map((shop) => text(shop.id)));
   const pulses = shops.map((_, at) => pulseFrom(read.slice(at * 4 + 1, at * 4 + 4), now));
-  return shops.map((shop, at) => ({
-    slug: text(shop.slug),
-    name: text(shop.name),
-    kind: shop.kind as MyShop["kind"],
-    status: shop.status as MyShop["status"],
-    dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
-    offers: offers[at].results.map((r): MyOffer => ({ id: text(r.id), kind: r.kind === "store" ? "store" : "group", title: text(r.title), status: r.status as MyOffer["status"], closesAt: num(r.closes_at), opensAt: numOrNull(r.opens_at), orders: num(r.orders), fresh: num(r.fresh), issues: num(r.issues), total: num(r.total) })),
-    pulse: pulses[at],
-    reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(said.get(text(shop.id))),
-    questions: asked.get(text(shop.id)) ?? { count: 0, waiting: 0 },
-    // (once let in, the asking is history: nothing more to show)
-    ...(shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),
-  }));
+  return shops.map((shop, at): MyShop => {
+    const role = roleOf(text(shop.id));
+    // (a helper is told what waits to be done, and nothing of how the shop is doing)
+    if (role === "helper") {
+      return {
+        slug: text(shop.slug),
+        name: text(shop.name),
+        kind: shop.kind as MyShop["kind"],
+        status: shop.status as MyShop["status"],
+        role,
+        dressed: true,
+        offers: offers[at].results.map(myOfferOf),
+        pulse: { days: [], week: { sales: 0, orders: 0 }, todo: pulses[at].todo, best: [], low: [] },
+        reviews: { stars: null, count: 0, waiting: 0 },
+        questions: { count: 0, waiting: 0 },
+      };
+    }
+    return {
+      slug: text(shop.slug),
+      name: text(shop.name),
+      kind: shop.kind as MyShop["kind"],
+      status: shop.status as MyShop["status"],
+      role,
+      dressed: ((look) => Boolean(look.cover || look.logo))(lookOf(text(shop.look))),
+      offers: offers[at].results.map(myOfferOf),
+      pulse: pulses[at],
+      reviews: ((sum) => ({ stars: starsOf(sum?.count ?? 0, sum?.total ?? 0), count: sum?.count ?? 0, waiting: sum?.waiting ?? 0 }))(said.get(text(shop.id))),
+      questions: asked.get(text(shop.id)) ?? { count: 0, waiting: 0 },
+      // (once let in, the asking is history: nothing more to show)
+      ...(shop.a_state && shop.a_state !== "accepted" ? { application: applicationOf(shop) } : {}),
+    };
+  });
 }
 
 // ---------- applying to open a shop ----------
@@ -1276,9 +1330,9 @@ export async function openApplicationOf(db: D1Database, email: string): Promise<
   return row ? { shopId: text(row.shop_id), state: row.state as ApplicationState } : null;
 }
 
-/** Does this account run a shop, or has it ever asked for one? */
+/** Does this account run a shop, or has it ever asked for one? (Helping at someone else's isn't running one: 店员账号.) */
 export async function runsOrAsked(db: D1Database, email: string): Promise<boolean> {
-  return (await db.prepare("SELECT 1 AS yes FROM shop_members WHERE email = ?1 UNION ALL SELECT 1 FROM applications WHERE email = ?1 LIMIT 1").bind(email).first()) !== null;
+  return (await db.prepare("SELECT 1 AS yes FROM shop_members WHERE email = ?1 AND role = 'full' UNION ALL SELECT 1 FROM applications WHERE email = ?1 LIMIT 1").bind(email).first()) !== null;
 }
 
 /** A new application: its shop, still pending and run by the account that asked, and the asking. False when the shop's address is taken. */

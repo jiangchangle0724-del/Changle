@@ -107,7 +107,7 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await scan("the carts");
 });
 
-test("a merchant's screens: their home, a group buy's orders and sheets, the editor, dressing a shop", async ({ browser, request }) => {
+test("a merchant's screens: their home, a group buy's orders and sheets, the editor, dressing a shop", async ({ browser, request, browserName }) => {
   const at = await start(request);
   await order(request, at.id, { name: "王小美", phone: "604 555 0101" }, [["五常大米 10kg", 1000]]);
   const page = await phone(browser, { session: SESSION.leader });
@@ -170,6 +170,21 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.goto(`/tuan/my/t/${soon.id}/edit`);
   await expect(page.locator('input[name="opens"]')).toBeVisible();
   await scan("the editor, with an opening time");
+  // 店员账号: the shop's helpers, under its details; and the shop as a helper sees it (each engine's helper is an account of its own)
+  const helping = browserName === "webkit" ? { session: SESSION.helper2, email: "helper2@example.com" } : { session: SESSION.helper, email: "helper@example.com" };
+  expect((await request.post(`/tuan/api/my/shops/${at.slug}/helpers`, { headers: as(SESSION.leader), data: { do: "add", email: helping.email } })).ok()).toBe(true);
+  await page.goto(`/tuan/my/s/${at.slug}`);
+  await expect(page.locator(".helpers li")).toHaveCount(1);
+  await page.locator(".helpers").scrollIntoViewIfNeeded();
+  await scan("a shop's helpers");
+  const helper = await phone(browser, { session: helping.session });
+  await helper.goto(`/tuan/my?shop=${at.slug}`);
+  await expect(helper.locator(".panel .chip").first()).toHaveText("店员");
+  expect(await serious(helper), "a helper's home").toEqual([]);
+  await helper.goto(`/tuan/my/t/${at.id}`);
+  await expect(helper.locator(".order").first()).toBeVisible();
+  expect(await serious(helper), "a group buy's orders, as a helper").toEqual([]);
+  expect((await request.post(`/tuan/api/my/shops/${at.slug}/helpers`, { headers: as(SESSION.leader), data: { do: "remove", email: helping.email } })).ok()).toBe(true);
 
   // asking to open a shop: the way in, then each step (signed out: nothing is sent)
   const visitor = await phone(browser, { session: SESSION.visitor });

@@ -248,6 +248,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const now = Date.now() + skew.current;
   const { offer, summary } = page;
   const state = offerState(offer, now);
+  // 店员账号 (src/engine/helpers.ts): a helper works on the orders; what runs the group buy isn't theirs
+  const helper = page.role === "helper";
   const link = `${location.origin}${BASE}/t/${offer.id}`;
   const standing = page.orders.filter((order) => order.status !== "cancelled");
   const count: Record<Filter, number> = {
@@ -273,7 +275,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       joined={order.invitedBy ? (page.orders.find((one) => one.code === order.invitedBy)?.name ?? null) : null}
       note={page.notes[phoneKey(order.phone)] ?? null}
       issue={page.issues[order.code] ?? null}
-      onIssue={() => setAnswering(order.code)}
+      onIssue={helper ? undefined : () => setAnswering(order.code)}
       onSteps={() => setTimeline(order.code)}
       brought={brought.get(order.code) ?? 0}
       notice={order.how === "delivery" && order.track ? t("trackNotice", { shop: page.shop.name, code: order.code, track: order.track, link: `${location.origin}${BASE}/o/${order.code}` }) : null}
@@ -283,7 +285,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       onPaid={() => void act(order, { do: "paid", on: order.paidAt === null })}
       onPicked={() => void act(order, { do: "picked", on: order.pickedAt === null })}
       onWeigh={() => setWeighing(order.code)}
-      onCancel={() => setCancelling(order.code)}
+      onCancel={helper ? undefined : () => setCancelling(order.code)}
       came={came.has(order.code)}
       pick={
         bulk && order.status !== "cancelled"
@@ -359,6 +361,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       <section class="hero hero-offer">
         <p class="shop-name">{page.shop.name}</p>
         <h1>{store ? t("shopGoods") : offer.title}</h1>
+        {helper && <p class="hint">{t("helperHome")}</p>}
         <p class={`state ${state === "open" ? "state-open" : "state-shut"}`}>
           <IconClock />
           {store ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
@@ -369,7 +372,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         {/* a shop still waiting for the owner: its group buys aren't there for buyers yet, so there's no link to give */}
         {page.shop.status === "pending" && <p class="hint">{t("applyPendingOffer")}</p>}
         {/* the one thing to do while it isn't taking orders (yet, or again) */}
-        {state === "soon" ? (
+        {helper ? null : state === "soon" ? (
           <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => setOpening(true)}>
             <IconOpen />
             {t("opensNowButton")}
@@ -407,33 +410,37 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t("pickButton")}</span>
             </button>
           )}
-          {shared && !offer.arrived && !store && (
+          {!helper && shared && !offer.arrived && !store && (
             <button type="button" class="act" onClick={() => setArriving(true)}>
               <IconBox />
               <span>{t("arrivedButton")}</span>
             </button>
           )}
           {/* (one put up ahead can be taken back the same way) */}
-          {(state === "open" || state === "soon") && (
+          {!helper && (state === "open" || state === "soon") && (
             <button type="button" class="act" onClick={() => setClosing(true)}>
               <IconLock />
               <span>{t(store ? "storePause" : "closeNow")}</span>
             </button>
           )}
-          <a class="act" href={`${BASE}/my/t/${offer.id}/edit`}>
-            <IconEdit />
-            <span>{t(store ? "storeEdit" : "editChange")}</span>
-          </a>
-          {!store && (
+          {!helper && (
+            <a class="act" href={`${BASE}/my/t/${offer.id}/edit`}>
+              <IconEdit />
+              <span>{t(store ? "storeEdit" : "editChange")}</span>
+            </a>
+          )}
+          {!helper && !store && (
             <a class="act" href={`${BASE}/my/new/${page.shop.slug}?from=${offer.id}`}>
               <IconAgain />
               <span>{t("editAgain")}</span>
             </a>
           )}
-          <button type="button" class="act" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
-            <IconDownload />
-            <span>{t("csvButton")}</span>
-          </button>
+          {!helper && (
+            <button type="button" class="act" onClick={() => (inWeChat() ? setElsewhere(true) : download(page))}>
+              <IconDownload />
+              <span>{t("csvButton")}</span>
+            </button>
+          )}
         </div>
       </section>
 
@@ -442,12 +449,16 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         <ArrivedNote line={t("arrivedSaid", { when: whenText(offer.arrived.at) })} note={offer.arrived.note}>
           <div class="row">
             <CopyButton text={arrivedText(page, link)} label={t("arrivedCopy")} />
-            <button type="button" class="btn btn-quiet btn-sm" onClick={() => setArriving(true)}>
-              {t("arrivedEdit")}
-            </button>
-            <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void arrive({ do: "unarrived" })}>
-              {t("arrivedUndo")}
-            </button>
+            {!helper && (
+              <button type="button" class="btn btn-quiet btn-sm" onClick={() => setArriving(true)}>
+                {t("arrivedEdit")}
+              </button>
+            )}
+            {!helper && (
+              <button type="button" class="btn btn-quiet btn-sm" disabled={busy !== null} onClick={() => void arrive({ do: "unarrived" })}>
+                {t("arrivedUndo")}
+              </button>
+            )}
           </div>
         </ArrivedNote>
       )}
@@ -1002,7 +1013,8 @@ function OrderCard({
   note: CustomerNote | null;
   /** 订单有问题: the problem its buyer raised, or null; and opening the sheet that answers it */
   issue: Issue | null;
-  onIssue: () => void;
+  /** 订单有问题: to answer its problem (none: 店员账号, a helper reads it only) */
+  onIssue?: () => void;
   /** 订单动态: opening its timeline */
   onSteps: () => void;
   /** 订单批量操作: picked or not, while picking; null when not */
@@ -1015,7 +1027,8 @@ function OrderCard({
   onPaid: () => void;
   onPicked: () => void;
   onWeigh: () => void;
-  onCancel: () => void;
+  /** (none: 店员账号, cancelling isn't a helper's) */
+  onCancel?: () => void;
   /** it came in while the page was open (ringed until it's confirmed) */
   came: boolean;
 }) {
@@ -1068,9 +1081,11 @@ function OrderCard({
         <div class="issue" data-open={issue.closed ? undefined : ""}>
           <div class="issue-top">
             <span class={`chip ${issue.closed ? "chip-good" : "chip-bad"}`}>{t(issue.closed ? "issueChipClosed" : "issueChipOpen")}</span>
-            <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onIssue}>
-              {t(issue.repliedAt === null ? "issueAnswer" : "issueAnswerEdit")}
-            </button>
+            {onIssue && (
+              <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={onIssue}>
+                {t(issue.repliedAt === null ? "issueAnswer" : "issueAnswerEdit")}
+              </button>
+            )}
           </div>
           <IssueSaid issue={issue} lines={order.lines} name={order.name} />
           <IssueAnswered issue={issue} mine />
@@ -1154,9 +1169,11 @@ function OrderCard({
               {t("weigh")}
             </button>
           )}
-          <button type="button" class="link-btn danger" disabled={busy} onClick={onCancel}>
-            {t("cancel")}
-          </button>
+          {onCancel && (
+            <button type="button" class="link-btn danger" disabled={busy} onClick={onCancel}>
+              {t("cancel")}
+            </button>
+          )}
         </div>
       )}
       {/* 订单动态: what happened to it, when, and who did it */}

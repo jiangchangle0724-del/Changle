@@ -2,13 +2,15 @@
 // from migrations/). The rooms server it asks about sign-ins is a stand-in (tests/rooms/worker.ts).
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { STAMP_CODE } from "../src/engine/stamps";
+import { HELPERS_MAX } from "../src/engine/helpers";
+import { membersOf } from "../src/server/store";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
 import type { Issue } from "../src/engine/issue";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
-import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../src/api";
+import { TAIL_HEADER, type ApiError, type Application, type CodeCheck, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type NewsPage, type SearchPage, type Made, type MineCard, type MinePage, type GiftsPage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type ShopPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage, type HelpersPage } from "../src/api";
 import testShopAddress from "../migrations/0003_test_shop_address.sql";
 import listedFile from "../migrations/0006_listed.sql";
 import { DECLARATION } from "../src/engine/apply";
@@ -513,10 +515,10 @@ describe("a shop's own page", () => {
   it("is the shop's own people's to change, and the site's owner's: not its address, who runs it, or whether it's live", async () => {
     const at = await start();
     const mine = await get<MyShopPage>(`/my/shops/${at.slug}`, { session: SESSION.leader });
-    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null });
+    expect(mine.data).toEqual({ shop: { slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
     const words = { name: "  大米团  ", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", slug: "taken-over", members: ["visitor@example.com"], status: "paused" };
     const saved = await post<MyShopPage>(`/my/shops/${at.slug}`, words, { session: SESSION.leader });
-    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null });
+    expect(saved.data).toEqual({ shop: { slug: at.slug, name: "大米团", kind: "farm", about: "每周一团。\n周五到货。", contact: "微信 rice-2", pay: "现金或 e-Transfer", permit: "Fraser Health 许可 FH-0001", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null }, status: "live", listed: true, summary: false, stamps: null, invite: null, notice: null, helpers: [] });
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.shop.permit).toBe("Fraser Health 许可 FH-0001");
     // still run by the same people
     expect(said(await get(`/my/shops/${at.slug}`, { session: SESSION.leader }))).toBe("ok");
@@ -3890,5 +3892,140 @@ describe("手机推送", () => {
     const news = (await post<NewsPage>("/shops/news", { slugs: [at.slug] })).data.shops[0];
     expect(news.offers.find((one) => one.id === made)).toMatchObject({ title: "周六草莓团", opensAt });
     expect(news.offers.find((one) => one.id === at.id)).toMatchObject({ opensAt: null });
+  });
+});
+
+describe("店员账号 (a shop's helpers)", () => {
+  const lead = { session: SESSION.leader };
+  const help = { session: SESSION.helper };
+  const HELPER = "helper@example.com";
+  const helpers = (at: Started, what: "add" | "remove", email: unknown, sent: Sent = lead) => post<HelpersPage>(`/my/shops/${at.slug}/helpers`, { do: what, email }, sent);
+  const shopId = async (at: Started) => (await env.DB.prepare("SELECT id FROM shops WHERE slug = ?").bind(at.slug).first<{ id: string }>())!.id;
+  const mails = async () => (await (await env.ROOMS.fetch("https://rooms.test/test/mails")).json()) as Notice[];
+
+  it("are added by the email of their account and taken out again, by those who run the shop; kept apart from them", async () => {
+    const at = await start();
+    expect((await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers).toEqual([]);
+    const added = await helpers(at, "add", "  Helper@Example.com ");
+    expect(added.status).toBe(200);
+    expect(added.data.helpers).toEqual([{ email: HELPER, addedAt: expect.any(Number) }]);
+    // (again: as it was)
+    expect((await helpers(at, "add", HELPER)).data.helpers).toEqual(added.data.helpers);
+    expect((await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers).toEqual(added.data.helpers);
+    // what isn't an email; one that runs the shop already; not signed in, not theirs, or only a helper
+    expect(said(await helpers(at, "add", "not an email"))).toBe("400 email");
+    expect(said(await helpers(at, "add", "leader@example.com"))).toBe("409 helper");
+    expect(said(await post(`/my/shops/${at.slug}/helpers`, { do: "hire", email: HELPER }, lead))).toBe("400 bad");
+    expect(said(await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: HELPER }))).toBe("401 signin");
+    expect(said(await helpers(at, "add", "visitor@example.com", { session: SESSION.visitor }))).toBe("403 forbidden");
+    expect(said(await helpers(at, "add", "visitor@example.com", help))).toBe("403 forbidden");
+    expect(said(await helpers(at, "remove", HELPER, help))).toBe("403 forbidden");
+    expect(said(await post("/my/shops/no-such-shop/helpers", { do: "add", email: HELPER }, lead))).toBe("404 notfound");
+    // as many as a shop may have, and no more
+    for (let n = 1; n < HELPERS_MAX; n++) expect(said(await helpers(at, "add", `h${n}@example.com`))).toBe("ok");
+    expect(said(await helpers(at, "add", "one-more@example.com"))).toBe("409 helpers");
+    // taken out: gone; taking out one that runs the shop does nothing
+    const left = await helpers(at, "remove", "h3@example.com");
+    expect(left.data.helpers.map((one) => one.email)).toEqual([HELPER, ...Array.from({ length: HELPERS_MAX - 1 }, (_, n) => `h${n + 1}@example.com`).filter((email) => email !== "h3@example.com")]);
+    expect(said(await helpers(at, "remove", "leader@example.com"))).toBe("ok");
+    expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).status).toBe(200);
+    // the site's owner saving the shop again leaves its helpers; one of them listed there runs it from then on
+    const again = { slug: at.slug, name: "大米团（测试）", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com", members: ["leader@example.com", "h1@example.com"] };
+    expect(said(await post("/admin/shops", again, { session: SESSION.owner }))).toBe("ok");
+    const after = (await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.helpers.map((one) => one.email);
+    expect(after).toContain(HELPER);
+    expect(after).not.toContain("h1@example.com");
+    expect(await membersOf(env.DB, await shopId(at), 10)).toEqual(expect.arrayContaining(["leader@example.com", "h1@example.com"]));
+  });
+
+  it("see the shop's orders and what waits to be done, and confirm, mark paid and handed over, weigh and give tracking numbers; with their name on what they did", async () => {
+    const at = await start();
+    expect(said(await get(`/my/offers/${at.id}`, help))).toBe("403 forbidden");
+    expect(said(await helpers(at, "add", HELPER))).toBe("ok");
+    const one = (await place(at, [["五常大米", 1000], ["手切羊肉片", 1500]], { name: "王小美", phone: "604-555-0311" })).data.order;
+    const two = (await place(at, [["五常大米", 1000]], { name: "Leo", phone: "778-555-0312", how: "delivery", ruleId: at.rule("列治文"), address: "8888 No. 3 Rd, Richmond" })).data.order;
+    const three = (await place(at, [["土鸡蛋", 1000]], { name: "李雷", phone: "604-555-0313" })).data.order;
+    // home: the shop as a helper's, its group buy, what waits; nothing of how it's doing
+    const home = (await get<MyHome>("/my", help)).data;
+    const shop = home.shops.find((mine) => mine.slug === at.slug)!;
+    expect(shop).toMatchObject({ role: "helper", pulse: { days: [], week: { sales: 0, orders: 0 }, todo: { confirm: 3, pay: 3, hand: 3 }, best: [], low: [] }, reviews: { stars: null, count: 0, waiting: 0 }, questions: { count: 0, waiting: 0 } });
+    expect(shop.offers).toMatchObject([{ id: at.id, orders: 3, fresh: 3 }]);
+    expect((await get<MyHome>("/my", lead)).data.shops.find((mine) => mine.slug === at.slug)).toMatchObject({ role: "full", pulse: { week: { orders: 3 } } });
+    // the group buy's orders, with who ordered
+    const sheet = await get<MyOfferPage>(`/my/offers/${at.id}`, help);
+    expect(sheet.status).toBe(200);
+    expect(sheet.data.role).toBe("helper");
+    expect(sheet.data.orders.map((order) => order.name).sort()).toEqual(["Leo", "李雷", "王小美"]);
+    expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).data.role).toBe("full");
+    // a helper's moves, one by one and together
+    expect(said(await move(one.code, { do: "confirm" }, SESSION.helper))).toBe("ok");
+    expect(said(await move(one.code, { do: "paid", on: true }, SESSION.helper))).toBe("ok");
+    expect(said(await move(one.code, { do: "weigh", lines: [{ itemId: at.item("手切羊肉片"), actual: 1400 }] }, SESSION.helper))).toBe("ok");
+    expect(said(await move(one.code, { do: "picked", on: true }, SESSION.helper))).toBe("ok");
+    expect(said(await move(two.code, { do: "track", track: "CP 1234" }, SESSION.helper))).toBe("ok");
+    const batch = await post<BulkMoved>(`/my/offers/${at.id}/orders`, { do: "confirm", codes: [two.code, three.code] }, help);
+    expect(batch.data).toMatchObject({ done: 2 });
+    // …and the order says who did it
+    const steps = (await get<StepsPage>(`/my/orders/${one.code}/steps`, help)).data.steps;
+    expect(steps.filter((step) => step.who === "shop").map((step) => `${step.kind} ${step.name}`)).toEqual(["confirmed 小陈", "paid 小陈", "weighed 小陈", "picked 小陈"]);
+    // not theirs: cancelling an order, answering a problem (with what's given back)
+    expect(said(await move(three.code, { do: "cancel" }, SESSION.helper))).toBe("403 forbidden");
+    expect(said(await move(three.code, { do: "refund" }, SESSION.helper))).toBe("403 forbidden");
+    expect(said(await post(`/orders/${one.code}/issue`, { kind: "missing", words: "少了一袋" }, { tail: "0311" }))).toBe("ok");
+    expect(said(await post(`/my/orders/${one.code}/issue`, { reply: "补给你", refund: 500, closed: true }, help))).not.toBe("ok");
+    expect((await get<MyOfferPage>(`/my/offers/${at.id}`, help)).data.issues[one.code]).toMatchObject({ kind: "missing", closed: false, reply: "" });
+    expect((await get<MyOfferPage>(`/my/offers/${at.id}`, help)).data.orders.find((order) => order.code === three.code)?.status).toBe("confirmed");
+    // taken out: none of it any more
+    expect(said(await helpers(at, "remove", HELPER))).toBe("ok");
+    expect(said(await get(`/my/offers/${at.id}`, help))).toBe("403 forbidden");
+    expect(said(await move(three.code, { do: "paid", on: true }, SESSION.helper))).toBe("404 notfound");
+    expect((await get<MyHome>("/my", help)).data.shops.some((mine) => mine.slug === at.slug)).toBe(false);
+  });
+
+  it("have no part in the rest: the group buy's goods and times, the shop's page, its customers, coupons, reviews and questions, its helpers", async () => {
+    const at = await start();
+    expect(said(await helpers(at, "add", HELPER))).toBe("ok");
+    const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0321" })).data.order.code;
+    const doc = (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, lead)).data;
+    const not = async (res: Promise<{ status: number; data: unknown }>) => expect(said(await res)).toMatch(/^(403 forbidden|404 notfound)$/);
+    await not(get(`/my/offers/${at.id}/doc`, help));
+    await not(post(`/my/offers/${at.id}/doc`, { ...offerDoc(doc.offer.closesAt), title: "改个名" }, help));
+    for (const what of ["close", "open", "opennow", "arrived", "unarrived"]) await not(post(`/my/offers/${at.id}`, { do: what, note: "" }, help));
+    await not(post(`/my/shops/${at.slug}/offers`, offerDoc(Date.now() + DAY), help));
+    await not(post(`/my/shops/${at.slug}/store`, {}, help));
+    await not(get(`/my/shops/${at.slug}`, help));
+    await not(post(`/my/shops/${at.slug}`, { name: "换个名字", kind: "leader", about: "", contact: "", pay: "", permit: "", tagline: "" }, help));
+    await not(get(`/my/shops/${at.slug}/customers`, help));
+    await not(post(`/my/shops/${at.slug}/customers/6045550321`, { note: "老顾客", tags: [] }, help));
+    await not(get(`/my/shops/${at.slug}/gifts`, help));
+    await not(post(`/my/shops/${at.slug}/gifts`, { off: 500, min: 0, days: 7, note: "", to: "all" }, help));
+    await not(get(`/my/shops/${at.slug}/reviews`, help));
+    await not(get(`/my/shops/${at.slug}/questions`, help));
+    // (nothing changed)
+    expect((await page(at)).offer).toMatchObject({ title: "本周大米团 · 周五到货", state: "open", arrived: null });
+    expect((await get<MyOfferPage>(`/my/offers/${at.id}`, lead)).data.orders.find((order) => order.code === code)?.status).toBe("new");
+  });
+
+  it("hear of a new order on their phones after those who run the shop; the mail, and the word of a question or a problem, go to those who run it alone", async () => {
+    const at = await start();
+    expect(said(await helpers(at, "add", HELPER))).toBe("ok");
+    const id = await shopId(at);
+    expect(await membersOf(env.DB, id, 5)).toEqual(["leader@example.com"]);
+    expect(await membersOf(env.DB, id, 5, true)).toEqual(["leader@example.com", HELPER]);
+    expect(await membersOf(env.DB, id, 1, true)).toEqual(["leader@example.com"]);
+    await mails();
+    expect((await place(at, [["五常大米", 1000]], { phone: "604-555-0331" })).status).toBe(201);
+    expect((await mails()).map((mail) => mail.to)).toEqual(["leader@example.com"]);
+  });
+
+  it("may still ask for a shop of their own: helping at one isn't running one", async () => {
+    const at = await start();
+    expect(said(await helpers(at, "add", "helper2@example.com"))).toBe("ok");
+    const slug = `ask-${makeCode(rand, 8, true)}`;
+    const asked = await post<Made>("/my/apply", { slug, name: "小周的小厨房", kind: "kitchen", about: "每周三开团。", contact: "微信 zhou-1", pay: "e-Transfer: zhou@example.com", permit: "", note: "", declared: DECLARATION }, { session: SESSION.helper2 });
+    expect(asked.status).toBe(201);
+    const shops = (await get<MyHome>("/my", { session: SESSION.helper2 })).data.shops;
+    expect(shops.find((mine) => mine.slug === at.slug)?.role).toBe("helper");
+    expect(shops.find((mine) => mine.slug === slug)).toMatchObject({ role: "full", status: "pending" });
   });
 });

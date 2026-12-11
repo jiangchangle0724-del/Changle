@@ -891,6 +891,34 @@ or 淘宝's 预售: `src/engine/opens.ts`, `offers.opens_at`, `0041_opens.sql`).
   app is on its home screen). In WeChat, which can do neither, the page says to open it in a browser.
 - **上新提醒** says one put up ahead as that: "你收藏的店有新团预告 · … · 12月12日 周六 10:00 开团".
 
+## 店员账号
+
+A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's staff accounts:
+`src/engine/helpers.ts`, `shop_members.role`, `0042_helpers.sql`: `full` as every account was, or
+`helper`).
+
+- **Adding one** (店员, under the shop's details; `POST /tuan/api/my/shops/<slug>/helpers`, kept at
+  once): by the email of their changle.ca account, ten a shop, not an account that runs it already.
+  Before the field the page says what a helper may do and, in a line of its own, that they see the
+  buyers' names, numbers and addresses on the orders. Taken out the same way, and it's over at
+  once. Nothing is mailed: the one who adds them tells them to sign in.
+- **What a helper may do** (`roleAt` in `src/server/worker.ts` holds each request to it): see a group
+  buy's orders and its sheets, confirm an order, mark it paid and handed over (one at a time or
+  together), weigh what's sold by weight, give a parcel's tracking number, read an order's timeline
+  (订单动态 names them on what they did). Their phone hears of new orders after those who run the
+  shop (`membersOf(…, true)`).
+- **What isn't theirs** (every other merchant route asks `runs`, which a helper isn't): cancelling an
+  order, answering a problem or giving money back, the group buy's goods, times and state, starting
+  one, the shop's page and details, its customers and their notes, coupons, reviews, questions, its
+  helpers, pictures. Their home is sent the shop's group buys and what waits to be done, and none of
+  its numbers (`shopsOf`); the mail (new orders, the morning's 每日小结) and the word of a question or
+  a problem go to those who run the shop alone.
+- **On the pages**: a helper's home shows the shop with a 店员 chip, what waits and its group buys
+  (`HelperPanel` in `ui/My.tsx`); a group buy's page leaves out what isn't theirs (`page.role`).
+- The site's owner saving a shop again (its accounts are replaced by the ones given) leaves its
+  helpers, and a helper listed there runs the shop from then on. Helping at a shop doesn't stop an
+  account asking for one of its own.
+
 ## 订单动态
 
 As Shopify's order timeline (Steve's "继续", 2026-12-10; `src/engine/timeline.ts`, `order_steps`,
