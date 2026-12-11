@@ -23,6 +23,7 @@ import { flyToCart, growInto } from "./fly";
 import { CodeField, codeTrouble, Coupons, DealLines, FillUp, multiText, SpendNudge, SpendTags } from "./Deals";
 import { InviteTag, StampTag } from "./Stamps";
 import { GoodGone, GoodPage } from "./GoodPage";
+import { Opening } from "./Opens";
 import { heardNow, SaleBand, SaleTag } from "./Sale";
 import { SectionTabs } from "./Tabs";
 import { HowChip, HowSheet, ruleText } from "./Ways";
@@ -200,6 +201,21 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     return () => clearTimeout(timer);
   }, [page]);
 
+  // 定时开团: a group buy still to open is read again just after its time (and a little later, if that didn't go), and says it opened
+  useEffect(() => {
+    if (!page || page.offer.state !== "soon" || page.offer.opensAt === null) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = (ms: number) => {
+      timer = setTimeout(async () => {
+        const got = await load();
+        if (!got) wait(5000);
+        else if (got.offer.state === "open") setToast({ text: t("opensNowSaid") });
+      }, Math.min(Math.max(ms, 1000), 2 ** 31 - 1));
+    };
+    wait(page.offer.opensAt - (Date.now() + skew.current) + 800);
+    return () => clearTimeout(timer);
+  }, [page]);
+
   // what the cart holds is kept to what can be ordered now (something may have sold out since)
   useEffect(() => {
     if (!page) return;
@@ -309,6 +325,11 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   void tick;
   const now = Date.now() + skew.current;
   const open = page.offer.state === "open" && now < page.offer.closesAt;
+  const store = page.offer.kind === "store";
+  // 定时开团: put up and still to open (its time, else null); what's said of that where there's one line for it
+  const soon = page.offer.state === "soon" ? page.offer.opensAt : null;
+  const stateLine = page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : soon !== null ? `${t("opensSoon")} · ${t("opensAt", { when: whenText(soon) })}` : t("closed");
+  const shutLine = page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : soon !== null ? t("opensLine") : t("closedLine");
   const lines: Line[] = page.items.filter((item) => (cart[item.id] ?? 0) > 0).map((item) => ({ item, qty: cart[item.id], amount: lineAmount(item.price, cart[item.id]) }));
   const goods = lines.reduce((sum, line) => sum + line.amount, 0);
   // (what the cart comes to after its goods' 多件优惠, then the 满减 what's left reaches: a code is checkout's)
@@ -500,7 +521,6 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
     const item = shownItem;
     const gone = most(item, heldOf(item)) < item.least;
     const options = optionsOf(item);
-    const store = page.offer.kind === "store";
     // the rest of the group buy's goods, as tiles take them
     const others: ShopGood[] = page.items
       .filter((one) => goodOf(one) !== goodOf(item))
@@ -514,8 +534,8 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
         gone={gone}
         qty={cart[item.id] ?? 0}
         canMore={canMore(item)}
-        stateLine={page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : t("closed")}
-        shutLine={page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : t("closedLine")}
+        stateLine={stateLine}
+        shutLine={shutLine}
         options={
           options && (
             <Options
@@ -559,7 +579,6 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
   // (where none of its goods has one: the shop's own cover)
   const cover = changing ? null : (page.items.find((item) => item.photo)?.photo ?? page.shop.look.cover ?? null);
   // a shop's own goods, to order any day: no closing time, no list of who's in, paused rather than closed
-  const store = page.offer.kind === "store";
   return (
     <div class={`page page-offer${cover ? " page-cover" : ""}${lines.length && open ? " page-with-dock" : ""}`}>
       {cover && (
@@ -587,11 +606,17 @@ export function OfferView({ offerId, changeCode, goodId = null }: { offerId: str
             {t("leaveAsIs")}
           </a>
         )}
-        <p class={`state ${open ? "state-open" : "state-shut"}`}>
-          <IconClock />
-          {page.offer.state === "paused" ? t("paused") : store ? t(open ? "storeOpen" : "storePaused") : open ? `${t("closesAt", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - now) })}` : t("closed")}
-        </p>
-        {!open && <p class="hint">{page.offer.state === "paused" ? t("pausedLine") : store ? t("storePausedLine") : t("closedLine")}</p>}
+        {soon !== null ? (
+          <Opening offerId={page.offer.id} opensAt={soon} skew={skew.current} say={(text) => setToast({ text })} />
+        ) : (
+          <>
+            <p class={`state ${open ? "state-open" : "state-shut"}`}>
+              <IconClock />
+              {stateLine}
+            </p>
+            {!open && <p class="hint">{shutLine}</p>}
+          </>
+        )}
         {/* 店铺公告: the line its shop hung, while it hangs */}
         {!changing && <Announce notice={page.shop.notice} />}
         {page.offer.arrived && !changing && <ArrivedNote line={t("arrivedTitle")} note={page.offer.arrived.note} />}

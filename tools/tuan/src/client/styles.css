@@ -6609,3 +6609,53 @@ html[data-step="back"]::view-transition-new(apply-step) {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* 定时开团 (Opens.tsx Opening): under a group buy's name while it's still to open. When it opens,
+   how long that is (large, its digits steady as they count down), the bell and the calendar, and
+   what waiting means */
+.opening {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+}
+.hero .opening p {
+  max-width: none;
+  margin-top: 0;
+}
+.hero .opening .opening-when {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--gel-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.opening-when svg {
+  flex-shrink: 0;
+}
+.hero .opening .opening-left {
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+.opening-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.hero .opening .opening-line {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+/* (a shop's page: a group buy put up ahead says when it opens, where the others say when they close) */
+.buy-soon {
+  color: var(--gel-ink);
+  font-weight: 700;
+}

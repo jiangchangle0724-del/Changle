@@ -7,7 +7,7 @@
 // As on a delivery app's store (Steve 2026-11-30: as professional as Uber): how they get to the buyer
 // under its name, its goods by the parts of its list with its best sellers first, a row of the parts
 // that stays at the top, and past its name a slim bar with it.
-import type { JSX } from "preact";
+import { Fragment, type JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShopGood, ShopPage } from "../../api";
 import { BASE } from "../../base";
@@ -158,7 +158,9 @@ export function ShopView({ slug }: { slug: string }) {
   const { look } = shop;
   // the one that closes soonest first; the earlier ones, the latest first (as they come)
   const open = page.offers.filter((offer) => offer.state === "open").sort((a, b) => a.closesAt - b.closesAt);
-  const past = page.offers.filter((offer) => offer.state !== "open");
+  // 定时开团: the ones put up ahead, the soonest to open first, after the ones taking orders
+  const coming = page.offers.filter((offer) => offer.state === "soon").sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
+  const past = page.offers.filter((offer) => offer.state !== "open" && offer.state !== "soon");
   const payee = emailIn(shop.pay);
   const reach = look.wechat || look.instagram || look.phone;
   const store = page.store;
@@ -221,17 +223,31 @@ export function ShopView({ slug }: { slug: string }) {
           </section>
         )
       : () => null,
-    // (only while some are taking orders: most shops sell without them)
-    buys: open.length
+    // (only while some are taking orders, or about to: most shops sell without them)
+    buys: open.length + coming.length
       ? () => (
-          <section class="shop-part" key="buys">
-            <h2 class="shop-part-title">{t("shopBuys")}</h2>
-            <ul class="shop-buys">
-              {open.map((offer) => (
-                <Buy key={offer.id} offer={offer} />
-              ))}
-            </ul>
-          </section>
+          <Fragment key="buys">
+            {open.length > 0 && (
+              <section class="shop-part">
+                <h2 class="shop-part-title">{t("shopBuys")}</h2>
+                <ul class="shop-buys">
+                  {open.map((offer) => (
+                    <Buy key={offer.id} offer={offer} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {coming.length > 0 && (
+              <section class="shop-part">
+                <h2 class="shop-part-title">{t("opensSoon")}</h2>
+                <ul class="shop-buys">
+                  {coming.map((offer) => (
+                    <Buy key={offer.id} offer={offer} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </Fragment>
         )
       : () => null,
     about: shop.about
@@ -452,7 +468,7 @@ function Buy({ offer }: { offer: Offer }) {
       <a class="buy" href={`${BASE}/t/${offer.id}`}>
         <span class="buy-pic">{offer.photo ? <img src={photoUrl(offer.photo, true)} alt="" loading="lazy" decoding="async" /> : <span class="store-blank" />}</span>
         <strong class="buy-title">{offer.title}</strong>
-        <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>
+        {offer.opensAt !== null ? <span class="hint buy-soon">{t("opensAt", { when: whenText(offer.opensAt) })}</span> : <span class="hint">{t("closesAt", { when: whenText(offer.closesAt) })}</span>}
         {offer.goods.length > 0 && <span class="buy-goods">{offer.goods.join(t("homeAnd"))}</span>}
       </a>
     </li>

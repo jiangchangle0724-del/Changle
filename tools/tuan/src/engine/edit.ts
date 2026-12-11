@@ -5,6 +5,7 @@
 // the server keeps what comes out (src/server/store.ts).
 import { readOffer, type NewItem, type NewPoint, type NewRule, type OfferError } from "./offer";
 import type { Deal } from "./deals";
+import { opensAfterEdit } from "./opens";
 import type { SlotPlan } from "./slots";
 import type { OfferBook, Roster } from "./types";
 
@@ -28,6 +29,8 @@ export interface Edit {
   title: string;
   note: string;
   closesAt: number;
+  /** 定时开团: its opening time after this change (src/engine/opens.ts opensAfterEdit), or none */
+  opensAt: number | null;
   roster: Roster;
   /** a draft that starts taking orders with this change */
   publish: boolean;
@@ -99,6 +102,7 @@ export function planEdit(book: OfferBook, used: Used, input: unknown, now: numbe
       title: offer.title,
       note: offer.note,
       closesAt: offer.closesAt,
+      opensAt: opensAfterEdit(book.offer, offer.opensAt, now),
       roster: offer.roster,
       publish: book.offer.status === "draft" && raw.open === true,
       items: items.list,

@@ -139,6 +139,9 @@ export function Home() {
     (good) => `${good.offerId}\n${good.name}`,
   );
   const nothing = page !== null && !shops.length && !offers.length && !goods.length;
+  // 定时开团: the group buys taking orders, and the ones put up ahead (the soonest to open first)
+  const openNow = offers.filter((offer) => offer.opensAt === null);
+  const comingUp = offers.filter((offer) => offer.opensAt !== null).sort((a, b) => (a.opensAt ?? 0) - (b.opensAt ?? 0));
   // (nothing open and no shop: nothing to search)
   const bare = page !== null && !page.offers.length && !page.shops.length;
 
@@ -321,14 +324,28 @@ export function Home() {
         </section>
       )}
 
-      {offers.length > 0 && page && (
+      {openNow.length > 0 && page && (
         <section class="home-block" aria-labelledby="home-open">
           <h2 class="home-title" id="home-open">
             {t("homeOpen")}
-            <span class="home-count">{offers.length}</span>
+            <span class="home-count">{openNow.length}</span>
           </h2>
           <ul class="deck">
-            {offers.map((offer, at) => (
+            {openNow.map((offer, at) => (
+              <Deal key={offer.id} offer={offer} now={page.now} at={at} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {/* 定时开团: the ones put up ahead, the soonest to open first */}
+      {comingUp.length > 0 && page && (
+        <section class="home-block" aria-labelledby="home-soon">
+          <h2 class="home-title" id="home-soon">
+            {t("homeSoon")}
+            <span class="home-count">{comingUp.length}</span>
+          </h2>
+          <ul class="deck">
+            {comingUp.map((offer, at) => (
               <Deal key={offer.id} offer={offer} now={page.now} at={at} />
             ))}
           </ul>
@@ -363,7 +380,7 @@ export function Home() {
   );
 }
 
-/** A group buy open now: its first picture across the top, what it is, whose, when it closes, how it gets to you. `at`: its place in the list (the first few come up one after another). */
+/** A group buy open now (or put up ahead: when it opens instead): its first picture across the top, what it is, whose, when it closes, how it gets to you. `at`: its place in the list (the first few come up one after another). */
 function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number }) {
   const left = offer.closesAt - now;
   const goods = offer.goods.slice(0, 4).join(t("homeAnd"));
@@ -379,7 +396,7 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
             </span>
           )}
           <span class="deal-badges">
-            {left < DAY && <span class="badge badge-soon">{t("closesIn", { left: leftText(left) })}</span>}
+            {offer.opensAt !== null ? <span class="badge badge-soon">{t("opensSoon")}</span> : left < DAY && <span class="badge badge-soon">{t("closesIn", { left: leftText(left) })}</span>}
             {offer.freeFrom !== null && <span class="badge">{t("homeFree", { amount: money(offer.freeFrom) })}</span>}
             {offer.spend && <span class="badge">{spendText(offer.spend)}</span>}
           </span>
@@ -390,7 +407,7 @@ function Deal({ offer, now, at }: { offer: HomeOffer; now: number; at: number })
             {offer.shop.name} · {kindWord(offer.shop.kind)}
           </span>
           <span class="deal-meta">
-            {t("closesAt", { when: whenText(offer.closesAt) })}
+            {offer.opensAt !== null ? t("opensAt", { when: whenText(offer.opensAt) }) : t("closesAt", { when: whenText(offer.closesAt) })}
             {offer.orders !== null && offer.orders > 0 && ` · ${t("homeOrders", { n: offer.orders })}`}
           </span>
           {goods && <span class="deal-goods">{offer.items > 4 ? t("homeGoodsMore", { goods, n: offer.items }) : goods}</span>}

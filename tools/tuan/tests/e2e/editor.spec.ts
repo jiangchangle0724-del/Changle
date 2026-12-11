@@ -8,7 +8,7 @@ import { SESSION } from "../accounts.ts";
 import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, WECHAT } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
@@ -1363,4 +1363,125 @@ test("sending by post: the merchant adds a way of posting; a buyer picks it and 
   await expect(buyer.getByRole("heading", { name: "快递单号" })).toBeVisible();
   await expect(buyer.getByText("加拿大邮政 7012 3456 7890 1234")).toBeVisible();
   await expect(buyer.getByRole("button", { name: "复制单号" })).toBeVisible();
+});
+
+test("定时开团: the merchant sets a time for a group buy to open; buyers see it's coming with its goods and prices and can't order yet; it opens by itself at its time, or when the merchant opens it early", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const lead = as(SESSION.leader);
+  const made = await request.post(`/tuan/api/my/shops/${slug}/offers`, { headers: lead, data: { ...offerDoc(Date.now() + DAY), title: "周六草莓团", open: false } });
+  expect(made.status(), await made.text()).toBe(201);
+  const { id } = (await made.json()) as Made;
+
+  // the editor: a tick turns the time on (tomorrow at ten, or the next hour when it closes before that)
+  const page = await phone(browser, { session: SESSION.leader });
+  await catchCopies(page);
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await expect(field(page, "opens")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "开始接单" })).toBeVisible();
+  await page.locator("label.choice", { hasText: "定时开团" }).click();
+  await expect(field(page, "opens")).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:00$/);
+  // a time past its closing is said in words
+  await field(page, "opens").fill(toField(Date.now() + 2 * DAY));
+  await page.getByRole("button", { name: "发布预告，到点开团" }).click();
+  await expect(page.locator(".problem")).toHaveText("开团时间要在现在以后、截单时间之前。");
+  const opensAt = Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000;
+  await field(page, "opens").fill(toField(opensAt));
+  await fits(page, "the editor with an opening time");
+  await page.getByRole("button", { name: "发布预告，到点开团" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  expect((await offerOf(request, id)).offer).toMatchObject({ state: "soon", opensAt });
+
+  // its merchant's page: about to open, when, that it opens by itself, and the way to open it now
+  const clock = vancouverClock(opensAt).slice(11);
+  await expect(page.locator(".hero .state")).toHaveText(new RegExp(`^即将开团 · .* ${clock} 开团$`));
+  await expect(page.locator(".hero")).toContainText("到点自己开团。买家现在能看到商品和价格，还不能下单。");
+  await expect(page.getByRole("button", { name: "现在就开团" })).toBeVisible();
+  await fits(page, "a merchant's group buy about to open");
+  // (the text for a group chat says when it opens, above when it closes)
+  await page.getByRole("button", { name: "复制接龙文案" }).click();
+  expect(((await copied(page)) ?? "").split("\n").slice(0, 3)).toEqual(["【" + (await offerOf(request, id)).shop.name + "】周六草莓团", expect.stringMatching(new RegExp(`^开团：.* ${clock}（到点才能下单，可以先点链接设提醒）$`)), expect.stringMatching(/^截单：/)]);
+  await page.goto("/tuan/my");
+  await expect(page.locator(".mine li", { hasText: "周六草莓团" })).toContainText(`${clock} 开团`);
+
+  // a buyer: when it opens and how long that is, the goods and prices, nothing to add, the two ways to be reminded
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/t/${id}`);
+  await expect(buyer.locator(".opening-when")).toHaveText(new RegExp(` ${clock} 开团$`));
+  await expect(buyer.locator(".opening-left")).toHaveText(/^还有 (1 小时 \d+ 分钟|2 小时)$/);
+  await expect(buyer.locator(".opening-line")).toHaveText("还没开始接单，可以先看看商品和价格。到点这一页会自己打开。");
+  await expect(buyer.locator(".item", { hasText: "五常大米 10kg" }).locator(".item-price")).toContainText("$38.00");
+  await expect(buyer.locator(".item")).toHaveCount(5);
+  await expect(buyer.locator(".add")).toHaveCount(0);
+  await expect(buyer.locator(".dock")).toHaveCount(0);
+  await expect(buyer.getByRole("link", { name: "加到日历" })).toHaveAttribute("href", `/tuan/api/offers/${id}/opens.ics?lang=zh`);
+  // (the bell: an iPhone is told once the app is on its home screen, and this one's in Safari)
+  const remind = buyer.getByRole("button", { name: "开团提醒我" });
+  await expect(remind).toHaveAttribute("aria-pressed", "false");
+  await remind.click();
+  await expect(buyer.locator(".toast")).toHaveText("先把温村好物放到手机桌面（「我的」里有怎么放），才能收到通知。");
+  await fits(buyer, "a group buy about to open");
+  // a good's own sheet has nothing to add either
+  await buyer.locator(".item", { hasText: "五常大米 10kg" }).locator(".item-open").click();
+  await expect(buyer.locator(".sheet")).toBeVisible();
+  await expect(buyer.locator(".sheet").getByRole("button", { name: /加入/ })).toHaveCount(0);
+  // its shop's page lists it as coming, and the calendar file is the opening
+  await buyer.goto(`/tuan/s/${slug}`);
+  await expect(buyer.locator(".buy", { hasText: "周六草莓团" }).locator(".buy-soon")).toHaveText(new RegExp(` ${clock} 开团$`));
+  const file = await request.get(`/tuan/api/offers/${id}/opens.ics?lang=zh`);
+  expect(file.headers()["content-type"]).toBe("text/calendar; charset=utf-8");
+  expect(await file.text()).toContain(`DTSTART:${new Date(opensAt).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`);
+
+  // inside WeChat, which can do neither: how to get a reminder, in words
+  const wechat = await phone(browser, { userAgent: WECHAT });
+  await wechat.goto(`/tuan/t/${id}`);
+  await expect(wechat.locator(".opening-when")).toBeVisible();
+  await expect(wechat.locator(".opening-acts")).toHaveCount(0);
+  await expect(wechat.locator(".opening-line")).toHaveText(/tap ··· at the top right and choose Open in Browser\.$|点右上角的「…」，选「在浏览器打开」。$/);
+
+  // the merchant opens it now: asked first, then it takes orders
+  await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "现在就开团" }).click();
+  await expect(page.locator(".sheet")).toContainText("现在开始接单");
+  await fits(page, "asking whether to open it now");
+  await page.locator(".sheet").getByRole("button", { name: "开团", exact: true }).click();
+  await expect(page.locator(".hero .state")).toHaveText(/^接单中 · /);
+  await expect(page.getByRole("button", { name: "现在就开团" })).toHaveCount(0);
+  await buyer.goto(`/tuan/t/${id}`);
+  await expect(buyer.locator(".opening")).toHaveCount(0);
+  await expect(buyer.locator(".add").first()).toBeVisible();
+  // once open, its editor says when it opened and no longer offers the time
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await expect(page.getByText(/^已经在 .* 开团。$/)).toBeVisible();
+  await expect(page.locator("label.choice", { hasText: "定时开团" })).toHaveCount(0);
+
+  // one a few seconds from its time: the page counts down by the second, then opens by itself and says so
+  const next = await start(request, { opensAt: Date.now() + 6000, title: "马上开的团" });
+  const waiting = await phone(browser);
+  await waiting.goto(next.url);
+  await expect(waiting.locator(".opening-left")).toHaveText(/^还有 0:0\d$/);
+  await expect(waiting.locator(".add")).toHaveCount(0);
+  await expect(waiting.locator(".add").first()).toBeVisible({ timeout: 15_000 });
+  await expect(waiting.locator(".opening")).toHaveCount(0);
+  await expect(waiting.locator(".toast")).toHaveText("开团了，可以下单了。");
+  await expect(waiting.locator(".hero .state")).toHaveText(/^截单 /);
+});
+
+test("定时开团 on home: the group buys put up ahead in a row of their own, each saying when it opens", async ({ browser, request }) => {
+  // (home shows the soonest to open first, only so many: this one opens before the others these tests put up)
+  const opensAt = Math.ceil((Date.now() + 20 * 60_000) / 60_000) * 60_000;
+  const at = await start(request, { opensAt, title: `周六草莓团 ${Math.random().toString(36).slice(2, 7)}` });
+  const title = (await offerOf(request, at.id)).offer.title;
+  const buyer = await phone(browser);
+  await buyer.goto("/tuan/");
+  const coming = buyer.locator(".home-block", { has: buyer.locator("#home-soon") });
+  await expect(coming.locator(".home-title")).toContainText("即将开团");
+  const card = coming.locator(".deck li", { hasText: title });
+  await expect(card.locator(".badge-soon")).toHaveText("即将开团");
+  await expect(card.locator(".deal-meta")).toHaveText(new RegExp(` ${vancouverClock(opensAt).slice(11)} 开团$`));
+  // (not among the ones open now)
+  await expect(buyer.locator(".home-block", { has: buyer.locator("#home-open") }).locator(".deck li", { hasText: title })).toHaveCount(0);
+  await fits(buyer, "home with a group buy about to open");
+  await card.locator("a").click();
+  await expect(buyer).toHaveURL(new RegExp(`${at.url}$`));
+  await expect(buyer.locator(".opening")).toBeVisible();
 });

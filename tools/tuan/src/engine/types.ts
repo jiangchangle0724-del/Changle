@@ -62,6 +62,8 @@ export interface Offer {
   note: string;
   status: OfferStatus;
   closesAt: number;
+  /** 定时开团 (src/engine/opens.ts): when it starts taking orders; none: as soon as it's put up */
+  opensAt?: number | null;
   roster: Roster;
   /** the merchant's word that the goods are in, or null */
   arrived: Arrived | null;

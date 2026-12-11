@@ -124,6 +124,14 @@ export function slotText(slot: { at: number; end: number }, lang: "zh" | "en"): 
   return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${time}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${time}`;
 }
 
+/** A moment on Vancouver's clock, with its day: "12月12日 周六 10:00", "Sat Dec 12, 10:00". */
+export function momentText(at: number, lang: "zh" | "en"): string {
+  const day = vancouverDay(at);
+  const [, month, date] = day.split("-").map(Number);
+  const week = weekdayOf(day);
+  return lang === "zh" ? `${month}月${date}日 周${WEEK_ZH[week]} ${clockOf(at)}` : `${WEEK_EN[week]} ${MONTH_EN[month - 1]} ${date}, ${clockOf(at)}`;
+}
+
 /** The weekday of a Vancouver date ("2026-12-05": 6, a Saturday). */
 export const weekdayOf = (day: string): number => new Date(`${day}T12:00:00Z`).getUTCDay();
 /** The Vancouver date so many days after this one. */

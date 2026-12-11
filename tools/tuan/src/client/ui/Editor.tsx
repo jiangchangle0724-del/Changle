@@ -20,7 +20,7 @@ import { readSlotPlan, SLOT_LENGTHS, slotDays, type SlotPlan } from "../../engin
 import { fromField, toField } from "../../engine/time";
 import { fullName, UNITS, weighed, type OfferStatus, type Roster, type RuleKind, type Unit } from "../../engine/types";
 import { ApiFail, dropDraft, getMy, getMyDoc, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer } from "../api";
-import { slotWords, t, unitName, type Key } from "../i18n";
+import { slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { soldBy } from "../i18n-my";
 import { IconBack, IconCheck, IconClose, IconNext, IconPhoto, IconPlus, money, priceText, Sheet, useLang, useTitle } from "./common";
 import { codeTerms, multiText, spendText } from "./Deals";
@@ -74,11 +74,12 @@ interface RuleDraft {
   freeFrom: number | null;
   hours: string;
 }
-/** The group buy as it is on the page. `closes`: as the date-and-time field holds it (Vancouver's clock). */
+/** The group buy as it is on the page. `closes`: as the date-and-time field holds it (Vancouver's clock); `opens` the same, 定时开团 ("" or none: as soon as it's put up). */
 interface Draft {
   title: string;
   note: string;
   closes: string;
+  opens?: string;
   roster: Roster;
   items: ItemDraft[];
   points: PointDraft[];
@@ -104,6 +105,8 @@ function draftFrom(doc: MyOfferDoc, fresh: boolean): Draft {
     title: doc.offer.title,
     note: doc.offer.note,
     closes: toField(closesAt),
+    // (定时开团: a time still ahead; a new one from an old one starts with none)
+    opens: !fresh && doc.offer.opensAt != null && doc.offer.opensAt > doc.now ? toField(doc.offer.opensAt) : "",
     roster: doc.offer.roster,
     items: doc.items.map(({ id, used, sold, ...item }) => (fresh ? item : { ...item, id, used, sold })),
     points: doc.points.map(({ id, used, ...point }) => (fresh ? point : { ...point, id, used })),
@@ -864,6 +867,8 @@ function whyNot(e: unknown, draft: Draft): string {
       return t("editErrTitle");
     case "closes":
       return t("editErrCloses");
+    case "opens":
+      return t("editErrOpens");
     case "items":
       return t("editErrItems");
     case "places":
@@ -899,6 +904,8 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [status, setStatus] = useState<OfferStatus | null>(null);
   /** changing one: when it closed as it was read */
   const [closedAt, setClosedAt] = useState<number | null>(null);
+  /** 定时开团: its opening time as it was read (null: none) */
+  const [openedAt, setOpenedAt] = useState<number | null>(null);
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
   const [store, setStore] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -922,6 +929,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         setShop(doc.shop);
         setStatus(doc.offer.status);
         setClosedAt(doc.offer.closesAt);
+        setOpenedAt(doc.offer.opensAt ?? null);
         setStore(doc.offer.kind === "store");
         setUses(doc.uses);
         setDraft(draftFrom(doc, false));
@@ -972,6 +980,15 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     setSaid(null);
   }
 
+  /** 定时开团: whether its opening time can still be set: a new one, a draft, or one put up and still to open. */
+  const mayTime = (now: number): boolean => fresh || status === "draft" || (openedAt !== null && openedAt > now);
+  /** The time the field starts at when it's turned on: tomorrow at ten, or the next hour when it closes before that. */
+  function opensStart(closes: string): string {
+    const now = Date.now();
+    const tomorrow = `${toField(now + DAY).slice(0, 11)}10:00`;
+    return (fromField(tomorrow) ?? 0) < (fromField(closes) ?? 0) ? tomorrow : toField(Math.ceil((now + 30 * 60_000) / 3_600_000) * 3_600_000);
+  }
+
   async function send(open: boolean) {
     if (!draft || !shop) return;
     const now = Date.now();
@@ -979,12 +996,17 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     const closesAt = closedAt !== null && draft.closes === toField(closedAt) ? closedAt : fromField(draft.closes);
     const ahead = closesAt !== null && (closesAt === closedAt || (closesAt > now && closesAt <= now + OPEN_FOR_MAX_MS));
     const slots = draft.slotsOn ? readSlotPlan(planOf(draft)) : null;
-    const problem = !draft.title.trim() ? t("editErrTitle") : !ahead ? t("editErrCloses") : draft.items.length === 0 ? t("editErrItems") : draft.points.length + draft.rules.length === 0 ? t("editErrPlaces") : slots === "bad" ? t("editErrSlots") : null;
+    // 定时开团: none, or a time ahead of now and before it closes (left as it was read, it goes back as it was; one that has opened keeps its own)
+    const timed = mayTime(now);
+    const opensAt = !timed ? openedAt : !draft.opens ? null : openedAt !== null && draft.opens === toField(openedAt) ? openedAt : fromField(draft.opens);
+    const opensOk = !timed || !draft.opens || (opensAt !== null && opensAt > now && closesAt !== null && opensAt < closesAt);
+    const problem = !draft.title.trim() ? t("editErrTitle") : !ahead ? t("editErrCloses") : !opensOk ? t("editErrOpens") : draft.items.length === 0 ? t("editErrItems") : draft.points.length + draft.rules.length === 0 ? t("editErrPlaces") : slots === "bad" ? t("editErrSlots") : null;
     if (problem || closesAt === null) return setSaid(problem);
     const doc = {
       title: draft.title.trim(),
       note: draft.note,
       closesAt,
+      opensAt,
       roster: draft.roster,
       open,
       items: draft.items.map(({ used: _used, sold: _sold, ...item }) => item),
@@ -1125,6 +1147,27 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           <section class="panel">
             <div class="stack">
               <h2 class="panel-title">{t(store ? "storeStep3" : "editStep3")}</h2>
+              {/* 定时开团: put up now, taking orders from a set time (src/engine/opens.ts); once it has opened, the time stays */}
+              {!store && mayTime(Date.now()) && (
+                <>
+                  <label class="choice choice-tick">
+                    <input type="checkbox" name="opens-on" checked={!!draft.opens} onChange={(event) => setDraft({ ...draft, opens: event.currentTarget.checked ? opensStart(draft.closes) : "" })} />
+                    <span class="tick" aria-hidden="true">
+                      <IconCheck size={14} />
+                    </span>
+                    <span class="choice-what">
+                      {t("opensSet")}
+                      <span class="hint">{t("opensSetLine")}</span>
+                    </span>
+                  </label>
+                  {draft.opens && (
+                    <Field label={t("ownerOpensAt")}>
+                      <input type="datetime-local" name="opens" value={draft.opens} onInput={(event) => setDraft({ ...draft, opens: event.currentTarget.value })} />
+                    </Field>
+                  )}
+                </>
+              )}
+              {!store && !mayTime(Date.now()) && openedAt !== null && <p class="hint">{t("opensOpened", { when: whenText(openedAt) })}</p>}
               {!store && (
                 <Field label={t("ownerCloses")}>
                   <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
@@ -1205,7 +1248,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
               {fresh || status === "draft" ? (
                 <>
                   <button type="button" class="btn btn-primary btn-block btn-lg" disabled={busy} onClick={() => void send(true)}>
-                    {t("openDraft")}
+                    {t(draft.opens ? "editAnnounce" : "openDraft")}
                   </button>
                   <button type="button" class="btn btn-quiet btn-block" disabled={busy} onClick={() => void send(false)}>
                     {t("editKeepDraft")}

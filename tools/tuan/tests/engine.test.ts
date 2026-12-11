@@ -624,6 +624,12 @@ describe("the 接龙 text a merchant pastes into a group", () => {
     expect(chainText(withDeals, "大米团（测试）", [], link, words)).not.toMatch(/满减|NEW10/);
   });
 
+  it("定时开团: says when it opens above when it closes, while the page gives the words for it", () => {
+    const lines = chainText(book(), "大米团（测试）", [], link, { ...words, opens: "开团：11月19日 周三 10:00（到点才能下单，可以先点链接设提醒）" }).split("\n");
+    expect(lines.slice(0, 4)).toEqual(["【大米团（测试）】本周大米团 · 周五到货", "开团：11月19日 周三 10:00（到点才能下单，可以先点链接设提醒）", "截单：11月21日 周五 20:00", "下单：https://changle.ca/tuan/t/aaaa2222"]);
+    expect(chainText(book(), "大米团（测试）", [], link, words).split("\n")[1]).toBe("截单：11月21日 周五 20:00");
+  });
+
   it("says what a case holds before anyone orders, then what it still wants, and nothing once it's just full", () => {
     const b = book();
     const cased = (sold: number) => ({ ...b, items: b.items.map((item) => (item.id === "lamb" ? { ...item, case: 30_000, sold } : item)) });
@@ -704,7 +710,7 @@ describe("who is shown what", () => {
   it("shows the public the goods, what's left and who's in, never a phone number", () => {
     b.items[0].sold = 38_000;
     const page = offerPage(b, [{ seq: 7, name: "王阿姨", pieces: 2 }], NOW);
-    expect(page.offer).toEqual({ id: "aaaa2222", kind: "group", title: "本周大米团 · 周五到货", note: "", closesAt: NOW + 86_400_000, state: "open", roster: "names", arrived: null });
+    expect(page.offer).toEqual({ id: "aaaa2222", kind: "group", title: "本周大米团 · 周五到货", note: "", closesAt: NOW + 86_400_000, opensAt: null, state: "open", roster: "names", arrived: null });
     expect(page.items[0]).toEqual({ id: "rice", section: "米面", name: "五常大米 10kg", variant: "", detail: "当季新米", photo: null, photos: [], price: 3800, compareAt: null, sale: null, multi: null, unit: "bag", step: 1000, least: 1000, left: 2000, perBuyer: null, case: null, held: null, allergens: "", ordered: 0 });
     expect(page.items[1].left).toBeNull();
     expect(page.roster).toEqual([{ seq: 7, name: "王阿姨", pieces: 2 }]);

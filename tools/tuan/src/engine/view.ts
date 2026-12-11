@@ -6,12 +6,14 @@ import { slotDays, slotOf } from "./slots";
 import type { BuyerOrder, OfferPage, OfferState, OrderPage, RosterRow } from "../api";
 import { couponsOf, hasCodes, spendSteps } from "./deals";
 import { lineAmount } from "./money";
+import { isSoon, opensAhead } from "./opens";
 import { buyerMayChange, isOpen, leftOf } from "./order";
 import { tailOf } from "./phone";
 import { pricedAt } from "./sale";
 import type { OfferBook, Order } from "./types";
 
-export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): OfferState => (book.shop.status !== "live" ? "paused" : isOpen(book, now) ? "open" : "closed");
+/** paused: its shop isn't taking orders; soon: 定时开团, put up and still to open (src/engine/opens.ts). */
+export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): OfferState => (book.shop.status !== "live" ? "paused" : isOpen(book, now) ? "open" : isSoon(book.offer, now) ? "soon" : "closed");
 
 /** One order's line in the public list. */
 export type RosterEntry = Pick<Order, "seq" | "name" | "pieces">;
@@ -22,7 +24,7 @@ export function offerPage(book: OfferBook, standing: readonly RosterEntry[], now
   const roster: RosterRow[] = offer.roster === "off" ? [] : standing.map((order) => ({ seq: order.seq, name: offer.roster === "names" ? order.name : null, pieces: order.pieces }));
   return {
     shop: { slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, permit: shop.permit, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now) },
-    offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived },
+    offer: { id: offer.id, kind: offer.kind, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf(book, now), roster: offer.roster, arrived: offer.arrived },
     items: book.items.map((item) => ({
       id: item.id,
       section: item.section,

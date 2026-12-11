@@ -10,6 +10,8 @@ import { fullName, weighed, type OfferBook, type Order, type Unit } from "./type
 export interface ChainWords {
   /** "截单：11月21日 周五 20:00" */
   closes: string;
+  /** 定时开团, while it's still to open: "开团：11月19日 周三 10:00（到点才能下单）" (without it, no line) */
+  opens?: string;
   /** "下单：https://…" */
   link: (link: string) => string;
   /** "接龙（3 单）" */
@@ -47,7 +49,7 @@ const flat = (value: string): string => value.replace(/\s+/g, " ").trim();
 export function chainText(book: Pick<OfferBook, "offer" | "items"> & Partial<Pick<OfferBook, "deals">>, shop: string, orders: readonly Order[], link: string, words: ChainWords, now?: number): string {
   const { offer } = book;
   const steps = spendSteps(book.deals ?? []);
-  const out = [`【${flat(shop)}】${flat(offer.title)}`, words.closes, ...(steps.length && words.deals ? [words.deals(steps)] : []), words.link(link), ""];
+  const out = [`【${flat(shop)}】${flat(offer.title)}`, ...(words.opens ? [words.opens] : []), words.closes, ...(steps.length && words.deals ? [words.deals(steps)] : []), words.link(link), ""];
 
   const qty = (unit: Unit, amount: number): string => (weighed(unit) ? `${amountText(amount)} ${words.unit[unit]}` : amountText(amount));
   const sections: string[] = [];

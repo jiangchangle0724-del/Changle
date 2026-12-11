@@ -19,8 +19,8 @@ import { ORDERS_PER_PHONE } from "../src/engine/order";
 import { vancouverDay, vancouverTime } from "../src/engine/time";
 import { networkOf, sha256 } from "../src/server/gate";
 import { sendSummaries } from "../src/server/notify";
-import { actPass, askReviews, pushKeys, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
-import { clockOf } from "../src/engine/slots";
+import { actPass, askReviews, pushKeys, remindOpens, remindSlots, tellGifts, tellKeepers, tellShopKeepers } from "../src/server/push";
+import { clockOf, momentText } from "../src/engine/slots";
 import { statements } from "../src/server/schema";
 import type { Notice } from "../src/server/mail";
 import { whoKey } from "../src/server/who";
@@ -482,7 +482,7 @@ describe("a shop's own page", () => {
     expect(shop.data.shop).toEqual({ slug: at.slug, name: "大米团（测试）", kind: "leader", about: "", contact: "微信 rice-test", pay: "e-Transfer: pay@example.com\n备注订单号", permit: "", tagline: "", look: { theme: "clean", color: "amber", font: "sans", cover: null, logo: null, parts: ["goods", "buys", "about", "gallery", "hours", "contact"], gallery: [], hours: "", wechat: "", instagram: "", phone: "" }, stamps: null, invite: null, notice: null });
     expect(shop.data.offers.map((one) => [one.id, one.title, one.state])).toEqual([[later.data.id, "下周的团", "open"], [at.id, "本周大米团 · 周五到货", "closed"]]);
     // nothing about orders or buyers
-    expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "photo", "state", "title"]);
+    expect(Object.keys(shop.data.offers[0]).sort()).toEqual(["closesAt", "goods", "id", "opensAt", "photo", "state", "title"]);
     expect(said(await get(`/shops/no-such-shop`))).toBe("404 notfound");
     expect(said(await get(`/shops/Not%20A%20Shop`))).toBe("404 notfound");
   });
@@ -555,6 +555,7 @@ describe("the tool's home", () => {
       id: at.id,
       title: "本周大米团 · 周五到货",
       closesAt: (await page(at)).offer.closesAt,
+      opensAt: null,
       shop: { slug: at.slug, name: "大米团（测试）", kind: "leader" },
       orders: 1,
       photo: null,
@@ -826,7 +827,7 @@ describe("changing a group buy", () => {
     // read, then someone orders the eggs, then the change that drops the eggs arrives: as the tables see it
     const { saveEdit } = await import("../src/server/store");
     await place(at, [["土鸡蛋", 1000]]);
-    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], slots: null, gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
+    const plan = { title: doc.offer.title, note: doc.offer.note, closesAt: doc.offer.closesAt, opensAt: null, roster: doc.offer.roster, publish: false, items: [], points: [], rules: [], deals: [], slots: null, gone: { items: [at.item("土鸡蛋")], points: [], rules: [] } };
     expect(await saveEdit(env.DB, at.id, plan, () => makeCode(rand, 10, true), Date.now())).toBe(false);
     expect((await page(at)).items).toHaveLength(5);
     // …and a limit set below what has just been ordered
@@ -2120,7 +2121,7 @@ describe("补货和上新 (what's new at shops a phone kept)", () => {
     const mine = news.shops[0];
     expect(mine).toMatchObject({ name: "大米团（测试）", store, color: "amber", logo: null });
     expect(mine.goods.map((good) => good.name).sort()).toEqual(doc.items.map((item) => item.name).filter((name) => !name.startsWith("五常大米")).sort());
-    expect(mine.offers).toEqual([{ id: at.id, title: doc.title, closesAt: expect.any(Number) }]);
+    expect(mine.offers).toEqual([{ id: at.id, title: doc.title, closesAt: expect.any(Number), opensAt: null }]);
     // (the other shop has a group buy and no goods of its own)
     expect(news.shops[1]).toMatchObject({ store: null, goods: [], offers: [{ id: other.id }] });
     // a group buy that has closed isn't news
@@ -2272,7 +2273,7 @@ describe("who may do what", () => {
     expect(home.me).toEqual({ name: "团长", email: "leader@example.com", owner: false });
     const shop = home.shops.find((s) => s.slug === at.slug)!;
     expect(shop).toMatchObject({ name: "大米团（测试）", kind: "leader", status: "live" });
-    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), orders: 2, fresh: 2, issues: 0, total: 7600 + 1350 }]);
+    expect(shop.offers).toEqual([{ id: at.id, kind: "group", title: "本周大米团 · 周五到货", status: "open", closesAt: expect.any(Number), opensAt: null, orders: 2, fresh: 2, issues: 0, total: 7600 + 1350 }]);
 
     // someone with an account and no shop here sees none of it
     expect((await get<MyHome>("/my", { session: SESSION.visitor })).data.shops.some((s) => s.slug === at.slug)).toBe(false);
@@ -3627,5 +3628,282 @@ describe("手机推送", () => {
     expect(said(await post(`/my/offers/${at.id}`, { do: "arrived", note: "Sat 11–1" }, { session: SESSION.leader }))).toBe("ok");
     expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
     expect(await pushed()).toEqual([]);
+  });
+
+  // ---------- 定时开团和开团提醒 (src/engine/opens.ts) ----------
+  const HOUR = 3_600_000;
+  /** A whole minute so long from now (a calendar file says times to the second). */
+  const minuteIn = (ms: number) => Math.ceil((Date.now() + ms) / 60_000) * 60_000;
+  /** The phones still waiting to be told these group buys opened. */
+  const openSubs = async (...ats: { id: string }[]) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM push_subs WHERE kind = 'offer' AND ref IN (${ats.map(() => "?").join(", ")})`).bind(...ats.map((at) => at.id)).first<{ n: number }>())?.n;
+  const toldOf = async (at: Started) => (await env.DB.prepare("SELECT opens_told FROM offers WHERE id = ?").bind(at.id).first<{ opens_told: number }>())?.opens_told;
+
+  it("定时开团: a group buy put up ahead shows as about to open everywhere, its goods and prices to look at, and takes no order until its time", async () => {
+    const opensAt = minuteIn(2 * HOUR);
+    // (its millet on sale from now, for the day)
+    const at = await start({ opensAt, items: offerDoc(Date.now() + DAY).items.map((item, n) => (n === 2 ? { ...item, sale: { price: 700, from: Date.now() - 60_000, until: Date.now() + DAY } } : item)) });
+    const shown = await page(at);
+    expect(shown.offer).toMatchObject({ state: "soon", opensAt });
+    expect(shown.items.map((item) => item.price)).toEqual([3800, 2250, 700, 1350, 1699]);
+    expect(said(await place(at, [["五常大米", 1000]]))).toBe("409 closed");
+    // its shop's page: a card of its own with its goods, saying when it opens
+    const shop = (await get<ShopPage>(`/shops/${at.slug}`)).data;
+    expect(shop.offers).toMatchObject([{ id: at.id, state: "soon", opensAt, goods: expect.arrayContaining(["五常大米 10kg"]) }]);
+    // home: listed with when it opens, and not counted among its shop's group buys open now
+    // (the other tests' shops aside: home shows only so many)
+    await env.DB.prepare("UPDATE shops SET listed = 0 WHERE slug != ?").bind(at.slug).run();
+    const home = (await get<HomePage>("/home")).data;
+    expect(home.offers.find((one) => one.id === at.id)).toMatchObject({ opensAt, orders: 0 });
+    expect(home.shops.find((one) => one.slug === at.slug)).toMatchObject({ open: 0 });
+    // its goods aren't among what can be ordered now: the search, home's 限时特价, 为你推荐 at a shop kept, a good kept
+    const found = async () => (await get<SearchPage>(`/search?q=${encodeURIComponent("五常大米")}`)).data.goods.filter((good) => good.offerId === at.id).length;
+    const onSale = async () => (await get<HomePage>("/home")).data.sales.filter((good) => good.offerId === at.id).length;
+    const forYou = async () => (await post<ForYouPage>("/foryou", { shops: [at.slug] })).data.goods.filter((good) => good.offerId === at.id).length;
+    const keptOpen = async () => (await post<LookPage>("/goods/look", { goods: [{ offerId: at.id, itemId: at.item("五常大米") }] })).data.goods.map((good) => good?.left);
+    expect([await found(), await onSale(), await forYou(), await keptOpen()]).toEqual([0, 0, 0, [false]]);
+    // its merchant sees when it opens, and that no phone asked yet
+    expect(await sheets(at)).toMatchObject({ offer: { opensAt }, reminders: 0 });
+    expect((await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug)!.offers).toMatchObject([{ id: at.id, opensAt }]);
+    // its time comes: open, with nothing run
+    await env.DB.prepare("UPDATE offers SET opens_at = ? WHERE id = ?").bind(Date.now() - 1000, at.id).run();
+    expect((await page(at)).offer).toMatchObject({ state: "open", opensAt: null });
+    expect((await get<ShopPage>(`/shops/${at.slug}`)).data.offers).toMatchObject([{ id: at.id, state: "open", opensAt: null }]);
+    expect((await get<HomePage>("/home")).data.shops.find((one) => one.slug === at.slug)).toMatchObject({ open: 1 });
+    expect([await found(), await onSale(), await keptOpen()]).toEqual([1, 1, [true]]);
+    expect(await forYou()).toBeGreaterThan(0);
+    expect((await place(at, [["五常大米", 1000]])).status).toBe(201);
+  });
+
+  it("定时开团 on home: the ones put up ahead have a place of their own, the soonest to open first, however many are open", async () => {
+    const lead = { session: SESSION.leader };
+    const at = await start();
+    await env.DB.prepare("UPDATE shops SET listed = 0 WHERE slug != ?").bind(at.slug).run();
+    // (forty more open ones: home shows forty of the forty-one)
+    for (let n = 0; n < 40; n++) expect((await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY + n * 1000), title: `团 ${n}` }, lead)).status).toBe(201);
+    const [first, second] = [minuteIn(HOUR), minuteIn(2 * HOUR)];
+    const later = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + 2 * DAY), title: "更晚的预告团", opensAt: second }, lead)).data.id;
+    const sooner = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + 3 * DAY), title: "预告团", opensAt: first }, lead)).data.id;
+    const { offers } = (await get<HomePage>("/home")).data;
+    expect(offers).toHaveLength(42);
+    expect(offers.slice(0, 40).every((one) => one.opensAt === null)).toBe(true);
+    expect(offers.slice(40).map((one) => [one.id, one.opensAt])).toEqual([[sooner, first], [later, second]]);
+  });
+
+  it("定时开团: an opening time has to be before the closing time; one already past just opens at once", async () => {
+    const lead = { session: SESSION.leader };
+    const at = await start();
+    const closesAt = Date.now() + DAY;
+    const send = (opensAt: unknown) => post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(closesAt), opensAt }, lead);
+    expect(said(await send(closesAt))).toBe("400 opens");
+    expect(said(await send(closesAt + DAY))).toBe("400 opens");
+    expect(said(await send(closesAt - 1))).toBe("ok");
+    expect(said(await send("tomorrow"))).toBe("400 opens");
+    const past = await send(Date.now() - HOUR);
+    expect(past.status).toBe(201);
+    expect((await get<OfferPage>(`/offers/${past.data.id}`)).data.offer).toMatchObject({ state: "open", opensAt: null });
+    expect((await get<MyOfferPage>(`/my/offers/${past.data.id}`, lead)).data.offer.opensAt).toBeNull();
+  });
+
+  it("开团提醒: the phones that asked are told when it opens, once, each in its language; the run just before its time says when", async () => {
+    const opensAt = minuteIn(2 * HOUR);
+    const at = await start({ opensAt, title: "周六草莓团" });
+    const zh = await phone("zh");
+    const en = await phone("en");
+    const ask = (who: { sub: unknown }, on: boolean, lang = "zh") => post<PushState>(`/offers/${at.id}/push`, { do: on ? "on" : "off", sub: who.sub, lang });
+    expect((await ask(zh, true)).data).toEqual({ on: true });
+    expect((await ask(en, true, "en")).data).toEqual({ on: true });
+    // (asked twice: kept once)
+    expect((await ask(zh, true)).data).toEqual({ on: true });
+    expect(said(await post(`/offers/${at.id}/push`, { do: "on" }))).toBe("400 bad");
+    expect(said(await post("/offers/zzzz9999/push", { do: "on", sub: zh.sub }))).toBe("404 notfound");
+    // one that asks no more isn't told
+    const gone = await phone("gone");
+    expect((await ask(gone, true)).data).toEqual({ on: true });
+    expect((await ask(gone, false)).data).toEqual({ on: false });
+    expect((await sheets(at)).reminders).toBe(2);
+    await pushed();
+    // well before its time: nothing
+    expect(await remindOpens(env, Date.now())).toBe(0);
+    expect(await remindOpens(env, opensAt - 6 * 60_000)).toBe(0);
+    expect(await pushed()).toEqual([]);
+    // the run nearest its time, a few minutes before: told, with the time
+    expect(await remindOpens(env, opensAt - 4 * 60_000)).toBe(2);
+    const all = await pushed();
+    expect(to(all, gone.endpoint)).toEqual([]);
+    const [first] = to(all, zh.endpoint);
+    expect(first.headers).toMatchObject({ urgency: "high" });
+    expect(await zh.read(first)).toEqual({ t: `${clockOf(opensAt)} 开团：周六草莓团`, b: `大米团（测试） · 截单 ${momentText((await page(at)).offer.closesAt, "zh")}`, u: `/tuan/t/${at.id}`, g: `opens-${at.id}` });
+    expect((await en.read(to(all, en.endpoint)[0])).t).toBe(`Opens at ${clockOf(opensAt)}: 周六草莓团`);
+    // once: the phones are let go and the group buy marked told
+    expect(await remindOpens(env, opensAt + 60_000)).toBe(0);
+    expect(await pushed()).toEqual([]);
+    expect([await openSubs(at), await toldOf(at)]).toEqual([0, 1]);
+  });
+
+  it("开团提醒: the timer tells at the opening, a second group buy's word for the same phone waits for the next run, and one that has opened takes no more asks", async () => {
+    const at = await start({ opensAt: minuteIn(HOUR), title: "周六草莓团" });
+    const other = await start({ opensAt: minuteIn(2 * HOUR), title: "周日海鲜团" });
+    const mine = await phone("opens");
+    const ask = (id: string) => post<PushState>(`/offers/${id}/push`, { do: "on", sub: mine.sub, lang: "zh" });
+    expect([(await ask(at.id)).data, (await ask(other.id)).data]).toEqual([{ on: true }, { on: true }]);
+    await pushed();
+    const heard = async () => (await Promise.all(to(await pushed(), mine.endpoint).map(mine.read))).map((one) => one.t);
+    const timer = () => worker.scheduled({} as ScheduledController, env);
+    await timer();
+    expect(await heard()).toEqual([]);
+    // (both come to their time)
+    await env.DB.prepare("UPDATE offers SET opens_at = ? WHERE id = ?").bind(Date.now() - 2000, at.id).run();
+    await env.DB.prepare("UPDATE offers SET opens_at = ? WHERE id = ?").bind(Date.now() - 1000, other.id).run();
+    await timer();
+    expect(await heard()).toEqual(["开团了：周六草莓团"]);
+    expect([await toldOf(at), await toldOf(other), await openSubs(at, other)]).toEqual([1, 0, 1]);
+    await timer();
+    expect(await heard()).toEqual(["开团了：周日海鲜团"]);
+    expect([await toldOf(other), await openSubs(at, other)]).toEqual([1, 0]);
+    await timer();
+    expect(await heard()).toEqual([]);
+    // open now: an ask keeps nothing, and says so
+    expect((await ask(at.id)).data).toEqual({ on: false });
+    expect(await openSubs(at, other)).toBe(0);
+  });
+
+  it("开团提醒: one closed by hand, or at a shop that isn't taking orders, tells nobody; asks left by one that closed go with it", async () => {
+    const lead = { session: SESSION.leader };
+    const at = await start({ opensAt: minuteIn(HOUR), title: "周六草莓团" });
+    const mine = await phone("shut");
+    expect((await post<PushState>(`/offers/${at.id}/push`, { do: "on", sub: mine.sub, lang: "zh" })).data).toEqual({ on: true });
+    expect(said(await post(`/my/offers/${at.id}`, { do: "close" }, lead))).toBe("ok");
+    expect((await page(at)).offer.state).toBe("closed");
+    await env.DB.prepare("UPDATE offers SET opens_at = ? WHERE id = ?").bind(Date.now() - 1000, at.id).run();
+    await pushed();
+    expect(await remindOpens(env, Date.now())).toBe(0);
+    expect(await pushed()).toEqual([]);
+    expect(await openSubs(at)).toBe(1);
+    // opened again after its time: its phones hear then
+    expect(said(await post(`/my/offers/${at.id}`, { do: "open" }, lead))).toBe("ok");
+    expect(await remindOpens(env, Date.now())).toBe(1);
+    expect((await Promise.all(to(await pushed(), mine.endpoint).map(mine.read))).map((one) => one.t)).toEqual(["开团了：周六草莓团"]);
+    // an ask left behind by a group buy that closed goes when the next opening is told
+    const old = await start({ opensAt: minuteIn(HOUR) });
+    expect((await post<PushState>(`/offers/${old.id}/push`, { do: "on", sub: mine.sub, lang: "zh" })).data).toEqual({ on: true });
+    await env.DB.prepare("UPDATE offers SET closes_at = ? WHERE id = ?").bind(Date.now() - 1000, old.id).run();
+    const next = await start({ opensAt: minuteIn(HOUR) });
+    await env.DB.prepare("UPDATE offers SET opens_at = ? WHERE id = ?").bind(Date.now() - 1000, next.id).run();
+    expect(await openSubs(old)).toBe(1);
+    expect(await remindOpens(env, Date.now())).toBe(0);
+    expect([await openSubs(old), await toldOf(next), await toldOf(old)]).toEqual([0, 1, 0]);
+  });
+
+  it("现在就开团: its merchant opens one put up ahead without waiting, and the phones that asked hear at once", async () => {
+    const lead = { session: SESSION.leader };
+    const at = await start({ opensAt: minuteIn(12 * HOUR), title: "周六草莓团" });
+    const mine = await phone("early");
+    expect((await post<PushState>(`/offers/${at.id}/push`, { do: "on", sub: mine.sub, lang: "zh" })).data).toEqual({ on: true });
+    await pushed();
+    expect(said(await post(`/my/offers/${at.id}`, { do: "opennow" }))).toBe("401 signin");
+    expect(said(await post(`/my/offers/${at.id}`, { do: "opennow" }, { session: SESSION.visitor }))).toBe("403 forbidden");
+    expect((await page(at)).offer.state).toBe("soon");
+    const before = Date.now();
+    const opened = await post<MyOfferPage>(`/my/offers/${at.id}`, { do: "opennow" }, lead);
+    expect(opened.status).toBe(200);
+    expect(opened.data.offer.opensAt).toBeGreaterThanOrEqual(before);
+    expect(opened.data.offer.opensAt).toBeLessThanOrEqual(Date.now());
+    expect(opened.data.reminders).toBe(0);
+    expect((await page(at)).offer).toMatchObject({ state: "open", opensAt: null });
+    expect((await Promise.all(to(await pushed(), mine.endpoint).map(mine.read))).map((one) => one.t)).toEqual(["开团了：周六草莓团"]);
+    expect((await place(at, [["五常大米", 1000]])).status).toBe(201);
+    // again: it wasn't waiting, so nothing more happens
+    const again = await post<MyOfferPage>(`/my/offers/${at.id}`, { do: "opennow" }, lead);
+    expect(again.data.offer.opensAt).toBe(opened.data.offer.opensAt);
+    expect(to(await pushed(), mine.endpoint)).toEqual([]);
+  });
+
+  it("定时开团: its time can be moved or taken off until it comes (a moved time is told anew), and stays once it has opened", async () => {
+    const lead = { session: SESSION.leader };
+    const opensAt = minuteIn(3 * 60_000);
+    const at = await start({ opensAt, title: "周六草莓团" });
+    const doc = async () => (await get<MyOfferDoc>(`/my/offers/${at.id}/doc`, lead)).data;
+    const strip = <T extends { used?: boolean; sold?: number }>({ used: _used, sold: _sold, ...rest }: T) => rest;
+    const send = async (more: Record<string, unknown>) => {
+      const had = await doc();
+      return post(`/my/offers/${at.id}/doc`, { title: had.offer.title, note: had.offer.note, closesAt: had.offer.closesAt, opensAt: had.offer.opensAt, roster: had.offer.roster, open: true, items: had.items.map(strip), points: had.points.map(strip), rules: had.rules.map(strip), deals: had.deals, ...more }, lead);
+    };
+    expect((await doc()).offer.opensAt).toBe(opensAt);
+    const mine = await phone("moved");
+    const ask = () => post<PushState>(`/offers/${at.id}/push`, { do: "on", sub: mine.sub, lang: "zh" });
+    const heard = async () => (await Promise.all(to(await pushed(), mine.endpoint).map(mine.read))).map((one) => one.t);
+    expect((await ask()).data).toEqual({ on: true });
+    await pushed();
+    // (three minutes off: the run now tells, with the time)
+    expect(await remindOpens(env, Date.now())).toBe(1);
+    expect(await heard()).toEqual([`${clockOf(opensAt)} 开团：周六草莓团`]);
+    expect(await toldOf(at)).toBe(1);
+    // saved as it is: still told
+    expect(said(await send({}))).toBe("ok");
+    expect(await toldOf(at)).toBe(1);
+    // moved two hours on: not told of that yet, and a phone that asks again hears at the new time
+    const later = minuteIn(2 * HOUR);
+    expect(said(await send({ opensAt: later }))).toBe("ok");
+    expect((await page(at)).offer).toMatchObject({ state: "soon", opensAt: later });
+    expect(await toldOf(at)).toBe(0);
+    expect((await ask()).data).toEqual({ on: true });
+    expect(await remindOpens(env, Date.now())).toBe(0);
+    expect(await remindOpens(env, later)).toBe(1);
+    expect(await heard()).toEqual(["开团了：周六草莓团"]);
+    // not at or past its closing time
+    expect(said(await send({ opensAt: (await doc()).offer.closesAt }))).toBe("400 opens");
+    // taken off: it opens now
+    expect(said(await send({ opensAt: null }))).toBe("ok");
+    expect((await page(at)).offer).toMatchObject({ state: "open", opensAt: null });
+    // once open it stays open, whatever time is sent
+    expect(said(await send({ opensAt: minuteIn(HOUR) }))).toBe("ok");
+    expect((await page(at)).offer).toMatchObject({ state: "open", opensAt: null });
+    expect((await place(at, [["五常大米", 1000]])).status).toBe(201);
+  });
+
+  it("定时开团: a draft keeps its opening time, and put up before it shows as about to open", async () => {
+    const lead = { session: SESSION.leader };
+    const opensAt = minuteIn(2 * HOUR);
+    const at = await start({ opensAt, open: false });
+    expect(said(await get(`/offers/${at.id}`))).toBe("404 notfound");
+    expect((await sheets(at)).offer).toMatchObject({ status: "draft", opensAt });
+    expect(said(await post(`/offers/${at.id}/push`, { do: "on", sub: (await phone("draft")).sub, lang: "zh" }))).toBe("404 notfound");
+    expect(said(await post(`/my/offers/${at.id}`, { do: "open" }, lead))).toBe("ok");
+    expect((await page(at)).offer).toMatchObject({ state: "soon", opensAt });
+  });
+
+  it("加到日历: the opening as a calendar file, while it's still to open", async () => {
+    const opensAt = minuteIn(2 * HOUR);
+    const at = await start({ opensAt, title: "周六草莓团" });
+    const read = (id: string, lang = "") => worker.fetch(new Request(`https://changle.ca/tuan/api/offers/${id}/opens.ics${lang}`, { headers: { "cf-connecting-ip": network } }), env);
+    const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    const res = await read(at.id, "?lang=en");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toBe(`inline; filename="opens-${at.id}.ics"`);
+    const lines = (await res.text()).replace(/\r\n /g, "").split("\r\n");
+    expect(lines).toEqual(expect.arrayContaining([`UID:opens-${at.id}@changle.ca`, `DTSTART:${stamp(opensAt)}`, `DTEND:${stamp(opensAt + 30 * 60_000)}`, "SUMMARY:Opens: 周六草莓团 (大米团（测试）)", `URL:https://changle.ca/tuan/t/${at.id}`, "TRIGGER:-PT5M"]));
+    expect((await (await read(at.id)).text()).replace(/\r\n /g, "")).toContain("SUMMARY:开团：周六草莓团（大米团（测试））");
+    // one taking orders already has none; nor one that isn't there
+    await env.DB.prepare("UPDATE offers SET opens_at = ? WHERE id = ?").bind(Date.now() - 1000, at.id).run();
+    expect((await read(at.id)).status).toBe(404);
+    expect((await read((await start()).id)).status).toBe(404);
+    expect((await read("zzzz9999")).status).toBe(404);
+  });
+
+  it("上新提醒: a kept shop's group buy put up ahead is said as coming, with when it opens; its news says so too", async () => {
+    const lead = { session: SESSION.leader };
+    const at = await start();
+    const keeper = await phone("ahead");
+    expect((await post<PushState>("/shops/push", { do: "on", sub: keeper.sub, lang: "zh", shops: [at.slug] })).data).toEqual({ on: true, shops: 1 });
+    await pushed();
+    const opensAt = minuteIn(DAY);
+    const made = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + 3 * DAY), title: "周六草莓团", open: true, opensAt }, lead)).data.id;
+    await tellShopKeepers(env, Date.now());
+    const told = (await Promise.all(to(await pushed(), keeper.endpoint).map(keeper.read))).map((one) => `${one.t} | ${one.b} | ${one.u}`);
+    expect(told).toEqual([`你收藏的店有新团预告 | 大米团（测试） · 周六草莓团 · ${momentText(opensAt, "zh")} 开团 | /tuan/t/${made}`]);
+    const news = (await post<NewsPage>("/shops/news", { slugs: [at.slug] })).data.shops[0];
+    expect(news.offers.find((one) => one.id === made)).toMatchObject({ title: "周六草莓团", opensAt });
+    expect(news.offers.find((one) => one.id === at.id)).toMatchObject({ opensAt: null });
   });
 });

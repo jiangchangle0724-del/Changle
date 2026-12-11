@@ -8,9 +8,10 @@
 //   - A phone its push service says is gone (404, 410) is let go, wherever it was kept.
 // The tests send to a stand-in push service instead (the PUSH_SINK binding: vitest.config.ts),
 // which only they have; with it, its host (push.test) is the one more a phone may give.
-import { giftMessage, GOODS_PER_PHONE, keptMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import { giftMessage, GOODS_PER_PHONE, keptMessage, opensMessage, orderMessage, ORDERS_PER_PHONE, PUSH_SENDS_MAX, readLang, reviewAskMessage, SHOPS_PER_PHONE, shopNewsMessage, SUBS_PER_ACCOUNT, SUBS_PER_ORDER, type PushLang, type PushMessage, type PushSub, type ShopNewsNow } from "../engine/push";
+import { OPENS_EARLY_MS, OPENS_PER_PHONE, OPENS_PHONES_PER_RUN } from "../engine/opens";
 import type { OfferBook } from "../engine/types";
-import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, ordersOfNumber, reviewsDue, slotsSoon, untoldGifts } from "./store";
+import { loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, opensDue, ordersOfNumber, reviewsDue, slotsSoon, untoldGifts } from "./store";
 
 /** The record size this sends with: every message here is one record, well under it. */
 const RECORD_SIZE = 4096;
@@ -143,10 +144,10 @@ export async function readActPass(keys: PushKeys, pass: unknown, now: number): P
 
 // ---------- the phones that asked ----------
 
-export type PushKind = "merchant" | "order" | "good" | "shop";
+export type PushKind = "merchant" | "order" | "good" | "shop" | "offer";
 export interface KeptSub extends PushSub {
   lang: PushLang;
-  /** the account's email, or the order's code */
+  /** the account's email, the order's code, or (开团提醒) the group buy's id */
   ref: string;
 }
 
@@ -195,6 +196,19 @@ export async function keepShopSub(db: D1Database, slug: string, sub: PushSub, la
     db
       .prepare("DELETE FROM push_subs WHERE kind = 'shop' AND endpoint = ?1 AND ref NOT IN (SELECT ref FROM push_subs WHERE kind = 'shop' AND endpoint = ?1 ORDER BY created_at DESC LIMIT ?2)")
       .bind(sub.endpoint, SHOPS_PER_PHONE),
+  ]);
+}
+
+/** A phone asks to be told when a group buy put up ahead opens (开团提醒我): once, at its opening; the oldest asks beyond the limit let go. */
+export async function keepOpenSub(db: D1Database, offerId: string, sub: PushSub, lang: PushLang, now: number): Promise<void> {
+  await db.batch([
+    db
+      .prepare("INSERT INTO push_subs (kind, ref, endpoint, p256dh, auth, lang, created_at) VALUES ('offer', ?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (kind, ref, endpoint) DO UPDATE SET p256dh = ?3, auth = ?4, lang = ?5, created_at = ?6")
+      .bind(offerId, sub.endpoint, sub.p256dh, sub.auth, lang, now),
+    db.prepare("UPDATE push_subs SET p256dh = ?2, auth = ?3 WHERE endpoint = ?1").bind(sub.endpoint, sub.p256dh, sub.auth),
+    db
+      .prepare("DELETE FROM push_subs WHERE kind = 'offer' AND endpoint = ?1 AND ref NOT IN (SELECT ref FROM push_subs WHERE kind = 'offer' AND endpoint = ?1 ORDER BY created_at DESC LIMIT ?2)")
+      .bind(sub.endpoint, OPENS_PER_PHONE),
   ]);
 }
 
@@ -288,6 +302,46 @@ export async function remindSlots(env: Env, now: number): Promise<void> {
   // (marked first: a run cut short tells no one twice)
   await markSlotsTold(env.DB, told, now);
   await sendPushes(env, sends, now);
+}
+
+// ---------- 开团提醒: a group buy put up ahead opens ----------
+
+/** Openings looked at in one run. */
+const OPENS_LOOKED_MAX = 10;
+
+/**
+ * Each run of the timer (every ten minutes, night or day: it's the time the buyer asked about), and
+ * at once when a merchant opens one early: the group buys put up ahead whose time has come, or comes
+ * within minutes (src/engine/opens.ts OPENS_EARLY_MS: the run nearest the opening). The phones that
+ * asked are told ("开团了：…") and let go, a run's worth at a time, each phone one word a run; a group
+ * buy with phones still to tell waits for the next run, one with none left is marked told. Asks left
+ * behind by group buys that closed go with them. How many phones this run told.
+ */
+export async function remindOpens(env: Env, now: number): Promise<number> {
+  const db = env.DB;
+  const due = await opensDue(db, now, OPENS_EARLY_MS, OPENS_LOOKED_MAX);
+  if (!due.length) return 0;
+  // (the first to ask, first)
+  const subs = (await subsOf(db, "offer", due.map((one) => one.id))).reverse();
+  const sends: { sub: KeptSub; message: PushMessage }[] = [];
+  const later: D1PreparedStatement[] = [];
+  const done: string[] = [];
+  for (const offer of due) {
+    const phones = subs.filter((sub) => sub.ref === offer.id);
+    const told = phones.filter((sub) => {
+      if (sends.length >= OPENS_PHONES_PER_RUN || sends.some((send) => send.sub.endpoint === sub.endpoint)) return false;
+      sends.push({ sub, message: opensMessage(sub.lang, offer, offer.shop, now) });
+      return true;
+    });
+    if (told.length) later.push(db.prepare(`DELETE FROM push_subs WHERE kind = 'offer' AND ref = ?1 AND endpoint IN (${told.map((_, at) => `?${at + 2}`).join(", ")})`).bind(offer.id, ...told.map((sub) => sub.endpoint)));
+    if (told.length === phones.length) done.push(offer.id);
+  }
+  if (done.length) later.push(db.prepare(`UPDATE offers SET opens_told = 1 WHERE id IN (${done.map(() => "?").join(", ")})`).bind(...done));
+  later.push(db.prepare("DELETE FROM push_subs WHERE kind = 'offer' AND ref IN (SELECT id FROM offers WHERE closes_at <= ?)").bind(now));
+  // (marked first: a run cut short tells no one twice)
+  await db.batch(later);
+  await sendPushes(env, sends, now, true);
+  return sends.length;
 }
 
 // ---------- 评价提醒: an order in its buyer's hands a few hours ----------
@@ -427,7 +481,7 @@ export async function tellShopKeepers(env: Env, now: number): Promise<void> {
     db.prepare(`SELECT slug, name, status FROM shops WHERE slug IN (${marks})`).bind(...slugs),
     db
       .prepare(
-        `SELECT s.slug, f.id, f.title, f.created_at FROM offers f JOIN shops s ON s.id = f.shop_id
+        `SELECT s.slug, f.id, f.title, f.created_at, f.opens_at FROM offers f JOIN shops s ON s.id = f.shop_id
          WHERE s.slug IN (${marks}) AND s.status = 'live' AND f.kind = 'group' AND f.status = 'open' AND f.closes_at > ? AND f.created_at >= ?
          ORDER BY f.created_at DESC LIMIT 100`,
       )
@@ -461,7 +515,8 @@ export async function tellShopKeepers(env: Env, now: number): Promise<void> {
     const news: ShopNewsNow = {
       slug: row.ref,
       name: String(shop.name),
-      offers: opened.map((one) => ({ id: String(one.id), title: String(one.title) })),
+      // (定时开团: one put up ahead is said as that, with when it opens)
+      offers: opened.map((one) => ({ id: String(one.id), title: String(one.title), opensAt: typeof one.opens_at === "number" && one.opens_at > now ? one.opens_at : null })),
       goods: added.map((one) => ({ offerId: String(one.offer_id), itemId: String(one.id), name: String(one.name) })),
     };
     sends.push({ sub: { ref: row.ref, endpoint: row.endpoint, p256dh: row.p256dh, auth: row.auth, lang }, message: shopNewsMessage(lang, news) });

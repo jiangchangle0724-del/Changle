@@ -129,8 +129,8 @@ const NO_SLOTS: ReadonlyMap<number, number> = new Map();
 
 const refuse = (error: RefusalCode, more: Omit<Refused, "ok" | "error"> = {}): Refused => ({ ok: false, error, ...more });
 
-/** Is the group buy taking orders at this moment? */
-export const isOpen = (book: Pick<OfferBook, "shop" | "offer">, now: number): boolean => book.shop.status === "live" && book.offer.status === "open" && now < book.offer.closesAt;
+/** Is the group buy taking orders at this moment? (定时开团: not before its opening time, src/engine/opens.ts.) */
+export const isOpen = (book: Pick<OfferBook, "shop" | "offer">, now: number): boolean => book.shop.status === "live" && book.offer.status === "open" && now < book.offer.closesAt && !(book.offer.opensAt != null && now < book.offer.opensAt);
 
 /**
  * What delivery costs for so much goods: the area's fee, or nothing from its free-delivery mark up.
