@@ -4,7 +4,8 @@
 // and a logo, a line under its name, the parts of its page and their order, more photos, its hours
 // and how to reach it, with a preview of the top of its page as it changes. Then its name, its kind,
 // about it, how to reach it and pay it, its permit, and whether the home shows it. Its address, who
-// runs it and whether it's taking orders stay the site owner's to change.
+// runs it and whether it's taking orders stay the site owner's to change. Its helpers (店员账号:
+// src/engine/helpers.ts) are its own people's to add and take out, each at once, under the form.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ShopCard } from "../../api";
 import { BASE } from "../../base";
@@ -14,8 +15,9 @@ import type { StampTerms } from "../../engine/stamps";
 import { GIFT_DAYS, giftUntil } from "../../engine/gifts";
 import type { InviteTerms } from "../../engine/invite";
 import { ANNOUNCE_DAYS_MAX, ANNOUNCE_MAX, type Announcement } from "../../engine/announce";
+import { HELPERS_MAX, type Helper } from "../../engine/helpers";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, getMyShop, photoUrl, saveMyShop, session } from "../api";
+import { ApiFail, getMyShop, moveHelper, photoUrl, saveMyShop, session } from "../api";
 import { t, type Key } from "../i18n";
 import { Announce, brandStyle, IconBack, IconCheck, kindWord, svg, useLang, useTitle } from "./common";
 import { cents, centsText, PhotoAlbum, PhotoField } from "./Editor";
@@ -98,6 +100,8 @@ export function ShopEdit({ slug }: { slug: string }) {
   const [invite, setInvite] = useState<InviteTyped>(() => inviteTyped(null));
   // 店铺公告: the line hung at the top of its page
   const [notice, setNotice] = useState<NoticeTyped>(() => noticeTyped(null));
+  // 店员账号: the accounts that help at it
+  const [helpers, setHelpers] = useState<Helper[]>([]);
   const [trouble, setTrouble] = useState<Trouble | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -114,6 +118,7 @@ export function ShopEdit({ slug }: { slug: string }) {
       setStamps(stampsTyped(mine.stamps));
       setInvite(inviteTyped(mine.invite ?? null));
       setNotice(noticeTyped(mine.notice ?? null));
+      setHelpers(mine.helpers);
       loaded.current = true;
       setTrouble(null);
     } catch (e) {
@@ -438,7 +443,89 @@ export function ShopEdit({ slug }: { slug: string }) {
           </a>
         </form>
       )}
+      {/* 店员账号: under the form, kept by itself */}
+      {typed && !trouble && <HelpersPanel slug={slug} helpers={helpers} onChange={setHelpers} />}
     </div>
+  );
+}
+
+/**
+ * 店员账号 (src/engine/helpers.ts): the shop's helpers, each to take out, and one more by the email of
+ * their changle.ca account. Kept at once, each by itself (not with the page's save); what a helper
+ * may do, and that they see buyers' names, numbers and addresses, said before the field.
+ */
+function HelpersPanel({ slug, helpers, onChange }: { slug: string; helpers: Helper[]; onChange: (helpers: Helper[]) => void }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  async function move(what: "add" | "remove", who: string) {
+    setBusy(true);
+    setSaid(null);
+    try {
+      onChange((await moveHelper(slug, what, who)).helpers);
+      if (what === "add") setEmail("");
+    } catch (e) {
+      const why = e instanceof ApiFail ? e.code : "failed";
+      setSaid(why === "email" ? t("helperErrEmail") : why === "helper" ? t("helperErrOwn") : why === "helpers" ? t("helperErrMany", { n: HELPERS_MAX }) : t(why === "network" ? "netDown" : "failed"));
+    }
+    setBusy(false);
+  }
+  return (
+    <section class="panel stack" aria-labelledby="helpers-title">
+      <h2 class="panel-title" id="helpers-title">
+        {t("helpersTitle")}
+      </h2>
+      <p class="hint">{t("helpersLine")}</p>
+      <p class="helpers-see">{t("helpersSee")}</p>
+      {helpers.length > 0 && (
+        <ul class="helpers">
+          {helpers.map((one) => (
+            <li key={one.email}>
+              <span class="helper-email">{one.email}</span>
+              <button type="button" class="btn btn-quiet btn-sm" disabled={busy} aria-label={t("helperRemoveOf", { email: one.email })} onClick={() => void move("remove", one.email)}>
+                {t("helperRemove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {helpers.length < HELPERS_MAX && (
+        <>
+          <label class="field">
+            <span class="field-label">{t("helperEmail")}</span>
+            <input
+              type="email"
+              name="helper-email"
+              inputMode="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellcheck={false}
+              maxLength={254}
+              placeholder="name@example.com"
+              value={email}
+              onInput={(event) => {
+                setEmail(event.currentTarget.value);
+                setSaid(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                if (email.trim() && !busy) void move("add", email);
+              }}
+            />
+            <span class="hint">{t("helpersHow")}</span>
+          </label>
+          <button type="button" class="btn btn-quiet btn-block" disabled={busy || !email.trim()} onClick={() => void move("add", email)}>
+            {t("helperAdd")}
+          </button>
+        </>
+      )}
+      {said && (
+        <p class="problem" role="alert">
+          {said}
+        </p>
+      )}
+    </section>
   );
 }
 

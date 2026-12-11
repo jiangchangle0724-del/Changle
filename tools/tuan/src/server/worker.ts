@@ -52,6 +52,7 @@
 //   GET  /tuan/api/my/shops/<slug>            what a shop says about itself
 //   POST /tuan/api/my/shops/<slug>            change it: name, kind, a line under its name, about, contact, how to pay, permit, how its page is dressed, whether home shows it (not its address, who runs it, or whether it's live)
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
+//   POST /tuan/api/my/shops/<slug>/helpers    店员账号: add a helper by their account's email, or take one out ({ do: add | remove, email }; src/engine/helpers.ts)
 //   GET  /tuan/api/my/offers/<id>             every order in it, and the sheets (src/engine/summary.ts)
 //   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back; opennow: 定时开团, open one put up ahead now
 //   POST /tuan/api/my/offers/<id>/orders      订单批量操作: one move on many of its orders ({ do: confirm | paid | picked, codes })
@@ -71,7 +72,7 @@ import { issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/iss
 import { timelineOf, type StepKind } from "../engine/timeline";
 import { ASKER_RE, ASKS_PER_NETWORK, ORDER_QUESTIONS, QUESTION_ID_RE, QUESTIONS_KEPT, readAnswer, readQuestion } from "../engine/questions";
 import { GIFT_CODE, GIFT_SENDS_A_DAY, giftUntil, readGift } from "../engine/gifts";
-import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
+import { TAIL_HEADER, type ApiError, type CodeCheck, type ApiErrorCode, type CouponsPage, type ForYouPage, type GoodTalk, type HomePage, type LookPage, type Made, type NewsPage, type MineCard, type MinePage, type Moved, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferPage, type OrderPage, type PushActed, type PushKey, type PushState, type ReviewsPage, type SearchPage, type ShopCard, type ShopPage, type StampView, type GiftView, type GiftsPage, type HelpfulState, type HelpersPage, type InviteCard, type CustomersPage, type PublicQuestion, type QuestionsPage, type BulkMoved, type StepsPage } from "../api";
 import { BASE } from "../base";
 import { appliedNotice, decidedNotice, readApplication, readDecision, type NewApplication } from "../engine/apply";
 import { planEdit, type Used } from "../engine/edit";
@@ -87,12 +88,13 @@ import { phoneDigits, phoneKey, TAIL_RE, tailOf } from "../engine/phone";
 import { vancouverDay, vancouverTime } from "../engine/time";
 import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf } from "../engine/review";
-import { readShop, readShopWords } from "../engine/shop";
+import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { weighed, type Item, type OfferBook, type Order, type Shop } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
 import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
+import { helperMay, helperShut, type MemberRole } from "../engine/helpers";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
@@ -135,6 +137,11 @@ import {
   setOfferStatus,
   openNow,
   remindersOf,
+  memberRole,
+  helpersOf,
+  fullMembers,
+  addHelper,
+  dropHelper,
   goodsOf,
   homeStores,
   saleGoods,
@@ -262,13 +269,13 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
   bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
-  title: 400, closes: 400, opens: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
+  title: 400, closes: 400, opens: 400, email: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
   notfound: 404,
   // fine as a request, but not as things stand
   codeused: 409, codeonce: 409, price: 409, slot: 400, slotfull: 409,
-  closed: 409, soldout: 409, perbuyer: 409, many: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
+  closed: 409, soldout: 409, perbuyer: 409, many: 409, helper: 409, helpers: 409, full: 409, paid: 409, cancelled: 409, busy: 409, inuse: 409, sold: 409, taken: 409, applied: 409, decided: 409, notyet: 409, reviewed: 409, late: 409, issued: 409, photo: 400,
   limit: 429, locked: 429,
   failed: 500,
   down: 503,
@@ -1227,7 +1234,8 @@ async function minePush(req: Request, env: Env, now: number): Promise<Response> 
 
 /** A new order: the phones of the shop's people that asked hear of it at once, each with a pass to confirm it from there. */
 async function tellMerchants(env: Env, book: OfferBook, order: Order, now: number): Promise<void> {
-  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED));
+  // (店员账号: its helpers hear of a new order too, after the ones that run it)
+  const subs = await subsOf(env.DB, "merchant", await membersOf(env.DB, book.shop.id, MEMBERS_PUSHED, true));
   if (!subs.length) return;
   const keys = await pushKeys(env.DB, now);
   const sends = await Promise.all(subs.map(async (sub) => ({ sub, message: { ...newOrderMessage(sub.lang, book, order), k: await actPass(keys, { code: order.code, email: sub.ref, lang: sub.lang }, now) } })));
@@ -1302,17 +1310,23 @@ async function signedIn(req: Request, env: Env, ctx: ExecutionContext | undefine
 }
 
 /** May this account look after this shop? Those who run it, and the site's owner. */
-const runs = async (db: D1Database, who: Who, shopId: string): Promise<boolean> => who.owner || (await isMember(db, shopId, who.email));
+const runs = async (db: D1Database, who: Who, shopId: string): Promise<boolean> => (await roleAt(db, who, shopId)) === "full";
+/** 店员账号 (src/engine/helpers.ts): an account's part in a shop: everything (one that runs it, and the site's owner), a helper's, or none. */
+const roleAt = async (db: D1Database, who: Who, shopId: string): Promise<MemberRole | null> => (who.owner ? "full" : memberRole(db, shopId, who.email));
 
 async function myOffer(db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
+  // (店员账号: a helper sees a group buy's orders too; not one still being written)
+  const role = await roleAt(db, who, book.shop.id);
+  if (!role || (role === "helper" && book.offer.status === "draft")) return refuse("forbidden");
   // (开团提醒: counted only while it's still to open)
   const [orders, repeats, notes, issues, reminders] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId)]);
   // seen here is as good as told by mail
   await markNoticed(db, offerId, null);
-  return json({ ...book, orders, repeats, notes, issues, reminders, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  // (…and of its 满减 and codes, the ones buyers see on its page: a code handed out by hand stays with those who run the shop)
+  const deals = role === "helper" ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
+  return json({ ...book, deals, orders, repeats, notes, issues, reminders, role, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -1368,7 +1382,28 @@ async function myShop(db: D1Database, who: Who, slug: string): Promise<Response>
   const shop = await shopBySlug(db, slug);
   if (!shop) return refuse("notfound");
   if (!(await runs(db, who, shop.id))) return refuse("forbidden");
-  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null } satisfies MyShopPage);
+  return json({ shop: cardOf(shop, Date.now()), status: shop.status, listed: await shopListed(db, shop.id), summary: await shopSummary(db, shop.id), stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: shop.notice ?? null, helpers: await helpersOf(db, shop.id) } satisfies MyShopPage);
+}
+
+/**
+ * 店员账号: one of the accounts that run a shop adds a helper by their changle.ca account's email, or
+ * takes one out. Not an account that runs it already, and no more than a shop may have. The helpers
+ * there are after it.
+ */
+async function moveHelper(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
+  const shop = await shopBySlug(db, slug);
+  if (!shop) return refuse("notfound");
+  if (!(await runs(db, who, shop.id))) return refuse("forbidden");
+  const input = await body(req, ORDER_BODY_MAX);
+  if (!input || (input.do !== "add" && input.do !== "remove")) return refuse("bad");
+  const email = readEmail(input.email);
+  if (!email) return refuse("email");
+  if (input.do === "add") {
+    const shut = helperShut(email, await fullMembers(db, shop.id), (await helpersOf(db, shop.id)).map((one) => one.email));
+    if (shut) return refuse(shut);
+    await addHelper(db, shop.id, email, now);
+  } else await dropHelper(db, shop.id, email);
+  return json({ helpers: await helpersOf(db, shop.id) } satisfies HelpersPage);
 }
 
 async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string): Promise<Response> {
@@ -1503,7 +1538,10 @@ async function moveOrder(req: Request, env: Env, ctx: ExecutionContext | undefin
     const order = await orderByCode(db, code);
     const book = order && (await loadBook(db, order.offerId));
     // (someone else's order and no order at all are answered alike: a code isn't confirmed to anyone but its shop)
-    if (!order || !book || !(await runs(db, who, book.shop.id))) return refuse("notfound");
+    const role = order && book ? await roleAt(db, who, book.shop.id) : null;
+    if (!order || !book || !role) return refuse("notfound");
+    // (店员账号: a helper confirms, marks paid and handed over, weighs and gives tracking numbers; cancelling isn't theirs)
+    if (role === "helper" && !helperMay(input?.do)) return refuse("forbidden");
     const got = await applyMove(env, ctx, book, order, input, now, nameOf(who));
     if (typeof got === "string") return refuse(got);
     if (got) return json({ order: got } satisfies Moved);
@@ -1517,8 +1555,8 @@ async function myOrderSteps(db: D1Database, who: Who, codeText: string): Promise
   const code = tidyOrderCode(codeText);
   const order = ORDER_RE.test(code) ? await orderByCode(db, code) : null;
   const book = order && (await loadBook(db, order.offerId));
-  // (someone else's order and no order at all are answered alike)
-  if (!order || !book || !(await runs(db, who, book.shop.id))) return refuse("notfound");
+  // (someone else's order and no order at all are answered alike; a helper reads it too)
+  if (!order || !book || !(await roleAt(db, who, book.shop.id))) return refuse("notfound");
   return json({ steps: timelineOf(order, await stepsOf(db, code)) } satisfies StepsPage);
 }
 
@@ -1538,7 +1576,8 @@ async function moveOrders(req: Request, env: Env, ctx: ExecutionContext | undefi
   if (!input || !(BULK_MOVES as readonly unknown[]).includes(input.do) || !codes.length || codes.length > BULK_MAX || new Set(codes).size !== codes.length || !codes.every((one) => ORDER_RE.test(one))) return refuse("bad");
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
+  // (a helper's moves, all three)
+  if (!(await roleAt(db, who, book.shop.id))) return refuse("forbidden");
   const move = { do: input.do, on: true };
   /** Already as the move would leave it. */
   const already = (order: Order) => (move.do === "confirm" ? order.status === "confirmed" : move.do === "paid" ? order.paidAt !== null : order.pickedAt !== null);
@@ -1960,6 +1999,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
       if (post) return saveMyShop(req, db, who, c);
     }
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "offers" && post) return startOffer(req, db, who, c, now);
+    if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "helpers" && post) return moveHelper(req, db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "photos" && post) return takePhoto(req, env, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "store" && post) return myStore(db, who, c, now);
     if (n === 4 && b === "shops" && SLUG_RE.test(c ?? "") && d === "gifts") {

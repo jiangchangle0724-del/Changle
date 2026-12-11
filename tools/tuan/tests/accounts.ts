@@ -9,6 +9,9 @@ export const SESSION = {
   leader: "test-session-leader-000000",
   /** has an account, runs nothing */
   visitor: "test-session-visitor-00000",
+  /** have accounts, run nothing: shops add them as helpers (店员账号); the second also asks for a shop of its own */
+  helper: "test-session-helper-000000",
+  helper2: "test-session-helper2-00000",
   /** have accounts, run nothing: each asks to open a shop, once (an account asks for one shop; the tests share a database) */
   asker1: "test-session-asker1-000000",
   asker2: "test-session-asker2-000000",
@@ -29,6 +32,8 @@ export const ACCOUNTS: Record<string, { id: string; name: string; email: string;
   [SESSION.owner]: { id: "uowner01", name: "Steve", email: "owner@example.com", master: true },
   [SESSION.leader]: { id: "uleader1", name: "团长", email: "leader@example.com", master: false },
   [SESSION.visitor]: { id: "uvisit01", name: "路人", email: "visitor@example.com", master: false },
+  [SESSION.helper]: { id: "uhelper1", name: "小陈", email: "helper@example.com", master: false },
+  [SESSION.helper2]: { id: "uhelper2", name: "小周", email: "helper2@example.com", master: false },
   ...Object.fromEntries(
     (["asker1", "asker2", "asker3", "asker4", "asker5", "asker6", "askerChromium", "askerWebkit"] as const).map((name) => [SESSION[name], { id: `u${name}`, name: `店主 ${name.slice(5)}`, email: `${name.toLowerCase()}@example.com`, master: false }]),
   ),

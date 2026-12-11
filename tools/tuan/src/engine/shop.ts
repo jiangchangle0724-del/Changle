@@ -8,6 +8,11 @@ import { SHOP_KINDS, type ShopKind, type ShopStatus } from "./types";
 export const MEMBERS_MAX = 10;
 /** An email address, loosely: the accounts themselves were checked when they signed up. */
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+/** An account's email as typed: trimmed, lower case as accounts keep it; null when it isn't one. */
+export function readEmail(input: unknown): string | null {
+  const email = typeof input === "string" ? input.trim().toLowerCase() : "";
+  return EMAIL_RE.test(email) ? email : null;
+}
 
 export interface NewShop {
   slug: string;

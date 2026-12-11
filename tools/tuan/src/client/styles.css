@@ -6659,3 +6659,33 @@ html[data-step="back"]::view-transition-new(apply-step) {
   color: var(--gel-ink);
   font-weight: 700;
 }
+
+/* 店员账号 (ShopEdit.tsx HelpersPanel): the shop's helpers, each with the button that takes them
+   out; and what they see of buyers, said so that it's read */
+.helpers {
+  display: flex;
+  flex-direction: column;
+}
+.helpers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+.helpers li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.helper-email {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.helpers-see {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 20%, var(--color-surface));
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
