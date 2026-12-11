@@ -903,8 +903,9 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
   Before the field the page says what a helper may do and, in a line of its own, that they see the
   buyers' names, numbers and addresses on the orders. Taken out the same way, and it's over at
   once. Nothing is mailed: the one who adds them tells them to sign in.
-- **What a helper may do** (`roleAt` in `src/server/worker.ts` holds each request to it): see a group
-  buy's orders and its sheets, confirm an order, mark it paid and handed over (one at a time or
+- **What a helper may do** (`roleAt` in `src/server/worker.ts` holds each request to it): see the
+  orders and sheets of a group buy that's been put up (not one still being written; of its 满减 and
+  codes, the ones on its page, not a code handed out by hand), confirm an order, mark it paid and handed over (one at a time or
   together), weigh what's sold by weight, give a parcel's tracking number, read an order's timeline
   (订单动态 names them on what they did). Their phone hears of new orders after those who run the
   shop (`membersOf(…, true)`).

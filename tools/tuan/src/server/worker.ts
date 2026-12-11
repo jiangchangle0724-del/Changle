@@ -1317,14 +1317,16 @@ const roleAt = async (db: D1Database, who: Who, shopId: string): Promise<MemberR
 async function myOffer(db: D1Database, who: Who, offerId: string, now: number): Promise<Response> {
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
-  // (店员账号: a helper sees a group buy's orders too)
+  // (店员账号: a helper sees a group buy's orders too; not one still being written)
   const role = await roleAt(db, who, book.shop.id);
-  if (!role) return refuse("forbidden");
+  if (!role || (role === "helper" && book.offer.status === "draft")) return refuse("forbidden");
   // (开团提醒: counted only while it's still to open)
   const [orders, repeats, notes, issues, reminders] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId)]);
   // seen here is as good as told by mail
   await markNoticed(db, offerId, null);
-  return json({ ...book, orders, repeats, notes, issues, reminders, role, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  // (…and of its 满减 and codes, the ones buyers see on its page: a code handed out by hand stays with those who run the shop)
+  const deals = role === "helper" ? book.deals.filter((deal) => deal.kind !== "code" || deal.shown) : book.deals;
+  return json({ ...book, deals, orders, repeats, notes, issues, reminders, role, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {

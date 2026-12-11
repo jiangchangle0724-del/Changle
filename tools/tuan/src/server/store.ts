@@ -1308,7 +1308,8 @@ export async function shopsOf(db: D1Database, email: string, all: boolean, now: 
         status: shop.status as MyShop["status"],
         role,
         dressed: true,
-        offers: offers[at].results.map(myOfferOf),
+        // (the ones put up: one still being written isn't theirs to see)
+        offers: offers[at].results.map(myOfferOf).filter((offer) => offer.status !== "draft"),
         pulse: { days: [], week: { sales: 0, orders: 0 }, todo: pulses[at].todo, best: [], low: [] },
         reviews: { stars: null, count: 0, waiting: 0 },
         questions: { count: 0, waiting: 0 },

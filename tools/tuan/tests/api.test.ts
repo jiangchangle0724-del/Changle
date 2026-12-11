@@ -3990,6 +3990,15 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(said(await post(`/my/orders/${one.code}/issue`, { reply: "补给你", refund: 500, closed: true }, help))).not.toBe("ok");
     expect((await get<MyOfferPage>(`/my/offers/${at.id}`, help)).data.issues[one.code]).toMatchObject({ kind: "missing", closed: false, reply: "" });
     expect((await get<MyOfferPage>(`/my/offers/${at.id}`, help)).data.orders.find((order) => order.code === three.code)?.status).toBe("confirmed");
+    // a group buy still being written isn't theirs to see, nor a code handed out by hand (the ones on the group buy's page are)
+    const coded = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), title: "带码的团", deals: [{ kind: "spend", min: 5000, off: 500 }, { kind: "code", code: "VIP10", off: 0, percent: 10, min: 0, uses: null, once: false, shown: false }, { kind: "code", code: "HELLO5", off: 500, percent: 0, min: 0, uses: null, once: false, shown: true }] }, lead)).data.id;
+    const draft = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY), title: "还没写完的团", open: false }, lead)).data.id;
+    expect((await get<MyOfferPage>(`/my/offers/${coded}`, lead)).data.deals.map((deal) => (deal.kind === "code" ? deal.code : "满减"))).toEqual(["满减", "VIP10", "HELLO5"]);
+    expect((await get<MyOfferPage>(`/my/offers/${coded}`, help)).data.deals.map((deal) => (deal.kind === "code" ? deal.code : "满减"))).toEqual(["满减", "HELLO5"]);
+    expect(said(await get(`/my/offers/${draft}`, help))).toBe("403 forbidden");
+    expect((await get<MyOfferPage>(`/my/offers/${draft}`, lead)).status).toBe(200);
+    expect((await get<MyHome>("/my", help)).data.shops.find((mine) => mine.slug === at.slug)!.offers.map((offer) => offer.id).sort()).toEqual([at.id, coded].sort());
+    expect((await get<MyHome>("/my", lead)).data.shops.find((mine) => mine.slug === at.slug)!.offers.map((offer) => offer.id)).toContain(draft);
     // taken out: none of it any more
     expect(said(await helpers(at, "remove", HELPER))).toBe("ok");
     expect(said(await get(`/my/offers/${at.id}`, help))).toBe("403 forbidden");
