@@ -3674,6 +3674,21 @@ describe("手机推送", () => {
     expect((await place(at, [["五常大米", 1000]])).status).toBe(201);
   });
 
+  it("定时开团 on home: the ones put up ahead have a place of their own, the soonest to open first, however many are open", async () => {
+    const lead = { session: SESSION.leader };
+    const at = await start();
+    await env.DB.prepare("UPDATE shops SET listed = 0 WHERE slug != ?").bind(at.slug).run();
+    // (forty more open ones: home shows forty of the forty-one)
+    for (let n = 0; n < 40; n++) expect((await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + DAY + n * 1000), title: `团 ${n}` }, lead)).status).toBe(201);
+    const [first, second] = [minuteIn(HOUR), minuteIn(2 * HOUR)];
+    const later = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + 2 * DAY), title: "更晚的预告团", opensAt: second }, lead)).data.id;
+    const sooner = (await post<Made>(`/my/shops/${at.slug}/offers`, { ...offerDoc(Date.now() + 3 * DAY), title: "预告团", opensAt: first }, lead)).data.id;
+    const { offers } = (await get<HomePage>("/home")).data;
+    expect(offers).toHaveLength(42);
+    expect(offers.slice(0, 40).every((one) => one.opensAt === null)).toBe(true);
+    expect(offers.slice(40).map((one) => [one.id, one.opensAt])).toEqual([[sooner, first], [later, second]]);
+  });
+
   it("定时开团: an opening time has to be before the closing time; one already past just opens at once", async () => {
     const lead = { session: SESSION.leader };
     const at = await start();

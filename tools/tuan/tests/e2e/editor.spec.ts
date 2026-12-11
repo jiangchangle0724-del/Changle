@@ -1467,7 +1467,8 @@ test("定时开团: the merchant sets a time for a group buy to open; buyers see
 });
 
 test("定时开团 on home: the group buys put up ahead in a row of their own, each saying when it opens", async ({ browser, request }) => {
-  const opensAt = Math.ceil((Date.now() + 3 * 3_600_000) / 60_000) * 60_000;
+  // (home shows the soonest to open first, only so many: this one opens before the others these tests put up)
+  const opensAt = Math.ceil((Date.now() + 20 * 60_000) / 60_000) * 60_000;
   const at = await start(request, { opensAt, title: `周六草莓团 ${Math.random().toString(36).slice(2, 7)}` });
   const title = (await offerOf(request, at.id)).offer.title;
   const buyer = await phone(browser);
