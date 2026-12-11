@@ -180,6 +180,8 @@ export interface Order {
   fee: number;
   /** cents: goods and fee once everything weighed has been weighed, or null */
   final: number | null;
+  /** 退款入账: cents its shop wrote down as given back for a problem with it (src/engine/issue.ts); 0 for none */
+  refunded: number;
   /** cents the deals took off (src/engine/deals.ts), what they were, and the code it had ("" for none) */
   off: number;
   deals: Applied[];

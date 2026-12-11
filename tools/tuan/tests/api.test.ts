@@ -1597,6 +1597,46 @@ describe("订单有问题", () => {
     expect(await home()).toBe(1);
   });
 
+  it("退款入账: what the shop gave back comes off what the order comes to, wherever orders are added up", async () => {
+    const at = await start();
+    const placed = (await place(at, [["五常大米", 2000], ["土鸡蛋", 1000]], { phone: "604-555-0147" })).data.order;
+    const code = placed.code;
+    const gross = 2 * 3800 + 1350;
+    const other = (await place(at, [["五常大米", 1000]], { phone: "604-555-0148" })).data.order.code;
+    for (const one of [code, other]) expect(said(await move(one, { do: "paid", on: true }))).toBe("ok");
+    expect(said(await move(code, { do: "picked", on: true }))).toBe("ok");
+    expect(said(await post(`/orders/${code}/issue`, { kind: "missing" }, { tail: "0147" }))).toBe("ok");
+    const answer = (body: unknown) => post<Issue>(`/my/orders/${code}/issue`, body, { session: SESSION.leader });
+    const seen = async () => {
+      const mine = await sheets(at);
+      const home = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((shop) => shop.slug === at.slug)!;
+      const customer = (await get<CustomersPage>(`/my/shops/${at.slug}/customers`, { session: SESSION.leader })).data.customers.find((one) => one.phone.endsWith("0147"))!;
+      const buyer = (await get<OrderPage>(`/orders/${code}`, { tail: "0147" })).data.order;
+      const list = (await post<{ orders: MineCard[] }>("/orders/mine", { orders: [{ code, tail: "0147" }] })).data.orders[0];
+      return {
+        order: mine.orders.find((order) => order.code === code)!.refunded,
+        summary: [mine.summary.refunded, mine.summary.total, mine.summary.paidTotal],
+        home: home.offers.find((offer) => offer.id === at.id)!.total,
+        week: home.pulse.week.sales,
+        spent: customer.spent,
+        buyer: buyer.refunded,
+        list: list.due,
+      };
+    };
+    // nothing given back yet: every sum as the orders came to
+    expect(await seen()).toEqual({ order: 0, summary: [0, gross + 3800, gross + 3800], home: gross + 3800, week: gross + 3800, spent: gross, buyer: 0, list: gross });
+    // $13.50 given back: off this order, the group buy's sums, the shop's week, what this customer has spent, and the buyer's own page and list
+    expect((await answer({ reply: "这盒的钱退给你", refund: 1350 })).data.refund).toBe(1350);
+    expect(await seen()).toEqual({ order: 1350, summary: [1350, gross + 3800 - 1350, gross + 3800 - 1350], home: gross + 3800 - 1350, week: gross + 3800 - 1350, spent: gross - 1350, buyer: 1350, list: gross - 1350 });
+    // never more than the order came to, whatever has been given back already
+    expect(said(await answer({ reply: "全退", refund: gross + 1 }))).toBe("400 bad");
+    expect((await answer({ reply: "全退", refund: gross })).data.refund).toBe(gross);
+    expect((await seen()).list).toBe(0);
+    // taken off again: the sums are as they were
+    expect((await answer({ reply: "弄错了，不用退" })).data.refund).toBeNull();
+    expect(await seen()).toEqual({ order: 0, summary: [0, gross + 3800, gross + 3800], home: gross + 3800, week: gross + 3800, spent: gross, buyer: 0, list: gross });
+  });
+
   it("not about a cancelled order, nor one in its buyer's hands longer than two weeks; pictures of what went wrong are sent first, as a review's", async () => {
     const at = await start();
     const code = (await place(at, [["五常大米", 1000]], { phone: "604-555-0143" })).data.order.code;

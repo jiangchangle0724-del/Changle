@@ -605,6 +605,8 @@ export interface BuyerOrder {
   goods: number;
   fee: number;
   final: number | null;
+  /** 退款入账: cents its shop gave back for a problem with it; 0 for none */
+  refunded: number;
   /** cents the deals took off, and what they were (src/engine/deals.ts) */
   off: number;
   deals: Applied[];

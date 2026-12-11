@@ -844,9 +844,20 @@ that one, `?issue=<code>`); the group buy's row at their home counts them (2 单
 a 有问题 filter, and the order's card shows what was said, tinted until it's settled. They answer from
 the card (`POST /tuan/api/my/orders/<code>/issue`: words, what they gave back, settled or not; as often
 as they like), and the buyer's phones that follow the order are told. What was given back is a note
-both sides read (no more than the order came to): the money itself goes however the shop pays it, and
-the order's sums don't change. The buyer's page shows the problem with its answer, and keeps itself
-up to date while it waits.
+both sides read (no more than the order came to): the money itself goes however the shop pays it; it
+comes off what the order comes to (退款入账, below). The buyer's page shows the problem with its answer,
+and keeps itself up to date while it waits.
+
+## 退款入账
+
+What a shop wrote down as given back for an order's problem counts (Steve's "继续", 2026-12-10, as a
+shop admin's refunds; `orders.refunded`, `0040_refunded.sql`, written with the answer in one go and
+filled in for answers from before). `dueOf` (`src/engine/summary.ts`) is what an order comes to less
+that, never below nothing (`grossOf`: before it, which is also the most that can be given back), so
+it's off everything that adds orders up: the order's card (已退回 −$13.50 above 应收) and the page's
+sums (应收, 已收款, with 已退回 said beside them; `Summary.refunded`), the group buy's row at home, the
+shop's 生意 numbers and its morning mail (on the order's own day), what a customer has spent (顾客名单),
+the export (a 退回 column before 应收), and the buyer's own page (商家已退回) and list.
 
 ## 订单动态
 

@@ -1201,12 +1201,12 @@ test("the orders download as a spreadsheet; in WeChat, which can't save files, t
   expect([...bytes.subarray(0, 3)], "it starts with the mark that tells Excel it's UTF-8").toEqual([0xef, 0xbb, 0xbf]);
   const rows = bytes.toString("utf8").slice(1).split("\r\n");
   expect(rows.pop(), "every row ends with CRLF").toBe("");
-  expect(rows[0]).toBe("序号,订单号,状态,称呼,电话,微信,取货方式,自提点或送货区,地址,备注,商品,单位,单价,数量,实际重量,金额,运费,优惠,应收,已收款,已取货或寄出,快递单号,下单时间,预约时间");
+  expect(rows[0]).toBe("序号,订单号,状态,称呼,电话,微信,取货方式,自提点或送货区,地址,备注,商品,单位,单价,数量,实际重量,金额,运费,优惠,退回,应收,已收款,已取货或寄出,快递单号,下单时间,预约时间");
   expect(rows).toHaveLength(4);
-  expect(rows[1]).toMatch(/^1,[2-9A-HJKMNP-Z]{6},待确认,王阿姨,604-555-0134,,自提,温哥华西区,,,五常大米 10kg,袋,38\.00,2,,76\.00,0\.00,,101\.49,,,,\d{4}-\d{2}-\d{2} \d{2}:\d{2},$/);
-  expect(rows[2]).toMatch(/^1,[2-9A-HJKMNP-Z]{6},待确认,王阿姨,,,,,,,手切羊肉片,磅,16\.99,1\.5,,25\.49,,,,,,,,$/);
+  expect(rows[1]).toMatch(/^1,[2-9A-HJKMNP-Z]{6},待确认,王阿姨,604-555-0134,,自提,温哥华西区,,,五常大米 10kg,袋,38\.00,2,,76\.00,0\.00,,,101\.49,,,,\d{4}-\d{2}-\d{2} \d{2}:\d{2},$/);
+  expect(rows[2]).toMatch(/^1,[2-9A-HJKMNP-Z]{6},待确认,王阿姨,,,,,,,手切羊肉片,磅,16\.99,1\.5,,25\.49,,,,,,,,,$/);
   // what a buyer typed never runs as a formula, and a comma stays inside its field
-  expect(rows[3]).toMatch(/^2,[2-9A-HJKMNP-Z]{6},待确认,"'=HYPERLINK\(""http:\/\/x""\)",1-604-555-0177,,自提,温哥华西区,,"放门口, 谢谢",土鸡蛋 30 枚,盒,13\.50,1,,13\.50,0\.00,,13\.50,,,/);
+  expect(rows[3]).toMatch(/^2,[2-9A-HJKMNP-Z]{6},待确认,"'=HYPERLINK\(""http:\/\/x""\)",1-604-555-0177,,自提,温哥华西区,,"放门口, 谢谢",土鸡蛋 30 枚,盒,13\.50,1,,13\.50,0\.00,,,13\.50,,,/);
 
   // in English, the words are English
   await page.evaluate(() => localStorage.setItem("tuan.lang", "en"));
@@ -1458,6 +1458,11 @@ test("订单有问题: a buyer says what went wrong from the order's page; the m
   await expect(card.getByText("问题已解决")).toBeVisible();
   await expect(card.getByText("记下退了 $13.50")).toBeVisible();
   await expect(card.getByRole("button", { name: "改回复" })).toBeVisible();
+  // 退款入账: off the order's sum on its card at once (two bags and a box, less the box), and said with the page's sums
+  await expect(card.locator(".sums .sums-saved")).toContainText("已退回");
+  await expect(card.locator(".sums .sums-saved")).toContainText("−$13.50");
+  await expect(card.locator(".sums-total")).toContainText("$76.00");
+  await expect(merchant.getByText("应收 $76.00 · 已收款 $0.00 · 已退回 $13.50")).toBeVisible();
   await merchant.goto("/tuan/my");
   await expect(merchant.locator(`a[href="/tuan/my/t/${at.id}"]`)).toContainText("1 单 · ");
   await expect(merchant.getByText("单有问题")).toHaveCount(0);
@@ -1469,6 +1474,8 @@ test("订单有问题: a buyer says what went wrong from the order's page; the m
   await expect(buyer.locator(".live")).toHaveCount(0);
   await expect(buyer.getByText("不好意思，这盒的钱退给你")).toBeVisible();
   await expect(buyer.getByText("商家记下：退回 $13.50")).toBeVisible();
+  // (退款入账: and in the order's own sums)
+  await expect(buyer.locator(".sums .sums-saved", { hasText: "商家已退回" })).toContainText("−$13.50");
 });
 
 test("订单动态: an order's card opens its timeline: what its buyer and its shop's people did, in order, each with when", async ({ browser, request }) => {

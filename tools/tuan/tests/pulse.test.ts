@@ -3,7 +3,7 @@ import { lowOf, PULSE_BEST, PULSE_LOW, pulseOf, pulseSince, type PulseOrder, typ
 import { vancouverTime } from "../src/engine/time";
 
 const NOW = vancouverTime("2026-11-30", 20, 31);
-const order = (day: string, hour: number, more: Partial<PulseOrder> = {}): PulseOrder => ({ status: "new", goods: 1000, fee: 0, final: null, off: 0, paidAt: null, pickedAt: null, createdAt: vancouverTime(day, hour), ...more });
+const order = (day: string, hour: number, more: Partial<PulseOrder> = {}): PulseOrder => ({ status: "new", goods: 1000, fee: 0, final: null, off: 0, refunded: 0, paidAt: null, pickedAt: null, createdAt: vancouverTime(day, hour), ...more });
 
 describe("a shop's pulse", () => {
   it("puts each order in its Vancouver day, the last seven days with today last, as the orders stand now", () => {
@@ -23,6 +23,12 @@ describe("a shop's pulse", () => {
     expect(pulse.days.map((day) => day.day)).toEqual(["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"]);
     expect(pulse.days.map((day) => [day.sales, day.orders])).toEqual([[1350, 1], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [4300 + 2752, 2]]);
     expect(pulse.week).toEqual({ sales: 1350 + 4300 + 2752, orders: 3 });
+  });
+
+  it("退款入账: what was given back for a problem comes off that order's day, never below nothing", () => {
+    const pulse = pulseOf([order("2026-11-30", 9, { goods: 3800, refunded: 1350 }), order("2026-11-30", 10, { goods: 2000, off: 500, refunded: 9900 }), order("2026-11-29", 9, { goods: 1000 })], [], NOW);
+    expect(pulse.days.slice(-2).map((day) => [day.sales, day.orders])).toEqual([[1000, 1], [2450, 2]]);
+    expect(pulse.week).toEqual({ sales: 3450, orders: 3 });
   });
 
   it("counts what's waiting among the orders that stand: to confirm, to be paid, to hand over", () => {

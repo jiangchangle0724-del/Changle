@@ -283,7 +283,8 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
   const steps = track(order.status === "confirmed", order.paid, Boolean(offer.arrived), order.picked, order.how === "pickup" ? "trackPicked" : rule?.kind === "post" ? "trackSent" : "trackDelivered");
   const waits = order.final === null;
   // (less what its deals took off: src/engine/deals.ts)
-  const due = Math.max(0, (order.final ?? order.goods + order.fee) - order.off);
+  // (退款入账: less what the shop gave back for a problem with it)
+  const due = Math.max(0, (order.final ?? order.goods + order.fee) - order.off - order.refunded);
   const payee = emailIn(shop.pay);
 
   return (
@@ -440,6 +441,13 @@ export function OrderView({ code, fresh, asked = false }: { code: string; fresh:
             </div>
           )}
           <DealLines deals={order.deals} />
+          {/* 退款入账: what the shop gave back for a problem with it */}
+          {order.refunded > 0 && (
+            <div class="sums-saved">
+              <dt>{t("refundedLine")}</dt>
+              <dd>−{money(order.refunded)}</dd>
+            </div>
+          )}
         </dl>
         <p class="hint">{t("orderedAt", { when: whenText(order.createdAt) })}</p>
       </section>

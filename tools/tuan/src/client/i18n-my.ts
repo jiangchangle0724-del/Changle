@@ -387,7 +387,9 @@ export const MY_STRINGS = {
   issueReplyField: { zh: "回复顾客", en: "Your answer to the buyer" },
   issueReplyHint: { zh: "比如：不好意思，下次给你补上。", en: "For example: Sorry about that. We'll make it up next time." },
   issueRefundField: { zh: "退回金额（选填）", en: "Amount given back (optional)" },
-  issueRefundHint: { zh: "只是记一笔，顾客在订单页看得到；钱要你自己退给顾客。最多 {max}。", en: "This is only a note the buyer sees on their order. You send the money yourself. Up to {max}." },
+  issueRefundHint: { zh: "会从这一单的应收和生意数字里扣掉，顾客在订单页看得到；钱要你自己退给顾客。最多 {max}。", en: "It comes off this order's total and your sales, and the buyer sees it on their order. You send the money yourself. Up to {max}." },
+  statRefunded: { zh: "已退回 {amount}", en: "Given back {amount}" },
+  orderRefunded: { zh: "已退回", en: "Given back" },
   issueClosedField: { zh: "问题解决了", en: "The problem is settled" },
   issueSave: { zh: "保存并告诉顾客", en: "Save and tell the buyer" },
   issueSaved: { zh: "保存了，顾客在订单页看得到。", en: "Saved. The buyer sees it on their order." },
@@ -703,7 +705,7 @@ export const MY_STRINGS = {
 
   // ---------- the orders as a spreadsheet ----------
   csvButton: { zh: "导出表格", en: "Export to a spreadsheet" },
-  csvHeaders: { zh: "序号,订单号,状态,称呼,电话,微信,取货方式,自提点或送货区,地址,备注,商品,单位,单价,数量,实际重量,金额,运费,优惠,应收,已收款,已取货或寄出,快递单号,下单时间,预约时间", en: "No.,Code,Status,Name,Phone,WeChat,How,Place,Address,Note,Item,Unit,Price,Amount,Weighed,Comes to,Delivery,Off,To collect,Paid,Handed over,Tracking,Ordered,Booked for" },
+  csvHeaders: { zh: "序号,订单号,状态,称呼,电话,微信,取货方式,自提点或送货区,地址,备注,商品,单位,单价,数量,实际重量,金额,运费,优惠,退回,应收,已收款,已取货或寄出,快递单号,下单时间,预约时间", en: "No.,Code,Status,Name,Phone,WeChat,How,Place,Address,Note,Item,Unit,Price,Amount,Weighed,Comes to,Delivery,Off,Given back,To collect,Paid,Handed over,Tracking,Ordered,Booked for" },
   csvYes: { zh: "是", en: "yes" },
   csvFile: { zh: "订单", en: "orders" },
   csvWeChatTitle: { zh: "到浏览器里导出", en: "Export it in a browser" },

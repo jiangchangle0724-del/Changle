@@ -32,8 +32,9 @@ export interface PulseOrder {
   goods: number;
   fee: number;
   final: number | null;
-  /** what deals took off */
+  /** what deals took off, and what the shop gave back for a problem with it (退款入账) */
   off: number;
+  refunded: number;
   paidAt: number | null;
   pickedAt: number | null;
   createdAt: number;
