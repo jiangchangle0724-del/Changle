@@ -875,8 +875,9 @@ or 淘宝's 预售: `src/engine/opens.ts`, `offers.opens_at`, `0041_opens.sql`).
   `stateOf`: `soon`), so it takes no order before its time (`closed`) and the first one from it.
 - **Buyers** see it as 即将开团 with its goods and prices to look at: on its own page (`ui/Opens.tsx`:
   when, a countdown that counts by the second in its last ten minutes, nothing to add to a cart,
-  and the page reads itself again at its time and says 开团了), in a row of its own on home, and
-  under its own heading on its shop's page. Its goods stay out of what can be ordered now: the
+  and the page reads itself again at its time and says 开团了), in a row of its own on home (the
+  soonest to open first, twelve at most, counted apart from the forty open ones), and under its own
+  heading on its shop's page. Its goods stay out of what can be ordered now: the
   search, 限时特价, 为你推荐, and a kept good or a claimed coupon reads as not to be had yet.
 - **开团提醒我** (`POST /tuan/api/offers/<id>/push`, the kind `offer` in `push_subs`, thirty group buys
   a phone): the phones that asked are told when it opens, once, and let go (`remindOpens` in

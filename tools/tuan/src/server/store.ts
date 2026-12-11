@@ -925,13 +925,22 @@ export async function setShopListed(db: D1Database, shopId: string, listed: bool
   await db.prepare("UPDATE shops SET listed = ? WHERE id = ?").bind(listed ? 1 : 0, shopId).run();
 }
 
+/** Group buys put up ahead (定时开团) that home shows, at most: a place of their own, so the ones open now never crowd them out. */
+const HOME_SOON_MAX = 12;
+
 /**
  * The tool's home: the group buys open now at live shops that are shown there, soonest to close
- * first (40 at most), each with what its card says; and those shops, newest first (60 at most).
- * Only what the group buys' and shops' own pages show already.
+ * first (40 at most), then the ones put up ahead, soonest to open first (12 at most), each with
+ * what its card says; and those shops, newest first (60 at most). Only what the group buys' and
+ * shops' own pages show already.
  */
 export async function homeBook(db: D1Database, now: number): Promise<{ offers: HomeOffer[]; shops: HomeShop[] }> {
-  const rows = (await db.prepare(`SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ? AND s.status = 'live' AND s.listed = 1 ORDER BY f.closes_at LIMIT 40`).bind(now).all<Row>()).results;
+  const listed = `SELECT f.id, f.title, f.closes_at, f.opens_at, f.roster, f.deals, s.slug, s.name, ${S_KIND} FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.status = 'open' AND f.kind = 'group' AND f.closes_at > ?1 AND s.status = 'live' AND s.listed = 1`;
+  const [taking, coming] = await db.batch<Row>([
+    db.prepare(`${listed} AND (f.opens_at IS NULL OR f.opens_at <= ?1) ORDER BY f.closes_at LIMIT 40`).bind(now),
+    db.prepare(`${listed} AND f.opens_at > ?1 ORDER BY f.opens_at LIMIT ${HOME_SOON_MAX}`).bind(now),
+  ]);
+  const rows = [...taking.results, ...coming.results];
   const shopRows = (await db.prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look FROM shops WHERE status = 'live' AND listed = 1 ORDER BY created_at DESC LIMIT 60`).all<Row>()).results;
   // (what buyers say about each: its stars added up, how many reviews)
   const said = await reviewSums(db, shopRows.map((row) => text(row.id)));
