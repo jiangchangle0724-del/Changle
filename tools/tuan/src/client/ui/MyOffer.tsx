@@ -29,7 +29,7 @@ import { ArrivedNote, Copyable, CopyButton, IconBack, IconCheck, IconClock, Icon
 import { PosterView } from "./PosterView";
 import { ShopPoster } from "./ShopPoster";
 import { IconAgain, IconBox, IconChat, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconScan } from "./icons-my";
-import { offerState, onReturn, shutOut, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
+import { offerState, onReturn, shutOut, stateLine, stateWord, troubleOf, TroublePanel, type Trouble } from "./My";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { dingOn } from "../api";
 import { amountOf, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placesText, wayOf } from "./sheets";
@@ -58,6 +58,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
   const [tracking, setTracking] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  /** 定时开团: asked whether to open it now, without waiting for its time */
+  const [opening, setOpening] = useState(false);
   /** in WeChat, which can't save a file: where to export it instead */
   const [elsewhere, setElsewhere] = useState(false);
   const [poster, setPoster] = useState(false);
@@ -228,15 +230,19 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     setBusy(null);
   }
 
-  async function turn(what: "open" | "close") {
+  async function turn(what: "open" | "close" | "opennow") {
     setBusy("offer");
     try {
-      setPage(await moveOffer(offerId, { do: what }));
+      const got = await moveOffer(offerId, { do: what });
+      // (the server's clock as of this answer: one opened just now reads as open at once)
+      skew.current = got.now - Date.now();
+      setPage(got);
     } catch (e) {
       setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
     }
     setBusy(null);
     setClosing(false);
+    setOpening(false);
   }
 
   const now = Date.now() + skew.current;
@@ -355,16 +361,27 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         <h1>{store ? t("shopGoods") : offer.title}</h1>
         <p class={`state ${state === "open" ? "state-open" : "state-shut"}`}>
           <IconClock />
-          {store ? (state === "open" ? t("storeOpen") : stateWord(state)) : `${stateWord(state)} · ${t("closesAt", { when: whenText(offer.closesAt) })}`}
+          {store ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
         </p>
+        {/* 定时开团: that it opens by itself, and how many phones asked to be told */}
+        {state === "soon" && <p class="hint">{page.reminders > 0 ? `${t("opensWaiting")} ${t("opensReminders", { n: page.reminders })}` : t("opensWaiting")}</p>}
+        {state === "draft" && offer.opensAt != null && now < offer.opensAt && <p class="hint">{t("draftOpens", { when: whenText(offer.opensAt) })}</p>}
         {/* a shop still waiting for the owner: its group buys aren't there for buyers yet, so there's no link to give */}
         {page.shop.status === "pending" && <p class="hint">{t("applyPendingOffer")}</p>}
         {/* the one thing to do while it isn't taking orders (yet, or again) */}
-        {state !== "open" && now < offer.closesAt && (
-          <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => void turn("open")}>
+        {state === "soon" ? (
+          <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => setOpening(true)}>
             <IconOpen />
-            {t(state === "draft" ? "openDraft" : "reopen")}
+            {t("opensNowButton")}
           </button>
+        ) : (
+          state !== "open" &&
+          now < offer.closesAt && (
+            <button type="button" class="btn btn-primary btn-block" disabled={busy !== null} onClick={() => void turn("open")}>
+              <IconOpen />
+              {t(state === "draft" ? (offer.opensAt != null && now < offer.opensAt ? "editAnnounce" : "openDraft") : "reopen")}
+            </button>
+          )
         )}
         {/* what a merchant does with it, as tiles: sending it on first (the link, the text for a group
             chat, a picture with a code to scan; not while it's a draft or the shop still waits for the
@@ -396,7 +413,8 @@ export function MyOfferView({ offerId }: { offerId: string }) {
               <span>{t("arrivedButton")}</span>
             </button>
           )}
-          {state === "open" && (
+          {/* (one put up ahead can be taken back the same way) */}
+          {(state === "open" || state === "soon") && (
             <button type="button" class="act" onClick={() => setClosing(true)}>
               <IconLock />
               <span>{t(store ? "storePause" : "closeNow")}</span>
@@ -737,6 +755,24 @@ export function MyOfferView({ offerId }: { offerId: string }) {
         </Sheet>
       )}
 
+      {opening && offer.opensAt != null && (
+        <Sheet
+          title={t("opensNowAsk")}
+          onClose={() => setOpening(false)}
+          footer={
+            <div class="row">
+              <button type="button" class="btn btn-quiet grow" onClick={() => setOpening(false)}>
+                {t("opensNowNo")}
+              </button>
+              <button type="button" class="btn btn-primary" disabled={busy !== null} onClick={() => void turn("opennow")}>
+                {t("opensNowYes")}
+              </button>
+            </div>
+          }
+        >
+          <p>{page.reminders > 0 ? `${t("opensNowBody", { when: whenText(offer.opensAt) })} ${t("opensNowTold", { n: page.reminders })}` : t("opensNowBody", { when: whenText(offer.opensAt) })}</p>
+        </Sheet>
+      )}
       {closing && (
         <Sheet
           title={t(store ? "storePauseAsk" : "closeAsk")}
@@ -805,6 +841,8 @@ const LOOK_MS = 30_000;
 /** The words of the spreadsheet, in the reader's language. */
 const chainWords = (page: MyOfferPage): ChainWords => ({
   closes: page.offer.kind === "store" ? t("storeOpen") : t("chainCloses", { when: whenText(page.offer.closesAt) }),
+  // (定时开团: said while it's still to open)
+  opens: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("chainOpens", { when: whenText(page.offer.opensAt) }) : undefined,
   link: (link) => t("chainLink", { link }),
   joined: (n) => t("chainJoined", { n }),
   none: t("chainNone"),
@@ -889,7 +927,8 @@ function PosterSheet({ page, link, onClose }: { page: MyOfferPage; link: string;
         return drawPoster({
           shop: page.shop.name,
           title: page.offer.title,
-          closes: t("posterCloses", { when: whenText(page.offer.closesAt) }),
+          // (定时开团: while it's still to open, the poster says when that is)
+          closes: page.offer.opensAt != null && page.now < page.offer.opensAt ? t("posterOpens", { when: whenText(page.offer.opensAt) }) : t("posterCloses", { when: whenText(page.offer.closesAt) }),
           items: open.map((item) => ({ name: fullName(item), price: `${money(item.price)} / ${unitName(item.unit)}`, photo: item.photo })),
           more: (n) => t("posterMore", { n }),
           link,

@@ -859,6 +859,38 @@ sums (应收, 已收款, with 已退回 said beside them; `Summary.refunded`), t
 shop's 生意 numbers and its morning mail (on the order's own day), what a customer has spent (顾客名单),
 the export (a 退回 column before 应收), and the buyer's own page (商家已退回) and list.
 
+## 定时开团和开团提醒
+
+A group buy can be put up ahead and open by itself (Steve's "继续", 2026-12-10, as a drop on Shopify
+or 淘宝's 预售: `src/engine/opens.ts`, `offers.opens_at`, `0041_opens.sql`).
+
+- **Its merchant** ticks 定时开团（先发预告） in the editor and gives the time (Vancouver's clock,
+  before the closing time: `opens`, said in words). Saved, the button says 发布预告，到点开团. Its
+  page says 即将开团 with when, how many phones asked to be told, and 现在就开团 to open it without
+  waiting (asked first; `{ do: "opennow" }`); 现在截单 takes it back. The time can be moved or taken
+  off (which opens it now) until it comes; once it has opened it stays, since orders may be in
+  (`opensAfterEdit`). The text for a group chat says 开团：… above 截单：…, and the poster says when
+  it opens where it would say when it closes.
+- **Nothing runs at its time**: every reading works the state out from the clock (`isSoon`, `isOpen`,
+  `stateOf`: `soon`), so it takes no order before its time (`closed`) and the first one from it.
+- **Buyers** see it as 即将开团 with its goods and prices to look at: on its own page (`ui/Opens.tsx`:
+  when, a countdown that counts by the second in its last ten minutes, nothing to add to a cart,
+  and the page reads itself again at its time and says 开团了), in a row of its own on home, and
+  under its own heading on its shop's page. Its goods stay out of what can be ordered now: the
+  search, 限时特价, 为你推荐, and a kept good or a claimed coupon reads as not to be had yet.
+- **开团提醒我** (`POST /tuan/api/offers/<id>/push`, the kind `offer` in `push_subs`, thirty group buys
+  a phone): the phones that asked are told when it opens, once, and let go (`remindOpens` in
+  `src/server/push.ts`). The timer runs every ten minutes, so the run nearest the opening tells: at
+  most five minutes before (then with the time, "10:05 开团：…"), else "开团了：…"; on the hour and
+  the half hour, on the dot. Night or day, as it's the time the buyer asked about; thirty phones a
+  run and one word a phone, the rest at the next run, and a run that told of an opening leaves the
+  kept goods and shops to the next (a run may make only so many requests of its own). Opened early
+  by its merchant, they hear at once.
+- **加到日历** (`GET /tuan/api/offers/<id>/opens.ics`, `opensIcs`): the opening as a calendar event
+  with an alert five minutes before, for a phone that can't be told (an iPhone in Safari, before the
+  app is on its home screen). In WeChat, which can do neither, the page says to open it in a browser.
+- **上新提醒** says one put up ahead as that: "你收藏的店有新团预告 · … · 12月12日 周六 10:00 开团".
+
 ## 订单动态
 
 As Shopify's order timeline (Steve's "继续", 2026-12-10; `src/engine/timeline.ts`, `order_steps`,

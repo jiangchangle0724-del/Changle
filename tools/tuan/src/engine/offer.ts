@@ -43,6 +43,8 @@ export interface NewOffer {
   title: string;
   note: string;
   closesAt: number;
+  /** 定时开团 (src/engine/opens.ts): when it starts taking orders, as sent; none: as soon as it's put up */
+  opensAt: number | null;
   roster: Roster;
   /** taking orders at once, or kept as a draft only the merchant sees */
   open: boolean;
@@ -59,6 +61,7 @@ export type OfferError =
   | "bad" // not a group buy at all
   | "title"
   | "closes" // no closing time, one already past, or one too far off
+  | "opens" // 定时开团: an opening time that isn't a moment before the closing time
   | "items" // none, or too many
   | "item" // one of them is wrong (at: which, counting from 0)
   | "places" // nowhere to pick up and no delivery, or too many
@@ -154,6 +157,9 @@ export function readOffer(input: unknown, now: number): ReadOffer {
   const title = cleanLine(raw.title, TITLE_MAX);
   if (!title) return { ok: false, error: "title" };
   if (!whole(raw.closesAt, now + 1, now + OPEN_FOR_MAX_MS)) return { ok: false, error: "closes" };
+  // 定时开团: none, or a moment before it closes (one already past just means it is open: src/engine/opens.ts)
+  const opensAt = raw.opensAt ?? null;
+  if (opensAt !== null && !whole(opensAt, 0, raw.closesAt - 1)) return { ok: false, error: "opens" };
   const roster = raw.roster ?? "names";
   if (roster !== "names" && roster !== "anon" && roster !== "off") return { ok: false, error: "bad" };
 
@@ -185,5 +191,5 @@ export function readOffer(input: unknown, now: number): ReadOffer {
   if (!Array.isArray(deals)) return { ok: false, error: "deal", at: deals.at };
   const slots = readSlotPlan(raw.slots);
   if (slots === "bad") return { ok: false, error: "slots" };
-  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, roster, open: raw.open !== false, items, points, rules, deals, slots } };
+  return { ok: true, offer: { title, note: cleanLines(raw.note, OFFER_NOTE_MAX), closesAt: raw.closesAt, opensAt, roster, open: raw.open !== false, items, points, rules, deals, slots } };
 }

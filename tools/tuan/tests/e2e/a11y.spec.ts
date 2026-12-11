@@ -52,6 +52,11 @@ test("a buyer's screens: home, a shop, a group buy, a good's details, kinds and 
   await buyer.locator('form.page button[type="submit"]').click();
   await expect(buyer.locator(".problem").first()).toBeVisible();
   await scan("checkout, with what's missing said");
+  // 定时开团: a group buy put up ahead, counting down to its time
+  const soon = await start(request, { opensAt: Date.now() + 2 * 3_600_000 });
+  await buyer.goto(soon.url);
+  await expect(buyer.locator(".opening")).toBeVisible();
+  await scan("a group buy about to open");
 
   // a good in a few kinds, one sold out
   const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers: as(SESSION.leader) })).json()) as { offer: { title: string }; items: object[]; points: object[]; rules: object[] };
@@ -154,6 +159,17 @@ test("a merchant's screens: their home, a group buy's orders and sheets, the edi
   await page.locator('textarea[name="notice-text"]').fill("本周六休息");
   await expect(page.locator(".panel .announce")).toBeVisible();
   await scan("a shop's notice, being written");
+  // 定时开团: a group buy put up ahead, as its merchant sees it, asked whether to open it now, and its time in the editor
+  const soon = await start(request, { opensAt: Date.now() + 2 * 3_600_000 });
+  await page.goto(`/tuan/my/t/${soon.id}`);
+  await expect(page.getByRole("button", { name: "现在就开团" })).toBeVisible();
+  await scan("a merchant's group buy about to open");
+  await page.getByRole("button", { name: "现在就开团" }).click();
+  await expect(page.locator(".sheet")).toBeVisible();
+  await scan("asking whether to open it now");
+  await page.goto(`/tuan/my/t/${soon.id}/edit`);
+  await expect(page.locator('input[name="opens"]')).toBeVisible();
+  await scan("the editor, with an opening time");
 
   // asking to open a shop: the way in, then each step (signed out: nothing is sent)
   const visitor = await phone(browser, { session: SESSION.visitor });

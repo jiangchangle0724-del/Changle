@@ -712,6 +712,9 @@ export function Lines({ text, class: className }: { text: string; class?: string
   return <p class={`lines${className ? ` ${className}` : ""}`}>{text}</p>;
 }
 
+/** A calendar's page: 加到日历. */
+export const IconCalendar = ({ size = 18 }: IconProps) => svg(size, <path d="M5 6.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1zM4 10.5h16M8.5 4v4M15.5 4v4" />, 2);
+
 /** A megaphone: 店铺公告. */
 export const IconHorn = ({ size = 18 }: IconProps) => svg(size, <path d="M4 10.5v3a1 1 0 0 0 1 1h2.5l7 4V5.5l-7 4H5a1 1 0 0 0-1 1zM18 9.5a4 4 0 0 1 0 5M8.5 14.5V19" />, 2);
 

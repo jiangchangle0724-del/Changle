@@ -55,11 +55,13 @@ export interface Pushed {
   off: string[];
   goods: boolean;
   shops: boolean;
+  /** 开团提醒: the group buys put up ahead this phone asked to be told the opening of (their ids) */
+  opens: string[];
 }
 export function pushedHere(): Pushed {
   const kept = readJson<Partial<Pushed>>("tuan.push", {});
   const codes = (list: unknown) => (Array.isArray(list) ? list.filter((code): code is string => typeof code === "string").slice(0, 30) : []);
-  return { merchant: kept.merchant === true, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true };
+  return { merchant: kept.merchant === true, orders: codes(kept.orders), all: kept.all === true, off: codes(kept.off), goods: kept.goods === true, shops: kept.shops === true, opens: codes(kept.opens) };
 }
 export const notePushed = (pushed: Pushed): void => write("tuan.push", JSON.stringify(pushed));
 /** The shop a merchant's home showed last, of the several an account runs (My.tsx): its address. */
@@ -382,6 +384,10 @@ export const setOrderPush = (code: string, tail: string, input: PushInput): Prom
 export const setMinePush = (input: PushInput & { orders: { code: string; tail: string }[] }): Promise<PushState> => ask("/orders/push", { method: "POST", body: input });
 export const setGoodsPush = (input: PushInput & { goods: { offerId: string; itemId: string }[] }): Promise<PushState> => ask("/goods/push", { method: "POST", body: input });
 export const setShopsPush = (input: PushInput & { shops: string[] }): Promise<PushState> => ask("/shops/push", { method: "POST", body: input });
+/** 加到日历: a group buy's opening as a calendar file, in this language (the phone's calendar takes it from the link). */
+export const opensIcsUrl = (offerId: string, lang: string): string => `${BASE}/api/offers/${offerId}/opens.ics?lang=${lang}`;
+/** 开团提醒我: this phone is told when a group buy put up ahead opens, or not any more (off: it wasn't kept, having opened meanwhile). */
+export const setOpensPush = (offerId: string, input: PushInput): Promise<PushState> => ask(`/offers/${offerId}/push`, { method: "POST", body: input });
 /** An order, and whether it's the copy this phone kept (no network: src/client/sw.js), as it was when last opened. */
 export async function getOrderHere(code: string, tail: string): Promise<{ page: OrderPage; kept: boolean }> {
   let kept = false;

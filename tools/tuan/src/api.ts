@@ -72,8 +72,8 @@ export interface ApiError {
 
 // ---------- what a buyer sees ----------
 
-/** A group buy as anyone sees it: open, closed (by the clock or by the merchant), or its shop isn't taking orders. */
-export type OfferState = "open" | "closed" | "paused";
+/** A group buy as anyone sees it: open, closed (by the clock or by the merchant), its shop isn't taking orders, or 定时开团: put up and still to open (src/engine/opens.ts). */
+export type OfferState = "open" | "closed" | "paused" | "soon";
 
 export interface ShopCard {
   slug: string;
@@ -138,7 +138,8 @@ export interface RosterRow {
 
 export interface OfferPage {
   shop: ShopCard;
-  offer: { id: string; kind: OfferKind; title: string; note: string; closesAt: number; state: OfferState; roster: Roster; arrived: Arrived | null };
+  /** `opensAt`: 定时开团, when it starts taking orders, while that's still ahead (else null) */
+  offer: { id: string; kind: OfferKind; title: string; note: string; closesAt: number; opensAt: number | null; state: OfferState; roster: Roster; arrived: Arrived | null };
   items: PublicItem[];
   points: PickupPoint[];
   rules: DeliveryRule[];
@@ -158,11 +159,13 @@ export interface OfferPage {
 }
 
 /** A shop's own page: who they are, and their group buys (not drafts), the one that closes last first. */
-/** A group buy open now, as the tool's home shows it: enough for a card, and to find it by what's in it. */
+/** A group buy open now (or put up and about to open), as the tool's home shows it: enough for a card, and to find it by what's in it. */
 export interface HomeOffer {
   id: string;
   title: string;
   closesAt: number;
+  /** 定时开团: when it starts taking orders, while that's still ahead (else null) */
+  opensAt: number | null;
   shop: { slug: string; name: string; kind: ShopKind };
   /** Orders in so far, where the group buy's page shows its list; null where the merchant keeps it hidden. */
   orders: number | null;
@@ -246,8 +249,8 @@ export interface ShopPage {
   shop: ShopCard;
   /** its own goods while they're taking orders (src/engine/offer.ts STORE_CLOSES): their group buy's id, and the goods */
   store: { id: string; goods: ShopGood[]; points: PickupPoint[]; rules: DeliveryRule[]; deals: SpendDeal[]; coupons: Coupon[] } | null;
-  /** its group buys (no drafts); the ones taking orders with their first picture and the names of their first goods */
-  offers: { id: string; title: string; closesAt: number; state: OfferState; photo: string | null; goods: string[] }[];
+  /** its group buys (no drafts); the ones taking orders (or about to: `opensAt`, 定时开团) with their first picture and the names of their first goods */
+  offers: { id: string; title: string; closesAt: number; opensAt: number | null; state: OfferState; photo: string | null; goods: string[] }[];
   /** what buyers say: its stars added up (or null, too few yet), how many reviews (`shots`: with pictures), the latest */
   reviews: { stars: number | null; count: number; shots: number; latest: PublicReview[] };
   /** 回头客: the share of its buyers with two orders or more, in percent, or null (too few buyers yet: src/engine/hot.ts) */
@@ -481,8 +484,8 @@ export interface ShopNews {
   store: string | null;
   /** its own goods put up lately, newest first */
   goods: ShopGood[];
-  /** its group buys opened lately and taking orders, newest first */
-  offers: { id: string; title: string; closesAt: number }[];
+  /** its group buys put up lately and taking orders (or about to: `opensAt`, 定时开团), newest first */
+  offers: { id: string; title: string; closesAt: number; opensAt: number | null }[];
 }
 
 /** The coupons this phone claimed, as they stand now (POST /coupons/look, by group buy): each group buy still there with the claimed codes still among its coupons, in the order asked. */
@@ -656,6 +659,8 @@ export interface MyOffer {
   title: string;
   status: OfferStatus;
   closesAt: number;
+  /** 定时开团: when it starts taking orders (as kept: it may have come), or null */
+  opensAt: number | null;
   /** orders that stand, and how many of them nobody has confirmed yet */
   orders: number;
   fresh: number;
@@ -750,6 +755,8 @@ export interface MyOfferPage {
   notes: Record<string, CustomerNote>;
   /** 订单有问题: the problems its buyers raised, by order code */
   issues: Record<string, Issue>;
+  /** 开团提醒: the phones that asked to be told when it opens, while it's still to open (else 0) */
+  reminders: number;
   summary: Summary;
   now: number;
 }
@@ -760,7 +767,7 @@ export interface MyOfferPage {
  */
 export interface MyOfferDoc {
   shop: Pick<Shop, "slug" | "name">;
-  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "roster" | "slots">;
+  offer: Pick<Offer, "id" | "kind" | "status" | "title" | "note" | "closesAt" | "opensAt" | "roster" | "slots">;
   items: (Item & { used: boolean })[];
   points: (PickupPoint & { used: boolean })[];
   rules: (DeliveryRule & { used: boolean })[];
@@ -782,8 +789,8 @@ export type OrderMove =
   | { do: "weigh"; lines: { itemId: string; actual: number | null }[] };
 
 /** What a merchant does to a group buy. */
-/** What a merchant does to a group buy: open it, close it, say the goods are in (with a line on when and where), or take that back. */
-export type OfferMove = { do: "open" } | { do: "close" } | { do: "arrived"; note: string } | { do: "unarrived" };
+/** What a merchant does to a group buy: open it, close it, say the goods are in (with a line on when and where), or take that back; `opennow`: 定时开团, open one put up ahead without waiting for its time. */
+export type OfferMove = { do: "open" } | { do: "close" } | { do: "opennow" } | { do: "arrived"; note: string } | { do: "unarrived" };
 
 /** 订单动态: an order's timeline, the oldest first, for its shop's people (src/engine/timeline.ts). */
 export interface StepsPage {

@@ -9,7 +9,7 @@ import { dollars } from "./money";
 import { dueOf } from "./summary";
 import type { Sale } from "./sale";
 import { vancouverDay, vancouverHour } from "./time";
-import { clockOf, slotOf, slotText } from "./slots";
+import { clockOf, momentText, slotOf, slotText } from "./slots";
 import { weighed, type OfferBook, type Order, type Unit } from "./types";
 
 export type PushLang = "zh" | "en";
@@ -70,7 +70,8 @@ export const byDay = (now: number): boolean => {
 export interface ShopNewsNow {
   slug: string;
   name: string;
-  offers: { id: string; title: string }[];
+  /** `opensAt`: 定时开团, its opening time while that's still ahead */
+  offers: { id: string; title: string; opensAt?: number | null }[];
   goods: { offerId: string; itemId: string; name: string }[];
 }
 /** Phones told at once: a request may make only so many of its own (the free plan's 50), and a few go to the database and mail. */
@@ -255,10 +256,22 @@ export function shopNewsMessage(lang: PushLang, news: ShopNewsNow): PushMessage 
     const several = news.offers.length > 1;
     const what = zh ? `${offer.title}${several ? ` 等 ${news.offers.length} 个团` : ""}` : `${offer.title}${several ? ` and ${news.offers.length - 1} more` : ""}`;
     const also = goods ? (zh ? ` · 还上新了 ${goods}` : ` · also new: ${goods}`) : "";
+    // (定时开团: one put up ahead is said as that, with when it opens)
+    if (offer.opensAt != null) return { t: zh ? "你收藏的店有新团预告" : "A shop you kept has a group buy coming", b: `${news.name} · ${what} · ${zh ? `${momentText(offer.opensAt, lang)} 开团` : `opens ${momentText(offer.opensAt, lang)}`}${also}`, u: several ? `/tuan/s/${news.slug}` : `/tuan/t/${offer.id}`, g };
     return { t: zh ? "你收藏的店开新团了" : "A shop you kept started a group buy", b: `${news.name} · ${what}${also}`, u: several ? `/tuan/s/${news.slug}` : `/tuan/t/${offer.id}`, g };
   }
   const [first] = news.goods;
   return { t: zh ? "你收藏的店上新了" : "New at a shop you kept", b: `${news.name} · ${goods}`, u: names.length === 1 && first ? `/tuan/t/${first.offerId}/${first.itemId}` : `/tuan/s/${news.slug}`, g };
+}
+
+/**
+ * 开团提醒: a group buy a phone asked about is open ("开团了"), or opens within minutes (with its time:
+ * the timer's run nearest the opening tells, src/engine/opens.ts). A tap opens its page.
+ */
+export function opensMessage(lang: PushLang, offer: { id: string; title: string; opensAt: number; closesAt: number }, shop: string, now: number): PushMessage {
+  const zh = lang === "zh";
+  const t = offer.opensAt > now ? (zh ? `${clockOf(offer.opensAt)} 开团：${offer.title}` : `Opens at ${clockOf(offer.opensAt)}: ${offer.title}`) : zh ? `开团了：${offer.title}` : `Open now: ${offer.title}`;
+  return { t, b: zh ? `${shop} · 截单 ${momentText(offer.closesAt, lang)}` : `${shop} · closes ${momentText(offer.closesAt, lang)}`, u: `/tuan/t/${offer.id}`, g: `opens-${offer.id}` };
 }
 
 /**

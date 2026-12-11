@@ -86,9 +86,13 @@ export function TroublePanel({ trouble, onRetry, home = false }: { trouble: Trou
   );
 }
 
-/** Draft, taking orders, or closed (by the merchant or by the clock). */
-export const offerState = (offer: Pick<MyOffer, "status" | "closesAt">, now: number): "draft" | "open" | "closed" => (offer.status === "draft" ? "draft" : offer.status === "open" && now < offer.closesAt ? "open" : "closed");
-export const stateWord = (state: "draft" | "open" | "closed"): string => t(state === "draft" ? "stateDraft" : state === "open" ? "stateOpen" : "stateClosed");
+/** Draft, taking orders, or closed (by the merchant or by the clock); soon: 定时开团, put up and still to open (src/engine/opens.ts). */
+export const offerState = (offer: Pick<MyOffer, "status" | "closesAt"> & { opensAt?: number | null }, now: number): "draft" | "soon" | "open" | "closed" =>
+  offer.status === "draft" ? "draft" : offer.status === "open" && now < offer.closesAt ? (offer.opensAt != null && now < offer.opensAt ? "soon" : "open") : "closed";
+/** …and in a line: "接单中 · 截单 12月12日 周六 20:00", "即将开团 · 12月12日 周六 10:00 开团". */
+export const stateLine = (offer: Pick<MyOffer, "closesAt"> & { opensAt?: number | null }, state: "draft" | "soon" | "open" | "closed"): string =>
+  `${stateWord(state)} · ${state === "soon" && offer.opensAt != null ? t("opensAt", { when: whenText(offer.opensAt) }) : t("closesAt", { when: whenText(offer.closesAt) })}`;
+export const stateWord = (state: "draft" | "soon" | "open" | "closed"): string => t(state === "draft" ? "stateDraft" : state === "soon" ? "stateSoon" : state === "open" ? "stateOpen" : "stateClosed");
 
 /** The chip on a shop that isn't taking orders: paused, or still asking (waiting, sent back, turned down). */
 function chipOf(shop: MyShop, asked: Application | undefined): Key | null {
@@ -455,7 +459,7 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
                     <strong>{offer.kind === "store" ? t("shopGoods") : offer.title}</strong>
                     <span class="hint">
                       <span class={state === "open" ? "mine-dot mine-on" : "mine-dot"} />
-                      {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : `${stateWord(state)} · ${t("closesAt", { when: whenText(offer.closesAt) })}`}
+                      {offer.kind === "store" ? (state === "open" ? t("storeOpen") : stateWord(state)) : stateLine(offer, state)}
                     </span>
                     <span class="hint">
                       {t("offerRow", { n: offer.orders, m: money(offer.total) })}

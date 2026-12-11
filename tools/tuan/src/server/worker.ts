@@ -19,6 +19,8 @@
 //   GET  /tuan/api/offers/<id>                a group buy: the goods, what's left, who's in
 //   GET  /tuan/api/shops/<slug>               a shop and its group buys
 //   POST /tuan/api/offers/<id>/orders         place an order (拼单: { from } the public name of the order whose link it came from)
+//   POST /tuan/api/offers/<id>/push           开团提醒我: tell this phone when a group buy put up ahead opens ({ do, sub, lang }), or not any more (src/engine/opens.ts)
+//   GET  /tuan/api/offers/<id>/opens.ics      加到日历: its opening as a calendar file (?lang=en), while it's still to open
 //   GET  /tuan/api/offers/<id>/invites/<ref>  拼单: whose link to the group buy this is (kept short), and how many ordered from it
 //   POST /tuan/api/offers/<id>/goods/<item>/questions 商品问答: ask about a good ({ words, asker }); its page's GET says what's answered (?asker=: and this phone's own)
 //   POST /tuan/api/orders/<code>/answers      商品问答: its buyer answers a question about one of its goods (x-tail), once it's in their hands
@@ -51,7 +53,7 @@
 //   POST /tuan/api/my/shops/<slug>            change it: name, kind, a line under its name, about, contact, how to pay, permit, how its page is dressed, whether home shows it (not its address, who runs it, or whether it's live)
 //   POST /tuan/api/my/shops/<slug>/offers     start a group buy
 //   GET  /tuan/api/my/offers/<id>             every order in it, and the sheets (src/engine/summary.ts)
-//   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back
+//   POST /tuan/api/my/offers/<id>             open it, close it, say the goods are in (a line on when and where) or take that back; opennow: 定时开团, open one put up ahead now
 //   POST /tuan/api/my/offers/<id>/orders      订单批量操作: one move on many of its orders ({ do: confirm | paid | picked, codes })
 //   GET  /tuan/api/my/offers/<id>/doc         the group buy as its document, each part under its id (to change it, or to start the next one from)
 //   POST /tuan/api/my/offers/<id>/doc         change it: the whole document again (src/engine/edit.ts)
@@ -90,11 +92,12 @@ import { grossOf, summarize } from "../engine/summary";
 import { cleanLine, cleanLines } from "../engine/text";
 import { weighed, type Item, type OfferBook, type Order, type Shop } from "../engine/types";
 import { offerPage, orderPage, stateOf } from "../engine/view";
+import { opensAhead, opensIcs, OPENS_PER_OFFER } from "../engine/opens";
 import { bump, networkOf, used } from "./gate";
 import { doorOf } from "./mail";
 import { copiesOf, photoId, photoKey, servePhoto } from "./photos";
 import { flush, notify, notifyReviews } from "./notify";
-import { actPass, askReviews, dropSub, keepGoodSub, keepShopSub, keepSub, pushKeys, readActPass, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
+import { actPass, askReviews, dropSub, keepGoodSub, keepOpenSub, keepShopSub, keepSub, pushKeys, readActPass, remindOpens, remindSlots, sendPushes, tellGifts, subsOf, tellKeepers, tellShopKeepers, testHostOf, toldOrders, type PushKind } from "./push";
 import { ensureSchema } from "./schema";
 import {
   applicationAt,
@@ -130,6 +133,8 @@ import {
   sawOwner,
   setArrived,
   setOfferStatus,
+  openNow,
+  remindersOf,
   goodsOf,
   homeStores,
   saleGoods,
@@ -257,7 +262,7 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const STATUS: Record<ApiErrorCode, number> = {
   // not something this API takes
   bad: 400, name: 400, phone: 400, empty: 400, item: 400, qty: 400, how: 400, address: 400, postcode: 400, min: 400, code: 400, codemin: 400, deal: 400,
-  title: 400, closes: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
+  title: 400, closes: 400, opens: 400, items: 400, places: 400, place: 400, slots: 400, stamps: 400, invite: 400, notice: 400, gift: 400, giftnone: 400, giftlimit: 429, slug: 400, members: 400, declare: 400, reply: 400,
   signin: 401,
   forbidden: 403,
   notfound: 404,
@@ -330,10 +335,10 @@ async function shopData(db: D1Database, slug: string, now: number): Promise<Shop
   const shop = await shopBySlug(db, slug);
   if (!shop || shop.status === "pending") return null;
   const listed = await shopOffers(db, shop.id);
-  // (the ones taking orders get their first picture and goods: they're cards on the page)
-  const open = listed.filter((offer) => stateOf({ shop, offer }, now) === "open").map((offer) => offer.id);
+  // (the ones taking orders, or put up and about to, get their first picture and goods: they're cards on the page)
+  const open = listed.filter((offer) => ["open", "soon"].includes(stateOf({ shop, offer }, now))).map((offer) => offer.id);
   const faces = await offerFaces(db, open);
-  const offers = listed.map((offer) => ({ id: offer.id, title: offer.title, closesAt: offer.closesAt, state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
+  const offers = listed.map((offer) => ({ id: offer.id, title: offer.title, closesAt: offer.closesAt, opensAt: opensAhead(offer, now), state: stateOf({ shop, offer }, now), photo: faces.get(offer.id)?.photo ?? null, goods: faces.get(offer.id)?.goods ?? [] }));
   // its own goods, while they're taking orders
   const own = await storeOf(db, shop.id);
   let store: ShopPage["store"] = null;
@@ -1119,6 +1124,34 @@ async function pushSwitch(req: Request, env: Env, kind: PushKind, ref: string, n
 }
 
 /**
+ * 开团提醒我: a phone asks to be told when a group buy put up ahead opens, or not any more. One that
+ * isn't waiting to open (it has opened, or closed) keeps nothing, and says so as off; nor one that
+ * as many phones as a group buy takes have asked about already.
+ */
+async function opensPush(req: Request, env: Env, offerId: string, now: number): Promise<Response> {
+  const input = await body(req, PUSH_BODY_MAX);
+  const sub = readSub(input?.sub, testHostOf(env));
+  if (!input || (input.do !== "on" && input.do !== "off") || !sub) return refuse("bad");
+  const book = await publicBook(env.DB, offerId);
+  if (!book) return refuse("notfound");
+  const on = input.do === "on" && stateOf(book, now) === "soon" && (await remindersOf(env.DB, offerId)) < OPENS_PER_OFFER;
+  if (on) await keepOpenSub(env.DB, offerId, sub, readLang(input.lang), now);
+  else await dropSub(env.DB, "offer", offerId, sub.endpoint);
+  return json({ on } satisfies PushState);
+}
+
+/** 加到日历: a group buy's opening as a calendar file (src/engine/opens.ts opensIcs), while it's still to open. */
+async function opensCalendar(db: D1Database, url: URL, offerId: string, now: number): Promise<Response> {
+  const book = await publicBook(db, offerId);
+  const opensAt = book && stateOf(book, now) === "soon" ? opensAhead(book.offer, now) : null;
+  if (!book || opensAt === null) return refuse("notfound");
+  const event = { id: offerId, title: book.offer.title, shop: book.shop.name, opensAt, closesAt: book.offer.closesAt, url: `https://changle.ca${BASE}/t/${offerId}` };
+  return new Response(opensIcs(event, readLang(url.searchParams.get("lang")), now), {
+    headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": `inline; filename="opens-${offerId}.ics"`, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" },
+  });
+}
+
+/**
  * 收藏提醒: a phone asks to be told of the goods it kept (all at once from 我的, or one as it's kept),
  * or not any more. Each is taken as it stands now, the baseline for what's news; one not public is left out.
  */
@@ -1275,10 +1308,11 @@ async function myOffer(db: D1Database, who: Who, offerId: string, now: number): 
   const book = await loadBook(db, offerId);
   if (!book) return refuse("notfound");
   if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
-  const [orders, repeats, notes, issues] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId), issuesOfOffer(db, offerId)]);
+  // (开团提醒: counted only while it's still to open)
+  const [orders, repeats, notes, issues, reminders] = await Promise.all([ordersOf(db, offerId), repeatsOf(db, offerId), notesOfOffer(db, offerId), issuesOfOffer(db, offerId), opensAhead(book.offer, now) === null ? 0 : remindersOf(db, offerId)]);
   // seen here is as good as told by mail
   await markNoticed(db, offerId, null);
-  return json({ ...book, orders, repeats, notes, issues, summary: summarize(book, orders), now } satisfies MyOfferPage);
+  return json({ ...book, orders, repeats, notes, issues, reminders, summary: summarize(book, orders), now } satisfies MyOfferPage);
 }
 
 async function startOffer(req: Request, db: D1Database, who: Who, slug: string, now: number): Promise<Response> {
@@ -1299,7 +1333,7 @@ function docOf(book: OfferBook, used: Used, uses: Record<string, number>, now: n
   const { shop, offer } = book;
   return {
     shop: { slug: shop.slug, name: shop.name },
-    offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, roster: offer.roster, slots: offer.slots ?? null },
+    offer: { id: offer.id, kind: offer.kind, status: offer.status, title: offer.title, note: offer.note, closesAt: offer.closesAt, opensAt: offer.opensAt ?? null, roster: offer.roster, slots: offer.slots ?? null },
     items: book.items.map((item) => ({ ...item, used: used.items.has(item.id) })),
     points: book.points.map((point) => ({ ...point, used: used.points.has(point.id) })),
     rules: book.rules.map((rule) => ({ ...rule, used: used.rules.has(rule.id) })),
@@ -1372,7 +1406,7 @@ async function saveMyShop(req: Request, db: D1Database, who: Who, slug: string):
 async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, offerId: string, now: number): Promise<Response> {
   const db = env.DB;
   const input = await body(req, ORDER_BODY_MAX);
-  if (!input || !["open", "close", "arrived", "unarrived"].includes(input.do as string)) return refuse("bad");
+  if (!input || !["open", "close", "opennow", "arrived", "unarrived"].includes(input.do as string)) return refuse("bad");
   // (the goods are in: a line on when and where, as typed, or none)
   const note = input.do === "arrived" ? cleanLines(input.note ?? "", ARRIVED_NOTE_MAX) : "";
   if (input.do === "arrived" && input.note !== undefined && typeof input.note !== "string") return refuse("bad");
@@ -1380,7 +1414,10 @@ async function moveOffer(req: Request, env: Env, ctx: ExecutionContext | undefin
   if (!book) return refuse("notfound");
   if (!(await runs(db, who, book.shop.id))) return refuse("forbidden");
   if (input.do === "arrived" || input.do === "unarrived") await setArrived(db, offerId, input.do === "arrived" ? { at: now, note } : null);
-  else await setOfferStatus(db, offerId, input.do === "open" ? "open" : "closed");
+  else if (input.do === "opennow") {
+    // 现在就开团: one put up ahead opens now, and the phones that asked hear at once (one that wasn't waiting stays as it is)
+    if (await openNow(db, offerId, now)) await afterwards(ctx, remindOpens(env, now).then(() => undefined));
+  } else await setOfferStatus(db, offerId, input.do === "open" ? "open" : "closed");
   // the goods newly in (not a line changed after): the phones that asked about orders of it are told
   const told = input.do === "arrived" && !book.offer.arrived ? await loadBook(db, offerId) : null;
   if (told) await afterwards(ctx, tellArrived(env, told, now));
@@ -1876,6 +1913,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   if (a === "offers" && OFFER_RE.test(b ?? "")) {
     if (n === 2 && get) return seeOffer(db, b, now);
     if (n === 3 && c === "orders" && post) return placeOrder(req, env, ctx, b, now);
+    if (n === 3 && c === "push" && post) return opensPush(req, env, b, now);
+    if (n === 3 && c === "opens.ics" && get) return opensCalendar(db, url, b, now);
     if (n === 4 && c === "goods" && ITEM_RE.test(d ?? "") && get) return seeGood(db, url, b, d);
     if (n === 5 && c === "goods" && ITEM_RE.test(d ?? "") && parts[4] === "questions" && post) return askOne(req, env, ctx, b, d, now);
     if (n === 3 && c === "code" && post) return checkCode(req, db, b, now);
@@ -1978,9 +2017,12 @@ export default {
       await flush(env, Date.now());
       // 预约提醒: booked times within the hour, any time of day (an order's own words)
       await remindSlots(env, Date.now()).catch((e) => console.error("tuan slots soon", e));
+      // 开团提醒: the group buys put up ahead that open now, any time of day too. A run that told of
+      // one leaves what can wait (below) to the next: a run may make only so many requests of its own
+      const opened = await remindOpens(env, Date.now()).catch((e) => (console.error("tuan opens", e), 0));
       // 收藏提醒 and 上新提醒: the goods and the shops phones kept, a few each run, by day only (what
       // comes in the night waits for the morning); a failure here doesn't stop the mail, nor the mail this
-      if (byDay(Date.now())) {
+      if (byDay(Date.now()) && !opened) {
         await tellKeepers(env, Date.now()).catch((e) => console.error("tuan kept goods", e));
         await tellShopKeepers(env, Date.now()).catch((e) => console.error("tuan kept shops", e));
         // 商家发券: the coupons shops sent, told by day like the rest of what isn't an order's own
