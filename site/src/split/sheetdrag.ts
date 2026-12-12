@@ -161,10 +161,15 @@ export function holdSheets(): () => void {
     quietUntil = 0;
     handle?.click();
     quietUntil = performance.now() + QUIET_MS;
-    // a sheet that steps back instead of closing (one showing a photo goes back to the photos) stays: back up it comes
+    const going = () => !d.sheet.open || d.sheet.classList.contains("ui-sheet-leaving");
     requestAnimationFrame(() => {
-      if (!d.sheet.open || d.sheet.classList.contains("ui-sheet-leaving")) {
-        // (where the backdrop can't be faded by hand, the sheet's own way out fades it)
+      // (where the backdrop can't be faded by hand, the sheet's own way out fades it)
+      if (!d.dim && going()) d.sheet.classList.remove("split-sheet-held");
+    });
+    // a sheet that steps back instead of closing (one showing a photo goes back to the photos) stays: back up it comes.
+    // (Looked at two frames on: React has made the click's change by then, its effects too; 豆包's review, 2026-12-12)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (going()) {
         if (!d.dim) d.sheet.classList.remove("split-sheet-held");
         return;
       }
@@ -176,7 +181,7 @@ export function holdSheets(): () => void {
       d.sheet.classList.add("split-sheet-held");
       d.dim ??= dimmer(d.sheet);
       back(d, 0);
-    });
+    }));
   };
 
   const end = (t: number, cancelled: boolean) => {
@@ -296,7 +301,8 @@ export function holdSheets(): () => void {
   };
   const onPointerUp = (e: PointerEvent) => {
     if (pointer?.id === e.pointerId) pointer = null;
-    if (drag && drag.id === e.pointerId && e.pointerType !== "touch") end(e.timeStamp, e.type === "pointercancel");
+    // (a pointer the handle lost hold of, the handle gone from under it, is let go of: the sheet goes back)
+    if (drag && drag.id === e.pointerId && e.pointerType !== "touch") end(e.timeStamp, e.type !== "pointerup");
   };
 
   /** The click that ends a drag with a mouse (or the odd phone that sends one): it came from the drag. */
@@ -330,6 +336,7 @@ export function holdSheets(): () => void {
       ["pointermove", onPointerMove as EventListener, {}],
       ["pointerup", onPointerUp as EventListener, {}],
       ["pointercancel", onPointerUp as EventListener, {}],
+      ["lostpointercapture", onPointerUp as EventListener, {}],
       ["click", onClick as EventListener, { capture: true }],
       ["close", onClosed, {}],
     ];
