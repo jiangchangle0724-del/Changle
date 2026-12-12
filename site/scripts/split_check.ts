@@ -789,9 +789,9 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.locator(".split-photo-tile img").waitFor();
     await shot("16d-photos");
     await page.locator(".split-photo-tile").first().click();
-    await page.locator(".split-photo-whole img").waitFor();
+    await page.locator(".split-view img").waitFor();
     await shot("16e-photo-whole");
-    const whole = (await page.locator(".split-photo-whole img").evaluate((img) => [(img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight])) as number[];
+    const whole = (await page.locator(".split-view img").evaluate((img) => [(img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight])) as number[];
     ok(whole.join("x") === "1200x1600", `${lang} ${width}x${height}: a camera's photo of a receipt goes 1600 on its long side (${whole.join("x")})`);
     await page.keyboard.press("Escape");
     await page.locator(".split-photo-tile").first().waitFor();
@@ -1378,12 +1378,12 @@ const amounts = async (page: Page) => (await page.locator(".split-row-amount").a
  * it (the sheet under it never moved), and the focus is on its tile again; Esc closes it; axe; with
  * less motion two taps zoom at once.
  */
-async function viewer(pa: Page) {
+async function photoView(pa: Page) {
   const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
   const f = await fingers(pa);
   const view = async () => (await pa.evaluate(`(() => { const m = new DOMMatrix(getComputedStyle(document.querySelector(".split-view-content")).transform); return { s: m.a, x: m.e, y: m.f }; })()`)) as { s: number; x: number; y: number };
   const near = (a: number, b: number, by = 1.5) => Math.abs(a - b) <= by;
-  const said = () => pa.locator(".split-view-bar span").textContent();
+  const said = () => pa.locator(".split-view-bar > span").textContent();
   const tap = async (x: number, y: number) => {
     await f.down(0, x, y);
     await nap(30);
@@ -1502,7 +1502,7 @@ async function viewer(pa: Page) {
   ok(going.y > 100 && going.s < 1 && (await pa.locator("dialog.split-view[open]").count()) === 0 && tile && sheet, `pulled down it follows (${going.y.toFixed(0)}px, ${going.s.toFixed(2)}), let go it closes; the sheet under it didn't move, and the focus is on the photo's tile`);
 
   // Esc closes it; axe on it
-  await pa.locator("dialog[open] .split-photo-tile").nth(1).click();
+  await pa.locator("dialog[open] .split-photo-tile").first().click();
   await pa.locator(".split-view img").waitFor();
   await nap(400);
   await pa.screenshot({ path: join(out, "photo-view-zh-390x664.png") });
@@ -1742,7 +1742,7 @@ async function photos() {
   await pa.locator(".split-photo-button").click();
   await sheetNote(pa).filter({ hasText: t("photoMax") }).waitFor();
   ok((await pa.locator("dialog[open] .split-photos-foot .ui-button").count()) === 0 && (await pa.locator("dialog[open] .split-photo-tile").count()) === 10, "ten on an expense: the sheet says that is the most, and has no button for more");
-  await viewer(pa);
+  await photoView(pa);
   // the back button: the photo, then the sheet, then 记一笔, each closed in turn
   await pa.locator("dialog[open] .split-photo-tile").first().click();
   await pa.locator(".split-view img").waitFor();
