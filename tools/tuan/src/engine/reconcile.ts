@@ -60,7 +60,9 @@ function moneyOn(line: string): number | null | "out" {
   for (const m of text.matchAll(numbers)) {
     const left = text.slice(0, m.index);
     const right = text.slice(m.index + m[0].length);
-    if (/[\d.]$/.test(left) || /^(?:\d|[.,]\d)/.test(right)) continue;
+    // (more of the same number goes on: a digit, a point and digits, or a comma and digits after a
+    // number with no decimals yet; a comma after decimals is the next column, "45.00,1234.56")
+    if (/[\d.]$/.test(left) || /^(?:\d|\.\d)/.test(right) || (!m[2] && /^,\d/.test(right))) continue;
     const prefix = front.exec(left)?.[0] ?? "";
     const suffix = prefix ? "" : rear.exec(right)?.[0] ?? "";
     const before = left.slice(0, left.length - prefix.length);

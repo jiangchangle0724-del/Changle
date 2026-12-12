@@ -261,6 +261,9 @@ it.each([
   ["12:30 CAD", null],
   ["$604-555-2345", null],
   ["费用 = 1.50 Solde: 80,00 $", null],
+  ["2026-12-10,E-TRANSFER WANG LI,,45.00,1234.56", 4500],
+  ["12/10/2026,E-TFR RCV WANG LI,,45.00,1,234.56", 4500],
+  ["2026.12.10 $45.00", 4500],
 ] as const)("reads only the deposit in %s", (line, cents) => {
   expect(amountOn(line)).toBe(cents);
 });
