@@ -944,4 +944,180 @@ export const STEPS: Readonly<Record<string, Steps>> = {
       [7, 8, "再举起来成 V", "Up into the V again"],
     ],
   },
+  // The New Year songs (恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration): moves made from their words,
+  // all of them fine sitting down
+  "ny-gongxi": {
+    ready: ["右手握拳，左手掌包住拳头，放在胸前", "Make a fist with your right hand and wrap your left palm round it, in front of your chest"],
+    counts: [
+      [1, 2, "对着前面拜年：双手每拍往下抖一下，「恭喜恭喜」", "Greet the front: shake your hands down on every beat, 'gong xi, gong xi'"],
+      [3, 4, "右脚往右一步，身体转向右边，接着抖", "Step to your right and turn that way, still shaking"],
+      [5, 6, "左脚往左一步，转向左边，接着抖", "Step to your left and turn that way, still shaking"],
+      [7, 8, "回到前面，弯腰鞠个躬", "Back to the front and bow"],
+    ],
+    tip: ["给左边、右边、前面的人都拜个年；坐着也能做，只转上半身", "A New Year greeting to everyone round you, left, right and front; sitting down, just turn your shoulders"],
+  },
+  "ny-thumbs": {
+    ready: ["双手握拳放在胸前", "Fists in front of your chest"],
+    counts: [
+      [1, 1, "右脚往右一步，右手竖大拇指往前一推，左手叉腰", "Step right and push a thumbs-up forward with your right hand, left hand on your hip"],
+      [2, 2, "收回胸前", "Back to your chest"],
+      [3, 3, "左脚往左一步，左手大拇指往前推，右手叉腰", "Step left, thumbs-up forward with your left hand, right hand on your hip"],
+      [4, 4, "收回", "Back"],
+      [5, 8, "再来一遍：右、收、左、收", "Again: right, back, left, back"],
+    ],
+    tip: ["笑着给大家点赞！", "Smile and give everyone a thumbs-up!"],
+  },
+  "ny-come-go": {
+    ready: ["双脚站稳，双手放在胸前", "Feet steady, hands in front of your chest"],
+    counts: [
+      [1, 4, "「请过来」：双手手心朝上往前伸，再往怀里招，一拍伸一拍招，两次", "'请过来' (come on in): hands out in front, palms up, then beckon them in to you: out, in, out, in"],
+      [5, 8, "「请走开」：头扭向一边，双手手心朝外往两边一推，收回，再推一次", "'请走开' (go away): turn your head away and push both hands out to the sides, palms out; in, and push again"],
+    ],
+    tip: ["好运请过来，霉运请走开：前四拍热情，后四拍嫌弃", "Welcome the good luck in, shoo the bad luck away: warm for four beats, snooty for four"],
+  },
+  "ny-mahjong": {
+    ready: ["身体微微前倾，双手手心朝下放在腰前，像放在麻将桌上", "Lean in a little, hands flat at your waist, palms down, as if on a mahjong table"],
+    counts: [
+      [1, 6, "搓麻将：双手平着在桌上画圈，一拍一圈，两只手反方向转", "Shuffle the tiles: circle your flat hands on the table, a circle a beat, the hands going opposite ways"],
+      [7, 7, "「胡了！」双手一下举过头顶", "'胡了!' (I win!): both hands up over your head"],
+      [8, 8, "放回桌上", "Back down to the table"],
+    ],
+    tip: ["姑奶奶打三十六圈都不累，你也行", "Great-auntie plays 36 rounds without a rest: so can you"],
+  },
+  "ny-swagger": {
+    ready: ["站直，双手握空拳放在身体两边", "Stand tall, loose fists by your sides"],
+    counts: [
+      [1, 1, "原地踏一步，右手往后、左手往前大大地摆，肩膀跟着晃", "Step on the spot, swing your right arm back and your left forward, big, the shoulders rolling with them"],
+      [2, 2, "换另一边", "Swap"],
+      [3, 8, "一拍一换，大摇大摆，越神气越好", "Swap on every beat: swagger, the prouder the better"],
+    ],
+    tip: ["坐着就只摆手和肩膀", "Sitting down, just swing your arms and shoulders"],
+  },
+  "ny-shout": {
+    ready: ["双手合成喇叭放在嘴边", "Cup your hands round your mouth like a megaphone"],
+    counts: [
+      [1, 2, "身体往前倾一点，像在大声喊「恭喜发财」", "Lean in a little as if you're shouting '恭喜发财'"],
+      [3, 4, "双拳一起举过头顶", "Both fists up over your head"],
+      [5, 6, "手回到嘴边，再喊一次", "Hands back to your mouth, shout again"],
+      [7, 8, "双拳举起来", "Fists up"],
+    ],
+    tip: ["真的喊出来更好玩！", "Shout it out loud: it's more fun!"],
+  },
+  "ny-zhaocai": {
+    ready: ["左手手心朝上放在胸前，像捧着一个聚宝盆", "Left hand palm up in front of your chest, like holding a bowl for treasure"],
+    counts: [
+      [1, 1, "右脚往右一步，右手手心朝上往右前方伸出去", "Step right and reach out to the front right with your right hand, palm up"],
+      [2, 2, "右手往怀里一捞，把好运装进盆里", "Scoop it back into the bowl at your chest"],
+      [3, 3, "换边：左脚往左一步，左手伸出去（右手捧盆）", "Swap: step left and reach out with your left hand (the right holds the bowl)"],
+      [4, 4, "捞回来", "Scoop it in"],
+      [5, 8, "再来一遍", "Again"],
+    ],
+    tip: ["招财进宝，一把一把往怀里捞", "Rake the luck in, a handful at a time"],
+  },
+  "ny-firework": {
+    ready: ["双手合在胸前，膝盖微微弯下", "Hands together in front of your chest, knees a little bent"],
+    counts: [
+      [1, 1, "点火：双手合着放低", "Light the fuse: hands together, low"],
+      [2, 2, "嗖：双手合着冲上头顶", "Whoosh: hands shoot up over your head"],
+      [3, 3, "砰：双手在头顶张开", "Bang: open them wide up high"],
+      [4, 4, "手指一闪一闪，从两边落下来", "Twinkle your fingers as they float down at your sides"],
+      [5, 8, "再放一个", "Another one"],
+    ],
+  },
+  "ny-drum": {
+    ready: ["双脚分开比肩宽，膝盖微弯，双手握拳像拿着鼓槌", "Feet wider than your shoulders, knees soft, fists as if holding drumsticks"],
+    counts: [
+      [1, 1, "右手往前下方敲一下鼓", "Beat the drum in front of you with your right"],
+      [2, 2, "左手敲", "Left"],
+      [3, 3, "双手一起举高", "Both sticks up high"],
+      [4, 4, "「咚！」双手一起敲下去，身体往下一蹲", "BOOM: both down together, dipping your knees"],
+      [5, 8, "再来一遍", "Again"],
+    ],
+    tip: ["锣鼓一响，新年就到了", "When the drums and gongs sound, the New Year's here"],
+  },
+  "ny-scoop": {
+    ready: ["双脚分开一点，双手手心朝上", "Feet a little apart, palms up"],
+    counts: [
+      [1, 2, "弯下腰，双手在膝盖前面把好运捧起来", "Bend down and scoop up the luck in front of your knees"],
+      [3, 4, "捧到胸前", "Lift it to your chest"],
+      [5, 6, "举过头顶", "Raise it over your head"],
+      [7, 8, "双手往两边打开，把好运撒给大家", "Open your arms out and scatter the luck round everyone"],
+    ],
+    tip: ["坐着的话，在腿上捧起来就行", "Sitting down, scoop it up from your lap"],
+  },
+  "ny-circle": {
+    ready: ["双手在身前交叉放低", "Hands crossed low in front of you"],
+    counts: [
+      [1, 4, "双臂从两边慢慢往上画一个大圆，到头顶上手碰手", "Draw a big circle with your arms, up the sides until your hands meet over your head"],
+      [5, 6, "举着大圆，身体左右摇一摇", "Hold the circle up and sway left and right"],
+      [7, 8, "双手收回来抱住自己", "Bring your arms down and give yourself a hug"],
+    ],
+    tip: ["一家人团团圆圆，也可以抱抱旁边的人", "A round family all together: or hug the person next to you"],
+  },
+  "ny-ribbon": {
+    ready: ["双手举过头顶，像拿着两条红飘带", "Both hands up over your head, as if holding two red ribbons"],
+    counts: [
+      [1, 2, "举着手往右摇过去，手腕转着甩飘带", "Sway over to your right, wrists twirling the ribbons"],
+      [3, 4, "摇到左边", "Sway over to your left"],
+      [5, 8, "再右、再左", "Right again, left again"],
+    ],
+  },
+  "ny-crane": {
+    ready: ["双手合在胸前", "Hands together in front of your chest"],
+    counts: [
+      [1, 2, "叠千纸鹤：双手在胸前翻一下、再翻一下", "Fold the paper crane: flip your hands over at your chest, and again"],
+      [3, 4, "双臂像翅膀一样往两边张开", "Open your arms out like wings"],
+      [5, 8, "翅膀一拍一下，上下扇", "Flap your wings, down and up, on every beat"],
+    ],
+    tip: ["翅膀张开时抬头挺胸", "Chin up and chest out as the wings open"],
+  },
+  "ny-lantern": {
+    ready: ["双手握拳举到头两边，像提着两盏红灯笼", "Fists up by your head, as if holding up two red lanterns"],
+    counts: [
+      [1, 1, "身体往右摇，胯也往右", "Sway to your right, hips too"],
+      [2, 2, "往左摇", "Sway to your left"],
+      [3, 8, "一拍一边，接着摇", "Keep swaying, a side a beat"],
+    ],
+  },
+  "ny-knock": {
+    ready: ["左手叉腰，右手握拳举在胸前", "Left hand on your hip, right fist up in front of your chest"],
+    counts: [
+      [1, 2, "「敲敲门」：右拳往前敲两下（咚咚）", "Knock knock: knock twice with your right fist, out in front"],
+      [3, 4, "换左手敲两下，右手叉腰", "Swap: knock twice with your left, right hand on your hip"],
+      [5, 8, "再右、再左", "Right again, left again"],
+    ],
+    tip: ["敲门拜年，笑着等人开门", "Knocking to wish a happy New Year: smile while you wait"],
+  },
+  "ny-dumpling": {
+    ready: ["左手手心朝上放在胸前，像端着一碗饺子；右手像拿着筷子", "Left hand palm up at your chest, like a bowl of dumplings; your right holds the chopsticks"],
+    counts: [
+      [1, 1, "右手从碗里夹一个饺子", "Pick a dumpling out of the bowl with your right hand"],
+      [2, 2, "送到嘴边，啊呜", "Into your mouth: yum"],
+      [3, 4, "再夹一个，再吃", "Another one"],
+      [5, 8, "双手揉揉肚子转圈，头左右晃，美滋滋", "Rub your tummy round and round, head rocking, happy"],
+    ],
+  },
+  "ny-toast": {
+    ready: ["双手捧着一个杯子，放在胸前", "Hold a cup in both hands in front of your chest"],
+    counts: [
+      [1, 1, "举杯往前敬", "Raise it out in front: a toast"],
+      [2, 2, "碰一下杯", "Clink"],
+      [3, 3, "送到嘴边，头往后一仰，干了", "To your lips, head back: bottoms up"],
+      [4, 4, "放回胸前", "Back to your chest"],
+      [5, 8, "再敬一杯", "Another toast"],
+    ],
+    tip: ["敬长辈的时候双手捧杯", "Two hands on the cup when toasting the elders"],
+  },
+  // the library's yangge, in 拜新年's rap
+  "yangge-twist": {
+    ready: ["双手各拿一块手绢（没有就空手），双脚并拢", "A handkerchief in each hand (or none), feet together"],
+    counts: [
+      [1, 1, "右脚往前一步，右手举到前上方转手绢，扭一下腰", "Step forward with your right foot, right hand up in front twirling its handkerchief, a twist of the hips"],
+      [2, 2, "收回，双手放到胸前", "Back, both hands in front of your chest"],
+      [3, 3, "左脚往前，左手举起来转", "Left foot forward, left hand up twirling"],
+      [4, 4, "收回", "Back"],
+      [5, 8, "再来一遍", "Again"],
+    ],
+    tip: ["扭秧歌要扭腰，笑得越开心越像", "Yangge is all in the hips: the bigger the smile, the better"],
+  },
 };

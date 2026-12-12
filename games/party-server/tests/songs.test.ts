@@ -11,7 +11,7 @@ import { moveAnim } from "../src/client/coach/moves";
 import { BASE, exaggerate, over } from "../src/client/coach/pose";
 import { PLAIN, faceMoves, faceOf, songOfMove, styleOf } from "../src/client/coach/style";
 import { moveById } from "../src/shared/catalog";
-import { SONGS, songBeat, songById, songMoves } from "../src/shared/songs";
+import { SONGS, festiveSeason, songBeat, songById, songDrift, songMoves } from "../src/shared/songs";
 import { STEPS } from "../src/shared/steps";
 
 const SPEAKER: From = { role: "speaker", playerId: null };
@@ -46,6 +46,12 @@ const VIDEO_MS: Record<string, number> = {
   "song-waka-waka": 210_701,
   "song-uptown-funk": 270_421,
   "song-cant-stop-the-feeling": 285_861,
+  // (the New Year songs, 2026-12-12)
+  "song-gong-xi-fa-cai": 202_621,
+  "song-hao-yun-lai": 212_581,
+  "song-bai-xin-nian": 218_861,
+  "song-huan-le-zhong-guo-nian": 259_621,
+  "song-celebration": 257_401,
 };
 
 /** A room with its speaker and Ann (the host) in. */
@@ -78,7 +84,8 @@ describe("a song as a show", () => {
     assert.deepEqual(SONGS.map((s) => s.id).sort(), Object.keys(VIDEO_MS).sort());
     for (const song of SONGS) {
       const beatMs = 60000 / song.bpm;
-      assert.ok(song.firstBeatMs + song.beats * beatMs < VIDEO_MS[song.id]!, `${song.id} ends in time`);
+      // (a song that drifts ends that much later)
+      assert.ok(song.firstBeatMs + song.beats * beatMs + songDrift(song, song.beats) < VIDEO_MS[song.id]!, `${song.id} ends in time`);
       // (the count-in plays over the video's intro: it starts once the video has)
       assert.ok(song.firstBeatMs >= 4 * beatMs, `${song.id}: a count-in before its first beat`);
     }
@@ -86,7 +93,7 @@ describe("a song as a show", () => {
 
   it("the songs with their own dance: laid along the song", () => {
     const own = SONGS.filter((s) => s.aligned);
-    assert.equal(own.length, 14);
+    assert.equal(own.length, 19);
     for (const song of own) {
       const steps = song.dance!;
       assert.equal(steps.reduce((n, [, k]) => n + k, 0), song.beats, song.id);
@@ -146,6 +153,49 @@ describe("a song as a show", () => {
     for (const b of [136, 264, 396]) assert.deepEqual(onVideo("song-gokuraku-jodo", b, 40), { move: "gj-sing", count: 1 });
     // 海草舞: "人海啊 茫茫啊" on 48, 240, 464
     for (const b of [48, 240, 464]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 16), { move: "hc-look", count: 1 });
+  });
+
+  it("the New Year songs' parts start where their lines do (in each video's beats)", () => {
+    const onVideo = (id: string, videoBeat: number, firstVideoBeat: number) => songBeat(songById(id)!, videoBeat - firstVideoBeat);
+    // 恭喜发财: "我恭喜你发财" on 56, 196, 352, 388; the half phrase after a chorus counted 5 to 8; "再来" shouted on 384
+    for (const b of [56, 196, 352, 388]) assert.deepEqual(onVideo("song-gong-xi-fa-cai", b, 8), { move: "ny-gongxi", count: 1 });
+    for (const b of [72, 212, 368, 404]) assert.deepEqual(onVideo("song-gong-xi-fa-cai", b, 8), { move: "ny-come-go", count: 1 });
+    for (const b of [88, 228]) assert.deepEqual(onVideo("song-gong-xi-fa-cai", b, 8), { move: "ny-gongxi", count: 5 });
+    assert.deepEqual(onVideo("song-gong-xi-fa-cai", 384, 8), { move: "ny-shout", count: 5 });
+    assert.deepEqual(onVideo("song-gong-xi-fa-cai", 124, 8), { move: "ny-mahjong", count: 1 });
+    // 好运来: "好运来 祝你好运来" on 13, 121, 241, 333; 千纸鹤 on 53, 173; each verse's two-beat bar inside a 10-beat line
+    for (const b of [13, 121, 241, 333]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "ny-scoop", count: 1 });
+    for (const b of [53, 173]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "ny-crane", count: 1 });
+    for (const b of [87, 207]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "ny-ribbon", count: 1 });
+    // 拜新年: "拜新年呀" on 114, 226, 290, 322; 敲敲门 on 58, 举起杯 on 170
+    for (const b of [114, 226, 290, 322]) assert.deepEqual(onVideo("song-bai-xin-nian", b, 10), { move: "ny-gongxi", count: 1 });
+    assert.deepEqual(onVideo("song-bai-xin-nian", 58, 10), { move: "ny-knock", count: 1 });
+    assert.deepEqual(onVideo("song-bai-xin-nian", 170, 10), { move: "ny-toast", count: 1 });
+    // 欢乐中国年: the chorus after the stops on 84 and 276, and on 341 and 437
+    for (const b of [85, 277, 341, 437]) assert.deepEqual(onVideo("song-huan-le-zhong-guo-nian", b, 13), { move: "ny-gongxi", count: 1 });
+    // Celebration: "Celebration…" on 136 and 376, "Yahoo!" on 48 and 200
+    for (const b of [136, 376]) assert.deepEqual(onVideo("song-celebration", b, 32), { move: "ny-firework", count: 1 });
+    for (const b of [48, 200]) assert.deepEqual(onVideo("song-celebration", b, 32), { move: "ny-firework", count: 1 });
+  });
+
+  it("a song played by hand drifts from its grid: straight lines between its points, level beyond, none for a steady song", () => {
+    const celebration = songById("song-celebration")!;
+    assert.equal(songDrift(celebration, -10), 0);
+    assert.equal(songDrift(celebration, 0), 0);
+    assert.equal(songDrift(celebration, 18), 5);
+    assert.equal(songDrift(celebration, 300), 150);
+    assert.equal(songDrift(celebration, 472), 492);
+    assert.equal(songDrift(celebration, 1000), 492);
+    assert.equal(songDrift(GANGNAM, 200), 0);
+    // (its points in order, inside its dance)
+    const d = celebration.drift!;
+    assert.ok(d.every(([b], i) => b >= 0 && b <= celebration.beats && (i === 0 || b > d[i - 1]![0])));
+  });
+
+  it("the New Year songs come first from December to February", () => {
+    assert.deepEqual([0, 1, 2, 3, 10, 11].map(festiveSeason), [true, true, false, false, false, true]);
+    assert.deepEqual(SONGS.filter((s) => s.festive).map((s) => s.id), ["song-gong-xi-fa-cai", "song-hao-yun-lai", "song-bai-xin-nian", "song-huan-le-zhong-guo-nian", "song-celebration"]);
+    assert.ok(SONGS.filter((s) => s.festive).every((s) => s.aligned));
   });
 
   it("the Cha-Cha Slide teaches its basic steps (the song calls the rest as it goes)", () => {
@@ -371,7 +421,9 @@ describe("the coach's look", () => {
       const style = styleOf(song.id);
       assert.notEqual(style, PLAIN, `${song.id} has an outfit`);
       assert.ok(style.big >= 1 && style.big <= 1.5, `${song.id}: big ${style.big}`);
-      if (song.aligned) for (const id of songMoves(song)) assert.equal(songOfMove(id), song.id, `${id} belongs to ${song.id}`);
+      // (a move two songs share, like the New Year songs' salute, looks like the first song that dances it)
+      const at = SONGS.indexOf(song);
+      if (song.aligned) for (const id of songMoves(song)) assert.ok(SONGS.findIndex((s) => s.id === songOfMove(id)) <= at, `${id} belongs to ${song.id} or a song before it`);
     }
     assert.equal(styleOf(null), PLAIN);
     const own = new Set(SONGS.flatMap((s) => songMoves(s)));
