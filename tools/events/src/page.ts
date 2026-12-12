@@ -1062,6 +1062,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
   const v = readView(params, pub, lang, now);
   const first = readView(new URLSearchParams(), pub, lang, now).day;
   const index = !v.cat && !v.area && !v.price && !v.q && !v.map && (v.weekend || v.day === first);
+  // The hub's title counts the two weeks' events, as its words say ("这两周"); the weekend's, that view's.
   const searchHead = (count: number, dates?: string): Head => {
     if (!index) return {};
     const base = `https://changle.ca/go/${v.weekend ? "?day=weekend" : ""}`;
@@ -1208,7 +1209,7 @@ export function renderPage(pub: Published | null, params: URLSearchParams, lang:
     ? `${highlights(starting, shared, v.day, lang)}${ongoingRow(running, shared, v.day, lang)}${byPart}${folded}${done}`
     : `<p class="empty">${zh ? "这天没有符合的活动。" : "Nothing matches on this day."}${filtered ? ` <a href="${esc(clear)}">${zh ? "清除筛选" : "Clear filters"}</a>` : ""}</p>`;
 
-  return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today, searchHead(list.length));
+  return shell(lang, other, `<p class="lead">${lead}</p>${stale}${side}<div class="list">${head}${body}${footerOf(pub, v, lang, !!weather)}</div>${fab(v, first)}`, today, searchHead(pub.events.length));
 }
 
 /**

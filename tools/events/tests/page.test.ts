@@ -560,8 +560,8 @@ describe("C13: the bilingual hub and weekend in search", () => {
   const get = (path: string, headers: Record<string, string> = {}) =>
     worker.fetch(new Request(`https://changle.ca${path}`, { headers }) as Request<unknown, IncomingRequestCfProperties>, env);
   const views = [
-    { day: "", lang: "zh", n: 6, title: "大温这两周去哪玩：6 个活动 · 玩什么", description: "温哥华、列治文、本拿比……演唱会、市集、展览、亲子，每天早上更新，中英双语，免费看。" },
-    { day: "", lang: "en", n: 6, title: "Things to do in Greater Vancouver: 6 events · What's On", description: "Concerts, markets, shows, family days and more across Vancouver, Richmond, Burnaby and beyond, updated every morning, free." },
+    { day: "", lang: "zh", n: 6, title: `大温这两周去哪玩：${events.length} 个活动 · 玩什么`, description: "温哥华、列治文、本拿比……演唱会、市集、展览、亲子，每天早上更新，中英双语，免费看。" },
+    { day: "", lang: "en", n: 6, title: `Things to do in Greater Vancouver: ${events.length} events · What's On`, description: "Concerts, markets, shows, family days and more across Vancouver, Richmond, Burnaby and beyond, updated every morning, free." },
     { day: "weekend", lang: "zh", n: 5, title: "温哥华这周末去哪玩：5 个活动 · 玩什么", description: "这个周末（11月14日–15日）大温的演唱会、市集、展览、亲子活动，按时间排好，每天早上更新。" },
     { day: "weekend", lang: "en", n: 5, title: "Things to do in Vancouver this weekend: 5 events · What's On", description: "This weekend (14 Nov–15 Nov) around Greater Vancouver: concerts, markets, shows and family days, in order, updated every morning." },
   ] as const;
@@ -593,6 +593,13 @@ describe("C13: the bilingual hub and weekend in search", () => {
       expect(meta(render(`${query}&${extra}`, lang))).toBe(head);
     }
     if (!day) expect(meta(render(`${query}&day=2026-11-14`, lang))).toBe(head);
+  });
+
+  it("the hub's title counts the two weeks' events (its words say 这两周); the day's head still counts the day", () => {
+    const later = { ...events[0], id: "x:later", start: "2026-11-20T19:00:00-08:00", end: "2026-11-20T21:00:00-08:00" };
+    const html = render("lang=zh", "zh", { ...pub, events: [...events, later], count: events.length + 1 });
+    expect(meta(html)).toContain(`<title>大温这两周去哪玩：${events.length + 1} 个活动 · 玩什么</title>`);
+    expect(count(html)).toBe(count(render("lang=zh")));
   });
 
   it("uses the served language, including when the browser picks it, with no noindex header", async () => {
