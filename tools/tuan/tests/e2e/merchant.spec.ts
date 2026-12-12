@@ -1668,7 +1668,9 @@ test("店员账号: a shop's own people add a helper by their account's email; t
   await expect(shop.locator(".pulse-todo .chip")).toHaveText(["待确认 2", "未收款 2", "未交货 2"]);
   await expect(shop.getByRole("link", { name: "开一个团" })).toHaveCount(0);
   await expect(shop.locator(".acts")).toHaveCount(0);
-  await expect(shop.locator(".how-chip")).toHaveCount(0);
+  // (收款对账: marking orders paid is a helper's too, so that one way in is there)
+  await expect(shop.locator(".how-chip")).toHaveCount(1);
+  await expect(shop.locator(".how-chip")).toContainText("收款对账");
   await expect(shop.locator(".pulse")).toHaveCount(0);
   await fits(helper, "a helper's home");
   await shop.locator(".mine a").click();
