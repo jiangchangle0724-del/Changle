@@ -2002,19 +2002,92 @@ label.split-field:focus-within {
   background: transparent;
   cursor: pointer;
 }
-/* one photo whole: as wide as the sheet, as tall as it is (the view the focus moves to: no ring of its own) */
-.split-photo-whole:focus {
+/* Whole-screen photos. A real backdrop layer fades under the finger on Safari too; the dialog's
+   transparent native backdrop still makes the sheet underneath inert. All motion is in move.ts. */
+.split-view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  background: transparent;
+  font: inherit;
+  overscroll-behavior: none;
+}
+.split-view[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.split-view:focus {
   outline: none;
 }
-.split-photo-whole img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: var(--r-panel);
+.split-view::backdrop {
+  background: var(--color-bg);
+  opacity: 0;
 }
-.split-photo-whole > .split-thumb {
+.split-view-shade {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg);
+  pointer-events: none;
+}
+.split-view-bar {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap);
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--safe-top) + var(--space-2)) var(--gutter) var(--space-2);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.split-view-bar .ui-button {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+.split-view-frame {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  margin-bottom: var(--safe-bottom);
+  touch-action: none;
+}
+.split-view-frame * {
+  touch-action: none;
+}
+.split-view-content {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform-origin: center;
+  will-change: transform;
+}
+.split-view-content img {
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  pointer-events: none;
+}
+.split-view-content > .split-thumb {
+  width: min(50%, var(--page-max));
+  height: auto;
   aspect-ratio: 3 / 4;
-  border-radius: var(--r-panel);
+}
+.split-view-content > .split-note {
+  padding: var(--gutter);
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-view-content {
+    will-change: auto;
+  }
 }
 /* the sheet's foot: why the last photo didn't go (or that there is no room for more), then the button */
 .split-photos-foot {

@@ -779,6 +779,9 @@ export const W = {
   planLine: { zh: "{from} 给 {to} {amount}", en: "{from} pays {to} {amount}" },
   planPaid: { zh: "（已转）", en: " (paid)" },
   planSquare: { zh: "全部两清了。", en: "Everyone is square." },
+  // the full-screen receipt viewer
+  photoViewLabel: { zh: "照片", en: "Photo" },
+  photoViewClose: { zh: "关闭照片", en: "Close photo" },
 } satisfies Record<string, T>;
 
 export type Word = keyof typeof W;
