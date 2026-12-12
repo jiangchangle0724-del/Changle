@@ -137,6 +137,21 @@ class Sfx {
     if (!this.ready || this.muted_) return;
     for (const ev of events) {
       switch (ev.type) {
+        case 'bell': {
+          const pan = this.pan(ev.x, ev.y);
+          // Inharmonic partials give the small copper bell a long, clear tail.
+          for (const [ratio, vol] of [[1, 0.28], [2.76, 0.11], [5.4, 0.045]]) this.tone({ freq: 523 * ratio!, wave: 'sine', dur: 1.5, attack: 0.004, vol, pan });
+          break;
+        }
+        case 'flour':
+          if (ev.phase === 'burst') this.noise({ dur: 0.45, vol: 0.2, filter: { type: 'lowpass', freq: 1700, to: 450 }, pan: this.pan(ev.x, ev.y) });
+          break;
+        case 'grill': {
+          const pan = this.pan(ev.x, ev.y);
+          this.noise({ dur: 0.18, vol: 0.2, filter: { type: 'highpass', freq: 3200 }, pan });
+          this.tone({ freq: 150, to: 80, wave: 'sawtooth', dur: 0.12, vol: 0.12, pan, lowpass: 1800 });
+          break;
+        }
         case 'grab': {
           const pan = this.pan(ev.x, ev.y);
           if (!this.throttle(`grab${ev.player}`, 0.06)) break;

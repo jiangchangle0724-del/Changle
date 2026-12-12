@@ -27,6 +27,7 @@
  */
 import RAPIER from '@dimforge/rapier2d-compat';
 import { bouncerFrame, dartClock, MECHANICS } from './mechanics';
+import { bellCrossings, MECHANICS_B, shakeState, sweptPropRect } from './mechanics-b';
 import type { BouncerDef } from './level';
 import {
   CFG,
@@ -248,7 +249,7 @@ export interface Noodle {
 }
 
 export interface Prop {
-  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder';
+  kind: 'seesaw' | 'crate' | 'ingot' | 'tray' | 'key' | 'lantern' | 'boulder' | 'flour';
   rb: RB;
   w: number;
   h: number;
@@ -296,6 +297,9 @@ export type DronePhase = 'arrive' | 'wait' | 'carry' | 'drop' | 'leave';
 export const CLIMB: Rules = { mode: 'climb' };
 
 export type SimEvent =
+  | { type: 'bell'; index: number; x: number; y: number }
+  | { type: 'flour'; index: number; phase: 'burst' | 'back'; x: number; y: number }
+  | { type: 'grill'; index: number; x: number; y: number }
   | { type: 'grab'; player: number; kind: GripKind; x: number; y: number }
   | { type: 'release'; player: number; kind: GripKind; x: number; y: number }
   /** 落地（身体从空中压到地上），speed 是落地前的竖直速度。 */
@@ -483,6 +487,11 @@ export class Sim {
    */
   readonly keys: { prop: number; gate: number; found: boolean; used: boolean; cp: number; lostT: number; home: Pt }[] = [];
   readonly lanterns: { prop: number; cp: number; lostT: number; home: Pt }[] = [];
+  /** C30 host-owned state; hidden indices refer to the filtered level.rects. */
+  readonly hiddenRevealed: boolean[] = [];
+  readonly flour: { prop: number; burst: boolean; home: Pt; thrown: boolean; wasHeld: boolean; backAt: number; lostT: number }[] = [];
+  private propBefore: Pt[] = [];
+  readonly propReturns: number[] = [];
   /**
    * 红包雨（11-26）：天上正在掉的红包（编号、位置、往下掉多快、左右晃的相位）、每个人接到几个、还剩几秒、下一个什么时候掉。
    * 随机数自己带种子（同一局一样，测试好测）。
@@ -601,6 +610,11 @@ export class Sim {
       const prop = this.addCarry('lantern', def, CFG.lanternW, CFG.lanternH, CFG.lanternMass);
       this.lanterns.push({ prop, cp: -1, lostT: 0, home: { x: def.x, y: def.y } });
     }
+    if (level.rects.some((r) => r.hidden)) this.hiddenRevealed.push(...level.rects.map((r) => !r.hidden));
+    for (const def of level.flour ?? []) {
+      const prop = this.addCarry('flour', def, MECHANICS_B.flourW, MECHANICS_B.flourH, MECHANICS_B.flourMass);
+      this.flour.push({ prop, burst: false, home: { ...def }, thrown: false, wasHeld: false, backAt: 0, lostT: 0 });
+    }
     for (const def of level.lamps ?? []) this.lamps.push({ x: def.x, y: def.y, r: def.r ?? CFG.lampR, on: !def.off });
 
     this.setPlayers(nPlayers);
@@ -627,6 +641,131 @@ export class Sim {
   }
 
   // ---------------------------------------------------------------- 关卡物件
+
+  private tickBellsAndShakes(dt: number): void {
+    (this.level.bells ?? []).forEach((b, index) => {
+      const s = this.level.spinners?.[b.spinner];
+      if (!s || (s.until !== undefined && this.time >= s.until)) return;
+      const count = bellCrossings(s, b.angle, this.time - dt, this.time);
+      for (let n = 0; n < count; n++) this.events.push({ type: 'bell', index, x: s.pivot.x, y: s.pivot.y });
+    });
+    for (const { def, rb } of this.movers) {
+      if (!def.shake || (def.until !== undefined && this.time >= def.until)) continue;
+      if (shakeState(def.shake, this.time).cycle === shakeState(def.shake, this.time - dt).cycle) continue;
+      for (const [, e] of [...this.grips]) {
+        if (e.g.target !== rb) continue;
+        const p = this.players[e.player]!;
+        this.release(p, e.arm);
+        p.arms[e.arm]!.slipCd = MECHANICS.dartCooldown;
+        this.events.push({ type: 'slip', player: p.id, arm: e.arm });
+      }
+    }
+  }
+
+  private tickHidden(): void {
+    this.level.rects.forEach((r, i) => {
+      if (!r.hidden || this.hiddenRevealed[i] || (r.until !== undefined && this.time >= r.until)) return;
+      this.hiddenRevealed[i] = this.players.some((p) => !p.dead && !p.done &&
+        (circleHitsRect(p.body, CFG.bodyR + 1, r) || p.arms.some((a) => circleHitsRect(a.hand, CFG.handR + 1, r) || a.grip?.rect === r)));
+    });
+  }
+
+  /** Restore a carried prop without changing any legacy lost-item path. */
+  private resetCarry(prop: Prop, at: Pt): void {
+    this.dropProp(prop);
+    const index = this.props.indexOf(prop);
+    this.propReturns[index] = (this.propReturns[index] ?? 0) + 1;
+    prop.rb.setEnabled(true);
+    prop.rb.setTranslation(at, true);
+    prop.rb.setLinvel({ x: 0, y: 0 }, true);
+    prop.rb.setAngvel(0, true);
+    prop.rb.setRotation(0, true);
+    prop.x = at.x; prop.y = at.y; prop.angle = 0;
+  }
+
+  private tickGrills(): void {
+    this.props.forEach((prop, pi) => {
+      if (!['ingot', 'key', 'lantern', 'flour'].includes(prop.kind) || !prop.rb.isEnabled()) return;
+      if (this.keys.some((k) => k.prop === pi && k.used)) return;
+      const before = this.propBefore[pi] ?? prop;
+      const index = this.level.grills!.findIndex((g) => sweptPropRect(before, prop, prop.w, prop.h, prop.angle, g));
+      if (index < 0) return;
+      const at = { x: prop.x, y: prop.y };
+      let home: Pt | undefined;
+      if (prop.kind === 'ingot') {
+        const cp = this.level.checkpoints?.[this.checkpoint];
+        home = cp ? { x: cp.x + 45, y: cp.y - 40 } : this.cargo?.prop === pi ? this.cargo.home : this.escort?.prop === pi ? this.escort.home : this.level.ingot;
+        if (this.cargo?.prop === pi) { this.cargo.done = false; this.cargo.lostT = 0; }
+        if (this.escort?.prop === pi) { this.escort.done = false; this.escort.lostT = 0; }
+      } else if (prop.kind === 'key') {
+        const k = this.keys.find((k) => k.prop === pi);
+        if (k) { home = k.home; k.lostT = 0; }
+      } else if (prop.kind === 'lantern') {
+        const l = this.lanterns.find((l) => l.prop === pi);
+        if (l) { home = l.home; l.lostT = 0; }
+      } else {
+        const f = this.flour.find((f) => f.prop === pi);
+        if (f) { home = f.home; f.thrown = f.wasHeld = false; f.lostT = 0; }
+      }
+      if (home) {
+        this.resetCarry(prop, home);
+        const flour = this.flour.find((f) => f.prop === pi);
+        if (flour) flour.thrown = flour.wasHeld = false;
+        // The return teleport must not look like a flour throw through terrain.
+        this.propBefore[pi] = { ...home };
+        this.events.push({ type: 'grill', index, ...at });
+      }
+    });
+  }
+
+  private tickFlour(dt: number): void {
+    this.flour.forEach((f, index) => {
+      const prop = this.props[f.prop]!;
+      if (f.burst) {
+        if (this.time + 1e-9 >= f.backAt) {
+          this.resetCarry(prop, f.home);
+          f.burst = f.thrown = f.wasHeld = false;
+          f.lostT = 0;
+          this.events.push({ type: 'flour', index, phase: 'back', ...f.home });
+        }
+        return;
+      }
+      const held = this.heldProp(f.prop);
+      if (held) f.thrown = false;
+      else if (f.wasHeld) f.thrown = true;
+      f.wasHeld = held;
+      const lost = prop.y > this.deathLine() || this.behindScrollAt(prop);
+      f.lostT = lost ? f.lostT + dt : 0;
+      if (f.lostT >= CFG.keyBack) {
+        this.resetCarry(prop, f.home);
+        f.thrown = f.wasHeld = false; f.lostT = 0;
+        this.events.push({ type: 'flour', index, phase: 'back', ...f.home });
+        return;
+      }
+      if (!f.thrown || held) return;
+      const from = this.propBefore[f.prop] ?? prop;
+      const hit = this.world.castShape(from, prop.angle, { x: prop.x - from.x, y: prop.y - from.y },
+        new RAPIER.Cuboid(prop.w / 2, prop.h / 2), 0, 1, true,
+        undefined, undefined, undefined, undefined, (col) => {
+          const info = this.info.get(col.handle);
+          return col.isEnabled() && !!info && (info.kind === 'terrain' || info.kind === 'spring' || info.kind === 'moving');
+        });
+      let touching = !!hit;
+      // At rest, Rapier can resolve the bag exactly onto the platform surface.
+      if (!touching) this.world.contactPairsWith(prop.rb.collider(0), (col) => {
+        const info = this.info.get(col.handle);
+        if (col.isEnabled() && info && (info.kind === 'terrain' || info.kind === 'spring' || info.kind === 'moving')) touching = true;
+      });
+      if (!touching) return;
+      f.burst = true; f.thrown = f.wasHeld = false; f.backAt = this.time + MECHANICS_B.flourBack;
+      this.dropProp(prop);
+      prop.rb.setEnabled(false);
+      this.level.rects.forEach((r, i) => {
+        if (r.hidden && circleHitsRect(prop, MECHANICS_B.flourRadius + 1e-7, r)) this.hiddenRevealed[i] = true;
+      });
+      this.events.push({ type: 'flour', index, phase: 'burst', x: prop.x, y: prop.y });
+    });
+  }
 
   private addBouncer(def: BouncerDef): void {
     const { angle } = bouncerFrame(def);
@@ -1003,7 +1142,7 @@ export class Sim {
   }
 
   /** 钥匙、手提的灯笼（老宅，A10）：一个轻的小方块（at 是中心），能抓能拽能丢。返回它是第几个物件。 */
-  private addCarry(kind: 'key' | 'lantern' | 'ingot', at: Pt, w: number, h: number, mass: number): number {
+  private addCarry(kind: 'key' | 'lantern' | 'ingot' | 'flour', at: Pt, w: number, h: number, mass: number): number {
     const rb = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x, at.y).setLinearDamping(0.3).setAngularDamping(1.5).setCcdEnabled(true),
     );
@@ -2153,6 +2292,7 @@ export class Sim {
   private substep(): void {
     const dt = CFG.step;
     this.time += dt;
+    if (this.level.grills?.length || this.flour.length) this.propBefore = this.props.map((p) => ({ x: p.x, y: p.y }));
     for (let i = 0; i < this.fadings.length; i++) this.tickFading(i);
     this.tickCrumbles();
     for (const s of this.springs) s.hit += dt;
@@ -2199,6 +2339,7 @@ export class Sim {
       });
     }
     if (this.rules.stamina) this.tickStamina(dt);
+    if (this.level.bells?.length || this.level.movers?.some((m) => m.shake)) this.tickBellsAndShakes(dt);
     this.moveKinematics();
     this.world.step();
     for (const p of this.players) {
@@ -2229,6 +2370,9 @@ export class Sim {
     this.acts();
     this.pickEnvelopes();
     this.checkpoints();
+    if (this.hiddenRevealed.length) this.tickHidden();
+    if (this.level.grills?.length) this.tickGrills();
+    if (this.flour.length) this.tickFlour(dt);
     this.tickTray(dt);
     this.tickKeys(dt);
     this.tickEscort(dt);
@@ -2611,6 +2755,8 @@ export class Sim {
       const info = this.info.get(col.handle);
       // 关掉的碰撞体（消失中的饼干）这一步查询还查得到，自己跳过
       if (!info || !col.isEnabled()) return true;
+      // A flour bag occupies one hand, just like required cargo.
+      if (info.kind === 'prop' && this.props[info.prop]?.kind === 'flour' && p.arms.some((a) => a.grip?.kind === 'prop' && a.grip.prop === info.prop)) return true;
       // A level ingot occupies one hand, never both hands of the same player.
       if (info.kind === 'prop' && info.prop === this.cargo?.prop && p.arms.some((a) => a.grip?.kind === 'prop' && a.grip.prop === info.prop)) return true;
       if (info.kind === 'player') {
@@ -2794,6 +2940,10 @@ export class Sim {
     this.world.removeImpulseJoint(g.tether, true);
     this.grips.delete(g.joint);
     arm.grip = null;
+    if (g.kind === 'prop') {
+      const f = this.flour.find((f) => f.prop === g.prop);
+      if (f) f.thrown = true;
+    }
     arm.auto = false;
     // 松开的是队友，而队友此刻悬空又没抓着别的：记下来，几秒内摔死就是背叛
     if (g.kind === 'player' && g.player !== undefined && !p.dead) {
