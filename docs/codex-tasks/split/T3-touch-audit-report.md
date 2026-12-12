@@ -12,6 +12,7 @@
 | `site/src/split/Join.tsx:203`, `site/src/split/AddExpense.tsx:968`, `site/src/split/Sheets.tsx:363`, `site/src/split/split.css:2447` | **A2** 认领身份、选择付款人、成员编辑用的 `button.split-person` 没有按下态；复选分摊也只有提交后的勾选态。 | 点人名的当下没有反馈；尤其选付款人后立即关闭，缺少“按中了这一位”的连续感。 | 给 `button.split-person:active` 增加整行背景及圆角，保留 `aria-checked` 的最终选择样式。 | S |
 | `site/src/split/LedgerPage.tsx:249`, `site/src/split/Ledgers.tsx:282`, `site/src/ui/Tabs.css:6`, `site/src/ui/Pill.css:23` | **A3** 共享 `.ui-tab` 和 `.ui-pill-toggle` 都只有最终选中态，没有 `:active`；再按当前选项尤其没有变化。 | 账目／结清、货币及分类胶囊按住时不回应，容易重复点。 | 为两类可用按钮加明显的整块按压背景或 inset 边框；选中态也应有暂态，减弱动态效果时保留非位移反馈。 | S |
 | `site/src/split/LedgerPage.tsx:476`, `site/src/split/LedgerPage.tsx:551`, `site/src/split/Photos.tsx:89`, `site/src/split/split.css:528`, `site/src/split/split.css:1333`, `site/src/split/split.css:1926` | **A4** 成员头像入口、搜索清空、详情末尾相机按钮都没有 `:active`；全局按钮还关闭了系统 tap 高亮（`site/src/styles/global.css:167`）。 | 这些小入口被拇指遮住后，没有边缘反馈证明已按中。 | 为三种 class 加整块背景／轮廓的按压态；头像入口排除 `.is-still`，反馈覆盖按钮边缘。 | S |
+| `site/src/ui/Button.css:66`, `site/src/ui/Button.css:113`, `site/src/split/AddExpense.tsx:533` | **A5** 共享 Button 唯一的按下态是缩放；开启 reduced motion 后被设为 `transform: none`，主按钮和 quiet 按钮没有替代的按下视觉态。 | 使用减弱动态效果的人按保存、邀请等常用按钮时，松手前没有视觉回应。 | 给 `.ui-button:active:not(:disabled)` 增加非位移的 inset 轮廓／背景变化，reduced-motion 规则只移除缩放。 | S |
 
 ## 2. 太小或太近（Things too small or too close）
 
