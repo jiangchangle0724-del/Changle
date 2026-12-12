@@ -108,6 +108,15 @@
     min-height: 120px;
   }
 }
+/* under a dare that names someone by seat: they can say no, and then it moves left */
+.prompt-card .prompt-note {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading);
+  text-wrap: balance;
+}
 /* 换一张: under the card, quieter than the two answers */
 .swap-row {
   display: flex;

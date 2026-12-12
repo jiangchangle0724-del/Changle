@@ -5,7 +5,8 @@ import * as THREE from "three";
  * shins, thighs, hips, chest, arms, head. Posed every frame from a handful of joint angles, so the
  * phone's live lean drives the body directly: the knees go forward, the hips drop, the chest and
  * the head arch back, the arms come out for balance. Pass: through the bar and up with a cheer.
- * Fail: the bar catches the chest, a stumble back, and down on the floor.
+ * Fail: the bar catches the chest, a stumble back, and down on the floor. Fall: leaned much too far,
+ * the arms wheel and over they go, flat on their back (the bar isn't touched).
  *
  * Units are metres; the figure stands 1.8 m, facing +z (toward the camera). Everything is leaning
  * about x: a positive rotation tips a hanging limb's end (its -y) toward -z, back, and an upright
@@ -13,7 +14,7 @@ import * as THREE from "three";
  * body arches back with negative ones too.
  */
 
-export type FigurePose = "idle" | "lean" | "pass" | "fail";
+export type FigurePose = "idle" | "lean" | "pass" | "fail" | "fall";
 
 /** What the game wants of this figure: the pose, and for a lean, how far back and to which side (degrees). */
 export type FigureState = { pose: FigurePose; lean: number; side: number };
@@ -212,6 +213,87 @@ export function sitting(): Joints {
   j.knee = [t + s, t + s];
   j.ankle = [-s, -s];
   return j;
+}
+
+/**
+ * Flat on the back after leaning much too far: arms flung out, one leg out along the floor and the
+ * other knee up, its foot on the floor (the legs are `fallLegs`' at the end of the fall). The hips
+ * rest wherever puts the back on the floor (measured on the body, like the bar's heights: `lowestOf`).
+ */
+let backHipY = 0;
+export function onBack(): Joints {
+  const j = standing();
+  j.hipZ = 0;
+  // the back flat (a quarter turn in all), the head resting a little forward of it
+  j.pelvisX = -72 * RAD;
+  j.chestX = -18 * RAD;
+  j.neckX = 10 * RAD;
+  // the left arm flung out; the right one by the side, along the floor (out wide too, it reached out of the picture for whoever lies at the right end of the row)
+  j.shoulderX = [0, 4 * RAD];
+  j.shoulderZ = [-104 * RAD, 16 * RAD];
+  j.elbow = [-24 * RAD, -18 * RAD];
+  if (!backHipY) {
+    // both legs out level, so it is the back that finds the floor
+    j.thigh = [-90 * RAD - j.pelvisX, -90 * RAD - j.pelvisX];
+    j.hipY = 1;
+    backHipY = 1 - lowestOf(j) + 0.004;
+  }
+  j.hipY = backHipY;
+  fallLegs(j, 60);
+  return j;
+}
+
+/**
+ * Two bones to a point: where the thigh and the shin point in the room (radians: 0 hanging straight
+ * down, negative forward, a quarter turn is level) for an ankle `dz` in front of the hip joint and
+ * `ankleY` off the floor, the knee forward and up of the line between them. Out of reach, the leg
+ * points straight at it.
+ */
+function legTo(hipY: number, dz: number, ankleY: number) {
+  const dy = hipY - ankleY;
+  const d = Math.min(THIGH + SHIN - 1e-4, Math.max(0.05, Math.hypot(dz, dy)));
+  const line = Math.atan2(-dz, dy);
+  const cos = (near: number, far: number) => Math.acos(Math.max(-1, Math.min(1, (near * near + d * d - far * far) / (2 * near * d))));
+  return { thigh: line - cos(THIGH, SHIN), shin: line + cos(SHIN, THIGH) };
+}
+
+/** Over backwards: how long the arms wheel before the body goes, how long the way down is, how far back the hips end up, and how far the body twists on the way. */
+const FALL_TEETER_S = 0.22;
+const FALL_DROP_S = 0.42;
+const FALL_SLIDE = 0.12;
+const FALL_TURN = 30 * RAD;
+/** When the back hits the floor, seconds into the fall. */
+export const FALL_LAND_S = FALL_TEETER_S + FALL_DROP_S;
+
+/**
+ * How far someone going over backwards has turned, `since` seconds in (radians, added to FACE): a
+ * twist toward the camera as they go, so they land with the head away from the near stand and in
+ * the picture (straight back, the head went behind that stand, and at the right end of the row out
+ * of the picture).
+ */
+export const fallTurn = (since: number) => FALL_TURN * easeInOut(clamp01((since - FALL_TEETER_S * 0.7) / FALL_DROP_S));
+/** Lying there: how far in front of the hips the foot of the knee that's up is, and the heel of the leg that's out. */
+const BACK_FOOT = 0.66;
+const BACK_LEG = THIGH + SHIN - 0.005;
+
+/**
+ * The legs of someone going over backwards, `since` seconds in, for wherever the hips of `j` are:
+ * the feet slip forward along the floor as the hips come down (they stay on it: a foot is put where
+ * it goes and the leg is bent to reach it, so no shin swings through the floor on the way), and
+ * once the back is down the left leg slides on out straight, toes up, the right knee staying up.
+ */
+function fallLegs(j: Joints, since: number) {
+  const u = clamp01((since - FALL_TEETER_S) / FALL_DROP_S);
+  const slip = BACK_FOOT * easeOut(u);
+  const out = easeInOut(clamp01((since - FALL_TEETER_S - FALL_DROP_S) / 0.45));
+  for (const i of [0, 1] as const) {
+    const straight = i === 0 ? out : 0;
+    const leg = legTo(j.hipY, slip + (BACK_LEG - BACK_FOOT) * straight - j.hipZ, ANKLE + (j.hipY - 0.008 - ANKLE) * straight);
+    j.thigh[i] = leg.thigh - j.pelvisX;
+    j.knee[i] = leg.shin - leg.thigh;
+    // the sole flat on the floor; out straight, the heel on it and the toes up
+    j.ankle[i] = -leg.shin * (1 - straight);
+  }
 }
 
 /** Arms up, straight: through the bar. */
@@ -455,6 +537,8 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       }
       return j;
     }
+    case "fall":
+      return falling(st, since, phase);
     default: {
       const j = standing();
       j.z = Z_BEFORE;
@@ -468,6 +552,35 @@ export function targetFor(st: FigureState, since: number, t: number, phase: numb
       return j;
     }
   }
+}
+
+/**
+ * Over backwards, `since` seconds after it began: much too far back, the arms wheel for balance,
+ * there is none, the feet slip out from under and the back hits the floor (`fallLegs` has the legs).
+ */
+function falling(st: FigureState, since: number, phase: number): Joints {
+  const from = leaning(st.lean, st.side);
+  from.z = Z_BEFORE;
+  const wheel = clamp01(since / FALL_TEETER_S);
+  // (forward and up, one after the other, the body tipping on)
+  from.shoulderX = [from.shoulderX[0] - (55 + 25 * Math.sin(since * 26)) * RAD * wheel, from.shoulderX[1] - (55 - 25 * Math.sin(since * 26)) * RAD * wheel];
+  from.shoulderZ = [from.shoulderZ[0] * (1 - 0.5 * wheel), from.shoulderZ[1] * (1 - 0.5 * wheel)];
+  from.elbow = [-8 * RAD, -8 * RAD];
+  from.chestX -= 5 * RAD * wheel;
+  if (since < FALL_TEETER_S) return from;
+  const u = clamp01((since - FALL_TEETER_S) / FALL_DROP_S);
+  // slow off the mark and fast into the floor
+  const j = mix(from, onBack(), u * u);
+  j.z = Z_BEFORE - FALL_SLIDE * u * u;
+  const s = since - FALL_TEETER_S - FALL_DROP_S;
+  if (s > 0) {
+    // landed: one small bounce, then lying there, the head rolling from side to side, a hand coming up now and then
+    j.hipY += Math.sin(Math.min(1, s / 0.3) * Math.PI) * 0.03 * Math.max(0, 1 - s / 0.3);
+    j.headY = Math.sin(s * 2.4 + phase) * Math.min(1, s / 0.8) * 14 * RAD;
+    j.elbow[1] -= Math.max(0, Math.sin(s * 1.7 + phase)) * 10 * RAD;
+  }
+  fallLegs(j, since);
+  return j;
 }
 
 /** Where on the floor a figure in this pose stands, from its place along the bar (`slot`) and its row (`depth`): its own steps go the way it faces. */
@@ -488,6 +601,8 @@ export function advance(cur: Joints, st: FigureState, since: number, t: number, 
   const z = cur.z;
   approach(cur, target, st.pose === "lean" ? 11 : under && since < (pass?.time ?? PASS_S) ? 10 : 7, dt);
   if (under) cur.z = z + (target.z - z) * (1 - Math.exp(-30 * dt));
+  // (going over backwards, the legs are bent to wherever the hips have got to, not eased: the feet stay on the floor)
+  if (st.pose === "fall") fallLegs(cur, since);
 }
 
 /** The jog back round the stand: how wide it goes round, how fast (metres a second), and how long a pair of steps is. */
@@ -750,6 +865,15 @@ function topOf(j: Joints) {
     if (y > top) top = y;
   });
   return top;
+}
+
+/** The lowest point of this pose (metres off the floor; under it is negative). */
+function lowestOf(j: Joints) {
+  let low = Infinity;
+  eachPoint(j, 0, 0, (_x, y) => {
+    if (y < low) low = y;
+  });
+  return low;
 }
 
 /**

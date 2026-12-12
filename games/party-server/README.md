@@ -117,6 +117,22 @@ instead, `site/src/party/dj/`.)
   beat PERFECT (their words within 450 ms), the floor's line says 全场完美！, the lights flash a third of
   a second (brighter, no strobing) and there's a boom; then not again for six seconds. And a
   dancer's run of beats on the beat shows beside their word from five on (完美 ×12).
+- **分两队比赛, the team battle** (Steve, 12-12): the host turns it on between dances, in a song's
+  sheet or under the players (`TEAMS`), and everyone is dealt into 红队 Red and 蓝队 Blue, as even as
+  can be (`src/server/teams.ts`, Codex's card C9: Red has the extra dancer; someone new joins the
+  smaller team, someone gone leaves theirs, and between dances a team its last dancer left gets
+  the last to come in on the other, not the host). The host can deal them again shuffled
+  (`TEAMS_SHUFFLE`, the tally starts again), move someone across (`TEAM_SWAP`, ⇄ on their name) or
+  turn it off; not while a dance plays. A team's score is the average of its dancers' (so 2 against
+  3 is fair), over those there for at least half the dance, each from when their phone came in
+  (someone who came in late isn't marked down for the beats before; someone who leaves early, even
+  for good, still counts, with the beats they missed: leaving can't help a team); level scores go
+  to the team that hit more of its beats, then a draw. (Codex and Gemini reviewed the rules.) The phones show their team by their name;
+  the TV colours each team's little dancers (warm for Red, cool for Blue), shows a tug-of-war bar of
+  the two scores so far while the dance plays (over the beats every phone dancing has sent: a bar
+  on its way doesn't dip it), and with the results who won (红队赢了！), the two scores and the dances
+  each has won (红队 2 : 1 蓝队). Not for the metronome. The state carries `teams` and `teamWins`, the
+  floor `teams`, the results `teams`.
 - **A word over every dancer, every beat** (as the dance games): 完美 PERFECT, 超棒 SUPER, 不错 GOOD,
   还行 OK, 错过 MISS, 金色！GOLD! on a gold move got (`ratingOf` in `src/shared/taps.ts`: a hit by how
   near the beat, and with the camera by how like the coach too; the TV's language). A pulse with a
@@ -246,7 +262,7 @@ Node 22, in this folder:
 
 ```
 npm ci
-npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars: 136 tests
+npm run typecheck && npm test          # the session, the shows, songs, tunes, the tally, the judges, the highlight, the stars, the teams: 150 tests
 npm run dev                            # http://127.0.0.1:8787/party/screen and /party/join
 BASE=http://127.0.0.1:8787 node scripts/timing-check.cjs
 ```
@@ -288,6 +304,13 @@ Ann's phone gets a pretend hand (a bump of acceleration on every beat she hears)
 Cat stands still; the speaker page draws the 3D coach in software (`?gl=any`). Checked: the pulses
 reach the TV, Ann's moves count on the beat, Cat is in no results. It saves screenshots of the TV
 in the folder given. About a minute and a half.
+
+`scripts/teams-check.cjs` (the same Worker) plays 分两队比赛 with five phones: the host turns it on in
+a song's sheet, Red dances on every beat and Blue on every other one. Checked: each phone's team in
+its own language, the host moving someone across and back (⇄ a 48 px target), the TV's line and
+team names, its bar while the dance plays (Red ahead), who won on the TV and on the phones and the
+tally, the TV's results fitting the screen (nobody scrolls a TV; `W=1280 H=720` for a short one),
+the tally kept in the lobby, turning it off, and no page errors. About a minute.
 
 `scripts/camera-check.cjs` (the same Worker) dances the short test dance in the camera mode: Ann's
 and Bob's cameras are pretend ones (no camera, no model: `partyDebug.camera`), Ann dancing the

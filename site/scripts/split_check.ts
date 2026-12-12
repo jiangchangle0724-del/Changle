@@ -30,6 +30,11 @@
  *   npx tsx scripts/split_check.ts read     a receipt read for its amount, by the stand-in for Google (the
  *                                           server run with --var FAKE_READ:1): read and said so, not read
  *                                           over what was typed, nothing on it, another currency, none to be had
+ *   npx tsx scripts/split_check.ts sheet    the sheets under a finger (sheetdrag.ts): dragged by the handle and by a
+ *                                           list at its top, followed and brightening the page behind; put down and
+ *                                           sprung back, thrown and gone (its back entry with it), pulled up, caught
+ *                                           while it springs, a list scrolled down scrolls, a mouse by the handle,
+ *                                           a tap on the handle, with less motion
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -67,7 +72,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "fits", "behave", "photos", "gate", "friends", "read", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "moment", "graph", "next", "code", "review", "sheet"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -5095,6 +5100,305 @@ async function keyboarding() {
   await ctx.close();
 }
 
+// ---------- sheet: the sheets under a finger ----------
+/** A finger on the screen, through the browser's own input as a phone's touch screen sends it (so a list under it scrolls, as on a phone). */
+const finger = async (page: Page) => {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: [number, number]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+  let now: [number, number] = [0, 0];
+  return {
+    down: async (x: number, y: number) => {
+      now = [x, y];
+      await send("touchStart", now);
+    },
+    /** to (x, y) from where it is, in `steps` moves `ms` apart */
+    to: async (x: number, y: number, steps: number, ms: number) => {
+      const [x0, y0] = now;
+      for (let i = 1; i <= steps; i++) {
+        await new Promise((r) => setTimeout(r, ms));
+        now = [x0 + ((x - x0) * i) / steps, y0 + ((y - y0) * i) / steps];
+        await send("touchMove", now);
+      }
+    },
+    up: () => send("touchEnd"),
+  };
+};
+type SheetSeen = { y: number; cls: string; backdrop: number; shadow: string; h: number; scroll: number } | null;
+/** The open sheet: how far down it's shown, its classes, how dark the page behind is, its height, how far its list is scrolled. */
+const sheetSeen = (page: Page) =>
+  page.evaluate(`(() => {
+    const d = [...document.querySelectorAll("dialog.ui-sheet")].find((x) => x.open);
+    if (!d) return null;
+    const t = getComputedStyle(d).transform;
+    return { y: t === "none" ? 0 : new DOMMatrix(t).m42, cls: d.className, backdrop: Number(getComputedStyle(d, "::backdrop").opacity), shadow: d.style.boxShadow, h: d.getBoundingClientRect().height, scroll: d.querySelector(".ui-sheet-body").scrollTop };
+  })()`) as Promise<SheetSeen>;
+
+async function sheeting() {
+  if (!local) {
+    console.log("sheet: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const a = await phone(390, 664, "zh", "no-preference");
+  const pa = await open(a, true);
+  await start(pa, "手感", ["阿甲", "阿乙"]);
+  const f = await finger(pa);
+  const menu = async () => {
+    await button(pa, "more").click();
+    await pa.locator("dialog[open]").waitFor();
+    // (its way in played out)
+    await pa.waitForFunction(`[...document.querySelectorAll("dialog[open]")].every((d) => !d.getAnimations().some((x) => x.playState === "running"))`);
+  };
+  const handle = async (): Promise<[number, number]> => {
+    const b = (await pa.locator("dialog[open] .ui-sheet-handle").boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const pageState = await pa.evaluate("JSON.stringify(history.state)");
+
+  // 1. by the handle, down a little, held, let go: it follows the finger, the page behind brightens, and back up it springs
+  await menu();
+  ok(/"sheet"/.test(String(await pa.evaluate("JSON.stringify(history.state)"))), "the menu is open, with a back entry of its own");
+  let [hx, hy] = await handle();
+  await f.down(hx, hy);
+  await f.to(hx, hy + 80, 10, 16);
+  await wait(50);
+  const held = await sheetSeen(pa);
+  ok(!!held && Math.abs(held.y - 80) <= 1.5, `held by its handle and dragged 80px down, it is 80px down (${held?.y.toFixed(1)})`);
+  ok(!!held && held.backdrop < 0.95 && held.backdrop > 0.6, `...and the page behind it brightens with it (the backdrop at ${held?.backdrop.toFixed(2)} of its darkness, the sheet ${held?.h.toFixed(0)}px tall)`);
+  await pa.screenshot({ path: join(out, "sheet-held-zh-390x664.png") });
+  await wait(150);
+  await f.up();
+  await wait(60);
+  const going = await sheetSeen(pa);
+  ok(!!going && going.y > 1 && going.y < 79, `let go after holding still, it goes back up, not at once (${going?.y.toFixed(1)}px down 60ms on)`);
+  await wait(700);
+  const back = await sheetSeen(pa);
+  ok(!!back && Math.abs(back.y) < 0.5 && back.backdrop > 0.99 && back.cls.includes("split-sheet-calm") && !back.cls.includes("split-sheet-held"), `...and is back where it stood, the page behind as dark as before (${JSON.stringify(back)})`);
+  ok(/"sheet"/.test(String(await pa.evaluate("JSON.stringify(history.state)"))), "...still open, its back entry still there");
+  const replays = (await pa.evaluate(`document.querySelector("dialog[open]").getAnimations({ subtree: true }).map((x) => x.animationName ?? "?")`)) as string[];
+  ok(!replays.length, `...and its way in didn't play a second time once it was back (${JSON.stringify(replays)})`);
+
+  // 2. pulled up by the handle: it gives a little, the sheet's colour under it, and goes back
+  [hx, hy] = await handle();
+  await f.down(hx, hy);
+  await f.to(hx, hy - 160, 10, 16);
+  const up = await sheetSeen(pa);
+  ok(!!up && up.y < -5 && up.y >= -24, `pulled up 160px, it goes up a little and no more (${up?.y.toFixed(1)}px)`);
+  ok(!!up && /var\(--color-sheet\)/.test(up.shadow), "...with the sheet's own colour filling the gap under it");
+  await f.up();
+  await wait(700);
+  const down = await sheetSeen(pa);
+  ok(!!down && Math.abs(down.y) < 0.5 && !down.shadow, `let go, it's back, nothing under it (${down?.y.toFixed(1)}px)`);
+
+  // 3. caught while it springs back: it stays where the finger caught it. A finger on the page behind it doesn't catch it
+  [hx, hy] = await handle();
+  await f.down(hx, hy);
+  await f.to(hx, hy + 200, 10, 16);
+  await wait(150);
+  await f.up();
+  await wait(30);
+  await f.down(hx, hy + 205);
+  await wait(30);
+  const caught = (await sheetSeen(pa))!.y;
+  await wait(200);
+  const later = (await sheetSeen(pa))!.y;
+  ok(caught > 20 && Math.abs(later - caught) < 1.5, `caught while it springs back, it stops in the finger (${caught.toFixed(1)}px down, and ${later.toFixed(1)}px a fifth of a second on)`);
+  await f.up();
+  await wait(700);
+  ok(Math.abs((await sheetSeen(pa))!.y) < 0.5, "let go again, back up it goes");
+  await f.down(hx, hy);
+  await f.to(hx, hy + 200, 10, 16);
+  await wait(150);
+  await f.up();
+  await wait(30);
+  await f.down(hx, 10);
+  await wait(30);
+  const passed = (await sheetSeen(pa))!.y;
+  await wait(60);
+  const passing = await sheetSeen(pa);
+  await f.up();
+  ok(!!passing && passing.y < passed, `a finger on the page behind it while it springs back doesn't catch it (${passed.toFixed(1)}px, then ${passing?.y.toFixed(1)}px)`);
+  await wait(700);
+  if (!(await pa.locator("dialog[open]").count())) await menu();
+
+  // 4. thrown down by the handle: it leaves, quickly, and the menu is closed the way it closes (its back entry off again)
+  [hx, hy] = await handle();
+  await f.down(hx, hy);
+  await f.to(hx, hy + 120, 3, 0);
+  const thrown = Date.now();
+  await f.up();
+  const flying = await sheetSeen(pa);
+  ok(!flying || flying.y > 110, `thrown, it goes on down the way it was thrown, from where the finger let go (${flying ? `${flying.y.toFixed(0)}px down` : "already gone"} a moment on)`);
+  await closed(pa);
+  const took = Date.now() - thrown;
+  ok(took < 450, `thrown down (120px, as fast as the finger can be sent), it leaves (closed ${took}ms after the finger lifted)`);
+  await pa.waitForFunction(`JSON.stringify(history.state) === ${JSON.stringify(pageState)}`);
+  ok(true, "...and its back entry is off again: the ledger's page is where the back button leads");
+  ok((await pa.locator(".split-page").count()) === 1 && (await button(pa, "addExpense").count()) === 1, "...the ledger's page still showing");
+
+  // 5. open again: it comes in as it always does, nothing left on it from the drag
+  await button(pa, "more").click();
+  await pa.locator("dialog[open]").waitFor();
+  const fresh = await pa.evaluate(`(() => { const d = document.querySelector("dialog[open]"); return { cls: d.className, transform: d.style.transform, anims: d.getAnimations().map((x) => x.animationName) }; })()`) as { cls: string; transform: string; anims: string[] };
+  ok(!/split-sheet/.test(fresh.cls) && !fresh.transform && fresh.anims.includes("ui-sheet-in"), `opened again, it comes in its own way, nothing of the drag left on it (${JSON.stringify(fresh)})`);
+  await pa.waitForFunction(`!document.querySelector("dialog[open]").getAnimations().some((x) => x.playState === "running")`);
+
+  // 6. from a row in its list, down most of the way, put down: it leaves, and the row wasn't pressed
+  const body = (await pa.locator("dialog[open] .ui-sheet-body").boundingBox())!;
+  const tall = (await sheetSeen(pa))!.h;
+  const [bx, by] = [body.x + body.width / 2, body.y + 24];
+  await f.down(bx, by);
+  await f.to(bx, by + tall * 0.7, 20, 16);
+  await wait(150);
+  await f.up();
+  await closed(pa);
+  await wait(500);
+  ok((await pa.locator("dialog[open]").count()) === 0, "dragged down from a row of the menu most of the way and put down, it leaves, and the row wasn't pressed (no other sheet opened)");
+
+  // 6b. from a row, a little way down (just past where a drag starts), put down: back up, and the row wasn't pressed
+  await menu();
+  await f.down(bx, by);
+  await f.to(bx, by + 12, 3, 16);
+  await wait(150);
+  await f.up();
+  await wait(700);
+  ok((await pa.locator("dialog[open]").count()) === 1 && Math.abs((await sheetSeen(pa))!.y) < 0.5, "dragged a little way down from a row and put down: back up it goes, and the row wasn't pressed");
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
+  // 7. across, on its list: not a drag
+  await menu();
+  await f.down(bx - 100, by);
+  await f.to(bx + 100, by + 20, 10, 16);
+  const across = await sheetSeen(pa);
+  await f.up();
+  ok(!!across && Math.abs(across.y) < 0.5, `across its list, it doesn't move (${across?.y.toFixed(1)}px)`);
+  await wait(400);
+  // (that finger may have pressed a row: whatever opened, closed again)
+  while ((await pa.locator("dialog[open]").count()) > 1) {
+    await pa.keyboard.press("Escape");
+    await wait(300);
+  }
+
+  // 8. a list scrolled down: a drag down scrolls it, and the sheet stays
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.setViewportSize({ width: 390, height: 420 });
+  await menu();
+  const room = (await pa.evaluate(`(() => { const b = document.querySelector("dialog[open] .ui-sheet-body"); return b.scrollHeight - b.clientHeight; })()`)) as number;
+  if (room > 40) {
+    await pa.evaluate(`document.querySelector("dialog[open] .ui-sheet-body").scrollTop = 40`);
+    const b2 = (await pa.locator("dialog[open] .ui-sheet-body").boundingBox())!;
+    await f.down(b2.x + b2.width / 2, b2.y + 30);
+    await f.to(b2.x + b2.width / 2, b2.y + 130, 12, 16);
+    const scrolled = await sheetSeen(pa);
+    await f.up();
+    ok(!!scrolled && Math.abs(scrolled.y) < 0.5 && scrolled.scroll < 40, `its list scrolled down 40px, a drag down scrolls the list back (now ${scrolled?.scroll.toFixed(0)}px), and the sheet stays where it is (${scrolled?.y.toFixed(1)}px)`);
+  } else ok(false, `the menu on a phone 420px tall has a list to scroll (only ${room}px of it)`);
+  await wait(600);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.setViewportSize({ width: 390, height: 664 });
+
+  // 9. a tap on the handle closes it, as before
+  await menu();
+  [hx, hy] = await handle();
+  await f.down(hx, hy);
+  await wait(60);
+  await f.up();
+  await closed(pa);
+  ok(true, "a tap on the handle closes it, as before");
+
+  // 10. a mouse by the handle: followed; let go slowly, back it goes and stays open (the click that ends the drag doesn't close it); thrown, it leaves
+  await menu();
+  [hx, hy] = await handle();
+  await pa.mouse.move(hx, hy);
+  await pa.mouse.down();
+  for (let i = 1; i <= 10; i++) {
+    await pa.mouse.move(hx, hy + i * 6);
+    await wait(16);
+  }
+  const mouse = await sheetSeen(pa);
+  await wait(150);
+  await pa.mouse.up();
+  await wait(700);
+  ok(!!mouse && Math.abs(mouse.y - 60) <= 1.5 && (await pa.locator("dialog[open]").count()) === 1, `a mouse drags it by the handle (${mouse?.y.toFixed(1)}px), and let go it springs back and stays open`);
+  await pa.mouse.move(hx, hy);
+  await pa.mouse.down();
+  for (let i = 1; i <= 3; i++) await pa.mouse.move(hx, hy + i * 40);
+  await pa.mouse.up();
+  await closed(pa);
+  ok(true, "...and thrown with the mouse, it leaves");
+
+  // 11. let go and sprung back, then closed with ✕: its own way out still plays
+  await menu();
+  [hx, hy] = await handle();
+  await f.down(hx, hy);
+  await f.to(hx, hy + 50, 5, 16);
+  await wait(150);
+  await f.up();
+  await wait(700);
+  await pa.locator("dialog[open] .ui-sheet-heading .ui-button").click();
+  const leaving = (await pa.evaluate(`(() => { const d = document.querySelector("dialog.ui-sheet-leaving"); return d ? d.getAnimations().map((x) => x.animationName) : null; })()`)) as string[] | null;
+  ok(!!leaving && leaving.includes("ui-sheet-in"), `after a drag it sprang back from, closed with ✕, it goes its own way out (${JSON.stringify(leaving)})`);
+  await closed(pa);
+  await a.close();
+
+  // 12. a browser that can't fade a backdrop by hand (no animating ::backdrop): the sheet still follows and is thrown, and its own way out fades the page back
+  const c = await phone(390, 664, "zh", "no-preference");
+  await c.addInitScript(() => {
+    const own = Element.prototype.animate;
+    Element.prototype.animate = function (this: Element, k: Keyframe[] | PropertyIndexedKeyframes | null, o?: number | KeyframeAnimationOptions) {
+      if (typeof o === "object" && o?.pseudoElement) throw new SyntaxError("not here");
+      return own.call(this, k, o);
+    };
+  });
+  const pc = await open(c, true);
+  await start(pc, "没有", ["阿甲", "阿乙"]);
+  const h = await finger(pc);
+  await button(pc, "more").click();
+  await pc.locator("dialog[open]").waitFor();
+  await pc.waitForFunction(`!document.querySelector("dialog[open]").getAnimations().some((x) => x.playState === "running")`);
+  const hc = (await pc.locator("dialog[open] .ui-sheet-handle").boundingBox())!;
+  const [ex, ey] = [hc.x + hc.width / 2, hc.y + hc.height / 2];
+  await h.down(ex, ey);
+  await h.to(ex, ey + 80, 10, 16);
+  const plain = await sheetSeen(pc);
+  ok(!!plain && Math.abs(plain.y - 80) <= 1.5 && plain.backdrop > 0.99, `there, it still follows the finger (${plain?.y.toFixed(1)}px), the page behind as it was`);
+  await wait(100);
+  await h.to(ex, ey + 200, 3, 0);
+  await h.up();
+  const away = (await pc.evaluate(`(() => { const d = document.querySelector("dialog.ui-sheet-leaving"); if (!d) return null; const t = getComputedStyle(d).transform; return { y: t === "none" ? 0 : new DOMMatrix(t).m42, anims: d.getAnimations({ subtree: true }).map((x) => x.animationName) }; })()`)) as { y: number; anims: string[] } | null;
+  ok(!!away && away.y > 190 && away.anims.includes("ui-sheet-fade") && !away.anims.includes("ui-sheet-in"), `...thrown, it goes on down as thrown, and the sheet's own way out fades the page behind (${JSON.stringify(away)})`);
+  await closed(pc);
+  await c.close();
+
+  // 13. with less motion: still in the finger; let go, it's simply back, or simply gone
+  const b = await phone(390, 664, "zh", "reduce");
+  const pb = await open(b, true);
+  await start(pb, "少动", ["阿甲", "阿乙"]);
+  const g = await finger(pb);
+  await button(pb, "more").click();
+  await pb.locator("dialog[open]").waitFor();
+  await wait(300);
+  const hb = (await pb.locator("dialog[open] .ui-sheet-handle").boundingBox())!;
+  const [cx, cy] = [hb.x + hb.width / 2, hb.y + hb.height / 2];
+  await g.down(cx, cy);
+  await g.to(cx, cy + 70, 7, 16);
+  const still = await sheetSeen(pb);
+  await wait(150);
+  await g.up();
+  await wait(50);
+  const at = await sheetSeen(pb);
+  ok(!!still && Math.abs(still.y - 70) <= 1.5 && !!at && Math.abs(at.y) < 0.5, `with less motion it still follows the finger (${still?.y.toFixed(1)}px), and let go it is back at once (${at?.y.toFixed(1)}px 50ms on)`);
+  await g.down(cx, cy);
+  await g.to(cx, cy + 120, 3, 0);
+  await g.up();
+  await closed(pb);
+  ok(true, "...and thrown, it's gone");
+  await b.close();
+}
+
 // (ONLY=zh-320x568,en-390x664 walks just those two: quicker when one screen is being worked on)
 const only = process.env.ONLY?.split(",");
 if (what === "all" || what === "walk") for (const lang of ["zh", "en"] as const) for (const [w, h] of [[390, 844], [390, 664], [375, 553], [320, 568]]) if (!only || only.includes(`${lang}-${w}x${h}`)) await walk(lang, w, h);
@@ -5120,6 +5424,7 @@ if (what === "all" || what === "code") await coding();
 if (what === "all" || what === "review") await reviewing();
 if (what === "all" || what === "remind") await reminding();
 if (what === "all" || what === "remind" || what === "keyboard") await keyboarding();
+if (what === "all" || what === "sheet") await sheeting();
 ok(errors.length === 0, errors.length ? `console errors:\n${errors.join("\n")}` : "no console errors anywhere");
 await browser.close();
 console.log(failed ? `\n${failed} FAILED (pictures in ${out})` : `\nall good (pictures in ${out})`);

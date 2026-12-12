@@ -215,7 +215,8 @@ export function Play(props: {
   serverOffset: number;
   /** the line to the room (Room.tsx): how far ahead this phone draws its own body */
   net?: NetStats;
-  send: (message: ClientMsg) => void;
+  /** false when it couldn't go out (the line is down) */
+  send: (message: ClientMsg) => boolean | void;
   onMenu: () => void;
   /** full screen, or on an iPhone the Home Screen guide; null where neither helps (already from the Home Screen) */
   fullscreen: { on: boolean; toggle: () => void } | null;
@@ -228,12 +229,24 @@ export function Play(props: {
   children?: ComponentChildren;
 }) {
   const { view, game } = props;
-  // a punch shows its wind-up here at once, before the room's frame of it comes (Arena3D)
+  // a punch shows its wind-up here at once, before the room's frame of it comes (Arena3D): only a
+  // punch the room will take (ready, and this player not knocked down) that went out (the line is up).
+  // The keyboard's Space and a gamepad's A send a punch whenever they're pressed: one the room turned
+  // down used to wind up here all the same, and unwind (a second opinion from GPT, 2026-12-12).
   const [punchAt, setPunchAt] = useState(0);
+  const punchReady = useRef<() => boolean>(() => false);
+  punchReady.current = () => {
+    const me = game.me;
+    if (!me || game.phase !== "playing") return false;
+    if (Date.now() + props.serverOffset < me.punchReadyAt) return false;
+    return game.avatars.find((avatar) => avatar.me)?.p !== "stunned";
+  };
   const send = useCallback(
     (message: ClientMsg) => {
-      if (message.t === "punch") setPunchAt(Date.now());
-      props.send(message);
+      const winds = message.t === "punch" && punchReady.current();
+      const sent = props.send(message) !== false;
+      if (winds && sent) setPunchAt(Date.now());
+      return sent;
     },
     [props.send]
   );

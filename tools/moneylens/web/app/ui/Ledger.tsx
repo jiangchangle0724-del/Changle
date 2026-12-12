@@ -3,8 +3,8 @@
 // the rules; a rule made from one, shown first for what it would change, and taken back (UX-6); a note. What it does
 // to the vault is src/app/transactions.ts, tested there; the words a file brought are written as text only.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { accounts, bookOf } from "../../../src/app/ledger";
-import { addLine, choose, chooseAndLearn, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
+import { accounts, bookOf, txns } from "../../../src/app/ledger";
+import { ACCOUNT_NAME_MAX, addLine, choose, chooseAndLearn, joinable, joinAccounts, listed, makeRule, matchesSearch, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, putBack, removeLine, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/money";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
@@ -44,6 +44,8 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
   const [filter, setFilter] = useState<string>(account ?? "");
+  /** the name of the account the last one was put into (`AccountTools`), said until the person does something else */
+  const [joined, setJoined] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [most, setMost] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
@@ -144,6 +146,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
   };
   const did = (outcome: { ok: true } | { ok: false; why: string }): boolean => {
     setFailed(outcome.ok ? null : outcome.why);
+    setJoined(null);
     if (outcome.ok) keep(store);
     return outcome.ok;
   };
@@ -177,7 +180,7 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
         <label class="field-label sr-only" for="ledger-account">
           {t("ledgerAccount")}
         </label>
-        <select id="ledger-account" value={filter} onChange={(e) => (setFilter((e.currentTarget as HTMLSelectElement).value), setMost(PAGE), setOpen(null))}>
+        <select id="ledger-account" value={filter} onChange={(e) => (setFilter((e.currentTarget as HTMLSelectElement).value), setMost(PAGE), setOpen(null), setJoined(null))}>
           <option value="">{t("ledgerAll")}</option>
           {held.map((a) => (
             <option value={a.id} key={a.id}>
@@ -201,6 +204,13 @@ export function Ledger({ vault, account, card = null, back, locked, gone, signed
         <span class="wide-only">{t("ledgerEnter")}</span>
       </button>
       </div>
+      {(() => {
+        const chosen = held.find((a) => a.id === filter && !a.closed);
+        return chosen ? <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {
+          setFilter(keep); setMost(PAGE); setOpen(null); setUndo(null); setJoined(name);
+        }} /> : null;
+      })()}
+      {joined && <Note tone="done">{t("accountJoined", { to: joined })}</Note>}
       {entering && <EnterLine store={store} held={held.filter((a) => !a.closed)} initial={filter} categoryText={categoryText} cancel={() => setEntering(false)} saved={(id, account) => {
         setEntering(false); setFilter(account); setSearch(""); setEntered(id); setOpen(id); setUndo({ kind: "entered", id }); keep(store);
       }} />}
@@ -615,4 +625,85 @@ function why(classified: Classified, store: Store): string {
     default:
       return t("whyNone");
   }
+}
+
+/**
+ * The account chosen in the list, renamed or put into another of its kind and currency (`renameAccount`, `joinAccounts`):
+ * the same card under a new number, which the four digits alone can't tell. Putting one into another asks once more,
+ * with how many lines move, since it is not taken back here.
+ */
+function AccountTools({ store, account, lines, did, joined }: { store: Store; account: Account; lines: number; did: (outcome: { ok: true } | { ok: false; why: string }) => boolean; joined: (keep: string, name: string) => void }) {
+  useLang();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(account.name);
+  const [into, setInto] = useState("");
+  const [sure, setSure] = useState(false);
+  const [said, setSaid] = useState<{ tone: "done" | "error"; text: string } | null>(null);
+  const others = joinable(store, account.id);
+  const target = others.find((a) => a.id === into);
+  if (!open) {
+    return (
+      <div class="row account-tools-open">
+        <button type="button" class="btn btn-quiet btn-small" aria-expanded={false} onClick={() => setOpen(true)}>{t("accountTools")}</button>
+      </div>
+    );
+  }
+  const rename = (e: Event): void => {
+    e.preventDefault();
+    const done = renameAccount(store, account.id, name);
+    if (done.ok) {
+      did(done);
+      const now = accounts(store).find((a) => a.id === account.id)?.name ?? name;
+      setName(now);
+      setSaid({ tone: "done", text: t("accountRenamed", { name: now }) });
+    } else setSaid({ tone: "error", text: t(done.why === "taken" ? "accountNameTaken" : "accountNameBad") });
+  };
+  const join = (): void => {
+    if (!target) return;
+    if (did(joinAccounts(store, target.id, account.id))) joined(target.id, target.name);
+    else setSure(false);
+  };
+  return (
+    <section class="panel account-tools" aria-labelledby="account-tools-title">
+      <h2 class="sub" id="account-tools-title">{account.name}</h2>
+      <form class="field" onSubmit={rename}>
+        <label class="field-label" for="account-name">{t("accountName")}</label>
+        <div class="row account-tools-row">
+          <input id="account-name" value={name} maxLength={ACCOUNT_NAME_MAX} autoComplete="off" onInput={(e) => (setName((e.currentTarget as HTMLInputElement).value), setSaid(null))} />
+          <button type="submit" class="btn btn-primary btn-small">{t("accountNameSave")}</button>
+        </div>
+      </form>
+      <div class="field">
+        <p class="field-label">{t("accountJoin")}</p>
+        <p class="hint">{t("accountJoinHint")}</p>
+        {others.length === 0 ? (
+          <p class="hint">{t("accountJoinNone")}</p>
+        ) : (
+          <>
+            <label class="field-label sr-only" for="account-into">{t("accountJoinInto")}</label>
+            <div class="row account-tools-row">
+              <select id="account-into" value={into} onChange={(e) => (setInto((e.currentTarget as HTMLSelectElement).value), setSure(false), setSaid(null))}>
+                <option value="">{t("accountJoinPick")}</option>
+                {others.map((a) => <option value={a.id} key={a.id}>{a.name}</option>)}
+              </select>
+              {target && !sure && <button type="button" class="btn btn-quiet btn-small" onClick={() => setSure(true)}>{t("accountJoinButton")}</button>}
+            </div>
+            {target && sure && (
+              <>
+                <p>{t("accountJoinSure", { from: account.name, to: target.name, n: lines })}</p>
+                <div class="row">
+                  <button type="button" class="btn btn-primary btn-small" onClick={join}>{t("accountJoinYes")}</button>
+                  <button type="button" class="btn btn-quiet btn-small" onClick={() => setSure(false)}>{t("accountJoinNo")}</button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+      {said && <Note tone={said.tone}>{said.text}</Note>}
+      <div class="row">
+        <button type="button" class="btn btn-quiet btn-small" aria-expanded={true} onClick={() => setOpen(false)}>{t("accountToolsClose")}</button>
+      </div>
+    </section>
+  );
 }

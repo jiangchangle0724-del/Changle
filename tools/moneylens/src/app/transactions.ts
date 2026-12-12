@@ -17,6 +17,7 @@ import { isDay, type Day } from "../core/dates";
 import { isMinor, total } from "../core/money";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { tidy } from "../core/text";
+import { plain } from "../core/marks";
 import { DICTIONARY } from "./dictionary";
 import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
@@ -320,6 +321,15 @@ export function sameAccounts(store: Store): Account[][] {
 export function mergeAccounts(store: Store, keep: string, others: readonly string[]): Whole {
   const group = sameAccounts(store).find((accounts) => accounts.some((a) => a.id === keep));
   if (!group || !others.length || new Set(others).size !== others.length || others.includes(keep) || others.some((id) => !group.some((a) => a.id === id))) return { ok: false, why: "invalid" };
+  return moveInto(store, keep, others);
+}
+
+/**
+ * Everything of `others` put under `keep`, then the others taken out, all of it or none of it (`mergeAccounts`,
+ * `joinAccounts`): their lines, imports, goals and rules, a CSV layout `keep` has none of, and the last four digits
+ * they went by, which `keep` goes by too from then on (`also`): their next statements come to it (whose.ts).
+ */
+function moveInto(store: Store, keep: string, others: readonly string[]): Whole {
   const gone = new Set(others);
   const steps: Step[] = [];
   for (const t of txns(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
@@ -328,11 +338,54 @@ export function mergeAccounts(store: Store, keep: string, others: readonly strin
   // (the layout a CSV was read with stays known, when only one of the others had it)
   const layout = store.get(keep)?.layout === undefined ? others.map((id) => store.get(id)?.layout).find((kept) => kept !== undefined) : undefined;
   if (layout !== undefined) steps.push(changeStep(store, keep, { layout }));
+  const kept = store.get(keep);
+  const numbers = (value: Value | undefined): string[] => [value?.last4, ...(Array.isArray(value?.also) ? value!.also : [])].filter((n): n is string => typeof n === "string" && /^\d{1,4}$/.test(n));
+  const had = new Set(numbers(kept).filter((n) => n !== kept?.last4));
+  const also = new Set(had);
+  for (const id of others) for (const n of numbers(store.get(id))) if (n !== kept?.last4) also.add(n);
+  if (also.size > had.size) steps.push(changeStep(store, keep, { also: [...also].sort() }));
   for (const id of others) {
     const was = store.get(id)!;
     steps.push({ run: () => store.remove(id), undo: () => { store.add("account", BOOK, was); } });
   }
   return whole(steps);
+}
+
+/** The longest name an account can have (`renameAccount`). */
+export const ACCOUNT_NAME_MAX = 60;
+
+/**
+ * Gives an account the name the person typed: tidied, 1 to 60 characters, and not another account's, open or closed,
+ * compared as `whose` compares the names it makes, so that no two cards read alike.
+ */
+export function renameAccount(store: Store, id: string, typed: string): Whole | { ok: false; why: "taken" | "unknown" } {
+  const all = accounts(store);
+  const account = all.find((a) => a.id === id);
+  if (!account) return { ok: false, why: "unknown" };
+  const name = tidy(typed, ACCOUNT_NAME_MAX + 1);
+  if (name === "" || name.length > ACCOUNT_NAME_MAX) return { ok: false, why: "invalid" };
+  if (all.some((a) => a.id !== id && plain(a.name) === plain(name))) return { ok: false, why: "taken" };
+  return name === account.name ? { ok: true } : whole([changeStep(store, id, { name })]);
+}
+
+/** The accounts `id` can be put into (`joinAccounts`): the other open ones of its kind and currency, by name. */
+export function joinable(store: Store, id: string): Account[] {
+  const all = accounts(store);
+  const account = all.find((a) => a.id === id);
+  if (!account || account.closed) return [];
+  return all.filter((a) => a.id !== id && !a.closed && a.kind === account.kind && a.currency === account.currency).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/**
+ * Puts one account into another the person chose: the same card under a new number (whose numbers `mergeAccounts`
+ * can't tell for one), or two accounts that are one. Only into one `joinable` gives: open, of one kind and one currency,
+ * since a card's lines are never a chequing account's and amounts are never added across currencies.
+ */
+export function joinAccounts(store: Store, keep: string, other: string): Whole | { ok: false; why: "unknown" } {
+  const all = accounts(store);
+  if (!all.some((a) => a.id === keep) || !all.some((a) => a.id === other)) return { ok: false, why: "unknown" };
+  if (!joinable(store, other).some((a) => a.id === keep)) return { ok: false, why: "invalid" };
+  return moveInto(store, keep, [other]);
 }
 
 /** Copies across imports, preserving repeated purchases within the keeper's import. */

@@ -1495,6 +1495,37 @@ try {
   assert.equal(await page.locator(".same-cards").count(), 0);
   assert.equal(await page.locator(".wallet-card").count(), cardsBefore - 1);
 
+  // ---- an account renamed, and put into another the person chose (a card with a new number, which its four digits
+  // can't tell): a name another account has is refused; the merge says how many lines move and asks once more; then
+  // the list shows the account kept, with them.
+  await place(page, "Transactions");
+  await title(page, "Transactions").waitFor();
+  const cedarCard = await page.locator("#ledger-account option").filter({ hasText: "Cedar 信用卡" }).getAttribute("value");
+  await page.locator("#ledger-account").selectOption(cedarCard!);
+  const cedarLines = Number(/\d+/.exec((await page.locator("#ledger-count").textContent()) ?? "")![0]);
+  await page.getByRole("button", { name: "Rename or merge this account", exact: true }).click();
+  await page.getByLabel("Account name", { exact: true }).fill("Maple 信用卡");
+  await page.getByRole("button", { name: "Save name", exact: true }).click();
+  await page.getByText("Another account already has this name. Choose another.", { exact: true }).waitFor();
+  await page.getByLabel("Account name", { exact: true }).fill("  Cedar   Visa ");
+  await page.getByRole("button", { name: "Save name", exact: true }).click();
+  await page.getByText("Renamed: it is “Cedar Visa” now.", { exact: true }).waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  const mapleCard = await page.locator("#account-into option").filter({ hasText: "Maple 信用卡" }).getAttribute("value");
+  await page.locator("#account-into").selectOption(mapleCard!);
+  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await page.getByText(`Move the ${cedarLines} ${cedarLines === 1 ? "transaction" : "transactions"} of “Cedar Visa” into “Maple 信用卡” and remove “Cedar Visa”?`, { exact: true }).waitFor();
+  await screen(page, "account-merge-en");
+  const pushedBeforeJoin = times("sync/push");
+  await page.getByRole("button", { name: "Merge them", exact: true }).click();
+  await page.getByText("Merged: the transactions are in “Maple 信用卡” now.", { exact: true }).waitFor();
+  await page.getByText("Synced", { exact: true }).waitFor();
+  assert.ok(times("sync/push") > pushedBeforeJoin, "the merge was not sent");
+  assert.equal(await page.locator("#ledger-account").inputValue(), mapleCard);
+  assert.equal(await page.locator("#ledger-account option").filter({ hasText: "Cedar Visa" }).count(), 0);
+  await page.goBack();
+  await title(page, "Your vault is open").waitFor();
+
   // ---- signing out. When the server cannot be told, the page does not say it is done: the session is still there.
   await page.route("**/api/session/end", (route) => route.abort());
   await place(page, "Sign out");

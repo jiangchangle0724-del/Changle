@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { COMBO_FULL } from "../src/shared/protocol";
-import { LEARN_MOVES, UNSEEN, addBeats, clearFrom, emptyScores, floorOf, learnedShift, resultsOf } from "../src/server/tally";
+import { LEARN_MOVES, UNSEEN, addBeats, clearFrom, dancedOf, emptyScores, floorOf, learnedShift, liveTeams, resultsOf } from "../src/server/tally";
 
 describe("the beats the phones send", () => {
   it("kept by beat; a move too far from its beat counts as no move; nothing outside the dance", () => {
@@ -172,5 +172,41 @@ describe("the TV's delay, from how everyone danced", () => {
     addBeats(idle, "ann", "Ann", 0, [...moves(20, 150, 10), ...new Array<null>(40).fill(null)], 192, "easy");
     assert.equal(learnedShift(idle), null);
     assert.equal(idle.offs.ann!.filter((o) => o === UNSEEN).length, 132);
+  });
+});
+
+describe("分两队比赛, from the beats", () => {
+  it("each dancer's dance so far: the score the screens would show, and how much of it they were there for", () => {
+    const s = emptyScores();
+    addBeats(s, "ann", "Ann", 0, new Array(16).fill(0), 32, "easy");
+    // Bob came in at beat 12 of the 16 heard so far
+    addBeats(s, "bob", "Bob", 12, [0, 0, null, null], 32, "easy");
+    assert.deepEqual(dancedOf(s, "easy"), [
+      { id: "ann", score: 100, hitRate: 1, seenRate: 1 },
+      { id: "bob", score: 50, hitRate: 0.5, seenRate: 0.25 }, // (from when he came in)
+    ]);
+    // over the whole dance: Ann stopped sending halfway (she left), and still counts from the start
+    assert.deepEqual(dancedOf(s, "easy", 32)[0], { id: "ann", score: 50, hitRate: 0.5, seenRate: 1 });
+    assert.deepEqual(dancedOf(emptyScores(), "easy"), []);
+  });
+
+  it("the teams' scores while the dance goes on, and with the results", () => {
+    const s = emptyScores();
+    const teams = { ann: 0, bob: 1, cat: 1, dan: 0 } as const;
+    addBeats(s, "ann", "Ann", 0, new Array(16).fill(0), 16, "easy");
+    addBeats(s, "bob", "Bob", 0, [...new Array(8).fill(0), ...new Array(8).fill(null)], 16, "easy");
+    addBeats(s, "cat", "Cat", 0, new Array(16).fill(0), 16, "easy");
+    assert.deepEqual(liveTeams(s, "easy", teams), [100, 75], "Dan hasn't danced: he isn't in Red's average");
+    // a phone's last bar still on its way doesn't dip its score: the bar counts the beats every phone dancing has sent
+    const lag = emptyScores();
+    addBeats(lag, "ann", "Ann", 0, new Array(16).fill(0), 32, "easy");
+    addBeats(lag, "bob", "Bob", 0, new Array(12).fill(0), 32, "easy");
+    assert.deepEqual(liveTeams(lag, "easy", { ann: 0, bob: 1 }), [100, 100]);
+    assert.deepEqual(liveTeams(emptyScores(), "easy", teams), [null, null]);
+    // Dan came in for the last quarter only: left out of Red's score, but in the results
+    addBeats(s, "dan", "Dan", 12, [null, null, null, null], 16, "easy");
+    const r = resultsOf(s, ["ann", "bob", "cat", "dan"], "square-easy", "easy", 16, teams);
+    assert.deepEqual(r.teams, { of: { ann: 0, bob: 1, cat: 1, dan: 0 }, scores: [100, 75], counted: [1, 2], winner: 0, by: "score", wins: [0, 0] });
+    assert.equal(resultsOf(s, ["ann"], "square-easy", "easy", 16).teams, undefined, "no teams: nothing about them");
   });
 });

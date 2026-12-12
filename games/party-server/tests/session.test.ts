@@ -846,3 +846,113 @@ describe("room codes", () => {
     assert.equal(makeCode("ABC", () => i++ % 3), "ABCA");
   });
 });
+
+describe("分两队比赛", () => {
+  const CAT: From = { role: "player", playerId: "cat-000003" };
+
+  it("the host turns it on between dances: everyone dealt into Red and Blue, the pages told", () => {
+    const { s } = ready();
+    s.handle(BOB, { t: "act", action: { type: "TEAMS", on: true } });
+    assert.equal(last(s.flush().out, "error")?.code, "not_host");
+    assert.equal(s.d.teams, undefined);
+    s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });
+    assert.deepEqual(s.d.teams, { "ann-000001": 0, "bob-000002": 1 });
+    const st = last(s.flush().out, "state")!;
+    assert.deepEqual(st.teams, { "ann-000001": 0, "bob-000002": 1 });
+    assert.deepEqual(st.teamWins, [0, 0]);
+    // someone new: onto the smaller team (Red when level); someone gone: off theirs
+    s.connect(CAT, "Cat");
+    assert.equal(s.d.teams!["cat-000003"], 0);
+    assert.deepEqual(last(s.flush().out, "state")!.teams, s.d.teams);
+    s.handle(ANN, { t: "act", action: { type: "TEAM_SWAP", playerId: "cat-000003" } });
+    assert.equal(s.d.teams!["cat-000003"], 1);
+    s.handle(ANN, { t: "act", action: { type: "TEAM_SWAP", playerId: "nobody-00000" } });
+    s.handle(ANN, { t: "act", action: { type: "KICK", playerId: "cat-000003" } });
+    assert.deepEqual(s.d.teams, { "ann-000001": 0, "bob-000002": 1 });
+    // dealt again: still one each, and the dances won start again
+    s.d.teamWins = [2, 1];
+    s.handle(ANN, { t: "act", action: { type: "TEAMS_SHUFFLE" } });
+    assert.deepEqual(Object.values(s.d.teams!).sort(), [0, 1]);
+    assert.deepEqual(s.d.teamWins, [0, 0]);
+    // off: nothing about teams any more
+    s.handle(ANN, { t: "act", action: { type: "TEAMS", on: false } });
+    assert.equal(s.d.teams, undefined);
+    const off = last(s.flush().out, "state")!;
+    assert.equal("teams" in off, false);
+    assert.equal("teamWins" in off, false);
+  });
+
+  it("not in the middle of a dance; the TV's floor carries the two scores, the results say who won and keep the tally", () => {
+    const { s, clock, room, start } = dancing();
+    s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });
+    assert.equal(last(s.flush().out, "error")?.code, "bad_phase");
+    // (as if it had been turned on in the lobby)
+    s.d.teams = { "ann-000001": 0, "bob-000002": 1 };
+    s.d.teamWins = [0, 0];
+    clock.advance(room(start + 8 * BEAT) - clock.now);
+    s.handle(ANN, { t: "beats", from: 0, offs: [0, 0, 0, 0, 0, 0, 0, 0] });
+    s.handle(BOB, { t: "beats", from: 0, offs: [0, 0, 0, 0, null, null, null, null] });
+    assert.deepEqual(last(s.flush().out, "floor")?.teams, [100, 50]);
+    clock.advance(room(start + 192 * BEAT + 1_000) - clock.now);
+    s.handle(ANN, { t: "act", action: { type: "FINISH_NOW" } });
+    assert.equal(s.d.state.phase, "results");
+    const t = s.d.results!.teams!;
+    assert.deepEqual([t.winner, t.by, t.scores, t.wins], [0, "score", [4, 2], [1, 0]]);
+    assert.deepEqual(s.d.teamWins, [1, 0]);
+    assert.deepEqual(last(s.flush().out, "state")!.teamWins, [1, 0]);
+  });
+
+  it("someone who leaves in the middle of a dance still counts for their team, with the beats they missed", () => {
+    const { s, clock, room, start } = dancing();
+    s.d.teams = { "ann-000001": 0, "bob-000002": 1 };
+    s.d.teamWins = [0, 0];
+    clock.advance(room(start + 8 * BEAT) - clock.now);
+    s.handle(ANN, { t: "beats", from: 0, offs: [0, 0, 0, 0, 0, 0, 0, 0] });
+    s.handle(BOB, { t: "beats", from: 0, offs: [0, 0, 0, 0, 0, 0, 0, 0] });
+    s.flush();
+    // Bob goes, for good
+    s.disconnect(BOB);
+    clock.advance(PLAYER_GRACE_MS + 1);
+    s.tick();
+    assert.equal(s.d.state.players.some((p) => p.id === "bob-000002"), false);
+    assert.deepEqual(s.d.teams, { "ann-000001": 0 }, "off the team list");
+    assert.deepEqual(s.d.danceTeams, { "ann-000001": 0, "bob-000002": 1 }, "but kept for this dance's score");
+    clock.advance(room(start + 192 * BEAT + 1_000) - clock.now);
+    s.handle(ANN, { t: "act", action: { type: "FINISH_NOW" } });
+    const t = s.d.results!.teams!;
+    assert.deepEqual([t.of, t.scores, t.counted, t.by], [{ "ann-000001": 0, "bob-000002": 1 }, [4, 4], [1, 1], "draw"], "Bob counts, over the whole dance");
+    assert.equal(s.d.danceTeams, undefined, "cleared once the dance is over");
+  });
+
+  it("a team its last dancer left gets someone from the other, between dances (not the host)", () => {
+    const { s, clock } = ready();
+    s.connect(CAT, "Cat");
+    s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });
+    assert.deepEqual(s.d.teams, { "ann-000001": 0, "bob-000002": 1, "cat-000003": 0 });
+    s.disconnect(BOB);
+    clock.advance(PLAYER_GRACE_MS + 1);
+    s.tick();
+    assert.deepEqual(s.d.teams, { "ann-000001": 0, "cat-000003": 1 }, "Cat crosses over to Blue");
+    // the host moving someone isn't undone
+    s.handle(ANN, { t: "act", action: { type: "TEAM_SWAP", playerId: "ann-000001" } });
+    s.connect({ role: "player", playerId: "dan-000004" }, "Dan");
+    assert.deepEqual(s.d.teams, { "ann-000001": 1, "cat-000003": 1, "dan-000004": 0 });
+  });
+
+  it("not for the metronome (a timing test, not a dance): no teams' bar, nothing about them in its results", () => {
+    const { s, clock } = ready();
+    s.handle(ANN, { t: "act", action: { type: "TEAMS", on: true } });
+    s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: METRONOME_ID } });
+    s.handle(ANN, { t: "act", action: { type: "START_DANCING" } });
+    const start = s.d.state.routineStartAt!;
+    clock.advance(start + 8 * 500 + 995_000 - clock.now);
+    s.handle(ANN, { t: "beats", from: 0, offs: [0, 0, 0, 0, 0, 0, 0, 0] });
+    const floor = last(s.flush().out, "floor")!;
+    assert.equal("teams" in floor, false);
+    clock.advance(start + 240 * 500 + 500 + 995_000 - clock.now);
+    s.tick();
+    assert.equal(s.d.state.phase, "results");
+    assert.equal(s.d.results!.teams, undefined);
+    assert.deepEqual(s.d.teamWins, [0, 0]);
+  });
+});

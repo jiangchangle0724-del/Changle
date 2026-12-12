@@ -8,7 +8,10 @@ import { ARENA, BIKE_REACH, bikeX, LIGHT_SWITCHES, SPOT_RADIUS, spotAt, type Are
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
-import { ahead, AHEAD_MS, coast, COAST_MS } from "../predict";
+import { carried, drawn } from "../predict";
+
+/** a frame this long after the last (back from the background, a long stall): every body is put straight where it is */
+const SNAP_AFTER_MS = 400;
 
 interface VisualAvatar {
   x: number;
@@ -59,33 +62,42 @@ export function ArenaFallback(props: {
     const draw = (time: number) => {
       frame = requestAnimationFrame(draw);
       const arena = arenaRef.current;
-      if (!arena || document.hidden) return;
+      if (!arena || document.hidden) {
+        previous = 0;
+        return;
+      }
       const width = arena.clientWidth;
       const height = arena.clientHeight;
-      const delta = previous ? Math.min(50, time - previous) : 16;
+      const frameMs = previous ? time - previous : 16;
+      const delta = Math.min(50, frameMs);
+      // (back from the background, or after a long stall: everyone straight where they are)
+      const snap = !previous || frameMs > SNAP_AFTER_MS;
       previous = time;
-      const ease = reducedNow() ? 1 : 1 - Math.exp(-delta / 44);
+      const reduced = reducedNow();
+      const ease = reduced ? 1 : 1 - Math.exp(-delta / 44);
+      // (carried on at its speed between frames, and only the next frame's correction eased: Arena3D)
+      const carry = reduced ? 0 : delta / 1000;
       const snapshot = avatarTargets.current;
       // the crowd on from the latest frame at the speed it had, this phone's body by its stick (predict.ts)
       const now = Date.now();
-      const sinceFrame = Math.max(0, now - receivedAtRef.current);
       const over = snapshot.some((avatar) => avatar.n !== undefined);
+      const replay = !!replayRef.current;
       for (let index = 0; index < snapshot.length; index++) {
         const avatar = snapshot[index];
         const node = avatarNodes.current[index];
         if (!node) continue;
-        let targetX = avatar.x;
-        let targetY = avatar.y;
-        if (avatar.p !== "stunned" && !over && !replayRef.current) {
-          const on = avatar.me ? ahead(avatar, Math.min(AHEAD_MS, sinceFrame + leadRef.current), now, speedRef.current, driftRef.current) : coast(avatar, Math.min(COAST_MS, sinceFrame));
-          targetX = on.x;
-          targetY = on.y;
+        // (a passer-by walking off at a round's end goes on past the floor's sides, out of the picture)
+        const on = drawn(avatar, !!avatar.me && !replay, avatar.p === "stunned" || over || replay, receivedAtRef.current, now, leadRef.current, speedRef.current, driftRef.current);
+        const visual = visuals.current[index] ?? (visuals.current[index] = { x: on.x, y: on.y });
+        if (snap) {
+          visual.x = on.x;
+          visual.y = on.y;
+        } else {
+          visual.x = carried(visual.x, on.x, on.cx, carry);
+          visual.y = carried(visual.y, on.y, on.cy, carry);
         }
-        targetX = Math.max(5, Math.min(95, targetX));
-        targetY = Math.max(6, Math.min(52, targetY));
-        const visual = visuals.current[index] ?? (visuals.current[index] = { x: targetX, y: targetY });
-        visual.x += (targetX - visual.x) * ease;
-        visual.y += (targetY - visual.y) * ease;
+        visual.x += (on.x - visual.x) * ease;
+        visual.y += (on.y - visual.y) * ease;
         node.style.transform = `translate3d(${(width * visual.x) / 100}px, ${(height * visual.y) / 58}px, 0) translate(-50%, -50%)`;
         // (only the figure turns: the "you" label stays upright)
         const turn = turnNodes.current[index];

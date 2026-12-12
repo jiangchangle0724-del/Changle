@@ -1,4 +1,4 @@
-import { RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Play, RadioTower, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Sheet } from "../components/Sheet";
 import type { GameId, GameMeta } from "../games/registry";
@@ -7,12 +7,16 @@ import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
 import { usePenaltyText, useStore } from "../store";
 
+/** How many seats 马上开始 fills: at least 4 (most games play best with 4), within the game's range. */
+export const quickSeats = (g: GameMeta) => Math.min(g.maxPlayers, Math.max(g.solo?.min ?? g.minPlayers, 4));
+
 /** A game's card: what it is, how many it takes, and the two ways to play it. */
 export function GameSheet({
   game,
   need,
   onClose,
   onPlay,
+  onQuickStart,
   onOnline,
   onAddPeople,
   onWishlist,
@@ -21,6 +25,8 @@ export function GameSheet({
   need: number;
   onClose: () => void;
   onPlay: (id: GameId) => void;
+  /** not enough people yet: numbered seats added (names kept), and the game starts (the plan's 两下开局) */
+  onQuickStart: (id: GameId) => void;
   onOnline: (id: GameId) => void;
   onAddPeople: () => void;
   onWishlist: () => void;
@@ -150,13 +156,28 @@ export function GameSheet({
           ) : g.ready ? (
             <div className="game-card-modes">
               {need > 0 ? (
-                <button type="button" className="mode-btn mode-primary" onClick={onAddPeople}>
-                  <UserPlus size={22} />
-                  <span>
-                    <strong>{ui("needMore", { n: need })}</strong>
-                    <small>{g.solo ? tr(g.solo.hint) : ui("onePhoneHint")}</small>
-                  </span>
-                </button>
+                // two taps from the board to a running game: no names, numbered seats (names already
+                // typed stay, the numbers carry on after them); naming people is the second button
+                <>
+                  <button type="button" className="mode-btn mode-primary" onClick={() => onQuickStart(g.id)}>
+                    <Play size={22} />
+                    <span>
+                      <strong>{ui("quickStart")}</strong>
+                      <small>
+                        {need === (g.solo?.min ?? g.minPlayers)
+                          ? ui("quickStartHint", { n: quickSeats(g) })
+                          : ui("quickStartFill", { k: quickSeats(g) - ((g.solo?.min ?? g.minPlayers) - need) })}
+                      </small>
+                    </span>
+                  </button>
+                  <button type="button" className="mode-btn" onClick={onAddPeople}>
+                    <UserPlus size={22} />
+                    <span>
+                      <strong>{ui("addNames")}</strong>
+                      <small>{ui("addNamesHint")}</small>
+                    </span>
+                  </button>
+                </>
               ) : (
                 <button type="button" className="mode-btn mode-primary" onClick={() => onPlay(g.id)}>
                   <Smartphone size={22} />

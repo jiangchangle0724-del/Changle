@@ -19,6 +19,7 @@ import { TurnSideways, useUpright } from "./Sideways";
 import { useLanded } from "./useLanded";
 import { TvPage } from "./Tv";
 import { audible, installAudioUnlock, loadVoices, watchAudible } from "../sound";
+import { newFrameClock, placeFrame, resetFrameClock } from "../clock";
 
 export interface Session {
   view: RoomView | null;
@@ -33,7 +34,8 @@ export interface Session {
   offset: number;
   /** the line to the room: its quickest round trip lately, and how late the latest frames came (ms) */
   net: NetStats;
-  send: (message: ClientMsg) => void;
+  /** false when it couldn't go out (the line is down) */
+  send: (message: ClientMsg) => boolean;
 }
 
 export interface NetStats {
@@ -41,8 +43,7 @@ export interface NetStats {
   late: number;
 }
 
-/** a frame this much later than the quickest is taken as made this long ago, no more */
-const LATE_MAX_MS = 250;
+/** how late the latest frames came is shown (?fps=1) over this many */
 const FRAMES_KEPT = 20;
 
 function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (status: ConnectionState) => void) => RoomConnection, key: string): Session {
@@ -54,19 +55,17 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
   const connection = useRef<RoomConnection | null>(null);
   const late = useRef<number[]>([]);
   useEffect(() => {
-    const samples: number[] = [];
+    const clock = newFrameClock();
     late.current = [];
     const conn = open(
       (message) => {
         if (message.t === "fatal") return setFatal(message.key);
         if (message.t !== "view") return;
         const now = Date.now();
-        // the quickest of the last few frames is the truest measure of the server's clock
-        samples.push(message.view.now - now);
-        if (samples.length > FRAMES_KEPT) samples.shift();
-        offset.current = Math.max(...samples);
-        // (frames come unevenly over the air: each is placed by when it was made, so the crowd moves on evenly)
-        const madeAt = Math.max(now - LATE_MAX_MS, Math.min(now, message.view.now - offset.current));
+        // (frames come unevenly over the air: each is placed by when the room made it, by the room's
+        // clock as the quickest frames tell it, so the crowd moves on evenly: clock.ts)
+        const madeAt = placeFrame(clock, message.view.now, now);
+        offset.current = clock.offset ?? 0;
         late.current.push(now - madeAt);
         if (late.current.length > FRAMES_KEPT) late.current.shift();
         setView(message.view);
@@ -74,7 +73,14 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
         // (for the browser tests and anyone curious: what this page was last told)
         (window as unknown as { __hide?: RoomView }).__hide = message.view;
       },
-      setStatus
+      (next) => {
+        // (a new line to the room: the old one's trip says nothing about this one's)
+        if (next === "online") {
+          resetFrameClock(clock);
+          late.current = [];
+        }
+        setStatus(next);
+      }
     );
     connection.current = conn;
     return () => {
@@ -83,7 +89,7 @@ function useSession(open: (onMessage: (message: ServerMsg) => void, onStatus: (s
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const send = useCallback((message: ClientMsg) => connection.current?.send(message), []);
+  const send = useCallback((message: ClientMsg) => connection.current?.send(message) ?? false, []);
   const net = { trip: connection.current?.roundTrip?.() ?? 0, late: late.current.length ? Math.max(...late.current) : 0 };
   return { view, status, fatal, receivedAt, offset: offset.current, net, send };
 }

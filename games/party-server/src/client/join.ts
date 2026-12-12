@@ -10,14 +10,14 @@
 import type { RoomState } from "../../../party-base/src/index";
 import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { SONGS } from "../shared/songs";
-import type { HostAction, Results, RoutineInfo, ServerMsg } from "../shared/protocol";
+import type { HostAction, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
 import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runEnd, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
 import { starsOf } from "../shared/stars";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
 import { ClockSync, RoomSocket, ScreenAwake, TABLE, backToTable, clockText, el, getLang, setLang, tableUrl, tapTime, tr, wsUrl } from "./common";
 import type { PhoneCamera } from "./camera";
 import { MotionSense } from "./motion";
-import { awardName, bodyHint, danceName, difficultyName, goldAheadText, goldVerdictText, moveName, remindBox, restHint, routineName, showMinutes, songArtist, songTitle, stageName, styleName, verdictText } from "./words";
+import { awardName, bodyHint, danceName, difficultyName, goldAheadText, goldVerdictText, moveName, remindBox, restHint, routineName, showMinutes, songArtist, songTitle, stageName, styleName, teamName, teamOutcome, teamPoints, teamWhy, teamWinsLine, verdictText } from "./words";
 
 const app = document.getElementById("app")!;
 const flash = document.getElementById("flash")!;
@@ -29,6 +29,9 @@ let sock: RoomSocket | null = null;
 let state: RoomState | null = null;
 let routine: RoutineInfo | null = null;
 let results: Results | null = null;
+/** 分两队比赛, when the host has it on: who is on which team, and the dances each has won. */
+let teams: Record<string, Team> | null = null;
+let teamWins: [number, number] = [0, 0];
 let fatal: Extract<ServerMsg, { t: "fatal" }> | null = null;
 let notice = "";
 let noticeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -187,6 +190,8 @@ function onMsg(m: ServerMsg) {
       state = m.state;
       routine = m.routine;
       results = m.results;
+      teams = m.teams ?? null;
+      teamWins = m.teamWins ?? [0, 0];
       if (state.phase === "calibrating" && before !== "calibrating") taps = 0;
       endArmed = false;
       if (state.phase === "ended") leaveForTable();
@@ -387,7 +392,11 @@ function render() {
   const run = running();
   document.body.classList.toggle("is-run", run);
   const main = el("main", "phone");
-  main.append(el("p", "room-line", `${tr("房间", "Room")} ${code} · ${name || tr("玩家", "Player")}${isHost() ? ` · ${tr("主人", "host")}` : ""}`));
+  const line = el("p", "room-line", `${tr("房间", "Room")} ${code} · ${name || tr("玩家", "Player")}${isHost() ? ` · ${tr("主人", "host")}` : ""}`);
+  // 分两队比赛: which team this phone dances for
+  const mine = teams?.[myId];
+  if (mine !== undefined) line.append(el("span", `team-chip t${mine}`, teamName(mine)));
+  main.append(line);
   parts.sync = el("p", "sync");
   main.append(parts.sync);
   if (run) main.append(dancePanel());
@@ -406,8 +415,8 @@ function render() {
   }
   if (isHost()) main.append(hostPanel());
   // the host's pick: what to do with it, over the page (danceSheet)
-  if (sheetOpen && isHost() && state?.phase === "lobby") app.append(danceSheet());
-  else sheetOpen = false;
+  const sheet = sheetOpen && isHost() && state?.phase === "lobby" ? danceSheet() : null;
+  if (!sheet) sheetOpen = false;
   if (notice) main.append(el("p", "notice", notice));
   if (state && !run) main.append(playerList());
   if (measure) {
@@ -415,6 +424,11 @@ function render() {
     main.append(parts.clock);
   }
   app.append(main);
+  // (while the sheet is up, the page behind it can't be tapped, tabbed to or read out)
+  if (sheet) {
+    for (const c of Array.from(app.children)) (c as HTMLElement).inert = true;
+    app.append(sheet);
+  }
   renderSync();
   renderBeat();
 }
@@ -667,6 +681,17 @@ function myResults(r: Results): HTMLElement {
   if (dn) box.append(el("p", "dance-stage", `${dn} · ${difficultyName(r.difficulty)}`));
   // every few dances: have some water, or a rest (the TV says it too)
   if (r.remind) box.append(remindBox(r.remind));
+  // 分两队比赛: who won, and this phone's side of it
+  if (r.teams) {
+    const t = r.teams;
+    const side = t.of[myId];
+    const card = el("div", `team-result${t.winner !== null ? ` t${t.winner}` : ""}`);
+    card.append(el("p", "team-result-title", teamOutcome(t)));
+    card.append(el("p", "team-result-score", `${teamName(0)} ${teamPoints(t.scores[0])} : ${teamPoints(t.scores[1])} ${teamName(1)}`));
+    if (side !== undefined && t.winner !== null) card.append(el("p", "team-result-mine", side === t.winner ? tr(`你们${teamName(side)}赢了这一首`, `Your team, ${teamName(side)}, took this one`) : tr(`你们${teamName(side)}这一首输了，下一首赢回来`, `Your team, ${teamName(side)}, lost this one: win the next`)));
+    card.append(el("p", "hint", `${teamWhy(t)} · ${teamWinsLine(t.wins)}`));
+    box.append(card);
+  }
   const me = r.players.find((p) => p.id === myId);
   if (!me) {
     box.append(el("p", "lead", tr("这一首你没有动手机。下一首拿着手机跳，或者开摄像头跳，就能上榜。", "Your phone didn't move this time. Dance with it in hand, or with its camera on, to get on the board.")));
@@ -842,9 +867,12 @@ function routinePicker(): HTMLElement {
  */
 let sheetOpen = false;
 let sheetInHistory = false;
+/** It slides up once, when it opens: not again each time the room's state redraws the page. */
+let sheetFresh = false;
 function openSheet(id: string) {
   pick = id;
   sheetOpen = true;
+  sheetFresh = true;
   if (!sheetInHistory) {
     history.pushState({ sheet: true }, "");
     sheetInHistory = true;
@@ -872,7 +900,8 @@ function danceSheet(): HTMLElement {
   const wrap = el("div", "sheet-wrap");
   const backdrop = el("div", "sheet-backdrop");
   backdrop.onclick = () => closeSheet();
-  const box = el("section", "sheet");
+  const box = el("section", sheetFresh ? "sheet is-new" : "sheet");
+  sheetFresh = false;
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-modal", "true");
   const song = SONGS.find((s) => s.id === pick);
@@ -895,6 +924,21 @@ function danceSheet(): HTMLElement {
     };
     box.append(b);
   }
+  // 分两队比赛: on or off for the dances from here on (who is on which team is with the players, below the songs)
+  const row = el("div", "sheet-teams");
+  const tb = el("button", teams ? "chip is-on" : "chip", teams ? tr("分两队比赛：开", "Team battle: on") : tr("分两队比赛", "Team battle"));
+  tb.setAttribute("aria-pressed", String(!!teams));
+  tb.onclick = () => act({ type: "TEAMS", on: !teams });
+  row.append(tb);
+  if (teams) {
+    const n = [0, 1].map((t) => Object.values(teams!).filter((x) => x === t).length);
+    row.append(el("span", "sheet-teams-sizes", tr(`红 ${n[0]} 人 · 蓝 ${n[1]} 人`, `Red ${n[0]} · Blue ${n[1]}`)));
+    const again = el("button", "chip", tr("重新分", "Shuffle"));
+    again.onclick = () => act({ type: "TEAMS_SHUFFLE" });
+    row.append(again);
+  }
+  box.append(row);
+  if (teams && (state?.players.length ?? 0) < 2) box.append(el("p", "hint", tr("两个人以上才比得起来。", "It takes two or more to have a contest.")));
   const other = el("button", "btn quiet", tr("换一首", "Pick another"));
   other.onclick = () => closeSheet();
   box.append(other);
@@ -903,20 +947,63 @@ function danceSheet(): HTMLElement {
 }
 
 function playerList(): HTMLElement {
-  const ul = el("ul", "players");
   const host = isHost();
-  for (const p of state!.players) {
-    const li = el("li", p.id === myId ? "player me" : "player", p.name);
+  const between = state!.phase === "lobby" || state!.phase === "results";
+  const row = (p: RoomState["players"][number]) => {
+    const t = teams?.[p.id];
+    const li = el("li", `${p.id === myId ? "player me" : "player"}${t !== undefined ? ` t${t}` : ""}`, p.name);
     if (p.isHost) li.append(el("span", "host", tr("主人", "host")));
+    // 分两队比赛: the host moves someone across (between dances)
+    if (host && between && t !== undefined) {
+      const to = t === 0 ? 1 : 0;
+      const swap = el("button", "kick swap", "⇄");
+      swap.setAttribute("aria-label", tr(`把 ${p.name} 换到${teamName(to)}`, `Move ${p.name} to ${teamName(to)}`));
+      swap.onclick = () => act({ type: "TEAM_SWAP", playerId: p.id });
+      li.append(swap);
+    }
     if (host && p.id !== myId) {
       const kick = el("button", "kick", "×");
       kick.setAttribute("aria-label", tr(`请 ${p.name} 离开`, `Remove ${p.name}`));
       kick.onclick = () => act({ type: "KICK", playerId: p.id });
       li.append(kick);
     }
-    ul.append(li);
+    return li;
+  };
+  if (!teams) {
+    const ul = el("ul", "players");
+    for (const p of state!.players) ul.append(row(p));
+    // 分两队比赛, the host's to turn on (here, and in a song's sheet), once there are two to play
+    if (!(host && between && state!.players.length >= 2)) return ul;
+    const box = el("section", "players-box");
+    const tools = el("div", "teams-tools");
+    const on = el("button", "chip", tr("分两队比赛", "Team battle"));
+    on.onclick = () => act({ type: "TEAMS", on: true });
+    tools.append(on);
+    box.append(ul, tools);
+    return box;
   }
-  return ul;
+  // 分两队比赛: Red's dancers, then Blue's, and the dances each has won
+  const box = el("section", "teams");
+  box.append(el("p", "teams-title", `${tr("分两队比赛", "Team battle")} · ${teamWinsLine(teamWins)}`));
+  for (const t of [0, 1] as const) {
+    const col = el("div", `team t${t}`);
+    col.append(el("p", "team-name", teamName(t)));
+    const ul = el("ul", "players");
+    for (const p of state!.players) if (teams[p.id] === t) ul.append(row(p));
+    if (!ul.childElementCount) ul.append(el("li", "player is-none", tr("还没有人", "Nobody yet")));
+    col.append(ul);
+    box.append(col);
+  }
+  if (host && between) {
+    const tools = el("div", "teams-tools");
+    const again = el("button", "chip", tr("重新分队", "Shuffle the teams"));
+    again.onclick = () => act({ type: "TEAMS_SHUFFLE" });
+    const off = el("button", "chip", tr("不分队了", "No teams"));
+    off.onclick = () => act({ type: "TEAMS", on: false });
+    tools.append(again, off);
+    box.append(tools);
+  }
+  return box;
 }
 
 function renderSync() {

@@ -80,14 +80,14 @@ export function preloadHype() {
 let playing: AudioBufferSourceNode | null = null;
 const MUSIC_GAIN = 0.8; // the engine's music bus at rest (coach.ts has the same)
 
-function shout(tier: HypeTier, volume: number) {
+function shout(tier: HypeTier, volume: number, only?: string) {
   const b = bus();
   if (!b) return 0;
   if (!ready) {
     load(b);
     return 0;
   }
-  const pool = HYPE_LINES.filter((l) => l.tier === tier && ready!.has(l.id));
+  const pool = HYPE_LINES.filter((l) => l.tier === tier && (!only || l.id === only) && ready!.has(l.id));
   if (!pool.length) return 0;
   const pick = pool.length > 1 ? pool.filter((l) => l.id !== lastId) : pool;
   const line = pick[Math.floor(Math.random() * pick.length)];
@@ -128,3 +128,6 @@ export const cheerFor = (angle: number, volume = 1) => shout(hypeTier(angle), vo
 
 /** Someone didn't: a groan. */
 export const groanFor = (volume = 0.9) => shout("miss", volume);
+
+/** Someone leaned too far and went over backwards: the groan that fits (the other one is "so close", and this was anything but). */
+export const groanForFall = (volume = 0.9) => shout("miss", volume, "oh-no");

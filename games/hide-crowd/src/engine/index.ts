@@ -32,6 +32,12 @@ export const MAX_PLAYERS = 8;
 export const PLAYER_SPEED = 13;
 export const NPC_SPEED = 7.4;
 export const SIMULATION_STEP_MS = 50;
+/**
+ * A stick the room hasn't heard from for this long is let go: the body brakes (room.ts). A held stick
+ * is resent every 150 ms, so only a line that dropped gets here; the phone that draws its own body
+ * ahead counts the same way (client predict.ts).
+ */
+export const INPUT_STALE_MS = SIMULATION_STEP_MS * 5;
 export const CHARACTER_COLLISION_DIAMETER = 2.4;
 export const PLAYER_ACCELERATION = 46;
 export const NPC_ACCELERATION = 32;
