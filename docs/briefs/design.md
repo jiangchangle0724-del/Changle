@@ -74,6 +74,7 @@
 - Stripe 测试模式走通（2026-11-28、29）：Chrome 扩展没连上，用的是 Claude 桌面应用里的浏览器（Steve 在那里登录着 Stripe 和 Cloudflare）。复制钥匙：面板藏着时网页不能写剪贴板，Stripe 的「复制」会失败；在 Stripe 页面里给 `navigator.clipboard.write` 加了退路（`execCommand('copy')`），钥匙进了 Steve 的剪贴板，我这边始终没看到；粘贴得 Steve 自己按 Ctrl+V（模拟的 Ctrl+V 粘不进去），他粘完自己点了「Add variable and deploy」。之后用同样的办法把剪贴板换成了「(cleared)」。测试卡也是 Steve 自己填的（Claude 不往正式网站的付款页里填卡号）。结果：Checkout、回来马上开通、12 个事件都 200、账单页能开、后台结束会员会在 Stripe 里取消订阅。注意 Stripe 不替设在加拿大的商家盯联邦 GST 门槛，见 docs/membership.md。
 - 别的对话叫不动其他 AI（2026-12-02 Steve 问）：AGENTS.md 原来让它们走 Chrome 里的网页和终端里的 `codex`、`agy`，可 Chrome 插件常常没连上，电脑控制不许往终端里打字，Claude 在那台电脑上的命令行又是 Linux。查过：ChatGPT（带 Codex）、豆包、Antigravity、WorkBuddy AI、Kimi、DeepSeek Harness 六个桌面应用都装着，电脑控制都能完全操作。AGENTS.md 改成走桌面应用，剪贴板进出文字（#1143）。
 - 访问量里有多少真人（2026-12-03 Steve 问）：Web Analytics 去掉认出的机器人后 7 天 127 次访问，其中美国 41 次、一批 iOS 15/16/17.5 配新 Safari 的模拟 iPhone，是我们自己的线上测试（Anthropic 云端 160.79.x.x 也在 Cloudflare 的记录里）；加拿大 85 次比较像真人，含 Steve 自己。域名总访问 7 天 4,170 次，大多是爬虫和扫描。Steve 点头后在 Cloudflare 加了配置规则 No visitor stats for test robots（Anthropic 云端两段地址、HeadlessChrome、Playwright 的请求不加统计脚本），验证过：云端请求页面里没有脚本了，Steve 电脑上还有。AGENTS.md 加了「Checking the live site」一节。以前的数字还是混着的，从 12-03 起才干净。
+- 全站升级方案（2026-12-12 Steve 要）：整体简单到小学生能玩、好看有艺术感、动画有趣、用 Claude API 做得聪明、各方面超过行业顶尖，并给出曝光、变现、商业化的路，先给方案。方案是 Claude 文档「changle.ca 升级方案：简单、好看、好玩、聪明、能赚钱」https://claude.ai/artifact/CCS75JwUmfH9a2oywRavPh 。做之前查的：Cloudflare 访问统计 12-05 到 12-12 去掉机器人和测试只有 14 次访问、67 次浏览，全是直接打开；手机检查（390x844）首页第一屏 22 个能点的东西、674 个字，从首页到开局要 5 下，/eat 和 /split 先要登录，/go 第一屏 52 个能点的，工具有四种样子。对标 Jackbox、Picolo、Splitwise 的上手和收费；Claude API 价钱（Haiku 5.5 每百万 token 0.10/0.50 美元）和 Max 套餐每月 100 美元 API 额度（Pro 没有，不能用在 Claude Code）；NN/g 的儿童体验研究；大温华人人口；小红书搜索量；微信分享卡要认证公众号；Stripe 加拿大手续费；GST 3 万门槛；春节 2027-02-06。要点：定位一个链接管好一场局（约时间、去哪吃、玩什么、分钱、回忆，看过的人扫码开下一局）；10 秒开玩（两下、默认 4 个号码位、先用后登录、家庭模式）；一个品牌两种心情（游戏夜、工具日），转盘做记号，原创吉祥物，3 个视觉方向给 Steve 挑；四种动效加每个游戏的招牌时刻；AI 主持人和战报卡先做，再做一句话开局，钥匙只放 Cloudflare、每月硬上限；曝光走产品自己传、小红书每周 3 篇、微信群和线下、节日、搜索，先加产品记录（开局、分享、付费）；变现按次（今晚通行证、主题包）加会员，大头是商家版和场地版，建议不花钱的工具不限次、只有 AI 功能计次；AI 分工表和要装的 skills（还没装）；12 周路线图（12-14 开工，2-6 春节，3-7 复盘）。等 Steve 拍板的 8 件事在文档倒数第二节。没动代码。
 
 ## 还剩什么
 
@@ -83,6 +84,7 @@
 - Codex 标成草稿的 PR，REST 改不了草稿状态，用 `POST /repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`（GraphQL 在这里不能用）。
 - 惩罚盖章：16 个游戏和联机桌都用同一个盖章（`components/PenaltyStamp.tsx`，带声音），玩家看到的已经一致。C1 的 `ui/PenaltyCard.tsx` 是另一份没用上的写法；并成一份只是代码上的事，玩家看不出来，又是最响的那一刻，先放着。
 - 等 Steve 定：
+  - 全站升级方案（2026-12-12）里的 8 件事，最急的是 Claude API 钥匙和每月上限、主打温哥华华人朋友局的定位。批之前不动代码。
   - 仓库公开还是私有。代码公开是 AI 复刻最大的口子：谁都能把整个仓库下载下来给 AI。改回私有，CI 按现在的用量每月约 140 到 200 美元；公开加 LICENSE，法律上不许抄，但挡不住。
   - 6 个独立应用（/trip、/party、/hang-on、/hide、/eat、/go）要不要也不能复制。要的话各自的对话加同一段 CSS（#250 那段）。
   - 弹层里可展开的「怎么玩」：建议不做（见现在）。
