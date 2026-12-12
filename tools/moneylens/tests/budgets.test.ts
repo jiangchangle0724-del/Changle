@@ -13,6 +13,14 @@ import type { Value } from "../src/vault/records";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
 
+/** The other side of a move, in an account not kept here: since C45 a pair counts only when both lines name each other. */
+const OTHER = idOf(4242);
+const otherSide = (store: Store, of: Txn, id: string): Txn => {
+  assert.ok(store.add("txn", groupOf(OTHER), { id, account: OTHER, posted: of.posted, amount: -of.amount, description: "INVENTED OTHER SIDE", pair: of.id } as unknown as Value).ok);
+  return of;
+};
+
+
 const A = idOf(1), U = idOf(2), E = idOf(3), TODAY = "2026-11-15", MADE = "2026-11-01T00:00:00.000Z";
 
 async function fixture() {
@@ -223,7 +231,7 @@ test("the pace line, day by day, is the same as summarizing from the start to ea
   line("2026-11-01", -10000, { category: "dining" });
   line("2026-11-03", -6000, { category: "groceries", splits: [{ category: "dining", amount: -2500 }, { category: "pay", amount: -3500 }] });
   line("2026-11-03", 1500, { category: "dining" });
-  line("2026-11-04", -50000, { category: "dining", pair: idOf(998) });
+  otherSide(store, line("2026-11-04", -50000, { category: "dining", pair: idOf(998) }), idOf(998));
   line("2026-11-04", -700);
   line("2026-11-06", -4200, { account: U, category: "dining" });
   line("2026-11-09", 300);

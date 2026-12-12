@@ -425,6 +425,7 @@ export class Room {
     switch (message.t) {
       case "move": {
         if (!this.playing || !this.inRound(id)) return;
+        if (typeof message.x === "object" || typeof message.y === "object") return;
         this.st.inputs[id] = normalizeVector({ x: Number(message.x), y: Number(message.y) });
         this.st.inputUpdatedAt[id] = now;
         return;

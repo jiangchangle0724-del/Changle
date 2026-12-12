@@ -657,6 +657,11 @@ export const W = {
   nextAdd: { zh: "记一笔，{who}付的", en: "Add an expense {who} paid" },
   nextTag: { zh: "欠得最多", en: "owes most" },
   // 账本回顾 (review.ts, ReviewPage.tsx): a ledger's story, a page at a time, and its picture
+  // an expense's row slid aside (SwipeRow.tsx), and 再记一笔 in 记一笔
+  again: { zh: "再记一笔", en: "Record again" },
+  againFor: { zh: "再记一笔「{what}」", en: 'Record "{what}" again' },
+  deleteFor: { zh: "删除「{what}」", en: 'Delete "{what}"' },
+  delete: { zh: "删除", en: "Delete" },
   reviewTitle: { zh: "账本回顾", en: "Recap" },
   reviewOpen: { zh: "看账本回顾", en: "See the recap" },
   reviewHint: { zh: "花了多少、花在哪、谁付得最多", en: "What it came to, where it went, who paid" },

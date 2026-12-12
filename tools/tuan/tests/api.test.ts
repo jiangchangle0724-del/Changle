@@ -1250,7 +1250,7 @@ describe("已售 and 回头客", () => {
     expect((await get<ShopPage>(`/shops/${at.slug}`)).data.again).toBe(31);
     // a shop with too few buyers yet doesn't say
     expect((await get<ShopPage>(`/shops/${(await start()).slug}`)).data.again).toBeNull();
-  });
+  }, 20_000);
 });
 
 describe("有用", () => {

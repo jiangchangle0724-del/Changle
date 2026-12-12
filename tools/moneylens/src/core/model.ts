@@ -142,6 +142,7 @@ export type CsvAmount =
 
 /** An account the user keeps in MoneyLens. */
 export type Account = {
+  mergedInto?: string;
   id: string;
   kind: AccountKind;
   currency: string;

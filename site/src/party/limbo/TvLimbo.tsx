@@ -169,7 +169,10 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
                       ? tx(`${names} 仰过头，摔了`, `${names} leaned too far and fell`)
                       : tx(`${names} 没过`, `${names} didn't make it`)
                   : slowest.length
-                    ? tx(`全都过了！${joinNames(slowest.map((id) => name(id)), zh)} 最慢，出局`, `Everyone made it! ${joinNames(slowest.map((id) => name(id)), zh)} was slowest: out`)
+                    ? // (林波舞对话 via Codex, 2026-12-12)
+                      moving
+                      ? tx(`全都跟住了！${joinNames(slowest.map((id) => name(id)), zh)} 跟得最松，出局`, `Everyone kept up! ${joinNames(slowest.map((id) => name(id)), zh)} followed it loosest: out`)
+                      : tx(`全都过了！${joinNames(slowest.map((id) => name(id)), zh)} 最慢，出局`, `Everyone made it! ${joinNames(slowest.map((id) => name(id)), zh)} was slowest: out`)
                     : moving
                       ? tx("全都跟住了！", "Everyone kept up!")
                       : tx("全都过了！", "Everyone made it!")}

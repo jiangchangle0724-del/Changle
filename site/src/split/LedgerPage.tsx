@@ -45,6 +45,7 @@ import { SettleView } from "./SettleView";
 import { tellList } from "./Ledgers";
 import { LedgerMenu } from "./Sheets";
 import { turn } from "./turns";
+import { SwipeRow } from "./SwipeRow";
 import { heldOf, useSaved } from "./store";
 import type { Held } from "./sync";
 import { dismissLost, joinLedger, record, useSync, watch, type Joined } from "./syncing";
@@ -100,7 +101,7 @@ export function LedgerPage({ id }: { id: string }) {
   }
   /** 记一笔 is open: for a new expense (null), or to change the one with this id */
   // (a new one can start with someone else as the one who paid: 谁该付下一笔)
-  const [entry, setEntry] = useState<{ edit: string | null; payer?: string } | null>(null);
+  const [entry, setEntry] = useState<{ edit: string | null; payer?: string; like?: string } | null>(null);
   // 账本回顾, taking the whole screen as 记一笔 does
   const [reviewing, setReviewing] = useState(false);
   /** 一起认领: the expense kept with its receipt's lines whose claiming sheet is open (Claim.tsx) */
@@ -203,15 +204,33 @@ export function LedgerPage({ id }: { id: string }) {
       />
     );
 
+  const openEntry = (edit: string | null, payer?: string, like?: string) =>
+    turn("up", () => {
+      setRollFrom(Math.abs(me ? (balances(ledger)[me] ?? 0) : 0));
+      setEntry({ edit, payer, like });
+    });
+  // deleted (from 记一笔, or from its row slid aside): said, with 撤销 to bring it back
+  function deleted(goneId: string) {
+    toast(say(lang, "expenseDeleted"), { action: { label: say(lang, "undo"), onClick: () => record(id, { do: "back", entry: goneId }) } });
+  }
+  const deleteRow = (goneId: string) => {
+    if (record(id, { do: "out", entry: goneId, at: Date.now() })) deleted(goneId);
+    else toast(say(lang, "notSaved"), { tone: "warning" });
+  };
   if (entry) {
     const editing = entry.edit ? ledger.entries.find((e): e is Expense => e.id === entry.edit && e.kind === "expense") : undefined;
+    const like = entry.like ? ledger.entries.find((e): e is Expense => e.id === entry.like && e.kind === "expense") : undefined;
     return (
       <AddExpense
+        // (another expense, or a new one like it: 记一笔 starts afresh)
+        key={entry.edit ? `edit-${entry.edit}` : entry.like ? `like-${entry.like}` : "new"}
         ledger={ledger}
         me={me}
         editing={editing}
+        like={like}
         payer={entry.payer}
         lang={lang}
+        onAgain={(e) => openEntry(null, undefined, e.id)}
         onClose={() =>
           turn("down", () => {
             setRollFrom(null);
@@ -227,7 +246,7 @@ export function LedgerPage({ id }: { id: string }) {
         }
         onDeleted={(goneId) => {
           turn("down", () => setEntry(null));
-          toast(say(lang, "expenseDeleted"), { action: { label: say(lang, "undo"), onClick: () => record(id, { do: "back", entry: goneId }) } });
+          deleted(goneId);
         }}
         onSeveral={(chosen) => {
           // (several photos chosen in 记一笔, to be an expense each: 几张小票 in its place, as from the button below the list)
@@ -244,11 +263,6 @@ export function LedgerPage({ id }: { id: string }) {
   // locked by its owner: everything on the page can be read, and nothing on it changes the ledger
   const locked = ledger.locked !== undefined;
   const line = syncLine({ made: held.made, waiting: held.waiting, locked, mine: !!held.owner }, sync, lang);
-  const openEntry = (edit: string | null, payer?: string) =>
-    turn("up", () => {
-      setRollFrom(Math.abs(me ? (balances(ledger)[me] ?? 0) : 0));
-      setEntry({ edit, payer });
-    });
   // a row opens its expense; one kept with its receipt's lines opens on who had what, which is what everyone else is there for
   const openRow = (id: string) => {
     const e = ledger.entries.find((x) => x.id === id);
@@ -276,7 +290,17 @@ export function LedgerPage({ id }: { id: string }) {
           <Crew ledger={ledger} lang={lang} onPeople={() => setPeople(true)} onInvite={locked ? undefined : () => setInviting("send")} />
           <NextPayer ledger={ledger} me={me} lang={lang} onAdd={locked ? undefined : (who) => openEntry(null, who)} />
           {(expensesOf(ledger).length >= SEARCH_FROM || query) && <ExpenseSearch value={query} onChange={setQuery} lang={lang} />}
-          <ExpenseList ledger={ledger} me={me} lang={lang} landed={landed} onLanded={() => setLanded(null)} onOpen={locked ? undefined : openRow} query={query} />
+          <ExpenseList
+            ledger={ledger}
+            me={me}
+            lang={lang}
+            landed={landed}
+            onLanded={() => setLanded(null)}
+            onOpen={locked ? undefined : openRow}
+            onAgain={locked ? undefined : (again) => openEntry(null, undefined, again)}
+            onDelete={locked ? undefined : deleteRow}
+            query={query}
+          />
         </section>
       ) : (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}` : ""}`} id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
@@ -572,6 +596,8 @@ export function ExpenseList({
   landed,
   onLanded,
   onOpen,
+  onAgain,
+  onDelete,
   query = "",
 }: {
   ledger: Ledger;
@@ -580,6 +606,9 @@ export function ExpenseList({
   landed: string | null;
   onLanded: () => void;
   onOpen?: (id: string) => void;
+  /** a row slid aside: 再记一笔 (a new expense like it) and 删除 behind it (SwipeRow.tsx); without them, rows don't slide */
+  onAgain?: (id: string) => void;
+  onDelete?: (id: string) => void;
   /** what 搜索账目 holds: only the expenses it finds are listed (search.ts) */
   query?: string;
 }) {
@@ -645,14 +674,20 @@ export function ExpenseList({
           {!rows.length ? say(lang, "searchNone") : rows.length === 1 ? say(lang, "searchFoundOne") : say(lang, "searchFound", { n: rows.length })}
         </p>
       )}
-      {byDay(rows).map(([day, spent]) => (
+      {byDay(rows).map(([day, spent], d) => (
         <section key={day} className="split-day">
           <h3 className="split-day-head">{dayLabel(day, today, lang, true)}</h3>
           <ul className="split-rows">
-            {spent.map((e) => (
+            {spent.map((e, i) => (
               // the landing is over when the wash of light on the row has faded (split.css): the mark comes off, so the row never lands twice
               <li key={e.id} ref={e.id === landed ? landedRow : undefined} className={e.id === landed ? "is-landing" : undefined} onAnimationEnd={e.id === landed ? (ev) => ev.animationName === "split-lit" && onLanded() : undefined}>
-                {onOpen ? (
+                {onOpen && onAgain && onDelete ? (
+                  <SwipeRow what={e.note || e.merchant || say(lang, "noNote")} lang={lang} hint={d === 0 && i === 0} reset={`${query}|${every.length}`} onAgain={() => onAgain(e.id)} onDelete={() => onDelete(e.id)}>
+                    <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
+                      {row(e)}
+                    </button>
+                  </SwipeRow>
+                ) : onOpen ? (
                   <button type="button" className="split-row" onClick={() => onOpen(e.id)}>
                     {row(e)}
                   </button>

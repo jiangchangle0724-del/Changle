@@ -34,6 +34,97 @@ async function dietCard(page: Page, allergen?: string, typed: string[] = []) {
   await expect(page.locator(".people")).toBeVisible();
 }
 
+test("one by one shares list votes, skips without voting, and supports accessible controls and gestures", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await page.request.post("/eat/api/test/login", { data: { sub: `swipe-${Date.now()}`, name: "小林" } })).ok()).toBeTruthy();
+  await page.goto("/eat/");
+  await page.getByRole("button", { name: "开一桌" }).click();
+  await dietCard(page);
+  await page.getByRole("button", { name: "开始！" }).click();
+  await page.getByRole("button", { name: "好了", exact: true }).click();
+  const view = page.locator(".cards-view");
+  await expect(view.getByRole("button", { name: "列表", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const first = await page.locator(".place").first().getAttribute("data-place");
+  await view.getByRole("button", { name: "一张一张刷" }).click();
+  const deck = page.locator(".swipe-deck");
+  await expect(page.locator(".place")).toHaveCount(1);
+  await expect(deck.locator(".place")).toHaveAttribute("data-place", first!);
+  await deck.getByRole("button", { name: "想去", exact: true }).click();
+  await expect(deck.locator(".place")).not.toHaveAttribute("data-place", first!);
+  const second = await deck.locator(".place").getAttribute("data-place");
+  await view.getByRole("button", { name: "列表", exact: true }).click();
+  await expect(page.locator(`[data-place="${first}"] .approve`)).toHaveAttribute("aria-pressed", "true");
+  await view.getByRole("button", { name: "一张一张刷" }).click();
+  // A right swipe is idempotent when the first card was already ticked from this phone.
+  const swipe = async (dx: number, dy: number, cancel = false, fast = false) => {
+    const surface = deck.locator(".swipe-card");
+    await surface.evaluate((el, { dx, dy, cancel, fast }) => {
+      const start = { bubbles: true, pointerId: 11, isPrimary: true, button: 0, clientX: 160, clientY: 200 };
+      // Synthetic events don't own a native pointer; allow capture while testing the handlers.
+      const capture = el.setPointerCapture;
+      el.setPointerCapture = () => {};
+      const fire = (type: string, x: number, y: number, time: number) => {
+        const e = new PointerEvent(type, { ...start, clientX: x, clientY: y });
+        Object.defineProperty(e, "timeStamp", { value: time });
+        el.dispatchEvent(e);
+      };
+      fire("pointerdown", 160, 200, 0);
+      fire("pointermove", 160 + dx, 200 + dy, fast ? 20 : 1000);
+      fire(cancel ? "pointercancel" : "pointerup", 160 + dx, 200 + dy, fast ? 21 : 1001);
+      el.setPointerCapture = capture;
+    }, { dx, dy, cancel, fast });
+  };
+  // Below the threshold settles back, and a cancelled long drag never votes.
+  await swipe(35, 0);
+  expect(await deck.locator(".swipe-card").evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
+  await expect(deck.locator(".place")).toHaveAttribute("data-place", first!);
+  await swipe(200, 0, true);
+  await expect(deck.locator(".place")).toHaveAttribute("data-place", first!);
+  await swipe(150, 0);
+  await expect(deck.locator(".place")).toHaveAttribute("data-place", second!);
+  // Keyboard Skip does the same as a left swipe and leaves this place unticked.
+  await deck.getByRole("button", { name: "跳过", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(deck.locator(".place")).not.toHaveAttribute("data-place", second!);
+  await view.getByRole("button", { name: "列表", exact: true }).click();
+  await expect(page.locator(`[data-place="${second}"] .approve`)).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(`[data-place="${first}"] .approve`)).toHaveAttribute("aria-pressed", "true");
+  await view.getByRole("button", { name: "一张一张刷" }).click();
+  await page.getByRole("button", { name: "English", exact: true }).click();
+  await expect(view.getByRole("button", { name: "One by one", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(deck.getByRole("button", { name: "Skip", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "中文", exact: true }).click();
+  await view.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.screenshot({ path: test.info().outputPath("swipe-deck-390x844.png"), scale: "css" });
+  for (const button of await deck.locator(".swipe-actions button").all()) {
+    const box = await button.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(48);
+    expect(box!.height).toBeGreaterThanOrEqual(48);
+  }
+  await swipe(-45, 0, false, true); // A quick flick shorter than 30% also advances.
+  await expect(deck.locator(".place")).toHaveAttribute("data-place", second!);
+  await swipe(0, -150);
+  await expect(deck.locator(".place")).not.toHaveAttribute("data-place", second!);
+  await expect(deck.getByRole("button", { name: "否决卡已用", exact: true })).toBeDisabled();
+  const third = await deck.locator(".place").getAttribute("data-place");
+  await swipe(0, -150); // No second veto, and the card stays.
+  await expect(deck.locator(".place")).toHaveAttribute("data-place", third!);
+  await view.getByRole("button", { name: "列表", exact: true }).click();
+  await expect(page.locator(`[data-place="${second}"] .veto`)).toHaveAttribute("aria-pressed", "true");
+  await view.getByRole("button", { name: "一张一张刷" }).click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await swipe(150, 0);
+  await expect(deck.locator(".place")).toHaveAttribute("data-place", second!);
+  await expect(deck.locator(".swipe-card")).toHaveCSS("transform", "none");
+  // Finish the pass with buttons. The final message is announced and focus stays useful.
+  while (await deck.getByRole("button", { name: "跳过", exact: true }).count()) {
+    await deck.getByRole("button", { name: "跳过", exact: true }).click();
+  }
+  await expect(deck.getByRole("heading", { name: "刷完了" })).toBeFocused();
+  await deck.getByRole("button", { name: "回到列表" }).click();
+  await expect(page.locator(`[data-place="${first}"] .approve`)).toHaveAttribute("aria-pressed", "true");
+});
+
 test("three phones pick a restaurant", async ({ browser }) => {
   const host = await phone(browser, "host");
   const a = await phone(browser, "a");

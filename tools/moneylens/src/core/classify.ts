@@ -100,12 +100,14 @@ export type Book = {
   /** The ids of the user's credit card accounts: what tells a payment to a card (step 5). Left out, none is told. */
   cards?: ReadonlySet<string>;
   /** Resolve the other leg by transaction id for a kept move. */
+  reciprocal?: (id: string, partner: string) => boolean;
   pairedAccount?: (id: string) => string | undefined;
   /** Has the user turned AI suggestions on? Off, a stored suggestion is not used. */
   ai?: boolean;
 };
 
 export type Classifiable = {
+  id?: string;
   account: string;
   amount: number;
   description: string;
@@ -210,7 +212,7 @@ export function classify(t: Classifiable, book: Book): Classified {
   const merchant = alias?.name ?? entry?.name;
   const named = merchant ? { merchant } : {};
   if (t.category !== undefined && known.has(t.category)) return { category: t.category, source: "user", ...named };
-  if (t.pair !== undefined) {
+  if (t.pair !== undefined && (!book.reciprocal || (t.id !== undefined && book.reciprocal(t.id, t.pair)))) {
     const other = book.pairedAccount?.(t.pair);
     const card = other === undefined ? t.pairKind === "card-payment" : book.cards?.has(t.account) || book.cards?.has(other);
     return { category: card ? CARD_PAYMENT : TRANSFER, source: "pair", by: t.pair, ...named };

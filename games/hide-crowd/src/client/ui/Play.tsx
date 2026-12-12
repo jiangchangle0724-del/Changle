@@ -35,7 +35,7 @@ import {
 import { freshEvents } from "../fresh";
 
 const NOTICE: Partial<Record<EventView["t"], Key>> = { tag: "hit", foul: "foul", fooled: "fooledYou", swing: "swing", hide: "hidden", bite: "tasted", feast: "feast", decoy: "decoyDone", lights: "lightsDone", blast: "blasted", bike: "biked" };
-const BAD: readonly Key[] = ["spotted", "spottedBy", "foul", "fooledYou", "blasted", "biked"];
+const BAD: readonly Key[] = ["spotted", "spottedBy", "foul", "crowdHit", "fooledYou", "blasted", "biked"];
 const GOOD: readonly Key[] = ["hit", "hitName", "fooledThem", ...ARENAS.map((arena) => QUESTS[arena].feast)];
 const tastedCount = (bites: number) => [0, 1, 2, 3].filter((stall) => bites & (1 << stall)).length;
 
@@ -65,6 +65,7 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
     let key = mine.onYou && mine.t === "tag" ? "spotted" : mine.t === "bite" ? quest.done : mine.t === "feast" ? quest.feast : NOTICE[mine.t];
     // (a trickster: their punch is a feint; a punch they drew is theirs to crow about)
     if (me?.trickster && mine.t === "swing") key = "feinted";
+    if (mine.t === "foul" && mine.onYou) key = "crowdHit";
     if (mine.t === "fooled") key = mine.onYou ? "fooledThem" : "fooledYou";
     if (!key) return;
     let vars: Notice["vars"] = mine.t === "bite" ? { snack: t(quest.spots[mine.stall ?? 0].name), n: 4 - tastedCount(me?.bites ?? 0) } : undefined;
@@ -73,6 +74,7 @@ function useNotice(events: EventView[], me: MeView | null, arena: ArenaId): Noti
       key = mine.onYou ? "spottedBy" : "hitName";
       vars = { name: mine.name };
     }
+    if (mine.t === "foul" && mine.onYou) key = "crowdHit";
     if (mine.t === "fooled") vars = { name: mine.name ?? "?" };
     // getting up in another body after a tag: who it was stays on screen, under it
     const tagged = mine.t === "hide" ? [...events].reverse().find((event) => event.t === "tag" && event.onYou && event.id < mine.id) : undefined;

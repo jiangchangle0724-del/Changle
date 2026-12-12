@@ -23,7 +23,7 @@ import { Sheet } from "../ui/Sheet";
 import { itemPortions, MAX_PORTION, type Expense, type Item, type Ledger, type Split } from "./core";
 import { money } from "./format";
 import { holders, progressOf } from "./items";
-import { Face, Rolling } from "./parts";
+import { Face, Rolling, Tick } from "./parts";
 import { paidAmount } from "./ops";
 import { record } from "./syncing";
 import { say } from "./words";
@@ -72,6 +72,8 @@ export function ClaimList({ lines, ledger, who, me, currency, lang, onSet }: { l
                 onSet?.(it.id, had ? 0 : 1);
               }}
             >
+              {/* (on an iPhone, the tap is felt: parts.tsx) */}
+              {onSet && <Tick />}
               <span className="split-claim-head">
                 <strong>{it.name}</strong>
                 <span className="split-claim-amount">{money(it.amount, currency, lang)}</span>
