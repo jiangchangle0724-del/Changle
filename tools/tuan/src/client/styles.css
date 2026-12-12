@@ -1883,6 +1883,31 @@ a.shop-name {
     stroke-dashoffset: 0;
   }
 }
+/* 卖出第一单 (Cheer.tsx): the placed order's tick, big, over the good news */
+.cheer {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-4) var(--space-2);
+  text-align: center;
+}
+.cheer-tick {
+  width: 96px;
+  height: 96px;
+}
+.cheer-big {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  animation: pop-in var(--dur-emphasis) var(--ease-pop);
+}
+.cheer-line {
+  margin: 0;
+  max-width: 30ch;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+}
 /* a burst of paper when the order went in (confetti.ts): over everything, in the way of nothing */
 .confetti {
   position: fixed;
@@ -2557,7 +2582,8 @@ a.shop-name {
   /* what came up or grew only fades in; a number that changed only changes color */
   .dock,
   .stepper-new,
-  .hero p.placed {
+  .hero p.placed,
+  .cheer-big {
     animation-name: fade;
   }
   .placed-ring {
