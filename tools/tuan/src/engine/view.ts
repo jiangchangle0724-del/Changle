@@ -85,6 +85,8 @@ export function buyerOrder(order: Order): BuyerOrder {
     updatedAt: order.updatedAt,
     lines: order.lines.map((line) => ({ ...line, amount: lineAmount(line.price, line.qty) })),
     slot: slotOf(order),
+    // (我到了: when its buyer said they were at the pickup point, or null)
+    here: order.hereAt ?? null,
     ...(order.ref ? { ref: order.ref } : {}),
   };
 }
@@ -96,7 +98,7 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
   const { shop, offer } = book;
   return {
     order: buyerOrder(order),
-    offer: { id: offer.id, title: offer.title, closesAt: offer.closesAt, state: stateOf(book, now), arrived: offer.arrived },
+    offer: { id: offer.id, kind: offer.kind, title: offer.title, closesAt: offer.closesAt, state: stateOf(book, now), arrived: offer.arrived },
     shop: { slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, invite: shop.invite ?? null },
     point: book.points.find((p) => p.id === order.pickupId) ?? null,
     rule: book.rules.find((r) => r.id === order.ruleId) ?? null,

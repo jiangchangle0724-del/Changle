@@ -252,6 +252,53 @@ test("the link to share, closing a group buy and opening it again, and a draft",
   expect((await offerOf(request, draft.id)).offer.state).toBe("open");
 });
 
+test("我到了: at the pickup point the buyer taps once, and the shop's list puts their order on top with how long they've waited and how to find them", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const first = await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
+  const placed = await order(request, id, { name: "小周", phone: "604-555-0177" }, [["五常大米", 1000]]);
+  const code = placed.order.code;
+  // no button while the goods aren't in
+  const buyer = await phone(browser);
+  await buyer.goto(`/tuan/o/${code}`);
+  await buyer.fill('input[name="tail"]', "0177");
+  await buyer.getByRole("button", { name: "打开" }).click();
+  await expect(buyer.locator(".stage-title")).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "我到了" })).toHaveCount(0);
+  expect((await request.post(`/tuan/api/my/offers/${id}`, { headers: as(SESSION.leader), data: { do: "arrived", note: "" } })).status()).toBe(200);
+  await buyer.reload();
+  await buyer.locator('input[name="here-note"]').fill("白色车，停在门口");
+  await fits(buyer, "an order at its pickup point");
+  await buyer.getByRole("button", { name: "我到了" }).click();
+  const said = buyer.locator(".here-done");
+  await expect(said.locator("strong")).toHaveText("商家已收到：你到了");
+  await expect(said).toContainText("刚刚");
+  await expect(said.getByRole("button", { name: "再提醒一次" })).toBeDisabled();
+
+  // the shop's list: that order first, ringed in green, how long and the line
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto(`/tuan/my/t/${id}`);
+  const top = merchant.locator(".orders > li").first();
+  await expect(top).toHaveId(`order-${code}`);
+  await expect(top).toHaveClass(/order-waiting/);
+  await expect(top.locator(".order-here")).toHaveText("刚到");
+  await expect(top.locator(".order-here-note")).toHaveText("白色车，停在门口");
+  await fits(merchant, "a buyer waiting at the pickup point");
+  // its timeline says so
+  await top.getByRole("button", { name: "订单动态" }).click();
+  await expect(merchant.getByRole("dialog")).toContainText("顾客到了取货点：白色车，停在门口");
+  await merchant.keyboard.press("Escape");
+
+  // handed over: back in its place, and the buyer's button is gone
+  expect((await request.post(`/tuan/api/my/orders/${code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } })).status()).toBe(200);
+  await merchant.reload();
+  await expect(merchant.locator(".orders > li").first()).toHaveId(`order-${first.order.code}`);
+  await expect(merchant.locator(".order-waiting")).toHaveCount(0);
+  await buyer.reload();
+  await expect(buyer.locator(".stage-title")).toBeVisible();
+  await expect(buyer.getByRole("button", { name: "我到了" })).toHaveCount(0);
+  await expect(buyer.locator(".here-done")).toHaveCount(0);
+});
+
 test("the goods are in: the merchant says so with a line, buyers see it on the group buy and on their order, and it can be taken back", async ({ browser, request, baseURL }) => {
   const { id, url } = await start(request);
   const placed = await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
