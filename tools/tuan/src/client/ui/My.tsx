@@ -20,7 +20,7 @@ import { ApplyAsk, ApplyIntro, Asked } from "./Apply";
 import { CopyButton, IconCheck, IconNext, IconPlus, money, qtyText, Sheet, Toast, TopBar, useLang, useTitle } from "./common";
 import { ding, DingRow, useSoundReady } from "./ding";
 import { IconStar, Rating, ReviewItem } from "./Reviews";
-import { IconBox, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
+import { IconBox, IconChart, IconChat, IconCoins, IconEye, IconLink, IconPalette, IconPeople, IconPoster, IconTicket } from "./icons-my";
 import { shopLink, ShopPoster } from "./ShopPoster";
 import { GiftSheet } from "./Gifts";
 import { OwnerPanel } from "./Owner";
@@ -582,6 +582,14 @@ function ShopPanel({ shop, asked, email, owner, now, came, onChange }: { shop: M
         <a class="how-chip pay-chip" href={`${BASE}/my/s/${shop.slug}/pay`}>
           <IconCoins />
           <span>{shop.pulse.todo.pay ? t("reconTileWaiting", { n: shop.pulse.todo.pay }) : t("reconTile")}</span>
+          <IconNext size={16} />
+        </a>
+      )}
+      {/* 销售报表: a day, a week or a month at a time, and what sold */}
+      {!asked && shop.status !== "pending" && (
+        <a class="how-chip report-chip" href={`${BASE}/my/s/${shop.slug}/report`}>
+          <IconChart />
+          <span>{t("reportTile")}</span>
           <IconNext size={16} />
         </a>
       )}

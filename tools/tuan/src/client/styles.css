@@ -3540,6 +3540,7 @@ button.setup-step:active {
 .gift-chip,
 .cust-chip,
 .pay-chip,
+.report-chip,
 .ask-chip {
   margin-top: var(--space-2);
 }
@@ -6759,7 +6760,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .pay-match {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
   min-height: var(--tap);
   margin: 0;
@@ -6776,7 +6777,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-size: var(--text-sm);
 }
 .pay-why-ok {
-  color: var(--gel-ink);
+  color: color-mix(in oklab, var(--color-success) 50%, var(--color-text));
   font-weight: 700;
 }
 .pay-done {
@@ -6805,6 +6806,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .here-done {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: var(--space-3);
 }
@@ -6856,6 +6858,9 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .order-here {
   display: inline-flex;
+  align-self: flex-start;
+  justify-self: start;
+  width: fit-content;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-2);
@@ -6875,4 +6880,141 @@ html[data-step="back"]::view-transition-new(apply-step) {
   border-radius: var(--r-field);
   background: color-mix(in oklab, var(--color-success) 10%, var(--color-surface));
   font-weight: 700;
+}
+
+/* 销售报表 (src/client/ui/Report.tsx): the total, big, counting up, and how it moved; a bar a stretch,
+   the picked one in ink, growing in one after another; pickup against delivery; the goods, each with a
+   bar of its share of the best */
+.rep-top {
+  gap: var(--space-2);
+}
+.rep-total {
+  font-family: var(--font-display);
+  font-size: var(--text-4xl);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+.rep-change {
+  font-weight: 800;
+}
+/* (deepened toward the text color: the light theme's green and red are too pale to read as words) */
+.rep-up {
+  color: color-mix(in oklab, var(--color-success) 50%, var(--color-text));
+}
+.rep-down {
+  color: color-mix(in oklab, var(--color-danger) 75%, var(--color-text));
+}
+.rep-nums {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line-soft);
+}
+.rep-nums p {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.rep-nums strong {
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.rep-chart {
+  display: grid;
+  gap: var(--space-2);
+}
+.rep-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  min-height: var(--tap);
+}
+.rep-caption span:first-of-type {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.rep-bars {
+  --n: 12; /* how many bars: Report.tsx sets it */
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: var(--space-1);
+  align-items: end;
+  height: calc(var(--tap) * 3);
+  touch-action: none;
+  cursor: pointer;
+}
+.rep-bar {
+  --h: 0; /* its stretch's share of the best: Report.tsx sets it */
+  --i: 0;
+  height: max(var(--space-1), calc(var(--h) * 100%));
+  border-radius: var(--r-small) var(--r-small) 0 0;
+  background: color-mix(in oklab, var(--color-text) 16%, var(--color-surface));
+  transform-origin: bottom;
+  transition: background-color var(--dur-exit) var(--ease-out);
+}
+.rep-bar-on {
+  background: var(--color-text);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rep-bar {
+    animation: grow var(--dur-emphasis) var(--ease-out) both;
+    animation-delay: calc(var(--i) * var(--dur-exit) / 8);
+  }
+}
+.rep-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xs);
+}
+.rep-split {
+  display: grid;
+  gap: var(--space-2);
+}
+.rep-split-bar {
+  --w: 0.5;
+  display: block;
+  height: var(--space-2);
+  border-radius: var(--r-pill);
+  background: linear-gradient(to right, var(--color-text) calc(var(--w) * 100%), var(--type-tool) calc(var(--w) * 100%));
+}
+.rep-split-words {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.rep-goods {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rep-goods li {
+  --w: 0; /* its share of the best seller: Report.tsx sets it */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+}
+.rep-good {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+.rep-good-line {
+  grid-column: 1 / -1;
+}
+.rep-good-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: var(--space-1);
+  border-radius: var(--r-pill);
+  background: linear-gradient(to right, var(--type-tool) calc(var(--w) * 100%), var(--color-line-soft) calc(var(--w) * 100%));
 }

@@ -335,6 +335,46 @@ test("我到了: at the pickup point the buyer taps once, and the shop's list pu
   await expect(buyer.locator(".here-done")).toHaveCount(0);
 });
 
+test("销售报表: the total counts up against the stretch before, a bar a stretch to tap, the goods that sold, and both as spreadsheets", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);
+  await order(request, id, { name: "小周", phone: "604-555-0177" }, [["五常大米", 2000]]);
+  const merchant = await phone(browser, { session: SESSION.leader });
+  await merchant.goto("/tuan/my");
+  await merchant.locator(".report-chip").first().waitFor();
+  await merchant.goto(`/tuan/my/s/${slug}/report`);
+  await expect(merchant.locator(".hero h1")).toHaveText("大米团（测试） · 销售报表");
+  await expect(merchant.getByRole("button", { name: "按周" })).toHaveAttribute("aria-pressed", "true");
+  await expect(merchant.locator(".rep-total")).toHaveText("$114.00");
+  await expect(merchant.locator(".rep-change")).toHaveText("前一段还没有生意");
+  await expect(merchant.locator(".rep-nums")).toContainText("2订单");
+  await expect(merchant.locator(".rep-nums")).toContainText("$57.00客单价");
+  await expect(merchant.locator(".rep-bar")).toHaveCount(12);
+  await expect(merchant.locator(".rep-caption")).toContainText("$114.00");
+  await fits(merchant, "a shop's sales by week");
+  // a tap on the first bar names its stretch
+  const bars = merchant.locator(".rep-bars");
+  const box = (await bars.boundingBox())!;
+  await bars.click({ position: { x: 2, y: box.height - 2 } });
+  await expect(merchant.locator(".rep-bar").first()).toHaveClass(/rep-bar-on/);
+  await expect(merchant.locator(".rep-caption")).toContainText("$0.00");
+  // by month, by day
+  await merchant.getByRole("button", { name: "按月" }).click();
+  await expect(merchant.locator(".rep-bar")).toHaveCount(12);
+  await expect(merchant.locator(".field-label").first()).toHaveText("近 12 个月");
+  await merchant.getByRole("button", { name: "按天" }).click();
+  await expect(merchant.locator(".rep-bar")).toHaveCount(30);
+  await expect(merchant.locator(".rep-goods li")).toHaveCount(1);
+  await expect(merchant.locator(".rep-goods li")).toContainText("卖出 3 袋 · 2 单");
+  const [file] = await Promise.all([merchant.waitForEvent("download"), merchant.getByRole("button", { name: "导出商品销量" }).click()]);
+  // (some browsers save spaces in a file's name as underscores)
+  expect(file.suggestedFilename()).toMatch(/^商品销量[ _]\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = await readFile(await file.path(), "utf8");
+  expect(text).toMatch(/^\uFEFF商品,单位,卖出,单数,金额\r\n五常大米[^,]*,袋,3,2,114\.00\r\n$/);
+  const [sales] = await Promise.all([merchant.waitForEvent("download"), merchant.getByRole("button", { name: "导出每一段的销售" }).click()]);
+  expect((await readFile(await sales.path(), "utf8")).split("\r\n")).toHaveLength(32);
+});
+
 test("the goods are in: the merchant says so with a line, buyers see it on the group buy and on their order, and it can be taken back", async ({ browser, request, baseURL }) => {
   const { id, url } = await start(request);
   const placed = await order(request, id, { name: "小林", phone: "604-555-0188" }, [["五常大米", 1000]]);

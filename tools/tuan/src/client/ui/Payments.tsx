@@ -193,7 +193,7 @@ export function Payments({ slug }: { slug: string }) {
               ) : (
                 <>
                   <p class="pay-counts">
-                    <span class="chip chip-good">{t("reconCountSure", { n: counts.sure })}</span>
+                    {counts.sure > 0 && <span class="chip chip-good">{t("reconCountSure", { n: counts.sure })}</span>}
                     {counts.look > 0 && <span class="chip chip-new">{t("reconCountLook", { n: counts.look })}</span>}
                     {counts.none > 0 && <span class="chip">{t("reconCountNone", { n: counts.none })}</span>}
                   </p>
@@ -241,10 +241,12 @@ function NoticeRow({ found, byCode, chosen, marked, onPick }: { found: Found; by
         const line = order ? t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") }) : null;
         if ((one.kind === "sure" || one.kind === "look") && order) {
           return (
-            <label key={at} class="pay-match cust-pick">
-              <input type="checkbox" checked={chosen.has(order.code)} aria-label={t("reconPickLabel", { n: order.seq, name: order.name })} onChange={(event) => onPick(order.code, event.currentTarget.checked)} />
-              <span class="tick" aria-hidden="true">
-                <IconCheck size={14} />
+            <label key={at} class="pay-match">
+              <span class="cust-pick">
+                <input type="checkbox" checked={chosen.has(order.code)} aria-label={t("reconPickLabel", { n: order.seq, name: order.name })} onChange={(event) => onPick(order.code, event.currentTarget.checked)} />
+                <span class="tick" aria-hidden="true">
+                  <IconCheck size={14} />
+                </span>
               </span>
               <span class="pay-match-words">
                 <span>{line}</span>
