@@ -298,9 +298,22 @@ describe("GET /go", () => {
   });
 
   it("before the first run: the page says so", async () => {
-    const res = await get("/go");
+    const res = await get("/go/");
     expect(res.status).toBe(200);
     expect(await res.text()).toContain("第一轮还没跑完");
+  });
+
+  it("the bare address moves to /go/: passed on from WeChat it gains ?from=…, and changle.ca/go?… isn't routed here", async () => {
+    const res = await get("/go");
+    expect([res.status, res.headers.get("location"), res.headers.get("cache-control")]).toEqual([301, "/go/", "public, max-age=86400"]);
+    // (what a test or the Worker's own address can still send with a query keeps it)
+    expect((await get("/go?day=weekend&lang=en")).headers.get("location")).toBe("/go/?day=weekend&lang=en");
+    // only the bare address: the page itself, an event's page and the list stay where they are
+    await env.CACHE.put(LIVE_KEY, JSON.stringify(pub));
+    for (const path of ["/go/", "/go/?lang=en", "/go/api/events"]) expect((await get(path)).status, path).toBe(200);
+    // and only for reading
+    const post = await worker.fetch(new Request("https://changle.ca/go", { method: "POST" }) as Request<unknown, IncomingRequestCfProperties>, env);
+    expect(post.status).toBe(405);
   });
 });
 

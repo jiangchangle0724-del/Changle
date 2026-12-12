@@ -374,7 +374,7 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   owner's. Let in, a draft is an event of the source "submitted" (its poster at `/go/poster/{id}`,
   public from then on), an Eventbrite event's venue is followed, and the page is published
   again. The owner's email is remembered on their first visit, for the mail door (`MAIL`).
-- `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20&q=words` (or bare `/go`): the page (`src/page.ts`), one day
+- `GET /go/?lang=zh|en&day=YYYY-MM-DD&cat=x&area=y&price=free|20&q=words` (bare `/go` moves there): the page (`src/page.ts`), one day
   at a time (today by default), at most one category and one area, free or at most $20. Without
   `lang`, the browser's first language decides (Chinese if Chinese, English otherwise), and a few lines
   of script then follow the language chosen on changle.ca (`lazysusan.settings.v1`). Plain HTML, every
@@ -497,6 +497,9 @@ address that names no place ("-", "???", "TBA", "N/A") is published as none (`pl
   (`.side`; on a phone it lays out as before, `display: contents`); from 1200, the cards two by two.
   With a query string it must be `/go/?…`:
   the route `changle.ca/go` takes only the bare address, so `/go?lang=zh` goes to the site instead.
+  So the bare `/go` answers 301 to `/go/` (12 December 2026): WeChat adds `?from=…` to a page's
+  address when it's passed on from its own menu, and a page opened at `/go` (the address on the
+  weekly pictures and in a copied list) was passed on as the site's home page.
   On the Chinese page an event shows its Chinese name (`titleZh`) with the source's own under it, small,
   and the AI's sentence (`summaryZh`); the English page shows the source's name. The source's picture
   (`imageUrl`, over https) sits on top of a row, 3:1, lazy, sent without a referrer; none when there's
