@@ -121,6 +121,7 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
+- 2026-12-12 下午：**只有一边像转账的那一对，首页问一句**（C40 留下的）：一个账户转出、另一个账户转入，金额一样、日子在 5 天内，但只有一边写得像转账（比如「TFR-TO」对一笔普通的「DEPOSIT」），以前两笔都被算进收支。现在首页一次问一对「这两笔是同一笔钱吗？」：「是同一笔钱」就配成一对，两笔都不算收入和支出；「不是」以后不再问，也不会被后来的导入配上（`unpaired`）；「以后再说」这次不问。你自己分过类、拆过或有规则管着的那笔不会被问（CLS-1）。`src/app/ledger.ts`（`unsureMoves`，和导入后自动配对共用 `movable`，只给金额对得上的那些分类）、`src/app/transactions.ts`（`answerMove`）、`App.tsx`（`UnsureMoves`），`tests/unsure-moves.test.ts`，浏览器检查加了一段（7 月一对，点「是同一笔钱」，看板上算作账户之间）。
 - 2026-12-12 下午（Steve：「继续」）：**账户改名和手动合并**（12-10 留下的）：流水里选中一个账户，点「改名或合并这个账户」，能改名字（1 到 60 个字，不能和别的账户重名），也能把它并到另一个同类型、同币种的账户（比如换了卡号的同一张卡）：交易、导入记录、目标、规则都移过去，这个账户删掉，它的尾号记在留下的账户上（`also`），以后这个尾号的账单也认到那里（`whose.ts`）。合并前说要移几笔、再问一次；不在这页撤销。`src/app/transactions.ts`（`renameAccount`、`joinable`、`joinAccounts`，和原来的 `mergeAccounts` 共用 `moveInto`），`tests/accounts-manage.test.ts`，浏览器检查加了一段（英文页：重名被拒、改名、合并）。电脑控制还被另一个对话占着，这块 Claude 自己做。
 - 2026-12-12（Steve：「控制电脑随意调用你需要的模型」）：**C40 上线**（#1375，Codex 写、Claude 审）：导入后自己账户之间的转账两头配对，两头都不算收入和支出；Claude 加了一条：你自己分过类、拆分过或者有规则管着的那一笔，不会被自动配走（CLS-1）。**C39**（#1376，Codex 写、Claude 做 SEC-9 审查，`docs/moneylens/reviews/c39-retire-secrets-claude.md`）：口令、恢复码、通行密钥的代码全删了，服务器只认登录那把钥匙；补了 `tests/golden-format.test.ts` 守住已存数据的格式；评估 0.41（1.25）。**C41 第一步**（#1386）：Gemini 用 Google 搜了 548 个本地商家，Claude 逐条核过留 444 个（`docs/codex-tasks/moneylens/C41-merchants.jsonl`，删掉的和理由在 `C41-left-out.jsonl`）；**第二步上线**（#1391）：Codex 的额度到 12-19 才恢复，Claude 用脚本从名单生成，词典多了 464 条写法（444 家，带撇号的另加一种写法）、121 个中文名，测试一条没删。
 

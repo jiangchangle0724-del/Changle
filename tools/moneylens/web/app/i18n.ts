@@ -188,6 +188,13 @@ const STRINGS = {
   // ---------- the vault, open ----------
   homeTitle: { zh: "保险库打开了", en: "Your vault is open" },
   // one account kept as several cards (App.tsx, SameCards)
+  moveTitle: { zh: "这两笔是同一笔钱吗？", en: "Is this the same money?" },
+  moveWhy: { zh: "一个账户转出、另一个账户转入，金额一样，日子挨着，但只有一边写得像转账。是同一笔钱的话，两笔都不算收入，也不算支出。", en: "It left one account and the same amount reached another a few days apart, but only one side reads like a transfer. If it is the same money, neither counts as income or spending." },
+  moveMore: { zh: "还有 {n} 对等你看。", en: "{n} more {n:pair|pairs} to look at." },
+  moveYes: { zh: "是同一笔钱", en: "Same money" },
+  moveNo: { zh: "不是", en: "Not the same" },
+  moveLater: { zh: "以后再说", en: "Later" },
+  moveFailed: { zh: "没存上，再试一次。", en: "That didn't save. Try again." },
   sameTitle: { zh: "有几张卡片像是同一个账户", en: "Some cards look like the same account" },
   sameWhy: { zh: "同一个账户的几份账单，之前各存成了一张卡片。合并以后一个账户一张卡片，交易一笔都不少。", en: "Statements of one account were each kept as a card of its own. Merged, each account is one card, and every line is kept." },
   sameGroup: { zh: "{n} 张卡片，一共 {lines} 笔交易", en: "{n} cards, {lines} {lines:line|lines} in all" },
