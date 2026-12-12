@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { advanceMatch, createMatch, INPUT_STALE_MS, PLAYER_SPEED, SIMULATION_STEP_MS, type MatchState } from "../src/engine";
-import { ahead, AHEAD_MS, coast, COAST_MS, drawn, forgetStick, holdStick, noteSent, type Body } from "../src/client/predict";
+import { ahead, AHEAD_MS, carried, coast, COAST_MS, drawn, forgetStick, holdStick, noteSent, type Body } from "../src/client/predict";
 
 const players = [{ id: "one", name: "One" }, { id: "two", name: "Two" }];
 /** the network each way, ms (a phone's frame comes this late, its stick reaches the room this late) */
@@ -134,6 +134,32 @@ test("the window is anchored to the frame: no further than AHEAD_MS on from it, 
   assert.equal(waiting.cx, 0);
   const going = drawn(moving, true, false, 1_000, 1_100, 0, PLAYER_SPEED, STILL);
   assert.ok(going.cx > 0);
+});
+
+test("frames that stop coming: the body waits where the window ended, however long, whatever the thumb does meanwhile", () => {
+  const moving = { x: 30, y: 30, vx: PLAYER_SPEED, vy: 0 };
+  forgetStick();
+  noteSent({ x: 1, y: 0 }, 0);
+  for (let at = 150; at <= 450; at += 150) noteSent({ x: 1, y: 0 }, at);
+  holdStick({ x: 1, y: 0 });
+  const waiting = ahead(moving, 0, 600, PLAYER_SPEED, STILL);
+  // eight seconds of the thumb going every which way, and nothing from the room
+  for (let at = 500; at <= 8_500; at += 50) noteSent(at % 200 < 100 ? { x: -1, y: 0 } : { x: 0, y: 1 }, at);
+  assert.deepEqual(ahead(moving, 0, 8_500, PLAYER_SPEED, STILL), waiting);
+});
+
+test("a drawn body is carried at its place's speed up to the place, never past it", () => {
+  // steady: carried exactly onto where it's drawn now
+  assert.equal(carried(10, 10.2, 13, 0.2 / 13), 10.2);
+  // the place stopped (a wall, a correction): no further than it
+  assert.equal(carried(10, 10.05, 13, 0.016), 10.05);
+  // already past it (the next frame put the body back): not carried on
+  assert.equal(carried(10.3, 10.1, 13, 0.016), 10.3);
+  assert.equal(carried(-4, -3.9, -6.7, 0.016), -4);
+  // just come, already there: stays
+  assert.equal(carried(50, 50, 13, 0.016), 50);
+  assert.ok(Math.abs(carried(20, 19, -13, 0.016) - (20 - 13 * 0.016)) < 1e-12);
+  assert.equal(carried(20, 21, 0, 0.016), 20);
 });
 
 test("a body ahead of its frame stops at the arena's edge, as the rules stop it", () => {

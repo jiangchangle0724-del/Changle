@@ -10,7 +10,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameFloor, type FloorBox, type ScreenMargins } from "../camera";
 import { pixelRatioForQuality, INITIAL_RENDER_QUALITY, observeRenderQuality, percentile95, type RenderQuality } from "../renderQuality";
-import { drawn } from "../predict";
+import { carried, drawn } from "../predict";
 import { ARENA, BLACKOUT_MS, BLAST_RADIUS, CRACKER_FLIGHT_MS, SPOT_MS, DRILL_GO_MS, DRILL_MS, PUNCH_WINDUP_MS, STALLS, stallAt } from "../../engine";
 import type { ArenaId, MomentKind, Pose } from "../../engine";
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
@@ -1389,9 +1389,10 @@ export function Arena3D(props: Props) {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (width < 1 || height < 1) return;
-      // (the pixel budget goes by the canvas's size: a bigger picture is drawn at a lower density)
-      renderer.setPixelRatio(density());
-      renderer.setSize(width, height, false);
+      // (the pixel budget goes by the canvas's size: a bigger picture is drawn at a lower density. Size
+      // and density in one go: one after the other, three.js first made the old size at the new density,
+      // four times the budget for a moment on leaving a 4K full screen)
+      renderer.setDrawingBufferSize(width, height, density());
       if (composer) {
         // (never more than a 1080p picture through the glow: a 4K screen's would be a quarter of a
         // gigabyte with its four samples; it's drawn at 1080p and scaled up)
@@ -1653,7 +1654,7 @@ export function Arena3D(props: Props) {
       const wallNow = Date.now();
       // (a body is carried on at its speed between frames, and only what the next frame corrects is
       // eased: a body walking steadily is drawn where it is, not an easing's length behind it)
-      const carry = reduced || frozen ? 0 : ((delta * pace) / 1000) * SCENE_PER_WORLD;
+      const carry = reduced || frozen ? 0 : (delta * pace) / 1000;
       const clock = reduced ? 0 : time / 1000;
       let localVisual: Visual | undefined;
       let winnerVisual: Visual | undefined;
@@ -1703,8 +1704,8 @@ export function Arena3D(props: Props) {
           visual.x = targetX;
           visual.z = targetZ;
         } else {
-          visual.x += on.cx * carry;
-          visual.z += on.cy * carry;
+          visual.x = carried(visual.x, targetX, on.cx * SCENE_PER_WORLD, carry);
+          visual.z = carried(visual.z, targetZ, on.cy * SCENE_PER_WORLD, carry);
         }
         const aheadX = targetX - visual.x;
         const aheadZ = targetZ - visual.z;

@@ -73,8 +73,18 @@ function connect() {
   return { connection, statuses, messages, socket: () => FakeSocket.all[FakeSocket.all.length - 1] };
 }
 
-test.beforeEach(() => mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: 1_765_000_000_000 }));
-test.afterEach(() => mock.timers.reset());
+const START = 1_765_000_000_000;
+/** the device's clock put forward (or back) by this much: the page's own clock (performance.now) isn't */
+let jumped = 0;
+test.beforeEach(() => {
+  mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"], now: START });
+  jumped = 0;
+  mock.method(performance, "now", () => Date.now() - START - jumped);
+});
+test.afterEach(() => {
+  mock.timers.reset();
+  mock.restoreAll();
+});
 
 test("one ping at a time, and its pong is its own: the trip is what it took", () => {
   const { connection, socket } = connect();
@@ -164,4 +174,21 @@ test("once closed, the connection says nothing more", () => {
   assert.equal(statuses.length, said);
   assert.equal(messages.length, 0);
   assert.equal(FakeSocket.all.length, 1);
+});
+
+test("the device's clock put forward 10 s drops nothing: the line is timed on the page's own clock", () => {
+  const { connection, socket } = connect();
+  socket().open();
+  for (let at = 0; at < 1_000; at += 50) {
+    mock.timers.tick(50);
+    socket().say({ t: "view", view: {} });
+  }
+  mock.timers.setTime(Date.now() + 10_000);
+  jumped += 10_000;
+  for (let at = 0; at < 3_000; at += 50) {
+    mock.timers.tick(50);
+    socket().say({ t: "view", view: {} });
+  }
+  assert.equal(FakeSocket.all.length, 1);
+  connection.close();
 });

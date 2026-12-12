@@ -8,7 +8,7 @@ import { ARENA, BIKE_REACH, bikeX, LIGHT_SWITCHES, SPOT_RADIUS, spotAt, type Are
 import type { AvatarView, BikeView, CrackerView, SpotView } from "../../room/protocol";
 import { t } from "../i18n";
 import { reducedNow } from "../prefs";
-import { drawn } from "../predict";
+import { carried, drawn } from "../predict";
 
 /** a frame this long after the last (back from the background, a long stall): every body is put straight where it is */
 const SNAP_AFTER_MS = 400;
@@ -93,8 +93,8 @@ export function ArenaFallback(props: {
           visual.x = on.x;
           visual.y = on.y;
         } else {
-          visual.x += on.cx * carry;
-          visual.y += on.cy * carry;
+          visual.x = carried(visual.x, on.x, on.cx, carry);
+          visual.y = carried(visual.y, on.y, on.cy, carry);
         }
         visual.x += (on.x - visual.x) * ease;
         visual.y += (on.y - visual.y) * ease;

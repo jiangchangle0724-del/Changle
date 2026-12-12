@@ -21,6 +21,8 @@ const PINGS_KEPT = 6;
 /** an open line that has brought nothing for this long, not even a pong, is dead: three pings' worth */
 const SILENT_MS = 6_500;
 const PING = JSON.stringify({ t: "ping" } satisfies ClientMsg);
+/** time on this page that only goes forward: a device clock put forward or back changes nothing here */
+const clock = () => performance.now();
 
 /** A new room (the computer's own start page; on changle.ca the table opens it). */
 export async function createRoom(): Promise<string> {
@@ -53,8 +55,12 @@ export function openRoomClient(
   let retry: number | undefined;
   let tries = 0;
   let pinger: number | undefined;
-  /** the ping still out (one at a time: a pong is then always its own ping's), and when anything last came */
-  let pingAt = 0;
+  /**
+   * the ping still out (one at a time: a pong is then always its own ping's), and when anything last
+   * came, on the page's own clock: on the device's, a clock put forward 10 s dropped a healthy line,
+   * and one put back hid a dead one (a second look from GPT, 2026-12-12)
+   */
+  let pingAt: number | null = null;
   let heardAt = 0;
   const trips: number[] = [];
 
@@ -78,7 +84,7 @@ export function openRoomClient(
   const beat = () => {
     const live = socket;
     if (live?.readyState !== WebSocket.OPEN) return;
-    const now = Date.now();
+    const now = clock();
     // a line that looks open but brings nothing, not even its pongs (a phone that changed network,
     // or slept): given up on and opened again, where before it hung until the phone itself noticed,
     // half a minute or more. Not while the page is hidden: a sleeping page's timers say nothing.
@@ -86,13 +92,13 @@ export function openRoomClient(
       drop(live);
       socket = null;
       window.clearInterval(pinger);
-      pingAt = 0;
+      pingAt = null;
       onStatus("offline");
       connect();
       return;
     }
     // (a ping whose pong is late isn't followed by another: a late pong would be taken for the new one's)
-    if (pingAt) return;
+    if (pingAt !== null) return;
     pingAt = now;
     live.send(PING);
   };
@@ -108,15 +114,15 @@ export function openRoomClient(
       tries = 0;
       // (a new line: the old one's round trips say nothing about it, Wi-Fi to mobile data say)
       trips.length = 0;
-      pingAt = 0;
-      heardAt = Date.now();
+      pingAt = null;
+      heardAt = clock();
       onStatus("online");
       window.clearInterval(pinger);
       beat();
       pinger = window.setInterval(beat, PING_EVERY_MS);
     };
     next.onmessage = (event) => {
-      heardAt = Date.now();
+      heardAt = clock();
       let message: ServerMsg;
       try {
         message = JSON.parse(String(event.data)) as ServerMsg;
@@ -125,11 +131,9 @@ export function openRoomClient(
         return;
       }
       if (message.t === "pong") {
-        const trip = pingAt ? heardAt - pingAt : -1;
-        // (a device's clock put back mid-ping gives a trip below nothing: not counted)
-        if (trip >= 0) trips.push(trip);
+        if (pingAt !== null) trips.push(heardAt - pingAt);
         if (trips.length > PINGS_KEPT) trips.shift();
-        pingAt = 0;
+        pingAt = null;
         return;
       }
       onMessage(message);
@@ -137,7 +141,7 @@ export function openRoomClient(
     next.onerror = () => onStatus("offline");
     next.onclose = (event) => {
       window.clearInterval(pinger);
-      pingAt = 0;
+      pingAt = null;
       onStatus("offline");
       // 4004: the room said no (gone, full, or not this device): don't knock again
       if (event.code === 4004) refused = true;
@@ -149,7 +153,7 @@ export function openRoomClient(
   const wake = () => {
     if (document.visibilityState !== "visible" || stopped || refused) return;
     // (the time asleep isn't silence: the line gets a fresh count before it's judged)
-    heardAt = Date.now();
+    heardAt = clock();
     if (socket && socket.readyState === WebSocket.CLOSED) {
       if (retry !== undefined) window.clearTimeout(retry);
       connect();

@@ -21,8 +21,13 @@ const ZERO: Vec = { x: 0, y: 0 };
 export const COAST_MS = 200;
 /** and at most this far on for this phone's own body (a frame and a round trip; beyond it, it waits) */
 export const AHEAD_MS = 350;
-/** what was sent is kept this long */
-const KEEP_MS = 1_500;
+/**
+ * what was sent is kept this long: the frame the window is anchored to can be seconds old when frames
+ * stop coming, and the window must replay the same then (the line is given up after 6.5 s of silence,
+ * net.ts). Kept for 1.5 s, a body waiting through a long gap was put back by seconds' worth of
+ * walking once its stick was forgotten (a second look from GPT, 2026-12-12).
+ */
+const KEEP_MS = 10_000;
 
 /** what went out: since when, and when it last went out again (a held stick is resent now and then) */
 const sent: { at: number; again: number; v: Vec }[] = [];
@@ -114,6 +119,17 @@ export function ahead(body: Body, from: number, to: number, top: number, drift: 
 export function coast(body: Body, coastMs: number): Vec {
   const seconds = Math.max(0, coastMs) / 1000;
   return { x: body.x + body.vx * seconds, y: body.y + body.vy * seconds };
+}
+
+/**
+ * A drawn body carried on at its place's speed between frames (Arena3D, ArenaFallback), never past
+ * the place itself: one that stops at a wall, or is put back by the next frame, isn't carried beyond
+ * where it's drawn, and one that has just come is already there (a second look from GPT, 2026-12-12).
+ */
+export function carried(from: number, to: number, speed: number, seconds: number): number {
+  if (speed > 0) return from >= to ? from : Math.min(to, from + speed * seconds);
+  if (speed < 0) return from <= to ? from : Math.max(to, from + speed * seconds);
+  return from;
 }
 
 /** Where a body is drawn right now, and how that place is moving. */
