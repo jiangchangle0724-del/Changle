@@ -71,7 +71,11 @@ export function SwipeRow({
   const show = (at: number) => {
     st.current.at = at;
     if (face.current) face.current.style.transform = at ? `translateX(${at}px)` : "";
-    if (acts.current) acts.current.style.clipPath = `inset(0 0 0 ${Math.max(0, st.current.width + Math.min(0, at))}px)`;
+    if (acts.current) {
+      acts.current.style.clipPath = `inset(0 0 0 ${Math.max(0, st.current.width + Math.min(0, at))}px)`;
+      // (shut, nothing of it is there at all: not for a screen reader, nor for a check of the colours over it)
+      acts.current.style.visibility = at < 0 ? "visible" : "";
+    }
   };
 
   /** To `to` (0 closed, -width open), from wherever it is, going `speed`. */
